@@ -9,9 +9,15 @@
 
 **Throw a stone. Freeze the splash. Fly through it.** WaterfallSim is a real-time waterfall simulator and audiovisual instrument built with WebGPU, Three.js, TypeScript and Lit.
 
+Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
+
 [![A white curtain of water spills between mossy boulders into a turquoise pool](docs/postcards/sanctuary.webp)](https://thewaterfall.co/#p=cwmo43)
 
 *Hidden Sanctuary · The Waterfall Co. proudly offers a pause button for a river. The river’s union negotiated single-frame overtime.*
+
+- **Try it now.** Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43), select **Splash** and flick upward across the pool. Press **B** while the drops are in the air to orbit a frozen splash. Press **Space** to resume.
+- **Remix a scene.** [Import the Multnomah scene and tour files](docs/examples/README.md) to see Benson Bridge in three seasons.
+- **Build an app.** [Run the SDK and Studio examples](examples/README.md) to try the controls on their own or add a window to the simulator.
 
 **Choose your first detour.** Click a scene to jump straight in.
 
@@ -21,8 +27,6 @@
 | Four silver streams under Earth. The Moon has no atmosphere. Luckily, it has Return A. | Watch the pink edge reach the pool. Turn on **Audio** in Mixer to hear the low note it plays. |
 
 **[Take the postcard tour](docs/postcards/README.md)** · [Visit the listening room](docs/audio/README.md) · [Follow a splash through the code](src/README.md)
-
-Use a browser with WebGPU and hardware acceleration. On a [compatible phone or tablet](docs/GUIDE.md#play-on-a-phone-or-tablet), pinch to zoom. Small touch screens start with lighter textures. Sound starts off. Some scenes use lightning, flashing patterns or fast camera moves.
 
 ## Try WaterfallScript
 
@@ -133,7 +137,7 @@ Try `embed("Mixer")` to put a working mixer in the answer. Type `open("Mixer")` 
 | --- | --- |
 | [![Two brass gauges above the water in The Fourteenth Mark](docs/studio/fourteenth-22.webp)](https://thewaterfall.co/#p=193w8w9) | [![Two birds flank the stone gate above the waterfall](docs/studio/ibis-gate-22.webp)](https://thewaterfall.co/#p=cpmk9q) |
 
-[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Scene comparisons](docs/reviews/SCENES.md) · [Design principles](docs/UX-PRINCIPLES.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
+[Dive camera](docs/reviews/WATERLINE-23.md) · [Flood memory](docs/reviews/FLOOD-22.md) · [Lights and fractals](docs/reviews/LIGHT-21.md) · [Liquid, camera and dye controls](docs/reviews/WATER-20.md) · [Film contact sheet](docs/reviews/DARKROOM-19.md) · [Scene comparisons](docs/reviews/SCENES.md) · [UX principles](docs/UX-PRINCIPLES.md) · [UI design guide](docs/UI-DESIGN.md) · [Studio checklist](docs/release/STUDIO-CHECKLIST.md) · [Architecture](docs/architecture/README.md)
 
 **Change the weather or the banks.** Open [**Local Forecast**](docs/REGIONAL-WEATHER.md) and watch the wind turn in Miamist. For a swim, open [**Riveria**](docs/reviews/RIVERIA-18.md) and try *Palm Springs ’86* under the same fall.
 
@@ -162,7 +166,7 @@ Look up **Multnomah Falls** in Encascada. For the science behind the drop, open 
 
 [Open the full still](renders/Sanctuary.webp) · [Inspect the whole gallery](renders/Gallery.webp)
 
-1. Press **F** or open **Tours** to browse [89 tours](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
+1. Press **F** or open **Tours** to browse the [tour list](docs/CATALOG.md#tours). Hover to preview. Selecting one holds its opening shot. Choose **Play tour** to follow the timing or **Present** to advance with **← →**.
 2. **Press 4** for Skip. Drag across the pool. Select **Skip** on the bottom bar to change the stone, spin and angle. Try **3** for a burst of water.
 3. **Press B** in midair to freeze and orbit. Scroll to move closer. Advance one 1/120-second tick with **.** and resume with **Space**.
 4. **Press J → Copy URL** to share your camera and settings. The share icon also trades [scenes, tours and packs](docs/GUIDE.md#trade-scenes-and-tours) through a link, a file or a GitHub Gist. **C** saves a quick PNG with the scene inside it. [Photo](docs/GUIDE.md#print-a-frozen-frame) on **Shift+P** renders up to 16K. **Shift+C** copies just the image. Wait for **PNG copied**, then paste into chat.
@@ -351,7 +355,15 @@ Open [127.0.0.1:5173](http://127.0.0.1:5173/). For the self-contained edition, r
 
 Some browsers can lose track of the current History when you reload a local file. Look in [Earlier sessions](docs/HISTORY.md#earlier-sessions) for your edits. To keep a separate copy, [export the scene](docs/GUIDE.md#save-and-remix) before reloading.
 
+The [SDK examples](examples/README.md#sdk-examples) build separately and run without WebGPU. In [Gradient Press](examples/controls/README.md), choose **Lagoon** and **Copy CSS**. Paste the gradient into **Ideas** in [Daybook](examples/notes/README.md), then use **Undo** and **Redo** to watch the line disappear and return.
+
 To tune the simulator, edit the [JSON configuration](src/sim/config/README.md). Change the starting flow in `water.json` or adjust spray for Hidden Sanctuary in `scenes.json`. See [Apps configuration](src/ui/config/README.md) to edit app names, search words, menu order and slider groups.
+
+## Try the SDK examples
+
+Serve `dist/` after `npm run build` and open `/examples/`. Choose CalculatorSimulator, WaterfallMusic or MapSimulator, or explore the smaller examples. Each app has its own address, such as `/examples/calculatorsimulator/`. The [SDK guide](docs/architecture/SDK-PLAN.md#supply-a-release) lists the routes.
+
+Run `npm run test:pages` to open every example using only the files in `dist/site.json`. The examples stay separate from `dist/offline.html`.
 
 ## Inside the engine
 
@@ -365,7 +377,7 @@ A 120 Hz simulation drives contacts, droplets and transported flow. WebGPU compu
 
 The falling sheet is a parameterized flow model. The pool solves surface waves. [Fidelity limits](docs/FEATURES.md#fidelity-and-validation-limits) explain the approximations, including screen-space optics and what resets on replay.
 
-[Documentation](docs/README.md) · [Architecture](docs/architecture/README.md) · [Audio code map](src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
+[Documentation](docs/README.md) · [Guiding principles](docs/PRINCIPLES.md) · [Architecture](docs/architecture/README.md) · [Audio code map](src/audio/README.md) · [Performance](docs/PERFORMANCE.md) · [Release plan](docs/release/ROADMAP.md) · [Scene review](docs/reviews/CATALOG-14.md)
 
 Run `npm run check`, `npm run lint`, `npm test` and `npm run test:browser`. Browser checks use a fresh Chrome profile. Run `npm run catalog` after changing scenes or tours, and `npm run pictures` after a change to a scene or to how scenes are drawn. It needs Chrome and a graphics card, and draws only what is outdated. [Verification instructions](docs/GUIDE.md#verification) list focused tests.
 

@@ -53,24 +53,28 @@ async function checkSpace(app, page) {
   await settle(app)
 }
 
-/** A scene filling in leaves both pointers usable. Only a blocked wait
- * takes over the button and the canvas, in the current interface style. */
-async function checkHourglass(app) {
+/** A pending choice gets an hourglass even while the toolbar is usable.
+ * The orb also marks the preview while the full picture fills in. */
+async function checkHourglass(app, page) {
   const pointers = (state, theme) => app.evaluate(async (el, [state, theme]) => {
     const { settings, ready } = el.lab
     const { waiting, loadingView } = el
     try {
       if (theme) el.lab.settings = { ...settings, theme }
       el.lab.ready = state !== 'blocked'
-      el.waiting = state === 'waiting' || state === 'blocked'
-      el.loadingView = state === 'rendering'
+      el.waiting = ['waiting', 'preview-wait', 'blocked'].includes(state)
+      el.loadingView = state === 'preview-wait' || state === 'rendering'
       el.requestUpdate()
       await el.updateComplete
-      const button = el.shadowRoot.querySelector('button[aria-label="Next preset"]')
-      const orb = el.shadowRoot.querySelector('instrument-menu')
+      const menu = el.shadowRoot.querySelector('instrument-menu')
+      const orb = menu.shadowRoot.querySelector('waterfall-orb')
+      const rim = getComputedStyle(orb, '::after')
+      const cursor = selector => getComputedStyle(el.shadowRoot.querySelector(selector)).cursor
       return {
-        ring: orb.hasAttribute('rendering'),
-        cursors: [button, el.shadowRoot.querySelector('canvas')].map(at => getComputedStyle(at).cursor),
+        ring: menu.hasAttribute('rendering'),
+        pulsing: rim.animationName !== 'none',
+        visible: rim.content !== 'none' && Number(rim.opacity) > 0,
+        cursors: [cursor('button[aria-label="Random scene"]'), cursor('button[aria-label="Next preset"]'), cursor('canvas')],
       }
     } finally {
       Object.assign(el.lab, { settings, ready })
@@ -81,18 +85,27 @@ async function checkHourglass(app) {
   }, [state, theme])
   const rest = await pointers('idle')
   assert.equal(rest.ring, false)
+  assert.equal(rest.visible, false)
   assert.match(rest.cursors[0], /^url\(.*, pointer$/)
-  for (const state of ['waiting', 'rendering']) {
-    assert.deepEqual(await pointers(state), { ring: true, cursors: rest.cursors })
-  }
   const glass = await pointers('blocked')
   const desktop = await pointers('blocked', 'Windows 95')
-  for (const { ring, cursors: [button, water] } of [glass, desktop]) {
+  for (const { ring, cursors: [random, next, water] } of [glass, desktop]) {
     assert.equal(ring, false)
-    assert.match(button, /^url\("data:image\/svg.*, wait$/)
-    assert.equal(water, button)
+    assert.match(random, /^url\("data:image\/svg.*, wait$/)
+    assert.equal(next, random)
+    assert.equal(water, random)
   }
   assert.notEqual(desktop.cursors[0], glass.cursors[0], 'each interface has its own hourglass')
+  const pending = { ring: true, visible: true, pulsing: true, cursors: glass.cursors }
+  assert.deepEqual(await pointers('waiting'), pending)
+  assert.deepEqual(await pointers('preview-wait'), pending)
+  assert.deepEqual(await pointers('rendering'), { ...pending, cursors: rest.cursors })
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  try {
+    assert.deepEqual(await pointers('waiting'), { ...pending, pulsing: false })
+  } finally {
+    await page.emulateMedia({ reducedMotion: null })
+  }
   assert.deepEqual(await pointers('idle'), rest)
 }
 
@@ -401,8 +414,8 @@ async function checkWorksSettings(app) {
   assert.equal(typeof on.bays, 'number')
 }
 
-/** Silencing an automated instrument parks its level and owns the mute
- * only on this visit. Another deck may have the very same preset. */
+/** Silencing an automated instrument parks its level for this visit.
+ * Neither restoring it nor switching decks may touch the channel mute. */
 async function checkSwitchMemory(app) {
   for (const [id, tag, bus] of [
     ['wf33', 'wf33-studio', 'Wf33'], ['wf2080', 'wf2080-studio', 'Wf2080'], ['panford', 'pan-ford-studio', 'PanFord'],
@@ -413,34 +426,29 @@ async function checkSwitchMemory(app) {
       const result = await panel.evaluate(async (el, bus) => {
         const key = 'audio' + bus, mute = 'audioMix' + bus + 'Mute'
         const first = el.scene
-        const settings = { ...el.base, [key]: 73, [mute]: 0, routes: { [key]: 1 } }
+        const settings = { ...el.base, [key]: 73, [mute]: 1, stoppedVoices: null, routes: { [key]: 1 } }
         const set = async (owner, values) => {
           el.scene = owner
           el.base = el.settings = values
           await el.updateComplete
         }
         await set(first, settings)
-        const off = el.switchOff(key, mute)
+        const off = el.switchOff(key)
         const quiet = { ...settings, ...off, routes: {} }
         await set(first, quiet)
-        const read = () => {
-          const level = el.bringBack(key, mute, 24)[key]
-          let unmuted = false
-          const listen = event => {
-            event.stopImmediatePropagation()
-            if (event.detail[mute] === 0) unmuted = true
-          }
-          el.addEventListener('tune', listen, true)
-          el.switchOn({ [key]: 25 }, key, mute)
-          el.removeEventListener('tune', listen, true)
-          return [level, unmuted]
-        }
+        const read = () => el.bringBack(key, 24)
         await set({}, { ...quiet })
         const other = read()
         await set(first, quiet)
-        return { token: !!first, other, original: read() }
+        return { token: !!first, off, other, original: read() }
       }, bus)
-      assert.deepEqual(result, { token: true, other: [24, false], original: [73, true] }, id)
+      const key = 'audio' + bus
+      assert.deepEqual(result, {
+        token: true,
+        off: { [key]: 0, stoppedVoices: [key] },
+        other: { [key]: 24, stoppedVoices: null },
+        original: { [key]: 73, stoppedVoices: null },
+      }, id)
     } finally {
       await app.evaluate((el, id) => el.toggleStudio(id), id)
     }
@@ -695,7 +703,7 @@ export async function checkHandoffs(app, page) {
   })
   try {
     await checkHeldKeys(app, page)
-    await checkHourglass(app)
+    await checkHourglass(app, page)
     await checkSpace(app, page)
     await checkProbeStopsPour(app, page)
     await checkInterruptedTyping(app, page)

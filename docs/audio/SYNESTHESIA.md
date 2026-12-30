@@ -60,7 +60,7 @@ A steady color cannot repeatedly fire. Starting, resuming and changing the sampl
 1. Open **Apps → Mixer**. Select **Falls** to duck just the waterfall, or **Master** for the whole mix.
 2. In the signal chain, choose **Add effect → Glue compressor** if the strip has no Glue yet. Switch Glue on and keep **Mix** above zero.
 3. Set **Key** to **Synesthesia · follow → Chroma level**. Strong colors now turn the channel down. Watch the gain reduction meter as you adjust **Threshold** and **Limit**.
-4. Choose **Open Sens0R** to move the sample box or change the detector settings. Glue reads the signal before scene depth. Switch the key back to **Self** to follow the strip again.
+4. Open **Apps → Sens0R → Synesthesia** to move the sample box or change the detector settings. Glue reads the signal before scene depth. Switch the key back to **Self** to follow the strip again.
 
 ![Master Glue using Chroma level as the key, with 2.2 dB of gain reduction.](../studio/synesthesia-glue.webp)
 

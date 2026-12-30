@@ -300,7 +300,7 @@ export const scenes = [
   ),
   falls(
     'Straight Down the Green Wall',
-    'Rainforest gorge · Eighty meters without a stop',
+    'Rainforest gorge · Eighty-four meters without a stop',
     'It does not touch the wall once on the way down. The moss gets the spray and seems happy with that.',
     'Falls',
     {

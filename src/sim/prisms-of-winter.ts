@@ -248,7 +248,7 @@ export const prismsOfWinter: ReelScene[] = [
   valley(
     'The Crossing on Nysa',
     'III · Two spectra under a fractured ice world',
-    'Two suns behind the camera light the same mist. Lower Second sunlight to separate the crossing arcs. Watch the brown fractures turn with the ice.',
+    'Two suns behind the camera light the same mist. In Orrery, select Sun B and change Azimuth to move one pair of arcs. Watch the brown fractures turn with the ice.',
     'Returning light',
     {
       ...rain,

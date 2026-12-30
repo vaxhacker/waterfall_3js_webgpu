@@ -15,6 +15,22 @@
   padding: 7px 10px;
 }
 .extensions button:hover { color: var(--aqua); }
+.extensions.standalone {
+  display: grid;
+  flex: auto;
+  grid-template-columns: repeat(auto-fit, minmax(min(224px, 100%), 1fr));
+  margin: 10px 0 0;
+  overflow: auto;
+}
+.standalone button {
+  white-space: normal;
+  text-align: left;
+  justify-content: start;
+  min-height: 64px;
+  gap: 10px;
+}
+.standalone svg { color: var(--aqua); flex: none; }
+.standalone small { display: block; color: var(--ui-muted); margin-top: 3px; }
 #launcher {
   /* Hover feedback follows the pointer, including in the folder and shortcut controls. */
   --button-fade: 0s;
@@ -699,6 +715,8 @@ h3 .stars {
     .start { margin-block-start: 5px; padding-block-end: 5px; }
     .browser:not([data-folders])[data-view=grid] [role=option] { min-height: 19px; }
     .browser:not([data-folders])[data-view=grid] .app-icon { height: 19px; }
+    /* Six headings share the last column. Keep each row's hit area intact. */
+    .browser:not([data-folders])[data-view=grid] .groups { --apart: 1px; }
     .browser:not([data-folders])[data-view=grid] .groups h3 { line-height: 20px; }
   }
 }
@@ -739,4 +757,10 @@ h3 .stars {
   .entry .app-icon { stroke-width: 1.4; }
   .entry .name { flex: none; width: 100%; }
   .entry .reveal { border-block-start: 1px solid color-mix(in srgb, currentColor 10%, transparent); }
+}
+@container (max-width: 430px) {
+  .find { gap: 5px; }
+  .find > label { flex-basis: 112px; padding-inline: 6px; gap: 4px; }
+  .find input[type='search'] { min-width: 0; }
+  .find > label svg { display: none; }
 }

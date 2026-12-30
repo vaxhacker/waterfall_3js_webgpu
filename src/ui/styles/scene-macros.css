@@ -226,3 +226,18 @@ panel-surface[data-shape='knob'] .group section { margin-bottom: 7px; }
   panel-surface[data-shape='knob'] .group { grid-template-columns: repeat(auto-fill, minmax(204px, 1fr)); column-gap: 20px; }
   panel-surface[data-shape='knob'] flow-slider { grid-row: auto; }
 }
+.targets {
+  grid-column: 2 / -1;
+  align-self: center;
+  margin: 0;
+  padding: 0 8px;
+  font-size: var(--ui-detail);
+  overflow-wrap: anywhere;
+}
+panel-surface[data-shape='knob'] .targets { grid-row: 2 / span 4; }
+@container (width < 445px) {
+  panel-surface[data-shape='slider'] .targets { grid-column: 1 / -1; }
+}
+@container (width < 258px) {
+  panel-surface[data-shape='knob'] .targets { grid-column: 1 / -1; grid-row: auto; }
+}

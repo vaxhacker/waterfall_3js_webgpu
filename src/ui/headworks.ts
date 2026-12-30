@@ -8,7 +8,10 @@ import { advice } from '@waterfallsim/studio/ui/advice'
 import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import styles from './styles/headworks.css'
 import '@waterfallsim/studio/ui/headworks-display'
+import '@waterfallsim/studio/ui/choice-keys'
 import '@waterfallsim/studio/ui/preset-picker'
+
+const gateTypes = [{ id: 'Flow divider' }, { id: 'Sluice gate' }]
 
 const observed: (keyof Settings)[] = [
   'worksEnabled', 'worksDivider', 'hardFloor', 'fallDirection', 'gravity', 'flow', 'riverEnabled', 'riverLinked',
@@ -75,6 +78,16 @@ export class HeadworksStudio extends SettingsPanel {
         <preset-picker instant compact subject="Gate" .bank=${appBanks.headworks} .settings=${this.settings}></preset-picker>
         ${this.power()}
       </header>
+      <div class="gate-kind">
+        <choice-keys stretch name="Gate type" data-setting="worksDivider" data-tip=${advice.worksDivider}
+          .keys=${gateTypes} .chosen=${s.worksDivider ? 'Flow divider' : 'Sluice gate'}
+          @choice=${(event: CustomEvent<string>) => {
+            const worksDivider = event.detail === 'Flow divider'
+            if (worksDivider !== s.worksDivider) this.tune({ worksDivider, worksEnabled: true })
+          }}></choice-keys>
+        ${this.pin('worksDivider', 'Flow divider')}
+        <span>${s.worksEnabled ? 'Drag the orange target. The blade follows.' : 'Changing mode turns the gate on.'}</span>
+      </div>
       <headworks-display .settings=${s} .opening=${this.settings.worksGate}
         .running=${this.running} .preview=${this.preview}></headworks-display>
       <div class="controls">
@@ -86,17 +99,8 @@ export class HeadworksStudio extends SettingsPanel {
           ${this.slider('worksCrest', 'Spill crest', undefined, false, s.worksSpill || this.settings.routes.worksSpill
             ? undefined : 'Spillway closed. Raise Spillway width to set its crest.')}
         </section>
-        <section aria-label="Sluice gate">
-          <h2 class="gate-kind">
-            <select aria-label="Gate type" data-setting="worksDivider" data-tip=${advice.worksDivider}
-              @change=${(event: Event) => this.tune({
-                worksDivider: (event.currentTarget as HTMLSelectElement).value === 'divider', worksEnabled: true,
-              })}>
-              <option value="divider" .selected=${s.worksDivider}>Flow divider</option>
-              <option value="sluice" .selected=${!s.worksDivider}>Sluice gate</option>
-            </select>
-            ${this.pin('worksDivider', 'Flow divider')}
-          </h2>
+        <section aria-label="Gate controls">
+          <h2>Gate</h2>
           ${this.slider('worksGate', 'Gate opening')}
           ${this.slider('worksSpeed', 'Gate travel')}
           ${this.slider('worksWidth', 'Clear width')}

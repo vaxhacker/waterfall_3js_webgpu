@@ -1,0 +1,35 @@
+.tool-dials { column-gap: 8px; }
+.tool-dials flow-slider { position: relative; }
+.tool-dials flow-slider + flow-slider::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  bottom: 0;
+  left: -5px;
+  width: 1px;
+  background: #b1e2ff55;
+}
+.tool-dials flow-slider::part(sockets) { gap: 1px; padding-inline: 2px; }
+.tool-dials flow-slider:is(:hover, :focus-within) { --ring: #ffe694; }
+.spray { position: relative; min-width: 0; }
+.dimensions {
+  position: absolute;
+  inset: auto 0 0;
+  pointer-events: none;
+  font: 700 12px/1.25 ui-monospace, monospace;
+  text-align: center;
+  color: #ffe694;
+  background: #071825;
+  border-radius: 0 0 4px 4px;
+}
+.dimensions span { display: none; padding: 6px 2px; }
+/* While a dial is in hand, show its live dimension in the trace caption.
+   Return to the two graph axes as soon as the pointer and focus leave. */
+tool-face:has(.tool-dials flow-slider:nth-child(1):hover) .dimensions span:nth-child(1),
+tool-face:has(.tool-dials flow-slider:nth-child(2):hover) .dimensions span:nth-child(2),
+tool-face:has(.tool-dials flow-slider:nth-child(3):hover) .dimensions span:nth-child(3),
+tool-face:not(:has(.tool-dials flow-slider:hover)):has(.tool-dials flow-slider:nth-child(1):focus-within) .dimensions span:nth-child(1),
+tool-face:not(:has(.tool-dials flow-slider:hover)):has(.tool-dials flow-slider:nth-child(2):focus-within) .dimensions span:nth-child(2),
+tool-face:not(:has(.tool-dials flow-slider:hover)):has(.tool-dials flow-slider:nth-child(3):focus-within) .dimensions span:nth-child(3) {
+  display: block;
+}

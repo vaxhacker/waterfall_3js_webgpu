@@ -2,11 +2,18 @@
 
 [Play](https://thewaterfall.co/) · [README](../README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search Explorer for the setting you want to change.
+Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) in a browser with WebGPU. Sound starts off. Try changing how much water goes over the edge.
+
+1. Open [Explorer](PARAMETERS.md#explorer) from the toolbar or press **N**. In **Search settings**, type `Flow rate`.
+2. Select the number beside **Flow rate**, change it from 13.6 to 2 and press **Enter**. Watch the curtain thin out as the last of the heavier flow reaches the pool.
+3. Choose **Share or open** on the toolbar (on a phone, tap the WaterfallSim symbol first). Select the current scene and press **Copy link**. Open the link in another tab and check **Flow rate** in Explorer. It should still read 2 m³/s.
+4. Back in the first tab, close the sharing window and choose [Undo](HISTORY.md). The original flow returns. The copied link still holds your edit.
+
+You can also [change the flow from the WaterfallScript prompt](WATERFALLSCRIPT.md#try-one-edit-and-undo-it).
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
-New visits open on the waterfall with sound off. Open **Tours** or press **F**. Try [In One Breath](https://thewaterfall.co/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
+Select the scene name to browse the [scene library](CATALOG.md#scenes). For a guided walk, open **Tours** or press **F**. Try [In One Breath](https://thewaterfall.co/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
 
 To make a version of your own, select the tour and open **Edit tour**. You can change [camera moves, match cuts and beat timing](MATCH-CUTS.md) at each stop.
 
@@ -165,14 +172,19 @@ See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A tou
 
 ## Run locally
 
-Use a current desktop browser with WebGPU and hardware acceleration enabled. Use Node 20 or newer for development.
+Use Node.js 20 or newer and npm. From the repository root, install the dependencies and start the development server.
 
 ```sh
 npm ci --ignore-scripts
 npm run play
 ```
 
-Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
+Leave the terminal running and open [WaterfallSim on localhost](http://127.0.0.1:5173/). Once the waterfall appears, select **Orbit** and drag across the water to check that the camera responds. If you see **WebGPU is unavailable**, check that hardware acceleration is enabled in a WebGPU browser and use localhost or HTTPS. Press **Ctrl+C** in the terminal to stop the server.
+
+The [SDK and Studio examples](../examples/README.md) have their own build commands. To build both editions of the simulator, run `npm run build` from the repository root.
+
+- **Offline** — Open `dist/offline.html` directly. This single file includes the assets and still requires WebGPU.
+- **Hosted** — Serve the contents of `dist/` over HTTPS. The site starts with a small material atlas and loads the full maps and their mip levels progressively.
 
 The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. While you are in full screen or streaming, including while connecting or reconnecting, the notification stays hidden and the app waits to update. When you return, a pending update gives you a fresh 15 seconds before it saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
@@ -321,18 +333,18 @@ A call runs from a pink motel sunset through flood gates and a submerged pool to
 
 [Vacancy in Flamingo Pink](https://thewaterfall.co/#p=wh73xy) · [Westbound on the Canal](https://thewaterfall.co/#p=1vq2apb) · [Sawgrass Wiretap](https://thewaterfall.co/#p=zgqtca) · [Operator at Lock Nine](https://thewaterfall.co/#p=ivr3rf) · [The Bottomless Deep End](https://thewaterfall.co/#p=1qcfb3d) · [Last Call at the Spillway](https://thewaterfall.co/#p=1ru34qk) · [The Levee Burns](https://thewaterfall.co/#p=unnka7) · [Dial Tone at Sunrise](https://thewaterfall.co/#p=1kefjad)
 
-### Five more shows
+### Six more shows
 
 | Tour | What happens |
 | --- | --- |
-| Chasing daylight | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
-| Night Glass FM | Seven stops in 2 minutes 48 seconds. Follow a neon spillway through a forge, Saturn’s rings and a submerged reef. Open [Field Recorder](FIELD-RECORDER.md) to compare each water mix with and without scene reflections. |
-| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Eight rhythmic scenes. Switch to LFO to see the beat, counterpoint and longer sweeps. The timing drives the image. There is no music track. |
-| [The Bell of Briarfall](https://thewaterfall.co/#p=lvhf2) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
-| Fractal Fever | Six variations on the Julia set, continuously morphed with no hold. |
-| Signal orbit | Bitshift and Ring mod cuts lead into a pair of moving worlds. |
+| [Chasing daylight](https://thewaterfall.co/#t=17w63j8) | A minute from the headwaters through a Lotus fountain to a luminous stone-skipping finale. |
+| [Night Glass FM](https://thewaterfall.co/#t=ws9cf2) | Follow a neon spillway through a forge, Saturn’s rings and a submerged reef to The Drowned Arcade. Open [Field Recorder](FIELD-RECORDER.md) to compare each water mix with and without scene reflections. |
+| [300% Electronica](https://thewaterfall.co/#t=z3asz8) | Each of the eight scenes holds for three bars and blends into the next over a fourth. Watch the foam catch the beat in the opening shot. |
+| [The Bell of Briarfall](https://thewaterfall.co/#t=xtcg17) | Eleven original fantasy scenes in 80 seconds. Three stones at the ferry reappear at the final pool. |
+| [Fractal Fever](https://thewaterfall.co/#t=bfygow) | Six variations on the Julia set, continuously morphed with no hold. |
+| [Signal orbit](https://thewaterfall.co/#t=62f0px) | Bitshift and Ring mod carry two ringed planets into a pair of tunnels. Watch for the upside-down falls on the way out. |
 
-The links above open the first shots. Choose a tour by name in **Choose a tour** to run the sequence. Some scenes include flashing lights.
+Select a tour title to play the sequence. Some scenes include flashing lights.
 
 ![All eight Electronica presets, including a marble colonnade, bright palms and glowing factory windows](../renders/Electronica.webp)
 
@@ -445,13 +457,15 @@ Click a numeric readout to hold the saved value while you type. Press Enter or m
 
 ## Move a slider automatically
 
-**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar on track A while mist rises and falls on track B. Each track has up to 24 steps. Both can control sound, both can control the picture, or you can use one of each. Visual tracks work with sound off. Choose a lane’s jack or name and filter by **Audio** or **Visual** to map a parameter. PX-24 leaves notes, pitches, strikes and scores alone.
+**Draw a pattern** in **Apps → Rhythm → PX-24**. Press **Run** to pulse the low roar on track A while mist rises and falls on track B. Each track has up to 24 steps. Both can control sound, both can control the picture, or you can use one of each. Visual tracks work with sound off. Press **Map A** or **Map B**, then touch a dial or slider in another window. Escape cancels the assignment. To search by name, select the lane’s destination name and filter by **Audio** or **Visual**. PX-24 leaves notes, pitches, strikes and scores alone.
+
+**Shape a step with an LFO or a sensor.** Map A to **Texture scale** in Textures. Back in PX-24, press **A** beside Map A to connect LFO A. Check **Layer**. The step sets the starting value and the oscillator moves it. Drag the lit A sideways to adjust the amount, or use **SC** to choose a signal. These are the destination’s shared connections. The readout shows the step before modulation. Clear **Layer** to hear or see the original steps. Stop the pattern to return control to the dial and its connections.
 
 **Try a preset** above the lanes. Each miniature shows two shapes, amber for sound and teal for picture. **Long Swell** moves slowly. **Seven Falls** layers loops of different lengths. **Prism Drift** moves only the picture, and **Tape Bloom** pairs echo with video feedback. The arrows reveal more presets on narrow screens.
 
-A preset changes the destinations, step values, ranges, lengths, Glide, Rate and Swing. Playback, Sync, Audio BPM and lane mutes stay as you left them. **Restore pattern** returns to the pattern you had before auditioning presets. If you edit a preset and then pick another, Restore brings back that edit. Save the scene to keep a pattern after closing the panel.
+A preset changes the destinations, step values, ranges, lengths, Glide and Rate. Орбита supplies tempo and swing. Playback, Sync and lane mutes stay as you left them. **Restore pattern** returns to the pattern you had before auditioning presets. If you edit a preset and then pick another, Restore brings back that edit. Save the scene to keep a pattern after closing the panel.
 
-In **Dials**, drag up or down to turn one step. The red lights show each loop’s position. Narrow rows use faders so all 24 steps fit. Tap a step to select it without changing its value. For finer control, enter the **Step** number and **Value %** below the row. Switch to **Bars** to see the shape in amber for audio and teal for visuals. Both views let you drag across a row to draw. Type exact values below the knobs. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
+Each bar is one step. Amber controls sound and teal controls the picture. The white bar follows playback. Click to set a height or drag across the row to draw a pattern. On a touchscreen, tap a bar to select it without changing its value. For precise edits, enter **Step** and **Value %** below the row. Use ← and → to select a step, ↑ and ↓ to change it, or Shift with ↑ and ↓ to move by ten. The **From** and **To** values set the range in the control’s own units. Swap them to reverse the motion. **Glide** at zero jumps to each value. At 100% it takes the whole step to get there.
 
 **Smooth a jump in the picture.** Drag the lane’s **Glide** slider all the way right, or select its letter and choose **Smooth**. This sets **Glide** to 100%, including the return to step one. **Cut** switches instantly. For a quick move and a pause, try 40%. The panel shows how long the move takes. Swing alternates between the two times shown. New visual mappings start smooth. Opening a saved scene keeps its own glide values.
 
@@ -507,6 +521,22 @@ Open **Apps → Rhythm → Octopus**. One input can move up to eight settings. T
 Adding an arm keeps the scene where it is. If you adjust one destination by hand, that value becomes the point the curve passes through at the current input position. While you hold that destination, the other arms keep moving. Holding the input pauses the movement it sends to all arms. Each destination can still have its own LFOs.
 
 To trace a link, open the setting in Explorer and choose **Octopus** under **Moved by**. **Remove** disconnects just that arm and keeps the saved value. Save the scene to keep the links. For volume changes, choose an instrument level. Master volume stays under the listener's control.
+
+## Rewind the sound in your speakers
+
+Turn on sound. Hold the speaker button or focus it and press ↓. Slide up or down for volume. Drag the small wheel under the slider left to hear earlier sound or right to move forward. Let go to listen from there. Tap the time or the wheel to catch up. The waterfall keeps running.
+
+While streaming, **Stream** appears beside **Volume**. Moving it unlinks the faders. [Viewers and recordings stay live](TWITCH.md#speaker-and-stream-volume) while you scrub the sound in your speakers.
+
+The wheel remembers up to two minutes of the current scene. Hold it still to brake. Select **SCRUBZ** there or in **Apps → Sound design** to adjust the wheel. Use ← and → to move one second, hold Shift for tenths of a second and press End to return live. A small amber cassette marks the speaker while you listen behind live. Every scene change, including an automatic tour cue, returns the speakers to Live, empties the buffer and clears Back. The new tape starts after the outgoing scene fades. Edits within the same scene keep your listening position.
+
+Click the time counter to go live. **↶ Back** returns to the exact sound you left while that moment is still on the tape. The same point is available from Volume and SCRUBZ. It expires when the recording wraps past it or the tape goes to sleep. You can also start a fresh rewind straight away. Arrow keys jump between positions with a short crossfade. Dragging the wheel bends the pitch and very fast searches get quieter. See [how the tape works](audio/TAPE-TRANSPORT.md).
+
+**SCRUBZ** has a second view of the same tape. Turn the outer rim counterclockwise to rewind or clockwise to advance. Drag across the hub for the familiar horizontal motion. Double-click the large wheel or press **Reel** or **Vinyl** to change its scale. At **1× Sensitivity**, a reel turn moves six seconds and a vinyl turn moves 1.8 seconds. The sound continues where you left it when you switch.
+
+Turn **Sensitivity** down to **0.25×** for fine adjustments or up to **4×** to search faster. It applies to the rim, the hub and the small Volume wheel. Double-click the knob to return to **1×**. Arrow keys keep their usual step size. Changing the tape feel keeps your sensitivity.
+
+Flick the wheel and switch between **Direct** for a quick stop, **Studio** for the original feel, and **Glide** for a long coast. **Torque** sets how quickly the tape reaches your hand speed. **Inertia** sets how far it coasts after release. **Brake** sets how quickly a steady finger stops it. Drag a knob up or right, hold Shift for fine changes, or double-click to restore that knob. The four settings stay in this browser when local storage is available. The audio stays in memory and disappears when the sound engine closes.
 
 ## Score a scene
 
@@ -587,7 +617,9 @@ Start the waterfall, enable sound, then choose an instrument in **Apps**. The so
 
 The original Flowing water loop stays available. The other stereo and quad recordings download on first use. A failed download keeps your previous recording or plays the original on a cold start. Grains keeps its own source.
 
-To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Play one of the note pads or let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
+In an instrument’s title bar, select **Chain** to reveal its channel strip, **Add effect** menu and devices in playback order. Select the lit **Chain** button again to hide the entire rack while the instrument stays open. The sliders button opens the same channel in **Mixer**. On instruments that keep their effects in Mixer, **Chain ↗** takes you straight there. Opening a chain leaves the sound and effect order alone.
+
+To sustain a sound across a pause in the music, choose **Add effect → [BLKH0LE](audio/BLKH0LE.md)**. Let the source fill the reverb, then select **Hold**. Release Hold to let the reflections fade.
 
 To make water, drums or a drone breathe, choose **Add effect → [FUMAR0LE](audio/FUMAR0LE.md)**. Pick one of its five sounds, then drag the two numbered vents. For more body on any instrument, choose **Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md)** and turn up **Heat**. To silence the noise between the notes, choose **Add effect → [Gate](audio/GATE.md)** and drag its line.
 
@@ -643,11 +675,11 @@ Click a channel name in Mixer to edit its source. The **Apps** menu can open the
 
 ### Listen to the banks
 
-<img src="../renders/Echo-map.webp" align="right" width="242" alt="Compact echo map with the 46.4 ms reflection from the left bank selected">
+<img src="../renders/Echo-map.webp" align="right" width="242" alt="Echo map with the left bank reflection selected and one second of pre-delay">
 
 1. Press **L → Return B → Reverb** and find **Area acoustics**. Enable sound. Start with **At the falls** and a quiet master level.
 2. **Plan** looks down on the source and your listening position. **Height** shows the path from bed to roof. Pick a surface to see the path length, arrival time and level.
-3. **Ping path** plays a click and that first reflection. Deselect the surface and try **Ping paths** for all the early returns. **Ping mix** includes the selected reverb and its tail.
+3. Raise the **Room** send on a playing instrument. Try a short sound to hear the reflections and the reverb tail. Selecting a surface changes only the map.
 4. Open **Place source** to move the sound. Change the listener blend or **Reflection levels** to hear which bank shapes the space. The map estimates six reflecting planes from the terrain and scene settings. Small rocks and trees do not cast individual sound shadows.
 
 To identify a sound in the picture, press **P** and pin a point on the falls, fire or a bird. **Hold to hear** listens to the associated channel. Releasing restores the previous mix. **Mixer** opens that strip. The selection covers the whole channel, including other objects sharing it.
@@ -762,7 +794,7 @@ Open **Apps → WRLDS.WRL → Materials**. Pick one of the five models on the sh
 
 **Finish mix**, **Pattern scale** and **Gold trim** affect all refinished models. Cloth, illuminated windows and the moving orb keep their own controls. The small previews approximate the finish. Check reflections and final lighting in the scene. **World → VRML worlds** exposes the same settings. [Worlds on a Wire](https://thewaterfall.co/#t=weotl3) features [adaptations of the SIGGRAPH 98 course models](../build/vrml/README.md). See the [scene comparisons and material trials](reviews/WRLDS.md).
 
-**Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven original Guild classic scenes in **The Bell of Briarfall**.
+**Medieval** has eight controls and four looks, Book of hours, Reliquary, Blue psalter and Woodcut. Search **Briarfall** for the eleven scenes in **The Bell of Briarfall**. Nine use Guild classic, Mooncap Grotto uses N64 and The Crimson Oath uses Pulse.
 
 [Ice Cathedral](https://thewaterfall.co/#p=16stvdc) · [Obsidian Forge](https://thewaterfall.co/#p=ygo8hj) · [First Snow](https://thewaterfall.co/#p=1ckwrso) · [The Melt Line](https://thewaterfall.co/#p=14vsnvw) · [Temple of Tides](https://thewaterfall.co/#p=xye3og) · [The Silent Bell](https://thewaterfall.co/#p=lvhf2)
 
@@ -926,6 +958,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 | Apps → Growroom | Try **Silver Meadow** with a new planting pattern, then vary shrub density, hemp height and leaf spread. Change the breeze in **Motion → Plant movement**. |
 | Apps → OPIUM | Press **Plant poppies**, then drag **Bloom stage** along the strip from bud to dry pod. Pull the ends of the lit band to mix the ages. Choose the flower under **Kind of poppy**. The picture shows a few example plants up close with your settings. |
 | A/B mix or Tour Editor → [TOASTER](VIDEO.md#toaster) | Mix two scenes with the A/B fader or preview a cue’s exit. **Apps → Video effects** adjusts the picture for a single scene. |
+| Apps → Treez | Drag the pine to turn it. Choose **Crown** to inspect the branches or **Bark** to see the trunk. The sample is visible even before planting. Press **Plant pines** to use the current settings, or pick a grove such as **Tall timber** or **First snow** to plant it immediately. **First site** moves the grove among the bank sites shared with palms. |
 | Apps → FRONDZ | Press **Plant palms**, then choose a kind on the horizon or a ready-made look. Set the place under **Where they stand** and fine-tune it with **Side**, **Distance**, **Spread** and **Arrangement**. Drag across the fronds beside the palms to go from still air to a storm. |
 | Apps → DEBRIS | Feed driftwood or litter into the pool, drag the release points and adjust buoyancy, drag and bank retention. |
 | Apps → Hydrodynamics | Tap open water on the chart to start a whirlpool there. Tap again or drag its center to move it. You can also press **Start a whirlpool** or choose **Eddy**, **Drain** or **Maelstrom**. Pull the ring for its size, the arrow around it for its speed and direction, and the arrow beside it for how hard it draws water in. The arrow on the left is the current. Pull the lowest point in the cut for the depth of the funnel. |
@@ -982,28 +1015,47 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 ## Save and remix
 
+| What to keep | What to choose |
+| --- | --- |
+| The original scene | **Copy preset link** (the chain beside the scene in the library). |
+| Your edited scene and camera | **Share or open → Share**. Choose the current scene and press **Copy link**, or use **J → Copy URL**. |
+| A scene with moving objects and the stick | **J → Save JSON** or **C** for an original PNG with the scene embedded. |
+| A tour | **Copy tour link** beside **Present**. Built-in tours use a short ID. Edited tours carry their cues and overrides. For a large show, use [Save file](#trade-scenes-and-tours). |
+
+Scene links store your changes to the named preset, including camera and scene clocks, custom colors, LFOs, envelopes and settings. The app compresses the changes and encodes them as Base64url after `#scene=1.`. The preset must still be available to reopen the link. If the link gets too long, save JSON. Scene files omit audio files, device access and microphone samples.
+
+A link copied from the [development server](#run-locally) points to your own computer. To share it, paste it into **Share or open → Open** on the [public site](https://thewaterfall.co/), choose **Look inside**, open the scene and copy a fresh link. When you open `offline.html` directly, copied links already point to the public site.
+
+If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
+
+Press **J** to view, copy or edit a scene as JSON. To restore a scene, choose **Open PNG / JSON** or paste JSON, then select **Apply**. An imported scene can change resolution. You can edit that value before applying it.
+
+Keep the original PNG. Image optimizers and sharing services can strip the scene from the EXIF ImageDescription field. Both JSON and the original PNG record the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart.
+
+### Remix a scene
+
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
 
 Every seed draws from the current catalog. The same seed and options repeat a roll in this version. When the catalog or controls change, a seed can give a different result. Save a scene file or copy its link to keep a particular result. Remix always starts from your current scene.
 
-The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
-
-**J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
-
-If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
-
-Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
-
 ### Trade scenes and tours
 
-Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
+Choose **Share or open** on the toolbar. On a phone, tap the WaterfallSim symbol first. Under **Share**, choose the current scene, one tour or several things together.
 
-- **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
+- **Copy link** puts the scene settings or tour in the address. Nothing is uploaded. If the browser blocks copying, copy the selected text manually.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
-- **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
-- **Save file** keeps the same text on your device.
+- **Several together** makes a pack. Choose individual saved tours and decide whether to include the current scene and your list of favorites. Use **Save file** or **Share to Gist** for a pack. Private notes, tags and pins stay with you.
+- **Save file** downloads JSON to your device. For a scene, the file also keeps thrown objects.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button stays until you use or close it. If you change a scene or make an A/B blend and then open something else, it leads back to that. Scenes and tours you only looked at don’t count. With sound on, a scene or tour from someone else keeps your volume: its mappings can lower it but never raise it above your slider. This also goes for a file you pick in the Scene JSON window or the Tour Editor, until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
+Try [opening a Multnomah scene or tour](examples/README.md#try-a-file-and-come-back).
+
+1. Select the **Open** tab, then **Choose a file or photo**. Dropping a JSON file or an original PNG works too. For pasted JSON, a gist address or a WaterfallSim link, press **Look inside**.
+2. Check the preview before changing anything. For a pack, select the scene or tour you want. Choose **Keep mine** to cancel or **Open** to try it.
+3. Choose **Back to mine** to return to your work before reloading the page. The button stays until you use or close it. If you edit a scene or make an A/B blend and open something else, it returns to that edit. Browsing several scenes without editing them keeps the same way back.
+
+For a tour, **Save to my tours** in the preview keeps a copy without replacing a tour of the same name. To change the shots, see [Play and edit a tour](examples/multnomah/README.md#play-and-edit-a-tour).
+
+With sound on, a shared scene or tour can lower the volume but its mappings cannot raise it above your slider. This also applies to files picked in Scene JSON or the Tour Editor until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 
@@ -1223,6 +1275,8 @@ Run `npm run test:browser -- --smoke-only --textures` to check software renderin
 
 The interface, toolbar and sharing suites open up to four Chrome sessions at once by default. Each session inherits the CPU set. Parallel checks divide the thread settings for Go, Rayon and software GPU rendering across those sessions. A solo check gets the full budget. Use `CASCADE_BROWSER_WORKERS=2` to reduce concurrent sessions on a small GPU. A value up to 16 is available for independent checks when memory permits. The worker count stays within both the Node and browser budgets.
 
+To divide interface or toolbar checks across separate machines, use the same checkout revision on each machine. Preview the groups with `node tests/interface.mjs --ui-shard=plan/3`. Run `node tests/interface.mjs --ui-shard=1/3` on the first machine, `2/3` on the second and `3/3` on the third. Repeat with `tests/toolbar.mjs`. Each command defaults to one browser. Leave the first machine free for isolated sound checks. Wait for every shard to exit successfully and match the names in its `Passed UI shard` line against the plan. A plan starts no browser and provides no test results. Run these commands directly, with no additional flags. The normal full suites keep their existing coverage and order.
+
 Run tests directly from the project root. The test commands start their workers immediately and honor the worker count and the CPU affinity inherited from the shell. Use a separate checkout for each concurrent build so its output and browser captures stay independent.
 
 Before long checks, run `npm run catalog -- --check` and `node --test --test-concurrency=1 tests/pictures.test.mjs` on the candidate. The second check reads the gallery, recomputes drawing signatures and checks the shipped file hashes. A renderer change can invalidate every signature even when the scene settings stayed the same. If pictures need refreshing, run `npm run pictures` in the candidate checkout, inspect the image changes and commit the result before starting full verification. The complete suite still checks the gallery.
@@ -1280,7 +1334,7 @@ Use a dedicated clean checkout with an empty `dist` and keep the same revision f
 WATERFALL_RECORD_PACKAGE=1 npm run build
 ```
 
-Each production build checks the 42 device fingerprints. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run includes live switching checks, 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
+Each production build checks 42 device fingerprints, idle effect output and speaker wheel playback. Recording a release also runs [TheSquirts](../tests/the-squirts/README.md) before issuing a receipt. Keep its evidence directory with the build log. On disposable hosts set `WATERFALL_SQUIRT_ARCHIVE` to durable storage outside the checkout. The full offline run checks 7,168 wheel gestures, two-minute tape wraps, effect silence, Sens0R routing and live switching. It includes 12,758 rack trials, a pair map and blind listening files. Run `npm run audio:release` to check audio separately.
 
 Keep the printed `WATERFALL_CHECK_INPUT=package-…` value with the build log. Set it on each test command together with the path to its receipt. The example below assumes the value is in the shell variable `pin`, including the `package-` prefix.
 

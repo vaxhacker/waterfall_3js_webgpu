@@ -2,6 +2,44 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.26.0 · Twist a sphere, route video and try eleven SDK examples
+
+- Open Apps → Spheres → Shape and choose Torus, Möbius or Spikes. Turn Morph amount down to 0%, then raise it slowly. Turn on Loop to keep it moving after you close the window.
+- Video Router puts the effects beside the preview or below it on a phone. Set Recording source to Original to save clean video while you watch the effects. Same as screen follows your live changes.
+- SCRUBZ has a walnut cabinet, a brushed dial plate and amber keys. All four knobs fit on a phone.
+- At Upper Whitewater Falls the stream clears the rock at the first drop. In Soft Landing the reflection follows the falling metal into the copper pool.
+- In Apps → Treez, turn a pine to inspect its branches before planting. Plants tint changes the needles and leaves the bark and snow alone.
+- Gallery cards wait for the deer to appear. Search results distinguish visible subjects from controls that have no effect in the scene.
+- Eight Ways to Say No keeps the stone in frame through each dissolve. In Rinse Until Blue the macaws fly past on the beat. Count Until It Lands gives the sixth echo more time to answer.
+- Open /examples/ on the website to try eleven standalone apps. Shape light with music in Phosphor, plot a curve in CalculatorSimulator or plan a route in MapSimulator.
+- The examples use the public SDK and expose commands through WebMCP and WaterfallScript. Choose a MIDI output in WaterfallMusic and arm the channels you want to send. Stop releases all held notes. Disarming one channel releases only its notes.
+
+## 1.25.0 · Scrub the tape, switch scenes and keep your mix
+
+- Turn Sensitivity in SCRUBZ to set how far a drag moves the tape. The rim, hub and Volume wheel share a range of 0.25× to 4×. Double-click to reset to 1×.
+- Switch between Reel and Vinyl in SCRUBZ. Tap the counter to go live, then choose Back to return to the sound you left while it is still on tape.
+- Every scene change, including a tour cue, returns the speakers to Live and clears the tape and Back. Recording starts fresh after the outgoing instruments fade away.
+- Bass Fissure uses softer grains and percussion. Saved edits keep their earlier sound.
+- Press Chain again to hide it. Long chains show their headings first and fill in the controls over several frames. Mixer keeps its controls when you return from Strips only.
+- In PX-24, press Map A or Map B and touch a dial. Use Glide for each lane and Layer to keep its LFO and sidechain movement.
+- Turning on PAN•FORD, WF-33, WF-2080 or Leaky Pipe respects Mixer levels, mutes, solos and sends. Changing PAN•FORD pitch during a rest keeps the rest silent.
+- Look for controls beside the parts of the instrument they change. Moving or resizing a window also takes less work on a busy desktop.
+- In WaterfallScript, choose Explore simulator commands to move the camera or tap the pool. Scripts, the public SDK and WebMCP share the same 58 Studio operations.
+- Apps → Event Viewer → Export debug saves recent edits, audio decks, speaker delay and event summaries to a local file. The export leaves out recordings and console text.
+
+## 1.24.0 · Rewind the sound in your speakers
+
+- Hold the speaker button or focus it and press ↓. Drag the wheel left to replay up to two minutes of sound. Tap the time to return live. Recording and broadcasting continue at live speed.
+- Open Apps → Sound design → SCRUBZ to adjust Torque, Inertia and Brake. Its wheel and the one in Volume share the same tape.
+- Select Chain in an instrument’s title bar to reach its channel strip and Add effect menu. The sliders button opens that channel in Mixer. Chain ↗ goes straight to Mixer on instruments that keep their effects there.
+- When a new scene takes a moment to load, an hourglass appears and the edge of the Apps orb pulses. With reduced motion, the ring stays steady.
+- Open Sens0R → Signals in The Drowned Forge to see Forge trigger → Belfry hammer strike. Remove the connection and the hammer keeps moving while the last note rings out. Flock, Dive and Flow also have editable signals.
+- BLKH0LE, Reverb and Echo process the sound you send them. The note and test click buttons are gone. Muting the speaker wheel also stops replay immediately.
+- The Haptics strip lines up with Return B when scrollbars are visible. EQ+ controls fit narrow racks, and you can switch models in the rack without a dialog error.
+- Look for the new brimstone symbol on the BEAT DEVIL dial and its Apps button.
+- Saved mappings keep their units when a control adds a space before the unit label.
+- The Studio SDK example now opens Duet, Signal desk, Pad Check and Daybook in their own windows. These four examples stay out of the regular simulator’s Apps menu.
+
 ## 1.23.0 · Shape the mix on the Pacific coast
 
 - Open Tours → Where the Falls Meet the Pacific. Follow four imagined waterfalls from the bluffs at Torrey Pines to the shallows at La Jolla Shores. Try changing the swell as the water meets the beach.

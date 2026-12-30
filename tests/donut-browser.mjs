@@ -66,6 +66,20 @@ export async function checkDonut(folder) {
       await snap('launcher')
       await page.keyboard.press('Escape')
       await page.locator('#launcher').waitFor({state:'hidden'})
+      const quarter = await page.evaluate(() => window.waterfallAutomation.call('donut_sample', { u: .25, v: 0 }))
+      assert.deepEqual([quarter.source, quarter.u, quarter.x, quarter.y, quarter.length], ['horn',90,0,1,1])
+      const invalid = await page.evaluate(() => window.waterfallAutomation.call('donut_sample', { u: -1, v: 0 }))
+      assert.ok(invalid.error)
+      await press(page.locator('nav .trigger'))
+      await page.getByLabel('Search apps').fill('WaterfallScript')
+      await press(page.locator('#launcher .entry').filter({hasText:'WaterfallScript'}))
+      const dialog = page.getByRole('dialog',{name:'WaterfallScript'})
+      await press(dialog.getByRole('button',{name:'Run'}))
+      const answer = dialog.locator('pre')
+      assert.match(await answer.innerText(), /horn/)
+      assert.equal(await answer.getAttribute('data-error'), null)
+      await press(dialog.getByRole('button',{name:'Close'}))
+      assert.deepEqual(await value(),initial)
       const view = page.locator('#stage')
       const box = await view.boundingBox()
       const x = box.x+box.width*.50, y = box.y+box.height*.42
@@ -107,7 +121,10 @@ export async function checkDonut(folder) {
           await press(button('Home'))
           await touch('touchStart',[[x,y]])
           await touch('touchMove',[[x+45,y-26]])
+          // CDP can acknowledge cancellation before Chrome delivers pointercancel.
+          await page.waitForFunction(start => document.querySelector('donut-desktop').model.value.azimuth !== start, initial.azimuth)
           await touch('touchCancel',[])
+          await page.waitForFunction(start => document.querySelector('donut-desktop').model.value.azimuth === start, initial.azimuth)
           assert.deepEqual(await value(),initial)
         } finally { await session.detach() }
       } else {

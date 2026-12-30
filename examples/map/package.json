@@ -1,0 +1,36 @@
+{
+	"name": "@mapsimulator/sdk",
+	"version": "0.1.0-dev.0",
+	"type": "module",
+	"exports": {
+		"./model": "./model.ts",
+		"./paint": "./paint.ts",
+		"./surface": "./surface.ts",
+		"./apps": "./apps.ts",
+		"./automation": "./automation.ts",
+		"./script": "./script.ts",
+		"./studio": "./studio.ts"
+	},
+	"peerDependencies": {
+		"@waterfallsim/sdk": "*",
+		"@waterfallsim/studio": "*",
+		"lit": "^3"
+	},
+	"files": [
+		"model.ts",
+		"paint.ts",
+		"surface.ts",
+		"apps.ts",
+		"automation.ts",
+		"script.ts",
+		"studio.ts"
+	],
+	"peerDependenciesMeta": {
+		"@waterfallsim/studio": {
+			"optional": true
+		},
+		"lit": {
+			"optional": true
+		}
+	}
+}

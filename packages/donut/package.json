@@ -12,6 +12,7 @@
     "three": "0.187.0"
   },
   "exports": {
+    "./automation": "./automation.ts",
     "./apps": "./apps.ts",
     "./book": "./book.ts",
     "./book-styles": "./book-styles.ts",

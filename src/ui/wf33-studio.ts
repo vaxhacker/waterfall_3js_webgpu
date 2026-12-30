@@ -12,12 +12,10 @@ import {
 import { wf33Blend, wf33Way } from '@waterfallsim/studio/scene/wf33-path'
 import { wf33Drawing } from '@waterfallsim/studio/scene/wf33-tables'
 import { emit } from '@waterfallsim/studio/ui/events'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { HeldSettings } from '@waterfallsim/studio/ui/held-value'
-import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-panel'
+import { InstrumentPanel } from '@waterfallsim/studio/ui/instrument-base'
 import '@waterfallsim/studio/ui/maker-mark'
 import { stripStatus } from '@waterfallsim/studio/ui/monitor-status'
-import { openStrip } from '@waterfallsim/studio/ui/open-strip'
 import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
 import '@waterfallsim/studio/ui/precise-value'
 import styles from './styles/wf33.css'
@@ -96,7 +94,6 @@ export class Wf33Studio extends InstrumentPanel {
 
   constructor() {
     super()
-    this.addEventListener('tune', event => this.switchOn((event as CustomEvent<Partial<Settings>>).detail, 'audioWf33', 'audioMixWf33Mute'))
     this.waking = false
     new VisibleMeter(this, 33, () => !!this.running && this.settings.audioWf33 > 0, () => {
       const voice = this.readVoice?.() as Wf33Reading | undefined
@@ -133,17 +130,16 @@ export class Wf33Studio extends InstrumentPanel {
     // The browser can recognize a double click even if a long paint delayed its delivery.
     if (clicks > 1) return
     const s = this.settings
-    if (!this.blocked && s.audioWf33 && wf33SoundAt(s) === index) {
+    if ((this.running || this.waking) && this.voiceOn('audioWf33') && wf33SoundAt(s) === index) {
       // Keep the short guard for two independent taps as well.
       if (performance.now() - this.startedAt < 600) return
-      this.tune({ ...this.switchOff('audioWf33', 'audioMixWf33Mute'), audioMixWf33Solo: 0 })
+      this.tune(this.switchOff('audioWf33'))
       return
     }
     this.startedAt = performance.now()
     this.editOwn({
       audioWf33Sound: index,
-      ...this.bringBack('audioWf33', 'audioMixWf33Mute', wf33Sounds[index]!.name),
-      ...openStrip(s, 'Wf33'),
+      ...this.bringBack('audioWf33', wf33Sounds[index]!.name),
     })
     if (this.running || this.waking) return
     this.waking = true
@@ -153,7 +149,7 @@ export class Wf33Studio extends InstrumentPanel {
   }
   private sounds() {
     const s = this.settings
-    const playing = s.audioWf33 && !this.blocked ? wf33SoundAt(s) : -1
+    const playing = (this.running || this.waking) && this.voiceOn('audioWf33') ? wf33SoundAt(s) : -1
     return html`<div class="sounds" role="group" aria-label="Sound" data-setting="audioWf33Sound">
       ${wf33Sounds.map(({ name, hint }, i) => html`<button type="button" aria-pressed=${i === playing}
         data-tip=${hint} aria-description=${`${hint} Press again to turn it off.`}
@@ -226,9 +222,9 @@ export class Wf33Studio extends InstrumentPanel {
   private display() {
     const s = this.settings
     const voice = wf33SoundAt(s)
-    const on = s.audioWf33 && !this.blocked
+    const on = (this.running || this.waking) && this.voiceOn('audioWf33')
     const destination = this.outputs.destination
-    const label = !on ? 'Off' : !destination ? 'Muted' : destination === 'stream' ? 'Stream' : wf33Paths[wf33PathAt(s)]?.name
+    const label = !on ? 'Off' : this.blocked || (!destination ? 'Muted' : destination === 'stream' ? 'Stream' : wf33Paths[wf33PathAt(s)]?.name)
     const [x, y] = this.stick ?? [s.audioWf33X / 100, s.audioWf33Y / 100]
     wf33Blend(x, y, this.blend)
     return html`<div class="display" role="group" aria-label="Vector display" data-tip="The bars show the blend from the top left to the bottom right, one row at a time.">
@@ -242,20 +238,10 @@ export class Wf33Studio extends InstrumentPanel {
     </div>`
   }
 
-  private routingPanel() {
-    const used = routable.filter(([key]) => this.settings.routes[key]).length
-    return html`<details>
-      <summary data-tip="Connect an oscillator or the sidechain to any WF-33 control.">
-        Modulation${this.pins ? ' & pins' : ''}${used ? ` · ${used} mapped` : ''}
-      </summary>
-      <div class="matrix">${routable.map(([key, name]) => html`<div>
-        <span>${name}</span>${this.routing(key, name)}
-      </div>`)}</div>
-    </details>`
-  }
+  openSetting() { this.showRouting(false) }
 
   protected override render() {
-    return html`<article aria-label="${appTitles.wf33} vector synthesizer">
+    return this.faces(appTitles.wf33, html`<article aria-label="${appTitles.wf33} vector synthesizer">
       <header>
         <div class="model">
           <h1>${appTitles.wf33}<svg viewBox="0 0 184 35" aria-hidden="true">
@@ -282,8 +268,8 @@ export class Wf33Studio extends InstrumentPanel {
           @click=${() => this.editOwn({ audioWf33X: 0, audioWf33Y: 0 })}>Center</button>
       </div>
       <section class="bank">${groups.map(group => this.group(group))}</section>
-      <footer>${this.routingPanel()}<maker-mark></maker-mark></footer>
-    </article>`
+      <footer><maker-mark></maker-mark></footer>
+    </article>`, routable)
   }
 }
 customElements.define('wf33-studio', Wf33Studio)

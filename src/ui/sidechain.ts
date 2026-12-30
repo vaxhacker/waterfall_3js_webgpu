@@ -7,7 +7,7 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { PinController } from '@waterfallsim/studio/ui/pins'
-import { consumers } from '@waterfallsim/studio/ui/input-routing'
+import { consumers, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import type { InputProcessing, ProcessView } from '@waterfallsim/studio/ui/input-processing'
 import { SourceSelection, type InputSourcePicker } from '@waterfallsim/studio/ui/input-source'
 import type { Equalizer } from '@waterfallsim/studio/ui/equalizer'
@@ -25,9 +25,12 @@ const tabs = [
   { id: 'Input EQ', help: 'Equalize the detector signal independently of playback.' },
   { id: 'Compressor', help: 'Tame external input peaks before the detector filters.' },
 ] as const
+const audioTabs = tabs.map(tab => tab.id === 'Response'
+  ? { ...tab, help: 'Review and apply detector presets. Existing connections stay in place.' } : tab)
 type View = ProcessView | 'Source' | 'Response'
 export type InputDestination = Field | { target: Parameter } | null
 export class SideChain extends RouteEditor {
+  private readonly simulation = simulationSources(this)
   static override properties = { view: { state: true }, preview: { attribute: false } }
   static override styles = [...super.styles, tools, styles]
   declare view: View
@@ -164,7 +167,9 @@ export class SideChain extends RouteEditor {
         @click=${() => { c.disconnect(); this.navigate('Source'); void this.updateComplete.then(() => this.picker?.focusSource()) }}>Disconnect</button>` : nothing}
     </div>
     <div role="status" class="status">${status || c.error}${c.error && c.mode ? ' Current source retained.' : ''}</div>
-    ${this.paused && (c.mode || c.test) ? html`<small role="status" data-input-paused>Scene paused · live controls held. Resume or press Space from the scene.</small>` : nothing}`
+    ${this.paused && (c.mode || c.test) ? html`<small role="status" data-input-paused>${this.simulation()
+      ? 'Scene paused · live controls held. Resume or press Space from the scene.'
+      : 'Playback paused · live controls held.'}</small>` : nothing}`
   }
   private inputs(c: Sidechain) {
     const s = this.settings
@@ -197,11 +202,11 @@ export class SideChain extends RouteEditor {
         <button class="link" @click=${() => this.reveal('chainDepth')}>Adjust shared depth ↗</button></div>` : nothing}
       ${this.preview ? nothing : html`<input-targets matrix input-only .version=${this.version}
         .base=${this.base} .settings=${this.settings} .chain=${c} .paused=${this.paused} .playing=${this.playing}></input-targets>`}
-      ${water ? nothing : glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'} ↗</button>`)}
+      ${water ? nothing : glue.map(g => html`<small>${g.name} · ${c.mode ? 'Input key' : 'Waiting for input'}</small>`)}
     </section>
     <section class="foot">
       <small>External audio stays out of speakers and recordings. Disconnect keeps saved routes.</small>
-      <button class="link" aria-description="Open the generated audio mixer. External audio stays silent." @click=${() => emit(this, 'open-mixer', null)}>Mixer · ${this.playing ? 'Playback on' : 'Playback off'} ↗</button>
+      <small>Mixer · ${this.playing ? 'Playback on' : 'Playback off'}</small>
     </section>`
   }
   private content(c: Sidechain) {
@@ -209,7 +214,7 @@ export class SideChain extends RouteEditor {
     const { names } = consumers(this.base)
     return html`<small class="reach">Shared input settings · ${names.length ? names.join(', ') : 'No linked targets or Glue keys'}</small>
       ${this.view === 'Response'
-        ? html`<music-response .base=${this.base} .mode=${c.mode} .state=${this.editor.response}></music-response>`
+        ? html`<music-response .detectorOnly=${!this.simulation()} .base=${this.base} .mode=${c.mode} .state=${this.editor.response}></music-response>`
         : html`<input-processing .version=${this.version} .view=${this.view} .chain=${c} .base=${this.base} .settings=${this.settings}
           .state=${this.editor.processing} .pins=${this.pins}></input-processing>`}`
   }
@@ -222,7 +227,7 @@ export class SideChain extends RouteEditor {
         .chain=${c} .settings=${this.settings} .session=${c.identity} .paused=${this.paused}
         .bands=${this.view === 'Source'} .compression=${this.view === 'Compressor'}></input-meter>
     </div>
-    <studio-tabs scrollable label="Input sections" .tabs=${tabs} .selected=${this.view}
+    <studio-tabs scrollable balanced label="Input sections" .tabs=${this.simulation() ? tabs : audioTabs} .selected=${this.view}
       @change-view=${(e: CustomEvent<View>) => this.navigate(e.detail)}>
       <div class="stack">${keyed(this.editor, this.content(c))}</div>
     </studio-tabs>

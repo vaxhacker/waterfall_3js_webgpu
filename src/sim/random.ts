@@ -6,7 +6,7 @@ import { rackKeys, rackSwitches } from '@waterfallsim/studio/scene/video-rack'
 import { cycleKeys } from '@waterfallsim/studio/scene/forecast-cycle'
 import { altarDefaults, altarKeys } from '@waterfallsim/studio/scene/altar'
 import {beadShape} from '@waterfallsim/studio/scene/drop-profile'
-import { suspension } from '@waterfallsim/studio/scene/suspended'
+import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
 import { logarithmicDial } from '@waterfallsim/sdk/parameters/dials'
 import { diveDefaults, diveKeys } from '@waterfallsim/studio/scene/dive-design'
 import { framingKeys } from '@waterfallsim/studio/scene/framing'
@@ -111,7 +111,7 @@ const settings = keys(defaults)
 const nested = settings.filter(key => typeof defaults[key] === 'object')
 const dials = keys(controls).filter((key) => !isMacro(key))
 const display = ['size', 'quality', 'model', 'hdr', 'aa', 'ao', 'trace', 'shadows'] as const
-const audio = ['audioTekherLoop' as const, 'fallsOff' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
+const audio = ['audioTekherLoop' as const, 'fallsOff' as const, 'stoppedVoices' as const, ...keys(audioDefaults), ...keys(insertDefaults), ...keys(scriptureWordsDefaults)]
 const input = keys(chainDefaults)
 const tips = ['tipDelay', 'tipWidth', 'tipOpacity', 'tipSize'] as const
 const lfo = channels.flatMap((id) =>
@@ -219,7 +219,7 @@ export const lockGroups = {
   Liquid: [
     ...lockedBy('Liquid'),
     ...keys(syrup.defaults),
-    ...keys(suspension.defaults),
+    ...keys(originalSuspension.defaults),
     ...keys(waterLight.defaults).filter((key) => key.startsWith('metal')),
     ...keys(oilDefaults),
     ...keys(effluent.defaults),

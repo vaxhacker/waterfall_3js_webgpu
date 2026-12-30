@@ -136,8 +136,11 @@ fn slideVS(@builtin(vertex_index) id: u32) -> SlideWater {
   if (onLane && i > 0u) {
     gap = max(gap, slideGap(row, i - 1u));
   }
+  // At an undercut lip the stone normal turns down before the water does.
+  // Ease the departing sheet outward so its triangles clear the edge.
+  let away = mix(n, vec3f(0., 0., 1.), max(0., -n.y) * s.b.w);
   // The stone that parts the water has steep sides, so the sheet keeps further off.
-  let p = s.p + n * (.012 + .5 * min(.06, s.b.y) + .022 * gap);
+  let p = s.p + away * (.012 + .5 * min(.06, s.b.y) + .022 * gap);
   return SlideWater(clip(warp(p)), p, n, vec4f(u, s.t * g.fallPace.z, s.t, apart), s.b, 1. - gap);
 }
 

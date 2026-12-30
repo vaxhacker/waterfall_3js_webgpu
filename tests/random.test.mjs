@@ -52,6 +52,7 @@ test('every scene setting belongs to one shuffle lock or one protected group', (
     ...Object.keys(scriptureWordsDefaults),
     'audioTekherLoop',
     'fallsOff',
+    'stoppedVoices',
     'effectChains',
     'vintageEQ',
     'vintageFX',
@@ -111,6 +112,14 @@ test('the scene randomizer leaves new mushroom varieties and sculpting controls 
     assert.equal(settings.mushroom, kind, String(seed))
     for (const key of ['capHeight', 'stemBend', 'capRepeats', 'shroomTempo', 'glowTravel'])
       assert.equal(settings[key], defaults[key], key)
+  }
+})
+
+test('remixing retains the authored shape and loop of suspended spheres', () => {
+  const shape = { orbMorph: 68, orbSpikes: 86, orbSpikeCount: 7, orbMorphHz: .25 }
+  for (const wild of [false, true]) {
+    const { settings } = randomScene({ ...defaults, ...shape }, { ...shuffleDefaults, seed: 3, remix: true, currentIndex: 0, wild })
+    for (const [key, value] of Object.entries(shape)) assert.equal(settings[key], value, key)
   }
 })
 

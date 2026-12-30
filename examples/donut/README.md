@@ -19,6 +19,10 @@ Use the eye to hide
 and restore the windows. Escape closes the active window. Drag a title bar to move a window.
 Use Ctrl or Command with Z for undo and add Shift for redo.
 
+Open **Apps** and search for **WaterfallScript**. Run `sample(0.25, 0)` on the starting horn torus.
+The quarter turn gives x = 0, y = 1 and length = 1. Run `probe()` to compare the current probe.
+Both commands leave your view and history intact.
+
 ## A first experiment
 
 1. In Position put the white dot at 90° around the hole. The opening waves add to (0, 1).
@@ -84,13 +88,13 @@ Select a number to change the name or color, type exact coordinates, or choose
 **Move** and tap its destination. **Edit** also sends the selected point to Inspector,
 Compass or Arc.
 
-* **Route** reorders stops, closes the loop, and compares total length with straight
+- **Route** reorders stops, closes the loop, and compares total length with straight
   chords. Closed loops show projected and triangle fan areas in space. A folded fan
   can overlap. These values do not give curved surface area.
-* **Calipers** compares any two stops, including slope, azimuth, field difference and
+- **Calipers** compares any two stops, including slope, azimuth, field difference and
   phase. **Pin at ½** adds a sample halfway in route coordinates. Scrub the
   height profile and pin a percentage to mark a point along the route.
-* **3-point** measures the angle at the middle point, triangle and planar circle
+- **3-point** measures the angle at the middle point, triangle and planar circle
   through three pins, including the arc that goes through the vertex.
 
 Every surface keeps its own set of up to 32 pins. **CSV** exports the current set
@@ -110,17 +114,17 @@ The other apps remember their selected tabs. The launcher searches all 39 tools 
 the preset names. Selecting a preset there opens it for inspection. For example, searching for Compass goes straight to
 Measure → Compass. Switching tabs leaves the document and running experiments alone.
 
-| App | Tools |
-| --- | --- |
-| Wave Lab | Numbers, Waves, Number Chart, Operations, Codes |
-| Surface | Shape, Camera, Paint, Relief, Spread |
-| Presets | Browse 108, A/B mix |
-| Measure | Pins, Ruler, Arc, Compass, Protractor, Path (Measure) |
-| Inspector | Inspector, Position, Plane (Complex Plane), Working (The Maths) |
-| Graphs | Scope, X-Y, Corkscrew, Path coil (Path Corkscrew), Length (Path Length), Turns (Direction & Count) |
-| Maths | Calculator, Calculus, Read Back, Pull a Number, Research |
-| Library | Encyclopedia, Guides |
-| Workspace | Explorer, Files, History, Appearance |
+| App       | Tools                                                                                              |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| Wave Lab  | Numbers, Waves, Number Chart, Operations, Codes                                                    |
+| Surface   | Shape, Camera, Paint, Relief, Spread                                                               |
+| Presets   | Browse 108, A/B mix                                                                                |
+| Measure   | Pins, Ruler, Arc, Compass, Protractor, Path (Measure)                                              |
+| Inspector | Inspector, Position, Plane (Complex Plane), Working (The Maths)                                    |
+| Graphs    | Scope, X-Y, Corkscrew, Path coil (Path Corkscrew), Length (Path Length), Turns (Direction & Count) |
+| Maths     | Calculator, Calculus, Read Back, Pull a Number, Research                                           |
+| Library   | Encyclopedia, Guides                                                                               |
+| Workspace | Explorer, Files, History, Appearance                                                               |
 
 Pick points inside Position, Spread, Inspector or Path. Drop number chips on the Numbers preview.
 The large picture is the camera view. Moving it keeps the waves and probes intact.
@@ -133,14 +137,14 @@ The example only registers the desktop. The same packages support a standalone r
 a custom desktop or the headless experiment. The table records the dependencies reviewed
 across all nine apps.
 
-| Area | Shared WaterfallSim code | Donut package responsibilities |
-| --- | --- | --- |
-| Desktop and Workspace | Studio desktop, windows, tabs, icons, focus routing and text downloads. Core history, parameters, search and fields | Grouping the tools, ownership of scene values, JSON validation and camera gestures |
-| Wave Lab and Surface | Core dials, ranges, toggles and choices. Studio exact numeric input | Wave rows, phase, shapes, paint, lift, analytic surface coordinates and Three.js rendering |
-| Presets | Core preset storage, search and sweep clock. Studio preset editor, stars, library filters and A/B fader | Original catalogs, scene versus list behavior, preview, point interpolation, wave blending and surface dissolve |
-| Measure and Inspector | Core vectors, angles, path length, chord polygons, three-point circles and color picker. Studio numeric input and CSV downloads | Parameterization, seam crossing, local basis, arcs and surface measurements |
-| Graphs and Maths | Core Fourier transform, projection vectors and controls. Studio chart keyboard navigation | Complex samples, signed plots, calculus, phase, reconstruction and the calculator |
-| Library | Core search and fields. Studio reader history, toolbar, chart keys, canvas and CSV downloads | Articles, source records, worked formulas, guided steps and research datasets |
+| Area                  | Shared WaterfallSim code                                                                                                        | Donut package responsibilities                                                                                  |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------- |
+| Desktop and Workspace | Studio desktop, windows, tabs, icons, focus routing and text downloads. Core history, parameters, search and fields             | Grouping the tools, ownership of scene values, JSON validation and camera gestures                              |
+| Wave Lab and Surface  | Core dials, ranges, toggles and choices. Studio exact numeric input                                                             | Wave rows, phase, shapes, paint, lift, analytic surface coordinates and Three.js rendering                      |
+| Presets               | Core preset storage, search and sweep clock. Studio preset editor, stars, library filters and A/B fader                         | Original catalogs, scene versus list behavior, preview, point interpolation, wave blending and surface dissolve |
+| Measure and Inspector | Core vectors, angles, path length, chord polygons, three-point circles and color picker. Studio numeric input and CSV downloads | Parameterization, seam crossing, local basis, arcs and surface measurements                                     |
+| Graphs and Maths      | Core Fourier transform, projection vectors and controls. Studio chart keyboard navigation                                       | Complex samples, signed plots, calculus, phase, reconstruction and the calculator                               |
+| Library               | Core search and fields. Studio reader history, toolbar, chart keys, canvas and CSV downloads                                    | Articles, source records, worked formulas, guided steps and research datasets                                   |
 
 The Waterfall app manager binds to its own app directory, scene settings and legacy files.
 Both hosts use `@waterfallsim/sdk/presets` for mutations and `@waterfallsim/studio/ui/preset-editor`

@@ -29,7 +29,7 @@ export class InterfaceStudio extends SettingsPanel {
     return html`<div class="monitor" inert aria-hidden="true">
       <div class="screen">
         ${keyed(s.theme + ' ' + (this.base ?? s).desktopOpen, html`
-          <studio-window heading="Sample">
+          <studio-window heading="Theme preview">
             <div class="sample">
               <div class="input">
                 <input readonly value="Aa Bb 123" aria-label="Sample text">

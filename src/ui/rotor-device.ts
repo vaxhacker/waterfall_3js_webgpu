@@ -70,13 +70,15 @@ class RotorDevice extends MeteredInsert<keyof RotorFrame> {
           <div class="signal" role="status">${this.status || rotorSpeeds[Math.round(s[k.audioRotorSpeed])]}</div>
         </div>
       </div>
-      <div class="switches">${this.motor()}${this.latch('audioRotorHold')}</div>
+      <div class="switches">
+        ${this.motor()}${this.latch('audioRotorHold')}${this.knob('audioRotorRamp')}
+      </div>
       <div class="console">
         <div class="bank sound">
           ${this.knobs('audioRotorDrive', 'audioRotorDrift', 'audioRotorSpread', 'audioRotorMix')}
         </div>
         <div class="bank speeds-bank" ?data-held=${s[k.audioRotorHold] >= .5}>
-          ${this.knobs('audioRotorHornSlow', 'audioRotorHornFast', 'audioRotorDrumSlow', 'audioRotorDrumFast', 'audioRotorRamp')}
+          ${this.knobs('audioRotorHornSlow', 'audioRotorHornFast', 'audioRotorDrumSlow', 'audioRotorDrumFast')}
         </div>
       </div>
     </section>`

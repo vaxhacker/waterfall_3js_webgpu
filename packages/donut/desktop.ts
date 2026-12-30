@@ -1,4 +1,6 @@
 import { html, LitElement } from 'lit'
+import { scriptDialog } from '@waterfallsim/sdk/automation'
+import { donutAutomation } from '@waterfallsim/donut/automation'
 import { claimed } from '@waterfallsim/sdk/input/focus'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
@@ -28,6 +30,13 @@ export class DonutDesktop extends LitElement {
   static override styles = [...foundation, appsButtonStyles, styles, bookStyles]
   readonly desktop = new Desktop(this, () => this.find('.trigger').focus())
   readonly model = new DonutDocument(preferredScene())
+  readonly automation = donutAutomation(this.model)
+  private openScript?: () => void
+  private readonly showScript = () => {
+    this.find('#launcher').hidePopover()
+    this.openScript ??= scriptDialog(this.automation, 'sample(0.25, 0)')
+    this.openScript()
+  }
   readonly tools = new DonutApps(this.model, () => this.requestUpdate(), field => void this.reveal(field),
     id => void this.launch(id), () => this.desktop.close(this.workspace.owner('mix')))
   readonly workspace: DonutWorkspace
@@ -225,6 +234,7 @@ export class DonutDesktop extends LitElement {
         })
       }
     }
+    const script = !term || searchQuery(term).matches(searchEntry('WaterfallScript',['Script','Console']))
     const clear = this.hiddenApps || !this.desktop.active
     const showMenu = () => {
       const menu = this.find('#launcher')
@@ -287,6 +297,7 @@ export class DonutDesktop extends LitElement {
             if (e.key !== 'Enter' || e.isComposing) return
             if (apps[0]) void this.launch(apps[0].id)
             else if (presets[0]) void presets[0].open()
+            else if (script) this.showScript()
           }}>
         <div class="menu-grid">${apps.map(app => html`<button class="entry" ?data-open=${this.desktop.isOpen(this.workspace.owner(app.id))}
           @click=${() => this.launch(app.id)}>
@@ -296,7 +307,9 @@ export class DonutDesktop extends LitElement {
         ${presets.length ? html`<h3>Presets · ${presets.length}</h3>
           <div class="menu-grid">${presets.map(row => html`<button class="entry" @click=${row.open}>
             <b>${icon('star',16)} ${row.name}</b><small>${row.group} · Browse</small></button>`)}</div>` : ''}
-        ${!apps.length && !presets.length ? 'No matches.' : ''}
+        ${script ? html`<button class="entry" @click=${this.showScript}>
+          <b>WaterfallScript</b><small>Inspect the probe or sample the surface</small></button>` : ''}
+        ${!apps.length && !presets.length && !script ? 'No matches.' : ''}
       </div>
       <footer class=${clear ? 'full' : ''}><b>${morph && s.mix ? SHAPES[s.mix.a.deck.shapeId].name+' → '+SHAPES[s.mix.b.deck.shapeId].name : SHAPES[s.shapeId].name}</b>
         <span>${s.mix ? 'A/B · '+Math.round(s.mix.position*100)+'% B · ' : ''}${morph ?

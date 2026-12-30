@@ -1,10 +1,10 @@
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
-import { landedShare } from '@waterfallsim/studio/scene/boil-away'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
 import { atDrive, levelDrop } from '@waterfallsim/studio/scene/output-levels'
 import { analogStage } from '@waterfallsim/studio/scene/analog'
 import { sceneFailure } from '@waterfallsim/sdk/audio/module'
+import { debugSound } from '@waterfallsim/studio/scene/sound-debug'
 import type { MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { BarEntry } from '@waterfallsim/studio/scene/bar-entry'
 import { refillClock, scheduleAhead } from '@waterfallsim/studio/scene/audio-playback'
@@ -13,7 +13,7 @@ import { voiceGuard } from '@waterfallsim/studio/scene/voice-guard'
 import { createVoiceRack, voiceBuilders } from '@waterfallsim/studio/scene/voice-rack'
 import { createInfinity, infinityEntry } from '@waterfallsim/studio/scene/infinity'
 import { playBreak } from '@waterfallsim/studio/scene/break-score'
-import { forgeBell, type HammerBlow } from '@waterfallsim/studio/scene/forge-bell'
+import { forgeBell } from '@waterfallsim/studio/scene/forge-bell'
 import { afterFade, audioNodes, noiseBuffer } from '@waterfallsim/sdk/audio/nodes'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
 import { impactBubbles, whitewater } from '@waterfallsim/studio/scene/audio-water'
@@ -30,7 +30,6 @@ import { createSequencer } from '@waterfallsim/studio/scene/sequencer'
 import { beatMix, type BeatStep, rememberBeat } from '@waterfallsim/studio/scene/beat-devil'
 import { moodScore } from '@waterfallsim/studio/scene/mood-score'
 import { chordPitch, overlay } from '@waterfallsim/studio/scene/mood-design'
-import { echoPlayer } from '@waterfallsim/studio/scene/echo'
 import { createInsert, sameOrder } from '@waterfallsim/studio/scene/insert'
 import { masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -38,7 +37,7 @@ import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import type {KeyReader} from '@waterfallsim/studio/scene/bus-glue'
 import { tapeRack } from '@waterfallsim/studio/scene/tape'
 import { createMixer, type MeterReader, noSignal } from '@waterfallsim/studio/scene/mixer'
-import { flowIntensity, mixResponse } from '@waterfallsim/studio/scene/deck-level'
+import { deckLoudness, mixResponse } from '@waterfallsim/studio/scene/deck-level'
 import { waterTone } from '@waterfallsim/studio/scene/water-response'
 import { PulseClock } from '@waterfallsim/studio/scene/pulse-clock'
 import { createPercussion } from '@waterfallsim/studio/scene/percussion'
@@ -231,10 +230,6 @@ export function createStudio(
   })
   const parts = voiceGuard()
   const instruments = createVoiceRack(nodes, inputs, library.voices, timeline, edge)
-  const ping = echoPlayer(nodes, sum, tape.b.input, id =>
-    id === 'Master' ? sum : id === 'TapeA' ? tape.a.input : id === 'TapeB' ? tape.b.input : inputs[id],
-    mixer.pingEcho,
-  )
   // Keep each cue's peak guard and listener gain at the original handoff.
   // SoundMixer owns the common inserts after the two cues have mixed.
   const guard = saturate()
@@ -381,6 +376,7 @@ export function createStudio(
     strike(water, ctx.currentTime + 0.004 + delay, start, end, duration, level))
   const hammer = forgeBell((first, last, seconds, level, position) =>
     strike(inputs.Bells, ctx.currentTime + 0.004, first, last, seconds, level, position),
+    edge,
   )
   function hit(time: number, snare: boolean, level: number) {
     const src = ctx.createBufferSource()
@@ -517,7 +513,6 @@ export function createStudio(
     instruments.silence()
     beats.length = 0
     room = undefined
-    parts.end('Echo', ping.stop)
     master.scope.monitor()
     if (!playing) return
     parts.end('Chant', () => chant?.reset())
@@ -527,13 +522,10 @@ export function createStudio(
       mixer.silence()
     })
   }
-  function update(
-    flow: number,
-    distance: number,
+  function updateScene(
     scene: SoundScene,
     sceneTime: number,
     area?: AreaResponse,
-    impact?: HammerBlow,
     timing?: MixTiming,
     origin?: number,
   ) {
@@ -570,8 +562,8 @@ export function createStudio(
     }
     parts.run('Chant', () => chant?.update(s))
     if (s.audioChoir || s.audioCalls || s.audioPulse || s.audioMacaw)
-      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind))
-    parts.run('Choir and birds', () => soundscape?.update(s, sceneTime))
+      soundscape ??= parts.build('Choir and birds', () => createSoundscape(nodes, inputs, wind, edge))
+    parts.run('Choir and birds', () => soundscape?.update(s, stopRefill === undefined))
     if (s.audioCrickets || s.audioBirdsong) wildlife ??= parts.build('Wildlife', () => wildlifeVoices(nodes, inputs, library.birds))
     parts.run('Wildlife', () => wildlife?.update(s))
     if (s.audioFlame || s.audioTimber || s.audioEmbers)
@@ -580,15 +572,18 @@ export function createStudio(
     if (s.audioNoiseMachine)
       machine ??= parts.build('Noise Machine', () => createNoiseMachine(nodes, deep, wind, inputs.NoiseMachine))
     parts.run('Noise Machine', () => machine?.(s))
-    const intensity = flowIntensity(flow, distance)
-    const response = mixResponse(s, intensity)
+    // A mapped zero is a measurement. With full response it closes the water
+    // inputs. An unassigned zero leaves gain at unity and tone at its .65 pivot.
+    const linked = !!s.routes?.audioWaterInput || s.audioWaterInput > 0
+    const intensity = linked ? s.audioWaterInput / 100 : .65
+    const response = linked ? mixResponse(s, intensity) : 1
     // Every master volume passes here, whichever scene, mapping, macro or
     // transition supplied it. The listener's own limit has the last word.
     // It drops to that at once: a scene left at full level must not carry over.
     const most = mix ?? ceiling?.() ?? Infinity
     const level = mix ?? Math.min(s.audioLevel, most)
-    const loudness = 0.014 * level * response
-    const drop = (param: AudioParam) => param.value > 0.014 * most * response ? levelDrop : undefined
+    const loudness = deckLoudness({ audioLevel: level })
+    const drop = (param: AudioParam) => param.value > 0.014 * most ? levelDrop : undefined
     set(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)
@@ -599,18 +594,16 @@ export function createStudio(
       tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
-    set(swell.gain, s.audioSwell * 0.005)
+    set(swell.gain, response * s.audioSwell * 0.005)
     const color = waterTone(s)
     const cutoff = 7200 * (1 - color) + color * (2100 + 7000 * intensity)
-    set(falls.inlet.gain, 1 - s.audioSwell * 0.005)
+    set(falls.inlet.gain, response * (1 - s.audioSwell * 0.005))
     set(falls.foam.frequency, cutoff)
     set(brightness.gain, cutoff * s.audioSwell * 0.006)
-    // Falls that boil away in mid-air land softly or not at all. Music keeps its level.
-    const landing = Math.sqrt(landedShare(s))
-    parts.run('Falls', () => cascade.update(s, intensity, landing))
+    parts.run('Falls', () => cascade.update(s, intensity, 1))
     parts.run('Drops', () => plunk(s, stopRefill === undefined))
     parts.run('Field', () => waterPlayer.update(s, area))
-    set(field.gain, s.audioField * 0.01)
+    set(field.gain, response * s.audioField * 0.01)
     parts.run('Grains', () => grains.update(s))
     parts.run('Drone', () => {
       padBank.update(s, s.audioPad)
@@ -620,7 +613,7 @@ export function createStudio(
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
     set(drums.gain, s.audioBeat * 0.01)
     set(bells.gain, s.audioBells * 0.011)
-    parts.run('Bells', () => hammer(impact, s.audioHammer, s.audioBellWidth, s.audioRoot))
+    parts.run('Bells', () => hammer(s, stopRefill === undefined))
     if (stopRefill === undefined) {
       schedule(ctx.currentTime, origin)
       stopRefill = 'startRendering' in ctx ? () => {} : library.onRefill(schedule)
@@ -657,6 +650,11 @@ export function createStudio(
   }
   return {
     get ready() { return Promise.all([ready, wildlife?.ready, kits.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    debugState: () => ({
+      running: stopRefill !== undefined,
+      loadedVoices: instruments.loadedVoices,
+      ...debugSound(design),
+    }),
     get timing(){return mixer.timing},
     get masterSeconds() { return master.seconds },
     get area() { return room },
@@ -693,7 +691,10 @@ export function createStudio(
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs,
     schedule,
-    update,
+    updateScene,
+    update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {
+      updateScene(...args)
+    },
     output,
     silence,
     close,
@@ -714,6 +715,5 @@ export function createStudio(
     spectrum: mixer.spectrum,
     scopeTap: mixer.scopeTap,
     monitor: mixer.monitor,
-    ping: ping.play,
   }
 }

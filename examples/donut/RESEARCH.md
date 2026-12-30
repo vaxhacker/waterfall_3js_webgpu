@@ -48,11 +48,11 @@ the first nonzero wave as the target. Each N from 1 through 16 gets one trial pe
 Measure Euclidean distance to the sum of the target coefficients. Count absolute differences
 up to 10⁻⁸ as ties. These are deterministic comparisons with no randomness or sampling inference.
 
-| Outcome | Count |
-| --- | ---: |
-| Error fell | 227 |
-| Error rose | 2 |
-| Tied | 1,355 |
+| Outcome    | Count |
+| ---------- | ----: |
+| Error fell |   227 |
+| Error rose |     2 |
+| Tied       | 1,355 |
 
 The maximum discrepancy from either direct 2N sampling or the predicted survivor sum was below
 10⁻¹². Both increases occurred at k = 1 and N = 5. In **Spike, smeared** the contaminants
@@ -123,14 +123,14 @@ a changing local radius invalidate the regular polygon argument.
 ## Reproduce from a separate project
 
 ```ts
-import { studyData, tableCsv } from '@waterfallsim/donut/research'
+import { studyData, tableCsv } from "@waterfallsim/donut/research";
 
-const { grid, phase, cusps, compass, coarseMax, ratio } = studyData()
-console.log(grid.better, grid.worse, grid.unchanged, grid.mismatch)
-console.log(phase.better, phase.worse, phase.unchanged)
-console.log(coarseMax, cusps.largest.error, ratio)
-console.log(compass.rawError, compass.discrepancy)
-console.log(tableCsv(compass.rows))
+const { grid, phase, cusps, compass, coarseMax, ratio } = studyData();
+console.log(grid.better, grid.worse, grid.unchanged, grid.mismatch);
+console.log(phase.better, phase.worse, phase.unchanged);
+console.log(coarseMax, cusps.largest.error, ratio);
+console.log(compass.rawError, compass.discrepancy);
+console.log(tableCsv(compass.rows));
 ```
 
 The full source list for the book, including winding number, complex calculus, numerical

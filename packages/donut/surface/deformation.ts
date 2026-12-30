@@ -74,15 +74,18 @@ export class MorphGrid {
         sx.length<count || sy.length<count || base.length<3*count || pos.length<3*count ||
         (rgba && rgba.length<4*count)) throw RangeError('Invalid morph grid')
     const {style,t} = m
-    const a = this.a = reuse(this.a,m.a,nu,nv,'Direct')
-    const b = this.b = reuse(this.b,m.b,nu,nv,style.match)
+    this.a = reuse(this.a,m.a,nu,nv,'Direct')
+    this.b = reuse(this.b,m.b,nu,nv,style.match)
+    const {a,b} = this
     const raised = a.pos!==a.xyz || b.pos!==b.xyz
     if (this.factors.length!==count) this.factors=new Float32Array(count)
     let maxAbsX=0,maxAbsY=0,maxSquared=0
     for (let j=0,k=0;j<=nv;j++) for (let i=0;i<=nu;i++,k++) {
       const u=i/nu,v=j/nv,p=a.index[k]!,q=b.index[k]!,f=localMix(style,t,u,v)
       this.factors[k]=f
-      const x=sx[k]=a.x[p]!*(1-f)+b.x[q]!*f, y=sy[k]=a.y[p]!*(1-f)+b.y[q]!*f
+      const x=a.x[p]!*(1-f)+b.x[q]!*f, y=a.y[p]!*(1-f)+b.y[q]!*f
+      sx[k]=x
+      sy[k]=y
       maxAbsX=Math.max(maxAbsX,Math.abs(x))
       maxAbsY=Math.max(maxAbsY,Math.abs(y))
       maxSquared=Math.max(maxSquared,x*x+y*y)

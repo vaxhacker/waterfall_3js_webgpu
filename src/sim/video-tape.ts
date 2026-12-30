@@ -5,7 +5,7 @@ export const tapeSeconds = 4
 export const tapeFrames = videoRate * tapeSeconds + 1
 
 export function spacing(s: Settings) {
-  return s.dubSync >= .5 ? s.dubBeats * 60 / s.tempo : s.dubMs / 1000
+  return s.dubSync >= .5 ? s.dubBeats * 60 / s.audioTempo : s.dubMs / 1000
 }
 
 /** One tape per renderer. The recorded clock stops on hold, but the reverse

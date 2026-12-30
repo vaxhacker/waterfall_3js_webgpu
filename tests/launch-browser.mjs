@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { copyFile, mkdtemp, rm } from 'node:fs/promises'
+import { copyFile, mkdtemp, readFile, rm } from 'node:fs/promises'
 import { pathToFileURL } from 'node:url'
 
 // Exercise the shipped page while the script and WebGPU adapter are
@@ -13,12 +13,15 @@ export async function checkLaunch(browser) {
   const app = page.locator('cascade-lab')
   const cover = app.locator('launch-status')
   const retry = cover.getByRole('button', { name: 'Try again' })
+  const html = await readFile('dist/index.html', 'utf8')
+  const main = html.match(/<script type="module" src="([^"]+)"/)?.[1]
+  assert.ok(main, 'The hosted page needs a main script')
   let resume
   let offline = false
   const slow = new Promise((resolve) => { resume = resolve })
   await page.route(`${origin}**`, async (route) => {
     const file = new URL(route.request().url()).pathname.slice(1)
-    if (file.startsWith('app-')) {
+    if (file === main) {
       if (offline) return route.abort()
       await slow
     }

@@ -87,3 +87,8 @@ flow-slider::part(knob)::after {
   flow-slider:nth-child(n) { grid-column: auto; }
   flow-slider:last-child { grid-column: 1 / -1; }
 }
+
+.key { grid-column: -2 / -1; text-align:center; color: var(--gold); font-size:12px; }
+@container (width < 410px) {
+  .modules flow-slider:last-child { padding-inline: max(0px, calc(50% - 74px)); }
+}

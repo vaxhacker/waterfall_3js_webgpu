@@ -42,9 +42,9 @@ article {
   /* The same three papers, for a device that cannot draw the orbs. */
   background:
     linear-gradient(var(--ink), var(--ink)) 0 0 / var(--spine) 100% no-repeat,
-    repeating-linear-gradient(90deg, #57497b 0 1px, transparent 1px var(--cell)) var(--spine) 0 / var(--side) var(--side) no-repeat,
-    repeating-linear-gradient(#57497b 0 1px, transparent 1px var(--cell)) var(--spine) 0 / var(--side) var(--side) no-repeat,
-    linear-gradient(var(--lavender), var(--lavender)) var(--spine) 0 / var(--side) var(--side) no-repeat,
+    repeating-linear-gradient(90deg, #57497b 0 1px, transparent 1px var(--cell)) var(--grid-left) 0 / var(--side) var(--side) no-repeat,
+    repeating-linear-gradient(#57497b 0 1px, transparent 1px var(--cell)) var(--grid-left) 0 / var(--side) var(--side) no-repeat,
+    linear-gradient(var(--lavender), var(--lavender)) var(--grid-left) 0 / var(--side) var(--side) no-repeat,
     var(--lemon);
   font: 14px/1.15 var(--desk-font);
   letter-spacing: normal;
@@ -55,7 +55,7 @@ article {
 }
 :host([preview]) article { height: 756px; }
 /* The name is printed on the sleeve. Screen readers get it here. */
-h1 { position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--cell); margin: 0; opacity: 0; pointer-events: none; }
+h1 { position: absolute; left: var(--grid-left); top: 0; width: var(--side); height: var(--cell); margin: 0; opacity: 0; pointer-events: none; }
 record-sleeve:not([painted]) + h1 { opacity: 1; font-size: clamp(15px, var(--cell) * .5, 22px); letter-spacing: calc(var(--cell) * .58); padding: 2px 0 0 5px; }
 button { border-radius: 0; font: inherit; transition: none; }
 
@@ -75,7 +75,7 @@ maker-mark {
 .spine { position: absolute; inset: 0 auto 0 0; width: var(--spine); display: flex; flex-direction: column; justify-content: space-between; color: #ede6ff; }
 .spine button { width: 100%; color: inherit; background: none; border: none; box-shadow: none; padding: 0; }
 .modes { display: grid; }
-.modes button { height: clamp(66px, var(--side) * .23, 82px); border-bottom: 1px dotted #bba8f373; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
+.modes button { height: clamp(66px, var(--side) * .21, 82px); border-bottom: 1px dotted #bba8f373; flex-direction: column; gap: 6px; font-size: 13px; font-weight: 700; }
 .modes svg { width: 25px; height: 25px; fill: none; stroke: currentColor; stroke-width: 1.7; }
 .spine button:enabled:hover { background: #493b67; color: white; }
 .modes button[aria-pressed=true]:enabled { color: var(--ink); background: var(--lavender); box-shadow: inset 5px 0 var(--pink); }
@@ -127,7 +127,7 @@ maker-mark {
 .quick p { align-self: center; margin: 0; font-size: 13px; }
 .status { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .fit { flex: none; white-space: nowrap; color: var(--lemon); background: var(--ink); height: 36px; padding: 0 12px; font-weight: 700; }
-.quick[data-drips] { grid-template-rows: 42px minmax(0, 1fr) 58px; }
+.quick[data-pair] { grid-template-rows: 42px minmax(0, 1fr) 58px; }
 .quick section { position: static; grid-template-columns: repeat(2, minmax(0, 1fr)); align-content: center; gap: 24px; }
 .coordinate {
   display: flex;
@@ -141,7 +141,7 @@ maker-mark {
 .coordinate[aria-pressed=true] b { color: #ac063e; }
 
 /* An empty sleeve, and the way to fill it. */
-.empty { position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side); display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
+.empty { position: absolute; left: var(--grid-left); top: 0; width: var(--side); height: var(--side); display: grid; place-content: center; justify-items: center; gap: 12px; pointer-events: none; }
 .empty p { margin: 0; padding: 4px 9px; background: var(--lavender); font-size: 15px; }
 .empty button { min-height: 44px; padding: 1px 26px 0 18px; font-size: 16px; font-weight: 700; color: var(--lemon); background: var(--ink); clip-path: polygon(0 0, calc(100% - 12px) 0, 100% 12px, 100% 100%, 0 100%); pointer-events: auto; }
 .empty button:is(:hover, :focus-visible) { color: #fff; background: var(--pink); }
@@ -232,7 +232,7 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px,
 [data-phone] .fit { height: 41px; font-size: 13px; }
 [data-phone] .choices button { padding: 0 1px; justify-content: center; gap: 5px; font-size: 13px; }
 [data-phone] .choices svg { width: 22px; height: 18px; }
-[data-phone] .quick[data-drips] { grid-template-rows: 41px minmax(0, 1fr) 92px; }
+[data-phone] .quick[data-pair] { grid-template-rows: 41px minmax(0, 1fr) 92px; }
 [data-phone] .quick section { grid-template-columns: 1fr; gap: 0; padding-top: 6px; }
 [data-phone] .coordinate { min-height: 40px; }
 @container (max-width: 440px) {
@@ -246,7 +246,7 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px,
   .empty button { padding-inline: 12px; font-size: 14px; }
   .empty p { font-size: 13px; }
 }
-[data-phone] maker-mark { left: calc(var(--spine) + 8px); top: calc(var(--side) - 26px); --maker-size: 11.5px; }
+[data-phone] maker-mark { left: calc(var(--grid-left) + 8px); top: calc(var(--side) - 26px); --maker-size: 11.5px; }
 .pick {
   position: absolute;
   left: calc(var(--spine) + 12px);
@@ -332,7 +332,7 @@ article[data-phone] { height: clamp(560px, 100dvh - var(--case-top, 0px) - 62px,
   .auto::before { display: none; }
 }
 .plan {
-  position: absolute; left: var(--spine); top: 0; width: var(--side); height: var(--side);
+  position: absolute; left: var(--grid-left); top: 0; width: var(--side); height: var(--side);
   display: grid; grid-template-rows: minmax(0, 1fr) 42px;
   background: var(--ink); color: var(--lemon);
 }

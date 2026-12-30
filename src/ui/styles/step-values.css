@@ -1,13 +1,13 @@
 :host { display: block; min-width: 0; user-select: none; }
 .bars { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); height: 100%; }
-.bars { background: #151818; touch-action: none; cursor: crosshair; }
+.bars { background: var(--step-landscape, none) center 45% / cover #151818; touch-action: none; cursor: crosshair; }
 .bars > div {
   position: relative;
   border-left: 1px solid #181919;
-  background: repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 25%) #292c2c;
+  background: repeating-linear-gradient(0deg, #ffffff0d 0 1px, transparent 1px 25%) var(--step-field, #292c2c);
 }
 .bars > div:nth-child(8n + 1), .bars > div:nth-child(8n + 2),
-.bars > div:nth-child(8n + 3), .bars > div:nth-child(8n + 4) { background-color: #353838; }
+.bars > div:nth-child(8n + 3), .bars > div:nth-child(8n + 4) { background-color: var(--step-band, #353838); }
 .bars > div:nth-child(4n + 1) { border-left-color: #737574; }
 .bars i {
   pointer-events: none;

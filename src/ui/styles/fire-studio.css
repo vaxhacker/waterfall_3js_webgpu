@@ -71,6 +71,8 @@ preset-picker {
   gap:clamp(9px,1.6cqi,20px);
   min-width:0;
 }
+.gesture { grid-column:1/-1; font:500 12px/1.2 system-ui,sans-serif; text-align:center; color:var(--ui-muted); }
+.layers { row-gap:6px; }
 .layer {
   position:relative;
   display:grid;

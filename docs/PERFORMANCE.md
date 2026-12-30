@@ -246,6 +246,8 @@ Version 1.0.1 lets the [frame pacer](../src/sim/frame-pacing.ts) submit between 
 
 ## What the files contain
 
+**Download trace** and **Apps → Event Viewer → Export debug** include the selected scene, recent edit history, device order, audio decks, speaker delay status and event summaries. Open the monitor before reproducing a graphics problem to include frame timings. The audio and edit details are available even with the monitor closed.
+
 **Download trace** saves up to the last 4,096 monitored main-canvas callbacks, about 34 seconds at 120 Hz. The summary covers that buffer. Hiding the monitor or starting a scored test clears its live history. A paused simulation, a hidden tab or a menu that suspends drawing breaks the timing interval. Gallery previews have their own render loop.
 
 | Trace field | Definition |

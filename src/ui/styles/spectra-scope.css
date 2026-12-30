@@ -161,10 +161,10 @@ button[aria-pressed='true'], button[aria-pressed='true']:enabled:hover {
   object-position: 64% 53%;
   transform-origin: 68% 85%;
   transform: scale(1.45);
-  opacity: .44;
+  opacity: .22;
 }
 :host([signal]) .gorge { opacity: .17; }
-:host([signal]) .screen[data-curtains] .gorge { opacity: .52; }
+:host([signal]) .screen[data-curtains] .gorge { opacity: .28; }
 :host([signal]) .state { text-transform: none; }
 .legend {
   height: 30px;
@@ -383,4 +383,15 @@ dd b {
 @media (forced-colors: active) {
   .ramp, .plot-key { forced-color-adjust: none; }
   option:checked { outline: 1px solid Highlight; }
+}
+
+/* A host can use a second, non-interactive instance as a live desktop. */
+:host([projection]) { pointer-events: none; }
+:host([projection]) :is(header, footer, .controls, .legend) { display: none; }
+:host([projection]) :is(article, .screen, .trace) {
+  height: 100%;
+  padding: 0;
+  border: none;
+  border-radius: 0;
+  box-shadow: none;
 }

@@ -14,6 +14,12 @@ const springLedge = { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, 
  * one here, so those made before the change open as they were sent. The camera
  * in them stands where it stood, and the new focus and plants do not fit it. */
 export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
+  // Preserve edits and tour stops made with the original granular mix.
+  'Bass Fissure': {
+    audioGrains: 39, audioGrainSize: 56, audioDensity: 23, audioReverse: 79, audioResonance: 71,
+    audioEmbers: 54, audioFireRate: 1.45, audioSynthTone: 1320, audioSynthSweep: 91,
+    audioSynthFM: 26, audioSynthPeak: 7.8, audioRing2Level: 75, audioRing3Level: 57,
+  },
   'Sliding Rock': blueRidge,
   'Linville Falls': blueRidge,
   'Rainbow Falls': blueRidge,
@@ -41,6 +47,13 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'High Shoals Falls': blueRidge,
   'Stone Mountain Falls': blueRidge,
   'Window Falls': blueRidge,
+  'The House Lights Go Down': { terrainSeed: 0 },
+  'Rinse Until Blue': { spacing: 1.2, flight: .5 },
+  // Edited Pacific scenes omitted the original creek recording.
+  'Torrey Pines Falls': { audioFieldTake: 2 },
+  'Del Mar at Low Tide': { audioFieldTake: 2 },
+  'Moonlight Beach Break': { audioFieldTake: 2 },
+  'La Jolla Shores': { audioFieldTake: 2 },
   'Pinholes in the Cream': springLedge,
   'Pepper in the Pink': springLedge,
   // Older edits omitted the wider gaps between these streams.
@@ -125,7 +138,9 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
     frameY: 0.4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: 0.17,
     fov: 28, swell: 0.63, spray: 85, normal: 108, metalRough: 0.114,
     keyPower: 0, keyY: 6, keyColor: 0.34, keyRadius: 0.8, keyCone: 65,
-    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0, sheetLocal: 0, sheetBlur: .15, sheetLuster: 1,
+    metalRise: .14, metalMouth: .92, foam: 85, aperture: 7, skySaturation: 1,
+    tintWaterHue: 182, tintWaterSaturation: 78, tintWaterLightness: 46, tintWaterAmount: 0,
   },
   'First Snow': { reach: 1, fallSpread: 0.12 },
   'Where the Pennies Went': { reach: 1, fallFlare: 1 },

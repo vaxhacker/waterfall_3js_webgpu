@@ -69,8 +69,10 @@ export async function checkHeadworks(page) {
     assert.equal(await base('worksGate'), 2.2)
     await gate.dblclick()
     assert.equal(await base('worksGate'), 1.65)
-    const type = control('combobox','Gate type')
-    assert.equal(await type.inputValue(),'divider')
+    const type = control('group', 'Gate type')
+    const divider = type.getByRole('button', { name: 'Flow divider' })
+    const sluice = type.getByRole('button', { name: 'Sluice gate' })
+    assert.equal(await divider.getAttribute('aria-pressed'), 'true')
     await patch({}, 15)
     const releases = []
     for (const n of [0, .55, 1.10, 1.65, 2.20]) {
@@ -79,7 +81,14 @@ export async function checkHeadworks(page) {
       releases.push(Number(await display.locator('.release dd').textContent()))
     }
     assert.ok(releases.every((q,i)=>i===0 ? q===0 : q>releases[i-1]+1),JSON.stringify(releases))
-    await type.selectOption('sluice')
+    await power.click()
+    assert.equal(await base('worksEnabled'), false)
+    await divider.click()
+    assert.equal(await base('worksEnabled'), false)
+    await sluice.click()
+    assert.equal(await base('worksEnabled'), true)
+    assert.equal(await base('worksGate'), 2.2)
+    assert.equal(await sluice.getAttribute('aria-pressed'), 'true')
     assert.equal(await base('worksDivider'), false)
     await patch({}, 4)
     assert.equal(await status(),'Free crest')

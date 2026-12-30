@@ -5,6 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/controls/devices'
+    export { midiSamples } from './src/controls/midi-input'
     export { identify, models, legends } from './src/controls/controllers/catalog'
     export { controllerPresets } from './src/controls/controllers/presets'
     export { PadBook } from './src/controls/controllers/profiles'
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
 const { identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
-  Devices, Router, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
+  Devices, Router, midiSamples, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
@@ -415,6 +416,37 @@ test('device-neutral slider routing accumulates small movements, clamps and canc
   assert.ok(Math.abs(scene.spray - (min + max)/2) <= step)
   scene.spray = max
   assert.equal(d.advance(.1, scene, motion), undefined)
+})
+
+test('the simulator consumes MIDI and gamepad bindings through the same scene and focused app paths', () => {
+  const fired = []
+  const d = new Devices(action => fired.push(action))
+  const source = 'midi:1:2:cc74'
+  const slider = { mode:'Absolute', amount:100 }
+  const [, min, max] = controls.spray
+  d.routes = { [source]: [route('+spray', slider)], 'pad:b7': [route('+spray', slider)],
+    'midi:1:2:note60': [route('pause')] }
+  const frame = () => d.advance(.02, defaults, new Map())
+  d.midi.enqueue(1, [0xb1, 74, 127])
+  d.pollMidi()
+  assert.deepEqual(frame(), { spray:max })
+  assert.equal(frame(), undefined)
+  d.controllerInput('pad:b7', 1)
+  assert.deepEqual(frame(), { spray:max })
+  d.midi.enqueue(1, [0xb1, 74, 0])
+  d.pollMidi()
+  assert.deepEqual(frame(), { spray:min })
+  assert.ok(d.state().channels.includes(source))
+  assert.ok(d.apps.assign('timeline', 'midi:1:2:note60', 'play'))
+  assert.ok(d.apps.hasPad('timeline'))
+  d.midi.enqueue(1, [0x91, 60, 127])
+  d.midi.enqueue(1, [0x81, 60, 0])
+  d.pollMidi({ scope:'timeline', enabled:()=>true, handlers:{ play:()=>fired.push('timeline') } })
+  d.midi.enqueue(1, [0x91, 60, 127])
+  d.pollMidi()
+  assert.deepEqual(fired, ['timeline','pause'])
+  d.midi.disconnect()
+  assert.ok(!d.state().channels.includes(source))
 })
 
 test('a diagonal stick keeps its angle and full travel stays inside a unit circle', () => {
@@ -1110,4 +1142,110 @@ test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers 
   assert.deepEqual(copy.chain,['EQ','Limiter'])
   assert.equal(copy.send('Falls'),-4)
   assert.equal(copy.settings.audioEqAHz,45)
+})
+
+function musicHost(){
+  const command='@play', dial='@level'
+  const defaults={'key:j':[route(command)], 'pad:b0':[route(command)]}
+  const preset={...controllerPresets()[0],routes:{'pad:b0':[route(command)]},zone:.23}
+  let level=30, fired=0, held=0
+  const devices=new Devices({namespace:'sequencer',commands:{[command]:'Play'},
+    dials:{[dial]:{title:'Level',min:0,max:127,step:1,unit:''}},defaults,presets:[preset],
+    read:()=>level,invoke:()=>{fired++},apply(changes,offsets){
+      level=changes.get(dial)??level
+      held=offsets.get(dial)??0
+    }})
+  const tick=()=>{devices.pollMidi(); devices.advanceHost(.02)}
+  return {devices, tick, level:()=>level, count:()=>fired, held:()=>held}
+}
+
+test('a public controller host uses one atomic, revision-guarded catalog', () => {
+  const {devices:d}=musicHost()
+  const snapshot=d.describe()
+  assert.equal(snapshot.deadZone,.23)
+  snapshot.routes['key:j'][0].amount=1
+  assert.equal(d.routes['key:j'][0].amount,55)
+  for(const source of ['midi:0:1:cc0','midi:1:17:cc1','midi:1:1:cc128','midi:1:1:note01','midi:1:2:start','midi:1:3:sysex']){
+    assert.throws(()=>d.editBindings([{action:'set',source,target:'@play'}]))
+  }
+  const edit={action:'set',source:'midi:1:3:note36',target:'@play'}
+  assert.throws(()=>d.editBindings([edit,{...edit,target:'pause'}]))
+  assert.deepEqual(d.describe().revision,snapshot.revision)
+  assert.equal(d.routes[edit.source],undefined)
+  d.editBindings([edit])
+  assert.throws(()=>d.editBindings([edit],snapshot.revision),/revision/)
+  assert.ok(d.describe().bindingSchema.modes.includes('Absolute'))
+  assert.throws(()=>d.setProgram(1,controllerPresets()[0]))
+})
+
+test('MIDI channel voice, transport, velocity-zero release and malformed packets', () => {
+  const decode=(...bytes)=>midiSamples(3,bytes).map(s=>[s.source,s.level])
+  assert.deepEqual(decode(0x9f,60,127),[['midi:3:16:note60',1]])
+  assert.deepEqual(decode(0x9f,60,0),decode(0x8f,60,30))
+  assert.deepEqual(decode(0xa1,10,80),[['midi:3:2:poly10',80/127]])
+  assert.deepEqual(decode(0xd5,90),[['midi:3:6:pressure',90/127]])
+  assert.deepEqual(decode(0xc1,15),[['midi:3:2:program15',1],['midi:3:2:program15',0]])
+  assert.deepEqual(decode(0xe0,0,0).at(-1),['midi:3:1:bend-',1])
+  assert.deepEqual(decode(0xe0,127,127).at(-1),['midi:3:1:bend+',1])
+  assert.deepEqual(decode(0xe0,0,64).map(s=>s[1]),[0,0])
+  for(const [byte,name] of [[250,'start'],[251,'continue'],[252,'stop']])
+    assert.deepEqual(decode(byte),[[`midi:3:1:${name}`,1],[`midi:3:1:${name}`,0]])
+  for(const bytes of [[],[0xf8],[0xf0,4,0xf7],[0x90,128,4],[0x90,-1,1],[0xb0,64],[0x90,6,NaN]])
+    assert.deepEqual(decode(...bytes),[])
+})
+
+test('notes, pads and keys share commands, Learn and Test without stuck input', () => {
+  const {devices:d,tick,count}=musicHost()
+  d.editBindings([{action:'set',source:'midi:1:1:note60',target:'@play'}])
+  const note=v=>{d.midi.enqueue(1,[0x90,60,v]);tick()}
+  let learned=''
+  d.learn=id=>{learned=id}
+  note(127)
+  assert.equal(learned,'midi:1:1:note60')
+  d.learn=undefined
+  d.test(true); note(127); note(0); d.test(false)
+  assert.equal(count(),0)
+  note(120); note(127); note(0); note(100)
+  d.controllerInput('pad:b0',1)
+  d.press({key:'j'})
+  assert.equal(count(),4)
+  d.midi.enqueue(1,[0xb0,123,0])
+  tick()
+  assert.equal(d.level(learned),0)
+  assert.equal(d.level('pad:b0'),1)
+})
+
+test('MIDI and gamepad share absolute, reverse and hold math, disconnect releases only the lost port', () => {
+  const {devices:d,level,held,tick}=musicHost()
+  const bind=(source,target,mode)=>({action:'set',source,target,mode,amount:100})
+  d.editBindings([bind('midi:1:4:cc74','+@level','Absolute'),bind('pad:b7','+@level','Absolute'),
+    bind('midi:2:4:cc74','-@level','Absolute'),bind('midi:3:4:cc74','-@level','Hold')])
+  d.midi.enqueue(1,[0xb3,74,63]);tick()
+  assert.equal(level(),63)
+  d.controllerInput('pad:b7',63/127);tick()
+  assert.equal(level(),63)
+  d.midi.enqueue(2,[0xb3,74,0]);tick()
+  assert.equal(level(),127)
+  d.midi.enqueue(3,[0xb3,74,127]);tick()
+  assert.equal(held(),-1)
+  d.midi.disconnect();tick()
+  assert.equal(held(),0)
+  assert.equal(level(),127)
+  assert.ok(d.level('pad:b7')>0)
+  d.controllerInput('pad:b7',0);tick()
+  assert.equal(level(),0)
+})
+
+test('MIDI cancellation ignores late access and rejection, and never changes gamepad settings', async () => {
+  const {devices:d}=musicHost()
+  let resolve
+  const pending=d.midi.connect(()=>new Promise(r=>{resolve=r}))
+  d.midi.disconnect()
+  resolve(new EventTarget())
+  await pending
+  assert.equal(d.midi.connected,false)
+  await d.midi.connect(async()=>{throw Error('denied')})
+  assert.match(d.midi.status,/unavailable/)
+  assert.equal(d.enabled,true)
+  assert.equal(d.deadZone,.23)
 })

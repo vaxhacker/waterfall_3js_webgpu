@@ -92,6 +92,24 @@ export class MusicWindow {
     listeners?: readonly Listener<T>[],
     manualStart = 0,
   ) {
+    this.analyze(s, left, this.right, time, dt, follower, listeners, manualStart, meters)
+  }
+
+  /** The same detector for an authored sidechain, with no live input,
+   * AnalyserNode or resampling required. Time is the end of this block. */
+  readPCM<T extends Sensitivity>(
+    s: T, left: Float32Array, right: Float32Array, time: number, dt: number,
+    follower: Listener<T>, listeners?: readonly Listener<T>[],
+  ) {
+    if (!left.length || left.length !== right.length) throw RangeError('Expected equal, nonempty PCM channels')
+    this.analyze(s, left, right, time, dt, follower, listeners, 0)
+  }
+
+  private analyze<T extends Sensitivity>(
+    s: T, left: Float32Array, right: Float32Array, time: number, dt: number,
+    follower: Listener<T>, listeners: readonly Listener<T>[] | undefined, manualStart: number,
+    meters?: readonly AnalyserNode[],
+  ) {
     const end = Math.round(time * this.rate)
     // Use the audio clock within the history. On a long interruption the
     // display can resume much later than a suspended context.
@@ -111,14 +129,16 @@ export class MusicWindow {
       this.bands = undefined
     }
     if (elapsed <= 0 && s.chainAdapt) return
-    meters[0]!.getFloatTimeDomainData(left)
-    meters[1]!.getFloatTimeDomainData(this.right)
+    if (meters) {
+      meters[0]!.getFloatTimeDomainData(left as Float32Array<ArrayBuffer>)
+      meters[1]!.getFloatTimeDomainData(this.right)
+    }
     // Opening meters on a manual patch must leave the original combined
     // 43 ms reading untouched. Reuse the two copies already made above.
     if (!s.chainAdapt) {
       let sum = 0,
         peak = 0
-      for (const ear of [left, this.right]) {
+      for (const ear of [left, right]) {
         for (let i = manualStart; i < ear.length; i++) {
           const x = ear[i]!
           sum += x * x
@@ -136,7 +156,7 @@ export class MusicWindow {
     // the same result.
     for (let i = Math.max(0, left.length - elapsed); i < left.length; i++) {
       const a = left[i]!,
-        b = this.right[i]!
+        b = right[i]!
       this.combined.push(a, b)
       if (bands) {
         bands[0].push(a, b)

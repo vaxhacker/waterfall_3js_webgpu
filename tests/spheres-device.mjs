@@ -17,7 +17,7 @@ export async function checkSpheres(page) {
   const choose = name => button(name).click()
   const picture = async name => {
     if (!process.env.SPHERES_PICTURES || !await studio.locator('record-sleeve canvas').count()) return
-    await page.mouse.move(page.viewportSize().width - 2, 20)
+    await page.mouse.move(page.viewportSize().width - 1, 350)
     await settle()
     await studio.screenshot({ path: process.env.SPHERES_PICTURES + '/' + name + '.png' })
   }
@@ -96,7 +96,7 @@ export async function checkSpheres(page) {
 
     // Every setting has a control on the line of the index that search opens.
     const keys = await page.evaluate(() => [...window.model.instruments.spheres.keys])
-    assert.equal(keys.length, 79)
+    assert.equal(keys.length, 83)
     const lines = studio.locator('nav button'), seen = []
     assert.equal(await lines.count(), 11)
     for (let i = 0; i < 11; i++) {
@@ -111,7 +111,7 @@ export async function checkSpheres(page) {
       seen.push(...shown)
     }
     assert.deepEqual(seen.sort(), keys.sort())
-    for (const key of ['orbRipple', 'orbCaustic', 'orbCount', 'orbDrain']) {
+    for (const key of ['orbRipple', 'orbCaustic', 'orbCount', 'orbDrain', 'orbSpikes', 'orbMorph', 'orbMorphHz', 'orbSpikeCount']) {
       assert.ok(await studio.evaluate((el, key) => el.reveal(key), key), key)
       assert.equal(await studio.evaluate(el => el.shadowRoot.activeElement?.param), key)
       assert.equal(await studio.locator('.strip parameter-routes').evaluate(el => el.param), key)
@@ -227,6 +227,53 @@ export async function checkSpheres(page) {
     assert.ok(await base('orbOrbit') > 0)
     await rest()
     await picture('motion')
+    await choose('Shape')
+    const kept = ['orbCount', 'orbX', 'orbY', 'orbZ', 'orbOrbit', 'orbMirror', 'orbHue', 'orbDrip']
+    const arrangement = () => view.evaluate((el, keys) => keys.map(key => el.base[key]), kept)
+    const beforeShape = await arrangement()
+    for (const name of ['Sphere', 'Spikes', 'Alien', 'Crown', 'Möbius', 'Torus']) {
+      await choose(name)
+      assert.equal(await button(name).getAttribute('aria-pressed'), 'true', name)
+      assert.deepEqual(await arrangement(), beforeShape)
+      if (name === 'Alien') assert.ok(await base('orbMorphHz') > 0 && await base('orbSpikes') === 100)
+      if (['Spikes', 'Crown', 'Torus'].includes(name)) {
+        await rest()
+        await picture(`shape-${name}`)
+      }
+    }
+    await choose('Loop')
+    assert.equal(await base('orbMorphHz'), 0)
+    await role('slider', 'Morph amount').press('ArrowLeft')
+    assert.equal(await base('orbMorph'), 99)
+    await role('slider', 'Spike length').press('ArrowRight')
+    assert.equal(await base('orbSpikes'), 1)
+    await choose('Loop')
+    assert.equal(await button('Loop').getAttribute('aria-pressed'), 'true')
+    assert.deepEqual(await arrangement(), beforeShape)
+    await patch({ orbCount: 2 })
+    const beforeInspect = await view.evaluate(el => el.edits.length)
+    await choose('Inspect')
+    const panel = studio.locator('sphere-inspector')
+    await panel.locator('.scope').waitFor()
+    await choose('Next form')
+    await choose('Previous form')
+    await choose('Position')
+    await choose('Size')
+    await choose('Surface')
+    const startTime = await view.evaluate(el => el.sim.time)
+    for (let i = 1; i <= 12; i++) {
+      await view.evaluate((el, time) => { el.sim.time = time }, startTime + i / 2)
+      await settle()
+    }
+    assert.equal(await panel.locator('polyline').count(), 3)
+    assert.ok(await panel.locator('polyline').first().evaluate(el => el.points.length > 2))
+    assert.equal(await view.evaluate(el => el.edits.length), beforeInspect)
+    await picture('inspect')
+    await view.evaluate((el, time) => { el.sim.time = time }, startTime)
+    await patch({ orbCount: beforeShape[0] })
+    await choose('Shape')
+    await choose('Sphere')
+    assert.deepEqual([await base('orbRibbons'), await base('orbSpikes'), await base('orbMorphHz')], [0, 0, 0])
     await choose('Drips')
     for (const name of ['Off', 'Dew', 'Drops', 'Rain', 'Pour', 'Threads']) {
       await choose(name)
@@ -305,6 +352,18 @@ export async function checkSpheres(page) {
       assert.ok(await base('orbX') > x)
       await button('Motion').tap()
       await button('Breathe').tap()
+      await button('Shape').tap()
+      await button('Crown').tap()
+      assert.equal(await base('orbSpikes'), 100)
+      await button('Loop').tap()
+      assert.ok(await base('orbMorphHz') > 0)
+      await rest()
+      await picture('phone-crown')
+      await button('Inspect').tap()
+      await studio.locator('sphere-inspector .scope').waitFor()
+      await picture('phone-inspect')
+      await button('Shape').tap()
+      await button('Sphere').tap()
       assert.ok(await base('orbPulse') > 0)
       await button('Place').tap()
     }
@@ -314,7 +373,21 @@ export async function checkSpheres(page) {
     for (const width of [304, 344, 374, 505, 570, 640]) {
       await page.setViewportSize({ width: width + 16, height: 644 })
       await view.evaluate((el, width) => { el.style.width = width + 'px' }, width)
-      for (const mode of ['Place', 'Motion', 'Drips']) {
+      if (width === 304) {
+        await choose('Shape')
+        await picture('narrow-shape')
+        await choose('Inspect')
+        await panel.locator('.scope').waitFor()
+        await picture('narrow-inspect')
+        assert.ok(await panel.evaluate(el => {
+          const box = el.getBoundingClientRect()
+          return [...el.shadowRoot.querySelectorAll('button, output, .scope')].every(node => {
+            const r = node.getBoundingClientRect()
+            return r.left >= box.left && r.right <= box.right && r.bottom <= box.bottom + 1
+          })
+        }), 'measurements clear the count and presets')
+      }
+      for (const mode of ['Place', 'Shape', 'Motion', 'Drips']) {
         await choose(mode)
         await settle()
         const problems = await studio.evaluate(el => {

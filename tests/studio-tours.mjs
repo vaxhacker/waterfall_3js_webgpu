@@ -56,7 +56,6 @@ export async function checkSoundTours(page) {
           areaResponse,
           liveSettings,
           riverFlow,
-          ForgeDrive,
           SensorPlayback,
           detectorLanes,
         } = window.mixes
@@ -90,16 +89,12 @@ export async function checkSoundTours(page) {
         // The incoming simulation starts at the beginning of a morph or
         // at the swap in a fade. Its LFO clock runs at normal speed.
         const starts = new Map([[settings[0], 0]])
-        // The stored forge runs at a constant speed. ForgeDrive can read
-        // its strike directly at either deck's elapsed time.
-        const forge = new ForgeDrive()
         const sample = (base) => {
           const signalTime = ctx.currentTime - (starts.get(base) ?? ctx.currentTime)
           const time = signalTime * base.timeScale
           const settings = liveSettings(base, { signalTime, time }, clock)
           return {
             settings,
-            impact: forge.sound(settings, time),
             time,
             distance: base.frameRadius || 10,
             area: base.audioArea ? areaResponse(base) : undefined,
@@ -141,8 +136,8 @@ export async function checkSoundTours(page) {
             // Both decks follow the visible stage's pickup through a
             // morph. At swap the incoming stage owns a fresh detector.
             clock.frame(owner,ctx.currentTime - starts.get(settings[owner]))
-            const { settings: s, time, distance, area, impact } = sample(current)
-            mixer.update(riverFlow(s) * (1 - s.freeze / 100), distance, s, time, area, undefined, impact)
+            const { settings: s, time, distance, area } = sample(current)
+            mixer.update(riverFlow(s) * (1 - s.freeze / 100), distance, s, time, area)
             mixer.schedule(i / 25)
             // Recorded instruments fetch their takes when the first scene opens.
             if (!i) await mixer.ready

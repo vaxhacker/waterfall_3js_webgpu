@@ -26,6 +26,7 @@ async function soundSource() {
   const { outputFiles } = await build({
     stdin: {
       contents: `
+        export { OutputLevels } from './src/sim/output-levels'
         export { SoundMixer } from './src/sim/sound-morph'
         export { createStudio } from './src/sim/sound-studio'
         export { HapticMix } from './src/sim/haptic-mix'
@@ -61,6 +62,34 @@ async function soundPage(t) {
   await page.goto('https://cascade.test/')
   return { page, source }
 }
+
+test('a playback window bounds both outputs to the exact frames even after a route change', async t => {
+  const { page, source } = await soundPage(t) ?? {}
+  if (!page) return
+  const result = await page.evaluate(async code => {
+    const { OutputLevels } = await import(URL.createObjectURL(new Blob([code], { type: 'text/javascript' })))
+    const ctx = new OfflineAudioContext(2, 4096, 48000)
+    const signal = ctx.createConstantSource()
+    const levels = new OutputLevels(ctx, signal)
+    const stereo = ctx.createChannelMerger(2)
+    levels.speakers.disconnect(ctx.destination)
+    levels.speakers.connect(stereo, 0, 0)
+    levels.stream.connect(stereo, 0, 1)
+    stereo.connect(ctx.destination)
+    levels.listen(100)
+    levels.playbackWindow(0, 500 / ctx.sampleRate)
+    levels.playbackWindow(317 / ctx.sampleRate, 2087 / ctx.sampleRate)
+    levels.route(50, false, true)
+    signal.start()
+    const pcm = await ctx.startRendering()
+    levels.close()
+    return [0, 1].map(i => {
+      const x = pcm.getChannelData(i)
+      return [x.findIndex(Boolean), x.findLastIndex(Boolean), x.filter(Boolean).length, x[500]]
+    })
+  }, source)
+  assert.deepEqual(result, [[317, 2086, 1770, 1], [317, 2086, 1770, .5]])
+})
 
 test('the Limiter rack meter preserves float peaks above the playback guard on both channels', async t => {
   const { page, source } = await soundPage(t) ?? {}
@@ -190,8 +219,8 @@ test('a direct strip reaches Master unchanged with no extra filter or repeats', 
     const { createStudio, defaults } = await import(URL.createObjectURL(new Blob([source], { type: 'text/javascript' })))
     const rows = []
     for (const rate of [32000, 44100, 48000, 96000]) {
-      // Compare the same click at an empty source and at Master. Both go
-      // through the real output guard and gain ramp. Leave time for tails.
+      // Compare the strip input against its direct feed to the dry sum.
+      // Both paths go through the real output guard and gain ramp.
       const ctx = new OfflineAudioContext(4, Math.round(1.6 * rate), rate)
       const capture = ctx.createChannelMerger(4)
       capture.connect(ctx.destination)
@@ -200,13 +229,18 @@ test('a direct strip reaches Master unchanged with no extra filter or repeats', 
         audioMixBellsTapeA: -60, audioMixBellsTapeB: -60, effectChains: { Bells: [], Master: [] },
         audioDrive: 98, audioCutoff: 250, audioEcho: 90, audioOrbit: 75,
       }
-      const decks = ['Bells', 'Master'].map((track, i) => {
+      const decks = ['input', 'dry'].map((track, i) => {
         const pair = ctx.createChannelSplitter(2)
         pair.connect(capture, 0, 2 * i)
         pair.connect(capture, 1, 2 * i + 1)
         const deck = createStudio(ctx, pair)
         deck.update(0, 9, settings, 0)
-        if (!deck.ping({ mode: 'mix', track })) throw Error('Missing click on ' + track)
+        if ('ping' in deck) throw Error('Unexpected effect generator on deck')
+        const impulse = ctx.createBufferSource()
+        impulse.buffer = ctx.createBuffer(2, 128, rate)
+        for (const ear of [0, 1]) impulse.buffer.getChannelData(ear)[64] = .125
+        impulse.connect(track === 'input' ? deck.inputs.Bells : deck.scopeTap('Bells'))
+        impulse.start(.02)
         return deck
       })
       await Promise.all(decks.map(deck => deck.ready))

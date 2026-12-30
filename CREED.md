@@ -1,5 +1,7 @@
 # WaterfallSim
 
+Read the [guiding principles](docs/PRINCIPLES.md) for the experience we want. The rules below define what each app can change.
+
 ## The scene and the music are independent
 
 **Graphics and simulation can affect music only through Sens0R.** Sens0R measures a level or a trigger. A visible, editable connection sends it to a specific destination. Without that connection, changing the picture must leave the music unchanged.
@@ -40,11 +42,23 @@ Instruments own their sounds. Starting, stopping, auditioning or loading one mus
 
 Орбита owns tempo, swing and reference pitch. Instruments follow the transport. Show the live clock as a readout. A local rate changes a subdivision. A patch, a preview and an audition leave the clock alone.
 
+Before touching an instrument, list every clock control on its face, in its menus, in its presets and in its saved data. Remove any local editor or hidden copy of tempo, swing or reference pitch, including controls inherited from an older design. A sequencer may choose a subdivision and follow the transport. It must read the same swing as the other instruments. Loading an old patch must never write a clock value into the scene.
+
+Test the rendered panel at desktop and phone widths. Check for editable duplicates even when the displayed value agrees with Орбита. Change the clock at its source, then run, edit, stop, recall a preset and reload a saved pattern. Check the playhead and the sound against that clock. Verify that no instrument action wrote a clock setting.
+
 ## One way to do each job
 
 Reuse the existing Lit controls, mapping gesture, destination search and keyboard behavior. Label the action and the setting it changes. Remove duplicate modes. Before adding a control, trace its owner, the path a change takes, what is saved and what happens to other open apps.
 
+Let the layout, familiar controls and visible state make the next move intuitive. Keep labels short and stable. A lit switch can show what is on. A fader beside its meter shows what it changes. Keep mapping destinations beside their sockets.
+
 Waterfall Simulator and its dedicated apps handle time of day, saving and export. Keep Day/Night switches, Save As buttons and duplicate export controls out of other apps, including their previews. Store edits such as horse placements in the scene so the normal save includes them.
+
+## No accordions or signposting
+
+**Do not use accordions.** Keep related controls together and in view. On a narrow screen, reflow the controls or give distinct tasks their own tabs. Keep the current result visible.
+
+Leave out step numbers, guiding arrows and instructions that narrate the controls. If a panel needs a walkthrough, change the layout. Keep accessible names, units and meaningful feedback. Test whether someone can make a change, see the result and get back without coaching.
 
 ## Protect the picture and the user's work
 

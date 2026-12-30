@@ -48,6 +48,14 @@ Studio, Lit 3 and Three.js are optional peers for the visual tools. The desktop 
 Use the versions recorded in the development archive. See `examples/donut/build.mjs` for the
 Studio styles plugin and asset loaders. The SDK import check enforces the direction of dependencies.
 
+## Inspect a document with WaterfallScript
+
+`donutAutomation(doc)` from `@waterfallsim/donut/automation` creates a read-only connection.
+Use `connection.run('probe()')` to inspect the current probe or
+`await connection.waterfallScript.call('sample', { u: 0.25, v: 0 })` for a structured result.
+The fractions refer to the source chart. Results use native coordinates and the same field evaluation as the inspector.
+Only the standalone launcher calls the Core SDK’s `offerPage`. An embedded desktop keeps its connection local.
+
 ## Calculate without a browser
 
 ```ts

@@ -2,6 +2,8 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { amplitude, capture, compare, harmonics, serialize, transient } from './the-squirts/fingerprint.mjs'
+import { jogChecks } from './the-squirts/jog.mjs'
+import { passiveEffects } from './the-squirts/passive.mjs'
 import { render } from './the-squirts/lab.mjs'
 import { discoveries } from './the-squirts/pairs.mjs'
 import { prepare } from './the-squirts/rack.mjs'
@@ -65,4 +67,29 @@ test('order comparisons reject overload and pure gain and preserve the stronger 
   assert.deepEqual(discoveries(map)[0].chain, [['desk', 2], ['desk', 1]])
   a.hot = true
   assert.deepEqual(discoveries(map), [])
+})
+
+test('TheSquirts rejects crosstalk in the speaker history and a signal on an idle rack', async () => {
+  const bench = await prepare()
+  const { seed } = reference
+  assert.equal(jogChecks(bench, seed, false).motion[0].count, 128)
+  const idle = passiveEffects(bench, seed, false)
+  assert.equal(idle.maxIdlePeak, 0)
+  assert.equal(idle.sweeps, Object.keys(reference.devices).length)
+  const faultyJog = (...args) => {
+    const tape = bench.jogKernel(...args)
+    return { ...tape, process(a, b, l, r) {
+      tape.process(a, b, l, r)
+      r.set(l)
+    } }
+  }
+  assert.throws(() => jogChecks({ jogKernel: faultyJog }, seed, false), /gesture|history/)
+  const faultyStage = (...args) => {
+    const unit = bench.stage(...args)
+    return { ...unit, process(a, b, l, r, frame) {
+      unit.process(a, b, l, r, frame)
+      if (frame === 128) r[31] = .001
+    } }
+  }
+  assert.throws(() => passiveEffects({ ...bench, stage: faultyStage }, seed, false), /idle leak/)
 })

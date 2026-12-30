@@ -33,7 +33,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'Signal Check',
     'I · Very quiet audio',
-    'Open Apps → Input and choose a source. The faintest sound pushes a turquoise thread toward violet. Lower Input trim if it stays violet.',
+    'In Apps → Input, connect a source or press Try example signal. The turquoise thread turns violet. Lower Input trim if it stays violet.',
     'Rain glass',
     {
       ...response(signalCheck),
@@ -71,7 +71,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'A Voice in the Ferns',
     'II · Spoken word',
-    'Speak softly or play a podcast. Each phrase clears a pocket in the fog and brings the sunlight back through the leaves.',
+    'In Apps → Input, connect a microphone and speak softly, or load a podcast. Each phrase clears the fog and lets sunlight through the leaves.',
     'Returning light',
     {
       ...response(quietVoice),
@@ -107,7 +107,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'Below the Kick',
     'III · Sub and bass',
-    'Let a low note run. A thin chute becomes a white torrent. The sub band leaves the hats and the snare high above the water.',
+    'In Apps → Input, load a track with a deep bass line. Watch the thin chute swell on low notes while the hi-hats slip past.',
     'Deep current',
     {
       ...response(subTest),
@@ -147,7 +147,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'Pinprick Rain',
     'IV · Treble and sharp attacks',
-    'Snap your fingers. Small gold flecks catch the light at each edge of the beat, then fall back into the blue.',
+    'Connect a microphone in Apps → Input and snap your fingers. Small gold flecks catch the light, then fall back into the blue.',
     'Clockwork spores',
     {
       ...response(topTest),
@@ -189,7 +189,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'The Colour of a Chord',
     'V · Slow ambient swells',
-    'Hold a chord or hum one note. Watch the light climb out of the pool and hang in the spray long after the sound stops.',
+    'Connect a microphone in Apps → Input and hum one note. Watch the light climb out of the pool and hang in the spray after you stop.',
     'Ambient drift',
     {
       ...response(slowly),
@@ -226,7 +226,7 @@ export const soundIntoLight: ReelScene[] = [
   record(
     'Hot Master',
     'VI · Loud music and video',
-    'Feed it a full-volume mix. Luminous green edges on the rocks and a flare of spray pick out the accents.',
+    'In Apps → Input, load a compressed track with a clear beat. Luminous green edges on the rocks and a flare of spray pick out the accents.',
     'Split horizon',
     {
       ...response(mastered),

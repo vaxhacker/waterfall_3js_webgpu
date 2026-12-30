@@ -1,13 +1,38 @@
 # WaterfallSim SDK
 
-Local development preview for ES module projects. The main entries and their
-smaller parts ship as JavaScript with declarations. Only the controls use Lit. The EQ uses
-the public audio nodes and mastering modules internally. Larger systems, including the
-scene runtime and render passes, live in the optional Studio package.
-This package is private. Install the archive built by `npm run sdk:pack` in the
-WaterfallSim checkout. The command prints its path. Install from your app
-with `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`. Add `lit@^3.3.3`
-if you use the controls. Bundle the app with an ES2022-compatible bundler.
+Use `@waterfallsim/sdk` for controls, input, document history, EQ or a
+connection to a running WaterfallSim page. It ships ES modules with
+TypeScript declarations. Controls and the dot-matrix element use Lit. To host the
+simulation, render a scene or add desktop windows, use the matching
+`@waterfallsim/studio` package too.
+
+## Install the local archive
+
+Both packages are private development previews. Use Node.js 20 or newer.
+Run these commands at the root of a fresh WaterfallSim checkout.
+
+```sh
+npm ci --ignore-scripts
+npm run sdk:pack
+```
+
+In your app directory, run `npm install /path/to/waterfallsim-sdk-0.1.0-dev.0.tgz`
+with the path printed after `Packed`. For controls or the dot-matrix element, add `lit@^3.3.3`. For `automation`
+and `script/runtime`, add `@babel/parser@^7.28.6` and `@babel/types@^7.29.20`.
+The browser registry, EQ, parameters and history work without a parser.
+Bundle browser apps for ES2022.
+
+For a quick install check, save the [document history](#document-history)
+example as `check.mjs` in your app and run `node check.mjs`. It prints
+`Draft` without a browser. If Node reports `ERR_PACKAGE_PATH_NOT_EXPORTED`,
+import a public entry such as `@waterfallsim/sdk/history`. The package has
+no root entry and the import paths omit `.js`.
+
+To try the examples from the checkout, run `npm run test:sdk` there.
+Open `.cache/sdk/controls.html` and choose **Lagoon** in Gradient Press.
+The gradient changes to Cobalt and Mint. The same directory contains
+`notes.html` for history, `input.html` for controllers and `mixer.html`
+for audio. Open `CalculatorSimulator.html` for the graphing calculator.
 
 ## Import individual parts
 
@@ -29,6 +54,195 @@ the individual part share one implementation. For example, importing
 | `dom` | Single module |
 | `sweep` | A/B playback, loop ranges and timing |
 | `geometry` | 3D vectors, angles and path length |
+| `script` | Public connection to WaterfallSim |
+| `dot-matrix` | `dot-matrix/frame`, `dot-matrix/controls` |
+| `automation` | `script/runtime`, `webmcp` |
+
+## WaterfallScript and WebMCP
+
+A command couples its description and argument schema to a domain operation.
+The same handler serves an application call, a browser tool and a bounded
+WaterfallScript function. Creating a catalog has no page or device side effects.
+
+```ts
+import { appAutomation, command, offerPage, scriptPanel } from '@waterfallsim/sdk/automation'
+
+let gain = 0
+const desk = appAutomation({
+  prefix: 'monitor',
+  commands: [
+    command('level', 'Read gain', 'Read gain in dB.', {}, [], () => gain, { readOnly: true }),
+    command('adjust', 'Set gain', 'Set gain in dB.',
+      { db: { type: 'number', minimum: -12, maximum: 12 } }, ['db'],
+      args => { gain = Number(args.db); return gain }),
+  ],
+})
+const revoke = offerPage(desk)
+document.querySelector('main')!.append(scriptPanel(desk, 'level()'))
+desk.run('let original = level(); adjust({db: original - 3})')
+console.log(await desk.call('monitor_level')) // -3
+revoke()
+```
+
+- `list()` returns detached metadata. Each tool has a title, a description,
+  an object input schema, required keys and read/trust annotations. Use unique
+  lower-case names. The default interpreter reserves `help` and the catalog
+  always adds `<prefix>_run_script`.
+- `call(name, args, signal)` returns a promise for a result or `{error}`.
+  Incoming values are checked before dispatch. The validator supports JSON
+  primitives, finite numbers and integers, enums, min/max bounds, strings
+  with length bounds, dense arrays with size and item constraints, and nested
+  records with required keys and `additionalProperties: false`. Enforce
+  domain invariants in the handler. Do not depend on other schema keywords.
+  Handlers must return detached, cloneable data and check the supplied
+  signal before publishing asynchronous edits.
+- `run(source)` returns a display string or throws a diagnostic. Variables
+  belong to this desk until `reset()`. Remote script calls use a fresh
+  interpreter on every request. Calls take zero arguments or one named
+  record. Try `help()` and `help("adjust")`. Use `help("adjust", "db")` to
+  inspect a single field, including its bounds and whether it is required.
+  Submissions have an 8,192 character source limit, bounded results and
+  a work budget.
+- By default, do reads first and submit one direct edit as the final
+  statement. It runs only after evaluation and formatting succeed. An edit
+  returns `true` in this mode. Read back the state in the next submission.
+  A synchronous handler must validate the entire edit before writing it.
+  Set `script: false` on asynchronous handlers and page-only actions.
+- For atomic batches, provide `session()` returning commands over a private
+  copy plus `commit()`. Staged commands can see earlier changes in that
+  submission. Only a successful write commits the copy. MapSimulator uses
+  this for a single undo step. A custom `interpreter(local)` can implement
+  a domain language and use `scriptCommands` to share the command bridge.
+- `waterfallScript` connects trusted clients to this running app. Its
+  `commands` expose unprefixed names, schemas and read-only flags. Calling
+  `waterfallScript.call("level")` returns the same data as
+  `call("monitor_level")` and rejects invalid requests. Create a separate
+  interpreter with `waterfallScript.session()`. Its `run(source)` returns a
+  promise for transcript `lines` and a detached `value` when available.
+  Each submission completes in order. Clients share the live app state
+  while keeping variables separate from each other and the UI.
+- `close()` ends the host, aborts its registrations, clears the local
+  prompt and prevents further calls from existing sessions. Call it when
+  permanently disposing an embedded app. A page owner does this on exit.
+- `offerPage` exposes `window.waterfallAutomation` and offers tools only in
+  the top window. Call its returned disposer on teardown. An embedded desk
+  can opt in with `desk.offer(abortController.signal)` and its own prefix.
+  Register only once for each tool name. Browser support is optional. The
+  same public calls and editor work offline without a registry.
+- `registerTools` in `@waterfallsim/sdk/webmcp` works independently of the
+  script host. The [ToolManager draft](https://webmachinelearning.github.io/webmcp/)
+  uses `naturalLanguageProperties` with `{result}` or `{error}` replies. The
+  [modelContext interface](https://developer.chrome.com/docs/ai/webmcp)
+  receives the original result. Closing a host aborts its entire batch.
+  Partial registration failures also revoke accepted tools.
+- Use `scriptPanel` to mount a small editor or bind the opener returned by
+  `scriptDialog(desk, 'level()')` to a button. Both show text output only.
+  No code runs on opening a panel. Keep hardware requests, personal text,
+  downloads and host handles out of a tool catalog.
+
+## WaterfallScript
+
+Use `@waterfallsim/sdk/script` from trusted code on a page hosting WaterfallSim. The running app owns the interpreter and simulator. The client imports only the connection helper and its types. It works without a browser agent or WebMCP.
+
+```ts
+import { connectWaterfallScript } from '@waterfallsim/sdk/script'
+
+await customElements.whenDefined('cascade-lab')
+const sim = connectWaterfallScript(document.querySelector('cascade-lab'))
+const status = await sim.call('get_status')
+console.log(status)
+const session = sim.session()
+const report = await session.run('get_status().scene')
+console.log(report.value)
+```
+
+On a steady scene, the second read prints the first result’s `scene` field.
+The element can appear before the simulation starts. Wait for running
+water and `loading: false` from `get_status` before sending actions. To
+try one push of water left of center, continue in the same module.
+
+```ts
+console.log(sim.commands.find(c => c.name === 'send_surge')?.inputSchema)
+await session.run('const strength = 1.5')
+const result = await session.run('send_surge({ across: -30, size: strength })')
+console.log(result.value, result.lines)
+```
+
+`commands` lists argument schemas and the read-only flag. Use `call(name, options)`
+for a direct operation or a large result such as scene JSON. A session runs
+submissions in order, keeps variables between calls and returns transcript
+lines plus a plain data value when available.
+
+The SDK and the terminal share live settings, simulation, history and playback. Graphical panels need the terminal. A programmatic session has no window. An invalid request rejects its promise. Removing the host ends the connection. Run only trusted submissions because scripts can change the scene and saved controller assignments.
+
+## Dot-matrix display
+
+Use `@waterfallsim/sdk/dot-matrix/frame` in a worker or Node for an indexed frame and drawing routines. It imports no other modules. The same entry exports the `MatrixAppearance` type for storing display settings without a Lit dependency. The Lit element `wf-dot-matrix` comes from `@waterfallsim/sdk/dot-matrix`. Register it explicitly once. The same entry is available as the self-contained `DotMatrix.js` browser module from `npm run calculator`.
+
+```ts
+import { DotFrame, defineDotMatrix, schemes } from '@waterfallsim/sdk/dot-matrix'
+
+defineDotMatrix()
+const panel = document.createElement('wf-dot-matrix')
+const frame = new DotFrame(192, 80)
+panel.style.cssText = 'width:100%;aspect-ratio:192/80'
+panel.label = 'Left channel waveform'
+panel.frame = frame
+panel.palette = schemes.Ice
+panel.pattern = 'Contours'
+panel.shape = 'hex'
+panel.size = 0.88
+panel.glow = 0.25
+panel.buttons = [
+  { side: 'left', id: 'hold', label: 'Hold waveform', face: 'Ⅱ' },
+  { side: 'right', id: 'live', label: 'Resume waveform', face: '▶' },
+]
+let held = false
+panel.addEventListener('matrix-action', event => {
+  held = (event as CustomEvent<string>).detail === 'hold'
+})
+container.append(panel)
+
+// Call from the host's existing visual clock.
+function paint(samples: Float32Array) {
+  if (held) return
+  frame.clear().waveform(samples, 4)
+  frame.text(3, 3, 'L 01', 3)
+  panel.present()
+}
+```
+
+For a plain JavaScript app, serve `DotMatrix.js` beside a page with this module script. The bundle includes Lit. For projects that already use Lit, import from the SDK to share the host's Lit instance.
+
+```html
+<script type="module">
+  import { defineDotMatrix, DotFrame, schemes } from './DotMatrix.js'
+  defineDotMatrix()
+  const meter = document.createElement('wf-dot-matrix')
+  meter.style.cssText = 'width:min(100%,640px);aspect-ratio:4'
+  meter.label = 'Peak meters'
+  meter.frame = new DotFrame(160, 40)
+  meter.palette = schemes.Amber
+  meter.buttons = [{ id: 'clear', label: 'Clear meters', face: '×' }]
+  meter.frame.bars([0.25, 0.65, 0.5, 0.9, 0.25, 0.45, 0.35, 0.55, 0], [1, 2, 3, 4])
+  meter.frame.text(3, 3, 'PEAK', 4)
+  meter.addEventListener('matrix-action', () => {
+    meter.frame.clear()
+    meter.present()
+  })
+  document.body.append(meter)
+</script>
+```
+
+Import `matrixControls` from `@waterfallsim/sdk/dot-matrix/controls` to reuse the palette, pixel, backdrop, pitch, fill, glow and scanline fields. Pass a `MatrixAppearance` and a callback that merges each partial update into the host's state. Use `schemes[state.skin]` as a base palette, `state.background` for the pattern and `state.lines` for scanlines.
+
+The host determines the displayed width and height. Set the columns and rows on the frame. For a 4 CSS pixel pitch, divide both dimensions by four, round to integers and allocate a new frame on resize. `cellAt(clientX, clientY)` maps a pointer to a cell or returns undefined outside. Each side key takes a text or Lit template face, accessible label, ID, optional disabled and pressed states. The composed `matrix-action` event carries the ID. Style the controls with `--matrix-key`, `--matrix-label`, `--matrix-key-size`, `--matrix-inset` or the `button`, `left` and `right` shadow parts.
+
+- `pixels` is a row-major Uint8Array. Write palette indices directly or use `dot(x,y,ink)` and `line(x0,y0,x1,y1,ink)`. Lines clip before rasterization. Use `text(x,y,label,ink,scale)` for 3 × 5 uppercase text, digits and punctuation. Each character advances four cells. A newline advances six rows. Integer scale ranges from 1 to 32. Set `palette` to packed RGB numbers, for example `[0x132027,0x426065,0xb8fc78]`. Index 0 is unlit and 1 draws the optional pattern. The included `schemes` offer five-step ramps.
+- `waveform(samples,ink)` accepts normalized signed samples and retains peaks. `xy(left,right,ink)` takes paired channels. `bars(levels,ramp,gap)` takes normalized levels from 0 to 1 and a bottom-to-top list of indices. `image(imageData,ramp)` samples RGBA into an ordered luminance ramp. These methods read data supplied by the host and never open a device.
+- `shape` accepts round, square, diamond, hex, bar, slot, cross or ring. `size` controls the filled fraction from 0.25 to 1. `glow` and `scanlines` range from 0 to 1. Assign a `pattern` from `backgrounds` or put an image, video or custom layer in the `background` slot. `--matrix-glass` sets the color behind the dots.
+- Composite dots onto another 2D canvas with `panel.drawTo(context, x, y, width, height)`. Call `await panel.toPNG()` for a Blob of the dots over glass. Side keys, CSS scanlines and slotted media stay out of both paths.
+- Assign a new `frame` for occasional changes. For a live buffer update in place, call `present()` after writing each frame. There is no internal animation loop. Frames may contain up to 1,048,576 dots with at most 4,096 per axis. The renderer simplifies very dense grids to squares to bound the canvas size.
 
 ## Controls
 
@@ -86,10 +300,10 @@ Use one history per document. Supply immutable values. Each group of
 consecutive edits with the same key forms one step. Commit at the end of
 a gesture. Editing after undo replaces the remaining redo path.
 
-```ts
+```js
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 
-const note = new DocumentHistory<string>('')
+const note = new DocumentHistory('')
 note.edit('D', 'typing')
 note.edit('Draft', 'typing')
 note.commit()
@@ -99,7 +313,8 @@ const reopened = DocumentHistory.restore(JSON.parse(saved), value => {
   if (typeof value !== 'string') throw Error('Invalid text')
   return value
 })
-reopened.redo() // reopened.value is 'Draft'
+reopened.redo()
+console.log(reopened.value) // Draft
 ```
 
 The host owns persistence and should use JSON-safe values for JSON files.
@@ -182,8 +397,6 @@ Use `d` on an SVG path in a `0 0 100 100` viewBox. Supply the actual sample
 rate. Lane 0 shows the stereo, mid or left response. Lane 1 shows side or
 right in split modes. The plot covers 20 Hz to 20 kHz and clamps the display
 to ±18 dB. Plotting requires no audio device.
-
-Licensed under AGPL-3.0-only. See LICENSE in this archive.
 
 ## Shared audio nodes
 
@@ -274,3 +487,5 @@ usable when browser storage is blocked. Supply a PresetPort to PresetLibrary for
 custom format. Waterfall's AppPresetLibrary uses that adapter to keep the original
 file formats, validation and folder links. See Studio's ui/preset-editor for the shared
 Save, Rename, Update and Delete controls.
+
+Licensed under AGPL-3.0-only. See LICENSE in this archive.

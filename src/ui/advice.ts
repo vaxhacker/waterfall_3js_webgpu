@@ -5,7 +5,7 @@ import { coreAdvice } from '@waterfallsim/studio/scene/core-settings'
 import { altarDials } from '@waterfallsim/studio/scene/altar'
 import { ingredientDials, lava } from '@waterfallsim/studio/scene/lava'
 import { beadShape } from '@waterfallsim/studio/scene/drop-profile'
-import { suspension } from '@waterfallsim/studio/scene/suspended'
+import { originalSuspension } from '@waterfallsim/studio/scene/suspended'
 import { lensAdvice } from '@waterfallsim/studio/scene/lens'
 import { mixtureAdvice } from '@waterfallsim/studio/scene/liquid-mix'
 import { nozzle } from '@waterfallsim/studio/scene/nozzle'
@@ -107,6 +107,7 @@ const lamps = Object.fromEntries(
   fixtures.flatMap((id) => lampParts.map((part) => [id + part, lampHelp[part]])),
 ) as Record<LampKey, string>
 export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
+  stoppedVoices: 'Keep switched-off instruments silent while preserving their modulation connections.',
   fallsOff: 'Keep Falls silent while its controls are mapped. Switch Falls on to hear the mapped levels again.',
   explorerFolders: 'Organize shortcuts saved with this scene. Personal folders stay on this device.',
   effectChains: 'Choose the effects in each signal chain and drag their headers to change the processing order.',
@@ -180,7 +181,7 @@ export const advice: Record<Exclude<keyof Settings, 'routes'>, string> = {
   ...dyeAdvice,
   ...waterLight.advice,
   ...stability.advice,
-  ...suspension.advice,
+  ...originalSuspension.advice,
   ...veil.advice,
   ...sandAdvice,
   ...splashAdvice,

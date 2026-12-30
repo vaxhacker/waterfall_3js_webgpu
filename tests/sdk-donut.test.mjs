@@ -125,7 +125,7 @@ test('derivatives and integrals agree with independent formulas and flag a cusp'
 
 test('every article catalog is searchable, including the live worked substitution on every surface', () => {
   const all = catalog()
-  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',41]])
+  for (const [section, n] of [['Shapes',11],['Presets',108],['Codes',6],['Guides',33],['Apps',42]])
     assert.equal(searchArticles(all, '', section).length,n,section)
   assert.ok(searchArticles(all, 'geometric sum','Research').length)
   for (const id of SHAPE_IDS) {

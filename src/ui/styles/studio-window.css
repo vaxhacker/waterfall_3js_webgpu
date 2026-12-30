@@ -345,6 +345,8 @@ small {
   left: clamp(8px, 1vw, 18px);
   top: var(--works-top);
 }
+/* Keep the gate mode and the full control bank on short laptop screens. */
+:host(#headworks) { --works-top: clamp(8px, 100dvh - 700px, 88px); }
 /* The drawing shares the available height with the controls. */
 :host(#river) { --window-width: clamp(320px, 46vw, min(700px, max(100dvh - 264px, 540px))); }
 :host(#river) section:has(#content:not([hidden])) { height: min(852px, var(--window-height)); }
@@ -355,6 +357,7 @@ small {
     --works-top: clamp(26dvh, 100dvh - 535px, 34dvh);
     left: 8px;
   }
+  :host(#headworks) { --works-top: clamp(26dvh, 100dvh - 610px, 34dvh); }
   :host(#river) { --works-top: clamp(8px, 100dvh - 726px, 34dvh); }
 }
 /* Commands change the scene, so the falls stay in view beside the prompt. */
@@ -788,6 +791,12 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
   top: max(8px, min(6vh, 100dvh - 760px));
 }
 :host(:is(#router,#videodub,#lightwriter)) #content { padding: 0; }
+:host(#router:not([sized])) {
+  --router-top: max(8px, min(6dvh, 100dvh - 760px));
+  top: var(--router-top);
+  left: clamp(8px, (100vw - var(--window-width)) / 2, var(--edge, 18px));
+  --window-height: calc(100dvh - var(--router-top) - 8px);
+}
 :host(#felis) {
   --window-width: min(100vw - 16px, 1020px);
   --window-height: min(100dvh - 16px, 800px);
@@ -799,3 +808,13 @@ header .presets { flex: none; gap: 5px; padding-inline: 7px; font-size: 12px; mi
 @container app-title (width < 520px) {
   button.used-routes span { display: none; }
 }
+@container app-title (width < 310px) {
+  /* A wordmark and the routes control can leave only a sliver of the subtitle. */
+  :host(:is(#whitewater, #color)) header small { display: none; }
+}
+/* Let the scene name give way first. A long app name cannot paint across
+   Used routes or Fold, even when a theme changes the heading font. */
+header .handle { overflow: hidden; }
+header .app-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+header small { flex: 1 1 0; min-width: 0; }
+header .handle > slot > svg { flex: none; }

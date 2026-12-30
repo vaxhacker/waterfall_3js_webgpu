@@ -1,8 +1,10 @@
+import type { TargetMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { routeSockets } from '@waterfallsim/studio/ui/parameter-routes'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement } from 'lit'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
-import { divisions, initialPattern, position, steps, target, valueAt, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
+import { divisions, initialPattern, position, stepSwing, steps, target, valueAt, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { loadProgram, matchesProgram, px24Presets, type Program } from '@waterfallsim/studio/scene/px24-presets'
 import { bank, printPattern } from '@waterfallsim/studio/ui/px24-bank'
 import '@waterfallsim/studio/ui/preset-strip'
@@ -11,14 +13,15 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { beatScale } from '@waterfallsim/studio/ui/beat-scale'
 import '@waterfallsim/studio/ui/beat-strip'
-import { rangeField } from '@waterfallsim/sdk/controls/range'
 import '@waterfallsim/studio/ui/search-field'
 import '@waterfallsim/studio/ui/choice-keys'
 import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit, StepValues } from '@waterfallsim/studio/ui/step-values'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
+import landscape from './samples/mono-lake.inline.webp'
 import styles from './styles/px24.css'
 
+const plateStyle = `--landscape:url("${landscape}")`
 const labels = ['A', 'B']
 const rates = beatScale(divisions.map(n => 1 / n))
 const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioToneFallsHigh', 'audioMixFallsTapeA', 'audioRoom', 'audioWidth',
@@ -27,7 +30,6 @@ const quick: Parameter[] = ['audioRoar', 'audioSpray', 'audioToneFallsHigh', 'au
 const pad = (n: number) => String(n).padStart(2, '0')
 const glideHelp = '0% jumps immediately. 100% moves for the whole step, including the loop back to step one.'
 const transitions = [{ id: 'Smooth' }, { id: 'Cut' }]
-const views = [{ id: 'Dials' }, { id: 'Bars' }]
 const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', tint: '#6edacf' }]
 const audio = (key: Parameter) => key.startsWith('audio')
 const starter = initialPattern()
@@ -35,12 +37,15 @@ const starter = initialPattern()
 class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
+    model: { type: String }, subtitle: { type: String },
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
-    view: { state: true }, kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
+    kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   // The same editor can stay open through a bank cut. A pointer held
   // over Rate and a partly turned wheel belong to the outgoing pattern.
+  declare model?: string
+  declare subtitle?: string
   declare editVisit?: object
   declare settings: Settings
   declare readTime?: () => number
@@ -49,14 +54,13 @@ class PX24Studio extends LitElement {
   declare private selected: number
   declare private step: number
   declare private query: string | undefined
-  declare private view: string
   declare private kind: string
   private readonly originals = new WeakMap<object, Program>()
   private clipboard?: readonly number[]
+  private mapping?: { index: number; cancel: () => void; visit: object | undefined }
 
   constructor() {
     super()
-    this.view = 'Dials'
     this.kind = 'All'
     this.selected = 0
     this.step = 0
@@ -74,15 +78,24 @@ class PX24Studio extends LitElement {
     if (!lane) return
     const next = { ...lane, ...patch }
     if (patch.key) delete next.unassigned
+    if (!next.layered) delete next.layered
     lanes[i] = next
     this.patch({ lanes })
   }
 
   // The moving readouts never replace a step under the pointer or a focused field.
-  protected override updated() { this.meters() }
+  protected override updated() {
+    if (this.mapping && this.mapping.visit !== this.editVisit) this.mapping.cancel()
+    this.meters()
+  }
+
+  override disconnectedCallback() {
+    this.mapping?.cancel()
+    super.disconnectedCallback()
+  }
   private meters() {
     const p = this.pattern
-    const phase = position(p, this.settings.audioTempo, this.time, p.sync ? this.readTick?.() : undefined)
+    const phase = position(p, this.settings.audioTempo, this.time, p.sync ? this.readTick?.() : undefined, this.settings.audioSwing)
     this.renderRoot.querySelectorAll<HTMLElement>('.lane').forEach((row, i) => {
       const lane = p.lanes[i]
       const bars = row.querySelector<StepValues>('step-values')
@@ -109,6 +122,7 @@ class PX24Studio extends LitElement {
         <button ?disabled=${!original} title="Bring back the pattern from before you started trying presets."
           @click=${() => {
             if (!original || visit !== (this.editVisit ?? this)) return
+            this.mapping?.cancel()
             this.originals.delete(visit)
             this.patch(loadProgram(p, original))
           }}>Restore pattern</button>
@@ -118,6 +132,7 @@ class PX24Studio extends LitElement {
           e.stopPropagation()
           const program = e.detail.px24
           if (!program || visit !== (this.editVisit ?? this) || matchesProgram(p, program)) return
+          this.mapping?.cancel()
           if (!original || !current) this.originals.set(visit, p)
           this.query = undefined
           this.step = 0
@@ -126,11 +141,43 @@ class PX24Studio extends LitElement {
     </section>`
   }
 
+  private assign(i: number, key: Parameter) {
+    const lane = this.pattern.lanes[i]!
+    if (lane.key !== key || lane.unassigned) {
+      const [, low, high] = controls[key]
+      this.laneEdit(i, { key, low, high, glide: audio(key) ? lane.glide : 100 })
+    }
+    this.query = undefined
+  }
+
+  private learn(i: number, button: HTMLButtonElement) {
+    if (this.mapping?.index === i) return this.mapping.cancel()
+    this.selectLane(i)
+    const visit = this.editVisit
+    const name = 'lane ' + labels[i]
+    emit<TargetMapping>(this, 'map-target', {
+      name: (this.model ?? appTitles.px24) + ' ' + name, button,
+      valid: () => this.isConnected && this.editVisit === visit && this.selected === i,
+      blocked: key => !target(key) ? 'Choose a visual control, texture or mix effect.'
+        : this.pattern.lanes[1 - i]?.key === key ? 'Already used by lane ' + labels[1 - i] + '.' : undefined,
+      connect: key => this.assign(i, key),
+      feedback: cancel => {
+        if (cancel) this.mapping = { index: i, cancel, visit }
+        else delete this.mapping
+        this.requestUpdate()
+      },
+    })
+    // Embedded editors without a desktop still offer the local search.
+    if (!this.mapping) void this.map(i)
+  }
+
   private selectLane(i: number) {
+    if (this.mapping && this.mapping.index !== i) this.mapping.cancel()
     this.selected = i
     this.query = undefined
   }
   private async map(i: number) {
+    this.mapping?.cancel()
     this.selected = i
     this.kind = 'All'
     this.query = ''
@@ -159,12 +206,7 @@ class PX24Studio extends LitElement {
       <div class="matches">${matches.length ? matches.map(key => {
         const used = this.pattern.lanes.findIndex(l => l.key === key)
         return html`<button ?disabled=${used >= 0 && used !== this.selected} @click=${() => {
-          const [, low, high] = controls[key]
-          if (used < 0 || this.pattern.lanes[this.selected]?.unassigned) {
-            const glide = audio(key) ? this.pattern.lanes[this.selected]!.glide : 100
-            this.laneEdit(this.selected, { key, low, high, glide })
-          }
-          this.query = undefined
+          this.assign(this.selected, key)
         }}><b>${audio(key) ? 'AUD' : 'VIS'}</b> ${sliderLabel(key)} ${used >= 0 ? '· ' + labels[used] : ''}
         <small>${key}</small></button>`
       }) : 'No assignable controls found.'}</div>
@@ -185,35 +227,46 @@ class PX24Studio extends LitElement {
       <div class="routing">
         <button class="id" aria-pressed=${selected} aria-label=${'Edit lane ' + id}
           @click=${() => this.selectLane(i)}>${id}</button>
-        <button class="map" aria-label=${'Map lane ' + id + ' · ' + label}
-          title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><i class="jack"></i><span>${label}</span></button>
+        <button class="map" aria-label=${'Find lane ' + id + ' · ' + label}
+          title=${lane.unassigned ? 'The old control was removed. Choose a destination.' : 'Choose destination · ' + lane.key} @click=${() => this.map(i)}><span>${label}</span></button>
         <button class="mute" ?disabled=${lane.unassigned} aria-label=${'Mute lane ' + id} aria-pressed=${lane.muted}
-          @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute lane"><i class="lever"></i>M</button>
-        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off"></output>
+          @click=${() => this.laneEdit(i, { muted: !lane.muted })} title="Mute this lane">M</button>
+        <small>${audio(lane.key) ? 'AUD' : 'VIS'} · ${pad(lane.length)}</small><output aria-live="off" title="Step value before LFO and SC"></output>
       </div>
-      <step-values ?dials=${this.view === 'Dials'} .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
+      <step-values .label=${id} .values=${lane.values} .length=${lane.length} .selected=${selected ? this.step : -1}
         @step-select=${(e: CustomEvent<number>) => { this.selectLane(i); this.step = e.detail }}
         @step-edit=${({ detail }: CustomEvent<StepEdit>) => {
           this.selectLane(i)
           this.step = detail.index
           this.laneEdit(i, { values: detail.values })
         }}></step-values>
-      <div class="glide">
-        ${rangeField({
-          label: 'Glide', name: 'Lane ' + id + ' Glide', value: lane.glide, min: 0, max: 100, step: 1,
-          unit: '%', tip: glideHelp, change: glide => {
-            this.selectLane(i)
-            this.laneEdit(i, { glide })
-          },
+      <div class="glide" role="group" aria-label=${'Lane ' + id + ' glide'}>
+        ${dialField('Glide %', lane.glide, 0, 100, glideHelp, glide => {
+          this.selectLane(i)
+          this.laneEdit(i, { glide })
         })}
         <span>${this.glideTime(lane)}</span>
+      </div>
+      <div class="patch-row">
+        <button aria-label=${(this.mapping?.index === i ? 'Cancel mapping lane ' : 'Map lane ') + id}
+          aria-pressed=${this.mapping?.index === i}
+          @click=${(e: MouseEvent) => this.learn(i, e.currentTarget as HTMLButtonElement)}>
+          ${this.mapping?.index === i ? 'Cancel' : 'Map ' + id}</button>
+        ${lane.unassigned ? '' : html`
+          ${routeSockets(this.settings, lane.key, label, this.editVisit)}
+          <label class="layer" title="Apply the destination’s LFO and SC connections to each step. Leave off for the original pattern.">
+            <input type="checkbox" .checked=${!!lane.layered} aria-label=${'Layer LFO and SC on lane ' + id}
+              @change=${(e: Event) => this.laneEdit(i, { layered: (e.currentTarget as HTMLInputElement).checked })}><span>Layer</span>
+          </label>`}
+        ${lane.unassigned || audio(lane.key) ? '' : this.motion(lane, i)}
       </div>
     </section>`
   }
 
   private glideTime(lane: Lane) {
     if (!lane.glide) return 'Instant'
-    const { division, swing } = this.pattern
+    const { division } = this.pattern
+    const swing = stepSwing(division, this.settings.audioSwing)
     const ms = 60_000 / this.settings.audioTempo / division * lane.glide / 100
     const short = Math.round(ms * (1 - swing / 100)), long = Math.round(ms * (1 + swing / 100))
     return (short === long ? String(long) : `${short}–${long}`) + ' ms'
@@ -221,12 +274,12 @@ class PX24Studio extends LitElement {
 
   private motion(lane: Lane, i: number) {
     const choice = lane.glide === 100 ? 'Smooth' : lane.glide === 0 ? 'Cut' : ''
-    return html`<div class="motion">
-      <strong>Visual motion</strong>
-      <choice-keys name="Visual motion" .keys=${transitions} .chosen=${choice}
-        @choice=${(e: CustomEvent<string>) => this.laneEdit(i, { glide: e.detail === 'Smooth' ? 100 : 0 })}></choice-keys>
-      <span>${lane.glide ? `Glide for ${this.glideTime(lane)}${lane.glide === 100 ? ' · full step' : ', then hold'}` : 'Jump on each step'}</span>
-    </div>`
+    return html`<choice-keys class="motion" .name=${'Lane ' + labels[i] + ' visual motion'}
+      title=${glideHelp} .keys=${transitions} .chosen=${choice}
+      @choice=${(e: CustomEvent<string>) => {
+        this.selectLane(i)
+        this.laneEdit(i, { glide: e.detail === 'Smooth' ? 100 : 0 })
+      }}></choice-keys>`
   }
 
   private tools() {
@@ -243,11 +296,9 @@ class PX24Studio extends LitElement {
         ${dialField('Length', lane.length, 1, steps, 'Loop this many steps. Shortening keeps the remaining values.', length => this.laneEdit(i, { length }))}
         ${dialField('From ' + unit, lane.low, min, max, 'Destination at zero percent.', low => this.laneEdit(i, { low }), increment)}
         ${dialField('To ' + unit, lane.high, min, max, 'Destination at full scale. Set below From to reverse the range.', high => this.laneEdit(i, { high }), increment)}
-        ${dialField('Glide %', lane.glide, 0, 100, glideHelp, glide => this.laneEdit(i, { glide }))}
         ${dialField('Step', this.step + 1, 1, steps, 'Select a step to edit.', n => { this.step = n - 1 })}
         ${dialField('Value %', lane.values[this.step]!, 0, 100, 'Height of the selected step.', n => this.changeStep(i, this.step, n))}
       </div>
-      ${audio(lane.key) ? '' : this.motion(lane, i)}
       <div class="commands">
         <button aria-label="Rotate left" @click=${() => rotate(1)}>◀</button>
         <button aria-label="Rotate right" @click=${() => rotate(-1)}>▶</button>
@@ -262,9 +313,9 @@ class PX24Studio extends LitElement {
 
   protected override render() {
     const p = this.pattern
-    return html`<article>
+    return html`<article style=${plateStyle}>
       <header>
-        <div class="model"><h2>${appTitles.px24}</h2><span>Parameter Sequencer</span></div>
+        <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
         <div class="clock">
           <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
             ${p.on ? 'Stop' : 'Run'}</button>
@@ -273,14 +324,11 @@ class PX24Studio extends LitElement {
           <button aria-pressed=${p.sync} title="Follow the audio transport. With sound off, follow scene time."
             @click=${() => this.patch({ sync: !p.sync, start: this.time, offset: 0 })}>Sync</button>
         </div>
-        ${dialField('Audio BPM', this.settings.audioTempo, 40, 200, 'Tempo shared with the audio transport.', audioTempo => emit(this, 'tune', { audioTempo }))}
         <beat-strip class="rate" label="Rate" .scene=${this.editVisit} .scale=${rates} .value=${divisions.findIndex(n => n === p.division)}
           .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
           @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>
-        ${dialField('Swing %', p.swing, 0, 75, 'Delay alternate steps without changing the pair length.', swing => this.patch({ swing }))}
-        <choice-keys name="Step display" .keys=${views} .chosen=${this.view}
-          @choice=${(e: CustomEvent<string>) => { this.view = e.detail }}></choice-keys>
       </header>
+      <slot name="performance"></slot>
       ${this.presets()}
       <div class="matrix">
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>
@@ -289,7 +337,13 @@ class PX24Studio extends LitElement {
         ${p.lanes.map((lane, i) => this.row(lane, i))}
       </div>
       ${this.query === undefined ? this.tools() : this.picker()}
-      <footer><b>WATERFALL</b><span>Select a jack to map. M mutes. Glide from instant cuts (0%) to smooth motion (100%).</span></footer>
+      <footer>
+        <b class="brand"><svg viewBox="0 0 36 26" aria-hidden="true" width="36" height="26">
+          <path fill="currentColor" d="M1 2h13v13l-4 4V6H1zm16 0h4v16l-4 4zm7 0h11v4h-7v5l-4 4z"/>
+          <path fill="currentColor" d="M1 24v-3h10l3-3v4l-2 2zm17 0 4-4h13v4z"/>
+        </svg>WATERFALL</b>
+        <span>Map a control or select a destination to search. Layer combines steps with LFO and SC.</span>
+      </footer>
     </article>`
   }
 }

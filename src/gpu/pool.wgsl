@@ -928,10 +928,19 @@ fn poolExtras() -> bool {
   return true;
 }
 
-// Only a falling sheet writes fractional coverage. Preserve the existing
-// water and syrup seam and let a molten stream weld to the pool as well.
+// Only a falling sheet writes fractional coverage. Keep rocks, props and
+// the opaque ice cap out of the join.
 fn sheetContact(film: f32, wet: f32, molten: f32) -> f32 {
   return select(0., select(molten, 1., wet > 0.), film > 0. && film < .999);
+}
+
+// The mirrored collar climbs the thread with the moving wave surface.
+// Bound the distance along the view ray too. At a grazing angle a distant
+// sheet can project onto the waterline without touching the same wave.
+fn silverContact(overlap: f32, separation: f32, rise: f32, spread: f32) -> f32 {
+  let height = min(.24, .035 + .7 * rise);
+  let reach = .16 + .14 * spread;
+  return 1. - smoothstep(0., 1., max(overlap / height, separation / reach));
 }
 
 @fragment
@@ -970,21 +979,26 @@ fn poolFS(v: Pool) -> ZonePixel {
   // up the sheet instead of cutting a sharp depth-test edge at every fold.
   let molten = ingredientShare(5.) * (1. - g.ice.x);
   var join = 0.;
+  var collar = 0.;
   let overlap = ground.y - p.y;
+  let thickness = length(ground - p);
   let filmAlpha = textureLoad(opaque, vec2i(v.pos.xy), 0).a;
   if (z < v.pos.z) {
     // Only the waterline can meet the film. A transparent strand may
     // have a second sheet behind it. Projecting the whole pool onto
     // that strand made a bright, straight strip up the face of the fall.
-    if (v.foam.x < 0. || overlap > .27 || overlap < 0. || distance(ground, p) > 1.28) {
+    if (v.foam.x < 0. || overlap > .27 || overlap < 0. || thickness > 1.28) {
       discard;
     }
     join = sheetContact(filmAlpha, openWater() + g.sugar.w, molten);
-    if (join <= 0.) {
+    let silver = sheetContact(filmAlpha, 0., ingredientShare(2.) * (1. - g.ice.x));
+    if (silver > 0.) {
+      collar = silver * silverContact(overlap, thickness, g.metalFoot.y, g.metalFoot.z);
+    }
+    if (join + collar <= 0.) {
       discard;
     }
   }
-  let thickness = length(ground - p);
   let water = openWater();
   let bank = v.bank;
   // Fractional alpha is the transmitted waterfall. Its submerged
@@ -1431,8 +1445,7 @@ fn poolFS(v: Pool) -> ZonePixel {
     let tilted = smoothstep(.025, .19, length(silver));
     let incident =
       mix(sky, reflected, sat(g.waves.w * g.surface.w) * (1. - .71 * sheen) * (1. - .74 * tilted));
-    color =
-      mix(color, silverLight(n, view, sheen, incident + fixtureReflection(p, reflectedDir, sheen), l), metal);
+    color = mix(color, silverLight(p, n, view, sheen, incident, l), metal);
   }
   if (swimming && g.resortLamps.w > 0.) {
     // Scattering near the lamps moves with the refracted ray. Preserve
@@ -2000,13 +2013,14 @@ fn poolFS(v: Pool) -> ZonePixel {
   let shield = max(molten, select(smoothstep(.5, 1., reflectedShare), 1., falling || atLake()) * water);
   let cover = max(sat(2.32 * v.roller.x) * foam, shield);
   let waterTag = 1. + .25 * cover;
-  if (join > 0.) {
+  if (join + collar > 0.) {
     let curtain = textureLoad(opaque, vec2i(v.pos.xy), 0);
     let rise = v.roller.x * (.04 + .21 * turbulence) * foam;
     let thin = water * (1. - smoothstep(.06, .82, filmAlpha)) * (1. - smoothstep(.075, .48, length(v.bank)));
     let height = min(.27, .061 + .098 * foam + .019 * micro.x + rise + .066 * thin);
     let fade = smoothstep(.0, height, overlap);
-    let weight = max(1. - join, max(fade, smoothstep(.61, 1.28, thickness)));
+    let filmWeight = max(1. - join, max(fade, smoothstep(.61, 1.28, thickness)));
+    let weight = min(1. - collar, filmWeight);
     result = mix(result, curtain.rgb, weight);
     var gate = 1.;
     if (g.coverage.y != 0.) {

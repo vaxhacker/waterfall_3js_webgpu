@@ -160,6 +160,11 @@ export async function smokeTest(url) {
       .waitFor(toaster ? { timeout: 600000 } : {})
     assert.match(await page.locator('.stats').innerText(), /WebGPU/, await page.locator('body').innerText())
     console.log('First frame', await page.locator('.stats').innerText())
+    assert.deepEqual(
+      await page.locator('cascade-lab').evaluate(host => host.desktop.apps.map(app => app.id)),
+      [],
+      'The regular simulator should start without SDK desktop extensions',
+    )
     if (textures) {
       await (await import('./texture-browser.mjs')).checkTextureBrowser(page)
       assert.deepEqual(errors, [])

@@ -151,18 +151,10 @@ export class TapeStudio extends SettingsPanel {
     const key=this.key('Speed')
     const ips=this.writtenDials[key]
     const bypass=tapePower(id)
-    const standard=tapeSpeeds.some(speed=>speed===ips)
     return html`<device-strip .field=${bypass} label="Tape" .subject=${trackName(id)+' tape'}
         .hint=${wet?'Process this return with tape. Off keeps the head settings and all other devices.':'Process this strip with stereo tape. Turning off preserves the current mix and head settings.'}
         .mix=${k.audioTapeMix} .settings=${this.writtenDials} .recipes=${this.presets}>
         <div slot="modulation">${this.routing(bypass,'Tape bypass')}</div>
-        <label class="ips">Speed
-          <select aria-label="Standard tape speed" aria-description="Set a standard speed in inches per second. Use Speed below for continuous adjustment."
-            @change=${(e:Event)=>this.tune({[key]:Number((e.target as HTMLSelectElement).value)})}>
-            ${standard?nothing:html`<option selected disabled>${ips} IPS</option>`}
-            ${tapeSpeeds.map((v,i)=>html`<option value=${v} .selected=${ips===v} title=${ipsHints[i]}>${v} IPS</option>`)}
-          </select>
-        </label>
       </device-strip>
       <section class="deck" aria-label=${trackName(id)+' stereo tape'}>
         <div class="recorder">
@@ -171,6 +163,19 @@ export class TapeStudio extends SettingsPanel {
         </div>
         <tape-meters .reference=${s[this.key('Reference')]} .lane=${lane} .running=${this.running} .status=${this.status()} .reader=${this.reader}
           .speed=${s[key]} .pre=${s[this.key('TubePre')]} .post=${s[this.key('TubePost')]}></tape-meters>
+        <div class="transport">
+          ${this.head('Speed')}
+          <div class="stops" role="group" aria-label="Standard tape speed">
+            <span>Inches per second</span>
+            ${tapeSpeeds.map((speed, i) => html`<button type="button" aria-pressed=${ips === speed}
+              aria-label=${speed + ' IPS'} data-tip=${ipsHints[i]} aria-description=${ipsHints[i]}
+              @click=${() => this.tune({[key]: speed})}>${speed}</button>`)}
+          </div>
+        </div>
+        <div class="motion">
+          <div>${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}</div>
+          <div>${this.head('Wear')}${this.head('Hiss')}</div>
+        </div>
         <div class="row tone">
           ${this.head('TubePre')}${this.head('Saturation')}${this.head('Bias')}
           ${this.head('Bump')}${this.head('TubePost')}${this.head('Trim')}
@@ -178,10 +183,6 @@ export class TapeStudio extends SettingsPanel {
         ${reelBank(field => s[this.key(field)],
           (field, label) => this.indexed(this.key(field), label), field => this.head(field),
           this.running && s[bypass] < .5 && (!k.audioTapeMix || s[k.audioTapeMix]) ? this.readValves : undefined)}
-        <div class="row">
-          ${this.head('Speed')}${this.head('Wow')}${this.head('Flutter')}${this.head('Warble')}
-          ${this.head('Wear')}${this.head('Hiss')}
-        </div>
         ${this.service()}
         ${k.audioTapeMix?html`<div class="blend">${this.slider(k.audioTapeMix,'Tape mix')}</div>`:nothing}
       </section>`

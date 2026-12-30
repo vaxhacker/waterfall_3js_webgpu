@@ -104,7 +104,6 @@ const {
   joinLoop,
   lanes,
   laneSettings,
-  macawPosition,
   mixerBuses,
   mixerDefaults,
   mixerKeys,
@@ -418,17 +417,6 @@ test('EQ buses tune independently with a flat bypass and correctly centred param
   }
 })
 
-test('the macaw voice follows the same crossing and stereo direction as the flock', () => {
-  const scene = { birds: 4, spacing: 1, flight: 1, flockWidth: 1 }
-  const start = macawPosition(scene, 0, 0)
-  const end = macawPosition(scene, 0, 1)
-  assert.ok(start.pan < 0 && end.pan > 0)
-  assert.ok(Math.abs(start.x + 1.8) < 1e-8)
-  assert.ok(Math.abs(end.x - start.x - 4) < 1e-8)
-  assert.ok(macawPosition(scene, 1, 1).x < end.x)
-  assert.equal(audioDefaults.audioMacaw, 0)
-})
-
 test('stereo reverb combines tempo and free delay within the delay lines and keeps feedback stable', () => {
   const s = {
     ...audioDefaults,
@@ -505,7 +493,10 @@ test('the shortened reactor hall keeps the level and stretch of the whole record
 test('listening to one channel lasts through a blend of two scenes with the same sound', () => {
   const heard = []
   const desk = Object.create(model.SoundMixer.prototype)
-  Object.assign(desk, { active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined] })
+  Object.assign(desk, {
+    active: 0, voices: [{ monitor: (id) => heard.push(id) }, undefined],
+    ctx: { currentTime: 3 }, changes: [],
+  })
   const same = { ...sceneDefaults }
   const mix = (b, audioProgress = 0.4) => ({
     side: 'A', reverse: false, position: 0.4, audioProgress,
@@ -523,6 +514,7 @@ test('listening to one channel lasts through a blend of two scenes with the same
   assert.deepEqual(heard.slice(2), ['Birds'], 'a picture layer that keeps the base sound preserves the monitor')
   desk.scrub(mix(other))
   assert.deepEqual(heard.slice(2), ['Birds', undefined], 'another sound ends it')
+  assert.deepEqual(desk.changes, [{ time: 3, action: 'ab', active: 0, progress: .4 }])
 })
 
 test('a blend glides its crossfader and only a cut restarts it', () => {
@@ -862,7 +854,7 @@ async function testMixer(page, context, preflight = false) {
     await select('EQ band', '2')
     await exact('Gain', 5)
     await select('EQ mode', '1')
-    await select('Edit curve', '1')
+    await click('Edit Side')
     await exact('Gain', -3)
     const key = 'audioFxChantEqSideCGain'
     const previous = await writes()
@@ -1135,9 +1127,7 @@ async function testMixer(page, context, preflight = false) {
     assert.deepEqual(await Promise.all(fire.map(read)), [0, 0, 0])
     await visit('Birds', 'Source')
     assert.equal(await read('birds'), 0)
-    await click('Add three calling macaws to scene')
-    assert.equal(await read('birds'), 3)
-    assert.ok((await read('audioMacaw')) > 0)
+    assert.equal(await read('audioMacawStrike'), 0)
     await visit('Rings', 'Source')
     await apply('Beat', 'Star map')
     assert.equal(await read('audioRing2Rotation'), 9)
@@ -1258,7 +1248,7 @@ async function testMixer(page, context, preflight = false) {
     await select('EQ mode', { label: 'Mid/Side' })
     await exact('M/S width', 122)
     await exact('Gain', 5)
-    await select('Edit curve', { label: 'Side' })
+    await click('Edit Side')
     await select('EQ band', '1')
     await exact('Gain', 4)
     assert.equal(await read('audioEqSideBGain'), 4)
@@ -1267,7 +1257,7 @@ async function testMixer(page, context, preflight = false) {
     await menu('EQ mode').scrollIntoViewIfNeeded()
     await screenshot('eq')
     const custom = await settings()
-    await select('Curve action', 'swap')
+    await click('Swap curves')
     assert.equal(await read('audioEqBGain'), 4)
     assert.equal(await read('audioEqSideCGain'), 5)
     await click('Undo EQ edit')
@@ -1305,7 +1295,7 @@ async function testMixer(page, context, preflight = false) {
     assert.ok(Object.keys(await lastEdit()).every((k) => k.startsWith('audioFxFallsTape')))
     assert.equal(await read('audioFxFallsTapeMix'), 100)
     assert.equal(await read('audioFxFallsTapeBypass'), 0)
-    await select('Standard tape speed', '7.5')
+    await click('7.5 IPS')
     await slider('Speed').press('ArrowRight')
     assert.equal(await read('audioFxFallsTapeSpeed'), 7.625)
     await exact('Trim', -4.5)
@@ -1448,7 +1438,7 @@ async function testMixer(page, context, preflight = false) {
     assert.equal(await mixer.evaluate((el) => el.audioState), 'off')
     assert.equal(await button('Undo change').count(), 0)
     await visit('Chant', 'EQ')
-    await select('Edit curve', '1')
+    await click('Edit Side')
     await select('EQ band', '2')
     assert.equal(await slider('Gain').inputValue(), '-3')
     assert.equal(await button('LFO A · Gain').getAttribute('aria-pressed'), 'true')
@@ -1502,7 +1492,7 @@ async function testMixer(page, context, preflight = false) {
     await click('Solo Falls')
     await visit('Falls', 'EQ')
     await select('EQ mode', '1')
-    await select('Edit curve', '1')
+    await click('Edit Side')
     const unchanged = await writes()
     await editor.getByLabel('Solo curve').check()
     await editor.getByText(/Monitor solo · Side/).waitFor()
@@ -1550,7 +1540,7 @@ async function testMixer(page, context, preflight = false) {
   await journey('Mobile layout retains the edited track, fader entry and pinned Master', async () => {
     await visit('Chant', 'EQ')
     await select('EQ mode', '1')
-    await select('Edit curve', '1')
+    await click('Edit Side')
     const inBank = async (id) => {
       const bank = await mixer.locator('.console > .channels').boundingBox()
       const active = await strip(id).boundingBox()
@@ -1929,10 +1919,13 @@ if (process.env.CASCADE_AUDIO_BROWSER) {
               ...audioPresets.Falls,
               [key]: 80,
               audioDrift: 12,
-              birds: 2,
+              audioLevel: 50,
+              audioMacawStrike: 0,
+              routes: { audioMacawStrike: 16 },
               audioMacawChance: 100,
             }
             layer.update(settings)
+            if (key === 'audioMacaw') layer.update({ ...settings, audioMacawStrike: 100 })
             layer.schedule(settings, 0.2, 0.34)
             if (key === 'audioPulse') layer.pulse(settings, 0, 0.2)
             const buffer = await render.startRendering()

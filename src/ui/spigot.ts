@@ -27,6 +27,10 @@ const metal = svg`<defs>
   </radialGradient>
   <linearGradient id="chrome" x2="0" y2="1">${chrome}</linearGradient>
   <linearGradient id="steel">${chrome}</linearGradient>
+  <linearGradient id="bore" x2="0" y2="1">
+    <stop stop-color="#01050a"/><stop offset=".56" stop-color="#07131b"/>
+    <stop offset=".84" stop-color="#233945"/><stop offset="1" stop-color="#6193a4"/>
+  </linearGradient>
   <radialGradient id="paint" cx=".38" cy=".23" r=".78">
     <stop stop-color="#ffac79"/><stop offset=".22" stop-color="#fc3920"/>
     <stop offset=".68" stop-color="#b71208"/><stop offset=".9" stop-color="#800700"/><stop offset="1" stop-color="#410501"/>
@@ -86,30 +90,51 @@ const face = svg`<g transform="translate(182 125)">
   <circle r="38" fill="url(#brass)" stroke="#090c0f" stroke-width="4"/>
 </g>`
 
+// Looking up at the outlet, the near edge of every ring bows upward.
+// Project each circular section at the same angle, including the thread crests.
+const axis = 438, mouth = 181, pool = 243
+const depth = .16
+function sleeve(r: number, top: number, bottom: number, finish: 'bend' | 'steel') {
+  const arc = `A${r} ${r * depth} 0 0`
+  return svg`<path fill=${`url(#${finish})`} d=${`M${-r} ${top} ${arc} 1 ${r} ${top}
+    V${bottom} ${arc} 0 ${-r} ${bottom}Z`}/>`
+}
+
 const outlet = svg`<g stroke="#241609" stroke-width="1.2">
   <path fill="url(#elbow)" stroke="none" d="M360 78A115 80 0 0 1 475 158H401A41 6 0 0 0 360 152Z"/>
-  <rect x="394" y="145" width="88" height="13" rx="4" fill="url(#bend)"/>
-  <rect x="398" y="158" width="80" height="23" rx="4" fill="url(#steel)"/>
-  ${[160, 166, 172].map(y => svg`<rect x="397" y=${y} width="82" height="5" rx="2" fill="url(#steel)"/>`)}
-  <ellipse cx="438" cy="181" rx="40" ry="5.5" fill="#081018" stroke="url(#steel)" stroke-width="3"/>
+  <g transform="translate(${axis} 0)">
+    ${sleeve(44, 155, 163, 'bend')}
+    <ellipse cy="163" rx="44" ry=${44 * depth} fill="#58351c"/>
+    ${sleeve(40, 163, mouth, 'steel')}
+    ${[165, 170].map(y => sleeve(41.5, y, y + 3.5, 'steel'))}
+    <ellipse cy=${mouth} rx="40" ry=${40 * depth} fill="url(#steel)" stroke="#10181e" stroke-width=".8"/>
+    <ellipse cy=${mouth} rx="31" ry=${31 * depth} fill="url(#bore)" stroke="#0a1219" stroke-width=".7"/>
+  </g>
 </g>`
 
-const bead = svg`<path d="M0 0 C-3 15 -19 22 -19 36 A19 19 0 1 0 19 36 C19 22 3 15 0 0Z"
+const bead = svg`<path d="M-4 0 C-4 12 -19 22 -19 36 A19 19 0 1 0 19 36 C19 22 4 12 4 0 Q0 -6 -4 0Z"
   fill="url(#water)" stroke="#95fbff" stroke-width="1.3"/>
   <ellipse cx="-8" cy="29" rx="4.6" ry="9" transform="rotate(31 -8 29)" fill="white" opacity=".91"/>
   <circle cx="10" cy="40" r="3.5" fill="#c5ffff"/>
   <path d="M-11 45Q-3 56 11 46" stroke="#a5ffff" fill="none" stroke-width="2"/>`
 
 export function spigot(rate: number, impact: number, fall: number) {
+  // Shorten the neck on the same curve as the fall so the drop never rises
+  // during release. Its lower edge reaches the ripple at the end of the fall.
+  const travel = fall * fall
+  const hanging = 1 - impact * .84
+  const released = hanging * .46
+  const size = hanging + (released - hanging) * travel
+  const tip = mouth + (pool - mouth - 55 * released) * travel
   return svg`<svg viewBox="0 0 600 270" aria-hidden="true" class="plumbing">
     ${metal}
     <g class="fixture">${tap}${outlet}${face}
       <g transform="translate(182 125) rotate(${rate * .9 - 135})">${handwheel}</g>
     </g>
     <g class="ripples" fill="none" stroke="#70d9ff">
-      <ellipse cx="438" cy="243" rx="40" ry="5" opacity=".45"/>
-      <ellipse cx="438" cy="243" rx=${88 - impact * 70} ry=${12 - impact * 9} stroke-width="2" opacity=${.2 + .8 * impact}/>
+      <ellipse cx=${axis} cy=${pool} rx="40" ry="5" opacity=".45"/>
+      <ellipse cx=${axis} cy=${pool} rx=${88 - impact * 70} ry=${12 - impact * 9} stroke-width="2" opacity=${.2 + .8 * impact}/>
     </g>
-    <g class="bead" transform="translate(438 ${181 + 39 * fall * fall}) scale(${(1 - impact * .84) * (1 - fall * .54)})">${bead}</g>
+    <g class="bead" transform="translate(${axis} ${tip}) scale(${size})">${bead}</g>
   </svg>`
 }

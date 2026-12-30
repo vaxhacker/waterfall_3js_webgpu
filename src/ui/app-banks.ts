@@ -87,6 +87,7 @@ import { moves, shotBase } from '@waterfallsim/studio/ui/shot-programs'
 import { shroomLooks } from '@waterfallsim/studio/ui/shroomz-settings'
 import { bellMixes, fallsMixes, fireSounds } from '@waterfallsim/studio/ui/sound-programs'
 import { calmPatch, fallPatch, fallSettings, fullLip, namedFalls, shapePatch } from '@waterfallsim/studio/ui/surge-patches'
+import { pineLooks } from '@waterfallsim/studio/ui/treez-settings'
 import { tinselLooks } from '@waterfallsim/studio/ui/tinsel-settings'
 import { toxicLooks } from '@waterfallsim/studio/ui/toxic-settings'
 import { videoEffectLooks } from '@waterfallsim/studio/ui/video-programs'
@@ -208,11 +209,11 @@ export const appBanks = {
   apollo: { recipes: [...apolloPresets, apolloGenesis], level: 'audioApollo' },
   birds: {
     recipes: aviaryPresets,
-    level: s => s.audioCalls || (Math.round(s.birds) && s.flight && s.audioMacaw && s.audioMacawChance)
+    level: s => s.audioCalls || (s.routes?.audioMacawStrike && s.audioMacaw && s.audioMacawChance)
       ? undefined : 'audioBirdsong',
   },
   drone: { recipes: droneTones, level: 'audioPad' },
-  grip: { recipes: moves, base: shotBase },
+  grip: { recipes: moves, base: shotBase, preserve: ['diveMuffle', 'diveCutoff'] },
   input: { recipes: compressorRecipes, base: { chainCompress: true } },
   gallium: { recipes: materialPrograms('gallium', galliumPrograms) },
   caldera: { recipes: materialPrograms('caldera', calderaPrograms) },
@@ -228,6 +229,7 @@ export const appBanks = {
   pour: { recipes: pourRecipes, base: pourDefaults, preserve: ['pourLocked', 'pourX', 'pourZ'] },
   splash: { recipes: splashRecipes, base: splashDefaults },
   hush: { recipes: hushLooks },
+  treez: { recipes: pineLooks },
   tinsel: { recipes: tinselLooks },
   campfire: { recipes: fireRecipes, base: fireBase },
   dryft: { recipes: moteRecipes },

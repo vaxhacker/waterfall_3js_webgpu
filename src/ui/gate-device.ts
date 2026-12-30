@@ -42,7 +42,7 @@ export class GateDevice extends MeteredInsert<GateKey> {
       <footer>
         ${status ? html`<em role="status">${status}</em>`
           : this.open === undefined ? nothing : html`<b ?data-open=${this.open}>${this.open ? 'Open' : 'Closed'}</b>`}
-        <span class="limits">Open ${s[this.keys.audioGateThreshold].toFixed(1)} · Close ${(s[this.keys.audioGateThreshold] - 4).toFixed(1)} dB</span>
+        <span class="limits">Open ${s[this.keys.audioGateThreshold].toFixed(1)} · Close ${(s[this.keys.audioGateThreshold] - 4).toFixed(1)} dBFS</span>
       </footer>
     </section>`
   }

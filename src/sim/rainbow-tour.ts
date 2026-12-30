@@ -84,7 +84,7 @@ export const afterRain: ReelScene[] = [
   prism(
     'The Third Red Edge',
     'A fine comb of color along the cascade',
-    'Small drops of nearly one size make the inner bands easier to see. Change Mist drop diameter to open up the space between them.',
+    'Small drops of nearly one size make the inner bands easier to see. Reduce Mist drop diameter to spread the bands apart.',
     'Spore print',
     {
       theme: 'Lagoon',
@@ -136,7 +136,7 @@ export const afterRain: ReelScene[] = [
   prism(
     'Rain Returning to the Sea',
     'An afternoon squall opens a slit of yellow light',
-    'The arc hangs between the camera and the cliff. Try the polarizer to erase it a piece at a time.',
+    'The arc hangs between the camera and the cliff. Raise Polarizer, then turn Polarizer angle to move the dark patches along the arc.',
     'Green return',
     {
       theme: 'Amber',
@@ -189,7 +189,7 @@ export const afterRain: ReelScene[] = [
   ),
   prism(
     'The White Bow',
-    'A fogbow hangs over a cold black pool',
+    'A fogbow frames a narrow fall',
     'The finest mist softens the spectrum into a pale line. A little color survives on the inner rim.',
     'Ice memory',
     {

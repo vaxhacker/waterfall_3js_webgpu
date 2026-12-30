@@ -9,9 +9,9 @@ import { deferred } from './deferred.mjs'
 const stubs = {
   'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
   'sound-morph': `export class SoundMixer {
-    levels = { route() {} }
+    levels = { route() {}, jog: { takes: 0, recordScene() { this.takes++ } } }
     constructor(ctx) { this.ctx = ctx; this.output = { context: ctx, connect() {}, disconnect() {} } }
-    schedule() {} settleBlend() {} retire() {} silence() {} update() {} cancelTransition() {} close() {}
+    schedule() {} settleBlend() {} retire() {} silence() {} updateScene() {} cancelTransition() {} close() {}
   }`,
 }
 const { outputFiles } = await build({
@@ -103,6 +103,21 @@ function world(rate = 48000) {
     },
   }
 }
+
+test('the speaker tape waits for the incoming scene and the outgoing fade to finish', async () => {
+  const w = world()
+  await w.on()
+  const { audio } = w
+  const jog = audio.jog
+  const before = jog.takes
+  audio.updateScene(false, undefined, 0, undefined, undefined, true)
+  audio.studio.changingScene = true
+  audio.updateScene(false)
+  assert.equal(jog.takes, before)
+  audio.studio.changingScene = false
+  audio.updateScene(false)
+  assert.equal(jog.takes, before + 1)
+})
 
 test('sound returns within two checks of each lost output, and a playing one is left alone', async () => {
   const w = world()

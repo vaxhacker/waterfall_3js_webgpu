@@ -517,7 +517,10 @@ async function appearance(page) {
   await button('Phosphor').click()
   assert.deepEqual(await look(), ['Phosphor', 60, '1'])
   await button('Reset appearance').click()
-  await button('Done').click()
+  assert.equal(await button('Done').count(), 0)
+  await palette.click()
+  assert.equal(await palette.getAttribute('aria-expanded'), 'false')
+  assert.equal(await repl.locator('command-appearance').count(), 0)
   assert.deepEqual(await look(), ['Ocean', 100, '1'])
   assert.deepEqual(await page.evaluate(() => window.app.events), [], 'changing tabs and appearance never edits a scene')
   const surface = await page.evaluate(async () => {
@@ -598,7 +601,9 @@ async function touchSession(browser, code, errors) {
     await button('Terminal appearance').tap()
     await button('Orchid').tap()
     assert.ok(await repl.locator('command-appearance').evaluate(el => el.scrollWidth <= el.clientWidth))
-    await button('Done').tap()
+    assert.equal(await button('Done').count(), 0)
+    await button('Terminal appearance').tap()
+    assert.equal(await repl.locator('command-appearance').count(), 0)
     for (let i = 3; i <= 8; i++) await button(`New terminal after Terminal ${i - 1}`).tap()
     const adds = repl.getByRole('button', { name: /^New terminal after/ })
     assert.equal(await adds.count(), 8)
@@ -649,6 +654,17 @@ export async function checkScriptAnswersScene(page) {
   const app = page.locator('cascade-lab')
   await app.evaluate((el) => el.openInstrument('waterfallscript'))
   const repl = page.locator('studio-window#waterfallscript script-listener'), input = repl.getByLabel('WaterfallScript', { exact: true })
+  // Run an actual simulator query with the mouse only, then compare it with
+  // the public SDK without touching the command prompt or a shadow root.
+  const run = repl.getByRole('button', { name: 'Run', exact: true })
+  await repl.getByRole('button', { name: 'help()', exact: true }).click()
+  await run.click()
+  await repl.locator('command-log button.line').filter({ hasText: 'Simulator commands' }).last().click()
+  await run.click()
+  await repl.locator('command-log button.line').filter({ hasText: 'get_status().scene' }).last().click()
+  await run.click()
+  const status = await app.evaluate(host => host.waterfallScript.call('get_status'))
+  assert.equal(await repl.locator('command-log .entry').last().locator('.line').innerText(), JSON.stringify(status.scene))
   // A layout can hold further script-answer controls. Wait for the outer
   // response, then check the requested editor or control inside it.
   const answer = repl.locator('command-log .entry').last().locator('script-answer').first()

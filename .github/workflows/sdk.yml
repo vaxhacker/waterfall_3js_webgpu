@@ -24,11 +24,13 @@ jobs:
           node-version: 22
           package-manager-cache: false
       - run: npm ci --ignore-scripts
+      - name: Check example formatting and lint
+        run: npm run check:examples && ./node_modules/.bin/biome lint --diagnostic-level=error examples
       - name: Reject every private implementation import
         run: npm run check:sdk
       - name: Test five Core installs, desktop and touch controls, and offline audio
         run: npm run test:sdk -- --browser
-      - name: Boot the installed simulator, exercise Duet and test camera cleanup with software WebGPU
+      - name: Exercise installed desktop SDKs, offline apps, touch input and video cleanup
         run: npm run test:sdk:studio -- --check --browser
       - name: Build the installed Donut numerical example and desktop and exercise them offline
         run: npm run sdk:donut -- --browser
@@ -91,4 +93,7 @@ jobs:
         if: matrix.suite == 'offline'
         run: |
           npm run catalog -- --check
-          npm run test:browser -- --smoke-only --textures
+          WATERFALL_BUILD_EXAMPLES=1 npm run test:browser -- --smoke-only --textures
+      - name: Open every example from the Pages manifest on desktop and touch
+        if: matrix.suite == 'offline'
+        run: npm run test:pages

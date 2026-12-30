@@ -158,3 +158,24 @@ input::-moz-range-thumb { width: 100%; height: var(--thumb); border: none; backg
   .field:has(input:is(:hover,:focus-visible)) .cursor b { background: Highlight; color: HighlightText; }
   .field:has(input:focus-visible) .cursor b { outline-color: CanvasText; }
 }
+
+.front-key {
+  position: absolute;
+  top: 6px;
+  left: 6px;
+  display: grid;
+  gap: 3px;
+  font: 12px/1.3 ui-monospace, monospace;
+  background: #160e19e6;
+  padding: 6px;
+  pointer-events: none;
+}
+.front-key b::before {
+  content: '';
+  display: inline-block;
+  width: 20px;
+  border-top: 2px solid var(--mark);
+  vertical-align: middle;
+  margin-right: 6px;
+}
+.front-key b + b::before { border-top: 2px dashed #fffcc8; }

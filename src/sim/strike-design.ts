@@ -26,8 +26,16 @@ export const strikes = defineDials({
     1, 'Sankyoku strike string', 1, 13, 1, '',
     'String for the next mapped koto pluck. With Strike connected, touch a string to select it.',
   ],
+  audioMacawStrike: [
+    0, 'Macaw strike', 0, 100, 0.1, '%',
+    `${edge} Chance applies to each trigger. Choose Flock trigger in Sens0R to follow bird crossings.`,
+  ],
+  audioHammerStrike: [
+    0, 'Belfry hammer strike', 0, 100, 0.1, '%',
+    `${edge} Set the volume with Forge hammer. Map the Forge trigger in Sens0R to follow a working forge.`,
+  ],
   audioPanFordStrike: [
-    0, 'PAN•FORD kick, splash or LFO plays a note', 0, 100, 0.1, '%',
+    0, 'PAN•FORD note trigger', 0, 100, 0.1, '%',
     `${edge} Plays one note at Pitch, even with Notes per loop at zero. The loop carries on.`,
   ],
 })

@@ -4,6 +4,7 @@ import { cm as round, floorAt as terrainFloor } from '@waterfallsim/studio/place
 import { bendSpace } from '@waterfallsim/studio/scene/bent-space'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { stationWidth } from '@waterfallsim/studio/scene/channel'
+import { spikeReach } from '@waterfallsim/studio/scene/liquid-forms'
 import { floodLimit } from '@waterfallsim/studio/scene/flood-memory'
 import { draftFrame } from '@waterfallsim/studio/scene/frames'
 import { openFalls } from '@waterfallsim/studio/scene/rock-seat'
@@ -23,7 +24,7 @@ const clamp = (v: number, low: number, high: number) => Math.min(high, Math.max(
 export function room(s: Settings) {
   // Frozen arrangements can be very asymmetric. Their satellites stay put,
   // so measure them once instead of reserving a full orbit for each one.
-  if (s.orbCount >= 1.5 && !s.orbOrbit && !s.orbRate && !s.orbPulse && !s.orbElastic && !s.orbDrift) {
+  if (s.orbCount >= 1.5 && !s.orbOrbit && !s.orbRate && !s.orbPulse && !s.orbElastic && !s.orbDrift && !s.orbMorphHz) {
     const field = new SuspendedField()
     field.update(Object.assign(draftFrame(s), { orbAnchor: 0, orbX: 0, orbY: 32, orbZ: 0 }), 0, true)
     let wide = 0, high = 0, deep = 0
@@ -41,7 +42,8 @@ export function room(s: Settings) {
   const radius = s.orbRadius * (1 + s.orbPulse)
   const elastic = Math.exp(.42 * s.orbElastic / Math.sqrt(.74 + .26 * s.orbTension))
   const bead = s.orbSatellites >= .5 ? radius * (1 + s.orbGap + s.orbBead) : 0
-  const axis = (v: number) => Math.max(v, bead ? bead + v * s.orbBead : 0)
+  const tips = spikeReach(s)
+  const axis = (v: number) => Math.max(v * tips, bead ? bead + v * s.orbBead : 0)
   const r = axis(radius * Math.sqrt(elastic / s.orbStretch)), h = axis(radius * s.orbStretch * elastic)
   const across = (angle: number) => Math.abs(Math.cos(angle)) * span(roll) + Math.abs(Math.sin(angle)) * s.orbDepth * extent + r
   return {
@@ -290,6 +292,20 @@ export const motions = {
   Reverse: { ...loop, orbOrbit: -.1, orbBandTurn: -.1 },
   Swarm: { ...loop, orbLead: .5, orbWidth: 2.2, orbDepth: 1.35, orbRing: .21, orbDrift: .56, orbRate: .22, orbPulse: .07, orbTempo: .3, orbBandTurn: -.12 },
 } satisfies Record<string, Partial<Settings>>
+
+// Shape controls leave the placement, finish, motion and drips alone.
+export function shapes(s: Settings) {
+  const ring = { orbRibbons: Math.max(1, Math.round(s.orbCount)), orbMorph: 100, orbHalfTurns: 0, orbBandDepth: 1 }
+  const ball = { orbRibbons: 0, orbMorph: 100 }
+  return {
+    Sphere: { ...ball, orbSpikes: 0, orbMorphHz: 0 },
+    Torus: { ...ring, orbSpikes: 0 },
+    Möbius: { ...ring, orbHalfTurns: 1, orbBandDepth: .27, orbSpikes: 0 },
+    Spikes: { ...ball, orbSpikes: 100, orbSpikeCount: 12, orbMorphHz: 0 },
+    Crown: { ...ring, orbSpikes: 100, orbSpikeCount: 16 },
+    Alien: { ...ball, orbSpikes: 100, orbSpikeCount: 9, orbMorphHz: .24 },
+  } satisfies Record<string, Partial<Settings>>
+}
 
 export const flows = {
   Off: { orbDrip: 0 },

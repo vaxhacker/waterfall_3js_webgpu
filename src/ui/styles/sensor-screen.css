@@ -186,6 +186,12 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
 
   .scope { grid-template-rows:auto auto 78px auto; gap:5px; }
 }
+/* Keep Map within reach below fourteen signals on a portrait phone. */
+@container (335px <= width < 603px) {
+  .matrix { grid-template-columns:repeat(3,minmax(0,1fr)); }
+  .channel { gap:2px; padding-inline:2px; }
+  .channel[aria-pressed=true] span::before { content:none; }
+}
 @container (width < 390px) {
 
   .channel { min-height:34px; }
@@ -200,6 +206,9 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
 @container (width < 415px) {
   .events { font-size:10px; padding-inline:0; }
   .measures { font-size:11px; }
+}
+@container (width < 290px) {
+  .scope { grid-template-rows: auto auto 58px auto; }
 }
 @container (width < 300px) {
   .events b { display:none; }

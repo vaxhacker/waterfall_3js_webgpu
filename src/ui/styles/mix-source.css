@@ -16,7 +16,7 @@
 .name span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; text-align: left; }
 .name b {
   background: #12171c;
-  color: var(--tint);
+  color: var(--signal-tint);
   border-radius: 3px;
   font: bold 12px/24px var(--digits);
   flex: 0 0 22px;

@@ -236,6 +236,18 @@ export async function checkFalls(page) {
     await page.waitForTimeout(120)
     assert.equal(await host.evaluate(el => el.polls.length), polls)
     await checkLayout(host)
+    for (const width of [374, 304]) {
+      await host.evaluate((el, width) => { el.style.width = width + 'px' }, width)
+      for (const [name, field] of [['Low roar', 'audioRoar'], ['Fine spray', 'audioSpray'], ['Bubble density', 'audioDrops']]) {
+        const track = slider(name)
+        await track.scrollIntoViewIfNeeded()
+        const box = await track.boundingBox()
+        await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+        const amount = await get(field)
+        assert.ok(Math.abs(amount - 50) <= 2, name + ' midpoint at ' + width)
+        assert.equal((await button('Edit value · ' + name).innerText()).trim(), amount + '%')
+      }
+    }
     console.log('Falls faders, presets, tide preview, dry signal, motion and 245–940 px layouts passed')
   } finally {
     await host.evaluate(el => el.remove())

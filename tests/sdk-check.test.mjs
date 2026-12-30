@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { after, test } from 'node:test'
 import { API } from 'typescript/sync'
+import { libraryModules } from '../build/sdk-examples.mjs'
 import { classify, diagnostic, importsOf, policy } from '../build/sdk-check.mjs'
 
 const api = new API()
@@ -14,6 +15,91 @@ const rules = policy(read('packages/sdk'), read('src'), read('packages/donut'))
 const editor = 'src/ui/new-editor.ts'
 const parse = (code, file = editor) => importsOf(api, file, code)
 const compare = next => next.map(edge => classify(edge, rules)).filter(Boolean)
+
+test('an example cannot disguise a private import, the app launcher or an escaping path as a library', () => {
+  const manifest = read('examples/map')
+  const verify = patch => libraryModules('map', { ...manifest, ...patch })
+  for (const target of ['../mixer/transport.ts','./main.ts','./lib/../studio.ts','./src/private.js','./studio.ts?raw']) {
+    assert.throws(() => verify({ exports: { './fake': target } }))
+  }
+  assert.throws(() => verify({ name: '@waterfallsim/sdk' }))
+  assert.throws(() => verify({ exports: { './*': './model.ts' } }))
+  assert.throws(() => verify({ exports: { './foo': './model.ts', './bar': './model.ts' } }))
+})
+
+test('MapSimulator boots through a public entry and cannot reach private host code', () => {
+  const entry = 'examples/map/main.ts'
+  for (const id of ['@mapsimulator/sdk/studio', '@mapsimulator/sdk/apps', '@mapsimulator/sdk/model'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./model.js', '@mapsimulator/sdk/src/private', '../mixer/desktop.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
+test('Phosphor imports only its public modules and the SDK surface', () => {
+  const entry = 'examples/phosphor/main.ts'
+  for (const id of ['@phosphor/sdk/studio', '@phosphor/sdk/music', '@phosphor/sdk/automation'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./studio.js', '@phosphor/sdk/src/private', '../video/main.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
+test('WaterfallMusic boots from its declared exports and cannot bypass the simulator SDK', () => {
+  const entry = 'examples/mixer/waterfallmusic/main.ts'
+  for (const id of ['@waterfallmusic/sdk/studio','@waterfallmusic/sdk/project','@waterfallmusic/sdk/transport'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./project.js', '@waterfallmusic/sdk/src/private', '../transport.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
+test('example libraries share the same gate as their launchers, including type-only imports', () => {
+  for (const [file, id] of [['examples/phosphor/studio.ts','./model.js'],['examples/map/apps.ts','./model.js'],['examples/mixer/waterfallmusic/editors.ts','./sequence.js']]) {
+    assert.equal(compare(parse("import type { X } from '" + id + "'", file)).length, 1)
+  }
+})
+
+test('examples and Studio use the shared tool registrar and never evaluate browser code as a script', () => {
+  for (const file of [editor, 'examples/video/main.ts']) {
+    for (const access of ['window.toolManager', 'navigator?.modelContext', 'registry["registerTool"]', 'r.unregisterTool']) {
+      const [violation] = compare(parse('const api = ' + access, file))
+      assert.match(violation.error, /SDK WebMCP registrar/)
+    }
+  }
+  for (const source of [
+    'const {toolManager: manager} = window',
+    "const {['modelContext']: api} = navigator",
+    'function load({registerTool: add}) { add(tool) }',
+    '({unregisterTool} = registry)',
+  ]) assert.match(compare(parse(source, editor))[0].error, /SDK WebMCP registrar/)
+  for (const source of ['eval(source)', 'new Function(source)', 'Function(source)()',
+    'const run = (0, eval)', 'window.eval(source)', "const run = globalThis['Function']"]) {
+    const [violation] = compare(parse(source, 'examples/controls/main.ts'))
+    assert.match(violation.error, /SDK WaterfallScript interpreter/)
+  }
+  assert.deepEqual(compare(parse('registry.registerTool(tool)', 'packages/sdk/webmcp.ts')), [])
+  assert.deepEqual(compare(parse("import { appAutomation } from '@waterfallsim/sdk/automation'", 'examples/notes/main.ts')), [])
+})
+
+test('an example cannot reach through another component to use its internal layout', () => {
+  const file = 'examples/next/main.ts'
+  for (const expression of ['windowHost.renderRoot', 'child?.shadowRoot', 'desk["renderRoot"]', "widget?.['shadowRoot']"]) {
+    const [violation] = compare(parse('const el = ' + expression + '?.querySelector("button")', file))
+    assert.match(violation.error, /public component method/, expression)
+  }
+  for (const source of ['const {shadowRoot: view} = child', '({renderRoot: view} = widget)'])
+    assert.match(compare(parse(source, file))[0].error, /public component method/)
+  assert.deepEqual(compare(parse("class Panel { draw() { return this.renderRoot.querySelector('canvas') } }", file)), [])
+})
+
+test('a new example may consume another public SDK without getting a private path exemption', () => {
+  const entry = 'examples/fresh/main.ts'
+  for (const source of [
+    "import './helper.js'", "type Options = import('./helper').Options", "export * from './inner'",
+    "import '../mixer/clips.css'", "import './node_modules/inner.css'", "import '@mapsimulator/sdk/private'",
+  ]) assert.equal(compare(parse(source, entry)).length, 1, source)
+  for (const id of ['./panel.css', '@mapsimulator/sdk/model', '@waterfallmusic/sdk/sequence'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  assert.equal(compare(parse("import '@waterfallmusic/sdk/sequence'", editor)).length, 1)
+})
 
 test('the same directory, a public target and an old import are all subject to the same rule', () => {
   for (const source of [
@@ -64,6 +150,10 @@ test('hosts, implementations and examples cannot bypass public names', () => {
     ['src/sim/eq-graph.ts', "import './audio-nodes'"],
     ['src/sim/new.ts', "import '@waterfallsim/studio/ui/eq-plot'"],
     ['src/sim/new.ts', "import '@waterfallsim/sdk/controls'"],
+    ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix'"],
+    ['src/sim/new.ts', "import '@waterfallsim/sdk/dot-matrix/controls'"],
+    ['examples/calculator/main.ts', "import './app.ts'"],
+    ['examples/calculator/main.ts', "import '@calculatorsimulator/sdk/private'"],
     ['examples/extra/helper.ts', "export * from '../../src/sim/settings'"],
     ['examples/extra/main.ts', "import '../notes/main'"],
     ['examples/mixer/desktop.ts', "import '../../src/ui/studio-window'"],
@@ -90,10 +180,12 @@ test('public calls, static resources and example-owned code pass', () => {
     ...parse("import '@waterfallsim/donut/desktop'", 'examples/donut/main.ts'),
     ...parse("import type { Settings } from '@waterfallsim/studio/scene/settings'"),
     ...parse("import './editor.css'"),
+    ...parse("import '@waterfallsim/sdk/dot-matrix/frame'", 'src/sim/new.ts'),
+    ...parse("import '@calculatorsimulator/sdk/app'", 'examples/calculator/main.ts'),
     ...parse("import '@waterfallsim/studio/ui/eq-plot'"),
     ...parse("export { rangeField } from '@waterfallsim/sdk/controls/range'", 'packages/sdk/controls.ts'),
     ...parse("import '@waterfallsim/sdk/audio/nodes'", 'src/sim/eq-graph.ts'),
-    ...parse("import './transport.js'", 'examples/mixer/main.ts'),
+    ...parse("import '@waterfallmusic/sdk/clip-transport'", 'examples/mixer/main.ts'),
     ...parse("import '@waterfallsim/sdk/audio/eq'", 'examples/mixer/transport.ts'),
     ...parse("import { Desktop } from '@waterfallsim/studio/ui/desktop'", 'examples/mixer/desktop.ts'),
     ...parse("import type { DesktopHost } from '@waterfallsim/studio/ui/desktop'", 'examples/waterfallsim/tools.ts'),

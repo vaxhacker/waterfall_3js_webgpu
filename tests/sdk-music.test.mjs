@@ -1,0 +1,492 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { resolve } from 'node:path'
+import { readFile } from 'node:fs/promises'
+import { build } from 'esbuild'
+
+// Resolve through the example package map. A browser or simulated document
+// here would hide an unwanted dependency on desktop startup in the wire model.
+const entry = resolve('examples/mixer')
+const result = await build({
+  stdin: {contents:"export * from '@waterfallmusic/sdk/sequence'",resolveDir:entry},
+  bundle:true,write:false,platform:'node',format:'esm',metafile:true,
+})
+const {StepSequence,channelNumbers}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+const notes=s=>s.messages().filter(e=>e.voice!==undefined)
+
+test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
+  const {exports}=JSON.parse(await readFile(entry+'/package.json','utf8'))
+  for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips'])
+    assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
+  assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
+  assert.equal(Object.keys(result.metafile.inputs).length,3)
+  await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
+  assert.deepEqual(notes(new StepSequence()),[])
+})
+
+test('every score downbeat wraps exactly, including odd lengths at fractional beat times',()=>{
+  const s=new StepSequence()
+  for (const tempo of [30,117,131,299,300]) for (const span of [1,2,7,17,23,24]) {
+    s.clock(tempo,span)
+    for (const lap of [0,1,2,3,11,113,4799]) {
+      const t=lap*span*15/tempo
+      assert.equal(s.patternTime(t),0)
+      assert.ok(Math.abs(s.patternTime(t+1/48000)-1/48000)<1e-10)
+      if(lap)assert.ok(Math.abs(s.patternTime(t-1/48000)-s.seconds+1/48000)<1e-10)
+    }
+  }
+  assert.equal(s.patternTime(-1),0)
+  for(const value of [NaN,Infinity,-Infinity]) assert.throws(()=>s.patternTime(value),RangeError)
+})
+
+test('the complete 16 × 24 grid has one distinct release for each voice',()=>{
+  const s=new StepSequence()
+  s.clock(117,24)
+  for(const t of channelNumbers)for(let i=1;i<=24;i++)s.setStep(t,i,{note:60,velocity:t,gate:100})
+  const wire=notes(s)
+  assert.equal(wire.length,16*24*2)
+  const active=new Map()
+  const seen=new Set()
+  let time=0
+  for(const e of wire){
+    assert.ok(e.seconds>=time && e.seconds<=s.seconds+1e-9)
+    time=e.seconds
+    const [status,key,v]=e.bytes
+    if(status>>4===9){
+      assert.equal(v,(status&15)+1)
+      assert.ok(!seen.has(e.voice))
+      seen.add(e.voice)
+      active.set(e.voice,[status-16,key,0])
+    }else{
+      assert.deepEqual(active.get(e.voice),e.bytes)
+      active.delete(e.voice)
+    }
+  }
+  assert.equal(seen.size,384)
+  assert.equal(active.size,0)
+  assert.ok(Math.abs(time-s.seconds)<1e-9)
+  assert.deepEqual(wire.slice(16,32).map(e=>e.bytes[0]>>4),Array(16).fill(8))
+})
+
+test('setup precedes overlapping notes and shared-channel solo filters retain independent releases',()=>{
+  const s=new StepSequence()
+  s.setChannel(16,{program:77,volume:15,pan:35,expression:78})
+  for(const track of [1,2]){
+    s.setTrack(track,{channel:16})
+    s.setStep(track,1,{velocity:91,gate:25*track})
+  }
+  const part=s.messages().filter(e=>(e.bytes[0]&15)===15)
+  assert.deepEqual(part.slice(0,4).map(e=>e.bytes),[[207,77],[191,7,15],[191,10,35],[191,11,78]])
+  assert.deepEqual(part.slice(4).map(e=>e.seconds),[0,0,0.03125,0.0625])
+  s.setTrack(2,{solo:true})
+  assert.equal(notes(s).length,2)
+  s.setTrack(2,{mute:true})
+  assert.deepEqual(notes(s),[])
+  s.setTrack(2,{solo:false})
+  assert.equal(notes(s).length,2)
+  s.setChannel(1,{solo:true})
+  assert.equal(notes(s).length,0)
+  s.setChannel(16,{solo:true})
+  assert.equal(notes(s).length,2)
+  s.setChannel(16,{mute:true})
+  assert.equal(notes(s).length,0)
+})
+
+test('MIDI FX omit out-of-range notes and clamp hits without corrupting the authored grid',()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:100,note:120})
+  s.setTrack(1,{transpose:8})
+  assert.deepEqual(notes(s),[])
+  s.setTrack(1,{transpose:7,velocityScale:200})
+  assert.deepEqual(notes(s)[0].bytes,[144,127,127])
+  s.setTrack(1,{velocityScale:0})
+  assert.deepEqual(notes(s),[])
+  assert.deepEqual(s.steps(1)[0],{velocity:100,note:120,gate:85})
+  s.setStep(1,24,{note:0,velocity:1})
+  s.clock(300,1)
+  s.clock(30,24)
+  s.setTrack(1,{transpose:0,velocityScale:100})
+  assert.equal(notes(s).length,4)
+  assert.equal(notes(s)[2].seconds,11.5)
+})
+
+test('bad edits and incomplete held-controller batches do not mutate or publish anything',()=>{
+  const s=new StepSequence()
+  const changes=[]
+  s.addEventListener('change',()=>changes.push(s.version))
+  s.setChannel(1,{volume:43})
+  s.hold([{field:'volume',channel:1,value:91}])
+  const before=s.describe()
+  for(const edit of [
+    ()=>s.clock(29),()=>s.clock(301),()=>s.clock(90,0),()=>s.clock(90,25),
+    ()=>s.setStep(17,1,{}),()=>s.setStep(0,1,{}),()=>s.setStep(1,-1,{}),()=>s.setStep(1,1.25,{}),
+    ()=>s.setStep(1,1,{velocity:NaN}),()=>s.setStep(1,1,{note:-1}),()=>s.setStep(1,1,{gate:0}),
+    ()=>s.setTrack(1,{channel:0}),()=>s.setTrack(1,{velocityScale:201}),()=>s.setTrack(1,{mute:1}),
+    ()=>s.setChannel(1,{expression:128}),()=>s.setChannel(1,{solo:1}),()=>s.setChannel(1,{unknown:1}),
+    ()=>s.hold([{field:'volume',channel:1,value:0},{field:'volume',channel:16,value:500}]),
+  ])assert.throws(edit)
+  assert.deepEqual(changes,[1,1])
+  assert.deepEqual(s.describe(),before)
+  before.tracks[0].steps[0].note=3
+  before.channels[0].volume=0
+  assert.equal(s.steps(1)[0].note,60)
+  assert.equal(s.channel(1).volume,91)
+  s.hold([])
+  assert.equal(s.channel(1).volume,43)
+  assert.equal(s.version,1)
+})
+
+test('replacing a sequence publishes once, owns its cells and leaves physical holds out',()=>{
+  const source=new StepSequence(), target=new StepSequence()
+  source.clock(103,24)
+  source.setEffects(16,{curve:23})
+  source.setTrack(16,{channel:8})
+  source.setStep(16,24,{velocity:99})
+  source.setChannel(8,{pan:7})
+  source.hold([{channel:8,field:'pan',value:33}])
+  target.hold([{channel:8,field:'pan',value:63}])
+  const snapshots=[]
+  target.addEventListener('change',()=>snapshots.push(target.describe()))
+  target.replaceFrom(source)
+  assert.equal(snapshots.length,1)
+  assert.equal(snapshots[0].tracks[15].steps[23].velocity,99)
+  assert.equal(target.tempo,103)
+  source.setEffects(16,{curve:0})
+  assert.equal(target.effects(16).curve,23)
+  assert.equal(target.channel(8).pan,7)
+  source.setStep(16,24,{velocity:1})
+  source.setChannel(8,{pan:1})
+  assert.equal(target.channel(8).pan,7)
+  assert.equal(target.steps(16)[23].velocity,99)
+  assert.throws(()=>target.replaceFrom({}),TypeError)
+  assert.equal(snapshots.length,1)
+})
+
+async function sampleModules() {
+  const lib = await build({
+    stdin: {
+      contents: "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'",
+      resolveDir: entry,
+    },
+    bundle: true,
+    write: false,
+    platform: 'node',
+    format: 'esm',
+    metafile: true,
+  })
+  assert.equal(
+    Object.keys(lib.metafile.inputs).length,
+    3,
+    'Reading a bank should not pull in Studio, the UI or a player',
+  )
+  return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
+}
+
+test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
+  const { legoweltBanks, SampleLibrary } = await sampleModules()
+  const library = new SampleLibrary(legoweltBanks)
+  assert.deepEqual(
+    library.describe().map(b => b.total),
+    [16, 16, 12, 12, 12, 12],
+  )
+  assert.ok(library.describe().every(b => b.linked === 0))
+  const all = library.banks.flatMap(b => b.sounds)
+  assert.equal(new Set(all.map(s => s.pack)).size, 19)
+  assert.equal(new Set(all.map(s => s.sha256)).size, 80)
+  assert.equal(all.filter(s => s.credit === 'Legowelt and Elektrovolt' && s.pack === 'jv2080').length, 2)
+  assert.doesNotMatch(JSON.stringify(library.banks), /\.wav|file:|data:|[/\\]/i)
+  for (const bank of library.banks.slice(0, 2)) {
+    assert.deepEqual(
+      bank.sounds.filter(s => s.choke).map(s => s.role),
+      ['Closed hat', 'Open hat'],
+    )
+    assert.deepEqual(
+      library.sounds(bank.id).map(s => s.slot),
+      channelNumbers,
+    )
+  }
+  assert.ok(library.sounds('bass').every(s => s.root === 36))
+  assert.ok(library.sounds('leads-keys').some(s => s.root === 72))
+  assert.throws(() => library.sample('bass', 1), /Link/)
+  assert.throws(() => library.sample('bass', 13), RangeError)
+  assert.throws(() => library.sounds('other'), RangeError)
+  assert.throws(() => (library.banks[0].sounds[0].root = 40), TypeError)
+})
+
+test('a local library rejects unusable mappings before requesting a decoder', async () => {
+  const { legoweltBanks, SampleLibrary } = await sampleModules()
+  const first = legoweltBanks[0]
+  for (const wrong of [
+    { id: 'pas/th' },
+    { name: '' },
+    { sounds: [] },
+    { sounds: [...first.sounds, ...first.sounds] },
+  ])
+    assert.throws(() => new SampleLibrary([{ ...first, ...wrong }]), RangeError)
+  assert.throws(() => new SampleLibrary([first, first]), RangeError)
+  for (const wrong of [
+    { role: '' },
+    { bytes: 1e9 },
+    { root: 128 },
+    { root: 1.2 },
+    { cents: 2500 },
+    { sha256: 'bad' },
+  ])
+    assert.throws(() => new SampleLibrary([{ ...first, sounds: [{ ...first.sounds[0], ...wrong }] }]), RangeError)
+  const library = new SampleLibrary([first])
+  const other = {
+    size: 1,
+    arrayBuffer() {
+      throw Error('Must not read unrelated files')
+    },
+  }
+  const different = new Blob([new Uint8Array(first.sounds[0].bytes)])
+  assert.deepEqual(await library.link([other, different]), { added: 0, linked: 0 })
+  const signal = AbortSignal.abort()
+  await assert.rejects(library.link([different], signal), { name: 'AbortError' })
+  const earlier = library.link([different])
+  library.clear()
+  await assert.rejects(earlier, { name: 'AbortError' })
+  assert.equal(library.describe()[0].linked, 0)
+})
+
+const sender = await build({
+  stdin:{contents:"export * from '@waterfallmusic/sdk/midi-output'",resolveDir:entry},
+  bundle:true,write:false,platform:'node',format:'esm',
+})
+const {MidiQueue,MidiOutput}=await import('data:text/javascript;base64,'+Buffer.from(sender.outputFiles[0].contents).toString('base64'))
+
+// Model the timestamped port independently of the scheduler. clear() drops
+// only unsent messages, making duplicate attacks and stuck notes observable.
+function midiPort() {
+  let time=0
+  const sent=[]
+  const queued=[]
+  return {
+    id:'test-only', name:'Lab output', state:'connected', sent, queued, opens:0,
+    async open(){this.opens++}, async close(){this.opens--},
+    send(bytes,at=time){
+      const item={bytes:[...bytes],at}
+      if(at<=time)sent.push(item)
+      else queued.push(item)
+    },
+    advance(ms){
+      time=ms
+      while(queued.length && queued[0].at<=ms)sent.push(queued.shift())
+    },
+    clear(){queued.length=0},
+  }
+}
+
+test('MIDI output follows every post-FX note, sends setup once and truncates a partial last lap',()=>{
+  for (const [tempo,length] of [[300,1],[117,7],[133,24]]) {
+    const score=new StepSequence(), port=midiPort()
+    score.clock(tempo,length)
+    score.setChannel(16,{program:71,pan:33})
+    for(const track of [1,2]){
+      score.setTrack(track,{channel:16,transpose:track})
+      for(let step=1;step<=length;step++)score.setStep(track,step,{note:52,velocity:90,gate:100})
+    }
+    score.setEffects(2,{offsetMs:3,gateScale:50})
+    score.setStep(4,1,{velocity:99})
+    const origin=.055,end=origin+score.seconds*3.5
+    const queue=new MidiQueue(port,score,{origin,start:origin,end},new Set([16]))
+    for(let ms=0;ms<end*1000;ms+=17) {
+      port.advance(ms)
+      queue.schedule(ms/1000,ms)
+    }
+    port.advance(end*1000+1)
+    queue.stop(end*1000+1)
+    const events=score.messages().filter(e=>(e.bytes[0]&15)===15)
+    assert.deepEqual(port.sent.slice(0,4).map(e=>e.bytes),events.slice(0,4).map(e=>e.bytes))
+    const expected=[]
+    for(let lap=0;lap<4;lap++){
+      const base=origin+lap*score.seconds
+      const live=new Set()
+      for(const e of events.slice(4)){
+        if(e.bytes[0]>>4===9){
+          if(base+e.seconds>=end-1e-9)continue
+          live.add(e.voice)
+        }else if(!live.has(e.voice))continue
+        expected.push({bytes:e.bytes,at:Math.min(base+e.seconds,end)*1000})
+      }
+    }
+    const actual=port.sent.slice(4)
+    const canonical=rows=>rows.map(e=>[Math.round(e.at*1e4),...e.bytes].join('/')).sort()
+    assert.deepEqual(canonical(actual),canonical(expected))
+    assert.ok(port.sent.every((e,i)=>!i||e.at>=port.sent[i-1].at))
+    assert.equal(port.queued.length,0)
+  }
+})
+
+test('MIDI seek chases held unisons, then fader, mute, late refill and stop respect live ownership',()=>{
+  const score=new StepSequence(), port=midiPort()
+  score.clock(60,2)
+  for(const track of [1,2]){
+    score.setTrack(track,{channel:3})
+    score.setStep(track,1,{note:43,velocity:90,gate:100})
+  }
+  const queue=new MidiQueue(port,score,{origin:-.05,start:.05,end:Infinity},new Set([3]))
+  const run=ms=>{port.advance(ms);queue.schedule(ms/1000,ms)}
+  const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4)).map(e=>e.bytes)
+  run(0)
+  assert.deepEqual(port.sent,[])
+  run(60)
+  const on=[146,43,90],off=[130,43,0]
+  assert.deepEqual(notes(),[on,on])
+  score.setChannel(3,{volume:29})
+  run(90)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.hold([{field:'volume',channel:3,value:75}])
+  run(92)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,75])
+  score.hold([])
+  run(95)
+  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.deepEqual(notes(),[on,on])
+  score.setTrack(1,{mute:true})
+  run(105)
+  assert.deepEqual(notes(),[on,on,off])
+  run(500)
+  assert.deepEqual(notes(),[on,on,off,off,on])
+  queue.stop(510)
+  port.advance(2000)
+  assert.deepEqual(notes(),[on,on,off,off,on,off])
+  assert.equal(port.queued.length,0)
+})
+
+test('MIDI output requires a port and armed channels, forgets a hot unplug and contains send errors',async()=>{
+  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
+  const clock={origin:0,start:0,end:Infinity}
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  assert.equal(port.opens,0)
+  assert.throws(()=>output.arm(1,true))
+  await assert.rejects(output.select('unknown'),RangeError)
+  await output.select(port.id)
+  assert.equal(port.opens,1)
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,0)
+  assert.throws(()=>output.arm(17,true),RangeError)
+  output.arm(1,true)
+  assert.deepEqual(output.describe(),{connected:true,armed:[1]})
+  output.schedule(clock,0,0)
+  assert.equal(port.sent.length,4)
+  port.state='disconnected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.equal(port.opens,0)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  port.state='connected'
+  access.dispatchEvent(new Event('statechange'))
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+  await output.select(port.id)
+  output.arm(2,true)
+  port.send=()=>{throw Error('unplug')}
+  output.schedule(clock,0,0)
+  assert.match(output.error,/failed/)
+  assert.equal(port.opens,0)
+  let finish
+  const late=output.connect(()=>new Promise(resolve=>{finish=resolve}))
+  output.disconnect()
+  finish(access)
+  await late
+  assert.deepEqual(output.ports(),[])
+  await output.connect(async()=>{throw Error('denied')})
+  assert.match(output.error,/permission/)
+  assert.equal(output.pending,false)
+  output.disconnect()
+})
+
+test('disarming one MIDI channel cancels pending attacks and releases held notes without touching its neighbor',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  for(const clear of [true,false])for(const held of [false,true]){
+    now=0
+    const score=new StepSequence(),port=midiPort(),output=new MidiOutput(score)
+    if(!clear)delete port.clear
+    const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+    const clock={origin:.025,start:.025,end:1}
+    const advance=ms=>{now=ms;port.advance(ms)}
+    const notes=()=>port.sent.map(e=>e.bytes[0]).filter(status=>[8,9].includes(status>>4))
+    try{
+      await output.connect(async()=>access)
+      await output.select(port.id)
+      for(const channel of [1,2]){
+        score.setTrack(channel,{channel})
+        score.setStep(channel,1,{note:60,velocity:85,gate:100})
+        output.arm(channel,true)
+      }
+      output.schedule(clock,0,now)
+      advance(held?26:22)
+      if(held)output.schedule(clock,.026,now)
+      output.arm(1,false)
+      assert.deepEqual(output.describe().armed,[2])
+      if(held)assert.deepEqual(notes(),[144,145,128])
+      advance(28)
+      if(clear&&!held)assert.deepEqual(notes(),[145])
+      output.schedule(clock,.028,now)
+      assert.deepEqual(notes(),held?[144,145,128]:[145])
+      output.stop()
+      assert.deepEqual(notes(),held?[144,145,128,129]:[145,129])
+    }finally{
+      output.disconnect()
+    }
+  }
+})
+
+test('a port without queue cancellation never receives a future attack after Stop',async()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:85,gate:100})
+  const log=[]
+  const port={send(bytes,at){assert.equal(at,undefined);log.push([...bytes])}}
+  const q=new MidiQueue(port,s,{origin:.025,start:.025,end:1},new Set([1]))
+  q.schedule(0)
+  assert.deepEqual(log,[])
+  q.stop()
+  await new Promise(resolve=>setTimeout(resolve,40))
+  assert.deepEqual(log,[])
+  q.schedule(.04)
+  assert.deepEqual(log.at(-1),[144,60,85])
+  q.stop()
+  assert.deepEqual(log.at(-1),[128,60,0])
+})
+
+test('opening a MIDI port can be cancelled before it finishes',async()=>{
+  const output=new MidiOutput(new StepSequence()),port=midiPort()
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  let finish
+  port.open=()=>new Promise(resolve=>{port.opens++;finish=resolve})
+  const selecting=output.select(port.id)
+  output.disconnect()
+  finish()
+  await selecting
+  assert.equal(port.opens,0)
+  assert.equal(output.pending,false)
+  assert.deepEqual(output.describe(),{connected:false,armed:[]})
+})
+
+test('a release and the next downbeat share a window across 924 tempo, length, seek and origin combinations',()=>{
+  for(const tempo of [30,90,113,117,120,137,144,200,240,299,300]) for(const length of [1,2,3,7,16,23,24]){
+    const s=new StepSequence()
+    s.clock(tempo,length)
+    for(let i=1;i<=length;i++)s.setStep(1,i,{velocity:80,gate:100})
+    for(const skip of [0,1,3,13]) for(const start of [0,.055,7.002]){
+      const span=s.seconds
+      const clock={origin:start-span*skip,start,end:start+span*5}
+      const notes=[]
+      const queue=new MidiQueue({
+        send([status],ms){if([8,9].includes(status>>4))notes.push([status>>4,ms])},
+        clear(){},
+      },s,clock,new Set([1]))
+      for(let ms=0;ms<5*span*1000;ms+=20)queue.schedule(start+ms/1000,ms)
+      const where=JSON.stringify({tempo,length,skip,start})
+      assert.equal(notes.length,length*10,where)
+      for(const [i,[cmd,ms]] of notes.entries()){
+        assert.equal(cmd,i%2?8:9,where)
+        assert.ok(Math.abs(ms-Math.ceil(i/2)*15000/tempo)<1e-6,where)
+      }
+    }
+  }
+})

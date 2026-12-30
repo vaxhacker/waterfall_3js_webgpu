@@ -1,13 +1,16 @@
 import { fileURLToPath } from 'node:url'
+import { checkPX24Mapping } from './px24-mapping.mjs'
 import { strict as assert } from 'node:assert'
 import { build } from 'esbuild'
 import { litStyles } from '../build/styles.mjs'
 import { noShaderPictures } from './shader-pictures.mjs'
 import { inGroups, runParts } from './side-by-side.mjs'
+import { runUI, uiShard } from './ui-shard.mjs'
 import { mkdir } from 'node:fs/promises'
 
 // Render the production toolbar with a real player, without initializing
 // WebGPU on each change of viewport. Check both a scene and a long tour.
+const shard = uiShard(import.meta.url)
 const renames = process.argv.includes('--app-titles') ? await import('./app-titles-device.mjs') : undefined
 const result = await build({
   plugins: [litStyles, noShaderPictures, ...(renames ? [renames.renameTitles] : [])],
@@ -17,6 +20,8 @@ const result = await build({
    import {CascadeLab} from './src/main'
    import {TourPlayer,tours} from './src/sim/tours'
    import {copySettings,defaults,palette} from './src/sim/settings'
+   import {availableEffects} from './src/sim/effect-chains'
+   window.toolbarEffects=availableEffects
    window.copyToolbarSettings=copySettings
    class HeaderFixture extends CascadeLab {
      firstUpdated(){}
@@ -256,6 +261,14 @@ const designHistory = bench(async (fixture, page) => {
   await (await import('./design-history.mjs')).checkDesignHistory(fixture, page)
 })
 
+const debugTrace = bench(async (fixture, page) => {
+  await (await import('./performance-trace.mjs')).checkDebugTrace(fixture, page)
+})
+
+const longChain = bench(async (fixture, page) => {
+  await (await import('./source-history.mjs')).checkLongChain(fixture, page)
+})
+
 const sourceHistory = bench(async (fixture, page) => {
   await (await import('./source-history.mjs')).checkSourceHistory(fixture, page)
 })
@@ -317,6 +330,7 @@ const tinselFit = bench(async (fixture, page) => {
 
 const { checkClickMapping, checkInputWindow, checkMixerMapping } = await import('./input-window.mjs')
 const clickMapping = bench(checkClickMapping, { hasTouch:true })
+const px24Mapping = bench(checkPX24Mapping, { hasTouch:true })
 const mixerMapping = bench(checkMixerMapping)
 if (process.argv.includes('--release-preflight')) {
   assert.equal(process.argv[1], fileURLToPath(import.meta.url), 'Diagnostics require a standalone invocation')
@@ -339,22 +353,23 @@ if (process.argv.includes('--release-preflight')) {
   const touch = async browser => (await import('./app-launcher.mjs')).checkTouchLauncher(browser, result.outputFiles[0].text)
   await runParts({ alone: { windowTitles, presetManager, appFolders, customFolders, monitor, touch } })
 } else if (process.argv.includes('--sidechain')) {
-  await runParts({alone:{clickMapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
+  await runParts({alone:{clickMapping, px24Mapping, mixerMapping, mapping:bench(checkInputWindow), routeCurve:bench((fixture,page)=>checkInputWindow(fixture,page,true))}})
 } else {
-  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback } = await import('./volume-panel.mjs')
+  const { checkInstrumentMaster, checkStreamInstruments, checkStreamMeters, checkVolumePlayback, checkSpeakerTape } = await import('./volume-panel.mjs')
   const playback = Object.fromEntries(['Match', 'A/B'].map(mode => [
     'master volume during ' + mode, bench((fixture, page) => checkVolumePlayback(fixture, page, mode)),
   ]))
+  playback['Volume and SCRUBZ share the speaker tape'] = bench(checkSpeakerTape, { hasTouch: true })
   playback['instrument switches respect master silence'] = bench(checkInstrumentMaster)
   playback['instrument controls follow separate stream volume'] = bench(checkStreamInstruments)
   playback['instrument readouts follow separate stream volume'] = bench(checkStreamMeters)
   // Run just the Web Audio regressions with node tests/toolbar.mjs --volume.
   const sharing = process.argv.includes('--volume') ? undefined : await (await import('./sharing-window.mjs')).sharingChecks()
-  await runParts(!sharing ? { alone: playback } : {
+  await runUI(shard, runParts, !sharing ? { alone: playback } : {
     // Listen to each live audio graph in isolation.
     alone: { ...sharing.sound, ...playback },
     sideBySide: {
-      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, mixerMapping, handoffs, designHistory, sourceHistory, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
+      ...(!toolsOnly && { ...appWindows, bindings, owners, desktop, clickMapping, px24Mapping, mixerMapping, handoffs, designHistory, sourceHistory, longChain, debugTrace, octopusRestore, octopusDecks, appMenu, appFolders, presetManager, customFolders, appsButton, titleRoom, showNow, hushFit, tinselFit }),
       launch, ...sharing.others, header, windowTitles, pullouts, toolFit, previews,
     },
   })

@@ -21,15 +21,17 @@ import '@waterfallsim/studio/ui/orb-stop'
 import type { OrbStop } from '@waterfallsim/studio/ui/orb-stop'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import '@waterfallsim/studio/ui/record-sleeve'
+import '@waterfallsim/studio/ui/sphere-inspector'
+import type { SphereInspector } from '@waterfallsim/studio/ui/sphere-inspector'
 import type { RecordSleeve } from '@waterfallsim/studio/ui/record-sleeve'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
 import { counted, pageOf, type Sleeve, sleeve, type SphereFeed, sphereKeys, type SphereKey, spherePages, spheresChanged, type Spot, valueText } from '@waterfallsim/studio/ui/spheres-layout'
-import { fitSpheres, flows, type Location, locations, motions, type Placement, placeSpheres, positions, upstream } from '@waterfallsim/studio/ui/sphere-choices'
+import { fitSpheres, flows, type Location, locations, motions, type Placement, placeSpheres, positions, shapes, upstream } from '@waterfallsim/studio/ui/sphere-choices'
 import { StopSeats } from '@waterfallsim/studio/ui/stop-seats'
 import { sphereBank } from '@waterfallsim/studio/ui/suspended'
 import styles from './styles/spheres-studio.css'
 
-const modes = ['Place', 'Motion', 'Drips', 'Dials'] as const
+const modes = ['Place', 'Shape', 'Motion', 'Drips', 'Inspect', 'Dials'] as const
 type Mode = typeof modes[number]
 type PositionKey = 'orbX' | 'orbY' | 'orbZ' | 'orbAlong' | 'orbAcross' | 'orbClear'
 type Motion = keyof typeof motions
@@ -38,8 +40,10 @@ type FittedMotion = { name: Motion; patch: Partial<Settings> }
 type Selection = Placement & { target: Placement['name']; fitted: FittedMotion | undefined }
 const symbols = [
   'M2 19h20M12 1v5m0 8v4M3 10h5m8 0h5M5 10a7 7 0 1 0 14 0a7 7 0 1 0-14 0',
+  'M12 1l2 6 6-3-3 6 6 2-6 2 3 6-6-3-2 6-2-6-6 3 3-6-6-2 6-2-3-6 6 3zM9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0',
   'M1 12c4-16 7 16 12 0s7-2 10 0M2 20h19m-4-3 4 3-4 3',
   'M12 2C10 6 5 11 5 15a7 7 0 1 0 14 0C19 11 14 6 12 2ZM9 15q0 3 3 3',
+  'M2 4h20v16H2zM2 13h5l3-6 4 10 3-6 2 2h3',
   'M4 2v7m0 5v8M12 2v12m0 5v3M20 2v4m0 5v11M1 9h6v5H1zM9 14h6v5H9zM17 6h6v5h-6z',
 ]
 const paths = [
@@ -49,6 +53,14 @@ const paths = [
   'M5 5A10 7 0 1 1 2 10M1 5H6V1', 'M19 5A10 7 0 1 0 22 10M23 5H18V1',
   'M2 6Q9 -1 11 10T22 12M2 15Q8 11 13 5T22 6',
 ]
+const silhouettes = [
+  'M3 10a9 9 0 1 0 18 0a9 9 0 1 0-18 0M7 9q1-4 5-4',
+  'M1 10a11 7 0 1 0 22 0a11 7 0 1 0-22 0M7 9a5 2.5 0 1 0 10 0a5 2.5 0 1 0-10 0',
+  'M2 10C2-4 20 15 22 10C22 24 4 5 2 10ZM2 10Q2 22 14 14M22 10Q22-2 10 6',
+  'M12 0l2 6 6-3-3 5 6 2-6 2 3 5-6-3-2 6-2-6-6 3 3-5-6-2 6-2-3-5 6 3z',
+  'M1 6l6 3 1-6 4 5 4-5 1 6 6-3-3 9Q12 19 4 15zM4 14Q12 10 20 14',
+  'M2 7l5 1-2-6 5 4 2-5 2 5 5-4-2 6 5-1-4 6-6 6-6-6zM7 10l3 3m4 0 3-3',
+]
 const dots = [[4, 10], [12, 10], [20, 10], [12, 14], [12, 7], [12, 3], [7, 4], [14, 6], [19, 3]]
 const hints = [
   'Over the left edge of the pool', 'Over open water in front of the falls', 'Over the right edge of the pool',
@@ -57,9 +69,17 @@ const hints = [
 ]
 const descriptions = {
   Place: 'Find a clear spot relative to the water and the current shot.',
+  Shape: 'Open a ring, grow spikes or loop the motion.',
+  Sphere: 'Retract the spikes, close the holes and stop the shape loop.',
+  Torus: 'Open each main sphere into a smooth round ring.',
+  Möbius: 'Flatten the ring into a ribbon with a half twist.',
+  Spikes: 'Grow three staggered rows of sharp points on each main sphere.',
+  Crown: 'Cover the outside of the ring in spines. Keep its centre open.',
+  Alien: 'Pulse from smooth spheres to long spikes and back.',
   Motion: 'Change the path while keeping the liquid finish and drips.',
   Drips: 'Choose how drops form and leave the wet surface.',
-  Dials: 'Inspect all 79 settings and adjust the shape and tether on the sleeve.',
+  Inspect: 'Measure each form and trace its dimensions, position and shape over time.',
+  Dials: 'Inspect all settings and adjust the shape and tether on the sleeve.',
   Still: 'Stop the programmed movement. Impacts can still move the surface.',
   Float: 'Drift slowly in three dimensions.',
   Breathe: 'Gently swell and shrink in place.',
@@ -75,7 +95,7 @@ const descriptions = {
   Threads: 'Draw out a long, tapering thread before release.',
   Rain: 'Scatter small drops across the wet surfaces.',
   Pour: 'Feed a steady stream from the low point of each form.',
-} satisfies Record<Mode | keyof typeof motions | keyof typeof flows, string>
+} satisfies Record<Mode | keyof ReturnType<typeof shapes> | keyof typeof motions | keyof typeof flows, string>
 const [, slowest, fastest] = controls.orbTether
 /** Tether frequency runs along a short rule beside its orb. */
 const rule = 58
@@ -177,6 +197,8 @@ export class SpheresStudio extends SettingsPanel {
     const picture = this.renderRoot.querySelector<RecordSleeve>('record-sleeve')
     if (!picture) return
     picture.live = this.live ?? this.settings
+    const inspector = this.renderRoot.querySelector<SphereInspector>('sphere-inspector')
+    picture.inspect = inspector?.sample
     picture.place = this.place
     picture.busy = this.busy
   }
@@ -387,6 +409,33 @@ export class SpheresStudio extends SettingsPanel {
     else this.tune(patch)
     this.chosen = this.mode === 'Drips' ? 'orbDrip' : patch.orbOrbit ? 'orbOrbit' : patch.orbPulse ? 'orbPulse' : 'orbDrift'
   }
+  private shape(patch: Partial<Settings>) {
+    if (this.empty()) this.moveTo('Auto', patch)
+    else this.tune(patch)
+    if (patch.orbMorphHz) this.chosen = 'orbMorphHz'
+    else this.chosen = patch.orbSpikes ? 'orbSpikes' : 'orbMorph'
+  }
+
+  private shapeControls() {
+    const s = this.settings, programs = shapes(s), loop = s.orbMorphHz > 0
+    const names = Object.keys(programs) as (keyof typeof programs)[]
+    const toggle = () => {
+      const plain = !s.orbSpikes && !Math.round(s.orbRibbons)
+      const target = plain ? programs.Torus : {}
+      this.shape(loop ? { orbMorphHz: 0 } : { ...target, orbMorph: s.orbMorph || 100, orbMorphHz: .15 })
+      this.chosen = 'orbMorphHz'
+    }
+    return html`<div class="quick" role="group" aria-label="Shape" data-pair>
+      <header><h2>Shape</h2><button type="button" class="auto" aria-pressed=${loop}
+          aria-description="Cycle from a sphere to the chosen form and back." @click=${toggle}>Loop</button></header>
+      <div class="choices">${names.map((name, i) => html`<button type="button" aria-label=${name}
+        aria-pressed=${matchesRecipe(s, programs[name])} aria-description=${descriptions[name]} data-tip=${descriptions[name]}
+        @click=${() => this.shape(programs[name])}>
+        <svg viewBox="0 0 24 20" aria-hidden="true"><path d=${silhouettes[i]} /></svg><span>${name}</span></button>`)}</div>
+      <section aria-label="Shape controls">${this.row('orbMorph')}${this.row('orbSpikes')}</section>
+    </div>`
+  }
+
   private diagram(i: number) {
     if (this.mode === 'Motion') return html`<svg viewBox="0 0 24 20" aria-hidden="true"><path d=${paths[i]} /></svg>`
     if (this.mode === 'Drips') return html`<svg viewBox="0 0 24 20" aria-hidden="true">
@@ -482,6 +531,8 @@ export class SpheresStudio extends SettingsPanel {
   }
   private choices() {
     const { mode, settings: s } = this, here = this.current()
+    if (mode === 'Inspect') return html`<sphere-inspector .scene=${this.scene}></sphere-inspector>`
+    if (mode === 'Shape') return this.shapeControls()
     const places = mode === 'Place', dripping = mode === 'Drips'
     const programs: Record<string, Partial<Settings>> = dripping ? flows : motions
     const names = places ? locations : Object.keys(programs)
@@ -491,7 +542,7 @@ export class SpheresStudio extends SettingsPanel {
     const offerFit = !dripping && !fine && !this.pending && !this.feedback && this.blocked !== 'fit' && (!!retry ||
       (s.orbCount >= .5 && (this.blocked === 'spot' || !!here?.cropped || (!places && !here))))
     const message = this.placementMessage(here, retry, fine)
-    return html`<div class="quick" role="group" aria-label=${mode} ?data-drips=${dripping}>
+    return html`<div class="quick" role="group" aria-label=${mode} ?data-pair=${dripping}>
       <header>${places ? html`<button type="button" class="adjust"
           aria-description=${fine ? 'Return to the nine locations.' : 'Move the group with sliders or type an exact position.'}
           @click=${() => { this.adjusting = !this.adjusting; this.feedback = undefined }}>${fine ? 'Places' : 'Adjust'}</button>
@@ -547,7 +598,7 @@ export class SpheresStudio extends SettingsPanel {
     const { settings: s, layout, preview, page } = this, { title, fields } = spherePages[page]!
     const empty = this.empty(), dials = this.mode === 'Dials'
     return html`<article aria-label=${appTitles.spheres} ?inert=${preview} ?data-phone=${layout.phone} ?data-empty=${empty} ?data-dials=${dials}
-      style=${`--spine:${layout.spine}px;--side:${layout.side}px;--cell:${layout.cell}px`}
+      style=${`--spine:${layout.spine}px;--grid-left:${layout.gridLeft}px;--side:${layout.side}px;--cell:${layout.cell}px`}
       @focusin=${this.take} @pointerup=${this.take} @tune=${this.take}>
       <record-sleeve .layout=${layout} .settings=${s} .readSpheres=${this.readSpheres} .preview=${!!preview}></record-sleeve>
       <h1>${appTitles.spheres}</h1>

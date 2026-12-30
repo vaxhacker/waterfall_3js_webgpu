@@ -1,4 +1,6 @@
 import { html, svg } from 'lit'
+import { signs } from '@waterfallsim/studio/scene/beat-devil-design'
+import { beatDevilApp } from '@waterfallsim/studio/ui/beat-devil-app'
 import { MoodDial } from '@waterfallsim/studio/ui/mood-dial'
 import styles from './styles/beat-devil-dial.css'
 
@@ -21,7 +23,7 @@ const marks = [
 class BeatDevilDial extends MoodDial {
   static override styles = [...super.styles, ...styles]
   protected override face(live: number) {
-    return html`<svg class="wheel" viewBox="-180 -180 360 360" aria-hidden="true">
+    return html`<svg class="wheel" viewBox="-196 -196 392 392" aria-hidden="true">
       <defs>
         <linearGradient id="brass" x1="0" x2=".28" y2="1">
           <stop stop-color="#f7d99b"/><stop offset=".32" stop-color="#b67943"/>
@@ -43,6 +45,7 @@ class BeatDevilDial extends MoodDial {
           <path class="spoke" d="M49 133l5 16"/>
           <circle class="socket" cx="0" cy="149" r="20"/>
           <path class="glyph" transform="translate(0 149) rotate(${-a})" d=${d}/>
+          <text transform="translate(0 183) rotate(${a > 90 && a < 270 ? 180 : 0})">${signs[i]![0]}</text>
           <circle class="bulb" cy="121" r="3.4"/>
         </g>`
       })}
@@ -53,9 +56,9 @@ class BeatDevilDial extends MoodDial {
         stroke=${i % 8 ? '#846143' : '#f4cc8b'} transform="rotate(${i * 5})"/>`)}
       <circle r="81" fill="url(#coal)" stroke="#95603d"/>
       <circle r="77" fill="none" stroke="#462a20"/>
-      <g fill="none" stroke="url(#brass)" stroke-width="2.4" stroke-linejoin="round">
-        <path d="M0-68 59 34H-59Z M0 68 59-34H-59Z"/>
-        <circle r="51" stroke-width="1.6"/>
+      <g fill="none" stroke="url(#brass)" stroke-linecap="round" stroke-linejoin="round">
+        <circle r="64" stroke-width="1.6"/>
+        <path d=${beatDevilApp.glyph} transform="scale(5) translate(-12 -12)" stroke-width=".8"/>
       </g>
       <g transform="rotate(${360 * this.value / marks.length})">
         <path d="M0 118L-9 89 0 73 9 89Z" fill="#ff592c" stroke="#ffdc98" stroke-width="2"/>

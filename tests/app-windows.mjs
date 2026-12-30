@@ -41,6 +41,7 @@ export const apps = {
   growroom: 'growroom-studio',
   opium: 'opium-studio',
   frondz: 'frondz-studio',
+  treez: 'treez-studio',
   hydro: 'hydro-studio',
   debris: 'debris-studio',
   tension: 'tension-studio',
@@ -89,6 +90,7 @@ export const apps = {
   leakypipe: 'leakypipe-studio',
   noisemachine: 'noise-machine-studio',
   puremoods: 'puremoods-studio',
+  scrubz: 'scrubz-studio',
   beatdevil: 'beat-devil-studio',
   sankyoku: 'sankyoku-studio',
   panford: 'pan-ford-studio',
@@ -146,10 +148,12 @@ export async function watchWindowActions(fixture) {
 }
 
 export async function checkWindowActions(shell) {
-  const { id, heading, routes, labels, pressed } = await shell.evaluate(async el => {
+  const { id, heading, routes, labels, pressed, bus, inMixer } = await shell.evaluate(async el => {
     await el.updateComplete
     const bar = el.shadowRoot.querySelector('section.glass > header')
+    const instrument = el.querySelector(':scope > instrument-view')?.spec
     return {
+      bus: instrument?.bus, inMixer: instrument?.console,
       id: el.id, heading: el.heading, routes: !!el.hasTestRoutes,
       labels: [...bar.querySelectorAll('button')].map(button => button.getAttribute('aria-label')),
       pressed: bar.querySelector('button.used-routes')?.getAttribute('aria-pressed'),
@@ -157,6 +161,7 @@ export async function checkWindowActions(shell) {
   })
   const expected = [`Fold ${heading}`, `Close ${heading}`]
   if (routes) expected.unshift(`Used routes only · ${heading}`)
+  if (bus) expected.unshift(...(inMixer ? ['Chain in Mixer'] : ['Chain', 'Open in Mixer']))
   assert.deepEqual(labels, expected, `${id} title actions`)
   assert.equal(pressed, routes ? 'false' : undefined, `${id} must start with all routes visible`)
 }
@@ -177,6 +182,28 @@ export async function checkAppWindows(fixture, page, some) {
     assert.equal(await shell.getAttribute('front'), '')
     await checkWindowActions(shell)
     assert.equal(await menu.trigger.getAttribute('aria-expanded'), 'false')
+    if (id === 'scrubz') {
+      const app = shell.locator('scrubz-studio')
+      const linked = await app.evaluate(el => {
+        const view = el.getRootNode().host
+        return el.preview === false && el.muted === !view.audible && el.paused === !view.playing
+          && el.jog === view.audio?.jog && el.shadowRoot.querySelector('tape-jog').jog === el.jog
+      })
+      assert.ok(linked, 'SCRUBZ must get the speaker tape and playback state from the open window')
+      const torque = app.getByRole('slider', { name: 'Torque' })
+      const inertia = app.getByRole('slider', { name: 'Inertia' })
+      const brake = app.getByRole('slider', { name: 'Brake' })
+      const values = () => Promise.all([torque, inertia, brake].map(slider => slider.inputValue()))
+      await app.getByRole('button', { name: 'Direct' }).click()
+      assert.deepEqual(await values(), ['94', '0', '98'])
+      await app.getByRole('button', { name: 'Glide' }).click()
+      assert.deepEqual(await values(), ['18', '78', '32'])
+      await torque.press('ArrowUp')
+      assert.deepEqual(await values(), ['19', '78', '32'])
+      assert.equal(await app.getByRole('button', { name: 'Glide' }).getAttribute('aria-pressed'), 'false')
+      await app.getByRole('button', { name: 'Studio' }).click()
+      assert.deepEqual(await values(), ['50', '24', '65'])
+    }
     if (id === 'octopus') await (await import('./octopus-device.mjs')).checkOctopus(shell.locator(tag), page)
     if (id === 'suno') {
       assert.ok(await shell.locator('header suno-mark:not([faceplate])').isVisible())

@@ -140,6 +140,32 @@ test('Smart placement saves editable positions even when the channel changes bef
 // No current serializer or generated settings table supplies the input.
 const wire = (kind, data) => '#' + kind + '=1.' + deflateSync(JSON.stringify(data)).toString('base64url')
 
+test('Bass Fissure keeps its pulse and preserves the original mix in edited links and tour stops', async () => {
+  const name = 'Bass Fissure', index = presetIndex(name)
+  const fresh = preset(index)
+  const before = {
+    audioGrains: 39, audioGrainSize: 56, audioDensity: 23, audioReverse: 79, audioResonance: 71,
+    audioEmbers: 54, audioFireRate: 1.45, audioSynthTone: 1320, audioSynthSweep: 91,
+    audioSynthFM: 26, audioSynthPeak: 7.8, audioRing2Level: 75, audioRing3Level: 57,
+  }
+  assert.deepEqual([fresh.audioTempo, fresh.audioRoot, fresh.audioSynthTune], [144, 98, -12])
+  assert.ok(fresh.audioGrains <= 12 && fresh.audioGrainSize >= 200 && fresh.audioDensity <= 10)
+  const fields = s => Object.fromEntries(Object.keys(before).map(k => [k, s[k]]))
+  const invalid = () => Error('Invalid Bass Fissure edit')
+  const patch = { $mix: 1, audioEmbers: 0, bloom: 11 }
+  const { camera } = JSON.parse(sceneJSON(fresh, new CameraRig(), new Simulation(), index))
+  const saved = JSON.parse(await readShare(wire('scene', [name, patch, camera, 0, 0, 0, false])))
+  for (const restored of [saved.settings, restorePatch(index, patch, invalid, name),
+    { ...fresh, ...readTourPatch(patch, name) }]) {
+    assert.deepEqual(fields(restored), { ...before, audioEmbers: 0 })
+    assert.equal(restored.bloom, 11)
+  }
+  const edited = { ...fresh, audioGrains: 7 }
+  const written = presetPatch(index, edited)
+  assert.deepEqual(fields(restorePatch(index, written, invalid, name)), fields(edited))
+  assert.deepEqual(fields({ ...fresh, ...readTourPatch(written, name) }), fields(edited))
+})
+
 test('Retired Bitcrusher filter slots remain readable in old links and tours', async () => {
   const { preset: name, camera } = JSON.parse(await readShare('#p=lgc8c5'))
   const old = {}
@@ -644,6 +670,25 @@ test('compact stops leave unused instrument strips on the preset and keep explic
   assert.throws(() => readTourPatch({ $mix: 1, audioWf33X: -101 }, name), /invalid number/)
 })
 
+test('Spheres keeps a zero morph distinct from a missing 1.25 value in both slots and tour stops', () => {
+  const name = presets[0].name
+  const old = { preset: name, patch: { $mix: 1 } }
+  const zero = { preset: name, patch: { $mix: 1, orbMorph: 0 } }
+  for (const [a, b, expected] of [[old, zero, [100, 0]], [zero, old, [0, 100]]]) {
+    const mix = Crossfader.restore({ a, b, position: .25, swapped: false, mode: 'Soft morph', shape: {}, seconds: 4, loop: false })
+    const shots = [a, b].map(({ patch }) => ({ scene: name, hold: 8, mode: 'Cut', in: 1, out: 1, patch }))
+    const shelf = tourShelf(JSON.stringify([{ name: 'Spheres', loop: false, format: 2, shots }]))
+    assert.deepEqual(['A', 'B'].map(side => mix.slot(side).settings.orbMorph), expected)
+    assert.deepEqual(shelf.tours[0].cues.map(cue => cue.settings.orbMorph), expected)
+  }
+})
+
+test('the four Spheres controls follow the last 1.25 input and stored setting', () => {
+  for (const [bank, count, last] of [[controls, 25110, 'audioWaterInput'], [defaults, 25295, 'stoppedVoices']]) {
+    assert.deepEqual(Object.keys(bank).slice(count - 1, count + 4), [last, 'orbMorph', 'orbSpikes', 'orbSpikeCount', 'orbMorphHz'])
+  }
+})
+
 test('The Sun columns dial follows all 1.16 settings without renumbering the light or mixer controls', () => {
   assert.equal(Object.keys(controls)[229], 'sunRelief')
   assert.equal(Object.keys(defaults)[246], 'contactShade')
@@ -655,6 +700,16 @@ test('The Sun columns dial follows all 1.16 settings without renumbering the lig
     assert.ok(keys.indexOf('sunColumns') > count)
     assert.equal(keys[keys.indexOf('sunColumns') + 1], 'audioBreakKit')
     for (const key of keys.slice(count)) assert.deepEqual(laterDefaults[key], defaults[key], key)
+  }
+})
+
+test('the four scene inputs follow the 1.23 controls and saved settings', () => {
+  for (const [table, count] of [[controls, 25106], [defaults, 25290]]) {
+    const keys = Object.keys(table)
+    for (const input of ['audioHammerStrike', 'audioMacawStrike', 'audioDiveInput', 'audioWaterInput']) {
+      assert.ok(keys.indexOf(input) >= count, input)
+      assert.equal(laterDefaults[input], 0)
+    }
   }
 })
 
@@ -833,7 +888,7 @@ test('older edits of live scenes open without the depth and glow of 1.8', async 
       'tour link': tour.cues[0].settings,
       'saved tour': shelf.tours[0].cues[0].settings,
     }
-    const gaps = name === 'The Sunken Forum' ? { fallGap: -26 } : {}
+    const gaps = name === 'The Sunken Forum' ? { fallGap: -26, routes: {}, chainLanes: {}, routeAmounts: {} } : {}
     for (const [way, s] of Object.entries(old)) assert.deepEqual(s, { ...scene, ...fitted, ...flat, ...gaps, bloom: 0.41 }, `${name}, ${way}`)
     // Sent on or saved again untouched, each still holds the same.
     assert.deepEqual(sent(await shareURL(link, site))[1], patch, name)
@@ -923,7 +978,10 @@ test('old edits keep omitted scene values and new shares retain the current fram
     'Pinholes in the Cream': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'Pepper in the Pink': { frameX: 0.81, frameY: 6.12, frameYaw: 14, framePitch: 15, frameRadius: 2.1, focus: 2.1 },
     'The Drowned Arcade': { sideJets: 1 },
-    'Parrot Patrol': { skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37 },
+    'Parrot Patrol': {
+      skyBlur: 0, skyYaw: 106, skyPower: 0.57, skyDrift: 0.37,
+      routes: {}, routeAmounts: {}, chainLanes: {},
+    },
     'The Crimson Oath': { pulseLight: 0.43, fallBands: 4 },
     'Memory Card Sea': { longitude: -13.8, latitude: 31.2, planetPhase: 33 },
     'After the Test Card': {
@@ -1023,6 +1081,19 @@ test('links, tours and A/B slots of Hemp Garden from before its close-up open as
   await checkEarlierScene('Hemp Garden', far)
 })
 
+test('older curtain and macaw edits keep their original stage and flight in links, tours and A/B slots', async () => {
+  for (const [name, earlier, override] of [
+    ['The House Lights Go Down', { terrainSeed: 0 }, { terrainSeed: 14 }],
+    ['Rinse Until Blue', { spacing: 1.2, flight: .5 }, { spacing: .7 }],
+  ]) {
+    const index = presets.findIndex(p => p.name === name)
+    // These scenes already wrote their newer lighting and instrument controls in 1.25.
+    const saved = presetPatch(index, formerWildlife({ ...preset(index), ...fitted, ...earlier }))
+    for (const key of Object.keys(earlier)) assert.ok(!Object.hasOwn(saved, key), key)
+    await checkEarlierScene(name, earlier, override, saved)
+  }
+})
+
 test('earlier Gold Visor edits keep their original projection and spray', async () => {
   await checkEarlierScene('Water Supply, Oxygen, One Gold Visor',
     { reach: 1, fallSpread: .12, rockSpray: 0 }, { reach: 1.1, rockSpray: .3 })
@@ -1033,8 +1104,10 @@ test('earlier Soft Landing edits keep their close-up and metal strands', async (
     frameY: .4, frameZ: -1.4, framePitch: 5, basin: 33, metalCords: 18, timeScale: .17,
     fov: 28, swell: .63, spray: 85, normal: 108, metalRough: .114,
     keyPower: 0, keyY: 6, keyColor: .34, keyRadius: .8, keyCone: 65,
-    zoneSheetBrightness: 0, zoneSheetSaturation: 0,
-  }, { frameY: .5, metalCords: 9 })
+    zoneSheetBrightness: 0, zoneSheetSaturation: 0, sheetLocal: 0, sheetBlur: .15, sheetLuster: 1,
+    metalRise: .14, metalMouth: .92, foam: 85, aperture: 7, skySaturation: 1,
+    tintWaterHue: 182, tintWaterSaturation: 78, tintWaterLightness: 46, tintWaterAmount: 0,
+  }, { frameY: .5, metalCords: 9, zoneSheetBrightness: 1, zoneSheetSaturation: -70, sheetLocal: .6 })
 })
 
 test('the radio presets keep their side streams only in earlier edits', async () => {
@@ -1064,7 +1137,8 @@ test('narrower factory gaps keep the original ribbon spacing in edited links, A/
   ]) {
     assert.equal(preset(presetIndex(name)).fallGap, current, name)
     assert.equal(readTourPatch({ $mix: 1, fallGap: 7 }, name).fallGap, 7, name)
-    await checkEarlierScene(name, { fallGap: previous }, { fallGap: 7 }, saved[name])
+    const wiring = name === 'The Sunken Forum' ? { routes: {}, chainLanes: {}, routeAmounts: {} } : {}
+    await checkEarlierScene(name, { fallGap: previous, ...wiring }, { fallGap: 7 }, saved[name])
   }
   // These quest scenes start from the Forum and October Narrows respectively.
   assert.equal(preset(presetIndex('The Silent Bell')).fallGap, 35)

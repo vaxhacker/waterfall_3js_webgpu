@@ -4,6 +4,7 @@ import { InputSource, type Source, type Request } from '@waterfallsim/studio/sce
 export { ChainFollower, follow } from '@waterfallsim/studio/scene/input-detector'
 import { areaResponse, needsArea, type AreaListener, type AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { pickupAt, WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
+import type { DiveTrack } from '@waterfallsim/studio/scene/dive'
 import type { Body, Simulation } from '@waterfallsim/studio/scene/dynamics'
 import type { ChainLane, Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { AccentMeter } from '@waterfallsim/studio/scene/music-accent'
@@ -161,16 +162,30 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
   }
 
+  observeListener(distance: number, dive: DiveTrack) {
+    // At the surface the lens is half covered, so Dive reads .5 × .68 = .34.
+    // The last .32 comes from depth and saturates at 75 cm. Trim and smoothing
+    // apply later, when Sens0R samples the reading.
+    const immersion = dive.active ? dive.immersion * (.68 + .32 * Math.min(1, Math.max(0, dive.depth / .75))) : 0
+    for (const bank of [this.scene, this.monitor?.bank]) {
+      if (!bank) continue
+      bank.distance = distance
+      bank.immersion = immersion
+    }
+  }
+
+  measureArea(s: Settings, sim: Simulation, listener: AreaListener) {
+    return needsArea(s) ? areaResponse(s, sim.terrain, listener) : undefined
+  }
+
   // Share the room with audible playback and the level displays. A routed
   // parameter can change inside a display frame, so sample it on the same
   // fixed clock as the water without repeating the terrain survey.
   observeArea(s: Settings, sim: Simulation, listener: AreaListener) {
     this.listener = listener
     this.frame = s
-    this.area =
-      needsArea(s) || this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
-        ? areaResponse(s, sim.terrain, listener)
-        : undefined
+    this.area = this.sceneWater || (this.mode === 'Water' && s.senseFalls > 0)
+      ? areaResponse(s, sim.terrain, listener) : this.measureArea(s, sim, listener)
     if (this.monitor) this.monitor.area = this.area ?? areaResponse(s, sim.terrain, listener)
   }
   // Accumulate short contacts at the same fixed rate as the integrator.

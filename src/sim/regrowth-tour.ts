@@ -1,3 +1,4 @@
+import { calls } from '@waterfallsim/studio/scene/collections/sensor-patches'
 import type { ReelCue, ReelScene } from '@waterfallsim/studio/scene/reels'
 import type { ChainLane, Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { cascade, dissolve, shoot } from '@waterfallsim/studio/scene/shoot'
@@ -1072,6 +1073,7 @@ export const regrowthCues: ReelCue[] = [
     fadeHue: 340,
     fadeBlur: 12,
     shot: { ...wide, push: 20, yaw: -9, tilt: 2 },
+    sensors: calls,
     patch: {
       growSeconds: 0,
       hallCut: 0,

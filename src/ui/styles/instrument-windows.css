@@ -1,6 +1,63 @@
+/* The frame keeps the chain reachable while the editor scrolls. Unframed
+   tools keep their compact shortcut above the instrument. */
+::slotted(instrument-view) { --channel-jump-display: none; }
+.chain-actions {
+  flex: none;
+  display: flex;
+  align-items: center;
+  border: 1px solid color-mix(in srgb, var(--aqua) 30%, transparent);
+  border-radius: var(--ui-radius);
+  background: color-mix(in srgb, var(--aqua) 6%, transparent);
+}
+.chain-actions button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  padding: 0 8px;
+  min-height: 28px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: 600 12px/1.2 system-ui, sans-serif;
+  white-space: nowrap;
+}
+.chain-actions .to-mixer { border-inline-start: var(--ui-stroke); }
+.chain-actions svg { color: var(--aqua); }
+header:has(.chain-actions) .handle slot[name="wordmark"] {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  flex: 0 1 auto;
+}
+header:has(.chain-actions) small { flex: 0 4 auto; }
+.chain-actions button:is(:hover, :focus-visible) {
+  background: color-mix(in srgb, var(--aqua) 16%, transparent);
+}
+.chain-actions .chain[aria-expanded="true"] {
+  background: var(--aqua);
+  color: var(--desk-inverse, #06241f);
+}
+.chain-actions .chain[aria-expanded="true"] svg { color: inherit; }
+@media (pointer: coarse) {
+  .chain-actions button { min-width: 40px; min-height: 40px; }
+}
+@container app-title (width < 610px) {
+  .chain-actions .to-mixer span { display: none; }
+}
+@container app-title (width < 420px) {
+  .chain-actions .chain svg, header:has(.chain-actions) small { display: none; }
+  .chain-actions button { padding-inline: 5px; }
+}
+@container app-title (width < 350px) {
+  header:has(.chain-actions) .app-icon { display: none; }
+  header:has(.chain-actions) .handle { gap: 5px; }
+}
+
 /* The picture gets the height left over by the controls. Fit the default
    size to the screen but let WindowSize set its own width and height.
    Center on the preferred height, even when the user resizes the frame. */
+:host(#treez)   { --window-width: 940px; --window-preferred-height: 704px; }
 :host(#frondz)  { --window-width: 930px; --window-preferred-height: 1000px; }
 :host(#shroomz) { --window-width: 860px; --window-preferred-height: 820px; }
 :host(#fathomz) { --window-width: 860px; --window-preferred-height: 800px; }
@@ -69,6 +126,7 @@
 }
 
 /* The faceplate reaches every edge. */
+:host(#scrubz) { --window-width: 448px; }
 :host(#puremoods) { --window-width: 520px; }
 :host(#beatdevil) { --window-width: 456px; }
 :host(#wf33) { --window-width: 820px; }

@@ -2,6 +2,7 @@ import { appBanks, extraBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, nothing, type PropertyValues } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
+import { drumLanes } from '@waterfallsim/studio/scene/break-score'
 import { toneAmount } from '@waterfallsim/studio/scene/water-response'
 import { sensors } from '@waterfallsim/studio/scene/environmental-water'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '@waterfallsim/studio/scene/scene-signals'
@@ -9,7 +10,7 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
-import { consumers, signalName } from '@waterfallsim/studio/ui/input-routing'
+import { consumers, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
 import { contactKeys, sensorKeys } from '@waterfallsim/studio/ui/sensor-layout'
 import { revealSetting } from '@waterfallsim/studio/ui/reveal'
@@ -25,7 +26,7 @@ const tabs = [
   { id: 'Signals', help: 'Choose a scene reading. Follow its strength or get a pulse per event.' },
   { id: 'Matrix', help: 'Choose what to map and edit all connections, including picture readings.' },
   { id: 'Synesthesia', help: 'Use light, chroma, warmth, color changes or hue as sidechain sources.' },
-  { id: 'Water pickup', help: 'Set how flow and distance affect mix volume and water tone. Adjust the six pickup levels.' },
+  { id: 'Water pickup', help: 'Set water volume and tone response to a mapped signal. Adjust the six pickup levels.' },
   { id: 'Contacts', help: 'Scale individual impacts and place the pickup within the scene.' },
 ] as const
 type View = (typeof tabs)[number]['id']
@@ -39,6 +40,7 @@ export class SensorStudio extends RouteEditor {
   declare preview: boolean
   declare private lane: SceneLane
   declare private view: View
+  private readonly simulation = simulationSources(this)
   private unwatch: (() => void) | undefined
   private watchesPictures = false
   private pictureLane: SceneLane = pictureSensors[0].level
@@ -49,7 +51,7 @@ export class SensorStudio extends RouteEditor {
     this.lane = 4
     this.view = 'Signals'
     this.compactSliders = true
-    new VisibleMeter(this, 100, () => !!this.chain && !this.paused && !this.preview,
+    new VisibleMeter(this, 100, () => this.simulation() && !!this.chain && !this.paused && !this.preview,
       () => {
         const pictures = isPictureLane(this.lane)
         if (this.unwatch && this.watchesPictures === pictures) return
@@ -66,6 +68,10 @@ export class SensorStudio extends RouteEditor {
   protected override get previewOnly() { return this.preview }
   protected override willUpdate(changes: PropertyValues<this>) {
     super.willUpdate(changes)
+    if (!this.simulation()) {
+      this.view = 'Matrix'
+      return
+    }
     if (changes.has('owner') || !this.hasUpdated) {
       const { targets: links, glue } = consumers(this.base, true)
       // Open a saved color connection on its own page. Preserve the lead
@@ -91,7 +97,7 @@ export class SensorStudio extends RouteEditor {
     this.lane = view === 'Synesthesia' ? this.pictureLane : this.signalLane
   }
   async reveal(field: Field) {
-    if (!(sensorKeys as readonly string[]).includes(field)) return false
+    if (!this.simulation() || !(sensorKeys as readonly string[]).includes(field)) return false
     await this.updateComplete
     this.selectView(field.startsWith('picture') ? 'Synesthesia' : field.startsWith('scene') ? 'Signals'
       : (contactKeys as readonly string[]).includes(field) ? 'Contacts' : 'Water pickup')
@@ -100,6 +106,7 @@ export class SensorStudio extends RouteEditor {
   }
   async openPicture(lane: number | null) {
     await this.updateComplete
+    if (!this.simulation()) return this.openTarget()
     this.selectView('Synesthesia')
     if (lane !== null && isPictureLane(lane)) this.lane = lane as SceneLane
     await this.updateComplete
@@ -113,7 +120,7 @@ export class SensorStudio extends RouteEditor {
     if (target) await this.targets?.open(target)
     else {
       await this.targets?.back()
-      this.renderRoot.querySelector<HTMLElement>('studio-tabs')?.focus({ preventScroll: true })
+      this.renderRoot.querySelector<HTMLElement>('studio-tabs, .matrix')?.focus({ preventScroll: true })
     }
   }
   private choose(lane: SceneLane) {
@@ -193,7 +200,7 @@ export class SensorStudio extends RouteEditor {
   private waterRoute(tone: boolean) {
     const amount = tone ? 'audioWaterTone' : 'audioResponse'
     const mute = tone ? 'audioWaterMuteTone' : 'audioWaterMuteLevel'
-    const label = tone ? 'Water tone' : 'Mix volume'
+    const label = tone ? 'Water tone' : 'Water volume'
     const value = tone ? toneAmount(this.base) : this.base.audioResponse
     const bypass = this.base[mute] >= .5
     const linked = this.base.audioWaterTone < 0
@@ -220,11 +227,14 @@ export class SensorStudio extends RouteEditor {
     const saved = this.base.senseFalls
     const s = this.settings
     const water = this.chain?.mode === 'Water'
-    return html`<h3>Water → sound <span>Flow and camera distance</span></h3>
+    return html`<h3>Water → sound</h3>
+    ${this.slider('audioWaterInput')}
     ${this.waterRoute(false)}
-    <small>Weak flow or distance can lower all music. At 100%, stopped water silences the mix.</small>
+    <small>Map Flow level to Water signal to follow discharge. Only Falls and Field respond.</small>
     ${this.waterRoute(true)}
-    <small>Changes the brightness of Falls. Both responses work without Input.</small>
+    ${this.slider('audioDiveInput')}
+    <div class="pairs">${this.sliders('diveMuffle', 'diveCutoff')}</div>
+    <small>Map Dive level to Immersion signal to use the underwater filter.</small>
     <h3>Water pickup</h3>
     <div class="line">
       <preset-picker instant compact subject="Water pickup" .bank=${appBanks.sensor} .settings=${this.base}></preset-picker>
@@ -239,7 +249,7 @@ export class SensorStudio extends RouteEditor {
       : 'Connect Water to use this mix as Input. The individual scene readings already use these trims.'}</small>
     <div class="pairs">${this.sliders('senseFalls', 'senseContacts', 'senseReflections', ...sensors)}</div>
     ${s.senseRiver && !s.riverEnabled ? html`<small>Upper river off</small>` : nothing}
-    <button class="link" aria-description="Edit the reflection paths in Mixer." @click=${() => emit(this, 'open-mixer', 'audioArea')}>Mixer · Area acoustics ↗</button>`
+    <small>Reflection paths follow Area acoustics in Mixer.</small>`
   }
   private contacts() {
     const s = this.settings
@@ -252,8 +262,9 @@ export class SensorStudio extends RouteEditor {
   }
 
   private matrix() {
-    return html`<section class="matrix">
-      <input-targets matrix .initial=${this.lane} .version=${this.version}
+    const initial = this.simulation() ? this.lane : this.chain?.mode ? 0 : drumLanes[0].id
+    return html`<section class="matrix" tabindex=${this.simulation() ? nothing : '-1'}>
+      <input-targets matrix .initial=${initial} .version=${this.version}
         @select-signal=${(e:CustomEvent<number>) => {
           if (sensorIndex(e.detail) >= 0) this.lane = e.detail as SceneLane
         }}
@@ -268,17 +279,22 @@ export class SensorStudio extends RouteEditor {
     return html`<section class="links">
       ${this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
       ${water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
-        <button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : nothing}
+        <small>Input depth · ${this.settings.chainDepth}%</small>` : nothing}
       ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
       <input-targets matrix .origin=${this.setup ? undefined : this.lane} .version=${this.version}
         .inputOnly=${this.setup} .savedOnly=${this.setup && !water}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
-      ${glue.map(g => html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
-          ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
+      ${glue.map(g => html`<small>${g.name} · ${signalName(g.lane, this.chain?.mode)}</small>`)}
         ${this.view === 'Synesthesia' ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}
     </section>`
   }
   protected override render() {
+    if (!this.simulation()) return html`<article>
+      ${this.connectionBar()}
+      <small role="status">Use connected audio or drum and grain patterns. This host supplies no water, scene or picture readings.</small>
+      ${keyed(this.editor, this.matrix())}
+      ${this.history(appTitles.sensor)}
+    </article>`
     return html`<article>
       ${this.connectionBar()}
       <studio-tabs label="${appTitles.sensor} controls" .tabs=${tabs} .selected=${this.view}

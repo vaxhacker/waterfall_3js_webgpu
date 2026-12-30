@@ -12,7 +12,7 @@ Open **Apps** from the waterfall orb or pixel tile at the end of the toolbar, on
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
-**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
+**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Morph spheres into rings, grow spikes, set up movement and drips, or inspect the forms with live scopes.
 
 **[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 
@@ -119,7 +119,7 @@ On wide mixers A, B and Master stay in view as you move between sources. On a na
 | Apps → [WF-33](audio/WATERFALL-33.md) | Press Vapor, Chimes, Engine or Brine, then drag the stick between four elements, or give it a path in time with the bars. |
 | Apps → [WF-2080](audio/WF-2080.md) | Press Drone, Strings or Both on the synthesizer rack, then shape the sound with ten faders. |
 | Apps → PUREMOODS | Turn one dial to put the scene’s instruments in the same scale. Off restores the original music. |
-| Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or play one of five tuned pads. |
+| Mixer → Add effect → [BLKH0LE](audio/BLKH0LE.md) | Duck the reflections under a voice, freeze a tail or tune the resonators. |
 | Mixer → Add effect → [FUMAR0LE](audio/FUMAR0LE.md) | Drag two vents along the curve. Hits and a sweep in time with the music move them. |
 | Mixer → Add effect → [AUDIOWARMER](audio/AUDIOWARMER.md) | Turn up Heat for a thick, warm sound at about the same loudness. |
 | Mixer → Add effect → [Gate](audio/GATE.md) | Drag the line until only the loud parts come through. |

@@ -3,7 +3,10 @@ import type { Simulation } from '@waterfallsim/studio/scene/dynamics'
 import type { WaterfallPickup } from '@waterfallsim/studio/scene/environmental-water'
 import { gustAtOrigin, rainStrikes } from '@waterfallsim/studio/scene/environment'
 import { PictureSignals } from '@waterfallsim/studio/scene/picture-signals'
-import { isTrigger, sceneSensors, pictureSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
+import { landedShare } from '@waterfallsim/studio/scene/boil-away'
+import { riverFlow } from '@waterfallsim/studio/scene/discharge'
+import { flowIntensity } from '@waterfallsim/studio/scene/deck-level'
+import { depthSensor, flowSensor, flockSensor, forgeSensor, isTrigger, sceneSensors, pictureSensors, sensorIndex } from '@waterfallsim/studio/scene/scene-signals'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { flash } from '@waterfallsim/studio/scene/thermal'
 import { visiblePatterns } from '@waterfallsim/studio/scene/wet-patterns'
@@ -51,6 +54,8 @@ export class SceneSensor {
   sample(s: Settings, dt: number, gain: number, threshold: number, raw: number, hit: number, edges = true) {
     this.input = Math.min(1, gain * raw)
     const time = this.input > this.level ? s.sceneAttack : s.sceneRelease
+    // The remaining gap shrinks by exp(−Δt/τ) on every tick. The factors multiply,
+    // so three 120 Hz ticks with a 25 ms attack cover 1 − exp(−1) ≈ 63.2% of a step.
     this.level += (this.input - this.level) * -Math.expm1(-1000 * dt / time)
     this.age += dt
     if (this.input < 0.56 * threshold) this.high = false
@@ -63,6 +68,8 @@ export class SceneSensor {
       this.count = (this.count + 1) >>> 0
       this.trigger = 1
     } else if (this.trigger > 0) {
+      // Trigger decay measures time to 5%. After one decay interval the accumulated
+      // exponent is −ln(20), leaving 1/20 of the peak regardless of tick rate.
       this.trigger *= Math.exp(-Math.log(20) * 1000 * dt / s.sceneDecay)
       if (this.trigger < 0.0001) this.trigger = 0
     }
@@ -80,6 +87,9 @@ export class SceneSensors {
   private bolt = -1
   private patternRevision = -1
   private mask = 0
+  private lastBlow = -Infinity
+  immersion = 0
+  distance: number | undefined
 
   arm(mask: number) {
     if (mask === this.mask) return
@@ -106,6 +116,41 @@ export class SceneSensors {
     this.depth = s.sceneDepth / 100
     this.picture?.sample(s, dt, gain, threshold, this.channels)
     const [crest, impact, spray, rain, wind, bolt, fire] = this.channels
+    const flock = this.channels[sensorIndex(flockSensor.level)]
+    if (flock) {
+      // Sample the same flight lanes as birdVS. Crossing a boundary is an
+      // event, even when another bird is already in the listening area.
+      // Eight birds at spacing 1 give a span of 32. At flight 1 the pattern
+      // repeats every 32/4 = 8 s, including for times before zero.
+      const span = 24 + s.birds * s.spacing
+      const speed = 4 * s.flight
+      let level = 0, hit = 0
+      for (let i = 0; i < Math.round(s.birds); i++) {
+        const turn = (sim.time * speed + 9.2 - i * 1.27 * s.spacing) / span
+        const x = (turn - Math.floor(turn)) * span - 11
+        level = Math.max(level, 1 - Math.abs(x) / 5)
+        if (x >= -5 && x - dt * speed < -5) hit = 1
+      }
+      flock.sample(s, dt, gain, threshold, level, hit, false)
+    }
+    this.channels[sensorIndex(depthSensor.level)]?.sample(s, dt, gain, threshold, this.immersion, 0)
+    const flow = this.channels[sensorIndex(flowSensor.level)]
+    if (flow) {
+      const amount = riverFlow(s) * (1 - s.freeze / 100) * landedShare(s)
+      flow.sample(s, dt, gain, threshold, flowIntensity(amount, this.distance ?? s.frameRadius), 0)
+    }
+    const forge = this.channels[sensorIndex(forgeSensor.level)]
+    if (forge) {
+      if (s.oreForge && s.tideWheel && s.tideDrive) {
+        const { age } = sim.forge.read(s, sim.time)
+        // Time and age advance together between blows, leaving their difference
+        // fixed. The raw input falls to 1/e in 1/12 s, ten ticks at 120 Hz.
+        const at = sim.time - age
+        const struck = age < dt && Math.abs(at - this.lastBlow) > 1e-6
+        this.lastBlow = at
+        forge.sample(s, dt, gain, threshold, Math.exp(-age * 12), struck ? 1 : 0, false)
+      } else forge.silence()
+    }
     const pattern = this.channels[sensorIndex(24)]
     if (pattern) {
       if (this.patternRevision !== sim.patterns.revision) {
