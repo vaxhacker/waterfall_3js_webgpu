@@ -1,6 +1,9 @@
+import { device as glaciermill } from '@waterfallsim/studio/scene/constellation/glaciermill'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
-export const devices: Record<string, Module> = {}
+export const devices: Record<string, Module> = {
+  glaciermill,
+}
 
 export type Id = string
 export const ids = Object.keys(devices) as Id[]

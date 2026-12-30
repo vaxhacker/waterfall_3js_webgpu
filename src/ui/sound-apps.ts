@@ -7,6 +7,11 @@ import { puremoodsApp } from '@waterfallsim/studio/ui/puremoods-app'
 
 export const soundApps = [
   defineApp({
+    id: 'glaciermill', group: 'Sound', element: 'glaciermill-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.glaciermill?.on ? 'Glacier Mill 77' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

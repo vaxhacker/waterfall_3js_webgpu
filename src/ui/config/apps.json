@@ -1307,5 +1307,16 @@
     ],
     "use": "Pick a model, preview its finishes and place it beside the falls.",
     "lore": "Found on a tape marked “valley, do not touch”. Somebody had touched it."
+  },
+  "glaciermill": {
+    "words": "waterfall instrument freeze seconds sound scan playable clouds grains",
+    "glyph": "M3 4v16M6 8v8M9 2v20M12 6v12M15 10v4M18 6v12M21 8v8",
+    "tags": [
+      "audio",
+      "instrument",
+      "glaciermill"
+    ],
+    "use": "Freeze a few seconds of sound and scan it for playable clouds of grains.",
+    "lore": "Ice shavings pile up under a striped awning."
   }
 }
