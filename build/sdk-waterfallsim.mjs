@@ -80,7 +80,7 @@ try {
   console.log('Verified isolated TypeScript inputs for the product and examples')
   const run = (...args) => execFileSync('npm', ['run', ...args], { cwd: folder, stdio: 'inherit' })
   run('build', ...(keep || browser || hosted ? [] : ['--', '--verify']))
-  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html'])
+  if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', 'phosphor.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
   if (process.argv.includes('--check')) run('check')
@@ -97,7 +97,7 @@ try {
  * No source checkout, preview files or developer directory enter the site. */
 async function checkHostedExamples(local) {
   const dir = resolve('.cache/sdk/hosted')
-  const files = { 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', 'duet.html': 'duet.html' }
+  const files = { 'phosphor.html': 'phosphor.html', 'waterfallmusic.html': 'waterfallmusic-hosted.html', 'mapsimulator.html': 'map.html', 'duet.html': 'duet.html' }
   if (hosted || keep) await mkdir(dir, { recursive: true })
   for (const [name, from] of Object.entries(files)) {
     const input = join(local, from)
@@ -105,6 +105,11 @@ async function checkHostedExamples(local) {
     assert.ok(html.includes('<title>') && html.includes('<script>'))
     assert.doesNotMatch(html, /<script[^>]+id="(?:cascade-audio|field-|aviary-|scripture-|apollo-)/)
     assert.ok(!html.includes(process.cwd()) && !html.includes(local), 'Local path in ' + name)
+    if (name === 'phosphor.html') {
+      assert.match(html, /<phosphor-studio>/)
+      assert.match(html, /<script id="afterglow" type="audio\/mpeg">[A-Za-z0-9+/=]+<\/script>/)
+      assert.doesNotMatch(html, /<script[^>]+src=/)
+    }
     if (name === 'waterfallmusic.html') {
       assert.ok(html.includes('<base href="../">'))
       assert.ok(Buffer.byteLength(html) < 20 * 1024 * 1024, 'Unexpectedly large WaterfallMusic page')

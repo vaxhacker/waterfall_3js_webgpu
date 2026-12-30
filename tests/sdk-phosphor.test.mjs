@@ -1,0 +1,684 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { policy } from '../build/sdk-check.mjs'
+
+const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
+const { targets } = policy(read('packages/sdk'), read('src'))
+const { outputFiles, metafile } = await build({
+  stdin: {
+    contents: ['music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation']
+      .map(id => "export * from '@phosphor/sdk/" + id + "'")
+      .concat(
+        "export * from '@waterfallsim/studio/scene/display-control'",
+        "export * from '@waterfallsim/studio/scene/display'",
+      )
+      .join('\n'),
+    resolveDir: process.cwd() + '/examples/phosphor',
+  },
+  alias: Object.fromEntries([...targets].map(([id, path]) => [id, './' + path])),
+  format: 'esm',
+  target: 'es2022',
+  platform: 'node',
+  bundle: true,
+  write: false,
+  metafile: true,
+})
+const {
+  Picture,
+  pictureCommands,
+  DisplayControl,
+  unrestricted,
+  deviceProfiles,
+  MusicSensors,
+  Phrases,
+  respond,
+  models,
+  silence,
+  looks,
+  dials,
+  analog,
+  digital,
+  fractals,
+  toaster,
+  Video,
+  VideoInput,
+  orbitFrame,
+  corrupt,
+  receive,
+  refract,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const loud = Object.freeze({
+  ...silence(),
+  wheel: 0.4,
+  glide: 0.5,
+  turn: 0.65,
+  step: 0.8,
+  first: 0.9,
+  answer: 0.12,
+  bass: 0.89,
+  mid: 0.55,
+  high: 0.36,
+  bassHit: 1,
+  midHit: 1,
+  highHit: 1,
+})
+const still = respond(models[0], silence(), 100)
+
+test('scripts publish one reversible picture and never control capture or playback', async () => {
+  const picture = new Picture(() => {})
+  const before = picture.value
+  const api = pictureCommands(picture)
+  const client = api.waterfallScript
+  const script = client.session()
+  assert.deepEqual(client.commands.map(c => c.name).sort(), [
+    'catalog', 'look', 'picture', 'response', 'run_script', 'sculpt',
+  ])
+  const catalog = await client.call('catalog')
+  assert.deepEqual(catalog.looks, looks.map(l => l.name))
+  assert.deepEqual(catalog.models, models.map(m => m.name))
+  await assert.rejects(script.run('look({name:"Split geode"})\nsculpt({fold:101})'))
+  assert.deepEqual(picture.value, before)
+  assert.equal(picture.history.canUndo, false)
+  await script.run('look({name:"Split geode"})\nresponse({model:"Ricochet",strength:92})')
+  const active = await client.call('picture')
+  assert.equal(active.look, 'Split geode')
+  assert.equal(active.model, 'Ricochet')
+  assert.equal(active.strength, 92)
+  picture.travel(false)
+  assert.deepEqual(picture.value, before)
+  assert.equal(picture.history.canUndo, false)
+  picture.start()
+  await assert.rejects(client.call('sculpt', { twist: -100 }), /gesture/)
+  picture.finish(true)
+  await assert.rejects(client.call('sculpt', { volume: 20 }))
+  await assert.rejects(client.call('sculpt', {}))
+  await assert.rejects(client.call('look', { name: 'Missing' }))
+  assert.equal((await client.call('sculpt', { twist: -100 })).twist, -100)
+  api.close()
+  await assert.rejects(client.call('picture'))
+})
+
+test('each music model is a reversible collection, independent of the picture catalog', () => {
+  for (const file of Object.keys(metafile.inputs))
+    assert.doesNotMatch(file, /src\/(?:gpu\/|sim\/settings.ts|lab.ts)/)
+  assert.equal(models.length, 12)
+  const outputs = new Set()
+  for (const model of models) {
+    assert.ok(model.moves.length >= 3)
+    assert.deepEqual(respond(model, loud, 0), still)
+    assert.deepEqual(respond(model, silence(), 100), still)
+    const active = respond(model, loud, 87)
+    assert.ok(Object.values(active).every(Number.isFinite))
+    assert.notDeepEqual(active, still)
+    assert.deepEqual(respond({ ...model, name: 'Renamed' }, loud, 87), active)
+    outputs.add(JSON.stringify(active))
+  }
+  assert.equal(outputs.size, models.length)
+  for (const look of looks) {
+    assert.equal('model' in look.values, false)
+    assert.equal('strength' in look.values, false)
+  }
+})
+
+const image = (width = 96, height = 54) => ({
+  width,
+  height,
+  data: new Uint8ClampedArray(4 * width * height),
+})
+const bars = image(),
+  previous = image()
+for (let i = 0; i < bars.data.length; i += 4) {
+  bars.data.set([i % 251, (i * 11) % 211, Math.floor(i / 96) % 255, 255], i)
+  previous.data.set([42, 120, 190, 255], i)
+}
+const dry = bars.data.slice()
+test('all orbit recipes bend or colour the same picture with no input mutation', () => {
+  const outputs = new Set()
+  for (const { value } of fractals.slice(1)) {
+    const result = image()
+    refract(bars, result, new Float32Array(bars.width), value, dials.defaults, still, 2)
+    assert.notDeepEqual(result.data, dry)
+    outputs.add(Buffer.from(result.data).toString('base64'))
+  }
+  assert.equal(outputs.size, fractals.length - 1)
+  assert.deepEqual(bars.data, dry)
+})
+test('Bash faults and analog performances are repeatable, including a held packet or return', () => {
+  const paint = respond(models[4], loud, 81)
+  for (const [bank, pass] of [
+    [digital, corrupt],
+    [analog, receive],
+  ]) {
+    const outputs = new Set()
+    for (const { name, value } of bank.slice(1)) {
+      const a = image(),
+        b = image()
+      pass(bars, a, previous, value, paint, 2.79, 1)
+      pass(bars, b, previous, { ...value }, paint, 2.79, 1)
+      assert.deepEqual(a.data, b.data, name)
+      assert.notDeepEqual(a.data, dry, name)
+      assert.ok(a.data.every((v, i) => i % 4 !== 3 || v === 255))
+      outputs.add(Buffer.from(a.data).toString('base64'))
+    }
+    assert.equal(outputs.size, bank.length - 1)
+  }
+  assert.deepEqual(bars.data, dry)
+})
+
+// Give the real SDK listener a sample clock and two opposite-polarity ears.
+// There is no destination or sound device. Only elapsed samples are new.
+function readTone(hz, refresh, gain = 0.21, end = 1, trace = false, sensitivity = 1) {
+  const splitter = { connect() {}, disconnect() {} }
+  let ear = 1,
+    attached = 0
+  const ctx = {
+    currentTime: 0,
+    sampleRate: 48000,
+    createChannelSplitter: () => splitter,
+    createAnalyser() {
+      ear = -ear
+      const sign = ear
+      return {
+        getFloatTimeDomainData(samples) {
+          const first = Math.round(ctx.currentTime * ctx.sampleRate) - samples.length
+          for (let i = 0; i < samples.length; i++)
+            samples[i] =
+              first + i < 0
+                ? 0
+                : sign *
+                  (typeof gain === 'function' ? gain((first + i) / ctx.sampleRate) : gain) *
+                  Math.sin((2 * Math.PI * hz * (first + i)) / ctx.sampleRate)
+        },
+      }
+    },
+  }
+  const listener = new MusicSensors(ctx, {
+    connect() {
+      attached++
+    },
+    disconnect() {
+      attached--
+    },
+  })
+  let signal
+  for (let frame = 1; frame <= refresh * end; frame++) {
+    ctx.currentTime = frame / refresh
+    signal = listener.read(trace, sensitivity)
+  }
+  listener.reset()
+  assert.deepEqual(listener.read(trace), silence())
+  listener.close()
+  assert.equal(attached, 0)
+  return signal
+}
+test('tab boost restores a quiet source before Sens0R and keeps silence silent', () => {
+  const quiet = readTone(85, 60, 0.0021)
+  const boosted = readTone(85, 60, 0.0021, 1, true, 100)
+  const reference = readTone(85, 60, 0.21, 1, true)
+  assert.ok(quiet.bass < 0.02 && boosted.bass > 0.5)
+  for (const band of ['bass', 'mid', 'high', 'bassHit', 'turn'])
+    assert.ok(Math.abs(boosted[band] - reference[band]) < 1e-5)
+  assert.ok(boosted.trace.every((v, i) => Math.abs(v - reference.trace[i]) < 1e-5))
+  const muted = readTone(85, 60, 0, 1, false, 126)
+  assert.equal(muted.bass + muted.mid + muted.high + muted.bassHit, 0)
+})
+
+test('Boost preserves headroom above full scale, without firing on silence or a stalled display', () => {
+  const gain = 10 ** (21 / 20)
+  const a = readTone(75, 60, 0.03, 1, false, gain)
+  const b = readTone(75, 60, 0.08, 1, false, gain)
+  assert.ok(a.bass > 0.7 && b.bass > a.bass + 0.05 && b.bass < 1)
+  const stalled = readTone(75, 5, 0.24)
+  assert.ok(stalled.bass > 0.6)
+  assert.equal(stalled.bassHit, 0)
+  assert.equal(stalled.force, 0)
+})
+
+test('Ricochet keeps the last Sens0R strike force for one arc, then releases it', () => {
+  const model = models.find(m => m.name === 'Ricochet')
+  function kick(hit, age = 0.085) {
+    const clock = new Phrases()
+    const frame = { ...silence(), bass: 1 }
+    clock.advance(0.003, { age: 0, level: 1, hit }, 0)
+    clock.advance(age, { age, level: 1, hit: 1 }, 0)
+    clock.apply(frame, age)
+    return respond(model, frame, 100).kick
+  }
+  assert.ok(kick(1) > kick(0.55) && kick(0.55) > kick(0) && kick(0) > 0)
+  assert.equal(kick(1, 0.2), 0)
+})
+
+test('the audio clock preserves three distinct bands on a slow display and a stereo null', () => {
+  for (const [hz, band] of [
+    [65, 'bass'],
+    [800, 'mid'],
+    [7800, 'high'],
+  ]) {
+    const slow = readTone(hz, 12),
+      fast = readTone(hz, 60)
+    assert.ok(slow[band] > 0.2, JSON.stringify(slow))
+    for (const k of ['bass', 'mid', 'high']) {
+      assert.ok(Math.abs(slow[k] - fast[k]) < 1e-6, k)
+      if (k !== band) assert.ok(slow[k] < slow[band] * 0.2, k)
+    }
+  }
+})
+
+test('Phosphor consumes Sens0R level and trigger pairs without the Input detector', () => {
+  const files = Object.keys(metafile.inputs)
+  assert.ok(files.includes('src/sim/scene-sensors.ts'))
+  for (const f of files)
+    assert.doesNotMatch(f, /\/(?:input-detector|music-follow|music-accent|music-looks|sidechain)\.ts$/)
+  for (const [name, hz] of [
+    ['bass', 65],
+    ['mid', 800],
+    ['high', 7800],
+  ]) {
+    const initial = readTone(hz, 60, 0.21, 0.05)
+    const held = readTone(hz, 60, 0.21)
+    assert.ok(initial[name + 'Hit'] > 0.45)
+    assert.equal(held[name + 'Hit'], 0)
+    assert.ok(held[name] > 0.65)
+    assert.equal(readTone(hz, 60, 0.008, 0.05)[name + 'Hit'], 0)
+  }
+  const level = readTone(65, 60, 0.07).bass
+  assert.ok(Math.abs(2 * level - readTone(65, 60, 0.14).bass) < 1e-5)
+})
+
+test('Julia glass turns and travels on a second attack above an already open gate', () => {
+  const held = readTone(80, 60, 0.17, 0.45)
+  const hit = readTone(80, 60, t => (t < 0.4 ? 0.17 : 0.35), 0.45)
+  assert.ok(held.bass > 0.5 && held.bassHit < 0.02)
+  assert.ok(hit.bassHit > 0.45)
+  const motion = respond(models[0], hit, 92)
+  assert.ok(motion.kick > 0.4 && motion.trace > 0.5)
+  for (const look of looks.filter(l => l.name.startsWith('Flux '))) {
+    const scene = { ...dials.defaults, ...look.values }
+    const frame = m => orbitFrame(1080, fractals[scene.fractal].value, scene, m, 2)
+    const a = frame(still),
+      b = frame(motion)
+    assert.ok(Math.hypot(a.centerX - b.centerX, a.centerY - b.centerY) > a.scale * 15)
+    assert.ok(b.scale < a.scale && a.si !== b.si)
+  }
+})
+
+test('every depth path retains texture at 65,536× and has a distinct destination', () => {
+  assert.equal(fractals.length, 36)
+  const seen = new Set()
+  for (const { name, value } of fractals.slice(1)) {
+    const dst = image()
+    const field = new Float32Array(bars.width)
+    refract(bars, dst, field, value, { ...dials.defaults, depth: 16 }, still, 2)
+    assert.ok(field.every(Number.isFinite), name)
+    assert.ok(new Set(field).size > 1, name)
+    assert.ok(new Set(dst.data).size > 32, name)
+    seen.add(Buffer.from(dst.data).toString('base64'))
+  }
+  assert.equal(seen.size, 35)
+})
+
+test('insert budget shrinks after sustained stalls and recovers slowly', () => {
+  const control = Object.assign(Object.create(Video.prototype), { slow: 0, fast: 0, insertScale: 1 })
+  const render = (frames, ms, pixels = 294000) => {
+    for (let i = 0; i < frames; i++) control.tuneInserts(ms, pixels)
+    return control.insertScale
+  }
+  assert.equal(render(3, 21), 1)
+  assert.equal(render(1, 10), 1)
+  assert.equal(render(3, 21), 1)
+  assert.equal(render(1, 21), 0.75)
+  assert.equal(render(5, 25, 50000), 0.75)
+  assert.equal(render(119, 4), 0.75)
+  assert.equal(render(1, 4), 1)
+  assert.equal(render(240, 4), 1)
+})
+
+test('feedback warps displace memory, and dry bypass clears the next return', () => {
+  const Image = class {
+    constructor(width, height) {
+      Object.assign(this, image(width, height))
+    }
+  }
+  const runs = new Set()
+  const dark = image()
+  for (let i = 3; i < dark.data.length; i += 4) dark.data[i] = 255
+  const frame = { ...dials.defaults, toaster: 0, send: 100 }
+  const canvas = { width: bars.width, height: bars.height }
+  let input = bars,
+    output
+  const surface = {
+    canvas: {},
+    drawImage() {},
+    getImageData: () => ({ ...input, data: input.data.slice() }),
+    putImageData: pic => {
+      output = pic.data.slice()
+    },
+  }
+  const ctx = { canvas, save() {}, restore() {}, drawImage() {} }
+  const doc = globalThis.document,
+    raw = globalThis.ImageData
+  try {
+    globalThis.document = { createElement: () => ({ getContext: () => surface }) }
+    globalThis.ImageData = Image
+    for (const [index, program] of toaster.entries()) {
+      if (!program.flow) continue
+      const chain = new Video()
+      const scene = { ...frame, toaster: index }
+      input = bars
+      chain.draw(ctx, scene, still, 0, 1 / 60, 1)
+      input = dark
+      chain.draw(ctx, scene, still, 1, 1 / 60, 1)
+      assert.notDeepEqual(output, dark.data, program.name)
+      runs.add(Buffer.from(output).toString('base64'))
+      chain.draw(ctx, { ...scene, send: 0 }, still, 1, 1 / 60, 1)
+      chain.draw(ctx, scene, still, 1, 1 / 60, 1)
+      assert.deepEqual(output, dark.data, program.name)
+    }
+    assert.equal(runs.size, 13)
+    const seed = row => {
+      const data = dark.data.slice()
+      for (let x = 12; x < 84; x++) data.fill(255, 4 * (row * 96 + x), 4 * (row * 96 + x + 1))
+      return { ...dark, data }
+    }
+    const spill = new Video()
+    const falls = { ...frame, toaster: toaster.findIndex(p => p.name === 'Spillway') }
+    input = seed(23)
+    spill.draw(ctx, falls, still, 0, 1 / 60, 1)
+    input = dark
+    spill.draw(ctx, falls, still, 1, 1 / 30, 1)
+    const column = Array.from({ length: 54 }, (_, i) => output[4 * (i * 96 + 48)])
+    const center = column.reduce((sum, v, i) => sum + v * i, 0) / column.reduce((sum, v) => sum + v, 0)
+    assert.ok(center > 24 && center < 25.5, 'A single illuminated row travels downstream')
+    const tape = { ...frame, toaster: toaster.findIndex(p => p.name === 'Tape mirror') }
+    for (const fps of [30, 60, 120]) {
+      const loop = new Video()
+      input = { ...dark, data: dark.data.map((_, i) => (i % 4 === 3 ? 255 : 20)) }
+      loop.draw(ctx, tape, still, 0, 1 / fps, 1)
+      input = dark
+      for (let i = 1; i <= fps; i++) loop.draw(ctx, tape, still, i / fps, 1 / fps, 1)
+      assert.equal(output[4 * (27 * 96 + 48)], Math.round(20 * 0.98 ** 30), 'Frame-rate independent fade')
+    }
+    // Switching between mesh programs transports the old light. A cut
+    // through a dry stage clears it, including the active transition.
+    const shifted = { ...frame, toaster: toaster.findIndex(p => p.name === 'Riptide') }
+    spill.draw(ctx, shifted, still, 1.01, 1 / 60, 1)
+    assert.notDeepEqual(output, dark.data)
+    spill.draw(ctx, { ...shifted, send: 0 }, still, 1.02, 1 / 60, 1)
+    spill.draw(ctx, falls, still, 1.03, 1 / 60, 1)
+    assert.deepEqual(output, dark.data)
+    const mirror = new Video()
+    const glass = { ...frame, toaster: toaster.findIndex(p => p.name === 'Looking glass') }
+    input = seed(12)
+    mirror.draw(ctx, glass, still, 0, 1 / 60, 1)
+    input = dark
+    mirror.draw(ctx, glass, still, 1, 1 / 60, 1)
+    const red = output.filter((_, i) => i % 4 === 0)
+    const ratio = Math.max(...red.slice(red.length / 2)) / Math.max(...red.slice(0, red.length / 2))
+    assert.ok(ratio > 0.63 && ratio < 0.7, 'The reflection must stay out of the recursive copy')
+    assert.deepEqual(dry, bars.data)
+  } finally {
+    if (doc === undefined) delete globalThis.document
+    else globalThis.document = doc
+    if (raw === undefined) delete globalThis.ImageData
+    else globalThis.ImageData = raw
+  }
+})
+
+test('Sens0R strike ages advance one phrase per edge and split the echo in time', () => {
+  const clock = new Phrases()
+  const step = age => {
+    clock.advance(0.006, { age, level: 1, hit: 1 }, 0.6)
+    const f = { ...silence(), bass: 1, mid: 0.6 }
+    clock.apply(f, age)
+    return f
+  }
+  for (let i = 0; i < 7; i++) {
+    step(0)
+    const a = step(0.085)
+    assert.equal(a.first, 1)
+    assert.equal(a.answer, 0)
+    for (let j = 1; j < 55; j++) step(0.085 + j * 0.006)
+    const b = step(0.421)
+    assert.equal(b.first, 0)
+    assert.ok(b.answer > 0)
+    assert.equal(b.turn, 0)
+    assert.equal(Math.sign(b.step), i % 2 ? -1 : 1)
+    assert.notEqual(b.wheel, a.wheel)
+  }
+  step(0)
+  for (let j = 1; j < 90; j++) step(j * 0.006)
+  assert.ok(step(0.55).turn > 0.72)
+  clock.reset()
+  const silent = silence()
+  clock.apply(silent, Infinity)
+  assert.deepEqual(silent, silence())
+})
+
+test('Stereo glass preserves relative phase and gates its trace through Sens0R', () => {
+  const frame = readTone(800, 60, 0.18, 1, true)
+  assert.equal(frame.trace.length, 960)
+  assert.ok(frame.trace.some(x => x > 0.15))
+  for (let i = 0; i < 960; i += 2) assert.equal(frame.trace[i] + frame.trace[i + 1], 0)
+  assert.equal(readTone(800, 60).trace, undefined)
+  assert.equal(readTone(800, 120, 0.18, 1 / 120, true).trace, undefined)
+  const glass = models.find(model => model.name === 'Stereo glass')
+  assert.ok(respond(glass, frame, 100).trace > 0)
+  assert.equal(respond(glass, frame, 0).trace, 0)
+})
+
+test('receiver sharpening stays on the same scanline at the left and right edges', () => {
+  const card = image(12, 8),
+    result = image(12, 8)
+  for (let y = 0; y < 8; y++) card.data.fill(y % 2 ? 160 : 64, y * 48, (y + 1) * 48)
+  const values = Object.fromEntries(Object.keys(analog[1].value).map(k => [k, 0]))
+  receive(card, result, undefined, { ...values, rackEdge: 50 }, still, 0, 1)
+  for (let y = 0; y < 8; y++) {
+    const row = result.data.slice(48 * y, 48 * (y + 1))
+    assert.ok(row[0] > 50)
+    for (let x = 1; x < 12; x++) assert.deepEqual(row.slice(x * 4, x * 4 + 4), row.slice(0, 4))
+  }
+})
+
+test('silent video swaps atomically, protects the last good feed and releases a late camera grant', async () => {
+  const device = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+  const doc = globalThis.document,
+    win = globalThis.window
+  const requests = []
+  const api = {
+    getUserMedia(opts) {
+      const { promise, resolve } = Promise.withResolvers()
+      requests.push({ opts, resolve })
+      return promise
+    },
+    async getDisplayMedia(opts) {
+      assert.equal(opts.audio, false)
+      return stream('window')
+    },
+  }
+  const tracks = []
+  function stream(surface) {
+    const picture = Object.assign(new EventTarget(), {
+      readyState: 'live',
+      stop() {
+        this.readyState = 'ended'
+      },
+      getSettings() {
+        return { displaySurface: surface }
+      },
+    })
+    const extra = {
+      readyState: 'live',
+      stop() {
+        this.readyState = 'ended'
+      },
+    }
+    tracks.push(picture, extra)
+    return { getVideoTracks: () => [picture], getTracks: () => [picture, extra] }
+  }
+  let reads = 0
+  const canvas = () => ({
+    width: 160,
+    height: 90,
+    getContext: () => ({
+      fillRect() {},
+      drawImage() {
+        reads++
+      },
+    }),
+  })
+  const video = () => ({
+    readyState: 4,
+    videoWidth: 160,
+    videoHeight: 90,
+    play: async () => {},
+    load() {},
+    pause() {},
+    removeAttribute() {},
+    addEventListener() {},
+  })
+  try {
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: api })
+    globalThis.document = { createElement: name => (name === 'video' ? video() : canvas()) }
+    globalThis.window = { setTimeout }
+    const source = new VideoInput(() => {})
+    const opening = source.open('Camera')
+    assert.deepEqual(requests[0].opts, { video: true, audio: false })
+    requests[0].resolve(stream())
+    await opening
+    assert.equal(source.feed.element.muted, true)
+    assert.equal(tracks[1].readyState, 'ended')
+    const old = source.feed
+    await source.open('Tab')
+    assert.equal(source.feed, old)
+    assert.equal(tracks[2].readyState, 'ended')
+    const painted = []
+    const paper = {
+      canvas: canvas(),
+      drawImage() {
+        painted.push(this.globalAlpha)
+      },
+    }
+    source.setMix(100)
+    source.draw(paper, 1 / 60)
+    source.setMix(30)
+    source.draw(paper, 0)
+    assert.deepEqual(painted, [1, 0.3])
+    assert.equal(reads, 1, 'Hold keeps the same decoded picture')
+    source.fade()
+    for (let i = 0; i < 130; i++) source.draw(paper, 1 / 60)
+    assert.equal(source.mix, 100)
+    source.fade()
+    for (let i = 0; i < 130; i++) source.draw(paper, 1 / 60)
+    assert.equal(source.mix, 0)
+    const pending = source.open('Camera')
+    source.stop()
+    requests[1].resolve(stream())
+    await pending
+    assert.equal(source.feed, undefined)
+    assert.ok(tracks.every(track => track.readyState === 'ended'))
+  } finally {
+    if (device) Object.defineProperty(navigator, 'mediaDevices', device)
+    else delete navigator.mediaDevices
+    if (doc === undefined) delete globalThis.document
+    else globalThis.document = doc
+    if (win === undefined) delete globalThis.window
+    else globalThis.window = win
+  }
+})
+
+test('picture traps remap input detail and retain the original coordinates at zero refraction', () => {
+  for (const { name, value } of fractals.filter(f => f.value?.pictureTrap)) {
+    const run = (source, lens) => {
+      const output = image()
+      refract(
+        source,
+        output,
+        new Float32Array(source.width),
+        { ...value, orbitLight: 0, orbitHold: 1 },
+        { ...dials.defaults, lens },
+        still,
+        0.4,
+      )
+      return output.data
+    }
+    assert.deepEqual(run(bars, 0), bars.data, name)
+    const wet = run(bars, 185)
+    assert.notDeepEqual(wet, bars.data, name)
+    assert.notDeepEqual(wet, run(previous, 185), name)
+    assert.deepEqual(run(previous, 185), previous.data, name)
+  }
+})
+
+test('standalone output respects manual caps, restores Auto fit and never writes simulator limits', async t => {
+  const store = new Map([['cascade.device.v1', 'untouched']])
+  const globals = {
+    screen: { width: 1920, height: 1080 },
+    matchMedia: () => ({ matches: false }),
+    localStorage: {
+      getItem: key => store.get(key) ?? null,
+      setItem: (key, value) => store.set(key, value),
+      removeItem: key => store.delete(key),
+    },
+    navigator: {
+      gpu: {
+        requestAdapter: async () => ({
+          info: { description: 'SwiftShader' },
+          limits: { maxTextureDimension2D: 8192 },
+        }),
+      },
+    },
+  }
+  for (const [key, value] of Object.entries(globals)) {
+    const original = Object.getOwnPropertyDescriptor(globalThis, key)
+    Object.defineProperty(globalThis, key, { value, configurable: true })
+    t.after(() =>
+      original ? Object.defineProperty(globalThis, key, original) : Reflect.deleteProperty(globalThis, key),
+    )
+  }
+  let changes = 0
+  const create = () => new DisplayControl(() => changes++, 'phosphor.display.v1')
+  const d = create()
+  const frame = () => d.dimensions(1200, 800, 2)
+  assert.equal(d.automatic, true)
+  assert.deepEqual(frame(), { width: 1920, height: 1280 })
+  d.select('8K')
+  assert.equal(d.temporary, true)
+  assert.deepEqual(frame(), { width: 7680, height: 4320 })
+  assert.equal(create().automatic, true)
+  d.select('4K')
+  assert.deepEqual(frame(), { width: 3840, height: 2160 })
+  d.apply({ ...deviceProfiles.Laptop, renderScale: 50, target: 144 })
+  assert.deepEqual(frame(), { width: 640, height: 360 })
+  assert.equal(d.limits.target, 30)
+  assert.equal(d.allow(0), true)
+  assert.equal(d.allow(16), false)
+  assert.equal(d.allow(34), true)
+  assert.equal(create().size, 'Auto')
+  assert.deepEqual(create().limits, d.limits)
+  await d.detect()
+  assert.match(d.adapter, /Software adapter/)
+  assert.equal(d.limits.edge, 1280)
+  d.apply(null)
+  assert.equal(d.size, 'Auto')
+  assert.ok(d.limits.edge <= 960)
+  assert.deepEqual([...store], [['cascade.device.v1', 'untouched']])
+  assert.ok(changes >= 4)
+  const auto = create()
+  const canvas = frame()
+  for (let i = 0; i < 10; i++) auto.submit(100 + i * 180, performance.now(), canvas, false)
+  assert.equal(auto.limits.edge, 1920, 'reduced motion should not train Auto fit')
+  auto.suspend()
+  for (let i = 0; i < 10; i++) auto.submit(3000 + i * 180, performance.now(), canvas)
+  assert.ok(auto.limits.edge < 1920, 'slow draws should reduce the opening quality')
+  auto.apply(unrestricted)
+  assert.equal(auto.log.recent().length, 0)
+  assert.equal(auto.paused, true)
+  globals.screen.width = 375
+  Object.defineProperty(globalThis, 'matchMedia', { value: () => ({ matches: true }), configurable: true })
+  const phone = create()
+  assert.ok(!phone.choices.includes('8K'))
+  phone.select('8K')
+  assert.equal(phone.size, 'Auto')
+})

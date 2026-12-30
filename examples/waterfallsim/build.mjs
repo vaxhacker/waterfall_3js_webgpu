@@ -75,15 +75,17 @@ for (const name of [
   'tools',
   'duet',
   'waterfallmusic',
+  'phosphor',
   'map',
 ]) {
   const music = name === 'waterfallmusic'
   const map = name === 'map'
-  const desktop = name === 'duet' || music || map
+  const phosphor = name === 'phosphor'
+  const desktop = name === 'duet' || music || map || phosphor
   const entry = music
     ? 'examples/mixer/waterfallmusic/main.ts'
-    : map
-      ? 'examples/map/main.ts'
+    : map || phosphor
+      ? 'examples/' + name + '/main.ts'
       : desktop
         ? 'examples/mixer/duet.ts'
         : name === 'tools'
@@ -120,17 +122,20 @@ for (const name of [
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
     if (music) assert.doesNotMatch(path, /\/src\/lab\.ts$/)
-    if (name === 'duet')
+    if (!phosphor) assert.ok(!path.startsWith('node_modules/@phosphor/'), path)
+    if (phosphor || name === 'duet')
       assert.doesNotMatch(
         path,
         /\/src\/(?:lab\.ts|gpu\/|sim\/settings\.ts|ui\/(?:app-directory|apps|studio-window)\.ts)/,
       )
   }
-  for (const id of map
-    ? ['@mapsimulator']
-    : music || name === 'duet' || name === 'mixer'
-      ? ['@waterfallmusic']
-      : []) {
+  for (const id of phosphor
+    ? ['@phosphor']
+    : map
+      ? ['@mapsimulator']
+      : music || name === 'duet' || name === 'mixer'
+        ? ['@waterfallmusic']
+        : []) {
     assert.ok(
       Object.keys(demo.inputs).some(path => path.startsWith('node_modules/' + id + '/sdk/')),
       'Missing installed package ' + id,
@@ -188,7 +193,7 @@ for (const name of [
     continue
   }
   if (write && name !== 'tools') {
-    const source = desktop ? 'mixer' : name
+    const source = desktop && !phosphor ? 'mixer' : name
     let page =
       source === 'mixer'
         ? await mixerPage(
@@ -199,6 +204,13 @@ for (const name of [
           )
         : await readFile('examples/' + source + '/index.html', 'utf8')
     if (desktop) {
+      if (phosphor) {
+        const track = await readFile('examples/phosphor/afterglow.mp3', 'base64')
+        page = page.replace(
+          '<script type="module"',
+          () => '<script id="afterglow" type="audio/mpeg">' + track + '</script><script type="module"',
+        )
+      }
       if (music) {
         // The release already serves Studio audio at the site root. A page one
         // level down resolves URLs there and loads recordings only on demand.

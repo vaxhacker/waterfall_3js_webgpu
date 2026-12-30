@@ -35,6 +35,14 @@ test('MapSimulator boots through a public entry and cannot reach private host co
     assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
 })
 
+test('Phosphor imports only its public modules and the SDK surface', () => {
+  const entry = 'examples/phosphor/main.ts'
+  for (const id of ['@phosphor/sdk/studio', '@phosphor/sdk/music', '@phosphor/sdk/automation'])
+    assert.deepEqual(compare(parse('import ' + JSON.stringify(id), entry)), [])
+  for (const id of ['./studio.js', '@phosphor/sdk/src/private', '../video/main.js', '@waterfallsim/studio/src/lab'])
+    assert.equal(compare(parse('import ' + JSON.stringify(id), entry)).length, 1, id)
+})
+
 test('WaterfallMusic boots from its declared exports and cannot bypass the simulator SDK', () => {
   const entry = 'examples/mixer/waterfallmusic/main.ts'
   for (const id of ['@waterfallmusic/sdk/studio','@waterfallmusic/sdk/project','@waterfallmusic/sdk/transport'])
@@ -44,7 +52,7 @@ test('WaterfallMusic boots from its declared exports and cannot bypass the simul
 })
 
 test('example libraries share the same gate as their launchers, including type-only imports', () => {
-  for (const [file, id] of [['examples/map/apps.ts','./model.js'],['examples/mixer/waterfallmusic/editors.ts','./sequence.js']]) {
+  for (const [file, id] of [['examples/phosphor/studio.ts','./model.js'],['examples/map/apps.ts','./model.js'],['examples/mixer/waterfallmusic/editors.ts','./sequence.js']]) {
     assert.equal(compare(parse("import type { X } from '" + id + "'", file)).length, 1)
   }
 })
