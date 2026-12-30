@@ -65,6 +65,7 @@ export const deviceChecks = {
   sandclock: () => import('./sandclock.mjs'),
   airbrush: () => import('./airbrush.mjs'),
   springbox: () => import('./springbox.mjs'),
+  contourbay: () => import('./contourbay.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
