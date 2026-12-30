@@ -614,7 +614,19 @@ export const commandStyles = css`
  .selection{width:min(324px,45vw)}
  .bar .brand{display:none}
 }
-@media(max-width:895px){.metric span:first-child{display:none}.bar .metric{padding:4px 5px}}
+/* Reserve the perspective label first. Fit the four counters in the space
+   between it and the window controls, dropping only their decorative icons. */
+@media(min-width:836px){
+ .bar .seat{flex:1 0 132px}
+ .bar .totals{container:reserves / inline-size;flex:0 1 440px;min-width:0}
+}
+@container reserves (max-width:424px){
+ .bar .metric>span:first-child{display:none}
+ .bar .metric{padding:4px 5px}
+}
+@container reserves (max-width:280px){
+ .bar .metric{padding-inline:2px;font-size:10px}
+}
 @media(max-width:835px){.totals{display:none}.seat{max-width:none}.bar{gap:5px}}
 @media(max-width:640px){
  .toast{top:119px;bottom:auto;font-size:12px;width:max-content;text-align:center;padding:6px 10px}
@@ -641,6 +653,8 @@ export const commandStyles = css`
  footer:has(~ .selection) .tip{visibility:hidden}
 }
 @media(max-width:394px){
+ .bar .seat{padding-inline:3px}
+ .bar .history>button{width:25px}
  .bar .history .pivot{font-size:12px;padding:0 4px}
  .dock{padding:4px;gap:1px}
  .dock button{padding:0 4px}
