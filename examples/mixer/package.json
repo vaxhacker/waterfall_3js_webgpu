@@ -80,7 +80,8 @@
 		"./devices/driftwood": "./waterfallmusic/devices/driftwood.ts",
 		"./devices/baylight": "./waterfallmusic/devices/baylight.ts",
 		"./devices/irisdrop": "./waterfallmusic/devices/irisdrop.ts",
-		"./devices/plumbline": "./waterfallmusic/devices/plumbline.ts"
+		"./devices/plumbline": "./waterfallmusic/devices/plumbline.ts",
+		"./devices/rucksack": "./waterfallmusic/devices/rucksack.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -175,7 +176,8 @@
 		"waterfallmusic/devices/driftwood.ts",
 		"waterfallmusic/devices/baylight.ts",
 		"waterfallmusic/devices/irisdrop.ts",
-		"waterfallmusic/devices/plumbline.ts"
+		"waterfallmusic/devices/plumbline.ts",
+		"waterfallmusic/devices/rucksack.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

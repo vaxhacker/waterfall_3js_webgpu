@@ -59,6 +59,7 @@ export const deviceChecks = {
   baylight: () => import('./baylight.mjs'),
   irisdrop: () => import('./irisdrop.mjs'),
   plumbline: () => import('./plumbline.mjs'),
+  rucksack: () => import('./rucksack.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
