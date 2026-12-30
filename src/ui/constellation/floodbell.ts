@@ -2,7 +2,6 @@ import { html, svg } from 'lit'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 import { colors, harmonics, patterns, strikeLevel } from '@waterfallsim/studio/scene/constellation/floodbell'
 
-const stops = ['I', 'II', 'III', 'IV', 'V']
 const hours = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI']
 const legend = 'font:700 11px system-ui;letter-spacing:1.45px;color:#ffe2a7;text-transform:uppercase'
 
@@ -120,11 +119,12 @@ function clock(pattern: number, tick: number) {
   </svg>`
 }
 
-function roll(steps: readonly number[], position: number) {
-  return svg`<svg viewBox="0 0 96 8" width="96" aria-hidden="true" style="display:block;margin:4px auto 0">
+function roll(pattern: number, position: number) {
+  return svg`<svg viewBox="0 0 105 10" width="105" aria-hidden="true" style="display:block;margin:4px auto 0">
     ${Array.from({ length: 16 }, (_, i) => {
-      const loud = steps.includes(i)
-      return svg`<rect x=${i * 6 + 1} y=${loud ? 0 : 3} width="4" height=${loud ? 8 : 2} rx="1"
+      const loud = strikeLevel(pattern, i)
+      const height = loud ? Math.round(10 * loud) : 2
+      return svg`<rect x=${i * 6 + 1 + Math.floor(i / 4) * 3} y=${10 - height} width="4" height=${height} rx="1"
         opacity=${loud || i === position ? 1 : 0.36} fill=${i === position ? '#a42f23' : 'currentColor'}/>`
     })}
   </svg>`
@@ -163,7 +163,7 @@ export const face: Draw = ({ patch: p, change, tick }) => {
               background:${down ? 'linear-gradient(#be762d,#ffcc69)' : 'linear-gradient(#d5bea0,#fff5cd 74%,#e4cea0)'};
               box-shadow:${down ? 'inset 0 3px 4px #4d200a88' : 'inset 0 -4px #997448,0 3px 3px #020a0f'}`}>
             <span aria-hidden="true" style=${`display:block;width:7px;height:7px;margin:2px auto 4px;
-              background:${down ? '#a32520' : '#927857'};transform:rotate(45deg)`}></span>${stops[i]}
+              background:${down ? '#a32520' : '#927857'};transform:rotate(45deg)`}></span>${i + 1}
           </button>`
         })}
       </div>
@@ -173,12 +173,12 @@ export const face: Draw = ({ patch: p, change, tick }) => {
       </div>
       <span style=${legend}>Strike pattern</span>
       <div role="group" aria-label="Strike pattern" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
-        ${patterns.map(({ name, steps }, i) => {
+        ${patterns.map(({ name }, i) => {
           const active = p.pattern === i
           return html`<button type="button" aria-pressed=${active} @click=${() => change({ pattern: i })}
             style=${`padding:6px;font:700 13px system-ui;box-shadow:inset 0 1px #fff3,0 2px 2px #0004;
               ${active ? '' : 'color:#d4ece8;background:#21434b;border-color:#50737a'}`}>
-            ${name}${roll(steps, active && tick > 0 ? Math.floor(tick) % 16 : -1)}
+            ${name}${roll(i, active && tick > 0 ? Math.floor(tick) % 16 : -1)}
           </button>`
         })}
       </div>

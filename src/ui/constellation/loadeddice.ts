@@ -73,12 +73,9 @@ function meter(label: string, value: number, color: string) {
       <b style="font-size:12px;letter-spacing:.05em">${label}</b>
       <span style=${'font:700 clamp(14px,3.7cqw,21px) monospace;color:' + color}>${value.toFixed(3)}</span>
     </div>
-    <div style="margin:5px 4px 0;height:7px;background:#200e1c;border-radius:3px;box-shadow:0 1px #ffc88055,inset 0 2px 3px #0009">
-      <div style=${'position:relative;height:100%;border-radius:3px;background:' + color + ';width:' + value * 100 + '%'}>
-        <i style="position:absolute;right:-5px;top:-4px;width:10px;height:15px;border-radius:3px;
-          background:linear-gradient(#fffce1,#d59a54 42%,#6e311d 45% 55%,#ffcb78 60%,#fff9c8);
-          box-shadow:0 1px 2px #17070b;outline:1px solid #692417"></i>
-      </div>
+    <div style="margin-top:5px;height:7px;background:#200e1c;border-radius:3px;box-shadow:0 1px #ffc88055,inset 0 2px 3px #0009">
+      <div style="height:100%;border-radius:3px;background:${color};width:${value * 100}%;
+        box-shadow:inset 0 1px #fff7,inset -2px 0 #fff9"></div>
     </div>
   </div>`
 }
@@ -161,13 +158,14 @@ function editor({ patch, change }: Face, state: Spill) {
         <rect x="-15" y="-4" width="30" height="6" rx="2" fill="#ffdf90"/>
         <path d="M-13 -3H13" stroke="#fffbd5"/><path d="M-4 -2V1M0 -2V1M4 -2V1" stroke="#a3592a"/>
       </g>`)}
-      <path d=${'M' + x + ' 119V' + y + 'H1'} fill="none" stroke=${pink} stroke-dasharray="4 3" stroke-width="1.5"/>
+      <path d=${'M' + x + ' 119V' + y + 'H1'} fill="none" stroke=${pink} stroke-dasharray="4 3"
+        stroke-width="1.5" vector-effect="non-scaling-stroke"/>
       <path transform=${'translate(' + x + ' ' + y + ')'} d="M0 -8L7 0L0 8L-7 0Z" fill="#ed1546" stroke="#fff7df" stroke-width="2"/>
     </svg>
     ${bars.map((v, i) => html`<div role="slider" tabindex="0" aria-orientation="vertical"
       aria-label=${'Curve at ' + i * 12.5 + '%'} aria-valuemin="0" aria-valuemax="100" aria-valuenow=${v}
       aria-valuetext=${v + '%'} title=${i * 12.5 + '% roll · ' + v + '% draw'}
-      style="position:relative;border-radius:4px;outline-offset:-2px"
+      style="position:relative;border-radius:4px;outline-offset:-2px;outline-color:${jade}"
       @keydown=${(e: KeyboardEvent) => key(e, i, v, change)}></div>`)}
   </div>`
 }
@@ -210,7 +208,7 @@ export const face: Draw = state => {
     box-shadow:inset 0 0 0 3px #471026,inset 0 0 0 4px #f9c47788,inset 0 2px 9px #ffdb9a66">
     <div style="display:grid;grid-template-columns:32% minmax(0,1fr);align-items:center;gap:clamp(9px,3cqw,20px);
       margin:2px 5px 10px 1px">
-      <button type="button" aria-label="Roll a new seed" title="Roll a new seed"
+      <button type="button" aria-label="Reseed" title="Roll a new seed"
         style="padding:2px 0 4px;color:#ffe5a7;font:bold 12px system-ui;letter-spacing:.07em;
           border-radius:10px;border-color:#ffc272;
           background:radial-gradient(ellipse at center,#b62756,#510823);box-shadow:0 3px #320a17,inset 0 1px 2px #fff5"
@@ -221,13 +219,13 @@ export const face: Draw = state => {
         ${meter('Draw', spill.draw, pink)}${meter('Out', spill.output, jade)}
       </div>
     </div>
-    <div style="padding:clamp(6px,1.65cqw,11px);background:linear-gradient(150deg,#165443,#0c3028 72%);
+    <div style="padding:clamp(6px,1.65cqw,11px) clamp(4px,calc(3cqw - 4px),11px);background:linear-gradient(150deg,#165443,#0c3028 72%);
       border-radius:7px;border:1px solid #ffc77dcc;box-shadow:0 2px 3px #260916aa,inset 0 1px 2px #001c0faa">
       <div style=${row}>
         <span style="letter-spacing:.04em">Curve</span>
         <button type="button" style="color:#472916;border-color:#fff5b7;font-size:12px;font-weight:700;
           border-radius:5px;background:linear-gradient(#fff0b8,#ecb659);box-shadow:0 2px #764027"
-          @click=${() => change(uniform)}>Uniform</button>
+          @click=${() => change(uniform)}>Set uniform</button>
       </div>
       ${editor(state, spill)}
       ${history(patch, spill)}

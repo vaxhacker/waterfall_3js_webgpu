@@ -65,7 +65,9 @@ function velvet() {
   <rect width="570" height="5" fill="url(#weir-brass)"/>`
 }
 
-function wheel(x: number, index: number, angle: number, selected: boolean, reverse: boolean, recording: boolean) {
+type ReelStatus = 'Recording' | 'Armed' | 'Held' | 'Empty' | 'Off'
+
+function wheel(x: number, index: number, angle: number, selected: boolean, reverse: boolean, status: ReelStatus) {
   const tint = accent(index)
   return svg`<g transform=${`translate(${x} 116)`}>
     ${selected ? svg`<path d="M-19 -98H19L95 87H-95Z" fill="url(#weir-pool)"/>
@@ -98,8 +100,9 @@ function wheel(x: number, index: number, angle: number, selected: boolean, rever
       <path d="M38 -50L29 -61L23 -52Z" fill=${tint}/>
     </g>
     <rect x="-19" y="55" width="38" height="19" rx="7" fill="#2c1621" stroke="url(#weir-brass)" stroke-width="2"/>
-    ${recording ? svg`<circle cy="64" r="6.5" fill="#ff5056"/><circle cx="-2" cy="62" r="2.4" fill="#ffd4ac"/>`
-      : svg`<path d="M-5 58L7 64L-5 70Z" fill=${tint}/>`}
+    ${status === 'Recording' ? svg`<circle cy="64" r="6.5" fill="#ff5056"/><circle cx="-2" cy="62" r="2.4" fill="#ffd4ac"/>`
+      : status === 'Armed' ? svg`<circle cy="64" r="5.5" fill="none" stroke="#ffad8e" stroke-width="2.5"/>`
+        : status === 'Held' ? svg`<path d="M-5 58L7 64L-5 70Z" fill=${tint}/>` : null}
   </g>`
 }
 
@@ -129,7 +132,7 @@ function slide({ patch: p, change }: Face, spec: Range, reel: number, tint: stri
     </label>
     <input type="range" min=${min} max=${max} step="1" aria-label=${title} .value=${String(value)}
       aria-valuetext=${spec.key === 'pan' ? (value === 64 ? 'Center' : `${Math.abs(value - 64)} ${value < 64 ? 'left' : 'right'}`) : value + unit}
-      @input=${update} style=${`width:100%;height:21px;margin:0;accent-color:${tint};cursor:ew-resize`}/>
+      @input=${update} style=${`width:100%;height:27px;margin:0;accent-color:${tint};cursor:ew-resize`}/>
   </div>`
 }
 
@@ -145,8 +148,10 @@ export const face: Draw = state => {
   const live = (i: number) => panel?.readings[i - 1]
   const rec = (i: number) => live(i)?.recording ?? !!p['record' + i]
   const playing = (i: number) => !!live(i)?.seconds
+  const reelStatus = (i: number): ReelStatus => live(i)?.recording ? 'Recording'
+    : rec(i) ? 'Armed' : playing(i) ? 'Held' : live(i) ? 'Empty' : 'Off'
   const disabled = !panel || !slot || panel.busy
-  const info = panel?.status || (slot ? 'Auto-load' : 'Memory off')
+  const info = panel?.status || (!slot ? 'Set 0 · storage off' : panel ? 'Auto-load on start' : 'Local sets unavailable')
   const setNumber = (e: Event) => {
     const input = e.currentTarget as HTMLInputElement
     const n = input.valueAsNumber
@@ -154,7 +159,6 @@ export const face: Draw = state => {
     input.value = String(bounded)
     if (bounded !== slot) change({ slot: bounded })
   }
-  const fields = [...controls, globalControls[0]]
   return html`<section aria-label="Three loop recorders" style="color:#fff0d8;border:1px solid #935139;border-radius:5px;background:linear-gradient(100deg,#41172a,#2c1623 50%,#4d1828)">
     <div style="position:relative">
       <svg viewBox="0 0 570 208" style="display:block;width:100%" aria-hidden="true">
@@ -163,7 +167,7 @@ export const face: Draw = state => {
           const direction = p['reverse' + i] ? -1 : 1
           const phase = playing(i) ? live(i)!.head : (tick * (p.clock === 1 ? 2 : 1) - p['offset' + i]!) /
             p['length' + i]! * direction * p['speed' + i]! / 100
-          return wheel(109 + (i - 1) * 176, i, phase * 360, selected === i, direction < 0, rec(i))
+          return wheel(109 + (i - 1) * 176, i, phase * 360, selected === i, direction < 0, reelStatus(i))
         })}
         <rect y="200" width="570" height="8" fill="url(#weir-brass)"/>
         ${repeat(27, i => svg`<circle cx=${12 + i * 21} cy="204" r="2.7" fill=${i === Math.floor(tick * 2) % 27 ? '#fffdea' : '#5c2521'}/>`)}
@@ -177,13 +181,16 @@ export const face: Draw = state => {
     <div style=${rail + 'padding:6px 6px 8px;background:#251520'}>
       ${reels.map(i => {
         const reverse = !!p['reverse' + i]
-        const action = rec(i) ? 'Punch out' : 'Record'
+        const status = reelStatus(i)
         return html`<div style="display:grid;gap:5px;min-width:0">
           <button style=${button + (rec(i)
             ? 'background:linear-gradient(#bb3047,#7a1023);border-color:#ff8792;color:#fff2da;'
             : 'background:#3a2231;border-color:#b57673;color:#ffbab6;')}
-            aria-label=${action + ' reel ' + i} aria-pressed=${rec(i)}
-            @click=${() => change({ ['record' + i]: rec(i) ? 0 : p['record' + i] === 1 ? 2 : 1 })}>${action}</button>
+            aria-label=${'Record reel ' + i + ', ' + status} aria-pressed=${rec(i)}
+            title=${status === 'Recording' ? 'Punch out' : status === 'Armed' ? 'Disarm' : 'Record'}
+            @click=${() => change({ ['record' + i]: rec(i) ? 0 : p['record' + i] === 1 ? 2 : 1 })}>
+            Record <span style="display:block;font:500 11px/1.2 system-ui">${status}</span>
+          </button>
           <button style=${button + `color:${accent(i)};background:linear-gradient(#372730,#271722);border-color:${selected === i ? accent(i) : '#774a47'}`}
             aria-pressed=${reverse} title=${reverse ? 'Play forward' : 'Play backward'}
             aria-label=${`Play reel ${i} ${reverse ? 'forward' : 'backward'}`}
@@ -195,19 +202,21 @@ export const face: Draw = state => {
     </div>
     <div style=${`display:flex;align-items:center;gap:5px;padding:5px 8px;background:${tint};color:${ink};font:700 14px Georgia,serif`}>
       <span>Reel ${selected}</span>
-      <span style="font:600 11px system-ui">${rec(selected) ? '· Armed' : '· Held'}</span>
       <span style="margin-left:auto;font:600 11px monospace">${playing(selected) ? live(selected)!.seconds.toFixed(2) + ' s' : p['length' + selected] + ' steps'}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(221px,100%),1fr));padding:7px;gap:4px 10px">
-      ${repeat(4, n => html`<div style=${pair}>
-        ${fields.slice(n * 2, n * 2 + 2).map(f => slide(state, f, f.key === 'limit' ? 0 : selected, f.key === 'limit' ? '#ffde91' : tint))}
+      ${repeat(3, n => html`<div style=${pair}>
+        ${controls.slice(n * 2, n * 2 + 2).map(f => slide(state, f, selected, tint))}
       </div>`)}
+      ${slide(state, controls[6], selected, tint)}
     </div>
-    <div style="background:#231724;padding:7px;border-top:1px solid #955340;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(211px,100%),1fr));gap:6px 12px;align-items:center">
-      <div style=${pair}>${globalControls.slice(1).map(f => slide(state, f, 0, '#ffde91'))}</div>
-      <div style="display:grid;gap:5px">
+    <div style="background:#231724;padding:7px;border-top:1px solid #955340;display:grid;gap:7px">
+      <div role="group" aria-label="All reels" style=${rail}>
+        ${globalControls.map(f => slide(state, f, 0, '#ffde91'))}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(225px,100%),1fr));gap:5px 12px;align-items:center">
         <div style="display:grid;grid-template-columns:auto 1fr 1fr;gap:5px;align-items:center">
-          <label style="font-size:12px;color:#ffde91">Set
+          <label style="font-size:12px;color:#ffde91">Local set
             <input aria-label="Local set number, zero disables restore" type="number" min="0" max="99" step="1"
               .value=${String(slot)} @change=${setNumber} ?disabled=${panel?.busy}
               @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur() }}
@@ -218,7 +227,7 @@ export const face: Draw = state => {
           <button style=${button + `background:#265059;border-color:#78b2ac;opacity:${disabled ? .56 : 1}`}
             ?disabled=${disabled} @click=${() => panel?.load()}>Load</button>
         </div>
-        <span role="status" style="font:11px/1.3 system-ui;color:#edd4ab">${info}</span>
+        <span role="status" style="font:12px/1.3 system-ui;color:#edd4ab">${info}</span>
       </div>
     </div>
   </section>`

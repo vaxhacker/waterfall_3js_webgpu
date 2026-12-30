@@ -27,7 +27,7 @@ const dials: Dial[] = [
   internal('direction', 'Step direction', 0, directions.length - 1),
   internal('logic', 'Trigger logic', 0, logic.length - 1),
   internal('gates', 'Trigger pattern', 0x4488, 65535),
-  internal('slew', 'Step slew', 18, 100),
+  { ...internal('slew', 'Step slew', 18, 100), unit: '%' },
   ...outputs.flatMap(i => [
     internal('source' + i, 'Output ' + (i + 1) + ' buoy', [1, 5, 9, 14][i]!, 16, 1),
     internal('range' + i, 'Output ' + (i + 1) + ' range', [90, 72, -80, 60][i]!, 100, -100),

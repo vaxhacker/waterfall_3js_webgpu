@@ -117,7 +117,7 @@ function theatre(p: Patch, tick: number) {
   </svg>`
 }
 
-const keys = [...phonemes.map((_, i) => i + 36), hold, rest]
+const keys = phonemes.map((_, i) => i + 36)
 
 export const face: Draw = ({ patch: p, tick, change }) => {
   const index = p.cursor!
@@ -133,14 +133,12 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     const title = `Set step ${index + 1} to ${name(note)}${extra ? '' : ' · MIDI ' + note}`
     return html`<button type="button" title=${title} aria-label=${title} aria-pressed=${down}
       @click=${() => change({ [cells[index]!]: note })}
-      style=${`font:800 clamp(11px,2.6cqw,14px)/1.15 system-ui;padding:0 0 3px;
-        background:linear-gradient(${down ? '#91223f,#e84358' : color});
+      style=${`font:800 clamp(11px,2.6cqw,14px)/1.15 system-ui;padding:0 0 3px;flex:1 1 max(3.1em,calc(16.66% - 4px));
+        background:linear-gradient(${down ? '#91223f,#bf2c48' : color});
         color:${down ? '#fff6e8' : ink};border:1px solid ${down ? '#fff1b7' : edge};border-radius:7px;
         box-shadow:${down ? 'inset 0 3px 5px #4a0c31' : 'inset 0 1px #fff9,inset 0 -3px ' + edge + ',0 2px 3px #0b061e'}`}>
-      ${name(note)}
-      <span style="display:block;font:700 10px/1 monospace">
-        ${extra ? note === hold ? '⌒' : '–' : note}
-      </span>
+      ${extra ? note === hold ? 'Hold' : 'Rest' : name(note)}
+      ${extra ? null : html`<span style="display:block;font:700 10px/1 monospace">${note}</span>`}
     </button>`
   }
   function step(key: string, i: number) {
@@ -149,7 +147,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     const symbol = name(p[key]!)
     return html`<button type="button" aria-pressed=${down} aria-current=${lit ? 'step' : 'false'}
       aria-label=${`Edit step ${i + 1}, ${symbol}`} @click=${() => change({ cursor: i })}
-      style=${`font:bold clamp(10px,2.5cqw,14px)/1 system-ui;padding:4px 0 5px;min-height:41px;
+      style=${`font:bold clamp(11px,2.5cqw,14px)/1 system-ui;padding:4px 0 5px;min-height:41px;
         color:${down ? maroon : '#fceccc'};background:${down ? 'linear-gradient(#ffca72,#ffe8ab)' : '#211831'};
         border:1px solid ${lit ? '#81ffde' : down ? '#ffe3a1' : '#725064'};border-radius:5px;
         box-shadow:inset 0 2px 4px #14071366`}>
@@ -167,8 +165,16 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       <span style=${caption}>Edit step ${index + 1}</span>
       <span style="font:700 11px monospace;color:#ace6d2">LPF ${(p.wheel! / 10).toFixed(1)} kHz</span>
     </div>
-    <div role="group" aria-label="Phrase" style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px">
-      ${cells.map(step)}
+    <div style="display:flex;flex-wrap:wrap;gap:6px">
+      <div role="group" aria-label="Phrase"
+        style="display:grid;min-width:0;flex:4 1 300px;grid-template-columns:repeat(auto-fit,minmax(min(146px,100%),1fr));gap:3px">
+        ${[0, 4].map(start => html`<div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:3px">
+          ${cells.slice(start, start + 4).map((key, i) => step(key, i + start))}
+        </div>`)}
+      </div>
+      <div role="group" aria-label="Step timing" style="display:grid;flex:1 1 90px;grid-template-columns:1fr 1fr;gap:4px">
+        ${pad(hold)}${pad(rest)}
+      </div>
     </div>
     <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));align-items:center">
       <div style="display:grid;gap:5px;width:100%;max-width:320px;justify-self:center">
@@ -178,7 +184,8 @@ export const face: Draw = ({ patch: p, tick, change }) => {
           style=${`font:700 12px system-ui;color:#ffe4a5;border-radius:6px;border:1px solid #c58357;
             background:linear-gradient(#842943,#541934);box-shadow:inset 0 1px #f37f6f,0 2px 3px #170b1e;
             ${shape(selected) ? '' : 'cursor:default;opacity:.8'}`}>
-          ${shape(selected) ? 'Audition ' + name(selected) + ' · ' + selected : 'No selection'}
+          ${shape(selected) ? 'Audition ' + name(selected) + ' · ' + selected
+            : selected === hold ? 'Hold · no new note' : 'Rest · silent'}
         </button>
       </div>
       <div style="display:grid;gap:6px">
@@ -188,8 +195,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
           ${keys.slice(0, 10).map(pad)}
         </div>
         <span style=${caption}>Consonants · once</span>
-        <div role="group" aria-label="One-shot consonants, hold and rest"
-          style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:4px">
+        <div role="group" aria-label="One-shot consonants" style="display:flex;flex-wrap:wrap;gap:4px">
           ${keys.slice(10).map(pad)}
         </div>
       </div>

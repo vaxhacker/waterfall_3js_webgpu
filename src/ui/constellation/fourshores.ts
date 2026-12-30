@@ -142,7 +142,7 @@ function chart(state: Face) {
       </div>
     </div>
     ${corners.map((name, i) => {
-      const on = p.corner === i
+      const on = !p.loop && p.corner === i && share[i] === 1
       const amount = whole(share[i]!)
       return html`<button type="button" aria-label=${'Recall corner ' + name + ', weight ' + amount} aria-pressed=${on}
         @click=${() => change(recall(i))}
@@ -186,7 +186,7 @@ function bankEditor({ patch: p, tick, targets, change }: Face) {
   const edit = change
   return html`<div style="flex:1 1 204px;min-width:0;display:grid;gap:4px;padding:8px;border-radius:8px;
       background:linear-gradient(115deg,#17464a,#092b31 70%);box-shadow:inset 0 1px 1px #fff4,0 2px 3px #03181a">
-    <div style="display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1fr);align-items:center;gap:5px">
+    <div style="display:grid;grid-template-columns:auto minmax(0,1fr) minmax(0,1.2fr);gap:5px">
       <select aria-label="Edit bank" style="${plate};${enamel};font-size:11px;padding:0"
         @change=${(e: Event) => change({ corner: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
         ${corners.map((s, i) => html`<option .selected=${p.corner === i}>Bank ${s}</option>`)}
@@ -207,9 +207,12 @@ function bankEditor({ patch: p, tick, targets, change }: Face) {
       const name = 'Output ' + (i + 1) + (linked[i] === undefined ? '' : ', ' + targets[i]!.name)
       const active = !!(p.mask! & (1 << i))
       const value = p[key]!
-      return html`<div style="${layout};text-align:center" title=${name}>
+      return html`<div style="${layout};text-align:center;row-gap:0" title=${name}>
+        ${linked[i] === undefined ? null : html`<span style="grid-column:2/-1;text-align:left;
+          font:600 11px/1.3 system-ui;color:#d7eee7;overflow-wrap:anywhere">${targets[i]!.name}</span>`}
         <button type="button" aria-pressed=${active} aria-label=${'Vary ' + name} @click=${() => change({ mask: p.mask! ^ (1 << i) })}
           style="${plate};display:flex;gap:5px;align-items:center;justify-content:center;
+            grid-column:1;grid-row:1/3;align-self:stretch;
             background:${active ? peach : ink};color:${active ? ink : cream};border:1px solid ${active ? '#ffcf82' : '#43777b'}">
           <span style="border:1px solid currentColor;background:${active ? ink : 'none'};width:8px;height:8px;border-radius:50%"></span>
           ${i + 1}

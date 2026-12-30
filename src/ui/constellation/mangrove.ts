@@ -43,7 +43,7 @@ function crown(tree: Tree, tick: number, selected: boolean) {
     </g>
     <g transform=${'translate(' + sway + ' ' + -h + ') scale(' + size + ')'}>
       ${selected ? svg`<circle cy="-8" r="35" fill=${dye} opacity=".12"/>
-        <path d="M-6 -44L0 -39L6 -44" fill="none" stroke="#fff9b0" stroke-width="3"/>` : null}
+        <circle r="11" fill="none" stroke="#fff9b0" stroke-width="2"/>` : null}
       ${[-91, -62, -31, 0, 31, 62, 91].map((angle, j) => svg`
         <g transform=${'rotate(' + angle + ')'}>
           <path fill=${j % 2 ? shadow : dye} d=${satellite} stroke="#15273b" stroke-width="1.4"/>
@@ -77,8 +77,8 @@ function lagoon(trees: Tree[], f: Face) {
     change({ ['site' + index]: Math.min(96, Math.max(4, x / 6 + (e.key === 'ArrowLeft' ? -2 : 2))) })
   }
   return html`<button style="display:block;width:100%;padding:0;overflow:hidden;border:1px solid #416568;cursor:crosshair"
-      aria-label=${'Replant ' + tag + ' at ' + x / 6 + ' percent. Left and right arrows move the roots.'}
-      title=${'Plant ' + tag + ' here. Arrow keys move the roots. Enter replants.'}
+      aria-label=${'Replant ' + tag + ' at ' + x / 6 + ' percent'} aria-keyshortcuts="ArrowLeft ArrowRight Enter"
+      title=${'Replant ' + tag}
       @keydown=${nudge} @click=${sow}>
     <svg viewBox="0 0 600 208" width="100%" style="display:block" aria-hidden="true">
       <defs>
@@ -121,11 +121,11 @@ function lagoon(trees: Tree[], f: Face) {
         </g>`
       })}
       ${[...trees].sort((a, b) => b.values.height! - a.values.height!).map(t => crown(t, tick, t.kind === index))}
-      <g transform=${'translate(' + x + ' 191)'} fill=${dye}>
-        <path d="M-18 9H18L13 6H-13ZM-9 3L0 -5L9 3Z"/>
-      </g>
-      <path d="M0 204H600" stroke="#447d78"/>
-      <path d="M4 204h592" stroke="#b0d4b8" stroke-width="5" stroke-dasharray="1 11"/>
+      <path d="M0 197H600" stroke="#447d78" stroke-width="2"/>
+      <path d="M0 197H600" stroke="#b0d4b8" stroke-width="6" stroke-dasharray="1 11" stroke-dashoffset=".5"/>
+      <path d="M0 197H600" stroke="#b0d4b8" stroke-width="12" stroke-dasharray="2 58" stroke-dashoffset="1"/>
+      <circle cx=${x} cy="197" r="9" fill=${dye} stroke="#0a1b31" stroke-width="2"/>
+      <circle cx=${x} cy="197" r="3" fill="#0a1b31"/>
     </svg>
   </button>`
 }
@@ -156,18 +156,21 @@ function control(f: Face, key: string, text?: string) {
 
 function soil(f: Face) {
   const i = f.patch.edit!, key = 'notes' + i, mask = f.patch[key]!
+  const notes = noteNames.map((name, j) => {
+    const on = !!(mask & (1 << j))
+    return html`<button style=${'font:bold 12px system-ui;padding:2px;border:0;border-bottom:4px solid #090f19;' +
+      (on ? 'background:var(--dye);color:#0c1d2b' : 'background:#152437;color:#b4c3c5')}
+      aria-label=${'Admit ' + name} aria-pressed=${on}
+      @click=${() => f.change({ [key]: mask ^ (1 << j) })}>${name}</button>`
+  })
   return html`<div style=${grid}>
     ${['Left', 'Right', 'Low pass', '230 ms tap'].map((s, j) => control(f, ['left', 'right', 'bass', 'lag'][j]! + i, s))}
   </div>
   <p style=${caption}>Pitch classes</p>
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(34px,1fr));gap:3px;margin:8px 0 5px">
-    ${noteNames.map((name, j) => {
-      const on = !!(mask & (1 << j))
-      return html`<button style=${'font:bold 12px system-ui;padding:2px;border:0;border-bottom:4px solid #090f19;' +
-        (on ? 'background:var(--dye);color:#0c1d2b' : 'background:#152437;color:#b4c3c5')}
-        aria-label=${'Admit ' + name} aria-pressed=${on}
-        @click=${() => f.change({ [key]: mask ^ (1 << j) })}>${name}</button>`
-    })}
+  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr));gap:3px;margin:8px 0 5px">
+    ${[0, 6].map(start => html`<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:3px">
+      ${notes.slice(start, start + 6)}
+    </div>`)}
   </div>
   <div style="display:flex;align-items:center;gap:6px;font-size:12px">
     <button @click=${() => f.change({ [key]: 4095 })}>All</button>
@@ -241,21 +244,22 @@ export const face: Draw = f => {
   const { patch: p, change, tick } = f
   const i = p.edit!, dye = dyes[i]!, trees = grove(p, tick)
   const count = species.map((_, n) => trees.filter(t => t.kind === n).length)
+  const population = count.map(n => n + (n === 1 ? ' tree' : ' trees'))
   const key = 'seeds' + i
   return html`<div style=${'--dye:' + dye + ';accent-color:var(--dye);background:#102731;border-radius:6px'}>
     <div style=${mono + ';display:flex;align-items:center;justify-content:space-between;gap:4px;flex-wrap:wrap;padding:6px 8px;color:#bedad2'}>
       <span>GEN ${generation(p, tick) + 1}/${season}</span>
       <span style="color:#ffdc9d">${trees.length} / ${p.limit} TREES</span>
-      <span style="color:var(--dye)">${species[i]} · ${p['site' + i]}%</span>
+      <span style="color:var(--dye)">SITE ${p['site' + i]}%</span>
     </div>
     ${lagoon(trees, f)}
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:6px 4px">
-      ${species.map((s, j) => html`<button aria-label=${'Edit ' + s + ', ' + count[j] + ' trees'}
+      ${species.map((s, j) => html`<button aria-label=${'Edit ' + s + ', ' + population[j]}
         style=${'padding:4px 1px;font:700 12px/1.2 system-ui;letter-spacing:-.2px;box-shadow:inset 0 2px #ffffff25,0 2px #080d17;' +
           'border:1px solid ' + dyes[j] + ';color:' + (i === j ? '#142032' : dyes[j]) + ';background:' +
           (i === j ? dyes[j] : '#182133')}
         aria-pressed=${i === j} @click=${() => change({ edit: j })}>
-        ${s}<span style="display:block;font:600 11px/1.4 monospace">${count[j]} ${count[j] === 1 ? 'tree' : 'trees'}</span>
+        ${s}<span style="display:block;font:600 11px/1.4 monospace">${population[j]}</span>
       </button>`)}
     </div>
     <div style="display:flex;align-items:center;justify-content:space-between;gap:5px;padding:1px 5px 5px">

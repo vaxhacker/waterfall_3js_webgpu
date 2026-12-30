@@ -127,20 +127,17 @@ function signal(state: Face) {
           value: p[field]!, step: 1, change: v => change({ [field]: v }),
         })}
       </label>
-      <label><span>Interval<output>${p.interval}% beat</output></span>
-        ${rangeInput({ label: 'Sampling interval', unit: '% beat', tip: 'Time between readings',
+      <label><span>Interval<output>${p.interval}% of beat</output></span>
+        ${rangeInput({ label: 'Sampling interval', unit: '% of beat', tip: 'Time between readings',
           min: 1, max: 100, step: 1, value: p.interval!, change: interval => change({ interval }) })}
       </label>
     </div>
-    <div style="margin:-7px 7px 0">
-      <svg viewBox="0 0 148 9" aria-hidden="true" style="display:block;width:100%" preserveAspectRatio="none" height="9">
-        <path d="M4 4H144" stroke="#d1b78a" stroke-width="2"/>
-        <path d="M4 4H144" stroke="#533f32" stroke-dasharray="2 2"/>
-        ${[4, 39, 74, 109, 144].map(x => svg`<circle cx=${x} cy="4" r="3.4" stroke="#ffe7a9" fill="#ae643c"/>`)}
-      </svg>
-      <div style=${spread + ';color:#e1d1aa;font-size:12px'}>
-        <span>1%</span><span>¼</span><span>½</span><span>¾</span><span>1</span>
-      </div>
+    <div aria-hidden="true" style="position:relative;margin:-4px 8px 0;height:22px;
+        border-top:2px dashed #bc9469;color:#ffe7b7;font-size:12px">
+      ${[1, 25, 50, 75, 100].map(n => html`<span style="position:absolute;top:-5px;left:${(n - 1) / 99 * 100}%;
+          transform:translateX(-50%);display:grid;justify-items:center;gap:2px">
+        <i style="width:8px;height:8px;border:1px solid #ffe7a9;background:#ae643c;border-radius:50%"></i>${n}
+      </span>`)}
     </div>
   </div>`
 }
@@ -182,7 +179,7 @@ function lane(state: Face, i: number) {
       ${indexedSelect({ label: title + ' mode' }, modes, mode, v => change({ ['mode' + i]: v }))}
       <output aria-label=${title + ' scaled sample'}
         style=${`min-width:60px;text-align:center;font:14px monospace;background:#0a1716;color:${color};border-radius:3px;padding:4px 0`}>
-        ${reading === undefined ? '—' : (['', '+', '×'][mode]! + reading.toFixed(3))}
+        ${mode === 3 ? 'Off' : reading === undefined ? '—' : (['', '+', '×'][mode]! + reading.toFixed(3))}
       </output>
     </div>
     <button type="button" aria-label=${title + ' invert'} aria-pressed=${invert}

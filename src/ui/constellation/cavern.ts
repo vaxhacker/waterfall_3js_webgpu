@@ -35,13 +35,13 @@ function handle({ patch: p, change }: Face, mic: boolean) {
     move(edge ?? p[x]! + dx * step, p[y]! + dy * step)
   }
   return svg`<g transform="translate(${xAt(p[x]!)} ${yAt(p[y]!)})" tabindex="0" role="slider"
-      aria-label=${title + ' position. Use left and right for X, up and down for Y'}
+      aria-label=${title + ' position'} aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p[x]}
       aria-valuetext=${'X ' + p[x] + ' percent, Y ' + p[y] + ' percent'}
       @pointerdown=${slide} @pointermove=${slide} @keydown=${arrow}
       style="touch-action:none;cursor:grab;outline-offset:0">
-    <title>${title} · drag or use arrows</title>
-    <circle r="39" fill="transparent"/>
+    <title>${title} · X ${p[x]}%, Y ${p[y]}%</title>
+    <circle r="43" fill="transparent"/>
     <circle r="33" fill="#071716" fill-opacity=".63" stroke=${mic ? mint : amber} stroke-dasharray="2 6" stroke-width="1.6"/>
     ${mic ? svg`<g stroke="#10212a" stroke-width="2">
       <path d="M-7 -24V-33H7V-24" fill="#d8b56d"/>
@@ -76,7 +76,7 @@ function cavern(state: Face) {
   const phase = (tick / (intervals[p.knocks!] || 4)) % 1
   const tint = ['#145554', '#6e422d', '#735331', '#50466e'][p.surface!]!
   return html`<svg viewBox="0 0 540 260" style="display:block;width:100%;user-select:none;border-radius:6px"
-      role="group" aria-label="Survey of Test Cavern 6. Move either transducer with the arrow keys.">
+      role="group" aria-label="Speaker and microphone positions">
     <defs>
       <radialGradient id="cc-glow" r=".72"><stop stop-color=${tint}/><stop offset="1" stop-color="#0a181e"/></radialGradient>
       <linearGradient id="cc-brass" x2="0" y2="1">
@@ -133,16 +133,15 @@ function cavern(state: Face) {
 function breadboard({ patch: p, change }: Face) {
   const { bus, knock } = feeds(p)
   const note = bus ? (knock ? 'Bus + knock' : 'Bus only') : knock ? 'Knock only' : 'No feed'
-  return html`<div style="padding:7px;border-radius:5px;background:radial-gradient(#655244 1px,transparent 1.4px) 0 0/9px 9px,#231f20;border:1px solid #6b5343">
-    <div style="display:flex;justify-content:space-between;align-items:center;gap:5px;flex-wrap:wrap;font:600 11px monospace;color:${amber}">
-      <span style="background:#231f20">Σ PAIRS · A · B · C</span><span style="background:#231f20;color:#d7d6bf">${note}</span>
-    </div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px">
-      ${['A','B','C'].map((letter, i) => html`<div style="display:grid;min-width:0;gap:4px">
+  return html`<div role="group" aria-label="Socket pairs" style="padding:0 7px 7px;border-radius:5px;background:#231f20;border:1px solid #6b5343">
+    <div style="text-align:center;font:bold 12px/1.7 monospace;color:${bus || knock ? mint : amber}" role="status">${note}</div>
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;background:radial-gradient(#655244 1px,transparent 1.4px) 0 0/9px 9px">
+      ${['A','B','C'].map((letter, i) => html`<div style="display:grid;min-width:0;gap:3px">
+        <b aria-hidden="true" style="justify-self:center;padding:0 6px;background:#231f20;color:${amber};font:bold 13px/1.15 monospace">${letter}</b>
         ${sockets.slice(i * 2, i * 2 + 2).map((key, j) => {
           const value = p[key]!
           const ink = !value ? '#b3adab' : value === 2 || value === 3 ? amber : value > 6 ? '#efaff7' : mint
-          return html`${j ? html`<span aria-hidden="true" style="text-align:center;color:#e9b778;font:bold 12px/10px monospace">╶ + ╴</span>` : null}
+          return html`${j ? html`<span aria-hidden="true" style="justify-self:center;padding:0 6px;background:#231f20;color:${amber};font:bold 16px/14px monospace">+</span>` : null}
             <select aria-label=${'Column ' + letter + ', socket ' + (j + 1)} title=${'Column ' + letter + ', socket ' + (j + 1)}
               style="width:100%;min-width:0;padding:2px;background:#15252a;color:${ink};border-color:#907054;font:bold clamp(11px,2.4cqi,13px) system-ui"
               @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>

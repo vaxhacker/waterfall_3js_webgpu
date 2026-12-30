@@ -5,8 +5,20 @@ const arch = [64, 78, 106, 120, 89, 45, 30, 51, 64]
 export const ricePoints = arch.map((_, i) => 'point' + i)
 const shape = (values: number[]): Patch => Object.fromEntries(ricePoints.map((k, i) => [k, values[i]!]))
 
+// Keep the stored controller domains. Display the engine values on both
+// the generic panel and its accessible slider readout.
+const riceReadout: Record<string, (n: number) => string> = {
+  speed: n => n / 8 + ' gr/s',
+  scan: n => Number((n / 256).toFixed(3)) + '×',
+  window: n => Math.max(2, 2 * n) + ' ms',
+  rate: n => Number((n / 128).toFixed(3)) + '×/grain',
+  amount: n => Math.round(100 * n / 512) + '%',
+  stereo: n => Math.round(100 * n / 512) + '%',
+}
+
 function slider(key: string, label: string, value: number, max = 512, min = 0, step = 1, unit = ''): Dial {
-  return { key, label, value, min, max, step, unit }
+  const display = riceReadout[key]
+  return { key, label, value, min, max, step, unit, ...(display ? { display } : {}) }
 }
 
 const dials: Dial[] = [

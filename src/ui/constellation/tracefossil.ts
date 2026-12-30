@@ -185,7 +185,7 @@ function record({ patch, tick, change }: Face, phase: number) {
     aria-valuemin="0" aria-valuemax="359" aria-valuenow=${Math.floor(phase * 360)} aria-valuetext=${percent(phase)}
     @pointerdown=${scrub} @pointermove=${scrub}
     @keydown=${(e: KeyboardEvent) => shift(e, Math.floor(phase * 360), 359, n => set(n / 360))}
-    style="width:100%;display:block;cursor:grab;touch-action:none;user-select:none;outline-offset:-3px;border-radius:50%">
+    style="width:100%;display:block;cursor:grab;touch-action:none;user-select:none;outline-offset:-3px;border-radius:8%">
     ${platter}
     <g transform="rotate(${phase * 360})">${ammonite}</g>
     <circle cx="78" cy="-72" r="18" fill="#101719" stroke="#0c1111" stroke-width="3"/>
@@ -308,9 +308,9 @@ function transport({ patch: p, change, tick }: Face) {
       @click=${() => change(retime(p, tick, { hold: 1 - p.hold! }))}>Hold</button>
     <button type="button" style="${shell};flex:1 1 75px" @click=${() => change(retime(p, tick, {}, 0))}>Retrigger</button>
     <select aria-label="Mapping mode" title="Mod follows manual changes. Map centers on half range."
-      style="${jade};flex:1 1 62px" @change=${(e: Event) => change({ relative: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      <option value="1" ?selected=${!!p.relative}>Mod</option>
-      <option value="0" ?selected=${!p.relative}>Map</option>
+      style="${jade};flex:1 1 144px" @change=${(e: Event) => change({ relative: Number((e.currentTarget as HTMLSelectElement).value) })}>
+      <option value="1" ?selected=${!!p.relative}>Mod · Dial value</option>
+      <option value="0" ?selected=${!p.relative}>Map · 50%</option>
     </select>
   </div>
   ${p.period === periods.length - 1 ? html`<label style="${rail};${meter};color:${cream}">
@@ -342,17 +342,19 @@ export const face: Draw = state => {
     ${transport(state)}
     <div style="display:grid;gap:7px;background:#101f20a6;border-radius:6px;padding:7px;box-shadow:inset 0 1px 3px #0008,0 1px #f2dfad44">
       <div style="${rail}">
-        <select aria-label="Waveform" style="${shell};flex:1 1 72px"
+        <select aria-label="Waveform" style="${shell};flex:1 1 90px"
           @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
           ${waves.map((name, i) => html`<option value=${i} ?selected=${p.wave === i} ?disabled=${i === 3 && !p.stored}>${name}</option>`)}
         </select>
-        ${captureButton(state)}
-        <button type="button" aria-label="Load WAV" title="Load a WAV up to 8 MB" style=${shell}
-          @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement!.querySelector('input')!.click()}>WAV</button>
-        <input type="file" hidden accept=".wav,audio/wav" .ownerPatch=${p} @change=${file}>
+        <div style="display:grid;grid-template-columns:1.4fr 1fr;gap:6px;flex:1 1 186px">
+          ${captureButton(state)}
+          <button type="button" aria-label="Load WAV" title="Load a WAV up to 8 MB" style=${shell}
+            @click=${(e: Event) => (e.currentTarget as HTMLElement).parentElement!.querySelector('input')!.click()}>Load WAV</button>
+          <input type="file" hidden accept=".wav,audio/wav" .ownerPatch=${p} @change=${file}>
+        </div>
       </div>
       <div style="${rail};justify-content:space-between;${meter};color:${foam}">
-        <span>FRAGMENT</span><output>${start + 1} – ${start + length}</output>
+        <span>FRAGMENT</span><output>Samples ${start + 1}–${start + length}</output>
       </div>
       ${overview(state, phase)}
       <label style="display:grid;align-items:center;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;${meter};color:${gold};min-height:30px">

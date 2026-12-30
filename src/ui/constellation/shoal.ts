@@ -14,7 +14,9 @@ const board = 'font:600 clamp(11px,2.7cqi,13px)/1.2 system-ui,sans-serif;'
 const button = board + 'min-width:0;padding:4px 2px;box-shadow:inset 0 1px #fff3,0 2px 2px #0006;'
 const rocker = button + 'display:flex;align-items:center;justify-content:center;gap:4px;' +
   'border:1px solid #272f32;color:#112934;font-weight:750;box-shadow:inset 0 2px #fff8,inset 0 -3px #0003,0 2px 1px #0009;'
-const scale = (hz: number) => hz < 1000 ? String(Math.round(hz)) : Number((hz / 1000).toFixed(1)) + 'k'
+const scale = (hz: number, unit = false) => hz < 1000
+  ? Math.round(hz) + (unit ? ' Hz' : '')
+  : Number((hz / 1000).toFixed(1)) + (unit ? ' kHz' : 'k')
 const mainY = (value: number) => 158 - 111 * value
 const spacing = 13
 const xAt = (i: number) => 22.5 + spacing * i
@@ -51,7 +53,7 @@ function ribbons(p: Patch, bands: number[], direction: number) {
     <g stroke=${color} fill="none" stroke-linecap="round">
       <path d=${path} opacity=".09" stroke-width="13"/>
       <path d=${path} opacity=".25" stroke-width="6"/>
-      <path d=${path} stroke-width="2.7"/>
+      <path d=${path} stroke-width=${direction > 0 ? 3.5 : 2.7} stroke-dasharray=${direction > 0 ? 'none' : '8 7'}/>
     </g>`
 }
 
@@ -116,15 +118,19 @@ function scope({ patch: p, change, tick }: Face, seconds: number) {
   }
   return html`<div style="background:#091f2b;padding:6px 6px 0;border:1px solid #243e42;border-radius:12px;box-shadow:0 1px #fffdcf88,inset 0 2px 3px #0008">
     <div style=${board + 'display:flex;justify-content:space-between;align-items:center;padding:2px 4px 3px;gap:4px'}>
-      <span style="letter-spacing:1.4px;color:#e7e4bc">SONAR 32</span>
+      <span style="letter-spacing:.6px;color:#e7e4bc">${centers.length} BANDS</span>
       <span style="font-family:monospace;color:#d9e7cc">OFFSET ${p.offset}%</span>
-      <span style="font:bold 12px monospace"><span style="color:#75ffdc">● L</span> <span style="color:#ffaf66">● R</span></span>
+      <span style="display:flex;align-items:center;gap:4px;font:bold 12px monospace">
+        ${[aqua, gold].map((color, i) => html`<span style="display:flex;align-items:center;gap:3px;color:${color}">
+          <span style="width:14px;border-top:2px ${i && !p.display ? 'dashed' : 'solid'}"></span>${i ? 'R' : 'L'}
+        </span>`)}
+      </span>
     </div>
     <svg viewBox="0 0 448 192" width="100%" role="slider" tabindex="0" aria-label="Offset"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p.offset} aria-valuetext=${p.offset + '% of a cycle'}
       style="display:block;touch-action:none;cursor:ew-resize;border-radius:8px;user-select:none"
       @pointerdown=${drag} @pointermove=${drag} @keydown=${move}>
-      <title>Move the wave with a drag or the arrow keys. The boat marks its phase.</title>
+      <title>Wave offset · ${p.offset}%</title>
       <defs>
         <radialGradient id="shoal-tube"><stop stop-color="#12474c"/><stop offset=".8" stop-color="#0b303b"/><stop offset="1" stop-color="#091f2b"/></radialGradient>
         <linearGradient id="shoal-left" x2="0" y2="1"><stop stop-color=${aqua} stop-opacity=".36"/><stop offset="1" stop-color=${aqua} stop-opacity=".04"/></linearGradient>
@@ -138,15 +144,16 @@ function scope({ patch: p, change, tick }: Face, seconds: number) {
         <path d=${'M' + xAt(i) + ' 31V162'} stroke="#63aea9" opacity=${i % 4 ? 0.13 : 0.4}/>
         <rect x=${xAt(i) - 6.5} y="30" width="13" height="128" fill="#020d14" opacity=${0.7 * (1 - influence(p, i))}/>`)}
       ${vessel(position, !!p.freeze)}
-      ${p.display ? columns(p, bands) : svg`${ribbons(p, bands, -1)}${ribbons(p, bands, 1)}`}
+      ${p.display ? columns(p, bands) : svg`${ribbons(p, bands, 1)}${ribbons(p, bands, -1)}`}
       <path d="M16 159H432" stroke="#a1cbbe" stroke-width="1.5"/>
       ${[xAt(Math.min(p.low!, p.high!)) - 6.5, xAt(Math.max(p.low!, p.high!)) + 6.5].map((x, i) => svg`
         <g transform=${'translate(' + x + ' 0)'}>
           <path d="M0 45V158" stroke=${ivory} stroke-width="1.5" stroke-dasharray="4 4" opacity=".72"/>
           <path d=${'M0 42v9l' + (i ? -9 : 9) + ' -9Z'} fill=${ivory}/>
         </g>`)}
-      <g fill="#b6d7cc" font-size="16" font-family="monospace" text-anchor="middle">
-        ${[0, 7, 14, 21, 27, 31].map(i => svg`<text x=${xAt(i)} y="182">${scale(centers[i]!)}</text>`)}
+      <g fill="#c4e6dc" style="font:500 clamp(12px,30px - 3cqi,22px) monospace" text-anchor="middle">
+        <text x="6" y="184" text-anchor="start">${scale(centers[0]!, true)}</text>
+        ${[7, 14, 21, 27, 31].map(i => svg`<text x=${xAt(i)} y="184">${scale(centers[i]!)}</text>`)}
       </g>
       <path transform=${'translate(' + (16 + 4.16 * p.offset!) + ' 159)'} d="M-7 -8H7L0 4Z" fill="white" stroke="#174850"/>
     </svg>
@@ -196,8 +203,9 @@ function timing({ patch: p, tick, change }: Face, seconds: number, lane: number)
     ${mode ? null : html`<div style=${grid + 'grid-column:1/-1;grid-template-columns:1fr 1fr 1.1fr'}>
       ${key('Triplet', !!triplet, () => toggle('triplet'), 'Shorten the period to two thirds')}
       ${key('Dotted', !!dotted, () => toggle('dotted'), 'Lengthen the period by half. Both modifiers give ×1.618.')}
-      <output style="text-align:center;font:bold 12px monospace;color:#ffbc80;white-space:nowrap">
-        ${triplet && dotted ? '×1.618' : Number(period(p, lane).toFixed(2)) + ' steps'}
+      <output style="text-align:center;font:bold 12px monospace;color:#ffbc80">
+        ${triplet && dotted ? html`<span style="display:block">×1.618</span>` : null}
+        ${Number(period(p, lane).toFixed(2))} steps
       </output>
     </div>`}
   </div>`
@@ -208,9 +216,9 @@ function frequencyWindow({ patch: p, change }: Face) {
   const high = Math.max(p.low!, p.high!)
   const span = high - low
   return html`<div style=${grid + 'grid-template-columns:1fr 1fr'}>
-    ${slider('Low', low, 0, p.link ? 31 - span : high, 1, scale(centers[low]!) + ' Hz',
+    ${slider('Low', low, 0, p.link ? 31 - span : high, 1, scale(centers[low]!, true),
       n => change(resizeWindow(p, 'low', n)))}
-    ${slider('High', high, p.link ? span : low, 31, 1, scale(centers[high]!) + ' Hz',
+    ${slider('High', high, p.link ? span : low, 31, 1, scale(centers[high]!, true),
       n => change(resizeWindow(p, 'high', n)))}
     ${key('Link range', !!p.link, () => change({ link: 1 - p.link! }), 'Move both limits together')}
     ${key('Link gains', !!p.equal, () => change({ equal: 1 - p.equal!, ceiling: p.floor! }), 'Match the two outer levels')}
@@ -247,12 +255,14 @@ function controls(state: Face, seconds: number) {
   const { signals } = motion(p, tick, seconds)
   return html`<div style=${grid + 'grid-template-columns:repeat(3,minmax(0,1fr));margin:9px 0 10px'}>
     ${[
-      [p.freeze ? 'Thaw' : 'Freeze', 'freeze', p.freeze ? 'M4 3L14 9L4 15Z' : 'M5 3v12M12 3v12'],
-      [p.reverse0 ? 'Forward' : 'Reverse', 'reverse0', p.reverse0 ? 'M2 9H15L9 3M15 9L9 15' : 'M16 9H3L9 3M3 9L9 15'],
-      [p.display ? 'Curve' : 'Bands', 'display', p.display ? 'M1 10Q5 1 9 9T17 8' : 'M3 8v7M9 3v12M15 6v9'],
+      ['Freeze', 'freeze', 'M5 3v12M12 3v12'],
+      ['Reverse', 'reverse0', 'M16 9H3L9 3M3 9L9 15'],
+      ['Bands', 'display', 'M3 8v7M9 3v12M15 6v9'],
     ].map(([label, id, icon]) => html`<button type="button" style=${rocker + (p[id!]
-      ? 'background:linear-gradient(#ffc387,#ed964d)' : 'background:linear-gradient(#fff8d6,#cdc6a7)')}
-      title=${id === 'display' ? 'Change the sonar view' : label + ' the wave'}
+      ? 'background:linear-gradient(#ed964d,#ffc387);box-shadow:inset 0 3px 4px #71381080,0 1px #fff4'
+      : 'background:linear-gradient(#fff8d6,#cdc6a7)')}
+      aria-pressed=${!!p[id!]}
+      title=${id === 'display' ? 'Individual bands' : label + ' motion'}
       @click=${() => change(retime(p, { [id!]: 1 - p[id!]! }, tick, seconds))}>
       <svg viewBox="0 0 18 18" width="14" height="14" aria-hidden="true">
         <path d=${icon} stroke="currentColor" stroke-width="2.4" fill="none" stroke-linecap="round"/>

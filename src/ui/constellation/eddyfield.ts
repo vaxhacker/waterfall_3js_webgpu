@@ -159,23 +159,28 @@ function output(state: Face, field: Current, i: number) {
   const lo = p['low' + i]!
   const hi = p['high' + i]!
   const ink = inks[i]!
+  const target = targets[i]?.name
   return html`<div role="group" aria-label=${name} style=${`border-top:1px dashed #ae9376;padding-top:4px;
     accent-color:${ink};color:${ink};font:bold 14px monospace;min-width:0`}>
-    <div style="display:grid;grid-template-columns:22px 46px minmax(0,1fr) 37px;align-items:center;gap:5px">
+    <div style="display:grid;grid-template-columns:22px 46px minmax(0,1fr);align-items:center;gap:5px">
       <span style=${`background:${ink};color:#fffbe1;border-radius:50%;text-align:center;line-height:22px`}>${i + 1}</span>
       <select aria-label=${name + ' current'} style=${`background:#fffcf0;border:1px solid ${ink};padding:0 4px;
         text-align:center;color:${ink};font:bold 16px Georgia,serif`}
         @change=${(e: Event) => change({ [mode]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
         ${modes.map((letter, j) => html`<option ?selected=${p[mode] === j}>${letter}</option>`)}
       </select>
-      <div title=${targets[i]?.name ?? name} style="position:relative;margin-inline:6px;height:9px;
-        background:#decdb2;box-shadow:inset 0 1px 2px #62442d88;border-radius:5px">
-        <span style=${`position:absolute;left:${100 * lo}%;width:${100 * (hi - lo)}%;
-          background:${ink};border-radius:5px;inset-block:1px`}></span>
-        <span style=${`position:absolute;left:${value * 100}%;top:50%;transform:translate(-50%,-50%);
-          height:17px;width:10px;background:#fff7d3;border:2px solid ${ink};border-radius:4px;box-shadow:0 1px 2px #0006`}></span>
+      <div style="display:grid;grid-template-columns:minmax(0,1fr) 37px;align-items:center;gap:2px 5px">
+        ${target && target !== 'Unassigned' ? html`<span style="grid-column:1 / -1;margin-left:6px;
+          overflow-wrap:anywhere;font:600 12px/1.25 system-ui">${target}</span>` : null}
+        <div style="position:relative;margin-inline:6px;height:9px;
+          background:#decdb2;box-shadow:inset 0 1px 2px #62442d88;border-radius:5px">
+          <span style=${`position:absolute;left:${100 * lo}%;width:${100 * (hi - lo)}%;
+            background:${ink};border-radius:5px;inset-block:1px`}></span>
+          <span style=${`position:absolute;left:${value * 100}%;top:50%;transform:translate(-50%,-50%);
+            height:17px;width:10px;background:#fff7d3;border:2px solid ${ink};border-radius:4px;box-shadow:0 1px 2px #0006`}></span>
+        </div>
+        <span style="text-align:right;font-size:13px">${value.toFixed(2)}</span>
       </div>
-      <span style="text-align:right;font-size:13px">${value.toFixed(2)}</span>
     </div>
     <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
       ${limit(state, i, false)}${limit(state, i, true)}

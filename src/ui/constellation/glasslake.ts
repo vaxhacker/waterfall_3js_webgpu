@@ -22,7 +22,7 @@ function numeric(label: string, value: number, min: number, max: number, step: n
     ${label}
     <input type="number" inputmode="decimal" aria-label=${label} .value=${String(value)}
       min=${min} max=${max} step=${step}
-      style="width:100%;height:32px;font:12px monospace;border-radius:4px;padding:2px 4px;color:#adffec;background:#0a2129;border:1px solid #527476;box-shadow:inset 0 2px 4px #0008"
+      style="width:100%;height:36px;font:12px monospace;border-radius:4px;padding:2px 4px;color:#adffec;background:#0a2129;border:1px solid #527476;box-shadow:inset 0 2px 4px #0008"
       @change=${update}
       @keydown=${(event: KeyboardEvent) => {
         const input = event.currentTarget as HTMLInputElement
@@ -37,6 +37,7 @@ function numeric(label: string, value: number, min: number, max: number, step: n
 }
 
 type Point = { slot: number; height: number }
+const shifted = (p: Patch) => p.transpose !== 1 || p.spread !== 1
 
 // Interpolate in drawing space (semitones for pitch), including narrow panes crossed in one move.
 export function stroke(pitch: boolean, a: Point, b: Point) {
@@ -56,7 +57,7 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
   const label = pitch ? 'Frequency' : 'Amplitude'
   const width = 512 / count
   const heights = values.map(value => ordinate(pitch ? hzToNote(value) / 127 : value))
-  const targets = pitch && (p.transpose !== 1 || p.spread !== 1)
+  const targets = pitch && shifted(p)
     ? cloud(p).map(tone => ordinate(hzToNote(Math.max(lowHz, Math.abs(tone.frequency))) / 127)) : []
   const marks = pitch ? [7040, 1760, 440, 110, 27.5] : [1, 0.75, 0.5, 0.25, 0]
   const guide = (mark: number) => ordinate(pitch ? hzToNote(mark) / 127 : mark)
@@ -109,7 +110,7 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
     <div tabindex="0" role="slider" aria-label=${`${label} contour, sine ${selected}`} aria-orientation="vertical"
       aria-valuemin=${pitch ? lowHz : 0} aria-valuemax=${pitch ? highHz : 1} aria-valuenow=${current}
       aria-valuetext=${pitch ? `${current} hertz at A2` : `${current} amplitude`}
-      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
+      aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End PageUp PageDown"
       style="flex:1;min-width:0;touch-action:none;user-select:none;cursor:crosshair;outline-offset:-3px"
       @pointerdown=${start} @keydown=${keys}>
       <svg viewBox="0 0 512 128" preserveAspectRatio="none" aria-hidden="true"
@@ -122,15 +123,15 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
           </linearGradient>
         </defs>
         <rect width="512" height="128" fill=${pitch ? '#163948' : '#102c40'}/>
-        ${pitch ? svg`<g stroke="#0c2733" stroke-width="2">
+        ${pitch ? svg`<g stroke="#0c2733" stroke-width="1.5" opacity=".58" transform="translate(0 -12)">
           <path d="M370 56L0 28V0H94Z M370 56L211 0H300Z M370 56L350 0H403Z M370 56L473 0H512V18Z" fill="#265867"/>
           <path d="M370 56L94 0H211Z M370 56L300 0H350Z M370 56L403 0H473Z" fill="#376876"/>
           <circle cx="370" cy="56" r="42" fill="#f1ba6044"/>
           <circle cx="370" cy="56" r="31" fill="#f9cc82"/>
           <path d="M342 45H398 M339 54H401 M341 65H399" stroke="#734923" opacity=".68"/>
-          <path d="M0 46L57 19 134 66 243 34 337 69 429 47 512 22V128H0Z" fill="#216573"/>
+          <path d="M0 46L57 19 134 66 243 34 337 69 429 47 512 22V140H0Z" fill="#216573"/>
           <path d="M0 76L57 19 79 83 M110 84L243 34 189 91 M366 85L512 22 455 89" fill="#408783"/>
-        </g>` : svg`<g fill="#2c5665" stroke="#071b28" stroke-width="2">
+        </g>` : svg`<g fill="#2c5665" stroke="#071b28" stroke-width="1.5" opacity=".65">
           <path d="M0 56L84 18 152 45 239 10 302 32 429 6 512 37V128H0Z"/>
           <path d="M0 28L65 61 162 27 320 65 405 38 512 72V128H0Z" fill="#153b59"/>
         </g>`}
@@ -151,9 +152,10 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
             ${active ? svg`<rect x="1.5" y="1.5" width=${width - 3} height="125" stroke="#ffda83" stroke-width="2" fill="none"/>` : null}
           </g>`
         })}
-        ${targets.length ? svg`<path d=${line(targets)} fill="none" stroke="#ffe599" stroke-width="2.5" stroke-dasharray="5 3"/>` : null}
-        <path d=${line(heights)} stroke="#10212b" stroke-width="4.5" fill="none" stroke-linejoin="round"/>
-        <path d=${line(heights)} stroke="#abffe9" stroke-width="1.8" fill="none" stroke-linejoin="round"/>
+        ${targets.length ? svg`<path d=${line(targets)} fill="none" stroke="#ffe599" stroke-width="2"
+          stroke-dasharray="5 3" vector-effect="non-scaling-stroke"/>` : null}
+        <path d=${line(heights)} stroke="#081924" stroke-width="6" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
+        <path d=${line(heights)} stroke="#abffe9" stroke-width="2" fill="none" stroke-linejoin="round" vector-effect="non-scaling-stroke"/>
         ${heights.map((y, i) => i + 1 === selected
           ? svg`<g transform=${`translate(${center(i)} ${y})`}>
             <path d="M0 -9L8 0 0 9 -8 0Z" fill="#ffca64" stroke="#132429" stroke-width="2"/>
@@ -198,7 +200,7 @@ function pane(state: Face, pitch: boolean) {
           ${numeric('MIDI note', Number(hzToNote(value).toFixed(3)), 0, 127, 0.001, n => tune(noteToHz(n)))}
         ` : html`
           <div style="color:#a9ddd5;font:12px monospace;text-align:center">${count} ${count === 1 ? 'sine' : 'sines'}</div>
-          ${numeric('Strength', value, 0, 1, 0.001, n => change({ [`amp${selected}`]: amplitude(n), levelSlot: selected }))}
+          ${numeric('Amplitude', value, 0, 1, 0.001, n => change({ [`amp${selected}`]: amplitude(n), levelSlot: selected }))}
         `}
       </div>
     </div>
@@ -213,7 +215,7 @@ export const face: Draw = state => {
   return html`<div style="border-radius:9px;border:2px solid #a98c5f;overflow:hidden;background:#0b2127">
     ${pane(state, true)}
     <div style="display:flex;align-items:center;justify-content:center;flex-wrap:wrap;color:#ffdf97;gap:3px 6px;font:11px monospace;padding:5px">
-      <svg width="18" height="6" aria-hidden="true"><path d="M0 3H18" stroke="#ffe599" stroke-width="2" stroke-dasharray="4 3"/></svg>
+      ${shifted(p) ? html`<svg width="18" height="6" aria-hidden="true"><path d="M0 3H18" stroke="#ffe599" stroke-width="2" stroke-dasharray="5 3"/></svg>` : null}
       <span>Target ${pad(selected)} at A2</span>
       <output aria-label="Target after spread and transpose at A2">${Number(target.toFixed(2))} Hz</output>
     </div>

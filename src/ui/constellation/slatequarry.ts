@@ -3,7 +3,7 @@ import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
 import {
   axes, bounds, camValue, cellKey, cursor, divisions, emptyCell, hasLocks, packCell, readCell, reels,
-  rules, setCam, strikes, tracks, travel, type Cell,
+  rules, setCam, settingsFor, strikes, tracks, travel, type Cell,
 } from '@waterfallsim/studio/scene/constellation/slatequarry'
 
 const paint = ['#ffb348', '#7ed6cf', '#d2db79', '#ccaeff', '#ff8d76']
@@ -187,15 +187,18 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     </button>`
   }
 
+  function reading(key: (typeof axes)[number], value: number) {
+    if (value < bounds(key).min) return 'Track'
+    if (key === 'pan') return value === 0 ? 'Mid' : (value < 0 ? 'L' : 'R') + Math.round(Math.abs(value * 10))
+    if (key === 'pitch' || key === 'bend') return +value.toFixed(1) + ' st'
+    return +(value * 5).toFixed(1) + '%'
+  }
+
   function parameters(locks: boolean) {
     return axes.map((key, i) => {
       const { min, max } = bounds(key)
       const value = locks ? choice[key] : p[key + lane]!
-      let display = value + ' st'
-      if (key === 'pan') display = value === 0 ? 'Mid' : (value < 0 ? 'L' : 'R') + Math.abs(value * 10)
-      else if (key !== 'pitch' && key !== 'bend') display = value * 5 + '%'
-      if (value < min) display = 'Track'
-      return range(controls[i]!, value, min - Number(locks), max, display,
+      return range(controls[i]!, value, min - Number(locks), max, reading(key, value),
         v => locks ? edit(step, { [key]: v }) : change({ [key + lane]: v }))
     })
   }
@@ -209,9 +212,7 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       ${range('Offset', choice.offset, -8, 8, choice.offset * 5 + '%', v => edit(step, { offset: v }))}
       <button style=${button(false, color)} @click=${() => edit(step, { ...emptyCell, on: 1 })}>${choice.on && step < length ? 'Reset hit' : 'Add hit'}</button>
     </div>`
-    if (panelIndex === 1) return html`
-      <div style=${panel}>${parameters(true)}</div>
-      <div style="margin-top:5px;color:#d8e1da">Locks</div>`
+    if (panelIndex === 1) return html`<div style=${panel}>${parameters(true)}</div>`
     if (panelIndex === 2) return html`<div style=${panel}>
       ${range('Steps', length, 1, 128, String(length), v => change({ ['length' + lane]: v }))}
       ${list('Division', divisions, p['division' + lane]!, v => change({ ['division' + lane]: v }))}
@@ -220,6 +221,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       ${parameters(false)}
     </div>`
     const amount = camValue(p, cam, step)
+    const axis = p['axis' + cam]!
+    const key = axes[axis]!
+    const resolved = settingsFor(p, lane, step, choice)[key]
     return html`
       <div style=${panel}>
         ${list('Cam', Array.from({ length: 10 }, (_, i) => 'Cam ' + (i + 1)), cam,
@@ -239,7 +243,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
             ${n === step ? svg`<rect x=${i * 20 + 1} y="1" width="18" height="36" fill="none" stroke="#fff4cb"/>` : null}`
         })}
       </svg>
-      <div style="margin-top:5px;color:#d8e1da">Each cam shifts one track parameter after locks. A depth of zero leaves it alone.</div>`
+      <div style="margin-top:5px;color:#d8e1da">${controls[axis]} after cams
+        <output style="${unit};color:var(--ore)">${reading(key, resolved)}</output>
+      </div>`
   }
 
   return html`<div style=${`--ore:${color};border-radius:5px;border:1px solid #758083;
@@ -251,15 +257,10 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         background:#101b1b;border-radius:4px;padding:3px;box-shadow:0 1px #fff5,0 -1px #111">
       ${pit(tick)}${monitor(p, page, tick)}
     </div>
-    <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px">
-      ${[0, 1, 2, 3].map(pad)}
+    <div role="group" aria-label="Tracks" style="display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:clamp(4px,1cqi,6px)">
+      ${tracks.map((_, i) => pad(i))}
     </div>
-    <div style="display:grid;grid-template-columns:1.4fr 1.25fr 1fr 1.25fr;gap:4px;align-items:center">
-      <button title="Edit Silo samples and reverb" aria-label="Edit Silo effects track" aria-pressed=${lane === 4}
-        style=${`${button(lane === 4, paint[4]!)};display:flex;align-items:center;justify-content:center;gap:2px;
-          border-color:${paint[4]};color:${lane === 4 ? '#191e22' : paint[4]}`}
-        @click=${() => change({ focus: 4, editor: panelIndex === 3 ? 0 : panelIndex })}>
-        <span style="width:22px">${engraving(4)}</span>SILO</button>
+    <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:5px;align-items:center">
       <button style=${button(mute, '#ff8d76')} aria-pressed=${mute}
         aria-label=${(mute ? 'Unmute ' : 'Mute ') + name}
         @click=${() => change({ ['mute' + lane]: Number(!mute) })}>${mute ? 'Unmute' : 'Mute'}</button>

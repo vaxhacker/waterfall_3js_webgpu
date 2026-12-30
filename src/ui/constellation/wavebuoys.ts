@@ -95,17 +95,21 @@ function harbor({ patch: p, tick, change }: Face) {
   const t = playhead(p, tick)
   const line = Array.from({ length: 161 }, (_, j) =>
     (4 * j) + ',' + level(waveAt(p, t, j / 10 - 0.5)).toFixed(2)).join(' ')
-  return html`<svg width="100%" viewBox="0 0 640 224" role="img"
+  return html`<svg width="100%" viewBox="0 0 640 232" role="img"
     aria-label="Harbor wave with sixteen buoys. Brass marks held heights."
     style="display:block;border-radius:8px;border:2px solid #e9bc78;box-shadow:0 2px 3px #00131c">
     ${skyline()}
-    <polygon points=${'0,224 ' + line + ' 640,224'} fill="url(#buoySea)"/>
+    <polygon points=${'0,232 ' + line + ' 640,232'} fill="url(#buoySea)"/>
     <polyline points=${line} stroke="#e4ffff" stroke-width="4" fill="none"/>
     <polyline points=${line} transform="translate(0 8)" stroke="#a7fff8" stroke-width="2" opacity=".51" fill="none"/>
     ${buoys.map(i => float(i, level(buoyAt(p, tick, i)), level(waveAt(p, t, i)), !!(p.holds! & (1 << i))))}
-    ${buoys.map(i => svg`<g transform=${'translate(' + mooring(i) + ' 210)'}>
-      <path d="M-9 0H9M-14 5H1" stroke="#76d2da" stroke-width="2" opacity=".56" stroke-linecap="round"/>
-      <rect x="-20" y="-210" width="40" height="224" fill="transparent" style="cursor:pointer"
+    <path d="M320 202V232" stroke="#052636" stroke-width="5"/>
+    ${buoys.map(i => svg`<g transform=${'translate(' + mooring(i) + ' 216)'}>
+      ${(i + 1) % 4 === 0
+        ? svg`<text text-anchor="middle" dominant-baseline="central" fill=${p.holds! & (1 << i) ? brass : ivory}
+            style="font:700 clamp(16px,calc(36px - 3.25cqw),28px) monospace">${i + 1}</text>`
+        : svg`<path d="M-9 0H9M-14 5H1" stroke="#76d2da" stroke-width="2" opacity=".56" stroke-linecap="round"/>`}
+      <rect x="-20" y="-216" width="40" height="232" fill="transparent" style="cursor:pointer"
        @click=${() => change({ holds: p.holds! ^ (1 << i) })}>
         <title>${'Hold buoy ' + (i + 1)}</title>
       </rect>
@@ -121,12 +125,12 @@ function strip({ patch: p, change, tick }: Face, field: 'holds' | 'gates') {
   const current = Math.floor(t) & 15
   const label = holds ? 'Hold buoy ' : 'Trigger step '
   return html`<div style="display:flex;flex-wrap:wrap;gap:4px" role="group" aria-label=${holds ? 'Held buoys' : 'Trigger row'}>
-    ${[0, 8].map(start => html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;flex:1 1 221px;min-width:0">
+    ${[0, 8].map(start => html`<div style="display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:2px;flex:1 1 221px;min-width:0">
       ${buoys.slice(start, start + 8).map(i => {
         const active = !!(p[field]! & (1 << i))
         const live = !holds && current === i
         return html`<button type="button" style=${key(active, holds ? brass : seaGlass) +
-          ';padding:1px;font:700 12px monospace;border-bottom:4px solid ' + (live ? enamel : '#0003')}
+          ';padding:1px;font:700 12px monospace;outline-offset:0;border-bottom:4px solid ' + (live ? enamel : '#0003')}
           aria-label=${label + (i + 1)} aria-pressed=${active}
           @click=${() => change({ [field]: p[field]! ^ (1 << i) })}>${i + 1}</button>`
       })}
@@ -198,7 +202,9 @@ export const face: Draw = state => {
     ${strip(state, 'holds')}
     <div style="display:flex;gap:6px;flex-wrap:wrap">
       <div style=${row + ';flex:1 1 220px'}>
-        <span style=${lettering + ';color:' + brass}>Hold</span>
+        <span style=${lettering + ';display:grid;text-align:center;color:' + brass}>Hold
+          ${mixed ? null : html`<span>${mask ? '16/16' : '0/16'}</span>`}
+        </span>
         <button style=${key(mask === 65535)} @click=${() => change({ holds: 65535 })}>All</button>
         <button style=${key(mask === 0)} @click=${() => change({ holds: 0 })}>Clear</button>
         <button style=${moveStyle} ?disabled=${!mixed} title=${moveTip}

@@ -96,8 +96,8 @@ function display({ patch: p, tick }: Face) {
       <circle cx=${x} cy=${y(now)} r="5" fill="#fffed5" stroke="#16878d" stroke-width="2"/>
     </svg>
     <div style="${mono};display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;padding:5px 0 1px">
-      <span style="color:${amber}">Sampled</span><span style="color:${aqua}">Live ${Math.round(now * 100)}%</span>
-      <span style="color:#bfd9de">4 beats</span>
+      <span style="color:${amber}">Sampled</span><span style="color:${aqua}">LFO ${Math.round(now * 100)}%</span>
+      <span style="color:#bfd9de">View 4 beats</span>
     </div>`
 }
 
@@ -164,7 +164,7 @@ function deck({ patch: p, tick, change }: Face) {
       ${reel(playhead * 720, 30 - playhead * 9)}
       <div style="min-width:0">
         <div style="${mono};display:flex;justify-content:space-between;color:${p.tape ? amber : '#dbd7c9'}">
-          <span>TAPE</span><span>${Math.round(100 * readTape(p, playhead * bar))}%</span><span>4 beats</span>
+          <span>TAPE 4 beats</span><span>${Math.round(100 * readTape(p, playhead * bar))}%</span>
         </div>
         <div role="slider" tabindex="0" aria-label=${'Tape point ' + (index + 1) + ' of ' + points}
           aria-valuemin="-1000" aria-valuemax="1000" aria-valuenow=${value} aria-valuetext=${value / 10 + '%'}
@@ -184,15 +184,17 @@ function deck({ patch: p, tick, change }: Face) {
 }
 
 function keys({ patch: p, tick, change }: Face) {
-  const group = 'display:grid;flex:1 1 192px;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px'
+  const group = 'display:grid;flex:1 1 208px;grid-template-columns:repeat(3,minmax(0,1fr));gap:3px'
   const button = (name: string, click: () => void, pressed?: boolean) => html`
     <button type="button" aria-pressed=${pressed === undefined ? nothing : String(pressed)} @click=${click}
       style="padding:3px 1px;height:39px;line-height:1;font:700 11px system-ui;outline-color:#28799b;letter-spacing:.01em;border-radius:3px;
       color:${pressed ? '#ecffff' : '#282725'};background:${pressed ? 'linear-gradient(#1d272a,#30494e)' : 'linear-gradient(#fffdf6,#d8d3c8 57%,#b4aea4 90%,#8f887d)'};
       border:1px solid #484744;box-shadow:${pressed ? 'inset 0 3px 6px #0009' : '0 2px 1px #0006,inset 1px 1px #fff9'}">
-      <span aria-hidden="true" style="display:block;height:4px;width:16px;border-radius:2px;margin:0 auto 3px;
-        background:${pressed ? aqua : name === 'Print LFO' ? '#bb341c' : '#605d56'};
-        box-shadow:${pressed ? '0 0 5px #61ffffad' : 'inset 0 1px 1px #0006'}"></span>${name}
+      ${pressed === undefined ? nothing : html`<span aria-hidden="true" style="display:block;height:4px;width:16px;
+        border-radius:2px;margin:0 auto 3px;background:${pressed ? aqua : '#605d56'};
+        box-shadow:${pressed ? '0 0 5px #61ffffad' : 'inset 0 1px 1px #0006'}"></span>`}
+      ${name === 'Print LFO' ? html`<span aria-hidden="true" style="display:inline-block;width:7px;height:7px;
+        margin-right:4px;border-radius:50%;background:#912e20;box-shadow:inset 0 1px 2px #470e00,0 1px #fff9"></span>` : nothing}${name}
     </button>`
   return html`<div style="display:flex;flex-wrap:wrap;gap:6px">
     <div style=${group}>
@@ -203,7 +205,7 @@ function keys({ patch: p, tick, change }: Face) {
     <div style=${group}>
       ${button('Hold', () => change(transport(p, tick, { hold: 1 - p.hold! })), !!p.hold)}
       ${button('Cue', () => change(transport(p, tick, {}, true)))}
-      ${button('Print LFO', () => { if (window.confirm('Replace Tape with the oscillator cycle?')) change(capture(p, tick)) })}
+      ${button('Print LFO', () => { if (window.confirm('Replace Tape with four beats of the LFO?')) change(capture(p, tick)) })}
     </div>
   </div>`
 }

@@ -128,19 +128,20 @@ function pilotPanel({ patch, change }: Face) {
 }
 
 function matrix({ patch, change }: Face) {
-  const badge = (i: number) => html`<b style="color:${suits[i]};font:700 13px monospace;text-align:center">
-    ${i + 1}
-  </b>`
+  const badge = (i: number, source: boolean) => html`
+    <b style="color:${suits[i]};font:700 12px monospace;text-align:${source ? 'left' : 'center'}">
+      ${source ? `${i + 1} ${names[i]}` : i + 1}
+    </b>`
   const socket = (row: number, column: number) => {
     const key = 'from' + column, mask = patch[key]!, bit = 1 << row
     const on = !!(mask & bit), color = suits[row]!
-    const label = `Pilot ${row + 1} modulates pilot ${column + 1} speed`
+    const label = `${names[row]} modulates ${names[column]}’s speed (pilot ${column + 1})`
     return html`<button type="button" aria-pressed=${on} aria-label=${label} title=${label}
       @click=${() => change({ [key]: mask ^ bit })}
       style="background:${on ? color + '26' : '#17142d'};display:grid;place-items:center;border-radius:8px;
-        border:1px solid ${on ? color : '#534767'};padding:0;box-shadow:inset 0 2px 5px #100a26">
+        border:1px solid ${on ? color : '#76678e'};padding:0;box-shadow:inset 0 2px 5px #100a26">
       <svg aria-hidden="true" width="28" height="26" viewBox="-14 -13 28 26">
-        <circle r="10" fill="#100b26" stroke="#574b72"/>
+        <circle r="10" fill="#100b26" stroke="#8c7ba8"/>
         ${on
           ? svg`<circle r="7.5" fill=${color}/><path d="M-4 0l3 3 5-6" stroke=${ink}
               stroke-linecap="round" stroke-linejoin="round" stroke-width="2" fill="none"/>`
@@ -149,18 +150,17 @@ function matrix({ patch, change }: Face) {
     </button>`
   }
   return html`<section aria-label="Playback speed FM matrix" style="${bay};display:grid;gap:6px">
-    <div style="${caption};display:flex;justify-content:space-between;color:#eddef8">
-      <span>FM source</span><span>Destination</span>
+    <div style="display:grid;grid-template-columns:44px repeat(4,minmax(0,1fr));gap:4px;align-items:center">
+      <span style="${caption};grid-row:1/3;align-self:end;letter-spacing:.3px;color:#eddef8">Source</span>
+      <span style="${caption};grid-column:2/-1;text-align:center;color:#eddef8">FM destination</span>
+      ${pilots.map(i => badge(i, false))}
+      ${pilots.map(i => html`${badge(i, true)}${pilots.map(j => socket(i, j))}`)}
     </div>
-    <div style="display:grid;grid-template-columns:18px repeat(4,minmax(0,1fr));gap:4px;align-items:center">
-      <span></span>${pilots.map(badge)}
-      ${pilots.map(i => html`${badge(i)}${pilots.map(j => socket(i, j))}`)}
-    </div>
-    <div style="display:grid;grid-template-columns:1fr 1fr;gap:5px;font-size:12px">
+    <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:5px;font-size:12px">
       <button type="button" aria-label="Route FM in a ring" title="Four-way ring"
         @click=${() => change(routes([8, 1, 2, 4]))}>Ring</button>
-      <button type="button" aria-label="Clear all FM routes"
-        @click=${() => change(routes([0, 0, 0, 0]))}>Clear</button>
+      <button type="button" title="Clear all FM routes"
+        @click=${() => change(routes([0, 0, 0, 0]))}>Clear all routes</button>
     </div>
   </section>`
 }

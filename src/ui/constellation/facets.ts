@@ -17,7 +17,7 @@ const tile = 'linear-gradient(100deg,#194f52,#14353c 60%,#244a4c)'
 const row = 'display:grid;grid-template-columns:repeat(auto-fit,minmax(min(92px,100%),1fr));gap:6px'
 const font = 'font:600 clamp(11px,2.6cqi,13px)/1.3 system-ui'
 const labelStyle = 'display:flex;align-items:baseline;justify-content:space-between;gap:2px 5px;flex-wrap:wrap'
-const fieldStyle = 'display:grid;align-content:end;min-width:0;color:#ddece8;gap:1px'
+const fieldStyle = 'display:grid;flex:1 1 96px;align-content:end;min-width:0;color:#ddece8;gap:1px'
 const selectStyle = 'width:100%;color:#ffecbc;background:#102a30;border-color:#63878a;padding:3px;font:12px system-ui'
 const field = (key: string) => device.dials.find(d => d.key === key)!
 
@@ -170,9 +170,6 @@ function editor(state: Face) {
     ${plot(state)}
     ${i < 3 ? html`<div style=${row}>
       ${['Attack', 'Decay', 'Sustain', 'Release'].map(s => slider(state, s[0]! + i, s))}
-    </div>
-    <div style="color:#a2c8c2;font-size:11px">
-      ${state.patch.held ? 'Hold stays at sustain. Release applies to strikes.' : 'Attack uses part of the gate. Decay uses the rest. Release fills the gap.'}
     </div>` : html`<div style=${row}>
       ${choose(state, 'cycle' + i, 'Cycle')}
       ${choose(state, 'shape' + i, 'Wave')}
@@ -230,10 +227,7 @@ function blend(state: Face, i: number) {
     ${slider(state, 'mix' + i, name, color)}
     <button aria-label=${caption} aria-pressed=${muted} title=${caption} style=${enamel(muted, color)}
       @click=${() => change({ [key]: Number(!muted) })}>
-      <span style="display:flex;gap:4px;align-items:center;justify-content:center">
-        <span aria-hidden="true" style=${`width:7px;height:7px;border-radius:50%;background:${muted ? color : '#425356'};box-shadow:0 0 5px ${muted ? color : 'transparent'}`}></span>
-        Mute
-      </span>
+      ${muted ? 'Unmute' : 'Mute'}
     </button>
   </div>`
 }
@@ -241,6 +235,7 @@ function blend(state: Face, i: number) {
 export const face: Draw = state => {
   const { patch: p, change } = state
   const grid = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr))'
+  const tabs = [...sources, 'Map']
   return html`<div style=${`background:${tile};border:2px solid #abc2bd;border-radius:9px;box-shadow:inset 0 1px #fff9,inset 0 -3px #09252a;color:${pearl};font-size:12px`}>
     <div style="padding:6px 4px 5px;border-bottom:2px solid #89a7a6;border-radius:7px 7px 0 0;background:linear-gradient(#d2ebdf14,transparent 68%),repeating-linear-gradient(90deg,transparent 0 40px,#0e253144 40px 41px,#c6ffff16 41px 42px),repeating-linear-gradient(0deg,#ffffff11 0 1px,#071e3544 1px 2px,transparent 2px 42px)">
       <div role="group" aria-label="Voice model" style=${`${grid};position:relative;isolation:isolate`}>
@@ -252,8 +247,8 @@ export const face: Draw = state => {
       <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px">
         ${[0, 1, 2].map(i => blend(state, i))}
       </div>
-      <div style=${`${row};align-items:end;border-top:1px solid #729697;padding-top:7px`}>
-        <div role="group" aria-label="Gate mode" style="display:grid;grid-template-columns:1fr 1fr;gap:2px">
+      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:end;border-top:1px solid #729697;padding-top:7px">
+        <div role="group" aria-label="Gate mode" style="display:grid;flex:1 1 102px;grid-template-columns:1fr 1fr;gap:2px">
           ${['Strike', 'Hold'].map((s, i) => html`<button aria-pressed=${p.held === i}
             style=${enamel(p.held === i, pearl)} @click=${() => change({ held: i })}>${s}</button>`)}
         </div>
@@ -261,9 +256,12 @@ export const face: Draw = state => {
         ${slider(state, 'gate', 'Gate', brass)}
       </div>
       <div style="display:grid;gap:8px;padding:7px;background:#102a32;border-radius:7px;border:1px solid #091b20;box-shadow:0 1px #a6c1c1,inset 0 2px 3px #0006">
-        <div role="group" aria-label="Modulation editor" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(54px,100%),1fr));gap:4px">
-          ${[...sources, 'Map'].map((s, i) => html`<button aria-pressed=${p.tab === i}
-            style=${enamel(p.tab === i, i < 3 ? mint : brass)} @click=${() => change({ tab: i })}>${s}</button>`)}
+        <div role="group" aria-label="Modulation editor" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(176px,100%),1fr));gap:4px">
+          ${[[0, 1, 2], [3, 4, 5]].map(group => html`
+            <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px">
+              ${group.map(i => html`<button aria-pressed=${p.tab === i}
+                style=${enamel(p.tab === i, i < 3 ? mint : brass)} @click=${() => change({ tab: i })}>${tabs[i]}</button>`)}
+            </div>`)}
         </div>
         ${p.tab === 5 ? matrix(state) : editor(state)}
       </div>

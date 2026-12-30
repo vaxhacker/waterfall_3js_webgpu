@@ -266,7 +266,7 @@ function transfer(state: Face, field: Field, reading: Reading) {
   const curve = Array.from({ length: 81 }, (_, j) => j + 5 + ',' + y(response(field.effective, i, j / 40 - 1)).toFixed(2)).join(' ')
   return html`<div style=${card}>
     <div style=${row}>
-      <span style=${legend}>Lane ${i + 1}</span>
+      <span style=${legend}>Lane ${i + 1} trim</span>
       <svg viewBox="0 0 90 46" role="img" aria-label="Lane response" style="display:block;width:90px;background:#001b1d;border-radius:5px">
         <path d="M45 3V43M4 23H86" stroke="#946e45" stroke-dasharray="2 2"/>
         <polyline points=${curve} fill="none" stroke=${jade} stroke-width="2.2" stroke-linejoin="round"/>
@@ -297,13 +297,15 @@ function laneMotion(state: Face, field: Field) {
         <span style=${legend}>${m === 'read' ? 'Read' : 'Spin'} speed</span>
         ${select(state, m + 'Ratio' + i)}
       </label>
-      ${slider(state, m + 'Phase' + i, 'Phase', field)}
+      ${slider(state, m + 'Phase' + i, m === 'read' ? 'Read phase' : 'Spin phase', field)}
     </div>`)}
   </div>`
 }
 
 function sockets({ patch: p, change, targets }: Face, field: Field) {
   const i = p.lane!
+  const idle = targets.flatMap((target, j) =>
+    target.name !== 'Unassigned' && field.sources[j + 1] === undefined ? ['Output ' + (j + 1)] : [])
   return html`<div style=${pair}>
     ${slots.map(slot => {
       const key = slot + i
@@ -315,13 +317,15 @@ function sockets({ patch: p, change, targets }: Face, field: Field) {
           @change=${(e: Event) => change(assign(p, key, Number((e.currentTarget as HTMLSelectElement).value)))}>
           ${destinations.map((label, j) => {
             const source = field.sources[j]
-            const suffix = source === undefined || dest === j ? '' : ' · Lane ' + (source + 1)
+            const suffix = source === undefined || dest === j ? ''
+              : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
             return html`<option value=${j} ?selected=${dest === j}>${label + suffix}</option>`
           })}
         </select>
-        ${selected ? html`<span style="overflow-wrap:anywhere;color:#b6ded4;font-size:11px">${selected}</span>` : null}
+        ${selected ? html`<span style="overflow-wrap:anywhere;color:#b6ded4;font-size:12px">${selected}</span>` : null}
       </label>`
     })}
+    ${idle.length ? html`<span role="status" style="grid-column:1 / -1;color:${rose}">${idle.join(', ')} · No reader</span>` : null}
   </div>`
 }
 

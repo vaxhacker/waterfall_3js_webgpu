@@ -57,8 +57,8 @@ function cabinet(tick: number) {
           fill="#603881" fill-opacity=".22" stroke="#8860bc" stroke-width="2"/>
         <path d="M28 83Q38 17 94 66T174 101Q186 94 206 80M31 160Q77 218 120 156T208 164"
           fill="none" stroke=${rails} stroke-width="6" opacity=".5"/>
-        <path d="m39 29 4 8 9 2-9 4-4 9-3-9-8-4 8-2z" fill="#ffe092"/>
-        <path d="m115 27 2 5 6 2-6 2-2 5-3-5-5-2 5-2z" fill="#eab5ff"/>
+        <path d="m31 29 4 8 9 2-9 4-4 9-3-9-8-4 8-2z" fill="#ffe092"/>
+        <path d="m123 27 2 5 6 2-6 2-2 5-3-5-5-2 5-2z" fill="#eab5ff"/>
         ${Array.from({ length: 8 }, (_, i) => svg`<circle cx="16" cy=${64 + i * 14} r="3.1"
           fill=${Math.floor(tick + i) % 4 === 0 ? '#fffed0' : paint(i)} stroke="#523664"/>`)}
         <g transform="translate(91 207) rotate(${15 + (flip ? -1 : 1) * sweep * 9})">
@@ -132,9 +132,9 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     const percent = Math.round((100 - p.bias!) * weighted + (to === home ? p.bias! : 0))
     const label = 'Transition weight from ' + letter(row) + ' to ' + letter(to)
     return html`<label style="display:grid;gap:2px;min-width:0;align-items:center;${mono};color:${paint(to)}">
-      <span style="display:flex;justify-content:space-between;gap:2px">${letter(to)} <span>${percent}%</span></span>
-      <input aria-label=${label} title=${label + ' · ' + score + ' / 9'} type="range"
-        style="accent-color:${paint(to)};width:100%;height:24px;margin:0" min="0" max="9" step="1"
+      <span style="display:flex;gap:1ch">${letter(to)} <span>${percent}%</span></span>
+      <input aria-label=${label} aria-valuetext=${score + ' of 9, ' + percent + '% chance'} title=${label + ' · ' + score + ' / 9'} type="range"
+        style="accent-color:${paint(to)};width:100%;height:28px;margin:0" min="0" max="9" step="1"
         .value=${String(score)} @input=${(e: Event) => change(board.setWeight(p, row, to, value(e)))}>
     </label>`
   }
@@ -144,23 +144,23 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     change({ walk: 0, home: to, edit: to, seed })
   }
   return html`<div style="display:grid;gap:7px;color:#f5edff;min-width:0;font:12px/1.4 system-ui">
-    <svg viewBox="0 0 420 249" role="group" aria-label="Echo bumpers. Press a number to edit its pitch and chance, or a plus to extend the trail."
+    <svg viewBox="0 0 420 249" role="group" aria-label="Echo bumpers"
       style="display:block;width:100%;max-width:530px;height:auto;margin:auto;font-family:ui-monospace,monospace">
       ${glass()}${cabinet(tick)}
       <g font-size="17" font-weight="900" text-anchor="middle">
         <text x="80" y="38" fill="#ffecaf">${p.notes ? p.notes + ' TAP' + (p.notes === 1 ? '' : 'S') : 'PLAIN'}</text>
         <text x="210" y="32" font-size="21" letter-spacing="2" fill=${paint(live)}>CHORD ${letter(live)}</text>
-        <text x="341" y="38" fill="#ffecaf">${p.latch ? 'LATCH' : p.algorithm ? 'FFT' : 'TIME'}</text>
+        <text x="340" y="38" font-size=${p.algorithm ? 14 : 15} fill="#ffecaf">${p.algorithm ? 'SPECTRAL' : 'DOPPLER'}</text>
       </g>
       ${colors.map((_, i) => bumper(i))}
     </svg>
     <div style="${line};justify-content:space-between">
-      <button type="button" style="${key};flex:1;background:${p.latch ? '#8bf8df' : '#163344'};border-color:#4a928f"
+      <button type="button" style="${key};flex:1;background:${p.latch ? '#8bf8df' : '#163344'};color:${p.latch ? '#102434' : '#e1faff'};border-color:#4a928f"
         aria-pressed=${String(!!p.latch)} @click=${() => change({ latch: 1 - p.latch! })}>
         ${p.latch ? 'Release loop' : 'Latch interval'}</button>
       <button type="button" style="${key};flex:1;background:#491e3b;color:#ffccd3;border-color:#9a4970"
-        title="Clear all delay and latch memory" @click=${() => change({ latch: 0, panic: (p.panic! + 1) % 256 })}>
-        Panic${p.panic ? ' · ' + p.panic : ''}</button>
+        aria-label="Clear echoes and latch memory" title="Clear echoes and latch memory" @click=${() => change({ latch: 0, panic: (p.panic! + 1) % 256 })}>
+        Clear echoes</button>
     </div>
     <div style="${inset}">
       <div style="${line};justify-content:space-between">
@@ -170,10 +170,10 @@ export const face: Draw = ({ patch: p, change, tick }) => {
             ${chords.map(i => html`<option value=${i} ?selected=${i === row}>${letter(i)}</option>`)}
           </select>
         </label>
-        <button type="button" style="${key}" title="Play this chord and stop automatic transitions"
+        <button type="button" style="${key}" title="Play this chord and stop Walk" aria-label=${'Hold ' + letter(row) + ' and stop Walk'}
           aria-pressed=${String(!p.walk && row === home)}
-          @click=${() => change({ walk: 0, home: row })}>Play ${letter(row)}</button>
-        <button type="button" style="${key}" title="Draw the next chord by weight and hold it" @click=${next}>Next</button>
+          @click=${() => change({ walk: 0, home: row })}>Hold ${letter(row)}</button>
+        <button type="button" style="${key}" title="Hold the next chord and stop Walk" aria-label="Next chord and stop Walk" @click=${next}>Next</button>
       </div>
       ${active ? html`
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:0 12px;margin-top:6px">
@@ -200,8 +200,10 @@ export const face: Draw = ({ patch: p, change, tick }) => {
       <div style="${line};margin:7px 0 2px;justify-content:space-between;color:#d9cce9">
         <strong>Odds from ${letter(row)}</strong><span>Home ${letter(home)} · ${p.bias}% bias</span>
       </div>
-      <div style="display:grid;gap:1px 9px;grid-template-columns:repeat(auto-fit,minmax(min(100%,63px),1fr))">
-        ${chords.map(weight)}
+      <div style="display:grid;gap:4px 12px;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr))">
+        ${chords.filter(i => i % 2 === 0).map(i => html`<div style="display:grid;gap:12px;grid-template-columns:repeat(2,minmax(0,1fr))">
+          ${chords.slice(i, i + 2).map(weight)}
+        </div>`)}
       </div>
     </div>
   </div>`

@@ -168,15 +168,15 @@ function kite(point: Point, tick: number) {
   return svg`
     <path d=${line} stroke=${cream} stroke-width="3" fill="none"/>
     <path d=${line} stroke=${ink} stroke-width="1.5" fill="none"/>
-    <path d="M${x} 7V243M7 ${y}H473" stroke=${cream} stroke-width="3" fill="none" opacity=".88"/>
-    <path d="M${x} 7V243M7 ${y}H473" stroke=${ink} stroke-width="1.6" stroke-dasharray="5 4" fill="none"/>
+    <path d="M${x} 7V243M7 ${y}H473" stroke=${cream} stroke-width="2.5" fill="none" opacity=".8"/>
+    <path d="M${x} 7V243M7 ${y}H473" stroke=${ink} stroke-width="1" fill="none"/>
     <g transform="translate(${x} ${y}) rotate(${15 + 6 * breeze})">
       <path d="M0 22q13 5 1 14t${4 * breeze} 23" fill="none" stroke=${ink} stroke-width="1.7"/>
       <path d="M-4 22L11 33L12 23L-5 31ZM-13 37L3 48V38L-12 46Z" fill=${red} stroke=${ink}/>
       <path d="M0 -21L18 0L0 24L-18 0Z" fill=${cream} stroke=${cream} stroke-width="6"/>
       <path d="M0 -21L18 0H0L0 24L-18 0H0Z" fill=${red}/>
       <path d="M0 -21L18 0L0 24L-18 0ZM0 -21V24M-18 0H18" stroke=${ink} stroke-width="2" fill="none"/>
-      <circle r="4.4" fill=${gold} stroke=${ink} stroke-width="2"/>
+      <circle r="4.4" fill=${cream} stroke=${ink} stroke-width="2"/>
     </g>`
 }
 
@@ -189,6 +189,7 @@ function playingArea(state: Face, point: Point) {
   const span = octaves[p.scale!]!
   const lines = span <= 2 ? 8 : span === 4 ? 8 : 10
   const route = coords.map(({ x, y }) => x + ',' + y).join(' ')
+  const selected = coords[p.slot!]!
   return html`
     <svg viewBox="0 0 480 250" tabindex="0" role="group" aria-roledescription="two-axis pad"
       aria-label="Kite. Up raises pitch, right increases swell. Shift with arrows for fine control. Home mutes and End gives full swell."
@@ -208,9 +209,13 @@ function playingArea(state: Face, point: Point) {
       </g>
       <polygon points=${route} stroke=${cream} stroke-width="4" fill="none" opacity=".85"/>
       <polygon points=${route} stroke=${ink} stroke-width="2" stroke-dasharray="3 4" fill="none"/>
-      ${coords.map(({ x, y }, i) => svg`<circle cx=${x} cy=${y} r=${p.slot === i ? 6 : 3.7}
-        fill=${p.slot === i ? gold : cream} stroke=${ink} stroke-width="1.9"/>`)}
+      ${coords.map(({ x, y }) => svg`<circle cx=${x} cy=${y} r="3.7" fill=${cream} stroke=${ink} stroke-width="1.9"/>`)}
       ${kite(point, tick)}
+      <g transform="translate(${selected.x} ${selected.y})" stroke-linecap="round">
+        <path d="M0 0h.01" vector-effect="non-scaling-stroke" stroke=${cream} stroke-width="15"/>
+        <path d="M0 0h.01" vector-effect="non-scaling-stroke" stroke=${ink} stroke-width="13"/>
+        <path d="M0 0h.01" vector-effect="non-scaling-stroke" stroke=${gold} stroke-width="8"/>
+      </g>
       <rect x="1.5" y="1.5" width="477" height="247" stroke=${ink} fill="none" stroke-width="3"/>
     </svg>`
 }
@@ -249,7 +254,7 @@ export const face: Draw = state => {
     <section style="border-radius:6px;padding:5px;background:repeating-linear-gradient(125deg,#bd4634 0 10px,#ffedc5 10px 17px,#266676 17px 27px,#ffedc5 27px 34px);box-shadow:inset 0 1px 2px #fff9">
       <div style="padding:5px;background:${cream};box-shadow:0 0 0 1px #173a4a85">
         <div style="display:flex;align-items:center;justify-content:space-between;gap:3px;flex-wrap:wrap;background:${ink};color:${cream};font:bold clamp(11px,2.9cqw,14px) monospace;padding:6px 7px">
-          <span>↑ Pitch <b style="color:${gold}">${text} st</b></span>
+          <span>Pitch <b style="color:${gold}">${text} st</b></span>
           <span>Swell <b style="color:${gold}">${Math.round(point.x / 127 * 100)}%</b></span>
         </div>
         ${playingArea(state, point)}
@@ -257,7 +262,7 @@ export const face: Draw = state => {
           <button type="button" style="${button}background:#aa3728"
             title=${p.loop ? 'Freeze at the current position' : 'Return the wheels to centre and follow the eight knots'}
             @click=${() => change(p.loop ? hold(point) : flyLoop())}>${p.loop ? 'Hold kite' : 'Fly loop'}</button>
-          <select aria-label="Choose knot to edit" title="Move to a saved knot"
+          <select aria-label="Recall knot and hold kite" title="Recall knot and hold kite"
             style="background:#f8da96;color:${ink};border-color:${ink};padding:3px;font:bold 12px system-ui"
             @change=${(e: Event) => {
               const slot = Number((e.currentTarget as HTMLSelectElement).value)

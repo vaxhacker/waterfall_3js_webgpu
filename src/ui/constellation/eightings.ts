@@ -72,7 +72,8 @@ function drawbar({ patch: p, change }: Face, n: number) {
   const value = p[key]!
   const tint = colors[n - 1]!
   const chosen = p.selected === n
-  const title = 'Edit partial ' + n
+  const title = (p.solo ? 'Solo partial ' : 'Edit partial ') + n
+  const multiple = print(ratio(p, n)) + '×'
   const set = (level: number) => change({ selected: n, [key]: Math.max(0, Math.min(127, Math.round(level))) })
   const drag = (e: PointerEvent) => {
     const track = e.currentTarget as HTMLElement
@@ -108,7 +109,7 @@ function drawbar({ patch: p, change }: Face, n: number) {
       aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value} title=${'Level ' + n + ' · ' + value}
       @pointerdown=${grab} @pointermove=${drag} @keydown=${press}
       style="position:relative;cursor:ns-resize;touch-action:none;user-select:none;height:151px;
-        outline-offset:0;border-radius:4px;opacity:${p.solo && !chosen ? 0.42 : 1}">
+        outline-offset:0;border-radius:4px;opacity:${p.solo && !chosen ? 0.7 : 1}">
       <div style="position:absolute;inset:12px 16%;background:repeating-linear-gradient(#b7b7cc56 0 1px,transparent 1px 9px)"></div>
       <div style="position:absolute;top:8px;bottom:8px;width:9px;left:50%;transform:translateX(-50%);
         background:#080a11;border-radius:6px;box-shadow:0 1px 1px #fff3,inset 0 2px 4px black">
@@ -117,7 +118,7 @@ function drawbar({ patch: p, change }: Face, n: number) {
       </div>
       <span style="position:absolute;left:50%;transform:translate(-50%,-50%);top:${139 - value}px;text-align:center;
         width:calc(100% - 2px);max-width:42px;color:#141321;background:linear-gradient(#fff6,transparent 42%,#0002),${tint};
-        border-radius:4px;box-shadow:inset 0 2px #fff6,inset 0 -3px #0004,0 3px 3px #030414;${digits};font-size:11px;
+        border-radius:4px;box-shadow:inset 0 2px #fff6,inset 0 -3px #0004,0 3px 3px #030414;${digits};
         line-height:22px;font-weight:800">${value}</span>
     </div>
     <div aria-hidden="true" style="position:relative;height:2px;margin:2px 15%;background:#646375">
@@ -125,8 +126,8 @@ function drawbar({ patch: p, change }: Face, n: number) {
       <span style="position:absolute;top:-2px;left:${50 * (1 + partial(p, n).pan)}%;background:${tint};
         width:6px;height:6px;border-radius:50%;transform:translateX(-50%)"></span>
     </div>
-    <span style="${digits};text-align:center;font-size:clamp(10px,3.8cqi,12px);color:${tint}"
-      title=${'Ratio ' + print(ratio(p, n)) + '× · Pan ' + pan}>${print(ratio(p, n))}</span>
+    <span style="${digits};text-align:center;color:${tint}"
+      title=${'Ratio ' + multiple + ' · Pan ' + pan}>${multiple}</span>
   </div>`
 }
 
@@ -184,11 +185,11 @@ export const face: Draw = state => html`
     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;flex-wrap:wrap;
       padding:8px 8px 5px;${digits};font-size:11px;color:#eed5af">
       <span>LEVEL · 0–127</span>
-      <span>PAN · RATIO ×</span>
+      <span>PAN · RATIO</span>
     </div>
     <div style="display:flex;flex-wrap:wrap;gap:clamp(2px,1cqi,6px);padding:3px 5px 8px">
       ${[0, 4].map(start => html`
-        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(2px,1cqi,6px);flex:1 1 136px;min-width:0">
+        <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:clamp(2px,1cqi,6px);flex:1 1 176px;min-width:0">
           ${springs.slice(start, start + 4).map(n => drawbar(state, n))}
         </div>`)}
     </div>

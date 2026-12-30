@@ -102,6 +102,7 @@ function hotel({ patch: p, tick }: Face) {
 
 function lamp({ patch, change }: Face, key: string, label: string, color: string, name = label) {
   const on = !!patch[key]
+  const trace = key === 'dry' || key === 'wet'
   const theme = on
     ? `color:${color};border-color:${color}ad;background:linear-gradient(${color}25,${color}0d)`
     : 'color:#c0b5cb;background:#231830;border-color:#4b385d'
@@ -109,7 +110,7 @@ function lamp({ patch, change }: Face, key: string, label: string, color: string
     style="display:flex;align-items:center;justify-content:center;gap:4px;padding:3px 1px;
       font:600 clamp(11px,2.5cqi,13px) system-ui;box-shadow:inset 0 1px #fff2,0 2px 2px #0d0617;${theme}"
     @click=${() => change({ [key]: +!on })}>
-    <span style="width:6px;height:6px;border-radius:50%;flex:none;
+    <span style="flex:none;${trace ? 'width:16px;height:2px' : 'width:6px;height:6px;border-radius:50%'};
       background:${on ? color : '#645470'};box-shadow:${on ? '0 0 7px ' + color : 'inset 0 1px 2px #000'}"></span>
     ${label}
   </button>`
@@ -199,7 +200,12 @@ function plot(state: Face) {
     return `${(512 * i / 192).toFixed(1)},${(100 * y).toFixed(2)}`
   }).join(' ')
   return html`<div style="background:linear-gradient(#140d21,#291439);border:1px solid #58426f;border-radius:6px;
-    padding:17px 18px 0;box-shadow:inset 0 3px 8px #0009">
+    padding:7px 18px 0 26px;box-shadow:inset 0 3px 8px #0009">
+    <div role="group" aria-label="Spectrum traces" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));
+      gap:6px;margin:0 0 17px">
+      ${lamp(state, 'dry', 'Dry trace', '#ddc6ff', 'Dry spectrum')}
+      ${lamp(state, 'wet', 'Wet trace', '#7eeafa', 'Wet spectrum')}
+    </div>
     ${p.freeze ? html`<div role="status" style="color:#97f6ff;font:12px system-ui;margin-bottom:6px">
       Input frozen · ${!bins || !p.wet ? 'Wet trace unavailable' : bins.wet.some(v => v > 0) ? 'Tail held' : 'Wet trace silent'}
     </div>` : null}
@@ -219,8 +225,9 @@ function plot(state: Face) {
           vector-effect="non-scaling-stroke" stroke-linejoin="round"/>
       </svg>
       ${[18, 0, -18].map(g => html`<span aria-hidden="true"
-        style="position:absolute;top:${yAt(g) * 100}%;left:-14px;transform:translateY(-50%);
+        style="position:absolute;top:${yAt(g) * 100}%;right:calc(100% + 4px);transform:translateY(-50%);
           font:10px monospace;color:#d9bce7;text-shadow:0 1px #000">${signed(g)}</span>`)}
+      <span aria-hidden="true" style="position:absolute;right:calc(100% + 4px);top:8px;font:10px monospace;color:#d9bce7">dB</span>
       ${bands.map((b, i) => handle(state, b, colors[i]!))}
     </div>
     <div style="position:relative;height:30px;font:11px monospace;color:#cfb9e6">
@@ -261,9 +268,7 @@ export const face: Draw = state => {
     border:1px solid #9f72b3;overflow:hidden;box-shadow:inset 0 -2px 0 #150c20">
     ${hotel(state)}
     <div style="display:grid;gap:7px;padding:6px">
-      <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
-        ${lamp(state, 'dry', 'Dry trace', '#ddc6ff', 'Dry spectrum')}
-        ${lamp(state, 'wet', 'Wet trace', '#7eeafa', 'Wet spectrum')}
+      <div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px">
         ${lamp(state, 'freeze', p.freeze ? 'Thaw' : 'Freeze', '#97f6ff')}
         ${lamp(state, 'limit', 'Limit', '#ffbc86')}
       </div>

@@ -195,10 +195,13 @@ function receiver({ patch: p, change }: Face, voice: Voice, hits: Mark[], tick: 
         <text x="22" y="28" text-anchor="middle" fill="currentColor" font-family="monospace"
           font-weight="bold" font-size="17">${voice.toUpperCase()}</text>
       </svg>
-      ${selector(voice.toUpperCase() + ' model', models, p[key]!, value => change({ [key]: value }))}
+      <label style="${label};min-width:0">BASE
+        ${selector(voice.toUpperCase() + ' model', models, p[key]!, value => change({ [key]: value }))}
+      </label>
     </div>
-    <div style="display:flex;gap:3px 5px;flex-wrap:wrap;justify-content:space-between;font:11px/1.4 monospace;padding:3px 0 0">
-      <span>${models[model]}</span><span title="Delay as a percentage of one step">${current ? '+' + current.late + '%' : '—'}</span>
+    <div style="display:flex;gap:1px 10px;flex-wrap:wrap;justify-content:space-between;font:12px/1.4 monospace;padding-top:4px">
+      <span>Scan <b>${models[model]}</b></span>
+      <span title="Delay as a percentage of one step">Delay <b>${current ? '+' + current.late + '%' : '—'}</b></span>
     </div>
   </div>`
 }
@@ -244,7 +247,9 @@ export const face: Draw = state => {
       ${voices.map(v => paddle(state, v, lit.some(m => m.voice === v)))}
     </div>
     ${band(state, hits, tick)}
-    <div style=${two}>${voices.map(v => receiver(state, v, hits, tick))}</div>
+    <div style="${two};gap:15px;background:linear-gradient(#a17b48,#a17b48) center/1px 100% no-repeat">
+      ${voices.map(v => receiver(state, v, hits, tick))}
+    </div>
     <div style="${two};border-top:1px solid #9b8d665f;padding-top:8px">
       ${selector('Playback', choices, p.printed ? p.source! : Number(p.source === 2),
         n => change({ source: p.printed ? n : n * 2 }))}

@@ -50,7 +50,7 @@ function spring(value: number, position: number) {
 const x = (position: number) => position * 560
 const y = (value: number) => 148 - value * 120
 
-function levelPad({ change }: Face, line: Pattern, i: number) {
+function levelPad({ change }: Face, line: Pattern, i: number, active: boolean) {
   const b = line.blocks[i]!
   const value = Math.round(100 * b.level)
   const set = (v: number) => change({ [line.bank + 'level' + i]: Math.min(100, Math.max(0, Math.round(v))) })
@@ -73,17 +73,25 @@ function levelPad({ change }: Face, line: Pattern, i: number) {
     }
   }
   return html`<div role="slider" tabindex="0" aria-label=${'Step ' + (i + 1) + ' level'}
+    title=${'Step ' + (i + 1) + ' · ' + value + '%'}
     aria-valuenow=${value} aria-valuemin="0" aria-valuemax="100" aria-valuetext=${value + '%'}
     aria-orientation="vertical"
     style=${'position:absolute;top:16.6667%;height:71.4286%;touch-action:none;cursor:ns-resize;' +
-      'outline-offset:-3px;outline-color:#12292c;left:' + b.start * 100 + '%;width:' + (b.end - b.start) * 100 + '%'}
+      'outline-offset:-3px;outline-color:#12292c;container:rapids-block / inline-size;' +
+      'left:' + b.start * 100 + '%;width:' + (b.end - b.start) * 100 + '%'}
     @keydown=${nudge} @pointerdown=${(e: PointerEvent) => {
       if (e.button !== 0) return
       const pad = e.currentTarget as HTMLElement
       pad.focus({ preventScroll: true })
       pad.setPointerCapture(e.pointerId)
       drag(e)
-    }} @pointermove=${drag}></div>`
+    }} @pointermove=${drag}>
+      <span class="rapids-block" aria-hidden="true" style="position:absolute;inset:calc(100% + 1px) min(1px,10%) auto;
+        height:calc(16.6667% - 2px);pointer-events:none;border-radius:2px;display:grid;place-items:center;
+        font:bold 12px/1 monospace;color:${active ? '#fff4cb' : ink};background:${active ? ink : paint(i)}">
+        <b class="rapids-index">${i + 1}</b>
+      </span>
+    </div>`
 }
 
 function gauge(state: Face, line: Pattern, live: ReturnType<typeof play>) {
@@ -120,7 +128,6 @@ function gauge(state: Face, line: Pattern, live: ReturnType<typeof play>) {
             fill=${paint(i)} stroke=${ink} stroke-width=${Math.min(gap, 1.2)}/>
           <rect x=${gap} y=${y(b.level)} width=${width - 2 * gap} height=${height} rx="3"
             fill="url(#rapids-grip)" opacity=${active ? .1 : .55}/>
-          <rect x=${gap} y="154" width=${width - 2 * gap} height="11" rx="2" fill=${active ? ink : paint(i)}/>
           ${width > 14 ? svg`<path d=${'M4 ' + (y(b.level) + 2) + 'H' + (width - 4)}
             stroke="#fff5d6" stroke-width="2" opacity=".7"/>` : null}
         </g>`
@@ -137,21 +144,23 @@ function gauge(state: Face, line: Pattern, live: ReturnType<typeof play>) {
         <circle cy=${y(live.value)} r="6" fill="#ffcc50" stroke=${ink} stroke-width="3"/>
       </g>` : null}
     </svg>
-    ${line.blocks.map((_, i) => levelPad(state, line, i))}
+    ${line.blocks.map((_, i) => levelPad(state, line, i, moving && i === live.index))}
   </div>`
 }
 
 function blockKeys({ patch: p, change }: Face, line: Pattern) {
   const columns = Math.min(8, line.blocks.length)
-  return html`<div style=${'display:grid;gap:4px 2px;grid-template-columns:repeat(' + columns + ',minmax(0,1fr))'}>
+  return html`<div class="rapids-keys" style=${'--columns:' + columns}>
     ${line.blocks.map((b, i) => {
       const name = 'Step ' + (i + 1)
       const value = Math.round(b.level * 100)
       const style = key + 'outline-offset:-3px;outline-color:#102729;width:100%;padding:0;text-align:center;' +
         'appearance:none;color:#0c2224;border-radius:4px;font:bold 12px monospace;background:' + paint(i)
-      return html`<div style="min-width:0;display:grid;gap:3px">
+      return html`<div style="min-width:0;display:grid;gap:3px;position:relative">
+        <span aria-hidden="true" style="position:absolute;inset:4px 0 auto;text-align:center;pointer-events:none;
+          font:bold 12px/1 monospace;color:${ink}">${i + 1}</span>
         <select aria-label=${name + ' duration'} title=${name + ' · ' + widths[b.width]! * 25 + '%'}
-          style=${style + ';cursor:pointer;font:800 clamp(12px,2.6cqw,15px) system-ui'}
+          style=${style + ';cursor:pointer;min-height:42px;padding-top:12px;font:800 clamp(13px,2.6cqw,15px) system-ui'}
           @change=${(e: Event) => change({ [line.bank + 'width' + i]: Number((e.currentTarget as HTMLSelectElement).value) })}>
           ${fractions.map((text, j) => html`<option style="background:#ffefba;color:#102729"
             value=${j} .selected=${j === b.width} aria-label=${widths[j]! * 25 + '%'}>×${text}</option>`)}
@@ -211,6 +220,16 @@ export const face: Draw = state => {
   return html`<section style="background:linear-gradient(115deg,#377b74,#225754 48%,#143e42);
     border:1px solid #81afa0;border-radius:9px;padding:8px;box-shadow:inset 0 2px #d4ffea45,inset 0 -3px #031b2099;
     display:grid;grid-template-columns:minmax(0,1fr);gap:8px;color:#ffefcc">
+    <style>
+      .rapids-keys { display:grid; gap:4px 3px; grid-template-columns:repeat(var(--columns),minmax(0,1fr)) }
+      @container (width < 340px) {
+        .rapids-keys { grid-template-columns:repeat(min(4,var(--columns)),minmax(0,1fr)) }
+      }
+      @container rapids-block (width < 18px) { .rapids-index { display:none } }
+      .rapids-keys > div:focus-within, :focus > .rapids-block {
+        outline:2px solid #fff5cb; outline-offset:0; border-radius:4px
+      }
+    </style>
     <header style=${row + 'flex-wrap:nowrap'}>
       <div style=${readout} aria-label="Loop length">${beats} ${beats === 1 ? 'beat' : 'beats'}</div>
       ${spring(live.value, live.position)}

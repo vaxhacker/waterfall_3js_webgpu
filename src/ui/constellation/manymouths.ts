@@ -93,6 +93,7 @@ function mouths({ patch: p, change, tick, targets }: Face, bank: readonly number
       const accent = lights[k]!
       const target = local ? localTargets[p['map' + i]!]! : targets[i]?.name ?? 'Unassigned'
       return html`<button aria-pressed=${selected} aria-label=${'Edit ' + badge(i) + ', ' + target}
+        aria-description=${percent(head.value)}
         title=${badge(i) + ' · ' + target} @click=${() => change({ reader: i })}
         style="padding:1px 0 5px;border-radius:100px 100px 6px 6px;
         background:${selected ? accent + '2b' : '#00181f80'};color:${accent};border:1px solid ${selected ? accent : '#ffffff24'};
@@ -149,14 +150,15 @@ function strip({ patch: p, change, tick }: Face, i: number) {
       aria-valuemin="1" aria-valuemax=${length} aria-valuenow=${position + 1} aria-valuetext=${'Step ' + (slot + 1)}
       @pointerdown=${scrub} @pointermove=${scrub}
       @keydown=${(e: KeyboardEvent) => sliderKey(e, position, length - 1, seek)}
-      style="height:24px;display:flex;gap:clamp(1px,.4cqw,3px);align-items:center;touch-action:none;cursor:ew-resize">
+      style="height:32px;display:flex;gap:clamp(1px,.4cqw,3px);align-items:center;touch-action:none;cursor:ew-resize">
       ${indices(count).map(n => {
         const inLoop = (n - start + count) % count < length
         const on = n === slot
         return html`<i style="flex:1;height:${on ? 15 : inLoop ? 10 : 6}px;border-radius:3px;
           background:${on ? '#fffce8' : inLoop ? accent + '88' : '#2b4247'};
           box-shadow:${on ? '0 0 8px ' + accent + ',inset 0 -3px ' + accent : 'inset 0 1px 2px #00191d'};
-          border:${n === start ? '1px solid ' + accent : '0'}"></i>`
+          border:${n === start ? '1px solid ' + accent : '0'};
+          ${on && p.reader === i ? 'outline:2px solid ' + accent + ';outline-offset:1px' : ''}"></i>`
       })}
     </div>
     <output>${two(slot + 1)}</output>
@@ -294,18 +296,17 @@ function sequence(state: Face) {
     <div style="${row};font-size:12px">
       ${options('steps', 'Steps')}
       ${options('grid', 'Grid')}
-      <output aria-label="Step value" style="${digits};color:#ffcb6f">${two(cell + 1)} · ${percent(stepValue(p, cell))}</output>
+      <output aria-label="Step value" style="${digits};color:#ffcb6f">Step ${two(cell + 1)} · ${percent(stepValue(p, cell))}</output>
     </div>
     ${drawing(state, live)}
-    <div style="${row};gap:4px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,94px),1fr));gap:5px">
       ${actions.map(action => {
         const disabled = action === 'Double' ? count > 16 : action !== 'Random' && count === 1
         const help = action === 'Double' ? 'Repeat up to 16 steps' :
           action === 'Random' ? 'Randomize step values' : 'Rotate two or more steps ' + action.toLowerCase()
-        return html`<button style="${keycap()};flex:1 1 auto;padding:4px 2px;
-          font-size:clamp(11px,3cqw,12px);opacity:${disabled ? .55 : 1}"
+        return html`<button style="${keycap()};opacity:${disabled ? .55 : 1}"
           title=${help} aria-description=${help} ?disabled=${disabled}
-          @click=${() => change(editSequence(p, action))}>${action}</button>`
+          @click=${() => change(editSequence(p, action))}>${action === 'Random' ? 'Reroll steps' : action}</button>`
       })}
     </div>
   </section>`
@@ -322,7 +323,7 @@ export const face: Draw = state => {
     <div style="${panel};padding:3px 7px 8px">
       ${bank.map(i => strip(state, i))}
       <div style="${row};margin-top:4px">
-        ${['Align', 'Chaos'].map((action, i) => html`<button style="${keycap(i === 1)};flex:1;opacity:${fixed ? .55 : 1}"
+        ${['Align all heads', 'Shuffle all heads'].map((action, i) => html`<button style="${keycap()};flex:auto;opacity:${fixed ? .55 : 1}"
           ?disabled=${fixed} title=${fixed ? 'All loops are one step' :
             i ? 'Shuffle all playheads' : 'Return all playheads to their loop starts'}
           @click=${() => change(moveHeads(p, tick, !!i))}>${action}</button>`)}

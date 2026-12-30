@@ -74,12 +74,14 @@ function foundry({ patch: p, tick, change }: Face) {
         color:#ffda8e;font:bold clamp(11px,2.6cqi,16px)/1.8 monospace;white-space:nowrap">
         ${p.length} ${p.length === 1 ? 'STEP' : 'STEPS'}
       </div>
-      <span style="font:bold 10px system-ui;letter-spacing:1.4px;color:#ffe3c4">SHIFT</span>
+      <span style="font:bold clamp(10px,2cqi,12px) system-ui;color:#ffe3c4">
+        ${p.length === 1 ? 'Shift · 2+ steps' : 'Shift both'}
+      </span>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px">
         ${[-1, 1].map(delta => {
           const label = 'Shift both tracks ' + (delta < 0 ? 'left' : 'right')
           return html`<button type="button" aria-label=${label} ?disabled=${p.length === 1}
-            title=${p.length === 1 ? 'Choose at least two steps to shift both tracks' : label}
+            title=${p.length === 1 ? 'Shifting needs at least two steps' : label}
             style=${keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1)}
             @click=${() => change(shift(p, delta))}>${delta < 0 ? '←' : '→'}</button>`
         })}
@@ -127,21 +129,22 @@ function lengthStrip({ patch: p, change }: Face, index: number) {
     e.stopPropagation()
     change({ length: 1 + clamp(next[e.key]! - 1, 15) })
   }
-  return html`<div role="slider" tabindex="0" aria-label="Last step" title="Tap or drag to set the last step"
+  return html`<div role="slider" tabindex="0" aria-label="Last step" title=${'Loop end · ' + p.length}
     aria-valuemin="1" aria-valuemax="16" aria-valuenow=${p.length}
     style="display:grid;grid-template-columns:repeat(16,1fr);outline-offset:-2px;cursor:ew-resize;touch-action:none;
-      height:36px;font:700 clamp(10px,2.6cqi,14px) monospace;background:#100c11"
+      height:clamp(36px,52px - 3cqi,44px);font:700 clamp(10px,2.6cqi,14px) monospace;background:#100c11"
     @pointerdown=${point} @pointermove=${point} @keydown=${key}>
     ${slots.map(i => {
       const last = i + 1 === p.length
       const active = i < p.length!
-      const color = last ? '#30170d' : active ? '#ffe4be' : '#a19296'
-      const fill = last ? '#ffc05a' : active ? '#56403a' : '#272027'
+      const color = index === i ? '#30170d' : active ? '#ffe4be' : '#b3a5a9'
+      const fill = index === i ? '#ffd177' : active ? '#56403a' : '#272027'
       return html`<span style=${`display:grid;place-items:center;position:relative;margin:1px 0;
         color:${color};background:linear-gradient(#fff2,transparent 40%,#0002),${fill};
         border-right:1px solid #150f10;box-shadow:inset 0 1px #fff2,inset 0 -2px #0005`}>
-        ${i + 1}${index === i ? html`<b style="position:absolute;bottom:3px;width:65%;height:3px;
-          background:#fff2b8;box-shadow:0 0 5px #ff711b"></b>` : null}
+        ${i + 1}
+        ${last ? html`<span aria-hidden="true" style="position:absolute;inset:2px -1px 2px auto;width:45%;
+          border:2px solid ${index === i ? '#612e18' : '#ffd177'};border-left:0;border-right-width:clamp(1px,.4cqi,2px)"></span>` : null}
       </span>`
     })}
   </div>`

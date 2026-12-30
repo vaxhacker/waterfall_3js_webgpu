@@ -155,19 +155,23 @@ export const face: Draw = ({ patch: p, tick, change }) => {
   function choose(i: number) {
     const name = lanes[i]!, color = gems[i]!, active = name === lane
     const unit = i === 1 ? ' st' : ' ms'
+    const reading = Math.round(live[name]) + unit
+    const values = `Live ${reading} · Base ${p[name]}${unit}`
     const sample = (t: number) => 12 - 9 * optics.motion(p, name, t * p[name + 'Period']!)
     const phase = tick / p[name + 'Period']!
     const position = phase - Math.floor(phase)
-    const line = Array.from({ length: 81 }, (_, n) => `${n},${sample(n / 80)}`).join(' ')
+    const x = (t: number) => 4 + 72 * t
+    const line = Array.from({ length: 81 }, (_, n) => `${x(n / 80)},${sample(n / 80)}`).join(' ')
     return html`<button type="button" aria-pressed=${active} aria-label=${capital(name) + ' LFO'}
+        aria-description=${values} title=${values}
         style=${key(active, color)} @click=${() => write('edit', i)}>
         ${capital(name)}
-        <svg viewBox="0 0 80 24" aria-hidden="true" style="display:block;width:94%;height:22px;margin:2px auto">
+        <svg viewBox="0 -1 80 26" aria-hidden="true" style="display:block;width:94%;height:22px;margin:2px auto">
           <path d="M0 12H80" stroke="currentColor" opacity=".34" stroke-dasharray="3 3"/>
-          <polyline points=${line} stroke="currentColor" stroke-width="2" fill="none"/>
-          <circle cx=${3 + 74 * position} cy=${sample(position)} r="3.2" fill="currentColor"/>
+          <polyline points=${line} stroke="currentColor" stroke-width=${active ? 2.6 : 1.8} fill="none" stroke-linejoin="round"/>
+          <circle cx=${x(position)} cy=${sample(position)} r=${active ? 4 : 3} fill="currentColor"/>
         </svg>
-        <span style=${number}>${Math.round(live[name])}${unit}</span>
+        <span style="${number};white-space:nowrap">${reading}</span>
       </button>`
   }
 
@@ -209,9 +213,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
         ${capital(k)}<output style="display:block;color:${gems[i]};${number}">${p[k]}%</output></div>`)}
     </div>
     <div style="border-top:1px solid #99698c;padding-top:6px;${rack}" role="group" aria-label="Grain LFO">
-      <div style="display:grid;align-items:stretch;gap:3px">
-        <span style="display:grid;place-items:center;text-align:center;${caption}">Grain LFO</span>
+      <div style="display:grid;grid-template-rows:1fr auto;gap:3px">
         ${toggle('octaves', '#ffda8e')}
+        <span style="${caption};text-align:center;padding-bottom:4px;line-height:16px">Live LFO</span>
       </div>
       ${lanes.map((_, i) => choose(i))}
     </div>

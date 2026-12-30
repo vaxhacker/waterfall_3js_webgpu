@@ -169,7 +169,7 @@ function graph({ patch: p, change }: Face) {
       <ellipse rx="9" ry="5" transform="translate(${pointX(i)} ${pointY(v)}) rotate(-38)"
         fill=${p.mess ? butter : '#b1c8b6'} stroke="#342818" stroke-width="1.6"/>
       <text x=${pointX(i)} y="137" fill="#c5f2d7" text-anchor="middle"
-        font-family="monospace" font-size="15" font-weight="bold">${v}</text>
+        style="font:700 clamp(14px,22px - 1.2cqi,18px) monospace">${v}</text>
     </g>`)}
   </svg>`
 }
@@ -178,12 +178,14 @@ function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string, h
   const on = !!patch[key]
   return html`<button type="button" aria-pressed=${on} aria-label=${name} title=${hint}
     @click=${() => change({ [key]: on ? 0 : 1 })}
-    style="${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:5px;
-      padding:5px 2px;font:bold 12px system-ui;color:${ink};
+    style="${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
+      padding:5px 2px;font:bold 12px/1.15 system-ui;color:${ink};white-space:normal;
       background:linear-gradient(${on ? '#ffd291,#f88d49' : '#fff5d2,#d4bba0'})">
-    <span style="width:10px;height:10px;border:2px solid #4a352c;border-radius:100%;
-      background:${on ? '#fff498' : '#614339'};box-shadow:0 1px #fff7"></span>
-    ${name} ${on ? 'on' : 'off'}
+    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex:none">
+      <circle cx="7" cy="7" r="6" fill=${on ? '#fff498' : '#614339'} stroke="#4a352c" stroke-width="1.5"/>
+      ${on ? svg`<path d="M3.5 7l2.5 2.5 4.5-5" fill="none" stroke=${ink} stroke-width="2"/>` : null}
+    </svg>
+    ${name}
   </button>`
 }
 
@@ -198,17 +200,17 @@ export const face: Draw = state => {
       padding:9px 10px 13px;border-radius:13px;box-shadow:inset 0 2px #fff9,0 4px #593a2e,0 6px 6px #0005;
       color:${ink};font:bold 12px/1.3 system-ui">
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">
-        <span>Pitch envelope</span>
+        <span>Pitch curve</span>
         <span>${Number(p.cycles.toFixed(2))}× / grain</span>
       </div>
       ${graph(state)}
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:6px 0 8px">
-        <span>${p.grainsPerSecond} grains/s</span>
+        <span>Speed ${p.grainsPerSecond} grains/s</span>
         <span>Scan ${Number(p.scan.toFixed(3))}×</span>
       </div>
       <div style="display:flex;gap:8px">
-        ${rocker(state, 'mess', 'Mess', 'Switch pitch modulation on or off')}
-        ${rocker(state, 'offset', 'Offset', 'Switch between Mod amount and full depth')}
+        ${rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}
+        ${rocker(state, 'offset', 'Scale depth', 'Use Mod amount in place of full depth')}
       </div>
     </div>
   </div>`

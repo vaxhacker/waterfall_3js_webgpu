@@ -7,7 +7,8 @@ const pad = (i: number) => String(i + 1).padStart(2, '0')
 const color = (lane: Lane) => lane === 'Send' ? amber : aqua
 const glass = 'background:#15152a;border:1px solid #635375;border-radius:4px;color:#fff1cb'
 const plate = 'font:700 11px/1.3 monospace;letter-spacing:.12em;text-transform:uppercase'
-const select = glass + ';padding:2px 3px;font:600 12px monospace;width:100%;min-height:32px'
+const select = glass + ';padding:2px;font:600 12px system-ui;font-variant-numeric:tabular-nums;width:100%;min-height:34px'
+const divisionLabels = divisions.map(([label]) => label.replace(' D', ' dotted').replace(' T', ' triplet'))
 const divider = 'border-top:1px solid #855169;box-shadow:inset 0 1px #160f23'
 const steps = Array.from({ length: 16 }, (_, i) => i)
 
@@ -110,9 +111,10 @@ function timeControl(state: Face, slice: boolean) {
     if (Number.isFinite(ms)) state.change({ [key]: ms })
     input.value = String(Number.isFinite(ms) ? ms : state.patch[key])
   }
-  return html`<div style="display:grid;grid-template-columns:4.5em minmax(0,.8fr) minmax(0,1fr);align-items:center;gap:4px">
+  const tracks = slice ? '1.8fr 1fr' : '1fr 1.8fr'
+  return html`<div style="display:grid;grid-template-columns:43px ${tracks};align-items:center;gap:4px">
     <b style="${plate};color:${slice ? aqua : amber}">${name}</b>
-    ${selector(state, mode, name + ' units', [slice ? 'Ratio' : 'Note', 'ms'])}
+    ${selector(state, mode, name + ' units', [slice ? 'Delay fraction' : 'Note', 'ms'])}
     ${state.patch[mode]
       ? html`<input type="number" style="${select};padding-left:6px" min="5" max=${slice ? 2000 : 4000}
           aria-label=${name + ' milliseconds'} .value=${String(state.patch[key])} inputmode="numeric"
@@ -121,7 +123,7 @@ function timeControl(state: Face, slice: boolean) {
             if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur()
           }}>`
       : slice ? selector(state, 'span', 'Slice as a fraction of the delay', spans.map(s => s[0]))
-        : selector(state, 'division', 'Delay division', divisions.map(d => d[0]))}
+        : selector(state, 'division', 'Delay division', divisionLabels)}
   </div>`
 }
 
@@ -130,7 +132,7 @@ function projection(state: Face) {
   const held = p.repeat === 100
   const hold = () => change(held ? { repeat: p.prior!, prior: 0 } : { repeat: 100, prior: p.repeat! })
   return html`<div style="padding:6px;display:grid;gap:6px;background:linear-gradient(#452335,#301b30)">
-    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(210px,100%),1fr));gap:5px 13px">
+    <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(230px,100%),1fr));gap:5px 13px">
       ${timeControl(state, false)}${timeControl(state, true)}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1fr .72fr .8fr;gap:3px">
@@ -218,7 +220,7 @@ function ticket(state: Face, lane: Lane, i: number, position: number) {
   return html`<button type="button" role="slider" data-step=${i} aria-orientation="vertical"
     aria-label=${lane + ' gate ' + (i + 1)} aria-valuemin="0" aria-valuemax="100"
     aria-valuenow=${p[lane + i]} aria-valuetext=${p[lane + i] + ' percent'}
-    aria-description="Arrows adjust level. Press Enter to select the fades."
+    aria-keyshortcuts="ArrowUp ArrowDown ArrowLeft ArrowRight PageUp PageDown Home End Enter"
     title=${lane + ' ' + (i + 1) + ' · ' + p[lane + i] + '%'}
     style="display:grid;grid-template-rows:10px 1fr 17px;justify-items:center;align-items:center;
       position:relative;padding:0;border:0;touch-action:none;user-select:none;cursor:crosshair;
@@ -253,12 +255,12 @@ function marquee(state: Face, lane: Lane) {
     change({ [lane + 'Count']: n, edit: same && edit >= n ? indexOf(lane, n - 1) : p.edit! })
   }
   return html`<section style="${divider};padding:5px;background:linear-gradient(115deg,#352238,#19192e)">
-    <div style="display:grid;grid-template-columns:1fr minmax(0,94px) minmax(0,76px);gap:4px;align-items:center;margin-bottom:5px">
+    <div style="display:grid;grid-template-columns:1fr minmax(0,78px) minmax(0,100px);gap:4px;align-items:center;margin-bottom:5px">
       <strong style="color:${color(lane)};${plate};padding-left:2px;font-size:13px">${lane}</strong>
       <select style=${select} @change=${resize} aria-label=${lane + ' length'}>
         ${steps.map(i => html`<option value=${i + 1} ?selected=${count === i + 1}>${i + 1} ${i ? 'steps' : 'step'}</option>`)}
       </select>
-      ${selector(state, lane + 'Time', lane + ' step division', divisions.map(d => d[0]))}
+      ${selector(state, lane + 'Time', lane + ' step division', divisionLabels)}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));gap:3px;touch-action:none"
       @pointerdown=${(event: PointerEvent) => paint(event, state, lane)}>
@@ -277,11 +279,11 @@ function inspector({ patch: p, change }: Face) {
   const descriptor = lane + ' ' + pad(i)
   function slider(name: string, key: string) {
     return html`<label style="display:grid;min-width:0;gap:1px;font:12px system-ui;accent-color:${accent}">
-      <span style="display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:1px 4px">
-        ${name} <output style="color:${accent};font:bold 12px monospace">${p[key]}%</output>
+      <span style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,52px),1fr));gap:2px 6px;align-items:center;text-align:center">
+        <span>${name}</span><output style="color:${accent};font:bold 12px monospace">${p[key]}%</output>
       </span>
       <input type="range" min="0" max="100" step="1" aria-label=${descriptor + ' ' + name}
-        style="margin:0;height:27px;width:100%;cursor:pointer" .value=${String(p[key])}
+        aria-valuetext=${p[key] + '%'} style="margin:0;height:30px;width:100%;cursor:pointer" .value=${String(p[key])}
         @input=${(event: Event) => change({ [key]: (event.currentTarget as HTMLInputElement).valueAsNumber })}>
     </label>`
   }
@@ -290,7 +292,7 @@ function inspector({ patch: p, change }: Face) {
       <b style="${plate};color:${accent}">${descriptor}</b>
       <span style="font:11px system-ui;color:#e5c1bb">Fades</span>
     </div>
-    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;align-items:end">
+    <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:end">
       ${slider('Level', lane + i)}${slider('Rise', lane + 'In' + i)}${slider('Fall', lane + 'Out' + i)}
     </div>
   </section>`

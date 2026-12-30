@@ -1,4 +1,4 @@
-import { html, svg } from 'lit'
+import { html, nothing, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import { contour, head, peaks, readHopper, snow } from '@waterfallsim/studio/scene/constellation/glaciermill'
 
@@ -57,7 +57,7 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
     <path d="M1 123V23Q1 1 23 1H377Q399 1 399 23V123" fill="#6ac9c0" stroke="#ddfff0" stroke-width="2"/>
     <rect x="11" y="8" width="378" height="104" rx="13" fill="url(#gmChrome)" stroke="#27606c" stroke-width="2"/>
     <rect x="15" y="12" width="370" height="95" rx="10" fill="url(#gmGlass)" stroke="#152833" stroke-width="2"/>
-    <g font-family="monospace" font-size="16" font-weight="bold">
+    <g font-family="monospace" font-size="18" font-weight="bold">
       <text x="24" y="31" fill=${mint}>${name} · ${length.toFixed(1)}s</text>
       <text x="376" y="31" text-anchor="end" fill=${lemon}>${(head(p, tick) * length).toFixed(2)}s</text>
     </g>
@@ -70,8 +70,10 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
         height="63" fill="#d0ffe0" opacity=".15"/>`)}
       ${points.map((value, i) => {
         const x = 22 + (i + 0.5) * 356 / points.length, half = 1 + 25 * value
+        const distance = Math.abs(x - center)
+        const lit = Math.min(distance, 356 - distance) < Math.max(3, radius)
         return svg`<path d="M${x} ${66 - half}v${2 * half}" stroke-width="2.4" stroke-linecap="round"
-          stroke=${Math.abs(x - center) < Math.max(3, radius) ? lemon : x < center ? mint : '#86c5eb'}/>`
+          stroke=${lit ? lemon : x < center ? mint : '#86c5eb'}/>`
       })}
       <path d="M${mark} 37v60" stroke="#fafff7" stroke-width="1.5" stroke-dasharray="3 3"/>
       <path d="M${center} 36v62" stroke=${cherry} stroke-width="3"/>
@@ -131,9 +133,9 @@ function machine(p: Face['patch'], tick: number) {
 }
 
 function controls({ patch: p, change, tick }: Face) {
-  const column = 'position:absolute;top:12%;width:22%;height:73%;display:grid;grid-template-rows:1fr 1fr;gap:6%'
+  const column = 'position:absolute;top:10%;width:22%;height:77%;display:grid;grid-template-rows:1fr 1fr;gap:5%'
   const button = (active: boolean) => 'padding:0 1px;min-height:0;min-width:0;border:1px solid #215969;' +
-    'font:bold clamp(11px,3.6cqi,15px) system-ui;border-radius:8px;outline-color:#fff;letter-spacing:.2px;' +
+    'font:bold clamp(11px,3.6cqi,15px)/1.1 system-ui;border-radius:8px;outline-color:#fff;letter-spacing:.2px;' +
     (active
       ? 'background:linear-gradient(#ffc762,#fff1b8);box-shadow:inset 0 3px 3px #78390e61,0 1px #cef8e7;'
       : 'background:linear-gradient(#fffdea,#cee9dc);box-shadow:inset 0 2px white,0 3px #183941;') +
@@ -147,8 +149,8 @@ function controls({ patch: p, change, tick }: Face) {
         @click=${() => change({ motion: 1, scan: p.scan || 7 })}>Scan</button>
     </div>
     <div style=${column + ';right:6%'}>
-      <button type="button" style=${button(!!p.take)} aria-label="Grab recent Falls audio"
-        @click=${() => change({ take: p.take! % 65535 + 1, kept: 0 })}>Falls</button>
+      <button type="button" style=${button(!!p.take)} title="Grab recent Falls audio"
+        @click=${() => change({ take: p.take! % 65535 + 1, kept: 0 })}>Grab Falls</button>
       <button type="button" style=${button(!p.take)} aria-pressed=${!p.take}
         title="Seeded noise" @click=${() => change({ take: 0 })}>Snow</button>
     </div>
@@ -163,7 +165,7 @@ function windows({ patch: p, change }: Face) {
       const path = Array.from({ length: 61 }, (_, i) =>
         (i ? 'L' : 'M') + (i + 2) + ' ' + (21 - 19 * contour(value, i / 60)).toFixed(1)).join('')
       return html`<button type="button" aria-pressed=${p.window === window} @click=${() => change({ window })}
-        style="padding:4px 1px;font:600 clamp(10px,3.4cqi,13px) system-ui;min-height:43px">
+        style="padding:4px 1px;font:600 clamp(11px,3.4cqi,13px) system-ui;min-height:44px">
         <svg aria-hidden="true" viewBox="0 0 64 23" width="74%" style="display:block;margin:0 auto 2px;max-height:28px">
           <path d=${path + 'Z'} fill="currentColor" opacity=".2"/>
           <path d=${path} stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
@@ -185,7 +187,7 @@ function keys({ patch: p, change }: Face) {
         const label = step ? (v < 0 ? 'Down one semitone' : 'Up one semitone') : signed(v) + ' semitones'
         const disabled = Math.abs(next) > 12
         return html`<button type="button" aria-label=${label} title=${label} ?disabled=${disabled}
-          aria-pressed=${!step && key === v}
+          aria-pressed=${step ? nothing : key === v}
           style=${'padding:0;min-height:36px;font:700 clamp(11px,3.4cqi,14px) monospace;box-shadow:inset 0 -4px #0004;' +
             (disabled ? 'opacity:.5;' : '')} @click=${() => { if (!disabled) change({ key: next }) }}>
           ${step ? v < 0 ? '−' : '+' : signed(v)}
@@ -220,7 +222,7 @@ export const face: Draw = state => {
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;padding:2px 1px 4px">
     <div>${hopper(state, reading?.trace ?? trace, reading?.seconds ?? 4, name)}${controls(state)}</div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px">
-      <label>Grab
+      <label style="display:flex;align-items:center;gap:5px">Length
         <select aria-label="Grab length" style="padding:3px"
           @change=${(e: Event) => change({ seconds: Number((e.currentTarget as HTMLSelectElement).value) })}>
           ${[2, 4, 8, 16].map(n => html`<option value=${n} ?selected=${p.seconds === n}>${n} s</option>`)}

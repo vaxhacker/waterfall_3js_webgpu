@@ -102,8 +102,8 @@ function pullerScope({ patch: p, tick, change }: Face) {
       <path d="M52 102H508M52 42H508M52 162H508" stroke-dasharray="4 6" opacity=".48"/>
     </g>
     <path d="M0 17H560V31L0 89Z" fill="#ffe1c4" opacity=".045"/>
-    <path d=${`M${cursor - 8} 17h16l-8 13Z`} fill="#7ce6cf"/>
-    <path d=${`M${cursor} 28V177`} stroke="#7ce6cf" stroke-width="2" opacity=".64"/>
+    ${tick > 0 ? svg`<path d=${`M${cursor - 8} 17h16l-8 13Z`} fill="#7ce6cf"/>
+      <path d=${`M${cursor} 28V177`} stroke="#7ce6cf" stroke-width="2" opacity=".64"/>` : null}
     <g stroke-linecap="round" stroke-linejoin="round" fill="none">
       <path d=${trace} stroke="#1e0c22" opacity=".6" stroke-width="15" transform="translate(0 5)"/>
       <path d=${trace} stroke="#c13459" stroke-width="13"/>
@@ -112,7 +112,7 @@ function pullerScope({ patch: p, tick, change }: Face) {
         stroke-dashoffset=${-tick * 11.5} transform="translate(0 -1)"/>
       <path d=${trace} stroke="white" stroke-opacity=".5" stroke-width="2" transform="translate(0 -3)"/>
     </g>
-    <circle cx=${cursor} cy=${at(phase)} r="8" fill="#79efcc" stroke="#471933" stroke-width="3"/>
+    ${tick > 0 ? svg`<circle cx=${cursor} cy=${at(phase)} r="8" fill="#79efcc" stroke="#471933" stroke-width="3"/>` : null}
     ${puller(45, tick, '#e35671')}${puller(515, -tick, '#1da998')}
     <g transform="translate(${52 + 4.56 * p.bend!} ${162 - 1.2 * p.fold!})" fill="none">
       <circle r="10" stroke="#3b1c36" stroke-width="6"/>
@@ -131,50 +131,56 @@ function download(p: Face['patch']) {
 
 function controls({ patch: p, change }: Face) {
   const i = p.drone ? 0 : p.edit!
-  const slider = (key: string, min: number, max: number, label: string) => html`
+  const slider = (key: string, min: number, max: number, label: string, unit: string) => html`
     <input type="range" min=${min} max=${max} step="1" aria-label=${label} .value=${String(p[key])}
-      style="min-width:0;width:100%;height:28px;margin:0;display:block;accent-color:${colors[i]}"
+      aria-valuetext=${String(p[key]) + unit}
+      style="min-width:0;width:100%;height:32px;margin:0;display:block"
       @input=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLInputElement).value) })}/>`
-  const pair = 'display:grid;grid-template-columns:repeat(2,minmax(0,1fr));flex:1 1 128px;gap:8px;text-align:center;min-width:0'
   const path = Array.from({ length: 89 }, (_, n) => {
     const t = p.length! * n / 88
     return (n ? 'L' : 'M') + (4 + n) + ' ' + (p.signed ? 16 - 12 * slope(p,t,t) : 28 - 24 * slope(p,t,t))
   }).join('')
-  return html`<section style="border-top:1px solid #754052">
+  return html`<section style="border-top:1px solid #754052;accent-color:${colors[i]}">
     <h3 style=${heading}>${p.drone ? 'Root' : 'Strand ' + strands[i]} · Tuning &amp; expression</h3>
     ${expression.map(({ key, label, min, max, unit }) => p.drone && key === 'note' ? null : html`
       <label style="display:grid;grid-template-columns:72px minmax(0,1fr) 56px;align-items:center;gap:5px">
-        ${label}${slider(key + i, min, max, strands[i] + ' ' + label)}
+        ${label}${slider(key + i, min, max, strands[i] + ' ' + label, unit)}
         <output style="text-align:right;font:12px monospace;color:${colors[i]}">${p[key + i]}${unit}</output>
       </label>`)}
   </section>
-  <section style="border-top:1px solid #754052">
+  <section style="border-top:1px solid #754052;accent-color:#74e5cb">
     <div style=${row}>
-      <h3 style=${heading}>Modulation matrix</h3>
+      <h3 id="fw-matrix" style=${heading}>Modulation matrix</h3>
       <svg viewBox="0 0 96 32" width="96" height="32" role="img" aria-label="Slope envelope">
         <path d=${path} stroke="#73e5c6" stroke-width="2" fill="none"/>
       </svg>
     </div>
-    ${sources.map(source => html`<div style="padding:5px 0;border-top:1px solid #643b4b">
-      <strong style="color:${colors[i]}">${source}</strong>
-      <div style=${row}>
-        ${[0, 2].map(start => html`<div style=${pair}>
-          ${outputs.slice(start, start + 2).map(dest => html`<label style="display:grid;min-width:0">
-            ${dest}${slider(source + dest, -100, 100, source + ' to ' + dest)}
-            <output>${p[source + dest]}${dest === 'Pitch' ? ' ct' : '%'}</output>
-          </label>`)}
-        </div>`)}
-      </div>
-    </div>`)}
+    <table aria-labelledby="fw-matrix" style="width:100%;table-layout:fixed;border-collapse:collapse;text-align:center;
+      font-size:clamp(11px,3.7cqi,12px);font-variant-numeric:tabular-nums">
+      <thead><tr>
+        <td style="width:clamp(56px,13cqi,76px)"></td>
+        ${outputs.map(dest => html`<th scope="col" style="padding:4px 0">${dest}</th>`)}
+      </tr></thead>
+      <tbody>${sources.map(source => html`<tr style="border-top:1px solid #754052">
+        <th scope="row" style="text-align:left;color:#9df0d6">${source}</th>
+        ${outputs.map(dest => {
+          const unit = dest === 'Pitch' ? ' ct' : '%'
+          return html`<td style="padding:0 clamp(2px,1cqi,6px) 5px">
+            ${slider(source + dest, -100, 100, source + ' to ' + dest, unit)}
+            <output>${p[source + dest]}${unit}</output>
+          </td>`
+        })}
+      </tr>`)}</tbody>
+    </table>
   </section>`
 }
 
 export const face: Draw = state => {
   const { patch: p, change, tick } = state
-  const now = Math.floor(tick / p.spacing!) % 8
-  const btn = 'flex:1 1 82px;padding:4px 3px;min-height:36px;font-weight:700;border-radius:6px;'
-  const grid = 'display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(3px,1cqw,7px)'
-  const panel = 'display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px;color:#ffe8ca;font-size:12px'
+  const now = tick > 0 ? Math.floor(tick / p.spacing!) % 8 : -1
+  const btn = 'flex:1 1 0;padding:4px 2px;min-height:36px;font-weight:700;border-radius:6px;'
+  const grid = 'display:grid;grid-template-columns:repeat(9,minmax(0,1fr));gap:clamp(2px,2cqi - 3px,7px)'
+  const panel = 'display:grid;grid-template-columns:minmax(0,1fr);gap:7px;padding:8px clamp(3px,10cqi - 23px,8px);color:#ffe8ca;font-size:12px'
   return html`<section style="border:1px solid #ab6d65;border-radius:9px;overflow:hidden;background:linear-gradient(#622f45,#2e1b2b)">
     <div style="${row};padding:7px 10px;background:${cream};color:${ink};font:bold clamp(12px,3.1cqw,17px) Georgia,serif">
       <span>Bend ${p.bend}%</span><span>Fold ${p.fold}%</span><span>Sync ${p.sync!.toFixed(2)}×</span>
@@ -198,7 +204,7 @@ export const face: Draw = state => {
             const key = 'hits' + i
             const active = !!(p[key]! & (1 << n))
             return html`<button type="button" aria-label=${'Strand ' + name + ' pulse ' + (n + 1)} aria-pressed=${active}
-              style="min-height:32px;padding:0;border-radius:7px;border:${n === now ? '2px solid #ffedc1' : '1px solid #814758'};
+              style="min-height:36px;padding:0;border-radius:7px;border:${n === now ? '2px solid #ffedc1' : '1px solid #986373'};
               background:linear-gradient(#fff3,transparent 45%,#0002),${active ? colors[i] : '#3d2336'};
               box-shadow:inset 0 -3px #1a0b244d,0 2px 1px #220a1f;color:${active ? ink : '#b7808c'};font-size:14px"
               @click=${() => change({ [key]: p[key]! ^ (1 << n), edit: i })}>${active ? '●' : '·'}</button>`

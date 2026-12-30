@@ -65,12 +65,12 @@ function floatGlass({ patch: p, tick }: Face) {
 
 const floor = 171
 const yAt = (db: number) => 12 - Math.max(-96, Math.min(0, db)) * (floor - 12) / 96
+const xAt = (bin: number, last: number) => 14 + 357 * Math.log(bin) / Math.log(last)
 
 /** An illustrative bank of bursts, independent of the source. The gate uses the
  * same knee and step-response time constants as the audio processor. */
 function preview({ patch: p, tick }: Face) {
   const max = windows[p.size!]! / 2 - 1
-  const xAt = (k: number) => 14 + 357 * Math.log(k) / Math.log(max)
   const gateY = yAt(p.threshold!)
   const steps = 54
   const marked = new Map<number, number>()
@@ -110,19 +110,11 @@ function preview({ patch: p, tick }: Face) {
     <rect x="7" y="10" width="377" height="162" fill="url(#ice-grate)" rx="7"/>
     ${columns}
     <path d="M9 172H379" stroke="#7ed5f9" opacity=".6"/>
-    ${pins.map(id => {
-      const selected = p.focus === id
-      const x = xAt(p['bin' + id]!)
-      return svg`<g>
-        ${selected ? svg`<path d=${'M' + x + ' 12V171'} stroke="#f9ffe7" stroke-width="2" stroke-dasharray="3 6"/>` : null}
-        <circle cx=${x} cy="179" r=${selected ? 5 : 3} fill=${selected ? gold : '#98d7f2'} stroke="#093356"/>
-      </g>`
-    })}
+    ${p.focus ? svg`<path d=${'M' + xAt(p['bin' + p.focus]!, max) + ' 12V171'} stroke="#f9ffe7"
+      stroke-width="1.5" stroke-dasharray="3 6" vector-effect="non-scaling-stroke"/>` : null}
     <g transform=${'translate(0 ' + gateY + ')'}>
       <path d="M9 0H383" stroke="#08234b" stroke-width="6" opacity=".46"/>
       <path d="M9 0H383" stroke=${gold} stroke-width="3"/>
-      <rect x="364" y="-8" width="21" height="16" rx="5" fill=${gold} stroke="#fff7de" stroke-width="1.6"/>
-      <path d="M371 -4v8m6 -8v8" stroke="#6c3b0b" stroke-width="2"/>
     </g>`
 }
 
@@ -159,24 +151,33 @@ function glass(state: Face) {
       <span>Spectrum preview</span>
       <span style="color:#ffdb79">Threshold <output style="font-family:monospace">${p.threshold} dB</output></span>
     </div>
-    <svg viewBox="0 0 516 190" width="100%" role="slider" tabindex="0" aria-label="Threshold"
-      aria-valuemin="-96" aria-valuemax="0" aria-valuenow=${p.threshold} aria-valuetext=${p.threshold + ' dB'}
-      aria-orientation="vertical" @pointerdown=${drag} @pointermove=${drag} @keydown=${adjust}
-      style="display:block;touch-action:none;cursor:ns-resize;user-select:none;border-radius:9px">
-      <title>Gate threshold in dB · Test bursts by FFT bin</title>
-      ${preview(state)}${floatGlass(state)}
-    </svg>
-    <div aria-hidden="true" style="position:relative;height:17px;color:#bde7fb;font:600 11px monospace">
+    <div style="position:relative">
+      <svg viewBox="0 0 516 190" width="100%" role="slider" tabindex="0" aria-label="Threshold"
+        aria-valuemin="-96" aria-valuemax="0" aria-valuenow=${p.threshold} aria-valuetext=${p.threshold + ' dB'}
+        aria-orientation="vertical" @pointerdown=${drag} @pointermove=${drag} @keydown=${adjust}
+        style="display:block;touch-action:none;cursor:ns-resize;user-select:none;border-radius:9px">
+        <title>Gate threshold in dB · Test bursts by FFT bin</title>
+        ${preview(state)}${floatGlass(state)}
+      </svg>
+      <span aria-hidden="true" style="position:absolute;pointer-events:none;right:${100 * (516 - 385) / 516}%;
+        top:${100 * yAt(p.threshold!) / 190}%;transform:translateY(-50%);width:22px;height:15px;
+        border:1px solid #fff7de;border-radius:5px;box-shadow:0 1px 3px #08234b;
+        background:repeating-linear-gradient(#6c3b0b 0 1px,transparent 1px 3px) center/12px 7px no-repeat,${gold}"></span>
+    </div>
+    <div aria-hidden="true" style="position:relative;height:25px;pointer-events:none;color:#bde7fb;font:600 11px monospace">
+      ${pins.map(id => html`<span style="position:absolute;left:${100 * xAt(p['bin' + id]!, last) / 516}%;top:3px;
+        transform:translate(-50%,-50%);border-radius:50%;aspect-ratio:1;border:1px solid #093356;
+        ${p.focus === id ? 'width:11px;background:#ffda73;outline:1px solid #fffbe0;z-index:1' : 'width:7px;background:#98d7f2'}"></span>`)}
       ${[1, 8, 64, last].filter(k => k !== 64 || last > 180).map(k => html`
-        <span style="position:absolute;left:${100 * (14 + 357 * Math.log(k) / Math.log(last)) / 516}%;
+        <span style="position:absolute;top:10px;left:${100 * xAt(k, last) / 516}%;
           transform:translateX(-50%)">${k}</span>`)}
-      <span style="position:absolute;right:8%">Bins</span>
+      <span style="position:absolute;right:8%;top:10px">Bins</span>
     </div>
   </div>`
 }
 
 function switches({ patch: p, change }: Face) {
-  return html`<div style="display:grid;gap:6px;grid-template-columns:minmax(82px,1.2fr) minmax(44px,.8fr) minmax(64px,1fr)">
+  return html`<div style="display:grid;gap:6px;grid-template-columns:minmax(82px,1fr) minmax(53px,1fr) minmax(70px,1.25fr)">
     <label style="${row}color:#063358;justify-content:center;gap:3px">
       FFT
       <select aria-label="FFT size" style="padding:3px;font-weight:700;outline-color:#a13c54;color:#0b365a;background:#edfffb;
@@ -186,7 +187,7 @@ function switches({ patch: p, change }: Face) {
       </select>
     </label>
     <button type="button" style=${key(!!p.delta)} aria-pressed=${!!p.delta}
-      title="Monitor the sound rejected by the gate" @click=${() => change({ delta: 1 - p.delta! })}>Delta</button>
+      title="Monitor the sound rejected by the gate" @click=${() => change({ delta: 1 - p.delta! })}>Hear rejects</button>
     <button type="button" style="${key(false)}background:linear-gradient(#d54748,#ab1e42);color:#fff;
       text-shadow:0 1px 1px #69232e;display:flex;align-items:center;justify-content:center;gap:3px"
       @click=${() => change(randomTexture(p))}>
@@ -195,7 +196,7 @@ function switches({ patch: p, change }: Face) {
           ${[5, 10, 15].map(i => svg`<circle cx=${i} cy=${i} r="1.7" fill="#c53843"/>`)}
           <circle cx="15" cy="5" r="1.7" fill="#c53843"/><circle cx="5" cy="15" r="1.7" fill="#c53843"/>
         </g>
-      </svg>Random
+      </svg><span>Reroll texture</span>
     </button>
   </div>`
 }

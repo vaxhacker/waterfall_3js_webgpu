@@ -103,9 +103,13 @@ function board(state: Face) {
   const { patch: p, change, tick } = state
   const { first, last } = selection(p)
   const count = p.length!
-  const perRow = Math.min(count, p.expanded ? 8 : 16)
-  const rows = Math.ceil(count / perRow)
-  const w = 480 / perRow
+  // Eight gates share a strip. Pair strips only when each gate gets at least 24 pixels.
+  const group = Math.min(count, 8)
+  const strips = Math.ceil(count / group)
+  const pair = !p.expanded && strips > 1
+  const minStrip = 8 * 24
+  const width = pair ? 240 : 480
+  const w = width / group
   const x = phase(p, tick)
   const cursor = Math.min(p.cursor!, count - 1)
   const { level, bend } = column(p, cursor)
@@ -113,7 +117,7 @@ function board(state: Face) {
   const status = p.tool === 1 ? bend ? 'Bend ' + (bend - 7) : 'Flat' : level + '%'
 
   function draw(e: PointerEvent) {
-    const node = e.currentTarget as SVGSVGElement
+    const node = e.currentTarget as HTMLDivElement
     const start = e.type === 'pointerdown'
     if (start) {
       if (!e.isPrimary || e.button !== 0) return
@@ -121,6 +125,8 @@ function board(state: Face) {
       node.setPointerCapture(e.pointerId)
     } else if (!node.hasPointerCapture(e.pointerId)) return
     const box = node.getBoundingClientRect()
+    const perRow = pair && box.width >= 2 * minStrip ? 2 * group : group
+    const rows = Math.ceil(count / perRow)
     const y = Math.max(0, Math.min(rows * 120 - 0.001, rows * 120 * (e.clientY - box.top) / box.height))
     const col = Math.min(perRow - 1, Math.max(0, Math.floor((e.clientX - box.left) * perRow / box.width)))
     const step = Math.min(count - 1, Math.floor(y / 120) * perRow + col)
@@ -143,7 +149,7 @@ function board(state: Face) {
       const y = 110 - height(p, i, n / 16)
       return `${n ? 'L' : 'M'}${2 + (w - 4) * n / 16} ${y.toFixed(2)}`
     }).join('')
-    return svg`<g transform=${`translate(${(i % perRow) * w} ${Math.floor(i / perRow) * 120})`}>
+    return svg`<g transform=${`translate(${(i % group) * w} 0)`}>
       <rect y="3" width=${w - 1} height="113" fill=${playing ? '#fff6d326' : selected ? '#ffbc7624' : '#ffffff05'}/>
       <path d="M0 6V114" stroke=${i % 4 ? '#487273' : '#85abaa'} stroke-width=${i % 4 ? 0.5 : 1.5}/>
       <path d=${curve + `V112H2Z`} fill=${color} fill-opacity=${playing ? 1 : 0.82}/>
@@ -158,21 +164,22 @@ function board(state: Face) {
   }
 
   const size = p.expanded ? 'clamp(154px,38cqi,225px)' : 'clamp(110px,28cqi,158px)'
+  const columns = pair ? `repeat(auto-fill,minmax(min(100%,max(50%,${minStrip}px)),1fr))` : 'minmax(0,1fr)'
   const description = 'Left and right move. Shift extends selection. Up and down edit. Enter toggles.'
   return html`<div style="background:linear-gradient(#102c31,#193f41);border-radius:6px;padding:5px;
     border:2px solid #546767;box-shadow:inset 0 2px 4px #0008,0 1px #fff">
-    <svg tabindex="0" role="slider" aria-label=${`${tool}, gate ${cursor + 1} of ${count}`}
+    <div tabindex="0" role="slider" aria-label=${`${tool}, gate ${cursor + 1} of ${count}`}
       aria-description=${description} aria-orientation="vertical" aria-valuemin="0"
       aria-valuemax=${p.tool === 1 ? 13 : 100} aria-valuenow=${p.tool === 1 ? bend : level} aria-valuetext=${status}
       @keydown=${(e: KeyboardEvent) => keyboard(e, state)} @pointerdown=${draw} @pointermove=${draw}
-      viewBox=${`0 0 480 ${120 * rows}`} preserveAspectRatio="none"
-      style="width:100%;height:calc(${rows} * ${size});display:block;cursor:crosshair;touch-action:none;user-select:none">
-      ${Array.from({ length: rows }, (_, row) => svg`<g transform=${`translate(0 ${row * 120})`}>
-        ${Array.from({ length: p.rows! + 1 }, (_, i) => svg`<path d=${`M0 ${10 + 100 * i / p.rows!}H480`}
+      style="display:grid;grid-template-columns:${columns};cursor:crosshair;touch-action:none;user-select:none">
+      ${Array.from({ length: strips }, (_, row) => html`<svg aria-hidden="true" viewBox=${`0 0 ${width} 120`}
+        preserveAspectRatio="none" style="display:block;width:100%;min-width:0;height:${size}">
+        ${Array.from({ length: p.rows! + 1 }, (_, i) => svg`<path d=${`M0 ${10 + 100 * i / p.rows!}H${width}`}
           stroke="#bde2d0" stroke-opacity=".17" stroke-width=".8"/>`)}
-      </g>`)}
-      ${Array.from({ length: count }, (_, i) => bar(i))}
-    </svg>
+        ${Array.from({ length: Math.min(group, count - row * group) }, (_, i) => bar(row * group + i))}
+      </svg>`)}
+    </div>
     <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:3px;color:${cream};
       font:bold 11px monospace;border-top:1px solid #4a6866;padding:5px 2px 1px">
       <span>Gate ${first + 1}${first === last ? '' : '–' + (last + 1)} · ${status}</span>
@@ -206,7 +213,7 @@ function sizeControls({ patch: p, change }: Face) {
         title=${twice ? 'Double length' : 'Maximum length is 64 gates'}
         @click=${() => twice && change(resize(p, p.length! * 2))}>×2</button>
     </div>
-    ${size('rows', 'Rows', 16)}
+    ${size('rows', 'Grid levels', 16)}
   </div>`
 }
 
@@ -220,7 +227,7 @@ export const face: Draw = state => {
       ${ticket(state)}
       <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:4px" role="group" aria-label="Gate tools">
         ${tools.map(([name, path], tool) => html`<button type="button" style="${keycap(p.tool === tool)};display:flex;
-          align-items:center;justify-content:center;gap:3px;flex-wrap:wrap" aria-pressed=${p.tool === tool}
+          align-items:center;justify-content:center;gap:3px;flex-direction:column" aria-pressed=${p.tool === tool}
           @click=${() => change({ tool })}>
           <svg viewBox="0 0 24 16" width="21" height="14" aria-hidden="true">
             <path d=${path} fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>

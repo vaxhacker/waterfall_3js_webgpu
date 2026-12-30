@@ -15,7 +15,7 @@ const chartX = (x: number) => 30 + x * 460
 const chartY = (y: number) => 275 - y * 99
 
 // Brass, ivory and a pair of navigation lights on the bridge.
-function gauge(x: number, name: string, value: number, color: string) {
+function gauge(x: number, name: 'PORT' | 'STARBOARD', value: number, color: string) {
   return svg`<g transform=${`translate(${x} 82)`}>
     <circle r="73" cy="3" fill="#051d20"/>
     <circle r="72" fill=${brass} stroke="#091d20" stroke-width="2"/>
@@ -31,8 +31,8 @@ function gauge(x: number, name: string, value: number, color: string) {
       <path d="M-4 9L0 -55L4 9L0 14Z" fill="#b33420" stroke="#622419"/>
     </g>
     <circle r="8" fill=${brass} stroke=${ink} stroke-width="3"/>
-    <rect x="-36" y="11" width="72" height="24" rx="4" fill=${ink}/>
-    <text y="30" fill=${cream} font-size="22" font-family="monospace">${pct(value)}</text>
+    <rect x="-42" y="11" width="84" height="24" rx="4" fill=${ink}/>
+    <text y="30" fill=${cream} font-size="21" font-family="monospace"><tspan fill=${color}>${name === 'PORT' ? 'L' : 'R'}</tspan> ${pct(value)}</text>
     <path d="M-68 37H68L60 51L68 65H-68L-60 51Z" fill=${color} stroke="#0b2227" stroke-width="3"/>
     <text y="57" fill=${ink} font-size="18" textLength=${name === 'PORT' ? 61 : 107}
       lengthAdjust="spacingAndGlyphs">${name}</text>
@@ -117,7 +117,7 @@ function buoy({ patch: p, change }: Face, key: 'start' | 'end') {
     <g role="slider" tabindex="0" aria-label=${start ? 'Start of motion' : 'End of motion'}
       aria-valuemin=${lo} aria-valuemax=${hi} aria-valuenow=${value} aria-valuetext=${value + '%'}
       style="cursor:ew-resize;touch-action:none" @pointerdown=${drag} @pointermove=${drag} @keydown=${keyboard}>
-      <title>${start ? 'Start' : 'End'} of motion · drag or use arrow keys</title>
+      <title>${start ? 'Start' : 'End'} of motion · ${value}%</title>
       <rect x="-29" y="270" width="58" height="58" fill="transparent"/>
       <path d="M0 277l10 11h11q6 0 6 6v20q0 6 -6 6h-42q-6 0 -6 -6v-20q0 -6 6 -6h11Z"
         fill=${brass} stroke="#06191b" stroke-width="2"/>
@@ -140,10 +140,10 @@ function bridge(state: Face) {
   const curves = (['left', 'right'] as const).map((channel, i) => {
     const line = pair.map((v, j) => `${chartX(j / 200).toFixed(1)},${chartY(v[channel]).toFixed(1)}`).join(' ')
     return svg`<polyline points=${line} stroke=${colors[i]} fill="none" stroke-width=${i ? 4 : 6}
-      stroke-dasharray=${i ? '9 4' : 'none'} stroke-linejoin="round" stroke-linecap="round"/>`
+      stroke-dasharray=${i ? '9 8' : 'none'} stroke-linejoin="round" stroke-linecap="round"/>`
   })
   return svg`<svg viewBox="0 0 520 330" style="display:block;width:100%;user-select:none"
-      aria-label="Ferry stereo gains and moving span" font-family="system-ui,sans-serif" font-weight="800" text-anchor="middle">
+      aria-label=${`Stereo gains · Left ${pct(gain.left)}, Right ${pct(gain.right)}`} font-family="system-ui,sans-serif" font-weight="800" text-anchor="middle">
     <defs>
       <linearGradient id="ferry-brass" x2="0.35" y2="1">
         <stop stop-color="#fff2b7"/><stop offset=".25" stop-color="#c2944d"/>
@@ -191,7 +191,7 @@ function bridge(state: Face) {
 const inset = 'border:1px solid #80978b;color:#ffedc2;background:#0b2529;box-shadow:inset 0 2px 3px #0006'
 const caption = 'font:bold 11px/1.25 system-ui,sans-serif;color:#ffebbe'
 const rows = 'display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px'
-const keycap = 'font:bold 11px system-ui,sans-serif;min-height:34px;padding:4px 1px;border-radius:5px;border:1px solid #102321;box-shadow:inset 0 1px 0 #fff5,inset 0 -3px #0004,0 2px 2px #0007'
+const keycap = 'font:bold clamp(11px,2.3cqi,13px)/1.15 system-ui,sans-serif;min-height:36px;padding:4px 1px;white-space:normal;border-radius:5px;border:1px solid #102321;box-shadow:inset 0 1px 0 #fff5,inset 0 -3px #0004,0 2px 2px #0007'
 
 function select(state: Face, key: string, label: string, options: string[]) {
   return html`<select aria-label=${label} style=${`${inset};width:100%;font-size:12px;padding:3px 1px`}
@@ -202,7 +202,7 @@ function select(state: Face, key: string, label: string, options: string[]) {
   </select>`
 }
 
-function toggle(state: Face, key: string, label: string, hint: string) {
+function toggle(state: Face, key: string, label: string, hint = label) {
   const on = !!state.patch[key]
   return html`<button type="button" aria-pressed=${on} title=${hint} aria-label=${hint}
     style=${`${keycap};background:${on ? 'linear-gradient(#ffdf98,#cf984e)' : 'linear-gradient(#426361,#244645)'};color:${on ? '#1e2d29' : cream}`}
@@ -254,9 +254,9 @@ export const face: Draw = state => {
         <span>Reader · bars</span><span>Wave · bars</span><span>Motion</span>
         ${select(state, 'reader', 'Reader period in bars', bars)}
         ${select(state, 'wave', 'Wave period in bars', rates)}
-        ${toggle(state, 'pendulum', 'Pendulum', 'Pendulum')}
-        ${toggle(state, 'reverse', 'Reverse', 'Reverse reader')}
-        ${toggle(state, 'upstream', 'Reverse', 'Reverse waves')}
+        ${toggle(state, 'pendulum', 'Pendulum')}
+        ${toggle(state, 'reverse', 'Reverse reader')}
+        ${toggle(state, 'upstream', 'Reverse waves')}
         ${toggle(state, 'linked', 'Lock span', 'Lock span between buoys')}
       </div>
       <div style="display:flex;align-items:center;gap:5px;margin-top:7px">
@@ -266,7 +266,9 @@ export const face: Draw = state => {
           const action = phase ? 'Mirror' : 'Match'
           return html`<button type="button" aria-pressed=${active} title=${action + ' waves and clear right offset'}
             style=${`${keycap};flex:1;background:${active ? mint : '#254f52'};color:${active ? ink : cream}`}
-            @click=${() => change({ phase, multi: 0 })}>${action}</button>`
+            @click=${() => change({ phase, multi: 0 })}>${action} · ${phase}°
+            ${p.multi ? html`<span style="display:block;font-size:11px">Clear R offset</span>` : null}
+          </button>`
         })}
       </div>
       ${signals(state)}
