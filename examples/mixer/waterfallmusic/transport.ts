@@ -33,7 +33,7 @@ function clips(
 }
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderParts(song: MusicProject, sources = song) {
+function renderParts(song: MusicProject, sources: MusicProject, repeats: boolean) {
   const rendered: RenderedPart[] = [
     {
       source: 'Wf33',
@@ -43,7 +43,7 @@ function renderParts(song: MusicProject, sources = song) {
   ]
   const sampler = sources.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
-  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered) }
+  return { song, score: song.sequence, voices: renderDevices(song, sources, rendered, repeats) }
 }
 function startParts(
   mix: PatchBay,
@@ -54,19 +54,20 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
-  const routes = new Map<AudioBufferSourceNode, { source: Bus; channel: number; target: AudioNode }>()
+  const routes = new Map<AudioNode, { source: Bus; channel: number; target: AudioNode }>()
   const route = () => {
-    for (const [voice, path] of routes) {
+    for (const [output, path] of routes) {
       const next = input(mix, parts.song.destination(path.channel, path.source))
       if (next !== path.target) {
-        voice.disconnect(path.target)
-        voice.connect(next)
+        output.disconnect(path.target)
+        output.connect(next)
         path.target = next
       }
     }
   }
   const release = () => {
     parts.song.removeEventListener('audio-route', route)
+    for (const output of routes.keys()) output.disconnect()
     routes.clear()
     for (const voice of active) {
       voice.stop()
@@ -74,17 +75,32 @@ function startParts(
     }
     active.length = 0
   }
+  const { score } = parts
+  // From here to the first downbeat, no earlier pass can still be ringing.
+  const clear = score.seconds - score.patternTime(start - origin)
   try {
-    for (const { source: id, channel, buffer } of parts.voices) {
+    for (const { source: id, channel, buffer, opening = 0 } of parts.voices) {
       const voice = ctx.createBufferSource()
       voice.buffer = buffer
       voice.loop = true
-      voice.loopEnd = parts.score.seconds
-      const target = input(mix, parts.song.destination(channel, id))
-      voice.connect(target)
-      routes.set(voice, { source: id, channel, target })
+      // One source plays the first pass into the loop, so the join can't slip.
+      voice.loopStart = opening
+      voice.loopEnd = opening + score.seconds
       const when = Math.max(start, ctx.currentTime)
-      voice.start(when, parts.score.patternTime(when - origin))
+      let output: AudioNode = voice
+      if (opening && Number.isFinite(stop)) {
+        // A ringing pass has no quiet end of its own.
+        const fade = ctx.createGain()
+        fade.gain.setValueAtTime(1, Math.max(when, stop - 0.002))
+        fade.gain.linearRampToValueAtTime(0, stop)
+        output = voice.connect(fade)
+      }
+      const target = input(mix, parts.song.destination(channel, id))
+      output.connect(target)
+      routes.set(output, { source: id, channel, target })
+      const first = opening && when - start < clear - 1e-9
+      const phase = score.patternTime(when - origin) + opening
+      voice.start(when, first ? Math.max(0, phase - score.seconds) : phase)
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
@@ -172,6 +188,10 @@ export class MusicTransport extends EventTarget {
     // A full number of patterns keeps the waveform and MIDI downbeat aligned.
     return this.repeat ? Math.ceil(length / sequence.seconds - 1e-9) * sequence.seconds : length
   }
+  /** The score also comes round again under a longer recording. */
+  private get repeats() {
+    return this.repeat || this.duration > this.project.sequence.seconds
+  }
   get position() {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.offset
@@ -217,7 +237,7 @@ export class MusicTransport extends EventTarget {
       const patch = this.project.receiver.staticPatch(this.project.performance)
       if (patch !== undefined && this.activePatch === patch) return
       this.activePatch = patch
-      const parts = renderParts(this.project)
+      const parts = renderParts(this.project, this.project, this.repeats)
       const refresh = startParts(
         this.project.audio,
         ctx,
@@ -269,7 +289,7 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       const ctx = audio.context!
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
-      const parts = renderParts(this.project)
+      const parts = renderParts(this.project, this.project, this.repeats)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
       const origin = this.start - this.offset
@@ -387,7 +407,8 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   try {
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
-    releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
+    const parts = renderParts(song, project, seconds > sequence.seconds)
+    releaseParts = startParts(mix, ctx, parts, 0, 0, seconds)
     release = clips(mix, ctx, song.instruments, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can

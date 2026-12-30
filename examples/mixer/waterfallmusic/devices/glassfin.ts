@@ -393,14 +393,32 @@ function render(p: Patch, f: AudioFrame) {
     return
   const strikes = schedule(f, p)
   if (!strikes.length) return
-  play(p, f, strikes)
-  echo(p, f, strikes[0]!)
-  chamber(p, f)
+  const size = left.length
+  const { opening } = f
+  // A repeating pass rings on past its end, for at most one more pass.
+  const tail = opening ? Math.min(size, Math.round(f.rate * 3)) : 0
+  const wet = tail ? { ...f, left: new Float32Array(size + tail), right: new Float32Array(size + tail) } : f
+  play(p, wet, strikes)
+  echo(p, wet, strikes[0]!)
+  chamber(p, wet)
   const edge = Math.max(1, Math.round(f.rate * 0.002))
-  for (let i = 0; i < left.length; i++) {
-    const fade = limit((left.length - 1 - i) / edge)
-    left[i] = Math.tanh(left[i]!) * fade
-    right[i] = Math.tanh(right[i]!) * fade
+  if (!opening) {
+    for (let i = 0; i < size; i++) {
+      const fade = limit((size - 1 - i) / edge)
+      left[i] = Math.tanh(left[i]!) * fade
+      right[i] = Math.tanh(right[i]!) * fade
+    }
+    return
+  }
+  for (let i = 0; i < size; i++) {
+    const l = wet.left[i]!,
+      r = wet.right[i]!
+    opening.left[i] = Math.tanh(l)
+    opening.right[i] = Math.tanh(r)
+    // The first pass runs straight into this tail, and so does every later one.
+    const fold = i < tail ? limit((tail - 1 - i) / edge) : 0
+    left[i] = Math.tanh(l + (fold && fold * wet.left[size + i]!))
+    right[i] = Math.tanh(r + (fold && fold * wet.right[size + i]!))
   }
 }
 
@@ -570,6 +588,7 @@ export const device: Device = {
   id: 'glassfin',
   title: 'Glassfin',
   kind: 'instrument',
+  rings: true,
   surface: '#0b1729',
   accent: '#89f4dd',
   help: 'Drag across for ring time and up for bloom. Hold freezes the wave scan. Highest follows the top held key.',

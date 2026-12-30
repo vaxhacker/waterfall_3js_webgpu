@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { resolve } from 'node:path'
+import { createRequire } from 'node:module'
 import { readFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 
@@ -557,4 +558,153 @@ test('channel score pairs different gates without reordering simultaneous attack
   s.editChain(4,{set:{semitones:7}})
   assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
+})
+
+// Play the real transport on a hand-turned clock. Sources follow the Web Audio
+// rules: read from the start offset, then repeat the span between the loop points.
+async function studio(t){
+  // This test runs before the example installs Studio. Resolve only the public
+  // Studio exports, just as the installed host does.
+  const studioExports = createRequire(resolve('src/package.json'))
+  const {outputFiles}=await build({
+    plugins: [{
+      name: 'studio-exports',
+      setup(builder) {
+        builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studioExports.resolve(path) }))
+      },
+    }],
+    stdin:{contents:"export * from '@waterfallmusic/sdk/transport';export * from '@waterfallmusic/sdk/project';export * from '@waterfallmusic/sdk/devices/bank'",resolveDir:entry},
+    bundle:true,write:false,platform:'node',format:'esm',logLevel:'error',loader:{'.css':'text','.svg':'text'},
+  })
+  const sdk=await import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+  const rate=48000, timers=[], saved={window:globalThis.window,AudioBuffer:globalThis.AudioBuffer,clearInterval:globalThis.clearInterval}
+  t.after(()=>Object.assign(globalThis,saved))
+  globalThis.window={setTimeout:f=>timers.push(f),setInterval:()=>0}
+  globalThis.clearInterval=()=>{}
+  globalThis.AudioBuffer=class{
+    constructor({length,numberOfChannels}){
+      this.length=length
+      this.duration=length/rate
+      this.data=Array.from({length:numberOfChannels},()=>new Float32Array(length))
+    }
+    getChannelData(i){return this.data[i]}
+  }
+  const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}})
+  const open=(edit,loop=true)=>{
+    const context={currentTime:1,sources:[]}
+    const node=()=>({context,gain:param(),pan:param(),connect:n=>n,disconnect(){}})
+    Object.assign(context,{createGain:node,createStereoPanner:node,createBufferSource(){
+      const source={...node(),end:Infinity,start(when,offset){Object.assign(source,{when,offset})},stop(at=context.currentTime){source.end=Math.min(source.end,at)}}
+      context.sources.push(source)
+      return source
+    }})
+    const project=new sdk.MusicProject()
+    const strips=new Proxy({},{get:(all,id)=>all[id]??=node()})
+    for(const id of ['Synth','Wf33','Grains','Field'])strips[id]
+    project.instruments.patch(strips)
+    const synth=project.receiver.render.bind(project.receiver)
+    project.receiver.render=(...args)=>Object.assign(synth(...args),{synth:true})
+    const audio={context,resume:async()=>{},input:id=>strips[id]}
+    Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||key==='lost'?a[key]:()=>{}})})
+    const transport=new sdk.MusicTransport(project)
+    transport.loop=loop
+    edit(project.sequence)
+    return {
+      project,transport,context,
+      // Run the edit timer at a chosen moment of the song.
+      at(seconds){context.currentTime=transport.start+seconds;for(const f of timers.splice(0))f()},
+      hear(seconds){
+        const out=new Float64Array(seconds*rate)
+        for(const s of context.sources)if(!s.buffer.synth){
+          const data=s.buffer.getChannelData(0), end=Math.min(data.length,s.loopEnd*rate)
+          let i=Math.round(s.offset*rate)
+          const stop=Math.min(out.length,Math.round((s.end-transport.start)*rate))
+          for(let n=Math.round((s.when-transport.start)*rate);n<stop;n++){
+            out[n]+=data[i++]
+            if(i>=end)i-=end-s.loopStart*rate
+          }
+        }
+        return out
+      },
+    }
+  }
+  return {sdk,open,rate}
+}
+const furthest=(a,b)=>a.reduce((most,v,i)=>Math.max(most,Math.abs(v-b[i])),0)
+// The step into sample i is no larger than the ones on either side of it.
+function smooth(a,i,label){
+  const step=n=>Math.abs(a[n]-a[n-1])
+  let most=0
+  for(let n=i-480;n<=i+480;n++)if(n!==i)most=Math.max(most,step(n))
+  assert.ok(step(i)<=most*1.01,label+' steps by '+step(i)+' beside '+most)
+}
+
+test('the first pass opens clean and every later pass carries the tail of the one before',async t=>{
+  const {sdk,open,rate}=await studio(t)
+  const ringing=[...sdk.deviceBank.values()].filter(d=>d.rings)
+  assert.ok(ringing.length)
+  const pass=2*rate
+  // Only the last strikes differ between the two ways to play a first pass.
+  // They are cut short when nothing follows.
+  const early=1.5*rate
+  for(const device of ringing){
+    const {id}=device
+    let most=0,edit,song
+    for(const {name,patch} of device.presets){
+      const label=id+' '+name
+      const play=s=>{
+        s.setStep(1,14,{note:64,velocity:96,gate:100})
+        s.setStep(1,16,{note:57,velocity:112,gate:100})
+        s.editChain(1,{add:id})
+        s.editChain(1,{configure:id,patch:{...sdk.defaultsFor(device),...patch}})
+      }
+      const once=open(play,false)
+      await once.transport.play()
+      assert.ok(once.context.sources.every(s=>!s.loopStart),label+' has one kind of pass without a loop')
+      const single=once.hear(2).subarray(0,early)
+      const loop=open(play)
+      await loop.transport.play()
+      const heard=loop.hear(6)
+      const lap=n=>heard.subarray(n*pass,(n+1)*pass)
+      assert.equal(furthest(lap(0).subarray(0,early),single),0,label+' opens clean')
+      assert.equal(furthest(lap(1),lap(2)),0,label+' settles')
+      for(const n of [1,2])smooth(heard,n*pass,label+' join '+n)
+      const tail=furthest(lap(1).subarray(0,early),single)
+      if(tail>most)[most,edit,song]=[tail,play,heard]
+    }
+    assert.ok(most>.01,id+' rings on')
+
+    const cued=open(edit)
+    cued.transport.seek(1.25)
+    await cued.transport.play()
+    assert.equal(furthest(cued.hear(4),song.subarray(1.25*rate)),0,id+' joins at the first downbeat after a seek')
+    for(const seconds of [1.5,2,3.5]){
+      const edited=open(edit)
+      await edited.transport.play()
+      // An unrelated track changes, so the sound must carry on as it was.
+      edited.project.sequence.setTrack(9,{transpose:1})
+      edited.at(seconds)
+      assert.equal(edited.context.sources.length,4)
+      assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
+    }
+  }
+})
+
+test('an effect that restarts on each pass leaves no step under a ringing note',async t=>{
+  const {sdk,open,rate}=await studio(t)
+  const id=[...sdk.deviceBank.values()].find(d=>d.rings).id
+  const seen=[]
+  sdk.deviceBank.set('lag',{id:'lag',title:'Lag',kind:'effect',dials:[],presets:[],render(_,{left,right}){
+    seen.push(left.length)
+    for(const a of [left,right]){let y=0;for(let i=0;i<a.length;i++)a[i]=y+=.02*(a[i]-y)}
+  }})
+  const {transport,hear}=open(s=>{
+    s.setStep(1,16,{note:57,velocity:112,gate:100})
+    s.editChain(1,{add:id})
+    s.editChain(1,{add:'lag'})
+  })
+  await transport.play()
+  assert.deepEqual(seen,[2*rate,2*rate])
+  const song=hear(6)
+  for(const n of [1,2])smooth(song,n*2*rate,'join '+n)
 })

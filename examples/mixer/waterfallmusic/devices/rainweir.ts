@@ -91,10 +91,14 @@ function pattern(p: Patch, length: number) {
 }
 
 function sound(p: Patch, frame: AudioFrame) {
-  const { left, right, rate, root } = frame
+  const { left, right, rate, root, opening } = frame
   left.fill(0)
   right.fill(0)
   const frames = Math.min(left.length, right.length)
+  // A repeating pass rings on past its end, for at most one more pass.
+  const end = opening ? 2 * frames : frames
+  const wetL = opening ? new Float32Array(end) : left
+  const wetR = opening ? new Float32Array(end) : right
   // Held pitch offsets follow the score clock even as a bell rings across a boundary.
   const period = (p.hold! * rate * 15) / frame.tempo
   const glide = p.slew! / 100
@@ -113,7 +117,7 @@ function sound(p: Patch, frame: AudioFrame) {
     const motion = pitched && p.wander ? offsets[snare ? 1 : 0] : undefined
     const start = Math.round((hit.at * rate * 15) / frame.tempo)
     const duration = p.tail! * 0.001 * (pitched ? 1.35 : reply ? (snare ? 0.33 : 0.64) : snare ? 0.78 : 1)
-    const count = Math.min(frames - start, Math.ceil(duration * rate))
+    const count = Math.min(end - start, Math.ceil(duration * rate))
     const base = root * 2 ** ((hit.note - 69) / 12)
     const hz = Math.min(rate * 0.18, base * (kick ? 0.8 : pitched ? 1 : reply ? 2.8 : 2.25))
     const pan = (snare ? 1 : -1) * (reply ? 0.43 : 0.08)
@@ -160,16 +164,22 @@ function sound(p: Patch, frame: AudioFrame) {
         const burst = t < 0.028 ? 0.55 + 0.45 * Math.cos(t * tau * 88) : 0.42
         sample = (2.3 * grit + 0.25 * skin) * burst
       }
-      left[start + i] = left[start + i]! + sample * envelope * leftGain
-      right[start + i] = right[start + i]! + sample * envelope * rightGain
+      wetL[start + i] = wetL[start + i]! + sample * envelope * leftGain
+      wetR[start + i] = wetR[start + i]! + sample * envelope * rightGain
     }
   }
   // A rounded bend mixes in at the sum, with a fixed ceiling for coincident hits.
   const bend = p.bend! / 100
   const finish = (x: number) => 0.86 * Math.tanh((1 - bend) * x + bend * Math.sin(3.8 * x) * 0.69)
   for (let i = 0; i < frames; i++) {
-    left[i] = finish(left[i]!)
-    right[i] = finish(right[i]!)
+    const l = wetL[i]!,
+      r = wetR[i]!
+    if (opening) {
+      opening.left[i] = finish(l)
+      opening.right[i] = finish(r)
+    }
+    left[i] = finish(opening ? l + wetL[frames + i]! : l)
+    right[i] = finish(opening ? r + wetR[frames + i]! : r)
   }
 }
 
@@ -415,6 +425,7 @@ export const device: Device = {
   id: 'rainweir',
   title: 'Rain Weir',
   kind: 'generator',
+  rings: true,
   surface: '#0c2828',
   accent: '#84f3d7',
   help: 'Shift kick and snare accents around the rings. Raise Split for more replies. Tap the keys to choose bell notes. Set the snare period to zero to mute it.',
