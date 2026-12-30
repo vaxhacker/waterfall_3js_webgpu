@@ -358,6 +358,12 @@ export async function perspectiveChecks(page,mobile) {
   const colony = command.game.systems[star].planets[world]
   assert.equal(colony.owner,1)
   await sheet.getByText(colony.name,{exact:true}).waitFor()
+  await page.waitForFunction(() => {
+    const d=window.fourXSimulator
+    const p=d.bridge.position(d.system)
+    const rect=d.shadowRoot.querySelector('.selection').getBoundingClientRect()
+    return p && (p.x<rect.left-15 || p.y<rect.top-15)
+  })
   await click(button(sheet,'Close selection'))
   await showList()
   const owned = command.game.systems.flatMap(s=>s.planets.filter(p=>p.owner===1))

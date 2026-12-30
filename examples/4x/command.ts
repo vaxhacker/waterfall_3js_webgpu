@@ -39,6 +39,7 @@ export class CommandBar {
   private folded = false
   private drawer = false
   private readonly list = createRef<HTMLElement>()
+  private readonly sheet = createRef<HTMLElement>()
   private search = ''
   private data: ReturnType<typeof outliner> | undefined
   private source: Galaxy | undefined
@@ -53,10 +54,32 @@ export class CommandBar {
   inset(w: number) {
     return w >= 1000 && !this.folded && !this.d.bridge.flight && !this.d.bridge.pivot ? 222 : 0
   }
+  // Only pan if the new panel would cover the selected star. Measure the
+  // actual sheet because a phone, a tablet and a desktop dock it differently.
+  private async reveal(at: number) {
+    const d = this.d
+    await d.updateComplete
+    const panel = this.sheet.value?.getBoundingClientRect()
+    const s = d.game.systems[at]
+    if (!s || d.system !== at || !panel || d.bridge.flight) return
+    const map = d.bridge.map
+    const p = map.project(s)
+    if (p.x < panel.left - 30 || p.y < panel.top - 30 || p.y > panel.bottom + 30 || p.scale <= 0) return
+    const bottomSheet = panel.left < 20
+    map.grab(
+      p,
+      bottomSheet
+        ? { x: panel.left + panel.width / 2, y: (panel.top + 100) / 2 }
+        : { x: (panel.left + this.inset(d.clientWidth)) / 2, y: p.y },
+      s,
+    )
+    d.bridge.invalidate()
+  }
   private focus(at: number) {
     this.d.bridge.focus(this.d.game.systems[at]!)
     this.d.bridge.pivot = false
     this.d.refresh()
+    void this.reveal(at)
   }
   private resetFilter() {
     this.search = ''
@@ -80,6 +103,7 @@ export class CommandBar {
     this.mode = 'system'
     this.d.select(i, planet)
     if (center) this.focus(i)
+    else void this.reveal(i)
   }
   fleet(ship: Fleet, center = false) {
     this.d.showMap()
@@ -89,6 +113,7 @@ export class CommandBar {
     this.d.ship = ship.id
     this.d.select(ship.at, ownWorld(this.d.game, ship.at))
     if (center) this.focus(ship.at)
+    else void this.reveal(ship.at)
   }
   changed(old: Galaxy) {
     const d = this.d,
@@ -126,12 +151,7 @@ export class CommandBar {
     if ((d.game.observer ? -1 : d.game.player) === id) return
     d.speed = 0
     const name = d.game.factions[id]?.name
-    if (
-      d.edit(
-        g => takeSeat(g, id),
-        name ? 'Commanding ' + name + ' · Your orders are manual' : 'God view · All empires visible',
-      )
-    ) {
+    if (d.edit(g => takeSeat(g, id), name ? name + ' · Manual orders' : 'God view · All empires visible')) {
       d.showMap()
       this.folded = false
       if (name && this.inventory.worlds.length) this.pick(d.system, d.planet)
@@ -471,7 +491,9 @@ export class CommandBar {
       ${d.bridge.flight || d.bridge.pivot ? nothing : this.rail()}
       ${
         this.mode && !this.aiming
-          ? html`<aside class="glass selection" aria-label="Map selection" @keydown=${(e: KeyboardEvent) => {
+          ? html`<aside class="glass selection" ${ref(this.sheet)} aria-label="Map selection" @keydown=${(
+              e: KeyboardEvent,
+            ) => {
               if (e.key === 'Escape') this.close()
             }}>
         ${this.mode === 'fleet' && ship ? this.formation(ship) : this.system()}
@@ -570,6 +592,7 @@ export const commandStyles = css`
 @media(max-width:895px){.metric span:first-child{display:none}.bar .metric{padding:4px 5px}}
 @media(max-width:770px){.totals{display:none}.seat{max-width:none}.bar{gap:5px}}
 @media(max-width:640px){
+ .toast{top:119px;bottom:auto;font-size:12px;width:max-content;text-align:center;padding:6px 10px}
  .selection{width:auto;right:7px;left:7px;top:auto;bottom:calc(66px + env(safe-area-inset-bottom));max-height:50dvh}
  .sheet-head{padding:6px 10px}
  .sheet-actions{flex-direction:row-reverse}
@@ -601,11 +624,13 @@ export const commandStyles = css`
  .bar .history button{width:27px}
  .seat>svg{display:none}
  .seat-name{letter-spacing:0}
+ .seat-name strong{font-size:12px}
  .bar instrument-menu{max-width:40px}
  .dock button{min-width:26px!important}
 }
 @media(max-height:510px){
  .selection,.quick,.quick-toggle{top:65px;max-height:calc(100dvh - 127px)}
  .selection{bottom:auto}
+ .toast{top:71px;bottom:auto}
 }
 `
