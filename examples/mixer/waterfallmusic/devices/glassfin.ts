@@ -28,11 +28,11 @@ const dials: Dial[] = [
   { key: 'ring', label: 'Ring', min: 40, max: 1200, step: 10, value: 340, unit: 'ms' },
   pct('bloom', 'Bloom', 73),
   { key: 'release', label: 'Release', min: 10, max: 2000, step: 10, value: 480, unit: 'ms' },
-  choice('material', 'Body', materials),
+  { ...choice('material', 'Body', materials), advanced: true },
   pct('position', 'Wave', 36),
   pct('motion', 'Travel', 46),
   choice('period', 'Scan cycle', ['1/8', '1/4', '1/2', '1 bar', '2 bars'], 2),
-  choice('hold', 'Scan', ['Moving', 'Fixed']),
+  { ...choice('hold', 'Scan', ['Moving', 'Fixed']), advanced: true },
   { key: 'interval', label: 'Twin pitch', min: -12, max: 12, step: 1, value: 0, unit: 'st' },
   { key: 'fine', label: 'Twin fine', min: -30, max: 30, step: 1, value: 8, unit: 'ct' },
   pct('couple', 'Cross FM', 14),
@@ -443,45 +443,103 @@ function face({ html, svg, patch: p, change, tick, tempo, notes }: Face) {
   const outline = (key: 'a' | 'b') => points.map(v => v.x.toFixed(1) + ',' + v[key].toFixed(1)).join(' ')
   return html`
     <style>
-      .glassfin-shell{box-sizing:border-box;min-width:0;color:#e0fbff;background:radial-gradient(ellipse at 15% 100%,#153649,transparent 75%),#0b1729;border:1px solid #2f5768;border-radius:12px;padding:10px;display:grid;gap:8px;font:600 12px/1.3 system-ui,sans-serif}
-      .glassfin-shell .glassfin-key{display:flex;justify-content:space-between;flex-wrap:wrap;gap:5px 10px;font-variant-numeric:tabular-nums}
-      .glassfin-shell .glassfin-head{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
-      .glassfin-shell .glassfin-head strong{font:italic bold 21px/1.15 Georgia,serif;color:#c3fff6;letter-spacing:.03em}
-      .glassfin-shell .glassfin-head button{margin-left:auto;background:#132f45;color:#c4e9ff;border:1px solid #3b6278;min-height:44px;min-width:92px;border-radius:7px;font:inherit;cursor:pointer;font-variant-numeric:tabular-nums}
-      .glassfin-shell .glassfin-head button[aria-pressed=true]{background:#89f4dd;color:#062637;box-shadow:inset 0 -4px #45aeae}
-      .glassfin-shell .glassfin-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px}
-      .glassfin-shell .glassfin-body button{display:flex;flex-wrap:wrap;gap:3px 7px;align-items:center;justify-content:center;min-width:0;min-height:44px;padding:5px 2px;font:inherit;letter-spacing:.03em;cursor:pointer;border:1px solid #35566e;border-radius:7px;background:#102339;color:#d0ddea}
-      .glassfin-shell .glassfin-body button[aria-pressed=true]{color:#062637;background:#89f4dd;box-shadow:inset 0 -4px #45aeae}
-      .glassfin-shell .glassfin-pad{display:block;width:100%;height:clamp(116px,32vw,190px);padding:0;border:0;background:linear-gradient(180deg,#05131e,#0b1d30);border-radius:8px;touch-action:none;cursor:crosshair;user-select:none}
-      .glassfin-shell .glassfin-pad svg{display:block;width:100%;height:100%;pointer-events:none}
-      .glassfin-shell :focus-visible{outline:2px solid #ffcf94;outline-offset:2px}
+      .glassfin-shell{
+        container-type:inline-size;box-sizing:border-box;min-width:0;position:relative;isolation:isolate;
+        color:#edfdff;background:linear-gradient(170deg,#e7fcff77,transparent 14% 77%,#c7feff36),
+        linear-gradient(100deg,#091a39,#316483 18%,#154468 35%,#071c3b 66%,#25506d 86%,#0e233e);
+        border:1px solid #081326;border-radius:26px 10px 26px 10px;
+        padding:clamp(8px,1.35cqi,15px);display:grid;gap:8px;
+        font:700 12px/1.25 Arial,sans-serif;
+        box-shadow:inset 0 1px 2px white,inset 0 0 1px 3px #d4f8ff4d,inset 0 -4px 1px #0006,0 3px 4px #0009
+      }
+      .glassfin-shell::before{content:"";position:absolute;inset:3px;z-index:-1;border-radius:inherit;
+        background:linear-gradient(140deg,transparent 20%,#e3f5ff15 21% 39%,transparent 40% 59%,#bdefff12 60% 68%,transparent 69%)}
+      .glassfin-shell .glassfin-head{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;gap:9px}
+      .glassfin-shell .glassfin-read{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;
+        gap:3px 6px;font-weight:800;font-size:11px;letter-spacing:.1em;padding:6px 10px;
+        border-radius:17px 4px 4px 4px;border:1px solid #050d1b;
+        background:linear-gradient(#11314d,#081a2e);color:#ffbb86;
+        box-shadow:inset 0 2px 5px #000a,0 1px 1px #bcecff80}
+      .glassfin-shell .glassfin-read:last-child{color:#87ffe2;border-radius:4px 4px 17px 4px}
+      .glassfin-shell .glassfin-read strong{white-space:nowrap;font:bold clamp(14px,2.6cqi,20px)/1.12 monospace;
+        letter-spacing:0;text-shadow:0 0 9px currentColor}
+      .glassfin-shell button{position:relative;cursor:pointer;min-height:44px;touch-action:manipulation;min-width:0;
+        padding:4px 8px;border:1px solid #102030;text-shadow:none;
+        background:linear-gradient(#fbffff,#accaeb 48%,#799bc1 49%,#c0e2f6 94%,#7792b2);
+        color:#0b223c;font:800 12px/1.18 Arial,sans-serif;box-shadow:0 3px 2px #061429,0 4px 1px #bde9ff6b,inset 0 0 0 1px #fff6}
+      .glassfin-shell .glassfin-head button{display:flex;align-items:center;justify-content:center;
+        gap:7px;border-radius:22px;padding:3px clamp(8px,2cqi,20px);min-width:86px}
+      .glassfin-shell .glassfin-head button i{display:block;width:12px;height:12px;border:2px solid #233b51;
+        box-shadow:0 1px 2px #fff;border-radius:50%;background:radial-gradient(circle at 35% 27%,#d9effb,#274762 38%,#15293c)}
+      .glassfin-shell .glassfin-head button[aria-pressed=true] i{background:#6cffe8;box-shadow:0 0 6px #66fff6,inset 0 -1px 2px #05847f}
+      .glassfin-shell .glassfin-head button b{display:block;font:bold 12px/1.12 monospace}
+      .glassfin-shell .glassfin-body{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+      .glassfin-shell .glassfin-body button{display:grid;grid-template-columns:auto 1fr;gap:8px;
+        align-items:center;border-radius:7px;padding:6px 8px;font:italic 700 clamp(15px,2.4cqi,21px)/1 Georgia,serif}
+      .glassfin-shell .glassfin-body button:last-child{border-bottom-right-radius:18px}
+      .glassfin-shell .glassfin-body svg{min-width:0;display:block;width:100%;height:38px;
+        background:linear-gradient(170deg,#e3fdff21 39%,#08172430 40%),#0d2133;
+        box-shadow:inset 0 2px 5px #0009,0 1px #fff9;border-radius:4px;color:#9ebedc}
+      .glassfin-shell button[aria-pressed=true]{background:linear-gradient(#c1fff8,#63efd8 48%,#32bfae 49%,#bafff2);
+        box-shadow:inset 0 2px 3px #0c706b,0 1px 1px #031725,0 2px 2px #bcffff9e;color:#072c39}
+      .glassfin-shell .glassfin-body button[aria-pressed=true] svg{color:#97ffe5}
+      .glassfin-shell button:hover{filter:brightness(1.09)}
+      .glassfin-shell .glassfin-pad{position:relative;display:block;width:100%;height:clamp(155px,25cqi,220px);
+        padding:0;border:0;overflow:hidden;border-radius:8px 20px;
+        background:linear-gradient(118deg,#051734de,#08314791 56%,#141638ac),
+          var(--cascade) center 48%/cover no-repeat,#071427;
+        box-shadow:inset 0 0 0 3px #071423,inset 0 3px 12px 5px #000b,0 1px 1px #b4d9e4;
+        touch-action:none;cursor:crosshair;user-select:none}
+      .glassfin-shell .glassfin-pad:before{content:"";position:absolute;inset:3px;pointer-events:none;
+        background:repeating-linear-gradient(#09193266 0 1px,transparent 1px 7px),
+          repeating-linear-gradient(90deg,#09193277 0 1px,transparent 1px 9px),linear-gradient(164deg,#cffcff19 35%,transparent 35.3%);
+        border-radius:6px 18px}
+      .glassfin-shell .glassfin-pad svg{display:block;width:100%;height:100%;position:relative;pointer-events:none}
+      .glassfin-shell .glassfin-ball{display:block;position:absolute;width:25px;height:25px;transform:translate(-50%,-50%);
+        border:3px solid white;border-radius:50%;background:radial-gradient(circle,#98ffe7 0 3px,#00284299 4px 8px,transparent 9px);
+        box-shadow:0 1px 4px #000,inset 0 0 3px #02192d,0 0 9px #6df6f9;pointer-events:none}
+      .glassfin-shell .glassfin-scan{display:flex;align-items:center;gap:8px;font:700 11px/1 monospace;color:#cbeefe}
+      .glassfin-shell .glassfin-scan i{position:relative;flex:1;height:6px;border-radius:6px;background:
+        repeating-linear-gradient(90deg,#091721 0 1px,transparent 1px 5px),linear-gradient(90deg,#80ffdf var(--scan),#0a2539 var(--scan));
+        box-shadow:0 1px 1px #b7dfff7d,inset 0 1px 1px #0009}
+      .glassfin-shell .glassfin-scan i:after{content:"";position:absolute;left:var(--scan);top:-2px;
+        height:10px;width:3px;transform:translateX(-50%);background:white;box-shadow:0 0 5px #70ffeb}
+      .glassfin-shell :focus-visible{outline:3px solid #ffcf94;outline-offset:2px}
+      @container (width < 495px) {
+        .glassfin-shell .glassfin-head{gap:4px}
+        .glassfin-shell .glassfin-read{padding:6px 3px;justify-content:center;letter-spacing:.04em}
+        .glassfin-shell .glassfin-head button{min-width:60px;padding:3px 5px;gap:4px}
+        .glassfin-shell .glassfin-body button{grid-template-columns:minmax(0,1fr);gap:4px;padding:4px}
+        .glassfin-shell .glassfin-body svg{height:33px}
+      }
     </style>
     <div class="glassfin-shell">
       <div class="glassfin-head">
-        <svg width="33" height="24" viewBox="0 0 33 24" aria-hidden="true">
-          <path d="M1 19Q11 19 19 1Q24 14 32 16L15 23Z" fill="#66e7df"/>
-          <path d="M1 19Q12 21 26 5L28 19L15 23Z" fill="#7a8aff" opacity=".67"/>
-          <path d="M1 19L15 23L32 16" fill="none" stroke="#ffbc96" stroke-width="1.5"/>
-        </svg>
-        <strong>Glassfin</strong><button type="button" aria-label="Hold wave scan" aria-pressed=${p.hold ? 'true' : 'false'} @click=${() => change(p.hold ? { hold: 0 } : { hold: 1, position: Math.round(wave * 100) })}>${p.hold ? 'Held' : 'Hold'} · ${Math.round(100 * wave)}%</button>
+        <div class="glassfin-read">RING<strong>${p.ring} ms</strong></div>
+        <button type="button" aria-label="Hold wave scan" aria-pressed=${p.hold ? 'true' : 'false'} @click=${() => change(p.hold ? { hold: 0 } : { hold: 1, position: Math.round(wave * 100) })}>
+          <i></i><span>${p.hold ? 'Held' : 'Hold'}<b>${Math.round(100 * wave)}%</b></span></button>
+        <div class="glassfin-read">BLOOM<strong>${p.bloom}%</strong></div>
       </div>
-      <div class="glassfin-key"><span style="color:#ffbf94">Ring · ${p.ring} ms</span><span style="color:#88f5dc">Bloom · ${p.bloom}%</span></div>
       <div class="glassfin-pad" role="slider" tabindex="0" aria-label="Ring time, up and down adjust bloom"
         aria-valuemin="40" aria-valuemax="1200" aria-valuenow=${p.ring} aria-valuetext=${p.ring + ' milliseconds, bloom ' + p.bloom + ' percent'}
         @pointerdown=${edit} @pointermove=${edit} @keydown=${keyboard}>
         <svg viewBox="0 0 360 142" preserveAspectRatio="none" aria-hidden="true">
-          ${Array.from({ length: 9 }, (_, i) => svg`<path d=${'M' + (22 + 39.5 * i) + ' 13v116'} stroke="#193c50"/>`)}
-          ${[21, 46, 71, 96, 121].map(v => svg`<path d=${'M13 ' + v + 'h334'} stroke="#234155" stroke-dasharray="2 3"/>`)}
+          ${Array.from({ length: 9 }, (_, i) => svg`<path d=${'M' + (22 + 39.5 * i) + ' 13v116'} stroke="#c2f6ff" opacity=".25" vector-effect="non-scaling-stroke"/>`)}
+          ${[21, 46, 71, 96, 121].map(v => svg`<path d=${'M13 ' + v + 'h334'} stroke="#c2f6ff" opacity=".36" stroke-dasharray="2 3" vector-effect="non-scaling-stroke"/>`)}
           <polygon points=${'22,121 ' + outline('a') + ' 338,121'} fill="#ff9a68" opacity=".14"/>
           <polygon points=${'22,121 ' + outline('b') + ' 338,121'} fill="#62e9e7" opacity=".12"/>
           ${points.filter((_, i) => i % 2 === 0).map((v, i) => svg`<path d=${'M' + v.x + ' ' + v.a + 'Q' + (v.x + 5 + 9 * wave) + ' 72 ' + v.x + ' ' + v.b} stroke=${i % 2 ? '#95f8e5' : '#ffbd8c'} fill="none" opacity=".22"/>`)}
-          <polyline points=${outline('a')} stroke="#ffb484" stroke-width="2.4" fill="none"/>
-          <polyline points=${outline('b')} stroke="#86ffe1" stroke-width="2.4" fill="none"/>
+          ${(['a', 'b'] as const).map(
+            k => svg`<polyline points=${outline(k)} stroke="#061127" stroke-width="5" opacity=".65" vector-effect="non-scaling-stroke" fill="none"/>
+          <polyline points=${outline(k)} stroke=${k === 'a' ? '#ffb484' : '#86ffe1'} stroke-width="2.6" vector-effect="non-scaling-stroke" fill="none"/>`,
+          )}
           ${active && time <= 1200 ? svg`<path d=${'M' + (22 + (316 * Math.max(0, time - 40)) / 1160) + ' 9v124'} stroke="#fff" opacity=".78" />` : null}
           <path d=${'M' + x + ' 8V134M10 ' + y + 'H350'} stroke="#c7e2ff" stroke-dasharray="4 4" opacity=".68"/>
-          <circle cx=${x} cy=${y} r="11" fill="#09223a" stroke="#fff" stroke-width="1.6"/>
-          <circle cx=${x} cy=${y} r="5" fill="#86ffe1"/>
         </svg>
+        <i aria-hidden="true" class="glassfin-ball" style=${'left:' + x / 3.6 + '%;top:' + y / 1.42 + '%'}></i>
+      </div>
+      <div class="glassfin-scan">WAVE<i aria-hidden="true" style=${'--scan:' + wave * 100 + '%'}></i>
+        <span>${active ? 'KEY ' + active.note : p.priority ? 'HIGHEST' : '6 VOICES'}</span>
       </div>
       <div class="glassfin-body" role="group" aria-label="Harmonic body">
         ${materials.map((name, i) => {
@@ -493,7 +551,15 @@ function face({ html, svg, patch: p, change, tick, tempo, notes }: Face) {
           ).join(' ')
           return html`<button type="button" aria-label=${name + ' body'} aria-pressed=${i === p.material ? 'true' : 'false'}
             @click=${() => change({ material: i })}>
-            <svg width="36" height="20" viewBox="0 0 36 20" aria-hidden="true"><polyline fill="none" stroke="currentColor" stroke-width="1.6" points=${curve}/></svg>${name}</button>`
+            <span>${name}</span>
+            <svg viewBox="0 0 56 20" preserveAspectRatio="none" aria-hidden="true">
+              <path d="M1 10H37M38 2V18" stroke="#9fc1cb" stroke-opacity=".45" vector-effect="non-scaling-stroke"/>
+              <polyline transform="translate(1 0)" fill="none" stroke="currentColor" stroke-width="1.8" vector-effect="non-scaling-stroke" points=${curve}/>
+              ${colors[i]!.map((level, j) => {
+                const energy = Math.sqrt(level * mix(1 / (j + 1) ** 2, 1, wave))
+                return svg`<rect x=${40 + j * 1.24} y=${17 - 14 * energy} width=".92" height=${1 + 14 * energy} fill=${p.material === i ? '#ffbe8b' : '#87a9bc'}/>`
+              })}
+            </svg></button>`
         })}
       </div>
     </div>
@@ -506,7 +572,7 @@ export const device: Device = {
   kind: 'instrument',
   surface: '#0b1729',
   accent: '#89f4dd',
-  help: 'Twin strings give way to a moving harmonic tone. Drag across the graph for ring time and up for bloom. Highest follows the top held key.',
+  help: 'Drag across for ring time and up for bloom. Hold freezes the wave scan. Highest follows the top held key.',
   dials,
   presets: [
     { name: 'Shell light', patch: { material: 0, ring: 340, bloom: 73 } },
