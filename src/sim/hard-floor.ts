@@ -128,7 +128,9 @@ export class HardFloor {
         }
       }
     }
-    src.set(dst)
+    // Float32 overlap sums can put a full column just above the rim.
+    // A paused scene can be saved before the next sweep corrects it.
+    this.commitWater(0)
     if (resized) this.grains = resized
   }
 
@@ -339,11 +341,16 @@ export class HardFloor {
         dst[b + along] = dst[b + along]! + cross
       }
     }
+    this.commitWater(dry)
+  }
+
+  private commitWater(dryThreshold: number) {
+    const c = this.cells, dst = this.work
     // Bounded depth and speed keep (|u|+sqrt(gh))*dt/dx below 0.7
     // even at 25 m/s² and a 24 m basin. Overflow leaves the model.
     for (let a = 0; a < length; a += 4) {
       const h = dst[a + 1]!
-      if (h <= dry) {
+      if (h <= dryThreshold) {
         c[a + 1] = c[a + 2] = c[a + 3] = 0
         continue
       }
@@ -500,10 +507,12 @@ export class HardFloor {
     let previous = -1
     for (let i = 1; i < bytes.length; i += stride) {
       const k = view.getUint16(i)
-      const h = view.getFloat32(i + 2)
+      // Accept roundoff in older saves taken immediately after resizing.
+      const savedDepth = view.getFloat32(i + 2)
+      const h = Math.min(FLOOR_RIM, savedDepth)
       const qx = view.getFloat32(i + 6)
       const qz = view.getFloat32(i + 10)
-      if (k <= previous || k >= N * N || !(h >= 0 && h <= FLOOR_RIM) ||
+      if (k <= previous || k >= N * N || !(savedDepth >= 0 && savedDepth <= FLOOR_RIM + 1e-6) ||
           !(Math.max(Math.abs(qx), Math.abs(qz)) <= h * (maxSpeed + 0.00001))) throw invalid()
       if (floor.grains) {
         const bed = view.getFloat32(i + 14), load = view.getFloat32(i + 18)

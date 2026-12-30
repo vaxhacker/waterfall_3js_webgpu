@@ -363,9 +363,9 @@ export class Simulation {
     const factor = Math.min(1.4, speed / 9)
     this.ring(p, 0.34 * factor * s.wake)
     if (p.y < 5) {
-      this.hit(p, 1.44 * factor * s.wake, 0.135)
+      this.hit(p, 1.44 * factor * s.wake, 0.135, 'solid')
       for (let j = 1; j <= 4; j++) {
-        this.hit(new Vector3(p.x - 0.092 * j * dx, 0, p.z - 0.092 * j * dz), s.wake * (0.67 - j * 0.1), 0.11)
+        this.hit(new Vector3(p.x - 0.092 * j * dx, 0, p.z - 0.092 * j * dz), s.wake * (0.67 - j * 0.1), 0.11, 'solid')
       }
     }
     for (let i = 0; i < (85 * factor * s.skipMist * s.spray) / 100; i++) {
@@ -559,6 +559,10 @@ export class Simulation {
     return (funnel ?? 0) + poolDisplacement(s, this.time, x, z, this.rings, undefined, this.swell.turns(s, this.time))
   }
 
+  poolPoint(s: Settings, x: number, z: number) {
+    return new Vector3(x, this.poolLevel(s, x, z), z)
+  }
+
   // A shallow ray can meet more than one crest. Search from the eye and
   // refine the first crossing, keeping the upper channel a separate target.
   pickPool(ray: Ray, s: Settings, waterline = s.diveEnabled) {
@@ -697,10 +701,17 @@ export class Simulation {
     return body
   }
 
-  private hit(p: Vector3, strength: number, radius: number, weather?: Settings['weather']) {
-    if (this.impacts.length >= MAX_IMPACTS) return
+  private hit(p: Vector3, strength: number, radius: number, source?: Settings['weather'] | 'solid') {
+    // A long frame can fill the pressure buffer with rain before a solid
+    // lands. Keep the solid without evicting any other object or splash.
+    if (this.impacts.length >= MAX_IMPACTS) {
+      if (source !== 'solid') return
+      const rain = this.impacts.findIndex(hit => hit.weather)
+      if (rain < 0) return
+      this.impacts.splice(rain, 1)
+    }
     const hit: Impact = { x: p.x, z: p.z, strength, radius, time: this.time }
-    if (weather) hit.weather = weather
+    if (source && source !== 'solid') hit.weather = source
     this.impacts.push(hit)
   }
 
@@ -979,7 +990,8 @@ export class Simulation {
     if (s.debrisRate) this.releaseDebris(s, tide)
     this.floodMemory.step(s, tide, STEP)
     if (s.dyeEnabled) this.dye.advance(s, this.transit, this.time, STEP, this.terrain)
-    const stone = this.skipSchedule.tick(STEP, s, this.terrain)
+    const wrapped = s.space === 'Klein bottle' || s.space === 'Möbius strip'
+    const stone = this.skipSchedule.tick(STEP, s, wrapped ? undefined : this.terrain, tide)
     if (stone) {
       const { x, z, heading, speed } = stone
       this.skip(new Vector3(x, floor?.level(x, z) ?? tide, z), new Vector3(Math.sin(heading), 0, -Math.cos(heading)), s, speed)
@@ -1031,7 +1043,6 @@ export class Simulation {
     const field = s.whirlSpeed ? whirlField(s) : undefined
     let debrisCurrent: PoolFlow | undefined
     const rebound = grainRestitution(s)
-    const wrapped = s.space === 'Klein bottle' || s.space === 'Möbius strip'
     const fires = (s.barrelCount > 0 && s.barrelFlame > 0) || s.fire || this.hearth.state !== 'Ready'
     // A released stick shares the solver but keeps its own saved state,
     // heat, shader and draw slot. It consumes no spray-buffer capacity.
@@ -1329,13 +1340,8 @@ export class Simulation {
           if (river) {
             if (kind === 'drop') this.riverWakes.hit(p, this.time, Math.max(0.026, -v.y * radius))
           } else if (v.y < 0 && response) {
-            // Long render frames can fill the pressure buffer with rain
-            // before a single solid lands. Keep the other solid impacts.
-            if (material && this.impacts.length >= MAX_IMPACTS) {
-              const rain = this.impacts.findIndex(hit => hit.weather)
-              if (rain >= 0) this.impacts.splice(rain, 1)
-            }
-            this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4))
+            this.hit(p, Math.min(4, -v.y * radius * 1.4) * response, Math.max(0.12, radius * 1.4),
+              kind === 'drop' ? undefined : 'solid')
             if (b.poured && !b.skips && !floor && !outsidePool(p, basin)) this.landPour(s, b, surface)
           }
         }

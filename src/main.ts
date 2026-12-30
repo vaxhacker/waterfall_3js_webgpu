@@ -531,7 +531,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       if (action === 'splash') shell.splashAt(x, z)
       else if (action === 'skip') shell.testSkip()
       else if (action === 'drop') {
-        sim.float(new Vector3(x ?? 0, 0, z ?? 3), lab.live)
+        const s = lab.live
+        sim.float(sim.poolPoint(s, x ?? 0, z ?? 3), s)
         lab.invalidate()
       } else if (action === 'pause' || action === 'resume') {
         if (sim.paused !== (action === 'pause')) shell.pause()
@@ -3062,10 +3063,10 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     button?.focus({ preventScroll: true })
   }
   private testSkip = () => {
-    const s = this.lab.live
+    const { sim, live: s } = this.lab
     const angle = (s.skipAim * Math.PI) / 180
-    this.lab.sim.skip(new Vector3(0, 0, s.skipReach), new Vector3(Math.sin(angle), 0, -Math.cos(angle)), s)
-    if (this.lab.sim.paused) this.lab.step()
+    sim.skip(sim.poolPoint(s, 0, s.skipReach), new Vector3(Math.sin(angle), 0, -Math.cos(angle)), s)
+    if (sim.paused) this.lab.step()
     this.lab.invalidate()
   }
   // Buttons inside the folders of Explorer.
@@ -3105,8 +3106,9 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     typeof detail === 'string' ? this.openInstrument(detail) : this.openInstrument(detail.app, detail.field)
   private testSplash = () => this.splashAt()
   private splashAt(x = -0.5, z = 3.35) {
-    this.lab.sim.splash(new Vector3(x, 0, z), this.lab.live)
-    if (this.lab.sim.paused) this.lab.step()
+    const { sim, live: s } = this.lab
+    sim.splash(sim.poolPoint(s, x, z), s)
+    if (sim.paused) this.lab.step()
     this.lab.invalidate()
   }
   private tapPool = ({ detail }: CustomEvent<PoolTap>) => {

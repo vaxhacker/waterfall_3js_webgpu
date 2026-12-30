@@ -138,6 +138,39 @@ test('changing the basin span keeps the volume over the same ground', () => {
   }
 })
 
+test('a full floor resized while paused stays within its bounds and reopens before another tick', () => {
+  const sim = new m.Simulation(), camera = new m.CameraRig()
+  const floor = sim.syncFloor({ ...still, basin: 24 })
+  for (let i = 1; i < floor.cells.length; i += 4) {
+    floor.cells[i] = m.FLOOR_RIM
+    floor.cells[i + 1] = 6 * m.FLOOR_RIM
+    floor.cells[i + 2] = -6 * m.FLOOR_RIM
+  }
+  sim.paused = true
+  const volume = floor.volume
+  for (const basin of [24, 25, 26, 27]) {
+    const s = { ...still, basin }
+    sim.syncFloor(s)
+    assert.ok(Math.abs(floor.volume - volume) < .0001)
+    for (let i = 1; i < floor.cells.length; i += 4) {
+      const h = floor.cells[i]
+      assert.ok(h >= 0 && h <= m.FLOOR_RIM)
+      assert.ok(Math.max(Math.abs(floor.cells[i+1]), Math.abs(floor.cells[i+2])) <= h * 6.00001)
+    }
+    const copy = new m.Simulation()
+    m.restoreScene(m.sceneJSON(s, camera, sim, 0), camera, copy)
+    assert.equal(copy.floor.snapshot(), floor.snapshot())
+  }
+})
+
+test('older floor saves recover a rounded full cell but reject excessive depth', () => {
+  const bytes = Buffer.from(sheet(m.FLOOR_RIM).floor.snapshot(), 'base64')
+  bytes.writeFloatBE(m.FLOOR_RIM + 2 ** -23, 3)
+  assert.equal(m.HardFloor.read(bytes.toString('base64')).cells[1], m.FLOOR_RIM)
+  bytes.writeFloatBE(m.FLOOR_RIM + .0001, 3)
+  assert.throws(() => m.HardFloor.read(bytes.toString('base64')), /Invalid hard floor/)
+})
+
 test('a splash bead accounts for its own volume, and a continuous pour feeds a visible draining film', () => {
   const s = { ...still, spray: 200 }
   const sim = new m.Simulation()
@@ -393,6 +426,32 @@ test('the snow store releases a spring pulse, refreezes and never compounds on r
   assert.equal(m.renderSettings(s, { time: 15, signalTime: 15 }).flow, spring.flow)
   assert.equal(s.floodEnabled, false)
   assert.equal(s.freeze, 0)
+})
+
+test('seasonal runoff keeps cold exposure and ice shelter on every physics step', () => {
+  const winter = { ...still, seasonStrength: 10, airTemp: -12, iceHours: 100, iceGrowth: 0, freeze: 0,
+    riverEnabled: true, riverLinked: false, riverVelocity: 1.2, flow: 10.5, fallDirection: 1, timeScale: 1 }
+  for (const routes of [{}, { mist: 1 }]) for (const fps of [120, 60, 30, 10]) {
+    const sim = new m.Simulation(), s = { ...winter, routes }
+    let ticks = 0
+    for (let i = 0; i < fps; i++) {
+      const frame = m.renderSettings(s, sim)
+      assert.equal(frame.freeze, 100)
+      ticks += m.advanceLive(sim, 1/fps, s, frame)
+    }
+    assert.equal(ticks, 120)
+    assert.equal(sim.riverTravel, 0)
+    assert.equal(sim.floor.volume, 0)
+  }
+  const sheltered = { ...winter, iceColumn: .5, ripple: 80, iceGlaze: 1 }
+  let frame = m.renderSettings(sheltered, new m.Simulation())
+  for (let i = 1; i <= 12; i++) {
+    const time = i * m.STEP
+    frame = m.weatherFrame(frame, time)
+    const fresh = m.renderSettings(sheltered, { time, signalTime: time })
+    assert.equal(frame.freeze, 50)
+    assert.equal(frame.ripple, fresh.ripple)
+  }
 })
 
 test('floating debris travels with the channel and stops spawning at full freeze', () => {
