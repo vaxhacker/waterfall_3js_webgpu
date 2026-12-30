@@ -147,6 +147,7 @@ export class SceneStudio extends LitElement {
       this.dialog.close()
     } catch (error) {
       this.status = String(error)
+      this.editor.focus()
     }
   }
   private lastSeed = ''
@@ -331,12 +332,14 @@ export class SceneStudio extends LitElement {
           : ''
       }
       <footer>
+        <small>${includeAudio ? 'Remix sound' : 'Keep sound'}</small>
         <button @click=${() => this.updateOptions({ ...shuffleDefaults, remix: false, includeAudio: false })}>
           Reset
         </button>
         <button
           class="primary"
           ?disabled=${!seed}
+          aria-description=${includeAudio ? 'Remix the scene and sound.' : 'Keep sound settings.'}
           @click=${() => {
             this.lastSeed = String(seed)
             emit(this, 'shuffle', options)
@@ -375,6 +378,9 @@ export class SceneStudio extends LitElement {
           emit(this, 'scene-export', this.editor.value)
           return this.editor.value
         }, read: file => this.read(file)})}
+      </div>
+      <div>
+        <span>Replace the current scene with this JSON</span>
         <button class="primary" @click=${this.restore}>Apply</button>
       </div>
       ${this.link ? html`<input class="url" aria-label="Share URL" readonly .value=${this.link} @focus=${(e: FocusEvent) => (e.target as HTMLInputElement).select()} />` : ''}

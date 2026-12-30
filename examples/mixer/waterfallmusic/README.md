@@ -14,18 +14,108 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
 9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
+With a recording longer than the PX-24M pattern, Sync repeats the two automation lanes on the same downbeat as the MIDI notes. Switch Sync off to let a lane run across that boundary or restart it with Reset. The MIDI row still follows its scheduled notes. Read `sequence.patternTime(seconds)` for the score position. `transport.position` follows the entire recording.
+
+The public Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker and stream output in device seconds after resume. Leave out the end to keep playing. Global Stop also ends a pad audition, including one started outside the panel with `project.sampler.audition(pad)`. Use `preview(pad)` to get the buffer without opening an audio device.
+
 The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy per-track swing never changes the transport.
 
-The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. External MIDI output, live note recording and multi-pattern arrangements are outside this build.
+The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. Live note recording and multi-pattern arrangements are outside this build.
+
+## Send PX-24M to hardware
+
+Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play on the transport. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
+
+Each armed channel receives Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and the same post-effects notes as MIDI Monitor. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. Disconnecting forgets channel grants. The MIDI mixer can be closed without silencing playback.
+
+The browser never requests SysEx. Output selection and channel grants stay on this desk. A song file cannot select or arm a port. Loading a song into an already armed desk keeps its current routing. Use Disconnect output to revoke it. WebMCP and WaterfallScript can read `get_status().midiOutput` and edit the musical data, but cannot grant a port. A client with transport access can play an already armed desk.
+
+A Web MIDI port with queue cancellation uses timestamped sends. A port without cancellation uses local timers so Stop can discard pending notes. A busy or background tab can delay those messages. Use a dedicated output since clearing its queue can affect other senders sharing the same port.
+
+```ts
+// Call from a user gesture. Present the list and let the musician choose.
+const out = desk.transport.midi;
+await out.connect();
+const choices = out.ports();
+
+// After the user selects a port and enables a channel
+await out.select(chosenId);
+if (out.describe().connected) out.arm(10, true);
+// To release the device
+out.disconnect();
+```
+
+For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
+
+## Play the Legowelt banks
+
+Choose **Apps → Sampler → Link folder** and select a folder of unpacked
+WAVs from [Legowelt's sample packs](https://www.legowelt.org/samples/).
+The JV-2080 sounds credit Legowelt and Elektrovolt. The public SDK ships
+mappings for 80 sounds across 19 packs. You supply the audio. The browser
+checks candidate sizes and SHA-256 locally. Renaming a WAV is fine.
+Editing or re-encoding its contents changes the match. Use HTTPS, localhost
+or the standalone file. Link more folders to add sounds during this session.
+
+| Bank            | ID              | Slots | Examples                                           |
+| --------------- | --------------- | ----: | -------------------------------------------------- |
+| Dust Circuit    | `dust-circuit`  |    16 | Rounded kick, papery snare, shaker, bell and sweep |
+| Neon Punch      | `neon-punch`    |    16 | Electro drums, tambourine, clave and laser         |
+| Bass            | `bass`          |    12 | Sub, PWM, acid and plucked bass                    |
+| Leads & Keys    | `leads-keys`    |    12 | Harp, electric piano, organ, brass and sync lead   |
+| Bells & plucks  | `bells-plucks`  |    12 | FM chime, gong, koto and metal tine                |
+| Pads & textures | `pads-textures` |    12 | Strings, choir, drone, glass and rain              |
+
+Each count shows how many sounds are ready. **Load bank** needs a complete
+bank. It replaces the 16 pads, clears unused slots, keeps the MIDI channel
+and starts at note 36. Undo recalls the previous pads and mapping together.
+If you linked only part of a bank, select any linked sound and press **To pad**.
+For a chromatic instrument, choose **Keys** for that pad. Root and cents are
+editable pitch estimates. In pads mode, notes 40 and 41 are the closed and
+open hats in both kits. Each cuts the previous hat short.
+
+**Preview** plays just the edited pad at its root outside the transport.
+Sequence a note in PX-24M to hear the Grains strip, effects and master.
+Muting Grains silences the sampler in the mix and WAV export. Song files and
+remote commands never receive local filenames, file handles or PCM.
+
+An embedded desk can pass a user-selected `FileList` to
+`await desk.project.sampler.library.link(files)`. Another host can supply its
+own mappings with `new MidiSampler(new SampleLibrary(banks))`. Read the
+catalog without mounting the UI through `@waterfallmusic/sdk/legowelt`.
+The library decodes matched sounds serially with a 64 MiB limit. Clearing
+the library releases its cache. Loaded pads and their bounded undo history
+keep their own copies.
+
+Import `@waterfallmusic/sdk/sample-shelf` to register `<sample-shelf>` in a
+Lit host. Bind `.library` and a one-based `.pad` number. The `.onBank(id)`
+and `.onSound(pad, id, slot)` callbacks let the host own mapping and undo.
+
+Run these WaterfallScript submissions separately after linking the packs.
+
+```js
+sample_banks();
+bank_sounds({ bank: "dust-circuit" });
+load_bank({ bank: "dust-circuit" });
+load_sound({ bank: "bass", slot: 1, pad: 16 });
+pad_source({ pad: 16 });
+step(10, 1, { note: 36, velocity: 104, gate: 80 });
+```
+
+To test the real banks locally, set `WATERFALLMUSIC_LEGOWELT` to the absolute
+path of the unpacked packs when running `npm run test:sdk:studio -- --browser`.
+This optional test needs all 80 WAVs. It opens the folder picker, renders
+each slot, checks the hats and prints a WAV with Grains active and muted.
+The normal test suite uses generated impulses.
 
 ## Shape a track with MIDI Effects
 
-Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, both note receivers, gate inputs and WAV export read that same event stream.
+Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
 ## Map a PX-24M lane
 
 Open Steps and choose a track. Press Map A, then touch a compatible instrument dial.
-Use the jack to search by name instead. Mapping keeps the dial value and its existing
+Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 
 Use A–D or SC beside the destination to edit its shared modulation. Check Layer to
@@ -54,7 +144,7 @@ Clips → EQ → Field and Grains inputs ─────────────
    └→ Track 2 dry signal → WF-33 sidechain
 ```
 
-The Web MIDI adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
+The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
 
 ## Use from another application
 
@@ -87,6 +177,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/gates`                                        | `gateEnvelope(channel,messages)`, `MidiGates` and Web Audio lookahead                                                      |
 | `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mixer,open,sequence,project)`, catalog, read, set, invoke and connect                              |
 | `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
+| `@waterfallmusic/sdk/midi-output`                                  | `MidiOutput`, `MidiQueue`, `MidiDestination` and `MidiClock`                                                               |
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
@@ -97,6 +188,8 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
+| `@waterfallmusic/sdk/library`, `/legowelt`                         | SampleLibrary, SampleBank, SamplePreset and legoweltBanks                                                                  |
+| `@waterfallmusic/sdk/sample-shelf`                                 | SampleShelf, the embeddable bank and slot picker                                                                           |
 | `@waterfallmusic/sdk/sampler`                                      | MidiSampler, buffer decoding and pad editor                                                                                |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
@@ -145,6 +238,7 @@ if (edit.error) throw Error(edit.error);
 | Score          | `get_track`, `set_track`, `set_step`, `set_pattern`, `set_lane`, `set_effects`      |
 | MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`                |
 | KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`              |
+| Library        | `sample_banks`, `bank_sounds`, `load_bank`, `load_sound`, `pad_source`              |
 | Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`                      |
 | Clips          | `clips`, `mix_clip`, `clip_eq`, `eq_presets`, `apply_eq`, `tune_eq`, `clip_history` |
 | Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                            |

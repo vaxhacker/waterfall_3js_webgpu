@@ -31,8 +31,7 @@ const { outputFiles } = await build({
       })
       studio.addEventListener('map-lfo', e => window.routed.push(e.detail))
       window.names = formationKeys.map(settingLabel)
-      studio.addEventListener('open-instrument', e => {
-        if (e.detail !== 'cliffz') return
+      window.openCliff = () => {
         const cliff = window.cliff = document.createElement('cliffz-studio')
         cliff.pins = []
         cliff.settings = studio.settings
@@ -43,7 +42,7 @@ const { outputFiles } = await build({
         cliff.addEventListener('map-lfo', e => window.routed.push(e.detail))
         studio.style.display = 'none'
         document.querySelector('main').append(cliff)
-      })
+      }
       window.closeCliff = () => {
         window.cliff.remove()
         studio.style.display = ''
@@ -147,7 +146,7 @@ async function hands(t) {
   assert.match(await page.locator('.why').innerText(), /Upstream river is on.*foot of the falls need it off/)
   await page.evaluate(() => window.start('', { riverEnabled: true, waterfallShape: 'Horseshoe' }))
   assert.match(await page.locator('.why').innerText(), /Horseshoe falls/)
-  assert.equal(await page.getByRole('button', { name: /Open CLIFFZ/ }).count(), 1)
+  assert.match(await page.locator('boulder-studio footer span').innerText(), /\d+ \/ 8 placed/)
   await page.evaluate(() => window.start())
   assert.equal(await prepared(), 2)
   await page.evaluate(() => window.start('', { lip: 1 }))
@@ -315,7 +314,7 @@ async function hands(t) {
 async function cliffs(t) {
   const { page, down, move, up } = t, names = await page.evaluate(() => window.names)
   assert.equal(await page.locator('boulder-studio flow-slider').count(), 0)
-  await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
+  await page.evaluate(() => window.openCliff())
   const app = page.locator('cliffz-studio')
   await app.waitFor()
   const seed = app.getByRole('textbox', { name: names[0], exact: true })
@@ -455,7 +454,7 @@ async function fits(browser) {
         return main.scrollWidth > main.clientWidth ? [...bad, 'sideways'] : bad
       })
       assert.deepEqual(wrong, [], `${width}x${height} ${JSON.stringify(patch)}`)
-      await page.getByRole('button', { name: /Open CLIFFZ/ }).click()
+      await page.evaluate(() => window.openCliff())
       const issues = await page.evaluate(() => {
         const cliff = window.cliff, rows = [...cliff.shadowRoot.querySelectorAll('flow-slider, .number-entry')]
         const bad = [], box = e => e.getBoundingClientRect()

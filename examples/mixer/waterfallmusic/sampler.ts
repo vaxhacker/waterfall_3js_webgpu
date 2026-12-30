@@ -5,9 +5,14 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { SampleLibrary, decodeSample, type SampleMatch } from '@waterfallmusic/sdk/library'
+import '@waterfallmusic/sdk/sample-shelf'
+import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+
+export { decodeSample } from '@waterfallmusic/sdk/library'
 
 const rate = 48000
 const maxSeconds = 30
@@ -42,6 +47,7 @@ interface Source {
   readonly peaks: readonly number[]
 }
 interface Slot {
+  origin?: { bank: string; slot: number; role: string; pack: string; credit: string; choke: string }
   source: Source
   settings: SampleSettings
 }
@@ -86,11 +92,14 @@ function copySource(buffer: AudioBuffer): Source {
   return { sampleRate, frames, channels, peaks: Object.freeze(peaks) }
 }
 
-/** Decode only a File supplied by the host. No microphone, playback context or persistent storage. */
-export async function decodeSample(file: File): Promise<AudioBuffer> {
-  if (!file.size || file.size > maxBytes) throw new RangeError('Choose an audio file up to 32 MiB.')
-  const bytes = await file.arrayBuffer()
-  return new OfflineAudioContext(2, 1, rate).decodeAudioData(bytes)
+function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch): Slot {
+  const { role, pack, credit, choke, root, cents } = preset
+  const source = copySource(buffer)
+  return {
+    origin: { bank, slot, role, pack, credit, choke: choke ?? '' },
+    source,
+    settings: { start: 0, end: source.frames, root, cents, level: 100, gate: false, reverse: false },
+  }
 }
 
 /** Pad addresses are 1-based. Headless callers can load a decoded buffer and
@@ -102,6 +111,30 @@ export class MidiSampler extends EventTarget {
     keyPad: 0,
     pads: padNumbers.map(() => null),
   })
+
+  constructor(readonly library = new SampleLibrary(legoweltBanks)) {
+    super()
+  }
+
+  /** Changing banks keeps the current MIDI channel, the score and the mixer intact. */
+  loadBank(bank: string) {
+    const sounds = this.library.sounds(bank)
+    if (sounds.some(s => !s.linked)) throw new RangeError('Link all sounds in this bank first.')
+    const pads = padNumbers.map(n =>
+      n <= sounds.length ? librarySlot(bank, n, this.library.sample(bank, n)) : null,
+    )
+    this.save({ channel: this.routing.channel, baseNote: 36, keyPad: 0, pads })
+  }
+
+  loadSound(pad: number, bank: string, slot: number) {
+    integer('Pad', pad, 1, 16)
+    this.replace(pad, librarySlot(bank, slot, this.library.sample(bank, slot)))
+  }
+
+  origin(pad: number) {
+    const sound = this.slot(pad)?.origin
+    return sound ? { ...sound } : null
+  }
 
   get routing(): SamplerRouting {
     const { channel, baseNote, keyPad } = this.history.value
@@ -146,6 +179,7 @@ export class MidiSampler extends EventTarget {
   }
 
   private changed() {
+    this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }
   undo() {
@@ -234,27 +268,105 @@ export class MidiSampler extends EventTarget {
     if (typeof s.reverse !== 'boolean' || typeof s.gate !== 'boolean')
       throw new TypeError('Reverse and gate must be booleans.')
     if ((Object.keys(s) as (keyof SampleSettings)[]).every(k => s[k] === slot.settings[k])) return
-    this.replace(pad, { source: slot.source, settings: s }, group && `${pad}/${group}`)
+    this.replace(pad, { ...slot, settings: s }, group && `${pad}/${group}`)
   }
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
     if (!bank.pads.some(Boolean)) return
-    const { notes, volume, expression, pan } = decodePart(bank.channel, sequence.messages())
+    return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
+  }
+
+  /** Audition an edited pad at its root without writing notes or changing mixer settings. */
+  preview(pad: number) {
+    const slot = this.slot(pad)
+    if (!slot) return
+    const { start, end, cents, root } = slot.settings
+    const duration = Math.min(maxSeconds, (end - start) / slot.source.sampleRate / 2 ** (cents / 1200))
+    return this.renderPart(
+      {
+        notes: [{ start: 0, duration, note: root, velocity: 96 }],
+        volume: 100,
+        expression: 127,
+        pan: 64,
+        program: 0,
+      },
+      duration,
+      pad,
+    )
+  }
+
+  private auditionContext?: AudioContext
+  get auditioning() {
+    return !!this.auditionContext
+  }
+  stopAudition() {
+    const context = this.auditionContext
+    if (!context) return
+    delete this.auditionContext
+    if (context.state !== 'closed') void context.close()
+    this.dispatchEvent(new Event('audition'))
+  }
+  /** Play only on explicit request. A late completion from a replaced voice
+   * must never close its successor or publish a stale permission error. */
+  async audition(pad: number) {
+    const audio = this.preview(pad)
+    this.stopAudition()
+    if (!audio) return
+    const context = new AudioContext()
+    this.auditionContext = context
+    try {
+      const voice = context.createBufferSource()
+      voice.buffer = audio
+      voice.connect(context.destination)
+      voice.onended = () => {
+        if (this.auditionContext === context) this.stopAudition()
+      }
+      voice.start()
+      const ready = context.resume()
+      this.dispatchEvent(new Event('audition'))
+      await ready
+    } catch (error) {
+      if (this.auditionContext !== context) return
+      this.stopAudition()
+      throw error
+    }
+  }
+
+  private renderPart(
+    { notes, volume, expression, pan }: ReturnType<typeof decodePart>,
+    seconds: number,
+    preview?: number,
+  ) {
+    const bank = this.history.value
     if (!volume || !expression) return
     const gain = (volume * expression) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
-    const length = Math.ceil(sequence.seconds * rate)
+    const length = Math.ceil(seconds * rate)
+    // Walk backwards once. A new hat closes the preceding open or closed hat
+    // at its exact onset, even across two tracks sharing a MIDI channel.
+    const until = new Map<(typeof notes)[number], number>()
+    const next = new Map<string, number>()
+    if (!preview && !bank.keyPad) {
+      for (let i = notes.length - 1; i >= 0; i--) {
+        const hit = notes[i]!
+        const slot = bank.pads[this.padForNote(hit.note) - 1]
+        if (!slot?.origin?.choke || !slot.settings.level || !hit.velocity) continue
+        const group = slot.origin.choke
+        until.set(hit, next.get(group) ?? length)
+        next.set(group, Math.round(hit.start * rate))
+      }
+    }
     let output: AudioBuffer | undefined
     for (const hit of notes) {
-      const slot = bank.pads[this.padForNote(hit.note) - 1]
+      const slot = bank.pads[(preview ?? this.padForNote(hit.note)) - 1]
       if (!slot || !slot.settings.level || !hit.velocity) continue
       const { source, settings: s } = slot
-      const delta = bank.keyPad ? hit.note - s.root : 0
+      const delta = !preview && bank.keyPad ? hit.note - s.root : 0
       const stride = (source.sampleRate / rate) * 2 ** ((delta + s.cents / 100) / 12)
       const start = Math.round(hit.start * rate)
       const end = Math.min(
-        length,
+        until.get(hit) ?? length,
         start + Math.ceil((s.end - s.start) / stride),
         s.gate ? Math.round((hit.start + hit.duration) * rate) : length,
       )
@@ -297,6 +409,22 @@ export class SamplerPanel extends SequencePanel {
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
   private dialing = false
 
+  private showAudition = () => this.requestUpdate()
+  private auditionPad = async () => {
+    if (this.sampler.auditioning) return this.sampler.stopAudition()
+    try {
+      await this.sampler.audition(this.selected)
+    } catch {
+      this.message = 'Could not play the preview. Check audio permissions.'
+      this.requestUpdate()
+    }
+  }
+
+  private loadPreset = (bank: string) => {
+    this.sampler.loadBank(bank)
+    this.select(1)
+  }
+  private loadSound = (pad: number, bank: string, slot: number) => this.sampler.loadSound(pad, bank, slot)
   private refreshBank = () => {
     this.request++
     this.message = ''
@@ -306,23 +434,31 @@ export class SamplerPanel extends SequencePanel {
   override connectedCallback() {
     super.connectedCallback()
     this.sampler?.addEventListener('change', this.refreshBank)
+    this.sampler?.addEventListener('audition', this.showAudition)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
     if (changed.has('sampler')) {
-      changed.get('sampler')?.removeEventListener('change', this.refreshBank)
+      const old = changed.get('sampler')
+      old?.removeEventListener('change', this.refreshBank)
+      old?.removeEventListener('audition', this.showAudition)
+      old?.stopAudition()
+      this.sampler.addEventListener('audition', this.showAudition)
       this.sampler.addEventListener('change', this.refreshBank)
       this.refreshBank()
     }
   }
   override disconnectedCallback() {
     this.sampler?.removeEventListener('change', this.refreshBank)
+    this.sampler?.removeEventListener('audition', this.showAudition)
+    this.sampler?.stopAudition()
     this.endDial()
     this.refreshBank()
     super.disconnectedCallback()
   }
   private select(pad: number) {
     if (this.selected === pad) return
+    this.sampler.stopAudition()
     this.selected = pad
     this.refreshBank()
   }
@@ -409,12 +545,14 @@ export class SamplerPanel extends SequencePanel {
     return html`<div class="bank" role="group" aria-label="Choose a pad to edit">
     ${padNumbers.map(n => {
       const loaded = !!bank.pad(n)
+      const role = bank.origin(n)?.role
       const label = keyPad ? (n === keyPad ? 'All keys' : 'Off') : 'N ' + (baseNote + n - 1)
       return html`<button class="pad" aria-pressed=${this.selected === n}
-        aria-label=${`Pad ${digits(n)}, ${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`}
+        title=${role ?? label}
+        aria-label=${`Pad ${digits(n)}, ${role ? role + ', ' : ''}${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`}
         ?data-loaded=${loaded} @click=${() => this.select(n)}>
-        <b>${digits(n)}</b><small>${loaded ? '●' : '○'}</small>
-        <span>${label}</span><small>${hits[n - 1] ? '×' + hits[n - 1] : ''}</small>
+        <b>${digits(n)}</b><small>${hits[n - 1] ? `×${hits[n - 1]}` : loaded ? '●' : '○'}</small>
+        <span>${role ?? label}</span>
       </button>`
     })}
     </div>`
@@ -430,6 +568,7 @@ export class SamplerPanel extends SequencePanel {
       <span>Load audio to trim and tune this pad.</span>
       <span>Mono or stereo · up to ${maxSeconds} seconds · session only</span>
     </div>`
+    const origin = bank.origin(n)
     const { start, end } = this.dragging?.trim ?? pad
     const { frames, sampleRate, channels, root, cents, level, gate, reverse } = pad
     const left = (start / frames) * 100
@@ -439,6 +578,7 @@ export class SamplerPanel extends SequencePanel {
     const edit = (changes: Partial<SampleSettings>) =>
       bank.edit(n, changes, this.dialing ? Object.keys(changes)[0] : undefined)
     return html`<div class="screen">
+      ${origin ? html`<div class="credit"><b>${origin.role}</b> · ${origin.pack} · ${origin.credit}</div>` : null}
       <div class="readout">
         <span>${channels === 2 ? 'Stereo' : 'Mono'} · ${sampleRate / 1000} kHz</span>
         <b>${reverse ? '◀' : '▶'} ${(((end - start) * 1000) / sampleRate).toFixed(2)} ms</b>
@@ -511,17 +651,19 @@ export class SamplerPanel extends SequencePanel {
           <button ?disabled=${!bank.canRedo} @click=${() => bank.redo()}>Redo</button>
         </div>
       </div>
+      <sample-shelf .library=${bank.library} .pad=${pad} .onBank=${this.loadPreset} .onSound=${this.loadSound}></sample-shelf>
+      <div role="status">${this.message}</div>
       <div class="deck">
         <section>${this.pads()}<footer>● Loaded · ○ Empty · × Hits per cycle</footer></section>
         <section class="editor">
           <div class="tools">
             <b>Pad ${digits(pad)} · ${route}</b>
             <input type="file" accept="audio/*" hidden @change=${this.load}>
-            <button class="load" @click=${() => this.renderRoot.querySelector<HTMLInputElement>('input[type=file]')?.click()}>
+            <button class="load" @click=${() => this.renderRoot.querySelector<HTMLInputElement>('.tools input')?.click()}>
               ${loaded ? 'Replace audio' : 'Load audio'}</button>
+            <button ?disabled=${!loaded} aria-pressed=${this.sampler.auditioning} @click=${this.auditionPad}>${this.sampler.auditioning ? 'Stop preview' : 'Preview'}</button>
             <button ?disabled=${!loaded} @click=${() => bank.clear(pad)}>Clear</button>
           </div>
-          <div role="status">${this.message}</div>
           ${this.editor()}
         </section>
       </div>
@@ -542,18 +684,21 @@ export class SamplerPanel extends SequencePanel {
       button,select { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
       button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
       button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
+      button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
       button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
       button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }
+      .credit {font:11px/1.4 var(--mono); color:#ffc796; margin-bottom:5px}
+      [role=status]:not(:empty) {margin-bottom:6px}
       .deck { display:grid; grid-template-columns:minmax(260px,2fr) minmax(350px,3fr); gap:12px }
       section { min-width:0 }
       .bank { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:6px; gap:5px; background:#494652; border:1px solid #211d27; border-radius:6px; box-shadow:inset 0 2px 5px #000b }
-      .pad { display:grid; grid-template-columns:1fr auto; text-align:left; gap:5px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
+      button.pad { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; gap:2px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
       .pad b { font-size:16px }
       .pad small { font-size:11px; text-align:right }
-      .pad span { white-space:nowrap }
+      .pad span { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; font:600 11px/1.13 Arial,sans-serif }
       .pad[data-loaded] { background:linear-gradient(#bde2d0,#88bcaf); color:#102e2d }
       .pad[aria-pressed=true] { background:#ffb589; color:#331c13; outline:2px solid #ffcfac; outline-offset:-4px }
       .pad:focus-visible { outline-color:white; outline-offset:1px }

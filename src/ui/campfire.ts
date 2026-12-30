@@ -72,15 +72,18 @@ export class CampfireStudio extends SettingsPanel {
   static override properties = {
     live: { attribute: false },
     doused: { type: Boolean },
+    page: { state: true },
     preview: { type: Boolean },
   }
   declare live?: Settings
   declare doused?: boolean
+  declare private page: number
   declare preview?: boolean
 
   constructor() {
     super()
     this.compactSliders = true
+    this.page = -1
   }
 
   protected override shouldUpdate(changes: PropertyValues<this>) {
@@ -131,16 +134,23 @@ export class CampfireStudio extends SettingsPanel {
     </div>`
   }
 
-  // An Apps thumbnail only needs the six closed headings.
+  // Explorer can reveal a setting without changing the flame or its power.
+  openSetting(field: string) {
+    const page = groups.findIndex(([name, , keys]) => (field === 'shelter' && name === 'Shape')
+      || keys.some(key => key === field && !main.has(key)))
+    if (page >= 0) this.page = page
+  }
+
   private banks() {
-    return html`<div class="banks">
-      ${groups.map(([name, hint, keys]) => html`<details name="campfire">
-        <summary aria-description=${hint}>${name}${icon('down', 14)}</summary>
-        ${this.preview ? nothing : html`<div class="bank">
-          ${name === 'Shape' ? this.select('Fire setting', 'shelter', shelters, true) : nothing}
-          ${this.sliders(...keys.filter(key => !main.has(key)))}
-        </div>`}
-      </details>`)}
+    return html`<div class="banks" role="group" aria-label="Fire controls">
+      ${groups.map(([name, hint], i) => html`<button type="button" class="bank-key"
+        aria-description=${hint} aria-pressed=${i === this.page} aria-controls=${name}
+        @click=${() => { this.page = this.page === i ? -1 : i }}>${name}</button>`)}
+      ${this.preview ? nothing : groups.map(([name, , keys], i) => html`<section class="bank"
+        id=${name} aria-label=${name} ?hidden=${i !== this.page}>
+        ${name === 'Shape' ? this.select('Fire setting', 'shelter', shelters, true) : nothing}
+        ${this.sliders(...keys.filter(key => !main.has(key)))}
+      </section>`)}
     </div>`
   }
 
@@ -167,7 +177,7 @@ export class CampfireStudio extends SettingsPanel {
         <button type="button" ?disabled=${!s.fire} aria-description="Dry the logs and restore the full flame."
           @click=${() => emit(this, 'hearth-action', 'relight')}>${fireIcon} Relight</button>
       </div>
-      ${this.guardControls([this.preview], () => this.banks())}
+      ${this.guardControls([this.preview, this.page], () => this.banks())}
     </article>`
   }
 }

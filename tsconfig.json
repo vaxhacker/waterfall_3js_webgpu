@@ -104,6 +104,9 @@
       ],
       "@waterfallsim/sdk/webmcp": [
         "./packages/sdk/webmcp.ts"
+      ],
+      "@waterfallsim/sdk/script": [
+        "./packages/sdk/script.ts"
       ]
     },
     "resolveJsonModule": true,

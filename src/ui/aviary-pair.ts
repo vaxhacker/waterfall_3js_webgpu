@@ -156,7 +156,7 @@ export class AviaryPair extends ScenePart {
           <i class="span"></i><i class="center"></i>
         </div>
         <div class="keys" aria-hidden="true">
-          <span class="hint">Drag</span><span>↔ Pan</span><span>↕ Spread</span>
+          <span class="hint">Drag</span><span>↔ Pan ${Math.round(this.pan)}%</span><span>↕ Spread ${Math.round(this.spread)}%</span>
         </div>
       </div>
     </div>`

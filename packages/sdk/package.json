@@ -134,6 +134,10 @@
     "./webmcp": {
       "types": "./types/webmcp.d.ts",
       "import": "./webmcp.js"
+    },
+    "./script": {
+      "types": "./types/script.d.ts",
+      "import": "./script.js"
     }
   },
   "peerDependencies": {

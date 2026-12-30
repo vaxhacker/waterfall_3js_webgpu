@@ -124,7 +124,7 @@ h2 svg { transform: rotate(-4deg); }
 .pull {
   --grip: 46px;
   position: relative;
-  margin: 0 0 8px;
+  margin: 0 0 2px;
   width: 44px;
 }
 .pull::before, .silk::before {
@@ -310,7 +310,7 @@ h3 [data-limited] { color: var(--brass); }
   .knobs { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 10px; }
   .knobs > flow-slider:nth-child(odd) { border: 0; }
   .case { --knob: 58px; }
-  .counter { display: block; max-width: 45px; }
+  .counter { display: block; max-width: 45px; line-height: 1.18; }
   .cord svg { vertical-align: middle; }
   .landscape { transform: translateX(-33%); }
 }

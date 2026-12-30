@@ -71,10 +71,13 @@ tool-face {
   font-weight: 600;
 }
 .launch {
-  display: flex;
-  gap: 12px;
+  display: grid;
+  grid-column: 1 / -1;
+  grid-template-columns: minmax(0, 1fr) auto;
   align-items: center;
+  gap: 10px;
 }
+.launch small { color: var(--ui-muted); font-variant-numeric: tabular-nums; }
 .throw {
   flex: none;
   padding: 0 12px;

@@ -35,6 +35,15 @@ async function withRegistry(browser, folder, checks) {
     })
     assert.ok(titles.length>=min, name+' tool count '+titles.length)
     assert.ok(titles.every(t=>t.startsWith(prefix+'_')))
+    const connected = await page.evaluate(async () => {
+      const client = window.waterfallAutomation.waterfallScript
+      const session = client.session()
+      await session.run('let saved = 17')
+      const report = await session.run('saved + 1')
+      const isolated = await client.session().run('saved').then(()=>false,()=>true)
+      return { names:client.commands.map(c=>c.name), value:report.value, isolated }
+    })
+    assert.deepEqual(connected,{names:titles.map(id=>id.slice(prefix.length+1)),value:18,isolated:true})
     const request=(id,args={})=>page.evaluate(([name,input])=>window.registered.get(name).execute(input),[prefix+'_'+id,args])
     const run=async(id,args)=>{
       const result=await request(id,args)
@@ -184,9 +193,15 @@ export async function studioAutomationChecks(browser,folder) {
     const {run,request,script}=await enter('waterfallmusic','music',35)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
+    assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})
     assert.equal((await run('get_channels')).length,16)
     await run('set_clock',{tempo:132,length:24,swing:35})
     assert.equal(await local('clock().swing'),'35')
+    const clock = await page.evaluate(async () => {
+      const client = window.waterfallMusic.automation.waterfallScript
+      return (await client.session().run('clock()')).value
+    })
+    assert.deepEqual(clock,{tempo:132,length:24,swing:35})
     assert.ok((await request('set_clock',{tempo:134,swing:51})).error)
     assert.equal((await run('get_status')).tempo,132)
     await run('set_track',{track:16,channel:14,transpose:2})
@@ -225,6 +240,18 @@ export async function studioAutomationChecks(browser,folder) {
     assert.match(await script('help("tune_eq","values","audioEqTrim")'),/minimum/)
     await script('mix_clip({track:1,level:45})')
     assert.equal((await run('clips')).tracks[0].level,45)
+    const banks = await run('sample_banks')
+    assert.equal(banks.length,6)
+    assert.equal(banks.reduce((n,b)=>n+b.total,0),80)
+    assert.ok(banks.every(b=>!b.linked))
+    const bank = 'dust-circuit'
+    assert.equal((await run('bank_sounds',{bank}))[0].role,'Kick')
+    assert.ok((await request('load_bank',{bank})).error)
+    assert.ok((await request('load_sound',{bank,pad:1,slot:1})).error)
+    assert.ok((await request('load_bank',{bank:'../invalid'})).error)
+    await script('bank_sounds({bank:"dust-circuit"})')
+    assert.ok((await request('run_script',{source:'load_bank({bank:"dust-circuit"})'})).error)
+    assert.deepEqual(await run('pad_source',{pad:1}),{settings:null,preset:null})
     await script('route_sampler({channel:14,keyPad:0,baseNote:45})')
     assert.equal((await run('sampler_bank')).baseNote,45)
     assert.ok((await request('run_script',{source:'channel(14,{pan:88}); route_sampler({channel:3})'})).error)

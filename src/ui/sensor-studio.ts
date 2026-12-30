@@ -8,7 +8,7 @@ import { sensors } from '@waterfallsim/studio/scene/environmental-water'
 import { isPictureLane, isTrigger, pictureSensors, sceneMask, sensorIndex, type SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { advice } from '@waterfallsim/studio/ui/advice'
-import { appLinks, emit } from '@waterfallsim/studio/ui/events'
+import { emit } from '@waterfallsim/studio/ui/events'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { consumers, signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { RouteEditor } from '@waterfallsim/studio/ui/route-editor'
@@ -31,7 +31,6 @@ const tabs = [
 ] as const
 type View = (typeof tabs)[number]['id']
 export class SensorStudio extends RouteEditor {
-  private readonly allowAppLinks = appLinks(this)
   static override properties = {
     authored: { attribute: false }, preview: { type: Boolean }, lane: { state: true },
     view: { state: true },
@@ -250,7 +249,7 @@ export class SensorStudio extends RouteEditor {
       : 'Connect Water to use this mix as Input. The individual scene readings already use these trims.'}</small>
     <div class="pairs">${this.sliders('senseFalls', 'senseContacts', 'senseReflections', ...sensors)}</div>
     ${s.senseRiver && !s.riverEnabled ? html`<small>Upper river off</small>` : nothing}
-    ${this.allowAppLinks() ? html`<button class="link" aria-description="Edit the reflection paths in Mixer." @click=${() => emit(this, 'open-mixer', 'audioArea')}>Mixer · Area acoustics ↗</button>` : nothing}`
+    <small>Reflection paths follow Area acoustics in Mixer.</small>`
   }
   private contacts() {
     const s = this.settings
@@ -280,13 +279,12 @@ export class SensorStudio extends RouteEditor {
     return html`<section class="links">
       ${this.view === 'Water pickup' ? html`<environmental-meter></environmental-meter>` : nothing}
       ${water ? html`<pickup-meter .chain=${this.chain} .adsr=${!!this.settings.chainAdsr} .paused=${this.paused}></pickup-meter>
-        ${this.allowAppLinks() ? html`<button class="link" @click=${() => emit(this,'open-input','chainDepth')}>Input depth · ${this.settings.chainDepth}% ↗</button>` : html`<span>Input depth · ${this.settings.chainDepth}%</span>`}` : nothing}
+        <small>Input depth · ${this.settings.chainDepth}%</small>` : nothing}
       ${scene.targets.length && !this.settings.sceneDepth ? html`<small>Scene depth zero · ${scene.targets.length} targets</small>` : nothing}
       <input-targets matrix .origin=${this.setup ? undefined : this.lane} .version=${this.version}
         .inputOnly=${this.setup} .savedOnly=${this.setup && !water}
         .base=${this.base} .settings=${this.settings} .chain=${this.chain} .paused=${this.paused} .playing=${this.playing}></input-targets>
-      ${glue.map(g => !this.allowAppLinks() ? html`<span>${g.name} · ${signalName(g.lane, this.chain?.mode)}</span>` : html`<button class="link" @click=${() => emit(this, 'open-mixer', g.key)}>
-          ${g.name} · ${signalName(g.lane, this.chain?.mode)} ↗</button>`)}
+      ${glue.map(g => html`<small>${g.name} · ${signalName(g.lane, this.chain?.mode)}</small>`)}
         ${this.view === 'Synesthesia' ? nothing : html`<music-response sensor .base=${this.base} .mode=${this.chain?.mode} .state=${this.editor.response}></music-response>`}
     </section>`
   }

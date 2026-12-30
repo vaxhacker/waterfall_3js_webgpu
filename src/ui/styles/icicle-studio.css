@@ -1,4 +1,4 @@
-:host { display: block; min-width: 0; }
+:host { display: block; min-width: 0; container-type: inline-size; }
 article {
   --red: #d4242b;
   --navy: #16357c;
@@ -204,7 +204,11 @@ article[data-phone] {
 }
 [data-phone] maker-mark { --maker-size: 10px; }
 [data-phone] .freeze { --name: 12px; --value-size: 13px; --wide: 46px; }
-[data-phone] .spot:is(.knob) { --room: 96px; --wide: 40px; }
+[data-phone] .spot:is(.knob) { --room: min(96px, 25cqi - 8px); --wide: 40px; }
+@container (width < 378px) {
+  article[data-phone] { height: clamp(616px, 100dvh - var(--case-top, 0px) - 6px, 756px); }
+  [data-phone] .spot:is(.knob) { --room: min(96px, 33cqi - 10px); }
+}
 [data-phone] .thermometer { --name: 11.5px; --wide: 60px; --value-size: 13px; }
 [data-phone] .slide { --wide: 62px; --value-size: 12.5px; }
 [data-phone] .ticket { --value-size: 15px; --value-pad: 5px 2px; }

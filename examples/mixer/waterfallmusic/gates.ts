@@ -51,6 +51,8 @@ export class MidiGates {
     readonly mixer: { input(bus: Bus): GainNode | undefined },
     readonly context: BaseAudioContext,
     readonly origin: number,
+    readonly start = origin,
+    readonly stop = Infinity,
   ) {
     project.sequence.addEventListener('change', this.invalidate)
     project.addEventListener('gate-change', this.invalidate)
@@ -84,8 +86,9 @@ export class MidiGates {
       }
     }
     if (!this.strips.size || this.until > now + 0.4) return
-    const from = Math.max(this.origin, this.until, now)
-    const end = now + 0.8
+    const from = Math.max(this.origin, this.start, this.until, now)
+    const end = Math.min(this.stop, now + 0.8)
+    if (from >= end) return
     const span = sequence.seconds
     const first = Math.floor((from - this.origin) / span)
     for (const [gain, edges] of this.strips) {
@@ -101,6 +104,7 @@ export class MidiGates {
         // Restore the current velocity on seek, an edit or a late refill.
         if (i === first) gain.setValueAtTime(current, from)
       }
+      if (end === this.stop) gain.setValueAtTime(0, end)
     }
     this.until = end
   }

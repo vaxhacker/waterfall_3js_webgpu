@@ -196,20 +196,22 @@ export class SceneCrossfader extends MixPart {
         >
           Settings${icon(this.expanded ? 'down' : 'up', 13)}
         </button>
-        <button
-          class="cancel"
-          @click=${() => emit(this, 'finish-mix', 'cancel')}
-          title="Return to the scene you started with (Esc)."
-        >
-          ${mix.switcher ? 'Restore start' : 'Cancel'}
-        </button>
-        <button
-          class="keep"
-          @click=${() => emit(this, 'finish-mix', 'keep')}
-          title="Stop the fader, keep both scenes and bring back the tools. Reopen with A/B."
-        >
-          Keep mix
-        </button>
+        <div class="finish">
+          <button
+            class="cancel"
+            @click=${() => emit(this, 'finish-mix', 'cancel')}
+            title="Return to the scene you started with (Esc)."
+          >
+            ${mix.switcher ? 'Restore start' : 'Cancel'}
+          </button>
+          <button
+            class="keep"
+            @click=${() => emit(this, 'finish-mix', 'keep')}
+            title="Stop the fader, keep both scenes and bring back the tools. Reopen with A/B."
+          >
+            Keep mix
+          </button>
+        </div>
       </footer>
       <mix-loop .mix=${mix}></mix-loop>
       ${this.desk ? this.toaster() : this.expanded ? this.options() : this.notice ? html`<div class="notice" role="status">${this.notice}</div>` : nothing}

@@ -117,3 +117,11 @@ test('Script matches catalogs and app capabilities inside nested calls', () => {
   assert.ok(complete('lfo("a", ":ra').options.some(row => row.text === ':rate'))
   assert.ok(complete('help("top').options.some(row => row.text === 'topics'))
 })
+
+test('public simulator operation names, option names and choices come from Studio', () => {
+  assert.equal(complete('send_sur').apply(), 'send_surge')
+  assert.equal(complete('send_surge({ ac').apply(), 'send_surge({ across')
+  assert.equal(complete('do_action({ action: "spl').apply(), 'do_action({ action: "splash"')
+  assert.ok(complete('help("move_cam').options.some(row => row.text === 'move_camera'))
+  assert.match(scriptHint('send_surge(', defaults), /across/)
+})

@@ -207,6 +207,9 @@ output { pointer-events:none; position:absolute; right:0; transform:translateY(-
   .events { font-size:10px; padding-inline:0; }
   .measures { font-size:11px; }
 }
+@container (width < 290px) {
+  .scope { grid-template-rows: auto auto 58px auto; }
+}
 @container (width < 300px) {
   .events b { display:none; }
   .events { justify-content:space-between; }

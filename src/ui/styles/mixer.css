@@ -274,7 +274,7 @@ button:enabled:hover { border-color: var(--aqua); }
 }
 
 .plate svg { flex:none }
-.plate i { letter-spacing:-.045em; text-shadow:0 1px #fff5 }
+.plate i { letter-spacing:-.045em }
 
 .chain-title {
   padding: 4px 6px;
@@ -305,17 +305,10 @@ button:enabled:hover { border-color: var(--aqua); }
   gap: 6px;
   height: 29px;
   padding: 0 20px;
-  border: 1px solid #88623f;
-  border-radius: 2px;
-  background:
-    radial-gradient(circle, #40301f 1px, #e0ca8f 1.6px, #69462c 2px, transparent 2.6px) left 5px center / 6px 6px no-repeat,
-    radial-gradient(circle, #40301f 1px, #e0ca8f 1.6px, #69462c 2px, transparent 2.6px) right 5px center / 6px 6px no-repeat,
-    linear-gradient(115deg, #b68153, #efd493 24%, #bb8e5f 55%, #dec387 82%, #b18355);
-  color: #153439;
+  color: #e7c184;
   font: bold italic 17px/1 Georgia, 'Times New Roman', serif;
-  text-shadow: 0 1px #fff1b477;
+  text-shadow: 0 1px #130d06;
   white-space: nowrap;
-  box-shadow: 0 0 0 1px #100d09, inset 0 1px #fff0bb, inset 0 -1px #61472f, 0 2px 2px #0007;
 }
 .plate svg { width: 35px; margin: 0; }
 @container maker (width < 224px) {
@@ -323,10 +316,10 @@ button:enabled:hover { border-color: var(--aqua); }
   .plate svg { display: none; }
 }
 @container maker (width < 158px) {
-  .plate { padding: 0 5px; font-size: 12px; background-size: 0 0, 0 0, auto; height: 24px; }
+  .plate { padding: 0 5px; font-size: 12px; height: 24px; }
 }
 @container maker (width < 104px) {
-  .plate { padding: 0; background: none; border: none; box-shadow: none; }
+  .plate { padding: 0; }
   .plate i { display: none; }
   .plate svg { display: block; }
 }

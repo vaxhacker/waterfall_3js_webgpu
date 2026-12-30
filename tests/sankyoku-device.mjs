@@ -98,6 +98,20 @@ export async function checkSankyoku(page) {
       assert.equal((await played()).length, n + 1)
       assert.equal((await played()).at(-1).note, 8)
     }
+    const last = key(12)
+    const label = await last.getAttribute('aria-label')
+    const root = await read('audioRoot')
+    await page.setViewportSize({ width: 320, height: 480 })
+    await last.scrollIntoViewIfNeeded()
+    assert.equal(await last.getAttribute('aria-label'), label)
+    const notesBefore = (await played()).length
+    await last.click()
+    assert.equal((await played()).length, notesBefore + 1)
+    assert.equal((await played()).at(-1).note, 12)
+    await page.setViewportSize({ width: 1200, height: 800 })
+    await host.evaluate(el => { el.scrollTop = 0 })
+    assert.equal(await last.getAttribute('aria-label'), label)
+    assert.equal(await read('audioRoot'), root)
     const prior = (await played()).length
     await host.evaluate(el => { el.settings = { ...el.settings, audioMixSankyokuMute: 1 } })
     await key(4).click()

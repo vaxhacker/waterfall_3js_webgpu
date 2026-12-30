@@ -6,12 +6,13 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
-import { musicSessionChecks, musicTimingChecks } from './sdk-music-browser.mjs'
+import { musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import { fourXChecks } from './sdk-4x-browser.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
 import { pathToFileURL } from 'node:url'
 import { build } from 'esbuild'
 import { transferEQ } from '../build/sdk-eq.mjs'
@@ -159,10 +160,17 @@ async function mixer(page, mobile, work) {
   const left = page.locator('[data-track="0"]')
   const right = page.locator('[data-track="1"]')
   const curve = track => track.locator('.response').getAttribute('d')
+  const downloads = []
   const save = async button => {
-    const saving = page.waitForEvent('download')
-    await button.click()
-    return (await saving).path()
+    // Chrome can drop the eleventh download in a one-second burst.
+    // Pace the clicks and still check every exported file.
+    if (downloads.length === 10) {
+      const wait = downloads.shift() + 1050 - performance.now()
+      if (wait > 0) await delay(wait)
+    }
+    const [file] = await Promise.all([page.waitForEvent('download'), button.click()])
+    downloads.push(performance.now())
+    return file.path()
   }
   assert.ok(await page.locator('#play').isDisabled())
   assert.ok(await page.locator('#export').isDisabled())
@@ -573,11 +581,13 @@ async function musicInstruments(page, mobile) {
   assert.equal(await synth.locator('parameter-routes').count(),12)
   // The native route switch and the public script command see the same patch.
   const readRoute = () => page.evaluate(()=>window.waterfallMusic.automation.run('route("audioWf33Attack","B")'))
-  const prior = await readRoute()
+  assert.equal(await readRoute(),'false')
   await attack.click()
-  assert.equal(await readRoute(),prior === 'true' ? 'false' : 'true')
+  assert.equal(await readRoute(),'true')
+  // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
-  assert.equal(await readRoute(),prior)
+  await page.getByRole('button',{name:'Disconnect',exact:true}).click()
+  assert.equal(await readRoute(),'false')
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth))
   if(mobile)return
   const proof=await page.evaluate(()=>{
@@ -966,6 +976,15 @@ export async function checkStudioBrowser(folder) {
     })
     assert.match(await page.locator('cascade-lab').evaluate(host => host.error), /WebGPU is unavailable/)
     const lab = page.locator('cascade-lab')
+    const status = await lab.evaluate(async host => {
+      const api = host.waterfallScript
+      const state = await api.call('get_status')
+      const answer = await api.session().run('get_status().scene')
+      return { scene: state.scene, script: answer.value, hasSurge: api.commands.some(c => c.name === 'send_surge') }
+    })
+    assert.ok(status.hasSurge)
+    assert.equal(status.scene, status.script)
+    await assert.rejects(lab.evaluate(host => host.waterfallScript.session().run('send_surge()')), /graphics failure|not running/)
     // A host can supply its own mark without replacing the simulator's
     // button or reaching into an editor to swap its internal markup.
     const mark = lab.locator('instrument-menu waterfall-orb')
@@ -1035,6 +1054,8 @@ export async function checkStudioBrowser(folder) {
         await musicSessionChecks(page)
         await open('waterfallmusic')
         await musicTimingChecks(page)
+        await open('waterfallmusic')
+        await musicMidiOutputChecks(page)
         await open('waterfallmusic')
         await samplerChecks(page)
         await open('waterfallmusic')

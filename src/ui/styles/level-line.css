@@ -1,4 +1,4 @@
-:host { position: absolute; left: 0; right: 0; height: 0; pointer-events: none; color: #fff; }
+:host { container-type: inline-size; position: absolute; left: 0; right: 0; height: 0; pointer-events: none; color: #fff; }
 :host::before {
   content: "";
   position: absolute;
@@ -21,10 +21,15 @@ flow-slider { position: absolute; left: 14px; top: -20px; width: 40px; height: 4
   height: 40px;
   display: grid;
   place-items: center;
-  transform: translateY(var(--apart, 0));
   pointer-events: auto;
   touch-action: none;
   cursor: ns-resize;
+}
+.grip, flow-slider { transform: translateY(var(--apart, 0)); }
+@container (width < 365px) {
+  p span { display: none; }
+  :host([param="floodBase"]) :is(.grip, flow-slider) { left: 58px; }
+  :host([param="floodBase"]) p { left: 104px; }
 }
 .grip::before {
   content: "";

@@ -1,4 +1,3 @@
-import { emit } from '@waterfallsim/studio/ui/events'
 import { observeSize } from '@waterfallsim/studio/ui/observe-size'
 import { appBanks } from '@waterfallsim/studio/ui/app-banks'
 import { html, type PropertyValues } from 'lit'
@@ -155,8 +154,6 @@ export class WhitewaterStudio extends SettingsPanel {
     </div>
     <div class="strip" role="group" aria-label=${`Mapping and pin for ${name}`}>
       <strong>${name}</strong>
-      <button class="cinematic" type="button" title="Open Cinematic in Performance"
-        @click=${() => emit(this, 'open-cinematic', undefined)}>Cinematic ↗</button>
       ${this.routing(this.chosen, name)}</div>`
   }
 }

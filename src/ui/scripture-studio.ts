@@ -195,13 +195,19 @@ export class ScriptureStudio extends InstrumentPanel {
           </label>`
         }))}
       </div>
-      <div class="transport">
-        <button class="play" ?disabled=${!!this.lock} data-tip=${this.lock || 'Play ' + reading(chosen).title}
-          @click=${() => { if (!this.lock) this.playNote(this.selected) }}>
-          <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0L10 6L0 12Z"/></svg>
-          Play selected
-        </button>
-        <span>${!this.lock && this.outputs.destination === 'stream' ? 'Stream only' : `${rows.length} readings`}</span>
+      <div class="audition">
+        <div class="transport">
+          <button class="play" ?disabled=${!!this.lock} data-tip=${this.lock || 'Play ' + reading(chosen).title}
+            @click=${() => { if (!this.lock) this.playNote(this.selected) }}>
+            <svg width="10" height="12" viewBox="0 0 10 12" aria-hidden="true"><path fill="currentColor" d="M0 0L10 6L0 12Z"/></svg>
+            Play selected
+          </button>
+          <span>${this.lock || (this.outputs.destination === 'stream' ? 'Stream only' : `${rows.length} readings`)}</span>
+        </div>
+        <div class="pair">
+          ${this.dial('audioScripture','Level')}
+          ${this.dial('audioScriptureCue','Cue ↑ 50%')}
+        </div>
       </div>
     </section>`
   }
@@ -352,14 +358,12 @@ export class ScriptureStudio extends InstrumentPanel {
       <div class="bank voice">
         <h4>Voice ${this.timing()}</h4>
         <div class="knobs">
-          ${this.dial('audioScripture','Level')}
           ${this.dial('audioScripturePitch','Pitch')}
           ${this.dial('audioScripturePan','Position')}
           ${this.slider('audioScriptureSpread','Scatter',undefined,true,repeat)}
           ${this.slider('audioScriptureGap','Pause',undefined,true,repeat ?? bars)}
           ${this.slider('audioScriptureJitter','Variation',undefined,true,repeat)}
           ${this.slider('audioScriptureLead','Start delay',undefined,true,lead)}
-          ${this.dial('audioScriptureCue','Cue ↑ 50%')}
         </div>
       </div>
       ${this.rhythm()}

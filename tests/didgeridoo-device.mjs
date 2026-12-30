@@ -257,6 +257,12 @@ export async function checkDidgeridoo(page) {
     await page.mouse.up()
     assert.equal(await read('Vowel'), 28)
     assert.equal(await read('Breath'), 59)
+    const strip = await accent.boundingBox()
+    await page.mouse.move(x + width / 2, y + height / 2)
+    await page.mouse.down()
+    await page.mouse.move(strip.x + strip.width / 2, strip.y + strip.height / 2, { steps: 4 })
+    await page.mouse.up()
+    assert.deepEqual(await host.evaluate(el => el.events), [], 'a vowel drag cannot strike the accent')
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) {
       await page.touchscreen.tap(x + width - 4, y + 7)
     } else await page.mouse.click(x + width - 4, y + 7)

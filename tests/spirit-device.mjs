@@ -193,6 +193,25 @@ export async function checkSpirit(page) {
     if (await page.evaluate(() => navigator.maxTouchPoints > 0)) await page.touchscreen.tap(center, y)
     else await page.mouse.click(center, y)
     assert.ok(Math.abs(await read('audioSpiritTune') - 6200) <= 2)
+    // At the narrowest passband, each bracket must still own its half of the tuner.
+    const previousWidth = await host.evaluate(el => el.style.width)
+    await host.evaluate(el => { el.style.width = '304px' })
+    const station = await read('audioSpiritTune')
+    for (const [handle, sign] of [[grip, -1], [slider('Right bandwidth bracket'), 1]]) {
+      await handle.press('Home')
+      await handle.scrollIntoViewIfNeeded()
+      assert.equal(await read('audioSpiritWidth'), 4)
+      const { x, y, width, height } = await handle.boundingBox()
+      await page.mouse.move(x + width / 2, y + height / 2)
+      await page.mouse.down()
+      await page.mouse.move(x + width / 2 + sign * 16, y + height / 2, { steps: 3 })
+      await page.mouse.up()
+      assert.ok(await read('audioSpiritWidth') > 4)
+      assert.equal(await read('audioSpiritTune'), station)
+    }
+    await host.evaluate((el, width) => { el.style.width = width }, previousWidth)
+    await grip.press('Home')
+    await grip.scrollIntoViewIfNeeded()
     const gripBox = await grip.boundingBox()
     const x = gripBox.x + 20, gy = gripBox.y + gripBox.height / 2
     await page.mouse.move(x, gy)

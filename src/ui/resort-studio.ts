@@ -177,7 +177,7 @@ export class ResortStudio extends InstrumentPanel {
       <header>
         <preset-picker instant compact subject="Pool" .settings=${this.settings}
           .bank=${appBanks.resort} .hint=${presetTip}></preset-picker>
-        <small>${p.indoor ? 'Liminal Spaces sets the landscape.' : s.resortEnabled ? 'Presets keep the camera and water settings.' : 'Choosing a preset turns the pool on.'}</small>
+        <small>Choosing a preset turns the pool on. ${p.indoor ? 'Liminal Spaces sets the landscape.' : ''}</small>
         <div class="power">
           <device-power field="resortEnabled" label="Pool" accessible="Swimming pool"
             .enabled=${this.settings.resortEnabled} .hint=${powerTip}

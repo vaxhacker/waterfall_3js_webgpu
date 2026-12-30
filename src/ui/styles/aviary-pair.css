@@ -129,16 +129,17 @@ canvas {
   white-space: nowrap;
   display: flex;
   gap: 12px;
+  font-variant-numeric: tabular-nums;
 }
 .hint { color: #ffe4a1; font-weight: 500; }
 @container (width < 510px) {
-  .stage { inset-inline: 18%; }
+  .stage { inset-inline: 10%; }
   .rail { left: 21%; right: 21%; bottom: 32px; }
   .keys { gap: 8px; padding-inline: 10px; }
   .hint { display: none; }
 }
 @container (width < 349px) {
-  .stage { inset-inline: 12%; }
+  .stage { inset-inline: 6%; }
   .rail { left: 22%; right: 22%; bottom: 30px; }
   .keys { padding: 4px 9px; bottom: 3px; font-size: 11px; }
   .edge { display: none; }

@@ -69,6 +69,11 @@ export class StepSequence extends EventTarget {
   private bpm = 120
   private span = 16
   private revision = 0
+  private holds = 0
+  /** Includes transient controller holds. The saved document revision excludes them. */
+  get performanceVersion() {
+    return this.revision + this.holds
+  }
   get version() {
     return this.revision
   }
@@ -80,6 +85,18 @@ export class StepSequence extends EventTarget {
   }
   get seconds() {
     return (this.span * 15) / this.bpm
+  }
+  /** Position in the repeating score. A recording can span several patterns.
+   * Snap exact downbeats lost to rounding, even at noninteger beat lengths. */
+  patternTime(seconds: number) {
+    if (!Number.isFinite(seconds)) throw RangeError('Invalid pattern time')
+    if (seconds <= 0) return 0
+    const span = this.seconds
+    const phase = seconds % span
+    // Subtracting a clock origin can lose more precision than the
+    // short elapsed interval itself. A nanosecond is below one PCM frame.
+    const tolerance = Math.max(1e-9, Number.EPSILON * seconds * 2)
+    return phase <= tolerance || span - phase <= tolerance ? 0 : phase
   }
   protected changed() {
     this.revision++
@@ -116,6 +133,7 @@ export class StepSequence extends EventTarget {
       next.set(channel, { ...next.get(channel), [field]: integer(value, 0, 127) })
     }
     this.held = next
+    this.holds++
     this.dispatchEvent(new Event('change'))
   }
   effects(n: number): MidiEffects {

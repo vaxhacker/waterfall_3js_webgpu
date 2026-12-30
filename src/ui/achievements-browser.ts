@@ -167,6 +167,7 @@ export class AchievementsBrowser extends LitElement {
     const items = sorted(this.favorites ? found.filter(item => this.stars.ids.includes(item.id)) : found, this.order, progress)
     // Keep reading the same one while it is in the list.
     const selected = items.some(({ id }) => id === this.selected) ? this.selected : items[0]?.id ?? ''
+    const current = achievementById.get(selected)
     const unlocked = achievements.filter((item) => progress.unlockedAt(item)).length
     return html`${this.summary(unlocked)}${this.tools()}
       <divider-notebook label="Categories" .dividers=${this.dividers(unlocked)} .selected=${this.chapter}
@@ -181,6 +182,8 @@ export class AchievementsBrowser extends LitElement {
                 ${icon('star', 14)} Starred (${this.stars.ids.length})
               </button>`}
             </div>
+            ${current && (!current.secret || progress.unlockedAt(current))
+              ? html`<p class="task"><b>${current.title}</b> ${current.task}</p>` : nothing}
             ${items.length ? html`<record-list label="Achievements" .records=${items.map(item => this.record(item, selected))} .selected=${selected}
               @select-record=${(e: CustomEvent<string>) => (this.selected = e.detail)} @click=${this.turnTo}></record-list>`
               : html`<p class="empty">${this.favorites ? 'No starred achievements here. Turn off Starred to see all matches.' : 'No achievements found. Try another word, or the All tab.'}</p>`}

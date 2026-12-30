@@ -3582,6 +3582,102 @@ test('with its output lost, sound can still be muted, and an instrument leaves i
   assert.deepEqual(warnings, [])
 })
 
+test('scene history and validated imports hand off decks, ordinary Undo and rejected imports do not', () => {
+  const { shell, lab } = watching()
+  const cuts = [], tape = []
+  lab.audio.jump = (before, after) => cuts.push([before.audioApollo, after.audioApollo])
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  const file = lab.json()
+  shell.edits.look()
+  shell.change({ detail: { audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } } })
+  shell.edits.look()
+  shell.edits.undo()
+  shell.edits.redo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.throws(() => shell.applyShared('{"settings":null}'))
+  assert.deepEqual([cuts, tape], [[], []])
+  shell.load(4)
+  shell.edits.look()
+  shell.edits.undo()
+  assert.equal(lab.settings.audioApollo, 76)
+  assert.deepEqual(lab.settings.effectChains.Apollo, ['BLKH0LE', 'EQ'])
+  shell.edits.redo()
+  shell.edits.undo()
+  shell.applyShared(file)
+  assert.deepEqual(cuts, [[76, 0], [0, 76], [76, 0], [0, 76], [76, 0]])
+  assert.deepEqual(tape, Array(5).fill('scene'))
+})
+
+test('a saved A/B mix returns to live speakers without collapsing the two decks', () => {
+  const { shell, lab } = watching()
+  Object.defineProperty(shell, 'fader', { value: undefined })
+  lab.stage.scrub = () => {}
+  shell.openMix(5)
+  lab.crossfader.seek(0.8)
+  shell.syncMix()
+  const file = lab.json(), tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  lab.audio.jump = () => assert.fail('A/B mix already owns both decks')
+  shell.applyShared(file)
+  assert.deepEqual(tape, ['scene'])
+  assert.equal(lab.crossfader.slot('B').index, 5)
+  assert.equal(lab.crossfader.active, lab.crossfader.slot('B'))
+})
+
+test('manual and automatic tour changes reset the tape but invalid seeks keep it', () => {
+  const { shell, lab, run } = watching(briefly('Four', 0, 4, true))
+  const tape = []
+  Object.defineProperty(lab.audio, 'jog', { value: { delayed: true, move: command => tape.push(command.type) } })
+  run(2.5)
+  assert.ok(tape.length > 0 && tape.every(action => action === 'scene'))
+  tape.length = 0
+  shell.jumpToCue(-1)
+  assert.deepEqual(tape, [])
+  shell.jumpToCue(0)
+  assert.deepEqual(tape, ['scene'])
+  shell.stepCue(1)
+  assert.deepEqual(tape, ['scene', 'scene'])
+})
+
+test('manual scene picks return delayed speakers to live while an instrument edit keeps replay', () => {
+  for (const pick of [shell => shell.randomScene(), shell => shell.stepScene(1), shell => shell.load(3)]) {
+    const { shell, lab } = watching()
+    const moves = []
+    const jog = { delayed: true, move: action => moves.push(action) }
+    Object.defineProperty(lab.audio, 'jog', { value: jog })
+    shell.change({ detail: { audioApollo: 76 } })
+    assert.deepEqual(moves, [])
+    pick(shell)
+    assert.deepEqual(moves, [{ type: 'scene' }])
+    // A second selection can immediately follow a backward step. The
+    // audio thread has not yet reported that the head is behind.
+    jog.delayed = false
+    jog.move({ type: 'step', seconds: -1 })
+    shell.load(2)
+    assert.deepEqual(moves.slice(1), [{ type: 'step', seconds: -1 }, { type: 'scene' }])
+  }
+})
+
+test('manual scene cuts hand the previous instrument chain to the mixer before replacing the picture', () => {
+  for (const move of [shell => shell.stepScene(1), shell => shell.stepScene(-1), shell => shell.load(4),
+    shell => shell.shuffle({ detail: { wild: false, strength: 50, tilt: 0, shape: 50, includeDisplay: false } })]) {
+    const { shell, lab } = controller()
+    lab.settings = { ...lab.settings, audioApollo: 76, effectChains: { Apollo: ['BLKH0LE', 'EQ'] } }
+    const old = lab.settings
+    let next
+    lab.audio.jump = (from, to) => {
+      assert.equal(from, old)
+      assert.equal(lab.settings, old)
+      assert.equal(next, undefined)
+      next = to
+    }
+    move(shell)
+    assert.equal(lab.settings, next)
+    assert.notEqual(lab.settings, old)
+    shell.change({ detail: { audioLevel: 17 } })
+  }
+})
+
 test('a scene that takes over at once ends the echo of the last one, and an edit keeps it', () => {
   const { shell, lab } = controller()
   const cleared = []

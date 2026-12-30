@@ -4,6 +4,11 @@ import assert from 'node:assert/strict'
 export async function musicSessionChecks(page) {
   const state=await page.evaluate(async()=>{
     const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
+    // Hosts can cancel in the synchronous starting notification, before
+    // resume has even been called. That cancellation may not open a device.
+    t.addEventListener('change',t.stop,{once:true})
+    await t.play()
+    if(t.starting||project.audio.context)throw Error('Cancelled start opened a device')
     const start=t.play()
     t.stop()
     await start
@@ -206,6 +211,41 @@ async function musicScriptChecks(page) {
 }
 
 export async function musicTimingChecks(page) {
+  const laps=await page.evaluate(()=>{
+    const h=window.waterfallMusic
+    const {sequence:s,project:p,transport:t}=h
+    const initial=h.documents.save()
+    try {
+      p.tune({audioRoar:24})
+      s.clock(120,2)
+      const program=s.pattern(1)
+      program.on=true
+      Object.assign(program.lanes[0],{length:3,glide:0,low:10,high:90})
+      program.lanes[0].values.splice(0,3,0,50,100)
+      s.setPattern(1,program)
+      p.clips.loadBuffer(1,new AudioBuffer({numberOfChannels:1,length:48000,sampleRate:48000}))
+      const row=()=>Array.from({length:8},(_,i)=>{
+        const seconds=i*s.seconds/2
+        return [s.playhead(1,seconds),p.frame(seconds,true).audioRoar]
+      })
+      const synced=row()
+      s.setPattern(1,{...program,sync:false,start:.125,offset:0})
+      const free=row()
+      t.seek(.85)
+      p.clips.clearClip(1)
+      const cue=t.position
+      t.loop=false
+      t.seek(.21)
+      s.clock(120,1)
+      return {synced,free,cue,clamped:t.position}
+    } finally {
+      t.stop()
+      h.documents.load(initial)
+    }
+  })
+  assert.deepEqual(laps.synced,Array(4).fill([[0,10],[1,50]]).flat())
+  assert.deepEqual(laps.free,[[0,10],[1,10],[0,50],[1,90],[0,10],[1,50],[0,90],[1,10]])
+  assert.ok(Math.abs(laps.cue-.1)<1e-8 && laps.clamped===.125,JSON.stringify(laps))
   const proof = await page.evaluate(async()=>{
     const {transport:t,sequence:s,project:p,encode}=window.waterfallMusic
     const curves=[]
@@ -250,4 +290,63 @@ export async function musicTimingChecks(page) {
   assert.equal(proof.first,2405)
   assert.ok(proof.middle>200&&proof.late<proof.middle/20,JSON.stringify(proof))
   console.log('Passed running tempo, loop, Mix input continuity and sub-frame MIDI gate tests')
+}
+
+export async function musicMidiOutputChecks(page) {
+  await page.evaluate(async()=>{
+    const desk=window.waterfallMusic
+    const wire=[]
+    const port={id:'test-private-id',name:'Test device',state:'connected',
+      async open(){this.opened=true},async close(){this.opened=false},
+      send(bytes){wire.push([...bytes])}}
+    const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+    window.testMidi={wire,port,access,requests:[]}
+    Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{
+      window.testMidi.requests.push(options)
+      return access
+    }})
+    desk.sequence.clock(60,8)
+    desk.sequence.setTrack(1,{channel:16,transpose:12})
+    desk.sequence.setStep(1,1,{note:43,velocity:96,gate:100})
+    desk.sequence.setStep(2,1,{velocity:66})
+    await desk.desktop.open('midi')
+  })
+  const panel=page.locator('midi-channel-mixer')
+  await panel.locator('summary').click()
+  const button=name=>panel.getByRole('button',{name,exact:true})
+  assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
+  await button('Connect MIDI output').click()
+  const port=panel.getByLabel('MIDI output port')
+  await port.selectOption('1')
+  const arm=button('Send MIDI channel 16')
+  await arm.waitFor()
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
+  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
+  await arm.click()
+  await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
+  assert.deepEqual(await page.evaluate(()=>{
+    const h=window.waterfallMusic
+    if(JSON.stringify(h.documents.save()).includes('test-private-id'))throw Error('Device leaked to song')
+    return h.transport.midi.describe()
+  }),{connected:true,armed:[16]})
+  await page.evaluate(async()=>{
+    const h=window.waterfallMusic
+    h.desktop.close('midi')
+    await h.transport.play()
+    if(h.transport.error)throw Error(h.transport.error)
+  })
+  await page.waitForFunction(()=>window.testMidi.wire.some(e=>e[0]===159))
+  const played=await page.evaluate(()=>{
+    const {transport}=window.waterfallMusic
+    transport.pause()
+    const {port,access,wire}=window.testMidi
+    port.state='disconnected'
+    access.dispatchEvent(new Event('statechange'))
+    return {wire,output:transport.midi.describe(),opened:port.opened}
+  })
+  assert.ok(played.wire.every(([status])=>(status&15)===15))
+  assert.deepEqual(played.wire.filter(e=>e[0]>>4===9||e[0]>>4===8),[[159,55,96],[143,55,0]])
+  assert.deepEqual(played.output,{connected:false,armed:[]})
+  assert.equal(played.opened,false)
+  console.log('Passed opt-in MIDI routing, device privacy, post-FX output, pause and hot unplug')
 }

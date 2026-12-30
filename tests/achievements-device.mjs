@@ -503,6 +503,8 @@ async function browsing(page, still) {
       await spread.evaluate((el) => (el.scrollTop = 0))
       await view.locator('record-list').press('ArrowDown')
       assert.equal(await top(), 0, `the arrow keys leave the list at ${size}`)
+      const task = await view.locator('achievement-card').evaluate(el => el.item.task)
+      assert.ok((await view.locator('.task').innerText()).includes(task), 'The summary follows keyboard selection')
     }
     if (process.env.PICTURES) await page.screenshot({ path: `${process.env.PICTURES}/achievements-${width}-${height}.png` })
     await page.evaluate(() => window.progress.startOver())

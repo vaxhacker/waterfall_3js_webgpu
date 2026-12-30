@@ -27,7 +27,7 @@ const m = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0]
 const scene = (patch = {}) => ({ ...m.audioDefaults, ...patch })
 const pitchClass = (hz, root) => ((Math.round(12 * Math.log2(hz / root)) % 12) + 12) % 12
 
-test('a turn restores only its own stop, even before Lit echoes a change', () => {
+function moodFace() {
   const input = Object.assign(m.input(), {
     getBoundingClientRect: () => ({ left: 0, top: 0, width: 200, height: 200 }),
     focus() {}, setPointerCapture(id) { this.id = id }, hasPointerCapture(id) { return id === this.id },
@@ -39,6 +39,38 @@ test('a turn restores only its own stop, even before Lit echoes a change', () =>
     clientY: 100 + radius * Math.cos(degrees * Math.PI / 180),
     preventDefault() {}, stopPropagation() {},
   })
+  return { at, input }
+}
+
+test('each printed mood and a one-stop turn agree with the corresponding range value', () => {
+  const stops = ['Off', ...m.moods.map(a => a.name)]
+  const gap = 360 / stops.length
+  for (const [target, name] of stops.entries()) {
+    for (const method of ['label', 'turn', 'range']) {
+      const { at } = moodFace()
+      const dial = Object.assign(new m.MoodDial(), {
+        setting: 'audioMood', stops, value: (target + stops.length - 1) % stops.length,
+      })
+      const edits = []
+      dial.addEventListener('choose', e => edits.push(e.detail))
+      if (method === 'range') {
+        // Native arrow keys send the integer index through the input handler.
+        dial.choose(target)
+      } else {
+        const radius = method === 'turn' ? 50 : 85
+        const end = at(target * gap, radius)
+        dial.press(method === 'turn' ? at(dial.value * gap, radius) : end)
+        dial.turn(end)
+        dial.letGo({ ...end, type: 'pointerup' })
+      }
+      assert.deepEqual(edits, [target], name + ' via ' + method)
+      dial.gestures.hostDisconnected()
+    }
+  }
+})
+
+test('a turn restores only its own stop, even before Lit echoes a change', () => {
+  const { at, input } = moodFace()
   for (const end of ['pointerup', 'lostpointercapture', 'pointercancel', 'Escape', 'new edit', 'new visit']) {
     const dial = new m.MoodDial()
     dial.stops = ['Off', ...m.moods.map(a => a.name)]

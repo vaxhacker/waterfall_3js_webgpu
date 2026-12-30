@@ -1,11 +1,9 @@
-import { appLinks } from '@waterfallsim/studio/ui/events'
-import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, nothing } from 'lit'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import type { Source } from '@waterfallsim/studio/scene/input-source'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { consumers, signalName, targetLabel } from '@waterfallsim/studio/ui/input-routing'
-import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
+import { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import tools from './styles/input-tools.css'
 import styles from './styles/input-source.css'
 
@@ -25,7 +23,6 @@ export class SourceSelection {
 /** Browsing a source is local editor state. The native file, tab and mic
  * pickers are reached only from an explicit connect or test gesture. */
 export class InputSourcePicker extends SettingsPanel {
-  private readonly allowAppLinks = appLinks(this)
   static override properties = {
     chain: { attribute: false }, base: { attribute: false }, selection: { attribute: false },
     playing: { type: Boolean }, version: { type: Number },
@@ -101,8 +98,7 @@ export class InputSourcePicker extends SettingsPanel {
     </div>
     ${mode === 'Mic' ? this.devices() : nothing}
     <small>${text}
-      ${silent || micConflict ? html`${micConflict ? 'Mute playback before an isolated mic test.' : ''}
-        ${this.allowAppLinks() ? html`<button class="link" @click=${() => emit(this, 'open-mixer', null)}>Open ${appTitles.mixer} ↗</button>` : nothing}` : nothing}
+      ${micConflict ? 'Mute playback before an isolated mic test.' : nothing}
     </small>
     ${impact.length && !existing ? html`<small>Connecting can immediately drive ${impact.join(', ')}.</small>` : nothing}
     ${!existing && (!c.mode || replacing) ? html`<div class="line">

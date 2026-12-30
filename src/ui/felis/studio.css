@@ -59,8 +59,9 @@ input { width: 100%; min-width: 0; grid-column: 1/-1; accent-color: var(--mint);
 .auto { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
 .auto input { width: 16px; height: 16px; cursor: pointer; }
 nav, .moments, .laps, .legend, dl div, .catalogue { display:flex; gap:6px; align-items:center; justify-content:space-between; }
-nav { border-bottom:1px solid var(--edge); margin:0 0 15px; padding-bottom:12px; }
+nav { align-items:stretch; border-bottom:1px solid var(--edge); margin:0 0 15px; padding-bottom:12px; }
 nav button, .moments button, .laps button { flex:1; font-size:13px; padding:5px 6px; }
+nav button:where(:first-child) { flex-grow:1.4; }
 .laps { margin:9px 0; }
 .laps button { padding-inline:1px; }
 .single, .pair { margin-top:12px; }

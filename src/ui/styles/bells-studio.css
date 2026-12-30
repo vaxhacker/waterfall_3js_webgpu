@@ -356,6 +356,8 @@ stereo-meter { flex: 1; min-width: 0; }
     grid-template-rows: 1fr;
     gap: 4px;
   }
+  /* Keep the two sources in the same order above their shared spread. */
+  .spread { grid-row: 3; }
   section + section { border-top: 1px solid #ffda9c3b; padding-top: 10px; }
   .face, .spread .face { height: var(--height); }
   .legend { align-content: center; padding-top: 0; }

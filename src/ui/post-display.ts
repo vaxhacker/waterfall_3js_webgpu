@@ -163,7 +163,7 @@ export class PostDisplay extends PadControl {
         <canvas class="sample" role="img" aria-label=${example + ' preview on Hidden Sanctuary'}
           width=${width} height=${height} ?hidden=${stage}></canvas>
       </div>
-      <figcaption><strong>${stage ? (this.running ? 'Live' : 'Paused') : example + ' preview'}</strong>
+      <figcaption><strong>${stage ? (this.running ? 'Live' : 'Paused') : example + (this.source.demo === 'Off' ? ' example' : ' preview')}</strong>
         <slot></slot>
       </figcaption>
     </figure>`
