@@ -1,5 +1,5 @@
 import { mistbankFields } from '@waterfallsim/studio/scene/mistbank-design'
-import { undertowFields } from '@waterfallsim/studio/scene/undertow-design'
+import { undertowFields, towToneFields } from '@waterfallsim/studio/scene/undertow-design'
 import { riptideFields } from '@waterfallsim/studio/scene/riptide-design'
 import { physicalHeads, serviceKeys } from '@waterfallsim/studio/scene/tape-service-design'
 import { rotorFields } from '@waterfallsim/studio/scene/rotor-design'
@@ -9,7 +9,7 @@ import { warmStation } from '@waterfallsim/studio/scene/audiowarmer-catalog'
 import { flightStation } from '@waterfallsim/studio/scene/flight-design'
 import { glue, glueStation } from '@waterfallsim/studio/scene/glue-design'
 import { converter, converterStation } from '@waterfallsim/studio/scene/converter-design'
-import { insertDefaults, insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { insertControls, insertDefaults, insertKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
 import { tape, tapeIds, tapeKey, tapeStation } from '@waterfallsim/studio/scene/tape-design'
 
 // A new dial on an existing effect produces one address per strip. Keep each
@@ -38,7 +38,15 @@ register(Object.keys(vintageRoom.defaults))
 register(Object.keys(echoReel.defaults))
 register(riptideFields)
 register(mistbankFields)
-register(undertowFields)
+register(undertowFields.filter(key => !towToneFields.has(key)))
+
+// This extension includes Noise Machine. None of its addresses belong
+// inside that strip's original bank or in the older studio release.
+const toneKeys = insertKeys.filter(key => towToneFields.has(insertOwners.get(key)!.key))
+export const towToneBank = {
+  defaults: Object.fromEntries(toneKeys.map(key => [key, insertDefaults[key]])),
+  controls: Object.fromEntries(toneKeys.map(key => [key, insertControls[key]])),
+}
 
 // Glue already has a place in each rack. Append only its two new controls
 // after all earlier insert banks, never beside the original Glue settings.

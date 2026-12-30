@@ -27,7 +27,7 @@ export function towCurve(type: number, x: number, alt: number) {
 export function undertowKernel(rate: number, first: UndertowFrame, half: typeof halfBand,
   weights: Float64Array, splits: typeof towSplits, curve: typeof towCurve) {
   const fast = 2 * rate, span = 64
-  const meter = new Float32Array(10)
+  const meter = new Float32Array(14)
   const gain = (dB: number) => 10 ** (dB / 20)
   const ease = (ms: number) => -Math.expm1(-1000 / (ms * fast))
   const corner = (hz: number) => Math.tan(Math.PI * Math.min(hz, .46 * rate) / fast)
@@ -48,8 +48,13 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
       return low
     }
     function phase(x: number, g: number) { tick(x, g); return all }
-    return { tick, phase, all: () => all }
+    return { tick, phase, all: () => all, clear() { s1 = s2 = all = 0 } }
   }
+  // Four fixed regions shape the generated harmonics, even when they
+  // extend beyond the original input band. Each stereo lane owns its history.
+  const shelf = (hz: number) => corner(hz) / (1 + corner(hz))
+  const bass = shelf(160), mid = corner(800), bite = corner(3200), air = shelf(8000)
+  const decayFast = ease(16), follow = ease(42)
   function ear() {
     const resample = half(weights), samples = new Float64Array(span * 2)
     const a = filter(), b = filter(), c = filter(), d = filter(), e = filter(), f = filter()
@@ -181,6 +186,9 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
       return {
         threshold: gain(s[`${key}Threshold`]), attack: ease(s[`${key}Attack`]), release: ease(s[`${key}Release`]),
         depth: s[`${key}Depth`] / 100, shape: s[`${key}Shape`] * s[`${key}Body`] / 10000,
+        bass: gain(s[`${key}Bass`] ?? 0) - 1, mid: gain(s[`${key}Mid`] ?? 0) - 1,
+        bite: gain(s[`${key}Bite`] ?? 0) - 1, air: gain(s[`${key}Air`] ?? 0) - 1,
+        strike: gain(s[`${key}Strike`] ?? 0) - 1,
         drive, pad: .55 / Math.sqrt(Math.max(1, drive * .5)),
         alt: s[`${key}Alt`] / 100, bias: s[`${key}Bias`] / 100,
         feedback: .94 * s[`${key}Feedback`] / 100, delay: fast / s[`${key}Pitch`], spread: s[`${key}Spread`] / 100,
@@ -191,9 +199,12 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     const slide = ramp(targets(first, !!initial[index])), v = slide.now
     const mode = (s: UndertowFrame) => Math.round(s[`${key}Type`]) + 16 * Math.round(s[`${key}Family`])
     let type = mode(first), old = type, cross = 1, step = 0
+    const source = (s: UndertowFrame) => Math.round(s[`${key}Detector`] ?? 0)
+    let detector = source(first), onset = 0, average = 0, push = 1, motion = 0
     let side = first[`${key}Side`] >= .5
     function set(s: UndertowFrame, heard: boolean, samples: number) {
       slide.set(targets(s, heard), samples)
+      detector = source(s)
       side = s[`${key}Side`] >= .5
       const next = mode(s)
       if (next !== type) {
@@ -206,7 +217,7 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     function shape(mode: number, x: number) {
       const kind = mode % 16
       if (!kind) return x
-      const input = x * v.drive
+      const input = x * v.drive * push
       const rest = v.bias ? curve(kind, v.bias, v.alt) : 0
       const bend = curve(kind, input + v.bias, v.alt) - rest
       if (mode >= 32) return Math.abs(bend) * v.pad
@@ -217,6 +228,27 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
     function lane() {
       const ring = new Float64Array(delaySize)
       let gate = 1, power = 0, offset = 0
+      let bottom = 0, top = 0
+      const middle = filter(), edge = filter()
+      function resetTone() {
+        bottom = top = 0
+        middle.clear()
+        edge.clear()
+      }
+      function equalize(y: number) {
+        const low = bottom + bass * (y - bottom)
+        bottom = 2 * low - bottom
+        y += v.bass * low
+        // At unit damping the band-pass component is half the
+        // difference between the dry and all-pass outputs.
+        middle.tick(y, mid, 1)
+        y += v.mid * .5 * (y - middle.all())
+        edge.tick(y, bite, 1)
+        y += v.bite * .5 * (y - edge.all())
+        const round = top + air * (y - top)
+        top = 2 * round - top
+        return y + v.air * (y - round)
+      }
       function read() {
         let at = write - v.delay
         if (at < 0) at += delaySize
@@ -238,15 +270,40 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
         if (cross < 1) y -= offset * ((type % 16 ? cross : 0) + (old % 16 ? 1 - cross : 0))
         else if (type % 16) y -= offset
         ring[write] = y / (1 + Math.abs(y))
+        // Tone is outside the return loop, and never touches the dry path.
+        if (colored) y = equalize(y)
         return x + v.mix * (y - x)
       }
-      return { run, read, opened: () => 1 - v.depth * (1 - gate) }
+      return { run, read, resetTone, opened: () => 1 - v.depth * (1 - gate) }
     }
     const a = lane(), b = lane()
-    let l = 0, r = 0
+    let l = 0, r = 0, colored = false
+    function advance() {
+      slide.step()
+      const on = !!(v.bass || v.mid || v.bite || v.air)
+      // Do not replay frozen filter history if tone is turned back on.
+      if (colored && !on) {
+        a.resetTone()
+        b.resetTone()
+      }
+      colored = on
+    }
     function tick(dl: number, dr: number, link: boolean) {
       const x = left.parts[index]!, y = right.parts[index]!
       const u = side ? .5 * (x + y) : x, w = side ? .5 * (x - y) : y
+      // One stereo detector per destination listens before any shaper,
+      // feedback or audition switches. Sustained input settles back to unity.
+      if (v.strike) {
+        const sourcePeak = Math.max(Math.abs(left.parts[detector]!), Math.abs(right.parts[detector]!))
+        onset += (sourcePeak > onset ? rise : decayFast) * (sourcePeak - onset)
+        average += follow * (onset - average)
+        const attack = Math.max(0, onset - average) / (.08 + onset)
+        push = 1 + v.strike * attack
+        motion = Math.max(motion, attack)
+      } else {
+        onset = average = 0
+        push = 1
+      }
       const fbL = v.feedback ? a.read() : 0, fbR = v.feedback ? b.read() : 0
       const sum = .5 * (fbL + fbR), dif = .5 * (fbL - fbR) * v.spread
       const energy = Math.max(u * u, w * w)
@@ -258,10 +315,12 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
       if (++write === delaySize) write = 0
       if (cross < 1) cross = Math.min(1, cross + step)
     }
-    return { set, tick, advance: slide.step, l: () => l, r: () => r,
+    return { set, tick, advance, l: () => l, r: () => r,
       report(fade: number) {
         meter[index] = Math.max(peak, meter[index]! * fade)
         meter[index + 4] = Math.max(a.opened(), b.opened())
+        meter[index + 10] = Math.max(motion, meter[index + 10]! * fade)
+        motion = 0
         peak = 0
       },
     }

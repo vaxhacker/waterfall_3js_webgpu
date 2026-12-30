@@ -107,8 +107,9 @@ import { chainDefaults, chainControls } from '@waterfallsim/studio/scene/sidecha
 import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
-import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
+import { studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { sphereShapes } from '@waterfallsim/studio/scene/liquid-forms'
 import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
@@ -191,6 +192,7 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
+    if (Object.hasOwn(towToneBank.defaults, key)) continue
     if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
       Reflect.set(machine, key, value)
       continue
@@ -237,6 +239,7 @@ const afterHorses = settingGroups.indexOf(horseSettings) + 1
 const machineBank = { controls: machineControls, defaults: machineDefaults }
 // The coast was the last released group. Future groups must follow these inputs.
 const afterCoast = settingGroups.indexOf(coastSettings) + 1
+const afterShapes = settingGroups.indexOf(sphereShapes) + 1
 const sensorBank = {
   controls: {
     audioHammerStrike: hammerControl, audioMacawStrike: macawControl,
@@ -259,7 +262,9 @@ const storedGroups = [
   machineBank,
   ...settingGroups.slice(afterHorses, afterCoast),
   sensorBank,
-  ...settingGroups.slice(afterCoast),
+  ...settingGroups.slice(afterCoast, afterShapes),
+  towToneBank,
+  ...settingGroups.slice(afterShapes),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
   controls: studioFXControls, defaults: studioFXDefaults,

@@ -4,6 +4,17 @@ export const towBands = [1, 2, 3, 4] as const
 export type TowBand = typeof towBands[number]
 const shapes = ['Clean', 'Velvet', 'Hard clip', 'Arc', 'Fold', 'Sine', 'Crush', 'Diode', 'Pinch', 'Steps', 'Fracture', 'Reed']
 const families = ['Original', 'Odd', 'Even']
+// Added together, after the original rack in indexed settings and links.
+const tone = {
+  Bass: [0, 'Bass', -12, 12, .1, 'dB', 'Shape the low shelf at 160 Hz on this band’s wet signal.'],
+  Mid: [0, 'Mid', -12, 12, .1, 'dB', 'Cut or boost the body around 800 Hz after distortion.'],
+  Bite: [0, 'Bite', -12, 12, .1, 'dB', 'Shape the upper mids around 3.2 kHz, including new harmonics.'],
+  Air: [0, 'Air', -12, 12, .1, 'dB', 'Shape the high shelf at 8 kHz before blending the dry band.'],
+  Detector: [0, 'Detector', 0, 3, 1, '', 'Choose the band input that triggers Strike, before feedback, mute and solo.'],
+  Strike: [0, 'Strike', -18, 18, .1, 'dB', 'Push or ease the drive on transients from the detector. Clean ignores Strike.'],
+} as const
+export const towToneFields: ReadonlySet<string> = new Set(towBands.flatMap(id =>
+  Object.keys(tone).map(key => `audioTow${id}${key}`)))
 const band = defineDials({
   Threshold: [-48, 'Threshold', -80, 0, .1, 'dBFS', 'Listen to the full input before splitting it. Feedback cannot open the gate.'],
   Attack: [3, 'Attack', .1, 200, .1, 'ms', 'Fade in as the input crosses the threshold.'],
@@ -25,6 +36,7 @@ const band = defineDials({
   Pan: [0, 'Pan', -100, 100, .1, '%', 'Balance left and right or the mid and side channels.'],
   Mix: [100, 'Wet', 0, 100, .1, '%', 'Blend the processed sound with the clean split before level and pan.'],
   Level: [0, 'Level', -60, 12, .1, 'dB', 'Adjust this band in the final sum. Fully left is silent.'],
+  ...tone,
 })
 type Field = keyof typeof band.defaults
 export type TowDial = `audioTow${TowBand}${Field}`
@@ -59,6 +71,7 @@ export const undertowOptions: Partial<Record<TowDial, readonly string[]>> = {}
 for (const id of towBands) {
   undertowOptions[`audioTow${id}Type`] = shapes
   undertowOptions[`audioTow${id}Family`] = families
+  undertowOptions[`audioTow${id}Detector`] = towBands.map(n => 'Band ' + n)
 }
 
 export const undertow = {
@@ -95,4 +108,11 @@ export const undertowPresets = {
   'Upper octave': { ...start, audioTow2Family: 2, audioTow2Mix: 42, audioTow3Type: 5, audioTow4Type: 6, audioTowTrim: -4 },
   'Single chute': { ...clean, audioTowLow: 20000, audioTow1Type: 7, audioTow1Gain: 14, audioTow1Shape: -28, audioTowTrim: -4 },
   'Clear water': clean,
+  // Extra menu programs leave the twelve performance keys in their original order.
+  'Solid floor': { ...clean, audioTowLow: 180, audioTowMid: 20000, audioTowHigh: 20000,
+    audioTow2Type: 1, audioTow2Gain: 6, audioTow2Mix: 30, audioTow2Mid: 2, audioTow2Air: -2 },
+  'Strike': { ...clean, audioTowLow: 900, audioTowMid: 20000, audioTowHigh: 20000,
+    audioTow2Type: 3, audioTow2Gain: 8, audioTow2Mix: 40, audioTow2Strike: 12, audioTow2Bite: 3 },
+  'Side light': { ...clean, audioTow4Side: 1, audioTow4Pan: 22, audioTow4Type: 1,
+    audioTow4Mix: 55, audioTow4Air: 4, audioTowHigh: 2500, audioTowTrim: -2 },
 }
