@@ -73,9 +73,11 @@ export function mutate(p: Patch): Patch {
 type Snapshot = [number, number, number, number]
 function bank(...rows: [Snapshot, Snapshot, Snapshot, Snapshot]): Patch {
   const patch: Patch = {}
-  rows.forEach((row, corner) => row.forEach((v, lane) => {
-    patch[memory(corner, lane)] = v / 100
-  }))
+  rows.forEach((row, corner) => {
+    row.forEach((v, lane) => {
+      patch[memory(corner, lane)] = v / 100
+    })
+  })
   return patch
 }
 

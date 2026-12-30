@@ -256,7 +256,9 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
         band.side.cancelScheduledValues(now)
         band.lastMono = band.lastSide = -1
       }
-      sides.forEach((node, i) => node.pan.setTargetAtTime(stereo(p, i).pan, now, 0.01))
+      sides.forEach((node, i) => {
+        node.pan.setTargetAtTime(stereo(p, i).pan, now, 0.01)
+      })
       const point = queue[0]
       const seconds = point?.seconds ?? 15 / tempo
       const tick = point ? Math.max(0, point.step + (now - point.time) / seconds) : 0
