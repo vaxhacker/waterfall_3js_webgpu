@@ -24,12 +24,14 @@ function apply(state: State, { key, bytes }: Packet) {
 function release(key: string, bytes: Bytes): Packet {
   return { key, bytes: [bytes[0] - 16, bytes[1], 0] }
 }
+const onLap = <T>(laps: T[], lap: number) => laps[Math.min(lap, laps.length - 1)]!
+const timed = (e: MidiEvent) => e.voice !== undefined || !!e.automation
 function packet(event: MidiEvent, lap: number): Packet {
   const { voice, bytes } = event
   // Two identical pitches can belong to separate tracks. Include the lap
   // so a stalled tab can't mistake last bar's note for this bar's attack.
   const key =
-    voice === undefined ? [bytes[0], bytes.length === 3 ? bytes[1] : ''].join(':') : lap + '/' + voice
+    voice === undefined ? [bytes[0], bytes[0] >> 4 === 11 ? bytes[1] : ''].join(':') : lap + '/' + voice
   return { key, bytes }
 }
 
@@ -41,7 +43,8 @@ export class MidiQueue {
   private planned: State = new Map()
   private through = -Infinity
   private revision = -1
-  private events: MidiEvent[] = []
+  // One list per lap until every delayed note has come round. The last repeats.
+  private events: MidiEvent[][] = []
   private lastTime = 0
   private timer?: ReturnType<typeof setTimeout>
   constructor(
@@ -98,10 +101,27 @@ export class MidiQueue {
     this.planned = new Map(this.heard)
     this.lastTime = now
   }
+  /** The message that undoes one we sent. Channel setup returns to its fader. */
+  private neutral(bytes: Bytes): Bytes | undefined {
+    const [status, data, value] = bytes
+    const type = status >> 4
+    if (type === 9) return [status - 16, data, 0]
+    if (type === 14) return data !== 0 || value !== 64 ? [status, 0, 64] : undefined
+    if (type === 13) return data ? [status, 0] : undefined
+    if (type !== 11) return
+    const part = this.score.channel((status & 15) + 1)
+    const rest =
+      data === 7 ? part.volume : data === 10 ? part.pan : data === 11 ? part.expression : data === 74 ? 64 : 0
+    return value === rest ? undefined : [status, data, rest]
+  }
+  private silence(bytes: Bytes) {
+    const message = this.neutral(bytes)
+    if (message) this.port.send(message)
+  }
   /** Cancel pending attacks and release just the notes owned by this performance. */
   stop(now = performance.now()) {
     this.cancel(now)
-    for (const [key, bytes] of this.heard) if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
+    for (const bytes of this.heard.values()) this.silence(bytes)
     this.heard.clear()
     this.planned.clear()
     this.through = -Infinity
@@ -121,13 +141,16 @@ export class MidiQueue {
       for (const { message, at } of keep) this.port.send(message.bytes, at)
     }
     this.future = keep
-    this.events = this.events.filter(event => !matches(event.bytes))
+    this.events = this.events.map(lap => lap.filter(event => !matches(event.bytes)))
     for (const [key, bytes] of this.heard) {
       if (!matches(bytes)) continue
-      if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
+      this.silence(bytes)
       this.heard.delete(key)
     }
     for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
+  }
+  private wire() {
+    return this.score.laps(() => this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1)))
   }
   schedule(seconds: number, now = performance.now()) {
     const { start, end, origin } = this.clock
@@ -146,16 +169,16 @@ export class MidiQueue {
       if (at <= now) apply(this.heard, message)
       else this.future.push({ at, message })
     }
-    if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
+    if (this.through + epsilon < seconds || this.revision !== this.score.scheduleVersion) {
       this.cancel(now)
-      this.revision = this.score.performanceVersion
-      const messages = this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
-      this.events = messages.filter(e => e.voice !== undefined)
+      this.revision = this.score.scheduleVersion
       this.through = Math.max(start, seconds)
+      const laps = this.score.currentLap(this.through - origin, () => this.wire())
+      this.events = laps.map(messages => messages.filter(timed))
       const phase = this.score.patternTime(this.through - origin)
       const lap = Math.round((this.through - origin - phase) / span)
       const desired: State = new Map()
-      for (const event of messages) {
+      for (const event of onLap(laps, lap)) {
         if (event.seconds > phase + epsilon) break
         apply(desired, packet(event, lap))
       }
@@ -165,6 +188,10 @@ export class MidiQueue {
         const next = desired.get(key)
         if (bytes[0] >> 4 === 9 && (!next || next[0] !== bytes[0] || next[1] !== bytes[1]))
           send(release(key, bytes), this.through)
+        else if (!next && bytes[0] >> 4 !== 9) {
+          const rest = this.neutral(bytes)
+          if (rest) send({ key, bytes: rest }, this.through)
+        }
       }
       for (const [key, bytes] of desired) {
         const old = this.planned.get(key)
@@ -177,9 +204,13 @@ export class MidiQueue {
     // release before a new lap's downbeat, even in a one-cell pattern.
     const first = Math.floor((this.through - origin + epsilon) / span)
     if (!Number.isSafeInteger(first)) throw RangeError('MIDI time out of range')
+    const current = Math.floor((Math.max(start, seconds) - origin + epsilon) / span)
     for (let lap = first; origin + lap * span <= until + epsilon; lap++) {
       const base = origin + lap * span
-      for (const event of this.events) {
+      // Lookahead past the loop end already belongs to a recall queued for it.
+      const next = lap > current ? this.score.nextLap(() => this.wire()) : undefined
+      for (const event of onLap(next ?? this.events, lap)) {
+        if (!timed(event)) continue
         const time = base + Math.min(span, event.seconds)
         if (time <= this.through + epsilon) continue
         if (time > until + epsilon || time >= end - epsilon) break
@@ -199,6 +230,10 @@ export class MidiQueue {
 export class MidiOutput extends EventTarget {
   private access?: MIDIAccess
   private port?: MIDIOutput
+  private opening: MIDIOutput | undefined
+  // An earlier open can succeed while a second select awaits the same port.
+  // Keep it unarmed until that selection succeeds or drops its claim.
+  private provisional: MIDIOutput | undefined
   private channels = new Set<number>()
   private queue?: MidiQueue
   private generation = 0
@@ -262,27 +297,42 @@ export class MidiOutput extends EventTarget {
     const port = id === undefined ? undefined : this.access?.outputs.get(id)
     if (id !== undefined && port?.state !== 'connected') throw RangeError('Unknown MIDI output')
     const ticket = ++this.generation
-    this.release()
+    this.release(port)
     this.problem = ''
+    this.opening = port
     this.busy = !!port
     this.changed()
     if (!port) return
     try {
       await port.open()
+      // An older request must not close the device a newer one is opening or using.
+      if (ticket !== this.generation) {
+        if (this.port === port) return
+        if (this.opening === port) {
+          this.provisional = port
+          return
+        }
+      }
       if (
         ticket !== this.generation ||
         port.state !== 'connected' ||
         this.access?.outputs.get(port.id) !== port
       ) {
-        if (this.port !== port) void port.close().catch(() => {})
+        if (this.provisional === port) this.provisional = undefined
+        void port.close().catch(() => {})
         if (ticket === this.generation) this.problem = 'MIDI output disconnected.'
         return
       }
+      this.provisional = undefined
       this.port = port
     } catch {
-      if (ticket === this.generation) this.problem = 'Could not open MIDI output.'
+      if (ticket === this.generation) {
+        this.releaseProvisional()
+        this.problem = 'Could not open MIDI output.'
+      }
     } finally {
       if (ticket === this.generation) {
+        this.opening = undefined
         this.busy = false
         this.changed()
       }
@@ -333,7 +383,13 @@ export class MidiOutput extends EventTarget {
       this.problem = 'Could not release the disconnected MIDI output.'
     }
   }
-  private release() {
+  private releaseProvisional() {
+    const pending = this.provisional
+    this.provisional = undefined
+    if (pending) void pending.close().catch(() => {})
+  }
+  private release(next?: MIDIOutput) {
+    if (this.provisional !== next) this.releaseProvisional()
     this.stop()
     this.channels.clear()
     if (this.port) void this.port.close().catch(() => {})
@@ -341,6 +397,7 @@ export class MidiOutput extends EventTarget {
   }
   disconnect() {
     this.generation++
+    this.opening = undefined
     this.access?.removeEventListener('statechange', this.sync)
     delete this.access
     this.release()

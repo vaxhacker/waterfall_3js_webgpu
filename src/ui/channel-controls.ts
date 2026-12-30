@@ -1,0 +1,135 @@
+import { css, html, LitElement } from 'lit'
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
+import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
+import { emit } from '@waterfallsim/studio/ui/events'
+
+export type ChannelRename = { channel: number; name: string }
+
+/** The host owns track identity, routing and lifecycle. Both mixers use the same controls. */
+export function trackControls(
+  kind: 'audio' | 'MIDI', count: number, capacity: number, selected: string | undefined,
+  add: () => void, remove: () => void,
+) {
+  return html`<button type="button" aria-label=${'Add ' + kind + ' track'} title=${'Add ' + kind + ' track'}
+      ?disabled=${count >= capacity} @click=${add}>+</button>
+    <span aria-live="polite" aria-label=${kind + ' tracks'}>${count}/${capacity}</span>
+    <button type="button" aria-label=${'Remove ' + kind + ' track'}
+      title=${selected ? 'Remove ' + selected : 'Select a ' + kind + ' track to remove'}
+      ?disabled=${!selected} @click=${remove}>−</button>`
+}
+
+/** Preserve the draft during meter and transport updates. Commit on blur or Enter. */
+export class MixerChannelName extends LitElement {
+  static override properties = {
+    kind: {}, channel: { type: Number }, value: {}, placeholder: {},
+  }
+  declare kind: string
+  declare channel: number
+  declare value: string
+  declare placeholder?: string
+  static override styles = css`
+    :host { display: block; min-width: 0; }
+    input {
+      box-sizing: border-box;
+      width: 100%;
+      min-width: 0;
+      display: block;
+      height: 28px;
+      padding: 2px 5px;
+      text-overflow: ellipsis;
+      text-align: center;
+      background: #15242c;
+      border: 1px solid #455964;
+      border-radius: 4px;
+      color: #f1faf8;
+      font: 600 12px system-ui, sans-serif;
+    }
+    input::placeholder { opacity: .72; color: inherit; }
+    input:hover { border-color: var(--lit, #7ce6cd); }
+    input:focus-visible { outline: 2px solid var(--accent, #ffd791); outline-offset: 1px; }
+  `
+  private commit(event: Event) {
+    const input = event.currentTarget as HTMLInputElement
+    const name = input.value.replace(/[\r\n\t]/g, ' ').trim()
+    input.value = name
+    if (name !== this.value)
+      emit<ChannelRename>(this, 'channel-name-change', { channel: this.channel, name })
+  }
+  private key(event: KeyboardEvent) {
+    event.stopPropagation()
+    if (event.key !== 'Escape' && event.key !== 'Enter') return
+    event.preventDefault()
+    const input = event.currentTarget as HTMLInputElement
+    if (event.key === 'Escape') input.value = this.value
+    input.blur()
+  }
+  protected override render() {
+    const label = this.kind + ' channel ' + this.channel
+    return html`<input part="field" type="text" maxlength="32" spellcheck="false"
+      aria-label=${label + ' name'} placeholder=${this.placeholder ?? 'Name'}
+      title=${this.value || 'Rename ' + label} .value=${this.value}
+      @blur=${this.commit} @keydown=${focusedKey(this.key)}>`
+  }
+}
+customElements.define('mixer-channel-name', MixerChannelName)
+
+export type MonitorMode = 'in' | 'auto' | 'off'
+
+/** Input monitoring is controlled by the strip. Arm can sit here or beside Mute and Solo. */
+export class MixerChannelMonitor extends LitElement {
+  static override properties = {
+    label: {}, mode: {}, disabled: { type: Boolean }, armed: { attribute: false },
+  }
+  declare label: string
+  declare mode: MonitorMode
+  declare disabled: boolean
+  declare armed?: boolean
+  static override styles = css`
+    :host { display: block; min-width: 0; font: 600 10px/1.2 system-ui, sans-serif; }
+    .modes { display: flex; gap: 1px; margin-top: 2px; }
+    button {
+      flex: 1;
+      min-width: 0;
+      min-height: 24px;
+      padding: 0;
+      color: inherit;
+      font: inherit;
+      letter-spacing: -.02em;
+      background: var(--monitor-background, linear-gradient(#455964, #2d3d45));
+      border: 1px solid #121b21;
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    button:nth-child(2) { flex: 1.7; }
+    button[aria-pressed=true] { color: #10191d; background: #ffc781; }
+    button:first-child[aria-pressed=true] { background: #7adbf6; }
+    button:nth-child(4)[aria-pressed=true] { color: #10191d; background: #ff9989; }
+    button:disabled { opacity: .65; cursor: default; }
+    button:enabled:hover { border-color: #91ebd7; }
+    button:focus-visible { outline: 2px solid #ffd791; z-index: 1; }
+    @media (pointer: coarse) {
+      button { min-height: 32px; }
+    }
+  `
+  protected override render() {
+    const button = (mode: MonitorMode, text: string, hint: string) => toggleButton({
+      text, label: this.label + ' Monitor ' + text, pressed: this.mode === mode,
+      disabled: this.disabled, hint: this.disabled ? 'Choose an input to enable monitoring' : hint,
+    }, () => emit(this, 'monitor-change', mode))
+    return html`<div role="group" aria-label=${this.label + ' Monitor'}>Monitor
+      <div class="modes">
+        ${button('in', 'In', 'Always monitor the input')}
+        ${button('auto', 'Auto', 'Monitor when armed and the channel has no local playback')}
+        ${button('off', 'Off', 'Ignore the input during playback')}
+        ${this.armed === undefined ? null : channelArm(this.label, this.armed, armed => emit(this, 'arm-change', armed))}
+      </div>
+    </div>`
+  }
+}
+customElements.define('mixer-channel-monitor', MixerChannelMonitor)
+
+export function channelArm(label: string, armed: boolean, change: (armed: boolean) => void) {
+  return toggleButton({
+    text: '●', label: label + ' Arm', hint: 'Arm the input for Auto monitoring', pressed: armed,
+  }, () => change(!armed))
+}

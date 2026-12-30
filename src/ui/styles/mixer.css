@@ -25,6 +25,13 @@ header {
   min-width: 0;
   align-items: end;
 }
+.track-controls {
+  display: flex;
+  gap: 5px;
+  align-items: center;
+  font: 600 12px monospace;
+}
+.track-controls button { min-width: 32px; min-height: 32px; font: 700 16px monospace; }
 .source-filter {
   display: flex;
   align-items: center;
@@ -167,7 +174,8 @@ button:enabled:hover { border-color: var(--aqua); }
 @container (width >= 786px) {
   .console { --count: 7; }
   .channels {
-    grid-template-columns: minmax(0, 1fr) repeat(3, var(--strip));
+    /* The generators take the remaining width. Each actual return gets one implicit strip column. */
+    grid-template-columns: minmax(0, 1fr);
     overflow: visible;
   }
   .generators:has(.empty) { grid-template-columns: minmax(0,1fr); align-self: stretch; align-items: stretch; }
@@ -210,6 +218,47 @@ button:enabled:hover { border-color: var(--aqua); }
 .rack { position: relative; flex-wrap: wrap; gap: 6px 3px; border-top: var(--ui-stroke); padding-top: var(--gutter); }
 .rack strong { font-size: 15px; }
 .rack span { color: var(--ui-muted); font-size: var(--ui-label); }
+/* In the Music console, line up the returns and output with the strip
+   faders. Only the space above the faders grows when a tap is selected. */
+.console:has(mix-strip[data-io]) :is(mix-strip:not([data-io]), haptic-strip) {
+  align-self: stretch;
+  grid-template-rows: 25px 26px 1fr auto 26px 14px;
+}
+.audio-routing {
+  display: grid;
+  gap: 4px;
+  text-align: left;
+  min-width: 0;
+  font: 600 10px/1.2 system-ui, sans-serif;
+  color: #e5ded0;
+  color-scheme: dark;
+}
+.audio-routing :is(label,.source) { display: grid; gap: 2px; min-width: 0; align-content: start; }
+.generators:has(.source > select) .source { min-height: 64px; }
+.audio-routing select {
+  width: 100%;
+  min-width: 0;
+  min-height: 24px;
+  padding: 1px 2px;
+  font: 600 11px system-ui, sans-serif;
+  color: #b9eadf;
+  background: #222522;
+  border: 1px solid #111410;
+  border-radius: 3px;
+  cursor: pointer;
+  appearance: auto;
+  text-overflow: ellipsis;
+}
+.audio-routing select { appearance: auto; text-overflow: ellipsis; }
+.audio-routing mixer-channel-monitor { --monitor-background: #222522; }
+.audio-routing select:hover { border-color: #91ebd7; }
+.audio-routing select:focus-visible { text-decoration: underline; text-underline-offset: 2px; background: #35564e; }
+.audio-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.audio-actions:has(button) { margin-bottom: 8px; }
+/* User-defined names can be 32 characters without spaces. */
+.audio-actions button, .audio-actions ~ .channel-heading button { overflow-wrap: anywhere; }
+.console:has(mix-strip[data-io]) ~ .rack .chain-title { overflow-wrap: anywhere; }
+.print summary { padding: 8px; cursor: pointer; }
 .editor > :is(rack-device + rack-device, mix-strip + rack-device, .channel-heading) {
   margin-block-start: 10px;
 }
@@ -301,6 +350,7 @@ button:enabled:hover { border-color: var(--aqua); }
 /* On a full console even the two return actions leave the centre free. */
 @container (width >= 850px) {
   .maker { position: absolute; inset-inline: 0; margin-inline: auto; width: 240px; }
+  .console:has(mix-strip[data-io]) ~ .rack .chain-title { max-width: calc(50% - 125px); }
 }
 .plate {
   display: flex;

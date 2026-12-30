@@ -22,6 +22,7 @@ const strength = ['Off', 'Light', 'Medium', 'Firm']
 export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   speaker: (useDefault: boolean) => void, speakerStatus: string, port?: number) {
   const { triggers: hid, take: effects } = d
+  const haptics = d.host?.haptics !== false
   const target = hid.connected || hid.busy ? d.ports.hidPort : port
   const s = { ...d.program(target).sense }
   const save = () => {
@@ -31,7 +32,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
   const connect = () => {
     if (hid.connected) return void hid.disconnect()
     d.ports.hidPort = port
-    hid.setStrength(s.resistance)
+    if (haptics) hid.setStrength(s.resistance)
     void hid.connect()
   }
   const toggle = (key: 'motion' | 'bank' | 'lights' | 'beat', label: string) =>
@@ -83,10 +84,10 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
           'Send sound to Return B and tilt right to raise its level.'}</small>`}
       </section>
       <section>
-        <h3>Triggers & feedback</h3>
+        <h3>${haptics ? 'Triggers & feedback' : 'Controller'}</h3>
         ${d.host ? html`<small>Map both triggers in the gamepad editor.</small>` : html`${select('triggers', 'Triggers', Object.keys(modes))}
         <small>${d.monitor ? 'PATHFINDER owns the triggers in flight.' : modes[s.triggers]}</small>`}
-        <label>Resistance<select aria-label="Trigger resistance" @change=${(e: Event) => {
+        ${haptics ? html`<label>Resistance<select aria-label="Trigger resistance" @change=${(e: Event) => {
           s.resistance = (e.currentTarget as HTMLSelectElement).selectedIndex * 2
           hid.setStrength(s.resistance)
           save()
@@ -97,7 +98,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
             ${hid.haptics.busy ? 'Cancel' : hid.haptics.active ? 'Stop USB haptics' : 'Enable USB haptics'}</button>
           <span role="status">${hid.haptics.status || 'Optional. Requires a four-channel DualSense audio output.'}</span>
         </div>` : nothing}
-        ${toggle('beat', 'Pulse on the beat')}
+        ${toggle('beat', 'Pulse on the beat')}` : nothing}
         ${toggle('lights', d.host ? 'Status light bar' : 'Scene light bar')}
         ${d.host ? nothing : html`<small>Amber while loading, green when ready and red while recording. Storms can flash the light.</small>`}
       </section>
@@ -117,7 +118,7 @@ export function sensePanel(d: Devices, changed: () => void, repaint: () => void,
     <div class="connection">
       <button ?disabled=${speakerStatus === 'Choosing…'} @click=${() => speaker(false)}>Choose speaker</button>
       <button ?disabled=${speakerStatus === 'Choosing…'} @click=${() => speaker(true)}>System default</button>
-      <span role="status">${speakerStatus || 'Moves the entire mix. For separate cues, choose a controller and open Haptics & sound.'}</span>
+      <span role="status">${speakerStatus || (haptics ? 'Moves the entire mix. For separate cues, choose a controller and open Haptics & sound.' : 'Moves the entire mix.')}</span>
     </div>
   </section>`
 }

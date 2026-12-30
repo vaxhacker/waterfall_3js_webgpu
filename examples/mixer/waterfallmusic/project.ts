@@ -1,4 +1,13 @@
+import { InstrumentInputs, musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
+import {
+  devices as constellationDevices,
+  fresh,
+  readRack,
+  type Rack,
+} from '@waterfallmusic/sdk/constellation/bank'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
+import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
   initialPattern,
   readPattern,
@@ -18,11 +27,26 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
-import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import {
+  checkedSubmix,
+  checkedStripFeeds,
+  stripReaches,
+  type StripFeeds,
+  type StripTapStage,
+  type Submix,
+  checkedSends,
+  legacySends,
+  type SendModes,
+  mixerBuses,
+  resetStrip,
+  mixKey,
+  type Bus,
+} from '@waterfallsim/studio/scene/mixer'
+import { deviceKeys } from '@waterfallsim/studio/scene/insert-design'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart } from '@waterfallmusic/sdk/receiver'
-import { StepSequence, channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
@@ -44,13 +68,24 @@ export function musicPatch(patch: Partial<Settings>) {
 
 /** Each MIDI track has its own pair of original PX-24 automation lanes.
  * Selecting a different track never transfers ownership of its program. */
-export class Px24M extends StepSequence {
-  constructor(private readonly readSwing: () => number = () => 0) {
+export class Px24XXL extends StepSequence {
+  constructor(
+    private readonly readSwing: () => number = () => 0,
+    private readonly onTrackUse?: (n: number) => void,
+  ) {
     super()
+  }
+  protected override useTrack(n: number) {
+    this.onTrackUse?.(n)
+  }
+  override clearChannel(n: number) {
+    this.channel(n)
+    this.patterns[n - 1] = { ...initialPattern(), sync: true }
+    super.clearChannel(n)
   }
   private readonly transportGrid = { ...initialPattern(), sync: true }
   sixteenth(seconds: number) {
-    const t = this.patternTime(seconds)
+    const t = this.barTime(seconds)
     return (
       Math.floor(position(this.transportGrid, this.tempo, t, (t * this.tempo) / 15, this.readSwing())) %
       this.length
@@ -62,7 +97,7 @@ export class Px24M extends StepSequence {
   }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
   override replaceFrom(source: StepSequence) {
-    if (!(source instanceof Px24M)) throw TypeError('Expected a PX-24M score')
+    if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
     super.replaceFrom(source)
   }
@@ -74,11 +109,12 @@ export class Px24M extends StepSequence {
     this.track(track)
     const pattern = readPattern(program)
     if (!pattern) throw TypeError('Expected a PX-24 pattern')
+    this.useTrack(track)
     this.patterns[track - 1] = pattern
     this.changed()
   }
   playhead(track: number, time: number) {
-    const seconds = this.patternTime(time)
+    const seconds = this.barTime(time)
     // Reset on the PX panel moves free-running automation only. The MIDI
     // row always marks the note that was scheduled on the song clock.
     const pattern = this.patterns[track - 1]!
@@ -94,6 +130,20 @@ export class Px24M extends StepSequence {
       ) % this.length
     )
   }
+  override generatorPosition(seconds: number) {
+    const t = this.barTime(seconds)
+    const tick = (t * this.tempo) / 15
+    // Match generatorOnset's straight final sixteenth without changing the PX step clock.
+    const swing = this.length % 2 && tick >= this.length - 1 ? 0 : this.readSwing()
+    return position(this.transportGrid, this.tempo, t, tick, swing) % this.length
+  }
+  protected override generatorOnset(t: number) {
+    // An odd loop has no partner for its last sixteenth. Swinging
+    // that step would collapse late notes and their releases onto the seam.
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
+    const phase = t % 2
+    return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
+  }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
     // At eight steps per beat, split each swung sixteenth in half.
@@ -107,7 +157,7 @@ export class Px24M extends StepSequence {
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
     // still use the elapsed time of the longer recording.
-    const tick = (this.patternTime(seconds) * this.tempo) / 15
+    const tick = (this.barTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
       if (p.on && this.enabled(i + 1)) sequenceFrame(p, base, out, seconds, input, tick, this.tempo)
@@ -118,20 +168,474 @@ export class Px24M extends StepSequence {
   }
 }
 
+// Keep the existing SDK constructor name available to older hosts and scripts.
+export { Px24XXL as Px24M }
+
+export const audioStripName = (id: Bus) =>
+  'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
+export type ClipDestination = Bus | 'off'
+export const legacyClipOutputs = Object.freeze(['Field', 'Grains'] as const)
+export type AudioDestination = ClipDestination | 'source'
+export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id), 'off']
+export function checkDestination(id: AudioDestination) {
+  if (!audioDestinations.includes(id)) throw RangeError('Invalid audio destination')
+  return id
+}
+/** The graph has already been repatched. Update views and invalidate
+ * exports without synthesizing a new attack on a playing instrument. */
+export class AudioRoutingChange extends Event {
+  constructor() {
+    super('change')
+  }
+}
+// A note-driven modulator can observe MIDI without converting its channel to audio.
+const constellationInstruments = Object.entries(constellationDevices).filter(
+  ([, device]) => device.kind === 'instrument' && device.midi,
+)
+
+export interface MusicTracks {
+  readonly midi: readonly number[]
+  readonly audio: readonly Bus[]
+}
+
+const audioSlots = mixerBuses.map(b => b.id)
+
+/** Track membership is separate from the fixed address space of MIDI and the audio graph. */
+export function readTrackLayout(value: unknown): MusicTracks {
+  function read<T>(list: unknown, slots: readonly T[]) {
+    if (
+      !Array.isArray(list) ||
+      list.length > slots.length ||
+      new Set(list).size !== list.length ||
+      list.some(id => !slots.includes(id))
+    )
+      throw TypeError('Invalid mixer tracks')
+    return Object.freeze(slots.filter(id => list.includes(id)))
+  }
+  if (
+    !value ||
+    typeof value !== 'object' ||
+    Reflect.ownKeys(value).length !== 2 ||
+    !Object.hasOwn(value, 'midi') ||
+    !Object.hasOwn(value, 'audio')
+  )
+    throw TypeError('Invalid mixer tracks')
+  const input = value as MusicTracks
+  return Object.freeze({ midi: read(input.midi, channelNumbers), audio: read(input.audio, audioSlots) })
+}
+
 export class MusicProject extends EventTarget {
-  readonly sequence = new Px24M(() => this.settings.audioSwing)
-  readonly sampler = new MidiSampler()
-  readonly receiver = new Wf33Receiver(this.sequence)
-  readonly audio: FallsAudio = new FallsAudio(undefined, id => this.chain.keyLevel(id))
+  private layout = readTrackLayout({ midi: [], audio: [] })
+  /** Stable addresses. A hole after deletion never changes another channel's routes. */
+  get tracks(): MusicTracks {
+    return this.layout
+  }
+  private registerMidi(n: number) {
+    if (this.layout.midi.includes(n)) return
+    const to = this.audioTo(n)
+    const audio =
+      to === 'source' || to === 'off' || this.layout.audio.includes(to)
+        ? this.layout.audio
+        : [...this.layout.audio, to]
+    this.layout = readTrackLayout({ midi: [...this.layout.midi, n], audio })
+    this.tracksChanged()
+  }
+  private registerAudio(bus: Bus) {
+    if (this.layout.audio.includes(bus)) return
+    this.layout = readTrackLayout({ midi: this.layout.midi, audio: [...this.layout.audio, bus] })
+    this.tracksChanged()
+  }
+  /** Restore a checked song after its sequence, mixer and routes have been installed. */
+  restoreTracks(tracks: MusicTracks) {
+    this.layout = readTrackLayout(tracks)
+    if (!this.layout.midi.includes(this.sequence.selectedChannel))
+      this.sequence.selectChannel(this.layout.midi[0] ?? 1)
+    this.tracksChanged()
+  }
+  addMidiTrack() {
+    const n = channelNumbers.find(id => !this.layout.midi.includes(id))
+    if (n === undefined) throw RangeError('All MIDI channels are in use')
+    const matching = audioSlots[n - 1]!
+    this.destinations[n - 1] = this.layout.audio.includes(matching) ? matching : 'off'
+    this.registerMidi(n)
+    this.sequence.selectChannel(n)
+    return n
+  }
+  addAudioTrack() {
+    const bus = audioSlots.find(id => !this.layout.audio.includes(id))
+    if (!bus) throw RangeError('All audio strips are in use')
+    this.registerAudio(bus)
+    return bus
+  }
+  removeMidiTrack(n: number) {
+    if (!this.layout.midi.includes(n)) throw RangeError('No such MIDI track')
+    this.batch(() => {
+      for (const { id } of musicInputs) if (this.channel(id) === n) this.receive(id, 0)
+      if (this.sampler.routing.channel === n) this.sampler.route({ channel: 0 })
+      for (const slot of this.constellationReceivers())
+        if (slot.channel === n) this.receiveConstellation(slot.id, 0)
+      for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
+      this.sequence.clearChannel(n)
+      this.destinations[n - 1] = 'off'
+      this.clearInputUndo()
+      this.restoreTracks({ midi: this.layout.midi.filter(id => id !== n), audio: this.layout.audio })
+      this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
+    })
+  }
+  removeAudioTrack(bus: Bus) {
+    if (!this.layout.audio.includes(bus)) throw RangeError('No such audio track')
+    this.batch(() => {
+      const paths = { ...this.paths }
+      const feeds = { ...this.feeds }
+      for (const id of audioSlots) {
+        if (id === bus || paths[id] === bus) delete paths[id]
+        if (id === bus || feeds[id]?.bus === bus) delete feeds[id]
+      }
+      for (const n of channelNumbers) if (this.audioTo(n) === bus) this.routeAudio(n, 'off', false)
+      for (const slot of [0, 1] as const)
+        if (this.clipTo(slot) === bus && !this.instruments.legacy) this.routeClip(slot, 'off', false)
+      this.clearInputUndo()
+      this.replaceSubmix(paths, false, this.modes, feeds)
+      this.renameAudio(audioSlots.indexOf(bus) + 1, '')
+      const inserts = Object.fromEntries(Object.values(deviceKeys(bus)).map(key => [key, defaults[key]]))
+      this.tune({ ...inserts, ...resetStrip(bus), [mixKey(bus, 'TapeB')]: -60 })
+      this.restoreTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
+    })
+  }
+  // Music owns this rack separately from the receiver's Studio settings.
+  // Share a stable snapshot with device panels and the playback scheduler.
+  private rack: Rack = Object.freeze({})
+  get constellation() {
+    return this.rack
+  }
+  set constellation(rack: Rack) {
+    this.setConstellation(rack)
+  }
+  setConstellation(rack: Rack) {
+    const next = readRack(rack)
+    if (!next) throw TypeError('Invalid Constellation rack.')
+    for (const slot of Object.values(next)) {
+      if (!slot) continue
+      Object.freeze(slot.patch)
+      Object.freeze(slot.destinations)
+      Object.freeze(slot)
+    }
+    this.rack = Object.freeze(next)
+    this.changed()
+  }
+
+  constellationReceivers() {
+    return constellationInstruments.map(([id, device]) => {
+      const slot = this.rack[id]
+      return { id, title: device.title, channel: slot?.on ? (slot.channel ?? 0) : 0 }
+    })
+  }
+  // A note-driven modulator observes a strip without consuming its MIDI
+  // output, waking a silent device or turning the strip into an audio bus.
+  constellationTriggers() {
+    return Object.entries(constellationDevices).flatMap(([id, device]) => {
+      if (device.kind !== 'modulator' || !device.midi) return []
+      const slot = this.rack[id]
+      return [{ id, title: device.title, channel: slot?.patch.noteSource ? (slot.channel ?? 1) : 0 }]
+    })
+  }
+
+  routeTrigger(id: string, channel: number) {
+    const trigger = this.constellationTriggers().find(t => t.id === id)
+    if (!trigger) throw RangeError('Unknown Constellation trigger')
+    if (channel !== 0) this.sequence.channel(channel)
+    if (trigger.channel === channel) return
+    const slot = this.rack[id] ?? fresh(id)
+    this.setConstellation({
+      ...this.rack,
+      [id]: { ...slot, channel, patch: { ...slot.patch, noteSource: channel ? 1 : 0, manual: 0 } },
+    })
+  }
+  receiveConstellation(id: string, channel: number) {
+    if (!constellationInstruments.some(([key]) => key === id))
+      throw RangeError('Unknown Constellation instrument')
+    if (channel !== 0) this.sequence.channel(channel)
+    const slot = this.rack[id]
+    if ((slot?.on ? (slot.channel ?? 0) : 0) === channel) return
+    // Removing a receiver must not start its internal pattern. The patch and
+    // every modulation connection remain available for the next assignment.
+    this.setConstellation({
+      ...this.rack,
+      [id]: { ...(slot ?? fresh(id)), channel, on: channel !== 0 },
+    })
+  }
+
+  private names = mixerBuses.map(() => '')
+  get audioNames(): readonly string[] {
+    return this.names.slice()
+  }
+  audioName(n: number) {
+    const name = this.names[n - 1]
+    if (!Number.isInteger(n) || name === undefined) throw RangeError('Invalid audio channel')
+    return name
+  }
+  renameAudio(n: number, value: string) {
+    const name = channelName(value)
+    if (this.audioName(n) === name) return
+    if (name) this.registerAudio(audioSlots[n - 1]!)
+    this.names = this.names.with(n - 1, name)
+    this.dispatchEvent(new Event('audio-name'))
+  }
+  audioLabel(bus: Bus) {
+    const name = this.audioName(mixerBuses.findIndex(b => b.id === bus) + 1)
+    return audioStripName(bus) + (name ? ' · ' + name : '')
+  }
+
+  private paths: Submix = Object.freeze({})
+  private modes = legacySends
+  private feeds: StripFeeds = Object.freeze({})
+  private lastPaths: { paths: Submix; modes: SendModes; feeds: StripFeeds } | undefined
+  get stripFeeds() {
+    return this.feeds
+  }
+  listenTo(
+    to: Bus,
+    bus?: Bus,
+    stage: StripTapStage = 'post',
+    monitor?: 'in' | 'auto' | 'off',
+    armed?: boolean,
+  ) {
+    if (!mixerBuses.some(strip => strip.id === to)) throw RangeError('Unknown audio strip')
+    const next = { ...this.feeds }
+    if (bus === undefined) delete next[to]
+    else
+      next[to] = {
+        ...next[to],
+        bus,
+        stage,
+        ...(monitor === undefined ? {} : { monitor }),
+        ...(armed === undefined ? {} : { armed }),
+      }
+    this.replaceSubmix(this.paths, true, this.modes, next)
+  }
+  // Older projects with a tap but no monitor field always listened. New
+  // audio inputs start Off. Direct Audio To routes never depend on arm.
+  activeStripFeeds(feeds = this.feeds): StripFeeds {
+    return Object.fromEntries(
+      Object.entries(feeds).filter(([id, feed]) => {
+        if (feed.monitor === 'off') return false
+        if (feed.monitor !== 'auto') return true
+        return (
+          feed.armed &&
+          !this.clipOutputs.some((bus, slot) => bus === id && this.clips.clipBuffer(slot as 0 | 1))
+        )
+      }),
+    )
+  }
+  private refreshInputs = () => {
+    if (Object.values(this.feeds).some(feed => feed.monitor === 'auto'))
+      this.audio.submix(this.paths, this.modes, this.activeStripFeeds())
+  }
+  get sendModes() {
+    return this.modes
+  }
+  setSendMode(which: keyof SendModes, mode: SendModes[keyof SendModes]) {
+    if (this.modes[which] === mode) return
+    this.replaceSubmix(this.paths, true, { ...this.modes, [which]: mode })
+  }
+  get submix() {
+    return this.paths
+  }
+  get canUndoSubmix() {
+    return !!this.lastPaths
+  }
+  replaceSubmix(value: Submix, remember = false, sends = this.modes, feeds = this.feeds) {
+    const next = checkedSubmix(value)
+    const modes = checkedSends(sends)
+    const inputs = checkedStripFeeds(feeds, next)
+    for (const bus of audioSlots) {
+      const path = next[bus]
+      const input = inputs[bus]
+      if (path || input) this.registerAudio(bus)
+      if (path && path !== 'sends') this.registerAudio(path)
+      if (input) this.registerAudio(input.bus)
+    }
+    this.audio.submix(next, modes, this.activeStripFeeds(inputs))
+    this.lastPaths = remember ? { paths: this.paths, modes: this.modes, feeds: this.feeds } : undefined
+    this.feeds = inputs
+    this.modes = modes
+    this.paths = next
+    this.dispatchEvent(new Event('clip-route'))
+    this.routingChanged()
+  }
+  undoSubmix() {
+    if (this.lastPaths)
+      this.replaceSubmix(this.lastPaths.paths, false, this.lastPaths.modes, this.lastPaths.feeds)
+  }
+  // Existing paths are acyclic. Reject a destination that already feeds
+  // this source, directly or through another group.
+  canRouteStrip(from: Bus, to: Bus) {
+    return this.feeds[to]?.bus !== from && !stripReaches(this.paths, this.feeds, to, from)
+  }
+  routeStrip(from: Bus, to: Bus | 'main' | 'sends') {
+    if (!mixerBuses.some(bus => bus.id === from)) throw RangeError('Unknown audio strip')
+    if ((this.paths[from] ?? 'main') === to) return
+    const next = { ...this.paths }
+    if (to === 'main') delete next[from]
+    else next[from] = to
+    this.replaceSubmix(next, true)
+  }
+  private previousInput:
+    | { channel: number; to: AudioDestination }
+    | { clip: 0 | 1; to: ClipDestination }
+    | undefined
+  clearInputUndo() {
+    this.previousInput = undefined
+  }
+  get canUndoInput() {
+    return !!this.previousInput
+  }
+  undoInput() {
+    const previous = this.previousInput
+    if (!previous) return
+    this.clearInputUndo()
+    if ('channel' in previous) this.routeAudio(previous.channel, previous.to, false)
+    else this.routeClip(previous.clip, previous.to, false)
+  }
+  private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
+  audioTo(n: number) {
+    this.sequence.channel(n)
+    return this.destinations[n - 1]!
+  }
+  routeAudio(n: number, id: AudioDestination, remember = true) {
+    const to = this.audioTo(n)
+    checkDestination(id)
+    if (remember && id !== 'source' && id !== 'off') this.registerAudio(id)
+    if (to === id) return
+    this.previousInput = remember ? { channel: n, to } : undefined
+    this.destinations[n - 1] = id
+    this.dispatchEvent(new Event('audio-route'))
+    this.dispatchEvent(new Event('gate-change'))
+    this.routingChanged()
+  }
+  destination(n: number, source: Bus): Bus | undefined {
+    const id = this.audioTo(n)
+    return id === 'source' ? source : id === 'off' ? undefined : id
+  }
+  // Audio strip IDs remain stable settings keys. Nothing is plugged into a
+  // numbered strip until an instrument, recording or upstream strip feeds it.
+  private clipOutputs: [ClipDestination, ClipDestination] = [mixerBuses[0].id, mixerBuses[1].id]
+  clipTo(index: 0 | 1) {
+    return this.clipOutputs[index]
+  }
+  routeClip(index: 0 | 1, bus: ClipDestination, remember = true) {
+    if ((index !== 0 && index !== 1) || (bus !== 'off' && !mixerBuses.some(b => b.id === bus)))
+      throw RangeError('Unknown recording or audio strip')
+    if (this.instruments.legacy && bus !== legacyClipOutputs[index])
+      throw RangeError('Legacy clip outputs must match the original patch.')
+    if (this.clipOutputs[index] === bus) return
+    this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
+    this.clipOutputs[index] = bus
+    this.refreshInputs()
+    this.dispatchEvent(new Event('clip-route'))
+    this.routingChanged()
+  }
+  audioInputs() {
+    const inputs = new Map<Bus, string[]>()
+    for (const [bus, sources] of this.audioInputSources())
+      inputs.set(
+        bus,
+        sources.map(source => source.title),
+      )
+    return inputs
+  }
+  // Names are user text. Keep source identity separate from punctuation in display labels.
+  audioInputSources() {
+    const inputs = new Map<Bus, { title: string; label: string; channel: number | undefined }[]>()
+    const feed = (bus: ClipDestination | undefined, title: string, label = title, channel?: number) => {
+      if (!bus || bus === 'off') return
+      const sources = inputs.get(bus) ?? []
+      sources.push({ title, label, channel })
+      inputs.set(bus, sources)
+    }
+    for (const { id } of mixerBuses) {
+      const input = this.feeds[id]
+      if (input) {
+        const stage = input.stage === 'pre' ? 'Pre FX' : input.stage === 'post' ? 'Post FX' : 'Post Mixer'
+        feed(id, this.audioLabel(input.bus) + ' · ' + stage, audioStripName(input.bus))
+      }
+      const to = this.paths[id]
+      if (to && to !== 'sends') feed(to, this.audioLabel(id), audioStripName(id))
+    }
+    const add = (ch: number, bus: Bus, name: string) => {
+      if (ch)
+        feed(
+          this.destination(ch, bus),
+          this.sequence.channelLabel(ch).replace(/^CH /, 'MIDI ') + ' · ' + name,
+          name,
+          ch,
+        )
+    }
+    add(this.receiver.channel, 'Wf33', 'WF-33')
+    add(this.sampler.routing.channel, 'Grains', 'Sampler')
+    for (const { id, name } of musicInputs) {
+      const ch = this.inputs.get(id)
+      if (ch) add(ch, id, name)
+    }
+    for (const ch of channelNumbers) {
+      const chain = this.sequence.chain(ch)
+      for (const id of chain.order) {
+        const device = deviceBank.get(id)
+        if (device?.render && device.kind !== 'effect' && !chain.bypassed.includes(id))
+          add(ch, 'Synth', device.title)
+      }
+    }
+    for (const [id, slot] of Object.entries(this.rack)) {
+      if (!slot?.on) continue
+      const device = constellationDevices[id]!
+      if (device.kind === 'effect') feed('Grains', device.title)
+      else if (device.kind === 'instrument') {
+        if (device.midi && slot.channel) add(slot.channel, 'Synth', device.title)
+        else feed('Synth', device.title)
+      }
+    }
+    for (const slot of [0, 1] as const) {
+      if (!this.clips.clipBuffer(slot)) continue
+      const source = legacyClipOutputs[slot]
+      const gate = this.instruments.legacy && this.channel(source)
+      feed(gate ? this.destination(gate, source) : this.clipTo(slot), 'Clip ' + (slot + 1))
+    }
+    if (this.instruments.legacy) {
+      for (const { id, name, sources } of mixerBuses)
+        if (id !== 'Wf33' && !this.channel(id) && sources.some(key => this.settings[key] > 0))
+          feed(id, name + ' (legacy)')
+    }
+    return inputs
+  }
+  routedStrips(): Bus[] {
+    return [...new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])]
+  }
+  readonly instruments = new InstrumentInputs()
+  readonly sequence = new Px24XXL(
+    () => this.settings.audioSwing,
+    n => this.registerMidi(n),
+  )
+  readonly sampler = new MidiSampler(0)
+  readonly receiver = new Wf33Receiver(this.sequence, 0)
+  readonly audio: FallsAudio = new FallsAudio(
+    undefined,
+    id => this.chain.keyLevel(id),
+    undefined,
+    undefined,
+    {
+      haptics: false,
+    },
+  )
   readonly chain: Sidechain = new Sidechain(
     () => this.audio.keyTap,
     () => this.settings,
     undefined,
     this.audio.readTick,
     this.audio.readPulse,
+    false,
   )
   readonly scene = {}
-  private inputs = new Map<Bus, number>()
+  private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
@@ -145,13 +649,21 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor() {
+  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
     super()
-    this.chain.refuseFiles()
+    // Music plays its own sounds only, whichever deck the host passes in.
+    this.clips.refuseFiles()
+    this.audio.patchSources = this.instruments.patch
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
-    for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
+    for (const strip of mixerBuses) {
+      if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
+      // The simulator's room sends are voiced for particular instruments.
+      // A generic audio channel starts dry on both returns.
+      clean[mixKey(strip.id, 'TapeB')] = -60
+    }
     this.receiver.setScene(clean)
+    this.clips.events.addEventListener('clips-change', this.refreshInputs)
     this.sequence.addEventListener('change', this.changed)
     this.sampler.addEventListener('change', this.changed)
     this.receiver.addEventListener('change', this.changed)
@@ -167,6 +679,11 @@ export class MusicProject extends EventTarget {
   readonly readTime = () => this.at
   private depth = 0
   private pendingChange = false
+  private pendingTracks = false
+  private tracksChanged() {
+    this.pendingTracks = this.depth > 0
+    if (!this.pendingTracks) this.dispatchEvent(new Event('tracks'))
+  }
   /** Coalesce synchronous edits. Callers validate before entering the batch.
    * An in-batch reader must still see changes to the patch immediately. */
   batch(edit: () => void) {
@@ -176,13 +693,35 @@ export class MusicProject extends EventTarget {
     } finally {
       this.depth--
       if (!this.depth && this.pendingChange) this.changed()
+      if (!this.depth && this.pendingTracks) this.tracksChanged()
     }
+  }
+  private routingChanged() {
+    if (this.depth) this.pendingChange = true
+    else this.dispatchEvent(new AudioRoutingChange())
   }
   private changed = () => {
     this.cached = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
-    this.dispatchEvent(new Event('change'))
+    const assigned = new Set([this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()])
+    for (const n of channelNumbers) {
+      const chain = this.sequence.chain(n)
+      if (
+        chain.order.some(id => {
+          const d = deviceBank.get(id)
+          return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+        })
+      )
+        assigned.add(n)
+    }
+    for (const { channel } of this.constellationReceivers()) if (channel) assigned.add(channel)
+    for (const n of assigned) if (n) this.registerMidi(n)
+    const version = this.sequence.performanceVersion
+    this.sequence.setInstrumentChannels(assigned)
+    // Parking or restoring a send synchronously publishes the sequence edit
+    // through this same handler. A second project notification would repeat it.
+    if (version === this.sequence.performanceVersion) this.dispatchEvent(new Event('change'))
   }
   /** When the host has staged its own MIDI program edits it can commit the
    * underlying patch without writing back to the active channel. */
@@ -198,7 +737,7 @@ export class MusicProject extends EventTarget {
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
-      if (updateProgram && patch.audioWf33Sound !== undefined)
+      if (updateProgram && this.receiver.channel && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
   }
@@ -211,11 +750,11 @@ export class MusicProject extends EventTarget {
   gateRouting() {
     return new Map(this.inputs)
   }
-  channel(bus: Bus) {
+  channel(bus: InputId) {
     return bus === 'Wf33' ? this.receiver.channel : (this.inputs.get(bus) ?? 0)
   }
-  receive(bus: Bus, channel: number) {
-    if (!mixerBuses.some(b => b.id === bus)) throw RangeError('Unknown bus')
+  receive(bus: InputId, channel: number) {
+    if (!musicInputs.some(b => b.id === bus)) throw RangeError('Unknown bus')
     if (bus === 'Wf33') return this.receiver.receive(channel)
     if (channel === 0) this.inputs.delete(bus)
     else {
@@ -235,12 +774,15 @@ export class MusicProject extends EventTarget {
     if (this.inputs.size) {
       // Isolated frame readers see the resolved gate. The running desk
       // reserves gain for the audio clock and keeps native pulses alive.
-      const messages = scheduled ? undefined : this.sequence.messages()
+      const lap = this.sequence.lapNumber(seconds)
+      const messages = scheduled
+        ? undefined
+        : this.sequence.laps(() => this.sequence.messages(), lap, lap)[0]!
       for (const [bus, ch] of this.inputs) {
         const { pan } = this.sequence.channel(ch)
         if (messages) {
-          const { notes, volume, expression } = decodePart(ch, messages)
           const phase = this.sequence.patternTime(seconds)
+          const { notes, volume, expression } = decodePart(ch, messages, phase)
           let velocity = 0
           for (const hit of notes)
             if (hit.start <= phase && phase < hit.start + hit.duration)
@@ -248,6 +790,7 @@ export class MusicProject extends EventTarget {
           const gain = (velocity * volume * expression) / 127 ** 3
           for (const key of mixerBuses.find(b => b.id === bus)!.sources) out[key] *= gain
         }
+        if (scheduled) continue
         const key = mixKey(bus, 'Pan')
         const shift = Math.round(((pan - 64) * 100) / (pan < 64 ? 64 : 63))
         out[key] = Math.max(-100, Math.min(100, out[key] + shift))
@@ -276,10 +819,19 @@ export class MusicProject extends EventTarget {
   describe() {
     return {
       sequence: this.sequence.describe(),
+      trackLayout: this.tracks,
+      audioTo: this.destinations.slice(),
+      clipOutputs: [...this.clipOutputs] as [ClipDestination, ClipDestination],
+      legacySources: this.instruments.legacy,
+      audioNames: this.audioNames,
+      submix: { ...this.paths },
+      stripFeeds: this.feeds,
+      sendModes: this.modes,
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
+      constellation: structuredClone(this.rack),
       settings: structuredClone(this.settings),
-      inputs: mixerBuses.map(({ id, name }) => ({
+      inputs: musicInputs.map(({ id, name }) => ({
         id,
         name,
         channel: this.channel(id),
@@ -288,12 +840,14 @@ export class MusicProject extends EventTarget {
     }
   }
   close() {
+    this.clips.events.removeEventListener('clips-change', this.refreshInputs)
     this.sequence.removeEventListener('change', this.changed)
     this.sampler.removeEventListener('change', this.changed)
     this.receiver.removeEventListener('change', this.changed)
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
     this.sampler.stopAudition()
+    this.clips.stop()
     this.audio.close()
   }
 }

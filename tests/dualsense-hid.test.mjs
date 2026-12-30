@@ -88,7 +88,7 @@ test('DualSense recenters only while still, and ignores Bluetooth audio packets'
 })
 
 const settle = () => new Promise(setImmediate)
-async function connect(t, bluetooth = false) {
+async function connect(t, bluetooth = false, haptics = true) {
   const hid = new EventTarget(), window = new EventTarget(), document = new EventTarget()
   document.hasFocus = () => true
   const reports = [], features = []
@@ -106,7 +106,7 @@ async function connect(t, bluetooth = false) {
     Object.defineProperty(globalThis, key, { configurable:true, value })
     restore.push(() => old ? Object.defineProperty(globalThis, key, old) : Reflect.deleteProperty(globalThis, key))
   }
-  const ds = new DualSenseTriggers()
+  const ds = new DualSenseTriggers(haptics)
   t.after(async () => { await ds.disconnect(); for (const undo of restore) undo() })
   await ds.connect()
   assert.deepEqual(features, bluetooth ? [5] : [])
@@ -160,6 +160,25 @@ for (const bt of [false, true]) test(`DualSense ${bt ? 'Bluetooth' : 'USB'} dete
   await ds.disconnect()
   input()
   assert.equal(ds.input, undefined)
+})
+
+test('input-only DualSense keeps motion and lights without motor, USB or trigger feedback', async t => {
+  const { ds, reports } = await connect(t, false, false)
+  ds.setStrength(6)
+  assert.equal(ds.strength, 0)
+  ds.haptics.enable = assert.fail
+  ds.haptics.play = assert.fail
+  ds.toggleHaptics()
+  const light = [35, 220, 145]
+  ds.output({ left:6, right:6, weak:1, strong:1, light })
+  await settle()
+  assert.deepEqual([...reports.at(-1).data.slice(44,47)], light)
+  for (const {data} of reports) {
+    assert.equal(data[0] & 3, 0)
+    assert.equal(data[2] | data[3], 0)
+    assert.equal(data[10], 5)
+    assert.equal(data[21], 5)
+  }
 })
 
 test('a stalled frame stops vibration without clearing the light or detents', async t => {

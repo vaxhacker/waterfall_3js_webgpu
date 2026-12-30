@@ -1,0 +1,368 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+
+const studio = createRequire(resolve('src/package.json'))
+const { outputFiles } = await build({
+  stdin: {
+    resolveDir: resolve('examples/mixer'),
+    contents: `
+      export { StepSequence } from '@waterfallmusic/sdk/sequence'
+      export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
+      export { MidiGates } from '@waterfallmusic/sdk/gates'
+      export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+      export { createMixer } from '@waterfallsim/studio/scene/mixer'
+      export { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
+      export { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+    `,
+  },
+  // Numeric kit slots only. This fixture contains no recordings.
+  define: { WATERFALL_KIT_NAMES: JSON.stringify(['Kit A', 'Kit B', 'Kit C']) },
+  plugins: [{
+    name: 'studio-exports',
+    setup(builder) {
+      builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
+    },
+  }],
+  loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+  bundle: true, write: false, platform: 'node', format: 'esm',
+})
+const { StepSequence, MidiQueue, MidiGates, generators, generatorDefaults, createMixer, audioNodes, audioDefaults } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+// Timestamped port with a separate delivery clock. No hardware or timers.
+function performanceFor(sequence, channel) {
+  const sent = [], queued = []
+  let now = 0
+  const port = {
+    clear() { queued.length = 0 },
+    send(bytes, at = now) {
+      if (bytes[0] >> 4 === 8 || bytes[0] >> 4 === 9)
+        (at <= now ? sent : queued).push({ bytes, at })
+    },
+  }
+  const queue = new MidiQueue(port, sequence, { start: 0, origin: 0, end: Infinity }, new Set([channel]))
+  return {
+    sent, queued,
+    refill(ms) {
+      now = ms
+      while (queued.length && queued[0].at <= now) sent.push(queued.shift())
+      sequence.advanceGenerators(ms / 1000)
+      queue.schedule(ms / 1000, ms)
+    },
+  }
+}
+
+const listen = (source, monitor = 'in') => ({ feed: { source, monitor, stage: 'channel', onStrip: true, armed: true } })
+
+test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
+  const s = new StepSequence()
+  s.clock(60, 4)
+  for (const n of [1, 3]) {
+    s.setStep(n, 1, { note: 62, velocity: 90, gate: 100 })
+    s.setRouting(n, { to: 2 })
+  }
+  const { sent, refill } = performanceFor(s, 2)
+  const notes = () => sent.map(({ bytes }) => bytes.slice(0, 2))
+  const initial = [[145, 62], [145, 62]]
+  refill(0)
+  for (const [i, monitor] of ['in', 'off', 'auto', 'in'].entries()) {
+    s.setRouting(2, listen(1, monitor))
+    refill(40 * (i + 1))
+    assert.deepEqual(notes(), initial)
+  }
+  s.setTrack(2, { transpose: 3 })
+  refill(180)
+  assert.deepEqual(notes(), [...initial, [129, 62], [145, 65]])
+  refill(251)
+  assert.deepEqual(notes().slice(4).sort(), [[129, 62], [129, 65]])
+})
+
+test('listener first retains its voice when a send is added, without combining parallel layers', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 88, gate: 100 })
+  for (const track of [2, 3]) {
+    s.setRouting(track, listen(1))
+    s.setLayers(track, [4])
+  }
+  const { sent, refill } = performanceFor(s, 2)
+  refill(0)
+  s.setRouting(1, { to: 2 })
+  refill(20)
+  s.setRouting(2, listen(1, 'off'))
+  refill(40)
+  s.setRouting(2, listen(1))
+  refill(60)
+  assert.deepEqual(sent.map(e => e.bytes[0]), [145])
+  const layered = s.messages().filter(e => e.bytes[0] === 147)
+  assert.equal(layered.length, 2)
+  assert.notEqual(layered[0].voice, layered[1].voice)
+})
+
+function recallSong() {
+  const sequence = new StepSequence()
+  sequence.clock(120, 16)
+  sequence.setStep(2, 1, { velocity: 80, bar: 4, shift: 2 })
+  const original = generatorDefaults(generators.onedrop)
+  original.velocity0 = 34
+  for (let i = 0; i < 16; i++) original['Bvelocity' + i] = 113
+  const choose = cue => sequence.setGenerator(1, {
+    active: 'onedrop',
+    patches: { onedrop: cue ? { ...original, cue: 2, armed: 15.9, boundary: 16 } : original },
+  })
+  choose(false)
+  return { sequence, choose }
+}
+
+test('One Drop recall and cancellation replace only the upcoming bar in a four-bar PX cycle', () => {
+  for (const at of [2000, 4000, 6000, 8000, 12000]) {
+    const { sequence, choose } = recallSong()
+    const { sent, queued, refill } = performanceFor(sequence, 1)
+    const attack = events => events.filter(e => e.bytes[0] === 144 && Math.abs(e.at - at) < .001)
+      .map(e => e.bytes[1])
+    assert.equal(sequence.seconds, 8)
+    assert.equal(sequence.nextBar((at - 60) / 1000), at / 1000)
+    refill(at - 60)
+    assert.deepEqual(attack(queued), [50])
+    choose(true)
+    refill(at - 12)
+    assert.deepEqual(attack(queued), [47])
+    const preview = sequence.currentLap((at - 12) / 1000, () => sequence.messages())
+    const before = at % 8000 || 8000
+    const keys = preview.filter(e => e.bytes[0] === 144 && e.seconds % 2 === 0)
+    assert.deepEqual(keys.map(e => e.bytes[1]), [0, 2000, 4000, 6000].map(t => t < before ? 50 : 47))
+    assert.deepEqual(preview.filter(e => e.bytes[0] === 145).map(e => e.seconds), [4])
+    assert.equal(sequence.generator(1).patches.onedrop.cue, 2)
+    choose(false)
+    refill(at - 8)
+    assert.deepEqual(attack(queued), [50])
+    choose(true)
+    refill(at - 4)
+    refill(at + 2)
+    assert.deepEqual(attack(sent), [47])
+    assert.equal(sequence.generator(1).patches.onedrop.cue, 0)
+  }
+})
+
+test('strip gate lookahead observes the same mid-cycle recall and cancellation', () => {
+  const { sequence, choose } = recallSong()
+  const changes = new Map()
+  const gain = {
+    cancelScheduledValues(at) { for (const t of changes.keys()) if (t >= at) changes.delete(t) },
+    setValueAtTime(value, at) { changes.set(at, value) },
+  }
+  const project = Object.assign(new EventTarget(), {
+    sequence,
+    gateRouting: () => new Map([['Field', 1]]),
+    destination: () => 'Field',
+    instruments: { connect: () => gain },
+  })
+  const gates = new MidiGates(project, { input: () => ({}) }, { currentTime: 1.988 }, 0)
+  for (const cue of [true, false, true]) {
+    choose(cue)
+    gates.schedule()
+    assert.equal(changes.get(2), ((cue ? 113 : 34) * 100 * 127) / 127 ** 3)
+  }
+  gates.close()
+})
+
+// Keep the return inputs distinct from Main so following an open wire
+// distinguishes a preserved send from a dry leak. No AudioContext needed.
+function musicDesk() {
+  const param = () => ({
+    value: 1,
+    cancelScheduledValues() {},
+    setTargetAtTime(x) { this.value = x },
+    setValueAtTime(x) { this.value = x },
+    linearRampToValueAtTime(x) { this.value = x },
+  })
+  const node = () => ({
+    context: ctx, targets: new Set(),
+    connect(to) { this.targets.add(to); return to },
+    disconnect(to) {
+      if (to) this.targets.delete(to)
+      else this.targets.clear()
+    },
+  })
+  const ctx = {
+    state: 'running', currentTime: 0, sampleRate: 48000,
+    createGain: () => ({ ...node(), gain: param() }),
+    createStereoPanner: () => ({ ...node(), pan: param() }),
+    createDelay: () => ({ ...node(), delayTime: param() }),
+    createConstantSource: () => ({ ...node(), offset: param(), start() {}, stop() {} }),
+  }
+  ctx.destination = node()
+  const tape = {
+    a: { input: node(), output: node(), insert: {} },
+    b: { input: node(), output: node(), insert: {} },
+    solo: s => s.audioTapeASolo || s.audioTapeBSolo,
+    update() {},
+  }
+  const desk = createMixer(audioNodes(ctx), ctx.destination, tape.b.input, ctx.destination, tape, undefined, true)
+  return { desk, main: ctx.destination, a: tape.a.input, b: tape.b.input }
+}
+
+function passes(from, to, seen = new Set()) {
+  if (seen.has(from) || from.gain?.value === 0) return false
+  if (from === to) return true
+  seen.add(from)
+  return [...from.targets].some(next => passes(next, to, seen))
+}
+
+test('solo A or B keeps upstream Music submix and Post Mixer feeds while silencing dry Main', () => {
+  for (const tap of [false, true]) {
+    const { desk, main, a, b } = musicDesk()
+    const field = desk.strip('Field')
+    const frame = {
+      ...audioDefaults, audioMixFieldDry: 0, audioMixBirdsDry: 0,
+      audioMixFieldTapeA: -60, audioMixFieldTapeB: -60,
+      audioMixBirdsTapeA: 0, audioMixBirdsTapeB: 0,
+    }
+    if (tap) desk.submix({}, undefined, { Birds: { bus: 'Field', stage: 'mixer' } })
+    else desk.submix({ Field: 'Birds' })
+    desk.update(frame)
+    assert.ok(passes(field.output, main))
+    for (const id of ['A', 'B']) {
+      const solo = { ...frame, ['audioTape' + id + 'Solo']: 1 }
+      desk.update(solo)
+      assert.ok(passes(field.output, desk.inputs.Birds))
+      assert.ok(passes(field.output, id === 'A' ? a : b))
+      assert.equal(passes(field.output, main), false)
+      desk.update({ ...solo, audioMixFieldMute: 1 })
+      assert.equal(passes(field.output, desk.inputs.Birds), false)
+      desk.update(frame)
+      assert.ok(passes(field.output, main))
+    }
+    desk.close()
+  }
+})
+
+const generator = (active, patch) => ({
+  active, patches: { [active]: { ...generatorDefaults(generators[active]), ...patch } },
+})
+const attacks = s => s.messages().filter(e => e.bytes[0] >> 4 === 9)
+
+test('Note Water Motel reads conditional PX input per bar, including revisions hidden by a first-bar rest', () => {
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(3, 2, { velocity: 90, note: 63, gate: 75, bar: 2, shift: 1 })
+  s.setTrack(3, { transpose: 3 })
+  const row = s.notePattern(3)
+  const choose = pitch0 => s.setGenerator(3, generator('notemotel', {
+    stepSource: 1, advance: 0, transpose: 0, pitchLength: 1, pitch0,
+    durationLength: 1, duration0: 0, velocityLength: 1, velocity0: 5, muteLength: 1, mute0: 0,
+  }))
+  choose(2)
+  assert.deepEqual(s.tap(3, 'channel'), [{ start: .625, end: .71875, note: 68, velocity: 95 }])
+  const version = s.performanceVersion
+  choose(3)
+  assert.ok(s.performanceVersion > version)
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[146, 69, 95]])
+  s.setGenerator(1, generator('onedrop', { cue: 2, armed: 3.9, boundary: 4 }))
+  const preview = s.currentLap(.488, () => s.tap(3, 'channel'))
+  assert.deepEqual(preview, [{ start: .625, end: .71875, note: 69, velocity: 95 }])
+  assert.deepEqual(s.notePattern(3), row)
+})
+
+const fourFalls = (extra = {}) => generator('fourfalls', {
+  size: 1, on0: 1, on1: 0, on2: 0, on3: 0,
+  p0: 61, v0: 92, c0: 100, level0: 100, shift0: 0, gate: 100, ...extra,
+})
+
+test('Four Falls follows the strip, its chain, solo, send and explicit port grants', () => {
+  const s = new StepSequence()
+  s.clock(120, 1)
+  s.setTrack(1, { channel: 7, transpose: 2 })
+  s.setEffects(1, { gateScale: 50 })
+  s.editChain(7, { add: 'pitch' })
+  s.editChain(7, { set: { semitones: 3 } })
+  s.setGenerator(1, fourFalls())
+  assert.deepEqual(s.tap(7, 'channel-pre'), [{ note: 63, velocity: 92, start: 0, end: .0625 }])
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[150, 66, 92]])
+  assert.equal(s.enabled(1, false, 4), false)
+  assert.equal(s.enabled(1, false, 7), true)
+  const parked = performanceFor(s, 4)
+  parked.refill(0)
+  assert.deepEqual([...parked.sent, ...parked.queued], [])
+  const live = performanceFor(s, 7)
+  live.refill(0)
+  assert.deepEqual(live.sent.map(e => e.bytes), [[150, 66, 92]])
+  assert.deepEqual(live.queued.map(e => e.bytes), [[134, 66, 0]])
+  s.setChannel(4, { mute: true })
+  s.setRouting(7, { to: 8 })
+  s.setChannel(7, { solo: true })
+  assert.equal(s.enabled(1), true)
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[150, 66, 92], [151, 66, 92]])
+  s.setChannel(7, { solo: false })
+  s.setChannel(8, { solo: true })
+  assert.equal(s.enabled(1), true)
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[151, 66, 92]])
+  s.setChannel(7, { mute: true })
+  assert.deepEqual(attacks(s), [])
+  s.setChannel(7, { mute: false })
+  s.setInstrumentChannels(new Set([7]))
+  assert.deepEqual(attacks(s), [])
+  s.setInstrumentChannels(new Set())
+  s.setTrack(1, { mute: true })
+  assert.deepEqual(attacks(s), [])
+})
+
+test('generator and PX unisons follow the same mixer layers and a monitored generator cannot feed itself', () => {
+  const s = new StepSequence()
+  s.clock(120, 1)
+  s.setStep(1, 1, { note: 44, velocity: 99 })
+  s.setLayers(1, [2])
+  const source = fourFalls({ on1: 1, shift1: 0, level1: 100 })
+  s.setGenerator(1, { ...source, layer: true })
+  for (const status of [144, 145]) {
+    const events = attacks(s).filter(e => e.bytes[0] === status)
+    assert.deepEqual(events.map(e => e.bytes[1]).sort(), [44, 61, 61])
+    const hits = events.filter(e => e.bytes[1] === 61)
+    assert.notEqual(hits[0].voice, hits[1].voice)
+    const releases = s.messages().filter(e => e.bytes[0] === status - 16 && e.bytes[1] === 61)
+    assert.deepEqual(new Set(releases.map(e => e.voice)), new Set(hits.map(e => e.voice)))
+  }
+  assert.equal(attacks(s).length, 6)
+  s.setStep(7, 1, { note: 77, velocity: 70 })
+  s.setRouting(1, listen(7))
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 77, 70], [145, 77, 70], [150, 77, 70]])
+})
+
+test('Lucky Crate preserves local kit and pad numbers across FX without changing the port bytes', () => {
+  const s = new StepSequence()
+  s.clock(120, 1)
+  const choose = voiceKit => s.setGenerator(3, generator('luckycrate', {
+    voiceKit, mutes: 65534, steps0: 1, sound0: 37, wire0: 3,
+  }))
+  choose(1)
+  s.setEffects(3, { gateScale: 50 })
+  s.editChain(3, { add: 'pitch' })
+  s.editChain(3, { set: { semitones: 2 } })
+  s.setRouting(3, { to: 9 })
+  const metadata = hit => [hit.padOverride, hit.kitOverride]
+  assert.deepEqual(metadata(s.score(3).notes[0]), [5, 2])
+  assert.deepEqual(metadata(s.tap(9, 'channel')[0]), [5, 2])
+  assert.deepEqual(attacks(s).map(metadata), [[5, 2], [5, 2]])
+  const live = performanceFor(s, 9)
+  live.refill(0)
+  assert.deepEqual(live.sent.map(e => e.bytes), [[152, 41, 114]])
+  choose(0)
+  assert.deepEqual(attacks(s).map(e => e.bytes), [[146, 41, 114], [152, 41, 114]])
+  assert.ok(attacks(s).every(e => e.padOverride === undefined && e.kitOverride === undefined))
+})
+
+test('Note Water Motel waits for its delayed input in a one-step loop, including after seek', () => {
+  const s = new StepSequence()
+  s.clock(300, 1)
+  s.setStep(3, 1, { velocity: 90, note: 63, gate: 75, delayMs: 127 })
+  s.setGenerator(3, generator('notemotel', {
+    stepSource: 1, advance: 0, transpose: 0, pitchLength: 1, pitch0: 0,
+    durationLength: 1, duration0: 0, velocityLength: 1, velocity0: 5, muteLength: 1, mute0: 0,
+  }))
+  const read = () => s.tap(3, 'channel').map(hit => Math.round(hit.start * 1000))
+  assert.deepEqual(s.laps(read), [[], [], [27]])
+  assert.deepEqual(s.laps(read, 1), [[], [27]])
+  assert.deepEqual(s.laps(read, 4), [[27]])
+})

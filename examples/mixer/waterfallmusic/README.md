@@ -1,6 +1,12 @@
 # WaterfallMusic
 
-A local consumer of the public Core and Studio packages. Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory. The page contains its own CSS, UI, controller library and synth. It starts silent. The Studio archive must resolve every import through its export map.
+WaterfallMusic starts silent. Use its MIDI Mixer to play patterns through local instruments, route the result in Audio Mixer and export a WAV. The desktop builds on the public WaterfallSim Core and Studio packages.
+
+Run `npm run test:sdk:studio -- --browser --keep` from the repository root. Open `local/waterfallmusic.html` in the reported consumer directory.
+
+Building your own app? Start with [Processors](PROCESSORS.md) for notes and sound without a UI, [Elements](ELEMENTS.md) for individual Lit controls, or [the desktop host](#use-from-another-application) for the complete workstation.
+
+Run `npm run test:midi` from the repository root for offline checks. A virtual cable connects WaterfallMusic to WaterfallSim on all 16 channels. The suite checks hot-plugging, queued events, song recall, strip gates and the stereo samples rendered by WF-33 and the sampler. It opens no physical ports or speakers.
 
 ## Set up the desktop
 
@@ -12,26 +18,39 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
-2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
-3. In MIDI Mixer choose one of the 16 part keys, then Volume, Pan, Expression or Program. Drag LCD faders or move the wheel vertically. Shift gives finer travel. Arrow keys, Page Up, Page Down, Home and End also work. Double-click the wheel to restore its default.
-4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
-5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
-6. Open Sampler. Choose pad 1 and press **Sample WF-33** to capture the pattern. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a take in frames. Undo and redo preserve the source. The sampler uses the Grains strip and its inserts.
-7. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Sampler takes and pad settings, device choices and controller bindings stay on the local desk.
-8. Use the toolbar export for the whole mix. Playback follows the device clock. Export renders one pass through the same mixer.
+1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Choose **WF-33** under **Instrument**, then **+ Add audio track** under **Audio To**.
+2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
+3. Return to **MIDI Mixer**, make sure **Loop** is on and press Play. With the mixer in front, press Space to pause or resume. S stops and rewinds. Closing the mixer leaves playback running. Reopen it to seek, adjust BPM or stop.
+4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
+5. To keep the sound, choose **Export WAV** in MIDI Mixer for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
 
-Sync restarts the two automation lanes on the same downbeat as the MIDI notes. Switch Sync off to run a lane on its own clock or restart it with Reset. The MIDI row still follows its scheduled notes. Read `sequence.patternTime(seconds)` for the score position.
+New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. Save a copy before deleting a track you may need again.
 
-The public Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker and stream output in device seconds after resume. Leave out the end to keep playing. Global Stop also ends a pad audition, including one started outside the panel with `project.sampler.audition(pad)`. Use `preview(pad)` to get the buffer without opening an audio device.
+SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. The limits are 16 MIDI and 31 audio tracks. Songs saved before track membership was recorded reopen with all strips available.
 
-The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy per-track swing never changes the transport.
+Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 
-The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, per-step note, velocity and gate, track transpose and velocity scaling. Songs are saved explicitly. MIDI input supplies controller bindings. Live note recording and multi-pattern arrangements are outside this build.
+The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy pattern swing never changes the transport.
 
-## Send PX-24M to hardware
+## PX-24XXL
 
-Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play on the transport. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
+Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song length sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
+
+- **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
+- **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
+- **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
+- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset its visible cells. The triangle buttons rotate all note rows together.
+- **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. A song from PX-24M opens on 01. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. External MIDI still requires a separately armed output.
+
+In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. Existing v1 songs and scripts keep their stored source assignments and the `track` field. If a legacy source was routed elsewhere, the editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle. `Px24M` remains an alias of `Px24XXL`.
+
+### Reference
+
+This is an independent implementation based on the multitrack [Monolake PX18 v7 Max archive at Cycling ’74](https://cycling74.com/tools/henke-px18). [Robert Henke credits Gerhard Behles as co-author](https://www.roberthenke.com/interviews/px-18.html). The 29 October 2001 patch `PX18_1029_1231`, its `THE_ENGINE` subpatch and `PX18v.7_manual` document 12 tracks, 16 steps, independent running and visible patterns, bar offsets and note timing. The archive and its externals are separate from the Music build. PX-24XXL uses the WaterfallMusic transport and shared swing. The original Timeline, Groove, Scramble, MIDI clock output and recording features are outside this implementation.
+
+## Send PX-24XXL to hardware
+
+Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play in MIDI Mixer. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
 
 Each armed channel receives Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and the same post-effects notes as MIDI Monitor. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. Disconnecting forgets channel grants. The MIDI mixer can be closed without silencing playback.
 
@@ -56,17 +75,154 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 ## Sample the current pattern
 
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session.
+Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. Stop in MIDI Mixer also ends a pad audition.
 
-WaterfallMusic uses its own instruments, internal captures and built-in programs. It rejects file drops and offers no external audio, sample folders, CSV tables, score codes, EQ setups or preset bank imports. **Song Files** reads a complete WaterfallMusic song. A song cannot supply a file path, an audio buffer or a MIDI permission. WAV and MIDI export remain available.
+In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
 
-## Shape a track with MIDI Effects
+**Song Files** accepts complete WaterfallMusic songs in JSON. Music rejects file drops and has no external audio, sample folder or preset bank import. WAV and MIDI export remain available. The **Clips**, **Equalizer** and **History** windows belong to the separate Duet example.
 
-Choose the source track in MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before tracks join a MIDI channel, so a shared destination can receive different articulations. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
+## Shape notes with MIDI Effects
 
-## Map a PX-24M lane
+Select a channel in MIDI Mixer and open MIDI Effects. After transpose and velocity scaling, its rack can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. The rack runs before the channel device chain. MIDI Monitor, armed MIDI outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
-Open Steps and choose a track. Press Map A, then touch a compatible instrument dial.
+## Route a channel
+
+Choose **MIDI To** on an empty strip to send its processed notes to a second channel. Several channels can play the same instrument. Adding an instrument changes the destination control to **Audio To**. Removing or bypassing the last instrument restores the previous MIDI destination. MIDI effects and monitors do not convert notes to audio.
+
+For example, send MIDI 01 to MIDI 02 and assign WF-33 to MIDI 02. Solo either strip to hear this route. An unrelated source stays silent when only MIDI 01 is soloed. A matching direct send and monitored Post FX feed deliver each note once. For a separate layer, use **MIDI From** on a third strip and choose the original channel or the PX track. A feedback loop is rejected without changing the last valid route.
+
+## Listen to a track or a channel
+
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel, then select **Pre FX** or **Post FX**. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
+
+For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX and set **Monitor In**. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
+
+| Monitor  | When the selected input plays                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| In       | Replaces local playback, including a printed take, even when unarmed.                                                  |
+| Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
+| Off      | Plays the local pattern. An armed input remains available to print.                                                    |
+| No Input | Clears the input and its arm. The local pattern stays available.                                                       |
+
+**Arm** here enables internal capture. It does not grant MIDI OUT access. **Undo** restores one MIDI routing or take edit, including a primary move or layer change, while retaining later mute or level edits.
+
+### Print and inspect notes
+
+Select the channel and expand **MIDI take** below its rack. Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** selects the printed pattern and bypasses the track rack. **Monitor In** lets you hear the input through the track rack while keeping that take. Switch to Auto or Off to hear the selected take again. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
+
+When two or more inputs are armed, **Print all armed inputs** captures the same pass for all of them. If a track has a take, has no input notes or exceeds 512 notes, the whole operation stops before it changes the song. Use a single-track print to explicitly replace an existing take. A printed take holds up to 512 notes across the whole cycle. MIDI takes hold notes and timing. To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+
+## Route and print audio
+
+**Audio To** on a MIDI channel selects the strip that receives its instrument audio. Choose **No Output** to disconnect the whole channel while keeping its notes and instruments.
+
+In **Audio Mixer**, each numbered strip has **Audio From**, **Monitor** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments and other strips are independent of the monitor controls. Change the source’s **Audio To** to move it. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
+
+For a parallel copy, choose a strip in **Audio From**, select a tap and set **Monitor** to **In**. The source keeps its original destination. Two dry paths to Main will sum, so try a fully wet insert on the receiving strip. **Off** disables monitoring. Clear the tap with **No Input**. When a direct signal is still arriving, the empty tap reads **No tap** and the strip keeps showing its source.
+
+Use **Undo input** for the last input move. **Undo strip routing** covers the last group, listen or return mode edit. Feedback paths are disabled. Reset strip restores the mix and keeps the route. New numbered strips start with both sends off.
+
+Set **Audio To** on the source audio strip to Main, another strip or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
+
+Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
+
+### Print a pattern
+
+Expand **Print audio** in **Audio Mixer**. Set **Audio From** to **Main** for the mastered mix including returns. For a single strip, **Pre FX** reads the input, **Post FX** includes inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print leaves out separate return outputs.
+
+Press **Export pattern WAV**. This renders the selected source as stereo 48 kHz, 16-bit PCM. One pattern is printed and longer tails are trimmed.
+
+A host that passes its own clip deck to `<music-audio-print>` also gets clip outputs and two print tracks. WaterfallMusic does not.
+
+### What a song keeps
+
+Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
+
+Loading a version 1 or 2 song retains its original source connections. Older builds cannot read version 3. Save a separate copy if you still need the original.
+
+## Write a part in Millrace
+
+Select a channel in MIDI Mixer, then open Millrace from Apps. The mixer window stays out of view while Millrace is in front. Choose MIDI Mixer again to change channels, adjust routing or control playback. Millrace follows the song position.
+
+Choose Chords for triads, or Bass, Melody or Arpeggio for a single line. The chord guide stays silent for single lines. Choose Phrase only to use the part, or Phrase + steps to keep the pattern underneath it. Steps only restores the original pattern. Opening the editor and trying patches leaves the current source in place. Export .mid saves just the phrase.
+
+Choose a key, mode and octave. Close folds triads into a common register, Root uses root position and Open lifts the third an octave. Each chord covers a share of the host loop. Short loops use up to one chord per step. Alt switches to a second editable chord in that position. Main returns to the original.
+
+- Tap a numbered step to force an attack or a rest. Auto steps clears these edits. Density adds attacks. Offbeat shifts them between eighth notes on the loop grid. Accent follows that grid and emphasizes the start of each chord. Gate ends each note by the next attack or chord boundary. The last dial controls strum, chord-tone preference or arpeggio direction.
+- Hold the spans to protect through variations and dial edits. Vary regenerates the unlocked parts under the same chords. New end also changes the last chord and leaves the rest untouched. Release all restores the current dial settings across the loop. Resizing the host loop redistributes the spans.
+- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Undo reverses one edit on the current side, including a patch change or Reset. Consecutive adjustments to the same dial count as one edit. Exchanging takes clears Undo. Songs save both takes and the selected side.
+
+## Choose a device
+
+WaterfallMusic has three places to build a part. These collections belong to Music and do not change WaterfallSim settings.
+
+| Where to start                          | What to choose                                                                                                                                                                                                                                       |
+| --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **MIDI Mixer** channel rack             | 71 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
+| **Apps** after selecting a MIDI channel | 32 track generators that supply notes to that channel. Choose an instrument such as **WF-33** to hear them.                                                                                                                                          |
+| **Apps** by Constellation device name   | 66 slots shared across the song. There are 29 instruments, 19 effects and 18 modulators. Each has its own power switch and settings.                                                                                                                 |
+
+Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
+
+Try **Rill Tide** on a channel with a pattern. Press **Enable** to replace the steps, then **Layer steps** to play both. Press **On** to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
+
+### Connect two Constellation slots
+
+1. Open **Falls Forever** in **Apps** and turn it on.
+2. Open **Cascade Eight**, turn it on and set **Output 1** to **Falls Forever · Rate**.
+3. Press Play in **MIDI Mixer**. Return to Cascade Eight and select **Unassigned** on the same output to remove the modulation.
+
+On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, choose it under **Instrument → Constellation instruments** in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
+
+## MIDI channel chains
+
+Select a strip in MIDI Mixer. Open **Generators** to start a pattern or **Instruments** to play notes from a track. A generator that sends only MIDI needs an instrument on the same channel. Add **Audio FX** below the sound source. Choose **MIDI tools** for note and controller changes or **Monitors** to inspect the score. A category disappears when all of its devices are on the channel.
+
+Try a blank channel with **Generators → Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
+
+Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
+
+Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
+
+Audio To sends instrument audio through the chosen audio strip's inserts, fader, sends and mute. Each MIDI channel starts on the same numbered source strip. Multiple channels can share one strip. Output selection leaves note channel numbers and external MIDI sends alone. Song files save channel devices and audio destinations.
+
+```ts
+sequence.editChain(1, { add: "pitch" });
+sequence.editChain(1, { set: { semitones: 7 } });
+project.routeAudio(1, "Bells");
+```
+
+### Device programs and routing
+
+The rack carries its own programs and sounds. Pad numbers always address the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. Changing the standalone sampler leaves these choices alone. Instrument playback and WAV export use the same bank.
+
+In **Overtone Mill**, send notes from a PX-24XXL track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest.
+
+In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the rack sounds. Switching sources leaves the pattern and wash intact.
+
+Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
+
+The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
+
+Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
+
+Devices that send controllers cannot choose CC 7, 10 or 11. Volume, pan and expression belong to the channel strip. A song that saved one of them in a device opens with that destination off.
+
+#### Abyssal Engine
+
+Add **Instruments → Abyssal Engine** on an empty channel and press Play. **Continuous** sustains a texture at the selected root. Select **Keys** to follow the last held note after channel processing. Releasing it brings back any earlier note that is still held. The effect tail can ring after the last release.
+
+Choose one of eight recordings for each bank and for Tape. A and B each play four pitched strands. Scan moves their reading positions and Shape changes how long a grain lasts. **Bank blend** moves from addition to ring modulation. At full Ring, both banks need level to make sound. Tape has its own level, pitch, trim and direction.
+
+Each of the 32 faders has a manual value and a separate 16-point curve. Select the name above a fader to edit its motion. Drag across the graph, move a point with the arrow keys or hold **REC** and drag vertically. Release to loop the gesture. The length is in sixteenths at 1×. **Motion rate** scales all the curves together. Moving a fader by hand pauses its loop and keeps the curve. **Loop** switches between manual and automated playback.
+
+Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand to combine their pitch offsets. Then route either motion to Tape or the chord resonators. The waterfall models the source spectrum relative to the played pitch, before the effects. Try **False Echo** for stereo repeats and **Hatch Pulse** for a rhythmic contour.
+
+The rack renders one pass of the song and repeats it. A gesture longer than that pass restarts with the song. To hear the whole gesture, shorten its length or raise Motion rate. Programs and saved songs retain the curves, recording choices and routing.
+
+## Map a PX-24XXL lane
+
+Choose the strip in MIDI Mixer and open PX-24XXL. Press Map A, then touch a compatible instrument dial.
 Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 
@@ -80,6 +236,12 @@ If a part is silent, check its Mixer mute, fader, solo and returns.
 
 ## KEYBINDINGZ
 
+WaterfallMusic accepts controller input and can play speaker cues. It leaves the vibration motors and adaptive triggers off, even when you recall a controller preset. The H channel and vibration sends live in WaterfallSim.
+
+With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work while **MIDI Mixer** is visible, unfolded and in front.
+
+When you reopen an older Music profile, recognized bindings for retired Duet controls are removed. Other assignments on the same input survive. If none remain, a factory binding can take their place where available. Use **Test** to check a reassigned key or button.
+
 Choose MIDI in the device list and click Connect MIDI. The keyboard, gamepads and already saved assignments work without granting MIDI access. Use a supported browser on a secure origin or localhost if the browser restricts local file access. A device appears in the left column with an inferred icon. Change the icon or disable that input in its panel. Icons and the mapping between browser port IDs and logical slots are saved locally. Reconnecting to the same port restores the same slot. A browser assigning a new ID requires a new binding.
 
 Use Learn for a physical control or select a message from the numbered bank. Test previews the same response without invoking a command or moving the project. Choose Absolute for position, Hold for a temporary offset or Adjust for continuous travel. The same choices are available for gamepad controls. A signed destination chooses forward or reverse. Trigger threshold applies to buttons and velocity-sensitive notes. A command fires once until the input drops below the reset threshold.
@@ -89,31 +251,37 @@ Web MIDI input → MidiInputs → normalized source and level ┐
 Gamepad sample → slot calibration → source and level      ├→ Devices → Router → ControllerHost
 Keyboard → source and level                               ┘       ↳ Learn / Test / saved routes
 
-PX-24M → track FX → channel messages → WF-33 kernel → WF-33 audio strip ┐
-                         ├→ Sampler → Grains input                      │
-                         └→ gate and CC → other instrument strips       ├→ Studio mixer → WAV
+PX-24XXL or generator → track FX → channel chain ┬→ MIDI Monitor and armed MIDI outputs
+                                                └→ instruments → Audio To → Audio Mixer
+Audio Mixer → Print audio → one pattern as a WAV
+MIDI Mixer → Export WAV → whole song
 ```
 
 The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
 
 ## Use from another application
 
-Use a normal container with a defined size. The factory creates the desktop and its scoped styles. Importing the package registers components without mounting them.
+Choose the smallest part your application needs.
+
+- [Processors](PROCESSORS.md) shows how to import `@waterfallmusic/sdk/processors` without a DOM. Generate notes, process samples or validate a Constellation rack. To build a live graph with `createRack`, supply Web Audio nodes.
+- [Elements](ELEMENTS.md) shows how to render `devicePanel` from `@waterfallmusic/sdk/elements` in a shadow root with `deviceStyles`. Keep the rack in your host and render again with the snapshot from the change callback. Your host supplies the clock and audio.
+- Use `@waterfallmusic/sdk/host` for the desktop, mixer, transport and song editor. Mount it in a container with a defined size.
 
 ```ts
 import { mountWaterfallMusic } from "@waterfallmusic/sdk/host";
 
-const desk = mountWaterfallMusic(container, { initialApp: "steps" });
-desk.controls.invoke("@open.midi");
+const desk = mountWaterfallMusic(container, { initialApp: "midi" });
 desk.project.sequence.clock(128, 16);
 const song = desk.documents.save();
 // When the view is removed
 desk.close();
 ```
 
-Each desk owns its own project, devices and transport. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob)` to receive WAVs, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources. The small launcher in `examples/mixer/waterfallmusic/main.ts` also exposes `window.waterfallMusic` and its `mount` function for inspection and scripts.
+Each desk owns its project, devices and transport. Read the Constellation snapshot from `desk.project.constellation` and apply a replacement with `desk.project.setConstellation(next)`. The page launcher opts into `page: true` to take the shared controller dispatcher. Embedded desks leave keyboard focus alone. Pass `save(blob)` to receive WAVs, `pictures` for wallpapers or a fresh `project` for a prepared session. Closing releases that project's resources.
 
-Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html` for `/examples/waterfallmusic/`. Its base URL resolves existing Studio recordings at the site root. The standalone file embeds its own audio archive. The release owner controls URL assignments and publication.
+The Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker and stream output in device seconds after resume. Leave out the end to keep playing.
+
+The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
 
 | Module                                                             | Public interface                                                                                                           |
 | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
@@ -123,22 +291,23 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallsim/studio/controls/input-dispatcher`                   | `connectControllers(devices)` returns the disconnect function. It owns focus, polling and release.                         |
 | `@waterfallsim/studio/ui/controller-studio`                        | `controllerApp(devices)` installs KEYBINDINGZ. The simulator subclasses the same component to supply scene-specific paths. |
 | `@waterfallsim/studio/ui/controllers/midi-panel`                   | Reusable `midiPicture(kind)` and `midiPanel` templates                                                                     |
+| `@waterfallmusic/sdk/processors`                                   | `deviceBank`, `generate`, `freshSlot`, `readRack`, `routed`, `createRack` and standalone DSP factories                     |
+| `@waterfallmusic/sdk/elements`                                     | `devicePanel`, `deviceStyles` and `guitarFace` for custom Lit hosts                                                        |
 | `@waterfallmusic/sdk/host`                                         | `mountWaterfallMusic(container, options)`, scoped desktop and teardown                                                     |
 | `@waterfallmusic/sdk/gates`                                        | `gateEnvelope(channel,messages)`, `MidiGates` and Web Audio lookahead                                                      |
-| `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mixer,open,sequence,project)`, catalog, read, set, invoke and connect                              |
+| `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mix, open, song?, project?, apps?, transportActive?)`, catalog, read, set, invoke and connect      |
 | `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
 | `@waterfallmusic/sdk/midi-output`                                  | `MidiOutput`, `MidiQueue`, `MidiDestination` and `MidiClock`                                                               |
-| `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render()`                                                     |
+| `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
-| `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
+| `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
-| `@waterfallmusic/sdk/wave`                                         | `wave`, `download` for stereo WAV export                                                                                   |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
-| `@waterfallmusic/sdk/sampler`                                      | MidiSampler, buffer decoding and pad editor                                                                                |
+| `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
 | `@waterfallmusic/sdk/automation`                                   | `musicCommands` and `musicAutomation` for an existing host                                                                 |
@@ -179,14 +348,15 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                                       |
-| -------------- | ------------------------------------------------------------------------------ |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`          |
-| Score          | `get_track`, `set_track`, `set_step`, `set_pattern`, `set_lane`, `set_effects` |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`           |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`         |
-| Pads           | `sampler_bank`, `route_sampler`, `edit_pad`, `sampler_history`, `pad_source`   |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                       |
+| Area           | Tools following `music_`                                                     |
+| -------------- | ---------------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`        |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`              |
+| Patterns       | `set_pattern`, `launch_pattern`                                              |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`         |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`       |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `sampler_history` |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                     |
 
 The two searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed
@@ -216,7 +386,7 @@ receiver.receive(3);
 console.log(sequence.messages());
 ```
 
-Every installed app has an `@open.<id>` command. `@studio` covers audio mixer, instruments and modulation. MIDI channels use `@midi1` through `@midi16`. Sampler undo is separate from Song Files revert.
+Every installed app has an `@open.<id>` command. Use `controls.describe()` to discover the available targets. `@studio` covers the audio mixer, instruments and modulation. MIDI channels use `@midi1` through `@midi16`.
 
 Channels, ports, steps and tracks start at 1. Wire status bytes use zero-based channel bits. Program values are 0–127. WF-33 understands programs 0–3. Other programs retain the local patch. Rendering rounds attacks to the nearest 32-sample kernel block at 48 kHz and includes a 1.5 second release tail.
 

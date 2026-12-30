@@ -1,0 +1,346 @@
+import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { Script } from 'node:vm'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
+import { policy } from '../build/sdk-check.mjs'
+
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const consumer = process.env.WATERFALL_MUSIC_CONSUMER
+const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('examples/mixer')
+const { outputFiles, metafile } = await build({
+  absWorkingDir: consumer ?? process.cwd(),
+  stdin: {
+    resolveDir: consumer ?? musicDir,
+    contents: `export * from '@waterfallmusic/sdk/elements'
+      export { deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+      export { rangeInput } from '@waterfallsim/sdk/controls'
+      export { adoptStyles, nothing, render } from 'lit'`,
+  },
+  alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  platform: 'browser', format: 'iife', globalName: 'controls', bundle: true, write: false, metafile: true,
+})
+
+// Run Lit in the DOM's own realm. Other Node suites keep their usual globals.
+function fixture(t) {
+  const dom = new JSDOM('<!doctype html><main></main><aside></aside>', { runScripts: 'outside-only' })
+  const { window } = dom
+  t.after(() => window.close())
+  const { document } = window
+  const listeners = []
+  for (const host of [window, document]) {
+    const add = host.addEventListener.bind(host)
+    host.addEventListener = (type, ...args) => {
+      if (/^(key|pointer|touch|wheel|input|change|resize)/.test(type)) listeners.push(type)
+      add(type, ...args)
+    }
+  }
+  const api = new Script(outputFiles[0].text + '\ncontrols').runInContext(dom.getInternalVMContext())
+  const roots = [...document.body.children].map(host => host.attachShadow({ mode: 'open' }))
+  return { api, roots, window, listeners }
+}
+
+test('public Lit entry leaves the desktop, custom element registry and document alone', t => {
+  const pkg = manifest(musicDir)
+  assert.equal(pkg.exports['./elements'], './waterfallmusic/elements.ts')
+  assert.ok(pkg.files.includes('waterfallmusic/elements.ts'))
+  for (const path of Object.keys(metafile.inputs)) {
+    if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
+    assert.doesNotMatch(path, /\/(desktop|workstation|transport|project|scheduler|host)\.ts$/)
+  }
+  const { api, window, listeners } = fixture(t)
+  assert.ok(api.ids.includes('foreverfalls'))
+  for (const tag of ['music-guitar', 'music-one-wave', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
+    assert.equal(window.customElements.get(tag), undefined, tag)
+  assert.equal(window.document.body.innerHTML, '<main></main><aside></aside>')
+  assert.equal(window.document.head.childElementCount, 0)
+  assert.deepEqual(listeners, [])
+  assert.throws(() => api.devicePanel({}, '__proto__', () => {}), /Unknown Constellation device/)
+})
+
+test('two copies of Falls Forever edit independent snapshots and show independent playheads', t => {
+  const { api, roots, window, listeners } = fixture(t)
+  const id = 'foreverfalls'
+  const initial = { [id]: api.fresh(id), millwheel: api.fresh('millwheel') }
+  const snapshots = [initial, initial]
+  const calls = [0, 0]
+  const draw = (i, tick = 0) => api.render(api.devicePanel(snapshots[i], id, next => {
+    snapshots[i] = next
+    calls[i]++
+    draw(i, tick)
+  }, { running: true, tick, tempo: 120 }), roots[i])
+  roots.forEach((root, i) => {
+    api.adoptStyles(root, [api.deviceStyles])
+    draw(i)
+  })
+  const [a, b] = roots
+  const phase = root => root.querySelector('.scope svg g[transform]').getAttribute('transform')
+  a.querySelector('.power').click()
+  assert.equal(a.querySelector('.power').getAttribute('aria-pressed'), 'true')
+  assert.equal(b.querySelector('.power').getAttribute('aria-pressed'), 'false')
+  assert.equal(phase(a), phase(b))
+  draw(0, 4.5)
+  assert.notEqual(phase(a), phase(b))
+  const rate = b.querySelector('input[aria-label="Rate"]')
+  rate.value = '0'
+  rate.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.equal(snapshots[1][id].patch.rate, 0)
+  assert.equal(snapshots[0][id].patch.rate, 3)
+  assert.equal(initial[id].patch.rate, 3)
+  assert.equal(initial[id].on, false)
+  assert.deepEqual(calls, [1, 1])
+  assert.equal(api.readRack(snapshots[1]).millwheel.source, 'Wf33')
+  const detached = a.querySelector('.power')
+  api.render(api.nothing, a)
+  detached.click()
+  b.querySelector('.power').click()
+  assert.deepEqual(calls, [1, 2])
+  assert.equal(snapshots[1][id].on, true)
+  assert.equal(snapshots[1][id].patch.rate, 0)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
+})
+
+test('empty rack input selection and guitar patch edits stay in their own roots', t => {
+  const { api, roots: [a, b], window, listeners } = fixture(t)
+  let rack = {}
+  const patch = {}
+  api.render(api.devicePanel(rack, 'millwheel', next => { rack = next }), a)
+  api.render(api.guitarFace('Amp', patch, values => Object.assign(patch, values)), b)
+  const source = a.querySelector('select[aria-label="Input strip"]')
+  source.value = 'Drums'
+  source.dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.equal(api.readRack(rack).millwheel.source, 'Drums')
+  assert.deepEqual(patch, {})
+  b.querySelector('button[aria-label="Amp"]').click()
+  assert.deepEqual(patch, { audioAmpBypass: 1 })
+  assert.deepEqual(Object.keys(rack), ['millwheel'])
+  assert.equal(window.document.querySelector('button'), null)
+  api.render(api.nothing, a)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
+})
+
+test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {
+  const { api, roots: [a] } = fixture(t)
+  let rack = {}
+  const draw = id => api.render(api.devicePanel(rack, id, next => {
+    rack = next
+    draw(id)
+  }), a)
+  draw('foreverfalls')
+  const previous = a.querySelector('.power')
+  for (const id of ['trailglass', 'darwin', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
+    for (const channel of [16, 1, 0]) {
+      const slot = api.fresh(id)
+      slot.channel = channel
+      if (id === 'cascade8') slot.patch.noteSource = Number(channel > 0)
+      rack = { [id]: slot, millwheel: api.fresh('millwheel') }
+      const original = JSON.stringify(rack)
+      draw(id)
+      assert.equal(a.querySelector('[aria-label="Sequence input"], [aria-label="Trigger source"], input[type="file"]'), null, id)
+      previous.click()
+      assert.equal(JSON.stringify(rack), original)
+      a.querySelector('.patches button').click()
+      const saved = api.readRack(rack)
+      assert.equal(saved[id].channel, channel)
+      assert.equal(saved[id].on, false)
+      assert.deepEqual(saved.millwheel, api.fresh('millwheel'))
+      if (id === 'cascade8') assert.equal(saved[id].patch.noteSource, Number(channel > 0))
+      assert.equal(rack.foreverfalls, undefined)
+    }
+  }
+  api.render(api.nothing, a)
+})
+
+test('program undo stays in its editor and restores the previous patch without changing the host route', t => {
+  const { api, roots: [a, b] } = fixture(t)
+  const slot = api.fresh('trailglass')
+  slot.patch.transpose = 2
+  let rack = { trailglass: { ...slot, channel: 5 } }
+  const draw = () => api.render(api.devicePanel(rack, 'trailglass', next => {
+    rack = next
+    draw()
+  }), a)
+  const undo = root => [...root.querySelectorAll('.patches button')].find(b => b.textContent === 'Undo program')
+  api.render(api.devicePanel(rack, 'trailglass', () => assert.fail('unrelated edit')), b)
+  draw()
+  assert.equal(undo(a), undefined)
+  a.querySelector('.patches button').click()
+  assert.equal(undo(b), undefined)
+  rack = { trailglass: { ...rack.trailglass, channel: 6 } }
+  draw()
+  undo(a).click()
+  assert.equal(rack.trailglass.channel, 6)
+  assert.deepEqual(rack.trailglass.patch, slot.patch)
+  assert.equal(undo(a), undefined)
+})
+
+test('routed dials identify their sender and drop the label when disconnected', t => {
+  const { api, roots: [a] } = fixture(t)
+  const source = api.fresh('cascade8')
+  source.on = true
+  source.destinations[1] = 'trailglass/transpose'
+  const draw = rack => api.render(api.devicePanel(rack, 'trailglass', () => assert.fail('unexpected edit')), a)
+  draw(api.readRack({ cascade8: source }))
+  assert.equal(a.querySelectorAll('.sender').length, 1)
+  assert.match(a.querySelector('.sender').textContent, / · 2$/)
+  draw({})
+  assert.equal(a.querySelector('.sender'), null)
+})
+
+test('the public range control speaks a formatted value and still emits numeric edits', t => {
+  const { api, roots: [a, b], window } = fixture(t)
+  const edits = []
+  const field = { label: 'Time', value: 3, min: 0, max: 8, step: 1, unit: 'ms', tip: 'Delay',
+    change: value => edits.push(value) }
+  api.render(api.rangeInput({ ...field, valueText: 'Dotted eighth' }), a)
+  api.render(api.rangeInput(field), b)
+  const input = a.querySelector('input')
+  assert.equal(input.getAttribute('aria-valuetext'), 'Dotted eighth')
+  assert.equal(b.querySelector('input').getAttribute('aria-valuetext'), '3 ms')
+  input.value = '5'
+  input.dispatchEvent(new window.Event('input', { bubbles: true }))
+  assert.deepEqual(edits, [5])
+  assert.equal(b.querySelector('input').value, '3')
+})
+
+test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
+  const { api, roots: [a, b], window, listeners } = fixture(t)
+  const instrument = api.deviceBank.get('abyssal')
+  assert.ok(instrument && instrument.panelOnly)
+  const score = Object.freeze({ length: 16, tempo: 120, channel: 1, notes: [], controls: [] })
+  const original = Object.freeze(api.defaultsFor(instrument))
+  const mount = root => {
+    api.adoptStyles(root, [api.rackStyles])
+    let patch = original
+    const update = (values, expected) => {
+      if (expected && Object.entries(expected).some(([key, value]) => patch[key] !== value)) return
+      patch = api.patchFor(instrument, { ...patch, ...values })
+      draw()
+    }
+    const draw = () => api.render(api.rackPanel(instrument, score, patch, update), root)
+    draw()
+    assert.equal(root.querySelectorAll('.ab-strip-lane').length, 8)
+    assert.equal(root.querySelectorAll('.deviceControls, input[type=file], audio').length, 0)
+    return () => patch
+  }
+  const left = mount(a), right = mount(b)
+  const lane = a.querySelector('.ab-strip-lane:not([data-picked])')
+  const key = lane.dataset.lane
+  lane.querySelector('button').click()
+  assert.equal(left().lane, Number(key))
+  const input = a.querySelector('input[data-key="v' + key + '"]')
+  const next = original['v' + key] === 34 ? 35 : 34
+  input.value = String(next)
+  input.dispatchEvent(new window.Event('input', {bubbles: true}))
+  assert.equal(left()['v' + key], next)
+  assert.equal(right(), original)
+  assert.equal(window.document.querySelector('audio, button'), null)
+  api.render(api.nothing, a)
+  api.render(api.nothing, b)
+  assert.deepEqual(listeners, [])
+})
+
+test('illustrated dials keep numeric IDs and the latest host callback without registering the picker', t => {
+  const { api, window, roots: [a, b] } = fixture(t)
+  const choices = Object.freeze(['Low pass', 'High pass', 'Band pass', 'Notch'])
+  const field = { key: 'filter', label: 'Filter type', min: -2, step: 2, choices }
+  const unexpected = () => assert.fail('stale or invalid edit')
+  assert.equal(api.illustratedDial(field, 0, unexpected), undefined)
+  window.customElements.define('face-picker', class extends window.HTMLElement {})
+  assert.equal(api.illustratedDial({ ...field, choices: ['Low pass', 'Custom'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial({ ...field, choices: ['Play', 'Hold'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial({ ...field, choices: ['Sine', 'High pass'] }, 0, unexpected), undefined)
+  assert.equal(api.illustratedDial(field, 1, unexpected), undefined)
+  const edits = []
+  const draw = (root, value, change) => api.render(api.illustratedDial(field, value, change), root)
+  draw(a, 0, unexpected)
+  draw(b, -2, unexpected)
+  const picker = a.querySelector('face-picker')
+  const peer = b.querySelector('face-picker')
+  assert.equal(picker.options, peer.options)
+  assert.equal(picker.setting, 'filter')
+  assert.equal(picker.hasAttribute('compact'), true)
+  assert.deepEqual(Array.from(picker.options, o => o.id), ['-2', '0', '2', '4'])
+  assert.ok(picker.options.every(o => o.thumbnail && o.diagram))
+  draw(a, 2, n => edits.push(n))
+  assert.equal(a.querySelector('face-picker'), picker)
+  assert.equal(peer.value, '-2')
+  for (const detail of ['missing', '', '2', '0']) picker.dispatchEvent(new window.CustomEvent('choose', { detail }))
+  assert.deepEqual(edits, [0])
+})
+
+test('rack picture menus retain each model’s original code for the same filter', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  window.customElements.define('face-picker', class extends window.HTMLElement {})
+  const score = { notes: [], controls: [], channel: 1, tempo: 120, length: 16 }
+  for (const [id, key, code] of [['rushcut', 'kickFilter', 2], ['spectraveil', 'mode', 1], ['ionbath', 'filter', 2], ['rivetroll', 'filter', 1], ['stonejar', 'filter', 2]]) {
+    const device = api.deviceBank.get(id)
+    const patch = { ...api.defaultsFor(device), [key]: 0 }
+    const edits = []
+    api.render(api.rackPanel(device, score, patch, value => edits.push(value)), root)
+    const selectors = root.querySelectorAll('face-picker[data-setting="' + key + '"]')
+    assert.ok(selectors.length, id)
+    for (const picker of selectors) {
+      const row = picker.options.find(o => o.label === 'Band pass')
+      assert.equal(row.id, String(code), id)
+      picker.dispatchEvent(new window.CustomEvent('choose', { detail: row.id }))
+      assert.deepEqual({ ...edits.pop() }, { [key]: code }, id)
+      assert.equal(patch[key], 0)
+    }
+  }
+})
+
+test('controller destinations leave volume, pan and expression to the channel strip', t => {
+  const { api, window, roots: [root] } = fixture(t)
+  const score = { notes: [], channel: 1, tempo: 120, length: 16,
+    controls: [{ at: 0, cc: 74, value: 51 }, { at: 1, cc: 7, value: 90 }] }
+  function mount(id, values = {}) {
+    const device = api.deviceBank.get(id)
+    const edits = []
+    const draw = patch => api.render(api.rackPanel(device, score, patch, value => edits.push({ ...value }), { tick: 2 }), root)
+    draw({ ...api.defaultsFor(device), ...values })
+    return { edits, draw, device }
+  }
+  const labels = select => Array.from(select.options, o => o.text.trim())
+  for (const [id, count, face] of [['tideglass', 8, 0], ['windsock', 5, 1]]) {
+    const { edits, device } = mount(id)
+    const menus = [...root.querySelectorAll('select')].filter(s => labels(s).includes('CC 74'))
+    assert.equal(menus.length, count + face, id)
+    for (const menu of menus) {
+      assert.equal(menu.options.length, 118)
+      for (const cc of [7, 10, 11]) assert.ok(!labels(menu).includes('CC ' + cc), id)
+      // The remaining entries keep their saved numbers.
+      menu.value = '13'
+      assert.equal(menu.selectedOptions[0].text.trim(), 'CC 12')
+      menu.dispatchEvent(new window.Event('change', { bubbles: true }))
+      assert.deepEqual(Object.values(edits.pop()), [13])
+    }
+    // A song saved with one of them opens as Off.
+    const key = device.dials.find(f => f.reserved).key
+    mount(id, { [key]: 8 })
+    const title = device.title + ' ' + device.dials.find(f => f.key === key).label
+    assert.equal(root.querySelector(`select[aria-label="${title}"]`).selectedOptions[0].text.trim(), 'Off')
+  }
+  for (const [id, label, key] of [['foamcurve', 'Target 2', 'cc2'], ['conduit', 'D destination', 'addressD']]) {
+    const { edits, draw, device } = mount(id, { [key]: 6 })
+    const name = device.title + ' ' + label
+    const slide = value => {
+      const input = root.querySelector(`input[aria-label="${name}"]`)
+      input.value = String(value)
+      input.dispatchEvent(new window.Event('input', { bubbles: true }))
+      const edit = edits.pop()
+      draw({ ...api.defaultsFor(device), ...edit })
+      return edit[key]
+    }
+    // Arrow keys and drags pass over the strip's controllers both ways.
+    assert.deepEqual([7, 9, 10, 11, 10, 7].map(slide), [8, 9, 12, 9, 12, 6])
+  }
+  const { edits } = mount('conduit')
+  root.querySelector('button[aria-label="Learn CC for socket D"]').click()
+  assert.deepEqual(edits, [{ addressD: 74, valueD: 51 }])
+})

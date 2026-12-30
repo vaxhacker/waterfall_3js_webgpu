@@ -2,6 +2,15 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.28.0 · A bigger studio in WaterfallMusic
+
+- Start with an empty mixer in /examples/waterfallmusic/. Use + and − to add and remove tracks. Choose an instrument on a MIDI track, then use Audio To to create an audio track or route to an existing one.
+- Build a chain from 71 rack devices with 379 factory programs. Record a fader gesture in Abyssal Engine and play it back with your song. Try One Wave with a built-in tone, then run it through Pedal, Amp and Cabinet.
+- Open Apps to try 32 track generators and 66 Constellation devices. The 14 Pluggo adaptations include Falls Forever, Otter Space and Eddy Spaghetti.
+- Use the public WaterfallMusic SDK to process notes and audio without a browser or embed the same Lit controls in your own editor. The host owns playback and MIDI routing.
+- WaterfallMusic plays its own sounds only. The Clips, Equalizer and History windows are gone, along with Load audio and Link folder. Your songs still open.
+- The new devices live in WaterfallMusic. WaterfallSim keeps its existing instrument and effect menus.
+
 ## 1.27.0 · A magnetic dock, weathered cliffs and a galaxy to run
 
 - Pin your favorite apps to the dock and drag it to the side of the screen. Windows snap beside one another as you move them.

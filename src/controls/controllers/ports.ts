@@ -7,6 +7,7 @@ import type { PadBook } from '@waterfallsim/studio/controls/controllers/profiles
 /** Connection lifetime is separate from the input router. Clearing a chord
  * on focus change must not forget which controllers are physically present. */
 export class ControllerPorts {
+  constructor(private readonly haptics = true) {}
   readonly connected = new Map<number, PadOutput>()
   readonly sounds = new Map<number, ControllerAudio>()
   hidPort: number | undefined
@@ -24,9 +25,10 @@ export class ControllerPorts {
     for (const pad of pads) {
       if (!pad?.connected) continue
       const found = this.connected.get(pad.index)
-      if (found) found.refresh(pad)
-      else {
-        this.connected.set(pad.index, new PadOutput(pad.id, pad))
+      if (found) {
+        if (this.haptics) found.refresh(pad)
+      } else {
+        this.connected.set(pad.index, new PadOutput(pad.id, this.haptics ? pad : undefined))
         this.revision++
       }
     }

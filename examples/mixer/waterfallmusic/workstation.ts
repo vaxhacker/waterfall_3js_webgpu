@@ -1,3 +1,9 @@
+import '@waterfallsim/studio/ui/face-picker'
+import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -9,7 +15,6 @@ import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
@@ -28,7 +33,6 @@ import {
   instrumentFor,
   instrumentIds,
   instruments,
-  type InstrumentSpec,
   type InstrumentId,
 } from '@waterfallsim/studio/ui/instrument-catalog'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
@@ -39,16 +43,16 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
-import { type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
+import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -60,24 +64,15 @@ export const musicOrb = { glass: image(glass), tile: image(tile) }
 
 export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
 
-export function midiInput(project: MusicProject, bus: Bus) {
-  const wf = bus === 'Wf33'
-  const labels = channelNumbers.map(n => 'CH ' + String(n).padStart(2, '0'))
-  return html`<div class="patch"><b>MIDI IN</b>
-  ${indexedSelect({ label: 'Receive channel' }, wf ? labels : ['Off', ...labels], project.channel(bus), n => project.receive(bus, n), wf ? 1 : 0)}
-  <small>${wf ? 'Notes · Program · CC 7 / 10 / 11' : 'Velocity gate · CC 7 / 10 / 11'}</small>
-  </div>`
-}
-
 export function createWorkstation(
   shell: DuetDesktop,
+  clips: MusicMixer,
   save: (blob: Blob) => void,
-  project = new MusicProject(),
+  project = new MusicProject(clips.deck),
   pictures: DesktopPictures = {},
   attachControllers = true,
 ) {
-  // Shared panels and the shell read this to leave out every file control.
-  shell.setAttribute('data-internal-sources', '')
+  if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
   const mapping = new ClickMapping(
     shell,
@@ -88,12 +83,18 @@ export function createWorkstation(
     () => {},
   )
   const transport = new MusicTransport(project)
+  // Every desk made here only uses its own sounds, whoever mounts it.
+  shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const mixer: MusicMixer = {
+    ...clips,
+    get selectedTrack() {
+      return clips.selectedTrack
+    },
     get playing() {
       return transport.playing
     },
@@ -103,6 +104,9 @@ export function createWorkstation(
     get duration() {
       return transport.duration
     },
+    get ready() {
+      return clips.tracks.every(strip => !strip.busy)
+    },
     togglePlayback: transport.togglePlayback,
     stop: transport.stop,
     seek: transport.seek,
@@ -111,13 +115,15 @@ export function createWorkstation(
     },
   }
   const sampleWF33 = () => {
+    if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    const take = receiver.render()
+    const take = receiver.render(project.clips.clipBuffer(1))
     if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
       throw Error('WF-33 is silent. Check its mute and level.')
     return take
   }
+  const print = () => clips.tracks[0].print('WF-33 · CH ' + receiver.channel, sampleWF33())
   const launch = (id: string) => shell.launch(id)
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
@@ -126,10 +132,10 @@ export function createWorkstation(
   const sound = createRef<SoundMixer>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
-  shell.initialApp = 'steps'
+  shell.initialApp = 'midi'
   shell.shortcuts = [
-    'steps',
     'midi',
+    'steps',
     'mixer',
     'wf33',
     'agate',
@@ -153,7 +159,7 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}${appearance.tips()}`
+    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
     ?projection=${projection} class=${projection ? 'backdrop' : ''} ?inert=${projection}
@@ -173,33 +179,40 @@ export function createWorkstation(
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
-    const spec: InstrumentSpec = instruments[id]
     const s = project.settings
-    return html`${spec.bus ? midiInput(project, spec.bus) : null}
-    <instrument-view ${ref(editors.get(id)!)} standalone .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
+    return html`<instrument-view ${ref(editors.get(id)!)} standalone .haptics=${!!audio.haptics} .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
     .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
     .readTime=${project.readTime}></instrument-view>`
+  }
+  const readTick = () => sequence.generatorPosition(transport.position)
+  const editRack = (event: CustomEvent<{ constellation: Rack }>) => {
+    // Rack edits belong to the song, outside the Studio settings listener.
+    event.stopPropagation()
+    project.setConstellation(event.detail.constellation)
   }
   desktop.install(
     samplerApp(project.sampler, sequence, sampleWF33),
     midiEffectsApp(sequence),
+    ...generatorApps(sequence, transport),
     documentsApp(documents),
     musicScriptApp(script, () => shell.requestUpdate()),
     {
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1010,
+      width: 1530,
       view: () =>
-        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
+          <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
+        </midi-channel-mixer>`,
     },
     {
       id: 'steps',
-      title: 'PX-24M',
+      title: 'PX-24XXL',
       icon: 'gallery',
       width: 1034,
       view: () => html`<midi-step-editor .sequence=${sequence} .project=${project}
-      .receiver=${receiver} .transport=${transport}></midi-step-editor>`,
+      .transport=${transport}></midi-step-editor>`,
     },
     {
       id: 'notes',
@@ -210,13 +223,54 @@ export function createWorkstation(
     },
     {
       id: 'mixer',
-      title: 'Mixer',
+      title: 'Audio Mixer',
       icon: 'sound',
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer ${ref(sound)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
+        const inputs = project.audioInputSources()
+        const io = audioStripRouting(project)
+        const strips = new Map(
+          project.tracks.audio.map(id => {
+            const sources = inputs.get(id) ?? []
+            const first = sources[0]
+            let summary = first?.label ?? ''
+            if (sources.length > 1) summary += ' +' + (sources.length - 1)
+            else if (first?.channel) summary += ' · MIDI ' + String(first.channel).padStart(2, '0')
+            return [
+              id,
+              {
+                name: project.audioLabel(id),
+                io: () => io(id, !!first),
+                routing: () => audioStripActions(project, id),
+                dryStart: !project.instruments.legacy,
+                input: sources.map(source => source.title).join(' + '),
+                summary,
+              },
+            ] as const
+          }),
+        )
+        return html`<sound-mixer ${ref(sound)} externalTransport .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        .trackActions=${(track: string) => {
+          const bus = project.tracks.audio.find(id => id === track)
+          return trackControls(
+            'audio',
+            strips.size,
+            mixerBuses.length,
+            bus && project.audioLabel(bus),
+            () => {
+              const id = project.addAudioTrack()
+              void sound.value?.selectSource(id)
+            },
+            () => {
+              if (bus) project.removeAudioTrack(bus)
+            },
+          )
+        }} .channelNames=${project.audioNames}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
+          <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
+        </sound-mixer>`
       },
     },
     {
@@ -227,6 +281,23 @@ export function createWorkstation(
       view: () =>
         html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
+    ...constellationIds.map((id): DesktopApp => {
+      const device = devices[id]!
+      return {
+        id: 'constellation-' + id,
+        title: device.title,
+        description: device.kind + ' · ' + device.help,
+        icon: device.kind === 'instrument' ? 'sound' : 'sliders',
+        width: 890,
+        view: () =>
+          html`<div @tune=${editRack}>${devicePanel(id, {
+            settings: { ...project.settings, constellation: project.constellation },
+            editor: true,
+            running: transport.playing,
+            readTick,
+          })}</div>`,
+      }
+    }),
   )
   const appearance = installAppearance(shell, pictures, attachControllers)
   const { wallpaper } = appearance
@@ -239,9 +310,11 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
-  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
+  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps, () =>
+    shell.isActive('midi'),
+  )
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
-  commands.push(...musicCommands(project, transport, controls, desktop, launch))
+  commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
@@ -264,6 +337,9 @@ export function createWorkstation(
     { signal: scope.signal },
   )
   project.addEventListener('change', refresh, { signal: scope.signal })
+  sequence.addEventListener('channel-name', refresh, { signal: scope.signal })
+  project.addEventListener('audio-name', refresh, { signal: scope.signal })
+  project.addEventListener('tracks', refresh, { signal: scope.signal })
   transport.addEventListener('change', refresh, { signal: scope.signal })
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
@@ -275,10 +351,9 @@ export function createWorkstation(
     project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
   )
   listen<MappingEdit>('route-amount', change => project.route(change))
-  listen('toggle-audio', transport.togglePlayback)
-  listen<VoiceId | undefined>('wake-voice', async id => {
-    await transport.play()
-    if (id) audio.beginVoice(id)
+  // Instrument triggers may retrigger a live voice, never start the song.
+  listen<VoiceId | undefined>('wake-voice', id => {
+    if (id && transport.playing) audio.beginVoice(id)
   })
   const openInput = async (destination: InputJump) => {
     if (scope.signal.aborted) return
@@ -338,6 +413,7 @@ export function createWorkstation(
     controls.devices.clear()
     scope.abort()
     transport.close()
+    clips.close()
     project.close()
   }
   window.addEventListener(
@@ -369,6 +445,7 @@ export function createWorkstation(
     sequence,
     receiver,
     transport,
+    print,
     controls,
     mixer,
     desktop,

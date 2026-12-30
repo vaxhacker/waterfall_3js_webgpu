@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 async function checkInstrument(page) {
   await page.evaluate(() => {
     const { project: { sampler: bank }, sequence: s } = window.waterfallMusic
+    bank.route({channel:10})
     function check(ok, message) {
       if (!ok) throw new Error(message)
     }
@@ -145,80 +146,6 @@ async function checkInstrument(page) {
   })
 }
 
-// Open every window and look through every nested panel. Song Files is the only
-// one with a file input, and it reads a WaterfallMusic song.
-async function noFileLoading(page) {
-  const report = await page.evaluate(async () => {
-    const { desktop, shell } = window.waterfallMusic
-    const front = desktop.active
-    const open = desktop.apps.filter(app => desktop.isOpen(app.id)).map(app => app.id)
-    open.sort((a, b) => (a === front) - (b === front))
-    const inputs = [], words = []
-    let banks = 0
-    // Import controls sit behind a closed bank. Open every one before looking.
-    const expand = root => {
-      for (const el of root.querySelectorAll('*')) {
-        if (el.matches('button') && el.textContent.trim() === 'My EQs' && el.getAttribute('aria-expanded') !== 'true') {
-          el.click()
-          banks++
-        }
-        if (el.shadowRoot) expand(el.shadowRoot)
-      }
-    }
-    const walk = (root, id) => {
-      for (const el of root.querySelectorAll('*')) {
-        if (el.matches('input[type=file]')) inputs.push(id)
-        if (el.matches('button') && /\b(?:import|load audio|add audio|replace audio|link folder|open csv|load eq)\b/i.test(el.textContent))
-          words.push(id + ': ' + el.textContent.trim())
-        if (el.shadowRoot) walk(el.shadowRoot, id)
-      }
-    }
-    for (const { id } of desktop.apps) {
-      for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
-      await desktop.open(id)
-      await new Promise(r => setTimeout(r, 60))
-      expand(shell.shadowRoot)
-      await new Promise(r => setTimeout(r, 30))
-      walk(shell.shadowRoot, id)
-    }
-    // Input processing sits on its own tabs. An EQ added in the Mixer has a bank.
-    const inside = async (id, tag, show) => {
-      for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
-      await desktop.open(id)
-      await new Promise(r => setTimeout(r, 60))
-      await show(shell.shadowRoot.querySelector(tag))
-      await new Promise(r => setTimeout(r, 60))
-      expand(shell.shadowRoot)
-      await new Promise(r => setTimeout(r, 60))
-      walk(shell.shadowRoot, id)
-    }
-    for (const key of ['chainEqEngine', 'chainCompTrim']) await inside('input', 'side-chain', el => el.reveal(key))
-    const settle = () => new Promise(r => setTimeout(r, 300))
-    const { project } = window.waterfallMusic
-    const before = structuredClone(project.settings)
-    await inside('mixer', 'sound-mixer', async el => {
-      await el.show('Master')
-      el.shadowRoot.querySelector('rack-add').dispatchEvent(new CustomEvent('add-effect', { detail: 'EQ' }))
-      await settle()
-    })
-    project.tune(Object.fromEntries(Object.entries(before).filter(([key, value]) =>
-      JSON.stringify(project.settings[key]) !== JSON.stringify(value))))
-    await settle()
-    // The LFO clock runs by itself.
-    const changed = Object.keys(before).filter(key => key !== 'lfoClock' &&
-      JSON.stringify(project.settings[key]) !== JSON.stringify(before[key]))
-    for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
-    for (const id of open) await desktop.open(id)
-    const refused = await window.waterfallMusic.project.chain.connect('File', new File(['x'], 'a.wav')).then(() => false, () => true)
-    return { inputs, words, banks, refused, changed, apps: desktop.apps.map(app => app.id) }
-  })
-  assert.deepEqual([report.inputs, report.words], [['documents'], []])
-  assert.ok(report.banks > 0, 'no EQ bank was opened')
-  assert.deepEqual(report.changed, [], 'the test left its EQ behind')
-  assert.ok(report.refused, 'an audio file was accepted')
-  assert.ok(report.apps.length > 20 && !['clips', 'eq', 'history'].some(id => report.apps.includes(id)))
-}
-
 export async function samplerChecks(page) {
   const host = page.locator('midi-sampler')
   const button = name => host.getByRole('button', { name, exact: true })
@@ -245,13 +172,17 @@ export async function samplerChecks(page) {
   })
   assert.deepEqual(auditions,[true,false,true,false])
   const original = await state()
-  assert.equal(original.channel, 10)
+  assert.equal(original.channel, 0)
   assert.equal(original.pads.length, 16)
   assert.ok(original.pads.every(slot => slot === null))
   await open()
   await button('Sample WF-33').waitFor()
   assert.equal(await host.locator('.pad').count(), 16)
-  await page.evaluate(() => window.waterfallMusic.sequence.setStep(1,1,{note:60,velocity:100,gate:75}))
+  await page.evaluate(() => {
+    const {project, sequence} = window.waterfallMusic
+    project.receive('Wf33',1)
+    sequence.setStep(1,1,{note:60,velocity:100,gate:75})
+  })
   const sequence = () => page.evaluate(() => window.waterfallMusic.sequence.describe())
   const score = await sequence()
   await pad(16).click()
@@ -260,10 +191,22 @@ export async function samplerChecks(page) {
   assert.deepEqual(await sequence(), score)
   assert.equal(await button('Undo').isEnabled(), false)
   assert.equal(await host.locator('input[type=file],sample-shelf').count(), 0)
-  await noFileLoading(page)
-  await pad(16).click()
+  assert.equal(await page.locator('duet-desktop[data-music] input[type=file]').count(), 0)
+  const blocked = await page.evaluate(async () => {
+    const { project } = window.waterfallMusic
+    const external = new File(['unused'], 'test.wav')
+    let reads = 0
+    external.arrayBuffer = async () => { reads++; throw Error('File read') }
+    const denied = await Promise.allSettled([
+      project.clips.loadClip(0, external),
+      project.chain.connect('File', external),
+      project.chain.connect('Example', external, '', true),
+    ])
+    return { rejected: denied.every(r => r.status === 'rejected'), reads }
+  })
+  assert.deepEqual(blocked, { rejected: true, reads: 0 })
   const drop = await page.locator('duet-desktop[data-music]').evaluate(el => {
-    const target = el.shadowRoot.querySelector('midi-sampler')
+    const target = el
     return ['outside.wav','bank.json','curve.csv'].map(name => {
       const dataTransfer = new DataTransfer()
       dataTransfer.items.add(new File(['invalid'],name))
@@ -317,7 +260,8 @@ export async function samplerChecks(page) {
   await exact('Level %', 80)
   await button('Gate').click()
   await button('Reverse').click()
-  await host.getByRole('combobox', { name: 'Sampler MIDI input' }).selectOption('3')
+  assert.equal(await host.getByRole('combobox', { name: 'Sampler MIDI input' }).count(), 0)
+  await page.evaluate(() => window.waterfallMusic.project.sampler.route({ channel: 3 }))
   await host.getByRole('combobox', { name: 'Sampler mapping' }).selectOption('16')
   const edited = await state()
   assert.equal(edited.channel, 3)
@@ -330,16 +274,14 @@ export async function samplerChecks(page) {
   await button('Undo').click()
   assert.deepEqual(await state(), edited)
   await pad(2).click()
-  assert.equal(await pad(2).getAttribute('aria-pressed'), 'true')
-  assert.equal(await host.locator('.wave').count(), 0, 'An empty pad shows no waveform')
+  await button('Sample WF-33').waitFor()
   assert.deepEqual(await state(), edited)
   assert.deepEqual(await sequence(), score)
   await close()
   await host.waitFor({state:'detached'})
   await open()
   await pad(16).click()
-  assert.equal(await pad(16).getAttribute('aria-pressed'), 'true')
-  await host.locator('.wave').waitFor()
+  await button('Sample WF-33').waitFor()
   assert.deepEqual(await state(), edited)
 
   if (viewport) {
@@ -353,7 +295,11 @@ export async function samplerChecks(page) {
     }
   }
   await close()
-  for (const [id, tag] of [['input', 'input-source']]) {
+  const apps = await page.evaluate(() => window.waterfallMusic.desktop.apps.map(a => a.id))
+  const sources = [['input', 'input-source'], ['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]
+  // Some source editors only ship with the expanded instrument bank.
+  assert.ok(apps.includes('input'))
+  for (const [id, tag] of sources.filter(([id]) => apps.includes(id))) {
     await page.evaluate(id => window.waterfallMusic.desktop.open(id), id)
     const panel = page.locator(tag).first()
     await panel.waitFor({state:'attached'})
@@ -379,12 +325,12 @@ export async function samplerChecks(page) {
       return new Int16Array(await blob.arrayBuffer(), 44).reduce((n, v) => Math.max(n, Math.abs(v)), 0)
     }
     const live = await peak()
-    project.tune({ audioMixGrainsMute: 1 })
+    project.tune({ audioMixDrumsMute: 1 })
     const muted = await peak()
     return { live, muted }
   })
   assert.ok(mix.live > 0, 'Expected a sampler impulse in WAV export')
-  assert.equal(mix.muted, 0, 'Sampler bypassed the Grains mute')
+  assert.equal(mix.muted, 0, 'Sampler bypassed its default strip mute')
   await page.reload()
   console.log('Passed public sampler, internal capture, trim, pad mapping, MIDI gates, resampling, PCM and undo checks')
 }

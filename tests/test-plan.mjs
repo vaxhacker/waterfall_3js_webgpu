@@ -41,8 +41,11 @@ const apart = [
   'event-log.test.mjs', 'drivers-attack.test.mjs', 'drivers-sweep.test.mjs', 'drivers-random.test.mjs',
   'achievements.test.mjs', 'old-growth.test.mjs',
   'sound-output.test.mjs', 'app-pace.test.mjs', 'loupe.test.mjs', 'setting-explorer.test.mjs',
-  'playback-continuity.test.mjs', 'ground-edits.test.mjs', 'scene-waits.test.mjs',
+  'sdk-midi-devices.test.mjs', 'playback-continuity.test.mjs', 'ground-edits.test.mjs', 'scene-waits.test.mjs',
   'landscape-worker.test.mjs', 'render-13.test.mjs', 'reliefs.test.mjs',
+  // Each bundles its own copy of the shared Music controls.
+  'sdk-music.test.mjs', 'sdk-music-bindings.test.mjs', 'sdk-music-catalog.test.mjs',
+  'sdk-music-recall.test.mjs', 'sdk-music-scheduler.test.mjs', 'sdk-generators.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`

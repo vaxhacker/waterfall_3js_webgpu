@@ -79,7 +79,7 @@ export class InstrumentView extends AudioPanel {
     renderer: { attribute: false },
     broadcast: { attribute: false },
     missing: { state: true },
-    chainOpen: { state: true },
+    haptics: { attribute: false }, chainOpen: { state: true },
   }
   static override styles = [...super.styles,rackStyles]
   private readonly effects = new EffectRack(this)
@@ -94,6 +94,8 @@ export class InstrumentView extends AudioPanel {
   /** Stands for the scene or tour that was opened last. */
   declare readOpened?: () => object
   declare standalone?: boolean
+  /** The embedding host may disable vibration sends on the inline channel. */
+  declare haptics?: boolean
   declare chainOpen?: boolean
   declare app: InstrumentId
   declare doused?: boolean
@@ -223,7 +225,7 @@ export class InstrumentView extends AudioPanel {
       ${this.instrument()}
       ${cache(visible ? html`
         ${this.effects.channel(track, {
-          localRoutes: true, scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
+          haptics: this.haptics, localRoutes: true, scene: this.owner, sampleRate: this.audio?.sampleRate, reader: this.sourceAudio?.meterLevels,
           enabled: this.audible, paused: !this.playing,
         })}
         ${this.effects.render(track, this.audible, this.audio?.sampleRate, !this.playing, this.sourceAudio?.meterLevels)}

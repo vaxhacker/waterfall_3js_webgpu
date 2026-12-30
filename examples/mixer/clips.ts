@@ -51,12 +51,13 @@ function plot(eq: OutputEQSettings) {
 }
 
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
-export function mountClips(host: HTMLElement, deck = createClipDeck()) {
+export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
   const desktop = host.closest('duet-desktop')
+  const music = desktop?.hasAttribute('data-music')
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
-  const { clearClip, elapsed, loadClip, mixdown, play, setStrip, stop } = deck
+  const { clearClip, elapsed, loadClip, loadBuffer, mixdown, play, setStrip, stop } = deck
   let closed = false
   let selectedTrack: 0 | 1 = 0
   function makeStrip(track: 0 | 1) {
@@ -67,10 +68,14 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
       solo: false,
       eq: presets[track + 1]?.patch ?? outputEQDefaults,
     })
+    let monitor: Partial<Strip> | undefined
+    let writing = false
+    const liveStrip = () => (monitor ? { ...history.value, ...monitor } : history.value)
     let plotted = history.value.eq
     let chart = plot(plotted)
     const existing = deck.clipBuffer(track)
     let clip = existing ? 'Loaded audio · ' + clock(existing.duration) : ''
+    let printed = false
     let audio: Awaited<ReturnType<typeof loadClip>> | undefined = existing
       ? { duration: existing.duration, path: '' }
       : undefined
@@ -80,7 +85,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     const labels = new WeakMap<Strip, string>()
 
     function sync(soloing: boolean) {
-      const { eq, level, pan, muted, solo } = history.value
+      const { eq, level, pan, muted, solo } = liveStrip()
       return setStrip(track, eq, level / 100, pan / 100, muted || (soloing && !solo))
     }
 
@@ -112,6 +117,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     function drag(event: DragEvent) {
       if (!event.dataTransfer?.types.includes('Files')) return
       event.preventDefault()
+      if (music) return
       const target = event.currentTarget as HTMLElement
       if (event.type === 'dragover') {
         event.dataTransfer.dropEffect = loading ? 'none' : 'copy'
@@ -126,7 +132,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     }
 
     async function openFile(file: File, isClip: boolean) {
-      if (closed) return
+      if (closed || music) return
       const request = ++revision
       if (isClip) {
         loading = true
@@ -136,6 +142,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
           const decoded = await loadClip(track, file)
           if (closed) return
           audio = decoded
+          printed = false
           clip = `${file.name} · ${clock(audio.duration)}`
           message = ''
           syncMix()
@@ -227,7 +234,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     }
 
     function view(part: 'channel' | 'eq' | 'both') {
-      const { eq, level, muted, pan, solo } = history.value
+      const { eq, level, muted, pan, solo } = liveStrip()
       // The EQ settings are immutable snapshots. Seeking and moving a fader
       // should not need to calculate both 721-point curves again.
       if (plotted !== eq) {
@@ -244,11 +251,15 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
       const channel = html`
       <div class="row track-heading">
         <h2>${title}</h2>
-        <button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        ${
+          music
+            ? null
+            : html`<button class="pick" ?disabled=${loading} @click=${() => picker('audio')}>${clip ? 'Replace audio' : 'Add audio'}</button>
+        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>`
+        }
         ${clip ? html`<button class="clear" ?disabled=${loading} aria-label=${'Remove audio from ' + title} title="Remove audio" @click=${remove}>×</button>` : ''}
-        <input class="audio" id="audio-${track}" type="file" hidden accept="audio/*" @change=${(e: Event) => choose(e, true)}>
       </div>
-      <p class="clip" title=${clip}>${clip || 'Drop audio or an EQ file here'}</p>
+      <p class="clip" title=${clip}>${clip || (music ? 'No take' : 'Drop audio or an EQ file here')}</p>
       <div class="row level">
         ${rangeField({ ...dialOptions(mixBank, 'level', level, level => edit({ level }, 'level')), name: title + ' Level' })}
         ${toggleButton({ text: 'Mute', label: title + ' Mute', setting: 'mute', pressed: muted }, () => edit({ muted: !muted }))}
@@ -300,8 +311,12 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
         ${
           part === 'channel'
             ? null
-            : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
-        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>
+            : html`${
+                music
+                  ? null
+                  : html`<button class="load" @click=${() => picker('setup')}>Load EQ</button>
+        <input class="setup" id="setup-${track}" type="file" accept=".json,application/json" hidden @change=${(e: Event) => choose(e, false)}>`
+              }
         <button class="save" @click=${save}>Save EQ</button>`
         }
       </footer>
@@ -333,8 +348,30 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
       get state() {
         return history.value
       },
+      get live() {
+        return liveStrip()
+      },
       get loaded() {
         return !!audio
+      },
+      /** Clear an internal print without touching an imported clip or the other strip. */
+      clearPrint() {
+        if (closed || loading || !printed || !audio || deck.playbackContext()) return false
+        remove()
+        printed = false
+        return true
+      },
+      print(name: string, buffer: AudioBuffer) {
+        if (closed) throw Error('Clip desk is closed')
+        // A sequencer bounce can replace its own take, never a user's imported file.
+        if (loading || (audio && !printed)) throw Error('Clear Track ' + (track + 1) + ' in Mixer first.')
+        halt()
+        audio = loadBuffer(track, buffer, true)
+        printed = true
+        clip = name + ' · ' + clock(audio.duration)
+        message = ''
+        syncMix()
+        draw()
       },
       toggle(field: 'muted' | 'solo' | 'bypass') {
         const current = history.value
@@ -354,6 +391,15 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
         const preset = presets[index]
         if (!preset) throw RangeError('Unknown EQ preset')
         edit({ eq: preset.patch })
+      },
+      control(changes: Partial<Strip>, hold: Partial<Strip>, adjusting: boolean) {
+        if (Object.keys(changes).length) history.edit({ ...history.value, ...changes }, 'controller')
+        if (writing && !adjusting) history.commit()
+        writing = adjusting
+        const active = !!Object.keys(hold).length
+        const changed = active || !!monitor || !!Object.keys(changes).length
+        monitor = active ? hold : undefined
+        return changed
       },
       get duration() {
         return audio?.duration ?? 0
@@ -398,9 +444,11 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     const position = Math.min(length, offset + elapsed())
     const label = clock(position)
     find('#position').textContent = label
-    const seek = find<HTMLInputElement>('#seek')
-    seek.value = String(position)
-    seek.setAttribute('aria-valuetext', label)
+    if (!music) {
+      const seek = find<HTMLInputElement>('#seek')
+      seek.value = String(position)
+      seek.setAttribute('aria-valuetext', label)
+    }
     find('.lanes').style.setProperty('--played', length ? (100 * position) / length + '%' : '0%')
     if (playing) frame = requestAnimationFrame(progress)
   }
@@ -448,7 +496,8 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     try {
       const { blob, clipped } = await mixdown()
       if (closed) return
-      download(blob, 'duet.wav')
+      if (saveWave) saveWave(blob)
+      else download(blob, desktop?.hasAttribute('data-music') ? 'waterfallmusic.wav' : 'duet.wav')
       if (clipped) error = 'The exported WAV clipped. Lower the track levels and export again.'
     } catch {
       error = 'Could not export the mix.'
@@ -471,11 +520,13 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
           ? 'Paused'
           : ready
             ? 'Ready'
-            : 'Add a local audio file to play.'
+            : music
+              ? 'No takes yet.'
+              : 'Add a local audio file to play.'
     render(
       html`
     <header>
-      <div><h1>Duet</h1><span>Two-track mixer</span></div>
+      <div><h1>${music ? 'Clips' : 'Duet'}</h1><span>${music ? 'Two tracks' : 'Two-track mixer'}</span></div>
       <div class="row">
         ${
           desktop
@@ -483,10 +534,14 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
             : html`<button id="script" aria-label="WaterfallScript" title="WaterfallScript"
           @click=${() => host.dispatchEvent(new Event('open-script'))}>ƒx</button>`
         }
-        <button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
+        ${
+          music
+            ? null
+            : html`<button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
           ${playing ? 'Pause' : 'Play'}
         </button>
-        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>
+        <button id="stop" aria-label="Stop" ?disabled=${!playing && !offset} @click=${halt}>Stop</button>`
+        }
         <button id="export" ?disabled=${exporting || busy || !ready} @click=${exportWave}>
           ${exporting ? 'Exporting…' : 'Export WAV'}
         </button>
@@ -498,12 +553,16 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
     </div>
     <div class="lanes" ?hidden=${!ready}>
       ${strips.map(strip => strip.lane(length))}
-      <input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
+      ${
+        music
+          ? null
+          : html`<input id="seek" type="range" min="0" max=${length || 1} step="any" aria-label="Playback position"
         aria-description="Seeking pauses playback. Press Play to start from the cursor. Export always includes the full mix."
-        ?disabled=${busy} @input=${seek}>
+        ?disabled=${busy} @input=${seek}>`
+      }
     </div>
     <div class="desk">${strips.map(s => s.view(desktop ? 'channel' : 'both'))}</div>
-    <p class="hint">${ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
+    <p class="hint">${music ? 'Export renders both clip tracks.' : ready ? 'Seek to cue playback. Export renders the full mix.' : 'Use short audio clips. Your files stay on this device.'}
       <span>WAV · Stereo · 48 kHz · 16 bit</span></p>
   `,
       host,
@@ -541,6 +600,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', halt)
       desktop?.removeEventListener('pause-clips', pause)
+      deck.events.removeEventListener('stop-preview', halt)
       halt()
       render(null, host)
       if (eqPanel) render(null, eqPanel)
@@ -587,5 +647,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck()) {
   draw()
   window.addEventListener('pagehide', halt)
   desktop?.addEventListener('pause-clips', pause)
+  deck.events.addEventListener('stop-preview', halt)
   return mixer
 }

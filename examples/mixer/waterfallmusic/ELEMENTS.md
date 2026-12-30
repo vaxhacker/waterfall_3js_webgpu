@@ -1,0 +1,245 @@
+# Embed a WaterfallMusic instrument
+
+Import the Lit templates from `@waterfallmusic/sdk/elements`. The host owns the
+rack, the transport and any audio engine. A panel only renders the supplied
+snapshot and reports edits through its callback. You can use the controls in
+a silent patch editor.
+
+Use a TypeScript-aware bundler with Lit and the SDK peers installed. The
+Constellation surfaces use the Studio wordmark and note helpers. They do
+not open the desktop or create a project.
+
+## Embed the mixer
+
+The Studio `sound-mixer` element reads a boolean `.haptics` property. Pass
+`.haptics=${false}` to hide the H channel and its sends. Input labels and
+routing stay independent of that choice. The property controls the view.
+WaterfallMusic also sets `haptics: false` on its controller host and in its
+`FallsAudio` options so a saved preset cannot turn the motors back on.
+
+For a routed strip, pass the full `input` description and an optional short
+`summary` alongside its `name`. A name like “Keys + lead” is one name.
+The host counts sources from its routes before formatting the summary.
+
+## Two independent instruments
+
+Give each panel a shadow root so its SVG references and styles stay local.
+For a LitElement, use `static styles = deviceStyles` and return the panel
+from its render method. Plain Lit can use `adoptStyles` once per root.
+
+```ts
+import { adoptStyles, nothing, render } from "lit";
+import {
+	devicePanel,
+	deviceStyles,
+	type PanelTransport,
+	type Rack,
+} from "@waterfallmusic/sdk/elements";
+
+function attach(host: HTMLElement, id: string) {
+	const root = host.attachShadow({ mode: "open" });
+	adoptStyles(root, [deviceStyles]);
+	let rack: Rack = {};
+	let transport: PanelTransport = {};
+
+	function draw() {
+		render(
+			devicePanel(
+				rack,
+				id,
+				(next) => {
+					rack = next;
+					draw();
+				},
+				transport,
+			),
+			root,
+		);
+	}
+
+	draw();
+	return {
+		read: () => rack,
+		display(frame: PanelTransport) {
+			transport = frame;
+			draw();
+		},
+		dispose() {
+			render(nothing, root);
+		},
+	};
+}
+
+const left = attach(
+	document.body.appendChild(document.createElement("div")),
+	"foreverfalls",
+);
+const right = attach(
+	document.body.appendChild(document.createElement("div")),
+	"foreverfalls",
+);
+left.display({ running: true, tick: 4.5, tempo: 120 });
+```
+
+Turn on the left panel to see its playhead at the supplied position. The
+right panel stays stopped. Pass new frames from your own clock. `tick` is
+the position in sixteenth notes and `tempo` is beats per minute. A stopped
+or disabled panel shows position zero. No playback starts from a display
+update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
+
+- `ids` lists Constellation device IDs. An empty rack displays factory settings
+  with power off. `fresh(id)` supplies a complete new slot for an explicit
+  initial value. Validate imported snapshots with `readRack` before rendering.
+- `devicePanel(rack, id, change, transport?)` passes a new rack to `change`.
+  Treat shared, unchanged fields as immutable. Render the accepted snapshot
+  after each edit. To connect a modulator and a target, share one rack and
+  redraw both panels on each change. Program history belongs to the host.
+- `control`, `parameters` and `programs` expose the same field and preset
+  templates for a custom layout. They use `deviceStyles`.
+
+## A channel device without the mixer
+
+Use `rackPanel` and `rackStyles` for a channel instrument, MIDI processor,
+monitor or audio effect. These are the same controls the mixer uses. This
+example hosts Abyssal Engine in a silent editor. Use separate shadow roots
+and state for additional instances.
+
+```ts
+import { adoptStyles, render } from "lit";
+import { rackPanel, rackStyles } from "@waterfallmusic/sdk/elements";
+import {
+	deviceBank,
+	defaultsFor,
+	patchFor,
+	type Patch,
+	type Score,
+} from "@waterfallmusic/sdk/processors";
+
+const root = document.body
+	.appendChild(document.createElement("div"))
+	.attachShadow({ mode: "open" });
+adoptStyles(root, [rackStyles]);
+const device = deviceBank.get("abyssal")!;
+const score: Score = {
+	notes: [],
+	controls: [],
+	channel: 1,
+	tempo: 120,
+	length: 16,
+};
+let patch = defaultsFor(device);
+function change(values: Patch, expected?: Patch) {
+	if (
+		expected &&
+		Object.entries(expected).some(([key, value]) => patch[key] !== value)
+	)
+		return;
+	patch = patchFor(device, { ...patch, ...values });
+	draw();
+}
+function draw() {
+	render(rackPanel(device, score, patch, change), root);
+}
+draw();
+```
+
+To animate a playing editor, pass a fifth argument with `tick` in sixteenth
+notes and a `now()` callback that samples the transport during a gesture.
+It returns -1 while stopped. Only the host starts a clock or renders audio.
+
+## Guitar controls
+
+`guitarFace` accepts `'Pedal'`, `'Amp'` or `'Cabinet'`. It includes its own
+styles and reports a **partial patch**. Merge the changed values before
+rendering again. Missing controls use the effect's factory defaults.
+
+```ts
+import { render } from "lit";
+import { guitarFace, type Patch } from "@waterfallmusic/sdk/elements";
+
+const host = document.body.appendChild(document.createElement("div"));
+const root = host.attachShadow({ mode: "open" });
+let amp: Patch = {};
+function drawAmp() {
+	render(
+		guitarFace("Amp", amp, (values) => {
+			amp = { ...amp, ...values };
+			drawAmp();
+		}),
+		root,
+	);
+}
+drawAmp();
+```
+
+## One Wave
+
+Register the element once per window. Give each editor a patch and a callback.
+The editor draws its own waveform. The host decides when to play or save the
+patch. This example opens a silent editor in a container named `root`.
+
+```ts
+import {
+	registerOneWave,
+	type OneWavePanel,
+} from "@waterfallmusic/sdk/elements";
+import { initialWave } from "@waterfallmusic/sdk/processors";
+
+registerOneWave();
+const editor = document.createElement("music-one-wave") as OneWavePanel;
+let current = { ...initialWave };
+editor.patch = current;
+editor.change = (values) => {
+	current = { ...current, ...values };
+	editor.patch = current;
+};
+root.append(editor);
+```
+
+Changing the patch replaces the displayed values. Removing the element ends
+its current gesture. Program selection and reset belong to the host.
+
+## Routing and undo
+
+WaterfallMusic mounts this same panel for every Constellation
+device. In a separate host, supply the MIDI channel in the slot. Set
+`channel` to zero for the internal clock or choose 1 through 16. Assign a
+Cascade Eight MIDI trigger by setting its channel and `patch.noteSource`
+to 1. The editor preserves that routing, including on program recall and undo.
+The optional `alert` string lets a mixer describe a muted signal path.
+
+## Illustrated menus
+
+`illustratedChoice` and `illustratedMenu` share the Studio picker. Music
+registers `@waterfallsim/studio/ui/face-picker` when it mounts the workstation.
+A browser host can import that module once with the Studio CSS loader to
+enable the same diagrams, keyboard controls and popovers. Without it, a
+native select commits the same choice IDs. Browsing never changes a patch.
+
+For a single small diagram and its label, pass `compact: true` to
+`illustratedMenu`. The picker sizes the list to the widest choice and the
+button, then aligns their edges. Use the standard layout for a second
+sample or a preview pane. Numeric illustrated dials use the compact layout.
+
+For a numeric dial, import `illustratedDial` from `@waterfallmusic/sdk/elements`.
+Pass the complete, immutable choice list in the instrument's original order.
+Keep the existing selector as a fallback for unregistered hosts and lists
+without a full set of pictures.
+
+```ts
+const field = {
+	key: "filter",
+	label: "Filter",
+	choices: ["Low pass", "Band pass", "High pass"],
+};
+const draw = (value: number, change: (value: number) => void) =>
+	illustratedDial(field, value, change) ??
+	indexedSelect({ label: field.label }, field.choices, value, change);
+```
+
+The host imports `indexedSelect` from `@waterfallsim/sdk/controls`. The picture
+menu uses the dial's minimum and step to recover numeric codes, with defaults
+of 0 and 1. Share immutable options across renders. Supply the current value
+and edit callback on every render. For sparse codes use `illustratedMenu`
+with explicit IDs. Keep disabled options and action menus on their existing
+controls.

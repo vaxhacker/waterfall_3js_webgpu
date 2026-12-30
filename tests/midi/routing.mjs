@@ -1,0 +1,213 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { getEventListeners } from 'node:events'
+import { StepSequence, MusicProject, gateEnvelope, MidiGates } from './workstation.mjs'
+
+test('unison gates retain equal peaks, fall back to the quieter voice and retrigger without a gap', () => {
+  const score = new StepSequence()
+  score.setChannel(16, { volume: 79, expression: 31 })
+  for (const [track, velocity, gate] of [[1, 111, 25], [2, 111, 75], [3, 45, 100]]) {
+    score.setTrack(track, { channel: 16 })
+    score.setStep(track, 1, { note: 60, velocity, gate })
+  }
+  score.setStep(3, 2, { note: 60, velocity: 62, gate: 50 })
+  score.setStep(4, 1, { note: 60, velocity: 127, gate: 100 }) // Another channel.
+  const level = velocity => (velocity * 79 * 31) / 127 ** 3
+  assert.deepEqual(gateEnvelope(16, score.messages()), [
+    { seconds: 0, level: level(111) },
+    { seconds: 0.09375, level: level(45) },
+    { seconds: 0.125, level: level(62) },
+    { seconds: 0.1875, level: 0 },
+  ])
+})
+
+// Web Audio replaces assignments at the same time, even if scheduled out of order.
+function parameter() {
+  const events = new Map()
+  return {
+    setValueAtTime(value, time) { events.set(time, value) },
+    cancelScheduledValues(time) {
+      for (const t of events.keys()) if (t >= time) events.delete(t)
+    },
+    from(time) { return [...events].filter(([t]) => t >= time).sort(([a], [b]) => a - b) },
+  }
+}
+
+function setup() {
+  const sequence = new StepSequence()
+  sequence.clock(120, 2) // A quarter-second loop.
+  sequence.setChannel(1, { volume: 127 })
+  sequence.setStep(1, 1, { velocity: 127, gate: 50 })
+  sequence.setStep(2, 2, { velocity: 127, gate: 100 })
+  const routes = new Map([['Choir', 1], ['Bells', 2]])
+  const project = Object.assign(new EventTarget(), {
+    sequence, gateRouting: () => new Map(routes),
+    destination: (_channel, id) => id,
+    instruments: { connect: (strip, destination) => {
+      assert.equal(destination.gain, strip.gain)
+      return strip.gain
+    } },
+  })
+  const gains = { Choir: parameter(), Bells: parameter() }
+  const mixer = { input: id => ({ gain: gains[id] }) }
+  return { project, sequence, mixer, routes, ...gains }
+}
+
+test('a seek and a delayed refill restore the active gate and clamp the last lap to the stop time', () => {
+  const { project, mixer, Choir, Bells } = setup()
+  const clock = { currentTime: 2 }
+  const gates = new MidiGates(project, mixer, clock, 2, 2.03125, 3.03)
+  assert.deepEqual(Choir.from(2).slice(0, 4), [[2, 0], [2.03125, 1], [2.0625, 0], [2.25, 1]])
+  clock.currentTime = 2.9 // The clock advanced beyond the entire first lookahead.
+  gates.schedule()
+  assert.deepEqual(Choir.from(2.9), [[2.9, 0], [3, 1], [3.03, 0]])
+  assert.deepEqual(Bells.from(2.9), [[2.9, 100 / 127], [3, 0], [3.03, 0]])
+  gates.close()
+})
+
+test('a live hold and a route change cancel stale attacks, and close restores native gain', () => {
+  const { project, mixer, sequence, routes, Choir, Bells } = setup()
+  const clock = { currentTime: 0 }
+  const gates = new MidiGates(project, mixer, clock, 0, 0, 0.5)
+  clock.currentTime = 0.04
+  sequence.hold([{ channel: 1, field: 'expression', value: 32 }])
+  gates.schedule()
+  assert.deepEqual(Choir.from(0.04), [
+    [0.04, 32 / 127], [0.0625, 0], [0.25, 32 / 127], [0.3125, 0], [0.5, 0],
+  ])
+  clock.currentTime = 0.15
+  routes.delete('Choir')
+  project.dispatchEvent(new Event('gate-change'))
+  gates.schedule()
+  assert.deepEqual(Choir.from(0.15), [[0.15, 1]])
+  assert.deepEqual(Bells.from(0.15), [[0.15, 100 / 127], [0.25, 0], [0.375, 100 / 127], [0.5, 0]])
+  clock.currentTime = 0.2
+  gates.close()
+  assert.deepEqual(Choir.from(0.2), [])
+  assert.deepEqual(Bells.from(0.2), [[0.2, 1]])
+  assert.equal(getEventListeners(project, 'gate-change').length, 0)
+  assert.equal(getEventListeners(sequence, 'change').length, 0)
+})
+
+function desk(t) {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  return project
+}
+
+test('live and offline strip frames apply MIDI gain exactly once and retain pan under clock scheduling', t => {
+  const project = desk(t)
+  const { sequence } = project
+  project.tune({ audioRoar: 80, audioSpray: 25, audioDrops: 10, audioMixFallsPan: -60, audioPad: 41 })
+  project.receive('Falls', 16)
+  sequence.clock(120, 2)
+  sequence.setTrack(3, { channel: 16 })
+  sequence.setChannel(16, { volume: 80, expression: 64, pan: 32 })
+  sequence.setStep(3, 1, { velocity: 96, gate: 50 })
+  sequence.setEffects(3, { offsetMs: 25 })
+  const gain = (96 * 80 * 64) / 127 ** 3
+  // After the 25 ms shift a half-step spans frames [1200, 4200), repeating every 12000.
+  const points = [[1199, 0], [1200, gain], [4199, gain], [4200, 0], [13200, gain]]
+  for (const offline of [false, true]) {
+    for (const [sample, level] of points) {
+      for (const scheduled of [false, true]) {
+        const frame = project.frame(sample / 48000, offline, scheduled)
+        // The Web Audio clock owns gain when scheduled. Scaling the source here would gate twice.
+        assert.deepEqual(
+          [frame.audioRoar, frame.audioSpray, frame.audioDrops],
+          [80, 25, 10].map(value => value * (scheduled ? 1 : level)),
+          JSON.stringify({ sample, offline, scheduled }),
+        )
+        // A scheduled gate pans its own source before the shared strip.
+        assert.equal(frame.audioMixFallsPan, scheduled ? -60 : -100)
+        assert.equal(frame.audioPad, 41)
+        assert.equal(frame.audioWf33, 0)
+      }
+    }
+  }
+})
+
+test('MIDI solo, mute and reassignments affect only the strips listening to each part', t => {
+  const project = desk(t)
+  const { sequence } = project
+  project.tune({ audioPad: 70, audioChoir: 42 })
+  for (const channel of [2, 4]) {
+    sequence.setChannel(channel, { volume: 127 })
+    sequence.setStep(channel, 1, { velocity: 127 })
+  }
+  project.receive('Drone', 2)
+  project.receive('Choir', 4)
+  const levels = () => {
+    const frame = project.frame(0)
+    return [frame.audioPad, frame.audioChoir]
+  }
+  assert.deepEqual(levels(), [70, 42])
+  sequence.setChannel(4, { solo: true })
+  assert.deepEqual(levels(), [0, 42])
+  project.receive('Drone', 4)
+  assert.deepEqual(levels(), [70, 42])
+  sequence.setTrack(4, { mute: true })
+  assert.deepEqual(levels(), [0, 0])
+  sequence.setTrack(4, { mute: false })
+  sequence.setChannel(4, { mute: true })
+  project.receive('Choir', 0)
+  assert.deepEqual(levels(), [0, 42])
+  assert.throws(() => project.receive('Drone', 17), RangeError)
+  assert.throws(() => project.receive('Wf33', -1), RangeError)
+  assert.throws(() => project.receive('Wf33', 17), RangeError)
+  project.receive('Wf33', 4)
+  project.receive('Wf33', 0)
+  assert.equal(project.receiver.channel, 0)
+  assert.deepEqual(project.gateRouting(), new Map([['Drone', 4]]))
+})
+
+test('held MIDI controls can override the strip and WF-33 together without overwriting their patches', t => {
+  const project = desk(t)
+  const { sequence } = project
+  project.tune({ audioWf33Sound: 2, audioPad: 70, audioMixDronePan: 35 })
+  project.receive('Wf33', 7)
+  project.receive('Drone', 7)
+  sequence.setChannel(7, { program: 127, volume: 127 })
+  sequence.setStep(7, 1, { velocity: 127 })
+  sequence.hold([
+    { channel: 7, field: 'program', value: 1 },
+    { channel: 7, field: 'expression', value: 0 },
+    { channel: 7, field: 'pan', value: 127 },
+  ])
+  const snapshot = () => {
+    const frame = project.frame(0)
+    return [frame.audioWf33Sound, frame.audioPad, frame.audioMixDronePan]
+  }
+  assert.deepEqual(snapshot(), [1, 0, 100])
+  project.tune({ audioPad: 55 })
+  sequence.hold([])
+  assert.deepEqual(snapshot(), [2, 55, 35])
+  assert.equal(sequence.channel(7).program, 127)
+})
+
+test('the scheduled MIDI pan belongs to the source and leaves shared strip pan alone', t => {
+  const project = desk(t)
+  project.receive('Falls', 16)
+  project.sequence.setChannel(16, { pan: 32 })
+  project.routeAudio(16, 'Falls')
+  const pans = []
+  const context = {
+    currentTime: 0,
+    createGain: () => ({ gain: parameter(), connect: node => node, disconnect() {} }),
+    createStereoPanner: () => {
+      const node = {pan: {value: 0}, connect: strip => strip, disconnect() {}}
+      pans.push(node)
+      return node
+    },
+  }
+  const falls = { context }
+  project.instruments.patch({Falls: falls})
+  const gates = new MidiGates(project, {input: id => id === 'Falls' ? falls : undefined}, context, 0)
+  assert.equal(pans.length, 1)
+  assert.equal(pans[0].pan.value, -0.5)
+  project.sequence.setChannel(16, { pan: 127 })
+  gates.schedule()
+  assert.equal(pans.length, 1)
+  assert.equal(pans[0].pan.value, 1)
+  gates.close()
+})

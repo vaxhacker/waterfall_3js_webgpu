@@ -1,0 +1,163 @@
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
+import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
+import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
+import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
+import { html, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
+import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
+import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { openValue } from '@waterfallmusic/sdk/devices/types'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+
+// A transport tick changes the playhead without changing the programs.
+// Validate each factory bank once, including the larger scene memories.
+const banks = new WeakMap<Device, Patch[]>()
+
+/** The host owns accessible numeric controls. Devices supply their own
+ * interactive instrument face and can use the same change callback. */
+export function devicePanel(
+  d: Device,
+  sequence: StepSequence,
+  n: number,
+  tick: number,
+  patch: Patch,
+  now: () => number,
+) {
+  const change = (values: Patch, expected?: Patch) => {
+    const chain = sequence.chain(n)
+    if (!chain.order.includes(d.id)) return
+    if (expected && Object.entries(expected).some(([key, value]) => chain.patches?.[d.id]?.[key] !== value))
+      return
+    sequence.editChain(n, { configure: d.id, patch: values })
+  }
+  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence)
+}
+
+/** Mount a channel device in an independent host. The supplied snapshot
+ * stays read-only. An edit is a partial patch and may carry preconditions
+ * for a long gesture whose starting patch could have changed. */
+export function rackPanel(
+  device: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  { tick = 0, now = () => -1 }: { tick?: number; now?: () => number } = {},
+) {
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change)
+}
+
+function drawPanel(
+  d: Device,
+  score: Score,
+  patch: Patch,
+  change: Face['change'],
+  tick: number,
+  now: () => number,
+  owner: object,
+) {
+  const n = score.channel
+  // The guitar face owns its program selector, including dry/wet recall.
+  if (guitarDevices.some(model => model === d)) {
+    registerGuitar()
+    const before = deviceView(d, score, tick, now)
+    return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
+    </div>`
+  }
+  // Custom faces can own all edits while the host supplies program recall.
+  const ownControls = d.panelOnly
+  if (d.id === 'onewave') registerOneWave()
+  let programs = banks.get(d)
+  if (!programs) {
+    programs = d.presets.map(p => patchFor(d, p.patch))
+    banks.set(d, programs)
+  }
+  const program = programs.findIndex(p =>
+    d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
+  )
+  const buildControls = (advanced: boolean) => {
+    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    if (!fields.length) return null
+    return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
+      const value = patch[field.key]!
+      const name = d.title + ' ' + field.label
+      const set = (v: number) => change({ [field.key]: openValue(field, v, value) })
+      if (field.choices) {
+        const picture = illustratedDial(field, value, set, name)
+        if (picture) return html`<label class="selector"><span>${field.label}</span>${picture}</label>`
+        const index = value - field.min
+        return html`<label class="selector" title=${name}>
+          <span>${field.label}</span>
+          <span class="selectorCap" aria-hidden="true">
+            ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
+            ${field.choices[index]}
+          </span>
+          ${selectField(
+            { label: name },
+            field.choices.map((label, i) =>
+              field.reserved?.includes(field.min + i)
+                ? null
+                : html`<option value=${field.min + i} .selected=${i === index}>${label}</option>`,
+            ),
+            v => set(Number(v)),
+          )}
+        </label>`
+      }
+      // A linear scale makes adjacent levels and numbered lanes easy to compare.
+      // The dial and its index follow the same horizontal native range.
+      const linear = advanced || /(?:level|gain|mix|pan|balance|volume|wet|dry|\d+)$/i.test(field.key)
+      const span = field.max - field.min
+      const position = span > 0 ? Math.min(1, Math.max(0, (value - field.min) / span)) : 0
+      return html`<label class=${linear ? 'rail' : 'dial'} title=${name}
+        style=${`--travel:${position * 100}%;--angle:${position * 270 - 135}deg`}>
+        ${linear ? null : html`<i aria-hidden="true"><b></b></i>`}
+        <span>${field.label}</span>
+        <output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>
+        ${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: set })}
+      </label>`
+    })}</div>`
+  }
+  const controls = (advanced: boolean) =>
+    guard([d, owner, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+      buildControls(advanced),
+    )
+  // A device keeps the same view when moved, reordered or recalled.
+  const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
+  const before = deviceView(d, score, tick, now)
+  return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
+    style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
+    <div class="identity">
+      <div>
+        <svg aria-hidden="true" viewBox="0 0 44 46" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M2 5h9q12 0 12 12v12q0 8 8 8h10M2 12h8q6 0 6 7v10q0 15 15 15h10M2 19h4q3 0 3 4v5q0 9 4 15"/>
+          <path d="M22 2q8 4 8 15v9q0 4 4 4h7M33 2q4 6 4 15v6h4" opacity=".58"/>
+        </svg>
+        <small>WATERFALL · ${d.kind}</small>
+        <h3>${d.title}</h3>
+      </div>
+      <label>Program <b aria-hidden="true">${program < 0 ? '––' : String(program + 1).padStart(2, '0')}</b>
+        ${indexedSelect(
+          { label: d.title + ' program' },
+          ['Custom', ...d.presets.map(p => p.name)],
+          program + 1,
+          i => {
+            if (i) change(programs[i - 1]!)
+          },
+        )}
+      </label>
+      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
+    </div>
+    ${
+      !ownControls && d.dials.some(f => f.advanced)
+        ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
+      <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
+      <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
+    </div>`
+        : null
+    }
+    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change })}</div>
+    ${ownControls ? null : controls(false)}
+    ${ownControls ? null : controls(true)}
+  </div>`
+}

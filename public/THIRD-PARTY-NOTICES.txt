@@ -361,6 +361,11 @@ Rivet and field mixes • additional instrument and drum samples by Legowelt
 https://www.legowelt.org/samples/
 The Roland JV-2080 pack is by Legowelt and Elektrovolt.
 
+WaterfallMusic rack • built-in sounds
+Sixteen short mono takes and six sets of spectral frames, made from 21
+instrument and drum samples by Legowelt. The source WAVs are not included.
+https://www.legowelt.org/samples/
+
 audio/rivet-kits.wav • Punch and Mutant drum kits
 Drum samples by Legowelt with Tom Kaszuba’s Shore wash and Cinetony’s Canopy rain.
 audio/field/bog.mp3 • Electric marsh

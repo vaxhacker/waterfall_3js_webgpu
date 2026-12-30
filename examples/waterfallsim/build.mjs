@@ -104,6 +104,8 @@ for (const name of [
     ...development(outdir, litStyles),
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
     ...(music && {
+      // A standalone audio host should not fetch terrain, scene editors or video tools.
+      alias: { '@waterfallsim/studio/ui/instrument-studios': '@waterfallsim/studio/ui/audio-studios' },
       loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
     }),
     entryPoints: { [name]: entry },
@@ -112,7 +114,17 @@ for (const name of [
     ...(name === 'cala' && { legalComments: 'inline' }),
     minify: desktop || process.argv.includes('--hosted'),
   })
+  // Mixer and Duet share the clip utilities beside this folder. Only WaterfallMusic
+  // owns the device catalog, including any code imported by a hidden editor.
+  const musicRoot = 'node_modules/@waterfallmusic/sdk/waterfallmusic/'
+  if (music) {
+    for (const bank of ['devices', 'generators', 'constellation'])
+      assert.ok(Object.hasOwn(demo.inputs, musicRoot + bank + '/bank.ts'), 'Missing Music bank ' + bank)
+    assert.ok(Object.keys(demo.inputs).some(path => path.endsWith('/ui/audio-studios.ts')))
+  }
   for (const path of Object.keys(demo.inputs)) {
+    // Check every input, including lazy imports and future device families.
+    if (!music) assert.ok(!path.startsWith(musicRoot), name + ' includes ' + path)
     if (path === entry || path === sharedInteraction) continue
     assert.ok(path.startsWith('node_modules/'), path)
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.
@@ -126,7 +138,8 @@ for (const name of [
     if (!music && name !== 'mixer' && name !== 'duet')
       assert.ok(!path.startsWith('node_modules/@waterfallmusic/'), path)
     if (name === 'video') assert.doesNotMatch(path, /\/(?:lab|settings)\.ts$|\/src\/ui\//)
-    if (music) assert.doesNotMatch(path, /\/src\/lab\.ts$/)
+    if (music)
+      assert.doesNotMatch(path, /\/src\/(?:lab\.ts|ui\/instrument-studios\.ts|materials\/field\.bin)$/)
     if (!phosphor) assert.ok(!path.startsWith('node_modules/@phosphor/'), path)
     if (phosphor || name === 'duet')
       assert.doesNotMatch(

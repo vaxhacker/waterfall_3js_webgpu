@@ -26,8 +26,9 @@ async function activationChecks(page) {
 }
 
 async function moveEmbeddedWindow(page, desk) {
-  const panel = desk.locator('#desktop-narrow')
-  const handle = desk.getByRole('group', { name: 'Move Narrow', exact: true })
+  // Song Files leaves room to drag and resize the desk at this width.
+  const panel = desk.locator('#desktop-documents')
+  const handle = desk.getByRole('group', { name: 'Move Song Files', exact: true })
   const room = await desk.boundingBox()
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
@@ -43,10 +44,20 @@ async function moveEmbeddedWindow(page, desk) {
   await page.mouse.move(x, y)
   await page.mouse.down()
   try {
-    await page.mouse.move(x - 18, y + 16, { steps: 3 })
+    // The taller embedded desk leaves the pointer inside the bottom
+    // magnet's reach. Test free motion and magnetic docking separately.
+    await page.keyboard.down('Alt')
+    try {
+      await page.mouse.move(x - 18, y + 16, { steps: 3 })
+    } finally {
+      await page.keyboard.up('Alt')
+    }
     const middle = await panel.boundingBox()
     near(middle.x, moved.x - 18, 'Pointer follows the title horizontally')
     near(middle.y, moved.y + 16, 'Pointer follows the title vertically')
+    const bottom = room.y + room.height - 8 - middle.height
+    await page.mouse.move(x - 18, y + bottom - moved.y - 5)
+    near((await panel.boundingBox()).y, bottom, 'Magnetic bottom edge')
     // Keep the same drag captured as the pointer crosses the other desk.
     await page.mouse.move(1, 1, { steps: 3 })
     const start = await panel.boundingBox()
@@ -133,22 +144,26 @@ export async function hostChecks(page) {
         focus: document.activeElement === outside,
         page: window.waterfallMusic === original && original.desktop.active === 'steps',
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
-        separate: a.project !== b.project && a.project.sampler !== b.project.sampler && a.controls.devices !== b.controls.devices,
-        slots: [a,b].every(h => h.shell.querySelectorAll('[slot]').length === 0),
+        separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
+        privateDeck: [a,b].every(h => h.mixer.deck === h.project.clips &&
+          !local(h).querySelector('[slot=mixer],[slot=eq],[slot=history],#position')),
         roots: local(a) !== local(b),
-        apps: new Set(apps).size === apps.length && ['mixer','steps','midi','bindings','wf33'].every(id => apps.includes(id)) &&
+        apps: new Set(apps).size === apps.length &&
+          ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
           !['clips','eq','history'].some(id => apps.includes(id)),
+        constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
+        generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }
     }, rig)
     for (const [name, value] of Object.entries(startup)) assert.ok(value, name)
 
     await page.evaluate(async ({a,b}) => {
       await a.desktop.open('notes')
-      // Every studio window fills a small desk. A narrow one has room to move.
-      b.desktop.install({ id: 'narrow', title: 'Narrow', icon: 'sound', width: 360, view: () => null })
-      await b.desktop.open('narrow')
+      b.controls.invoke('@open.documents')
       await b.shell.updateComplete
     }, rig)
+    await left.locator('#desktop-notes').waitFor()
+    await right.locator('#desktop-documents').waitFor()
     const values = await page.evaluate(({a,b,original}) => {
       a.sequence.clock(300, 2)
       a.controls.invoke('@midi1.mute')
@@ -163,10 +178,12 @@ export async function hostChecks(page) {
     assert.equal(values[1][2], values[2][2])
     assert.notEqual(values[1][2], 39)
 
-    // Fixed-position windows and the toolbar must resolve against the desk.
+    // Only the desk with MIDI Mixer open may render a transport.
     for (const root of [left, right]) {
       const parent = await root.boundingBox()
-      for (const selector of ['nav', 'desktop-window', 'music-toolbar']) {
+      assert.equal(await root.locator('music-toolbar').count(), 0)
+      assert.equal(await root.locator('#desktop-clips,#desktop-eq,#desktop-history,.desk').count(), 0)
+      for (const selector of ['nav', 'desktop-window']) {
         const box = await root.locator(selector).first().boundingBox()
         assert.ok(box && box.width > 0 && box.height > 0, selector)
         assert.ok(box.x >= parent.x - 1 && box.y >= parent.y - 1, selector)
@@ -179,21 +196,33 @@ export async function hostChecks(page) {
     const search = left.getByRole('combobox', { name: 'Find an app' })
     await search.fill('MIDI Mixer')
     await search.press('Enter')
+    await left.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor()
+    assert.equal(await left.locator('music-toolbar').count(), 1)
+    assert.equal(await right.locator('music-toolbar').count(), 0)
+    const bar = await left.locator('music-toolbar').boundingBox()
+    const desk = await left.boundingBox()
+    assert.ok(bar.x >= desk.x && bar.y >= desk.y && bar.x+bar.width <= desk.x+desk.width && bar.y+bar.height <= desk.y+desk.height)
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','narrow','steps'])
+      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','documents','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('narrow'), rig))
+    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('documents'), rig))
 
-    const wav = await page.evaluate(async ({a,saved}) => {
-      await a.mixer.exportWave()
-      return { count: saved.length, type: saved[0]?.type, size: saved[0]?.size }
+    const printed = await page.evaluate(async ({a,b,original}) => {
+      a.mixer.tracks[0].print('Local print', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))
+      await a.desktop.open('mixer')
+      return [a,b,original].map(h => [h.mixer.tracks[0].loaded, !!h.project.clips.clipBuffer(0)])
     }, rig)
-    assert.ok(wav.count === 1 && wav.size > 44)
-    assert.equal(wav.type, 'audio/wav')
+    assert.deepEqual(printed, [[true,false],[false,false],[false,false]])
+    await left.locator('sound-mixer .print summary').click()
+    const panel = left.locator('music-audio-print')
+    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
+    await button(panel, 'Export pattern WAV').click()
+    await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
+    assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')
 
     const stopped = await page.evaluate(async ({a,b,left,saved}) => {
       a.transport.loop = true
@@ -235,7 +264,7 @@ export async function hostChecks(page) {
       if (!rejected || left.childNodes.length !== 1) return false
       const next = original.mount(left, { initialApp: 'midi' })
       await next.shell.updateComplete
-      if (next.desktop.active !== 'midi' || next.sequence.channel(1).mute) return false
+      if (next.desktop.active !== 'midi' || next.sequence.channel(1).mute || next.mixer.tracks[0].loaded) return false
       next.close()
       original.mount(left).close()
       await Promise.resolve()

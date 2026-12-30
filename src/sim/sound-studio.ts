@@ -1,3 +1,4 @@
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
@@ -189,6 +190,11 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
   }
 }
 
+/** Optional per-deck patch point for hosts that route native generators
+ * independently from clips and external players sharing the same inserts. */
+type SourceInputs = Record<Bus, GainNode> & { genericStrips?: boolean }
+export type SourcePatch = (strips: Record<Bus, GainNode>) => SourceInputs
+
 export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
   destination: AudioNode = ctx.destination,
@@ -197,6 +203,7 @@ export function createStudio(
   readKey?: KeyReader,
   ceiling?: () => number | undefined,
   sharedLevel?: () => number | undefined,
+  patchSources?: SourcePatch,
 ) {
   const library = shared ?? soundLibrary(ctx)
   const pending = new AbortController()
@@ -214,8 +221,9 @@ export function createStudio(
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
-  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
-  const { inputs } = mixer
+  // The original scene graph needs no extra post-insert splitters.
+  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey, !!patchSources)
+  const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend
@@ -226,8 +234,8 @@ export function createStudio(
   // water softens the first note.
   const bass = gain(0)
   let bassFirst = true
-  panFord.output.disconnect()
-  panFord.output.connect(bass)
+  // A numbered music strip must traverse the same master chain as its peers.
+  if (!inputs.genericStrips) mixer.setMainPath('PanFord', bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
@@ -599,7 +607,7 @@ export function createStudio(
     bassFirst = false
     parts.run('PanFord', () => {
       headroom.update(s.audioPanFord > 0, level)
-      tail.update(s, instruments.echo('PanFord'))
+      if (!inputs.genericStrips) tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, response * s.audioSwell * 0.005)
@@ -697,7 +705,9 @@ export function createStudio(
     grainMeter: grains.meter,
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
-    inputs,
+    inputs: mixer.inputs,
+    submix: mixer.submix,
+    connectTap: mixer.connectTap,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

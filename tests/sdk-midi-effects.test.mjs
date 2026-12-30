@@ -7,13 +7,13 @@ import { build } from 'esbuild'
 // custom elements, Web Audio, controllers, workers or any workstation startup.
 const result = await build({
   stdin: {
-    contents: "export * from '@waterfallmusic/sdk/midi-effects'; export { StepSequence } from '@waterfallmusic/sdk/sequence'",
+    contents: "export * from '@waterfallmusic/sdk/midi-effects'; export { StepSequence } from '@waterfallmusic/sdk/sequence'; export * from '@waterfallmusic/sdk/devices/bank'; export * from '@waterfallmusic/sdk/devices/types'",
     resolveDir: resolve('examples/mixer'),
   },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const {
-  StepSequence, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
+  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
 } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 
 const hit = Object.freeze({ note: 60, velocity: 64, start: 0.125, end: 0.25 })
@@ -191,4 +191,122 @@ test('replacing the score takes an independent copy of each rack and publishes i
   assert.deepEqual(changes,[{...neutral,curve:40,offsetMs:-30}])
   assert.deepEqual(target.effects(16),changes[0])
   assert.deepEqual(target.effects(1),neutral)
+})
+
+test('MIDI channels process in order after track edits while paired releases and source steps survive', () => {
+  const s=new StepSequence()
+  s.setTrack(2,{channel:1,transpose:-1})
+  s.setStep(1,1,{note:60,velocity:64})
+  s.setStep(2,1,{note:61,velocity:110})
+  s.setStep(3,1,{note:60,velocity:17})
+  const raw=s.messages()
+  const original=s.steps(2)
+  s.editChain(1,{add:'pitch'})
+  s.editChain(1,{add:'range'})
+  s.editChain(1,{set:{semitones:12,lowNote:70,highNote:75}})
+  const paired=wire(s).filter(e=>(e.bytes[0]&15)===0)
+  assert.deepEqual(paired.map(e=>e.bytes[1]),[72,72,72,72])
+  for(const attack of paired.slice(0,2))assert.ok(paired.some(e=>e.voice===attack.voice&&e.bytes[0]===128))
+  assert.deepEqual(s.messages('input'),raw)
+  s.editChain(1,{move:'range',to:0})
+  assert.equal(wire(s).length,2)
+  assert.deepEqual(wire(s).map(e=>e.bytes[1]),[60,60])
+  s.editChain(1,{bypass:'range',off:true})
+  assert.equal(wire(s).length,6)
+  s.editChain(1,{remove:'pitch'})
+  assert.deepEqual(s.messages(),raw)
+  s.editChain(1,{add:'pitch'})
+  assert.equal(wire(s)[0].bytes[1],72)
+  s.setChannel(1,{mute:true})
+  assert.equal(wire(s).length,2)
+  assert.equal(s.messages('input').filter(e=>e.bytes[0]===144).length,2)
+  assert.deepEqual(s.steps(2),original)
+})
+
+test('MIDI chain validation is atomic and settings are isolated across replacement',()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{velocity:32,gate:80})
+  for(const add of ['velocity','length','timing'])s.editChain(1,{add})
+  s.editChain(1,{set:{curve:100,gateScale:50,offsetMs:10}})
+  const [hit,end]=wire(s)
+  assert.ok(hit.bytes[2]>32)
+  near(hit.seconds,.01)
+  near(end.seconds-hit.seconds,15/s.tempo*.4)
+  const copy=new StepSequence()
+  copy.replaceFrom(s)
+  const before=copy.describe()
+  const invalid=[{add:'timing'},{add:'bogus'},{move:'length',to:9},{move:'pitch',to:1},{set:{curve:101}},{set:{lowNote:120,highNote:66}},{set:{semitones:-49}},{bypass:'pitch',off:true},{remove:'pitch'}]
+  for(const edit of invalid)assert.throws(()=>copy.editChain(1,edit))
+  copy.chain(1).order.pop()
+  s.editChain(1,{remove:'length'})
+  assert.deepEqual(copy.describe(),before)
+  assert.notDeepEqual(copy.messages(),s.messages())
+})
+
+test('every device plays through the last bar of a sixteen-bar cycle',()=>{
+  const build=id=>{
+    const s=new StepSequence()
+    for(let track=1;track<=3;track++){
+      s.setTrack(track,{channel:1})
+      for(let step=1;step<=16;step++)s.setStep(track,step,{note:40+track*7+step%5,velocity:90})
+    }
+    s.setStep(1,1,{bar:16})
+    s.editChain(1,{add:id})
+    return s
+  }
+  for(const [id,d] of deviceBank){
+    const s=build(id), bars=Array(16).fill(0)
+    const messages=wire(s)
+    const on=messages.filter(e=>e.bytes[0]===144), off=messages.filter(e=>e.bytes[0]===128)
+    for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
+    if(!d.process)assert.deepEqual(bars,[48,...Array(15).fill(47)],id)
+    else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
+    // Rain Weir varies with each bar. Every other default pattern settles by bar two.
+    else assert.ok(bars[1]>0 && bars.slice(1).every(n=>n===bars[1]),id+' '+bars)
+    assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
+    assert.equal(off.length,on.length,id)
+    assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)
+  }
+  const swell=build('tideglass').messages().filter(e=>e.automation)
+  assert.ok(swell.length>1024)
+  assert.ok(swell.some(e=>e.seconds>31))
+})
+
+test('Jet Steps repeats its span in every bar',()=>{
+  const s=new StepSequence()
+  s.setStep(2,1,{velocity:80,bar:16})
+  s.editChain(1,{add:'jetsteps'})
+  const bar=n=>s.score(1).notes.filter(h=>Math.floor(h.at/16)===n).map(h=>[h.at-n*16,h.note,h.velocity,h.length])
+  assert.ok(bar(0).length>4)
+  for(let n=1;n<16;n++)assert.deepEqual(bar(n),bar(0))
+})
+
+test('an overfull cycle gives up the end of each bar instead of its last bars',()=>{
+  const dense=bars=>({
+    bars,length:16*bars,tempo:120,channel:1,controls:[],
+    notes:Array.from({length:700*bars},(_,i)=>({at:i*16/700,length:.02,note:i%128,velocity:90})),
+  })
+  assert.deepEqual(inputNotes(dense(1)),dense(1).notes.slice(0,512))
+  const four=dense(4), counts=Array(4).fill(0)
+  assert.equal(noteLimit(four),2048)
+  for(const h of inputNotes(four))counts[Math.floor(h.at/16)]++
+  assert.deepEqual(counts,[512,512,512,512])
+  // Spare room in quiet bars goes to busy ones.
+  const busy={...four,notes:dense(1).notes}
+  assert.equal(inputNotes(busy).length,700)
+  for(const [id,d] of deviceBank)if(d.process)
+    assert.ok(processDevice(d,defaultsFor(d),four).notes.length<=2048,id)
+})
+
+test('velocity processing preserves a held note across a bar without extending the song', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 90, gate: 100, time: 3, bar: 2 })
+  const expected = s.score(1).notes
+  assert.deepEqual(expected.map(h => [h.at, h.length]), [[15, 3]])
+  const before = wire(s)
+  s.editChain(1, { add: 'airbrush' })
+  s.editChain(1, { configure: 'airbrush', patch: { amount: 0 } })
+  assert.deepEqual(s.score(1).notes, expected)
+  assert.deepEqual(wire(s), before)
 })

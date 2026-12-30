@@ -10,7 +10,12 @@ export function studiosArrived() {
 
 /** Fetch the instrument editors once. A failed download may be tried again. */
 export function loadStudios() {
-  loading ??= import('@waterfallsim/studio/ui/instrument-studios').catch((error: unknown) => {
+  // Importing the reusable audio components on its own must never mark
+  // a full desktop as ready to open its visual editors.
+  loading ??= import('@waterfallsim/studio/ui/instrument-studios').then(module => {
+    studiosArrived()
+    return module
+  }).catch((error: unknown) => {
     loading = undefined
     logger('App').error('The apps did not load', error)
     throw error

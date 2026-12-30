@@ -1,0 +1,51 @@
+import type { illustratedDial } from '@waterfallmusic/sdk/illustrated'
+import type { html, svg, TemplateResult } from 'lit'
+
+import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallmusic/sdk/constellation/parameters'
+import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
+export type { Patch, Dial }
+export interface Hit {
+  /** These overrides belong to this hit and never change the track settings. */
+  padOverride?: number
+  kitOverride?: number
+  /** Start and duration in straight sixteenth notes. The host applies swing. */
+  at: number
+  length: number
+  note: number
+  velocity: number
+}
+export interface Face {
+  // Let non-browser hosts load the generator bank without Lit.
+  illustratedDial?: typeof illustratedDial
+  html: typeof html
+  svg: typeof svg
+  dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField
+  playing?: boolean
+  actions?: TemplateResult
+  sockets?: (dial: Dial) => TemplateResult | null
+  patternFace?: Draw
+  input?: readonly Hit[]
+  patch: Patch
+  change: (values: Patch) => void
+  /** Position in sixteenth notes relative to the loop. */
+  tick: number
+  length: number
+  notes: readonly Hit[]
+}
+export interface Generator {
+  id: string
+  title: string
+  help: string
+  accent: string
+  width?: number
+  sharedFace?: string
+  routable?: readonly string[]
+  linearPads?: (patch: Patch) => boolean
+  /** Render the instrument’s own controls in place of the standard generator panel. */
+  integrated?: boolean
+  dials: Dial[]
+  presets: { name: string; patch: Patch }[]
+  advance?: (patch: Patch, tick: number) => Patch | undefined
+  generate: (patch: Patch, length: number, input?: readonly Hit[]) => Hit[]
+  face: (state: Face) => TemplateResult
+}

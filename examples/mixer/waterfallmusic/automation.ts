@@ -2,11 +2,11 @@ import { appAutomation, command, type AppCommand } from '@waterfallsim/sdk/autom
 import { type HostKey, shapes } from '@waterfallsim/studio/controls/bindings'
 import { batchLimit } from '@waterfallsim/studio/controls/profiles'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Desktop } from '@waterfallsim/studio/ui/desktop'
-import { musicParameters, type MusicControllers } from '@waterfallmusic/sdk/controllers'
+import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicScript, musicFunctions } from '@waterfallmusic/sdk/script'
@@ -27,10 +27,10 @@ const text = { type: 'string', minLength: 1, maxLength: 160 }
 const flag = { type: 'boolean' }
 const pick = (values: readonly string[]) => ({ type: 'string', enum: values })
 const read = { readOnly: true }
-const track = integer(1, 16, 'PX-24M track, numbered from one.')
+const track = integer(1, 16, 'One-based source index in the saved song.')
 const channel = integer(1, 16, 'MIDI channel, numbered from one.')
 const byte = integer(0, 127)
-const bus = pick(mixerBuses.map(b => b.id))
+const bus = pick(musicInputs.map(b => b.id))
 const paging = { search: { type: 'string', maxLength: 100 }, offset: integer(0, 100000) }
 const identifiers = new Set<string>(musicParameters)
 const fx = Object.fromEntries(
@@ -163,6 +163,7 @@ export function musicCommands(
   project: MusicProject,
   transport: MusicTransport,
   controls: MusicControllers,
+  _mixer: MusicMixer,
   desktop: Desktop,
   launch: (id: string) => unknown,
 ): AppCommand[] {
@@ -184,11 +185,13 @@ export function musicCommands(
     track: n,
     ...sequence.track(n),
     effects: sequence.effects(n),
+    playing: sequence.playingSlot(n),
+    bank: sequence.patternBank(n),
     steps: sequence.steps(n),
     pattern: sequence.pattern(n),
   })
   const inputs = () =>
-    mixerBuses.map(({ id, name }) => ({
+    musicInputs.map(({ id, name }) => ({
       id,
       name,
       channel: project.channel(id),
@@ -284,7 +287,7 @@ export function musicCommands(
     ),
     command(
       'get_track',
-      'Inspect PX-24M',
+      'Inspect PX-24XXL',
       'Read a track, all 24 cells, both automation lanes, MIDI effects and output routing.',
       { track },
       ['track'],
@@ -293,7 +296,7 @@ export function musicCommands(
     ),
     command(
       'set_track',
-      'Route PX-24M',
+      'Route PX-24XXL',
       'Set output channel, track mute or solo, semitone transpose and velocity scaling in percent.',
       { track, channel, ...output, transpose: integer(-48, 48), velocityScale: integer(0, 200) },
       ['track'],
@@ -304,19 +307,42 @@ export function musicCommands(
     ),
     command(
       'set_step',
-      'Edit PX-24M step',
-      'Set MIDI note, velocity and gate percentage. Velocity zero is a rest. Inactive cells are retained beyond the loop length.',
-      { track, step: integer(1, 24), note: byte, velocity: byte, gate: integer(1, 100) },
+      'Edit PX-24XXL step',
+      'Edit a step in the running pattern or a specific slot. Velocity zero is a rest. Bar sets repetition, Shift offsets its first pass and Time multiplies duration.',
+      {
+        track,
+        slot: integer(0, 16),
+        step: integer(1, 24),
+        note: byte,
+        velocity: byte,
+        gate: integer(1, 100),
+        bar: integer(1, 16),
+        shift: integer(0, 16),
+        delayMs: integer(0, 499),
+        time: integer(1, 31),
+      },
       ['track', 'step'],
-      ({ track, step, ...patch }) => {
-        sequence.setStep(Number(track), Number(step), patch)
-        return sequence.steps(Number(track))[Number(step) - 1]
+      ({ track, step, slot, ...patch }) => {
+        const target = slot === undefined ? sequence.playingSlot(Number(track)) : Number(slot)
+        sequence.setStep(Number(track), Number(step), patch, target)
+        return sequence.steps(Number(track), target)[Number(step) - 1]
+      },
+    ),
+    command(
+      'launch_pattern',
+      'Launch a PX-24XXL pattern',
+      'Switch this source to a note pattern without changing its routing or automation.',
+      { track, slot: integer(0, 16) },
+      ['track', 'slot'],
+      ({ track, slot }) => {
+        sequence.launch(Number(track), Number(slot))
+        return row(Number(track))
       },
     ),
     command(
       'set_pattern',
       'Set track clock',
-      'Set automation power and clock division on a PX-24M track. Swing belongs to set_clock.',
+      'Set automation power and clock division on a PX-24XXL track. Swing belongs to set_clock.',
       { track, on: flag, sync: flag, division: { type: 'integer', enum: divisions } },
       ['track'],
       ({ track, ...patch }) => {
@@ -400,8 +426,8 @@ export function musicCommands(
       { bus, channel: integer(0, 16) },
       ['bus', 'channel'],
       args => {
-        project.receive(args.bus as Bus, Number(args.channel))
-        return { bus: args.bus, channel: project.channel(args.bus as Bus) }
+        project.receive(args.bus as InputId, Number(args.channel))
+        return { bus: args.bus, channel: project.channel(args.bus as InputId) }
       },
     ),
     command(
@@ -439,7 +465,7 @@ export function musicCommands(
       'route_sampler',
       'Route sampler',
       'Set the MIDI input, first drum note and chromatic pad. Use keyPad zero for consecutive pad mode.',
-      { channel, baseNote: integer(0, 112), keyPad: integer(0, 16) },
+      { channel: integer(0, 16), baseNote: integer(0, 112), keyPad: integer(0, 16) },
       [],
       args => {
         sampler.route(args)

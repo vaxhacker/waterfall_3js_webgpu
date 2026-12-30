@@ -210,7 +210,9 @@ export async function studioAutomationChecks(browser,folder) {
     assert.match(await page.locator('#desktop-script').getByRole('status').innerText(),/tracks/)
 
     await page.setViewportSize({width:1280,height:800})
-    const {run,request,script}=await enter('waterfallmusic','music',31)
+    // The Music host keeps the score, sampler and controller tools. Only
+    // Duet exposes clip and EQ commands to WebMCP and WaterfallScript.
+    const {run,request,script}=await enter('waterfallmusic','music',32)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
     assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})
@@ -257,9 +259,19 @@ export async function studioAutomationChecks(browser,folder) {
     await run('set_dial',{id:'@studio.audioWf33X',value:39})
     assert.equal(await local('get("audioWf33X")'),'39')
     assert.ok((await request('set_dial',{id:'@midi1.volume',value:128})).error)
+    assert.match(await script('help("set_channel","volume")'),/minimum/)
+    await script('set_channel({channel:1,volume:45})')
+    assert.equal((await run('get_channels'))[0].volume,45)
+    assert.equal((await run('find_dials',{search:'@track1.level'})).count,0)
+    assert.ok((await request('set_dial',{id:'@track1.level',value:45})).error)
     const tools = await page.evaluate(() => Array.from(window.registered.keys()))
-    for(const name of ['load_bank','load_sound','sample_banks','bank_sounds','clips','mix_clip','clip_eq','tune_eq','clip_history'])
-      assert.ok(!tools.includes('music_'+name))
+    const verbs=JSON.parse(await script('help()'))
+    for(const name of ['load_bank','load_sound','sample_banks','bank_sounds','clips','mix_clip',
+      'clip_eq','eq_presets','apply_eq','tune_eq','clip_history','cue_clip','clip_playback']) {
+      assert.ok(!tools.includes('music_'+name),name)
+      assert.ok(!verbs.includes(name),name)
+    }
+    assert.ok((await request('run_script',{source:'mix_clip({track:1,level:45})'})).error)
     assert.ok((await request('run_script',{source:'load_bank({bank:"dust-circuit"})'})).error)
     assert.deepEqual(await run('pad_source',{pad:1}),{settings:null})
     await script('route_sampler({channel:14,keyPad:0,baseNote:45})')
@@ -273,7 +285,13 @@ export async function studioAutomationChecks(browser,folder) {
     assert.ok((await request('edit_bindings',{revision,edits})).error)
     const links=await run('bindings',{search:'+@midi1.volume'})
     for(const {source} of edits) assert.ok(links.items.some(row=>row.source===source))
-    assert.ok((await run('list_apps')).some(a=>a.id==='script'))
+    const apps=await run('list_apps')
+    assert.ok(apps.some(a=>a.id==='script'))
+    for(const id of ['clips','eq','history']) {
+      assert.ok(!apps.some(a=>a.id===id),id)
+      assert.equal((await run('find_commands',{search:'@open.'+id})).count,0)
+      assert.ok((await request('set_app',{id,open:true})).error)
+    }
     await run('set_app',{id:'script',open:true})
     await page.locator('#desktop-script').waitFor()
     await run('set_app',{id:'script',open:false})

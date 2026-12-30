@@ -1,10 +1,16 @@
+import { fillTracks } from './sdk-music-tracks.mjs'
+import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
 import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
-import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
 import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
+import { millraceChecks } from './sdk-millrace-browser.mjs'
+import { routingChecks } from './sdk-routing-browser.mjs'
+import { timedCCChecks } from './sdk-cc-browser.mjs'
+import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
+import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -497,41 +503,49 @@ async function duet(page, mobile) {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))
 }
 
-async function musicInstruments(page, mobile) {
+export async function musicInstruments(page, mobile) {
+  await fillTracks(page)
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
-  await button('MIDI Mixer').click()
-  const wheel=page.getByRole('slider',{name:'Data wheel'})
-  await wheel.waitFor()
-  await button('Part 16').click()
-  await button('Pan').click()
-  await wheel.press('ArrowRight')
+  const midi=page.locator('midi-channel-mixer')
+  await midi.waitFor()
+  assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
+  assert.equal(await midi.getByRole('meter').count(),16)
+  const before=await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level)
+  await button('Select MIDI channel 16').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Pan'}).press('ArrowRight')
   assert.equal((await model()).channels[15].pan,65)
-  await button('Expression').click()
-  await button('Decrement').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Expression'}).press('ArrowLeft')
   assert.equal((await model()).channels[15].expression,126)
   await button('MIDI channel 16 mute').click()
   assert.equal((await model()).channels[15].mute,true)
   await button('MIDI channel 16 mute').click()
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level),before)
   await page.evaluate(()=>window.waterfallMusic.controls.set('@midi16.volume',71))
   assert.equal((await model()).channels[15].volume,71)
   if(process.env.SDK_PICTURES)
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
+  await midi.getByLabel('MIDI channel 16 Instrument',{exact:true}).selectOption('Wf33')
   await button('Close MIDI Mixer').click()
-  await button('Close PX-24M').click()
   await button('Apps').click()
   const search=page.getByRole('combobox',{name:'Find an app'})
   await search.fill('px24')
   await search.press('Enter')
   await page.locator('px24-studio .matrix').waitFor({state:'attached'})
-  await page.getByLabel('Sequencer track',{exact:true}).selectOption('16')
-  await page.getByLabel('Send channel',{exact:true}).selectOption('16')
+  await page.locator('px24-studio').getByText('MIDI CH 16',{exact:true}).waitFor()
+  assert.equal(await page.locator('music-toolbar').count(),0)
+  assert.equal(await page.locator('midi-step-editor').getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To/).count(),0)
   await button('Add note').click()
-  await page.getByLabel('WF-33 input',{exact:true}).selectOption('16')
-  await button('Play mix').click()
+  assert.equal(await page.locator('midi-step-editor').getByRole('button',{name:/Print WF-33/}).count(),0)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),false)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
+  // A print, file input or second device here would conceal broken live playback.
+  assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await midi.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
-    return transport.playing && project.audio.meterLevels('Wf33').some(x=>x>.0001) &&
+    return transport.playing && project.audio.meterLevels(project.destination(16,'Wf33')).some(x=>x>.0001) &&
       project.audio.meterLevels('Master').some(x=>x>.0001)
   })
   await button('Pause mix').click()
@@ -543,12 +557,14 @@ async function musicInstruments(page, mobile) {
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await button('Stop mix').click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
+  await button('Close MIDI Mixer').click()
   if(!mobile){
     await button('MIDI Monitor').click()
     await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
     await button('Close MIDI Monitor').click()
   }
-  await button('Close PX-24M').click()
+  assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
+  await button('Close PX-24XXL').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
   const instrument = page.locator('#desktop-wf33')
@@ -605,15 +621,20 @@ async function musicInstruments(page, mobile) {
     for(const bit of [1,2,4,8])r.connect('audioWf33X',bit,true)
     const mapped=sound()
     r.route({key:'audioWf33Bright',bit:16,amount:1})
+    const dry=r.render()
+    const sc=new AudioBuffer({numberOfChannels:1,sampleRate:48000,length:48000})
+    sc.getChannelData(0).fill(.5)
+    const driven=r.render(sc)
+    const sidechain=dry.getChannelData(0).some((v,i)=>v!==driven.getChannelData(0)[i])
     const original=s.messages()
-    window.waterfallMusic.project.tune({audioMixWf33Mute:1})
+    mixer.tracks[0].toggle('muted')
     const independent=JSON.stringify(original)===JSON.stringify(s.messages())
     const patch=s.describe()
     let rejected=0
     for(const edit of [()=>s.setChannel(0,{volume:1}),()=>s.clock(121,25),()=>s.setStep(1,24,{velocity:128}),()=>s.setTrack(1,{channel:17})]){
       try{edit()}catch{rejected++}
     }
-    return {wire,transposed,audible,silence,off,pan,plain,mapped,independent,rejected,atomic:JSON.stringify(patch)===JSON.stringify(s.describe())}
+    return {wire,transposed,audible,silence,off,pan,plain,mapped,sidechain,independent,rejected,atomic:JSON.stringify(patch)===JSON.stringify(s.describe())}
   })
   assert.deepEqual(proof.wire.map(e=>e.bytes),[[159,60,100],[143,60,0]])
   assert.deepEqual(proof.transposed.bytes,[159,72,50])
@@ -622,11 +643,182 @@ async function musicInstruments(page, mobile) {
   assert.equal(proof.silence,0)
   assert.equal(proof.off,0)
   assert.equal(proof.pan,0)
+  assert.ok(proof.sidechain)
   assert.ok(proof.independent&&proof.atomic)
   assert.equal(proof.rejected,4)
 }
 
+export async function channelTwoChecks(page,mobile) {
+  await fillTracks(page)
+  const mixer=page.locator('midi-channel-mixer')
+  const px=page.locator('midi-step-editor')
+  const desk=page.locator('music-toolbar')
+  const open=id=>page.evaluate(id=>window.waterfallMusic.desktop.open(id),id)
+  const close=id=>page.evaluate(id=>window.waterfallMusic.desktop.close(id),id)
+  const select=async n=>{
+    const channel=mixer.getByRole('button',{name:'Select MIDI channel '+n,exact:true})
+    if(mobile)await channel.tap()
+    else await channel.click()
+  }
+  assert.equal(await desk.count(),1)
+  await select(2)
+  const name=mixer.getByLabel('MIDI channel 2 name',{exact:true})
+  await name.fill('Keys')
+  await name.press('Enter')
+  await mixer.getByLabel('MIDI channel 2 Instrument',{exact:true}).selectOption('Wf33')
+  await page.evaluate(()=>{
+    const {sequence:s}=window.waterfallMusic
+    s.setStep(1,1,{note:42,velocity:83})
+    s.editChain(2,{add:'pitch'})
+    s.editChain(2,{set:{semitones:7}})
+  })
+  await close('midi')
+  await open('steps')
+  await px.getByText('MIDI CH 02 · Keys',{exact:true}).waitFor()
+  assert.equal(await desk.count(),0)
+  const add=px.getByRole('button',{name:'Add note',exact:true})
+  if(mobile)await add.tap()
+  else await add.click()
+  const read=()=>page.evaluate(()=>{
+    const {sequence:s,receiver,transport}=window.waterfallMusic
+    const attacks=stage=>s.messages(stage).filter(e=>e.bytes[0]>>4===9).map(e=>e.bytes.slice(0,2))
+    return [attacks('input'),attacks('output'),receiver.channel,transport.playing,transport.midi.describe().armed]
+  })
+  const expected=[[[144,42],[145,60]],[[144,42],[145,67]],2,false,[]]
+  assert.deepEqual(await read(),expected)
+  await open('midi')
+  assert.equal(await mixer.getByRole('button',{name:'Routing',exact:true}).count(),0)
+  assert.equal(await mixer.getByLabel('MIDI channel 2 MIDI To',{exact:true}).count(),0)
+  assert.equal(await mixer.getByLabel('MIDI channel 2 Audio To',{exact:true}).inputValue(),'2')
+  assert.equal(await mixer.getByLabel('MIDI channel 2 Instrument',{exact:true}).evaluate(el=>el.selectedOptions[0].textContent.trim()),'WF-33')
+  await select(1)
+  await px.getByText('MIDI CH 01',{exact:true}).waitFor({state:'attached'})
+  await select(2)
+  await close('midi')
+  await page.evaluate(()=>{
+    const {sequence,documents}=window.waterfallMusic
+    const song=documents.save()
+    sequence.setStep(2,1,{velocity:0})
+    documents.load(song)
+  })
+  assert.deepEqual(await read(),expected)
+  await open('midi')
+  assert.equal(await name.inputValue(),'Keys')
+  await mixer.getByRole('button',{name:'Play mix',exact:true}).click()
+  await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
+  await close('midi')
+  await px.getByRole('button',{name:'Enable automation lanes'}).click()
+  assert.equal(await desk.count(),0)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
+  await open('midi')
+  await mixer.getByRole('button',{name:'Stop mix',exact:true}).click()
+  assert.deepEqual(await read(),expected)
+  console.log('Passed mixer-only playback, channel 2 processing, channel 1 isolation, routing and reload')
+}
+
+export async function checkXXL(page, mobile) {
+  await fillTracks(page)
+  await page.locator('midi-channel-mixer').getByLabel('MIDI channel 1 Instrument',{exact:true}).selectOption('Wf33')
+  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
+  const face = page.locator('midi-step-editor')
+  const notes = face.locator('article[slot="performance"]')
+  const button = name => notes.getByRole('button', { name, exact:true })
+  const field = name => notes.getByLabel(name, { exact:true })
+  const tap = async name => mobile ? button(name).tap() : button(name).click()
+  const enter = async (name, value) => {
+    await field(name).fill(String(value))
+    await field(name).press('Enter')
+  }
+  const playing = () => page.evaluate(() => {
+    const s = window.waterfallMusic.sequence
+    return [s.performanceVersion, s.messages(), s.playingSlot(1), s.playingSlot(16)]
+  })
+  await face.getByRole('heading', { name:'PX-24XXL' }).waitFor()
+  assert.equal(await face.getByRole('button',{name:/^(Play|Pause|Stop|Run|Mute|Solo)$/}).count(),0)
+  assert.equal(await face.getByLabel(/Sequencer track|Send channel|WF-33 input|MIDI To|Audio To|Mix transport/).count(),0)
+  await tap('Add note')
+  const live = await playing()
+  await tap('Copy')
+  await enter('Pitch step 1',7)
+  await enter('Bar step 1',2)
+  await enter('Shift step 1',1)
+  await enter('N.Dly step 1',8)
+  await enter('Time step 1',3)
+  await enter('Dur. ms',24)
+  await enter('Base note',48)
+  await tap('Rotate right')
+  assert.deepEqual(await playing(),live)
+  assert.equal(await field('Pitch step 2').inputValue(),'7')
+  await tap('Launch 02')
+  const wire = await playing()
+  assert.deepEqual(wire.slice(2),[2,1])
+  assert.deepEqual(wire[1].filter(e=>e.voice!==undefined).map(e=>[Math.round(e.seconds*1000),e.bytes]),
+    [[2133,[144,55,100]],[2205,[128,55,0]]])
+  await tap('Pattern 0')
+  assert.deepEqual(await playing(),wire)
+  await tap('Follow')
+  assert.equal(await field('Pitch step 2').inputValue(),'7')
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await page.getByRole('button',{name:'Select MIDI channel 16',exact:true}).click()
+  await page.evaluate(()=>window.waterfallMusic.desktop.close('midi'))
+  await face.getByText('MIDI CH 16',{exact:true}).waitFor()
+  await tap('Pattern 16')
+  await enter('Length',24)
+  await enter('Vel step 24',74)
+  await enter('Bar step 24',3)
+  await enter('Delay ms',4)
+  await tap('Rotate right')
+  await tap('Rotate left')
+  assert.equal(await field('Vel step 24').inputValue(),'74')
+  const proof = await page.evaluate(() => {
+    const { documents, sequence:s, project } = window.waterfallMusic
+    const snapshot=documents.save(), wire=JSON.stringify(s.messages())
+    s.launch(1,0)
+    s.setStep(16,24,{velocity:0})
+    documents.load(snapshot)
+    const correct = documents.save()===snapshot && JSON.stringify(s.messages())===wire
+    const bad = JSON.parse(snapshot)
+    bad.tracks[0].bank.other[0].steps[23].shift=-1
+    let rejected=false
+    try { documents.load(JSON.stringify(bad)) } catch { rejected=true }
+    const before = s.performanceVersion
+    const sound=project.receiver.render()
+    const left=sound.getChannelData(0)
+    const early=left.subarray(0,3*sound.sampleRate).some(x=>Math.abs(x)>0.00001)
+    const later=left.subarray(3*sound.sampleRate,6*sound.sampleRate).some(x=>Math.abs(x)>0.00001)
+    return [correct,rejected,documents.save()===snapshot,s.bars,s.playingSlot(16),s.steps(1,1)[0].velocity,
+      s.playhead(1,3.125),s.barNumber(3.125),before===s.performanceVersion,early,later]
+  })
+  assert.deepEqual(proof,[true,true,true,6,16,100,1,2,true,false,true])
+  if (!mobile) {
+    const wav = await page.evaluate(async () => {
+      const { sequence:s, encode, transport } = window.waterfallMusic
+      s.launch(16,0)
+      s.clock(120,4)
+      const {blob}=await encode()
+      const samples=new Int16Array(await blob.arrayBuffer(),44)
+      const split=48000
+      const audible=data=>data.some(v=>Math.abs(v)>2)
+      await transport.play()
+      try {
+        const before=s.performanceVersion
+        s.setStep(1,1,{velocity:35},0)
+        const intact=transport.playing && before===s.performanceVersion
+        s.copyPattern(1,2,3)
+        s.launch(1,3)
+        return [samples.length,audible(samples.subarray(0,split)),audible(samples.subarray(split)),
+          intact,transport.playing,s.playingSlot(1)]
+      } finally { transport.stop() }
+    })
+    assert.deepEqual(wav,[96000,false,true,true,true,3])
+  }
+  assert.ok(await face.evaluate(e=>e.scrollWidth<=e.clientWidth+1))
+  console.log('Passed PX-24XXL launch, edit, rotate, reload and conditional audio',mobile?'touch':'desktop')
+}
+
 async function checkMusicMapping(page) {
+  await fillTracks(page)
+  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
   const face = page.locator('px24-studio')
   await face.locator('step-values').first().waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)
@@ -672,25 +864,25 @@ async function checkMusicMapping(page) {
     } finally { window.waterfallMusic.documents.load(initial) }
   })
   assert.deepEqual(counts,Array(3).fill([6,12,18,24,36,48]).flat())
-  const track = page.getByLabel('Sequencer track', { exact: true })
+  const select = n => page.evaluate(n=>window.waterfallMusic.sequence.selectChannel(n),n)
   const map = face.getByRole('button', { name: 'Map lane A', exact: true })
   const layer = face.getByRole('checkbox', { name: 'Layer LFO and SC on lane A' })
   const prompt = page.locator('.sc-mapping')
   const lane = n => page.evaluate(n => window.waterfallMusic.sequence.pattern(n).lanes[0], n)
   const original = await lane(1)
   await map.click()
-  await prompt.getByText('Mapping PX-24M lane A').waitFor()
-  await track.selectOption('16')
+  await prompt.getByText('Mapping PX-24XXL lane A').waitFor()
+  await select(16)
   await prompt.waitFor({ state: 'hidden' })
   await layer.check()
   assert.ok((await lane(16)).layered)
   assert.deepEqual(await lane(1), original)
-  await track.selectOption('1')
+  await select(1)
   assert.equal(await layer.isChecked(), false)
   await map.click()
   await page.getByRole('button', { name: 'Apps', exact: true }).click()
   const search = page.getByRole('combobox', { name: 'Find an app' })
-  await search.fill('Mixer')
+  await search.fill('Audio Mixer')
   await search.press('Enter')
   const fader = page.locator('sound-mixer .console input[data-setting="audioMixWf33Dry"]').first()
   const read = () => page.evaluate(() => {
@@ -703,7 +895,7 @@ async function checkMusicMapping(page) {
   assert.equal((await lane(1)).key, 'audioMixWf33Dry')
   assert.equal((await lane(16)).key, original.key)
   assert.deepEqual(await read(), before)
-  await page.getByRole('button', { name: 'Close Mixer', exact: true }).click()
+  await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
   await face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ }).click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
@@ -735,7 +927,7 @@ async function checkMusicMapping(page) {
   assert.ok(proof.routed & 1)
   assert.notEqual(proof.live, proof.plain)
   assert.equal(proof.live, proof.exported)
-  console.log('PX-24M mapping, per-track Layer, cancellation and mixer preservation passed')
+  console.log('PX-24XXL mapping, per-channel Layer, cancellation and mixer preservation passed')
 }
 
 async function studioMusic(page) {
@@ -747,7 +939,7 @@ async function studioMusic(page) {
   assert.ok(count>=31)
   for(const id of ['synth','sankyoku','didgeridoo','infinity','apollo','scripture','field','sensor','tekher','spectra','drums'])
     assert.ok(apps.includes(id),id)
-  for(const [name,selector] of [['Agate','rhythm-studio pulse-rings'],['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Mixer','sound-mixer']]){
+  for(const [name,selector] of [['Agate','rhythm-studio pulse-rings'],['Octopus','octopus-studio'],['LFO Studio','lfo-rack'],['Audio Mixer','sound-mixer']]){
     await page.getByRole('button',{name:'Apps',exact:true}).click()
     const field=page.getByRole('combobox',{name:'Find an app'})
     await field.fill(name)
@@ -767,19 +959,27 @@ async function studioMusic(page) {
       const {blob}=await encode()
       return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
     }
+    const empty=await peak()
+    project.receive('Wf33',1)
     const wf=await peak()
-    project.tune({audioMixWf33Mute:1})
+    project.tune({audioMixFallsMute:1})
     const muted=await peak()
     project.tune({audioEuclid:70})
+    const unpatched=await peak()
+    project.routeAudio(1,'Field')
+    project.receive('Wf33',0)
+    project.receive('Rings',1)
     const agate=await peak()
     project.receive('Rings',2)
     const gated=await peak()
-    return {wf,muted,agate,gated,independent}
+    return {empty,wf,muted,unpatched,agate,gated,independent}
   })
+  assert.equal(proof.empty,0)
+  assert.equal(proof.unpatched,0)
   assert.ok(proof.independent&&proof.wf>0&&proof.agate>0)
   assert.equal(proof.muted,0)
   assert.equal(proof.gated,0)
-  console.log('Passed PX-24M, original Apps and mixer, live routing and WAV checks',proof)
+  console.log('Passed PX-24XXL, original Apps and mixer, live routing and WAV checks',proof)
 }
 async function midiBindings(page) {
   const ui = page.locator('controller-studio')
@@ -840,7 +1040,9 @@ async function midiBindings(page) {
   assert.equal(await level(),48)
   await choose('Disconnect MIDI').click()
   await page.reload()
-  assert.ok(await page.evaluate(()=>window.waterfallMusic.controls.describe().routes['midi:3:4:cc74']))
+  const [binding]=await page.evaluate(()=>window.waterfallMusic.controls.describe().routes['midi:3:4:cc74'])
+  assert.equal(binding.target,'+@midi1.volume')
+  assert.equal(binding.mode,'Absolute')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.controls.describe().midi[2].icon),'Pedal')
 }
 
@@ -858,21 +1060,28 @@ async function musicControls(page, mobile) {
   assert.equal(await controller.getByLabel('Controller preset', { exact: true }).inputValue(), mobile ? 'Crossfade' : 'Two hands')
   if (process.env.SDK_PICTURES)
     await page.screenshot({ path: resolve(process.env.SDK_PICTURES, mobile ? 'music-phone.png' : 'music-desktop.png') })
+  assert.equal(await button('Haptics & sound').count(), 0)
+  await button('Sound cues').click()
+  await controller.getByText('Sound on the beat').waitFor()
+  assert.equal(await controller.getByText(/vibration|resistance|haptics|rumble/i).count(), 0)
+  await button('Bindings').click()
+  await button('DualSense').click()
+  await controller.getByText('Control automation').waitFor()
+  assert.equal(await controller.getByText(/vibration|resistance|haptics|pulse on the beat/i).count(), 0)
+  await button('Choose speaker').waitFor()
   if (mobile) {
-    await button('Haptics & sound').click()
-    await controller.getByText('Pulse on the beat').waitFor()
-    await button('DualSense').click()
-    await controller.getByText('Control automation').waitFor()
     await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
     return
   }
+  await button('DualSense').click()
   assert.ok(await devices.count() > 10)
   const snapshot = await page.evaluate(() => window.waterfallMusic.controls.describe())
   assert.equal(snapshot.namespace, 'waterfallmusic')
   assert.ok(snapshot.commands['@transport.stop'])
   assert.ok(snapshot.dials['@studio.audioEqLowCut'])
   assert.equal(snapshot.dials['@midi2.pan'].max, 127)
-  assert.ok(![...Object.keys(snapshot.dials), ...Object.keys(snapshot.commands)].some(id => /^@track|^@open\.(?:clips|eq|history)$/.test(id)))
+  const ids = [...Object.keys(snapshot.commands), ...Object.keys(snapshot.dials)]
+  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq|history)$/.test(id)), [])
   assert.equal(await level(), 100)
   const old = await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2'))
   await button('+ Learn').click()
@@ -880,6 +1089,7 @@ async function musicControls(page, mobile) {
   const target = controller.getByLabel('Destination', { exact: true })
   await target.waitFor()
   assert.equal(await target.locator('option[value="home"]').count(), 0)
+  await controller.getByLabel('Filter destinations').fill('midi1.mute')
   await target.selectOption('@midi1.mute')
   await button('Add output').click()
   assert.equal(await mute(), false)
@@ -891,13 +1101,28 @@ async function musicControls(page, mobile) {
   await button('End test').click()
   await page.keyboard.press('j')
   assert.equal(await mute(), false)
+  // A Music profile can mix retired links with a shortcut that still works.
+  await page.evaluate(() => {
+    const key = 'waterfallmusic.bindings.v1'
+    const profile = JSON.parse(localStorage.getItem(key))
+    const links = profile.routes['key:j']
+    links.push({ ...links[0], target: '+@track1.level' })
+    profile.routes['key:e'] = [{ ...links[0], target: '@open.eq' }]
+    localStorage.setItem(key, JSON.stringify(profile))
+  })
   await page.reload()
+  const restored = await page.evaluate(() => window.waterfallMusic.controls.describe().routes)
+  assert.deepEqual(restored['key:j'].map(link => link.target), ['@midi1.mute'])
+  assert.equal(restored['key:e'], undefined)
   await page.keyboard.press('j')
   assert.equal(await mute(), true)
   await page.keyboard.press('j')
   assert.equal(await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2')), old)
   await page.keyboard.press('k')
   await controller.locator('input-mirror').waitFor()
+  // An open MIDI Mixer only owns transport shortcuts while it is active.
+  await page.keyboard.press('Space')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.transport.describe().state), 'stopped')
   await controller.getByLabel('Controller preset', { exact: true }).selectOption('Crossfade')
   await page.evaluate(() => {
     const pad = { id: 'Virtual Xbox', connected: true, mapping: 'standard', index: 0,
@@ -912,8 +1137,8 @@ async function musicControls(page, mobile) {
   }, [index, value])
   await pad(6, 1)
   await page.waitForFunction(() => {
-    const { sequence: s } = window.waterfallMusic
-    return s.channel(1).volume > 100 && s.channel(2).volume === 0
+    const { sequence } = window.waterfallMusic
+    return sequence.channel(1).volume > 100 && sequence.channel(2).volume === 0
   })
   await pad(6, 0)
   await page.waitForFunction(() => [1, 2].every(n => window.waterfallMusic.sequence.channel(n).volume === 100))
@@ -929,7 +1154,18 @@ async function musicControls(page, mobile) {
   await page.waitForFunction(() => window.waterfallMusic.sequence.channel(1).volume > 100)
   await page.evaluate(() => { Reflect.deleteProperty(navigator, 'getGamepads') })
   await page.waitForFunction(() => [1, 2].every(n => window.waterfallMusic.sequence.channel(n).volume === 100))
+  await page.evaluate(() => {
+    const { mixer } = window.waterfallMusic
+    for (const i of [0, 1]) {
+      const buffer = new AudioBuffer({ sampleRate: 48000, length: 96000, numberOfChannels: 1 })
+      buffer.getChannelData(0)[256 * (i + 1)] = .5
+      mixer.tracks[i].print('Test take ' + (i + 1), buffer)
+    }
+  })
+  await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks.every(t => t.loaded))
+  assert.deepEqual(await page.evaluate(() => [0, 1].map(i => !!window.waterfallMusic.project.clips.clipBuffer(i))), [false, false])
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
+  await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)
   await page.keyboard.press('s')
@@ -996,7 +1232,7 @@ export async function checkStudioBrowser(folder) {
     console.log('Passed installed simulator orb customization, fallback and reset')
     const tools = [
       ['duet', '#play'], ['phosphor', '#stage'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
-      ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
+      ['waterfallmusic', 'midi-channel-mixer music-toolbar[slot=transport]'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
       ['fourxsimulator', 'four-x-desktop canvas#wallpaper'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
@@ -1035,8 +1271,26 @@ export async function checkStudioBrowser(folder) {
       await open('waterfallmusic')
       await musicInstruments(page,mobile)
       await open('waterfallmusic')
+      await musicPanelChecks(page)
+      await open('waterfallmusic')
+      await channelNameChecks(page)
+      await open('waterfallmusic')
+      await stripRoutingChecks(page)
+      await open('waterfallmusic')
       await musicAppearanceChecks(page)
-      if(!mobile){
+      await open('waterfallmusic')
+      await millraceChecks(page)
+      await open('waterfallmusic')
+      await channelDeviceChecks(page)
+      await open('waterfallmusic')
+      await networkChecks(page)
+      await open('waterfallmusic')
+      await routingChecks(page, mobile)
+      if (!mobile) {
+        await open('waterfallmusic')
+        await generatorTimingChecks(page)
+        await open('waterfallmusic')
+        await timedCCChecks(page)
         await open('waterfallmusic')
         await checkMusicMapping(page)
         await open('waterfallmusic')
@@ -1053,6 +1307,10 @@ export async function checkStudioBrowser(folder) {
         await documentChecks(page)
         await open('waterfallmusic')
         await midiEffectsChecks(page)
+        await open('waterfallmusic')
+        await channelChainChecks(page)
+        await open('waterfallmusic')
+        await instrumentGateChecks(page)
         await open('waterfallmusic')
         await toolbarChecks(page)
         await page.setViewportSize({width:1280,height:800})
@@ -1078,6 +1336,11 @@ export async function checkStudioBrowser(folder) {
       })
       try {
         demoPage.on('pageerror', error => errors.push(error.message))
+        const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
+        await demoPage.goto(music)
+        await channelTwoChecks(demoPage, mobile)
+        await demoPage.goto(music)
+        await checkXXL(demoPage, mobile)
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
         await calaChecks(demoPage, mobile)
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', '4x.html')).href)
@@ -1243,7 +1506,7 @@ export async function checkHostedMusic(browser, folder) {
     await page.getByLabel('Track 1 Level', { exact: true }).waitFor({ state: 'attached' })
     assert.deepEqual(assets, [], 'The galaxy, map and clip editors must be self-contained')
     await page.goto(host + '/examples/waterfallmusic/')
-    await page.locator('music-toolbar').waitFor({ state: 'attached' })
+    await page.locator('midi-channel-mixer music-toolbar[slot=transport]').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
     const fullSize = () => assets.filter(name => name.startsWith('/wallpapers/') && !name.endsWith('-small.webp'))

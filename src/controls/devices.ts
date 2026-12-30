@@ -72,9 +72,11 @@ export interface InputOwner {
  * routes are validated against the same catalog, including offline ports. */
 export interface ControllerHost extends ControllerTargets {
   namespace: string
+  /** Set false for hosts that accept gamepad input and sound cues without driving motors. */
+  haptics?: boolean
   defaults: Routes
   presets: readonly Factory[]
-  /** Controls this host once had. Saved links to them are replaced on load. */
+  /** Previously published controls that this host intentionally removed. */
   retired?(id: string): boolean
   motionHint?: string
   motion?(input: SenseInput, sense: SenseOptions, offsets: Map<HostKey, number>): void
@@ -107,6 +109,8 @@ export class Devices extends Router {
     super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
       id => host?.invoke(id))
     this.host = host
+    this.ports = new ControllerPorts(host?.haptics)
+    this.triggers = new DualSenseTriggers(host?.haptics)
     if (host) {
       checkHost(host)
       this.routes = readRoutes(host.defaults, false, host)!
@@ -188,9 +192,9 @@ export class Devices extends Router {
   private focused: FocusedApp | undefined
   private readonly triggered = new Set<string>()
   readonly midi = new MidiInputs(id => { this.triggered.delete(id); this.disconnect(id) }, () => this.save(true))
-  readonly ports = new ControllerPorts()
+  readonly ports: ControllerPorts
   book = new PadBook()
-  readonly triggers = new DualSenseTriggers()
+  readonly triggers: DualSenseTriggers
   sense = sensePreferences()
   readonly effects = new SenseEffects()
   deadZone = defaultDeadZone
@@ -349,15 +353,17 @@ export class Devices extends Router {
     const key = this.shortcut(action)
     return key ? ` · ${key} ${effect}` : ''
   }
+
   /** Replace links to retired controls. A removed factory layout takes the
    * first preset's name. The player's own and edited layouts keep theirs. */
   private updateSaved(host: ControllerHost, routes: unknown, book?: Partial<ReturnType<PadBook['toJSON']>>) {
+    // A smaller catalog can lack active bindings from a more capable host.
+    // Leave them for normal validation so save() protects the original file.
+    const retired = (id: string) => !Object.hasOwn(host.commands, id) && !Object.hasOwn(host.dials, id) && host.retired!(id)
     const own = new Set(book?.saved?.map(program => program.title))
-    // A host may give a retired name to a control of its own.
-    const gone = (id: string) => host.retired!(id) && !(id in host.commands) && !(id in host.dials)
-    const update = (links: unknown, label?: { title: string; tip: string; edited: boolean }) => {
+    const update = (links: unknown, label?: Pick<Program, 'title' | 'tip' | 'edited'>) => {
       const preset = host.presets.find(p => p.title === label?.title) ?? host.presets[0]!
-      if (!replaceRetired(links, gone, { ...host.defaults, ...preset.routes })) return
+      if (!replaceRetired(links, retired, { ...host.defaults, ...preset.routes })) return
       if (label && !label.edited && !own.has(label.title)) Object.assign(label, { title: preset.title, tip: preset.tip })
     }
     update(routes, book?.base)

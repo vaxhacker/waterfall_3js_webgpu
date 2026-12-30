@@ -11,18 +11,25 @@ interface Strip {
   settings: OutputEQSettings
   volume: number
   pan: number
+  printed?: boolean
   buffer?: AudioBuffer
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
-export function createClipDeck() {
+export function createClipDeck({ allowFileImport = true } = {}) {
+  let filesAllowed = allowFileImport
+  const events = new EventTarget()
   const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
+  function playbackContext() {
+    return device
+  }
   let cancelEnd: (() => void) | undefined
   let startTime = 0
   let revision = 0
   const voices = new Map<Strip, ReturnType<typeof connect>>()
+  const hosted = new Map<Strip, ReturnType<typeof connect>>()
 
   function connect(
     ctx: BaseAudioContext,
@@ -43,6 +50,7 @@ export function createClipDeck() {
     eq.output.connect(pan).connect(fader).connect(destination)
     return {
       source,
+      input: eq.input,
       seconds: eq.seconds,
       update() {
         const before = eq.seconds
@@ -60,6 +68,69 @@ export function createClipDeck() {
     }
   }
 
+  /** Use the same clip EQ and pan in an external desk. Offline renders never
+   * subscribe to subsequent fader edits. */
+  function patchClips(
+    ctx: BaseAudioContext,
+    destinations: readonly [AudioNode, AudioNode],
+    when: number,
+    offset: number,
+    live: boolean,
+    cycle = 0,
+  ) {
+    const pending = new Set<AudioBufferSourceNode>()
+    const ports = strips.flatMap((strip, i) => {
+      const buffer = strip.buffer
+      if (!buffer || strip.printed) return []
+      const voice = connect(ctx, strip, buffer, destinations[i]!)
+      if (live) hosted.set(strip, voice)
+      return [{ voice, strip, buffer }]
+    })
+    // Use one processing chain per strip across repeats. A short clip has
+    // silence until the next downbeat, even when another clip is longer.
+    let lap = 0
+    function schedule() {
+      if (!ports.length) return
+      const origin = when - offset
+      if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
+      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
+        const start = origin + lap * cycle
+        const time = Math.max(when, start, ctx.currentTime)
+        for (const { voice, buffer } of ports) {
+          if (time - start >= buffer.duration) continue
+          const source = lap === 0 ? voice.source : ctx.createBufferSource()
+          if (lap) {
+            source.buffer = buffer
+            source.connect(voice.input)
+          }
+          pending.add(source)
+          source.onended = () => {
+            pending.delete(source)
+            source.disconnect()
+          }
+          source.start(time, Math.max(0, time - start))
+        }
+        lap++
+      }
+    }
+    schedule()
+    return {
+      schedule,
+      close() {
+        for (const node of pending) {
+          node.onended = null
+          node.stop()
+          node.disconnect()
+        }
+        pending.clear()
+        for (const { voice, strip } of ports) {
+          if (hosted.get(strip) === voice) hosted.delete(strip)
+          voice.release()
+        }
+      },
+    }
+  }
+
   function setStrip(track: 0 | 1, settings: OutputEQSettings, level: number, pan: number, muted: boolean) {
     const strip = strips[track]
     const volume = muted ? 0 : level
@@ -67,6 +138,7 @@ export function createClipDeck() {
     strip.settings = settings
     strip.volume = volume
     strip.pan = pan
+    hosted.get(strip)?.update()
     return voices.get(strip)?.update()
   }
 
@@ -90,6 +162,7 @@ export function createClipDeck() {
   }
 
   async function loadClip(track: 0 | 1, file: File) {
+    if (!filesAllowed) throw Error('This deck accepts internal recordings only.')
     const strip = strips[track]
     const request = ++strip.load
     // Decoding a file never opens the output device.
@@ -99,16 +172,24 @@ export function createClipDeck() {
     return loadBuffer(track, buffer)
   }
 
-  function clipBuffer(track: 0 | 1) {
-    return strips[track].buffer
+  /** A host can turn file import off for good. Nothing turns it back on. */
+  function refuseFiles() {
+    filesAllowed = false
   }
 
-  function loadBuffer(track: 0 | 1, buffer: AudioBuffer) {
+  function clipBuffer(track: 0 | 1) {
+    // A printed take is available in the clip audition, never doubled in the live mix.
+    return strips[track].printed ? undefined : strips[track].buffer
+  }
+
+  function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
     const strip = strips[track]
     strip.load++
     const path = waveform(buffer)
     stop()
     strip.buffer = buffer
+    strip.printed = printed
+    events.dispatchEvent(new Event('clips-change'))
     return { duration: buffer.duration, path }
   }
 
@@ -116,6 +197,7 @@ export function createClipDeck() {
     const strip = strips[track]
     strip.load++
     delete strip.buffer
+    events.dispatchEvent(new Event('clips-change'))
   }
 
   function elapsed() {
@@ -141,6 +223,7 @@ export function createClipDeck() {
     stop()
     if (!strips.some(strip => strip.buffer && strip.buffer.duration > offset))
       throw Error('No audio after the cursor')
+    events.dispatchEvent(new Event('preview'))
     const request = revision
     const ctx = new AudioContext({ sampleRate: 48000 })
     device = ctx
@@ -194,8 +277,12 @@ export function createClipDeck() {
   }
 
   return {
+    events,
+    playbackContext,
+    patchClips,
     setStrip,
     loadClip,
+    refuseFiles,
     loadBuffer,
     clipBuffer,
     clearClip,

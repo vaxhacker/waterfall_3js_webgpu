@@ -6,8 +6,8 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { decodePart } from '@waterfallmusic/sdk/receiver'
-import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const maxSeconds = 30
@@ -89,12 +89,17 @@ function copySource(buffer: AudioBuffer): Source {
 /** Pad addresses are 1-based. Headless callers can load a rendered buffer and
  * print a cycle without mounting the panel or starting a playback clock. */
 export class MidiSampler extends EventTarget {
-  private history = new DocumentHistory<Bank>({
-    channel: 10,
-    baseNote: 36,
-    keyPad: 0,
-    pads: padNumbers.map(() => null),
-  })
+  private history: DocumentHistory<Bank>
+
+  constructor(input = 10) {
+    super()
+    this.history = new DocumentHistory<Bank>({
+      channel: integer('Channel', input, 0, 16),
+      baseNote: 36,
+      keyPad: 0,
+      pads: padNumbers.map(() => null),
+    })
+  }
 
   get routing(): SamplerRouting {
     const { channel, baseNote, keyPad } = this.history.value
@@ -117,6 +122,26 @@ export class MidiSampler extends EventTarget {
     }
   }
 
+  /** Snapshot linked sources once for an instrument render. Keep file names,
+   * handles and writable references out of device patches. */
+  private pool?: {
+    pads: Bank['pads']
+    sources: { id: string; rate: number; left: Float32Array; right: Float32Array }[]
+  }
+  instrumentSources() {
+    const { pads } = this.history.value
+    if (this.pool?.pads === pads) return this.pool.sources
+    const sources = padNumbers.flatMap(n => {
+      const slot = this.slot(n)
+      if (!slot) return []
+      const { source } = slot
+      const left = source.channels[0]!.slice()
+      const right = source.channels[1]?.slice() ?? left
+      return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
+    })
+    this.pool = { pads, sources }
+    return sources
+  }
   waveform(pad: number): readonly number[] {
     return this.slot(pad)?.source.peaks ?? []
   }
@@ -185,7 +210,7 @@ export class MidiSampler extends EventTarget {
   route(changes: Partial<SamplerRouting>) {
     const current = this.routing
     const next = patch(current, changes)
-    integer('Channel', next.channel, 1, 16)
+    integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
     if (
@@ -233,7 +258,7 @@ export class MidiSampler extends EventTarget {
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
-    if (!bank.pads.some(Boolean)) return
+    if (!bank.channel || !bank.pads.some(Boolean)) return
     return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
   }
 
@@ -294,13 +319,13 @@ export class MidiSampler extends EventTarget {
   }
 
   private renderPart(
-    { notes, volume, expression, pan }: ReturnType<typeof decodePart>,
+    { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
   ) {
     const bank = this.history.value
-    if (!volume || !expression) return
-    const gain = (volume * expression) / (127 * 127)
+    if (!volume || (!expression && !expressionChanges)) return
+    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
     let output: AudioBuffer | undefined
@@ -333,6 +358,7 @@ export class MidiSampler extends EventTarget {
         }
       }
     }
+    if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     if (output)
       for (let side = 0; side < 2; side++) {
@@ -561,15 +587,8 @@ export class SamplerPanel extends SequencePanel {
         : 'Off · Keys uses pad ' + digits(keyPad)
       : 'Note ' + (baseNote + pad - 1)
     return html`<article aria-label="MIDI sampler">
-      <header><strong>S / 16</strong><span>SAMPLER</span><span>Output · Grains</span></header>
+      <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
-        <label>Receive ${indexedSelect(
-          { label: 'Sampler MIDI input' },
-          channelNumbers.map(n => 'CH ' + digits(n)),
-          channel,
-          v => bank.route({ channel: v }),
-          1,
-        )}</label>
         <label>Map ${indexedSelect(
           { label: 'Sampler mapping' },
           ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],

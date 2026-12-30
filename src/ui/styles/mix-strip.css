@@ -32,6 +32,17 @@
   border-right: 1px solid #151411;
   scroll-snap-align: start;
 }
+:host([data-io]) {
+  grid-template:
+    "name" 26px
+    "status" 24px
+    "io" auto
+    "sends" 46px
+    "level" auto
+    "switches" 26px
+    "number" 14px / minmax(0, 1fr);
+}
+slot[name=io] { grid-area: io; display: block; min-width: 0; }
 :host([track=TapeA]) { --label: var(--echo); --panel: #343c39; }
 :host([track=TapeB]) { --label: var(--reverb); --panel: #33383f; }
 :host([track=Master]) {
@@ -119,6 +130,14 @@
   line-height: 12px;
   overflow-wrap: anywhere;
 }
+:host([data-io]) .status {
+  display: block;
+  min-height: 0;
+  line-height: 17px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .return, strong {
   font: bold 12px/1 Arial, sans-serif;
   text-transform: uppercase;
@@ -130,7 +149,8 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
 .sends {
   grid-area: sends;
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
   margin-inline: -2px;
 }
 .TapeA { color: var(--echo, #75d4a1); }
@@ -305,3 +325,14 @@ strong, .gates { grid-area: switches; }
   box-shadow: inset 0 0 2px #fff5be, 0 0 5px #ff93237a;
 }
 .mix-light:hover { border-color: #ffdfae; color: white; }
+
+mixer-channel-name { grid-area: name; --accent: #ffe8b4; }
+mixer-channel-name::part(field) {
+  height: 26px;
+  font: bold 12px Arial, sans-serif;
+  border-radius: 2px;
+  border: 1px solid #6a5943;
+  background: var(--label);
+  color: #132434;
+}
+:host([selected]) mixer-channel-name::part(field) { background: #ffbf72; }

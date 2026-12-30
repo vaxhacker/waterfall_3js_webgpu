@@ -1,19 +1,20 @@
 import type { DesktopPictures } from '@waterfallmusic/sdk/appearance'
+import { mountClips } from '@waterfallmusic/sdk/clips'
 import { download } from '@waterfallmusic/sdk/wave'
 import { DuetDesktop } from '@waterfallmusic/sdk/desktop'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { MusicProject } from '@waterfallmusic/sdk/project'
 import { createWorkstation, type WaterfallMusic } from '@waterfallmusic/sdk/ui'
 
 export interface MusicHostOptions {
   /** Opt in to full-page layout and Studio's single page-wide controller dispatcher. */
   page?: boolean
-  /** Embedded desks leave focus where it was. Page mode starts with PX-24M. */
+  /** Embedded desks leave focus where it was. Page mode starts with MIDI Mixer. */
   initialApp?: string | false
   /** Picture names and URLs, optionally with lightweight thumbnails. */
   pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
-  /** Receive song WAVs in place of the browser download. */
+  /** Receive song and pattern WAVs in place of the browser download. */
   save?: (blob: Blob) => void
 }
 
@@ -28,7 +29,7 @@ const ownedProjects = new WeakSet<MusicProject>()
 let pageAttached = false
 
 /** Mount into an ordinary element, including a detached one. Every desk owns
- * its own styles, project and transport. Only the launcher opts in to
+ * its own project and transport. Only the launcher opts in to
  * page controls. An embedded host can drive its own controls via the SDK. */
 export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOptions = {}): MusicHost {
   const { page = false, project, save = blob => download(blob, 'waterfallmusic.wav') } = options
@@ -39,6 +40,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const root = frame.attachShadow({ mode: 'open' })
   const shell = new DuetDesktop()
   shell.setAttribute('data-music', '')
+  shell.setAttribute('data-internal-sources', '')
   shell.toggleAttribute('data-embedded', !page)
   root.append(shell)
 
@@ -46,7 +48,18 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const deliver = (blob: Blob) => {
     if (!closed) save(blob)
   }
-  const studio = createWorkstation(shell, deliver, project, options.pictures, page)
+  const deskProject = project ?? new MusicProject()
+  // Keep the two print buffers and controller strip state local to this desk.
+  // The deck's view never joins the document or the launcher.
+  const deckView = document.createElement('div')
+  const clips = mountClips(deckView, deskProject.clips, deliver)
+  let studio: WaterfallMusic
+  try {
+    studio = createWorkstation(shell, clips, deliver, deskProject, options.pictures, page)
+  } catch (error) {
+    clips.close()
+    throw error
+  }
   const { desktop } = studio
   ownedProjects.add(studio.project)
   if (page) pageAttached = true

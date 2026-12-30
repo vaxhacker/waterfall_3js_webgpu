@@ -84,6 +84,13 @@ try {
   if (keep) for (const page of ['duet.html', 'waterfallmusic.html', 'map.html', '4x.html', 'phosphor.html', 'cala.html'])
     await copyFile(join(folder, 'local', page), join('.cache/sdk', page))
   if (hosted || browser || keep) await checkHostedExamples(join(folder, 'local'))
+  if (keep || process.argv.includes('--check')) {
+    // Exercise both public Music APIs in the consumer without source aliases.
+    execFileSync(process.execPath, [
+      '--test', '--test-concurrency=1', 'tests/sdk-music-processors.test.mjs', 'tests/sdk-music-elements.test.mjs',
+      'tests/sdk-music-one-wave.test.mjs', 'tests/sdk-music-wave-panel.test.mjs',
+    ], { stdio: 'inherit', env: { ...process.env, WATERFALL_MUSIC_CONSUMER: folder } })
+  }
   if (process.argv.includes('--check')) run('check')
   if (browser) {
     const { checkStudioBrowser } = await import('../tests/sdk-browser.mjs')

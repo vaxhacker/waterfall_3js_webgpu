@@ -1,3 +1,4 @@
+import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { wf33, wf33Sounds, type Wf33Key } from '@waterfallsim/studio/scene/wf33-design'
@@ -11,31 +12,44 @@ import {
   type ChainSignal,
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
+import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const block = 32
 type Note = { start: number; note: number; velocity: number; duration: number }
-export function decodePart(channel: number, events: readonly MidiEvent[]) {
+type ExpressionChange = { seconds: number; expression: number }
+
+/** Read the setup at a position in the cycle. Later CC11 events must not
+ * change the gain of notes that played before the controller moved. */
+export function decodePart(channel: number, events: readonly MidiEvent[], atSeconds = 0) {
   let volume = 100,
     expression = 127,
     pan = 64,
     program = 0
   const notes: Note[] = []
+  const expressionChanges: ExpressionChange[] = []
   const down = new Map<number, Note>()
   for (const {
     seconds,
     bytes: [status, key, value],
     voice,
+    automation,
   } of events) {
     if ((status & 15) !== channel - 1) continue
+    // Only CC11 has a timed gain envelope. A later controller message must
+    // never rewrite the static volume or pan of an earlier note.
+    if (automation && !(status >> 4 === 11 && key === 11)) continue
     switch (status >> 4) {
       case 12:
         program = key
         break
       case 11:
         if (key === 7) volume = value!
-        if (key === 11) expression = value!
+        if (key === 11) {
+          if (seconds <= atSeconds) expression = value!
+          else expressionChanges.push({ seconds, expression: value! })
+        }
         if (key === 10) pan = value!
         break
       case 9: {
@@ -51,13 +65,42 @@ export function decodePart(channel: number, events: readonly MidiEvent[]) {
       }
     }
   }
-  return { volume, expression, pan, program, notes }
+  return {
+    volume,
+    expression,
+    pan,
+    program,
+    notes,
+    ...(expressionChanges.length ? { expressionChanges } : {}),
+  }
+}
+
+/** Timed CC11 scales the whole part, including held voices and release
+ * tails. Static parts keep their original gain calculation and render path. */
+export function applyExpression(buffer: AudioBuffer, initial: number, changes: readonly ExpressionChange[]) {
+  let from = 0
+  let value = initial
+  for (let i = 0; i <= changes.length; i++) {
+    const change = changes[i]
+    const to = change
+      ? Math.min(buffer.length, Math.round(change.seconds * buffer.sampleRate))
+      : buffer.length
+    if (value !== 127) {
+      const scale = value / 127
+      for (let side = 0; side < buffer.numberOfChannels; side++) {
+        const data = buffer.getChannelData(side)
+        for (let frame = from; frame < to; frame++) data[frame] = data[frame]! * scale
+      }
+    }
+    if (!change || to === buffer.length) break
+    from = to
+    value = change.expression
+  }
 }
 
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
-  private input = 1
   private concert = standardA
   private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
   constructor(
@@ -65,8 +108,10 @@ export class Wf33Receiver extends EventTarget {
       readonly hasAutomation?: boolean
       automate?(out: Settings, seconds: number, input: ChainSignal, base: Settings): void
     },
+    private input = 1,
   ) {
     super()
+    if (input !== 0) sequence.channel(input)
   }
   get channel() {
     return this.input
@@ -81,7 +126,7 @@ export class Wf33Receiver extends EventTarget {
     return structuredClone(this.patch)
   }
   get settings() {
-    const pc = this.sequence.channel(this.input).program
+    const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
     return {
       ...this.patch,
       tempo: this.sequence.tempo,
@@ -99,7 +144,7 @@ export class Wf33Receiver extends EventTarget {
     this.dispatchEvent(new Event('change'))
   }
   receive(channel: number) {
-    this.sequence.channel(channel)
+    if (channel !== 0) this.sequence.channel(channel)
     this.input = channel
     this.changed()
   }
@@ -123,7 +168,7 @@ export class Wf33Receiver extends EventTarget {
         throw RangeError(id)
       values[key] = value
     }
-    if (values.audioWf33Sound !== undefined)
+    if (this.input && values.audioWf33Sound !== undefined)
       this.sequence.setChannel(this.input, { program: Math.round(values.audioWf33Sound) })
     this.patch = { ...this.patch, ...values }
     this.changed()
@@ -164,15 +209,21 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  render(scene = this.settings, beforeMixer = false) {
+  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false) {
     const score = this.sequence
-    const { volume, expression, pan, notes } = decodePart(this.input, score.messages())
+    const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
     const sixteenth = 15 / score.tempo
     const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
-    if (!notes.length || (!beforeMixer && s.audioMixWf33Mute) || !volume || !expression) return buffer
+    if (
+      !notes.length ||
+      (!beforeMixer && s.audioMixWf33Mute) ||
+      !volume ||
+      (!expression && !expressionChanges)
+    )
+      return buffer
     const frame = (settings: Settings) => ({
       ...wf33Frame(settings),
       root: (this.concert * settings.audioRoot) / 110,
@@ -182,16 +233,41 @@ export class Wf33Receiver extends EventTarget {
     synth.time(0, 1 / (16 * last.bars * sixteenth))
     const left = buffer.getChannelData(0),
       right = buffer.getChannelData(1)
+    const detector = new ChainFollower()
+    const bands = [new ChainFollower(), new ChainFollower(), new ChainFollower()]
+    const analysis = sidechain ? new DetectorWindow(sidechain.sampleRate, 0) : undefined
+    const rateRatio = (sidechain?.sampleRate ?? rate) / rate
+    const a = sidechain?.getChannelData(0)
+    const b = sidechain && sidechain.numberOfChannels > 1 ? sidechain.getChannelData(1) : a
+    const sc: ChainSignal = {
+      get value() {
+        return (detector.level * s.chainDepth) / 100
+      },
+      lane: id => ((bands[id - 1]?.level ?? 0) * s.chainDepth) / 100,
+    }
     let next = 0
-    const gain = (volume * expression) / (127 * 127)
+    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
     for (let i = 0; i < length; i += block) {
       if (routed && i % stride === 0) {
-        const live = modulate(s, i / rate)
-        score.automate?.(live, i / rate, 0, s)
+        // Use only the preceding block of the dry recording. A 44.1 kHz
+        // sidechain and a 48 kHz oscillator share time, never frame indices.
+        if (analysis && a && b && i > 0) {
+          const start = Math.round((i - stride) * rateRatio),
+            end = Math.round(i * rateRatio)
+          const read = (ear: Float32Array) => {
+            if (end <= ear.length) return ear.subarray(start, end)
+            const padded = new Float32Array(end - start)
+            padded.set(ear.subarray(start, end))
+            return padded
+          }
+          analysis.readPCM(s, read(a), read(b), i / rate, stride / rate, detector, bands)
+        }
+        const live = modulate(s, i / rate, sc)
+        score.automate?.(live, i / rate, sc, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)
@@ -211,6 +287,7 @@ export class Wf33Receiver extends EventTarget {
         right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
       }
     }
+    if (expressionChanges) applyExpression(buffer, expression, expressionChanges)
     return buffer
   }
 }

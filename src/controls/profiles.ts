@@ -43,15 +43,14 @@ function readRoute(data: unknown, targets?: ControllerTargets): Route | undefine
   return { target, amount, shape, attack, release, mode }
 }
 
-/** Swap saved links to controls the host has removed for the factory link on
- * the same input, or drop them. Other bindings stay, including ones this
- * catalog lacks. Malformed data still fails in readRoutes. */
+/** Only an explicitly retired target can disappear. A surviving custom
+ * link takes precedence over a factory fallback on the same input. */
 export function replaceRetired(routes: unknown, retired: (id: string) => boolean, factory: Routes) {
-  if (!routes || typeof routes !== 'object') return false
+  if (!routes || typeof routes !== 'object' || Array.isArray(routes)) return false
   const book = routes as Record<string, unknown>
   let changed = false
   for (const [id, set] of Object.entries(book)) {
-    if (!Array.isArray(set)) continue
+    if (!validSource(id) || !Array.isArray(set)) continue
     const kept = set.filter(link => typeof link?.target !== 'string' || !retired(link.target.replace(/^[+-]/, '')))
     if (kept.length === set.length) continue
     changed = true

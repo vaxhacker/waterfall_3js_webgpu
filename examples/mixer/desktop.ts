@@ -57,23 +57,24 @@ export class DuetDesktop extends LitElement {
       :host([data-music]) nav > button:is([data-id=wf33],[data-id=mixer]) { display:none; }
     }
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
-    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--transport-height,54px) - 28px)}
+    :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--input-status-height,0px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
-    :host([data-music]) desktop-window {max-height:calc(100dvh - 152px)}
-    :host([data-embedded]) music-toolbar {max-width:calc(100% - 24px)}
+    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--input-status-height,0px) - 28px)}
+    /* A generator follows the clock without exposing the mixer behind it. */
+    :host([data-music]) nav:has(~ [id^="desktop-generate-"][front]:not([folded])) ~ #desktop-midi {display:none}
     :host([data-embedded]) desktop-window {
       position:absolute;
-      --window-height:calc(100cqh - 64px - var(--transport-height,54px) - 28px);
+      --window-height:calc(100cqh - 64px - var(--input-status-height,0px) - 28px);
       max-width:calc(100% - 16px); max-height:var(--window-height);
     }
     :host([data-embedded]) desktop-window:not([floating]) {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--transport-height,54px) - 28px);
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px);
     }
     :host([data-embedded]) #desktop-history:not([floating]) {top:var(--music-top,86px)}
     /* Studio remembers an explicitly resized window across sessions. A
        saved full-page height still needs to fit in this desk's free space. */
     :host([data-embedded]) desktop-window[sized] {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--transport-height,54px) - 28px) !important;
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--input-status-height,0px) - 28px) !important;
     }
     @container desk (width < 1680px) {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
@@ -174,7 +175,7 @@ export class DuetDesktop extends LitElement {
   shortcuts?: readonly string[]
   initialApp = ''
   private windows?: Desktop
-  get desktop() {
+  get desktop(): Desktop {
     // The shell has no windows of its own. Each app installs what it needs.
     this.windows ??= this.makeDesktop()
     return this.windows
@@ -185,6 +186,15 @@ export class DuetDesktop extends LitElement {
   private expanded = false
   private cleared = false
 
+  /** Only the visible front window owns its keyboard and controller shortcuts. */
+  isActive(id: string) {
+    return (
+      !this.cleared &&
+      this.desktop.active === id &&
+      !!this.renderRoot.querySelector('#desktop-' + id + ':not([hidden],[folded])')
+    )
+  }
+
   private makeDesktop() {
     return new Desktop(this, () => {
       if (this.isConnected && this.hasUpdated) this.find('instrument-menu, .trigger').focus()
@@ -193,8 +203,8 @@ export class DuetDesktop extends LitElement {
 
   constructor() {
     super()
-    this.addEventListener('transport-height', e =>
-      this.style.setProperty('--transport-height', (e as CustomEvent<number>).detail + 'px'),
+    this.addEventListener('input-status-height', e =>
+      this.style.setProperty('--input-status-height', (e as CustomEvent<number>).detail + 'px'),
     )
     // A desk that only uses its own sounds must not open a dropped file, or
     // let the browser leave the page to show it.
@@ -210,8 +220,11 @@ export class DuetDesktop extends LitElement {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.
       if (this.hasAttribute('data-embedded')) event.stopPropagation()
+      // Escape that cancels a half-typed character belongs to the keyboard.
       if (
         event.key !== 'Escape' ||
+        event.isComposing ||
+        event.keyCode === 229 ||
         event.defaultPrevented ||
         this.renderRoot.querySelector('#launcher')?.matches(':popover-open')
       )

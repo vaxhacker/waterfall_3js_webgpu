@@ -25,17 +25,10 @@ import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
+import type { mountClips } from '@waterfallmusic/sdk/clips'
 
-/** The transport a host lends to its controllers. */
-export interface MusicMixer {
-  readonly playing: boolean
-  readonly position: number
-  readonly duration: number
-  togglePlayback(): void
-  stop(): void
-  seek(seconds: number): void
-  exportWave(): Promise<void>
-}
+// Internal print destinations share the clip deck, never its Duet windows.
+export type MusicMixer = ReturnType<typeof mountClips>
 export type MusicWindow =
   | 'mixer'
   | 'bindings'
@@ -51,6 +44,18 @@ export type MusicWindow =
   | 'sampler'
   | 'midi-effects'
 type Action = () => void
+
+// The two former clip strips exposed these commands, 21 indexed EQ
+// programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
+function retired(id: string) {
+  if (/^@open\.(?:clips|eq|history)$/.test(id)) return true
+  const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
+  if (!field) return false
+  return (
+    /^(?:mute|solo|bypass|undo|redo|eq|level|pan|preset\.(?:[0-9]|1[0-9]|20))$/.test(field) ||
+    (field.startsWith('audioEq') && Object.hasOwn(parameters, field))
+  )
+}
 
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
@@ -129,6 +134,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   song?: StepSequence,
   project?: MusicProject,
   apps: readonly { id: App; title: string }[] = [],
+  transportActive: () => boolean = () => true,
 ) {
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
@@ -166,7 +172,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
         `@open.${name}`,
         'Open ' +
           {
-            steps: 'PX-24M',
+            steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
             notes: 'MIDI Monitor',
@@ -258,7 +264,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     action()
     impact = 0.55
   }
-  // A host without a score has no MIDI faders. Leave their links out.
+  // A host without a score has no MIDI faders. Filter only the factory
+  // layouts. A saved layout must survive reopening on the full desk.
   const available = (routes: Routes): Routes =>
     Object.fromEntries(
       Object.entries(routes).filter(([, links]) =>
@@ -277,14 +284,18 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const factory = layouts.map(p => ({ ...p, routes: available(p.routes) }))
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
+    haptics: false,
     commands,
     dials,
-    invoke,
+    invoke(id) {
+      if (id.startsWith('@transport.') && !transportActive()) return
+      invoke(id)
+    },
     read,
     apply,
     presets: factory,
     // Without a score there is nothing to put in their place. Leave them saved.
-    ...(song && { retired: (id: string) => /^@(?:track[12]\..+|open\.(?:clips|eq|history))$/.test(id) }),
+    ...(song && { retired }),
     defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],
@@ -312,8 +323,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const strength = impact
       impact = 0
       return {
-        left: sense.resistance,
-        right: sense.resistance,
+        left: 0,
+        right: 0,
         strong: strength,
         impact: strength,
         beat: Number(pulse),
