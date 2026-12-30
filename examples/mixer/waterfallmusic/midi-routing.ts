@@ -58,7 +58,11 @@ export function channelRouting(
       select.value = ''
       if (id === 'Sampler') project.sampler.route({ channel: project.sampler.routing.channel === n ? 0 : n })
       else if (id === 'Wf33') project.receive('Wf33', project.receiver.channel === n ? 0 : n)
-      else if (id.startsWith('constellation:')) {
+      else if (id.startsWith('trigger:')) {
+        const key = id.slice('trigger:'.length)
+        const trigger = project.constellationTriggers().find(t => t.id === key)
+        if (trigger) edit(() => project.routeTrigger(key, trigger.channel === n ? 0 : n))
+      } else if (id.startsWith('constellation:')) {
         const key = id.slice('constellation:'.length)
         const receiver = project.constellationReceivers().find(r => r.id === key)
         if (receiver) edit(() => project.receiveConstellation(key, receiver.channel === n ? 0 : n))
@@ -89,6 +93,9 @@ export function channelRouting(
       </optgroup>
       <optgroup label="Constellation instruments">
         ${project.constellationReceivers().map(r => input('constellation:' + r.id, r.title, r.channel))}
+      </optgroup>
+      <optgroup label="Modulation triggers">
+        ${project.constellationTriggers().map(t => input('trigger:' + t.id, t.title + ' trigger', t.channel))}
       </optgroup>
       <optgroup label="Studio instruments">
         ${gates.map(b => input(b.id, b.name, project.channel(b.id)))}

@@ -4,7 +4,7 @@ import { html, type TemplateResult } from 'lit'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { indexedSelect, selectField } from '@waterfallsim/sdk/controls'
+import { selectField } from '@waterfallsim/sdk/controls'
 import {
   destinations,
   devices,
@@ -37,9 +37,10 @@ export interface PanelTransport {
   tick?: number
   /** Beats per minute. */
   tempo?: number
+  /** The host may report a muted or unavailable signal path. */
+  alert?: string
+  editor?: boolean
 }
-
-const channels = ['Internal', ...Array.from({ length: 16 }, (_, i) => 'CH ' + (i + 1))]
 
 /** Render in a dedicated shadow root with deviceStyles. Supply the returned
  * rack again on each edit. An absent slot starts at factory settings. */
@@ -65,6 +66,7 @@ const panel = directive(
   class extends AsyncDirective {
     private edit!: (values: Partial<Slot>) => void
     private patch!: (values: Patch) => void
+    private previous: Patch | undefined
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
       const spec = devices[id]!
@@ -75,41 +77,20 @@ const panel = directive(
       this.edit = values => {
         if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
       }
-      const channel =
-        mod && 'noteSource' in patch ? (patch.noteSource ? (slot.channel ?? 1) : 0) : (slot.channel ?? 0)
-      const select = (channel: number) => {
-        if (!Number.isInteger(channel) || channel < 0 || channel > 16) return
-        this.edit(
-          mod && 'noteSource' in patch
-            ? { channel, patch: { ...patch, noteSource: channel ? 1 : 0, manual: 0 } }
-            : { channel },
-        )
-      }
-      this.patch = values => {
-        if (mod && spec.midi && 'noteSource' in values) select(values.noteSource ? slot.channel || 1 : 0)
-        else this.edit({ patch: { ...patch, ...values } })
-      }
+      // Input assignment belongs to the host. Neither a program nor a
+      // drawing gesture can swap the listener or its clock source.
+      const withInput = (values: Patch) =>
+        mod && 'noteSource' in patch ? { ...values, noteSource: patch.noteSource! } : values
+      this.patch = values => this.edit({ patch: withInput({ ...patch, ...values }) })
       const tune = (values: Patch) => this.patch(values)
-      const input = spec.kind === 'effect' || spec.sense
       const inlet =
-        spec.midi || input
-          ? html`
-      ${
-        spec.midi
-          ? html`<label class="notes">Notes
-        ${indexedSelect({ label: 'Sequence input' }, channels, channel, select)}</label>`
-          : null
-      }
-      ${
-        input
+        spec.kind === 'effect' || spec.sense
           ? html`<label>Input
-        ${selectField(
-          { label: 'Input strip' },
-          sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`),
-          (_, index) => this.edit({ source: sources[index]! }),
-        )}</label>`
-          : null
-      }`
+          ${selectField(
+            { label: 'Input strip' },
+            sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`),
+            (_, index) => this.edit({ source: sources[index]! }),
+          )}</label>`
           : null
 
       const occupied = new Set<string>()
@@ -141,7 +122,9 @@ const panel = directive(
           this.edit({ destinations: next })
         }
         const label = 'Output ' + (i + 1)
-        return html`<label>${label}
+        const target = destinations.get(name)
+        const state = target ? (rack[target.id]?.on ? 'Mapped' : 'Destination off') : 'Free'
+        return html`<label>${label} · ${state}
           ${selectField(
             { label },
             html`
@@ -166,21 +149,34 @@ const panel = directive(
         wiring,
         inlet,
         outlets,
-        dials: spec.dials,
+        dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
         on: slot.on,
         change: tune,
-        alert: slot.on && !slot.level ? 'Level zero' : '',
+        alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
         art: faces[id]!({
           patch,
           targets,
-          editor: true,
+          editor: transport.editor ?? true,
           change: tune,
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,
           tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : 120,
         }),
-        programs: programs(spec, patch, next => this.edit({ patch: next })),
+        programs: programs(
+          spec,
+          patch,
+          next => {
+            this.previous = patch
+            this.edit({ patch: withInput(next) })
+          },
+          this.previous &&
+            (() => {
+              const previous = this.previous
+              this.previous = undefined
+              if (previous) this.edit({ patch: withInput(previous) })
+            }),
+        ),
       })
     }
   },

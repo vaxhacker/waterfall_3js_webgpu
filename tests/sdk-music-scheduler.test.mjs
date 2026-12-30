@@ -256,6 +256,17 @@ test('MIDI modulators, internal patterns and returns leave saved MIDI sends conn
   assert.throws(() => song.receiveConstellation('cascade8', 4), RangeError)
   assert.throws(() => song.receiveConstellation('darwin', 17), RangeError)
   assert.equal(song.constellation, before)
+  assert.throws(() => song.routeTrigger('darwin', 4), RangeError)
+  assert.throws(() => song.routeTrigger('cascade8', 17), RangeError)
+  for (const channel of [4, 16, 1, 0]) {
+    song.routeTrigger('cascade8', channel)
+    const trigger = song.constellation.cascade8
+    assert.equal(trigger.channel, channel)
+    assert.equal(trigger.on, before.cascade8.on)
+    assert.equal(trigger.patch.noteSource, Number(channel > 0))
+    assert.deepEqual(listeners(song, 4), [])
+    assert.equal(s.tap(5, 'channel').length, 1)
+  }
   for (const { id, title } of song.constellationReceivers()) {
     song.receiveConstellation(id, 4)
     assert.deepEqual(listeners(song, 4), [title])

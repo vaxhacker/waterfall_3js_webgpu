@@ -45,13 +45,7 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
   const depth = p.velocityDepth ?? 0
   return html`<div style="display:grid;gap:6px;padding:7px;border:1px solid #37454e;background:#151d23;border-radius:5px;${digits}">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,123px),1fr));gap:6px">
-      <label style="display:grid;gap:3px;min-width:0;color:${source ? cyan : amber}">Trigger source
-        <select aria-label="Trigger source" style="width:100%;min-height:36px;color:#ebf0ef"
-          @change=${(e: Event) => change({ noteSource: value(e), manual: 0 })}>
-          <option value="0" .selected=${!source}>Clock</option>
-          <option value="1" .selected=${!!source}>MIDI</option>
-        </select>
-      </label>
+      <span style="color:${source ? cyan : amber}">Trigger · ${source ? 'MIDI' : 'Clock'}</span>
       ${
         source
           ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note

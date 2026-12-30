@@ -4,6 +4,7 @@ import assert from 'node:assert/strict'
 // modulators. Opening or closing a face must not create a patch or start audio.
 export async function musicPanelChecks(page) {
   await wavePanelChecks(page)
+  await triggerChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, project, transport } = window.waterfallMusic
     desktop.close('midi')
@@ -24,7 +25,7 @@ export async function musicPanelChecks(page) {
     await panel.waitFor({ state: 'visible' })
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
-    assert.equal(await panel.locator('music-toolbar, input[type=file]').count(), 0, id)
+    assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 0, app)
     await page.evaluate(id => window.waterfallMusic.desktop.close(id), app)
     await panel.waitFor({ state: 'detached' })
@@ -67,4 +68,23 @@ export async function wavePanelChecks(page) {
     const { sequence } = window.waterfallMusic
     for (const n of [3, 4]) sequence.editChain(n, {remove:'onewave'})
   })
+}
+
+// A modulation trigger listens without taking the channel's audio destination.
+async function triggerChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  const choose = n => mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true}).selectOption('trigger:cascade8')
+  const before = await page.evaluate(() => window.waterfallMusic.project.constellation)
+  const read = () => page.evaluate(() => {
+    const {channel, on, patch} = window.waterfallMusic.project.constellation.cascade8
+    return [channel, on, patch.noteSource]
+  })
+  await choose(3)
+  assert.deepEqual(await read(), [3, false, 1])
+  await mixer.getByLabel('MIDI channel 3 MIDI To', {exact:true}).waitFor({state:'attached'})
+  await choose(4)
+  assert.deepEqual(await read(), [4, false, 1])
+  await choose(4)
+  assert.deepEqual(await read(), [0, false, 0])
+  await page.evaluate(rack => window.waterfallMusic.project.setConstellation(rack), before)
 }

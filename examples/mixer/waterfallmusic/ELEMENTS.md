@@ -136,3 +136,12 @@ root.append(editor);
 
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
+
+## Routing and undo
+
+WaterfallMusic mounts this same panel for every Constellation
+device. In a separate host, supply the MIDI channel in the slot. Set
+`channel` to zero for the internal clock or choose 1 through 16. Assign a
+Cascade Eight MIDI trigger by setting its channel and `patch.noteSource`
+to 1. The editor preserves that routing, including on program recall and undo.
+The optional `alert` string lets a mixer describe a muted signal path.

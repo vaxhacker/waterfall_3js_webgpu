@@ -209,6 +209,27 @@ export class MusicProject extends EventTarget {
       return { id, title: device.title, channel: slot?.on ? (slot.channel ?? 0) : 0 }
     })
   }
+  // A note-driven modulator observes a strip without consuming its MIDI
+  // output, waking a silent device or turning the strip into an audio bus.
+  constellationTriggers() {
+    return Object.entries(constellationDevices).flatMap(([id, device]) => {
+      if (device.kind !== 'modulator' || !device.midi) return []
+      const slot = this.rack[id]
+      return [{ id, title: device.title, channel: slot?.patch.noteSource ? (slot.channel ?? 1) : 0 }]
+    })
+  }
+
+  routeTrigger(id: string, channel: number) {
+    const trigger = this.constellationTriggers().find(t => t.id === id)
+    if (!trigger) throw RangeError('Unknown Constellation trigger')
+    if (channel !== 0) this.sequence.channel(channel)
+    if (trigger.channel === channel) return
+    const slot = this.rack[id] ?? fresh(id)
+    this.setConstellation({
+      ...this.rack,
+      [id]: { ...slot, channel, patch: { ...slot.patch, noteSource: channel ? 1 : 0, manual: 0 } },
+    })
+  }
   receiveConstellation(id: string, channel: number) {
     if (!constellationInstruments.some(([key]) => key === id))
       throw RangeError('Unknown Constellation instrument')

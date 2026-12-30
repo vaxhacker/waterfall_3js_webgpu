@@ -122,8 +122,8 @@ test('empty rack input selection and guitar patch edits stay in their own roots'
   assert.deepEqual(listeners, [])
 })
 
-test('changing instruments in one root disconnects the old editor and keeps MIDI local', t => {
-  const { api, roots: [a], window } = fixture(t)
+test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {
+  const { api, roots: [a] } = fixture(t)
   let rack = {}
   const draw = id => api.render(api.devicePanel(rack, id, next => {
     rack = next
@@ -131,15 +131,61 @@ test('changing instruments in one root disconnects the old editor and keeps MIDI
   }), a)
   draw('foreverfalls')
   const previous = a.querySelector('.power')
-  draw('trailglass')
-  const notes = a.querySelector('select[aria-label="Sequence input"]')
-  for (const channel of [16, 0]) {
-    notes.value = String(channel)
-    notes.dispatchEvent(new window.Event('change', { bubbles: true }))
-    previous.click()
-    assert.equal(api.readRack(rack).trailglass.channel, channel)
-    assert.equal(rack.trailglass.on, false)
-    assert.equal(rack.foreverfalls, undefined)
+  for (const id of ['trailglass', 'darwin', 'gritmill', 'stackshack', 'tinharp', 'cascade8']) {
+    for (const channel of [16, 1, 0]) {
+      const slot = api.fresh(id)
+      slot.channel = channel
+      if (id === 'cascade8') slot.patch.noteSource = Number(channel > 0)
+      rack = { [id]: slot, millwheel: api.fresh('millwheel') }
+      const original = JSON.stringify(rack)
+      draw(id)
+      assert.equal(a.querySelector('[aria-label="Sequence input"], [aria-label="Trigger source"], input[type="file"]'), null, id)
+      previous.click()
+      assert.equal(JSON.stringify(rack), original)
+      a.querySelector('.patches button').click()
+      const saved = api.readRack(rack)
+      assert.equal(saved[id].channel, channel)
+      assert.equal(saved[id].on, false)
+      assert.deepEqual(saved.millwheel, api.fresh('millwheel'))
+      if (id === 'cascade8') assert.equal(saved[id].patch.noteSource, Number(channel > 0))
+      assert.equal(rack.foreverfalls, undefined)
+    }
   }
   api.render(api.nothing, a)
+})
+
+test('program undo stays in its editor and restores the previous patch without changing the host route', t => {
+  const { api, roots: [a, b] } = fixture(t)
+  const slot = api.fresh('trailglass')
+  slot.patch.transpose = 2
+  let rack = { trailglass: { ...slot, channel: 5 } }
+  const draw = () => api.render(api.devicePanel(rack, 'trailglass', next => {
+    rack = next
+    draw()
+  }), a)
+  const undo = root => [...root.querySelectorAll('.patches button')].find(b => b.textContent === 'Undo program')
+  api.render(api.devicePanel(rack, 'trailglass', () => assert.fail('unrelated edit')), b)
+  draw()
+  assert.equal(undo(a), undefined)
+  a.querySelector('.patches button').click()
+  assert.equal(undo(b), undefined)
+  rack = { trailglass: { ...rack.trailglass, channel: 6 } }
+  draw()
+  undo(a).click()
+  assert.equal(rack.trailglass.channel, 6)
+  assert.deepEqual(rack.trailglass.patch, slot.patch)
+  assert.equal(undo(a), undefined)
+})
+
+test('routed dials identify their sender and drop the label when disconnected', t => {
+  const { api, roots: [a] } = fixture(t)
+  const source = api.fresh('cascade8')
+  source.on = true
+  source.destinations[1] = 'trailglass/transpose'
+  const draw = rack => api.render(api.devicePanel(rack, 'trailglass', () => assert.fail('unexpected edit')), a)
+  draw(api.readRack({ cascade8: source }))
+  assert.equal(a.querySelectorAll('.sender').length, 1)
+  assert.match(a.querySelector('.sender').textContent, / · 2$/)
+  draw({})
+  assert.equal(a.querySelector('.sender'), null)
 })

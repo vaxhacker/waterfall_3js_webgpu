@@ -9,8 +9,6 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: `
-      export { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
-      export { devices, ids, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
       export { device as bufferBend } from '@waterfallmusic/sdk/devices/bufferbend'
       export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -25,125 +23,9 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { devices, ids, fresh, devicePanel, readRack, bufferBend, renderDevices, StepSequence } = await import(
+const { bufferBend, renderDevices, StepSequence } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
-
-// Inspect Lit's actual controls without mounting a desktop or starting a clock.
-function* templates(part) {
-  if (Array.isArray(part)) {
-    for (const child of part) yield* templates(child)
-  } else if (part?.strings && Array.isArray(part.values)) {
-    yield part
-    for (const child of part.values) yield* templates(child)
-  }
-}
-function field(panel, name) {
-  const item = [...templates(panel.render())].find(t => t.strings.join('').includes('aria-label="' + name + '"'))
-  assert.ok(item, name)
-  return item
-}
-function choose(item, number) {
-  const index = item.strings.findIndex(s => s.endsWith('@change='))
-  assert.notEqual(index, -1)
-  item.values[index]({ currentTarget: { value: String(number) } })
-}
-function selected(panel) {
-  const menu = field(panel, 'Sequence input')
-  const options = menu.values.find(Array.isArray)
-  assert.deepEqual(options.map(o => o.values[0]), Array.from({ length: 16 }, (_, i) => i + 1))
-  const values = options.filter(o => o.values[1]).map(o => o.values[0])
-  if (menu.values[menu.strings.findIndex(s => s.endsWith('.selected='))]) values.push(0)
-  assert.equal(values.length, 1)
-  return values[0]
-}
-function editor(id, rack) {
-  devicePanel(id, { settings: { constellation: rack } })
-  const Studio = customElements.get('music-' + id + '-studio')
-  const panel = new Studio()
-  const events = []
-  panel.settings = Object.freeze({ audioTempo: 133, audioSwing: 27, constellation: rack })
-  panel.readTick = () => assert.fail('Stopped editor read the transport')
-  panel.dispatchEvent = event => {
-    if (event.type === 'tune') {
-      assert.equal(event.bubbles && event.composed, true)
-      assert.deepEqual(Object.keys(event.detail), ['constellation'])
-      const next = readRack(event.detail.constellation)
-      events.push(next)
-      panel.settings = Object.freeze({ ...panel.settings, constellation: next })
-    }
-    return true
-  }
-  return { panel, events }
-}
-
-test('Music MIDI editors select Internal or CH 1–16 without powering a device or editing another slot', () => {
-  const receivers = ids.filter(id => devices[id].midi)
-  assert.ok(receivers.includes('darwin') && receivers.includes('cascade8'))
-  assert.throws(() => devicePanel('unknown-device', { settings: {} }), /Unknown device/)
-  for (const id of receivers) {
-    const original = { millwheel: fresh('millwheel') }
-    const { panel, events } = editor(id, original)
-    assert.equal(selected(panel), 0, id)
-    assert.equal(events.length, 0)
-    for (const ch of [-1, 17, 1.5]) choose(field(panel, 'Sequence input'), ch)
-    assert.equal(events.length, 0)
-    for (const channel of [16, 1, 0]) {
-      const count = events.length
-      choose(field(panel, 'Sequence input'), channel)
-      assert.equal(events.length, count + 1)
-      const rack = events.at(-1)
-      assert.equal(rack[id].channel, channel)
-      assert.equal(rack[id].on, false)
-      assert.equal(selected(panel), channel)
-      assert.deepEqual(rack.millwheel, original.millwheel)
-      assert.equal(panel.settings.audioTempo, 133)
-      assert.equal(panel.settings.audioSwing, 27)
-      if (id === 'cascade8') assert.equal(rack[id].patch.noteSource, Number(channel > 0))
-    }
-    assert.deepEqual(original, { millwheel: fresh('millwheel') })
-  }
-})
-
-test('Cascade Eight exposes the same trigger mode in both selectors after recall', () => {
-  const slot = fresh('cascade8')
-  slot.patch.noteSource = 1
-  const { panel, events } = editor('cascade8', { cascade8: slot })
-  assert.equal(selected(panel), 1, 'legacy channel fallback')
-  panel.settings = { ...panel.settings, constellation: { cascade8: { ...slot, channel: 0 } } }
-  assert.equal(selected(panel), 0)
-  assert.equal(events.length, 0)
-  choose(field(panel, 'Trigger source'), 1)
-  assert.equal(events.at(-1).cascade8.channel, 1)
-  assert.equal(selected(panel), 1)
-  choose(field(panel, 'Trigger source'), 0)
-  assert.equal(events.at(-1).cascade8.channel, 0)
-  assert.equal(selected(panel), 0)
-})
-
-test('Music effect inputs remain internal strips and never offer a MIDI or file selector', () => {
-  const { panel, events } = editor('millwheel', {})
-  const markup = [...templates(panel.render())].map(t => t.strings.join('')).join(' ')
-  assert.doesNotMatch(markup, /Sequence input|type=["']?file|parameter-routes|music-toolbar|Pulse levels/i)
-  choose(field(panel, 'Input strip'), 'Synth')
-  assert.equal(events.length, 1)
-  assert.equal(events[0].millwheel.source, 'Synth')
-  assert.equal(events[0].millwheel.on, false)
-})
-
-test('A routed dial identifies its sender and drops the label when disconnected', () => {
-  const source = fresh('cascade8')
-  source.on = true
-  source.destinations[1] = 'trailglass/transpose'
-  const { panel, events } = editor('trailglass', readRack({ cascade8: source }))
-  const senders = () => [...templates(panel.render())]
-    .filter(t => t.strings.join('').includes('class="sender"'))
-    .map(t => t.values[0])
-  assert.deepEqual(senders(), [devices.cascade8.title + ' · 2'])
-  panel.settings = { ...panel.settings, constellation: {} }
-  assert.deepEqual(senders(), [])
-  assert.equal(events.length, 0)
-})
 
 const silence = side => side.every(n => n === 0)
 const peak = side => side.reduce((high, n) => Math.max(high, Math.abs(n)), 0)
