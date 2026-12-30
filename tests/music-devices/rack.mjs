@@ -33,6 +33,7 @@ export const deviceChecks = {
   ionbath: () => import('./ionbath.mjs'),
   shardpad: () => import('./shardpad.mjs'),
   cellarium: () => import('./cellarium.mjs'),
+  stillroom: () => import('./stillroom.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
