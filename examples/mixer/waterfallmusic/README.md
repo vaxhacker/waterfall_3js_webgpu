@@ -5,14 +5,14 @@ A local consumer of the public Core and Studio packages. Run `npm run test:sdk:s
 ## First session
 
 1. WaterfallMusic opens on the 16 channel strips of MIDI Mixer. WF-33 listens on channel 1 and Sampler listens on channel 10 in a new song. Open PX-24M. Choose one of 16 tracks and a send channel. Match the WF-33 input to that channel. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
-2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
+2. Press Play in MIDI Mixer. It owns the transport, tempo, swing, loop, position, tuning and mix export. Closing the window leaves the song running. Reopen MIDI Mixer to pause or stop it. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
 3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo, MIDI To and Audio To. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain. MIDI To moves a receiver here or adds an independent gate for a clocked instrument. Select that gate again to remove it. The instrument’s Power control stays independent. Audio To sets the destination for all listeners on this channel. A gate on a recording controls that recording without silencing another instrument on the same audio strip.
 4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
 5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
-6. Clips can import two local recordings. The global mix feeds them to the Field and Grains inputs. Clip preview and its stereo export audition only those strips. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
+6. Clips can import two local recordings. The global mix feeds them to the Field and Grains inputs. While stopped, use Preview clips in MIDI Mixer to hear just those tracks. Export WAV in Clips renders those tracks. Print WF-33 to Track 1 creates an optional take for audition. Printing preserves imported files and the global mix never doubles the live instrument with that take. Track 2 also supplies the dry WF-33 sidechain.
 7. Open Sampler. Load a short recording onto pad 1. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. By default the sampler feeds strip 10, Drums. Change Audio To to share another strip and its inserts.
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
-9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
+9. Use Export WAV in MIDI Mixer for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
 With a recording longer than the PX-24M pattern, Sync repeats the two automation lanes on the same downbeat as the MIDI notes. Switch Sync off to let a lane run across that boundary or restart it with Reset. The MIDI row still follows its scheduled notes. Read `sequence.patternTime(seconds)` for the score position. `transport.position` follows the entire recording.
 
@@ -24,7 +24,7 @@ The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, 
 
 ## Send PX-24M to hardware
 
-Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play on the transport. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
+Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play in MIDI Mixer. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
 
 Each armed channel receives Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and the same post-effects notes as MIDI Monitor. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. Disconnecting forgets channel grants. The MIDI mixer can be closed without silencing playback.
 
@@ -114,6 +114,8 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 ## Route a channel
 
+In MIDI Mixer, **Routing** shows the tracks and generators feeding each channel, its active devices, its listeners and its audio destination. A MIDI OUT label identifies a channel armed for a physical port. Pick a track in the receiving channel’s menu to move its send. The same assignment appears in the generator and sequencer. **Strips** returns to the faders.
+
 **MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
 
 The generator window shows its track, the track’s send channel and both destinations together. Changing Send affects that track only. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
@@ -122,7 +124,7 @@ Songs store the sampler’s MIDI input alongside the instrument routing. Opening
 
 ## Write a part in Millrace
 
-Open Millrace in Apps. Choose a track and check Send and MIDI To. Press Enable and use the main transport to hear the selected instrument. Choose Chords for triads on that channel, or Bass, Melody or Arpeggio for a single line. The chord strip guides the line silently. Changing roles leaves your stored track steps intact.
+Open Millrace in Apps. Choose a track and check Send and MIDI To. Press Enable to assign the part. Open MIDI Mixer to play, pause, stop or seek. Millrace follows the mixer’s playhead. Editing the part or switching takes leaves playback alone. Choose Chords for triads on that channel, or Bass, Melody or Arpeggio for a single line. The chord strip guides the line silently. Changing roles leaves your stored track steps intact.
 
 Choose a key, mode and octave. Close folds triads into a common register, Root uses root position and Open lifts the third an octave. Each chord covers a share of the host loop. Short loops use up to one chord per step. Alt switches to a second editable chord in that position. Main returns to the original.
 

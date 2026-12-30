@@ -63,6 +63,8 @@ const sourceHint = 'Active shows sources above zero and keeps any you select, ed
  * change signal routing, source power or any device setting. */
 export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
+  /** The embedding host owns playback and its controls. */
+  declare externalTransport?: boolean
   static override properties = {
     deck: { attribute: false }, mix: { attribute: false }, side: {}, otherSettings: { attribute: false },
     reader: { attribute: false }, audioState: {}, paused: { type: Boolean },
@@ -70,7 +72,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    routedSources: {attribute: false},
+    routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -451,7 +453,7 @@ export class SoundMixer extends AudioPanel {
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
       .reader=${this.channelReader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
-        ${id==='Master'?this.transport():nothing}
+        ${id==='Master'&&!this.externalTransport?this.transport():nothing}
     </mix-strip>`
   }
   private editor(device:Exclude<Editor,RackEffect>){
@@ -460,7 +462,7 @@ export class SoundMixer extends AudioPanel {
       // The Return A editor stays mounted when A and B have the same
       // rack. A kept pattern, a muted pad's old level and unfinished
       // grid gestures belong to one visit, even on identical settings.
-      case 'Echo':return html`<echo-device .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
+      case 'Echo':return html`<echo-device .externalTransport=${this.externalTransport} .editVisit=${this.scene} .settings=${this.base??s} .live=${s} .running=${running} .pins=${this.pins}
         @echo-stroke=${(event:CustomEvent<MixerUndo>)=>{this.restore=event.detail}}></echo-device>`
       case 'Stereoizer':return html`<stereoizer-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></stereoizer-device>`
       case 'Limiter':return html`<limiter-device .settings=${s} .base=${this.base} .running=${running} .pins=${this.pins}></limiter-device>`
