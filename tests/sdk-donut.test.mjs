@@ -3,11 +3,12 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
 const {
+  circlePoint, measureWalk, turnAlong, takeOut, shelve, newTermId, pinName, wrapPosition,
   dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
@@ -639,4 +640,68 @@ test('the pinch example closes the inner radius continuously and the guided exam
     doc.undo()
     assert.deepEqual(doc.value,s)
   }
+})
+
+const morphing = (source, target, at, motion = {}) => {
+  const s = { ...opening(), ...position(source) }
+  const mix = startMix(s)
+  return mixScene(s, { ...mix, a: shapeSlot(mix.a, source), b: shapeSlot(mix.a, target), position: at, motion: { ...mix.motion, ...motion } })
+}
+
+test('the small circle keeps its size on every morphing surface', () => {
+  for (const source of SHAPE_IDS) for (const target of SHAPE_IDS) {
+    if (source === target) continue
+    const s = morphing(source, target, .5)
+    const shape = sceneShape(s), at = s.probe, centre = shape.point(at.u, at.v)
+    for (let i = 0; i < 16; i++) {
+      const p = wrapPosition(shape, circlePoint(shape, at, .05, i / 16))
+      for (const axis of ['u', 'v']) assert.ok(p[axis] >= shape[axis].min && p[axis] <= shape[axis].max, source + ' to ' + target)
+      const end = shape.point(p.u, p.v)
+      assert.ok(Math.hypot(...end.map((x, k) => x - centre[k])) <= .05 + 1e-9, source + ' to ' + target)
+    }
+  }
+  // These read 14.70 and 20.96 when the first shape's own size was used.
+  for (const [source, target, at] of [['horn', 'sphere', .5], ['donut', 'sphere', .75], ['donut', 'horn', .5]]) {
+    const ring = arcReading({ ...morphing(source, target, at), loopSize: .2 }, true)
+    assert.ok(Math.abs(ring.length / ring.flatLength - 1) < .05, source + ' to ' + target + ' ' + ring.length)
+  }
+  // The lift once brought two points of the chart to one height, and the circle divided by zero.
+  assert.ok(Number.isFinite(arcReading(morphing('donut', 'sheet', .5, { lift: -.21 }), true).length))
+})
+
+test('a circle on a morph into a surface with edges finishes, and a missing field ends the turn', () => {
+  for (const n of [2.5, 1.5]) for (const target of ['disc', 'sheet', 'saddle']) {
+    const s = morphing('horn', target, .5)
+    s.terms = addNumber(s.terms, n)
+    s.mix.a.deck.terms = s.mix.b.deck.terms = s.terms
+    const { route, walk } = sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', { u: 64, v: 0 }, s.probe2, 'circle', .2))
+    assert.ok(route.points.every(p => p.v >= 0 && p.v <= 360) && Number.isFinite(walk.total), target)
+  }
+  let reads = 0
+  const missing = () => {
+    if (++reads > 1000) throw Error('still halving')
+    return { x: NaN, y: NaN }
+  }
+  assert.equal(turnAlong(missing, 0, 1, { x: 1, y: 0 }, { x: NaN, y: NaN }), null)
+})
+
+test('the same saved surface can be applied and taken out twice', () => {
+  const s = opening()
+  const n = s.terms.find(t => t.m === 0).n
+  const take = value => {
+    const { left, taken } = takeOut(value.terms, n)
+    assert.ok(taken.length)
+    return { ...value, terms: left, shelf: shelve(value.shelf, taken, newTermId) }
+  }
+  const once = take(s)
+  const twice = take({ ...once, terms: structuredClone(s.terms) })
+  assert.equal(decodeScene(encodeScene(twice)).shelf.length, twice.shelf.length)
+})
+
+test('a pasted pin name keeps its words', () => {
+  assert.equal(pinName('  inner\tring\r\n2 '), 'inner ring 2')
+  const s = { ...opening(), ...dropPin(opening(), { u: 10, v: 20 }) }
+  const id = surveyFor(s).pins[0].id
+  const named = { ...s, ...editPin(s, id, { name: pinName('inner\tring') }) }
+  assert.equal(surveyFor(decodeScene(encodeScene(named))).pins[0].name, 'inner ring')
 })

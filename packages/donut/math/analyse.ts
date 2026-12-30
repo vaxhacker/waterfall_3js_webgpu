@@ -280,6 +280,7 @@ export function turnAlong(f: (t: number) => Pair, t0: number, t1: number, a: Pai
   const da = directionOf(a), db = directionOf(b);
   if (da === null || db === null) return null;
   const d = ((((db - da) % 360) + 540) % 360) - 180;
+  if (!Number.isFinite(d)) return null; // halving would never end
   if (Math.abs(d) <= 45 || depth >= 30) return d;
   const tm = (t0 + t1) / 2, m = f(tm);
   if (lengthOf(m) < 1e-12) return null;
