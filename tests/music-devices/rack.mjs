@@ -49,6 +49,7 @@ export const deviceChecks = {
   chalkline: () => import('./chalkline.mjs'),
   cirrusbay: () => import('./cirrusbay.mjs'),
   brackish: () => import('./brackish.mjs'),
+  orbitrain: () => import('./orbitrain.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

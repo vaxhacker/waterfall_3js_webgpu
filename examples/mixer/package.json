@@ -70,7 +70,8 @@
 		"./devices/stonejar": "./waterfallmusic/devices/stonejar.ts",
 		"./devices/chalkline": "./waterfallmusic/devices/chalkline.ts",
 		"./devices/cirrusbay": "./waterfallmusic/devices/cirrusbay.ts",
-		"./devices/brackish": "./waterfallmusic/devices/brackish.ts"
+		"./devices/brackish": "./waterfallmusic/devices/brackish.ts",
+		"./devices/orbitrain": "./waterfallmusic/devices/orbitrain.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -155,7 +156,8 @@
 		"waterfallmusic/devices/stonejar.ts",
 		"waterfallmusic/devices/chalkline.ts",
 		"waterfallmusic/devices/cirrusbay.ts",
-		"waterfallmusic/devices/brackish.ts"
+		"waterfallmusic/devices/brackish.ts",
+		"waterfallmusic/devices/orbitrain.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
