@@ -116,7 +116,7 @@ function cloud(views: Partial<View>[]) {
   })
   return patch
 }
-const presets = [
+const presets: Device['presets'] = [
   { name: 'Glass inlet', patch: {} },
   {
     name: 'Reed current',
