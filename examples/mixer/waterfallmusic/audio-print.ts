@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyValues } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { live } from 'lit/directives/live.js'
+import { guard } from 'lit/directives/guard.js'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { wave } from '@waterfallmusic/sdk/clip-transport'
@@ -15,7 +16,10 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 // Share labels across the bank and keep each menu in its own channel.
 export function audioStripRouting(project: MusicProject) {
   const rows = mixerBuses.map(({ id }) => ({ id, title: project.audioLabel(id) }))
-  return (bus: Bus) => {
+  // Meter refreshes run during playback. Reuse the menus across those ticks
+  // instead of checking every possible edge on every animation update.
+  const dependencies = [project, project.submix, project.stripFeeds, ...project.audioNames]
+  const controls = (bus: Bus) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]
     const current = project.submix[bus] ?? 'main'
@@ -69,6 +73,7 @@ export function audioStripRouting(project: MusicProject) {
       </select></label>
     </div>`
   }
+  return (bus: Bus) => html`${guard([...dependencies, bus], () => controls(bus))}`
 }
 
 // Show direct connections in the selected channel's rack. These reach

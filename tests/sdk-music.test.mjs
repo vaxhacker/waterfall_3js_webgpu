@@ -1038,3 +1038,35 @@ test('reject cyclic, malformed and out-of-range channel outputs before publishin
   assert.throws(()=>s.setRouting(1,{to:2,...listen(16,'channel','off')}),/cycle/)
   assert.deepEqual(s.messages(),initial)
 })
+
+test('all 240 MIDI channel pairs transmit once, preserve the source tap and reject a feedback edge',()=>{
+  for (const from of channelNumbers) for (const to of channelNumbers) {
+    if (from===to) continue
+    const s=new StepSequence()
+    s.setStep(from,1,{note:60+from,velocity:100})
+    s.setRouting(from,{to})
+    const original=s.tap(from,'channel')
+    assert.equal(original.length,1)
+    assert.deepEqual(s.tap(to,'channel-pre'),original)
+    assert.throws(()=>s.setRouting(to,{to:from}),/cycle/)
+    assert.deepEqual(s.tap(from,'channel'),original)
+    s.setRouting(from,{})
+    assert.deepEqual(s.tap(to,'channel-pre'),[])
+  }
+})
+
+test('an armed copy records the chosen source, independently of direct sends and output mute',()=>{
+  const s=new StepSequence()
+  s.setStep(1,1,{note:61,velocity:74})
+  s.setStep(2,1,{note:72,velocity:94})
+  s.setRouting(1,{to:3})
+  s.setRouting(3,{feed:{source:2,stage:'channel',monitor:'off',armed:true,onStrip:true}})
+  assert.deepEqual(s.tap(3,'channel').map(hit=>hit.note),[61])
+  s.setChannel(3,{mute:true})
+  s.printTrack(3,'input')
+  assert.deepEqual(s.routing(3).take.notes.map(hit=>hit.note),[72])
+  assert.deepEqual(s.tap(3,'channel'),[])
+  s.setChannel(3,{mute:false})
+  s.activateTake(3,true)
+  assert.deepEqual(s.tap(3,'channel').map(hit=>hit.note).sort(),[61,72])
+})
