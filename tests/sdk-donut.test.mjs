@@ -813,6 +813,14 @@ test('a circle of no size is its own position', () => {
   }
 })
 
+test('reading a morph first leaves the scale of the shape itself alone', async () => {
+  const fresh = await import(bundle + '#scale')
+  const s = morphing('donut', 'sheet', .5)
+  const moving = fresh.ringK(fresh.sceneShape(s))
+  assert.ok(Math.abs(fresh.ringK(fresh.SHAPES.donut) - .42) < 1e-12)
+  assert.equal(moving, fresh.ringK(fresh.SHAPES.donut))
+})
+
 test('a circle on a morph into a surface with edges finishes, and a missing field ends the turn', () => {
   for (const n of [2.5, 1.5]) for (const target of ['disc', 'sheet', 'saddle']) {
     const s = morphing('horn', target, .5)
