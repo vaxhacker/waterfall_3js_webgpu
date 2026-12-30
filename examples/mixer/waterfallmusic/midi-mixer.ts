@@ -220,7 +220,7 @@ export class MidiChannelMixer extends SequencePanel {
       ? [
           ...order.flatMap(id => {
             const d = deviceBank.get(id)
-            return d?.kind === 'instrument' && !chain.bypassed.includes(id) ? [d.title] : []
+            return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id) ? [d.title] : []
           }),
           ...(project.receiver.channel === n ? ['WF-33'] : []),
           ...(project.sampler.routing.channel === n ? ['Sampler'] : []),

@@ -1,3 +1,4 @@
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { InstrumentInputs } from '@waterfallmusic/sdk/gates'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -150,6 +151,11 @@ export class MusicProject extends EventTarget {
         this.destination(this.receiver.channel, 'Wf33'),
         this.destination(this.sampler.routing.channel, 'Grains'),
         ...[...this.inputs].map(([id, ch]) => this.destination(ch, id)),
+        ...channelNumbers.flatMap(ch => {
+          const chain = this.sequence.chain(ch)
+          const ready = chain.order.some(id => !chain.bypassed.includes(id) && deviceBank.get(id)?.render)
+          return ready ? [this.destination(ch, 'Synth')] : []
+        }),
       ]),
     ]
   }
