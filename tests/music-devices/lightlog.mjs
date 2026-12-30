@@ -214,3 +214,36 @@ assert.deepEqual(run(expression, dense), []);
 console.log(
 	"Light Log OK. Curves, persistent cutoff, restore. Chord, inversion, overlap, expression, filtered timeline, freeze, clear, resume and untouched output.",
 );
+
+// Freeze and clear use the transport position at the gesture, even if the
+// display still shows the previous refresh.
+const advancing = ui({}, { ...score, now: () => 1.2346 }, 0.25);
+advancing.handler("click")();
+assert.deepEqual(advancing.changed(), { hold: 1.235 });
+function clear(panel) {
+	const i = panel.result.strings.findIndex((s) =>
+		s.includes(">Clear log</button>"),
+	);
+	panel.result.values[i - 1]();
+	return panel.changed();
+}
+assert.deepEqual(clear(advancing), { since: 1.235, page: 1 });
+assert.deepEqual(
+	clear(ui({ hold: 0.75 }, { ...score, now: () => 1.2346 }, 0.25)),
+	{ since: 0.75, page: 1 },
+);
+
+const seek = ui({}, score, 0.25);
+seek.handler("pointerdown")({
+	type: "pointerdown",
+	button: 0,
+	pointerId: 1,
+	clientX: 112,
+	currentTarget: {
+		setPointerCapture() {},
+		getBoundingClientRect: () => ({ left: 12, width: 400 }),
+	},
+});
+assert.deepEqual(seek.changed(), { hold: 2 });
+seek.handler("keydown")({ key: "End", preventDefault() {} });
+assert.deepEqual(seek.changed(), { hold: 8 });
