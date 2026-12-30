@@ -509,6 +509,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
   const { left, right, rate } = f
   left.fill(0)
   right.fill(0)
+  const outputLength = Math.min(left.length, right.length)
   const samples = (15 * rate) / f.tempo
   const size = Math.ceil(samples) + 1
   const a = new Float32Array(size),
@@ -518,7 +519,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
     pool = new Map<number, Source>()
   for (let step = 0; step < f.length; step++) {
     const index = Math.round(samples * step)
-    const n = Math.min(left.length, right.length, Math.round(samples * (step + 1))) - index
+    const n = Math.min(outputLength, Math.round(samples * (step + 1))) - index
     if (n <= 0) break
     const event = locate(p, step, f.notes)
     if (!event) continue
@@ -552,6 +553,8 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
       const start = ((event.step * speed) % units) * stride
       const coupled = s['pitch' + lane]
       const delta = coupled ? (speed * stride) / samples : file.rate / rate
+      // In Slices mode the source can run out before the host step ends.
+      const audible = coupled ? n : Math.min(n, Math.ceil((stride * speed) / delta))
       const reverse = s['reverse' + lane]
       const level = s['level' + lane]! / 100
       const pan = s['pan' + lane]! / 100
@@ -559,10 +562,10 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
       const gainR = level * Math.min(1, 1 + pan)
       const fx = withFx && s['fx' + lane]
       const edge = (s.smooth! * rate) / 1000
-      const attack = (n * s.attack!) / 100,
-        hold = (n * s.hold!) / 100
-      const decay = (n * s.decay!) / 100,
-        release = (n * s.release!) / 100
+      const attack = (audible * s.attack!) / 100,
+        hold = (audible * s.hold!) / 100
+      const decay = (audible * s.decay!) / 100,
+        release = (audible * s.release!) / 100
       const tone = s['tone' + lane]!
       const cutoff = tone < 0 ? 0.42 * 2 ** (tone / 13) : 0.0015 * 2 ** (tone / 13)
       const g = Math.tan(Math.PI * Math.min(0.44, cutoff))
@@ -572,8 +575,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
         bandL = 0,
         lowR = 0,
         bandR = 0
-      for (let i = 0; i < n; i++) {
-        if (!coupled && i * delta >= stride * speed) break
+      for (let i = 0; i < audible; i++) {
         const pos = (start + i * delta) % limit
         const point = reverse ? limit - 1 - pos : pos
         const j = Math.floor(point)
@@ -595,8 +597,8 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
         }
         let env = attack > 0 ? Math.min(1, i / attack) : 1
         if (i > hold) env *= decay > 0 ? clamp(1 - (i - hold) / decay) : 0
-        if (release > 0) env *= Math.min(1, (n - i) / release)
-        if (edge > 0) env *= Math.min(1, i / edge, (n - 1 - i) / edge)
+        if (release > 0) env *= Math.min(1, (audible - i) / release)
+        if (edge > 0) env *= Math.min(1, i / edge, (audible - 1 - i) / edge)
         if (fx) {
           a[i] = a[i]! + l * gainL * env
           b[i] = b[i]! + r * gainR * env
@@ -623,7 +625,7 @@ function render(library: LoopLibrary, p: Patch, f: AudioFrame) {
     drive = p.punch! / 100
   let peak = 0
   const fall = Math.exp(-1 / (rate * 0.055))
-  for (let i = 0; i < left.length; i++) {
+  for (let i = 0; i < outputLength; i++) {
     const l = left[i]! * level,
       r = right[i]! * level
     peak = Math.max(peak * fall, Math.abs(l), Math.abs(r))
