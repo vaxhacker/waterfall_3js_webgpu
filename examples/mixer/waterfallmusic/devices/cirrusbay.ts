@@ -17,7 +17,7 @@ const mode = (key: string, label: string, choices: string[]): Dial => ({
 })
 
 const builtIns = ['Opal bow', 'Frost seeds', 'Nimbus']
-const sourceNames = [...Array.from({ length: 16 }, (_, i) => 'Loaded ' + (i + 1)), ...builtIns]
+const sourceNames = [...Array.from({ length: 16 }, (_, i) => 'Pad ' + (i + 1)), ...builtIns]
 const sounds: Source[] = []
 
 // Prepare the chosen stereo strip only on first playback or display.
@@ -321,7 +321,7 @@ export const device: Device = {
   id: 'cirrusbay',
   title: 'Cirrus Bay',
   kind: 'instrument',
-  help: 'Select a built-in sound or a loaded pad in occupied order. Empty choices are silent. Drag across the map to move the selected pin and up to lengthen grains.',
+  help: 'Choose a built-in pad or a sustained voice. Drag across the map to move the selected pin and up to lengthen grains.',
   surface: '#2a2641',
   accent: '#ffbb85',
   dials,

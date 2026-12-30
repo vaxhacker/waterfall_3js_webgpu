@@ -19,8 +19,8 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
 
 const millDials: Dial[] = [
   {
-    ...knob('source', 'Source pad', 1, 16, 1),
-    choices: Array.from({ length: 16 }, (_, i) => 'Pad ' + (i + 1)),
+    ...knob('source', 'Source pad', 1, 3, 1),
+    choices: Array.from({ length: 3 }, (_, i) => 'Pad ' + (i + 1)),
   },
   knob('rootKey', 'Original key', 24, 96, 60),
   knob('start', 'Start', 0, 95, 0, 1, '%'),
@@ -1056,7 +1056,7 @@ function millFace(state: Face): ReturnType<Face['html']> {
                 )}
               </div>
             </div>
-            ${choose('source', 'Source pad', 1, 16, n => 'Pad ' + pad(n))}
+            ${choose('source', 'Source pad', 1, 3, n => 'Pad ' + pad(n))}
             ${choose('rootKey', 'Root key', 24, 96, n => pitch(n) + '  ' + n)}
           </div>
           <div class="om-region">${trim('start', 'Start', 0, 95)}${trim('span', 'Span', 5, 100)}</div>
@@ -1528,7 +1528,7 @@ export const device: Device = {
   kind: 'instrument',
   accent: '#6ce8dd',
   surface: '#182e34',
-  help: 'Play notes through a loaded sampler pad. Draw the heights of 24 resonant bands and pin any that should stay still. Three motion lanes move the remaining bands. An empty pad stays silent.',
+  help: 'Play notes on one of three built-in sounds. Draw the heights of 24 resonant bands and pin any that should stay still. Three motion lanes move the remaining bands.',
   dials: millDials,
   presets: millPresets,
   render: renderMill,

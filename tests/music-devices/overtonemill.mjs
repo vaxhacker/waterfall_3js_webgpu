@@ -681,7 +681,7 @@ test("Sampler shortcuts, both menus, macro ranges, playback switches and profile
 		}
 		const handle = el.tag === "input" ? el["@input"] : el["@change"];
 		for (const n of key === "source"
-			? Array.from({ length: 16 }, (_, i) => i + 1)
+			? Array.from({ length: 3 }, (_, i) => i + 1)
 			: [min, max]) {
 			handle({ currentTarget: { value: String(n) } });
 			assert.deepEqual(view.edits.splice(0), [{ [key]: n }]);
@@ -691,7 +691,7 @@ test("Sampler shortcuts, both menus, macro ranges, playback switches and profile
 		.filter((el) => el.tag === "option")
 		.map((el) => el.value);
 	assert.deepEqual(options, [
-		...Array.from({ length: 16 }, (_, i) => 1 + i),
+		...Array.from({ length: 3 }, (_, i) => 1 + i),
 		...Array.from({ length: 73 }, (_, i) => 24 + i),
 	]);
 	const buttons = {
@@ -850,4 +850,76 @@ test("Motion strokes preview in one lane, cancel cleanly, and commit all eight i
 			);
 		}
 	}
+});
+test("The rack bundles its programs and plays all three sounds with no attached sample library", async () => {
+	const { build } = await import("esbuild");
+	const { resolve } = await import("node:path");
+	const { readFile } = await import("node:fs/promises");
+	const result = await build({
+		stdin: {
+			contents:
+				"export {renderDevices} from '@waterfallmusic/sdk/devices/audio';export {StepSequence} from '@waterfallmusic/sdk/sequence';export {deviceBank,patchFor} from '@waterfallmusic/sdk/devices/bank'",
+			resolveDir: resolve("examples/mixer"),
+		},
+		banner: {
+			js: "class AudioBuffer { constructor({length}) { this.channels=[new Float32Array(length),new Float32Array(length)] } getChannelData(index) { return this.channels[index] } }",
+		},
+		platform: "node",
+		bundle: true,
+		write: false,
+		format: "esm",
+		metafile: true,
+	});
+	const { renderDevices, StepSequence, deviceBank, patchFor } = await import(
+		"data:text/javascript;base64," +
+			Buffer.from(result.outputFiles[0].contents).toString("base64")
+	);
+	for (const path of Object.keys(result.metafile.inputs)) {
+		if (path === "<stdin>") continue;
+		assert.match(
+			path.replaceAll("\\", "/"),
+			/^examples\/mixer\/waterfallmusic\/(?:devices\/[a-z0-9-]+|sequence|midi-effects)\.ts$/,
+		);
+		const content = await readFile(path, "utf8");
+		assert.doesNotMatch(
+			content,
+			/\b(?:fetch|import|showOpenFilePicker|decodeAudioData|instrumentSources)\s*\(|\b(?:FileReader|XMLHttpRequest|WebSocket|dataTransfer|webkitdirectory)\b|type=["']file["']|\.(?:wav|csv)\b/i,
+			path,
+		);
+	}
+	for (const d of deviceBank.values()) {
+		for (const program of d.presets)
+			assert.doesNotThrow(() => patchFor(d, program.patch), d.id);
+	}
+	const sequence = new StepSequence();
+	const desk = {
+		sequence,
+		receiver: { tuning: 440 },
+		get sampler() {
+			throw Error("rack accessed the standalone sampler");
+		},
+	};
+	const bounce = {
+		get sampler() {
+			throw Error("export accessed the standalone sampler");
+		},
+	};
+	sequence.setStep(4, 1, { note: 60, velocity: 109, gate: 94 });
+	sequence.editChain(4, { add: device.id });
+	const play = (inputs) =>
+		renderDevices(desk, inputs, [])[0].buffer.getChannelData(0);
+	const outputs = [];
+	for (const source of [1, 2, 3]) {
+		sequence.editChain(4, { configure: device.id, patch: { source } });
+		const live = play(desk);
+		assert(live.some((sample) => Math.abs(sample) > 0.0001));
+		assert.deepEqual(live, play(bounce));
+		assert(outputs.every((previous) => previous.some((x, i) => x !== live[i])));
+		outputs.push(live);
+	}
+	sequence.setChannel(4, { mute: true });
+	assert.deepEqual(renderDevices(desk, bounce, []), []);
+	sequence.setChannel(4, { mute: false });
+	sequence.editChain(4, { bypass: device.id, off: true });
+	assert.deepEqual(renderDevices(desk, bounce, []), []);
 });

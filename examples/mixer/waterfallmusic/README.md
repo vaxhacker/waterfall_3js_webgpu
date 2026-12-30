@@ -132,7 +132,11 @@ project.routeAudio(1, "Bells");
 
 ### Device programs and routing
 
-In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the sampler. Switching sources leaves the pattern, wash and sampler contents intact.
+The rack carries its own programs and sounds. Pad numbers always address the built-in bank. Pads 1–3 play the full sounds. Pads 4–16 play shorter or reversed versions. Changing the standalone sampler leaves these choices alone. Instrument playback and WAV export use the same bank.
+
+In **Overtone Mill**, send notes from a PX-24M track and choose **Cedar Light**, **Felt Bass** or **Chapel Air**. Draw a ridge across the 24 levels. Pin a band to keep it steady while the three motion lanes shift the rest.
+
+In Soundings, choose **Dry Circuit** for drums, **Glass Current** for struck tones or **Night Air** for sustained sounds. Start the transport. Each set supplies three voices without loading a file. Change a single lane with its source menu, or choose **Pads 1–3** to return to the rack sounds. Switching sources leaves the pattern and wash intact.
 
 Select a channel and add an installed device from the rack. Choose a program to replace its settings, or Reset to restore its starting values. Programs belong to that channel. Some panels let you draw a sequence or store a memory directly. Open **Advanced values** to inspect their encoded numbers.
 
