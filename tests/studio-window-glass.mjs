@@ -227,6 +227,20 @@ export async function checkStudioGlass(source) {
       el.mixerOpen = false
       el.requestUpdate()
     })
+    // An installed window can be the only user of the shared sample.
+    // Folding it should release that sample and restore its CSS filter.
+    await app.evaluate(async el => {
+      el.desktop.install({ id: 'clock', title: 'Clock', icon: 'clock', width: 280, view: () => '12:30' })
+      await el.desktop.open('clock')
+    })
+    const clock = app.locator('#desktop-clock')
+    const filter = () => clock.locator('section.glass').evaluate(el => getComputedStyle(el).backdropFilter)
+    await expectFeed(0)
+    assert.equal(await filter(), 'none')
+    await clock.evaluate(el => { el.folded = true })
+    await expectFeed(0, false)
+    assert.match(await filter(), /^blur/)
+    await app.evaluate(el => el.desktop.close('clock'))
     assert.deepEqual(await app.evaluate(el => el.finishGlass()), [])
     assert.deepEqual(errors, [])
     return { pixels, timing, subscribers: [1, 0, 1, 0] }

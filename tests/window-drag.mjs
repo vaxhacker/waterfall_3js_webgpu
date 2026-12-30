@@ -113,10 +113,53 @@ export async function checkWindowDrag(page, app) {
       }, end)
       await page.mouse.up()
       assert.deepEqual(result, { moving: true, left: origin.x + 21, top: origin.y + 13, transform: 'none' }, end)
+      assert.equal(await desk.evaluate(({ bank }) => bank.hasAttribute('dragging')), false, end)
     }
     console.log('Window drag, scroll and resize', burst)
   } finally {
     await desk.evaluate(({ host, stop }) => { stop(); host.remove() })
     await desk.dispose()
+  }
+}
+
+// The fixture has no scene feed here. Both frames and the toolbar use CSS
+// glass, including the stationary window behind the one being dragged.
+export async function checkBackdropDrag(page, app) {
+  const stack = await app.evaluateHandle(async el => {
+    const root = el.shadowRoot
+    const panels = ['studio-window', 'desktop-window'].map((tag, index) => {
+      const panel = document.createElement(tag)
+      panel.heading = 'Window'
+      panel.style.cssText = 'left:' + (80 + index * 190) + 'px;top:140px;width:320px'
+      panel.innerHTML = '<div style="height:180px"></div>'
+      root.append(panel)
+      return panel
+    })
+    await Promise.all(panels.map(panel => panel.updateComplete))
+    return { panels, toolbar: root.querySelector('.top .glass') }
+  })
+  const filters = () => stack.evaluate(({ panels, toolbar }) =>
+    [...panels.map(p => p.shadowRoot.querySelector('section.glass')), toolbar].map(e => getComputedStyle(e).backdropFilter))
+  try {
+    const initial = await filters()
+    for (const filter of initial) assert.match(filter, /^blur/)
+    for (const index of [0, 1]) {
+      const { x, y } = await stack.evaluate(({ panels }, i) => {
+        const r = panels[i].shadowRoot.querySelector('.handle').getBoundingClientRect()
+        return { x: r.left + 16, y: r.top + 16 }
+      }, index)
+      await page.mouse.move(x, y)
+      await page.mouse.down()
+      assert.deepEqual(await filters(), initial, 'a press alone leaves the desktop unchanged')
+      await page.mouse.move(x + 50, y + 35, { steps: 4 })
+      assert.deepEqual(await filters(), ['none', 'none', 'none'])
+      await page.mouse.up()
+      assert.deepEqual(await filters(), initial)
+    }
+  } finally {
+    await stack.evaluate(({ panels }) => {
+      for (const panel of panels) panel.remove()
+    })
+    await stack.dispose()
   }
 }
