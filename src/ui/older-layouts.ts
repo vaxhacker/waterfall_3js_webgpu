@@ -72,28 +72,37 @@ const panels: Record<string, SpectraView> = {
   Levels: 'Levels', Minimal: 'Levels', 'RMS values': 'Levels', History: 'Level history',
   Goniometer: 'Stereo field', Loudness: 'Loudness', 'LU values': 'Loudness',
 }
+const builtins = ['Studio', 'Compact', 'Loudness review', 'Stereo check', 'Dynamics', 'All panels', 'K-12', 'K-14', 'K-20']
 export interface MeterLayout { view: SpectraView; display: Partial<Display> }
 
-/** Meters showed several panels at once. Each one is a view here, with the
- * dials both apps have. Targets, weighting and custom colors have no place to go. */
+/** Meters showed several panels at once. Panels which share a view here make
+ * one entry that names them all. It sets every dial of that view, with the
+ * Meters defaults where a file has none, so nothing carries over from the
+ * layout before. Targets, weighting and custom colors have no place to go. */
 export function meterLayouts(storage = local): Older<MeterLayout>[] {
   const { saved } = record(read('waterfallsim.meters.v1', storage))
   const layouts: Older<MeterLayout>[] = []
   for (const [name, value] of Object.entries(record(saved))) {
+    // Meters never listed these names either.
+    if (!name.trim() || name.length > 48 || builtins.includes(name)) continue
     const s = record(value)
-    const number = (key: string, scale = 1) => typeof s[key] === 'number' && Number.isFinite(s[key]) ? { value: s[key] * scale } : undefined
-    // A file without panels opened on these three.
-    const shown = Array.isArray(s.visible) ? s.visible.filter(panel => Object.hasOwn(panels, String(panel))) : []
-    const views = new Set((shown.length ? shown : ['Levels', 'Goniometer', 'LU values']).map(panel => panels[String(panel)]!))
-    for (const view of views) {
-      const span = number(view === 'Loudness' ? 'luSpan' : 'span'), seconds = number('seconds')
-      const found = {
-        levels: span, range: span, peaks: number('hold'), duration: seconds, history: seconds,
-        zoom: number('zoom'), trail: number('fade'), light: number('brightness', 100 / 86),
-      }
-      const display: Partial<Display> = {}
-      for (const [dial, item] of Object.entries(found)) if (item) display[dial as keyof Display] = item.value
-      layouts.push({ name: name + ' · ' + view, data: { view, display } })
+    const number = (key: string, initial: number) => typeof s[key] === 'number' && Number.isFinite(s[key]) ? s[key] : initial
+    const shown = Array.isArray(s.visible)
+      ? s.visible.filter((panel): panel is string => typeof panel === 'string' && Object.hasOwn(panels, panel)) : []
+    const views = new Map<SpectraView, Set<string>>()
+    for (const panel of shown.length ? shown : ['Levels', 'Goniometer', 'LU values']) {
+      // These two drew loudness instead of levels when asked to.
+      const view = s.dynamics === 'Loudness' && (panel === 'Levels' || panel === 'Minimal') ? 'Loudness' : panels[panel]!
+      views.set(view, (views.get(view) ?? new Set()).add(panel))
+    }
+    const light = number('brightness', 86) * 100 / 86, seconds = number('seconds', 30)
+    for (const [view, names] of views) {
+      const display: Partial<Display> =
+        view === 'Levels' ? { levels: number('span', 60), peaks: number('hold', 1.5), light }
+        : view === 'Loudness' ? { levels: number('luSpan', 54), duration: seconds, light }
+        : view === 'Level history' ? { range: number('span', 60), history: seconds, light }
+        : { zoom: number('zoom', 1), trail: number('fade', .45), light }
+      layouts.push({ name: name + ' · ' + [...names].join(', '), data: { view, display } })
     }
   }
   return layouts

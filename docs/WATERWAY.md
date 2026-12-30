@@ -29,7 +29,7 @@ In Explorer, **Gallery bays** sets the room count. Use at least one bay and turn
 
 Choose the channel in **Upstream River** and the structure at the lip in **Entrances**. Explorer lists both settings under **World**. Save the scene to keep the whole combination.
 
-If this device has old Waterway combinations, **Saved Waterway layouts** at the foot of **Upstream River** recalls the channel, entrance and destination together. Lake, Cavern and Flooded ruins select their named landscape. Gorge uncovers the land you already have. Old Meters layouts open the same way in **Spectrascope**, one view for each panel.
+If this device has old Waterway combinations, **Saved Waterway layouts** at the foot of **Upstream River** recalls the channel, entrance and destination together. Lake, Cavern and Flooded ruins select their named landscape. Gorge uncovers the land you already have. Old Meters layouts open the same way in **Spectrascope**. Panels that share a view there make one entry with all their names.
 
 ## Follow the Water
 

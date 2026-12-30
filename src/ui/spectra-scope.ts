@@ -409,9 +409,12 @@ export class SpectraScope extends LitElement {
       ${olderPicker('Meters', 'Opens the matching view with the scale, history, hold and brightness you saved in Meters.',
         this.older, ({ view, display }) => {
           this.display.recall(display)
-          this.view = view
-          this.requestUpdate()
-          emit(this, 'spectra-change', this.configuration)
+          // A new view announces itself once it has been drawn.
+          if (view !== this.view) this.view = view
+          else {
+            this.requestUpdate()
+            emit(this, 'spectra-change', this.configuration)
+          }
         })}
     </article>`
   }
