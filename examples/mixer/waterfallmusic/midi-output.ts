@@ -101,6 +101,7 @@ export class MidiQueue {
   private silence(key: string, bytes: Bytes) {
     const type = bytes[0] >> 4
     if (type === 9) this.port.send(release(key, bytes).bytes)
+    if (type === 11 && bytes[1] === 64 && bytes[2]! >= 64) this.port.send([bytes[0], 64, 0])
     if (type === 14 && (bytes[1] !== 0 || bytes[2] !== 64)) this.port.send([bytes[0], 0, 64])
     if (type === 13 && bytes[1]) this.port.send([bytes[0], 0])
   }
@@ -171,6 +172,8 @@ export class MidiQueue {
         const next = desired.get(key)
         if (bytes[0] >> 4 === 9 && (!next || next[0] !== bytes[0] || next[1] !== bytes[1]))
           send(release(key, bytes), this.through)
+        else if (!next && bytes[0] >> 4 === 11 && bytes[1] === 64 && bytes[2]! >= 64)
+          send({ key, bytes: [bytes[0], 64, 0] }, this.through)
         else if (!next && bytes[0] >> 4 === 14) send({ key, bytes: [bytes[0], 0, 64] }, this.through)
         else if (!next && bytes[0] >> 4 === 13) send({ key, bytes: [bytes[0], 0] }, this.through)
       }

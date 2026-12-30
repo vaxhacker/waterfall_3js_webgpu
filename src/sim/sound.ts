@@ -10,7 +10,7 @@ import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { checkedSends, legacySends, checkedSubmix, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -197,6 +197,14 @@ export class FallsAudio {
     if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
     this.studio.levels.playbackWindow(start, end)
   }
+  private paths: Submix = {}
+  private sends = legacySends
+  submix(value: Submix, sends = legacySends) {
+    const next = checkedSubmix(value)
+    this.sends = checkedSends(sends)
+    this.paths = next
+    this.studio?.submix(this.paths, this.sends)
+  }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   tap(bus: Bus, stage: StripTapStage) {
     return this.enabled ? this.studio?.tap(bus, stage) : undefined
@@ -264,6 +272,7 @@ export class FallsAudio {
       prepareRooms(ctx)
       try {
         this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
+        this.studio.submix(this.paths, this.sends)
       } catch (error) {
         void ctx.close()
         throw error

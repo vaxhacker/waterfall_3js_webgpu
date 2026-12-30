@@ -122,7 +122,11 @@ export class MidiMonitor extends ClockPanel {
     const ch = channelView ? source : s.track(source).channel
     const tapped = s.tap(source, this.stage)
     const notes = tapped.map(({ start, end, note, velocity }) => ({
-      start, duration: end - start, note, velocity, ch,
+      start,
+      duration: end - start,
+      note,
+      velocity,
+      ch,
     }))
     const part = s.channel(ch)
     const soloedOut = !part.solo && channelNumbers.some(n => s.channel(n).solo)
@@ -204,13 +208,20 @@ export class MidiMonitor extends ClockPanel {
     const { connected, armed } = midi.describe()
     const send = !connected
       ? 'Disconnected'
-      : ch ? (armed.includes(ch) ? 'Armed' : 'Disarmed') : `${armed.length} armed`
+      : ch
+        ? armed.includes(ch)
+          ? 'Armed'
+          : 'Disarmed'
+        : `${armed.length} armed`
     const channelView = this.stage === 'channel'
     const stage = stages.indexOf(this.stage)
-    const fileHint = !ch ? 'Choose one channel or track for a MIDI file.'
-      : ch > 16 ? 'MIDI files require a channel from 1 to 16.'
-      : !notes.length ? 'No notes at this tap.'
-      : `CH ${ch} · Notes and tempo · 480 PPQ · No setup or CC`
+    const fileHint = !ch
+      ? 'Choose one channel or track for a MIDI file.'
+      : ch > 16
+        ? 'MIDI files require a channel from 1 to 16.'
+        : !notes.length
+          ? 'No notes at this tap.'
+          : `CH ${ch} · Notes and tempo · 480 PPQ · No setup or CC`
     const lo = Math.max(0, Math.min(48, ...notes.map(n => n.note)) - 1)
     const hi = Math.min(127, Math.max(72, ...notes.map(n => n.note)) + 1)
     const h = 300 / (hi - lo + 1)
@@ -218,7 +229,9 @@ export class MidiMonitor extends ClockPanel {
     return html`<header>
     <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
       { label: channelView ? 'Monitor channel' : 'Monitor track' },
-      channelView ? ['All channels', ...channelNumbers.map(n => 'CH ' + n)] : channelNumbers.map(n => 'PX ' + n),
+      channelView
+        ? ['All channels', ...channelNumbers.map(n => 'CH ' + n)]
+        : channelNumbers.map(n => 'PX ' + n),
       channelView ? this.channel : this.track,
       n => {
         if (channelView) this.channel = n

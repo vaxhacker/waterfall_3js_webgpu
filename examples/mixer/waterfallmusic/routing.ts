@@ -66,7 +66,8 @@ function readTake(take: MidiTake): MidiTake {
   const copy = notes.map(hit => {
     if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid take note')
     const { at, length: duration, note, velocity } = hit
-    if (!integer(note, 0, 127) || !integer(velocity, 1, 127)) throw RangeError('Invalid MIDI note or velocity')
+    if (!integer(note, 0, 127) || !integer(velocity, 1, 127))
+      throw RangeError('Invalid MIDI note or velocity')
     // Allow a round-trip through seconds to miss the last edge by a few floating point units.
     if (
       !Number.isFinite(at) ||
@@ -84,7 +85,11 @@ function readTake(take: MidiTake): MidiTake {
 
 /** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
  * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
-export function validateRouting(routes: readonly TrackRouting[], channels: readonly number[], layers: readonly (readonly number[])[] = []): TrackRouting[] {
+export function validateRouting(
+  routes: readonly TrackRouting[],
+  channels: readonly number[],
+  layers: readonly (readonly number[])[] = [],
+): TrackRouting[] {
   if (!Array.isArray(channels) || !channels.length || !list(channels, channels.length))
     throw TypeError('Invalid MIDI channel assignments')
   const count = channels.length

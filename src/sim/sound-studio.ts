@@ -715,6 +715,7 @@ export function createStudio(
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs: mixer.inputs,
+    submix: mixer.submix,
     connectTap: mixer.connectTap,
     schedule,
     updateScene,

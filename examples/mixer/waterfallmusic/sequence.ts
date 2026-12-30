@@ -172,8 +172,8 @@ export class StepSequence extends EventTarget {
   }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
-  // Extra sends are parallel to the primary send. Channels never feed tracks,
-  // so even a fully connected patch has just one pass through each chain.
+  // Extra sends are parallel to the primary send. All sends participate in
+  // cycle detection, including the ones on a muted track.
   private layers = channelNumbers.map((): number[] => [])
   private outputs = channelNumbers.map(channel => ({
     channel,
@@ -185,8 +185,21 @@ export class StepSequence extends EventTarget {
   private cells = channelNumbers.map(() =>
     Array.from({ length: voiceCount }, () => ({ note: 60, velocity: 0, gate: 85 })),
   )
+  // Reserve a bounded slot per parent voice and per listener. Array indices
+  // would make a held note change owners when a preceding feeder drops out.
+  private feedSlots = channelNumbers.map(() => new Map<number, number>())
   private routes: TrackRouting[] = channelNumbers.map(() => ({}))
-  private previousRoutes: TrackRouting[] | undefined
+  private previousRoutes: { routes: TrackRouting[]; channels: number[]; layers: number[][] } | undefined
+  private rememberRoutes() {
+    this.previousRoutes = {
+      routes: this.routes,
+      channels: this.outputs.map(t => t.channel),
+      layers: this.layers.slice(),
+    }
+  }
+  get armedInputs() {
+    return channelNumbers.filter(n => this.routes[n - 1]!.feed?.armed)
+  }
   routing(track: number): TrackRouting {
     return structuredClone(this.routes[address(track)]!)
   }
@@ -203,12 +216,15 @@ export class StepSequence extends EventTarget {
   setRouting(track: number, route: TrackRouting) {
     const candidate = this.routes.slice()
     candidate[address(track)] = route
+    this.commitRouting(candidate)
+  }
+  private commitRouting(candidate: TrackRouting[]) {
     const next = validateRouting(
       candidate,
       this.outputs.map(t => t.channel),
       this.layers,
     )
-    this.previousRoutes = this.routes
+    this.rememberRoutes()
     this.routes = next
     this.changed()
   }
@@ -217,7 +233,10 @@ export class StepSequence extends EventTarget {
   }
   undoRouting() {
     if (!this.previousRoutes) return
-    this.routes = this.previousRoutes
+    const { routes, channels, layers } = this.previousRoutes
+    this.routes = routes
+    this.layers = layers
+    this.outputs.forEach((track, i) => { track.channel = channels[i]! })
     this.previousRoutes = undefined
     this.changed()
   }
@@ -236,6 +255,24 @@ export class StepSequence extends EventTarget {
   /** Capture the selected input independently of monitoring. The printed pass
    * owns its timing, so swing and the lane rack must not be applied twice. */
   printTrack(track: number, stage: 'pre' | 'post' | 'input' = 'post') {
+    this.setRouting(track, this.capture(track, stage))
+  }
+  /** Read all armed inputs from one plan. Never replace a take or keep half a pass. */
+  printArmedInputs() {
+    const armed = this.armedInputs
+    if (!armed.length) throw Error('Arm a MIDI input first')
+    const candidate = this.routes.slice()
+    for (const track of armed) {
+      if (candidate[track - 1]!.take) throw Error('Track ' + track + ' has a take. Disarm it or clear the take.')
+      try {
+        candidate[track - 1] = this.capture(track, 'input')
+      } catch (error) {
+        throw Error('Track ' + track + ' · ' + (error instanceof Error ? error.message : 'Cannot print'))
+      }
+    }
+    this.commitRouting(candidate)
+  }
+  private capture(track: number, stage: 'pre' | 'post' | 'input'): TrackRouting {
     const route = this.routing(track)
     if (stage !== 'pre' && stage !== 'post' && stage !== 'input') throw RangeError('Unknown print stage')
     if (stage === 'input' && !route.feed?.armed) throw Error('Arm a MIDI input first')
@@ -248,7 +285,7 @@ export class StepSequence extends EventTarget {
       const at = start / tick
       return { at, length: Math.min(this.length, end / tick) - at, note, velocity }
     })
-    this.setRouting(track, { ...route, take: { length: this.length, notes, active: false } })
+    return { ...route, take: { length: this.length, notes, active: false } }
   }
   private held = new Map<number, Partial<Record<MidiDial, number>>>()
   private bpm = 120
@@ -293,6 +330,7 @@ export class StepSequence extends EventTarget {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
+    for (const slots of this.feedSlots) slots.clear()
     this.routes = structuredClone(source.routes)
     this.previousRoutes = undefined
     this.layers = structuredClone(source.layers)
@@ -365,9 +403,13 @@ export class StepSequence extends EventTarget {
     }
     const next = this.layers.slice()
     next[i] = [...channels]
-    validateRouting(this.routes, this.outputs.map(t => t.channel), next)
+    validateRouting(
+      this.routes,
+      this.outputs.map(t => t.channel),
+      next,
+    )
+    this.rememberRoutes()
     this.layers = next
-    this.previousRoutes = undefined
     this.changed()
   }
   steps(n: number) {
@@ -391,7 +433,7 @@ export class StepSequence extends EventTarget {
     if (next.channel !== this.outputs[n - 1]!.channel) {
       const channels = this.outputs.map((t, i) => (i === n - 1 ? next.channel : t.channel))
       validateRouting(this.routes, channels, this.layers)
-      this.previousRoutes = undefined
+      this.rememberRoutes()
     }
     // Moving the primary to an existing layer must never double a note.
     this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
@@ -485,9 +527,21 @@ export class StepSequence extends EventTarget {
       const incoming = this.readTap(feed.source, feed.stage, plan)
       // Bound copies at a fan-out point. Never split an attack from its release.
       if (incoming.length > 512) plan.dropped.set(i + 1, incoming.length - 512)
-      incoming.slice(0, 512).forEach(({ note, velocity, start, end }, j) => {
-        add(feedBase + i * 512 + j, note, velocity, start, end)
-      })
+      const active = incoming.slice(0, 512)
+      const slots = this.feedSlots[i]!
+      const parents = new Set(active.map(hit => hit.voice))
+      for (const key of slots.keys()) if (!parents.has(key)) slots.delete(key)
+      const used = new Set(slots.values())
+      let available = 0
+      for (const { voice, note, velocity, start, end } of active) {
+        let slot = slots.get(voice)
+        if (slot === undefined) {
+          while (used.has(available)) available++
+          slot = available++
+          slots.set(voice, slot)
+        }
+        add(feedBase + i * 512 + slot, note, velocity, start, end)
+      }
       return notes
     }
     const source = this.sources[i]!
@@ -538,7 +592,9 @@ export class StepSequence extends EventTarget {
   private merged(n: number, plan: EventPlan) {
     const saved = plan.inputs.get(n)
     if (saved) return saved
-    const input = this.outputs.flatMap((t, i) => (t.channel === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : []))
+    const input = this.outputs.flatMap((t, i) =>
+      t.channel === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : [],
+    )
     plan.inputs.set(n, input)
     return input
   }
@@ -645,7 +701,8 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      for (const { start, end, note, velocity, voice: sourceVoice } of output?.notes ?? this.merged(n, plan)) {
+      for (const { start, end, note, velocity, voice: sourceVoice } of output?.notes ??
+        this.merged(n, plan)) {
         // A layer must release independently of its primary destination.
         const voice = sourceVoice * channelNumbers.length + channel
         events.push(

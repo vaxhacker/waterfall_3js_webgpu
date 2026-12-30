@@ -116,6 +116,84 @@ export function playbackTests({
     assert.deepEqual(read({ underrunEvents: 0, underrunDuration: 0 }), { underrunEvents: 0, underrunDuration: 0 })
   })
 
+  test('submix edits move one dry wire, retain readers, validate the complete graph and follow solo', () => {
+    const param = () => ({
+      value: 1, cancelScheduledValues() {}, setTargetAtTime(x) { this.value = x }, setValueAtTime(x) { this.value = x },
+      linearRampToValueAtTime() {},
+    })
+    const node = () => ({
+      context: ctx, targets: new Set(),
+      connect(target) { this.targets.add(target); return target },
+      disconnect(target) {
+        if (target) assert.ok(this.targets.delete(target), 'disconnected a stale wire')
+        else this.targets.clear()
+      },
+    })
+    const ctx = {
+      state: 'running', currentTime: 0, sampleRate: 48000,
+      createGain: () => ({ ...node(), gain: param() }),
+      createStereoPanner: () => ({ ...node(), pan: param() }),
+      createDelay: () => ({ ...node(), delayTime: param() }),
+      createConstantSource: () => ({ ...node(), offset: param(), start() {}, stop() {} }),
+    }
+    ctx.destination = node()
+    const desk = createMixer(audioNodes(ctx), ctx.destination, node(), ctx.destination, undefined, undefined, true)
+    const frame = { ...audioDefaults, audioMixFieldTapeB: -5 }
+    desk.update(frame)
+    const strip = desk.strip('Field')
+    const [main] = strip.output.targets
+    const reader = node()
+    const unsubscribe = desk.connectTap('Field', 'mixer', reader)
+    const sends = [...strip.balance.targets]
+    assert.equal(sends.length, 2)
+    const settings = { Field: 'Birds', Grains: 'Birds', Birds: 'Drums' }
+    desk.submix(settings)
+    settings.Field = 'Field'
+    assert.deepEqual([...strip.output.targets], [reader, desk.inputs.Birds])
+    assert.deepEqual([...desk.strip('Birds').output.targets], [desk.inputs.Drums])
+    for (const broken of [{ Field: 'Field' }, { Field: 'Birds', Birds: 'Field' }, { Field: 'Master' },
+      { Field: 'Birds', Birds: 'Grains', Grains: 'Field' }, { bad: 'Drums' }, null, []]) {
+      assert.throws(() => desk.submix(broken))
+      assert.deepEqual([...strip.output.targets], [reader, desk.inputs.Birds])
+    }
+    const active = () => mixerBuses.map(b => b.id).filter(id => desk.strip(id).dryOpen).sort()
+    desk.update({ ...frame, audioMixFieldSolo: 1 })
+    assert.deepEqual(active(), ['Birds', 'Drums', 'Field'])
+    desk.update({ ...frame, audioMixBirdsSolo: 1 })
+    assert.deepEqual(active(), ['Birds', 'Drums', 'Field', 'Grains'])
+    desk.update({ ...frame, audioMixBirdsSolo: 1, audioMixFieldMute: 1 })
+    assert.deepEqual(active(), ['Birds', 'Drums', 'Grains'])
+    desk.update(frame)
+    desk.submix({ Field: 'sends' })
+    assert.deepEqual([...strip.output.targets], [reader])
+    assert.deepEqual([...strip.balance.targets], sends)
+    desk.submix({ Birds: 'Field' })
+    assert.deepEqual([...strip.output.targets], [reader, main])
+    unsubscribe()
+    unsubscribe()
+    assert.deepEqual([...strip.output.targets], [main])
+    const post = desk.connectTap('Field', 'post', reader)
+    assert.ok(strip.post.targets.has(reader))
+    post()
+    assert.equal(strip.post.targets.has(reader), false)
+    const measure = () => sends.find(t => t !== strip.output).gain.value
+    assert.throws(() => desk.submix({}, { TapeA: 'pre', TapeB: 'direct' }))
+    desk.submix({}, { TapeA: 'legacy', TapeB: 'pre' })
+    desk.update({ ...frame, audioMixFieldDry: -60, audioMixFieldMute: 1, audioMixFieldPan: -100 })
+    assert.equal(strip.balance.targets.size, 1)
+    assert.ok(strip.post.targets.has(sends.find(t => t !== strip.output)))
+    assert.ok(Math.abs(measure() - 10 ** (-5 / 20)) < 1e-6)
+    desk.submix({}, { TapeA: 'legacy', TapeB: 'post' })
+    assert.equal(measure(), 0)
+    desk.update({ ...frame, audioMixFieldDry: -12 })
+    assert.ok(Math.abs(measure() - 10 ** (-17 / 20)) < 1e-6)
+    desk.updateDry({ ...frame, audioMixFieldDry: -7 })
+    assert.ok(Math.abs(measure() - 10 ** (-12 / 20)) < 1e-6)
+    desk.submix({})
+    assert.ok(Math.abs(measure() - 10 ** (-5 / 20)) < 1e-6)
+    desk.close()
+  })
+
   test('untouched strips stay flat until a live edit, inspection or shared delay needs the rack', async () => {
     const filters = [], markers = new Set()
     let gains = 0

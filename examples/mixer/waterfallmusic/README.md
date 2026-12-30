@@ -122,6 +122,37 @@ The generator window shows its track, the track’s send channel and both destin
 
 Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field leaves the local sampler input in place. External MIDI requires a separate connection and explicit channel selection.
 
+## Listen to a track or a channel
+
+Open **MIDI Mixer → Routing**. In **PX track**, pick the track that will receive notes. **MIDI From** chooses its input. A PX source lets you choose **Pre Track FX** or **After Track FX**. Pre includes the source track's transpose and velocity scale. Picking a channel instead reads all the tracks on that channel together after its devices. Muting the source channel closes that channel tap. The original individual track taps remain available unless the source track itself is muted or excluded by track solo.
+
+For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On PX 3 choose PX 2 after track effects and set **Monitor In**. PX 3 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Send PX 3 to CH 3 so it can have its own instrument. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
+
+| Monitor | When the selected input plays |
+| --- | --- |
+| In | Replaces the local pattern, even when unarmed. |
+| Auto | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
+| Off | Plays the local pattern. An armed input remains available to print. |
+| No Input | Clears the input and its arm. The local pattern stays available. |
+
+**Arm** here enables internal capture. It does not grant MIDI OUT access. **Undo** restores one MIDI routing or take edit, including a primary move or layer change, while retaining later mute or level edits.
+
+### Print and inspect notes
+
+Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** replaces the track's current feed and pattern, bypassing the track rack. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
+
+When two or more inputs are armed, **Print all armed inputs** captures the same pass for all of them. If a track has a take, has no input notes or exceeds 512 notes, the whole operation stops before it changes the song. Use a single-track print to explicitly replace an existing take. Incoming monitoring accepts up to 512 notes per track and reports excess notes. MIDI takes hold notes and timing. To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+
+## Route and print audio
+
+**Audio To** on a MIDI channel selects the strip that receives its instrument audio. In **MIDI Mixer → Routing → Audio routing**, select a strip and set its **Output** to Main, another strip, or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its own instruments and clips. Use an empty strip for a dedicated submix.
+
+Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
+
+In **Print audio**, choose Main for the mastered mix with returns or a strip for its stereo sum. **Pre FX** reads the input, **Post FX** reads the inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print excludes separate return outputs. Choose WAV file for a stereo 48 kHz, 16-bit file. To audition a print in Clips, stop playback and choose an empty slot. A preview copy stays outside the running mix and the song JSON. An occupied clip is protected. A print covers one pattern and trims longer tails. Use the MIDI Mixer transport's full export for the whole song.
+
+Songs with an internal MIDI feed, a printed MIDI take, a submix or an edited send mode use version 2. Older versions of the app will reject these files. Clearing those features returns the next save to version 1. Song loading checks references and feedback before stopping the desk. MIDI hardware permissions, audio buffers and clip prints stay local.
+
 ## MIDI channel chains
 
 Select a strip in MIDI Mixer and choose Add effect. Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
@@ -212,7 +243,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
-| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
+| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `renderTap`, `exportSong`                                                                               |
 | `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
 | `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |

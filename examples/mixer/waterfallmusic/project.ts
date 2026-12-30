@@ -30,7 +30,7 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { editRoute, setConnection } from '@waterfallsim/studio/scene/routing'
-import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { checkedSubmix, type Submix, checkedSends, legacySends, type SendModes, mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart } from '@waterfallmusic/sdk/receiver'
@@ -151,6 +151,42 @@ export function checkDestination(id: AudioDestination) {
   return id
 }
 export class MusicProject extends EventTarget {
+  private paths: Submix = Object.freeze({})
+  private modes = legacySends
+  private lastPaths: { paths: Submix; modes: SendModes } | undefined
+  get sendModes() {
+    return this.modes
+  }
+  setSendMode(which: keyof SendModes, mode: SendModes[keyof SendModes]) {
+    if (this.modes[which] === mode) return
+    this.replaceSubmix(this.paths, true, { ...this.modes, [which]: mode })
+  }
+  get submix() {
+    return this.paths
+  }
+  get canUndoSubmix() {
+    return !!this.lastPaths
+  }
+  replaceSubmix(value: Submix, remember = false, sends = this.modes) {
+    const next = checkedSubmix(value)
+    const modes = checkedSends(sends)
+    this.audio.submix(next, modes)
+    this.lastPaths = remember ? { paths: this.paths, modes: this.modes } : undefined
+    this.modes = modes
+    this.paths = next
+    this.changed()
+  }
+  undoSubmix() {
+    if (this.lastPaths) this.replaceSubmix(this.lastPaths.paths, false, this.lastPaths.modes)
+  }
+  routeStrip(from: Bus, to: Bus | 'main' | 'sends') {
+    if (!mixerBuses.some(bus => bus.id === from)) throw RangeError('Unknown audio strip')
+    if ((this.paths[from] ?? 'main') === to) return
+    const next = { ...this.paths }
+    if (to === 'main') delete next[from]
+    else next[from] = to
+    this.replaceSubmix(next, true)
+  }
   private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
   audioTo(n: number) {
     this.sequence.channel(n)
@@ -171,6 +207,10 @@ export class MusicProject extends EventTarget {
   routedStrips(): Bus[] {
     return [
       ...new Set([
+        ...mixerBuses.flatMap(({ id }) => {
+          const to = this.paths[id]
+          return to ? (to === 'sends' ? [id] : [id, to]) : []
+        }),
         this.destination(this.receiver.channel, 'Wf33'),
         this.destination(this.sampler.routing.channel, 'Grains'),
         ...[...this.inputs].map(([id, ch]) => this.destination(ch, nativeBus(id))),
@@ -345,6 +385,8 @@ export class MusicProject extends EventTarget {
     return {
       sequence: this.sequence.describe(),
       audioTo: this.destinations.slice(),
+      submix: { ...this.paths },
+      sendModes: this.modes,
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       settings: structuredClone(this.settings),

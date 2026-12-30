@@ -383,6 +383,7 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
+  mix.submix(data.submix, data.sendModes)
   sequence.replaceFrom(project.sequence)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)

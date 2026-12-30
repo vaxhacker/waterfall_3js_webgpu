@@ -24,7 +24,7 @@ import { needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environ
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
 import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
-import { busGain, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { busGain, checkedSends, legacySends, checkedSubmix, type Submix, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { isBlend } from '@waterfallsim/studio/scene/transition'
@@ -342,11 +342,20 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   private get other() {
     return this.active === 0 ? 1 : 0
   }
+  private paths: Submix = {}
+  private sends = legacySends
+  submix(value: Submix, sends = legacySends) {
+    const next = checkedSubmix(value)
+    this.sends = checkedSends(sends)
+    this.paths = next
+    for (const voice of this.voices) voice?.submix(this.paths, this.sends)
+  }
   private open(index: 0 | 1) {
     if (!this.voices[index]) {
       nextScene(this.ctx)
       this.levels.prepare(index)
       this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.drive(index), this.patchSources)
+      this.voices[index].submix(this.paths, this.sends)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)

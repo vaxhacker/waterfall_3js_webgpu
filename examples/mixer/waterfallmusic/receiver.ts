@@ -61,7 +61,14 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
       }
     }
   }
-  return { volume, expression, pan, program, notes, ...(expressionChanges.length ? { expressionChanges } : {}) }
+  return {
+    volume,
+    expression,
+    pan,
+    program,
+    notes,
+    ...(expressionChanges.length ? { expressionChanges } : {}),
+  }
 }
 
 /** Timed CC11 scales the whole part, including held voices and release
@@ -71,7 +78,9 @@ export function applyExpression(buffer: AudioBuffer, initial: number, changes: r
   let value = initial
   for (let i = 0; i <= changes.length; i++) {
     const change = changes[i]
-    const to = change ? Math.min(buffer.length, Math.round(change.seconds * buffer.sampleRate)) : buffer.length
+    const to = change
+      ? Math.min(buffer.length, Math.round(change.seconds * buffer.sampleRate))
+      : buffer.length
     if (value !== 127) {
       const scale = value / 127
       for (let side = 0; side < buffer.numberOfChannels; side++) {
@@ -203,7 +212,12 @@ export class Wf33Receiver extends EventTarget {
     const length = Math.ceil(((score.seconds + 1.5) * rate) / block) * block
     const buffer = new AudioBuffer({ numberOfChannels: 2, sampleRate: rate, length })
     // The scene score never seeds a pattern. An empty or filtered input is silent.
-    if (!notes.length || (!beforeMixer && s.audioMixWf33Mute) || !volume || (!expression && !expressionChanges))
+    if (
+      !notes.length ||
+      (!beforeMixer && s.audioMixWf33Mute) ||
+      !volume ||
+      (!expression && !expressionChanges)
+    )
       return buffer
     const frame = (settings: Settings) => ({
       ...wf33Frame(settings),

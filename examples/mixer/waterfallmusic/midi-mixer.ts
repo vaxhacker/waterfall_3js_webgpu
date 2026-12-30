@@ -225,6 +225,7 @@ export class MidiChannelMixer extends SequencePanel {
     const project = this.transport?.project
     const destination = project ? listeners(project, target).join(' · ') || 'No local listener' : ''
     const { feed, take } = sequence.routing(track)
+    const armed = sequence.armedInputs
     const channelTap = feed?.stage === 'channel'
     const setFeed = (next?: MidiFeed) =>
       this.editRoute(() => {
@@ -353,12 +354,18 @@ export class MidiChannelMixer extends SequencePanel {
             ${destination ? '· ' + destination : nothing}</div>`
       }
       ${takeEditor(sequence, track)}
+      ${armed.length > 1 ? html`<div class="patch-controls">
+        <button type="button" @click=${() => this.editRoute(() => sequence.printArmedInputs())}>Print all armed inputs</button>
+        <span>PX ${armed.map(n=>digits(n)).join(' · ')} · One pattern each · Keeps existing takes</span>
+      </div>` : nothing}
     </section>`
   }
   private rack(n: number) {
     const chain = this.sequence.chain(n)
     const order = chain.order
-    const feeders = channelNumbers.filter(i => this.sequence.track(i).channel === n || this.sequence.layerChannels(i).includes(n))
+    const feeders = channelNumbers.filter(
+      i => this.sequence.track(i).channel === n || this.sequence.layerChannels(i).includes(n),
+    )
     const available = [...devices, ...deviceBank.keys()]
       .filter(id => !order.includes(id))
       .map(id => {
@@ -428,7 +435,13 @@ export class MidiChannelMixer extends SequencePanel {
     const armed = this.output?.describe().armed ?? []
     const sources = channelNumbers.map(track => {
       const { active, layer } = song.generator(track)
-      const title = song.routing(track).take?.active ? 'Take' : song.monitoring(track) ? 'MIDI In' : active ? generators[active]!.title + (layer ? ' + Steps' : '') : 'Steps'
+      const title = song.routing(track).take?.active
+        ? 'Take'
+        : song.monitoring(track)
+          ? 'MIDI In'
+          : active
+            ? generators[active]!.title + (layer ? ' + Steps' : '')
+            : 'Steps'
       const label = 'T' + digits(track) + ' · ' + title
       return { track, label, channel: song.track(track).channel, layers: song.layerChannels(track) }
     })

@@ -755,14 +755,87 @@ test('a parallel send cannot close a channel feedback loop in either edit order'
   const score = new StepSequence()
   score.setLayers(3, [2, 4])
   score.setRouting(1, listen(2, 'channel'))
-  assert.throws(() => score.setRouting(3, listen(1)), /feedback/i)
+  assert.throws(() => score.setRouting(3, listen(1)), /cycle/i)
   assert.deepEqual(score.routing(3), {})
   score.setLayers(3, [4])
   score.setRouting(3, listen(1))
-  assert.throws(() => score.setLayers(3, [4, 2]), /feedback/i)
-  assert.throws(() => score.setTrack(3, { channel: 2 }), /feedback/i)
+  assert.throws(() => score.setLayers(3, [4, 2]), /cycle/i)
+  assert.throws(() => score.setTrack(3, { channel: 2 }), /cycle/i)
   assert.deepEqual(score.layerChannels(3), [4])
   assert.equal(score.track(3).channel, 3)
   score.undoRouting()
   assert.deepEqual(score.routing(3), {})
+})
+
+test('a listener keeps its held unison voice through two subscriptions when a sibling is removed', () => {
+  const s = new StepSequence()
+  s.setTrack(2, { channel: 1 })
+  s.setStep(1, 1, { note: 60, velocity: 90, gate: 100 })
+  s.setStep(2, 1, { note: 60, velocity: 90, gate: 50 })
+  s.setRouting(3, listen(1, 'channel'))
+  s.setRouting(4, listen(3))
+  const branch = () => notes(s).filter(e => (e.bytes[0] & 15) === 3)
+  const [, b, firstOff] = branch()
+  s.setTrack(1, { mute: true })
+  assert.deepEqual(branch(), [b, firstOff])
+})
+
+test('stop, disarm and removal release only sustain pedals held by this queue', () => {
+  for (const action of ['stop', 'disarm', 'remove']) {
+    const s = new StepSequence(), port = midiPort()
+    const messages = s.messages.bind(s)
+    let pedal = true
+    s.messages = () => [...messages(), ...(pedal ? [
+      { seconds: 0, automation: true, bytes: [176, 64, 127] },
+      { seconds: 0, automation: true, bytes: [177, 64, 0] },
+    ] : [])]
+    const queue = new MidiQueue(port, s, { origin: 0, start: 0, end: 1 }, new Set([1, 2]))
+    queue.schedule(0, 0)
+    port.sent.length = 0
+    if (action === 'stop') queue.stop(0)
+    if (action === 'disarm') queue.disarm(1, 0)
+    if (action === 'remove') {
+      pedal = false
+      queue.invalidate()
+      queue.schedule(0, 0)
+    }
+    assert.deepEqual(port.sent.map(e => e.bytes), [[176, 64, 0]], action)
+  }
+})
+
+test('one pass prints all armed inputs atomically and an undo returns the whole group', () => {
+  const s = new StepSequence()
+  s.setStep(1, 1, { velocity: 90, note: 61 })
+  s.setRouting(5, listen(1, 'pre', 'off', true))
+  s.setRouting(7, listen(2, 'channel', 'off', true))
+  const before = s.version
+  assert.deepEqual(s.armedInputs, [5, 7])
+  assert.throws(() => s.printArmedInputs(), /Track 7/)
+  assert.equal(s.version, before)
+  assert.ok(!s.routing(5).take)
+  s.setStep(2, 3, { velocity: 72, note: 70 })
+  const original = s.messages()
+  s.printArmedInputs()
+  assert.equal(s.routing(5).take.notes[0].note, 61)
+  assert.equal(s.routing(7).take.notes[0].note, 70)
+  assert.deepEqual(s.messages(), original)
+  assert.throws(() => s.printArmedInputs(), /has a take/)
+  s.undoRouting()
+  assert.ok(!s.routing(5).take && !s.routing(7).take)
+  assert.deepEqual(s.armedInputs, [5, 7])
+})
+
+test('undo of a primary move restores a deduplicated layer and preserves later mix edits', () => {
+  const s = new StepSequence()
+  s.setLayers(1, [2, 4])
+  s.setTrack(1, { channel: 4 })
+  assert.deepEqual(s.layerChannels(1), [2])
+  s.setTrack(1, { mute: true })
+  s.undoRouting()
+  assert.equal(s.track(1).channel, 1)
+  assert.deepEqual(s.layerChannels(1), [2, 4])
+  assert.equal(s.track(1).mute, true)
+  s.setLayers(1, [])
+  s.undoRouting()
+  assert.deepEqual(s.layerChannels(1), [2, 4])
 })

@@ -1,6 +1,7 @@
 import { LitElement, css, html, type PropertyValues } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
+import { live } from 'lit/directives/live.js'
+import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { wave } from '@waterfallmusic/sdk/clip-transport'
 import { download } from '@waterfallmusic/sdk/clips'
@@ -33,6 +34,9 @@ export class MusicAudioPrint extends LitElement {
       :host { display:block; container-type:inline-size; min-width:0; color-scheme:dark }
       section { padding:10px 12px; color:#e1edf1; background:linear-gradient(155deg,#263741,#121d24);
         font:600 12px/1.4 system-ui,sans-serif; border-top:1px solid #53636c }
+      p { color:#bfd1da; margin:6px 0 12px; font-weight:400; overflow-wrap:anywhere }
+      footer button { width:auto }
+      button:disabled { opacity:.55 }
       header,footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
       header { justify-content:space-between; margin-bottom:8px }
       strong { font-size:13px; letter-spacing:.035em }
@@ -58,6 +62,7 @@ export class MusicAudioPrint extends LitElement {
     `,
   ]
 
+  private strip = 0
   private source = 0
   private stage = 1
   private target = 0
@@ -160,12 +165,61 @@ export class MusicAudioPrint extends LitElement {
     }
   }
 
+  private routing() {
+    const { project } = this.transport
+    const { id } = mixerBuses[this.strip]!
+    const path = project.submix
+    const current = path[id] ?? 'main'
+    const toName = (bus: Bus) => sources[mixerBuses.findIndex(row => row.id === bus) + 1]
+    const next = (e: Event) => {
+      const select = e.currentTarget as HTMLSelectElement
+      try {
+        project.routeStrip(id, select.value as Bus | 'main' | 'sends')
+      } catch (error) {
+        select.value = current
+        this.warning = true
+        this.message = error instanceof Error ? error.message : 'Invalid audio route'
+        this.requestUpdate()
+      }
+    }
+    const modes = ['legacy','pre','post'] as const
+    const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
+      ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n=>project.setSendMode(which, modes[n]!))}
+    </label>`
+    const paths = Object.entries(path).map(
+      ([from, to]) => toName(from as Bus) + ' → ' + (to === 'sends' ? 'Sends Only' : toName(to)),
+    )
+    return html`<header><strong>Audio routing</strong><small>Post Mixer</small></header>
+      <fieldset ?disabled=${!!this.job}>
+        <label>Strip ${indexedSelect({ label: 'Audio strip' }, sources.slice(1), this.strip, n => {
+          this.strip = n
+          this.refresh()
+        })}</label>
+        <label>Output <select aria-label="Strip output" @change=${next}>
+          <option value="main" .selected=${live(current === 'main')}>Main</option>
+          <option value="sends" .selected=${live(current === 'sends')}>Sends Only</option>
+          ${mixerBuses.map(
+            (bus, i) => html`<option value=${bus.id} ?disabled=${id === bus.id}
+            .selected=${live(current === bus.id)}>${sources[i + 1]}</option>`,
+          )}
+        </select></label>
+        ${send('TapeA', 'Send A · all strips')}
+        ${send('TapeB', 'Send B · all strips')}
+      </fieldset>
+      <footer>
+        <button ?disabled=${!project.canUndoSubmix} aria-label="Undo strip routing"
+          @click=${() => project.undoSubmix()}>Undo</button>
+      </footer>
+      <p>${paths.length ? paths.join(' · ') : 'All strips feed Main'} · Pre ignores mute and level. Post follows both.</p>`
+  }
+
   protected override render() {
     if (!this.transport) return html``
     const busy = !!this.job
     const file = !this.clips || this.target === 2
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
+      ${this.routing()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
         <label>Audio From ${indexedSelect({ label: 'Audio From' }, sources, this.source, n => {

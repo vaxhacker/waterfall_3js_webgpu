@@ -146,6 +146,55 @@ async function audioTapChecks(page) {
     await stage.selectOption({ label: 'Pre FX' })
     assert.equal(await peak(), pre)
 
+    const strip = panel.getByLabel('Audio strip', { exact: true })
+    const output = panel.getByLabel('Strip output', { exact: true })
+    await page.evaluate(() => window.waterfallMusic.project.tune({
+      audioMixFieldMute: 0, audioMixBirdsDry: 0, audioMixBirdsPan: 0, audioMixBirdsTapeA: -60,
+      audioMixBirdsTapeB: -60, audioMixBirdsMute: 0, audioMixBirdsBypass: 1,
+    }))
+    await strip.selectOption({ label: '02 · Recording' })
+    await output.selectOption('Birds')
+    await source.selectOption({ label: '03 · Birds' })
+    await stage.selectOption({ label: 'Pre FX' })
+    assert.equal(await peak(), mixed, 'Submix input must receive the previous dry output')
+    await strip.selectOption({ label: '03 · Birds' })
+    await output.selectOption('Field')
+    await panel.getByText(/Audio routing cycle/).waitFor()
+    assert.equal(await output.inputValue(), 'main')
+    await source.selectOption({ label: 'Main' })
+    const routed = await peak()
+    assert.ok(routed > 0 && Math.abs(routed - main) < 4, JSON.stringify({ routed, main }))
+    await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixBirdsSolo: 1 }))
+    assert.equal(await peak(), routed, 'Solo lost an upstream source')
+    await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixBirdsSolo: 0, audioMixFieldSolo: 1 }))
+    assert.equal(await peak(), routed, 'Solo lost its downstream bus')
+    await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFieldSolo: 0 }))
+    await output.selectOption('sends')
+    assert.equal(await peak(), 0, 'A dry path leaked past Sends Only')
+    await panel.getByRole('button', { name: 'Undo strip routing' }).click()
+    assert.equal(await peak(), routed)
+    await panel.getByLabel('Send A · all strips').selectOption('1')
+    await panel.getByLabel('Send B · all strips').selectOption('2')
+    await page.evaluate(() => {
+      const { documents, project } = window.waterfallMusic
+      const previous = documents.save()
+      if (project.sendModes.TapeA !== 'pre' || project.sendModes.TapeB !== 'post') throw Error('A/B modes')
+      project.routeStrip('Birds', 'Grains')
+      const next = documents.save()
+      if (documents.inspect(next).audio.paths !== 2) throw Error('Summary lost nested bus')
+      documents.load(previous)
+      documents.revert()
+      if (documents.save() !== next || project.submix.Birds !== 'Grains') throw Error('Nested route lost')
+      for (const submix of [{ Field: 'Birds', Birds: 'Grains', Grains: 'Field' }, { Unknown: 'Field' }, { Field: 'Master' }, {}, null]) {
+        const bad = JSON.stringify({ ...JSON.parse(next), submix })
+        for (const action of ['load', 'inspect']) {
+          let rejected = false
+          try { documents[action](bad) } catch { rejected = true }
+          if (!rejected || documents.save() !== next) throw Error('Invalid audio graph was accepted')
+        }
+      }
+      documents.load(previous)
+    })
     await target.selectOption('0')
     await panel.getByRole('button', { name: 'Print pattern to Track 1' }).click()
     await panel.getByText(/Track 1 is occupied/).waitFor()
