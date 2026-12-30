@@ -39,6 +39,7 @@ export const deviceChecks = {
   orbitloom: () => import('./orbitloom.mjs'),
   octaslice: () => import('./octaslice.mjs'),
   bufferbend: () => import('./bufferbend.mjs'),
+  strataforge: () => import('./strataforge.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
