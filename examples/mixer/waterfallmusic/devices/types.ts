@@ -51,6 +51,8 @@ export interface Stereo {
 export interface AudioFrame extends Score {
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
+  /** The transport will repeat this score. */
+  loop?: boolean
   rate: number
   root: number
   left: Float32Array

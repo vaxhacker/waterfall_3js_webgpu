@@ -34,14 +34,14 @@ function remember(slots: Map<string, Render>, slot: string, render: Render) {
 /** An effect starts every pass from rest, which would cut into a note still
  * ringing through it. Bring both ends of the repeating pass to the level
  * where the first pass stops, over 8 ms. For a single repeating buffer,
- * bring only its end to its own starting value, preserving the attack. */
+ * bring only the residual tail to zero, preserving the attack. */
 function join(first: Stereo, next?: Stereo) {
   const count = Math.round(rate * 0.008)
   for (const side of ['left', 'right'] as const) {
     const pass = (next ?? first)[side]
-    const level = next ? first[side].at(-1)! : pass[0]!
+    const level = next ? first[side].at(-1)! : 0
     const end = pass.length - 1
-    const head = level - pass[0]!,
+    const head = next ? level - pass[0]! : 0,
       tail = level - pass[end]!
     for (let i = 0; i < count; i++) {
       const u = i / count
@@ -112,7 +112,7 @@ export function renderDevices(
         parts.splice(index, 1)
       }
     }
-    const frame = { ...score, scheduled: true, rate, root: song.receiver.tuning, sources: pool }
+    const frame = { ...score, scheduled: true, loop, rate, root: song.receiver.tuning, sources: pool }
     let ringing = false
     for (const id of processors) {
       const d = deviceBank.get(id)!
@@ -127,7 +127,7 @@ export function renderDevices(
       const both = loop && !!d.rings
       ringing ||= both
       const slot = channel + '/' + id
-      const key = JSON.stringify([params, score, frame.root, both])
+      const key = JSON.stringify([params, score, frame.root, loop])
       let dry = cache.slots.get(slot)
       if (dry?.key !== key) {
         const blank = (): Stereo => ({ left: new Float32Array(length), right: new Float32Array(length) })
