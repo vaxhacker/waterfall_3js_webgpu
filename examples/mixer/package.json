@@ -34,7 +34,8 @@
 		"./generators/types": "./waterfallmusic/generators/types.ts",
 		"./generators/panel": "./waterfallmusic/generators/panel.ts",
 		"./generators/clip": "./waterfallmusic/generators/clip.ts",
-		"./generators/catchwater": "./waterfallmusic/generators/catchwater.ts"
+		"./generators/catchwater": "./waterfallmusic/generators/catchwater.ts",
+		"./generators/oxbow": "./waterfallmusic/generators/oxbow.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -78,7 +79,8 @@
 		"waterfallmusic/generators/types.ts",
 		"waterfallmusic/generators/panel.ts",
 		"waterfallmusic/generators/clip.ts",
-		"waterfallmusic/generators/catchwater.ts"
+		"waterfallmusic/generators/catchwater.ts",
+		"waterfallmusic/generators/oxbow.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
