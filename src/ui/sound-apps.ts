@@ -12,6 +12,11 @@ export const soundApps = [
     active: s => s.constellation?.glaciermill?.on ? 'Glacier Mill 77' : '',
   }),
   defineApp({
+    id: 'glasslake', group: 'Sound', element: 'glasslake-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.glasslake?.on ? 'Lake-O-Phone' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

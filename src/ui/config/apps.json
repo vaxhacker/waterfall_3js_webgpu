@@ -1318,5 +1318,16 @@
     ],
     "use": "Freeze a few seconds of sound and scan it for playable clouds of grains.",
     "lore": "Ice shavings pile up under a striped awning."
+  },
+  "glasslake": {
+    "words": "waterfall instrument draw contour frequencies sine cloud second their levels",
+    "glyph": "M2 14q4-13 8 0t8 0l4-8M2 19h20M3 4h10",
+    "tags": [
+      "audio",
+      "instrument",
+      "glasslake"
+    ],
+    "use": "Draw one contour for the frequencies of a sine cloud and a second for their levels.",
+    "lore": "The lake keeps a second sky below the glass."
   }
 }

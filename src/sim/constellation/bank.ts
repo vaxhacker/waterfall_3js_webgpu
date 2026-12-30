@@ -1,8 +1,10 @@
 import { device as glaciermill } from '@waterfallsim/studio/scene/constellation/glaciermill'
+import { device as glasslake } from '@waterfallsim/studio/scene/constellation/glasslake'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
   glaciermill,
+  glasslake,
 }
 
 export type Id = string
