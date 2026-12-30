@@ -11,7 +11,7 @@ const { outputFiles } = await build({
     contents:
       ['avenue', 'avenue-insert', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share']
         .map(name => `export * from './src/sim/${name}'`)
-        .join('\n') + "\nexport { avenueKernel } from './src/audio/avenue'",
+        .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'",
   },
   bundle: true,
   minify: true,
@@ -144,4 +144,103 @@ test('Tone shelves boost the intended end and each bell gain acts independently'
   assert.ok(gain(0, 0, 20) > 1.8)
   assert.ok(gain(0, 0, 10000) < 1.01)
   for (const [index, hz] of m.centers.entries()) assert.ok(gain(index, 2, hz[2]) > 1.85)
+})
+
+/** A steady tone on both sides, with edits on the way. */
+function play(p, { hz = 200, rate = 48000, count = 16384, level = 0.5, right = 1, edit, at = 8192 } = {}) {
+  const l = Float32Array.from({ length: count }, (_, i) => level * Math.sin((2 * Math.PI * hz * i) / rate)),
+    r = l.map(v => v * right),
+    out = { l: new Float32Array(count), r: new Float32Array(count) },
+    unit = m.avenueKernel(rate, patch(p))
+  for (let a = 0; a < count; a += 128) {
+    if (edit && a === at) unit.update(patch({ ...p, ...edit }))
+    const part = x => x.subarray(a, a + 128)
+    unit.process(a / rate, part(l), part(r), part(out.l), part(out.r))
+  }
+  return { ...out, input: l, meter: unit.meter }
+}
+/** Level and phase of one tone in the settled second half. */
+function tone(x, hz, rate = 48000) {
+  let re = 0,
+    im = 0,
+    sum = 0
+  const from = x.length / 2
+  for (let i = from; i < x.length; i++) {
+    const w = 0.5 - 0.5 * Math.cos((2 * Math.PI * (i - from)) / from),
+      t = (2 * Math.PI * hz * i) / rate
+    re += w * x[i] * Math.cos(t)
+    im -= w * x[i] * Math.sin(t)
+    sum += w
+  }
+  return { db: 20 * Math.log10((2 * Math.hypot(re, im)) / sum), angle: (Math.atan2(im, re) * 180) / Math.PI }
+}
+const near = (a, b, limit, name) => assert.ok(Math.abs(a - b) < limit, `${name}: ${a} and ${b}`)
+
+test('Full keeps the treble of Live with every module off', () => {
+  for (const rate of [44100, 48000])
+    for (const hz of [100, 8000, 15000, 20000]) {
+      const full = play({ quality: 1 }, { hz, rate })
+      near(tone(full.l, hz, rate).db, tone(full.input, hz, rate).db, 0.02, `${hz} Hz at ${rate}`)
+    }
+})
+test('A stereo limiter catches sound on one side and out of phase as well as in the centre', () => {
+  for (const quality of [0, 1])
+    for (const style of [0, 1, 2]) {
+      const gain = right => play({ quality, LimiterOn: 1, style }, { hz: 400, level: 0.9, right }).meter[5]
+      assert.ok(gain(1) > 2.5)
+      for (const right of [0, -1]) near(gain(right), gain(1), 0.01, `style ${style}, right side ${right}`)
+    }
+})
+test('The side-chain filters cut the same in Live and in Full', () => {
+  for (const [filter, hzs] of [
+    [{ LhpOn: 1, Lhp: 25 }, [18, 25, 60]],
+    [{ LhpOn: 1, Lhp: 145 }, [60, 100, 145, 400]],
+    [{ LlpOn: 1, Llp: 3000 }, [1000, 2700, 3000, 3600]],
+    [{ LbellOn: 1, Lbell: 100, Lboost: 12 }, [50, 100, 250]],
+  ])
+    for (const hz of hzs) {
+      const [live, full] = [0, 1].map(quality =>
+        tone(play({ quality, LimiterOn: 1, Lsc: 1, Llisten: 1, ...filter }, { hz, count: 32768 }).l, hz).db)
+      near(full, live, 0.6, `${JSON.stringify(filter)} at ${hz} Hz`)
+    }
+})
+test('The phase switch turns one side by 90 degrees from the bass to the treble', () => {
+  for (const [rate, quality] of [[44100, 0], [48000, 0], [48000, 1], [96000, 0]])
+    for (const phase of [0, 2])
+      for (const hz of [30, 200, 1000, 5000, 10000, 20000]) {
+        const { l, r } = play({ quality, InputOn: 1, phase }, { hz, rate, count: 65536 })
+        const turn = Math.abs(tone(l, hz, rate).angle - tone(r, hz, rate).angle)
+        near(Math.min(turn, 360 - turn), 90, 4.5, `${hz} Hz at ${rate}`)
+      }
+})
+test('Moving a dial or pressing a button during a tone does not click', () => {
+  const all = { InputOn: 1, ToneOn: 1, LimiterOn: 1, FilterOn: 1 }
+  const bend = x => {
+    let most = 0
+    for (let i = 8000; i < 11000; i++) most = Math.max(most, Math.abs(x[i + 1] - 2 * x[i] + x[i - 1]))
+    return most
+  }
+  for (const quality of [0, 1])
+    for (const edit of [
+      { Lfader: -3 }, { Ltrim: 6 }, { Lpole: 1 }, { balance: 3 }, { Ltape: 0 }, { phase: 0 }, { style: 0 }, { spread: 5 },
+      { Lgain3: 6 }, { Lhz2: 4 }, { Lshape3: 0 }, { LlowPass: 3 }, { LhighPass: 4 }, { Llift: 6 }, { Lmake: 6 }, { Lmix: 100 },
+      { Lratio: 100 }, { Lsolo1: 1 }, { monitor: 5 }, { ToneOn: 0 }, { LimiterOn: 0 }, { Llisten: 1 },
+    ])
+      // An unsmoothed step leaves between 0.02 and 0.9.
+      assert.ok(bend(play({ quality, ...all }, { edit }).l) < 0.004, `${JSON.stringify(edit)} in engine ${quality}`)
+})
+test('The other strips wait for the lookahead of the limiter in Full', () => {
+  const plan = (p, rate = 48000, worklets = true, id = 'Synth') =>
+    m.mixTiming({ avenue: { [id]: { name: id, patch: patch(p) } } }, undefined, rate, worklets)
+  for (const rate of [44100, 48000, 96000]) {
+    const input = frame(rate, 'impulse', 'mono')
+    const full = render({ quality: 1, LimiterOn: 1, Lmix: 0 }, input, rate)
+    const peak = x => x.reduce((best, v, i) => (Math.abs(v) > Math.abs(x[best]) ? i : best), 0)
+    const { sources, returns } = plan({ quality: 1, LimiterOn: 1 }, rate)
+    assert.equal(Math.round(sources * rate), peak(full.l) - peak(input.l))
+    assert.equal(returns, 0)
+  }
+  assert.ok(plan({ quality: 1, LimiterOn: 1 }, 48000, true, 'TapeA').returns > 0.005)
+  for (const p of [{ LimiterOn: 1 }, { quality: 1 }, { quality: 1, LimiterOn: 1, power: 0 }]) assert.equal(plan(p).sources, 0)
+  assert.equal(plan({ quality: 1, LimiterOn: 1 }, 48000, false).sources, 0)
 })

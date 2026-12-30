@@ -1,4 +1,5 @@
 import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { baseHalfBand } from '@waterfallsim/studio/scene/half-band'
 
 export type AvenuePatch = Record<string, number>
 export type AvenueTrack = { name: string; patch: AvenuePatch }
@@ -107,6 +108,16 @@ for (const [b, bank] of centers.entries()) {
 for (const [k, v] of Object.entries(channel)) for (const side of ['L', 'R']) avenueDials[side + k] = v
 export const avenueDefaults = (): AvenuePatch =>
   Object.fromEntries(Object.entries(avenueDials).map(([k, d]) => [k, d.initial]))
+
+// What the filters that double the rate and halve it again add to low sounds.
+const doubling = baseHalfBand.reduce((sum, w) => sum + (1 - w) / (1 + w), 0)
+/** How late a strip with this patch plays. The limiter in Full looks ahead by
+ * 512 samples. The other strips wait for it. Full without the limiter is
+ * under three samples late, which is not worth a delay on every other strip. */
+export function avenueSeconds(p: AvenuePatch | undefined, rate: number) {
+  if (!p?.power || !p.quality || !p.LimiterOn) return 0
+  return (rate < 80000 ? 256 + doubling : 512) / rate
+}
 
 /** Paired gain edits preserve offsets. Switches and selectors move together. */
 export function avenueEdit(p: AvenuePatch, key: string, value: number, linked = false) {

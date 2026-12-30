@@ -1,3 +1,4 @@
+import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
 import { avenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
@@ -149,9 +150,8 @@ export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
   library?: SpaceLibrary, sharedMaster = false,
 ) {
-  // The shared master sees the sum once. Per-deck master paths stay upstream.
-  const avenue = id !== 'Master' || sharedMaster ? avenueInsert(sink) : undefined
-  const destination = avenue?.input ?? sink
+  let avenue: ReturnType<typeof avenueInsert> | undefined
+  let destination = sink
   const ctx = source.context
   const lead = glideLead(ctx)
   const keys = deviceKeys(id)
@@ -192,6 +192,27 @@ export function createInsert(
       }
     }
     return active
+  }
+  // Avenue sits behind the rack and spends some of the strip's wait itself.
+  let late = 0
+  const before = (wait: number) => Math.max(0, wait - late)
+  function updateAvenue(s: InsertFrame, open = true) {
+    // The shared master sees the sum once. Per-deck master paths stay upstream.
+    if (closed || (id === 'Master' && !sharedMaster)) return
+    const patch = s.avenue?.[id]?.patch
+    late = ctx.audioWorklet ? avenueSeconds(patch, ctx.sampleRate) : 0
+    if (!avenue && open && patch?.power) {
+      // Until its first use a strip has no nodes for it. Then every path that
+      // plays or fades moves behind it, and so do the later ones.
+      avenue = avenueInsert(sink)
+      destination = avenue.input
+      wire?.disconnect(sink)
+      wire?.connect(destination)
+      active?.redirect(sink, destination)
+      for (const { path } of fading) path.redirect(sink, destination)
+    }
+    if (patch) avenue?.update(patch, open)
+    else avenue?.silence()
   }
   const scope = followEQ(ctx, () => expand(true)?.eq?.scope, (next) => {
     if (next === solo) return
@@ -399,17 +420,18 @@ export function createInsert(
       return expand(true)?.tap(stage, release)
     },
     align(wait: number) {
+      wait = before(wait)
       if (wait && latestFlat) expand(true)
       pending?.retime?.(wait)
       active?.align(wait)
       for (const fade of fading) if (!fade.retime) fade.path.align(wait)
     },
     update(s: InsertFrame, wait?: number, open = true, parallel = false, area?: AreaResponse) {
-      avenue?.update(s.avenue?.[id]?.patch, open)
-      render(s, effectOrder(s, id), wait, open, parallel, false, area)
+      updateAvenue(s, open)
+      render(s, effectOrder(s, id), wait === undefined ? wait : before(wait), open, parallel, false, area)
     },
     updateMaster(s: InsertFrame, order: Order, handoff: Handoff = false, area?: AreaResponse, loudness?: number) {
-      avenue?.update(s.avenue?.Master?.patch)
+      updateAvenue(s)
       render(s, order, undefined, true, false, handoff, area, loudness)
     },
     get hasEQ() { return !!latestFlat || !!active?.eq },
@@ -426,13 +448,13 @@ export function createInsert(
     get rotor() { return active?.colors.find(stage => stage.name === 'ROT0R')?.unit },
     get flight() { return active?.colors.find(stage => stage.name === 'TURBULENCE')?.unit },
     get warmth() { return active?.warmth },
-    get avenue() { return avenue?.unit },
+    get avenue() { return avenue },
     get gate() { return active?.gate },
     get converter() { return active?.sampler?.readMeter() },
     get roomValves() { return active?.reverb?.valves },
-    get seconds() { return active?.seconds ?? 0 },
+    get seconds() { return (active?.seconds ?? 0) + late },
     get ready() {
-      return Promise.all([avenue?.unit?.ready, ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
+      return Promise.all([avenue?.ready, ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
@@ -443,7 +465,7 @@ export function createInsert(
       active?.vent?.silence()
       active?.warmth?.silence()
       active?.gate?.silence()
-      avenue?.unit?.silence()
+      avenue?.silence()
       for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
       for (const fade of fading) {

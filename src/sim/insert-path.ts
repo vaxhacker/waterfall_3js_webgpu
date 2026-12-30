@@ -565,5 +565,9 @@ export function insertPath(
     },
     boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,
+    redirect(from: AudioNode, to: AudioNode) {
+      output.disconnect(from)
+      output.connect(to)
+    },
   }
 }

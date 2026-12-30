@@ -5,12 +5,13 @@ import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
 import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
+import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains }
+export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
@@ -52,7 +53,8 @@ export function mixTiming(s: TimingState, floor = immediate, rate = 48000, workl
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
     // Serial delays add. Parallel strips all wait for the longest.
-    const wait = rackSeconds(s, key, order, rate, worklets)
+    const wait = rackSeconds(s, key, order, rate, worklets) +
+      (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
     if (aux) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
