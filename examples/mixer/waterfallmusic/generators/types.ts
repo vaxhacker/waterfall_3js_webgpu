@@ -1,3 +1,4 @@
+import type { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { html, svg, TemplateResult } from 'lit'
 
 import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallmusic/sdk/constellation/parameters'
@@ -15,7 +16,7 @@ export interface Hit {
 }
 export interface Face {
   // Let non-browser hosts load the generator bank without Lit.
-  illustratedDial?: typeof import('@waterfallmusic/sdk/illustrated').illustratedDial
+  illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
   dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField

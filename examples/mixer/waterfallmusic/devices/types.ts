@@ -1,3 +1,4 @@
+import type { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { TemplateResult, html, svg } from 'lit'
 export type Patch = Record<string, number>
 export interface Dial {
@@ -81,7 +82,7 @@ export interface AudioFrame extends Score {
   sources: readonly Source[]
 }
 export interface Face extends Score {
-  illustratedDial?: typeof import('@waterfallmusic/sdk/illustrated').illustratedDial
+  illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
   patch: Patch
