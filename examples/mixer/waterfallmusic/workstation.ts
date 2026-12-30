@@ -8,6 +8,8 @@ import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
+import { connectPads } from '@waterfallmusic/sdk/devices/pad-input'
+import { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -278,6 +280,7 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  if (pads) connectPads(shell, controls.devices.midi, transport, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

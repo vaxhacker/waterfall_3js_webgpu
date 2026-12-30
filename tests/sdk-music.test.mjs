@@ -536,3 +536,122 @@ test('channel score pairs different gates without reordering simultaneous attack
   assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
   assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })
+
+async function padDesk() {
+  // Give each recording a different impulse. No local files or browser are needed.
+  const stub = `
+    class AudioBuffer {
+      constructor({length,sampleRate,numberOfChannels}) {
+        Object.assign(this,{length,sampleRate,numberOfChannels})
+        this.data = Array.from({length:numberOfChannels},()=>new Float32Array(length))
+      }
+      getChannelData(side) {return this.data[side]}
+    }
+    const document = {getElementById(id) {
+      if (id !== 'legowelt-pads') return null
+      return {textContent:JSON.stringify(Array.from({length:48},(_,i)=>[
+        btoa(String.fromCharCode(0,i+1,0,i+1)),
+        btoa(String.fromCharCode(0,48-i,0,48-i)),
+      ]))}
+    }}
+  `
+  const {outputFiles} = await build({
+    stdin: {resolveDir:entry,contents:`
+      export * from '@waterfallmusic/sdk/devices/legowelt-pads'
+      export * from '@waterfallmusic/sdk/devices/pad-input'
+      export * from '@waterfallmusic/sdk/sequence'
+      export * from '@waterfallmusic/sdk/devices/audio'
+    `},
+    bundle:true,write:false,platform:'node',format:'esm',banner:{js:stub},
+  })
+  return import('data:text/javascript;base64,'+Buffer.from(outputFiles[0].contents).toString('base64'))
+}
+
+test('Legowelt presets replace all sixteen fixed notes on just the owning mixer strip',async()=>{
+  const {StepSequence,pads,renderDevices}=await padDesk()
+  assert.deepEqual(pads.presets.map(p=>p.name),['Ruby Dub','Miami Laser','FM Arcade'])
+  assert.deepEqual(pads.dials.map(d=>d.key),['preset'])
+  const sequence=new StepSequence()
+  sequence.clock(120,1)
+  const desk={sequence,receiver:{tuning:440},sampler:{instrumentSources:()=>[]}}
+  const render=()=>renderDevices(desk,desk,[])
+  const note=(channel,pitch)=>sequence.setStep(channel,1,{note:pitch,velocity:127,gate:70})
+  const add=n=>{
+    sequence.editChain(n,{add:pads.id})
+    sequence.setChannel(n,{volume:127})
+  }
+  const preset=(n,i)=>sequence.editChain(n,{configure:pads.id,patch:{preset:i}})
+  const sample=(strip,side=0)=>render().find(p=>p.channel===strip)?.buffer.getChannelData(side)[0]??0
+  add(4)
+  note(5,36)
+  assert.equal(sample(4),0)
+  add(5)
+  preset(5,2)
+  for(let program=0;program<3;program++){
+    preset(4,program)
+    for(let pad=0;pad<16;pad++){
+      note(4,36+pad)
+      const slot=program*16+pad
+      assert.equal(sample(4),(slot+1)/128)
+      assert.equal(sample(4,1),(48-slot)/128)
+    }
+    assert.equal(sample(5),33/128)
+  }
+  for(const pitch of [35,52]) {note(4,pitch);assert.equal(sample(4),0)}
+  sequence.editChain(4,{add:'pitch'})
+  sequence.editChain(4,{set:{semitones:-1}})
+  assert.equal(sample(4),48/128)
+  sequence.editChain(4,{bypass:pads.id,off:true})
+  assert.equal(sample(4),0)
+  sequence.setChannel(5,{mute:true})
+  assert.equal(sample(5),0)
+  assert.throws(()=>preset(4,3),RangeError)
+  assert.throws(()=>sequence.editChain(4,{configure:pads.id,patch:{channel:1}}),RangeError)
+})
+
+test('Legowelt hats choke on the next attack and preserve other simultaneous voices',async()=>{
+  const {pads}=await padDesk()
+  const frame={left:new Float32Array(4),right:new Float32Array(4),rate:48000,tempo:120,
+    notes:[{note:41,at:0,velocity:127},{note:36,at:0,velocity:127},{note:40,at:1/6000,velocity:127}]}
+  pads.render({preset:0},frame)
+  assert.deepEqual([...frame.left],[7/128,6/128,5/128,0])
+})
+
+test('pad input follows the strip without a selected editor, port request or transport start',async()=>{
+  const {StepSequence,connectPads,pads}=await padDesk()
+  const sequence=new StepSequence()
+  const project=Object.assign(new EventTarget(),{sequence,destination:()=> 'Synth'})
+  sequence.addEventListener('change',()=>project.dispatchEvent(new Event('change')))
+  const voices=[]
+  const node=()=>({connect:next=>next,disconnect(){}})
+  const output={
+    context:{
+      createGain:()=>({...node(),gain:{}}),
+      createStereoPanner:()=>({...node(),pan:{}}),
+      createBufferSource:()=>({...node(),start(){voices.push(this)},stop(){this.stopped=true}}),
+    },
+  }
+  project.audio={input:()=>output}
+  const transport=Object.assign(new EventTarget(),{project,playing:true})
+  let input
+  const controls={monitor(fn){input=fn;return ()=>{input=null}}}
+  const life=new AbortController()
+  connectPads(new EventTarget(),controls,transport,life.signal)
+  const send=(ch,note,level=1)=>input({source:'midi:1:'+ch+':note'+note,level},1)
+  sequence.editChain(4,{add:pads.id})
+  send(1,36);send(4,52);send(4,36,0)
+  assert.equal(voices.length,0)
+  send(4,36)
+  sequence.editChain(4,{remove:pads.id})
+  assert.ok(voices[0].stopped)
+  sequence.editChain(7,{add:pads.id})
+  send(4,36);send(7,36)
+  assert.equal(voices.length,2)
+  sequence.editChain(7,{configure:pads.id,patch:{preset:1}})
+  assert.ok(voices[1].stopped)
+  send(7,36)
+  assert.notEqual(voices[2].buffer,voices[1].buffer)
+  life.abort()
+  assert.equal(input,null)
+  assert.ok(voices[2].stopped)
+})

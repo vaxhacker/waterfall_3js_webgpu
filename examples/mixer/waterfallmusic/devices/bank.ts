@@ -1,3 +1,4 @@
+import { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -26,6 +27,7 @@ const installed: Device[] = [
   rockecho,
   tideglass,
   lightlog,
+  ...(pads ? [pads] : []),
 ]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')

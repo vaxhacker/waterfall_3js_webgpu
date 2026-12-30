@@ -66,6 +66,8 @@
 		"./devices/canyonchoir": "./waterfallmusic/devices/canyonchoir.ts",
 		"./devices/rockecho": "./waterfallmusic/devices/rockecho.ts",
 		"./devices/tideglass": "./waterfallmusic/devices/tideglass.ts",
+		"./devices/pad-input": "./waterfallmusic/devices/pad-input.ts",
+		"./devices/legowelt-pads": "./waterfallmusic/devices/legowelt-pads.ts",
 		"./devices/lightlog": "./waterfallmusic/devices/lightlog.ts"
 	},
 	"peerDependencies": {
@@ -142,6 +144,8 @@
 		"waterfallmusic/devices/canyonchoir.ts",
 		"waterfallmusic/devices/rockecho.ts",
 		"waterfallmusic/devices/tideglass.ts",
+		"waterfallmusic/devices/pad-input.ts",
+		"waterfallmusic/devices/legowelt-pads.ts",
 		"waterfallmusic/devices/lightlog.ts"
 	],
 	"peerDependenciesMeta": {

@@ -47,6 +47,14 @@ out.disconnect();
 
 For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
 
+## Legowelt Pads
+
+In the local edition, pick **Legowelt Pads** on a MIDI Mixer strip and
+choose **Ruby Dub**, **Miami Laser** or **FM Arcade** from **Preset**.
+Tap the pads or play notes 36–51 on that strip. Pad 01 is at bottom left.
+Pad 05 closes the open hat on pad 06. Each preset replaces all 16 sounds
+and stays with that strip when you save the song.
+
 ## Play the Legowelt banks
 
 Choose **Apps → Sampler → Link folder** and select a folder of unpacked

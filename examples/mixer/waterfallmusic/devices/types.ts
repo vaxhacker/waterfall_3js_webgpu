@@ -68,6 +68,8 @@ export interface Device {
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
+  /** Use the device's own fixed preset selector in place of the patch editor. */
+  fixedPresets?: boolean
   help: string
   accent: string
   surface: string
