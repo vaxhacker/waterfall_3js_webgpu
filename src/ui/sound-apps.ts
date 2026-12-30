@@ -117,6 +117,11 @@ export const soundApps = [
     active: s => s.constellation?.icesieve?.on ? 'Ice Sieve Fizz' : '',
   }),
   defineApp({
+    id: 'chophouse', group: 'Sound', element: 'chophouse-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.chophouse?.on ? 'Chop House Special' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

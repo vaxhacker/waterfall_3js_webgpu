@@ -1549,5 +1549,16 @@
     ],
     "use": "Use a spectral gate to pull sustained tones out of noisy water.",
     "lore": "One last layer of ice clings to the rocks."
+  },
+  "chophouse": {
+    "words": "waterfall effect carve rhythmic holes roll variations gate pattern",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "chophouse"
+    ],
+    "use": "Carve rhythmic holes in a pad and roll variations in the gate pattern.",
+    "lore": "A short order cook works the chopping block."
   }
 }
