@@ -128,7 +128,7 @@ Select a channel in MIDI Mixer and open MIDI Effects. After transpose and veloci
 
 ## Route a channel
 
-**MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. The Routing view in MIDI Mixer shows sources, processing and listeners together.
+**MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel.
 
 Select the channel in MIDI Mixer and open a generator. Enable uses that generator on the selected channel. Layer steps includes its PX-24XXL notes. Export .mid saves the generator preview on that channel before processing.
 
