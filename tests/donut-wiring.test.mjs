@@ -33,8 +33,9 @@ const { outputFiles } = await build({
     export { PinTools } from '@waterfallsim/donut/pin-tools'
     export { pullView } from '@waterfallsim/donut/extraction'
     export { DonutDocument, addNumber, opening, position } from '@waterfallsim/donut/scene'
-    export { mixScene, shapeSlot, startMix } from '@waterfallsim/donut/morph'
+    export { mixScene, shapeSlot, startMix, swapMix } from '@waterfallsim/donut/morph'
     export { dropPin } from '@waterfallsim/donut/math/pins'
+    export { point3 } from '@waterfallsim/donut/survey'
     export const PageElement = HTMLElement`, resolveDir: root + 'packages/donut' },
   plugins: [studio, publicImports], banner: { js: page },
   bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', logLevel: 'error',
@@ -42,7 +43,7 @@ const { outputFiles } = await build({
 })
 const {
   DonutDesktop, DonutRenderer, PinTools, pullView, DonutDocument, addNumber, opening, position,
-  mixScene, shapeSlot, startMix, dropPin, PageElement,
+  mixScene, shapeSlot, startMix, swapMix, dropPin, point3, PageElement,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** The handler that a template puts between these two texts. */
@@ -100,19 +101,26 @@ test('a pin name pasted with a tab is kept', () => {
 })
 
 test('changing Shape A in a swapped mix draws the pins again', () => {
-  const start = { ...opening(), ...position('horn') }
+  const plain = { ...opening(), ...position('horn') }
+  const start = { ...plain, ...dropPin(plain, { u: 64, v: 20 }) }
   const mix = startMix(start)
-  const scene = shape => mixScene(start, { ...mix, a: shapeSlot(mix.a, shape), b: shapeSlot(mix.b, 'tube') })
-  const first = scene('horn')
-  // The live side is B, so the scene's own shape stays and only the stored A side changes.
-  const second = { ...first, mix: { ...first.mix, a: shapeSlot(first.mix.a, 'donut') } }
+  const mixed = mixScene(start, { ...mix, a: shapeSlot(mix.a, 'horn'), b: shapeSlot(mix.b, 'tube'), position: .3 })
+  const first = mixScene(mixed, swapMix(mixed.mix))
+  // Swapped, side B is where the morph starts. The scene keeps that shape, so nothing else says that A changed.
+  const second = mixScene(first, { ...first.mix, a: shapeSlot(first.mix.a, 'sphere') })
+  assert.ok(first.mix.flipped && second.mix.flipped)
+  assert.equal(first.mix.position, .7)
   assert.equal(second.shapeId, first.shapeId)
-  let drawn = 0
-  const engine = new Proxy({ ok: true, setAnnotations: () => { drawn++ } }, { get: (own, key) => own[key] ?? (() => {}) })
+  assert.equal(second.mix.b, first.mix.b)
+  const drawn = []
+  const engine = new Proxy({ ok: true, setAnnotations: pins => drawn.push(JSON.stringify(pins)) }, { get: (own, key) => own[key] ?? (() => {}) })
   const renderer = Object.assign(Object.create(DonutRenderer.prototype), { engine })
   renderer.draw(first, 1)
   renderer.draw(first, 1)
-  assert.equal(drawn, 1)
+  assert.equal(drawn.length, 1)
   renderer.draw(second, 1)
-  assert.equal(drawn, 2)
+  assert.equal(drawn.length, 2)
+  // The engine places a pin when it is given one. The surface under this one has moved.
+  assert.deepEqual(JSON.parse(drawn[1]).dots.map(({ u, v }) => ({ u, v })), [{ u: 64, v: 20 }])
+  assert.notDeepEqual(point3(second, { u: 64, v: 20 }), point3(first, { u: 64, v: 20 }))
 })
