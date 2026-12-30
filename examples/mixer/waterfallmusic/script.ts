@@ -1,4 +1,5 @@
 import { scriptCommands, type AppCommand } from '@waterfallsim/sdk/automation'
+import { claimed } from '@waterfallsim/sdk/input/focus'
 import { setConnection } from '@waterfallsim/studio/scene/routing'
 import { wf33Sounds } from '@waterfallsim/studio/scene/wf33-design'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -318,11 +319,11 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
     refresh()
   }
   function key(e: KeyboardEvent) {
-    if (e.isComposing) return
+    if (claimed(e)) return
     e.stopPropagation()
     if (e.key === 'Enter' && !e.shiftKey) {
       e.preventDefault()
-      submit()
+      if (!e.repeat) submit()
     } else if ((e.key === 'ArrowUp' || e.key === 'ArrowDown') && !draft.includes('\n')) {
       e.preventDefault()
       past = Math.min(entries.length, Math.max(0, past + (e.key === 'ArrowUp' ? 1 : -1)))
@@ -351,7 +352,7 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
             refresh()
           }}>${example}</button>`,
       )}</div>
-      <div class="prompt"><textarea spellcheck="false" rows="3" maxlength="8192" aria-label="WaterfallScript input"
+      <div class="prompt"><textarea spellcheck="false" rows="3" aria-label="WaterfallScript input"
         .value=${draft} @input=${(e: Event) => {
           draft = (e.target as HTMLTextAreaElement).value
         }} @keydown=${key}></textarea>

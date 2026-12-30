@@ -243,7 +243,7 @@ export class MusicTransport extends EventTarget {
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = renderParts(this.project)
       this.previous = ctx.currentTime
-      this.start = this.previous + 0.055
+      this.start = this.previous + 0.055 + this.project.clips.leadFrames(ctx.sampleRate) / ctx.sampleRate
       const origin = this.start - this.offset
       this.activeDuration = this.duration
       const end = this.repeat ? Infinity : origin + this.activeDuration
@@ -325,9 +325,13 @@ export class MusicTransport extends EventTarget {
 
 /** Snapshot the song before awaiting any audio modules. Drive the same mixer
  * at offline render boundaries, not with wall-clock timers. */
-export async function renderSong(project: MusicProject, seconds = project.sequence.seconds) {
+async function renderTake(project: MusicProject, seconds = project.sequence.seconds) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
+  const rate = 48000
+  const lead = project.clips.leadFrames(rate)
+  const start = lead / rate
+  const end = start + seconds
+  const ctx = new OfflineAudioContext(2, lead + Math.ceil(seconds * rate), rate)
   const mix = new SoundMixer(ctx)
   const song = new MusicProject()
   const { sequence, receiver } = song
@@ -339,7 +343,8 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
   const update = () => {
-    mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
+    const time = Math.max(0, ctx.currentTime - start)
+    mix.updateScene(song.frame(time, true, true), time, undefined, undefined, false, start)
     gates?.schedule()
     mix.schedule(ctx.currentTime)
   }
@@ -348,9 +353,9 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   let release: ReturnType<typeof clips> | undefined
   try {
     update()
-    gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
-    releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, project.clips, 0, 0, false)
+    gates = new MidiGates(song, mix, ctx, start, start, end)
+    releaseParts = startParts(mix, ctx, renderParts(song, project), start, start, end)
+    release = clips(mix, ctx, project.clips, start, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.
@@ -368,7 +373,7 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     }
     const pumping = drive()
     const [buffer] = await Promise.all([ctx.startRendering(), pumping])
-    return buffer
+    return { buffer, lead }
   } finally {
     release?.close()
     gates?.close()
@@ -377,6 +382,16 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     song.close()
   }
 }
+export async function renderSong(project: MusicProject, seconds?: number) {
+  const { buffer, lead } = await renderTake(project, seconds)
+  if (!lead) return buffer
+  const { numberOfChannels, sampleRate } = buffer
+  const result = new AudioBuffer({ numberOfChannels, sampleRate, length: buffer.length - lead })
+  for (let i = 0; i < numberOfChannels; i++) result.copyToChannel(buffer.getChannelData(i).subarray(lead), i)
+  return result
+}
 export async function exportSong(project: MusicProject, seconds?: number) {
-  return wave(await renderSong(project, seconds), 0)
+  // Encode directly after the preroll to avoid another full-length PCM copy.
+  const { buffer, lead } = await renderTake(project, seconds)
+  return wave(buffer, lead)
 }

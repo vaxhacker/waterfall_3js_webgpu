@@ -106,8 +106,25 @@ export class MidiQueue {
     this.planned.clear()
     this.through = -Infinity
   }
-  invalidate() {
+  private armed(bytes: Bytes) {
+    return this.channels.has((bytes[0] & 15) + 1)
+  }
+  /** Apply revoked sends immediately. Web MIDI clears the entire port, so
+   * preserve the timestamps and active voices of still-armed channels. */
+  invalidate(now = performance.now()) {
     this.revision = -1
+    if (this.port.clear) this.settle(now)
+    const pending = this.future.filter(event => this.armed(event.message.bytes))
+    if (this.port.clear && pending.length !== this.future.length) {
+      this.port.clear()
+      for (const { message, at } of pending) this.port.send(message.bytes, at)
+    }
+    this.future = pending
+    for (const [key, bytes] of this.heard) {
+      if (this.armed(bytes)) continue
+      if (bytes[0] >> 4 === 9) this.port.send(release(key, bytes).bytes)
+      this.heard.delete(key)
+    }
   }
   schedule(seconds: number, now = performance.now()) {
     const { start, end, origin } = this.clock
@@ -129,7 +146,7 @@ export class MidiQueue {
     if (this.through + epsilon < seconds || this.revision !== this.score.performanceVersion) {
       this.cancel(now)
       this.revision = this.score.performanceVersion
-      const messages = this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1))
+      const messages = this.score.messages().filter(e => this.armed(e.bytes))
       this.events = messages.filter(e => e.voice !== undefined)
       this.through = Math.max(start, seconds)
       const phase = this.score.patternTime(this.through - origin)
@@ -274,8 +291,12 @@ export class MidiOutput extends EventTarget {
     if (this.channels.has(channel) === on) return
     if (on) this.channels.add(channel)
     else this.channels.delete(channel)
-    if (this.channels.size) this.queue?.invalidate()
-    else this.stop()
+    try {
+      if (this.channels.size) this.queue?.invalidate()
+      else this.stop()
+    } catch {
+      return this.failure()
+    }
     this.changed()
   }
   schedule(clock: MidiClock, seconds: number, now = performance.now()) {

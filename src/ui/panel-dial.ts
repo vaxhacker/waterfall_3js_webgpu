@@ -50,7 +50,7 @@ export class PanelDial extends LitElement {
         step=${this.step} .value=${String(this.value)}
         @pointerdown=${(e: PointerEvent) => this.drag.start(e, this.value)}
         @pointermove=${(e: PointerEvent) => this.drag.move(e)}
-        @lostpointercapture=${() => this.drag.end()}
+        @lostpointercapture=${(e: PointerEvent) => this.drag.end(e)}
         @wheel=${(e: WheelEvent) => this.drag.wheel(e)}
         @input=${(e: Event) => emit(this, 'dial-input', (e.currentTarget as HTMLInputElement).valueAsNumber)}>`
   }
