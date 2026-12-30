@@ -261,7 +261,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         const { real, imag } = spectrum(p, aux)
         return ctx.createPeriodicWave(real, imag)
       })
-      voicing.forEach(({ osc }, i) => osc.setPeriodicWave(tables[i === 2 ? 1 : 0]!))
+      voicing.forEach(({ osc }, i) => {
+        osc.setPeriodicWave(tables[i === 2 ? 1 : 0]!)
+      })
       timbre = key
     }
     const hz = frequencies(p, root, ctx.sampleRate)
@@ -269,7 +271,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       smooth(osc.frequency, hz[i]!, Math.max(0.002, p.glide! / 1000))
       smooth(trim.gain, level(p, i === 2 ? 1 : 0) * weight)
     })
-    hiss.forEach(({ trim }, i) => smooth(trim.gain, p.color === i ? level(p, 2) : 0))
+    hiss.forEach(({ trim }, i) => {
+      smooth(trim.gain, p.color === i ? level(p, 2) : 0)
+    })
     for (const [id, node] of [['A', a], ['B', b]] as const) {
       const mode = p['filter' + id]!
       const type = filterTypes[mode]!
