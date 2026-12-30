@@ -1,3 +1,4 @@
+import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
@@ -241,70 +242,8 @@ function generator(seed: number) {
 const cache: Source[] = []
 function reel(index: number): Source {
   if (cache[index]) return cache[index]!
-  const rate = 24000
-  const left = new Float32Array(rate * 2)
-  const right = new Float32Array(left.length)
-  const noise = generator(851 + index)
-  const hz = 440 * 2 ** (-9 / 12)
-  let breath = 0,
-    spray = 0,
-    pulse = 0
-  for (let i = 0; i < left.length; i++) {
-    const t = i / rate,
-      phase = t * tau * hz
-    const speck = noise()
-    breath += 0.11 * (speck - breath)
-    spray += 0.027 * (speck - spray)
-    const section = Math.floor(t * 2.5)
-    const age = t - section * 0.4
-    const hit = Math.exp(-age * 14)
-    const bloom = 0.5 - 0.5 * Math.cos(t * Math.PI)
-    const gate = bound(t * 540) * bound((2 - t) * 26)
-    let core: number, side: number
-    if (index === 0) {
-      const bell = Math.sin(phase * 4.04 + 0.21 * Math.sin(phase * 1.41)) * Math.exp(-t * 2.6)
-      const shimmer = Math.sin(phase * 2.005 + 0.83 * Math.sin(t * 9)) * Math.exp(-t * 0.52)
-      core =
-        0.41 * Math.sin(phase + 0.28 * shimmer) +
-        0.24 * shimmer +
-        0.18 * bell +
-        0.16 * hit * Math.sin(phase * (section + 3)) +
-        0.07 * bloom * breath
-      side = 0.09 * Math.sin(phase * 3.002) * Math.cos(11 * t) + 0.08 * bloom * spray
-    } else if (index === 1) {
-      const reed = phase + 0.54 * Math.sin(t * 33) * bloom + 0.04 * breath
-      const push = 0.75 + 0.25 * Math.sin(7 * t)
-      core =
-        push *
-        (0.46 * Math.sin(reed + 0.56 * bloom * Math.sin(2 * reed)) +
-          0.17 * Math.sin(3 * reed) +
-          0.13 * Math.sin(5 * reed) * Math.cos(t * 4) +
-          0.24 * breath)
-      side = 0.12 * Math.sin(reed * 2 + 0.34 * Math.sin(10 * t)) + 0.12 * spray
-    } else if (index === 2) {
-      const rim = tau * hz * (age * (1 + section * 0.045) + 0.008 * (1 - Math.exp(-125 * age)))
-      core =
-        hit * (0.34 * Math.sin(rim * 2.69) + 0.21 * speck) +
-        0.52 * Math.sin(rim) * Math.exp(-age * (6 + section))
-      side = hit * 0.19 * Math.sin(3.312 * rim + section)
-    } else if (index === 3) {
-      const wrap = phase + 1.12 * bloom * Math.sin(2 * phase) + 0.23 * Math.sin(phase * 0.5)
-      core = 0.58 * Math.tanh(1.28 * Math.sin(wrap) + 0.52 * Math.sin(phase * 3.005) * (1 - bloom))
-      side = 0.13 * Math.sin(phase + 0.19 * Math.sin(phase * 5)) * Math.sin(t * 14)
-    } else {
-      pulse = pulse * 0.9992 + (speck > 0.9992 ? 0.28 : 0)
-      core =
-        0.39 * breath +
-        0.52 * spray +
-        0.25 * Math.sin(phase + 3 * spray) +
-        0.12 * Math.sin(phase * 2.01 + 3 * breath) +
-        pulse * Math.sin(phase * (4 + section))
-      side = 0.22 * breath + 0.14 * Math.sin(phase * 3.001 + 2 * spray) * bloom
-    }
-    left[i] = gate * (core + side)
-    right[i] = gate * (core - side)
-  }
-  const sample = { id: reels[index]!, left, right, rate }
+  const pad = [12, 10, 8, 1, 16][index]!
+  const sample = stripFromTake(pad, reels[index]!, index === 2 ? 5 : 1, index === 0 ? 0.5 : 1)
   cache[index] = sample
   return sample
 }

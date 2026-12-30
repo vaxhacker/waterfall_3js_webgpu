@@ -35,7 +35,7 @@ export function devicePanel(
   const buildControls = (advanced: boolean) => {
     const fields = d.dials.filter(field => !!field.advanced === advanced)
     if (!fields.length) return null
-    return html`<div class="deviceControls">${fields.map(field => {
+    return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
       const name = d.title + ' ' + field.label
       const set = (v: number) => change({ [field.key]: v })
@@ -94,9 +94,16 @@ export function devicePanel(
       </label>
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
     </div>
-    <p>${d.help}</p>
+    ${
+      d.dials.some(f => f.advanced)
+        ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>
+      <label><input type="radio" name=${n + '-' + d.id} checked>Panel</label>
+      <label><input type="radio" name=${n + '-' + d.id} value="values">Parameters</label>
+    </div>`
+        : null
+    }
     <div class="art">${d.face({ ...before, html, svg, patch, tick, change, now })}</div>
     ${controls(false)}
-    ${d.dials.some(f => f.advanced) ? html`<details><summary>Advanced values</summary>${controls(true)}</details>` : null}
+    ${controls(true)}
   </div>`
 }

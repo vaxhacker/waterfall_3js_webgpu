@@ -1,3 +1,4 @@
+import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 /** A bank supplies one bar of stereo audio for each zero-based loop number.
@@ -650,49 +651,24 @@ function loop(index: number) {
     right = new Float32Array(frames * 16)
   const voice = index % 8,
     bank = index >> 3
-  // Independent, deterministic one-bar takes. Each hit has its own excitation,
-  // resonator proportions and envelope so a slice has a recognizable address.
+  // Put a separate attack under every slice, including the back half of
+  // the bar. Each take retains its tuning, length and stereo movement.
+  const take = recording([4, bank % 2 ? 5 : 14, 6, 2, 12, 15, 8, 13][voice]!)
+  const onset = Math.max(0, take.left.findIndex(value => Math.abs(value) > 0.02) - 8)
   for (const step of steps) {
     const code = hash(99 * index + step)
     const gain = 0.64 + (code % 32) / 100
-    const base = [53, 173, 5480, 57, 480, 316, 787, 2250][voice]! * (1 + bank * 0.016)
-    const f = base * (1 + ((code >>> 4) % 7) * (voice === 0 ? 0.008 : 0.046))
-    const decay = [23, 36, 76, 17, 12, 28, 90, 8][voice]! * (1 + (code % 9) * 0.04)
-    let prev = 0,
-      phase = 0
+    const speed =
+      (take.rate / rate) * (1 + bank * 0.016) * (1 + ((code >>> 4) % 7) * (voice === 0 ? 0.008 : 0.046))
+    const decay = [8, 12, 22, 12, 8, 15, 20, 4][voice]! * (1 + (code % 9) * 0.04)
     for (let i = 0; i < frames; i++) {
       const t = i / rate
-      const noise = hash(code + i) / 2147483648 - 1
-      phase += (tau * f * (1 + (voice === 0 ? 3.3 : 0.3) * Math.exp(-65 * t))) / rate
-      let y = 0
-      switch (voice) {
-        case 0:
-          y = 0.84 * Math.sin(phase) + 0.15 * noise * Math.exp(-360 * t)
-          break
-        case 1:
-          y = 0.42 * Math.sin(phase) + 0.47 * noise
-          break
-        case 2:
-          y = 0.38 * (noise - prev) + 0.17 * Math.sin(phase)
-          break
-        case 3:
-          y = 0.68 * Math.tanh(2 * Math.sin(phase) + 0.35 * Math.sin(3 * phase))
-          break
-        case 4:
-          y = 0.45 * Math.sin(phase) + 0.22 * Math.sin(phase * 2.01) + 0.13 * Math.sin(phase * 4.17)
-          break
-        case 5:
-          y = 0.61 * Math.sin(phase + 3 * Math.cos(phase * 1.49 + (code % 13)) * Math.exp(-43 * t))
-          break
-        case 6:
-          y = 0.59 * Math.sin(phase) + 0.28 * noise
-          break
-        case 7:
-          y = 0.36 * (noise + prev) * Math.min(1, t * 22)
-          break
-      }
-      prev = noise
-      const value = y * gain * Math.exp(-t * decay) * Math.min(1, (frames - 1 - i) / 128)
+      const value =
+        readTake(take, onset + i * speed) *
+        Math.min(1, i / 18) *
+        gain *
+        Math.exp(-t * decay) *
+        Math.min(1, (frames - 1 - i) / 128)
       const pan = voice === 0 ? 0 : 0.23 * Math.sin(t * 38 + step + bank)
       left[step * frames + i] = value * (1 - pan) * 0.82
       right[step * frames + i] = value * (1 + pan) * 0.82

@@ -51,7 +51,7 @@ const previewDevice = (id: string, channel: number, tempo: number, length: numbe
     const { name, fields } = midiDevices[id]
     return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
       <h3 style="margin:0;color:#9dffe1">${name}</h3>
-      ${fields.map(key => html`<p>${midiControls[key].tip}</p>`)}
+      ${fields.map(key => midiControls[key].label).join(' · ')}
     </section>`
   }
   if (!d) return nothing
@@ -59,8 +59,7 @@ const previewDevice = (id: string, channel: number, tempo: number, length: numbe
   const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
     <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
-    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div>
-    <p style="margin:12px 0 0">${d.help}</p></section>`
+    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div></section>`
 }
 const data = (n: number, k: MidiDial) =>
   k === 'pan' ? (n === 64 ? 'C' : n < 64 ? 'L' + digits(64 - n) : 'R' + digits(n - 64)) : digits(n, 3)
@@ -317,7 +316,7 @@ export class MidiChannelMixer extends SequencePanel {
         </rack-device>`
               },
             )
-          : html`<div class="empty">Start with a generator or an instrument. For a MIDI-only generator, add an instrument to hear its notes. Put audio effects after the sound source.</div>`
+          : html`<div class="empty">Empty chain</div>`
       }
       ${project ? html`<div class="receivers"><span>Listening</span>${receivers.join(' · ') || 'No instrument'}<span>Audio To</span>${choices[audioDestinations.indexOf(project.audioTo(n))]}</div>` : nothing}
     </section>`
@@ -346,7 +345,7 @@ export class MidiChannelMixer extends SequencePanel {
       </div>
       ${
         connected
-          ? html`<p>Choose channels to send notes, program and CC 7, 10 and 11 during playback. Use a dedicated output. Stop clears its queued messages.</p>
+          ? html`<p>Notes · Program · CC 7, 10, 11</p>
       <div class="sends" role="group" aria-label="MIDI sends">${channelNumbers.map(n => toggleButton({ text: digits(n), label: 'Send MIDI channel ' + n, pressed: armed.includes(n) }, () => out.arm(n, !armed.includes(n))))}</div>`
           : null
       }
