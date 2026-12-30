@@ -1,7 +1,10 @@
+import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { channelRouting, routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
-import { css, html, svg } from 'lit'
+import { css, html, svg, unsafeCSS } from 'lit'
+import millraceStyles from './millrace.css'
+import valley from './millrace.svg' with { type: 'text' }
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { trim, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
@@ -44,7 +47,10 @@ export class GeneratorPanel extends SequencePanel {
   static override styles = [
     trim,
     routingStyles,
+    millraceStyles,
     css`
+    .mr header {background-image:url("data:image/svg+xml,${unsafeCSS(encodeURIComponent(valley))}")}
+
     .generator-strip {
       display:grid;
       grid-template-columns: 1fr 1fr 1.5fr 1.6fr auto;
@@ -106,8 +112,7 @@ export class GeneratorPanel extends SequencePanel {
       sequence.setGenerator(track, current)
       this.requestUpdate()
     }
-    return html`<article style=${'--accent:' + spec.accent}>
-      <div class="generator-strip">
+    const routing = html`<div class="generator-strip">
         <label class="routing">Track
           ${indexedSelect(
             { label: 'Generator track' },
@@ -136,26 +141,45 @@ export class GeneratorPanel extends SequencePanel {
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on track ' + track}
           @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
           ${active ? 'On' : 'Enable'}</button>
-      </div>
-      <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
-      <div class="status">${
-        !active
-          ? 'Preview · ' + label
-          : !sequence.enabled(track) || !sequence.track(track).velocityScale
-            ? 'Muted'
-            : transport.playing
-              ? 'Playing'
-              : 'Ready'
-      } · ${sequence.tempo} BPM
-        <span>${notes.length} notes / ${sequence.length} steps</span>
-      </div>
-      ${roll(notes, sequence.length, active && transport.playing ? tick : -1)}
-      <div class="parameters">${parameters(spec.dials, patch, change)}</div>
-      ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
-      <div class="switches">
+      </div>`
+    const actions = html`<div class="switches">
         <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
+      </div>`
+    const status = !active
+      ? 'Preview · ' + label
+      : !sequence.enabled(track) || !sequence.track(track).velocityScale
+        ? 'Muted'
+        : transport.playing
+          ? 'Playing'
+          : 'Ready'
+    const playing = active && transport.playing
+    const face = spec.face({
+      html,
+      svg,
+      dialField,
+      playing,
+      patch,
+      change,
+      tick,
+      length: sequence.length,
+      notes,
+      host: { routing, actions, status },
+    })
+    return html`<article style=${'--accent:' + spec.accent}>
+      ${spec.integrated ? null : routing}
+      <div class="scope">${face}</div>
+      ${
+        spec.integrated
+          ? null
+          : html`<div class="status">${status} · ${sequence.tempo} BPM
+        <span>${notes.length} notes / ${sequence.length} steps</span>
       </div>
+      ${roll(notes, sequence.length, playing ? tick : -1)}
+      <div class="parameters">${parameters(spec.dials, patch, change)}</div>
+      ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
+      ${actions}`
+      }
     </article>`
   }
 }
@@ -166,7 +190,7 @@ export function generatorApps(sequence: StepSequence, transport: MusicTransport)
     title: generators[id]!.title,
     description: 'MIDI generator',
     icon: 'sliders',
-    width: 690,
+    width: generators[id]!.width ?? 690,
     view: () =>
       html`<music-generator .model=${id} .sequence=${sequence} .transport=${transport}></music-generator>`,
   }))

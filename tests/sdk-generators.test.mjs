@@ -186,3 +186,183 @@ test('generated and layered notes share the receiving channel rack and input met
   assert.deepEqual(wire('input'), input)
   assert.deepEqual(wire('output'), [])
 })
+
+const race = await api('examples/mixer', "export * from '@waterfallmusic/sdk/generators/millrace-engine'")
+const millrace = generatorDefaults(generators.millrace)
+const take = (patch, length = 16) => generate({ active: 'millrace', patches: { millrace: patch } }, length)
+
+test('Millrace retains exact held spans, including a manual rest, across edits, take swaps and reload', () => {
+  let p = { ...millrace, ...race.step(millrace, 0, 0, false) }
+  for (const i of [0, 1, 2]) p = { ...p, ...race.hold(p, i) }
+  const before = take(p)
+  assert.ok(before.every(h => h.at >= 1))
+  p = { ...p, ...race.storeTake(p) }
+  const variation = race.vary(p, 16)
+  assert.deepEqual(Object.keys(variation), ['seed3'])
+  assert.notDeepEqual(
+    take({ ...p, ...variation }).map(h => h.at),
+    before.map(h => h.at),
+  )
+  const ending = { ...p, ...race.newEnding(p, 3) }
+  assert.notEqual(ending.main3, p.main3)
+  assert.deepEqual(
+    take(ending).filter(h => h.at < 12),
+    before.filter(h => h.at < 12),
+  )
+  const changes = {
+    ...variation,
+    density: 100,
+    offbeat: 100,
+    level: 41,
+    gate: 45,
+    accent: 90,
+    strum: 66,
+    main3: 1,
+  }
+  p = { ...p, ...race.edit(p, changes) }
+  assert.deepEqual(race.step(p, 1, 2, true), {})
+  const edited = take(p)
+  assert.deepEqual(
+    edited.filter(h => h.at < 12),
+    before.filter(h => h.at < 12),
+  )
+  assert.notDeepEqual(edited, before)
+  assert.deepEqual(take({ ...p, ...race.undo(p) }), before)
+  const s = new StepSequence()
+  s.setGenerator(3, {
+    active: 'millrace',
+    patches: { millrace: JSON.parse(JSON.stringify(p)) },
+  })
+  p = s.generator(3).patches.millrace
+  p = { ...p, ...race.swap(p) }
+  assert.deepEqual(take(p), before)
+  p = { ...p, ...race.swap(p) }
+  assert.deepEqual(take(p), edited)
+  p = { ...p, ...race.loadProgram(p, millrace) }
+  assert.deepEqual(take(p), take(millrace))
+  assert.deepEqual(take({ ...p, ...race.undo(p) }), edited)
+})
+
+test('Millrace edits one alternate in isolation and respects odd loop boundaries', () => {
+  for (const length of [1, 2, 3, 5, 7, 11, 17, 23, 24]) {
+    const p = { ...millrace, density: 100, gate: 100, strum: 100 }
+    const parts = race.spans(length)
+    const original = take(p, length)
+    for (const { i, start, end } of parts) {
+      const alternate = {
+        ...p,
+        ['alt' + i]: 1,
+        ['sub' + i]: (p['main' + i] + 1) % 7,
+      }
+      const modified = take(alternate, length)
+      const outside = h => h.at < start || h.at >= end
+      assert.notDeepEqual(modified, original)
+      assert.deepEqual(modified.filter(outside), original.filter(outside))
+      assert.deepEqual(take({ ...alternate, ['alt' + i]: 0 }, length), original)
+      assert.ok(modified.every(h => outside(h) || h.at + h.length <= end + 1e-9))
+    }
+  }
+})
+
+test('Millrace roles preserve one route, emit no guide doubles and keep pitches and gates in bounds', () => {
+  const s = new StepSequence()
+  s.clock(137, 24)
+  s.setTrack(9, { channel: 13 })
+  const setup = s.messages().filter(e => e.voice === undefined)
+  for (const role of [0, 1, 2, 3]) {
+    for (const octave of [1, 5])
+      for (const key of [0, 11])
+        for (const voicing of [0, 1, 2]) {
+          const p = {
+            ...millrace,
+            role,
+            octave,
+            key,
+            voicing,
+            density: 100,
+            strum: 0,
+            gate: 100,
+            main3: 6,
+          }
+          const hits = take(p, 24)
+          assert.equal(hits.length, role === 0 ? 72 : 24)
+          assert.equal(new Set(hits.map(h => h.at)).size, 24)
+          assert.equal(new Set(hits.map(h => [h.at, h.note].join('/'))).size, hits.length)
+          s.setGenerator(9, { active: 'millrace', patches: { millrace: p } })
+          const messages = s.messages()
+          assert.deepEqual(
+            messages.filter(e => e.voice === undefined),
+            setup,
+          )
+          const wire = messages.filter(e => e.voice !== undefined)
+          assert.equal(wire.length, hits.length * 2)
+          assert.ok(wire.every(e => [0x8c, 0x9c].includes(e.bytes[0])))
+          assert.deepEqual(
+            wire.filter(e => e.bytes[0] === 0x9c).map(e => e.bytes.slice(1)),
+            hits.map(h => [h.note, h.velocity]),
+          )
+        }
+  }
+  s.setTrack(9, { mute: true })
+  assert.deepEqual(
+    s.messages().filter(e => e.voice !== undefined),
+    [],
+  )
+})
+
+test('Millrace density adds attacks, offbeat redistributes them, gate and pitch controls stay independent', () => {
+  const p = { ...millrace, role: 2 }
+  const times = changes => take({ ...p, ...changes }, 24).map(h => h.at)
+  let previous = []
+  for (let density = 0; density <= 100; density++) {
+    const next = times({ density })
+    assert.ok(previous.every(t => next.includes(t)))
+    previous = next
+  }
+  const even = times({ offbeat: 0 })
+  const odd = times({ offbeat: 100 })
+  assert.equal(even.length, odd.length)
+  assert.ok(odd.filter(t => t % 2).length > even.filter(t => t % 2).length)
+  assert.deepEqual(times({ gate: 10 }), times({ gate: 100 }))
+  assert.deepEqual(times({ tones: 0 }), times({ tones: 100 }))
+  assert.notDeepEqual(take({ ...p, tones: 0 }), take({ ...p, tones: 100 }))
+})
+
+test('Millrace exports the preview on a single channel with every strum, release and trailing rest', async () => {
+  const { clipBytes } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/generators/clip'")
+  for (const channel of [1, 8, 16])
+    for (const length of [1, 7, 16, 23, 24]) {
+      const p = { ...millrace, gate: 100, strum: 100, density: 100, rest3: 63 }
+      const hits = take(p, length)
+      const file = clipBytes(hits, length, 120, channel)
+      assert.equal(file[9], 0)
+      assert.equal(file[11], 1)
+      const expected = hits
+        .flatMap(h => [
+          [Math.round(h.at * 120), 0x90 + channel - 1, h.note, h.velocity],
+          [Math.round((h.at + h.length) * 120), 0x80 + channel - 1, h.note, 0],
+        ])
+        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
+      // Fixed format-0 header, track header and the initial tempo event.
+      let offset = 29,
+        tick = 0
+      const actual = []
+      while (offset < file.length) {
+        let delta = 0,
+          byte
+        do {
+          byte = file[offset++]
+          delta = 128 * delta + (byte & 127)
+        } while (byte & 128)
+        tick += delta
+        if (file[offset] === 255) {
+          assert.deepEqual([...file.slice(offset)], [255, 47, 0])
+          break
+        }
+        actual.push([tick, ...file.slice(offset, offset + 3)])
+        offset += 3
+      }
+      assert.equal(tick, length * 120)
+      assert.deepEqual(actual, expected)
+    }
+})

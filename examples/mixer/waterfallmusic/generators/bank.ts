@@ -13,6 +13,7 @@ import { generator as pebblegrid } from '@waterfallmusic/sdk/generators/pebblegr
 import { generator as negspace } from '@waterfallmusic/sdk/generators/negspace'
 import { generator as braided } from '@waterfallmusic/sdk/generators/braided'
 import { generator as fishladder } from '@waterfallmusic/sdk/generators/fishladder'
+import { generator as millrace } from '@waterfallmusic/sdk/generators/millrace'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {
@@ -31,6 +32,7 @@ export const generators: Record<string, Generator> = {
   negspace,
   braided,
   fishladder,
+  millrace,
 }
 
 export type GeneratorId = string

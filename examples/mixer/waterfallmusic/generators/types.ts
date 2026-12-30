@@ -23,6 +23,9 @@ export interface Face {
   // Let non-browser hosts load the generator bank without Lit.
   html: typeof html
   svg: typeof svg
+  dialField?: typeof import('@waterfallsim/studio/ui/panel-dial').dialField
+  playing?: boolean
+  host?: { routing: TemplateResult; actions: TemplateResult; status: string }
   patch: Patch
   change: (values: Patch) => void
   /** Position in sixteenth notes relative to the loop. */
@@ -35,6 +38,9 @@ export interface Generator {
   title: string
   help: string
   accent: string
+  width?: number
+  /** Compose the shared routing and actions into the instrument face. */
+  integrated?: boolean
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
   advance?: (patch: Patch, tick: number) => Patch | undefined

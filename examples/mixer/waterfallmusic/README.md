@@ -120,6 +120,16 @@ The generator window shows its track, the track’s send channel and both destin
 
 Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field leaves the local sampler input in place. External MIDI requires a separate connection and explicit channel selection.
 
+## Write a part in Millrace
+
+Open Millrace in Apps. Choose a track and check Send and MIDI To. Press Enable and use the main transport to hear the selected instrument. Choose Chords for triads on that channel, or Bass, Melody or Arpeggio for a single line. The chord strip guides the line silently. Changing roles leaves your stored track steps intact.
+
+Choose a key, mode and octave. Close folds triads into a common register, Root uses root position and Open lifts the third an octave. Each chord covers a share of the host loop. Short loops use up to one chord per step. Alt switches to a second editable chord in that position. Main returns to the original.
+
+- Tap a numbered step to force an attack or a rest. Auto steps clears these edits. Density adds attacks and Offbeat changes their placement. Gate ends each note by the next attack or chord boundary. The last dial controls strum, chord-tone preference or arpeggio direction.
+- Hold the spans to protect through variations and dial edits. Vary regenerates the unlocked parts under the same chords. New end also changes the last chord and leaves the rest untouched. Release all restores the current dial settings across the loop. Resizing the host loop redistributes the spans.
+- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Undo reverses one edit on the current side, including a patch change or Reset. Exchanging takes clears Undo. Songs save both takes and the selected side.
+
 ## MIDI channel chains
 
 Select a strip in MIDI Mixer and choose Add effect. Transpose, Note range, Velocity, Note length and Timing run from top to bottom after the source tracks meet. Transposing a note before a range check can change whether it passes. Drag a device by its handle or use the move buttons. Bypass keeps its place. Removing it keeps its settings on that channel for the next insertion.
