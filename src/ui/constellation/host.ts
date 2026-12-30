@@ -1,5 +1,6 @@
 import { medallion } from '@waterfallsim/studio/ui/constellation/medallion'
-import { busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
+import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { busAudible, mixKey, mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { html, svg, LitElement } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
@@ -67,12 +68,16 @@ export function mount(id: Id) {
     static override properties = {
       editor: { attribute: false },
       inputStrip: { attribute: false },
+      gateChannel: { attribute: false },
+      outputStrip: { attribute: false },
       settings: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
     }
     declare editor?: boolean
     declare inputStrip?: string
+    declare gateChannel?: number
+    declare outputStrip?: Bus
     declare settings: Settings
     declare running?: boolean
     declare readTick?: () => number | undefined
@@ -117,7 +122,8 @@ export function mount(id: Id) {
         return { name: to.name, value: value / (dial.max - dial.min) }
       })
       const patterns = !this.editor && (spec.kind === 'instrument' || spec.patterns)
-      const blocked = (channel: Slot['source'] | 'Grains') =>
+      const output = this.outputStrip ?? 'Synth'
+      const blocked = (channel: Bus) =>
         !busAudible(this.settings, channel)
           ? channel + ' muted or soloed out'
           : this.settings[mixKey(channel, 'Dry')] <= -60
@@ -127,7 +133,7 @@ export function mount(id: Id) {
         ? 'Off'
         : !slot.level
           ? 'Level zero'
-          : (!mod ? blocked(effect ? 'Grains' : 'Synth') : '') ||
+          : (!mod ? blocked(effect ? 'Grains' : output) : '') ||
             (effect || spec.sense ? blocked(slot.source) : '') ||
             (!this.running ? 'Ready' : 'Running')
       const occupied = new Set(
@@ -152,8 +158,13 @@ export function mount(id: Id) {
                 </select> → ${effect ? 'Grains return' : 'Control signal'}</label>`
               : null
           }
+          ${this.editor && spec.kind === 'instrument' ? html`<label class="switches">MIDI gate
+            ${indexedSelect({label:spec.title+' MIDI gate'}, ['Off',...Array.from({length:16},(_,i)=>'CH '+String(i+1).padStart(2,'0'))], this.gateChannel ?? 0,
+            channel=>emit(this,'receive-midi',channel))}
+            Audio To · ${mixerBuses.find(b=>b.id===output)?.name}
+          </label>` : null}
           <div class="status">${status} · ${this.settings?.audioTempo ?? 120} BPM
-            <span>${mod ? 'Modulation' : effect ? 'Parallel send' : 'Synth strip'}</span>
+            <span>${mod ? 'Modulation' : effect ? 'Parallel send' : this.editor ? '' : 'Synth strip'}</span>
           </div>
         </header>
         <div class="scope">${patterns ? roll(id, slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value })) : draw({ patch, tick, targets, change })}</div>

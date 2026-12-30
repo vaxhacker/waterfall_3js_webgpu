@@ -1,4 +1,10 @@
-import { InstrumentInputs } from '@waterfallmusic/sdk/gates'
+import {
+  InstrumentInputs,
+  musicInputs,
+  nativeBus,
+  isInstrument,
+  type InputId,
+} from '@waterfallmusic/sdk/gates'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
@@ -163,7 +169,7 @@ export class MusicProject extends EventTarget {
       ...new Set([
         this.destination(this.receiver.channel, 'Wf33'),
         this.destination(this.sampler.routing.channel, 'Grains'),
-        ...[...this.inputs].map(([id, ch]) => this.destination(ch, id)),
+        ...[...this.inputs].map(([id, ch]) => this.destination(ch, nativeBus(id))),
       ]),
     ]
   }
@@ -180,7 +186,7 @@ export class MusicProject extends EventTarget {
     this.audio.readPulse,
   )
   readonly scene = {}
-  private inputs = new Map<Bus, number>()
+  private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined
   private offsets: Partial<Record<Parameter, number>> = {}
@@ -260,11 +266,11 @@ export class MusicProject extends EventTarget {
   gateRouting() {
     return new Map(this.inputs)
   }
-  channel(bus: Bus) {
+  channel(bus: InputId) {
     return bus === 'Wf33' ? this.receiver.channel : (this.inputs.get(bus) ?? 0)
   }
-  receive(bus: Bus, channel: number) {
-    if (!mixerBuses.some(b => b.id === bus)) throw RangeError('Unknown bus')
+  receive(bus: InputId, channel: number) {
+    if (!musicInputs.some(b => b.id === bus)) throw RangeError('Unknown bus')
     if (bus === 'Wf33') return this.receiver.receive(channel)
     if (channel === 0) this.inputs.delete(bus)
     else {
@@ -286,6 +292,7 @@ export class MusicProject extends EventTarget {
       // reserves gain for the audio clock and keeps native pulses alive.
       const messages = scheduled ? undefined : this.sequence.messages()
       for (const [bus, ch] of this.inputs) {
+        if (isInstrument(bus)) continue
         const { pan } = this.sequence.channel(ch)
         if (messages) {
           const { notes, volume, expression } = decodePart(ch, messages)
@@ -332,7 +339,7 @@ export class MusicProject extends EventTarget {
       receiver: this.receiver.describe(),
       sampler: this.sampler.describe(),
       settings: structuredClone(this.settings),
-      inputs: mixerBuses.map(({ id, name }) => ({
+      inputs: musicInputs.map(({ id, name }) => ({
         id,
         name,
         channel: this.channel(id),

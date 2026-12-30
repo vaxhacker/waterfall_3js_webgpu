@@ -242,3 +242,47 @@ export async function stripRoutingChecks(page) {
   assert.equal(await audioTo.inputValue(),'6')
   console.log('Passed first launch, 16 MIDI and audio selectors, generator send, layered recall and rack processing')
 }
+/** The ten clocked instruments each have their own gate before the shared bus. */
+export async function instrumentGateChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
+  const route = n => mixer.getByLabel('MIDI channel ' + n + ' MIDI To', {exact:true})
+  const audio = n => mixer.getByLabel('MIDI channel ' + n + ' Audio To', {exact:true})
+  assert.equal(await route(4).locator('optgroup[label="Instrument gates"] option').count(),10)
+  await route(4).selectOption('rack:floodbell')
+  await audio(4).selectOption('6')
+  await route(5).selectOption('rack:glaciermill')
+  await audio(5).selectOption('6')
+  await page.evaluate(() => window.waterfallMusic.desktop.open('floodbell'))
+  const bell = page.locator('floodbell-studio')
+  const gate = bell.getByLabel('Ding Dong Dam MIDI gate')
+  assert.equal(await gate.inputValue(),'4')
+  const power = bell.getByRole('button',{name:'Power',exact:true})
+  assert.equal(await power.getAttribute('aria-pressed'),'false')
+  await gate.selectOption('3')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('rack:floodbell')),3)
+  await gate.selectOption('4')
+  await power.click()
+  const result = await page.evaluate(async () => {
+    const {project,sequence,documents,encode} = window.waterfallMusic
+    sequence.clock(120,4)
+    const snapshot = documents.save()
+    project.receive('rack:floodbell',0)
+    documents.load(snapshot)
+    const recalled = [project.channel('rack:floodbell'),project.channel('rack:glaciermill')]
+    const peak = async () => {
+      const {blob} = await encode()
+      return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x) => Math.max(n,Math.abs(x)),0)
+    }
+    const closed = await peak()
+    sequence.setStep(4,1,{note:64,velocity:100,gate:100})
+    const open = await peak()
+    project.tune({audioMixDroneMute:1})
+    const muted = await peak()
+    project.routeAudio(4,'Falls')
+    const moved = await peak()
+    return {recalled,closed,open,muted,moved}
+  })
+  assert.deepEqual(result.recalled,[4,5])
+  assert.ok(result.closed===0 && result.open>0 && result.muted===0 && result.moved>0,JSON.stringify(result))
+  console.log('Passed device MIDI gate, shared strip, recall, mute and reroute',result)
+}

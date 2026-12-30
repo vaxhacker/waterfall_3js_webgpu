@@ -14,7 +14,7 @@ import { channelNumbers, type MidiChannel, type MidiTrack, type Step } from '@wa
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { musicInputs, rackInstruments, type InputId } from '@waterfallmusic/sdk/gates'
 import { readPattern, steps, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { defaults, settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -41,12 +41,12 @@ export interface MusicSong {
     effects?: MidiEffects
     generator?: GeneratorState
   })[]
-  inputs: Record<Bus, number>
+  inputs: Record<InputId, number>
   settings: Partial<Settings>
 }
 
 const limit = 8 * 1024 * 1024
-const buses = mixerBuses.map(strip => strip.id)
+const buses = musicInputs.map(strip => strip.id)
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
 const patchKeys = settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo')
 const allowed = new Set<string>(patchKeys)
@@ -149,6 +149,10 @@ function readSong(text: string) {
     song.concertA > highestA
   )
     throw RangeError('Invalid loop or tuning.')
+  // Earlier songs had native bus inputs only. New rack instruments start unpatched.
+  if (object(song.inputs)) {
+    for (const { id } of rackInstruments) if (!Object.hasOwn(song.inputs, id)) song.inputs[id] = 0
+  }
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
   if (
     !Array.isArray(song.chains) ||
@@ -252,7 +256,7 @@ export class MusicDocuments extends EventTarget {
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
-      inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<Bus, number>,
+      inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as Record<InputId, number>,
       settings: checkedPatch(Object.fromEntries(changes.map(key => [key, patch[key]]))),
     }
   }

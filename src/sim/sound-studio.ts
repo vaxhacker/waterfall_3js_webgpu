@@ -186,7 +186,8 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
 
 /** Optional per-deck patch point for hosts that route native generators
  * independently from clips and external players sharing the same inserts. */
-export type SourcePatch = (strips: Record<Bus, GainNode>) => Record<Bus, GainNode>
+type SourceInputs = Record<Bus, GainNode> & { rackInputs?: ReadonlyMap<string, GainNode> }
+export type SourcePatch = (strips: Record<Bus, GainNode>) => SourceInputs
 
 export function createStudio(
   ctx: AudioContext | OfflineAudioContext,
@@ -215,10 +216,10 @@ export function createStudio(
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
-  const inputs = patchSources?.(mixer.inputs) ?? mixer.inputs
+  const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   // Parallel returns stay on the mixer. A gated native source can be sent
   // to the strip monitored by an effect, so its return cannot follow that gate.
-  const rack = createRack(ctx, mixer.inputs, id => mixer.strip(id).output)
+  const rack = createRack(ctx, mixer.inputs, id => mixer.strip(id).output, inputs.rackInputs)
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend

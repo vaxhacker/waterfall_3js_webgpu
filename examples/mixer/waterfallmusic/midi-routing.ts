@@ -1,4 +1,5 @@
 import { css, html } from 'lit'
+import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
 import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
@@ -6,7 +7,8 @@ import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/projec
 const number = (n: number) => String(n).padStart(2, '0')
 const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' + b.name)]
 const names = ['Instrument', ...mixerBuses.map(b => b.name)]
-const gates = mixerBuses.filter(b => b.id !== 'Wf33')
+const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
+const gates = [...rackInstruments, ...nativeGates]
 
 export function listeners(project: MusicProject, n: number) {
   return [
@@ -47,8 +49,11 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
         ${input('Wf33', 'WF-33', project.receiver.channel)}
         ${input('Sampler', 'Sampler', project.sampler.routing.channel)}
       </optgroup>
-      <optgroup label="Velocity gates">
-        ${gates.map(b => input(b.id, b.name, project.channel(b.id), true))}
+      <optgroup label="Instrument gates">
+        ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id), true))}
+      </optgroup>
+      <optgroup label="Strip gates">
+        ${nativeGates.map(b => input(b.id, b.name, project.channel(b.id), true))}
       </optgroup>
     </select>
   </label>

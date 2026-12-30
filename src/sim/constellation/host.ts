@@ -16,6 +16,7 @@ export function createRack(
   strips: Record<Slot['source'] | 'Grains', AudioNode>,
   // Real mixer callers supply a post-fader tap, isolated from the wet return.
   fromStrip: (id: Slot['source']) => AudioNode = id => strips[id],
+  instruments?: ReadonlyMap<string, AudioNode>,
 ) {
   type Voice = {
     connected: boolean
@@ -78,7 +79,7 @@ export function createRack(
         const source = spec.kind === 'effect' ? slot.source : 'Falls'
         const connected = !!unit.input && (spec.capture?.(slot.patch) ?? true)
         if (connected && unit.input) fromStrip(source).connect(unit.input)
-        output.connect(spec.kind === 'effect' ? strips.Grains : strips.Synth)
+        output.connect(spec.kind === 'effect' ? strips.Grains : (instruments?.get(id) ?? strips.Synth))
         voice = { connected, envelope, output, unit, source }
         live.set(id, voice)
       }
