@@ -407,7 +407,7 @@ export async function musicMidiOutputChecks(page) {
   const guitar=['pedal','amp','cabinet']
   for(const id of guitar) assert.ok(inventory.find(([name])=>name==='Audio FX')[1].includes(id),id)
   assert.ok(inventory.find(([name])=>name==='Instruments')[1].includes('onewave'))
-  assert.equal(keys.length-basic.length,70)
+  assert.equal(keys.length-basic.length,71)
   const generators=devices.getByRole('combobox',{name:/Add Generators/})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await generators.click()

@@ -155,7 +155,7 @@ WaterfallMusic has three places to build a part. These collections belong to Mus
 
 | Where to start                          | What to choose                                                                                                                                                                                                                                       |
 | --------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **MIDI Mixer** channel rack             | 70 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
+| **MIDI Mixer** channel rack             | 71 devices to arrange on individual strips. Try **One Wave** as an instrument with eight built-in tones, sample playback, loops and wavetables. For a guitar chain, place **Pedal**, **Amp** and **Cabinet** from **Audio FX** after a sound source. |
 | **Apps** after selecting a MIDI channel | 32 track generators that supply notes to that channel. Choose an instrument such as **WF-33** to hear them.                                                                                                                                          |
 | **Apps** by Constellation device name   | 66 slots shared across the song. There are 29 instruments, 19 effects and 18 modulators. Each has its own power switch and settings.                                                                                                                 |
 
@@ -202,6 +202,18 @@ Select a channel and add an installed device from the rack. Choose a program to 
 The channel score collects notes after track effects. MIDI processors see that score in rack order. Instruments receive the final score. Their audio joins any local receiver on the same channel. An audio processor acts on the sound accumulated above it. Put a sound source above an audio processor. While the pattern repeats, a ringing instrument carries the end of each pass into the next. The first pass after Play starts clean. A free-running sampler can follow the transport with no MIDI notes. Use Bypass or channel mute to silence it.
 
 Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
+
+#### Abyssal Engine
+
+Add **Instruments → Abyssal Engine** on an empty channel and press Play. **Continuous** sustains a texture at the selected root. Select **Keys** to follow the last held note after channel processing. Releasing it brings back any earlier note that is still held. The effect tail can ring after the last release.
+
+Choose one of eight recordings for each bank and for Tape. A and B each play four pitched strands. Scan moves their reading positions and Shape changes how long a grain lasts. **Bank blend** moves from addition to ring modulation. At full Ring, both banks need level to make sound. Tape has its own level, pitch, trim and direction.
+
+Each of the 32 faders has a manual value and a separate 16-point curve. Select the name above a fader to edit its motion. Drag across the graph, move a point with the arrow keys or hold **REC** and drag vertically. Release to loop the gesture. The length is in sixteenths at 1×. **Motion rate** scales all the curves together. Moving a fader by hand pauses its loop and keeps the curve. **Loop** switches between manual and automated playback.
+
+Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand to combine their pitch offsets. Then route either motion to Tape or the chord resonators. The waterfall models the source spectrum relative to the played pitch, before the effects. Try **False Echo** for stereo repeats and **Hatch Pulse** for a rhythmic contour.
+
+The rack renders one pass of the song and repeats it. A gesture longer than that pass restarts with the song. To hear the whole gesture, shorten its length or raise Motion rate. Programs and saved songs retain the curves, recording choices and routing.
 
 ## Map a PX-24XXL lane
 

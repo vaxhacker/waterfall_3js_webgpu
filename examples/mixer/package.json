@@ -341,7 +341,8 @@
 		"./devices/one-time": "./waterfallmusic/devices/one-time.ts",
 		"./devices/one-tones": "./waterfallmusic/devices/one-tones.ts",
 		"./devices/one-warp": "./waterfallmusic/devices/one-warp.ts",
-		"./devices/one-wave": "./waterfallmusic/devices/one-wave.ts"
+		"./devices/one-wave": "./waterfallmusic/devices/one-wave.ts",
+		"./devices/abyssal": "./waterfallmusic/devices/abyssal.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -702,7 +703,8 @@
 		"waterfallmusic/devices/one-time.ts",
 		"waterfallmusic/devices/one-tones.ts",
 		"waterfallmusic/devices/one-warp.ts",
-		"waterfallmusic/devices/one-wave.ts"
+		"waterfallmusic/devices/one-wave.ts",
+		"waterfallmusic/devices/abyssal.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

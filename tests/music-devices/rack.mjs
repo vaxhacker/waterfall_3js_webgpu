@@ -123,6 +123,7 @@ export const deviceChecks = {
   windsock: () => import('./windsock.mjs'),
   ribbonbend: () => import('./ribbonbend.mjs'),
   foamcurve: () => import('./foamcurve.mjs'),
+  abyssal: () => import('./abyssal.mjs'),
   overtonemill: () => import('./overtonemill.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),

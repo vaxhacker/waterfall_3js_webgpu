@@ -37,15 +37,17 @@ export function devicePanel(
       ${d.face({ ...before, html, svg, patch, change })}
     </div>`
   }
-  // One Wave supplies a complete editor. Program recall stays with the host.
-  const ownControls = d.id === 'onewave'
-  if (ownControls) registerOneWave()
+  // Custom faces can own all edits while the host supplies program recall.
+  const ownControls = d.panelOnly
+  if (d.id === 'onewave') registerOneWave()
   let programs = banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
     banks.set(d, programs)
   }
-  const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
+  const program = programs.findIndex(p =>
+    d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
+  )
   const buildControls = (advanced: boolean) => {
     const fields = d.dials.filter(field => !!field.advanced === advanced)
     if (!fields.length) return null

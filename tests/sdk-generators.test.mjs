@@ -41,7 +41,7 @@ const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
-  assert.ok(deviceBank.size >= 70, 'missing rack devices')
+  assert.ok(deviceBank.size >= 71, 'missing rack devices')
   assert.ok(Object.keys(generators).length >= 32, 'missing MIDI generators')
   const specs = { ...generators, ...devices }
   assert.equal(Object.keys(specs).length, Object.keys(generators).length + Object.keys(devices).length)
@@ -119,7 +119,7 @@ test('Music rack programs round trip on their own strips and reject invalid edit
     assert.deepEqual(sequence.chain(4), saved)
     assert.deepEqual(sequence.chain(1), empty)
   }
-  assert.ok(count >= 367, 'missing rack programs')
+  assert.ok(count >= 379, 'missing rack programs')
 })
 
 test('preview MIDI file encodes tempo, release before retrigger, and the silent tail', async () => {

@@ -9,6 +9,7 @@ function program(name: string, tone: number, patch: Patch) {
 
 export const oneWave: Device = {
   id: 'onewave',
+  panelOnly: true,
   title: 'One Wave',
   kind: 'instrument',
   help: 'Play a built-in tone once, loop part of it or sustain its attack with a moving wavetable.',

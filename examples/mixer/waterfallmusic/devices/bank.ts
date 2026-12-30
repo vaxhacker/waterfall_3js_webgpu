@@ -1,3 +1,4 @@
+import { device as abyssal } from '@waterfallmusic/sdk/devices/abyssal'
 import { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
@@ -145,6 +146,7 @@ const installed: Device[] = [
   tideglass,
   lightlog,
   oneWave,
+  abyssal,
 ]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
@@ -152,12 +154,19 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
+// Cache dial definitions for large patches with hundreds of gesture points.
+const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {
   if (!values || typeof values !== 'object' || Array.isArray(values))
     throw TypeError('Expected a device patch')
+  let fields = lookups.get(d)
+  if (!fields) {
+    fields = new Map(d.dials.map(field => [field.key, field]))
+    lookups.set(d, fields)
+  }
   const full = defaultsFor(d)
   for (const [key, value] of Object.entries(values)) {
-    const field = d.dials.find(f => f.key === key)
+    const field = fields.get(key)
     if (
       !field ||
       !Number.isFinite(value) ||
