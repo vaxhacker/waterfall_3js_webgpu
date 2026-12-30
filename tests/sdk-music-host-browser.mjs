@@ -26,8 +26,8 @@ async function activationChecks(page) {
 }
 
 async function moveEmbeddedWindow(page, desk) {
-  const panel = desk.locator('#desktop-midi')
-  const handle = desk.getByRole('group', { name: 'Move MIDI Mixer', exact: true })
+  const panel = desk.locator('#desktop-narrow')
+  const handle = desk.getByRole('group', { name: 'Move Narrow', exact: true })
   const room = await desk.boundingBox()
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
@@ -144,7 +144,9 @@ export async function hostChecks(page) {
 
     await page.evaluate(async ({a,b}) => {
       await a.desktop.open('notes')
-      b.controls.invoke('@open.midi')
+      // Every studio window fills a small desk. A narrow one has room to move.
+      b.desktop.install({ id: 'narrow', title: 'Narrow', icon: 'sound', width: 360, view: () => null })
+      await b.desktop.open('narrow')
       await b.shell.updateComplete
     }, rig)
     const values = await page.evaluate(({a,b,original}) => {
@@ -180,11 +182,11 @@ export async function hostChecks(page) {
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','midi','steps'])
+      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','narrow','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('midi'), rig))
+    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('narrow'), rig))
 
     const wav = await page.evaluate(async ({a,saved}) => {
       await a.mixer.exportWave()

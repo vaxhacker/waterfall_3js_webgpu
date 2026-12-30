@@ -150,7 +150,9 @@ async function checkInstrument(page) {
 async function noFileLoading(page) {
   const report = await page.evaluate(async () => {
     const { desktop, shell } = window.waterfallMusic
+    const front = desktop.active
     const open = desktop.apps.filter(app => desktop.isOpen(app.id)).map(app => app.id)
+    open.sort((a, b) => (a === front) - (b === front))
     const inputs = [], words = []
     let banks = 0
     // Import controls sit behind a closed bank. Open every one before looking.
@@ -179,24 +181,39 @@ async function noFileLoading(page) {
       await new Promise(r => setTimeout(r, 30))
       walk(shell.shadowRoot, id)
     }
-    // The input EQ and compressor sit on their own tabs, with a bank each.
-    for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
-    await desktop.open('input')
-    await new Promise(r => setTimeout(r, 60))
-    const input = shell.shadowRoot.querySelector('side-chain')
-    for (const key of ['chainEqEngine', 'chainCompTrim']) {
-      await input.reveal(key)
+    // Input processing sits on its own tabs. An EQ added in the Mixer has a bank.
+    const inside = async (id, tag, show) => {
+      for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
+      await desktop.open(id)
+      await new Promise(r => setTimeout(r, 60))
+      await show(shell.shadowRoot.querySelector(tag))
+      await new Promise(r => setTimeout(r, 60))
       expand(shell.shadowRoot)
       await new Promise(r => setTimeout(r, 60))
-      walk(shell.shadowRoot, 'input')
+      walk(shell.shadowRoot, id)
     }
+    for (const key of ['chainEqEngine', 'chainCompTrim']) await inside('input', 'side-chain', el => el.reveal(key))
+    const settle = () => new Promise(r => setTimeout(r, 300))
+    const { project } = window.waterfallMusic
+    const before = structuredClone(project.settings)
+    await inside('mixer', 'sound-mixer', async el => {
+      await el.show('Master')
+      el.shadowRoot.querySelector('rack-add').dispatchEvent(new CustomEvent('add-effect', { detail: 'EQ' }))
+      await settle()
+    })
+    project.tune(Object.fromEntries(Object.entries(before).filter(([key, value]) =>
+      JSON.stringify(project.settings[key]) !== JSON.stringify(value))))
+    await settle()
+    const changed = Object.keys(before).filter(key => key.startsWith('audio') &&
+      JSON.stringify(project.settings[key]) !== JSON.stringify(before[key]))
     for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
     for (const id of open) await desktop.open(id)
     const refused = await window.waterfallMusic.project.chain.connect('File', new File(['x'], 'a.wav')).then(() => false, () => true)
-    return { inputs, words, banks, refused, apps: desktop.apps.map(app => app.id) }
+    return { inputs, words, banks, refused, changed, apps: desktop.apps.map(app => app.id) }
   })
   assert.deepEqual([report.inputs, report.words], [['documents'], []])
   assert.ok(report.banks > 0, 'no EQ bank was opened')
+  assert.deepEqual(report.changed, [], 'the test left its EQ behind')
   assert.ok(report.refused, 'an audio file was accepted')
   assert.ok(report.apps.length > 20 && !['clips', 'eq', 'history'].some(id => report.apps.includes(id)))
 }
