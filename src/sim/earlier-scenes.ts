@@ -47,6 +47,11 @@ export const earlierScenes: Readonly<Record<string, Partial<Settings>>> = {
   'High Shoals Falls': blueRidge,
   'Stone Mountain Falls': blueRidge,
   'Window Falls': blueRidge,
+  // Edited Pacific scenes omitted the original creek recording.
+  'Torrey Pines Falls': { audioFieldTake: 2 },
+  'Del Mar at Low Tide': { audioFieldTake: 2 },
+  'Moonlight Beach Break': { audioFieldTake: 2 },
+  'La Jolla Shores': { audioFieldTake: 2 },
   'Pinholes in the Cream': springLedge,
   'Pepper in the Pink': springLedge,
   // Older edits omitted the wider gaps between these streams.
