@@ -17,6 +17,9 @@ import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import { defineDials, dialOptions } from '@waterfallsim/sdk/parameters'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
+import { download } from '@waterfallmusic/sdk/wave'
+
+export { download }
 const presets = eqPresets('audio')
 const eqBank = { controls: outputEQControls, defaults: outputEQDefaults, advice: outputEQAdvice }
 const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
@@ -30,14 +33,6 @@ function clock(seconds: number) {
   const hundredths = Math.floor(seconds * 100)
   const pair = (n: number) => String(n).padStart(2, '0')
   return `${Math.floor(hundredths / 6000)}:${pair(Math.floor(hundredths / 100) % 60)}.${pair(hundredths % 100)}`
-}
-
-export function download(blob: Blob, name: string) {
-  const link = document.createElement('a')
-  link.href = URL.createObjectURL(blob)
-  link.download = name
-  link.click()
-  setTimeout(() => URL.revokeObjectURL(link.href), 1000)
 }
 
 function plot(eq: OutputEQSettings) {
@@ -56,12 +51,12 @@ function plot(eq: OutputEQSettings) {
 }
 
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
-export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
+export function mountClips(host: HTMLElement, deck = createClipDeck()) {
   const desktop = host.closest('duet-desktop')
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
-  const { clearClip, elapsed, loadClip, loadBuffer, mixdown, play, setStrip, stop } = deck
+  const { clearClip, elapsed, loadClip, mixdown, play, setStrip, stop } = deck
   let closed = false
   let selectedTrack: 0 | 1 = 0
   function makeStrip(track: 0 | 1) {
@@ -72,14 +67,10 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       solo: false,
       eq: presets[track + 1]?.patch ?? outputEQDefaults,
     })
-    let monitor: Partial<Strip> | undefined
-    let writing = false
-    const liveStrip = () => (monitor ? { ...history.value, ...monitor } : history.value)
     let plotted = history.value.eq
     let chart = plot(plotted)
     const existing = deck.clipBuffer(track)
     let clip = existing ? 'Loaded audio · ' + clock(existing.duration) : ''
-    let printed = false
     let audio: Awaited<ReturnType<typeof loadClip>> | undefined = existing
       ? { duration: existing.duration, path: '' }
       : undefined
@@ -89,7 +80,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     const labels = new WeakMap<Strip, string>()
 
     function sync(soloing: boolean) {
-      const { eq, level, pan, muted, solo } = liveStrip()
+      const { eq, level, pan, muted, solo } = history.value
       return setStrip(track, eq, level / 100, pan / 100, muted || (soloing && !solo))
     }
 
@@ -145,7 +136,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
           const decoded = await loadClip(track, file)
           if (closed) return
           audio = decoded
-          printed = false
           clip = `${file.name} · ${clock(audio.duration)}`
           message = ''
           syncMix()
@@ -237,7 +227,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     }
 
     function view(part: 'channel' | 'eq' | 'both') {
-      const { eq, level, muted, pan, solo } = liveStrip()
+      const { eq, level, muted, pan, solo } = history.value
       // The EQ settings are immutable snapshots. Seeking and moving a fader
       // should not need to calculate both 721-point curves again.
       if (plotted !== eq) {
@@ -343,23 +333,8 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       get state() {
         return history.value
       },
-      get live() {
-        return liveStrip()
-      },
       get loaded() {
         return !!audio
-      },
-      print(name: string, buffer: AudioBuffer) {
-        if (closed) throw Error('Clip desk is closed')
-        // A sequencer bounce can replace its own take, never a user's imported file.
-        if (loading || (audio && !printed)) throw Error('Clear Track ' + (track + 1) + ' in Mixer first.')
-        halt()
-        audio = loadBuffer(track, buffer, true)
-        printed = true
-        clip = name + ' · ' + clock(audio.duration)
-        message = ''
-        syncMix()
-        draw()
       },
       toggle(field: 'muted' | 'solo' | 'bypass') {
         const current = history.value
@@ -379,15 +354,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
         const preset = presets[index]
         if (!preset) throw RangeError('Unknown EQ preset')
         edit({ eq: preset.patch })
-      },
-      control(changes: Partial<Strip>, hold: Partial<Strip>, adjusting: boolean) {
-        if (Object.keys(changes).length) history.edit({ ...history.value, ...changes }, 'controller')
-        if (writing && !adjusting) history.commit()
-        writing = adjusting
-        const active = !!Object.keys(hold).length
-        const changed = active || !!monitor || !!Object.keys(changes).length
-        monitor = active ? hold : undefined
-        return changed
       },
       get duration() {
         return audio?.duration ?? 0
@@ -482,8 +448,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     try {
       const { blob, clipped } = await mixdown()
       if (closed) return
-      if (saveWave) saveWave(blob)
-      else download(blob, desktop?.hasAttribute('data-music') ? 'waterfallmusic.wav' : 'duet.wav')
+      download(blob, 'duet.wav')
       if (clipped) error = 'The exported WAV clipped. Lower the track levels and export again.'
     } catch {
       error = 'Could not export the mix.'
@@ -510,7 +475,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     render(
       html`
     <header>
-      <div><h1>${desktop?.hasAttribute('data-music') ? 'Clips' : 'Duet'}</h1><span>${desktop?.hasAttribute('data-music') ? 'Clip preview · two tracks' : 'Two-track mixer'}</span></div>
+      <div><h1>Duet</h1><span>Two-track mixer</span></div>
       <div class="row">
         ${
           desktop
@@ -544,7 +509,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       host,
     )
     if (desktop && eqPanel && historyPanel) {
-      if (desktop.hasAttribute('data-music')) desktop.dispatchEvent(new Event('transport-change'))
       render(
         html`<div class="row tabs">${([0, 1] as const).map(
           i => html`
@@ -577,7 +541,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       cancelAnimationFrame(frame)
       window.removeEventListener('pagehide', halt)
       desktop?.removeEventListener('pause-clips', pause)
-      deck.events.removeEventListener('stop-preview', halt)
       halt()
       render(null, host)
       if (eqPanel) render(null, eqPanel)
@@ -624,6 +587,5 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
   draw()
   window.addEventListener('pagehide', halt)
   desktop?.addEventListener('pause-clips', pause)
-  deck.events.addEventListener('stop-preview', halt)
   return mixer
 }

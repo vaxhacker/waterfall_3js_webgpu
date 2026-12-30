@@ -2,7 +2,7 @@ import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { type ClipDeck, wave } from '@waterfallmusic/sdk/clip-transport'
+import { wave } from '@waterfallmusic/sdk/wave'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 
 type PatchBay = { input(bus: Bus): AudioNode | undefined }
@@ -11,22 +11,11 @@ function input(mix: PatchBay, bus: Bus) {
   if (!node) throw Error('No input on ' + bus)
   return node
 }
-function clips(
-  mix: PatchBay,
-  ctx: BaseAudioContext,
-  deck: ClipDeck,
-  start: number,
-  offset: number,
-  live: boolean,
-  cycle = 0,
-) {
-  return deck.patchClips(ctx, [input(mix, 'Field'), input(mix, 'Grains')], start, offset, live, cycle)
-}
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
 function renderParts(song: MusicProject, sources = song) {
   return {
-    Wf33: song.receiver.render(sources.clips.clipBuffer(1), song.performance, true),
+    Wf33: song.receiver.render(song.performance, true),
     Grains: sources.sampler.render(song.sequence),
     score: song.sequence,
   }
@@ -88,15 +77,7 @@ export class MusicTransport extends EventTarget {
     this.activePatch = undefined
   }
   private stopVoice: (() => void) | undefined
-  private voices: ReturnType<typeof clips> | undefined
   private span: number
-  private readonly beforePreview = () => {
-    this.project.sampler.stopAudition()
-    if (this.playing || this.starting) this.halt(0, false)
-  }
-  private readonly clipsChanged = () => {
-    this.recue(this.position)
-  }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
   error = ''
@@ -105,8 +86,6 @@ export class MusicTransport extends EventTarget {
     this.midi = new MidiOutput(project.sequence)
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
-    project.clips.events.addEventListener('preview', this.beforePreview)
-    project.clips.events.addEventListener('clips-change', this.clipsChanged)
     project.sequence.addEventListener('change', this.invalidateNotes)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
@@ -135,20 +114,13 @@ export class MusicTransport extends EventTarget {
     this.seek(this.repeat ? position % duration : Math.min(position, duration))
   }
   get duration() {
-    const { clips, sequence } = this.project
-    const length = Math.max(
-      sequence.seconds,
-      clips.clipBuffer(0)?.duration ?? 0,
-      clips.clipBuffer(1)?.duration ?? 0,
-    )
-    // A full number of patterns keeps the waveform and MIDI downbeat aligned.
-    return this.repeat ? Math.ceil(length / sequence.seconds - 1e-9) * sequence.seconds : length
+    return this.project.sequence.seconds
   }
   get position() {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.offset
     const t = this.offset + Math.max(0, ctx.currentTime - this.start)
-    // A tempo or clip edit changes duration before its event is delivered.
+    // A tempo edit changes duration before its event is delivered.
     // Capture the cursor against the cycle that is still sounding.
     return this.repeat ? t % this.activeDuration : Math.min(t, this.activeDuration)
   }
@@ -218,7 +190,6 @@ export class MusicTransport extends EventTarget {
     }
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
-    this.voices?.schedule()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
     this.previous = now
@@ -228,8 +199,6 @@ export class MusicTransport extends EventTarget {
     if (this.closed || this.playing || this.starting) return
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = 0
-    if (this.project.clips.playbackContext())
-      this.project.clips.events.dispatchEvent(new Event('stop-preview'))
     this.state = 'starting'
     this.error = ''
     const ticket = ++this.ticket
@@ -254,15 +223,6 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end)
       this.stopVoice = startParts(audio, ctx, parts, this.start, origin, end)
-      this.voices = clips(
-        audio,
-        ctx,
-        this.project.clips,
-        this.start,
-        this.offset,
-        true,
-        this.repeat ? this.duration : 0,
-      )
       this.midi.schedule(this.clock, ctx.currentTime)
       this.state = 'playing'
       this.timer = window.setInterval(this.tick, 16)
@@ -289,8 +249,6 @@ export class MusicTransport extends EventTarget {
     this.stopVoice = undefined
     this.gates?.close()
     this.gates = undefined
-    this.voices?.close()
-    this.voices = undefined
     this.project.audio.close()
     this.state = paused ? 'paused' : 'stopped'
     this.offset = offset
@@ -300,8 +258,6 @@ export class MusicTransport extends EventTarget {
   pause = () => this.halt(this.position, true)
   stop = () => {
     this.project.sampler.stopAudition()
-    this.project.clips.events.dispatchEvent(new Event('stop-preview'))
-    this.project.clips.stop()
     this.halt(0, false)
   }
   seek = (seconds: number) => {
@@ -315,8 +271,6 @@ export class MusicTransport extends EventTarget {
     this.closed = true
     this.stop()
     this.midi.disconnect()
-    this.project.clips.events.removeEventListener('preview', this.beforePreview)
-    this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
@@ -345,12 +299,10 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
   }
   let gates: MidiGates | undefined
   let releaseParts: (() => void) | undefined
-  let release: ReturnType<typeof clips> | undefined
   try {
     update()
     gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
     releaseParts = startParts(mix, ctx, renderParts(song, project), 0, 0, seconds)
-    release = clips(mix, ctx, project.clips, 0, 0, false)
     await mix.ready
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.
@@ -370,7 +322,6 @@ export async function renderSong(project: MusicProject, seconds = project.sequen
     const [buffer] = await Promise.all([ctx.startRendering(), pumping])
     return buffer
   } finally {
-    release?.close()
     gates?.close()
     releaseParts?.()
     mix.close()

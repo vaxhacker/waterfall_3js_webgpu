@@ -1,5 +1,4 @@
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
-import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import {
   initialPattern,
   readPattern,
@@ -146,8 +145,9 @@ export class MusicProject extends EventTarget {
     this.offsets = { ...offsets }
     this.changed()
   }
-  constructor(readonly clips = createClipDeck()) {
+  constructor() {
     super()
+    this.chain.refuseFiles()
     const clean = { ...this.receiver.settings, audioSwing: 0, audioResponse: 0 }
     // Start with an empty score, including on standalone hosts that have no water scene.
     for (const strip of mixerBuses) if (strip.id !== 'Wf33') for (const key of strip.sources) clean[key] = 0
@@ -294,8 +294,6 @@ export class MusicProject extends EventTarget {
     this.chain.removeEventListener('status', this.changed)
     this.chain.disconnect()
     this.sampler.stopAudition()
-    this.sampler.library.clear()
-    this.clips.stop()
     this.audio.close()
   }
 }

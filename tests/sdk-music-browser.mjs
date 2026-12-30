@@ -74,56 +74,6 @@ export async function musicSessionChecks(page) {
   await stage.waitFor({state:'detached'})
   assert.ok(await page.locator('img.backdrop').evaluate(async img=>{await img.decode();return img.naturalWidth>0}))
 
-  // Inspect exact PCM at the patch bay on two laps. The longer second strip
-  // must not retrigger the shorter one before the song returns to its start.
-  const taps=await page.evaluate(async()=>{
-    const {project,transport:t,sequence:s}=window.waterfallMusic
-    const {clips}=project
-    s.clock(120,2)
-    const rate=48000
-    const ctx=new OfflineAudioContext(2,rate,rate)
-    const source=n=>{
-      const b=ctx.createBuffer(1,n,rate)
-      b.getChannelData(0)[30]=.5
-      return b
-    }
-    clips.loadBuffer(0,source(2400))
-    clips.loadBuffer(1,source(18800))
-    const cycle=t.duration
-    const gain=ctx.createGain()
-    const ports=clips.patchClips(ctx,[ctx.destination,gain],0,0,false,cycle)
-    const resumed=ctx.suspend(.3).then(()=>{ports.schedule();return ctx.resume()})
-    const [pcm]=await Promise.all([ctx.startRendering(),resumed])
-    ports.close()
-    const channel=pcm.getChannelData(0)
-    const peak=from=>Math.max(...channel.slice(from,from+2300).map(Math.abs))
-    const proof=[cycle,peak(0),peak(2400),peak(24000)]
-    clips.clearClip(0)
-    clips.clearClip(1)
-    return proof
-  })
-  assert.equal(taps[0],.5)
-  // A running EQ can leave a very small IIR tail. A second hit would be well above -120 dBFS.
-  assert.ok(taps[1]>.01&&taps[2]<1e-6&&Math.abs(taps[3]-taps[1])<.0001,JSON.stringify(taps))
-
-  // A print is for independent audition. Global playback and bounce must
-  // have one WF-33 voice, and Stop must release an active audition device.
-  const print=await page.evaluate(async()=>{
-    const h=window.waterfallMusic
-    h.sequence.clock(120,8)
-    h.sequence.setStep(1,1,{velocity:95})
-    h.print()
-    h.project.tune({audioMixWf33Mute:1})
-    const {blob}=await h.encode()
-    const peak=new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
-    await h.desktop.open('clips')
-    return {peak,loaded:h.mixer.tracks[0].loaded}
-  })
-  assert.deepEqual(print,{peak:0,loaded:true})
-  await page.locator('#play').click()
-  await page.waitForFunction(()=>!!window.waterfallMusic.project.clips.playbackContext())
-  await page.evaluate(()=>window.waterfallMusic.transport.stop())
-  assert.equal(await page.evaluate(()=>!!window.waterfallMusic.project.clips.playbackContext()),false)
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -134,7 +84,7 @@ export async function musicSessionChecks(page) {
   await page.waitForFunction(()=>window.waterfallMusic.transport.describe().state==='stopped')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await musicScriptChecks(page)
-  console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
+  console.log('Passed start cancellation, seek, sensor destinations, projection and global Stop')
 }
 
 async function musicScriptChecks(page) {
@@ -233,7 +183,6 @@ export async function musicTimingChecks(page) {
       Object.assign(program.lanes[0],{length:3,glide:0,low:10,high:90})
       program.lanes[0].values.splice(0,3,0,50,100)
       s.setPattern(1,program)
-      p.clips.loadBuffer(1,new AudioBuffer({numberOfChannels:1,length:48000,sampleRate:48000}))
       const row=()=>Array.from({length:8},(_,i)=>{
         const seconds=i*s.seconds/2
         return [s.playhead(1,seconds),p.frame(seconds,true).audioRoar]
@@ -241,8 +190,9 @@ export async function musicTimingChecks(page) {
       const synced=row()
       s.setPattern(1,{...program,sync:false,start:.125,offset:0})
       const free=row()
+      s.clock(120,8)
       t.seek(.85)
-      p.clips.clearClip(1)
+      s.clock(120,2)
       const cue=t.position
       t.loop=false
       t.seek(.21)
@@ -262,31 +212,28 @@ export async function musicTimingChecks(page) {
     const make=frames=>new AudioBuffer({sampleRate:48000,numberOfChannels:1,length:frames})
     for(const repeat of [true,false]){
       t.loop=repeat
-      for(const long of [false,true]){
-        s.clock(120,16)
-        if(long)p.clips.loadBuffer(1,make(144000))
-        t.seek(long?2.6:1.5)
-        await t.play()
-        if(!t.playing)throw Error(t.error||'No playback clock')
-        await p.chain.connect('Mix')
-        if(p.chain.mode!=='Mix')throw Error('Could not connect the live mixer tap')
-        const old=t.position
-        s.clock(240)
-        curves.push([old,t.position])
-        if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
-        t.stop()
-        p.chain.disconnect()
-        if(long)p.clips.clearClip(1)
-      }
+      s.clock(120,16)
+      t.seek(1.5)
+      await t.play()
+      if(!t.playing)throw Error(t.error||'No playback clock')
+      await p.chain.connect('Mix')
+      if(p.chain.mode!=='Mix')throw Error('Could not connect the live mixer tap')
+      const old=t.position
+      s.clock(240)
+      curves.push([old,t.position])
+      if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
+      t.stop()
+      p.chain.disconnect()
     }
     // A 1% gate at 300 BPM lasts 24 frames. Its entire duration falls
     // between two offline updates. Only the second impulse should pass.
     const b=make(9600)
     const pcm=b.getChannelData(0)
     pcm[80]=pcm[2405]=pcm[6200]=0.5
-    p.clips.loadBuffer(0,b)
+    p.sampler.loadBuffer(1,b)
     s.clock(300,4)
-    p.receive('Field',2)
+    s.setStep(10,1,{note:36,velocity:127,gate:100})
+    p.receive('Grains',2)
     s.setStep(2,2,{velocity:127,gate:1})
     const {blob}=await encode()
     const left=new Int16Array(await blob.arrayBuffer(),44).filter((_,i)=>i%2===0)

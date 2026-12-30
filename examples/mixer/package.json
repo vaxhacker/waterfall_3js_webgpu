@@ -18,10 +18,8 @@
 		"./midi-mixer": "./waterfallmusic/midi-mixer.ts",
 		"./editors": "./waterfallmusic/editors.ts",
 		"./clip-transport": "./transport.ts",
+		"./wave": "./wave.ts",
 		"./script": "./waterfallmusic/script.ts",
-		"./library": "./waterfallmusic/library.ts",
-		"./legowelt": "./waterfallmusic/legowelt.ts",
-		"./sample-shelf": "./waterfallmusic/sample-shelf.ts",
 		"./sampler": "./waterfallmusic/sampler.ts",
 		"./documents": "./waterfallmusic/documents.ts",
 		"./midi-output": "./waterfallmusic/midi-output.ts",
@@ -29,7 +27,7 @@
 		"./midi-effects-panel": "./waterfallmusic/midi-effects-panel.ts",
 		"./gates": "./waterfallmusic/gates.ts",
 		"./host": "./waterfallmusic/host.ts",
-		"./clip-automation": "./waterfallmusic/clip-automation.ts",
+		"./clip-automation": "./clip-automation.ts",
 		"./automation": "./waterfallmusic/automation.ts"
 	},
 	"peerDependencies": {
@@ -48,6 +46,7 @@
 		"waterfallmusic/appearance.ts",
 		"desktop.ts",
 		"clips.ts",
+		"wave.ts",
 		"waterfallmusic/monitor.ts",
 		"waterfallmusic/panel.ts",
 		"waterfallmusic/midi-mixer.ts",
@@ -58,9 +57,6 @@
 		"waterfallmusic/music-tile.svg",
 		"waterfallmusic/README.md",
 		"waterfallmusic/script.ts",
-		"waterfallmusic/library.ts",
-		"waterfallmusic/legowelt.ts",
-		"waterfallmusic/sample-shelf.ts",
 		"waterfallmusic/sampler.ts",
 		"waterfallmusic/documents.ts",
 		"waterfallmusic/midi-output.ts",
@@ -69,7 +65,7 @@
 		"waterfallmusic/gates.ts",
 		"clips.css",
 		"waterfallmusic/host.ts",
-		"waterfallmusic/clip-automation.ts",
+		"clip-automation.ts",
 		"waterfallmusic/automation.ts"
 	],
 	"peerDependenciesMeta": {

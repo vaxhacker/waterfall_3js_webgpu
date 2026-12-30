@@ -74,15 +74,12 @@ abstract class MusicPanel extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
     receiver: { attribute: false },
-    print: { attribute: false },
     project: { attribute: false },
     transport: { attribute: false },
   }
   declare receiver: Wf33Receiver
   declare project: MusicProject
   declare transport: MusicTransport
-  declare print: () => void
-  private message = ''
   private updateVoice = () => this.requestUpdate()
   override connectedCallback() {
     super.connectedCallback()
@@ -98,17 +95,6 @@ abstract class MusicPanel extends SequencePanel {
       changed.get('receiver')?.removeEventListener('change', this.updateVoice)
       this.receiver.addEventListener('change', this.updateVoice)
     }
-  }
-  protected footer() {
-    return html`<footer><button class="print" @click=${() => {
-      try {
-        this.print()
-        this.message = 'Track 1 updated.'
-      } catch (e) {
-        this.message = (e as Error).message
-      }
-      this.requestUpdate()
-    }}>Print WF-33 to Track 1</button><span role="status">${this.message || 'Printing captures a copy of the current part.'}</span></footer>`
   }
 }
 
@@ -190,7 +176,7 @@ export class MidiSteps extends MusicPanel {
  <button class="add" @click=${() => song.setStep(t, i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>
  ${field('Transpose', route.transpose, -48, 48, transpose => song.setTrack(t, { transpose }), 'st')}
  ${field('Velocity scale', route.velocityScale, 0, 200, velocityScale => song.setTrack(t, { velocityScale }), '%')}</div>
- ${this.footer()}</article></px24-studio>`
+ </article></px24-studio>`
   }
 }
 

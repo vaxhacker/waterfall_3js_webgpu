@@ -9,9 +9,8 @@ async function roundTrip(page) {
     const initial = documents.save()
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
-    const clip = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
-    project.clips.loadBuffer(1, clip)
-    if (documents.save() !== initial) throw Error('Clip changed the portable document')
+    project.sampler.loadBuffer(1, new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 }))
+    if (documents.save() !== initial) throw Error('A take changed the portable document')
 
     sequence.clock(300, 5)
     transport.loop = false
@@ -69,14 +68,14 @@ async function roundTrip(page) {
     documents.revert()
     const restored = documents.save() === authored && JSON.stringify(sequence.messages()) === JSON.stringify(wire) &&
       receiver.authored.audioWf33Sound === 3 && receiver.settings.audioWf33Sound === 2 &&
-      project.clips.clipBuffer(1) === clip && JSON.stringify(controls.devices.describe().routes) === devices
+      project.sampler.pad(1)?.frames === 4800 && JSON.stringify(controls.devices.describe().routes) === devices
     sequence.setChannel(16, { program: 127 })
     const fallback = receiver.settings.audioWf33Sound
     documents.load(initial)
     documents.revert()
     const retained = sequence.channel(16).program
     documents.revert()
-    project.clips.clearClip(1)
+    project.sampler.clear(1)
     return { initial, portable, preview, events, reset, restored, fallback, retained }
   })
 

@@ -120,7 +120,7 @@ export async function sensorHostChecks(page) {
   await choices.waitFor()
   assert.equal(await input.getByRole('button', { name: /Mixer.*Playback/ }).count(), 0)
   assert.deepEqual(await choices.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),
-    ['File','Tab','Mic','Mix'])
+    ['Tab','Mic','Mix'])
   await input.getByRole('tab',{name:'Response',exact:true}).click()
   const response = input.getByRole('combobox',{name:'Response preset'})
   await response.waitFor()

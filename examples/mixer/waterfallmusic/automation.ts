@@ -6,8 +6,7 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
 import type { Desktop } from '@waterfallsim/studio/ui/desktop'
-import { clipCommands } from '@waterfallmusic/sdk/clip-automation'
-import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
+import { musicParameters, type MusicControllers } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicScript, musicFunctions } from '@waterfallmusic/sdk/script'
@@ -65,7 +64,7 @@ function controllerCommands(controls: MusicControllers): AppCommand[] {
       action: pick(['set', 'remove', 'clear', 'move', 'gamepads']),
       source,
       to: source,
-      target: { ...text, description: 'Command ID or signed dial ID such as +@track1.level.' },
+      target: { ...text, description: 'Command ID or signed dial ID such as +@midi1.volume.' },
       amount: integer(0, 100),
       shape: pick(shapes),
       mode: pick(['Adjust', 'Absolute', 'Hold']),
@@ -95,7 +94,7 @@ function controllerCommands(controls: MusicControllers): AppCommand[] {
     command(
       'set_dial',
       'Set a music control',
-      'Use an exact ID and step from find_dials. A Studio control, clip or MIDI fader uses the same controller dispatcher.',
+      'Use an exact ID and step from find_dials. A Studio control or MIDI fader uses the same controller dispatcher.',
       { id: text, value: { type: 'number' } },
       ['id', 'value'],
       args => {
@@ -164,12 +163,10 @@ export function musicCommands(
   project: MusicProject,
   transport: MusicTransport,
   controls: MusicControllers,
-  mixer: MusicMixer,
   desktop: Desktop,
   launch: (id: string) => unknown,
 ): AppCommand[] {
   const { sequence, sampler } = project
-  const libraryBank = pick(sampler.library.banks.map(b => b.id))
   const padNumber = integer(1, 16, 'Sampler pad, numbered from one.')
   const status = () => {
     const { error: playbackError, ...clock } = transport.describe()
@@ -421,53 +418,13 @@ export function musicCommands(
       },
     ),
     command(
-      'sample_banks',
-      'List sample banks',
-      'List bank IDs, names and counts of verified sounds linked in this desk. Linking requires a local user selection.',
-      {},
-      [],
-      () => sampler.library.describe(),
-      read,
-    ),
-    command(
-      'bank_sounds',
-      'Inspect sample bank',
-      'List slots, instruments, credits, native keys, tuning offsets, choke groups and link state for one sample bank.',
-      { bank: libraryBank },
-      ['bank'],
-      ({ bank }) => sampler.library.sounds(String(bank)),
-      read,
-    ),
-    command(
       'pad_source',
       'Inspect a sampler pad',
-      'Read pad settings and the linked preset. A local recording has no preset. File names and samples stay private.',
+      'Read pad settings. Captured audio stays in the current session.',
       { pad: padNumber },
       ['pad'],
-      ({ pad }) => ({ settings: sampler.pad(Number(pad)), preset: sampler.origin(Number(pad)) }),
+      ({ pad }) => ({ settings: sampler.pad(Number(pad)) }),
       read,
-    ),
-    command(
-      'load_bank',
-      'Load all pads',
-      'Replace all sixteen pads from a fully linked bank. Set pads mode from note 36. Keep the input channel. Undo once with sampler_history.',
-      { bank: libraryBank },
-      ['bank'],
-      ({ bank }) => {
-        sampler.loadBank(String(bank))
-        return sampler.routing
-      },
-    ),
-    command(
-      'load_sound',
-      'Load one linked sound',
-      'Copy one linked bank slot to one sampler pad, keeping all other pads and routing intact.',
-      { bank: libraryBank, slot: integer(1, 16), pad: padNumber },
-      ['bank', 'slot', 'pad'],
-      ({ bank, slot, pad }) => {
-        sampler.loadSound(Number(pad), String(bank), Number(slot))
-        return sampler.origin(Number(pad))
-      },
     ),
     command(
       'sampler_bank',
@@ -541,7 +498,6 @@ export function musicCommands(
       { script: false },
     ),
     ...controllerCommands(controls),
-    ...clipCommands(mixer).filter(cmd => !['clip_playback', 'cue_clip'].includes(cmd.name)),
   ]
 }
 

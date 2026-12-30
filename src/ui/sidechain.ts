@@ -155,7 +155,7 @@ export class SideChain extends RouteEditor {
         <b role="status">${title || (test ? testing : 'No input connected')}</b>
         <small>${c.mode === 'File' ? 'Looping silently on this device' : c.mode === 'Tab' ? 'Playing in original tab · analysis here'
           : c.mode === 'Mic' ? 'Mic active · playback muted' : c.mode === 'Mix' ? 'Before Master Glue'
-          : c.mode === 'Water' ? 'Simulation energy' : test ? 'Test only · no live connection' : 'File · Tab · Mic · Mixer output'}</small>
+          : c.mode === 'Water' ? 'Simulation energy' : test ? 'Test only · no live connection' : this.allowsFileImports ? 'File · Tab · Mic · Mixer output' : 'Tab · Mic · Mixer output'}</small>
       </div>
       ${c.suspended ? html`<button @click=${() => c.resume()}>Resume input</button>` : nothing}
       ${c.pending || test ? html`<button id="stop" @click=${this.cancel}>${test ? 'Stop test' : 'Cancel request'}</button>`

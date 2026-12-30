@@ -2,30 +2,27 @@
 import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
+import { wave } from '@waterfallmusic/sdk/wave'
+
+export { wave }
 
 interface Strip {
   load: number
   settings: OutputEQSettings
   volume: number
   pan: number
-  printed?: boolean
   buffer?: AudioBuffer
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
 export function createClipDeck() {
-  const events = new EventTarget()
   const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
-  function playbackContext() {
-    return device
-  }
   let cancelEnd: (() => void) | undefined
   let startTime = 0
   let revision = 0
   const voices = new Map<Strip, ReturnType<typeof connect>>()
-  const hosted = new Map<Strip, ReturnType<typeof connect>>()
 
   function connect(
     ctx: BaseAudioContext,
@@ -46,7 +43,6 @@ export function createClipDeck() {
     eq.output.connect(pan).connect(fader).connect(destination)
     return {
       source,
-      input: eq.input,
       seconds: eq.seconds,
       update() {
         const before = eq.seconds
@@ -64,69 +60,6 @@ export function createClipDeck() {
     }
   }
 
-  /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. */
-  function patchClips(
-    ctx: BaseAudioContext,
-    destinations: readonly [AudioNode, AudioNode],
-    when: number,
-    offset: number,
-    live: boolean,
-    cycle = 0,
-  ) {
-    const pending = new Set<AudioBufferSourceNode>()
-    const ports = strips.flatMap((strip, i) => {
-      const buffer = strip.buffer
-      if (!buffer || strip.printed) return []
-      const voice = connect(ctx, strip, buffer, destinations[i]!)
-      if (live) hosted.set(strip, voice)
-      return [{ voice, strip, buffer }]
-    })
-    // Use one processing chain per strip across repeats. A short clip has
-    // silence until the next downbeat, even when another clip is longer.
-    let lap = 0
-    function schedule() {
-      if (!ports.length) return
-      const origin = when - offset
-      if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
-      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
-        const start = origin + lap * cycle
-        const time = Math.max(when, start, ctx.currentTime)
-        for (const { voice, buffer } of ports) {
-          if (time - start >= buffer.duration) continue
-          const source = lap === 0 ? voice.source : ctx.createBufferSource()
-          if (lap) {
-            source.buffer = buffer
-            source.connect(voice.input)
-          }
-          pending.add(source)
-          source.onended = () => {
-            pending.delete(source)
-            source.disconnect()
-          }
-          source.start(time, Math.max(0, time - start))
-        }
-        lap++
-      }
-    }
-    schedule()
-    return {
-      schedule,
-      close() {
-        for (const node of pending) {
-          node.onended = null
-          node.stop()
-          node.disconnect()
-        }
-        pending.clear()
-        for (const { voice, strip } of ports) {
-          if (hosted.get(strip) === voice) hosted.delete(strip)
-          voice.release()
-        }
-      },
-    }
-  }
-
   function setStrip(track: 0 | 1, settings: OutputEQSettings, level: number, pan: number, muted: boolean) {
     const strip = strips[track]
     const volume = muted ? 0 : level
@@ -134,7 +67,6 @@ export function createClipDeck() {
     strip.settings = settings
     strip.volume = volume
     strip.pan = pan
-    hosted.get(strip)?.update()
     return voices.get(strip)?.update()
   }
 
@@ -168,18 +100,15 @@ export function createClipDeck() {
   }
 
   function clipBuffer(track: 0 | 1) {
-    // A printed take is available in the clip audition, never doubled in the live mix.
-    return strips[track].printed ? undefined : strips[track].buffer
+    return strips[track].buffer
   }
 
-  function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
+  function loadBuffer(track: 0 | 1, buffer: AudioBuffer) {
     const strip = strips[track]
     strip.load++
     const path = waveform(buffer)
     stop()
     strip.buffer = buffer
-    strip.printed = printed
-    events.dispatchEvent(new Event('clips-change'))
     return { duration: buffer.duration, path }
   }
 
@@ -187,7 +116,6 @@ export function createClipDeck() {
     const strip = strips[track]
     strip.load++
     delete strip.buffer
-    events.dispatchEvent(new Event('clips-change'))
   }
 
   function elapsed() {
@@ -213,7 +141,6 @@ export function createClipDeck() {
     stop()
     if (!strips.some(strip => strip.buffer && strip.buffer.duration > offset))
       throw Error('No audio after the cursor')
-    events.dispatchEvent(new Event('preview'))
     const request = revision
     const ctx = new AudioContext({ sampleRate: 48000 })
     device = ctx
@@ -267,9 +194,6 @@ export function createClipDeck() {
   }
 
   return {
-    events,
-    playbackContext,
-    patchClips,
     setStrip,
     loadClip,
     loadBuffer,
@@ -283,35 +207,3 @@ export function createClipDeck() {
 }
 
 export type ClipDeck = ReturnType<typeof createClipDeck>
-
-// Stereo 16-bit PCM. Keep the levels as mixed, clamping peaks to full scale.
-export function wave(buffer: AudioBuffer, lead: number) {
-  let clipped = false
-  const bytes = (buffer.length - lead) * 4
-  const view = new DataView(new ArrayBuffer(44 + bytes))
-  function tag(at: number, name: string) {
-    for (let i = 0; i < name.length; i++) view.setUint8(at + i, name.charCodeAt(i))
-  }
-  tag(0, 'RIFF')
-  view.setUint32(4, 36 + bytes, true)
-  tag(8, 'WAVEfmt ')
-  view.setUint32(16, 16, true)
-  view.setUint16(20, 1, true)
-  view.setUint16(22, 2, true)
-  view.setUint32(24, buffer.sampleRate, true)
-  view.setUint32(28, buffer.sampleRate * 4, true)
-  view.setUint16(32, 4, true)
-  view.setUint16(34, 16, true)
-  tag(36, 'data')
-  view.setUint32(40, bytes, true)
-  for (const channel of [0, 1]) {
-    const input = buffer.getChannelData(channel).subarray(lead)
-    let offset = 44 + 2 * channel
-    for (const value of input) {
-      if (value > 1 || value < -1) clipped = true
-      view.setInt16(offset, Math.max(-32768, Math.min(32767, Math.round(value * 32768))), true)
-      offset += 4
-    }
-  }
-  return { blob: new Blob([view], { type: 'audio/wav' }), clipped }
-}
