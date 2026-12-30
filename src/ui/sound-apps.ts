@@ -62,6 +62,11 @@ export const soundApps = [
     active: s => s.constellation?.mangrove?.on ? 'Mangrove Jamboree' : '',
   }),
   defineApp({
+    id: 'cavern', group: 'Sound', element: 'cavern-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.cavern?.on ? 'Cavern Clubhouse' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

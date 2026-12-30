@@ -1428,5 +1428,16 @@
     ],
     "use": "Plant grain voices in a sound buffer and let each tree spread differently.",
     "lore": "Every branch finds a different route to the water."
+  },
+  "cavern": {
+    "words": "waterfall effect move virtual microphone past speaker play room feedback tones",
+    "glyph": "M2 12q5-16 10 0t10 0M2 17q5-10 10 0t10 0",
+    "tags": [
+      "audio",
+      "effect",
+      "cavern"
+    ],
+    "use": "Move a virtual microphone past a speaker and play the room’s feedback tones.",
+    "lore": "One shout comes home to roost in a cave."
   }
 }

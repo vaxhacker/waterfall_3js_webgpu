@@ -9,6 +9,7 @@ import { face as facets } from '@waterfallsim/studio/ui/constellation/facets'
 import { face as windover } from '@waterfallsim/studio/ui/constellation/windover'
 import { face as mouthriver } from '@waterfallsim/studio/ui/constellation/mouthriver'
 import { face as mangrove } from '@waterfallsim/studio/ui/constellation/mangrove'
+import { face as cavern } from '@waterfallsim/studio/ui/constellation/cavern'
 import type { Draw } from '@waterfallsim/studio/ui/constellation/types'
 
 export const faces: Record<string, Draw> = {
@@ -23,4 +24,5 @@ export const faces: Record<string, Draw> = {
   windover,
   mouthriver,
   mangrove,
+  cavern,
 }

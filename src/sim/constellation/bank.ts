@@ -9,6 +9,7 @@ import { device as facets } from '@waterfallsim/studio/scene/constellation/facet
 import { device as windover } from '@waterfallsim/studio/scene/constellation/windover'
 import { device as mouthriver } from '@waterfallsim/studio/scene/constellation/mouthriver'
 import { device as mangrove } from '@waterfallsim/studio/scene/constellation/mangrove'
+import { device as cavern } from '@waterfallsim/studio/scene/constellation/cavern'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -23,6 +24,7 @@ export const devices: Record<string, Module> = {
   windover,
   mouthriver,
   mangrove,
+  cavern,
 }
 
 export type Id = string
