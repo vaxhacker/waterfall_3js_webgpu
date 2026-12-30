@@ -375,7 +375,9 @@ function gates(state: Face, slots: Candidate[]) {
         edited
           ? html`<button type="button" style=${keycap}
         @click=${() => change({ open: 0, closed: 0 })}>Clear gate edits</button>`
-          : slots.length ? null : html`<span style="color:#c9bbd9;font-size:11px">Pitch pool empty</span>`
+          : slots.length
+            ? null
+            : html`<span style="color:#c9bbd9;font-size:11px">Pitch pool empty</span>`
       }
     </div>
     <div role="group" aria-label="Rest gates"
