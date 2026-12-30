@@ -905,20 +905,25 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
   for (const rotary of [true, false]) {
     const book = new Workshop(original), control = new ParameterControl()
     t.after(() => { control.disconnect(); book.dispose() })
-    const type = (n, key = 'grout') => bound(control.render(book, key, rotary), 'change')({ currentTarget: {
+    const type = (n, key = 'grout', owner = control) => bound(owner.render(book, key, rotary), 'change')({ currentTarget: {
       value: String(n), valueAsNumber: n, validity: { valid: true }, checkValidity: () => true } })
     type(5)
     assert.equal(book.saved.design.grout, 5)
     // The press would take the focus and hand the entry over in the middle of a drag.
     // Listening on the way down, the control asks for it first. The dial then reads it.
-    const root = { activeElement: undefined }
-    const typing = (n, key) => {
-      root.activeElement = { matches: selector => selector === 'input[type="number"]', blur() {
-        root.activeElement = undefined
-        type(n, key)
-      } }
+    let left = true
+    const typing = (n, key = 'grout', owner = control) => {
+      const field = new Thumb(), view = owner.render(book, key, rotary), leave = bound(view, 'focusout')
+      field.type = 'number'
+      field.blur = () => {
+        left = true
+        type(n, key, owner)
+        leave()
+      }
+      left = false
+      bound(view, 'focusin')({ composedPath: () => [field] })
     }
-    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb(), root], preventDefault() {} }
+    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb()], preventDefault() {} }
     const press = bound(control.render(book, 'grout', rotary), 'pointerdown')
     assert.equal(press.capture, true)
     typing(6)
@@ -930,8 +935,9 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     book.undo()
     assert.equal(book.design.grout, 6)
     // The same from the field of another control, in another window.
-    typing(45, 'shade')
-    root.activeElement = { shadowRoot: { activeElement: root.activeElement }, matches: () => false }
+    const other = new ParameterControl()
+    t.after(() => other.disconnect())
+    typing(45, 'shade', other)
     press.handleEvent(pointer)
     control.adjust('grout', 7)
     control.end(pointer)
@@ -948,8 +954,8 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     control.end(pointer)
     const field = new Thumb()
     field.type = 'number'
-    press.handleEvent({ ...pointer, composedPath: () => [field, root] })
-    assert.ok(root.activeElement)
+    press.handleEvent({ ...pointer, composedPath: () => [field] })
+    assert.equal(left, false)
     // A host can take the control away when the entry arrives.
     const stop = book.subscribe(() => { if (!book.previewing) control.disconnect() })
     press.handleEvent(pointer)
@@ -966,6 +972,9 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
     }
     matches(selector) { return selector.split(',').some(part => ['input', 'input[type="number"]'].includes(part)) }
     checkValidity() { return this.valid }
+    // As in the browser, only leaving the field ends an entry.
+    blur() { this.left = true; this.dispatchEvent(new Event('change')) }
+    focus() { this.left = false }
   }
   const before = globalThis.HTMLElement
   globalThis.HTMLElement = Field
@@ -982,6 +991,7 @@ test('Save takes in the number still being typed, and a rejected one saves nothi
   typed.addEventListener('change', () => work.patch({ speed: Number(typed.value) }))
   save(typed)
   assert.equal(work.design.speed, 12)
+  assert.equal(typed.left, false, 'the field keeps the focus')
   return files[0].text().then(text => {
     assert.equal(parseDesign(text).speed, 12)
     // The field reports the bad entry and puts the old value back.

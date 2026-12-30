@@ -59,7 +59,10 @@ function entered(event: KeyboardEvent) {
   const field = event.composedPath()[0]
   if (!(field instanceof HTMLElement) || !field.matches('input[type="number"]')) return true
   const valid = (field as HTMLInputElement).checkValidity()
-  field.dispatchEvent(new Event('change', { bubbles: true }))
+  // A change event of our own would leave the browser comparing the next entry
+  // with an old one, and an entry back to that would go unnoticed.
+  field.blur()
+  field.focus()
   return valid
 }
 

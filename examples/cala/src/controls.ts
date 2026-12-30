@@ -17,16 +17,8 @@ export function capturePointer(element: HTMLElement, id: number) {
   }
 }
 
-/** Pressing a thumb takes the focus from a number field, which hands over its
- * entry. Do that first, so the drag starts from the typed number. */
-function leaveField(event: Event) {
-  for (const node of event.composedPath()) {
-    let field = (node as Partial<ShadowRoot>).activeElement
-    // The field may be in another window of the desktop, with a root of its own.
-    while (field?.shadowRoot?.activeElement) field = field.shadowRoot.activeElement
-    if (field?.matches('input[type="number"]')) (field as HTMLElement).blur()
-  }
-}
+/** The exact entry with the focus, in whichever window it is. */
+let typing: HTMLInputElement | undefined
 
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
 type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
@@ -55,7 +47,9 @@ export class ParameterControl {
   private start = (key: Control, e: PointerEvent) => {
     const input = e.composedPath()[0]
     if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range') return
-    if (e.isPrimary !== false) leaveField(e)
+    // The press takes the focus from a number field, which hands over its entry.
+    // Do that first, so the drag starts from the typed number.
+    if (e.isPrimary !== false) typing?.blur()
     if (!this.book) return
     if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
@@ -141,7 +135,12 @@ export class ParameterControl {
         if (e.pointerId === this.grip?.pointer) this.cancel()
         this.release(e)
       }}
+      @focusin=${(e: FocusEvent) => {
+        const field = e.composedPath()[0]
+        typing = field instanceof HTMLInputElement && field.type === 'number' ? field : undefined
+      }}
       @focusout=${() => {
+        typing = undefined
         clearTimeout(this.timer)
         if (!this.grip && !book.previewing) book.commit()
       }}
