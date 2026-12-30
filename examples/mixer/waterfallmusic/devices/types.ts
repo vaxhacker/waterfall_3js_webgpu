@@ -11,6 +11,16 @@ export interface Dial {
   choices?: string[]
   /** Stored state that the instrument face normally edits directly. */
   advanced?: boolean
+  /** Values the panel never offers. A saved one reads as the minimum, Off. */
+  reserved?: readonly number[]
+}
+/** Volume, pan and expression belong to the channel strip. No device may drive them. */
+export const stripControllers: readonly number[] = [7, 10, 11]
+/** Step past reserved values in the direction of the edit. */
+export function openValue({ reserved = [] }: Dial, value: number, from: number) {
+  const step = value < from ? -1 : 1
+  while (reserved.includes(value)) value += step
+  return value
 }
 /** Notes are paired and expressed in sixteenths from the start of the loop. */
 export interface Hit {
