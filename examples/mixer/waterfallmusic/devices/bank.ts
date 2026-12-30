@@ -18,6 +18,7 @@ import { device as cracklebank } from '@waterfallmusic/sdk/devices/cracklebank'
 import { device as sluicebeat } from '@waterfallmusic/sdk/devices/sluicebeat'
 import { device as rivetroll } from '@waterfallmusic/sdk/devices/rivetroll'
 import { device as slipgate } from '@waterfallmusic/sdk/devices/slipgate'
+import { device as stonejar } from '@waterfallmusic/sdk/devices/stonejar'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -54,6 +55,7 @@ const installed: Device[] = [
   sluicebeat,
   rivetroll,
   slipgate,
+  stonejar,
   glassfin,
   rainweir,
   mossgrid,
