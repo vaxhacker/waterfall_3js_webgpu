@@ -8,6 +8,7 @@ import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
 import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
 import { device as canyonchoir } from '@waterfallmusic/sdk/devices/canyonchoir'
 import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
+import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
@@ -22,6 +23,7 @@ const installed: Device[] = [
   jetsteps,
   canyonchoir,
   rockecho,
+  tideglass,
 ]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
