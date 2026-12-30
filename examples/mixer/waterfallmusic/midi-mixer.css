@@ -636,3 +636,8 @@ rack-device {
   color: var(--light);
   font: 600 13px system-ui;
 }
+
+.unit.fixed {
+  padding: 0;
+  border: 0;
+}

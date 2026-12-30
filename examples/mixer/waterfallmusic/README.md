@@ -55,6 +55,52 @@ out.disconnect();
 
 For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
 
+## DRUMWELT
+
+The private listening edition opens on MIDI Mixer strip 4.
+DRUMWELT plays three fixed Legowelt kits. Select **Ruby Dub**,
+**Miami Laser** or **FM Arcade** from **Preset**. Each kit has sixteen fixed
+sounds. By default, notes 36–51 play in order from the lower left, four per row. Play the
+strip's existing MIDI input or strike a pad higher for more velocity. Incoming
+notes flash without taking the editor away from the selected pad.
+
+Select a pad to hear and edit it. Set **Note** (0–127) to choose its incoming
+note. Set pad 02 to 36 to play kick and snare together from the strip. The
+note assignment stays with the pad across presets. The song remembers sound
+edits separately for each pad, preset and strip.
+
+Keep **Choke** off for layering. In groups 1–8, a new hit cuts the previous
+voice in that group. When one note triggers several pads in the same group,
+the highest pad number wins. Play 06 then 05 to hear group 1 close the hat.
+Use **Pitch** to tune the sound up or down 24 semitones without changing its
+incoming note.
+
+| Page     | Try this                                                                                                                                                                                                                                   |
+| -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Sample   | Drag the waveform edges. Choose One shot for a complete hit or Gate for a keyed one. Try Reverse, tuning and the Amp, Pitch and FM envelopes.                                                                                              |
+| Loop     | Choose Loop and hold the pad. Set the two boundaries, add crossfade or try ping-pong. Release tail continues past the loop during release.                                                                                                 |
+| Warp     | Off links speed to pitch. Preserve keeps the duration as you tune. Fit beats follows the project tempo. Re-pitch changes pitch with playback speed.                                                                                        |
+| Chop     | Choose 2–16 slices. Try Find attacks or Even cuts. Drag a shared marker and choose a numbered slice. Cycle, Velocity and Random change which region subsequent hits play. Seed, start and pitch scatter vary a sound without adding notes. |
+| Filter   | Enable the filter and choose mode, slope, resonance, drive and envelope. Lo-fi mix blends the separate bit and sample hold stage.                                                                                                          |
+| Mod      | Set a source, target and signed amount in any of six rows. Try LFO 1 to cutoff with the filter on, wheel to pitch or random to pan.                                                                                                        |
+| Velocity | Shape the response and threshold, then send velocity to gain, cutoff, pitch or bit depth. Enable the relevant processing in Filter. Set polyphony here.                                                                                    |
+
+The original WAV assignments are fixed. Sample boundaries take effect on the
+next strike. **Loop** and **Gate** respond to note-off. There is no local
+transport or note generator.
+
+### Private build inputs
+
+The normal build omits the insert when no recordings are present. Before
+the main module runs, the local packager embeds a JSON script with ID
+`legowelt-pads`. Its array contains the 48 sounds in preset then pad order.
+Each entry is one or two base64 channels of little-endian signed 16-bit PCM
+at 48 kHz, up to four seconds. Bundle `devices/pad-worklet.ts` as a standalone
+IIFE and embed its text in a `text/plain` script with ID `legowelt-engine`,
+or serve the bundle as `pad-worklet.js` beside the desk. Live edited hits
+require AudioWorklet. Keep the listening edition and source recordings local.
+Tests use generated signals.
+
 ## Sample the current pattern
 
 Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session.

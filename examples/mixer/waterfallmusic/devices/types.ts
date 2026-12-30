@@ -78,6 +78,10 @@ export interface Device {
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
+  /** Use the device's own fixed preset selector in place of the patch editor. */
+  fixedPresets?: boolean
+  /** Optional sparse controls, such as edits to one pad inside a fixed kit. */
+  fieldForKey?: (key: string) => Dial | undefined
   help: string
   accent: string
   surface: string

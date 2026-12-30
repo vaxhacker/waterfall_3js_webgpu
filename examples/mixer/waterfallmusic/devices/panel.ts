@@ -22,6 +22,9 @@ export function devicePanel(
       return
     sequence.editChain(n, { configure: d.id, patch: values })
   }
+  const before = sequence.score(n, d.id)
+  if (d.fixedPresets)
+    return html`<div class="unit fixed" data-model=${d.id}>${d.face({ ...before, html, svg, patch, tick, change, now })}</div>`
   const programs = d.presets.map(p => patchFor(d, p.patch))
   const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
   const controls = (advanced: boolean) =>
@@ -33,7 +36,6 @@ export function devicePanel(
         return html`<label title=${name}>${field.label}
       ${field.choices ? indexedSelect({ label: name }, field.choices, value, v => change({ [field.key]: v })) : html`<output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: v => change({ [field.key]: v }) })}`}</label>`
       })}</div>`
-  const before = sequence.score(n, d.id)
   return html`<div class="unit" data-model=${d.id} style=${'--light:' + d.accent + ';--surface:' + d.surface}>
     <div class="identity">${bypass ?? html`<small>${d.kind}</small>`}
       <label>Program ${indexedSelect(

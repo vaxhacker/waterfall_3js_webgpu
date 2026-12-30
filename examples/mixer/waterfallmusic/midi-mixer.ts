@@ -1,3 +1,4 @@
+import '@waterfallmusic/sdk/devices/pad-view'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
@@ -242,7 +243,7 @@ export class MidiChannelMixer extends SequencePanel {
           }}
           @remove-device=${() => this.sequence.editChain(n, { remove: id })}
           @move-device=${(e: CustomEvent<number>) => this.sequence.editChain(n, { move: id, to: e.detail })}>
-          <span slot="status" class="status">${off ? 'Bypassed' : 'On'}</span>
+          <span slot="status" class="status">${plugin?.fixedPresets ? bypass : off ? 'Bypassed' : 'On'}</span>
           <div class="face" ?data-panel=${!!plugin} ?data-off=${off}>
           ${plugin ? nothing : bypass}
           ${plugin ? devicePanel(plugin, this.sequence, n, tick, chain.patches?.[id] ?? defaultsFor(plugin), now, bypass) : spec.fields.map(field => this.control(n, chain, field))}
