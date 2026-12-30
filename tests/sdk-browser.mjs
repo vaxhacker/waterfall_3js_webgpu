@@ -530,12 +530,13 @@ async function musicInstruments(page, mobile) {
   await button('Print WF-33 to Track 1').click()
   await page.getByText(/No notes on channel 1\./).waitFor()
   await page.getByLabel('WF-33 input',{exact:true}).selectOption('16')
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await button('Play mix').click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
-    return transport.playing && project.audio.meterLevels('Wf33').some(x=>x>.0001) &&
+    return transport.playing && project.audio.meterLevels('Steel').some(x=>x>.0001) &&
       project.audio.meterLevels('Master').some(x=>x>.0001)
   })
   await button('Pause mix').click()
