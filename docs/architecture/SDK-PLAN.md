@@ -2,6 +2,8 @@
 
 ## Local SDK preview
 
+Use the [example app guide](../../examples/README.md) to pick a project, build it and try a first edit. For example, [add a window to the simulator](../../examples/waterfallsim/README.md) or [filter stick drift without a controller](../../examples/input/README.md).
+
 Run these commands from the checkout after installing the project dependencies.
 The SDK builds independently of the site release process.
 
@@ -49,7 +51,7 @@ release or stable compatibility guarantee is implied.
 Run `npm run test:sdk:studio -- --keep` and change to the printed directory.
 Run `npm run check` for strict typing and `npm run build` to rebuild it.
 Serve `local/` on localhost, for example with
-`python3 -m http.server 5174 --bind 127.0.0.1 --directory local`.
+`python3 -m http.server 8000 --bind 127.0.0.1 --directory local`.
 
 - `index.html` runs the real development shell. The consumer owns the
   [shell](../../src/main.ts), two startup scripts, terrain and designer

@@ -2,11 +2,18 @@
 
 [Play](https://thewaterfall.co/) · [README](../README.md) · [Scene and tour index](CATALOG.md) · [Water](#at-the-waterline) · [Controls](#controls) · [Audio](#score-a-scene) · [Export](#save-and-remix) · [Performance](PERFORMANCE.md)
 
-Start in **Hidden Sanctuary**. Click its name to open the [scene library](CATALOG.md#scenes). Choose a shot for its light, movement or sound, then search Explorer for the setting you want to change.
+Open [Hidden Sanctuary](https://thewaterfall.co/#p=cwmo43) in a browser with WebGPU. Sound starts off. Try changing how much water goes over the edge.
+
+1. Open [Explorer](PARAMETERS.md#explorer) from the toolbar or press **N**. In **Search settings**, type `Flow rate`.
+2. Select the number beside **Flow rate**, change it from 13.6 to 2 and press **Enter**. Watch the curtain thin out as the last of the heavier flow reaches the pool.
+3. Choose **Share or open** on the toolbar (on a phone, tap the WaterfallSim symbol first). Select the current scene and press **Copy link**. Open the link in another tab and check **Flow rate** in Explorer. It should still read 2 m³/s.
+4. Back in the first tab, close the sharing window and choose [Undo](HISTORY.md). The original flow returns. The copied link still holds your edit.
+
+You can also [change the flow from the WaterfallScript prompt](WATERFALLSCRIPT.md#try-one-edit-and-undo-it).
 
 [Scene contact sheet](../renders/Gallery.webp) · [Full opening view](../renders/Sanctuary.webp) · [Feature checklist](FEATURES.md) · [Release checks](release/RELEASE-CHECKLIST.md)
 
-New visits open on the waterfall with sound off. Open **Tours** or press **F**. Try [In One Breath](https://thewaterfall.co/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
+Select the scene name to browse the [scene library](CATALOG.md#scenes). For a guided walk, open **Tours** or press **F**. Try [In One Breath](https://thewaterfall.co/#t=u843s) for six stops from Hidden Sanctuary to Milkweed at Noon. A direct tour link starts that tour. Music requires your own sound switch.
 
 To make a version of your own, select the tour and open **Edit tour**. You can change [camera moves, match cuts and beat timing](MATCH-CUTS.md) at each stop.
 
@@ -165,14 +172,19 @@ See [the measured texture and memory costs](PERFORMANCE.md#touch-screens). A tou
 
 ## Run locally
 
-Use a current desktop browser with WebGPU and hardware acceleration enabled. Use Node 20 or newer for development.
+Use Node.js 20 or newer and npm. From the repository root, install the dependencies and start the development server.
 
 ```sh
 npm ci --ignore-scripts
 npm run play
 ```
 
-Open [WaterfallSim on localhost](http://127.0.0.1:5173/). For an offline build, run `npm run build` and open `dist/index.html` in Chrome. For deployment, serve the contents of `dist` over HTTPS. All assets are local. The hosted build starts with a small material atlas. Full maps and their mip levels arrive progressively. A short rendered loop covers GPU startup unless the browser requests reduced motion. A diagnostic appears if WebGPU fails.
+Leave the terminal running and open [WaterfallSim on localhost](http://127.0.0.1:5173/). Once the waterfall appears, select **Orbit** and drag across the water to check that the camera responds. If you see **WebGPU is unavailable**, check that hardware acceleration is enabled in a WebGPU browser and use localhost or HTTPS. Press **Ctrl+C** in the terminal to stop the server.
+
+The [SDK and Studio examples](../examples/README.md) have their own build commands. To build both editions of the simulator, run `npm run build` from the repository root.
+
+- **Offline** — Open `dist/offline.html` directly. This single file includes the assets and still requires WebGPU.
+- **Hosted** — Serve the contents of `dist/` over HTTPS. The site starts with a small material atlas and loads the full maps and their mip levels progressively.
 
 The hosted edition checks for a new release once a minute while visible. A notification offers an immediate reload or a 15-minute deferral. While you are in full screen or streaming, including while connecting or reconnecting, the notification stays hidden and the app waits to update. When you return, a pending update gives you a fresh 15 seconds before it saves the scene and tour in session storage and reloads the updated build. The first visit from an older build that lacks the checker needs a manual refresh. Development and offline builds skip the check.
 
@@ -1002,28 +1014,47 @@ In **Render → Motion detail** try **Fast pan** for an orbit through wet foliag
 
 ## Save and remix
 
+| What to keep | What to choose |
+| --- | --- |
+| The original scene | **Copy preset link** (the chain beside the scene in the library). |
+| Your edited scene and camera | **Share or open → Share**. Choose the current scene and press **Copy link**, or use **J → Copy URL**. |
+| A scene with moving objects and the stick | **J → Save JSON** or **C** for an original PNG with the scene embedded. |
+| A tour | **Copy tour link** beside **Present**. Built-in tours use a short ID. Edited tours carry their cues and overrides. For a large show, use [Save file](#trade-scenes-and-tours). |
+
+Scene links store your changes to the named preset, including camera and scene clocks, custom colors, LFOs, envelopes and settings. The app compresses the changes and encodes them as Base64url after `#scene=1.`. The preset must still be available to reopen the link. If the link gets too long, save JSON. Scene files omit audio files, device access and microphone samples.
+
+A link copied from the [development server](#run-locally) points to your own computer. To share it, paste it into **Share or open → Open** on the [public site](https://thewaterfall.co/), choose **Look inside**, open the scene and copy a fresh link. When you open `offline.html` directly, copied links already point to the public site.
+
+If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
+
+Press **J** to view, copy or edit a scene as JSON. To restore a scene, choose **Open PNG / JSON** or paste JSON, then select **Apply**. An imported scene can change resolution. You can edit that value before applying it.
+
+Keep the original PNG. Image optimizers and sharing services can strip the scene from the EXIF ImageDescription field. Both JSON and the original PNG record the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart.
+
+### Remix a scene
+
 Press **X** for a seeded randomizer with preview, reroll, ten recipes and fifteen groups you can lock. Coherent starts from a preset. Remix keeps your current scene as the starting point. All random lets settings vary independently. Tilt and shape bias the distribution. Extreme resolutions, mesh detail and debug views require separate opt-in.
 
 Every seed draws from the current catalog. The same seed and options repeat a roll in this version. When the catalog or controls change, a seed can give a different result. Save a scene file or copy its link to keep a particular result. Remix always starts from your current scene.
 
-The chain icon in the scene library copies a short **preset** link. The icon next to **Present** copies a **tour** link. Built-in tours use a compact ID. Edited tours carry their cues and overrides. Neither requires a shortening service. Use JSON for a large custom show. Scene files do not include audio files, device access or microphone samples.
-
-**J → Copy URL** compresses a patch against the named preset and encodes it as Base64url in the fragment. It includes camera and scene clocks, custom colors, LFOs, envelopes and settings. Links depend on the corresponding preset remaining available. Edited scenes may have longer URLs. Use JSON or an original PNG to preserve active objects and the stick.
-
-If an edited scene or tour from 1.7.0 through 1.12.1 looks different and you know the exact release, append `&from=1.10.2` to the end of its `#scene=1.` or `#tour=1.` link, replacing the example version with the original one. Open the link and copy a fresh link to keep the recovered values. This also covers both A/B scenes. Older links can be identical across releases, so leave the suffix off if you are unsure.
-
-Press **J** to view, copy, edit or save a scene as JSON. Press **C** to export a clean PNG with that scene in the EXIF ImageDescription field. To restore a scene, press **J → Open PNG / JSON → Apply**, or paste JSON and apply. Keep the original PNG since image optimizers and sharing services can strip metadata. The file records the settings, camera, playback clock, interactive bodies and stick. The computed wave grid, pending input, particle generator state and transient wet marks restart. An imported scene can change resolution. You can edit that value before applying it.
-
 ### Trade scenes and tours
 
-Choose the share icon in the toolbar. On a phone it is in the row of icons under Help. Share the current scene, one tour or several things together.
+Choose **Share or open** on the toolbar. On a phone, tap the WaterfallSim symbol first. Under **Share**, choose the current scene, one tour or several things together.
 
-- **Copy link** puts the whole scene or tour in the address. Nothing is uploaded.
+- **Copy link** puts the scene settings or tour in the address. Nothing is uploaded. If the browser blocks copying, copy the selected text manually.
 - **Share to Gist** copies readable JSON and opens [gist.github.com](https://gist.github.com/) in a new tab. Paste it, name the file and save. Making a gist needs a free GitHub account. Opening one needs none. Anyone with the address can open a gist, including a “secret” one. Paste the gist’s address back into the window for a short link that opens in one click.
-- **Several together** puts the current scene, saved tours and favorite scenes in one pack. Private notes, tags and pins stay with you.
-- **Save file** keeps the same text on your device.
+- **Several together** makes a pack. Choose individual saved tours and decide whether to include the current scene and your list of favorites. Use **Save file** or **Share to Gist** for a pack. Private notes, tags and pins stay with you.
+- **Save file** downloads JSON to your device. For a scene, the file also keeps thrown objects.
 
-Under **Open**, paste a gist address, a WaterfallSim link or JSON. You can also choose or drop a file or an original PNG. A preview shows what is inside before anything changes, with the title and maker if the sender gave them. **Save to my tours** never replaces a tour of the same name. After **Open**, choose **Back to mine** to return to what you had. The button stays until you use or close it. If you change a scene or make an A/B blend and then open something else, it leads back to that. Scenes and tours you only looked at don’t count. With sound on, a scene or tour from someone else keeps your volume: its mappings can lower it but never raise it above your slider. This also goes for a file you pick in the Scene JSON window or the Tour Editor, until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
+Try [opening a Multnomah scene or tour](examples/README.md#try-a-file-and-come-back).
+
+1. Select the **Open** tab, then **Choose a file or photo**. Dropping a JSON file or an original PNG works too. For pasted JSON, a gist address or a WaterfallSim link, press **Look inside**.
+2. Check the preview before changing anything. For a pack, select the scene or tour you want. Choose **Keep mine** to cancel or **Open** to try it.
+3. Choose **Back to mine** to return to your work before reloading the page. The button stays until you use or close it. If you edit a scene or make an A/B blend and open something else, it returns to that edit. Browsing several scenes without editing them keeps the same way back.
+
+For a tour, **Save to my tours** in the preview keeps a copy without replacing a tour of the same name. To change the shots, see [Play and edit a tour](examples/multnomah/README.md#play-and-edit-a-tour).
+
+With sound on, a shared scene or tour can lower the volume but its mappings cannot raise it above your slider. This also applies to files picked in Scene JSON or the Tour Editor until you edit the scene’s text or save the tour. Your own scenes and tours and the built-in ones have no such limit.
 
 The app contacts GitHub only when you open a gist link or ask to look inside one. It sends the gist’s ID and no account details. GitHub answers about 60 such requests an hour from one network. Everything else works offline.
 

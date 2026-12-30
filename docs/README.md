@@ -6,7 +6,13 @@
 
 [![Benson Bridge over the lower fall in the autumn gorge at Multnomah](postcards/bridge.webp)](https://thewaterfall.co/#p=1qbu8ls)
 
-Start with a scene, change one thing and save the link. For the studio, try the listening exercises. For a tour of the code, follow a stone through one frame.
+Open [Multnomah Falls](https://thewaterfall.co/#p=1qbu8ls) and look for the bridge between the two drops. In [Explorer](PARAMETERS.md#explorer), search for **Footbridge**. Choose **None** to see the pool behind the arch. [Save a link to that view](GUIDE.md#save-and-remix), then choose **Concrete arch** to put the bridge back.
+
+| Try an example | Where to start |
+| --- | --- |
+| Open a file in WaterfallSim | [Scene and tour files](examples/README.md) let you change the season or inspect the bridge supports. |
+| Run a small app locally | [SDK examples](../examples/README.md#sdk-examples) include a gradient editor, a notebook, a controller tester and a mixer. |
+| Build with the simulator | [Studio examples](../examples/README.md#studio-examples) show how to draw a waterfall, process video and add tools to Apps. |
 
 ## Pick a window
 
@@ -14,7 +20,7 @@ Start with a scene, change one thing and save the link. For the studio, try the 
 | --- | --- |
 | [![The moving grid and handles of Waterfall Designer](studio/waterfall-designer.webp)](studio/waterfall-designer.webp) | [![The Multnomah Falls entry open in Encascada](media/multnomah/encascada.webp)](media/multnomah/encascada.webp) |
 
-**Explore** &nbsp; [architecture](architecture/README.md) · [audio](audio/README.md) · [dye](dye/README.md) · [examples](examples/README.md) · [field-recorder](field-recorder/README.md) · [forge](forge/README.md) · [media](media/README.md) · [notes](notes/README.md) · [postcards](postcards/README.md) · [release](release/README.md) · [reviews](reviews/README.md) · [studio](studio/README.md)
+**Explore** &nbsp; [architecture](architecture/README.md) · [audio](audio/README.md) · [dye](dye/README.md) · [scene files](examples/README.md) · [field-recorder](field-recorder/README.md) · [forge](forge/README.md) · [media](media/README.md) · [notes](notes/README.md) · [postcards](postcards/README.md) · [release](release/README.md) · [reviews](reviews/README.md) · [studio](studio/README.md)
 
 ## Make something
 
