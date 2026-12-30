@@ -59,7 +59,8 @@
 		"./devices/driftbank": "./waterfallmusic/devices/driftbank.ts",
 		"./devices/phasewell": "./waterfallmusic/devices/phasewell.ts",
 		"./devices/orbitloom": "./waterfallmusic/devices/orbitloom.ts",
-		"./devices/octaslice": "./waterfallmusic/devices/octaslice.ts"
+		"./devices/octaslice": "./waterfallmusic/devices/octaslice.ts",
+		"./devices/bufferbend": "./waterfallmusic/devices/bufferbend.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -133,7 +134,8 @@
 		"waterfallmusic/devices/driftbank.ts",
 		"waterfallmusic/devices/phasewell.ts",
 		"waterfallmusic/devices/orbitloom.ts",
-		"waterfallmusic/devices/octaslice.ts"
+		"waterfallmusic/devices/octaslice.ts",
+		"waterfallmusic/devices/bufferbend.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {

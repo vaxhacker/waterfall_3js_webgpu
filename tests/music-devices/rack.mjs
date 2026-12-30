@@ -38,6 +38,7 @@ export const deviceChecks = {
   phasewell: () => import('./phasewell.mjs'),
   orbitloom: () => import('./orbitloom.mjs'),
   octaslice: () => import('./octaslice.mjs'),
+  bufferbend: () => import('./bufferbend.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),
