@@ -43,6 +43,11 @@ export interface EQSetup {
 
 const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
 
+/** Only choices and switches require whole codes. Slider steps guide gestures. */
+export function isEQChoice(key: keyof OutputEQSettings) {
+  return /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On)$/.test(key)
+}
+
 function record(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
 }
@@ -64,10 +69,8 @@ function checkedValues(input: unknown, allowClassic = false): OutputEQSettings {
   for (const key of keys) {
     const value = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') ? 0 : field(input, key)
     const [, min, max] = outputEQControls[key]
-    // Slider steps guide gestures. Only choices and switches require whole codes.
-    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On)$/.test(key)
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
-        (discrete && !Number.isInteger(value)))
+        (isEQChoice(key) && !Number.isInteger(value)))
       throw new TypeError(`Invalid EQ value for ${key}`)
     values[key] = value
   }

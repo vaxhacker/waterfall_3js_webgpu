@@ -4719,6 +4719,26 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   assert.ok(shown.every((value, i) => value !== first[i]))
 })
 
+test('move_camera claims a recorded PATHFINDER visit even before its track arrives', () => {
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 0, roll: 0, fov: 50, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const playing of [true, false]) {
+    const { shell, lab } = controller()
+    const { paths, camera } = lab
+    lab.settings = { ...m.preset(4), path: 'Manual', breath: 0, intro: 0, diveEnabled: false, macroRatio: 0 }
+    camera.frame(lab.settings)
+    if (playing) paths.update(shell.inputScene, track, 0)
+    shell.agentHost.moveCamera({ azimuth: 90, elevation: 0, distance: 10, target: [0, 2, 0] })
+    paths.update(shell.inputScene, track, 1 / 60)
+    camera.update(1, 50, 0, lab.live, undefined, undefined, paths.current?.eye)
+    assert.equal(paths.current, undefined)
+    assert.equal(shell.agentHost.view.azimuth, 90)
+    assert.ok(Math.abs(camera.camera.position.x - 10) < 1e-6)
+    paths.update({}, track, 0)
+    assert.equal(paths.current.eye.x, point.x, 'the next visit can still use the recording')
+  }
+})
+
 test('an agent reads the camera where its path has taken it, and takes over from there', () => {
   const { shell, lab } = controller()
   const { camera } = lab, { agentHost } = shell

@@ -563,6 +563,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   }
   /** Taking the camera by hand ends its automatic path, as a drag does. */
   private moveCamera({ azimuth, elevation, distance, target }: Partial<View>) {
+    this.releasePath()
     const { camera } = this.lab
     // Capture the actual position along the path before switching to Manual.
     const now = camera.whereabouts(this.lab.live)

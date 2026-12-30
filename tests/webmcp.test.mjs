@@ -911,6 +911,20 @@ test('Glue macro endpoints must be valid detector or circuit IDs even when the m
   }
 })
 
+test('hardware macro endpoints keep Master, strip and return selectors readable at the pivot', async () => {
+  for (const key of ['audioFxMasterWarmMachine', 'audioFxFallsConverterReplay', 'audioTapeBDigital']) {
+    const { use, host, calls } = shell()
+    const edit = (from, to, position) => use('edit_macro', { number: 1, targets: [{ key, from, to }], position })
+    for (const [from, to, at] of [[0.5, 2, 0], [0.5, 2, 50], [0, 1.5, 100]])
+      assert.match((await edit(from, to, at)).error ?? '', /whole number/, key)
+    assert.equal(calls.length, 0)
+    assert.equal((await edit(1, 2, 0)).key, 'macro1', key)
+    const reopened = validateSettings(JSON.parse(JSON.stringify(host.settings)))
+    assert.equal(reopened[key], 1)
+    assert.equal(targetValue(reopened.macroMap[0].targets[0], 0), 1)
+  }
+})
+
 test('a partial camera edit passes only supplied fields to the camera and validates before moving', async () => {
   const moved = []
   const { use } = shell({ moveCamera(change) { moved.push(change) } })
@@ -1387,6 +1401,42 @@ test('SDK scene JSON can round-trip realistic files without expanding the langua
   assert.equal(enter(examples.open_scene).errorOffset, undefined)
   await session.run('open_scene(read_scene())')
   assert.deepEqual(calls, [['openScene', json], ['openScene', json]])
+})
+
+test('invalid arguments of asynchronous commands roll back script names and captured counters before dispatch', async () => {
+  const { api, enter, calls } = connectedScene()
+  const session = api.session()
+  const setup = 'function counter() { let n = 0; return () => ++n } const next = counter(); let tally = 0'
+  await session.run(setup)
+  assert.equal(enter(setup).errorOffset, undefined)
+  for (const command of [
+    'do_action({action:"typo"})', 'do_action({action:"drop", x:11})',
+    'use_loupe({x:5})', 'read_picture_at({x:5,y:200})',
+    'show_binding({source:"pad:b7",level:150})', 'find_articles({limit:0})', 'read_article({id:42})',
+  ]) {
+    const source = 'let tmp = next(); tally = tally + 1; ' + command
+    const prompt = enter(source)
+    assert.equal(prompt.pending, undefined, command)
+    assert.match(prompt.lines[0].text, /Line 1, column/, command)
+    await assert.rejects(session.run(source), /Line 1, column/, command)
+  }
+  assert.deepEqual(calls, [])
+  assert.equal(enter('tally + next()').lines[0].text, '1')
+  assert.equal((await session.run('tally + next()')).value, 1)
+  assert.match(enter('tmp').lines[0].text, /Unknown name/)
+  await assert.rejects(session.run('tmp'), /Unknown name/)
+})
+
+test('sparse camera targets from JavaScript fail before any camera edit', async () => {
+  const moved = []
+  const { api } = connectedScene({ moveCamera(change) { moved.push(change) } })
+  for (const i of [0, 1, 2]) {
+    const target = [1, 2, 3]
+    delete target[i]
+    await assert.rejects(api.call('move_camera', { azimuth: 90, target }), /three numbers/)
+  }
+  await api.call('move_camera', { target: [1, 2, 3] })
+  assert.deepEqual(moved, [{ target: [1, 2, 3] }])
 })
 
 test('SDK scene reads capture the view when called, even if another client moves it immediately', async () => {
