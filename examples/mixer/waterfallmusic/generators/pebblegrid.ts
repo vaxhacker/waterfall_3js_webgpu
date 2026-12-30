@@ -486,7 +486,11 @@ function stroke(
       return
     }
     const time = pageStart + ((e.clientX - grid.left) / grid.width) * (pageEnd - pageStart)
-    const next = clamp(Math.floor(time / width), Math.floor(pageStart / width), Math.ceil(pageEnd / width) - 1)
+    const next = clamp(
+      Math.floor(time / width),
+      Math.floor(pageStart / width),
+      Math.ceil(pageEnd / width) - 1,
+    )
     if (next === last) return
     const ink = single(initial.first ? 0 : p.brush!)
     for (let j = Math.min(last, next); j <= Math.max(last, next); j++) {

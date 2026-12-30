@@ -92,13 +92,31 @@ function controls(): Dial[] {
     dial(`previous${i}`, `${out} scale before Follow`, 4, 0, 6)
     dial(`root${i}`, `${out} root`, 0, 0, 11)
     dial(`mask${i}`, `${out} learned notes`, learnScale([0, 4, 7, 9]), 1, 4095)
-    const chords = [[0, 4, 7], [2, 5, 9], [0, 5, 9], [2, 7, 11]]
+    const chords = [
+      [0, 4, 7],
+      [2, 5, 9],
+      [0, 5, 9],
+      [2, 7, 11],
+    ]
     dial(`chordMask${i}`, `Chord ${i + 1} notes`, learnScale(chords[i]!), 1, 4095)
     const routing = [
-      [1, 2, 0, 4], [4, 3, 0, 2], [3, 2, 0, 0], [2, 1, 3, 1],
+      [1, 2, 0, 4],
+      [4, 3, 0, 2],
+      [3, 2, 0, 0],
+      [2, 1, 3, 1],
     ]
-    const low = [[60, 70, 0, 46], [67, 49, 0, 24], [36, 61, 0, 190], [72, 43, 0, 65]]
-    const high = [[74, 110, 1, 130], [79, 82, 1, 79], [45, 98, 1, 250], [84, 74, 1, 128]]
+    const low = [
+      [60, 70, 0, 46],
+      [67, 49, 0, 24],
+      [36, 61, 0, 190],
+      [72, 43, 0, 65],
+    ]
+    const high = [
+      [74, 110, 1, 130],
+      [79, 82, 1, 79],
+      [45, 98, 1, 250],
+      [84, 74, 1, 128],
+    ]
     for (const [j, { key, label, min, max }] of properties.entries()) {
       dial(`${key}Lane${i}`, `${out} ${label} source`, routing[i]![j]!, 0, 4)
       dial(`${key}Low${i}`, `${out} ${label} start`, low[i]![j]!, min, max)
@@ -115,28 +133,94 @@ const presets: Generator['presets'] = [
   {
     name: 'Night freight',
     patch: {
-      ...defaults, bits0: 0x4949, bits1: 0x1111, span4: 7, rate4: 3, reverse4: 1,
-      jack1: 8, threshold7: 76, jack2: 10, every1: 2, chance1: 90, jack3: 17, rule0: 0,
-      scale0: 5, scale1: 5, scale2: 5, scale3: 5, transpose: -5, noteLane2: 0,
-      durationLow2: 360, from4: 4, action4: 1, row: 7,
+      ...defaults,
+      bits0: 0x4949,
+      bits1: 0x1111,
+      span4: 7,
+      rate4: 3,
+      reverse4: 1,
+      jack1: 8,
+      threshold7: 76,
+      jack2: 10,
+      every1: 2,
+      chance1: 90,
+      jack3: 17,
+      rule0: 0,
+      scale0: 5,
+      scale1: 5,
+      scale2: 5,
+      scale3: 5,
+      transpose: -5,
+      noteLane2: 0,
+      durationLow2: 360,
+      from4: 4,
+      action4: 1,
+      row: 7,
     },
   },
   {
     name: 'Trestle waltz',
     patch: {
-      ...defaults, bits0: 0x1555, span0: 12, bits1: 0x2492, bits2: 0x41, span2: 12, bits3: 0x4444,
-      span5: 9, rate4: 4, rate7: 1, rate3: 3, reverse7: 1, transpose: 2,
-      scale0: 7, scale1: 7, scale2: 7, scale3: 7, spacing: 6, durationLow2: 540,
-      jack1: 18, rule1: 7, switch1: 11, gate2: 2, from5: 3, action5: 0, jack3: 12, chance3: 65,
+      ...defaults,
+      bits0: 0x1555,
+      span0: 12,
+      bits1: 0x2492,
+      bits2: 0x41,
+      span2: 12,
+      bits3: 0x4444,
+      span5: 9,
+      rate4: 4,
+      rate7: 1,
+      rate3: 3,
+      reverse7: 1,
+      transpose: 2,
+      scale0: 7,
+      scale1: 7,
+      scale2: 7,
+      scale3: 7,
+      spacing: 6,
+      durationLow2: 540,
+      jack1: 18,
+      rule1: 7,
+      switch1: 11,
+      gate2: 2,
+      from5: 3,
+      action5: 0,
+      jack3: 12,
+      chance3: 65,
     },
   },
   {
     name: 'Switchyard',
     patch: {
-      ...defaults, bits0: 0x9999, bits1: 0x4224, jack1: 13, gate4: 1, every4: 2,
-      span6: 5, rate6: 2, span4: 11, rate4: 0, jack2: 17, left0: 5, right0: 6, rule0: 4,
-      jack3: 20, rule3: 2, every3: 2, left3: 12, chance3: 75, noteLane2: 1, durationLow2: 62,
-      from4: 2, action4: 3, scale0: 3, scale1: 3, scale2: 3, scale3: 3, seed: 239,
+      ...defaults,
+      bits0: 0x9999,
+      bits1: 0x4224,
+      jack1: 13,
+      gate4: 1,
+      every4: 2,
+      span6: 5,
+      rate6: 2,
+      span4: 11,
+      rate4: 0,
+      jack2: 17,
+      left0: 5,
+      right0: 6,
+      rule0: 4,
+      jack3: 20,
+      rule3: 2,
+      every3: 2,
+      left3: 12,
+      chance3: 75,
+      noteLane2: 1,
+      durationLow2: 62,
+      from4: 2,
+      action4: 3,
+      scale0: 3,
+      scale1: 3,
+      scale2: 3,
+      scale3: 3,
+      seed: 239,
     },
   },
 ]
@@ -187,8 +271,13 @@ function logic(mode: number, a: Signal, b: Signal, select: Signal): Signal {
   if (mode === 7) return select.on ? b : a
   const due = a.due || b.due
   const on = [
-    a.on && b.on, a.on || b.on, a.on !== b.on, a.on && !b.on,
-    a.value > b.value, a.value < b.value, a.value === b.value,
+    a.on && b.on,
+    a.on || b.on,
+    a.on !== b.on,
+    a.on && !b.on,
+    a.value > b.value,
+    a.value < b.value,
+    a.value === b.value,
   ][mode]!
   return { due, on, value: on ? 100 : 0 }
 }
@@ -199,7 +288,7 @@ function stationNote(p: Patch, i: number, signals: Signal[], at: number, length:
     const low = p[`${key}Low${i}`]!
     if (!source) return low
     const high = p[`${key}High${i}`]!
-    return Math.round(low + (high - low) * signals[4 + source]!.value / 100)
+    return Math.round(low + ((high - low) * signals[4 + source]!.value) / 100)
   }
   const raw = read('note') + 12 * read('octave') + p.transpose!
   return {
@@ -266,7 +355,11 @@ function act(p: Patch, row: Lane, i: number, time: number) {
  */
 export function runJunction(p: Patch, length: number, through = length) {
   const rows: Lane[] = lanes.map(i => ({
-    first: true, step: 0, sampled: 0, backwards: !!p[`reverse${i}`], frozen: !!p[`freeze${i}`],
+    first: true,
+    step: 0,
+    sampled: 0,
+    backwards: !!p[`reverse${i}`],
+    frozen: !!p[`freeze${i}`],
     order: indices(p[`span${i}`]!),
   }))
   const periods = lanes.map(i => intervals[p[`rate${i}`]!]!)
@@ -278,9 +371,7 @@ export function runJunction(p: Patch, length: number, through = length) {
   for (let t = 0; t < length * 6 && t <= through * 6; t++) {
     if (!periods.some(n => t % n === 0)) continue
     for (const i of lanes) {
-      signals[i + 1] = t % periods[i]! === 0
-        ? advance(p, rows[i]!, i)
-        : { ...signals[i + 1]!, due: false }
+      signals[i + 1] = t % periods[i]! === 0 ? advance(p, rows[i]!, i) : { ...signals[i + 1]!, due: false }
     }
     for (const i of lanes) {
       const source = signals[p[`feed${i}`]!]!
@@ -288,8 +379,8 @@ export function runJunction(p: Patch, length: number, through = length) {
       let on = signals[i + 9]!.on
       if (source.due) {
         const input = mode === 1 ? !source.on : source.on
-        const pass = input && counters[i]! % p[`every${i}`]! === 0
-          && random(p.seed!, i, t) * 100 < p[`chance${i}`]!
+        const pass =
+          input && counters[i]! % p[`every${i}`]! === 0 && random(p.seed!, i, t) * 100 < p[`chance${i}`]!
         if (input) counters[i] = counters[i]! + 1
         if (mode === 2 && pass) latches[i] = !latches[i]
         on = mode === 2 ? latches[i]! : pass
@@ -298,7 +389,10 @@ export function runJunction(p: Patch, length: number, through = length) {
     }
     for (const i of four) {
       signals[i + 17] = logic(
-        p[`rule${i}`]!, signals[p[`left${i}`]!]!, signals[p[`right${i}`]!]!, signals[p[`switch${i}`]!]!,
+        p[`rule${i}`]!,
+        signals[p[`left${i}`]!]!,
+        signals[p[`right${i}`]!]!,
+        signals[p[`switch${i}`]!]!,
       )
     }
     for (const i of four) {
@@ -329,7 +423,8 @@ type Reading = ReturnType<typeof runJunction>
 // Native buttons cover the painted sockets and stations.
 function railway({ html, svg, patch: p, change, tick, length }: Face, now: Reading) {
   const armed = p.cable!
-  const overlay = 'position:absolute;min-height:0;border:0;padding:0;background:transparent;box-shadow:none;outline-offset:-3px;'
+  const overlay =
+    'position:absolute;min-height:0;border:0;padding:0;background:transparent;box-shadow:none;outline-offset:-3px;'
   const plug = (x: number, y: number, color: string, live: boolean) => svg`
     <g transform="translate(${x} ${y})">
       <circle cy="2" r="14" fill="#0005"/>
@@ -351,12 +446,14 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
       <path d="M0 157Q105 119 206 158Q278 177 371 139Q440 119 560 156V223H0Z" fill="#589777"/>
       <path d="M0 156Q126 196 200 166Q281 135 384 168Q500 194 560 156V242H0Z" fill="#a8c66f"/>
       <path d="M300 155Q267 164 287 175Q330 198 274 218Q244 232 306 266H221Q195 231 263 209Q301 197 272 179Q258 164 300 155" fill="#50b7c8" stroke="#d5f6dc" stroke-width="3"/>
-      ${[8, 133, 148, 268, 393, 420, 438, 551].map((x, i) => svg`
+      ${[8, 133, 148, 268, 393, 420, 438, 551].map(
+        (x, i) => svg`
         <g transform="translate(${x} ${193 - (i % 3) * 13})">
           <path d="M0 0v-19" stroke="#6f4732" stroke-width="6"/>
           <path d="M-16 -9L-6 -24H-13L0 -53L13 -24H6L16 -9Z" fill="#246657"/>
           <path d="M0 -53L13 -24H6L16 -9H0Z" fill="#17494a"/>
-        </g>`)}
+        </g>`,
+      )}
       <rect width="560" height="67" fill=${navy}/>
       <path d="M0 67H560" stroke="#ae5934" stroke-width="6"/>
       <path d="M0 65H560" stroke="#ffd074" stroke-width="3"/>
@@ -372,7 +469,7 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
           ${steps.map(s => {
             const h = i < 4 ? (setBit(p[`bits${i}`]!, s) ? 14 : 2) : 2 + p[`value${i}_${s}`]! * 0.13
             return svg`<rect x=${s * 3.3 - 26} y=${49 - h} width="2.5" height=${h}
-              fill=${s === now.steps[i] ? active || selected ? '#d43129' : 'white' : ink}
+              fill=${s === now.steps[i] ? (active || selected ? '#d43129' : 'white') : ink}
               opacity=${s < p[`span${i}`]! ? 1 : 0.25}/>`
           })}
         </g>`
@@ -404,11 +501,13 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
           <path d="M-47 -8H47" stroke="#fe995e" stroke-width="3"/>
           ${indices(8).map(n => svg`<path d="M${(n - 3.5) * 12} -8l${(n - 3.5) * 1.7} 14" stroke="#e76743" stroke-width="4"/>`)}
           <rect x="-46" y="13" width="92" height="32" rx="4" fill=${navy} stroke=${lit ? '#fff4a8' : '#714b37'} stroke-width="3"/>
-          <text text-anchor="middle" fill=${lit ? '#fff' : ivory} y="37" font-size="23">${stations[i]}·${on ? jack ? jacks[jack] : '—' : 'off'}</text>
+          <text text-anchor="middle" fill=${lit ? '#fff' : ivory} y="37" font-size="23">${stations[i]}·${on ? (jack ? jacks[jack] : '—') : 'off'}</text>
           ${plug(0, -3, jack ? color : navy, lit)}
-          ${armed || (p.tab === 1 && p.output === i)
-            ? svg`<rect x="-64" y="-21" width="128" height="83" rx="7" fill="none" stroke="white" stroke-width="3" stroke-dasharray=${armed ? '7 4' : 'none'}/>`
-            : null}
+          ${
+            armed || (p.tab === 1 && p.output === i)
+              ? svg`<rect x="-64" y="-21" width="128" height="83" rx="7" fill="none" stroke="white" stroke-width="3" stroke-dasharray=${armed ? '7 4' : 'none'}/>`
+              : null
+          }
         </g>`
       })}
       <path d="M0 254H560" stroke="#764a31" stroke-width="22"/>
@@ -422,19 +521,25 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
         <path d="M13 -31V-38L8 -46H31L26 -38V-31Z" fill=${navy}/>
         <path d="M-5 -27H32" stroke=${honey} stroke-width="5"/>
         <circle cx="39" cy="-22" r="5" fill="#fff5a4"/>
-        ${[-27, -3, 24].map(cx => svg`<g transform="translate(${cx} -5) rotate(${trainX * 7})">
+        ${[-27, -3, 24].map(
+          cx => svg`<g transform="translate(${cx} -5) rotate(${trainX * 7})">
           <circle r="9" fill=${navy}/><circle r="5" fill="none" stroke="#f6d893"/>
           <path d="M0 -6V6M-6 0H6" stroke="#f6d893"/>
-        </g>`)}
+        </g>`,
+        )}
       </g>
     </svg>
-    ${lanes.map(i => html`<button type="button" aria-pressed=${armed === i + 1}
+    ${lanes.map(
+      i => html`<button type="button" aria-pressed=${armed === i + 1}
       aria-label="${armed === i + 1 ? 'Cancel cable from' : 'Select cable source'} ${rowNames[i]}"
       title="${rowNames[i]} · ${armed === i + 1 ? 'cancel cable' : 'cable source'}" @click=${() => change({ row: i, tab: 0, cable: armed === i + 1 ? 0 : i + 1 })}
-      style="${overlay}left:${12.5 * i}%;top:0;width:12.5%;height:31%"></button>`)}
+      style="${overlay}left:${12.5 * i}%;top:0;width:12.5%;height:31%"></button>`,
+    )}
     ${four.map(i => {
       const disconnect = p[`jack${i}`] === armed
-      const action = armed ? `${disconnect ? 'Unplug' : 'Connect'} ${jacks[armed]} ${disconnect ? 'from' : 'to'}` : 'Edit'
+      const action = armed
+        ? `${disconnect ? 'Unplug' : 'Connect'} ${jacks[armed]} ${disconnect ? 'from' : 'to'}`
+        : 'Edit'
       const title = `${action} station ${stations[i]}`
       return html`<button type="button" title=${title} aria-label=${title}
         style="${overlay}left:${25 * i}%;top:50%;width:25%;height:35%"
@@ -445,8 +550,10 @@ function railway({ html, svg, patch: p, change, tick, length }: Face, now: Readi
 
 const strip = 'display:flex;flex-wrap:wrap;gap:5px;align-items:end;'
 const grid = 'display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;'
-const brass = 'font:700 clamp(10px,4cqi,12px) system-ui;padding:4px 3px;min-width:0;border:1px solid #69462d;border-radius:6px;box-shadow:inset 0 2px #fff5,0 2px #754229;'
-const field = 'box-sizing:border-box;font:600 13px system-ui;padding:3px 2px;min-height:33px;width:100%;min-width:0;background:#102b3a;color:#fff5d7;border:1px solid #305669;border-radius:4px;'
+const brass =
+  'font:700 clamp(10px,4cqi,12px) system-ui;padding:4px 3px;min-width:0;border:1px solid #69462d;border-radius:6px;box-shadow:inset 0 2px #fff5,0 2px #754229;'
+const field =
+  'box-sizing:border-box;font:600 13px system-ui;padding:3px 2px;min-height:33px;width:100%;min-width:0;background:#102b3a;color:#fff5d7;border:1px solid #305669;border-radius:4px;'
 const legend = 'display:grid;gap:2px;font:600 11px system-ui;min-width:0;flex:1 1 62px;'
 const eight = 'display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px;flex:1 1 215px;'
 
@@ -455,7 +562,8 @@ function editSteps({ html, patch: p, change }: Face, now: Reading) {
   const i = p.row!
   const tint = rowColor(i)
   return html`<div style="${strip}background:${navy};border-radius:6px;padding:5px">
-    ${[0, 8].map(start => html`<div style=${eight}>
+    ${[0, 8].map(
+      start => html`<div style=${eight}>
       ${steps.slice(start, start + 8).map(s => {
         const label = `${rowNames[i]} step ${s + 1}`
         const current = s === now.steps[i]
@@ -499,7 +607,8 @@ function editSteps({ html, patch: p, change }: Face, now: Reading) {
             @input=${(e: Event) => change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}/>
         </label>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
@@ -521,16 +630,19 @@ export function face(state: Face) {
       change(edits)
     }
     return html`<label style=${legend}>${label}
-      ${options
-        ? html`<select aria-label=${title} @change=${update} style=${field}>
+      ${
+        options
+          ? html`<select aria-label=${title} @change=${update} style=${field}>
           ${options.map((name, j) => html`<option value=${j} .selected=${p[key] === j}>${name}</option>`)}
         </select>`
-        : html`<input type="number" step="1" min=${min} max=${max} aria-label=${title} style="${field}appearance:textfield"
-          .value=${String(p[key])} @change=${update}/>`}
+          : html`<input type="number" step="1" min=${min} max=${max} aria-label=${title} style="${field}appearance:textfield"
+          .value=${String(p[key])} @change=${update}/>`
+      }
     </label>`
   }
   const keys = (key: string, owner: string) => html`<div style=${strip}>
-    ${[0, 6].map(start => html`<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;flex:1 1 198px">
+    ${[0, 6].map(
+      start => html`<div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;flex:1 1 198px">
       ${pitchNames.slice(start, start + 6).map((name, j) => {
         const i = j + start
         const mask = p[key]!
@@ -542,7 +654,8 @@ export function face(state: Face) {
           style="${brass}color:${on || !black ? navy : ivory};background:${on ? honey : black ? navy : '#faf8e9'};border-bottom:4px solid ${on ? '#cc442e' : black ? '#0a1a28' : '#ad966a'};height:${black ? 36 : 44}px"
           @click=${() => change({ [key]: mask ^ (1 << i) })}>${name}</button>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
   const rowEditor = () => {
     const i = p.row!
@@ -580,15 +693,17 @@ export function face(state: Face) {
       </div>
       <div style="display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,1.4fr) repeat(2,minmax(0,1fr));gap:3px;align-items:center">
         <b>Route</b><b>Source</b><b>Start</b><b>End</b>
-        ${properties.map(({ key, label }) => html`
+        ${properties.map(
+          ({ key, label }) => html`
           <b>${label}</b>
           ${input(`${key}Lane${i}`, '', ['Fixed', 'V1', 'V2', 'V3', 'V4'], `${label} source`)}
           ${input(`${key}Low${i}`, '', undefined, `${label} start or fixed value`)}
           ${p[`${key}Lane${i}`] ? input(`${key}High${i}`, '', undefined, `${label} end`) : html`<span>—</span>`}
-        `)}
+        `,
+        )}
       </div>
       ${mode === 6 ? keys(`mask${i}`, `Station ${stations[i]}`) : null}
-      ${mode === 7 ? html`<div>Progression · Chord ${Math.floor(Math.max(0, tick) / p.spacing!) % 4 + 1}</div>` : null}
+      ${mode === 7 ? html`<div>Progression · Chord ${(Math.floor(Math.max(0, tick) / p.spacing!) % 4) + 1}</div>` : null}
       <div style=${strip}>
         <button type="button" style="${brass}background:${honey};color:${navy}" ?disabled=${!learned}
           @click=${() => change({ [`scale${i}`]: 6, [`mask${i}`]: learned })}>
@@ -608,15 +723,18 @@ export function face(state: Face) {
         ${relays.map((label, j) => button(label, { unit: j, cable: 0 }, j === unit, now.signals[j + 9]!.on ? paint[2] : honey))}
       </div>
       <div style=${strip}>
-        ${mod ? html`
+        ${
+          mod
+            ? html`
           ${input(`feed${i}`, 'Input', available)}
           ${input(`gate${i}`, 'Mode', gates)}
           ${input(`every${i}`, 'Every N')}
           ${input(`chance${i}`, 'Chance %')}`
-          : html`${input(`left${i}`, 'Input A', available)}
+            : html`${input(`left${i}`, 'Input A', available)}
           ${input(`rule${i}`, 'Logic', rules)}
           ${input(`right${i}`, 'Input B', available)}
-          ${p[`rule${i}`] === 7 ? input(`switch${i}`, 'Select B', available) : null}`}
+          ${p[`rule${i}`] === 7 ? input(`switch${i}`, 'Select B', available) : null}`
+        }
       </div>
       <div style=${strip}>
         ${button(p.cable === id ? 'Drop cable' : `Connect ${jacks[id]}`, { cable: p.cable === id ? 0 : id }, p.cable === id)}
@@ -648,9 +766,12 @@ export function face(state: Face) {
     ${railway(state, now)}
     <div style="margin-top:5px;background:${ivory};color:${navy};display:grid;gap:8px;padding:7px;border-radius:5px;font:12px/1.35 system-ui">
       <div style="display:flex;flex-wrap:wrap;gap:5px;align-items:center;justify-content:space-between">
-        ${p.cable ? html`<b>Cable · ${jacks[p.cable]}</b>
+        ${
+          p.cable
+            ? html`<b>Cable · ${jacks[p.cable]}</b>
           <button type="button" style="${brass}background:${navy};color:${ivory}" @click=${() => change({ cable: 0 })}>Cancel</button>`
-          : four.map(i => html`<b>${stations[i]} · ${jacks[p['jack' + i]!]}</b>`)}
+            : four.map(i => html`<b>${stations[i]} · ${jacks[p['jack' + i]!]}</b>`)
+        }
       </div>
       <div style=${grid}>
         ${['Rows', 'Stations', 'Relays', 'Chords'].map((label, i) => button(label, { tab: i, cable: 0 }, p.tab === i))}

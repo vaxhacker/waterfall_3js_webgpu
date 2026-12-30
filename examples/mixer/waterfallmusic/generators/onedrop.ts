@@ -68,7 +68,10 @@ function draw(seed: number, index: number) {
 
 function weighted(w: number[], unit: number) {
   let r = sum(w) * unit
-  for (const [i, weight] of w.entries()) if ((r -= weight) < 0) return i
+  for (const [i, weight] of w.entries()) {
+    r -= weight
+    if (r < 0) return i
+  }
   return 0
 }
 
@@ -93,9 +96,12 @@ export function phrase(p: Patch) {
   const raw = (division * total) / 100
   const duration = (raw * p.scale!) / 100
   const bend = p.bend! * 0.03
-  const warp = (x: number) => bend === 0 ? x : bend > 0
-    ? Math.expm1(bend * x) / Math.expm1(bend)
-    : Math.log1p(Math.expm1(-bend) * x) / -bend
+  const warp = (x: number) =>
+    bend === 0
+      ? x
+      : bend > 0
+        ? Math.expm1(bend * x) / Math.expm1(bend)
+        : Math.log1p(Math.expm1(-bend) * x) / -bend
   let cursor = 0
   const cells = visits.map((i, j) => {
     const at = duration * warp(cursor / total)
@@ -110,7 +116,7 @@ export function phrase(p: Patch) {
 function rollSpans(p: Patch, random: (i: number) => number) {
   const count = p.count!
   const visits = order(p)
-  const cost = indices(count).map(i => spans.map(s => visits.filter(x => x === i).length * s / 25))
+  const cost = indices(count).map(i => spans.map(s => (visits.filter(x => x === i).length * s) / 25))
   const possible = indices(count + 1).map(() => new Set<number>())
   possible[count]!.add(0)
   for (let i = count - 1; i >= 0; i--)
@@ -141,8 +147,9 @@ export function vary(p: Patch, action: 'roll' | 'reset' | 'shuffle'): Patch {
   if (action === 'shuffle') {
     const visits = order(p)
     for (let i = source.length - 1; i > 0; i--) {
-      const options = indices(i + 1).filter(j => !locked ||
-        visits.filter(x => x === j).length === visits.filter(x => x === i).length)
+      const options = indices(i + 1).filter(
+        j => !locked || visits.filter(x => x === j).length === visits.filter(x => x === i).length,
+      )
       const j = options[Math.floor(random(i) * options.length)]!
       const a = source[j]!
       source[j] = source[i]!
@@ -178,14 +185,21 @@ function recipe(params: Patch, mix: string, density: number) {
 }
 const recipes = [
   recipe({ span0: 4, span1: 1, span2: 2, span3: 2, span5: 4 }, '401301030020', 94),
-  recipe({ root: 7, register: 2, count: 12, direction: 1, draw: 314, bend: -38, hold: 0, scale: 50 }, '402030030200', 100),
+  recipe(
+    { root: 7, register: 2, count: 12, direction: 1, draw: 314, bend: -38, hold: 0, scale: 50 },
+    '402030030200',
+    100,
+  ),
   recipe({ root: 4, count: 5, direction: 2, draw: 615, bend: 31, seed: 688 }, '410201031010', 62),
   recipe({ root: 9, count: 16, draw: 812, hold: 0, shift: 18, scale: 50, seed: 8 }, '402021030102', 85),
 ]
 const dials = [
-  ...division, ...editor,
+  ...division,
+  ...editor,
   ...voice.map(d => ({ ...d, value: recipes[0]![d.key]! })),
-  ...slots.flatMap((s, i) => voice.map(d => field(s + d.key, s + ' ' + d.label, d.min, d.max, recipes[i]![d.key]!))),
+  ...slots.flatMap((s, i) =>
+    voice.map(d => field(s + d.key, s + ' ' + d.label, d.min, d.max, recipes[i]![d.key]!)),
+  ),
 ]
 const base = defaults(dials)
 
@@ -269,7 +283,8 @@ const keycap = (down = false) =>
    border:1px solid #38293a;border-radius:7px;box-shadow:inset 0 2px #fff9,inset 0 -3px #6f271538,0 2px #401f32;
    outline-offset:-3px;color-scheme:light`
 const row = 'display:grid;gap:4px;align-items:end;min-width:0'
-const rack = 'background:#112636;padding:5px;border:1px solid #661d29;border-radius:10px;box-shadow:0 2px #ffe8b7a0,inset 0 3px 5px #050d19;color:#fff1c6'
+const rack =
+  'background:#112636;padding:5px;border:1px solid #661d29;border-radius:10px;box-shadow:0 2px #ffe8b7a0,inset 0 3px 5px #050d19;color:#fff1c6'
 
 function marquee({ html, svg, tick }: Face) {
   return html`<svg viewBox="0 0 560 70" aria-hidden="true" style="display:block;width:100%">
@@ -287,17 +302,22 @@ function marquee({ html, svg, tick }: Face) {
     <g stroke=${ink} stroke-width="3" stroke-linecap="round">
       <path d="M479 43 Q503 36 510 8 Q525 21 515 45" fill="none"/>
       <path d="M510 10 Q490 -1 476 18 Q498 23 510 10Z" fill="#99dd56"/>
-      ${[482,517].map(x => svg`<circle cx=${x} cy="45" r="18" fill="#ff3454"/>
-        <path d="M${x - 11} 44q1 -7 8 -9" stroke-width="4" stroke="#fff5c6" fill="none"/>`)}
+      ${[482, 517].map(
+        x => svg`<circle cx=${x} cy="45" r="18" fill="#ff3454"/>
+        <path d="M${x - 11} 44q1 -7 8 -9" stroke-width="4" stroke="#fff5c6" fill="none"/>`,
+      )}
     </g>
-    ${[19,113,447,543].map((x, i) => svg`<path d="M0 -10L3 -3L9 0L3 3L0 10L-3 3L-9 0L-3 -3Z"
+    ${[19, 113, 447, 543].map(
+      (x, i) => svg`<path d="M0 -10L3 -3L9 0L3 3L0 10L-3 3L-9 0L-3 -3Z"
       fill=${i === 0 || i === 3 ? gold : '#db3750'}
-      transform="translate(${x} 33) scale(${0.75 + 0.2 * Math.cos(tick * Math.PI + i)})"/>`)}
+      transform="translate(${x} 33) scale(${0.75 + 0.2 * Math.cos(tick * Math.PI + i)})"/>`,
+    )}
   </svg>`
 }
 
 function drop({ html, svg, change, patch: p }: Face, i: number, head: number, playing: number) {
-  if (i >= p.count!) return html`<div aria-hidden="true"
+  if (i >= p.count!)
+    return html`<div aria-hidden="true"
     style="border:1px dashed #547182;border-radius:6px;align-self:stretch;background:repeating-linear-gradient(135deg,#ffffff05 0 5px,transparent 5px 10px)"></div>`
   const selected = i === Math.min(p.selected!, p.count! - 1)
   const color = colors[p['pitch' + i]! % colors.length]!
@@ -311,7 +331,12 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
   const path = `M28 ${top} C24 ${top + h * 0.24} 7 ${top + h * 0.39} 7 83
     C7 105 49 105 49 83 C49 ${top + h * 0.39} 32 ${top + h * 0.24} 28 ${top}Z`
   const key = lanes[p.lane!]!.toLowerCase() + i
-  const bounds = [[0,11], [1,127], [0,100], [0,6]][p.lane!]!
+  const bounds = [
+    [0, 11],
+    [1, 127],
+    [0, 100],
+    [0, 6],
+  ][p.lane!]!
   const adjust = (x: number) => {
     const value = Math.min(bounds[1]!, Math.max(bounds[0]!, Math.round(x)))
     if (p[key] !== value) change({ selected: i, [key]: value })
@@ -366,7 +391,8 @@ function drop({ html, svg, change, patch: p }: Face, i: number, head: number, pl
 
 function ingredients({ html, patch: p, change }: Face) {
   return html`<div style="display:flex;flex-wrap:wrap;gap:4px">
-    ${[0, 6].map(start => html`<div style="${row};flex:1 1 214px;grid-template-columns:repeat(6,minmax(0,1fr))">
+    ${[0, 6].map(
+      start => html`<div style="${row};flex:1 1 214px;grid-template-columns:repeat(6,minmax(0,1fr))">
       ${indices(6).map(j => {
         const i = start + j
         const key = 'weight' + i
@@ -389,7 +415,8 @@ function ingredients({ html, patch: p, change }: Face) {
           </span>
         </button>`
       })}
-    </div>`)}
+    </div>`,
+    )}
   </div>`
 }
 
@@ -406,11 +433,15 @@ function snapshots({ html, patch: p, change, tick, length }: Face) {
     <div style="${row};grid-template-columns:1.8fr repeat(4,1fr);flex:1 1 210px">
       <button type="button" style=${keycap(!!p.store)} aria-pressed=${!!p.store}
         @click=${() => change({ store: p.store ? 0 : 1 })}>${p.store ? 'Cancel' : 'Store'}</button>
-      ${slots.map((s, i) => html`<button type="button" style=${keycap(p.loaded === i + 1)}
+      ${slots.map(
+        (s, i) => html`<button type="button" style=${keycap(p.loaded === i + 1)}
         aria-label=${(p.store ? 'Store in snapshot ' : 'Recall now, snapshot ') + s}
         title=${(p.store ? 'Store ' : 'Recall ') + s}
-        @click=${(e: MouseEvent) => change(e.shiftKey || p.store
-          ? storeSnapshot(p, i + 1) : chooseSnapshot(p, i + 1, tick, length, true))}>${s}${p.loaded === i + 1 && edited ? '*' : ''}</button>`)}
+        @click=${(e: MouseEvent) =>
+          change(
+            e.shiftKey || p.store ? storeSnapshot(p, i + 1) : chooseSnapshot(p, i + 1, tick, length, true),
+          )}>${s}${p.loaded === i + 1 && edited ? '*' : ''}</button>`,
+      )}
     </div>
     <div style="${row};grid-template-columns:1fr 1fr;flex:1 1 176px">
       <button type="button" style=${keycap(!!p.quantize)} aria-pressed=${!!p.quantize}
@@ -421,10 +452,15 @@ function snapshots({ html, patch: p, change, tick, length }: Face) {
         ${slots.map((s, i) => html`<option value=${i + 1} .selected=${p.cue === i + 1}>${s}</option>`)}
       </select>
     </div>
-    <div style="width:100%;text-align:center" role="status">${p.store
-      ? 'Store mode'
-      : p.cue ? 'Next phrase · ' + slots[p.cue - 1]
-      : name ? 'Snapshot ' + name + (edited ? ' · Edited' : '') : 'Live'}</div>
+    <div style="width:100%;text-align:center" role="status">${
+      p.store
+        ? 'Store mode'
+        : p.cue
+          ? 'Next phrase · ' + slots[p.cue - 1]
+          : name
+            ? 'Snapshot ' + name + (edited ? ' · Edited' : '')
+            : 'Live'
+    }</div>
   </div>`
 }
 
@@ -433,7 +469,7 @@ function face(state: Face) {
   const p = patch
   const current = { ...state, patch: p }
   const { cells, delay, duration, raw } = phrase(p)
-  const phase = (t: number) => ((t - p.origin! - delay) % duration + duration) % duration
+  const phase = (t: number) => (((t - p.origin! - delay) % duration) + duration) % duration
   const playhead = (t: number) => {
     const pos = phase(t + 1e-9)
     return cells.find(c => c.at <= pos && pos < c.end)?.i ?? -1
@@ -468,8 +504,13 @@ function face(state: Face) {
     ${marquee(current)}
     <div style="${row};grid-template-columns:1fr 1fr 1fr 1.2fr;background:#ffd799;border-radius:9px;padding:5px 6px 7px">
       ${select('Root', 'root', names)}
-      ${select('Octave', 'register', ['1','2','3','4','5'], 1)}
-      ${select('Steps', 'count', steps.map(i => String(i + 1)), 1)}
+      ${select('Octave', 'register', ['1', '2', '3', '4', '5'], 1)}
+      ${select(
+        'Steps',
+        'count',
+        steps.map(i => String(i + 1)),
+        1,
+      )}
       <button type="button" style=${keycap(!!p.hold)} aria-pressed=${!!p.hold}
         title="Sustain through skipped triggers" @click=${() => change({ hold: p.hold ? 0 : 1 })}>Hold ${p.hold ? 'on' : 'off'}</button>
     </div>
@@ -479,9 +520,11 @@ function face(state: Face) {
       </div>
       <svg viewBox="0 0 500 16" preserveAspectRatio="none" role="img" width="100%" height="17"
         aria-label="Step durations after bending, in playback order">
-        ${cells.map(c => svg`<rect x=${width * c.at} width=${width * (c.end - c.at)} y="3" height="10"
+        ${cells.map(
+          c => svg`<rect x=${width * c.at} width=${width * (c.end - c.at)} y="3" height="10"
           rx="2" stroke=${ink} fill=${colors[p['pitch' + c.i]! % colors.length]}
-          opacity=${step === c.i ? 1 : 0.6}/>`)}
+          opacity=${step === c.i ? 1 : 0.6}/>`,
+        )}
         ${head < 0 ? null : svg`<path d="M${phase(tick) * width} 0v16" stroke="white" stroke-width="3"/>`}
       </svg>
       <div style="display:flex;justify-content:space-between;gap:3px;flex-wrap:wrap">
@@ -493,11 +536,19 @@ function face(state: Face) {
       <div style="display:flex;gap:4px;flex-wrap:wrap">
         <div style="${row};flex:1 1 135px;grid-template-columns:.8fr 1.3fr">
           <div style="color:${gold};text-align:center;align-self:center">Drop<br/><b style="font-size:18px">${step + 1}</b></div>
-          ${select('Pitch', 'pitch' + step, names.map((_, i) => names[(i + p.root!) % 12]! + ' +' + i))}
+          ${select(
+            'Pitch',
+            'pitch' + step,
+            names.map((_, i) => names[(i + p.root!) % 12]! + ' +' + i),
+          )}
         </div>
         <div style="${row};flex:1 1 135px;grid-template-columns:1fr 1.2fr">
-          ${select('Oct ±', 'octave' + step, ['−2','−1','0','+1','+2'], -2)}
-          ${select('Span', 'span' + step, spans.map(n => n + '%'))}
+          ${select('Oct ±', 'octave' + step, ['−2', '−1', '0', '+1', '+2'], -2)}
+          ${select(
+            'Span',
+            'span' + step,
+            spans.map(n => n + '%'),
+          )}
         </div>
       </div>
       <div style="${row};grid-template-columns:1fr 1fr;gap:12px;margin:4px 3px 0">
@@ -508,28 +559,38 @@ function face(state: Face) {
       <div style="display:flex;flex-wrap:wrap;gap:4px;align-items:end">
         <div style="min-width:0;flex:1 1 90px">${select('Lane', 'lane', lanes)}</div>
         <div style="${row};flex:2 1 170px;grid-template-columns:1fr 1.25fr 1fr">
-          ${(['roll','shuffle','reset'] as const).map(action => html`<button type="button" style=${keycap(action === 'roll')}
+          ${(['roll', 'shuffle', 'reset'] as const).map(
+            action => html`<button type="button" style=${keycap(action === 'roll')}
             aria-label=${action[0]!.toUpperCase() + action.slice(1) + ' ' + lanes[lane]!.toLowerCase()} @click=${() => change(vary(p, action))}>
-            ${action[0]!.toUpperCase() + action.slice(1)}</button>`)}
+            ${action[0]!.toUpperCase() + action.slice(1)}</button>`,
+          )}
         </div>
       </div>
       ${!lane && !sum(weights(p)) ? html`<div role="status">No pitch weights · Root only</div>` : null}
-      ${lane === 0 ? ingredients(current) : lane === 3 ? html`
+      ${
+        lane === 0
+          ? ingredients(current)
+          : lane === 3
+            ? html`
         <button type="button" style=${keycap(!!p.lock)} aria-pressed=${!!p.lock}
-          @click=${() => change({ lock: p.lock ? 0 : 1 })}>Lock length · ${p.lock ? 'on' : 'off'}</button>` : null}
+          @click=${() => change({ lock: p.lock ? 0 : 1 })}>Lock length · ${p.lock ? 'on' : 'off'}</button>`
+            : null
+      }
     </div>
     ${snapshots(current)}
   </section>`
 }
 
 export const generator: Generator = {
-  id: 'onedrop', advance: advanceSnapshot,
+  id: 'onedrop',
+  advance: advanceSnapshot,
   title: 'One Drop Shop',
   accent: '#ff9f73',
   help: 'Tap a drop to edit it. Height shows velocity and opacity shows chance. Drag up or down to change the selected lane. Hold sustains across skips.',
   dials,
   presets: ['Cherry pop', 'Lime twist', 'Berry bounce', 'Peach fizz'].map((name, i) => ({
-    name, patch: { ...base, ...recipes[i]!, loaded: i + 1 },
+    name,
+    patch: { ...base, ...recipes[i]!, loaded: i + 1 },
   })),
   generate,
   face,
