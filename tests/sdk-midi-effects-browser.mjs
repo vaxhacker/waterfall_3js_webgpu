@@ -337,7 +337,8 @@ export async function networkChecks(page) {
     await open(id)
     const face = page.locator('music-generator')
     await face.waitFor()
-    assert.equal(await desk.count(),0,id)
+    assert.equal(await desk.count(),1,id)
+    assert.ok(await desk.isVisible(),id)
     assert.equal(await face.getByRole('button',{name:/^(Play|Pause|Stop)( mix)?$/}).count(),0,id)
     await close(id)
   }
@@ -364,7 +365,7 @@ export async function networkChecks(page) {
   const snapshot = await page.evaluate(() => window.waterfallMusic.documents.save())
   await mixer.getByRole('button',{name:'Remove track 1 layer from MIDI channel 5'}).click()
   assert.ok(!(await sources(5)).includes(label))
-  await button('Play mix').click()
+  await desk.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await input(4).selectOption('1')
   assert.equal(await face.getByLabel('Generator send channel').inputValue(),'4')
@@ -373,7 +374,7 @@ export async function networkChecks(page) {
     const notes = sequence.messages().filter(m=>m.bytes[0]>>4===9)
     return [transport.playing,[...new Set(notes.map(m=>m.bytes[0]))],sequence.track(2).channel,transport.midi.describe().armed]
   }),[true,[147],2,[]])
-  await button('Stop mix').click()
+  await desk.getByRole('button',{name:'Stop mix',exact:true}).click()
   await page.evaluate(song=>window.waterfallMusic.documents.load(song),snapshot)
   assert.ok((await sources(3)).includes(label))
   assert.ok((await sources(5)).includes(label))

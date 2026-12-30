@@ -525,7 +525,6 @@ export class MidiChannelMixer extends SequencePanel {
     const project = this.transport?.project
     const network = this.routing && project
     return html`<article>
-      <slot name="transport"></slot>
       <header><strong>WM<span>16</span></strong>
         ${
           project
@@ -540,7 +539,6 @@ export class MidiChannelMixer extends SequencePanel {
         </div>`
             : nothing
         }
-        <slot name="audition"></slot>
         ${
           network
             ? nothing

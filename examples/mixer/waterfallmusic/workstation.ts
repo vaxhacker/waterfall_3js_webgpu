@@ -149,7 +149,7 @@ export function createWorkstation(
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
     @open-extension=${(e: CustomEvent<string>) => launch(e.detail)}></instrument-menu>`
   shell.toolbar = () =>
-    html`<music-input-status .transport=${transport}></music-input-status>${mapping.render()}`
+    html`<music-toolbar .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>${mapping.render()}`
   let scopeSettings: SpectraSettings | undefined
   let backdrop = 'Waterfall'
   const wallpaper = {
@@ -219,14 +219,7 @@ export function createWorkstation(
       width: 1530,
       view: () =>
         html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
-          <music-toolbar slot="transport" .transport=${transport} .encode=${encode} .save=${save}></music-toolbar>
           <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
-          ${
-            clips.ready
-              ? html`<button slot="audition" ?disabled=${transport.playing || transport.starting}
-            @click=${() => (clips.playing ? clips.stop() : clips.togglePlayback())}>${clips.playing ? 'Stop clip preview' : 'Preview clips'}</button>`
-              : null
-          }
         </midi-channel-mixer>`,
     },
     {
@@ -282,14 +275,7 @@ export function createWorkstation(
       view: () => panel(id),
     })
   }
-  const controls = createMusicControllers(
-    mixer,
-    launch,
-    sequence,
-    project,
-    desktop.apps,
-    () => desktop.active === 'midi',
-  )
+  const controls = createMusicControllers(mixer, launch, sequence, project, desktop.apps)
   desktop.install(controllerApp(controls.devices, useDefault => choosePlayback(audio.context, useDefault)))
   commands.push(...musicCommands(project, transport, controls, mixer, desktop, launch))
   const automation = musicAutomation(script)
@@ -314,7 +300,14 @@ export function createWorkstation(
     { signal: scope.signal },
   )
   project.addEventListener('change', refresh, { signal: scope.signal })
-  transport.addEventListener('change', refresh, { signal: scope.signal })
+  transport.addEventListener(
+    'change',
+    () => {
+      clips.setPreviewEnabled(!transport.playing && !transport.starting)
+      refresh()
+    },
+    { signal: scope.signal },
+  )
   listen<(a: typeof audio) => void>('get-audio', fn => fn(audio))
   listen<(s: typeof chain) => void>('get-chain', fn => fn(chain))
   listen<(read: (key: Parameter) => number) => void>('read-destination', receive =>

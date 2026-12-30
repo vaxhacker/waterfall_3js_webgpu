@@ -69,7 +69,6 @@ header strong span {
 .legend i + i {
   background: var(--accent);
 }
-::slotted(button),
 button,
 select {
   cursor: pointer;

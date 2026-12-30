@@ -404,6 +404,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
 
   const strips = [makeStrip(0), makeStrip(1)] as const
   const duration = () => Math.max(...strips.map(strip => strip.duration))
+  let previewEnabled = true
   let playing = false
   let exporting = false
   let session = 0
@@ -523,7 +524,9 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
         }
         ${
           music
-            ? null
+            ? html`<button ?disabled=${!previewEnabled || busy || !ready} @click=${playing ? halt : start}>
+                ${playing ? 'Stop clip preview' : 'Preview clips'}
+              </button>`
             : html`<button id="play" aria-label=${playing ? 'Pause' : 'Play'} ?disabled=${busy || !ready} ?data-playing=${playing} @click=${playing ? pause : start}>
           ${playing ? 'Pause' : 'Play'}
         </button>
@@ -555,7 +558,6 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       host,
     )
     if (desktop && eqPanel && historyPanel) {
-      if (music) desktop.dispatchEvent(new Event('transport-change'))
       render(
         html`<div class="row tabs">${([0, 1] as const).map(
           i => html`
@@ -613,6 +615,11 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
     },
     select(track: 0 | 1) {
       selectedTrack = track
+      draw()
+    },
+    setPreviewEnabled(enabled: boolean) {
+      if (previewEnabled === enabled) return
+      previewEnabled = enabled
       draw()
     },
     togglePlayback() {

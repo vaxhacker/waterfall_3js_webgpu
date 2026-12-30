@@ -534,9 +534,8 @@ async function musicInstruments(page, mobile) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
-  assert.equal(await page.locator('music-toolbar').count(),0)
-  await button('MIDI Mixer').click()
-  await midi.getByRole('button',{name:'Play mix'}).click()
+  assert.equal(await page.locator('music-toolbar').count(),1)
+  await button('Play mix').click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
     return transport.playing && project.audio.meterLevels(project.destination(16,'Wf33')).some(x=>x>.0001) &&
@@ -551,7 +550,6 @@ async function musicInstruments(page, mobile) {
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await button('Stop mix').click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
-  await button('Close MIDI Mixer').click()
   if(!mobile){
     await button('MIDI Monitor').click()
     await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
@@ -949,7 +947,7 @@ async function musicControls(page, mobile) {
   await page.evaluate(() => window.waterfallMusic.desktop.close('bindings'))
   await page.locator('#audio-0').setInputFiles(clip(0, 256, 96000))
   await page.waitForFunction(() => window.waterfallMusic.mixer.ready && window.waterfallMusic.mixer.tracks[0].loaded)
-  await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
+  await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
   await page.keyboard.press('Space')
   await page.waitForFunction(() => window.waterfallMusic.mixer.playing && window.waterfallMusic.mixer.position > 0)
   await page.keyboard.press('s')

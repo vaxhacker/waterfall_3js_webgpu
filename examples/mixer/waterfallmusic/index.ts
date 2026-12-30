@@ -145,7 +145,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
   song?: StepSequence,
   project?: MusicProject,
   apps: readonly { id: App; title: string }[] = [],
-  transportActive: () => boolean = () => true,
 ) {
   const commands: Record<HostKey, string> = {}
   const dials: Record<HostKey, ControllerDial> = {}
@@ -343,10 +342,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
     namespace: 'waterfallmusic',
     commands,
     dials,
-    invoke(id) {
-      if (id.startsWith('@transport.') && !transportActive()) return
-      invoke(id)
-    },
+    invoke,
     read,
     apply,
     presets: factory,

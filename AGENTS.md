@@ -2,8 +2,6 @@
 
 Read [CREED.md](CREED.md) before changing an app, instrument or mapping.
 
-For WaterfallMusic, follow [MIDI Mixer transport ownership](CREED.md#waterfallmusic-transport-belongs-in-midi-mixer). Check the shared desktop and device views with MIDI Mixer closed.
-
 ## Project structure
 
 WaterfallSim uses TypeScript, Lit, Three.js and WebGPU. Read [CREED.md](CREED.md), [CREDITS.md](CREDITS.md) and the [architecture guide](docs/architecture/README.md) before changing the simulator.
