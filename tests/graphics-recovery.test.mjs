@@ -57,7 +57,7 @@ const { outputFiles } = await build({
         resolveDir: process.cwd(),
         contents: `
           import { atlas } from './src/gpu/materials'
-          export { streamedMaps } from './src/gpu/materials'
+          export { needsCliffMap, streamedMaps } from './src/gpu/materials'
           export const loadRock = async (device, redraw, side) => atlas(device, side)
         `,
       }))
