@@ -1439,5 +1439,16 @@
     ],
     "use": "Move a virtual microphone past a speaker and play the room’s feedback tones.",
     "lore": "One shout comes home to roost in a cave."
+  },
+  "threeweirs": {
+    "words": "waterfall effect capture same input into three loops then reverse offset them independently",
+    "glyph": "M3 20V4M3 20h18M4 17l4-9 5 6 7-10",
+    "tags": [
+      "audio",
+      "effect",
+      "threeweirs"
+    ],
+    "use": "Capture the same input into three loops, then reverse and offset them independently.",
+    "lore": "Three keepers work three gates on the same stream."
   }
 }

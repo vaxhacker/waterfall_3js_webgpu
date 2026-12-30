@@ -10,6 +10,7 @@ import { device as windover } from '@waterfallsim/studio/scene/constellation/win
 import { device as mouthriver } from '@waterfallsim/studio/scene/constellation/mouthriver'
 import { device as mangrove } from '@waterfallsim/studio/scene/constellation/mangrove'
 import { device as cavern } from '@waterfallsim/studio/scene/constellation/cavern'
+import { device as threeweirs } from '@waterfallsim/studio/scene/constellation/threeweirs'
 import type { Module, Patch, Dial } from '@waterfallsim/studio/scene/constellation/types'
 
 export const devices: Record<string, Module> = {
@@ -25,6 +26,7 @@ export const devices: Record<string, Module> = {
   mouthriver,
   mangrove,
   cavern,
+  threeweirs,
 }
 
 export type Id = string
