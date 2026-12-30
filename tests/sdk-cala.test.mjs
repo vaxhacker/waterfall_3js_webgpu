@@ -730,7 +730,10 @@ test('Undo works from a slider or list, and Save from any field', t => {
   const press = (node, key, more = {}) => {
     const event = { key, ctrlKey: true, composedPath: () => [node], preventDefault() { this.defaultPrevented = true }, ...more }
     keys(event)
-    return calls.splice(0).join()
+    // The browser must not act on a shortcut too, and must keep every other key.
+    const taken = calls.splice(0).join()
+    assert.equal(!!event.defaultPrevented, taken !== '', key)
+    return taken
   }
   for (const node of [new Node('input', 'range'), new Node('input', 'color'), new Node('select')]) {
     assert.equal(press(node, 'z'), 'undo')
@@ -742,6 +745,9 @@ test('Undo works from a slider or list, and Save from any field', t => {
     assert.equal(press(node, 'z'), '')
     assert.equal(press(node, 's'), 'project')
   }
+  const held = { key: 's', ctrlKey: true, repeat: true, composedPath: () => [], preventDefault() { this.defaultPrevented = true } }
+  keys(held)
+  assert.deepEqual([held.defaultPrevented, calls.length], [true, 0], 'A held key saves once')
   assert.equal(press(new Node('instrument-menu'), 'z'), '')
   assert.equal(press(new Node('div'), 'Escape', { ctrlKey: false }), 'close')
 })
@@ -762,34 +768,203 @@ test('A cancelled slider goes back to the design while the pointer is still down
   class Slider {
     type = 'range'
     value = '9'
-    hasPointerCapture = () => true
+    held = new Set()
+    hasPointerCapture = id => this.held.has(id)
+    setPointerCapture = id => this.held.add(id)
   }
-  const before = globalThis.HTMLInputElement
+  const before = globalThis.HTMLInputElement, page = globalThis.window
   globalThis.HTMLInputElement = Slider
+  globalThis.window = globalThis
   t.after(() => {
     if (before) globalThis.HTMLInputElement = before
     else delete globalThis.HTMLInputElement
+    if (page) globalThis.window = page
+    else delete globalThis.window
   })
   const book = new Workshop(original), control = new ParameterControl(), thumb = new Slider()
-  control.render(book, 'grout')
+  const face = control.render(book, 'grout')
+  const press = (key, more = {}) => {
+    const event = { type: 'keydown', key, preventDefault() { this.defaultPrevented = true }, ...more }
+    face.values[face.strings.findIndex(part => part.endsWith('@keydown='))](event)
+    return !!event.defaultPrevented
+  }
   const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [thumb], preventDefault() {} }
   control.start('grout', pointer)
   thumb.value = '8'
   control.adjust('grout', 8)
   assert.equal(book.design.grout, 8)
-  control.cancel()
-  thumb.value = '7'
-  control.adjust('grout', 7)
-  assert.equal(thumb.value, String(original.grout))
+  assert.equal(press('Escape'), true, 'Escape cancels the drag')
+  assert.deepEqual(book.design, original)
+  // Neither a held Escape, another key nor another pointer hands the drag back.
+  const others = [
+    () => press('Escape', { repeat: true }), () => press('Shift'), () => press('ArrowRight'),
+    () => control.end({ ...pointer, pointerId: 5 }), () => control.start('grout', { ...pointer, pointerId: 5 }),
+  ]
+  for (const other of others) {
+    other()
+    thumb.value = '7'
+    control.adjust('grout', 7)
+    assert.equal(thumb.value, String(original.grout))
+    assert.deepEqual(book.design, original)
+  }
   thumb.value = '6'
   control.end(pointer)
+  thumb.held.clear()
   assert.equal(thumb.value, String(original.grout))
   assert.deepEqual(book.design, original)
   assert.equal(book.canUndo, false)
   control.start('grout', pointer)
   control.adjust('grout', 5)
   control.end(pointer)
+  thumb.held.clear()
   assert.equal(book.design.grout, 5)
+  // A pointer that vanished without a release cannot lock the keyboard out.
+  control.start('grout', pointer)
+  press('Escape')
+  thumb.held.clear()
+  control.adjust('grout', 6)
+  assert.equal(book.design.grout, 6)
+  control.disconnect()
+})
+
+test('Save takes in the number still being typed, and a rejected one saves nothing', t => {
+  class Field extends EventTarget {
+    constructor(value, valid) {
+      super()
+      Object.assign(this, { value, valid, isContentEditable: false, type: 'number' })
+    }
+    matches(selector) { return selector.split(',').some(part => ['input', 'input[type="number"]'].includes(part)) }
+    checkValidity() { return this.valid }
+  }
+  const before = globalThis.HTMLElement
+  globalThis.HTMLElement = Field
+  t.after(() => {
+    if (before) globalThis.HTMLElement = before
+    else delete globalThis.HTMLElement
+  })
+  const files = [], work = new kit.Workshop(original)
+  const state = new kit.StudioState(work, { deliver: file => files.push(file) })
+  t.after(() => { state.dispose(); work.dispose() })
+  const keys = kit.shortcuts(state, () => {}, () => false)
+  const save = field => keys({ key: 's', metaKey: true, composedPath: () => [field], preventDefault() {} })
+  const typed = new Field('12', true)
+  typed.addEventListener('change', () => work.patch({ speed: Number(typed.value) }))
+  save(typed)
+  assert.equal(work.design.speed, 12)
+  return files[0].text().then(text => {
+    assert.equal(parseDesign(text).speed, 12)
+    // The field reports the bad entry and puts the old value back.
+    const bad = new Field('900', false)
+    let reported = 0
+    bad.addEventListener('change', () => { reported++; bad.value = '12'; bad.valid = true })
+    save(bad)
+    assert.deepEqual([reported, files.length, work.design.speed], [1, 1, 12])
+    save(bad)
+    assert.equal(files.length, 2)
+  })
+})
+
+test('Desktop shortcuts reach a page without focus, pass fields that keep their keys, and leave with the desktop', async t => {
+  const stubs = {
+    lit: `export const html = () => '', nothing = '', css = html
+      export class LitElement {
+        ownerDocument = globalThis.calaPage; heard = []
+        addEventListener(type, run, capture = false) { this.heard.push({ type, run, capture }) }
+        removeEventListener(type, run, capture = false) {
+          this.heard = this.heard.filter(item => item.type !== type || item.run !== run || item.capture !== capture)
+        }
+        get renderRoot() { return { querySelector: () => this.menu ?? null } }
+        connectedCallback() {} disconnectedCallback() {} requestUpdate() {} remove() {}
+      }`,
+    '@waterfallsim/sdk/automation': 'export const command = () => ({}), offerPage = () => () => {}, scriptPanel = () => ({})',
+    '@calastudio/sdk/automation': 'export const projectAutomation = () => ({ close() {} })',
+    '@waterfallsim/studio/ui/desktop': 'export class Desktop { apps = []; install() {} close(id) { this.shut = id } }',
+    '@waterfallsim/studio/ui/foundation': 'export const foundation = []',
+    '@waterfallsim/studio/ui/icons': 'export const icon = () => ""',
+    '@waterfallsim/studio/ui/instrument-menu': '',
+    '@calastudio/sdk/orb': 'export const studioMark = () => ""',
+    '@calastudio/sdk/tools': 'export const studioTools = () => []',
+    '@calastudio/sdk/backdrop': 'export const installBackdrop = () => {}',
+    './desktop.css': 'export default ""',
+  }
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from './src/desktop'" },
+    bundle: true, platform: 'node', target: 'node22', format: 'esm', write: false,
+    plugins: [{ name: 'stubs', setup(b) {
+      b.onResolve({ filter: /.*/ }, ({ path }) => path in stubs ? { path, namespace: 'stub' } : undefined)
+      b.onLoad({ filter: /.*/, namespace: 'stub' }, ({ path }) => ({ contents: stubs[path] }))
+    } }],
+  })
+  class Node {
+    isContentEditable = false
+    matches = () => false
+  }
+  class Page {
+    body = new Node()
+    heard = new Set()
+    addEventListener(type, run) { this.heard.add(run) }
+    removeEventListener(type, run) { this.heard.delete(run) }
+  }
+  const page = new Page(), motion = { matches: false, addEventListener() {}, removeEventListener() {} }
+  const globals = { calaPage: page, window: globalThis, HTMLElement: Node, matchMedia: () => motion }
+  const before = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]))
+  Object.assign(globalThis, globals)
+  t.after(() => {
+    for (const [key, own] of Object.entries(before)) {
+      if (own) Object.defineProperty(globalThis, key, own)
+      else delete globalThis[key]
+    }
+  })
+  const { CalaDesktop } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const files = [], host = new CalaDesktop({ initial: original, page: true, deliver: file => files.push(file) })
+  const event = (key, target) => ({ type: 'keydown', key, ctrlKey: true, target, composedPath: () => [target],
+    preventDefault() { this.defaultPrevented = true } })
+  const onPage = (key, target = page.body) => { const e = event(key, target); for (const run of page.heard) run(e); return e }
+  host.connectedCallback()
+  host.state.workshop.patch({ grout: 5 })
+  onPage('z', new Node())
+  assert.equal(host.state.design.grout, 5, 'Only a page without focus is ours')
+  onPage('z')
+  assert.equal(host.state.design.grout, original.grout)
+  onPage('s')
+  assert.equal(files.length, 1)
+  // The script field and Apps stop their keys on the way up. Save is taken on the way down.
+  host.menu = {}
+  const script = event('s', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(script)
+  assert.deepEqual([files.length, script.defaultPrevented], [2, true])
+  for (const { run, capture } of host.heard) if (!capture) run(script)
+  assert.equal(files.length, 2, 'One press saves once')
+  const other = event('z', new Node())
+  for (const { run, capture } of host.heard) if (capture) run(other)
+  assert.equal(other.defaultPrevented, undefined, 'Other keys stay with the field')
+  // Adoption changes the owner before the old page is told.
+  host.ownerDocument = new Page()
+  host.disconnectedCallback()
+  assert.equal(page.heard.size, 0)
+  assert.equal(host.heard.length, 0)
+  host.connectedCallback()
+  assert.equal(host.ownerDocument.heard.size, 1)
+  host.disconnectedCallback()
+  host.dispose()
+  const embedded = new CalaDesktop({ initial: original })
+  embedded.connectedCallback()
+  assert.equal(page.heard.size, 0, 'An embedded desktop leaves the page alone')
+  embedded.disconnectedCallback()
+  embedded.dispose()
+})
+
+test('A fault in a listener is not reported as an unreadable file', async () => {
+  const work = new kit.Workshop(), reports = []
+  const state = new kit.StudioState(work, { announce: text => reports.push(text) })
+  const stop = work.subscribe(() => { throw Error('listener') })
+  const file = projectFile({ ...original, title: 'Opened' })
+  await assert.rejects(state.openFile(file), /listener/)
+  assert.equal(work.design.title, 'Opened')
+  assert.deepEqual(reports.filter(text => /Could not open|Choose a Cala/.test(text)), [])
+  stop()
+  state.dispose()
+  work.dispose()
 })
 
 test('An unreadable file is reported even if the design changed meanwhile', async () => {
@@ -809,6 +984,10 @@ test('An unreadable file is reported even if the design changed meanwhile', asyn
 test('Export names keep vowel signs and accents', () => {
   for (const title of ['हिन्दी', 'नीला नदी', 'Cafe\u0301', 'தமிழ்'])
     assert.equal(kit.filename({ ...original, title }), 'Cala-' + title.replace(' ', '-'))
+  // An emoji can leave only its invisible joiner or variation selector behind.
+  for (const title of ['❤️', '☀️ ❤️', '\u200d', '\u0301', ' ', '!'])
+    assert.equal(kit.filename({ ...original, title }), 'Cala-' + original.motif)
+  assert.equal(kit.filename({ ...original, title: '❤️ Azul' }), 'Cala-Azul')
 })
 
 test('Project and folio files round trip at their declared capacity', async () => {
