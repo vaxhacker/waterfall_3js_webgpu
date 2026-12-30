@@ -35,8 +35,8 @@ in the checkout omits these tools.
 
 - `examples/tools.ts` registers Daybook, Pad Check, Signal desk and Duet.
   They open `notes.html`, `input.html`, `video.html` and `mixer.html` in windows.
-- Apps also includes WaterfallMusic and MapSimulator. Open them directly
-  at `waterfallmusic.html` and `map.html`.
+- Apps also includes WaterfallMusic, MapSimulator and Phosphor. Open them
+  directly at `waterfallmusic.html`, `map.html` and `phosphor.html`.
 - `duet.html` has its own desktop, with the mixer, EQ and history.
 - Open `calculator.html` for CalculatorSimulator or `controls.html` for Gradient Press.
 - `waterfall.html` runs the viewer. Check `examples/waterfall/main.ts` for

@@ -2,12 +2,13 @@
 
 Start with [Gradient Press](#sdk-examples) to design a CSS gradient. For a live waterfall, go straight to the [Studio examples](#studio-examples). If you want files to open in the simulator, try the [Multnomah scenes and tours](../docs/examples/README.md).
 
-Open `/examples/` on the hosted site to try all ten apps. For local development, the SDK build produces standalone HTML files. The Studio build also produces a simulator host with a custom Apps menu.
+Open `/examples/` on the hosted site to try all eleven apps. For local development, the SDK build produces standalone HTML files. The Studio build also produces a simulator host with a custom Apps menu.
 
 | Walkthrough                                      | Try this                                     | Hosted path                      | SDK page                   | Studio page           |
 | ------------------------------------------------ | -------------------------------------------- | -------------------------------- | -------------------------- | --------------------- |
 | [CalculatorSimulator](calculator/README.md)      | Graph a curve and trace a point              | `/examples/calculatorsimulator/` | `CalculatorSimulator.html` | `calculator.html`     |
 | [WaterfallMusic](mixer/waterfallmusic/README.md) | Sequence a pattern on the MIDI workstation   | `/examples/waterfallmusic/`      | —                          | `waterfallmusic.html` |
+| [Phosphor](phosphor/README.md)                   | Shape light with sound and video             | `/examples/phosphor/`            | —                          | `phosphor.html`       |
 | [MapSimulator](map/README.md)                    | Plot a route on the atlas                    | `/examples/mapsimulator/`        | —                          | `map.html`            |
 | [Gradient Press](controls/README.md)             | Turn a gradient and copy its CSS             | `/examples/controls/`            | `controls.html`            | `controls.html`       |
 | [Daybook](notes/README.md)                       | Save a note and reopen its edit history      | `/examples/notes/`               | `notes.html`               | `notes.html`          |
