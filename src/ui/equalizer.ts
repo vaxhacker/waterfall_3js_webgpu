@@ -140,6 +140,7 @@ export class Equalizer extends SettingsPanel {
     linked: { type: Boolean },
     bus: {},
     track: {},
+    stripName: {attribute:false},
     selected: { state: true },
     lane: { state: true },
     floating: { type: Boolean, reflect: true },
@@ -160,6 +161,7 @@ export class Equalizer extends SettingsPanel {
   declare linked?: boolean
   declare bus: EQBus
   declare track:TrackId
+  declare stripName?:string
   declare selected: number
   declare lane: EQLane
   declare floating?: boolean
@@ -599,7 +601,7 @@ export class Equalizer extends SettingsPanel {
   }
   private get name() {
     if (this.localDials) return 'Haptics EQ'
-    return this.bus==='chain'?'Input EQ':trackName(this.track)+' EQ'
+    return this.bus==='chain'?'Input EQ':(this.stripName ?? trackName(this.track))+' EQ'
   }
   private get laneName() {
     return modeNames[this.mode]![this.lane] ?? 'Side / Right'

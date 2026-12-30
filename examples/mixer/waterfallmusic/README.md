@@ -12,15 +12,15 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. WaterfallMusic opens on the 16 channel strips of MIDI Mixer. WF-33 listens on channel 1 and Sampler listens on channel 10 in a new song. Open PX-24M. Choose one of 16 tracks. Each track plays the strip with its own number until MIDI From on another strip picks it. Select a step and press Add note or draw velocities across the bars. A velocity of zero is a rest. The two original PX-24 automation lanes are independent per track.
-2. Press Play on the bottom toolbar. Pause, Stop, tempo, swing, loop, position, root tuning and mix export belong to the shared transport. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
-3. In MIDI Mixer each of the 16 strips has Program, Pan and Expression knobs, a Volume fader, Mute, Solo, MIDI From, MIDI To and Audio To. All MIDI routing lives here. Instrument, generator and sampler windows have no channel menus. Drag a knob or use its arrow keys. Shift gives finer travel. Double-click a knob to reset it. Select a strip to see its MIDI device chain. MIDI From picks the tracks that play this strip. Pick a track again to send it back to its own strip. MIDI To moves a receiver here or adds an independent gate for a clocked instrument. Select that gate again to remove it. The instrument’s Power control stays independent. Audio To sets the destination for all listeners on this channel. A gate on a recording controls that recording without silencing another instrument on the same audio strip.
-4. Open WF-33 to edit the native instrument. Its note receiver plays pitch, velocity, gate, supported programs, volume, pan and expression. The other Studio instruments keep their own tunings and clocks. Selecting a MIDI channel on those strips applies a velocity gate, volume, pan and expression. Off leaves the strip under its native controls.
-5. Mixer processes the live signal with WaterfallSim's audio strips, effects and master. Use LFO Studio, Octopus, Agate or the other sound windows from Apps. Use SPECTRASCOPE's Show on desktop to keep the visualizer on the wallpaper after closing its window.
-6. **Print WF-33 to Track 1** creates a take for Clips. Preview it and export a stereo WAV from Clips. The global mix plays the live instrument once.
-7. Open Sampler. Choose pad 1 and press **Sample WF-33** to capture the pattern. PX-24M track 10 sends to channel 10 by default. Use note 36 to trigger the first pad, or choose one pad to play chromatically around its root. The waveform editor trims a recording in frames. Undo and redo preserve the source. By default the sampler feeds strip 10, Drums. Change Audio To to share another strip and its inserts.
+1. A new song opens on 16 empty channels in MIDI Mixer. On channel 1 choose **Instrument → WF-33** and **Audio To → Audio 06**. Open PX-24M and add a note to track 1. It already plays on channel 1. A velocity of zero is a rest.
+2. Press Play on the bottom toolbar. Playback, tempo, swing, loop, position, tuning and mix export stay available when you switch apps or close MIDI Mixer. Open MIDI Monitor for a read-only view of the outgoing notes. Edit notes in the step sequencer.
+3. Select the channel number in MIDI Mixer. **Audio 06 · Audio FX** opens the receiving strip in Audio Mixer. Add an EQ there. Move the MIDI channel's Audio To setting to Audio 03. The instrument moves and the EQ stays on Audio 06.
+4. **Instrument** adds instruments to the MIDI channel. For WF-33 and Sampler, choose the connected instrument again to remove it or select it elsewhere to move it. Each listens on one channel at a time. Clocked Studio instruments keep their own tuning and use notes as gates. A source without a MIDI assignment stays silent in a new song.
+5. **Audio Mixer** has 31 numbered strips, two returns and a master. Each strip starts empty. An incoming signal goes through that strip’s tone controls, inserts, fader and sends. The input label shows the feeding channel. Select the strip to see its instruments. If two instruments share the strip, both pass through its effects.
+6. **Print WF-33 to Track 1** creates an internal take. Assign each recording under Audio Mixer → Print audio.
+7. Choose **Instrument → Sampler** on channel 10. Open Sampler and choose pad 1. Press **Sample WF-33** to capture the pattern. Send note 36 from PX-24M to trigger it. Choose an audio destination for the sampler.
 8. Song Files saves JSON with tracks, automation, instrument settings, channel routing, tuning and loop state. Choose a file to inspect it before loading. Revert swaps the current and previous song. Clips, sampler buffers and pad settings, device choices and controller bindings stay on the local desk. Bring the media along separately when moving between computers.
-9. Use the toolbar export for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
+9. Use Export WAV on the bottom toolbar for the whole mix. Playback follows the device clock. With looping enabled, a longer recording extends the cycle to a whole number of patterns. Short clips wait for the next cycle. Export renders one pass through the same mixer.
 
 With a recording longer than the PX-24M pattern, Sync repeats the two automation lanes on the same downbeat as the MIDI notes. Switch Sync off to let a lane run across that boundary or restart it with Reset. The MIDI row still follows its scheduled notes. Read `sequence.patternTime(seconds)` for the score position. `transport.position` follows the entire recording.
 
@@ -32,7 +32,7 @@ The sequencer stores one pattern of 1–24 sixteenths, shared length and tempo, 
 
 ## Send PX-24M to hardware
 
-Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play on the transport. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
+Open **Apps → MIDI Mixer → MIDI OUT**. Choose **Connect MIDI output**, pick a dedicated port, then arm just the numbered channels you want. Press Play on the bottom toolbar. The audio mixer and its WAV export continue to use the local instruments. A hardware return needs its own audio recording.
 
 Each armed channel receives Program Change, CC 7 (volume), CC 10 (pan), CC 11 (expression) and the same post-effects notes as MIDI Monitor. Mute and solo work before the send. A fader edit keeps held notes playing. Seeking into a chord restores the held notes. Pause and Stop release them. Disconnecting forgets channel grants. The MIDI mixer can be closed without silencing playback.
 
@@ -69,11 +69,56 @@ Choose the source track in MIDI Effects. After transpose and velocity scaling, i
 
 ## Route a channel
 
-**MIDI To** shows the instruments listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected gate to disconnect it. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
+Every numbered strip has its own I/O controls. In MIDI Mixer, a new channel has **No Input**, **Monitor Auto**, **Instrument None** and **MIDI To** set to **No Output**. Each PX track initially plays on the matching channel. To move track 9 to channel 3, choose **MIDI From → Move PX track here → PX 09** on channel 3. Select that track again to return it to channel 9. This changes the primary send and leaves the monitor setting alone. Choose a channel in **MIDI To** to send the processed notes through a second channel. Several channels can play the same instrument this way.
 
-The generator window shows its track, the track’s send channel and both destinations together. Changing Send affects that track only. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
+Solo the receiving channel to hear all its inputs. Solo a sender to hear only its notes through the receiving channels. Mute still silences a send. When **MIDI To** and the receiving strip’s **Post FX** input select the same connection, the monitored input plays once through the receiver’s track effects. Other senders and separate Pre FX taps remain independent.
 
-Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field leaves the local sampler input in place. External MIDI requires a separate connection and explicit channel selection.
+Use **Instrument** to load a receiver on the channel. **Audio To** now chooses the audio strip for the instrument. Removing the last instrument restores the previous MIDI destination. Select **No Output** to clear that destination. To layer a PX track on another channel, use **MIDI From → Layer PX after track FX** on the second strip. Choose Remove in that menu to undo the layer. Its original send stays in place.
+
+**Instrument** shows the devices listening to a channel. Choose WF-33 or Sampler to move its input from the indicated channel. Choose a velocity gate to drive another instrument from the same notes. Choose Remove beside a connected receiver or gate to disconnect it. Rack instruments can be bypassed or removed in the chain. A count beside the first destination indicates additional listeners. Select the strip number to see all listeners. Each receiver has one input channel. Several tracks may send to the same channel.
+
+The generator window selects a track. Set its input, instrument and destination on the MIDI Mixer strip. Changing MIDI To or Audio To affects every track on the displayed channel. Enable selects the generator for that track. Layer steps keeps its original sequence playing alongside it. Export .mid saves the generator preview on the chosen channel before track and channel processing.
+
+Songs store the sampler’s MIDI input alongside the instrument routing. Opening an older file without that field keeps an existing sampler assignment or falls back to the old default of channel 10. External MIDI requires a separate connection and explicit channel selection.
+
+## Listen to a track or a channel
+
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel, then select **Pre FX** or **Post FX**. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
+
+For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX and set **Monitor In**. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
+
+| Monitor  | When the selected input plays                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| In       | Replaces local playback, including a printed take, even when unarmed.                                                  |
+| Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
+| Off      | Plays the local pattern. An armed input remains available to print.                                                    |
+| No Input | Clears the input and its arm. The local pattern stays available.                                                       |
+
+**Arm** here enables internal capture. It does not grant MIDI OUT access. **Undo** restores one MIDI routing or take edit, including a primary move or layer change, while retaining later mute or level edits.
+
+### Print and inspect notes
+
+Select the channel and expand **MIDI take** below its rack. Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** selects the printed pattern and bypasses the track rack. **Monitor In** lets you hear the input through the track rack while keeping that take. Switch to Auto or Off to hear the selected take again. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
+
+When two or more inputs are armed, **Print all armed inputs** captures the same pass for all of them. If a track has a take, has no input notes or exceeds 512 notes, the whole operation stops before it changes the song. Use a single-track print to explicitly replace an existing take. Incoming monitoring accepts up to 512 notes per track and reports excess notes. MIDI takes hold notes and timing. To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+
+## Route and print audio
+
+**Audio To** on a MIDI channel selects the strip that receives its instrument audio. Choose **No Output** to disconnect the whole channel while keeping its notes and instruments. For a label, edit the name on either mixer. Enter or leaving the field saves the name. Escape discards the edit. Channel numbers and paths stay fixed.
+
+In **Audio Mixer**, each numbered strip has **Audio From**, **Monitor** and **Audio To**. The status above the input shows what feeds the strip. Direct outputs from instruments, recordings and other strips are mixed independently of the monitor controls. Double-check the source’s **Audio To** to move one. Use × in the receiving strip’s signal chain to disconnect an input or return a grouped strip to Main.
+
+For a parallel copy, choose a source strip in **Audio From**. Choose **Pre FX**, **Post FX** or **Post Mixer**. Set **Monitor** to **In** to hear it. This silences the receiving strip’s local clip. **Auto** monitors an armed input when no local clip is assigned. **Off** is the default for new audio inputs. Choosing **No Input** clears that tap. The source keeps its original destination. Two dry paths to Main will sum, so consider a fully wet insert on the receiving strip.
+
+Use **Undo input** for the last instrument or recording move. **Undo strip routing** covers the last group, listen or return mode edit. Feedback paths are disabled. Reset strip restores the mix and keeps the route. New numbered strips start with both sends off.
+
+Set **Audio To** on the source audio strip to Main, another strip or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
+
+Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
+
+Under **Audio Mixer → Print audio**, choose Main for the mastered mix with returns or a strip for its stereo sum. **Pre FX** reads the input, **Post FX** reads the inserts before pan and **Post Mixer** includes pan, Dry and mute. A strip print excludes separate return outputs. Choose WAV file for a stereo 48 kHz, 16-bit file. To audition a print in Clips, stop playback and choose an empty slot. A preview copy stays outside the running mix and the song JSON. An occupied clip is protected. A print covers one pattern and trims longer tails. Choose Export WAV on the bottom toolbar for the whole song.
+
+New saves use version 3. They preserve empty instrument inputs, names, both recording outputs, MIDI and audio routes, listening taps, takes and send modes. Older builds cannot read version 3. Loading a version 1 or 2 song retains its original source connections, including the legacy instrument output where used. Save a separate copy if an older build still needs the original. MIDI hardware permissions, audio buffers and clip prints stay local.
 
 ## MIDI channel chains
 
@@ -81,7 +126,7 @@ Select a strip in MIDI Mixer and choose Add effect. Transpose, Note range, Veloc
 
 Mint shows incoming note velocity and amber shows velocity sent by the score after channel processing. Both use 0–127 and hold short peaks for about 155 ms. The input indicator also responds to enabled controller activity. Controller messages still follow their bindings. Opening the mixer never connects a port or enables MIDI through.
 
-Audio To sends instrument audio through the chosen audio strip's inserts, fader, sends and mute. Each MIDI channel starts on the same numbered source strip. The Instrument choice keeps the original strip per receiver, as when importing older songs. Multiple channels can share one strip. Output selection leaves note channel numbers, external MIDI sends and clip inputs alone. Song files save channel devices and audio destinations.
+Audio To preselects the matching numbered audio strip. Until you attach an instrument, that selection sends no sound and creates no source on the receiving strip. Several MIDI channels can share an audio strip. Changing the destination leaves MIDI channels, hardware output grants and clip sends alone.
 
 ```ts
 sequence.editChain(1, { add: "pitch" });
@@ -109,7 +154,7 @@ the original steps. Other tracks keep their own assignments and Layer switches.
 If two tracks write the same dial, the higher enabled track wins.
 
 Switching PAN•FORD, WF-33, WF-2080 or Leaky Pipe on leaves the mix intact.
-If a part is silent, check its Mixer mute, fader, solo and returns.
+If a part is silent, check MIDI From, Monitor, Instrument, the channel output, and the receiving strip’s mute, fader, solo and output.
 
 ## KEYBINDINGZ
 
@@ -124,7 +169,7 @@ Keyboard → source and level                               ┘       ↳ Learn 
 
 PX-24M → track FX → channel chain ┬→ MIDI Monitor and armed MIDI outputs
                                  └→ WF-33, Sampler or gated source → Audio To ┐
-Clips → EQ → Field and Grains inputs ──────────────────────────────────────────┴→ Studio mixer → WAV
+Clips → EQ → Clip outputs ────────────────────────────────────────────────────┴→ Audio Mixer → WAV
    └→ Track 2 dry signal → WF-33 sidechain
 ```
 
@@ -165,7 +210,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
-| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
+| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `renderTap`, `exportSong`                                                                  |
 | `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
 | `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |

@@ -441,7 +441,7 @@ export function musicCommands(
       'route_sampler',
       'Route sampler',
       'Set the MIDI input, first drum note and chromatic pad. Use keyPad zero for consecutive pad mode.',
-      { channel, baseNote: integer(0, 112), keyPad: integer(0, 16) },
+      { channel: integer(0, 16), baseNote: integer(0, 112), keyPad: integer(0, 16) },
       [],
       args => {
         sampler.route(args)

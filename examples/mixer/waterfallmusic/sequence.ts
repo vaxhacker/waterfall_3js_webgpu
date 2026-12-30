@@ -1,3 +1,5 @@
+import { validateRouting, type TrackRouting, type TapStage, type TapNote } from '@waterfallmusic/sdk/routing'
+export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
@@ -8,7 +10,6 @@ import {
 } from '@waterfallmusic/sdk/generators/bank'
 import {
   applyMidiEffects,
-  type MidiHit,
   editMidiChain,
   emptyMidiChain,
   midiProcessor,
@@ -91,32 +92,73 @@ function expression(notes: readonly Hit[], channel: number, tick: number, events
   }
 }
 
+export function channelName(value: string) {
+  if (typeof value !== 'string' || value.length > 32 || /[\r\n\t]/.test(value))
+    throw RangeError('Use a channel name up to 32 characters.')
+  return value.trim()
+}
+export function numbered(n: number, name: string) {
+  return 'CH ' + String(n).padStart(2, '0') + (name ? ' · ' + name : '')
+}
+
 export const channelNumbers = Array.from({ length: 16 }, (_, i) => i + 1)
 export const midiFields = Object.keys(midiDials) as MidiDial[]
 const voiceCount = 24
+const takeBase = Math.max(1024, channelNumbers.length * voiceCount * 2)
+const feedBase = takeBase + 512 * channelNumbers.length
+const sendBase = feedBase + 512 * channelNumbers.length
+const generatedBase = sendBase + 512 * channelNumbers.length
 
-// A list index changes when a neighbouring step is edited. Give generated
-// voices their own track/time/pitch address, including separate unisons.
-// Each track has room for 24 steps at 480 ticks per step. Channel devices
-// use the next 16 lanes. The first 1024 addresses belong to the step grid.
+// Keep generated notes stable across edits to earlier steps. Each lane has
+// room for 24 steps at 480 ticks per step, above the grid, takes and routes.
 function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number) {
-  let id = 1024 + (lane * 16384 + Math.round(at * 480)) * 128 + pitch
+  let id = generatedBase + (lane * 16384 + Math.round(at * 480)) * 128 + pitch
   while (used.has(id)) id += 2 ** 32
   used.add(id)
   return id
 }
+const origin = Symbol('lane voice')
+type OwnedHit = Hit & { [origin]?: number }
+type Voiced = TapNote & { voice: number }
+interface EventPlan {
+  revision: number
+  soloPath: Set<number> | undefined
+  tracks: Map<number, { pre: Voiced[]; post: Voiced[] }>
+  inputs: Map<number, Voiced[]>
+  outputs: Map<number, { notes: Voiced[]; score: Score | undefined }>
+  dropped: Map<number, number>
+}
+
 function integer(n: number, lo: number, hi: number) {
   if (!Number.isInteger(n) || n < lo || n > hi)
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
   return n
 }
-const address = (n: number) => integer(n, 1, 16) - 1
+const address = (n: number) => integer(n, 1, channelNumbers.length) - 1
 function merge<T extends object>(current: T, patch: Partial<T>) {
   for (const key of Object.keys(patch))
     if (!Object.hasOwn(current, key)) throw RangeError('Unknown field ' + key)
   return { ...current, ...patch }
 }
 export class StepSequence extends EventTarget {
+  private names = channelNumbers.map(() => '')
+  channelName(n: number) {
+    return this.names[address(n)]!
+  }
+  channelLabel(n: number) {
+    return numbered(n, this.channelName(n))
+  }
+  channelLabels() {
+    return channelNumbers.map(n => this.channelLabel(n))
+  }
+  renameChannel(n: number, value: string) {
+    const label = channelName(value)
+    if (this.channelName(n) === label) return
+    this.names[n - 1] = label
+    // A label is saved, but never invalidates voices or scheduled MIDI.
+    this.previewEdits++
+    this.dispatchEvent(new Event('channel-name'))
+  }
   private parts: MidiChannel[] = channelNumbers.map(() => ({
     volume: 100,
     pan: 64,
@@ -174,11 +216,22 @@ export class StepSequence extends EventTarget {
       return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
     })
     if (next.every((state, i) => state === current[i])) return
+    // A queued recall changes the score without advancing the live revision.
+    // Never reuse this lap's notes for lookahead, or vice versa.
+    const plan = this.eventPlan
+    const feeds = this.feedSlots
+    const sends = this.sendSlots
+    this.feedSlots = feeds.map(slots => new Map(slots))
+    this.sendSlots = sends.map(slots => new Map(slots))
     this.sources = next
+    this.eventPlan = undefined
     try {
       return read()
     } finally {
       this.sources = current
+      this.eventPlan = plan
+      this.feedSlots = feeds
+      this.sendSlots = sends
     }
   }
   generatorPosition(seconds: number) {
@@ -189,6 +242,9 @@ export class StepSequence extends EventTarget {
   }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
+  // Extra sends are parallel to the primary send. All sends participate in
+  // cycle detection, including the ones on a muted track.
+  private layers = channelNumbers.map((): number[] => [])
   private outputs = channelNumbers.map(channel => ({
     channel,
     transpose: 0,
@@ -199,6 +255,121 @@ export class StepSequence extends EventTarget {
   private cells = channelNumbers.map(() =>
     Array.from({ length: voiceCount }, () => ({ note: 60, velocity: 0, gate: 85 })),
   )
+  // Reserve a bounded slot per parent voice and per listener. Array indices
+  // would make a held note change owners when a preceding feeder drops out.
+  private feedSlots = channelNumbers.map(() => new Map<number, number>())
+  private sendSlots = channelNumbers.map(() => new Map<number, number>())
+  private instrumentChannels = new Set<number>()
+  // Keep the MIDI destination parked while an instrument converts this strip to audio.
+  setInstrumentChannels(next: Set<number>) {
+    const affectsRoute = this.routes.some(
+      (r, i) => r.to && next.has(i + 1) !== this.instrumentChannels.has(i + 1),
+    )
+    this.instrumentChannels = new Set(next)
+    if (affectsRoute) this.changed()
+  }
+  private routes: TrackRouting[] = channelNumbers.map(() => ({}))
+  private previousRoutes: { routes: TrackRouting[]; channels: number[]; layers: number[][] } | undefined
+  private rememberRoutes() {
+    this.previousRoutes = {
+      routes: this.routes,
+      channels: this.outputs.map(t => t.channel),
+      layers: this.layers.slice(),
+    }
+  }
+  get armedInputs() {
+    return channelNumbers.filter(n => this.routes[n - 1]!.feed?.armed)
+  }
+  routing(track: number): TrackRouting {
+    return structuredClone(this.routes[address(track)]!)
+  }
+  replaceRouting(routes: readonly TrackRouting[]) {
+    const next = validateRouting(
+      routes,
+      this.outputs.map(t => t.channel),
+      this.layers,
+    )
+    this.previousRoutes = undefined
+    this.routes = next
+    this.changed()
+  }
+  setRouting(track: number, route: TrackRouting) {
+    const candidate = this.routes.slice()
+    candidate[address(track)] = route
+    this.commitRouting(candidate)
+  }
+  private commitRouting(candidate: TrackRouting[]) {
+    const next = validateRouting(
+      candidate,
+      this.outputs.map(t => t.channel),
+      this.layers,
+    )
+    this.rememberRoutes()
+    this.routes = next
+    this.changed()
+  }
+  get canUndoRouting() {
+    return !!this.previousRoutes
+  }
+  undoRouting() {
+    if (!this.previousRoutes) return
+    const { routes, channels, layers } = this.previousRoutes
+    this.routes = routes
+    this.layers = layers
+    this.outputs.forEach((track, i) => {
+      track.channel = channels[i]!
+    })
+    this.previousRoutes = undefined
+    this.changed()
+  }
+  activateTake(track: number, active: boolean) {
+    const route = this.routing(track)
+    if (!route.take) throw Error('Print a take first')
+    route.take.active = active
+    this.setRouting(track, route)
+  }
+  clearTake(track: number) {
+    const route = this.routing(track)
+    if (!route.take) return
+    delete route.take
+    this.setRouting(track, route)
+  }
+  /** Capture the selected input independently of monitoring. The printed pass
+   * owns its timing, so swing and the lane rack must not be applied twice. */
+  printTrack(track: number, stage: 'pre' | 'post' | 'input' = 'post') {
+    this.setRouting(track, this.capture(track, stage))
+  }
+  /** Read all armed inputs from one plan. Never replace a take or keep half a pass. */
+  printArmedInputs() {
+    const armed = this.armedInputs
+    if (!armed.length) throw Error('Arm a MIDI input first')
+    const candidate = this.routes.slice()
+    for (const track of armed) {
+      if (candidate[track - 1]!.take)
+        throw Error('Track ' + track + ' has a take. Disarm it or clear the take.')
+      try {
+        candidate[track - 1] = this.capture(track, 'input')
+      } catch (error) {
+        throw Error('Track ' + track + ' · ' + (error instanceof Error ? error.message : 'Cannot print'))
+      }
+    }
+    this.commitRouting(candidate)
+  }
+  private capture(track: number, stage: 'pre' | 'post' | 'input'): TrackRouting {
+    const route = this.routing(track)
+    if (stage !== 'pre' && stage !== 'post' && stage !== 'input') throw RangeError('Unknown print stage')
+    if (stage === 'input' && !route.feed?.armed) throw Error('Arm a MIDI input first')
+    const events =
+      stage === 'input' ? this.tap(route.feed!.source, route.feed!.stage) : this.tap(track, stage)
+    if (!events.length) throw Error('No notes at this tap')
+    if (events.length > 512) throw RangeError('More than 512 notes. Shorten the pattern before printing.')
+    const tick = 15 / this.tempo
+    const notes = events.map(({ start, end, note, velocity }) => {
+      const at = start / tick
+      return { at, length: Math.min(this.length, end / tick) - at, note, velocity }
+    })
+    return { ...route, take: { length: this.length, notes, active: false } }
+  }
   private held = new Map<number, Partial<Record<MidiDial, number>>>()
   private bpm = 120
   private span = 16
@@ -246,10 +417,15 @@ export class StepSequence extends EventTarget {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
+    for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
+    this.routes = structuredClone(source.routes)
+    this.previousRoutes = undefined
+    this.layers = structuredClone(source.layers)
     this.racks = structuredClone(source.racks)
     this.sources = structuredClone(source.sources)
     this.chains = structuredClone(source.chains)
     this.cells = structuredClone(source.cells)
+    this.names = source.names.slice()
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
@@ -300,6 +476,30 @@ export class StepSequence extends EventTarget {
   track(n: number) {
     return { ...this.outputs[address(n)]! }
   }
+  layerChannels(track: number) {
+    return this.layers[address(track)]!.slice()
+  }
+  setLayers(track: number, channels: readonly number[]) {
+    const i = address(track)
+    if (!Array.isArray(channels) || channels.length >= channelNumbers.length)
+      throw RangeError('Invalid MIDI layers')
+    const seen = new Set([this.outputs[i]!.channel])
+    for (const channel of channels) {
+      address(channel)
+      if (seen.has(channel)) throw RangeError('Duplicate MIDI destination')
+      seen.add(channel)
+    }
+    const next = this.layers.slice()
+    next[i] = [...channels]
+    validateRouting(
+      this.routes,
+      this.outputs.map(t => t.channel),
+      next,
+    )
+    this.rememberRoutes()
+    this.layers = next
+    this.changed()
+  }
   steps(n: number) {
     return this.cells[address(n)]!.map(s => ({ ...s }))
   }
@@ -318,6 +518,13 @@ export class StepSequence extends EventTarget {
       throw TypeError('Expected track switches')
     integer(next.transpose, -48, 48)
     integer(next.velocityScale, 0, 200)
+    if (next.channel !== this.outputs[n - 1]!.channel) {
+      const channels = this.outputs.map((t, i) => (i === n - 1 ? next.channel : t.channel))
+      validateRouting(this.routes, channels, this.layers)
+      this.rememberRoutes()
+    }
+    // Moving the primary to an existing layer must never double a note.
+    this.layers[n - 1] = this.layers[n - 1]!.filter(ch => ch !== next.channel)
     this.outputs[n - 1] = next
     this.changed()
   }
@@ -339,147 +546,311 @@ export class StepSequence extends EventTarget {
       seconds: this.seconds,
       parameters: midiDials,
       channels: channelNumbers.map(n => this.channel(n)),
+      channelNames: this.names.slice(),
       chains: channelNumbers.map(n => this.chain(n)),
       tracks: channelNumbers.map(n => ({
         ...this.track(n),
+        layers: this.layerChannels(n),
         generator: this.generator(n),
+        routing: this.routing(n),
         effects: this.effects(n),
         steps: this.steps(n),
       })),
     }
   }
-  enabled(n: number, input = false) {
-    const output = this.track(n)
-    const part = this.channel(output.channel)
-    return (
-      !output.mute &&
-      (!this.outputs.some(t => t.solo) || output.solo) &&
-      (input || (!part.mute && (!this.parts.some(p => p.solo) || part.solo)))
-    )
+  enabled(n: number, input = false, destination?: number) {
+    const index = address(n)
+    const output = this.outputs[index]!
+    const layers = this.layers[index]!
+    if (destination !== undefined && output.channel !== destination && !layers.includes(destination))
+      return false
+    if (output.mute || (!output.solo && this.outputs.some(t => t.solo))) return false
+    if (input) return true
+    const solo = this.parts.some(p => p.solo)
+    const audible = (ch: number) => {
+      const part = this.parts[ch - 1]!
+      return !part.mute && (!solo || part.solo)
+    }
+    return destination === undefined ? audible(output.channel) || layers.some(audible) : audible(destination)
   }
   protected onset(_track: number, step: number) {
     return step
   }
-  score(n: number, before?: string): Score {
-    const channel = address(n)
-    const tick = 15 / this.tempo
-    const down = new Map<number, { start: number; hit: Hit }>()
-    const notes: Hit[] = []
-    for (const { seconds, voice, bytes } of this.messages('input')) {
-      if (voice === undefined || (bytes[0] & 15) !== channel) continue
-      if (bytes[0] >> 4 === 9) {
-        // Preserve attack order within a chord even when the upper note ends first.
-        const hit = { at: seconds / tick, length: 0, note: bytes[1], velocity: bytes[2]! }
-        notes.push(hit)
-        down.set(voice, { start: seconds, hit })
-      } else {
-        const held = down.get(voice)
-        if (held) held.hit.length = (seconds - held.start) / tick
-      }
-    }
-    return processChain(
-      this.chains[channel]!,
-      { notes, length: this.length, tempo: this.tempo, channel: n, controls: [] },
-      before,
+  /** A routed input replaces local playback only when the whole pattern is
+   * idle in Auto. A rest inside a playing phrase must stay a rest. */
+  monitoring(track: number) {
+    const i = address(track)
+    const { feed, take } = this.routes[i]!
+    if (!feed || feed.monitor === 'off') return false
+    return (
+      feed.monitor === 'in' ||
+      (feed.armed &&
+        !take?.active &&
+        !this.sources[i]!.active &&
+        !this.cells[i]!.slice(0, this.length).some(step => step.velocity > 0))
     )
   }
-  /** MIDI 1.0 wire channels are zero based. FX run before tracks join the channel.
-   * Insertion order sends setup before notes and releases before retriggers. */
-  messages(stage: 'input' | 'output' = 'output') {
-    const input = stage === 'input'
-    const events: MidiEvent[] = []
-    const solo = this.parts.some(p => p.solo)
+
+  private prepared(i: number, plan: EventPlan): Voiced[] {
+    if (!this.enabled(i + 1, true)) return []
+    const track = this.outputs[i]!
+    const { feed, take } = this.routes[i]!
     const tick = 15 / this.tempo
+    if (take?.active && !this.monitoring(i + 1)) {
+      const playing: Voiced[] = []
+      take.notes.forEach((hit, j) => {
+        const start = hit.at * tick
+        const end = Math.min(this.seconds, (hit.at + hit.length) * tick)
+        if (end > start)
+          playing.push({ start, end, note: hit.note, velocity: hit.velocity, voice: takeBase + i * 512 + j })
+      })
+      return playing
+    }
+    const notes: Voiced[] = []
+    const add = (voice: number, key: number, level: number, start: number, end: number) => {
+      const note = key + track.transpose
+      const velocity = Math.min(127, Math.round((level * track.velocityScale) / 100))
+      if (velocity && note >= 0 && note <= 127 && end > start)
+        notes.push({ voice, note, velocity, start, end })
+    }
+    if (feed && this.monitoring(i + 1)) {
+      const incoming = this.readTap(feed.source, feed.stage, plan)
+      for (const hit of this.copies(incoming, this.feedSlots[i]!, feedBase, i, plan))
+        add(hit.voice, hit.note, hit.velocity, hit.start, hit.end)
+      return notes
+    }
+    const source = this.sources[i]!
+    if (source.active) {
+      const used = new Set<number>()
+      generate(source, this.length).forEach(hit => {
+        add(
+          voiceAddress(used, i, hit.at, hit.note),
+          hit.note,
+          hit.velocity,
+          this.generatorOnset(hit.at) * tick,
+          this.generatorOnset(hit.at + hit.length) * tick,
+        )
+      })
+      if (!source.layer) return notes
+    }
+    for (let j = 0; j < this.length * 2; j++) {
+      const step = this.cells[i]![j % this.length]!
+      const start = this.onset(i + 1, j)
+      if (start >= this.length) break
+      if (!step.velocity) continue
+      const end = Math.min(this.length, this.onset(i + 1, j + 1))
+      add(
+        i * voiceCount * 2 + j,
+        step.note,
+        step.velocity,
+        start * tick,
+        (start + ((end - start) * step.gate) / 100) * tick,
+      )
+    }
+    return notes
+  }
+
+  private lane(track: number, plan: EventPlan) {
+    const saved = plan.tracks.get(track)
+    if (saved) return saved
+    const i = address(track)
+    const pre = this.prepared(i, plan)
+    const post =
+      this.routes[i]!.take?.active && !this.monitoring(track)
+        ? pre
+        : pre.flatMap(source => {
+            const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
+            return hit ? [{ ...hit, voice: source.voice }] : []
+          })
+    const lane = { pre, post }
+    plan.tracks.set(track, lane)
+    return lane
+  }
+  /** Stable ownership across parallel paths, even if a preceding note disappears. */
+  private copies(incoming: Voiced[], slots: Map<number, number>, base: number, i: number, plan: EventPlan) {
+    if (incoming.length > 512) plan.dropped.set(i + 1, incoming.length - 512)
+    const active = incoming.slice(0, 512)
+    const parents = new Set(active.map(hit => hit.voice))
+    for (const key of slots.keys()) if (!parents.has(key)) slots.delete(key)
+    const used = new Set(slots.values())
+    let free = 0
+    return active.map(hit => {
+      let slot = slots.get(hit.voice)
+      if (slot === undefined) {
+        while (used.has(free)) free++
+        slot = free++
+        slots.set(hit.voice, slot)
+      }
+      return { ...hit, voice: base + i * 512 + slot }
+    })
+  }
+  private sendTo(channel: number) {
+    if (this.parts[channel - 1]!.mute || this.instrumentChannels.has(channel)) return undefined
+    return this.routes[channel - 1]!.to
+  }
+  // Solo a bus to keep all its upstream inputs. Solo a sender to pass only
+  // the selected voices through each downstream bus, including its devices.
+  private soloPath() {
+    if (!this.parts.some(p => p.solo)) return undefined
+    const path = new Set<number>()
     for (const n of channelNumbers) {
+      if (!this.parts[n - 1]!.solo) continue
+      let ch: number | undefined = n
+      while (ch && !path.has(ch) && !this.parts[ch - 1]!.mute) {
+        path.add(ch)
+        ch = this.sendTo(ch)
+      }
+    }
+    return path
+  }
+  private merged(n: number, plan: EventPlan) {
+    const saved = plan.inputs.get(n)
+    if (saved) return saved
+    const through = !this.parts[n - 1]!.solo && plan.soloPath?.has(n) ? plan.soloPath : undefined
+    // The same Post FX connection can be selected from either end. Keep
+    // the monitored lane's transpose and effects, even during sender solo.
+    const feed = this.routes[n - 1]!.feed
+    const monitored =
+      feed?.onStrip && feed.stage === 'channel' && this.monitoring(n) ? feed.source : undefined
+    const input = this.outputs.flatMap((t, i) => {
+      if (through && !(i + 1 === n && monitored && through.has(monitored) && this.sendTo(monitored) === n))
+        return []
+      const route = this.routes[i]!
+      // A mixer input belongs to the receiving strip even when its local PX
+      // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
+      const primary = route.feed?.onStrip && this.monitoring(i + 1) ? i + 1 : t.channel
+      return primary === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : []
+    })
+    for (const source of channelNumbers) {
+      if (source === monitored || this.sendTo(source) !== n || (through && !through.has(source))) continue
+      const notes = this.processed(source, plan).notes
+      input.push(...this.copies(notes, this.sendSlots[source - 1]!, sendBase, source - 1, plan))
+    }
+    plan.inputs.set(n, input)
+    return input
+  }
+  private scoreInput(n: number, input: Voiced[]): Score {
+    const tick = 15 / this.tempo
+    const notes = input.map(({ start, end, note, velocity, voice }) => ({
+      at: start / tick,
+      length: (end - start) / tick,
+      note,
+      velocity,
+      [origin]: voice,
+    }))
+    return { notes, length: this.length, tempo: this.tempo, channel: n, controls: [] }
+  }
+  private processed(n: number, plan: EventPlan) {
+    const saved = plan.outputs.get(n)
+    if (saved) return saved
+    const index = address(n)
+    const chain = this.chains[index]!
+    const input = this.merged(n, plan)
+    const notes: Voiced[] = []
+    let score: Score | undefined
+    if (chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))) {
+      score = processChain(chain, this.scoreInput(n, input))
+      const tick = 15 / this.tempo
+      const assigned = new Set<number>()
+      score.notes.forEach((hit: OwnedHit) => {
+        // A passthrough keeps its source owner, even when another contributor
+        // disappears. A generated note or extra child gets its own paired ID.
+        const parent = hit[origin]
+        const voice =
+          parent !== undefined && !assigned.has(parent)
+            ? parent
+            : voiceAddress(assigned, channelNumbers.length + index, hit.at, hit.note)
+        assigned.add(voice)
+        const start = hit.at * tick,
+          end = Math.min(this.seconds, (hit.at + hit.length) * tick)
+        if (end > start) notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice })
+      })
+    } else {
+      // Keep the legacy per-hit path in seconds to retain exact retrigger ties.
+      const process = midiProcessor(chain, this.seconds)
+      for (const hit of input) {
+        const out = process(hit)
+        if (out) notes.push({ ...out, voice: hit.voice })
+      }
+    }
+    const result = { notes, score }
+    plan.outputs.set(n, result)
+    return result
+  }
+  private eventPlan: EventPlan | undefined
+  private plan() {
+    if (this.eventPlan?.revision !== this.performanceVersion) {
+      this.eventPlan = {
+        revision: this.performanceVersion,
+        soloPath: this.soloPath(),
+        tracks: new Map(),
+        inputs: new Map(),
+        outputs: new Map(),
+        dropped: new Map(),
+      }
+    }
+    return this.eventPlan
+  }
+  channelAudible(n: number) {
+    const part = this.parts[address(n)]!
+    return !part.mute && (this.plan().soloPath?.has(n) ?? true)
+  }
+  private readTap(source: number, stage: TapStage, plan: EventPlan): Voiced[] {
+    if (stage === 'channel-pre') return this.merged(source, plan)
+    // A listener can pull Post FX before the source's solo output switch.
+    if (stage === 'channel')
+      return this.parts[address(source)]!.mute ? [] : this.processed(source, plan).notes
+    if (stage !== 'pre' && stage !== 'post') throw RangeError('Unknown MIDI tap')
+    return this.lane(source, plan)[stage]
+  }
+  tap(source: number, stage: TapStage): TapNote[] {
+    if (stage === 'channel' && !this.channelAudible(source)) return []
+    return this.readTap(source, stage, this.plan())
+      .map(({ start, end, note, velocity }) => ({ start, end, note, velocity }))
+      .sort((a, b) => a.start - b.start)
+  }
+  droppedNotes(track: number) {
+    const plan = this.plan()
+    this.lane(track, plan)
+    return plan.dropped.get(track) ?? 0
+  }
+  score(n: number, before?: string): Score {
+    const i = address(n),
+      plan = this.plan()
+    const score = before === undefined ? this.processed(n, plan).score : undefined
+    return structuredClone(
+      score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan)), before),
+    )
+  }
+  /** Encode only at the wire boundary. Shared sources, local receivers and
+   * taps all observe the same realization until the performance changes. */
+  messages(stage: 'input' | 'output' = 'output') {
+    const events: MidiEvent[] = []
+    const tick = 15 / this.tempo
+    const plan = this.plan()
+    for (const n of channelNumbers) {
+      if (stage === 'output' && !this.channelAudible(n)) continue
       const channel = n - 1
       const part = this.channel(n)
-      if (!input && (part.mute || (solo && !part.solo))) continue
-      const chain = this.chains[n - 1]!
-      const grouped = !input && chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
-      const sourceNotes: Hit[] = []
-      const process = midiProcessor(chain, this.seconds)
       const status = 0xb0 | channel
       events.push({ seconds: 0, bytes: [0xc0 | channel, part.program] })
       for (const key of midiFields) {
         const cc = midiDials[key][1]
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
-      // Both lanes feed the same track rack, then the channel chain. Stateful
-      // devices need a single score, including tracks that share this channel.
-      const send = (i: number, voice: number, source: MidiHit) => {
-        const played = applyMidiEffects(this.racks[i]!, source, this.seconds)
-        if (!played) return
-        if (grouped) {
-          sourceNotes.push({
-            at: played.start / tick,
-            length: (played.end - played.start) / tick,
-            note: played.note,
-            velocity: played.velocity,
-          })
-          return
-        }
-        const hit = input ? played : process(played)
-        if (!hit) return
+      const output = stage === 'output' ? this.processed(n, plan) : undefined
+      for (const { start, end, note, velocity, voice: sourceVoice } of output?.notes ??
+        this.merged(n, plan)) {
+        // A layer must release independently of its primary destination.
+        const voice = sourceVoice * channelNumbers.length + channel
         events.push(
-          { seconds: hit.start, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
-          { seconds: hit.end, voice, bytes: [0x80 | channel, hit.note, 0] },
+          { seconds: start, voice, bytes: [0x90 | channel, note, velocity] },
+          { seconds: end, voice, bytes: [0x80 | channel, note, 0] },
         )
       }
-      this.outputs.forEach((track, i) => {
-        if (track.channel !== n || !this.enabled(i + 1, input)) return
-        const source = this.sources[i]!
-        if (source.active) {
-          const used = new Set<number>()
-          generate(source, this.length).forEach(hit => {
-            const note = hit.note + track.transpose
-            const velocity = Math.min(127, Math.round((hit.velocity * track.velocityScale) / 100))
-            if (!velocity || note < 0 || note > 127) return
-            const start = this.generatorOnset(hit.at) * tick
-            const end = this.generatorOnset(hit.at + hit.length) * tick
-            if (end > start) send(i, voiceAddress(used, i, hit.at, hit.note), { note, velocity, start, end })
-          })
-          if (!source.layer) return
-        }
-        // The fastest PX rate is eight notes per beat. Revisit the lane when
-        // its clock wraps before the song loop, and truncate at the boundary.
-        for (let j = 0; j < this.length * 2; j++) {
-          const s = this.cells[i]![j % this.length]!
-          const start = this.onset(i + 1, j)
-          if (start >= this.length) break
-          const velocity = Math.min(127, Math.round((s.velocity * track.velocityScale) / 100))
-          const note = s.note + track.transpose
-          if (!velocity || note < 0 || note > 127) continue
-          const end = Math.min(this.length, this.onset(i + 1, j + 1))
-          send(i, i * voiceCount * 2 + j, {
-            note,
-            velocity,
-            start: start * tick,
-            end: (start + ((end - start) * s.gate) / 100) * tick,
-          })
-        }
-      })
-      if (grouped) {
-        const result = processChain(chain, {
-          notes: sourceNotes.sort((a, b) => a.at - b.at),
-          length: this.length,
-          tempo: this.tempo,
-          channel: n,
-          controls: [],
-        })
-        const used = new Set<number>()
-        result.notes.forEach(hit => {
-          const voice = voiceAddress(used, channelNumbers.length + channel, hit.at, hit.note)
-          events.push(
-            { seconds: hit.at * tick, voice, bytes: [0x90 | channel, hit.note, hit.velocity] },
-            {
-              seconds: Math.min(this.seconds, (hit.at + hit.length) * tick),
-              voice,
-              bytes: [0x80 | channel, hit.note, 0],
-            },
-          )
-        })
-        expression(result.notes, channel, tick, events)
-        for (const c of result.controls)
+      if (output?.score) {
+        expression(output.score.notes, channel, tick, events)
+        for (const c of output.score.controls)
           events.push({ seconds: c.at * tick, automation: true, bytes: [status, c.cc, c.value] })
       }
     }

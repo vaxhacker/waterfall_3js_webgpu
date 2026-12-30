@@ -3,8 +3,11 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
+import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
+import { download } from '@waterfallmusic/sdk/clips'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 /** Share the host clock across windows. Rebuild templates on transport or
@@ -12,6 +15,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 export function bindTransportDisplay(
   host: ReactiveControllerHost & HTMLElement & { transport: MusicTransport },
   paint: () => void,
+  observeOutput = false,
 ) {
   let clock: MusicTransport | undefined
   const refresh = () => host.requestUpdate()
@@ -19,12 +23,18 @@ export function bindTransportDisplay(
     if (clock === next) return
     clock?.removeEventListener('tick', paint)
     clock?.removeEventListener('change', refresh)
+    if (observeOutput) clock?.midi.removeEventListener('change', refresh)
     clock?.project.removeEventListener('change', refresh)
+    clock?.project.removeEventListener('audio-name', refresh)
+    clock?.project.sequence.removeEventListener('channel-name', refresh)
     clock?.project.chain.removeEventListener('request', refresh)
     clock = next
     clock?.addEventListener('tick', paint)
     clock?.addEventListener('change', refresh)
+    if (observeOutput) clock?.midi.addEventListener('change', refresh)
     clock?.project.addEventListener('change', refresh)
+    clock?.project.addEventListener('audio-name', refresh)
+    clock?.project.sequence.addEventListener('channel-name', refresh)
     clock?.project.chain.addEventListener('request', refresh)
   }
   host.addController({
@@ -49,28 +59,139 @@ abstract class ClockPanel extends LitElement {
   static override properties = { transport: { attribute: false } }
   declare transport: MusicTransport
   protected abstract paint(): void
-  constructor() {
+  constructor(observeOutput = false) {
     super()
-    bindTransportDisplay(this, () => this.paint())
+    bindTransportDisplay(this, () => this.paint(), observeOutput)
   }
 }
 
-/** Display the sorted post-FX MIDI wire, including overlaps and filtered channels.
- * This is a monitor. No note editing or second playback scheduler lives here. */
+const stages: TapStage[] = ['channel', 'pre', 'post', 'channel-pre']
+const stageNames = ['After Channel FX', 'Pre Track FX', 'After Track FX', 'Pre Channel FX']
+type MonitorNote = { start: number; duration: number; note: number; velocity: number; ch: number }
+
+/** Inspect the planned score. The external output grant is independent of
+ * these taps. Looking at one or saving it never opens a port. */
 export class MidiMonitor extends ClockPanel {
   static override styles = [
     ...foundation,
     css`
- :host{display:block;padding:14px;background:#10191f;color:#bcd4d3;font:12px monospace}
- header,footer{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ :host{display:block;padding:14px;background:#10191f;color:#bcd4d3;font:12px/1.45 monospace;container-type:inline-size;overflow-wrap:anywhere}
+ header,footer,.trace{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap}
+ label{display:grid;gap:2px;min-width:0}
+ .trace{margin-top:10px;padding:8px;background:#19292f;border-radius:4px}
+ .trace b{color:#a3ffcb}
+ .file{margin-top:12px}
  strong{letter-spacing:.12em;color:#ffcf92}
- svg{width:100%;background:#091216;border:1px solid #5e757533;margin:14px 0;border-radius:4px}
- select{background:#25343c;padding:5px;color:white;border:1px solid #62757a;border-radius:5px}
+ svg{display:block;width:100%;background:#091216;border:1px solid #5e757533;margin:10px 0;border-radius:4px}
+ select,button{background:#25343c;padding:5px 8px;color:white;border:1px solid #62757a;border-radius:5px;min-height:36px;font:600 13px system-ui;max-width:100%}
+ button:disabled{color:#a2b3bd}
+ button:enabled:hover{background:#305054}
+ :is(button,select):focus-visible{outline:2px solid #ffcf92;outline-offset:2px}
  text{font:10px monospace;fill:#afc9ca}
  output{color:#a3ffcb}
+ @container(max-width:480px){
+   header{display:grid;grid-template-columns:1fr 1.12fr;gap:6px}
+   header span{grid-column:1/-1}
+   select{min-width:0;width:100%;padding:4px}
+ }
+ @container(max-width:290px){header{grid-template-columns:1fr}}
  `,
   ]
+  constructor() {
+    super(true)
+  }
   private channel = 0
+  private track = 1
+  private stage: TapStage = 'channel'
+  private fileError = ''
+  private selectStage(stage: TapStage) {
+    const s = this.transport.project.sequence
+    if (stage.startsWith('channel')) {
+      if (!this.stage.startsWith('channel')) this.channel = s.track(this.track).channel
+    } else if (
+      this.stage.startsWith('channel') &&
+      this.channel &&
+      s.track(this.track).channel !== this.channel
+    ) {
+      this.track = channelNumbers.find(n => s.track(n).channel === this.channel) ?? this.channel
+    }
+    this.stage = stage
+    this.fileError = ''
+    this.requestUpdate()
+  }
+  private trace() {
+    const s = this.transport.project.sequence
+    if (this.stage.startsWith('channel') && !this.channel) {
+      const events = s.messages(this.stage === 'channel-pre' ? 'input' : 'output')
+      const notes = channelNumbers.flatMap(ch => decodePart(ch, events).notes.map(n => ({ ...n, ch })))
+      return {
+        notes,
+        ch: 0,
+        detail: this.stage === 'channel-pre' ? 'All channel inputs' : 'All channel outputs',
+      }
+    }
+    const channelView = this.stage.startsWith('channel')
+    const source = channelView ? this.channel : this.track
+    const ch = channelView ? source : s.track(source).channel
+    const tapped = s.tap(source, this.stage)
+    const notes = tapped.map(({ start, end, note, velocity }) => ({
+      start,
+      duration: end - start,
+      note,
+      velocity,
+      ch,
+    }))
+    const part = s.channel(ch)
+    const soloedOut = !s.channelAudible(ch)
+    let detail: string
+    if (channelView) {
+      const count = s.messages('input').filter(e => e.bytes[0] === 0x90 + ch - 1).length
+      detail =
+        this.stage === 'channel-pre'
+          ? `CH ${ch} · ${count} in`
+          : `CH ${ch} · ${count} in · ${notes.length} out`
+      if (count && !notes.length && !part.mute && !soloedOut) detail += ' · Blocked by channel FX'
+    } else {
+      const before = this.stage === 'pre' ? notes.length : s.tap(source, 'pre').length
+      const after = this.stage === 'post' ? notes.length : s.tap(source, 'post').length
+      const { feed, take } = s.routing(source)
+      detail = `PX ${source} · ${before} pre · ${after} post`
+      if (s.track(source).mute) detail += ' · Track muted'
+      else if (!s.enabled(source, true)) detail += ' · Another track soloed'
+      else if (take?.active && !s.monitoring(source)) detail += ' · Printed take'
+      else {
+        if (feed) {
+          const from = feed.stage.startsWith('channel') ? 'CH' : 'PX'
+          detail += ` · From ${from} ${feed.source} · ${stageNames[stages.indexOf(feed.stage)]} · Monitor ${feed.monitor}`
+        }
+        if (before > after) detail += ` · ${before - after} filtered`
+      }
+    }
+    if (part.mute) detail += ` · CH ${ch} muted`
+    else if (soloedOut) detail += ` · CH ${ch} outside solo`
+    return { notes, ch, detail }
+  }
+  private saveTap(notes: MonitorNote[], ch: number) {
+    const { length, tempo } = this.transport.project.sequence
+    const tick = 15 / tempo
+    const hits = notes.map(n => ({
+      at: n.start / tick,
+      length: n.duration / tick,
+      note: n.note,
+      velocity: n.velocity,
+    }))
+    const source = this.stage.startsWith('channel')
+      ? 'channel-' + ch
+      : 'track-' + this.track + '-' + this.stage
+    try {
+      const blob = new Blob([clipBytes(hits, length, tempo, ch)], { type: 'audio/midi' })
+      download(blob, 'WaterfallMusic-' + source + '.mid')
+      this.fileError = ''
+    } catch {
+      this.fileError = 'Could not export this MIDI tap.'
+    }
+    this.requestUpdate()
+  }
   protected paint() {
     const t = this.transport
     const s = t.project.sequence
@@ -90,7 +211,7 @@ export class MidiMonitor extends ClockPanel {
       status.textContent =
         live.join(' · ') ||
         (t.playing
-          ? 'Listening…'
+          ? 'No active notes'
           : t.starting
             ? 'Starting…'
             : t.describe().state === 'paused'
@@ -99,28 +220,51 @@ export class MidiMonitor extends ClockPanel {
     }
   }
   protected override render() {
-    const s = this.transport.project.sequence,
-      events = s.messages()
-    const notes = channelNumbers.flatMap(ch =>
-      this.channel && ch !== this.channel ? [] : decodePart(ch, events).notes.map(n => ({ ...n, ch })),
-    )
+    const { project, midi } = this.transport
+    const s = project.sequence
+    const { notes, ch, detail } = this.trace()
+    const { connected, armed } = midi.describe()
+    const send = !connected
+      ? 'Disconnected'
+      : ch
+        ? armed.includes(ch)
+          ? 'Armed'
+          : 'Disarmed'
+        : `${armed.length} armed`
+    const channelView = this.stage.startsWith('channel')
+    const stage = stages.indexOf(this.stage)
+    const fileHint = !ch
+      ? 'Choose one channel or track for a MIDI file.'
+      : ch > 16
+        ? 'MIDI files require a channel from 1 to 16.'
+        : !notes.length
+          ? 'No notes at this tap.'
+          : `CH ${ch} · Notes and tempo · 480 PPQ · No setup or CC`
     const lo = Math.max(0, Math.min(48, ...notes.map(n => n.note)) - 1)
     const hi = Math.min(127, Math.max(72, ...notes.map(n => n.note)) + 1)
     const h = 300 / (hi - lo + 1)
     const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
-    return html`<header><strong>PX-24M → MIDI OUT</strong>
-    ${indexedSelect(
-      { label: 'Monitor channel' },
-      ['All channels', ...channelNumbers.map(n => 'CH ' + n)],
-      this.channel,
+    return html`<header>
+    <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
+      { label: channelView ? 'Monitor channel' : 'Monitor track' },
+      channelView ? ['All channels', ...s.channelLabels()] : channelNumbers.map(n => 'PX ' + n),
+      channelView ? this.channel : this.track,
       n => {
-        this.channel = n
+        if (channelView) this.channel = n
+        else this.track = n
+        this.fileError = ''
         this.requestUpdate()
       },
-      0,
-    )}
-    <span>${notes.length} notes · ${s.tempo} BPM</span></header>
-    <svg viewBox="0 0 776 330" role="img" aria-label="Sequencer output by pitch and step">
+      channelView ? 0 : 1,
+    )}</label>
+    <label>Tap${indexedSelect({ label: 'Monitor tap' }, stageNames, stage, n => this.selectStage(stages[n]!))}</label>
+    <span><strong>PLANNED</strong> ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${s.tempo} BPM</span></header>
+    <div class="trace">
+      <b>${detail}</b>
+      ${ch ? html`<span>CH ${ch} · ${listeners(project, ch).join(' · ') || 'No local listener'} · Audio To ${audioLabel(project, ch)}</span>` : null}
+      <span>MIDI OUT · ${send}</span>
+    </div>
+    <svg viewBox="0 0 776 330" role="img" aria-label=${stageNames[stage] + ' by pitch and step · ' + detail}>
     ${rows.map(
       (
         pitch,
@@ -142,7 +286,13 @@ export class MidiMonitor extends ClockPanel {
     )}
     <line id="head" y1="0" y2="303" stroke="#ffd784" stroke-width="2"/>
     </svg>
-    <footer>NOTE ON <output></output>${notes.length ? null : html`<span>Add a note in PX-24M to see output.</span>`}</footer>`
+    <footer>NOTE ON <output aria-live="off"></output></footer>
+    <footer class="file">
+      <button ?disabled=${!ch || ch > 16 || !notes.length} aria-describedby="file-hint"
+        @click=${() => this.saveTap(notes, ch)}>Export MIDI</button>
+      <span id="file-hint">${fileHint}</span>
+      ${this.fileError ? html`<strong role="alert">${this.fileError}</strong>` : null}
+    </footer>`
   }
 }
 customElements.define('midi-note-monitor', MidiMonitor)

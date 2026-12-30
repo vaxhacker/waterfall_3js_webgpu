@@ -30,23 +30,30 @@ interface GateSchedule {
 /** One envelope per MIDI part. An overlapping release must leave the
  * loudest remaining note in control, even for unison notes on two tracks. */
 export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): Edge[] {
-  const { notes, volume, expression } = decodePart(channel, messages)
-  const events = notes
-    .flatMap(({ start, duration, velocity }) => [
+  const part = decodePart(channel, messages)
+  const { notes, volume, expressionChanges } = part
+  let expression = part.expression
+  const events = [
+    ...notes.flatMap(({ start, duration, velocity }) => [
       { seconds: start, velocity },
       { seconds: start + duration, velocity: -velocity },
-    ])
-    .sort((a, b) => a.seconds - b.seconds)
+    ]),
+    ...(expressionChanges ?? []),
+  ].sort((a, b) => a.seconds - b.seconds)
   const edges: Edge[] = [{ seconds: 0, level: 0 }]
   const counts = new Map<number, number>()
   let high = 0
-  for (const { seconds, velocity } of events) {
-    const v = Math.abs(velocity)
-    const count = (counts.get(v) ?? 0) + Math.sign(velocity)
-    if (count) counts.set(v, count)
-    else counts.delete(v)
-    if (v < high) continue
-    high = Math.max(0, ...counts.keys())
+  for (const event of events) {
+    const { seconds } = event
+    if ('expression' in event) expression = event.expression
+    else {
+      const v = Math.abs(event.velocity)
+      const count = (counts.get(v) ?? 0) + Math.sign(event.velocity)
+      if (count) counts.set(v, count)
+      else counts.delete(v)
+      if (v < high) continue
+      high = Math.max(0, ...counts.keys())
+    }
     const level = (high * volume * expression) / 127 ** 3
     const last = edges[edges.length - 1]!
     if (last.seconds === seconds) last.level = level
@@ -58,16 +65,22 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
 export class InstrumentInputs {
-  private paths = new WeakMap<GainNode, { source: GainNode; destination: GainNode; pan?: StereoPannerNode }>()
+  // Only pre-v3 songs implicitly connected every native WaterfallSim source.
+  // Keep their graph on load. New projects connect sources via MIDI gates.
+  legacy = false
+  private paths = new WeakMap<
+    GainNode,
+    { source: GainNode; destination: GainNode | undefined; pan?: StereoPannerNode }
+  >()
   private racks = new WeakMap<GainNode, Map<InputId, GainNode>>()
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const rackInputs = new Map<string, GainNode>()
-    const sources = { ...strips, rackInputs }
+    const sources = { ...strips, rackInputs, genericStrips: !this.legacy }
     const rack = new Map<InputId, GainNode>()
     this.racks.set(strips.Synth, rack)
     const tap = (key: GainNode, destination: GainNode) => {
       const source = destination.context.createGain()
-      source.connect(destination)
+      if (this.legacy) source.connect(destination)
       this.paths.set(key, { source, destination })
       return source
     }
@@ -76,7 +89,7 @@ export class InstrumentInputs {
     // attenuate the sum of other rack instruments or a wet return.
     for (const { id, model } of rackInstruments) {
       const source = strips.Synth.context.createGain()
-      source.connect(strips.Synth)
+      if (this.legacy) source.connect(strips.Synth)
       this.paths.set(source, { source, destination: strips.Synth })
       rack.set(id, source)
       rackInputs.set(model, source)
@@ -90,19 +103,19 @@ export class InstrumentInputs {
     if (!path) throw Error('Missing clip input')
     return path.source
   }
-  connect(strip: GainNode, destination: GainNode, pan?: number, id?: InputId) {
+  connect(strip: GainNode, destination: GainNode | undefined, pan?: number, id?: InputId) {
     const key = id && isInstrument(id) ? this.racks.get(strip)?.get(id) : strip
     const path = key && this.paths.get(key)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination || !!path.pan !== (pan !== undefined)) {
+    if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
       path.destination = destination
-      if (pan !== undefined) {
+      if (destination && pan !== undefined) {
         path.pan = strip.context.createStereoPanner()
         path.source.connect(path.pan).connect(destination)
-      } else path.source.connect(destination)
+      } else if (destination && this.legacy) path.source.connect(destination)
     }
     if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
@@ -160,8 +173,9 @@ export class MidiGates {
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(nativeBus(id))
-        const destination = this.mixer.input(this.project.destination(ch, nativeBus(id)))
-        if (!strip || !destination) throw Error('No input on ' + id)
+        const bus = this.project.destination(ch, nativeBus(id))
+        const destination = bus && this.mixer.input(bus)
+        if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan, id)
         const edges = cache.get(ch) ?? {
           current: gateEnvelope(ch, messages),

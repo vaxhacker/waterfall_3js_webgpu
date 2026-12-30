@@ -1144,12 +1144,12 @@ test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers 
   assert.equal(copy.settings.audioEqAHz,45)
 })
 
-function musicHost(){
+function musicHost(options={}){
   const command='@play', dial='@level'
   const defaults={'key:j':[route(command)], 'pad:b0':[route(command)]}
   const preset={...controllerPresets()[0],routes:{'pad:b0':[route(command)]},zone:.23}
   let level=30, fired=0, held=0
-  const devices=new Devices({namespace:'sequencer',commands:{[command]:'Play'},
+  const devices=new Devices({...options,namespace:'sequencer',commands:{[command]:'Play'},
     dials:{[dial]:{title:'Level',min:0,max:127,step:1,unit:''}},defaults,presets:[preset],
     read:()=>level,invoke:()=>{fired++},apply(changes,offsets){
       level=changes.get(dial)??level
@@ -1158,6 +1158,24 @@ function musicHost(){
   const tick=()=>{devices.pollMidi(); devices.advanceHost(.02)}
   return {devices, tick, level:()=>level, count:()=>fired, held:()=>held}
 }
+
+test('a host can keep pad bindings and audio cues without claiming an actuator', () => {
+  const {devices:d,tick,count}=musicHost({haptics:false,feedback:()=>({left:6,right:6,strong:1,impact:1})})
+  const pad={connected:true,id:'Controller',index:0,get vibrationActuator(){return assert.fail('motor requested')}}
+  d.ports.sync([pad])
+  d.ports.sync([pad])
+  assert.equal(d.ports.connected.get(0).mode,undefined)
+  d.editProgram(0,p=>{p.sense.resistance=6;p.sense.vibration=100;p.tune.speaker=100})
+  assert.equal(d.triggers.strength,0)
+  const frames=[]
+  d.ports.sounds.set(0,{active:true,play:frame=>frames.push(frame),close(){},silence(){}})
+  d.controllerInput('pad:b0',1)
+  tick()
+  assert.equal(count(),1)
+  assert.ok(frames.length)
+  d.reset()
+  assert.equal(d.triggers.strength,0)
+})
 
 test('a public controller host uses one atomic, revision-guarded catalog', () => {
   const {devices:d}=musicHost()

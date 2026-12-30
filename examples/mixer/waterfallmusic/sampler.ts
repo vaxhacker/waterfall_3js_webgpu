@@ -8,7 +8,7 @@ import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { SampleLibrary, type SampleMatch } from '@waterfallmusic/sdk/library'
 import { legoweltBanks } from '@waterfallmusic/sdk/legowelt'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 
 export { decodeSample } from '@waterfallmusic/sdk/library'
@@ -104,15 +104,19 @@ function librarySlot(bank: string, slot: number, { preset, buffer }: SampleMatch
 /** Pad addresses are 1-based. Headless callers can load a decoded buffer and
  * print a cycle without mounting the panel or starting a playback clock. */
 export class MidiSampler extends EventTarget {
-  private history = new DocumentHistory<Bank>({
-    channel: 10,
-    baseNote: 36,
-    keyPad: 0,
-    pads: padNumbers.map(() => null),
-  })
+  private history: DocumentHistory<Bank>
 
-  constructor(readonly library = new SampleLibrary(legoweltBanks)) {
+  constructor(
+    readonly library = new SampleLibrary(legoweltBanks),
+    input = 10,
+  ) {
     super()
+    this.history = new DocumentHistory<Bank>({
+      channel: integer('Channel', input, 0, 16),
+      baseNote: 36,
+      keyPad: 0,
+      pads: padNumbers.map(() => null),
+    })
   }
 
   /** Changing banks keeps the current MIDI channel, the score and the mixer intact. */
@@ -244,7 +248,7 @@ export class MidiSampler extends EventTarget {
   route(changes: Partial<SamplerRouting>) {
     const current = this.routing
     const next = patch(current, changes)
-    integer('Channel', next.channel, 1, 16)
+    integer('Channel', next.channel, 0, 16)
     integer('Base note', next.baseNote, 0, 112)
     integer('Key pad', next.keyPad, 0, 16)
     if (
@@ -292,7 +296,7 @@ export class MidiSampler extends EventTarget {
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
-    if (!bank.pads.some(Boolean)) return
+    if (!bank.channel || !bank.pads.some(Boolean)) return
     return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
   }
 
@@ -353,13 +357,13 @@ export class MidiSampler extends EventTarget {
   }
 
   private renderPart(
-    { notes, volume, expression, pan }: ReturnType<typeof decodePart>,
+    { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
   ) {
     const bank = this.history.value
-    if (!volume || !expression) return
-    const gain = (volume * expression) / (127 * 127)
+    if (!volume || (!expression && !expressionChanges)) return
+    const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
     const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
     // Walk backwards once. A new hat closes the preceding open or closed hat
@@ -406,6 +410,7 @@ export class MidiSampler extends EventTarget {
         }
       }
     }
+    if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     if (output)
       for (let side = 0; side < 2; side++) {
@@ -637,7 +642,7 @@ export class SamplerPanel extends SequencePanel {
         : 'Off · Keys uses pad ' + digits(keyPad)
       : 'Note ' + (baseNote + pad - 1)
     return html`<article aria-label="MIDI sampler">
-      <header><strong>S / 16</strong><span>SAMPLER</span><span>CH ${digits(channel)} · Output · Grains</span></header>
+      <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
         <label>Map ${indexedSelect(
           { label: 'Sampler mapping' },

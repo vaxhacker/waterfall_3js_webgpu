@@ -1,14 +1,13 @@
 import { css, html } from 'lit'
+import { live } from 'lit/directives/live.js'
+import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
-import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { audioDestinations, type MusicProject } from '@waterfallmusic/sdk/project'
 
-const number = (n: number) => String(n).padStart(2, '0')
-const buses = ['Instrument', ...mixerBuses.map((b, i) => number(i + 1) + ' · ' + b.name)]
-const names = ['Instrument', ...mixerBuses.map(b => b.name)]
+const outputs = (project: MusicProject) => [...mixerBuses.map(b => project.audioLabel(b.id)), 'No Output']
 const nativeGates = mixerBuses.filter(b => b.id !== 'Wf33')
 const gates = [...rackInstruments, ...nativeGates]
 const instruments = [...deviceBank.values()].filter(d => d.render && d.kind !== 'effect')
@@ -27,53 +26,37 @@ export function listeners(project: MusicProject, n: number) {
 }
 
 export function audioLabel(project: MusicProject, n: number) {
-  return buses[audioDestinations.indexOf(project.audioTo(n))]
-}
-
-/** The strip owns its source. Picking a track plays it here. Picking it again
- * returns it to the strip with its own number, so no track is left unrouted. */
-function midiFrom(project: MusicProject, n: number, label: string) {
-  const { sequence } = project
-  const tracks = channelNumbers.filter(t => sequence.track(t).channel === n)
-  const summary = tracks.length ? 'Track ' + tracks.map(number).join(' + ') : 'None'
-  return html`<label class="routing midi-from" title=${summary}>MIDI From
-    <select aria-label=${label + ' MIDI From'} @change=${(e: Event) => {
-      const select = e.currentTarget as HTMLSelectElement
-      const t = Number(select.value)
-      select.value = ''
-      sequence.setTrack(t, { channel: sequence.track(t).channel === n ? t : n })
-    }}>
-      <option value="" selected disabled>${summary}</option>
-      ${channelNumbers.map(t => {
-        const { channel } = sequence.track(t)
-        const title = 'Track ' + number(t)
-        return html`<option value=${t} ?disabled=${channel === n && t === n}>
-          ${channel === n ? (t === n ? '✓ ' : 'Remove ') + title : channel === t ? title : title + ' · move from CH ' + number(channel)}
-        </option>`
-      })}
-    </select>
-  </label>`
+  const bus = project.audioTo(n)
+  return bus === 'source' ? 'Legacy output' : bus === 'off' ? 'No Output' : project.audioLabel(bus)
 }
 
 // A channel can feed several instruments. Moving a receiver never clears its
 // neighbours or changes the track sends, audio mix or external port grants.
-export function channelRouting(project: MusicProject, n: number, label = 'MIDI channel ' + n) {
+export function channelRouting(
+  project: MusicProject,
+  n: number,
+  label: string,
+  edit: (action: () => void) => void,
+) {
   const attached = listeners(project, n)
   const chain = project.sequence.chain(n)
   const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
-  const input = (id: string, title: string, channel: number, gate = false) =>
-    html`<option value=${id} ?disabled=${channel === n && !gate}>
-      ${channel === n ? (gate ? 'Remove ' : '✓ ') + title : channel ? title + ' · move from CH ' + number(channel) : title}
+  const input = (id: string, title: string, channel: number) =>
+    html`<option value=${id}>
+      ${channel === n ? 'Remove ' + title : channel ? title + ' · move from ' + project.sequence.channelLabel(channel) : title}
     </option>`
+  const names = outputs(project)
+  const legacyNames = ['Legacy output', ...names]
   const target = audioDestinations.indexOf(project.audioTo(n))
-  return html`${midiFrom(project, n, label)}
-  <label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>MIDI To
-    <select aria-label=${label + ' MIDI To'} @change=${(e: Event) => {
+  const sequence = project.sequence
+  const to = sequence.routing(n).to
+  return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>Instrument
+    <select aria-label=${label + ' Instrument'} @change=${(e: Event) => {
       const select = e.currentTarget as HTMLSelectElement
       const id = select.value
       select.value = ''
-      if (id === 'Sampler') project.sampler.route({ channel: n })
-      else if (id === 'Wf33') project.receive('Wf33', n)
+      if (id === 'Sampler') project.sampler.route({ channel: project.sampler.routing.channel === n ? 0 : n })
+      else if (id === 'Wf33') project.receive('Wf33', project.receiver.channel === n ? 0 : n)
       else if (id.startsWith('device:')) {
         const key = id.slice(7)
         if (!instruments.some(d => d.id === key)) return
@@ -100,16 +83,34 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
         })}
       </optgroup>
       <optgroup label="Instrument gates">
-        ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id), true))}
+        ${rackInstruments.map(b => input(b.id, b.name, project.channel(b.id)))}
       </optgroup>
-      <optgroup label="Strip gates">
-        ${nativeGates.map(b => input(b.id, b.name, project.channel(b.id), true))}
+      <optgroup label="Studio instruments">
+        ${nativeGates.map(b => input(b.id, b.name, project.channel(b.id)))}
       </optgroup>
     </select>
   </label>
-  <label class="routing" title=${buses[target]}><span>Audio To <b>${target ? number(target) : ''}</b></span>
-    ${indexedSelect({ label: label + ' Audio To' }, names, target, i => project.routeAudio(n, audioDestinations[i]!))}
+  ${
+    !attached.length
+      ? html`<label class="routing">MIDI To
+    <select aria-label=${label + ' MIDI To'} @change=${(event: Event) => {
+      const select = event.currentTarget as HTMLSelectElement
+      const value = Number(select.value)
+      select.value = String(to ?? 0)
+      edit(() => {
+        const route = sequence.routing(n)
+        if (value) route.to = value
+        else delete route.to
+        sequence.setRouting(n, route)
+      })
+    }}>
+      <option value="0" .selected=${live(!to)}>No Output</option>
+      ${channelNumbers.filter(i => i !== n).map(i => html`<option value=${i} .selected=${live(i === to)}>${sequence.channelLabel(i)}</option>`)}
+    </select></label>`
+      : html`<label class="routing" title=${legacyNames[target]}><span>Audio To</span>
+    ${indexedSelect({ label: label + ' Audio To' }, target ? names : legacyNames, target, i => project.routeAudio(n, audioDestinations[i]!), target ? 1 : 0)}
   </label>`
+  }`
 }
 
 export const routingStyles = css`
@@ -139,7 +140,7 @@ export const routingStyles = css`
     box-shadow:none;
   }
   @media (forced-colors:active){.routing select {appearance:auto}}
-  :is(.midi-from,.midi-to) select {color:#8debd4}
+  .midi-to select {color:#8debd4}
   .routing option,.routing optgroup {color:#e0e8ef;background:#122027;font-size:13px}
   .routing option:disabled {color:#9faeb9}
   .routing select:hover,.routing select:focus-visible {border-color:#8debd4}

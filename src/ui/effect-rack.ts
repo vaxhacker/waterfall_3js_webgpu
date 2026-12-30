@@ -67,7 +67,10 @@ export class EffectRack {
   private currentOrder: readonly RackEffect[] = []
   private frame: number | undefined
   private requested: RackEffect | undefined
-  constructor(private readonly host: RackHost) {
+  private name(track: TrackId) {
+    return this.stripInfo?.(track)?.name ?? trackName(track)
+  }
+  constructor(private readonly host: RackHost, private readonly stripInfo?: (track: TrackId) => {name:string;input:string} | undefined) {
     host.addController({
       hostDisconnected: () => this.cancelFrame(),
       hostConnected: () => { if (this.track) host.requestUpdate() },
@@ -137,7 +140,7 @@ export class EffectRack {
   add(track: TrackId) {
     const order = this.order(track)
     const choices = availableEffects(track).filter((key) => !order.includes(key))
-    return html`<rack-add .channel=${trackName(track)} .effects=${choices}
+    return html`<rack-add .channel=${this.name(track)} .effects=${choices}
       .preview=${(device: RackEffect) => html`${this.insert(track, device, 'preview')}`}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
   }
@@ -156,7 +159,7 @@ export class EffectRack {
     reader: MeterReader | undefined
   }) {
     const expanded = !this.collapsedStrips.has(track)
-    const name = trackName(track)
+    const name = this.name(track)
     const toggle = () => {
       if (expanded) this.collapsedStrips.add(track)
       else this.collapsedStrips.delete(track)
@@ -166,7 +169,7 @@ export class EffectRack {
       <div class="channel-name">
         <button type="button" aria-controls="strip" aria-expanded=${expanded} @click=${toggle}>
           <span aria-hidden="true">${expanded ? '▾' : '▸'}</span>
-          ${sourceIcon(track, 16)}${name} · Channel
+          ${this.stripInfo?.(track) ? null : sourceIcon(track, 16)}${name} · ${this.stripInfo?.(track) ? this.stripInfo(track)?.input || 'Empty' : 'Channel'}
         </button>
         <stereo-meter compact .bus=${track} stage="Channel" .label=${`${name} after tone`}
           title="After tone, before inserts · L/R peak in dBFS"
@@ -174,7 +177,7 @@ export class EffectRack {
       </div>
       ${this.add(track)}
     </div>
-    <mix-strip horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
+    <mix-strip .audioStrip=${this.stripInfo?.(track)} horizontal id="strip" role="group" aria-label=${name + ' channel controls'}
       .localRoutes=${options.localRoutes} .pins=${options.localRoutes ? this.host.pins : undefined}
       .scene=${options.scene} .sampleRate=${options.sampleRate}
       ?hidden=${!expanded} .settings=${this.host.settings} .base=${this.host.base}
@@ -218,7 +221,7 @@ export class EffectRack {
       track, device, enabled, rate, paused, pins, folded, this.visit,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
-      ...(device === 'EQ' ? linkDependencies(base, equalizerAddress('audio', track).members) : []),
+      ...(device === 'EQ' ? [this.stripInfo?.(track)?.name, ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
       device === 'Glue' && s.senseFalls,
       (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
       path && !!s.audioLevel,
@@ -232,7 +235,7 @@ export class EffectRack {
     const { settings: s, base } = this.host
     switch (device) {
       case 'EQ':
-        return html`<eq-studio bus="audio" floating .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
+        return html`<eq-studio bus="audio" floating .stripName=${this.stripInfo?.(track)?.name} .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
         .readAuthored=${this.readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
       case 'Glue':
         return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`
@@ -301,7 +304,7 @@ export class EffectRack {
         const ready = this.ready.has(device)
         const legacy = device === 'EQ+' && (this.host.base ?? this.host.settings).vintageEQ?.[track]
         return html`<rack-device role="region" data-device=${device} ?data-long=${order.length > 4} aria-busy=${ready ? nothing : true}
-        aria-label=${trackName(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' ? 1 : 2)}
+        aria-label=${this.name(track) + ' · ' + title} .heading=${title} .number=${i + (track === 'Master' || this.stripInfo?.(track) ? 1 : 2)}
         .track=${track} .stage=${legacy ? 'Channel' : device} .reader=${enabled && !paused ? reader : undefined}
         .folded=${this.folded.has(key)} .offset=${i} .length=${order.length}
         @fold-device=${(e: CustomEvent<boolean>) => {

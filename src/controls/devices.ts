@@ -72,6 +72,8 @@ export interface InputOwner {
  * routes are validated against the same catalog, including offline ports. */
 export interface ControllerHost extends ControllerTargets {
   namespace: string
+  /** Set false for hosts that accept gamepad input and sound cues without driving motors. */
+  haptics?: boolean
   defaults: Routes
   presets: readonly Factory[]
   motionHint?: string
@@ -105,6 +107,8 @@ export class Devices extends Router {
     super(typeof handler === 'function' ? handler : () => { throw Error('Unexpected scene command') },
       id => host?.invoke(id))
     this.host = host
+    this.ports = new ControllerPorts(host?.haptics)
+    this.triggers = new DualSenseTriggers(host?.haptics)
     if (host) {
       checkHost(host)
       this.routes = readRoutes(host.defaults, false, host)!
@@ -186,9 +190,9 @@ export class Devices extends Router {
   private focused: FocusedApp | undefined
   private readonly triggered = new Set<string>()
   readonly midi = new MidiInputs(id => { this.triggered.delete(id); this.disconnect(id) }, () => this.save(true))
-  readonly ports = new ControllerPorts()
+  readonly ports: ControllerPorts
   book = new PadBook()
-  readonly triggers = new DualSenseTriggers()
+  readonly triggers: DualSenseTriggers
   sense = sensePreferences()
   readonly effects = new SenseEffects()
   deadZone = defaultDeadZone

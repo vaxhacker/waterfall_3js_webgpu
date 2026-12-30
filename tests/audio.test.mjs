@@ -302,6 +302,45 @@ test('live meters share taps and expire on audio time, offline meters hold their
   assert.equal(live.size + timers.size, 0)
 })
 
+test('every audio strip pair permits a single tap, rejects duplicates and prevents feedback even with Monitor Off', () => {
+  const {checkedStripFeeds,checkedSubmix,stripReaches}=model
+  for (const {id:from} of mixerBuses) for (const {id:to} of mixerBuses) {
+    const tap = { [to]: {bus:from, stage:'post', monitor:'off', armed:false} }
+    if (from===to) {
+      assert.throws(()=>checkedStripFeeds(tap,{}),/cycle/)
+      assert.throws(()=>checkedSubmix({[from]:to}),/cycle/)
+      continue
+    }
+    const paths=checkedSubmix({[from]:to})
+    assert.throws(()=>checkedStripFeeds(tap,paths),/already receives/)
+    assert.throws(()=>checkedStripFeeds(tap,{[to]:from}),/cycle/)
+    for (const stage of ['pre','post','mixer']) {
+      tap[to].stage=stage
+      const feeds=checkedStripFeeds(tap,{})
+      assert.deepEqual(feeds,tap)
+      assert.ok(Object.isFrozen(feeds[to]))
+      assert.equal(stripReaches({},feeds,from,to),true)
+      assert.equal(stripReaches({},feeds,to,from),false)
+    }
+  }
+})
+
+test('mixed audio subscriptions and submixes catch cycles across the full bank in either insertion order',()=>{
+  const {checkedStripFeeds,checkedSubmix,stripReaches}=model
+  const paths={}, taps=[]
+  const ids=mixerBuses.map(({id})=>id)
+  for(let i=1;i<ids.length;i++){
+    if(i%2) paths[ids[i-1]]=ids[i]
+    else taps.push([ids[i],{bus:ids[i-1],stage:'pre'}])
+  }
+  for(const order of [taps,taps.slice().reverse()]){
+    const feeds=checkedStripFeeds(Object.fromEntries(order),checkedSubmix(paths))
+    assert.ok(stripReaches(paths,feeds,ids[0],ids.at(-1)))
+    assert.throws(()=>checkedStripFeeds(feeds,{...paths,[ids.at(-1)]:ids[0]}),/cycle/)
+    assert.throws(()=>checkedStripFeeds({...feeds,[ids[0]]:{bus:ids.at(-1),stage:'mixer'}},paths),/cycle/)
+  }
+})
+
 test('mixer defaults preserve the full stereo mix and every source belongs to a single strip', () => {
   const sources = mixerBuses.flatMap(({ sources }) => sources)
   assert.equal(sources.length, new Set(sources).size)

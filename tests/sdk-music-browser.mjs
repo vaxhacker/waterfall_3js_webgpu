@@ -112,6 +112,7 @@ export async function musicSessionChecks(page) {
     const h=window.waterfallMusic
     h.sequence.clock(120,8)
     h.sequence.setStep(1,1,{velocity:95})
+    h.project.receive('Wf33',1)
     h.print()
     h.project.tune({audioMixFallsMute:1})
     const {blob}=await h.encode()
@@ -120,7 +121,9 @@ export async function musicSessionChecks(page) {
     return {peak,loaded:h.mixer.tracks[0].loaded}
   })
   assert.deepEqual(print,{peak:0,loaded:true})
-  await page.locator('#play').click()
+  assert.equal(await page.locator('#play,#stop,#seek').count(),0)
+  assert.equal(await page.locator('midi-channel-mixer').getByRole('button',{name:'Preview clips'}).count(),0)
+  await page.getByRole('button',{name:'Preview clips',exact:true}).click()
   await page.waitForFunction(()=>!!window.waterfallMusic.project.clips.playbackContext())
   await page.evaluate(()=>window.waterfallMusic.transport.stop())
   assert.equal(await page.evaluate(()=>!!window.waterfallMusic.project.clips.playbackContext()),false)
@@ -145,6 +148,7 @@ async function musicScriptChecks(page) {
     const catalog=controls.describe()
     for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
+    run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
     run('set("audioWf33Sound", 3); channel(1,{program:1})')
     if(run('get("audioWf33Sound")')!=='1')throw Error('Program write order')
@@ -167,7 +171,7 @@ async function musicScriptChecks(page) {
       'effects(1, {curve: -20}); effects(2, {highNote: 130})',
       'set("audioWf33X", -101)',
       'set("audioWf33X", 4); while(true) {}',
-      'receive("Wf33", 0)',
+      'receive("Wf33", -1)',
       'set("audioWf33X", 13); get("constructor")',
       'step(2, 1, {notes: 55})',
       'window.document', 'fetch("local")', 'navigator', 'document', 'globalThis',

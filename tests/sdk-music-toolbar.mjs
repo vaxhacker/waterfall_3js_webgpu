@@ -65,7 +65,17 @@ async function rebindChecks(page) {
 }
 
 export async function toolbarChecks(page) {
+  const mixer = page.locator('midi-channel-mixer')
   const toolbar = page.locator('music-toolbar')
+  const original = await toolbar.elementHandle()
+  const checkToolbar = async () => {
+    assert.equal(await transport.count(),1)
+    assert.ok(await toolbar.isVisible())
+    assert.equal(await mixer.locator('music-toolbar').count(),0)
+    assert.ok(await toolbar.evaluate((element,first) => element === first, original))
+  }
+  const openMixer = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
+  const closeMixer = () => page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
   const steps = page.locator('midi-step-editor')
   const panel = steps.locator('px24-studio')
   const meter = steps.locator('step-values[label="Velocity"]')
@@ -84,7 +94,11 @@ export async function toolbarChecks(page) {
   })
   await panel.waitFor()
   await rebindChecks(page)
-  assert.equal(await transport.count(),1)
+  await closeMixer()
+  await checkToolbar()
+  assert.equal(await steps.getByRole('button',{name:/^(Play|Pause|Stop)$/}).count(),0)
+  await openMixer()
+  await checkToolbar()
   assert.equal(await value('Concert A').inputValue(),'440')
   await enter('Concert A',432.5)
   await enter('Root Hz',196)
@@ -114,7 +128,9 @@ export async function toolbarChecks(page) {
   const version = await page.evaluate(() => window.waterfallMusic.sequence.version)
   await button(toolbar,'Play mix').click()
   await page.waitForFunction(() => window.waterfallMusic.transport.playing)
-  await button(steps,'Pause').waitFor()
+  await closeMixer()
+  await checkToolbar()
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.playing),true)
   await panel.locator('.ruler strong').filter({hasText:'Running'}).waitFor({state:'attached'})
   assert.equal(await panel.evaluate(view => view.running),true)
   await meter.locator('[data-head]').waitFor({state:'attached'})
@@ -130,8 +146,9 @@ export async function toolbarChecks(page) {
   const disconnect = button(toolbar,'Disconnect sidechain')
   await disconnect.waitFor()
   assert.match(await toolbar.locator('.source').innerText(),/Mixer output/)
+  await checkToolbar()
   await button(toolbar,'Pause mix').click()
-  await button(steps,'Play').waitFor()
+  await button(toolbar,'Play mix').waitFor()
   assert.equal(await panel.evaluate(view=>view.running),false)
   assert.equal(await meter.locator('[data-head]').count(),0)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
@@ -143,11 +160,11 @@ export async function toolbarChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
   assert.equal(await disconnect.count(),0)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0.5)
-  await button(steps,'Play').click()
+  await button(toolbar,'Play mix').click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await button(toolbar,'Pause mix').waitFor()
   await button(toolbar,'Stop mix').click()
-  await button(steps,'Play').waitFor()
+  await button(toolbar,'Play mix').waitFor()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   assert.equal(await panel.evaluate(view=>view.running),false)
 
@@ -160,13 +177,12 @@ export async function toolbarChecks(page) {
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
-          const reserved = parseFloat(getComputedStyle(element).getPropertyValue('--transport-height'))
           return {
             horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth,
-            vertical: box.top > 0 && box.bottom <= innerHeight && Math.abs(reserved - box.height) <= 1,
+            vertical: box.top >= 0 && box.bottom <= innerHeight && box.bottom >= innerHeight - 18,
           }
         })
-        assert.deepEqual(dimensions,{horizontal:true,vertical:true},'Toolbar and reserved space at ' + width)
+        assert.deepEqual(dimensions,{horizontal:true,vertical:true},'Persistent desktop transport at ' + width)
       }
       await enter('Concert A',440)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)

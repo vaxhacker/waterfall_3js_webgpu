@@ -10,7 +10,7 @@ import { watchPlayback } from '@waterfallsim/studio/scene/audio-lifecycle'
 import { afterFade } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import type { EdgeReader } from '@waterfallsim/studio/scene/scene-sensors'
-import { type Bus, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { checkedSends, legacySends, checkedSubmix, checkedStripFeeds, type StripFeeds, type Submix, type Bus, type StripTapStage, noSignal, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { SoundMixer, type Listen } from '@waterfallsim/studio/scene/sound-morph'
@@ -34,14 +34,18 @@ export type RackAudio = Pick<FallsAudio,
 // to SoundMixer while individual scene decks come and go.
 export class FallsAudio {
   patchSources?: import('@waterfallsim/studio/scene/sound-studio').SourcePatch
-  readonly haptics = new HapticMix()
+  readonly haptics: HapticMix | undefined
   private studio: SoundMixer<AudioContext> | undefined
   constructor(
     private readonly sample?: Listen,
     private readonly key?: KeyReader,
     private readonly edge?: EdgeReader,
     private readonly editing?: () => SceneSlot | undefined,
-  ) {}
+    options?: { haptics?: boolean },
+  ) {
+    // Only a host with a haptic output may read the listener's stored sends.
+    if (options?.haptics !== false) this.haptics = new HapticMix()
+  }
   private starting: AbortController | undefined
   private stopWatching: (() => void) | undefined
   private held = false
@@ -198,7 +202,21 @@ export class FallsAudio {
     if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
     this.studio.levels.playbackWindow(start, end)
   }
+  private paths?: Submix
+  private sends = legacySends
+  private feeds: StripFeeds = {}
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
+    const next = checkedSubmix(value)
+    const nextFeeds = checkedStripFeeds(feeds, next)
+    this.sends = checkedSends(sends)
+    this.feeds = nextFeeds
+    this.paths = next
+    this.studio?.submix(this.paths, this.sends, this.feeds)
+  }
   input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
+  tap(bus: Bus, stage: StripTapStage) {
+    return this.enabled ? this.studio?.tap(bus, stage) : undefined
+  }
   debugState() {
     return {
       state: this.state, enabled: this.enabled, timing: this.timing,
@@ -233,7 +251,7 @@ export class FallsAudio {
   }
 
   private stopPlaybackWatch() {
-    this.haptics.stop()
+    this.haptics?.stop()
     this.stopWatching?.()
     this.stopWatching = undefined
   }
@@ -286,6 +304,7 @@ export class FallsAudio {
       // mixer available in this gesture so it can accept the first note.
       opening = startOutput(ctx, start.signal)
       this.studio = new SoundMixer(ctx, this.sample, this.key, this.edge, () => this.ceiling, watchBlends(ctx), this.patchSources)
+      if (this.paths) this.studio.submix(this.paths, this.sends, this.feeds)
       return opening
     } catch (error) {
       start.abort()
@@ -356,7 +375,7 @@ export class FallsAudio {
     if (this.studio.ctx.state === 'running') {
       this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
       if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
-      this.haptics.update(this.studio.ctx, this.studio.hapticSources)
+      this.haptics?.update(this.studio.ctx, this.studio.hapticSources)
     }
   }
 

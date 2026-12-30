@@ -135,7 +135,6 @@ export class MidiSteps extends MusicPanel {
     }
     const values = row.map(s => Math.round((s.velocity * 100) / 127))
     const engine = this.project.sequence
-    const active = this.transport.playing || this.transport.starting
     const state = this.transport.describe().state
     return html`<px24-studio model="PX-24M" subtitle="MIDI · 16 tracks" .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
@@ -160,8 +159,6 @@ export class MidiSteps extends MusicPanel {
  )}
  <button aria-pressed=${route.mute} @click=${() => song.setTrack(t, { mute: !route.mute })}>Mute</button>
  <button aria-pressed=${route.solo} @click=${() => song.setTrack(t, { solo: !route.solo })}>Solo</button>
-
- <button title="Play or pause the whole mix" @click=${() => this.transport.togglePlayback()}>${active ? 'Pause' : 'Play'}</button>
  <span role="status" aria-label="Mix transport">${state[0]!.toUpperCase() + state.slice(1)}${song.enabled(t) ? '' : ' · Track silent'}</span>
  </header>
  <section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>

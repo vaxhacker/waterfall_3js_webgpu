@@ -340,6 +340,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const factory = presets()
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
+    haptics: false,
     commands,
     dials,
     invoke,
@@ -374,8 +375,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const strength = impact
       impact = 0
       return {
-        left: sense.resistance,
-        right: sense.resistance,
+        left: 0,
+        right: 0,
         strong: strength,
         impact: strength,
         beat: Number(pulse),

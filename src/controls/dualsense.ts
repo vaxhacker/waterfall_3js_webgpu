@@ -79,9 +79,13 @@ export function triggerReport(bluetooth: boolean, seq: number, left: number, rig
 const off = payload({ left: 0, right: 0 })
 
 export class DualSenseTriggers {
+  constructor(private readonly hapticsEnabled = true) {
+    if (!hapticsEnabled) this.strength = 0
+  }
   readonly haptics = new ControllerAudio()
   get usb() { return this.connected && !this.bluetooth }
   toggleHaptics() {
+    if (!this.hapticsEnabled) return
     if (this.haptics.active || this.haptics.busy) this.haptics.close()
     else if (this.usb && !this.paused) void this.haptics.enable()
   }
@@ -166,7 +170,7 @@ export class DualSenseTriggers {
     }
   }
   setStrength(value: number) {
-    if (![0, 2, 4, 6].includes(value)) return
+    if (!this.hapticsEnabled || ![0, 2, 4, 6].includes(value)) return
     this.strength = value
     this.refresh()
   }
@@ -196,7 +200,9 @@ export class DualSenseTriggers {
   }
   output(frame: SenseOutput) {
     if (!this.pad || this.paused) return
-    const next = payload(this.usb && this.haptics.play(frame) ? { ...frame, strong:0, weak:0 } : frame)
+    const next = this.hapticsEnabled
+      ? payload(this.usb && this.haptics.play(frame) ? { ...frame, strong:0, weak:0 } : frame)
+      : payload({ left: 0, right: 0, ...(frame.light && { light: frame.light }) })
     if (this.lightReady > performance.now()) next[1] = 0
     clearTimeout(this.timeout)
     // A stalled animation must not leave a short impact rumbling forever.

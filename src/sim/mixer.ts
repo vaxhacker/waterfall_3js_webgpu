@@ -17,8 +17,80 @@ import { mixerBuses, splitStrips, type Bus } from '@waterfallsim/studio/scene/st
 export { peakReader } from '@waterfallsim/sdk/audio/nodes'
 export { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 
+// A missing entry is the original path to Main. Only a strip's dry output
+// moves. Sends retain the authored post-pan, pre-Dry gain law.
+export type Submix = Readonly<Partial<Record<Bus, Bus | 'sends'>>>
+export type SendMode = 'legacy' | 'pre' | 'post'
+export type SendModes = Readonly<Record<TapeReturn, SendMode>>
+export const legacySends: SendModes = Object.freeze({ TapeA: 'legacy', TapeB: 'legacy' })
+export function checkedSends(value: SendModes): SendModes {
+  const valid = (mode: unknown) => mode === 'legacy' || mode === 'pre' || mode === 'post'
+  if (!value || typeof value !== 'object' || Array.isArray(value) ||
+      Object.keys(value).length !== 2 || !Object.hasOwn(value,'TapeA') || !Object.hasOwn(value,'TapeB') ||
+      !valid(value.TapeA) || !valid(value.TapeB)) throw TypeError('Invalid A/B send modes')
+  return Object.freeze({ TapeA: value.TapeA, TapeB: value.TapeB })
+}
+
+export function checkedSubmix(value: Submix): Submix {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid audio routing')
+  const buses = new Set<string>(mixerBuses.map(b => b.id))
+  for (const [from, to] of Object.entries(value)) {
+    if (!buses.has(from) || (to !== 'sends' && !buses.has(to))) throw RangeError('Unknown audio strip')
+  }
+  const copy = { ...value }
+  for (const from of Object.keys(copy) as Bus[]) {
+    const path: Bus[] = []
+    let id: Bus | 'sends' | undefined = from
+    while (id && id !== 'sends') {
+      if (path.includes(id)) throw RangeError('Audio routing cycle · ' + [...path, id].join(' → '))
+      path.push(id)
+      id = copy[id]
+    }
+  }
+  return Object.freeze(copy)
+}
+
+// A strip can listen to one other strip without moving that strip's direct
+// output. Keep these edges in the same graph as the dry paths for validation.
+export type StripFeeds = Readonly<Partial<Record<Bus, Readonly<{ bus: Bus; stage: StripTapStage; monitor?: 'in' | 'auto' | 'off'; armed?: boolean }>>>>
+export function stripReaches(paths: Submix, feeds: StripFeeds, start: Bus, target: Bus) {
+  const stack = [start]
+  const seen = new Set<Bus>()
+  const receivers = Object.keys(feeds) as Bus[]
+  while (stack.length) {
+    const id = stack.pop()!
+    if (id === target) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    const output = paths[id]
+    if (output && output !== 'sends') stack.push(output)
+    for (const to of receivers) if (feeds[to]!.bus === id) stack.push(to)
+  }
+  return false
+}
+
+export function checkedStripFeeds(value: StripFeeds, paths: Submix): StripFeeds {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid strip inputs')
+  const result: Partial<Record<Bus, NonNullable<StripFeeds[Bus]>>> = {}
+  const valid = (id: Bus) => mixerBuses.some(bus => bus.id === id)
+  for (const to of Object.keys(value) as Bus[]) {
+    const feed = value[to]
+    if (!valid(to) || !feed || typeof feed !== 'object' || !Object.hasOwn(feed, 'bus') || !Object.hasOwn(feed, 'stage') ||
+        Object.keys(feed).some(key => !['bus','stage','monitor','armed'].includes(key)) ||
+        (Object.hasOwn(feed,'monitor') && !['in','auto','off'].includes(feed.monitor!)) ||
+        (Object.hasOwn(feed,'armed') && typeof feed.armed !== 'boolean') ||
+        !valid(feed.bus) || !['pre', 'post', 'mixer'].includes(feed.stage))
+      throw TypeError('Invalid strip input or tap')
+    if (paths[feed.bus] === to) throw RangeError('Strip already receives this output')
+    if (stripReaches(paths, result, to, feed.bus)) throw RangeError('Audio routing cycle')
+    result[to] = Object.freeze({ ...feed })
+  }
+  return Object.freeze(result)
+}
+
 export type MeterId = Bus | TapeReturn | 'Master'
 export type MeterStage = InsertStage | OutputStage
+export type StripTapStage = 'pre' | 'post' | 'mixer'
 // Without a stage the existing readout stays on the final strip fader.
 export type MeterReader = (id: MeterId, stage?: MeterStage) => readonly [number, number]
 
@@ -277,6 +349,7 @@ export function createMixer(
   master: AudioNode,
   tape?: ReturnType<typeof tapeRack>,
   readKey?: KeyReader,
+  stripOutputs = false,
 ) {
   const { ctx, gain, set, pan } = nodes
   const inputs = {} as Record<Bus, GainNode>
@@ -294,6 +367,7 @@ export function createMixer(
   const dryTime = delayBank(drySum)
   dryTime.output.connect(direct)
   let timing: MixTiming = immediate
+  let modes = legacySends
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
     // The previous master upmixed mono voices to both ears at full level.
@@ -305,24 +379,42 @@ export function createMixer(
     entry.channelCount = 2
     inputs[id] = entry
     const balance = pan(0)
-    // All sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
+    // Legacy sends branch off after pan and before Dry. At Dry −60 dB and B 0 dB the
     // strip meter sees silence while B still gets the full panned signal. Mute
-    // closes every path.
-    const insert = createInsert(id, entry, balance, readKey, undefined, tape?.library)
+    // closes the dry path and both sends.
+    // A studio needs a stable pre-pan sum while inserts crossfade between
+    // paths. Standalone mixers without strip outputs retain their direct wire.
+    const post = stripOutputs ? gain(1) : undefined
+    post?.connect(balance)
+    const insert = createInsert(id, entry, post ?? balance, readKey, undefined, tape?.library)
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
     taps[id] = dry
     // A silent auxiliary consumes no per-strip nodes until its first send.
     function auxiliary(which: TapeReturn, input?: AudioNode) {
       const key = mixKey(id, which)
+      const fader = mixKey(id, 'Dry')
       let level: GainNode | undefined
-      return (s: MixerSettings, open: boolean) => {
-        const active = open && s[key] > -60
+      let wire: AudioNode | undefined
+      return (s: MixerSettings, open: boolean, selected: boolean) => {
+        const mode = modes[which]
+        const active = (mode === 'pre' ? selected : open) && s[key] > -60
         if (active && input && !level) {
           level = gain(0)
-          balance.connect(level).connect(input)
+          level.connect(input)
         }
-        if (level) adjust(level.gain, active ? busGain(s[key]) : 0)
+        if (level) {
+          const source = mode === 'pre' ? post! : balance
+          if (wire !== source) {
+            wire?.disconnect(level)
+            source.connect(level)
+            wire = source
+          }
+          // A return solo closes the direct output. Its post-fader send
+          // must keep following the fader while that output is closed.
+          const scale = mode === 'post' ? busGain(s[fader]) : 1
+          adjust(level.gain, active ? busGain(s[key]) * scale : 0)
+        }
         return active
       }
     }
@@ -331,6 +423,9 @@ export function createMixer(
       b: auxiliary('TapeB', sendB),
       id,
       insert,
+      post,
+      postReaders: 0,
+      preSend: false,
       dry: dry.gain,
       sendOpen: false,
       dryOpen: false,
@@ -339,6 +434,7 @@ export function createMixer(
       panKey: mixKey(id, 'Pan'),
       balance,
       output: dry,
+      main: drySum as AudioNode,
     }
   })
   let first = true
@@ -363,9 +459,82 @@ export function createMixer(
   function updateDry(s: MixerFrame) {
     if (!latest || latest === s) return
     for (const strip of strips) {
-      if (strip.dryOpen && latest[strip.dryKey] !== s[strip.dryKey]) adjust(strip.dry, busGain(s[strip.dryKey]))
+      if (latest[strip.dryKey] === s[strip.dryKey]) continue
+      if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
+      if (modes.TapeA === 'post') strip.a(s, strip.sendOpen, false)
+      if (modes.TapeB === 'post') strip.b(s, strip.sendOpen, false)
     }
     latest = s
+  }
+  let paths: Submix = {}
+  let routed = false
+  // Pan Ford has its own master path through the bass headroom circuit.
+  // Preserve that destination across a submix or a Sends Only round trip.
+  function setMainPath(id: Bus, target: AudioNode) {
+    const strip = strips.find(row => row.id === id)!
+    if (!paths[id] && strip.main !== target) {
+      strip.output.disconnect(strip.main)
+      strip.output.connect(target)
+    }
+    strip.main = target
+  }
+  function destination(to: Submix[Bus], main: AudioNode) {
+    return !to ? main : to === 'sends' ? undefined : inputs[to]
+  }
+  let feeds: StripFeeds = {}
+  const readers = new Map<Bus, () => void>()
+  function submix(value: Submix, sends = legacySends, listen: StripFeeds = {}) {
+    const next = checkedSubmix(value)
+    const nextFeeds = checkedStripFeeds(listen, next)
+    if (!stripOutputs && Object.keys(nextFeeds).length) throw RangeError('Strip inputs require strip outputs')
+    const nextModes = checkedSends(sends)
+    if (!stripOutputs && (nextModes.TapeA === 'pre' || nextModes.TapeB === 'pre'))
+      throw RangeError('Pre sends require strip outputs')
+    // Detach all changed edges first. Reversing a valid route must never
+    // briefly form a Web Audio feedback loop or remove independent taps.
+    const changed = strips.filter(({ id }) => paths[id] !== next[id])
+    const moved = strips.filter(({ id }) =>
+      feeds[id]?.bus !== nextFeeds[id]?.bus || feeds[id]?.stage !== nextFeeds[id]?.stage)
+    if (!changed.length && !moved.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB) return
+    modes = nextModes
+    for (const { id } of moved) {
+      readers.get(id)?.()
+      readers.delete(id)
+    }
+    for (const { id, output, main } of changed) {
+      const previous = destination(paths[id], main)
+      if (previous) output.disconnect(previous)
+    }
+    for (const { id, output, main } of changed) {
+      const target = destination(next[id], main)
+      if (target) output.connect(target)
+    }
+    for (const { id } of moved) {
+      const feed = nextFeeds[id]
+      if (feed) readers.set(id, connectTap(feed.bus, feed.stage, inputs[id])!)
+    }
+    feeds = nextFeeds
+    paths = next
+    routed = Object.keys(next).length > 0
+    refresh()
+  }
+  function soloPath(s: MixerFrame) {
+    const selected = (id: Bus) => only ? only === id : s[mixKey(id, 'Solo')] >= 0.5
+    const keep = new Set<Bus>()
+    for (const { id } of strips) {
+      // Solo a group to hear all its feeders. Solo a feeder to keep its
+      // path to Main without also admitting the group's other feeders.
+      const branch: Bus[] = []
+      let node: Bus | 'sends' | undefined = id
+      let heard = false
+      while (node && node !== 'sends') {
+        branch.push(node)
+        heard ||= selected(node)
+        node = paths[node]
+      }
+      if (heard) for (const member of branch) keep.add(member)
+    }
+    return keep
   }
   function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet), area?: AreaResponse) {
     listener = area
@@ -376,15 +545,21 @@ export function createMixer(
     dryTime.move(timing.returns)
     latest = s
     const solo = anySolo(s)
+    const audible = routed && (only || solo) ? soloPath(s) : undefined
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
     const returnsOnly = !only && !!tape?.solo(deck)
     let sentA = false,
       sentB = false
     for (const strip of strips) {
-      const open = busAudible(s, strip.id, solo, only)
-      strip.insert.update(s, timing.sources, open, false, area)
-      if (strip.a(s, open)) sentA = true
-      if (strip.b(s, open)) sentB = true
+      const selected = audible ? audible.has(strip.id) :
+        only ? only === strip.id : !solo || s[mixKey(strip.id, 'Solo')] >= 0.5
+      const open = selected && s[mixKey(strip.id, 'Mute')] < 0.5
+      const a = strip.a(s, open, selected)
+      const b = strip.b(s, open, selected)
+      strip.preSend = (a && modes.TapeA === 'pre') || (b && modes.TapeB === 'pre')
+      strip.insert.update(s, timing.sources, open || strip.preSend || strip.postReaders > 0, false, area)
+      if (a) sentA = true
+      if (b) sentB = true
       strip.sendOpen = open
       strip.dryOpen = open && !returnsOnly
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
@@ -403,7 +578,26 @@ export function createMixer(
     if (id === 'Master' || isOutputStage(stage)) return noSignal
     return readTap(processors.get(id)?.tap(stage, meters.release))
   }
-  return { inputs, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum,
+  // An independent reader keeps a muted insert processing without opening
+  // its dry output or either send. Only remove the reader's own connection.
+  function connectTap(id: Bus, stage: StripTapStage, node: GainNode) {
+    const strip = strips.find(strip => strip.id === id)
+    if (!strip) return
+    const source = stage === 'pre' ? inputs[id] : stage === 'post' ? strip.post : stage === 'mixer' ? strip.output : undefined
+    if (!source) return
+    source.connect(node)
+    if (stage === 'post' && ++strip.postReaders === 1 && latest && !strip.sendOpen && !strip.preSend)
+      strip.insert.update(latest, timing.sources, true, false, listener)
+    let attached = true
+    return () => {
+      if (!attached) return
+      attached = false
+      source.disconnect(node)
+      if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen && !strip.preSend)
+        strip.insert.update(latest, timing.sources, false, false, listener)
+    }
+  }
+  return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
     scopeTap: (id: MeterId) => taps[id],
     insert: (id:ChannelId)=>processors.get(id),
     /** For an instrument with its own echo: the strip behind its devices and
@@ -424,6 +618,8 @@ export function createMixer(
       for (const strip of strips) strip.insert.silence()
     },
     close(){
+      for (const release of readers.values()) release()
+      readers.clear()
       meters.clear()
       for(const strip of strips)strip.insert.close()
       dryTime.close()

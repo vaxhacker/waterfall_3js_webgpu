@@ -1,7 +1,11 @@
+import '@waterfallsim/studio/ui/channel-controls'
+import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, nothing, type PropertyValues } from 'lit'
+import { live } from 'lit/directives/live.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { audioLabel, channelRouting, listeners, routingStyles } from '@waterfallmusic/sdk/midi-routing'
@@ -21,7 +25,14 @@ import {
 } from '@waterfallmusic/sdk/midi-effects'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { channelNumbers, midiDials, midiFields, type MidiDial } from '@waterfallmusic/sdk/sequence'
+import { takeEditor } from '@waterfallmusic/sdk/take-editor'
+import {
+  channelNumbers,
+  midiDials,
+  midiFields,
+  type MidiDial,
+  type MidiFeed,
+} from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
 
 const digits = (n: number, width = 2) => String(n).padStart(width, '0')
@@ -42,6 +53,8 @@ export class MidiChannelMixer extends SequencePanel {
   declare transport?: MusicTransport
   declare input?: MidiInputs
   private selected = 1
+  private routeError = ''
+  private errorAt = -1
   private field: MidiDial = 'volume'
   private readonly rotary = new RotaryDrag()
   private readonly folded = new Set<string>()
@@ -60,6 +73,7 @@ export class MidiChannelMixer extends SequencePanel {
     super.connectedCallback()
     this.output?.addEventListener('change', this.refreshOutput)
     this.transport?.project.addEventListener('change', this.refreshOutput)
+    this.transport?.project.addEventListener('audio-name', this.refreshOutput)
     this.watch()
     this.timer = window.setInterval(this.meters, 40)
   }
@@ -69,6 +83,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.rotary.end()
     this.output?.removeEventListener('change', this.refreshOutput)
     this.transport?.project.removeEventListener('change', this.refreshOutput)
+    this.transport?.project.removeEventListener('audio-name', this.refreshOutput)
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -79,8 +94,11 @@ export class MidiChannelMixer extends SequencePanel {
     }
     if (changed.has('transport')) {
       changed.get('transport')?.project.removeEventListener('change', this.refreshOutput)
+      changed.get('transport')?.project.removeEventListener('audio-name', this.refreshOutput)
       this.transport?.project.addEventListener('change', this.refreshOutput)
+      this.transport?.project.addEventListener('audio-name', this.refreshOutput)
     }
+    if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
   private lastFrame = 0
@@ -152,9 +170,13 @@ export class MidiChannelMixer extends SequencePanel {
     const project = this.transport?.project
     const active = n === this.selected
     const chain = this.sequence.chain(n)
-    return html`<section class="strip" ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
+    const feed = this.sequence.routing(n).feed
+    return html`<section class="strip" aria-label=${name(n)} ?data-selected=${active} @focusin=${() => this.select(n)} @pointerdown=${() => this.select(n)}>
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${chain.order.length}</small></button>
-      ${project ? channelRouting(project, n) : nothing}
+      <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
+      ${project ? this.inputControls(n, feed) : nothing}
+      ${project ? channelRouting(project, n, name(n), action => this.editRoute(action)) : nothing}
       ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
@@ -175,7 +197,9 @@ export class MidiChannelMixer extends SequencePanel {
           },
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
-      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}</div>
+      <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
+      ${feed ? toggleButton({ text: '●', label: name(n) + ' Arm', hint: 'Arm MIDI input for a take', pressed: feed.armed }, () => this.setFeed(n, { ...feed, armed: !feed.armed })) : nothing}
+      </div>
     </section>`
   }
   private control(n: number, chain: MidiChain, key: MidiControl) {
@@ -192,9 +216,127 @@ export class MidiChannelMixer extends SequencePanel {
     })}
       <output>${value} ${field.unit}</output></label>`
   }
+  private editRoute(edit: () => void) {
+    this.routeError = ''
+    try {
+      edit()
+    } catch (error) {
+      this.errorAt = this.sequence.version
+      this.routeError = error instanceof Error ? error.message : 'Invalid MIDI route'
+    }
+    // Even failed edits must restore the select's actual DOM value.
+    this.requestUpdate()
+  }
+  private setFeed(n: number, feed?: MidiFeed) {
+    this.editRoute(() => {
+      const route = this.sequence.routing(n)
+      if (feed) route.feed = feed
+      else delete route.feed
+      this.sequence.setRouting(n, route)
+    })
+  }
+  private inputControls(n: number, feed?: MidiFeed) {
+    const song = this.sequence
+    const label = name(n)
+    const channel = feed?.stage.startsWith('channel')
+    const value = feed ? (channel ? 'channel:' : 'track:') + feed.source : ''
+    const choose = (event: Event) => {
+      const select = event.currentTarget as HTMLSelectElement
+      const [kind, id] = select.value.split(':')
+      select.value = value
+      const source = Number(id)
+      if (id === undefined && kind) {
+        // Move the track's primary send, or return it to its own channel.
+        const track = Number(kind)
+        const target = song.track(track).channel === n ? track : n
+        return this.editRoute(() => song.setTrack(track, { channel: target }))
+      }
+      if (!source) return this.setFeed(n)
+      if (kind === 'layer')
+        return this.editRoute(() => {
+          const layers = song.layerChannels(source)
+          song.setLayers(source, layers.includes(n) ? layers.filter(i => i !== n) : [...layers, n])
+        })
+      this.setFeed(n, {
+        source,
+        stage: kind === 'channel' ? 'channel' : 'post',
+        monitor: feed?.monitor ?? 'auto',
+        armed: feed?.armed ?? false,
+        onStrip: true,
+      })
+    }
+    const option = (id: string, title: string) =>
+      html`<option value=${id} .selected=${live(id === value)}>${title}</option>`
+    const tap = (e: Event) => {
+      if (!feed) return
+      const pre = (e.currentTarget as HTMLSelectElement).value === 'pre'
+      this.setFeed(n, { ...feed, stage: channel ? (pre ? 'channel-pre' : 'channel') : pre ? 'pre' : 'post' })
+    }
+    const mode = (monitor: MidiFeed['monitor'], text: string) =>
+      toggleButton(
+        {
+          text,
+          label: label + ' Monitor ' + text,
+          disabled: !feed,
+          pressed: (feed?.monitor ?? 'auto') === monitor,
+        },
+        () => feed && this.setFeed(n, { ...feed, monitor }),
+      )
+    // Future hardware input belongs in MIDI From as a port, followed by
+    // its channel chooser. Gate incoming events through the same monitor
+    // and arm state. Never request device permission while drawing a strip.
+    return html`<div class="input-stack">
+      <label class="routing">MIDI From
+        <select aria-label=${label + ' MIDI From'} @change=${choose}>
+          ${option('', 'No Input')}
+          <optgroup label="MIDI channels">${channelNumbers.filter(i => i !== n).map(i => option('channel:' + i, song.channelLabel(i)))}</optgroup>
+          <optgroup label="Monitor PX tracks">${channelNumbers
+            .filter(i => i !== n)
+            .map(i => {
+              const id = song.generator(i).active
+              return option('track:' + i, 'PX ' + digits(i) + (id ? ' · ' + generators[id]!.title : ''))
+            })}</optgroup>
+          <optgroup label="Move PX track here">${channelNumbers.map(i => {
+            const current = song.track(i).channel
+            const track = 'PX ' + digits(i)
+            const action =
+              current === n
+                ? i === n
+                  ? '✓ ' + track
+                  : 'Return ' + track + ' to ' + song.channelLabel(i)
+                : track + ' · move from ' + song.channelLabel(current)
+            return html`<option value=${i} ?disabled=${current === n && i === n}>${action}</option>`
+          })}</optgroup>
+          <optgroup label="Layer PX after track FX">${channelNumbers
+            .filter(i => song.track(i).channel !== n)
+            .map(i =>
+              option(
+                'layer:' + i,
+                (song.layerChannels(i).includes(n) ? 'Remove ' : 'Add ') + 'PX ' + digits(i),
+              ),
+            )}</optgroup>
+        </select>
+      </label>
+      ${
+        feed
+          ? html`<label class="routing tap">
+        <select aria-label=${label + ' MIDI tap'} @change=${tap}>
+          <option value="pre" .selected=${live(feed.stage === 'pre' || feed.stage === 'channel-pre')}>Pre FX</option>
+          <option value="post" .selected=${live(feed.stage === 'post' || feed.stage === 'channel')}>Post FX</option>
+        </select></label>`
+          : nothing
+      }
+    </div>
+    <div class="monitor" role="group" aria-label=${label + ' Monitor'}>Monitor
+      <div>${mode('in', 'In')}${mode('auto', 'Auto')}${mode('off', 'Off')}</div>
+    </div>`
+  }
   private rack(n: number) {
     const chain = this.sequence.chain(n)
     const order = chain.order
+    const feeders = channelNumbers.filter(
+      i => this.sequence.track(i).channel === n || this.sequence.layerChannels(i).includes(n),
+    )
     const available = [...devices, ...deviceBank.keys()]
       .filter(id => !order.includes(id))
       .map(id => {
@@ -206,9 +348,10 @@ export class MidiChannelMixer extends SequencePanel {
         ? (this.sequence.patternTime(this.transport.position) * this.sequence.tempo) / 15
         : -1
     const tick = Math.max(0, now())
-    const project = this.transport?.project
     return html`<section class="rack" aria-label=${name(n) + ' device chain'}>
-      <div class="rackbar"><h2>CH ${digits(n)} <span>Device chain</span></h2>
+      <div class="rackbar"><h2>${this.sequence.channelLabel(n)} <span>Device chain</span>
+        <small>${feeders.length ? 'PX ' + feeders.map(i => digits(i)).join(', ') : 'No PX tracks'}</small>
+      </h2>
       <rack-add .channel=${name(n)} .choices=${available}
         @add-effect=${(e: CustomEvent<MidiDevice>) => {
           const id = e.detail
@@ -252,7 +395,6 @@ export class MidiChannelMixer extends SequencePanel {
             )
           : html`<div class="empty">No MIDI effects</div>`
       }
-      ${project ? html`<div class="receivers"><span>Listening</span>${listeners(project, n).join(' · ') || 'No instrument'}<span>Audio To</span>${audioLabel(project, n)}</div>` : nothing}
     </section>`
   }
   private page(direction: number) {
@@ -273,17 +415,44 @@ export class MidiChannelMixer extends SequencePanel {
   }
   protected override render() {
     const n = this.selected
+    const project = this.transport?.project
+    const attached = project ? listeners(project, n).join(' + ') : ''
     return html`<article>
-      <header><strong>WM<span>16</span></strong><span class="channel-title">CHANNELS</span>
+      <header><strong>WM<span>16</span></strong>
         <div class="bank">
           <button aria-label="Previous channels" @click=${() => this.page(-1)}>‹</button>
           <span>CH 1–16</span>
           <button aria-label="Next channels" @click=${() => this.page(1)}>›</button>
         </div>
+        ${
+          project && attached
+            ? html`<div class="receivers">
+          <span title=${this.sequence.channelLabel(n)}>${this.sequence.channelLabel(n)}</span>
+          <b title=${attached}>${attached}</b>
+          <i aria-hidden="true">→</i>
+          <button type="button" ?disabled=${project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
+            title=${audioLabel(project, n) + ' · Audio FX'}
+            @click=${() => this.dispatchEvent(new CustomEvent('open-audio-strip', { detail: project.audioTo(n) }))}>
+            ${audioLabel(project, n)} · Audio FX
+          </button>
+        </div>`
+            : nothing
+        }
+        ${this.sequence.canUndoRouting ? html`<button class="undo" aria-label="Undo routing" @click=${() => this.editRoute(() => this.sequence.undoRouting())}>Undo</button>` : nothing}
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
-        <small>${this.sequence.tempo} BPM</small></header>
+      </header>
+      ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
       <main><div class="strips">${channelNumbers.map(i => this.strip(i))}</div></main>
       ${this.rack(n)}
+      ${
+        project
+          ? html`<details class="takes">
+        <summary>MIDI take · ${this.sequence.channelLabel(n)}</summary>
+        ${takeEditor(this.sequence, n)}
+        ${this.sequence.armedInputs.length > 1 ? html`<button type="button" @click=${() => this.editRoute(() => this.sequence.printArmedInputs())}>Print all armed inputs</button>` : nothing}
+      </details>`
+          : nothing
+      }
       ${this.output ? this.sends(this.output) : nothing}
     </article>`
   }

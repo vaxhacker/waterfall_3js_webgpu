@@ -194,7 +194,7 @@ function oscillatorBank(ctx: BaseAudioContext, build: (nodes: Sources) => Bank) 
 
 /** Optional per-deck patch point for hosts that route native generators
  * independently from clips and external players sharing the same inserts. */
-type SourceInputs = Record<Bus, GainNode> & { rackInputs?: ReadonlyMap<string, GainNode> }
+type SourceInputs = Record<Bus, GainNode> & { rackInputs?: ReadonlyMap<string, GainNode>; genericStrips?: boolean }
 export type SourcePatch = (strips: Record<Bus, GainNode>) => SourceInputs
 
 export function createStudio(
@@ -223,7 +223,7 @@ export function createStudio(
   const sum = gain(1)
   const output = gain(0)
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
-  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
+  const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey, true)
   const inputs: SourceInputs = patchSources?.(mixer.inputs) ?? mixer.inputs
   // Parallel returns stay on the mixer. A gated native source can be sent
   // to the strip monitored by an effect, so its return cannot follow that gate.
@@ -238,8 +238,8 @@ export function createStudio(
   // water softens the first note.
   const bass = gain(0)
   let bassFirst = true
-  panFord.output.disconnect()
-  panFord.output.connect(bass)
+  // A numbered music strip must traverse the same master chain as its peers.
+  if (!inputs.genericStrips) mixer.setMainPath('PanFord', bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
@@ -624,7 +624,7 @@ export function createStudio(
     bassFirst = false
     parts.run('PanFord', () => {
       headroom.update(s.audioPanFord > 0, level)
-      tail.update(s, instruments.echo('PanFord'))
+      if (!inputs.genericStrips) tail.update(s, instruments.echo('PanFord'))
     })
     set(wave.frequency, 1 / s.audioCycle)
     set(swell.gain, response * s.audioSwell * 0.005)
@@ -723,6 +723,8 @@ export function createStudio(
     readField: () => stopRefill === undefined ? undefined : waterPlayer.read(),
     holdGrain: (pitch: number) => stopRefill === undefined ? undefined : grains.hold(design, pitch),
     inputs: mixer.inputs,
+    submix: mixer.submix,
+    connectTap: mixer.connectTap,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

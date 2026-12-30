@@ -23,6 +23,7 @@ function impulseWav() {
 async function checkInstrument(page) {
   await page.evaluate(() => {
     const { project: { sampler: bank }, sequence: s } = window.waterfallMusic
+    bank.route({channel:10})
     function check(ok, message) {
       if (!ok) throw new Error(message)
     }
@@ -260,13 +261,17 @@ export async function samplerChecks(page) {
   })
   assert.deepEqual(auditions,[true,false,true,false])
   const original = await state()
-  assert.equal(original.channel, 10)
+  assert.equal(original.channel, 0)
   assert.equal(original.pads.length, 16)
   assert.ok(original.pads.every(slot => slot === null))
   await open()
   await button('Sample WF-33').waitFor()
   assert.equal(await host.locator('.pad').count(), 16)
-  await page.evaluate(() => window.waterfallMusic.sequence.setStep(1,1,{note:60,velocity:100,gate:75}))
+  await page.evaluate(() => {
+    const {project, sequence} = window.waterfallMusic
+    project.receive('Wf33', 1)
+    sequence.setStep(1,1,{note:60,velocity:100,gate:75})
+  })
   const sequence = () => page.evaluate(() => window.waterfallMusic.sequence.describe())
   const score = await sequence()
   await pad(16).click()

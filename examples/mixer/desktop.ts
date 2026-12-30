@@ -58,7 +58,7 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) nav { max-width:calc(100% - 28px);z-index:3 }
     :host([data-music]) desktop-window:not([floating]) {left:max(8px,(100% - var(--window-width))/2);--window-height:calc(100dvh - var(--music-top, 86px) - var(--transport-height,54px) - 28px)}
     :host([data-music]) desktop-window:not([sized],[floating]) {width:min(var(--desktop-width), 100% - 18px)}
-    :host([data-music]) desktop-window {max-height:calc(100dvh - 152px)}
+    :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--transport-height,54px) - 28px)}
     :host([data-embedded]) music-toolbar {max-width:calc(100% - 24px)}
     :host([data-embedded]) desktop-window {
       position:absolute;
@@ -141,6 +141,9 @@ export class DuetDesktop extends LitElement {
     .patch input[type=number]{max-width:64px}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
+    @media (max-width: 580px) {
+      :host([data-music]) nav > button:is([data-id=mixer],[title="Show desktop"],[title="Restore windows"]) { display:none; }
+    }
     @media (max-width: 359px) {
       nav button[data-id=bindings] {display:none}
     }
@@ -228,7 +231,6 @@ export class DuetDesktop extends LitElement {
     this.addEventListener('transport-height', e =>
       this.style.setProperty('--transport-height', (e as CustomEvent<number>).detail + 'px'),
     )
-    this.addEventListener('transport-change', () => this.requestUpdate())
     this.addEventListener('keydown', event => {
       // A surrounding page may own the global controller bindings. Presses
       // inside an embedded editor belong to that editor and its controls.
