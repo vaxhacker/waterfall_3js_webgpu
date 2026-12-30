@@ -52,7 +52,7 @@ export function checkedSubmix(value: Submix): Submix {
 
 // A strip can listen to one other strip without moving that strip's direct
 // output. Keep these edges in the same graph as the dry paths for validation.
-export type StripFeeds = Readonly<Partial<Record<Bus, Readonly<{ bus: Bus; stage: StripTapStage }>>>>
+export type StripFeeds = Readonly<Partial<Record<Bus, Readonly<{ bus: Bus; stage: StripTapStage; monitor?: 'in' | 'auto' | 'off'; armed?: boolean }>>>>
 export function stripReaches(paths: Submix, feeds: StripFeeds, start: Bus, target: Bus) {
   const stack = [start]
   const seen = new Set<Bus>()
@@ -75,12 +75,15 @@ export function checkedStripFeeds(value: StripFeeds, paths: Submix): StripFeeds 
   const valid = (id: Bus) => mixerBuses.some(bus => bus.id === id)
   for (const to of Object.keys(value) as Bus[]) {
     const feed = value[to]
-    if (!valid(to) || !feed || typeof feed !== 'object' || Object.keys(feed).length !== 2 ||
+    if (!valid(to) || !feed || typeof feed !== 'object' || !Object.hasOwn(feed, 'bus') || !Object.hasOwn(feed, 'stage') ||
+        Object.keys(feed).some(key => !['bus','stage','monitor','armed'].includes(key)) ||
+        (Object.hasOwn(feed,'monitor') && !['in','auto','off'].includes(feed.monitor!)) ||
+        (Object.hasOwn(feed,'armed') && typeof feed.armed !== 'boolean') ||
         !valid(feed.bus) || !['pre', 'post', 'mixer'].includes(feed.stage))
       throw TypeError('Invalid strip input or tap')
     if (paths[feed.bus] === to) throw RangeError('Strip already receives this output')
     if (stripReaches(paths, result, to, feed.bus)) throw RangeError('Audio routing cycle')
-    result[to] = Object.freeze({ bus: feed.bus, stage: feed.stage })
+    result[to] = Object.freeze({ ...feed })
   }
   return Object.freeze(result)
 }

@@ -1,4 +1,6 @@
 import { css, html } from 'lit'
+import { live } from 'lit/directives/live.js'
+import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackInstruments } from '@waterfallmusic/sdk/gates'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
@@ -30,7 +32,12 @@ export function audioLabel(project: MusicProject, n: number) {
 
 // A channel can feed several instruments. Moving a receiver never clears its
 // neighbours or changes the track sends, audio mix or external port grants.
-export function channelRouting(project: MusicProject, n: number, label = 'MIDI channel ' + n) {
+export function channelRouting(
+  project: MusicProject,
+  n: number,
+  label: string,
+  edit: (action: () => void) => void,
+) {
   const attached = listeners(project, n)
   const chain = project.sequence.chain(n)
   const summary = attached.length > 1 ? attached[0] + ' +' + (attached.length - 1) : (attached[0] ?? 'None')
@@ -41,8 +48,10 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
   const names = outputs(project)
   const legacyNames = ['Legacy output', ...names]
   const target = audioDestinations.indexOf(project.audioTo(n))
-  return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>MIDI To
-    <select aria-label=${label + ' MIDI To'} @change=${(e: Event) => {
+  const sequence = project.sequence
+  const to = sequence.routing(n).to
+  return html`<label class="routing midi-to" title=${attached.join(' · ') || 'No instrument'}>Instrument
+    <select aria-label=${label + ' Instrument'} @change=${(e: Event) => {
       const select = e.currentTarget as HTMLSelectElement
       const id = select.value
       select.value = ''
@@ -81,9 +90,27 @@ export function channelRouting(project: MusicProject, n: number, label = 'MIDI c
       </optgroup>
     </select>
   </label>
-  <label class="routing" title=${legacyNames[target]}><span>Audio To</span>
+  ${
+    !attached.length
+      ? html`<label class="routing">MIDI To
+    <select aria-label=${label + ' MIDI To'} @change=${(event: Event) => {
+      const select = event.currentTarget as HTMLSelectElement
+      const value = Number(select.value)
+      select.value = String(to ?? 0)
+      edit(() => {
+        const route = sequence.routing(n)
+        if (value) route.to = value
+        else delete route.to
+        sequence.setRouting(n, route)
+      })
+    }}>
+      <option value="0" .selected=${live(!to)}>No Output</option>
+      ${channelNumbers.filter(i => i !== n).map(i => html`<option value=${i} .selected=${live(i === to)}>${sequence.channelLabel(i)}</option>`)}
+    </select></label>`
+      : html`<label class="routing" title=${legacyNames[target]}><span>Audio To</span>
     ${indexedSelect({ label: label + ' Audio To' }, target ? names : legacyNames, target, i => project.routeAudio(n, audioDestinations[i]!), target ? 1 : 0)}
   </label>`
+  }`
 }
 
 export const routingStyles = css`

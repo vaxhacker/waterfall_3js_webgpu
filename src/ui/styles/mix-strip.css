@@ -32,6 +32,17 @@
   border-right: 1px solid #151411;
   scroll-snap-align: start;
 }
+:host([data-io]) {
+  grid-template:
+    "name" 25px
+    "status" 18px
+    "io" auto
+    "sends" 46px
+    "level" auto
+    "switches" 26px
+    "number" 14px / minmax(0, 1fr);
+}
+slot[name=io] { grid-area: io; display: block; min-width: 0; }
 :host([track=TapeA]) { --label: var(--echo); --panel: #343c39; }
 :host([track=TapeB]) { --label: var(--reverb); --panel: #33383f; }
 :host([track=Master]) {

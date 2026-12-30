@@ -53,7 +53,7 @@ import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/con
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
-import { audioStripRouting } from '@waterfallmusic/sdk/audio-print'
+import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 
@@ -219,9 +219,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}>
-          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
-        </midi-channel-mixer>`,
+        html`<midi-channel-mixer @open-audio-strip=${(event: CustomEvent<Bus>) => openMixer(mixKey(event.detail, 'Dry'))} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -246,12 +244,14 @@ export function createWorkstation(
       view: () => {
         const s = project.settings
         const inputs = project.audioInputs()
+        const io = audioStripRouting(project)
         const strips = new Map(
           mixerBuses.map(({ id }) => [
             id,
             {
               name: project.audioLabel(id),
-              routing: () => audioStripRouting(project, id),
+              io: () => io(id),
+              routing: () => audioStripActions(project, id),
               dryStart: !project.instruments.legacy,
               input: inputs.get(id)?.join(' + ') ?? '',
             },
@@ -259,7 +259,9 @@ export function createWorkstation(
         )
         return html`<sound-mixer ${ref(sound)} externalTransport .audioStrips=${strips} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
-        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
+        .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
+          <music-audio-print slot="audio-print" .transport=${transport} .clips=${mixer} .save=${save}></music-audio-print>
+        </sound-mixer>`
       },
     },
     {

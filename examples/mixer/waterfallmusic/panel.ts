@@ -9,16 +9,21 @@ export abstract class SequencePanel extends LitElement {
   protected routeWarning(track: number) {
     return this.rejected?.track === track ? this.rejected.reason : ''
   }
-  protected sendTo(track: number, channel: number, label: string) {
+  protected changeDestination(track: number, edit: () => void) {
     try {
-      this.sequence.setTrack(track, { channel })
+      edit()
     } catch (error) {
-      // A channel receiving its own processed output would create feedback.
-      const picker = this.renderRoot.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')
-      if (picker) picker.value = String(this.sequence.track(track).channel)
       this.rejected = { track, reason: error instanceof Error ? error.message : 'Invalid destination' }
       this.requestUpdate()
     }
+  }
+  protected sendTo(track: number, channel: number, label: string) {
+    this.changeDestination(track, () => {
+      // Reset first so an invalid loop leaves the old channel visible.
+      const picker = this.renderRoot.querySelector<HTMLSelectElement>('select[aria-label="' + label + '"]')
+      if (picker) picker.value = String(this.sequence.track(track).channel)
+      this.sequence.setTrack(track, { channel })
+    })
   }
   private refresh = () => {
     delete this.rejected

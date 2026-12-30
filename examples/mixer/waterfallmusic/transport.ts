@@ -85,7 +85,9 @@ function clips(
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
   const target = (index: 0 | 1) => {
     const bus = song.clipTo(index)
-    return bus === 'off' ? undefined : input(mix, bus)
+    if (bus === 'off') return undefined
+    const feed = song.stripFeeds[bus]
+    return feed && (feed.monitor ?? 'in') === 'in' ? undefined : input(mix, bus)
   }
   const outputs = ([0, 1] as const).map(index => routedOutput(sends[index], target(index)))
   const route = () => {
@@ -456,7 +458,8 @@ export async function renderSong(
   )
   const { sequence, receiver } = song
   const data = project.describe()
-  mix.submix(data.submix, data.sendModes, data.stripFeeds)
+  song.replaceSubmix(data.submix, false, data.sendModes, data.stripFeeds)
+  mix.submix(data.submix, data.sendModes, project.activeStripFeeds())
   sequence.replaceFrom(project.sequence)
   // A bounce includes held controller values. Saved projects omit them.
   for (const [i, part] of data.sequence.channels.entries()) sequence.setChannel(i + 1, part)

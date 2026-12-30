@@ -109,6 +109,7 @@ const takeBase = generatorBase + 512 * channelNumbers.length
 const feedBase = takeBase + 512 * channelNumbers.length
 const groupBase = feedBase + 512 * channelNumbers.length
 const groupSize = (512 + 2 * voiceCount) * channelNumbers.length
+const sendBase = groupBase + groupSize * channelNumbers.length
 const origin = Symbol('lane voice')
 type OwnedHit = Hit & { [origin]?: number }
 type Voiced = TapNote & { voice: number }
@@ -215,6 +216,16 @@ export class StepSequence extends EventTarget {
   // Reserve a bounded slot per parent voice and per listener. Array indices
   // would make a held note change owners when a preceding feeder drops out.
   private feedSlots = channelNumbers.map(() => new Map<number, number>())
+  private sendSlots = channelNumbers.map(() => new Map<number, number>())
+  private instrumentChannels = new Set<number>()
+  // Keep the MIDI destination parked while an instrument converts this strip to audio.
+  setInstrumentChannels(next: Set<number>) {
+    const affectsRoute = this.routes.some(
+      (r, i) => r.to && next.has(i + 1) !== this.instrumentChannels.has(i + 1),
+    )
+    this.instrumentChannels = new Set(next)
+    if (affectsRoute) this.changed()
+  }
   private routes: TrackRouting[] = channelNumbers.map(() => ({}))
   private previousRoutes: { routes: TrackRouting[]; channels: number[]; layers: number[][] } | undefined
   private rememberRoutes() {
@@ -360,7 +371,7 @@ export class StepSequence extends EventTarget {
     if (!(source instanceof StepSequence)) throw TypeError('Expected a step sequence')
     this.parts = structuredClone(source.parts)
     this.outputs = structuredClone(source.outputs)
-    for (const slots of this.feedSlots) slots.clear()
+    for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = structuredClone(source.routes)
     this.previousRoutes = undefined
     this.layers = structuredClone(source.layers)
@@ -557,23 +568,8 @@ export class StepSequence extends EventTarget {
     }
     if (feed && this.monitoring(i + 1)) {
       const incoming = this.readTap(feed.source, feed.stage, plan)
-      // Bound copies at a fan-out point. Never split an attack from its release.
-      if (incoming.length > 512) plan.dropped.set(i + 1, incoming.length - 512)
-      const active = incoming.slice(0, 512)
-      const slots = this.feedSlots[i]!
-      const parents = new Set(active.map(hit => hit.voice))
-      for (const key of slots.keys()) if (!parents.has(key)) slots.delete(key)
-      const used = new Set(slots.values())
-      let available = 0
-      for (const { voice, note, velocity, start, end } of active) {
-        let slot = slots.get(voice)
-        if (slot === undefined) {
-          while (used.has(available)) available++
-          slot = available++
-          slots.set(voice, slot)
-        }
-        add(feedBase + i * 512 + slot, note, velocity, start, end)
-      }
+      for (const hit of this.copies(incoming, this.feedSlots[i]!, feedBase, i, plan))
+        add(hit.voice, hit.note, hit.velocity, hit.start, hit.end)
       return notes
     }
     const source = this.sources[i]!
@@ -621,12 +617,39 @@ export class StepSequence extends EventTarget {
     plan.tracks.set(track, lane)
     return lane
   }
+  /** Stable ownership across parallel paths, even if a preceding note disappears. */
+  private copies(incoming: Voiced[], slots: Map<number, number>, base: number, i: number, plan: EventPlan) {
+    if (incoming.length > 512) plan.dropped.set(i + 1, incoming.length - 512)
+    const active = incoming.slice(0, 512)
+    const parents = new Set(active.map(hit => hit.voice))
+    for (const key of slots.keys()) if (!parents.has(key)) slots.delete(key)
+    const used = new Set(slots.values())
+    let free = 0
+    return active.map(hit => {
+      let slot = slots.get(hit.voice)
+      if (slot === undefined) {
+        while (used.has(free)) free++
+        slot = free++
+        slots.set(hit.voice, slot)
+      }
+      return { ...hit, voice: base + i * 512 + slot }
+    })
+  }
   private merged(n: number, plan: EventPlan) {
     const saved = plan.inputs.get(n)
     if (saved) return saved
-    const input = this.outputs.flatMap((t, i) =>
-      t.channel === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : [],
-    )
+    const input = this.outputs.flatMap((t, i) => {
+      const route = this.routes[i]!
+      // A mixer input belongs to the receiving strip even when its local PX
+      // pattern is assigned elsewhere. Preserve old PX-level subscriptions.
+      const primary = route.feed?.onStrip && this.monitoring(i + 1) ? i + 1 : t.channel
+      return primary === n || this.layers[i]!.includes(n) ? this.lane(i + 1, plan).post : []
+    })
+    for (const [i, route] of this.routes.entries()) {
+      if (route.to !== n || this.instrumentChannels.has(i + 1) || !this.audible(i + 1)) continue
+      const notes = this.processed(i + 1, plan).notes
+      input.push(...this.copies(notes, this.sendSlots[i]!, sendBase, i, plan))
+    }
     plan.inputs.set(n, input)
     return input
   }
@@ -694,6 +717,7 @@ export class StepSequence extends EventTarget {
     return !part.mute && (part.solo || !this.parts.some(p => p.solo))
   }
   private readTap(source: number, stage: TapStage, plan: EventPlan): Voiced[] {
+    if (stage === 'channel-pre') return this.merged(source, plan)
     if (stage === 'channel') return this.audible(source) ? this.processed(source, plan).notes : []
     if (stage !== 'pre' && stage !== 'post') throw RangeError('Unknown MIDI tap')
     return this.lane(source, plan)[stage]

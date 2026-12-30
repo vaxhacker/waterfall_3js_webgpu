@@ -135,7 +135,7 @@ export class GeneratorPanel extends SequencePanel {
           )}
         </label>
         ${this.routeWarning(track) ? html`<span role="alert">${this.routeWarning(track)}</span>` : ''}
-        ${channelRouting(transport.project, channel, 'Generator')}
+        ${channelRouting(transport.project, channel, 'Generator', edit => this.changeDestination(track, edit))}
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on track ' + track}
           @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
           ${active ? 'On' : 'Enable'}</button>

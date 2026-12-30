@@ -65,8 +65,8 @@ abstract class ClockPanel extends LitElement {
   }
 }
 
-const stages: TapStage[] = ['channel', 'pre', 'post']
-const stageNames = ['After Channel FX', 'Pre Track FX', 'After Track FX']
+const stages: TapStage[] = ['channel', 'pre', 'post', 'channel-pre']
+const stageNames = ['After Channel FX', 'Pre Track FX', 'After Track FX', 'Pre Channel FX']
 type MonitorNote = { start: number; duration: number; note: number; velocity: number; ch: number }
 
 /** Inspect the planned score. The external output grant is independent of
@@ -106,8 +106,13 @@ export class MidiMonitor extends ClockPanel {
   private fileError = ''
   private selectStage(stage: TapStage) {
     const s = this.transport.project.sequence
-    if (stage === 'channel') this.channel = s.track(this.track).channel
-    else if (this.stage === 'channel' && this.channel && s.track(this.track).channel !== this.channel) {
+    if (stage.startsWith('channel')) {
+      if (!this.stage.startsWith('channel')) this.channel = s.track(this.track).channel
+    } else if (
+      this.stage.startsWith('channel') &&
+      this.channel &&
+      s.track(this.track).channel !== this.channel
+    ) {
       this.track = channelNumbers.find(n => s.track(n).channel === this.channel) ?? this.channel
     }
     this.stage = stage
@@ -116,12 +121,16 @@ export class MidiMonitor extends ClockPanel {
   }
   private trace() {
     const s = this.transport.project.sequence
-    if (this.stage === 'channel' && !this.channel) {
-      const events = s.messages()
+    if (this.stage.startsWith('channel') && !this.channel) {
+      const events = s.messages(this.stage === 'channel-pre' ? 'input' : 'output')
       const notes = channelNumbers.flatMap(ch => decodePart(ch, events).notes.map(n => ({ ...n, ch })))
-      return { notes, ch: 0, detail: 'All channel outputs' }
+      return {
+        notes,
+        ch: 0,
+        detail: this.stage === 'channel-pre' ? 'All channel inputs' : 'All channel outputs',
+      }
     }
-    const channelView = this.stage === 'channel'
+    const channelView = this.stage.startsWith('channel')
     const source = channelView ? this.channel : this.track
     const ch = channelView ? source : s.track(source).channel
     const tapped = s.tap(source, this.stage)
@@ -137,7 +146,10 @@ export class MidiMonitor extends ClockPanel {
     let detail: string
     if (channelView) {
       const count = s.messages('input').filter(e => e.bytes[0] === 0x90 + ch - 1).length
-      detail = `CH ${ch} · ${count} in · ${notes.length} out`
+      detail =
+        this.stage === 'channel-pre'
+          ? `CH ${ch} · ${count} in`
+          : `CH ${ch} · ${count} in · ${notes.length} out`
       if (count && !notes.length && !part.mute && !soloedOut) detail += ' · Blocked by channel FX'
     } else {
       const before = this.stage === 'pre' ? notes.length : s.tap(source, 'pre').length
@@ -149,7 +161,7 @@ export class MidiMonitor extends ClockPanel {
       else if (take?.active) detail += ' · Printed take'
       else {
         if (feed) {
-          const from = feed.stage === 'channel' ? 'CH' : 'PX'
+          const from = feed.stage.startsWith('channel') ? 'CH' : 'PX'
           detail += ` · From ${from} ${feed.source} · ${stageNames[stages.indexOf(feed.stage)]} · Monitor ${feed.monitor}`
         }
         if (before > after) detail += ` · ${before - after} filtered`
@@ -168,7 +180,9 @@ export class MidiMonitor extends ClockPanel {
       note: n.note,
       velocity: n.velocity,
     }))
-    const source = this.stage === 'channel' ? 'channel-' + ch : 'track-' + this.track + '-' + this.stage
+    const source = this.stage.startsWith('channel')
+      ? 'channel-' + ch
+      : 'track-' + this.track + '-' + this.stage
     try {
       const blob = new Blob([clipBytes(hits, length, tempo, ch)], { type: 'audio/midi' })
       download(blob, 'WaterfallMusic-' + source + '.mid')
@@ -217,7 +231,7 @@ export class MidiMonitor extends ClockPanel {
           ? 'Armed'
           : 'Disarmed'
         : `${armed.length} armed`
-    const channelView = this.stage === 'channel'
+    const channelView = this.stage.startsWith('channel')
     const stage = stages.indexOf(this.stage)
     const fileHint = !ch
       ? 'Choose one channel or track for a MIDI file.'

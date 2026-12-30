@@ -1,10 +1,11 @@
 /** Pre and post address a PX track. Channel addresses the combined strip after its MIDI effects. */
-export type TapStage = 'pre' | 'post' | 'channel'
+export type TapStage = 'pre' | 'post' | 'channel' | 'channel-pre'
 export interface MidiFeed {
   source: number
   stage: TapStage
   monitor: 'in' | 'auto' | 'off'
   armed: boolean
+  onStrip?: true
 }
 /** Paired edges in seconds from the beginning of the current pattern. */
 export interface TapNote {
@@ -20,6 +21,8 @@ export interface MidiTake {
   active: boolean
 }
 export interface TrackRouting {
+  /** Post-device MIDI to another channel before its instrument. */
+  to?: number
   feed?: MidiFeed
   take?: MidiTake
 }
@@ -48,13 +51,15 @@ function integer(value: number, min: number, max: number) {
 }
 
 function readFeed(feed: MidiFeed, count: number): MidiFeed {
-  if (!fields(feed, ['source', 'stage', 'monitor', 'armed'])) throw TypeError('Invalid MIDI input')
+  if (!fields(feed, ['source', 'stage', 'monitor', 'armed', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
+    throw TypeError('Invalid MIDI input')
   const { source, stage, monitor, armed } = feed
   if (!integer(source, 1, count)) throw RangeError('Unknown MIDI source')
-  if (stage !== 'pre' && stage !== 'post' && stage !== 'channel') throw RangeError('Unknown MIDI tap')
+  if (stage !== 'pre' && stage !== 'post' && stage !== 'channel' && stage !== 'channel-pre')
+    throw RangeError('Unknown MIDI tap')
   if (monitor !== 'in' && monitor !== 'auto' && monitor !== 'off') throw RangeError('Unknown monitor mode')
   if (typeof armed !== 'boolean') throw TypeError('Invalid record arm')
-  return { source, stage, monitor, armed }
+  return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
 function readTake(take: MidiTake): MidiTake {
@@ -102,7 +107,7 @@ export function validateRouting(
     else outputs.set(from, [to])
   }
   const result = routes.map((route, index) => {
-    if (!fields(route, ['feed', 'take'], true)) throw TypeError('Invalid MIDI track routing')
+    if (!fields(route, ['feed', 'take', 'to'], true)) throw TypeError('Invalid MIDI track routing')
     const channel = channels[index]!
     if (!integer(channel, 1, count)) throw RangeError('Unknown MIDI channel')
     const track = 'Track ' + (index + 1)
@@ -112,9 +117,16 @@ export function validateRouting(
       connect(track, 'Channel ' + layer)
     }
     const copy: TrackRouting = {}
+    if (Object.hasOwn(route, 'to')) {
+      if (!integer(route.to!, 1, count)) throw RangeError('Unknown MIDI destination')
+      copy.to = route.to!
+      connect('Channel ' + (index + 1), 'Channel ' + route.to)
+    }
     if (Object.hasOwn(route, 'feed')) {
       const feed = readFeed(route.feed!, count)
-      connect((feed.stage === 'channel' ? 'Channel ' : 'Track ') + feed.source, track)
+      const fromChannel = feed.stage === 'channel' || feed.stage === 'channel-pre'
+      if (feed.onStrip) connect(track, 'Channel ' + (index + 1))
+      connect((fromChannel ? 'Channel ' : 'Track ') + feed.source, track)
       copy.feed = feed
     }
     if (Object.hasOwn(route, 'take')) copy.take = readTake(route.take!)

@@ -117,7 +117,9 @@ function savedRouting(sequence: Px24M, submix: Submix = {}, sendModes = legacySe
   if (!same(sendModes, legacySends))
     return { version: 2, routing, sendModes, ...(Object.keys(submix).length ? { submix } : {}) }
   if (Object.keys(submix).length) return { version: 2, routing, submix }
-  return routing.some(route => route.feed || route.take) ? { version: 2, routing } : { version: 1 }
+  return routing.some(route => route.feed || route.take || route.to)
+    ? { version: 2, routing }
+    : { version: 1 }
 }
 
 function score(sequence: Px24M) {

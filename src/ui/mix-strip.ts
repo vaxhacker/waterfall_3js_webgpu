@@ -189,7 +189,8 @@ export class MixStrip extends SettingsPanel {
     const on=strip && sourceOn(base, strip)
     const status = this.reason()
     const target = this.localRoutes && strip && (this.mapping ?? mixKey(strip.id, 'Dry'))
-    return html`${this.horizontal ? nothing : this.channelNumber ? html`
+    return html`${!this.horizontal && this.audioStrip ? html`<slot name="io" @focusin=${()=>emit(this,'select-track',id)}></slot>` : nothing}
+      ${this.horizontal ? nothing : this.channelNumber ? html`
       <mixer-channel-name kind="Audio" .channel=${this.channelNumber} .value=${this.channelName}
         placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."

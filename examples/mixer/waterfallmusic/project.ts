@@ -201,12 +201,43 @@ export class MusicProject extends EventTarget {
   get stripFeeds() {
     return this.feeds
   }
-  listenTo(to: Bus, bus?: Bus, stage: StripTapStage = 'post') {
+  listenTo(
+    to: Bus,
+    bus?: Bus,
+    stage: StripTapStage = 'post',
+    monitor?: 'in' | 'auto' | 'off',
+    armed?: boolean,
+  ) {
     if (!mixerBuses.some(strip => strip.id === to)) throw RangeError('Unknown audio strip')
     const next = { ...this.feeds }
     if (bus === undefined) delete next[to]
-    else next[to] = { bus, stage }
+    else
+      next[to] = {
+        ...next[to],
+        bus,
+        stage,
+        ...(monitor === undefined ? {} : { monitor }),
+        ...(armed === undefined ? {} : { armed }),
+      }
     this.replaceSubmix(this.paths, true, this.modes, next)
+  }
+  // Older projects with a tap but no monitor field always listened. New
+  // audio inputs start Off. Direct Audio To routes never depend on arm.
+  activeStripFeeds(feeds = this.feeds): StripFeeds {
+    return Object.fromEntries(
+      Object.entries(feeds).filter(([id, feed]) => {
+        if (feed.monitor === 'off') return false
+        if (feed.monitor !== 'auto') return true
+        return (
+          feed.armed &&
+          !this.clipOutputs.some((bus, slot) => bus === id && this.clips.clipBuffer(slot as 0 | 1))
+        )
+      }),
+    )
+  }
+  private refreshInputs = () => {
+    if (Object.values(this.feeds).some(feed => feed.monitor === 'auto'))
+      this.audio.submix(this.paths, this.modes, this.activeStripFeeds())
   }
   get sendModes() {
     return this.modes
@@ -225,11 +256,12 @@ export class MusicProject extends EventTarget {
     const next = checkedSubmix(value)
     const modes = checkedSends(sends)
     const inputs = checkedStripFeeds(feeds, next)
-    this.audio.submix(next, modes, inputs)
+    this.audio.submix(next, modes, this.activeStripFeeds(inputs))
     this.lastPaths = remember ? { paths: this.paths, modes: this.modes, feeds: this.feeds } : undefined
     this.feeds = inputs
     this.modes = modes
     this.paths = next
+    this.dispatchEvent(new Event('clip-route'))
     this.routingChanged()
   }
   undoSubmix() {
@@ -296,6 +328,7 @@ export class MusicProject extends EventTarget {
     if (this.clipOutputs[index] === bus) return
     this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
     this.clipOutputs[index] = bus
+    this.refreshInputs()
     this.dispatchEvent(new Event('clip-route'))
     this.routingChanged()
   }
@@ -392,6 +425,7 @@ export class MusicProject extends EventTarget {
       clean[mixKey(strip.id, 'TapeB')] = -60
     }
     this.receiver.setScene(clean)
+    this.clips.events.addEventListener('clips-change', this.refreshInputs)
     this.sequence.addEventListener('change', this.changed)
     this.sampler.addEventListener('change', this.changed)
     this.receiver.addEventListener('change', this.changed)
@@ -426,6 +460,18 @@ export class MusicProject extends EventTarget {
     this.cached = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
+    const assigned = new Set([this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()])
+    for (const n of channelNumbers) {
+      const chain = this.sequence.chain(n)
+      if (
+        chain.order.some(id => {
+          const d = deviceBank.get(id)
+          return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+        })
+      )
+        assigned.add(n)
+    }
+    this.sequence.setInstrumentChannels(assigned)
     this.dispatchEvent(new Event('change'))
   }
   /** When the host has staged its own MIDI program edits it can commit the

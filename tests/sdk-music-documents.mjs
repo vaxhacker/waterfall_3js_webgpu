@@ -283,7 +283,8 @@ async function routingFiles(page, initial) {
       sequence.setTrack(2, { channel: 1 })
       sequence.setStep(2, 1, { note: 66, velocity: 90 })
       sequence.setTrack(3, { channel: 3 })
-      sequence.setRouting(3, { feed: { stage: 'channel', source: 1, monitor: 'in', armed: true } })
+      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, monitor: 'in', armed: true, onStrip:true } })
+      sequence.setRouting(5, {to:6})
       sequence.setRouting(4, { take: {
         active: true, length: 5, notes: [
           { at: .125, length: .5, note: 60, velocity: 83 },
@@ -314,6 +315,9 @@ async function routingFiles(page, initial) {
         wrongSize: s => { s.routing.pop() },
         staleTarget: s => { s.routing[2].feed.source = s.tracks.length + 1 },
         wrongStage: s => { s.routing[2].feed.stage = 'master' },
+        wrongOwner: s => { s.routing[2].feed.onStrip = 'yes' },
+        sendLoop: s => { s.routing[5].to = 5 },
+        invalidSend: s => { s.routing[4].to = 17 },
         extraPort: s => { s.routing[2].feed.port = port.id },
         hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
         cycle: s => { s.routing[1].feed = { stage: 'post', source: 3, monitor: 'in', armed: false } },
@@ -343,13 +347,14 @@ async function routingFiles(page, initial) {
         throw Error('Recall lost routes or granted output access')
       sequence.setRouting(3, {})
       sequence.clearTake(4)
+      sequence.setRouting(5,{})
       const cleared = JSON.parse(documents.save())
       documents.load(legacy)
       const data = JSON.parse(routed)
       return {
         version: data.version, size: data.routing.length, tracks: data.tracks.length,
         preview: preview.routes, takeHits: preview.hits[3], cleared: cleared.version,
-        stillRouted: cleared.routing.some(r=>r.feed || r.take),
+        stillRouted: cleared.routing.some(r=>r.feed || r.take || r.to),
       }
     } finally {
       midi.disconnect()

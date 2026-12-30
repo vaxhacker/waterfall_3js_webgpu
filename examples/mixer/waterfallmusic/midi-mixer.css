@@ -308,100 +308,82 @@ mixer-channel-name::part(field) {
 .switches button:first-child[aria-pressed="true"] {
   background: #ff9989;
 }
-.patch {
-  container-type: inline-size;
-  padding: 9px 3px 2px;
-  color-scheme: dark;
-}
-.patch-controls {
+.input-stack {
   display: grid;
-  grid-template-columns: 0.8fr 1fr 1.5fr minmax(140px, 1.6fr) auto 0.8fr auto;
-  align-items: end;
-  gap: 7px;
-}
-.patch-controls .routing,
-.patch-monitor {
-  display: grid;
-  min-width: 0;
-  gap: 3px;
-  font:
-    600 11px / 1.2 system-ui,
-    sans-serif;
-  color: #c7d7df;
-}
-.patch-controls .routing select {
-  min-height: 34px;
-  padding-inline: 7px 16px;
-  font-size: 12px;
-}
-.patch-controls .routing:first-child select,
-.patch-controls .routing:last-of-type select {
-  color: var(--lit);
-}
-.patch-controls button {
-  width: 100%;
-  min-width: 0;
-  min-height: 34px;
-  padding: 5px;
-  border-color: #536975;
-}
-.patch-monitor > div {
-  display: grid;
-  grid-template-columns: 1fr 1.25fr 1fr;
   gap: 2px;
+  min-width: 0;
+  align-content: start;
 }
-.patch-monitor button[aria-pressed="true"] {
-  background: var(--lit);
+.strips:has(.tap) .input-stack {
+  min-height: 65px;
 }
-.patch-arm button[aria-pressed="true"] {
+.monitor {
+  display: grid;
+  gap: 3px;
+  min-width: 0;
+  color: #bccbd2;
+  font:
+    600 10px / 1.2 system-ui,
+    sans-serif;
+}
+.monitor div {
+  display: grid;
+  grid-template-columns: 0.85fr 1.3fr 1fr;
+  gap: 1px;
+}
+.monitor button,
+.switches button {
+  padding: 0;
+  min-width: 0;
+  min-height: 24px;
+  font-size: 10px;
+  letter-spacing: -0.02em;
+}
+.monitor button:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+.monitor button[aria-pressed="true"] {
+  color: #10191d;
+  background: var(--accent);
+}
+.monitor button:first-child[aria-pressed="true"] {
+  background: #7adbf6;
+}
+.switches button:nth-child(3)[aria-pressed="true"] {
   background: #ff9989;
 }
-.patch-controls :disabled {
-  cursor: default;
-  opacity: 0.62;
+.takes {
+  margin-block: 8px;
+  color: #d8e3e5;
 }
-.patch-note {
-  font: 11px / 1.35 monospace;
-  color: #bbced6;
-  margin: 5px 0;
-  overflow-wrap: anywhere;
+.takes summary {
+  padding: 6px;
+  cursor: pointer;
 }
-.patch-note[role="alert"] {
-  color: #ffb4a8;
+article > [role="alert"] {
+  padding: 6px;
+  color: #ffbdac;
 }
-@container (width < 660px) {
-  .patch-controls {
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 6px;
-  }
-  .patch-controls .routing,
-  .patch-monitor {
-    grid-column: span 2;
-  }
-  .patch-controls button,
-  .patch-controls .routing select {
-    min-height: 38px;
-  }
+.strip .routing select {
+  min-height: 26px;
+  font-size: 11px;
+  padding-block: 2px;
 }
-@container (width < 410px) {
-  .patch-controls {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-  .patch-monitor button {
-    padding-inline: 0;
-  }
+.strip {
+  gap: 4px;
 }
-@container (width < 263px) {
-  .patch-controls {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+.fader {
+  height: clamp(82px, 12vh, 122px);
+}
+@media (pointer: coarse) {
+  .strip .routing select,
+  .switches button,
+  .monitor button {
+    min-height: 32px;
   }
-  .patch-controls .routing:first-child,
-  .patch-controls .routing:nth-child(2),
-  .patch-controls .routing:last-of-type {
-    grid-column: span 1;
-  }
-  .patch-controls > button {
-    grid-column: span 2;
+  .strips:has(.tap) .input-stack {
+    min-height: 81px;
   }
 }
 .rackbar h2 small {
@@ -735,96 +717,6 @@ rack-device {
   border-top-style: dashed;
 }
 
-.views {
-  display: flex;
-  gap: 3px;
-}
-.network {
-  display: grid;
-  gap: 2px;
-}
-.path {
-  display: grid;
-  grid-template-columns: 68px minmax(0, 1fr) minmax(0, 1.5fr) repeat(2, minmax(0, 0.85fr));
-  align-items: center;
-  gap: 8px 12px;
-  padding: 8px;
-  border-radius: 5px;
-  background: #1a272f;
-  font-size: 12px;
-}
-.path:focus-within {
-  background: #234344;
-}
-.path b {
-  color: var(--lit);
-  font: 700 14px monospace;
-}
-.path > b > span {
-  display: block;
-  margin-top: 3px;
-  font:
-    600 12px / 1.25 system-ui,
-    sans-serif;
-  color: #edf5f4;
-  overflow-wrap: anywhere;
-}
-.path small {
-  display: block;
-  color: var(--accent);
-  font-size: 11px;
-}
-.sources,
-.connections {
-  display: grid;
-  min-width: 0;
-  gap: 4px;
-  overflow-wrap: anywhere;
-}
-.sources select {
-  min-width: 0;
-  width: 100%;
-  min-height: 32px;
-  color-scheme: dark;
-}
-.connections {
-  grid-template-columns: auto 1fr;
-  column-gap: 8px;
-}
-.connections span {
-  color: #aac0c9;
-}
-@container (width < 750px) {
-  .path {
-    grid-template-columns: 60px 1fr 1fr;
-  }
-  .sources {
-    grid-column: span 2;
-  }
-  .connections {
-    grid-column: 1 / -1;
-  }
-  .path .midi-to {
-    grid-column: span 2;
-  }
-}
-@container (width < 530px) {
-  .path {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-  .sources,
-  .path > b {
-    grid-column: 1 / -1;
-  }
-  .path .midi-to {
-    grid-column: auto;
-  }
-  .path > b > span,
-  .path small {
-    display: inline;
-    margin-left: 10px;
-  }
-}
 .bank {
   display: none;
   gap: 5px;

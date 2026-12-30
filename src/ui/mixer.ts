@@ -65,7 +65,7 @@ export class SoundMixer extends AudioPanel {
   declare routedSources?: readonly Bus[]
   declare channelNames?: readonly string[]
   /** Patched audio desks supply their own input labels and no native generators. */
-  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; routing?: () => TemplateResult; dryStart?: boolean }>
+  declare audioStrips?: ReadonlyMap<Bus, { name: string; input: string; io?: () => TemplateResult; routing?: () => TemplateResult; dryStart?: boolean }>
   private stripInfo(id: TrackId) {
     return id === 'Master' || isReturn(id) ? undefined : this.audioStrips?.get(id)
   }
@@ -466,7 +466,8 @@ export class SoundMixer extends AudioPanel {
   }
   private strip(id:TrackId,index=0){
     const channelName=id==='Master'||isReturn(id)?undefined:this.channelNames?.[index]
-    return html`<mix-strip .channelNumber=${channelName===undefined?undefined:index+1} .channelName=${channelName} .audioStrip=${this.stripInfo(id)} role="group" aria-label=${this.channelName(id)+' channel'}
+    const io = this.stripInfo(id)?.io
+    return html`<mix-strip ?data-io=${!!io} .channelNumber=${channelName===undefined?undefined:index+1} .channelName=${channelName} .audioStrip=${this.stripInfo(id)} role="group" aria-label=${this.channelName(id)+' channel'}
       data-channel=${id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0')}
       .track=${id} .selected=${!this.haptic && id===this.track}
       .otherScene=${this.side && id !== 'Master' ? this.bankName(opposite(this.side)) : undefined}
@@ -474,6 +475,7 @@ export class SoundMixer extends AudioPanel {
       @flip-channel=${(e: CustomEvent<TrackId>) => { if (this.side) this.flip(opposite(this.side), e.detail) }}
       .reader=${this.channelReader} .sampleRate=${this.sampleRate} .settings=${this.settings} .base=${this.base} .scene=${this.scene}
       .paused=${this.paused} .playback=${this.audioState==='running'}>
+        ${io?.()}
         ${id==='Master'&&!this.externalTransport?this.transport():nothing}
     </mix-strip>`
   }
@@ -538,7 +540,8 @@ export class SoundMixer extends AudioPanel {
         </div>
         ${this.strip('Master')}
       </div>
-      ${this.preview ? nothing : this.chain()}`
+      ${this.preview ? nothing : this.chain()}
+      ${this.audioStrips ? html`<details class="print"><summary>Print audio</summary><slot name="audio-print"></slot></details>` : nothing}`
   }
 
   /** The devices of the selected strip, under the bar that folds them. */

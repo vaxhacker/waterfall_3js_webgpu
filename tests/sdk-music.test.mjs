@@ -855,6 +855,17 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.equal(project.settings.audioMixWf33TapeB,-60)
     assert.equal(project.settings.audioMixWf2080TapeB,-60)
     project.sequence.setStep(3,1,{note:62,velocity:100})
+    project.sequence.setRouting(3,{to:5})
+    const downstream=()=>project.sequence.tap(5,'channel').map(hit=>hit.note)
+    assert.deepEqual(downstream(),[62])
+    project.receive('Wf33',3)
+    assert.deepEqual(downstream(),[], 'Loading an instrument switches MIDI To to Audio To')
+    project.sampler.route({channel:3})
+    project.receive('Wf33',0)
+    assert.deepEqual(downstream(),[], 'Removing only one instrument must leave the MIDI send parked')
+    project.sampler.route({channel:0})
+    assert.deepEqual(downstream(),[62])
+    project.sequence.setRouting(3,{})
     project.tune({audioRoar:90})
     assert.equal(project.audioInputs().size,0)
     project.receive('Wf33',3)
@@ -878,6 +889,23 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.throws(()=>project.listenTo('Drone','Birds'),/cycle/)
     project.undoSubmix()
     assert.deepEqual(project.stripFeeds,{})
+    for (const [monitor,armed,active] of [
+      ['off',true,false],['off',false,false],['auto',false,false],
+      ['auto',true,true],['in',false,true],['in',true,true],
+    ]) {
+      project.listenTo('Birds','Drone','post',monitor,armed)
+      assert.equal(!!project.activeStripFeeds().Birds,active)
+      assert.throws(()=>project.routeStrip('Birds','Drone'),/cycle/)
+      project.listenTo('Birds','Drone','mixer')
+      assert.deepEqual(project.stripFeeds.Birds,{bus:'Drone',stage:'mixer',monitor,armed})
+      assert.ok(Object.isFrozen(project.stripFeeds.Birds))
+    }
+    const stored=project.stripFeeds
+    for(const bad of [{monitor:'other'},{armed:1},{midi:true},{stage:'channel'},{bus:'Birds'}]){
+      assert.throws(()=>project.replaceSubmix({},false,project.sendModes,{Birds:{...stored.Birds,...bad}}))
+      assert.deepEqual(project.stripFeeds,stored)
+    }
+    project.listenTo('Birds')
     project.routeStrip('Field','Birds')
     project.routeStrip('Birds','Drone')
     assert.equal(project.canRouteStrip('Drone','Field'),false)
@@ -949,4 +977,64 @@ test('channel names survive score replacement without changing routes, voices or
   assert.deepEqual(copy.layerChannels(1), [16])
   copy.replaceFrom(new StepSequence())
   assert.equal(copy.channelName(16), '')
+})
+
+test('MIDI To feeds post-device notes into the next channel before its FX and preserves note releases', () => {
+  const s = new StepSequence()
+  s.clock(120,4)
+  s.setStep(1,1,{note:60,velocity:100,gate:50})
+  s.setStep(2,2,{note:48,velocity:80,gate:100})
+  for (const [channel,semitones] of [[1,7],[2,-12],[3,1]]) {
+    s.editChain(channel,{add:'pitch'})
+    s.editChain(channel,{set:{semitones}})
+  }
+  s.setRouting(1,{to:2})
+  s.setRouting(2,{to:3})
+  const keys = (n,stage='channel') => s.tap(n,stage).map(hit=>hit.note)
+  assert.deepEqual(keys(2,'channel-pre'),[67,48])
+  assert.deepEqual(keys(2),[55,36])
+  assert.deepEqual(keys(3),[56,37])
+  const delivered = s.messages().filter(e=>e.voice!==undefined && (e.bytes[0]&15)===2)
+  assert.equal(delivered.length,4)
+  assert.equal(new Set(delivered.map(e=>e.voice)).size,2)
+  for(const on of delivered.filter(e=>e.bytes[0]===146))
+    assert.ok(delivered.some(off=>off.bytes[0]===130 && off.voice===on.voice && off.seconds>on.seconds))
+  s.setChannel(1,{mute:true})
+  assert.deepEqual(keys(3),[37])
+  s.setChannel(1,{mute:false})
+  s.setRouting(1,{})
+  assert.deepEqual(keys(3),[37])
+  s.undoRouting()
+  assert.deepEqual(keys(3),[56,37])
+})
+
+test('MIDI From follows the receiving channel and reads both sides of the source rack', () => {
+  const s=new StepSequence()
+  s.setStep(1,1,{note:60,velocity:99})
+  s.setTrack(2,{channel:4})
+  s.editChain(1,{add:'pitch'})
+  s.editChain(1,{set:{semitones:5}})
+  const tap = stage => s.setRouting(2,{feed:{source:1,stage,monitor:'in',armed:false,onStrip:true}})
+  tap('channel-pre')
+  assert.deepEqual(s.tap(2,'channel').map(hit=>hit.note),[60])
+  assert.deepEqual(s.tap(4,'channel'),[])
+  tap('channel')
+  assert.deepEqual(s.tap(2,'channel').map(hit=>hit.note),[65])
+  assert.deepEqual(s.tap(1,'channel').map(hit=>hit.note),[65])
+  assert.throws(()=>s.setRouting(1,{feed:{source:2,stage:'channel-pre',monitor:'off',armed:false,onStrip:true}}), /cycle/)
+  assert.deepEqual(s.routing(1),{})
+})
+
+test('reject cyclic, malformed and out-of-range channel outputs before publishing a routing change',()=>{
+  const s=new StepSequence()
+  for (let n=1;n<16;n++) s.setRouting(n,{to:n+1})
+  s.setStep(1,1,{note:53,velocity:100})
+  const initial=s.messages()
+  assert.equal(s.tap(16,'channel')[0].note,53)
+  for(const to of [16,1,15,0,17,-1,NaN,null,'2',3.5,undefined]){
+    assert.throws(()=>s.setRouting(16,{to}))
+    assert.deepEqual(s.routing(16),{})
+  }
+  assert.throws(()=>s.setRouting(1,{to:2,...listen(16,'channel','off')}),/cycle/)
+  assert.deepEqual(s.messages(),initial)
 })
