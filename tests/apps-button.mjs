@@ -29,10 +29,63 @@ async function checkUnlock(fixture, page) {
   await page.emulateMedia({ reducedMotion: null })
 }
 
+// Use the live theme registry so new window finishes also keep a round launcher.
+async function checkOrbThemes(fixture, page) {
+  const initial = page.viewportSize()
+  let samples = 0
+  for (const [width, height, diameter] of [[1440, 900, 56], [390, 844, 44], [844, 390, 44], [320, 568, 36]]) {
+    await page.setViewportSize({ width, height })
+    const results = await fixture.evaluate(async el => {
+      const saved = el.lab.settings
+      const menu = el.shadowRoot.querySelector('.utilities instrument-menu')
+      const button = menu.shadowRoot.querySelector('.trigger')
+      const mark = button.querySelector('waterfall-orb')
+      const rows = []
+      try {
+        for (const theme of el.themes) {
+          await el.setTheme(theme)
+          await menu.updateComplete
+          await mark.updateComplete
+          const svg = mark.shadowRoot.querySelector('svg')
+          const circle = svg.querySelector('clipPath circle')
+          const key = button.getBoundingClientRect()
+          const picture = svg.getBoundingClientRect()
+          rows.push({
+            theme, finish: mark.finish, size: [picture.width, picture.height],
+            radius: [getComputedStyle(button), getComputedStyle(mark), getComputedStyle(mark, '::after')].map(s => s.borderRadius),
+            clipped: !!circle && !!svg.querySelector('g[clip-path="url(#' + circle.parentElement.id + ')"]'),
+            centered: Math.abs(key.left + key.width / 2 - picture.left - picture.width / 2) < .5 &&
+              Math.abs(key.top + key.height / 2 - picture.top - picture.height / 2) < .5,
+            target: [key.width, key.height],
+            same: button === menu.shadowRoot.querySelector('.trigger') && button.contains(mark),
+          })
+        }
+      } finally {
+        el.lab.settings = saved
+        el.requestUpdate()
+        await el.updateComplete
+      }
+      return rows
+    })
+    for (const row of results) {
+      const label = row.theme + ' at ' + width + ' × ' + height
+      const size = row.finish === 'glass' ? diameter : diameter - 3
+      assert.deepEqual(row.size, [size, size], label)
+      assert.deepEqual(row.target, [diameter, Math.max(diameter, 48)], label)
+      assert.deepEqual(row.radius, ['50%', '50%', '50%'], label)
+      assert.ok(row.clipped && row.centered && row.same, label)
+    }
+    samples += results.length
+  }
+  await page.setViewportSize(initial)
+  console.log('Checked round Apps artwork and touch targets in', samples, 'theme and viewport combinations')
+}
+
 /** A folded window leaves the Apps button free at every size, and goes back
  * to its place when it opens. Tall faces open below the bar on a phone. */
 export async function checkAppsButton(fixture, page) {
   await checkUnlock(fixture, page)
+  await checkOrbThemes(fixture, page)
   const viewport = page.viewportSize()
   const button = fixture.locator('.utilities instrument-menu')
   const box = locator => locator.evaluate(async el => {

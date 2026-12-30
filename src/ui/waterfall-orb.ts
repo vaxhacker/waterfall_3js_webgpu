@@ -1,8 +1,8 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, svg } from 'lit'
 import { desktopFor } from '@waterfallsim/studio/scene/desktops'
 import styles from './styles/waterfall-orb.css'
 
-// Keep the mark recognizable when the desktop calls for a square start key.
+// Desktop chrome chooses the palette and drawing technique. The silhouette stays round.
 export function launcherFinish(theme: string) {
   switch (desktopFor(theme)?.chrome) {
     case 'cde':
@@ -28,20 +28,43 @@ export function launcherFinish(theme: string) {
   }
 }
 
-const tile = html`<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false" shape-rendering="crispEdges">
-  <path fill="var(--edge)" d="M0 0H20V20H0Z"/>
-  <path fill="var(--relief)" d="M0 0H19V1H1V19H0Z"/>
-  <path fill="var(--sky)" d="M1 1H19V19H1Z"/>
+// Only the landscape uses the pixel grid. Keep the bezel and the clip
+// smooth even at the smallest phone size.
+const pixels = svg`<g shape-rendering="crispEdges">
   <path fill="var(--sun)" d="M12 3H15V4H16V7H15V8H12V7H11V4H12Z"/>
-  <path fill="var(--ridge)" d="M1 9H5V8H6V7H7V6H9V7H10V8H11V9H13V8H15V7H16V6H19V16H1Z"/>
-  <path fill="var(--cliff)" d="M1 5H4V6H6V7H10V8H11V9H15V8H17V7H19V17H1Z"/>
-  <path fill="var(--ridge)" d="M1 8H3V9H4V11H3V10H1ZM16 10H17V9H19V11H18V12H16ZM4 13H5V15H4Z"/>
-  <path fill="var(--lake)" d="M1 15H19V19H1Z"/>
+  <path fill="var(--ridge)" d="M0 9H5V8H6V7H7V6H9V7H10V8H11V9H13V8H15V7H16V6H20V16H0Z"/>
+  <path fill="var(--cliff)" d="M0 5H4V6H6V7H10V8H11V9H15V8H17V7H20V17H0Z"/>
+  <path fill="var(--ridge)" d="M0 8H3V9H4V11H3V10H0ZM16 10H17V9H20V11H18V12H16ZM4 13H5V15H4Z"/>
+  <path fill="var(--lake)" d="M0 15H20V20H0Z"/>
   <path fill="var(--spray)" d="M2 7H10V8H11V10H12V13H13V14H15V15H17V16H3V15H5V14H6V12H7V9H6V8H2Z"/>
   <path fill="var(--stream)" d="M6 7H9V8H10V11H11V13H12V15H10V14H9V12H8V15H6V14H7V12H8V9H7V8H6Z"/>
   <path class="streak" fill="var(--spray)" d="M9 9V11H10V9ZM5 12V13H4V12ZM14 12H15V13H14Z"/>
-  <path fill="var(--stream)" d="M1 16H4V17H1ZM6 17H12V18H6ZM14 16H18V17H14ZM13 18H16V19H13Z"/>
-</svg>`
+  <path fill="var(--stream)" d="M0 16H4V17H0ZM6 17H12V18H6ZM14 16H18V17H14ZM13 18H16V19H13Z"/>
+</g>`
+
+const flat = svg`<g>
+  <circle cx="13.5" cy="5.5" r="2.35" fill="var(--sun)"/>
+  <path fill="var(--ridge)" d="M0 10L7 5L12 10L20 5V16H0Z"/>
+  <path fill="var(--cliff)" d="M0 5L10 8L13 10L20 7V16H0Z"/>
+  <path fill="var(--lake)" d="M0 15H20V20H0Z"/>
+  <path fill="var(--spray)" d="M1 7H8C12 7 9 13 16 15H4Q8 13 7 9Q7 8 1 8ZM6 16H14L9 17Z"/>
+  <path fill="var(--stream)" d="M7 7Q10 7 10 11L12 15H8Q10 9 7 7Z"/>
+</g>`
+
+function desktopOrb(landscape: ReturnType<typeof svg>) {
+  return html`<svg viewBox="0 0 20 20" aria-hidden="true" focusable="false">
+    <defs><clipPath id="face"><circle cx="10" cy="10" r="9"/></clipPath></defs>
+    <circle cx="10" cy="10" r="10" fill="var(--bezel-shadow)"/>
+    <path fill="var(--bezel-light)" d="M2.93 17.07A10 10 0 0 1 17.07 2.93Z"/>
+    <g clip-path="url(#face)">
+      <rect width="20" height="20" fill="var(--sky)"/>
+      ${landscape}
+    </g>
+  </svg>`
+}
+
+const pixelOrb = desktopOrb(pixels)
+const flatOrb = desktopOrb(flat)
 
 /** A small landscape. Each shadow root owns its gradient IDs. */
 export class WaterfallOrb extends LitElement {
@@ -64,13 +87,14 @@ export class WaterfallOrb extends LitElement {
   }
 
   protected override render() {
-    if (this.finish && this.finish !== 'glass') return tile
+    if (this.finish === 'flat') return flatOrb
+    if (this.finish && this.finish !== 'glass') return pixelOrb
     return html`<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
       <defs>
         <clipPath id="glass"><circle cx="48" cy="48" r="45" /></clipPath>
         <radialGradient id="horizon" cx=".68" cy=".32" r=".74">
-          <stop stop-color="#fff7bc"/><stop offset=".25" stop-color="#70f5e1"/>
-          <stop offset=".68" stop-color="#0cb0b6"/><stop offset="1" stop-color="#03557a"/>
+          <stop stop-color="#fff7bc"/><stop offset=".25" stop-color="var(--orb-light)"/>
+          <stop offset=".68" stop-color="var(--orb-horizon)"/><stop offset="1" stop-color="#03557a"/>
         </radialGradient>
         <linearGradient id="wall" x2="0" y2="1">
           <stop stop-color="#07586b"/><stop offset=".72" stop-color="#031937"/><stop offset="1" stop-color="#056094"/>
@@ -117,7 +141,7 @@ export class WaterfallOrb extends LitElement {
         <path fill="none" stroke="#f5ffff" stroke-linecap="round" stroke-width="3" d="M18 22Q28 10 45 8"/>
         <path fill="none" stroke="#65e9ff" stroke-linecap="round" stroke-width="2.5" d="M49 89Q66 89 77 76"/>
       </g>
-      <circle cx="48" cy="48" r="45" stroke="#98fafa" stroke-width="1.7" fill="none"/>
+      <circle cx="48" cy="48" r="45" stroke="var(--orb-light)" stroke-width="1.7" fill="none"/>
     </svg>`
   }
 }
