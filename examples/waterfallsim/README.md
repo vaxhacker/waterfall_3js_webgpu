@@ -20,15 +20,18 @@ The file already imports Lit’s `html` and gets `desktop` from `cascade-lab`.
 
 ```ts
 desktop.install({
-  id: 'shot-list', title: 'Shot list', icon: 'list', width: 340,
-  view: () => html`
+	id: "shot-list",
+	title: "Shot list",
+	icon: "list",
+	width: 340,
+	view: () => html`
     <fieldset>
       <legend>Photos to take</legend>
       <label><input type="checkbox"> Wide view</label>
       <label><input type="checkbox"> Close-up</label>
     </fieldset>
   `,
-})
+});
 ```
 
 Run `npm run build` there in a second terminal, reload the simulator and choose
