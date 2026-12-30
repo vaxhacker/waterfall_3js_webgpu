@@ -1103,7 +1103,7 @@ fn riverColor(r: Ribbon, s: f32) -> vec3f {
     }
     let metal = phaseShare(2., phases.weights);
     if (metal > 0.) {
-      liquid = mix(liquid, silverBead(n, v, s), metal);
+      liquid = mix(liquid, silverBead(r.world, n, v, s), metal);
     }
     let lava = phaseShare(5., phases.weights);
     if (lava > 0.) {
@@ -3345,7 +3345,7 @@ fn sprayTone(v: SprayParticle, footprint: f32) -> SprayTone {
   }
   c += spraySpectrum(view, visibility) * (.39 + .72 * resolved);
   if (ingredientShare(2.) > 0.) {
-    let bead = silverBead(n, view, visibility);
+    let bead = silverBead(v.world, n, view, visibility);
     c = mix(c, bead, ingredientShare(2.));
     cover = mix(cover, smoothstep(0., clamp(footprint, .046, .95), 1. - r2), resolved * ingredientShare(2.));
   }
@@ -3440,7 +3440,7 @@ fn particleColor(v: Particle) -> vec4f {
         visibility,
       );
     if (ingredientShare(2.) > 0.) {
-      c = mix(c, silverBead(surf, view, visibility), ingredientShare(2.));
+      c = mix(c, silverBead(v.world, surf, view, visibility), ingredientShare(2.));
     }
   }
   if (kind == 0.) {
@@ -3594,7 +3594,7 @@ fn lensFS(v: Particle) -> ZonePixel {
   let caustic = pow(sat(dot(n, normalize(view + up * below.y + right * below.x))), 15.);
   c += skyTint() * (rim * mix(.35, .75, slim) + spec * 4. + caustic * 0.67);
   if (ingredientShare(2.) > 0.) {
-    c = mix(c, silverLight(n, view, g.quicksilver.y, reflected, sprayLight(p)), ingredientShare(2.));
+    c = mix(c, silverLight(p, n, view, g.quicksilver.y, reflected, sprayLight(p)), ingredientShare(2.));
   }
   c += pouredTint() * 1.2 * (finishShare(4.) + finishShare(5.));
   let paste = finishShare(6.) + finishShare(8.) + finishShare(11.);

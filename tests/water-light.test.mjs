@@ -211,6 +211,41 @@ test('solar focusing casts three refracted grids, one for achromatic or Low, non
 })
 
 if (process.env.CASCADE_DAWN)
+  test('a free metal bead picks up the same lamp as the pool only along the reflected ray', async () => {
+    // Isolate one amber lamp against an unlit sky. Moving one metre off its
+    // reflection must erase the glint, even at the same viewing angle.
+    const code = await withParts(`
+      struct G {
+        fluid:vec4f, quicksilver:vec4f, lamps:array<vec4f,9>,
+        lampAxis:array<vec4f,3>, lampWhite:array<vec4f,3>,
+      }
+      var<private> g:G;
+      fn lightColor()->vec3f{return vec3f(0.);}
+      fn ggx(n:vec3f,v:vec3f,r:f32,f:f32)->f32{return 0.;}
+      fn environment(ray:vec3f,r:f32)->vec3f{return vec3f(0.);}
+      @group(0) @binding(0) var<storage,read_write> result:array<vec4f>;
+      @compute @workgroup_size(32) fn proof(@builtin(global_invocation_id) id:vec3u){
+        if(id.x>=2u){return;}
+        g.fluid.w=1.485;
+        g.quicksilver=vec4f(3.061,.06,1.,0.);
+        g.lamps[0]=vec4f(0.,0.,2.,1.);
+        g.lamps[1].w=-1.;
+        g.lamps[2].z=.2;
+        g.lampWhite[0]=vec4f(1.,.5,.1,1.);
+        let p=vec3f(f32(id.x),0.,0.);
+        let n=vec3f(0.,0.,1.);
+        let pool=silverLight(p,n,n,.06,vec3f(0.),1.);
+        result[id.x]=vec4f(silverBead(p,n,n,1.),pool.r);
+      }`, 'water-light', 'common')
+    const [r, g, b, pool, ...off] = await shaderProof(process.env.CASCADE_DAWN, code, 2, 1)
+    assert.ok(r > 0)
+    close(r, pool)
+    close(g, r * .5)
+    close(b, r * .1)
+    assert.deepEqual(off, [0, 0, 0, 0])
+  })
+
+if (process.env.CASCADE_DAWN)
   test('GPU Fresnel and angular peaks agree with the optical references', async () => {
     const { gpu, globals } = nativeGpu()
     const { GPUBufferUsage: B, GPUMapMode: MapMode } = globals

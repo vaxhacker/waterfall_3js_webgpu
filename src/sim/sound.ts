@@ -189,6 +189,14 @@ export class FallsAudio {
       master: timing.master,
     }
   }
+  /** Schedule external players against this mixer's clock. The mixer owns the context. */
+  get context() { return this.studio?.ctx }
+  /** Set the audible interval on the output clock after resume, before the first frame. */
+  playbackWindow(start: number, end?: number) {
+    if (!this.enabled || !this.studio) throw Error('Resume audio before scheduling playback')
+    this.studio.levels.playbackWindow(start, end)
+  }
+  input(bus: Bus) { return this.enabled ? this.studio?.input(bus) : undefined }
   debugState() {
     return {
       state: this.state, enabled: this.enabled, timing: this.timing,
@@ -320,13 +328,15 @@ export class FallsAudio {
     area?: AreaResponse,
     mix?: Crossfader,
     waiting?: boolean,
+    /** Absolute device time of step zero when opening an externally cued deck. */
+    origin?: number,
   ) {
     if (!this.studio || !this.enabled) return
     if (paused) return this.holdFrame()
     if (this.studio.ctx.state === 'closed') return
     this.stopWatching ??= watchPlayback(this.studio)
     if (this.studio.ctx.state === 'running') {
-      this.studio.updateScene(design, sceneTime, area, mix, waiting)
+      this.studio.updateScene(design, sceneTime, area, mix, waiting, origin)
       if (!waiting && !this.studio.changingScene) this.studio.levels.jog.recordScene()
       this.haptics.update(this.studio.ctx, this.studio.hapticSources)
     }

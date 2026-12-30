@@ -372,7 +372,7 @@ const descent = flight(
     audioRoar: 30,
   },
   dissolve(5 * bar, bar),
-  ['overhead', 'reflection', 'full moon', 'descent', 'Eagle'],
+  ['overhead', 'reflection', 'great moon', 'descent', 'Eagle'],
 )
 
 const visor = flight(

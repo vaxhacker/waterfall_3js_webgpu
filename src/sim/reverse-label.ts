@@ -145,7 +145,7 @@ export const reverseLabel: ReelScene[] = [
   shot(
     'Two Signals West',
     'Cold glass and a double beat',
-    'The same figure returns in a lower register. The rim of the fall catches the backbeat. The high ticks fall on the surface like short blue rain.',
+    'The same figure returns in a lower register. The hi-hat catches the rim of the fall. The snare stirs the pool.',
     'Falls',
     {
       ...canyon,
@@ -243,7 +243,7 @@ export const reverseLabel: ReelScene[] = [
     },
     // The only fast side. Give it seven turns of its two-bar score.
     dissolve(17.2, 2.8),
-    [...breaks, 'mercury', 'chrome', 'black and white'],
+    [...breaks, 'mercury', 'chrome', 'blue'],
   ),
   shot(
     'Off Air at Dawn',

@@ -172,5 +172,6 @@ export const miniatures = [
       audioRing3Pulses: 0,
     },
     dissolve(24, 6),
+    ['ripples'],
   ),
 ]

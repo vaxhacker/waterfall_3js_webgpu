@@ -14,6 +14,9 @@
   white-space: nowrap;
   cursor: grab;
   touch-action: none;
+  /* A native drag of selected title text cancels pointer capture. */
+  -webkit-user-select: none;
+  user-select: none;
 }
 .handle:active {
   cursor: grabbing;

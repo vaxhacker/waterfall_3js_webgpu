@@ -151,6 +151,21 @@ test('scenes, tours and packs come back unchanged from their text', async () => 
   assert.deepEqual([pack.favorites, pack.unreadable], [names, 0])
 })
 
+test('the Multnomah walkthrough opens three seasons and three editable tours', async () => {
+  const example = name => readFile(`docs/examples/multnomah/${name}.json`, 'utf8')
+  for (const [name, flow] of [['Autumn', 12.8], ['Spring', 13.5], ['Ice', 7.6]]) {
+    const { scene } = await m.openFile(new Blob([await example(name)]))
+    const { settings } = m.restoreScene(scene.json, new m.CameraRig(), new m.Simulation())
+    assert.equal(settings.flow, flow, name)
+  }
+  for (const [name, stops] of [['between-the-falls', 8], ['bridge-tour', 13], ['footings-tour', 10]]) {
+    const text = await example(name)
+    const { tours } = await m.openFile(new Blob([text]))
+    assert.equal(tours[0].cues.length, stops, name)
+    assert.ok(m.sameTour(tours[0], m.parseTour(text)), name)
+  }
+})
+
 test('old files, photos and links open, also through the Open box', async () => {
   const file = await readFile('tests/fixtures/mix-v1.json', 'utf8')
   assert.equal(m.readDocument(file).scene.json, JSON.stringify(JSON.parse(file)))

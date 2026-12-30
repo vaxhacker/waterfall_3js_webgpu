@@ -2661,7 +2661,8 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
       @contextmenu=${this.toolbars.layout.context} @keydown=${inputDispatcher.focused(this.toolbars.layout.key)}
       ?rendering=${(this.loadingView || this.waiting) && !this.blockingWait}
       .docked=${this.toolbars.config.docked} @toggle-app-dock=${(e: CustomEvent<boolean>) => this.toolbars.setDocked(e.detail)}
-      .extensions=${this.desktop.apps} @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
+      .artwork=${this.desktop.artwork} .extensions=${this.desktop.apps}
+      @open-extension=${(event: CustomEvent<string>) => this.desktop.open(event.detail)}
       .open=${this.apps} .timelineOpen=${this.timelineOpen} .colorOpen=${this.colorOpen}
       .mixerOpen=${this.mixerOpen} .inputOpen=${this.inputOpen} .widgetOpen=${!!this.renderRoot.querySelector<ScorePanel>('score-panel')?.monitor}
       .settings=${live} .audio=${this.lab.audio.state === 'running' && !this.lab.sim.paused ? this.lab.audio : undefined}

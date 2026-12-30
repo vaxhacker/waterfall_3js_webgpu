@@ -4,19 +4,19 @@ Search the gallery or tours for **Prisms of Winter**. Each shot is built from ex
 
 | Scene | Where to look | An edit to try |
 | --- | --- | --- |
-| **Four False Suns** | Two low stars sit above split falls. Count two bright spots beside each star. Each red edge faces its own star. | In **World → Multiple suns**, lower **Second sunlight** to zero. The amber disc and its corona remain. Its two bright spots, halo and light on the ice fade away. |
+| **Four False Suns** | Two low stars sit above split falls. Count two bright spots beside each star. Each red edge faces its own star. | In **Orrery**, choose **Sun B → Star light** and lower **Spill** to zero. The amber disc and its corona remain. Its two bright spots, halo and light on the ice fade away. |
 | **Amber Downpour** | A ringed planet hangs above a methane storm. The smaller rainbow sits just above the lip. | In **Fluid → Water light & rainbows → Spray rainbows**, turn down **Second bow**. Restore it, switch **Fluid → Liquid** to **Water** and compare the green angles. |
-| **The Crossing on Nysa** | Two suns behind the camera illuminate a common cloud. Two pairs of arcs cross below a turning ice world. | Lower **Second sunlight** to separate the arcs. Restore it and change **Second sun bearing**. Watch the second pair move together. |
+| **The Crossing on Nysa** | Two suns behind the camera illuminate a common cloud. Two pairs of arcs cross below a turning ice world. | Select **Sun B** in **Orrery**. Change **Azimuth** to move one pair of arcs. Lower **Star light → Spill** to fade that pair. |
 
 All three scores use a 98 Hz root. **Field recording** is zero, **Live waterfall** is 100% and the reverb uses the modeled scene. Grains come from the synthesized falls. Bells over reversed slices give way to short paired grains and falling drops. A synthesized call and answer closes the sequence. The voices and routing remain editable. Loading a scene preserves the listener's audio on/off choice.
 
 ## Place and move the light
 
-1. In **Simulation → World → Multiple suns**, raise **Second sun**. Set its bearing, altitude, radius and color. **Second sunlight** scales its contribution on surfaces, airborne ice and droplets. **Third star** has the equivalent controls. A disc at zero intensity contributes nothing.
-2. In **World → Sundogs & halos**, raise **Sundogs** and **Ice halo**. Start with **Halo angle** at 22°, two stars 10–25° above the horizon and a **Sundog height** of 1–3°. Face the stars. The circular halo stays at a fixed angular distance while the two spots follow each source's elevation.
-3. In **Apps → Orrery**, turn on the orbital model. **Second sun tracking** and **Third sun tracking** in **Multiple suns** default to zero, preserving the authored horizontal positions. At 1× a companion follows the sidereal sky from its bearing and altitude at day zero. Negative tracking reverses it. Use **Orrery day**, **Sidereal spin** and **Clock rate** to scrub, hold or reverse motion. **World → Sky & sunlight** places the primary manually with Orrery off.
+1. In **Apps → Orrery**, turn on **Sun B**. Set **Azimuth** and **Altitude**, then choose **Mechanics** for the radius. In **Star light**, adjust **Power** for the disc and **Spill** for the light on surfaces, ice and droplets. **Sun C** has the same controls.
+2. In **Apps → SunO))) → Ice crystals**, raise **Sundogs** and **Ice halo**. Start with **Halo angle** at 22°, two stars 10–25° above the horizon and a **Sundog height** of 1–3°. Face the stars. The circular halo stays at a fixed angular distance while the two spots follow each source's elevation.
+3. Set **Motion** to **In orbit** in **Orrery**. Choose **Sun B** or **Sun C** and open **Mechanics → Tracking**. Zero fixes the disc in place. At 1× it follows the stars from its day-zero position. Negative tracking reverses the drift. Use **Clock** to wind or pause the sky. Choose **Manual** to place the main Sun by hand.
 4. For rainbows, turn away from a low star. Select **Methane** or **Water**, raise **Spray rainbow** and **Rainbow mist**, then move the cloud under **Mist placement**. **Shift+M → Optics** shows the band angles and the predicted sundog offsets. **Shift+M → Lighting** reports each enabled companion's bearing, altitude and visible fraction. The green-angle readout under **Spray rainbows** follows the selected liquid, mixture and arc controls.
-5. For a separate study of the ice, choose **World → Planetarium → Fractured ice**. With Orrery active, give the planet a positive angular radius there and bring it above the horizon. **World → Planets & moons** also offers **Ice** for either globe. The surface turns with the existing spin, starting meridian and pole tilt.
+5. For a closer look at the ice, select the planet in **Orrery**. Open **Surface & air → Planet presets** and choose **Fractured ice**. Select **Mechanics** to adjust the radius and spin. You can also choose **Ice** in **Planet style** or **Moon style**.
 
 ## Geometry and approximations
 

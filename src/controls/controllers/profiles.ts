@@ -1,7 +1,7 @@
 import { padSource } from '@waterfallsim/sdk/input/names'
 import { readRoutes } from '@waterfallsim/studio/controls/profiles'
 import { sensePreferences, type SenseOptions } from '@waterfallsim/studio/controls/sense-types'
-import type { Routes } from '@waterfallsim/studio/controls/bindings'
+import type { ControllerTargets, Routes } from '@waterfallsim/studio/controls/bindings'
 
 export const ranges = {
   move: [10, 200, 100], look: [10, 200, 100], curve: [40, 250, 100], trigger: [10, 200, 100],
@@ -37,8 +37,8 @@ export function copyPadRoutes(routes: Routes) {
 export function copyProgram(p: Program): Program {
   return { ...p, routes: copyPadRoutes(p.routes), tune: { ...p.tune }, sense: { ...p.sense } }
 }
-function readProgram(p: Program): Program {
-  const routes = readRoutes(p.routes, false)
+export function readProgram(p: Program, targets?: ControllerTargets): Program {
+  const routes = readRoutes(p.routes, false, targets)
   if (!routes || Object.keys(routes).some(id => !padSource(id)) || typeof p.title !== 'string' ||
     !p.title.trim() || p.title.length > 64 || typeof p.tip !== 'string' || p.tip.length > 300 ||
     !Number.isFinite(p.zone) || p.zone < .05 || p.zone > .5) throw Error('Invalid gamepad preset')
@@ -50,7 +50,7 @@ export class PadBook {
   readonly slots = new Map<number, Program>()
   readonly saved = new Map<string, Program>()
   base = { title:'Classic', tip:'Hold R3 for spray, mist and bloom.', edited:false, tune:tuning() }
-  static read(data?: ReturnType<PadBook['toJSON']>) {
+  static read(data?: ReturnType<PadBook['toJSON']>, targets?: ControllerTargets) {
     const book = new PadBook()
     if (data === undefined) return book
     if (!Array.isArray(data.slots) || !Array.isArray(data.saved) ||
@@ -59,10 +59,10 @@ export class PadBook {
     book.base = { title, tip, edited:edited === true, tune:tuning(tune) }
     for (const [port, value] of data.slots) {
       if (!Number.isSafeInteger(port) || port < 0 || book.slots.has(port)) throw Error('Invalid controller slot')
-      book.slots.set(port, readProgram(value))
+      book.slots.set(port, readProgram(value, targets))
     }
     for (const value of data.saved) {
-      const preset = readProgram(value)
+      const preset = readProgram(value, targets)
       book.saved.set(preset.title, preset)
     }
     return book

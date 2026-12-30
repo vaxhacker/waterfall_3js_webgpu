@@ -37,12 +37,15 @@ const starter = initialPattern()
 class PX24Studio extends LitElement {
   static override styles = styles
   static override properties = {
+    model: { type: String }, subtitle: { type: String },
     editVisit: { attribute: false },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
   // The same editor can stay open through a bank cut. A pointer held
   // over Rate and a partly turned wheel belong to the outgoing pattern.
+  declare model?: string
+  declare subtitle?: string
   declare editVisit?: object
   declare settings: Settings
   declare readTime?: () => number
@@ -153,7 +156,7 @@ class PX24Studio extends LitElement {
     const visit = this.editVisit
     const name = 'lane ' + labels[i]
     emit<TargetMapping>(this, 'map-target', {
-      name: appTitles.px24 + ' ' + name, button,
+      name: (this.model ?? appTitles.px24) + ' ' + name, button,
       valid: () => this.isConnected && this.editVisit === visit && this.selected === i,
       blocked: key => !target(key) ? 'Choose a visual control, texture or mix effect.'
         : this.pattern.lanes[1 - i]?.key === key ? 'Already used by lane ' + labels[1 - i] + '.' : undefined,
@@ -312,7 +315,7 @@ class PX24Studio extends LitElement {
     const p = this.pattern
     return html`<article style=${plateStyle}>
       <header>
-        <div class="model"><h2>${appTitles.px24}</h2><span>Parameter Sequencer</span></div>
+        <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
         <div class="clock">
           <button class="run" aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
             ${p.on ? 'Stop' : 'Run'}</button>
@@ -325,6 +328,7 @@ class PX24Studio extends LitElement {
           .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
           @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>
       </header>
+      <slot name="performance"></slot>
       ${this.presets()}
       <div class="matrix">
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'}</strong>

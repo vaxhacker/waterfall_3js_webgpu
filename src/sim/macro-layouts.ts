@@ -21,6 +21,15 @@ function cast<const T extends Layout>(
 
 export const arrangement = (plan: Layout) => lines.get(plan)
 
+// Earlier edits can still have scenery removed from the current view.
+// Keep the matching controls when restoring those compositions.
+export const earlierLayouts: Readonly<Record<string, Layout>> = {
+  'Towers on 28.8': cast(
+    ['towers', 'towerlight', 'floor', 'wire', 'skybands', 'spillway', 'channels', 'splinter'],
+    'syncopation', { towers: 'drone', towerlight: 'scatter', floor: 'fills', wire: 'snare' },
+  ),
+}
+
 // Read left to right in performance order. Titles keep the arrangements
 // attached to the same compositions when the catalogue is reordered.
 export const layouts: Readonly<Record<string, Layout>> = {
@@ -1447,8 +1456,8 @@ export const layouts: Readonly<Record<string, Layout>> = {
     'orbit', { sails: 'drone', towerlight: 'sweep', wire: 'keys', skybands: 'scatter' },
   ),
   'Towers on 28.8': cast(
-    ['towers', 'towerlight', 'floor', 'wire', 'skybands', 'spillway', 'channels', 'splinter'],
-    'syncopation', { towers: 'drone', towerlight: 'scatter', floor: 'fills', wire: 'snare' },
+    ['towers', 'towerlight', 'facets3d', 'wire', 'skybands', 'spillway', 'channels', 'splinter'],
+    'syncopation', { towers: 'drone', towerlight: 'scatter', facets3d: 'fills', wire: 'snare' },
   ),
 
   'Space Two': cast(

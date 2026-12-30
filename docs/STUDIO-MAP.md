@@ -12,7 +12,7 @@ Open **Apps** from the waterfall orb on desktop or phone. Look in Utilities or t
 
 **[Campfire](reviews/FIELD-GUIDE-32.md#make-a-fire)** controls the fire in the scene. Pull its flame up to raise it, or sideways to change the draft. **FireSound** controls the separate sound channel.
 
-**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Choose their motion and drips on a printed record sleeve, or open Dials for all 79 settings.
+**[Spheres](SPHERES.md)** places orbs and ribbons around the falls. Morph spheres into rings, grow spikes, set up movement and drips, or inspect the forms with live scopes.
 
 **[DRYFT](DRYFT.md)** mixes fog, mist, ash, embers, pollen, fireflies and glitter in the ether vat. Drag the handles in the glass to move fog and shape the mist and embers. Each tube shows what is set, what is in the air and why a layer is missing.
 

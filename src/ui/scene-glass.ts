@@ -7,6 +7,7 @@ import type { MoonfallShot } from '@waterfallsim/studio/graphics/moonfall-monito
 import type { MossShot } from '@waterfallsim/studio/graphics/moss-monitor'
 import type { MudShot } from '@waterfallsim/studio/graphics/mud-monitor'
 import type { OutfallShot } from '@waterfallsim/studio/graphics/outfall-monitor'
+import type { PineShot } from '@waterfallsim/studio/graphics/pine-monitor'
 import type { PalmShot } from '@waterfallsim/studio/graphics/palm-monitor'
 import type { PoppyShot } from '@waterfallsim/studio/graphics/poppy-monitor'
 import type { RedwoodShot } from '@waterfallsim/studio/graphics/redwood-monitor'
@@ -43,7 +44,7 @@ export class SceneGlass extends LitElement {
   private feed: VideoFeed | undefined
   private release: (() => void) | undefined
   protected size = { across: 0, down: 0 }
-  protected readonly view: SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot
+  protected readonly view: SceneView | PoppyShot | PineShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot
   constructor() {
     super()
     observeSize(this, entries => {
@@ -60,7 +61,7 @@ export class SceneGlass extends LitElement {
     this.view = this.look()
   }
   /** What the scene draws behind this glass. */
-  protected look(): SceneView | PoppyShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot {
+  protected look(): SceneView | PoppyShot | PineShot | PalmShot | MossShot | DeerShot | RedwoodShot | TreeShot | MoonfallShot | FaceShot | ShroomShot | TankShot | MudShot | OutfallShot {
     const host = this
     return {
       cut: () => ({ ...(typeof host.cut === 'function' ? host.cut(host.size.across / (host.size.down || 1)) : host.cut), ...host.size }),

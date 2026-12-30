@@ -1,12 +1,8 @@
 import { titleStripes } from '@waterfallsim/studio/ui/title-stripes'
 import '@waterfallsim/studio/ui/progress'
 import '@waterfallsim/studio/ui/pace-plot'
-import '@waterfallsim/studio/ui/studio-tabs'
 import { icon } from '@waterfallsim/studio/ui/icons'
-import controls from './styles/performance-controls.css'
-import dialogStyles from './styles/dialog.css'
-import benchmarkStyles from './styles/benchmark.css'
-import { foundation } from '@waterfallsim/studio/ui/foundation'
+import { performanceScreen, performanceStyles, type PerformanceView as View } from '@waterfallsim/studio/ui/performance'
 import { LitElement, html, nothing, type PropertyValues } from 'lit'
 import type { Lab } from '@waterfallsim/studio/runtime'
 import {
@@ -33,12 +29,6 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { versionLabel } from '@waterfallsim/studio/ui/release'
 
 type Segment = { name: string; frames: number[]; samples: FrameSample[] }
-const views = [
-  { id: 'Graphics', help: 'Set the performance profile, image scaling, frame rate and effects.' },
-  { id: 'Monitor', help: 'Inspect live frame times and audio timing.' },
-  { id: 'Benchmark', help: 'Test three scenes and compare results.' },
-] as const
-type View = (typeof views)[number]['id']
 const modes = Object.keys(courses) as Course[]
 function downloadJSON(name: string, result: unknown) {
   const a = document.createElement('a')
@@ -386,7 +376,7 @@ export class ScorePanel extends LitElement {
       },
     })
   }
-  static override styles = [...foundation, dialogStyles, controls, benchmarkStyles]
+  static override styles = performanceStyles
   private coursePlot() {
     let end = 0
     const data = this.sections
@@ -664,23 +654,11 @@ export class ScorePanel extends LitElement {
                 ${light ? `Light ${this.lab.geometry.options.cinematic?.light}%` : 'After'}
               </button>
               <button class="command" @click=${() => this.compare()}>Done</button>`
-            : html`
-          <header>
-            <h2 class="handle" ${this.stripes}>Performance</h2>
-            ${action('close', 'Close performance', () => this.dialog?.close())}
-          </header>
-          <studio-tabs label="Performance" .tabs=${views} .selected=${this.view} scrollable
-            @change-view=${(e: CustomEvent<View>) => this.changeView(e.detail)}>
-            ${
-              !open
-                ? nothing
-                : this.view === 'Graphics'
-                  ? this.graphics()
-                  : this.view === 'Monitor'
-                    ? this.diagnostics()
-                    : this.benchmark()
-            }
-          </studio-tabs>`
+            : performanceScreen(
+              this.stripes, this.view, () => this.dialog?.close(), (view) => this.changeView(view),
+              !open ? nothing : this.view === 'Graphics' ? this.graphics()
+                : this.view === 'Monitor' ? this.diagnostics() : this.benchmark(),
+            )
         }
       </dialog>`
   }

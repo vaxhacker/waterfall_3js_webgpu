@@ -118,6 +118,28 @@ export class SceneStills {
         usage: GPUTextureUsage.RENDER_ATTACHMENT | GPUTextureUsage.COPY_SRC,
       })
       stage.renderer!.render(this.output, camera, sim, settings, steps)
+      // A cold herd requests its meshes during the first draw. Gather again
+      // at the same instant, without repeating water steps or advancing time.
+      const herd = stage.renderer!.deer
+      if (herd?.arriving) {
+        const ready = herd.arrival
+        if (ready && !signal.aborted) {
+          // Scrolling away frees the next card without cancelling shared meshes.
+          let cancel!: () => void
+          const cancelled = new Promise<void>(resolve => {
+            cancel = resolve
+          })
+          signal.addEventListener('abort', cancel, { once: true })
+          try {
+            await Promise.race([ready, cancelled])
+          } finally {
+            signal.removeEventListener('abort', cancel)
+          }
+        }
+        if (this.stopped || signal.aborted) return
+        stage.renderer!.render(this.output, camera, sim, settings, 0)
+        if (herd.arriving) return
+      }
       return await this.read(this.output, signal)
     } finally {
       if (!this.stopped) this.releaseTimer = window.setTimeout(() => this.release(), 3500)

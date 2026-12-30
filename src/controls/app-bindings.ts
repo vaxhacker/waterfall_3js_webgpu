@@ -17,6 +17,8 @@ export interface FocusedApp {
   enabled: () => boolean
 }
 
+const controllerSource = (id: string) => padSource(id) || id.startsWith('midi:')
+
 export function assignableSource(source: string) {
   return validSource(source) && source !== 'key:shift' && source !== 'key: ' && !source.startsWith('key:arrow')
 }
@@ -39,7 +41,7 @@ export class AppBindings {
     }
     this.bindings = next
     this.pads.clear()
-    for (const scope of scopes) if (Object.keys(next[scope] ?? {}).some(padSource)) this.pads.add(scope)
+    for (const scope of scopes) if (Object.keys(next[scope] ?? {}).some(controllerSource)) this.pads.add(scope)
   }
   lookup(scope: Scope, source: string) {
     return this.bindings[scope]?.[source]
@@ -54,12 +56,12 @@ export class AppBindings {
     if (action === undefined) {
       if (!previous) return false
       delete this.bindings[scope]?.[source]
-      if (!Object.keys(this.bindings[scope] ?? {}).some(padSource)) this.pads.delete(scope)
+      if (!Object.keys(this.bindings[scope] ?? {}).some(controllerSource)) this.pads.delete(scope)
     } else {
       if (previous || !Object.hasOwn(appCommands[scope], action)) return false
       this.bindings[scope] ??= {}
       this.bindings[scope][source] = action
-      if (padSource(source)) this.pads.add(scope)
+      if (controllerSource(source)) this.pads.add(scope)
     }
     return true
   }

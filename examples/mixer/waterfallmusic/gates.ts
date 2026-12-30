@@ -1,0 +1,116 @@
+import { decodePart } from '@waterfallmusic/sdk/receiver'
+import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
+
+interface Edge {
+  seconds: number
+  level: number
+}
+
+/** One envelope per MIDI part. An overlapping release must leave the
+ * loudest remaining note in control, even for unison notes on two tracks. */
+export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): Edge[] {
+  const { notes, volume, expression } = decodePart(channel, messages)
+  const events = notes
+    .flatMap(({ start, duration, velocity }) => [
+      { seconds: start, velocity },
+      { seconds: start + duration, velocity: -velocity },
+    ])
+    .sort((a, b) => a.seconds - b.seconds)
+  const edges: Edge[] = [{ seconds: 0, level: 0 }]
+  const counts = new Map<number, number>()
+  let high = 0
+  for (const { seconds, velocity } of events) {
+    const v = Math.abs(velocity)
+    const count = (counts.get(v) ?? 0) + Math.sign(velocity)
+    if (count) counts.set(v, count)
+    else counts.delete(v)
+    if (v < high) continue
+    high = Math.max(0, ...counts.keys())
+    const level = (high * volume * expression) / 127 ** 3
+    const last = edges[edges.length - 1]!
+    if (last.seconds === seconds) last.level = level
+    else if (last.level !== level) edges.push({ seconds, level })
+  }
+  return edges
+}
+
+/** Sample-accurate strip gates, shared by online and offline playback.
+ * Schedule short notes on the Web Audio clock. Frame updates only refill
+ * lookahead and never decide whether an individual note will sound. */
+export class MidiGates {
+  private strips = new Map<AudioParam, Edge[]>()
+  private until = 0
+  private dirty = true
+  private invalidate = () => {
+    this.dirty = true
+  }
+  constructor(
+    readonly project: MusicProject,
+    readonly mixer: { input(bus: Bus): GainNode | undefined },
+    readonly context: BaseAudioContext,
+    readonly origin: number,
+    readonly start = origin,
+    readonly stop = Infinity,
+  ) {
+    project.sequence.addEventListener('change', this.invalidate)
+    project.addEventListener('gate-change', this.invalidate)
+    this.schedule()
+  }
+  private release() {
+    for (const gain of this.strips.keys()) {
+      gain.cancelScheduledValues(this.context.currentTime)
+      gain.setValueAtTime(1, this.context.currentTime)
+    }
+    this.strips.clear()
+  }
+  schedule() {
+    const now = this.context.currentTime
+    const { sequence } = this.project
+    if (this.dirty) {
+      this.release()
+      this.dirty = false
+      this.until = 0
+      const routes = this.project.gateRouting()
+      if (!routes.size) return
+      const messages = sequence.messages()
+      const cache = new Map<number, Edge[]>()
+      for (const [id, ch] of routes) {
+        const gain = this.mixer.input(id)?.gain
+        if (!gain) throw Error('No input on ' + id)
+        const edges = cache.get(ch) ?? gateEnvelope(ch, messages)
+        cache.set(ch, edges)
+        this.strips.set(gain, edges)
+        gain.setValueAtTime(0, now)
+      }
+    }
+    if (!this.strips.size || this.until > now + 0.4) return
+    const from = Math.max(this.origin, this.start, this.until, now)
+    const end = Math.min(this.stop, now + 0.8)
+    if (from >= end) return
+    const span = sequence.seconds
+    const first = Math.floor((from - this.origin) / span)
+    for (const [gain, edges] of this.strips) {
+      for (let i = first; this.origin + i * span < end; i++) {
+        const start = this.origin + i * span
+        let current = 0
+        for (const { seconds, level } of edges) {
+          const at = start + seconds
+          if (at >= end || seconds >= span) break
+          if (at <= from) current = level
+          else gain.setValueAtTime(level, at)
+        }
+        // Restore the current velocity on seek, an edit or a late refill.
+        if (i === first) gain.setValueAtTime(current, from)
+      }
+      if (end === this.stop) gain.setValueAtTime(0, end)
+    }
+    this.until = end
+  }
+  close() {
+    this.project.sequence.removeEventListener('change', this.invalidate)
+    this.project.removeEventListener('gate-change', this.invalidate)
+    this.release()
+  }
+}

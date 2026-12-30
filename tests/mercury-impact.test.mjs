@@ -38,6 +38,15 @@ test('Soft Landing keeps separate metal collars even at the low end of a pulse',
   assert.ok(s.metalRise > 0 && s.metalWake > 0 && s.plunge > 0 && s.ripple > 0)
 })
 
+test('Soft Landing reflects its surroundings and keeps one grade on the strands, spray and pool', () => {
+  const s = m.preset(m.presets.findIndex(({ name }) => name === 'Soft Landing'))
+  assert.ok(s.sheetLocal > 0 && s.metalMouth > 0)
+  for (const key of ['Shift', 'Saturation', 'Brightness']) {
+    assert.equal(s['zoneSheet' + key], s['zonePool' + key])
+    assert.equal(s['zoneSpray' + key], s['zonePool' + key])
+  }
+})
+
 function tick(grid, cmd, settings) {
   const sim = new m.Simulation()
   sim.tick(settings)

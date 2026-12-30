@@ -82,40 +82,38 @@ Use **A–D** under any of the 16 dials to assign the studio’s shared LFOs. **
 
 ## Video Router
 
-Open **Apps → Video → Video Router**. The VR-85 takes six pictures from the same scene. For a first cut, select **Mirror pool** in VIDEODUB, put **Camera** on the red PGM row, then cue **Dub** on the green PVW row. The left CRT shows the queued picture and the right one follows the main screen.
+Open **Video Router** in the Video section of Apps. **Picture** shows the main screen. **Original** shows the camera before film and video effects. **With effects** brings the current look back. Switching between them keeps your settings.
 
-- Press a red **PGM** key to change the picture immediately. The green **PVW** keys leave the main picture alone while the T-bar is at rest.
-- Press **CUT** beside Sync to exchange the two rows. **AUTO** dissolves over two studio beats. Press it again to stop partway.
-- Pull the **T-bar** to mix by hand. At the opposite stop the rows exchange and the next pull goes the other way. Leave it partway for a double exposure.
+![Video Router with Delay on and the recording following the screen](architecture/video-router/after-700.png)
 
-![VR-85 with Camera in Preview and the Mirror pool sample on Program](architecture/video-router/after-700.png)
+The five switches control Glitch & Bash, VideoRack, VIDEODUB, PHiLTER and Video Effects. Each slider adjusts the effect beside it. Turning on an effect while watching **Original** also switches the screen to **With effects**. On a fresh scene the two pictures can look alike until you add an effect.
 
-The five lower faders adjust Bash damage, analog rack mix, delay mix, filter strength and final feedback. Each **On** key starts an effect on an empty strip. The **Cut** below it disconnects just that stage. **Bypass** takes all five stages out. **Program** brings the setup back. A cut can clear frame memory.
+**Recording source** starts at **Same as screen**. Choose **Original** to keep a clean recording while you play with effects on screen. The choice also applies to Instant replay. Recording still starts in the recorder.
 
-### Routing matrix
+### Mix
 
-Open **Routing matrix**. Each row takes one source. The upper two rows repeat the Program and Preview buttons. The others patch the tape, the final video effects and the recorder independently. For example, choose **REC → Cam** to record the camera while cutting effects on the main screen. Select **REC → PGM** to record the performance again. The recorder row also feeds Instant replay.
+![Mix with separate screen and preview sources](architecture/video-router/matrix.png)
 
-| Source | Picture |
-| --- | --- |
-| Cam | A reference print from the camera before film and damage |
-| Bash | Graded picture after Glitch & Bash |
-| Rack | Analog circuits and RIFT |
-| Dub | Mixed live and delayed pictures |
-| Filter | PHiLTER output |
-| FX | Video effects return |
+**Screen** shows the live result. **Preview** shows the picture you can bring in. At 0% preview, changing the preview source leaves the main screen alone. **Cut** swaps the pictures instantly. **Fade** makes the change over two beats at the studio tempo. You can pause and resume a fade.
 
-The default tape input is Rack. Switching it changes the next recording and leaves the old pictures on the tape. Amber keys mark returns from downstream. Tape records those sources after the mix and reads them on a later frame. **FX → FX** starts with Filter and returns the previous processed frame. Cut the loop by selecting **FX → Filter**. The frame memories reset on rewind or resize.
+Leave the fader partway across for a double exposure. Both sources are live in the blend. At the far end they trade roles, so moving the fader back brings the first picture back.
 
-### Eight memories
+The source menus also let you take the picture after Glitch, Analog, Delay or Filter. A stage with its effects off passes the earlier picture through.
 
-Set the rows, faders, tape transport and effect controls. Press **Store** then **1**. Make another setup and press **Store** then **2**. A lit number recalls its setup. Storing on a lit number replaces it. Press **Store** again to cancel before choosing a slot. Each scene saves its eight setups, leaving its modulation assignments and recorded images out of the snapshots.
+- **Delay input** starts at **After analog**. Changes affect new recordings on the delay tape. Delay, Filter and With effects feed back an earlier frame.
+- **Hold** freezes the tape, **Reverse** plays it backward and **Sync** follows the studio tempo.
+- **Effects input** starts at **After filter**. Choose **With effects** to feed back the previous processed frame. Choose **After filter** again to end the loop.
+- **Bypass** skips all five effects together. Their settings stay in place. Switching effects off, rewinding or resizing can clear frame memories.
 
-Open **Remote** to map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
+### Setups and Remote
+
+**Setups** holds eight snapshots per scene. Select **Store** and a slot to save the current picture, effect settings, routing and tape controls. Occupied slots say **Replace** while storing. **Cancel** or switching tabs leaves the slots alone. Saving keeps any fade or remote recall running. Select a saved slot to recall it. Modulation assignments and recorded images stay out of the snapshots.
+
+In **Remote**, map **Video memory** to an LFO or Sens0R. In **PX24**, choose the same control, set the lane range to 1–2 and glide to zero, then alternate low and high steps. The two setups take turns on the beat. Zero and empty slots play the underlying settings. Turn off the lane to go back to manual switching.
 
 ## VIDEODUB
 
-Open **Apps → Video → VIDEODUB** and select **Skip a beat**. Tap 1 repeats the image at the chosen spacing. Tap 2 waits twice as long and Tap 3 waits three times as long. Switch **Sync** off for milliseconds. Raise **Regeneration** to record some of the delayed picture again. **Mirror pool** folds the returns into wedges. To isolate the color timing, choose **Three negatives**. All three tap levels are down and green and blue see older pictures than red.
+Open **Apps → Video → VIDEODUB** and select **Skip a beat**. Tap 1 repeats the image at the chosen spacing. Tap 2 waits twice as long and Tap 3 waits three times as long. **Sync** follows the music tempo in Орбита. Switch **Sync** off for milliseconds. Raise **Regeneration** to record some of the delayed picture again. **Mirror pool** folds the returns into wedges. To isolate the color timing, choose **Three negatives**. All three tap levels are down and green and blue see older pictures than red.
 
 **Hold** stops recording. **Rev** runs backward in short sections while recording, or loops the recorded tape backward during Hold. Keep the picture moving while the tape fills. Each scene stores up to four seconds at 24 samples per second, with a pixel budget of 320 × 180 per sample. The live picture stays at the render resolution. Only the settings and modulation travel in a link. The tape starts empty.
 

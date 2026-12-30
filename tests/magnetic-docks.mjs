@@ -9,6 +9,39 @@ const middle = async node => {
   return { x: b.x + b.width / 2, y: b.y + b.height / 2 }
 }
 
+// A desktop inside a larger page measures both windows and neighbors
+// from its own origin. Alt must still work after repeated title drags.
+async function checkEmbeddedWindow(page, drag) {
+  await page.evaluate(() => {
+    const host = document.createElement('div')
+    host.id = 'embedded-desktop'
+    host.style.cssText = 'position:fixed;left:190px;top:150px;width:850px;height:480px;z-index:50000'
+    host.attachShadow({ mode: 'open' }).innerHTML = `
+      <div class="dock" style="position:absolute;left:600px;top:75px;width:80px;height:100px"></div>
+      <studio-window heading="Test" style="position:absolute;width:300px"><div style="height:85px"></div></studio-window>`
+    document.body.append(host)
+  })
+  const desktop = page.locator('#embedded-desktop')
+  const panel = desktop.locator('studio-window')
+  const handle = panel.locator('.handle').first()
+  const move = async (x, y) => {
+    const origin = await desktop.boundingBox(), start = await panel.boundingBox(), grip = await middle(handle)
+    await drag(handle, { x: grip.x + origin.x + x - start.x, y: grip.y + origin.y + y - start.y })
+    return (await panel.boundingBox()).x - origin.x
+  }
+  try {
+    assert.equal(await handle.evaluate(el => getComputedStyle(el).userSelect), 'none')
+    assert.equal(await move(284, 100), 292, 'eight pixels before the neighboring dock')
+    assert.equal(await move(534, 230), 542, 'eight pixels from the local right edge')
+    assert.equal(await move(14, 208), 8)
+    await page.keyboard.down('Alt')
+    assert.equal(await move(284, 100), 284)
+  } finally {
+    await page.keyboard.up('Alt')
+    await desktop.evaluate(el => el.remove())
+  }
+}
+
 export async function checkDocks(root, page) {
   const menu = launcher(root)
   const tools = root.locator('.dock')
@@ -32,6 +65,7 @@ export async function checkDocks(root, page) {
     assert.ok(box && box.x >= -.1 && box.y >= -.1 && box.x + box.width <= width + .1 && box.y + box.height <= height + .1,
       label + ' ' + JSON.stringify(box))
   }
+  await checkEmbeddedWindow(page, drag)
   await checkArrangement(root, page, drag, settle)
   await checkLayoutClearance(root, page)
   await settle()

@@ -313,7 +313,7 @@ export const emptyBaths = [
   room(
     'The Other End',
     'V · A corridor without a clock',
-    'Turn away from the fall. The last lit bay is just out of reach.',
+    'The fall is behind you. The last lit bay is just out of reach.',
     'Airless sea',
     {
       theme: 'Lunar dust',

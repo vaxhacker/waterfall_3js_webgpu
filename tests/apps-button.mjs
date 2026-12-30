@@ -29,6 +29,38 @@ async function checkUnlock(fixture, page) {
   await page.emulateMedia({ reducedMotion: null })
 }
 
+// A host can provide its own waterfall pictures. They share the same
+// circular frame, including while a broken URL falls back to the SVG.
+async function checkOrbArtwork(fixture) {
+  const mark = fixture.locator('instrument-menu waterfall-orb')
+  const image = color => 'data:image/svg+xml,' + encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="${color}"/></svg>`)
+  const glass = image('teal'), tile = image('gold')
+  const original = await fixture.evaluate(el => el.lab.settings.theme)
+  const artwork = value => fixture.evaluate((el, value) => {
+    el.desktop.artwork = value
+    return el.updateComplete
+  }, value)
+  try {
+    await artwork({ glass, tile })
+    for (const [theme, src] of [['Lagoon', glass], ['Windows 8', tile], ['DOS ASCII', tile], ['CDE', tile]]) {
+      await fixture.evaluate((el, theme) => el.setTheme(theme), theme)
+      const picture = mark.locator('img')
+      await picture.evaluate(img => img.decode())
+      assert.equal(await picture.getAttribute('src'), src)
+      assert.equal(await picture.evaluate(img => getComputedStyle(img).borderRadius), '50%')
+    }
+    await artwork({ glass })
+    assert.equal(await mark.locator('img').getAttribute('src'), glass)
+    await artwork({ glass: 'data:image/png;base64,AAAA' })
+    await mark.locator('svg clipPath circle').waitFor({ state: 'attached' })
+    assert.equal(await mark.evaluate(el => getComputedStyle(el).borderRadius), '50%')
+  } finally {
+    await artwork(undefined)
+    await fixture.evaluate((el, theme) => el.setTheme(theme), original)
+  }
+}
+
 // Use the live theme registry so new window finishes also keep a round launcher.
 async function checkOrbThemes(fixture, page) {
   const initial = page.viewportSize()
@@ -86,6 +118,7 @@ async function checkOrbThemes(fixture, page) {
 export async function checkAppsButton(fixture, page) {
   await checkUnlock(fixture, page)
   await checkOrbThemes(fixture, page)
+  await checkOrbArtwork(fixture)
   const viewport = page.viewportSize()
   const button = fixture.locator('.utilities instrument-menu')
   const box = locator => locator.evaluate(async el => {

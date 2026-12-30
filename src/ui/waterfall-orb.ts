@@ -1,4 +1,4 @@
-import { html, LitElement, svg } from 'lit'
+import { html, LitElement, svg, type PropertyValues } from 'lit'
 import { desktopFor } from '@waterfallsim/studio/scene/desktops'
 import styles from './styles/waterfall-orb.css'
 
@@ -66,11 +66,23 @@ function desktopOrb(landscape: ReturnType<typeof svg>) {
 const pixelOrb = desktopOrb(pixels)
 const flatOrb = desktopOrb(flat)
 
+/** Image URLs supplied by one desktop. Retro themes can supply a separate image for the circular face. */
+export interface OrbArtwork {
+  readonly glass: string
+  readonly tile?: string
+}
+
 /** A small landscape. Each shadow root owns its gradient IDs. */
 export class WaterfallOrb extends LitElement {
   static override styles = styles
-  static override properties = { finish: { type: String } }
+  static override properties = { finish: { type: String }, artwork: { attribute: false } }
   declare finish?: ReturnType<typeof launcherFinish>
+  declare artwork?: OrbArtwork
+  private failed: string | undefined
+
+  protected override willUpdate(changed: PropertyValues) {
+    if (changed.has('artwork') || changed.has('finish')) this.failed = undefined
+  }
 
   private glow?: Animation
   celebrate() {
@@ -87,8 +99,14 @@ export class WaterfallOrb extends LitElement {
   }
 
   protected override render() {
+    const desktop = this.finish && this.finish !== 'glass'
+    const url = desktop ? this.artwork?.tile ?? this.artwork?.glass : this.artwork?.glass
+    if (url && this.failed !== url) {
+      return html`<img alt="" draggable="false" src=${url}
+        @error=${() => { this.failed = url; this.requestUpdate() }}>`
+    }
     if (this.finish === 'flat') return flatOrb
-    if (this.finish && this.finish !== 'glass') return pixelOrb
+    if (desktop) return pixelOrb
     return html`<svg viewBox="0 0 96 96" aria-hidden="true" focusable="false">
       <defs>
         <clipPath id="glass"><circle cx="48" cy="48" r="45" /></clipPath>

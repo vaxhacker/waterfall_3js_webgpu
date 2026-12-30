@@ -1,4 +1,6 @@
-import { css, html, LitElement, svg } from 'lit'
+import { midiPicture } from '@waterfallsim/studio/ui/controllers/midi-panel'
+import type { MidiRow } from '@waterfallsim/studio/controls/midi-input'
+import { css, html, LitElement, nothing, svg } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { emit } from '@waterfallsim/studio/ui/events'
 import shared from '../styles/binding-controls.css'
@@ -36,17 +38,23 @@ function pad(model?: Model) {
 
 export class DeviceList extends LitElement {
   static override properties = {
-    rows:{ attribute:false }, current:{}, removable:{ type:Boolean }, confirming:{ state:true },
+    rows:{ attribute:false }, midi:{attribute:false}, current:{}, removable:{ type:Boolean }, confirming:{ state:true },
   }
   declare rows: PadRow[]
-  declare current: number | 'keyboard' | 'gamepad'
+  declare midi?: MidiRow[]
+  declare current: number | 'keyboard' | 'gamepad' | `midi:${number}`
   declare removable: boolean
   declare private confirming: boolean
   static override styles = [shared, css`
     :host { display:flex; flex-direction:column; background:#0f1b21; min-width:0; border-right:1px solid var(--rim); }
     header { padding:12px 10px 6px; color:var(--muted); text-transform:uppercase; letter-spacing:.14em; font:bold 10px system-ui; }
     .items { display:flex; flex-direction:column; gap:6px; padding:6px; max-height:510px; overflow:auto; scrollbar-width:thin; }
-    .item { display:grid; justify-items:center; gap:3px; padding:7px 4px; position:relative; border-color:transparent; background:#15252c; min-width:0; }
+    .item { flex:none; display:grid; justify-items:center; gap:3px; padding:7px 4px; position:relative; border-color:transparent; background:#15252c; min-width:0; }
+    @container (width >= 820px) {
+      .items:has(:nth-child(6)) .item { grid-template-columns:45px minmax(0,1fr); justify-items:start; min-height:53px; }
+      .items:has(:nth-child(6)) svg { grid-row:1/3; align-self:center; max-width:100%; }
+      .items:has(:nth-child(6)) i { right:1px; top:1px; }
+    }
     .item:hover { border-color:#86a2ae; }
     .item[aria-pressed=true] { border-color:var(--tone,var(--mint)); color:var(--tone,var(--mint)); background:#22383f; }
     .item:focus-visible { outline:2px solid white; outline-offset:-3px; color:white; }
@@ -80,6 +88,12 @@ export class DeviceList extends LitElement {
     return html`<header>Devices</header><div class="items">
       <button class="item" aria-label="Gamepad" aria-pressed=${this.current === 'gamepad'} title="Shared gamepad defaults"
         @click=${() => this.choose('gamepad')}>${pad()}<b>Gamepad</b><small>Shared layout</small></button>
+      ${this.midi ? repeat(this.midi.length ? this.midi : [{port:1,name:'MIDI',icon:'MIDI' as const,connected:false,enabled:true}], r => r.port, r => html`
+        <button class="item" aria-label=${r.connected || this.midi?.length ? 'MIDI '+r.port+' · '+r.name : 'MIDI'}
+          aria-pressed=${this.current === 'midi:'+r.port} title=${r.name} @click=${()=>this.choose(`midi:${r.port}`)}>
+          <i ?data-on=${r.connected && r.enabled}></i>${midiPicture(r.icon)}
+          <b>${r.name}</b><small>${this.midi?.length ? 'MIDI '+r.port+(r.connected ? r.enabled ? ' · '+r.icon : ' · Off' : ' · Offline') : 'Connect input'}</small>
+        </button>`) : nothing}
       ${repeat(this.rows, r => r.port, r => html`<button class="item" style="--tone:${r.model.accent}"
         aria-label=${`Controller ${r.port + 1} · ${r.model.title}`} aria-pressed=${this.current === r.port}
         title=${r.title} @click=${() => this.choose(r.port)}>

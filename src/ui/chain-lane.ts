@@ -10,7 +10,7 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { signalPercent } from '@waterfallsim/studio/ui/signal-meter'
 import pickers from './styles/route-picker.css'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { signalName } from '@waterfallsim/studio/ui/input-routing'
+import { signalName, simulationSources } from '@waterfallsim/studio/ui/input-routing'
 
 const physicalSensors = sceneSensors.filter(row => !isPictureLane(row.level))
 const music = [
@@ -26,6 +26,7 @@ const water = [
 
 /** Mixer Glue listens to a detector directly, outside parameter mapping. */
 class LaneSelector extends LitElement {
+  private readonly simulation = simulationSources(this)
   static override properties = {
     field: {}, lane: { type: Number },
   }
@@ -40,9 +41,11 @@ class LaneSelector extends LitElement {
       detail: (c: Sidechain) => { this.chain = c }, bubbles: true, composed: true,
     }))
     this.chain?.addEventListener('status', this.refresh)
+    this.requestUpdate()
   }
   override disconnectedCallback() {
     this.chain?.removeEventListener('status', this.refresh)
+    delete this.chain
     super.disconnectedCallback()
   }
 
@@ -71,13 +74,14 @@ class LaneSelector extends LitElement {
   ]
 
   protected override render() {
-    const mode = this.chain?.mode
+    const mode = !this.simulation() && this.chain?.mode === 'Water' ? undefined : this.chain?.mode
     const combined = [signalName(0, mode), mode === 'Water' ? 'Use the whole water pickup.' : 'Follow the full input across all frequencies.'] as const
     const choices = [combined, ...(mode === 'Water' ? water : music)]
     const lane = this.lane ?? 0
     const [title, help] = choices[lane] ?? combined
-    const paired = !mode && water[lane - 1]
+    const paired = this.simulation() && !mode && water[lane - 1]
     const hint = lane === -1 ? 'Self · Listen to the stereo mix before gain reduction.'
+      : !this.simulation() && lane >= firstSceneLane ? 'Saved scene source unavailable. Choose Self or an input band.'
       : lane >= firstSceneLane ? sensorLabel(lane) + ' · ' + sceneSensors[sensorIndex(lane)]!.tip +
         (isTrigger(lane) ? ' Trigger a fresh pulse with retrigger delay.' : ' Follow the continuous level.')
       : paired ? `${title} / ${paired[0]} · ${help} ${paired[1]}` : `${title} · ${help}`
@@ -95,8 +99,9 @@ class LaneSelector extends LitElement {
       >
         ${option(-1, 'Self')}
         <optgroup label=${mode ? mode + ' input' : 'Selected input'}>
-          ${choices.map(([name], i) => option(i, i && !mode ? name + ' / ' + water[i - 1]![0] : name))}
+          ${choices.map(([name], i) => option(i, i && !mode && this.simulation() ? name + ' / ' + water[i - 1]![0] : name))}
         </optgroup>
+        ${this.simulation() ? html`
         <optgroup label="Scene · follow">
           ${physicalSensors.map(({ level }) => option(level, sensorLabel(level)))}
         </optgroup>
@@ -109,6 +114,7 @@ class LaneSelector extends LitElement {
         <optgroup label="Synesthesia · trigger">
           ${pictureSensors.map(({ trigger }) => option(trigger, sensorLabel(trigger)))}
         </optgroup>
+        ` : lane >= firstSceneLane ? html`<option disabled .selected=${live(true)} value=${lane}>Saved source unavailable</option>` : nothing}
       </select>
     </label>`
   }

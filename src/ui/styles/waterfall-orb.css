@@ -71,7 +71,11 @@
 /* One viewBox unit on each side at the default two-pixel bevel.
    The button and the outer silhouette never move with this slider. */
 #face circle { r: calc(10px - var(--desk-relief, 2px) / 2); }
-svg {
+img {
+  object-fit: contain;
+  border-radius: inherit;
+}
+svg, img {
   display: block;
   width: 100%;
   height: 100%;

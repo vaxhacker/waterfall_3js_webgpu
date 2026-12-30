@@ -29,7 +29,7 @@ const light = shoot(
     flareRing: 0.26,
     highlights: 2.6,
   },
-  ['lens', 'flare', 'cinematography', 'heavy lighting'],
+  ['lens', 'cinematography', 'heavy lighting'],
 )
 
 export const lightStudy = [

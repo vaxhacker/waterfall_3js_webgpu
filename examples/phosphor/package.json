@@ -1,0 +1,47 @@
+{
+	"name": "@phosphor/sdk",
+	"version": "0.1.0-dev.0",
+	"type": "module",
+	"license": "AGPL-3.0-only",
+	"exports": {
+		"./automation": "./automation.ts",
+		"./editor": "./editor.ts",
+		"./falls": "./falls.ts",
+		"./filaments": "./filaments.ts",
+		"./fractal": "./fractal.ts",
+		"./light": "./light.ts",
+		"./live": "./live.ts",
+		"./model": "./model.ts",
+		"./music": "./music.ts",
+		"./orbit-pass": "./orbit-pass.ts",
+		"./player": "./player.ts",
+		"./programs": "./programs.ts",
+		"./signal": "./signal.ts",
+		"./studio": "./studio.ts",
+		"./video": "./video.ts"
+	},
+	"peerDependencies": {
+		"@waterfallsim/sdk": "*",
+		"@waterfallsim/studio": "*",
+		"lit": "^3"
+	},
+	"files": [
+		"automation.ts",
+		"editor.ts",
+		"falls.ts",
+		"filaments.ts",
+		"fractal.ts",
+		"light.ts",
+		"live.ts",
+		"model.ts",
+		"music.ts",
+		"orbit-pass.ts",
+		"player.ts",
+		"programs.ts",
+		"signal.ts",
+		"studio.ts",
+		"video.ts",
+		"looks.json",
+		"studio.css"
+	]
+}

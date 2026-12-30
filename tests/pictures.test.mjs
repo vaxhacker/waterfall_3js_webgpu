@@ -381,6 +381,73 @@ test('a matching live opening supplies one copy before presentation and a cache 
   }
 })
 
+test('scrolling past a cold deer card releases the gallery before the mesh arrives', async () => {
+  const controller = new AbortController()
+  const stills = new SceneStills(null, 'rgba8unorm', { build() {} })
+  let finish
+  const pending = new Promise(resolve => { finish = resolve })
+  const wait = () => {
+    queueMicrotask(() => controller.abort())
+    return pending
+  }
+  const renderer = {
+    prefetch() {}, syncTerrain() {}, destroy() {}, render() {},
+    deer: {
+      arriving: true,
+      get building() { return assert.fail('Waited for unrelated meshes') },
+      get arrival() { return wait() },
+    },
+  }
+  stills.output = { destroy() {} }
+  stills.read = () => assert.fail('Cancelled card read pixels')
+  try {
+    const index = presets.findIndex(p => p.name === 'First Down to the Water')
+    const draw = stills.draw(index, controller.signal, { prefetch() {}, preview: () => renderer })
+    assert.equal(await Promise.race([draw, turn('blocked')]), undefined)
+  } finally {
+    finish()
+    stills.dispose()
+  }
+})
+
+test('a cold deer card waits for the herd without advancing the scene or caching a cancelled draw', async () => {
+  for (const abort of [false, true]) {
+    const controller = new AbortController()
+    const frames = []
+    const stills = new SceneStills(null, 'rgba8unorm', { build() {} })
+    const renderer = {
+      prefetch() {}, syncTerrain() {}, destroy() {},
+      deer: {
+        arriving: true,
+        get arrival() {
+          return Promise.resolve().then(() => {
+            if (abort) controller.abort()
+            this.arriving = false
+          })
+        },
+      },
+      render(output, camera, sim, settings, steps) {
+        frames.push({ time: sim.time, steps, waiting: this.deer.arriving })
+      },
+    }
+    stills.output = { destroy() {} }
+    stills.read = async () => {
+      assert.equal(frames.length, 2)
+      return image
+    }
+    try {
+      const index = presets.findIndex(p => p.name === 'First Down to the Water')
+      const result = await stills.draw(index, controller.signal, { prefetch() {}, preview: () => renderer })
+      assert.equal(result, abort ? undefined : image)
+      assert.equal(frames.length, abort ? 1 : 2)
+      assert.equal(frames[0].waiting, true)
+      if (!abort) assert.deepEqual(frames[1], { time: frames[0].time, steps: 0, waiting: false })
+    } finally {
+      stills.dispose()
+    }
+  }
+})
+
 test('leaving a hover falls back for a visible card and closing the browser cancels the copy', async () => {
   const controller = new AbortController()
   let builds = 0

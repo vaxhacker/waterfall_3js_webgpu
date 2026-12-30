@@ -315,6 +315,29 @@ test('Fault Line keeps the lava connected over the folded lake and respects opaq
   }
 })
 
+test('metal merges at the moving waterline without painting a distant strand at grazing angles', () => {
+  const contact = shaderFunction(readShader('pool'), 'silverContact')
+  const coverage = (height, distance, rise = .14, spread = 1.6) => contact({}, height, distance, rise, spread)
+  assert.equal(coverage(0, 0), 1)
+  const lip = coverage(.04, .1)
+  assert.ok(lip > coverage(.09, .2) && lip < 1)
+  assert.ok(coverage(.04, .1, 0) < lip)
+  assert.ok(coverage(.01, .2, .14, .5) < coverage(.01, .2))
+  assert.equal(coverage(.25, .25, .36), 0)
+  assert.equal(coverage(.001, .5, .36, 2), 0)
+})
+
+test('the metal flare rises with the collar in either direction and settles when frozen', () => {
+  const flare = shaderFunction(readShader('cataract'), 'silverFlare')
+  const shoulder = (speed, ice, rise) =>
+    flare({ cascadePhase: { z: speed }, ice: { x: ice }, metalFoot: { y: rise } }, .24)
+  const flat = shoulder(1, 0, 0)
+  assert.ok(shoulder(1, 0, .14) > flat)
+  assert.equal(shoulder(-1, 0, .14), shoulder(1, 0, .14))
+  assert.equal(shoulder(1, 1, .14), flat)
+  assert.equal(shoulder(0, 0, .14), flat)
+})
+
 test('the Origami basin follows molten volume while the basalt above keeps the full fold', async () => {
   const fold = shaderFunction(readShader('common'), 'basinFold')
   const scene = { ...m.preset(0), pattern: 'Origami', frequency: .59, amplitude: .54, pi: Math.PI, warp: 0 }

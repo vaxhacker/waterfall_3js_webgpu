@@ -37,7 +37,7 @@ export const broadcastScenes: ReelScene[] = [
   // sends, so the river is the one clean signal left in the building.
   film(
     'We Interrupt This River',
-    'Flooded studio · Colour bars',
+    'Flooded studio · Oscilloscope traces',
     'Tape damage bends the tiled hall, and the chords warp with the same motion. A late sermon crosses the room after two bars.',
     'Tape dub',
     {
@@ -204,7 +204,7 @@ export const broadcastScenes: ReelScene[] = [
       audioTapeSaturation: 36,
     },
     dissolve(26.7, 3.3),
-    ['vhs', 'crt', 'colour bars', 'liminal', 'scripture', 'tape dub'],
+    ['vhs', 'crt', 'liminal', 'scripture', 'tape dub'],
   ),
 
   // Four greens, then the colour that was there all along. The converter and

@@ -25,7 +25,7 @@ export const publicImports = {
     builder.onResolve({ filter: /^\.{1,2}\// }, ({ importer, path }) => {
       if (!importer || staticAsset(path)) return
       const file = relative(root, importer).replaceAll('\\', '/')
-      if (/^(?:src|packages\/sdk|node_modules\/@waterfallsim\/(?:studio|sdk))\//.test(file))
+      if (/^(?:src|packages\/sdk|examples|node_modules\/(?:@waterfallsim\/(?:studio|sdk)|@(?:waterfallmusic|mapsimulator|phosphor)\/sdk))\//.test(file))
         return { errors: [{ text: file + ' must use a public SDK import for ' + path }] }
     })
   },
@@ -58,4 +58,24 @@ export async function pageWithStyles(version, develop) {
 
 export async function page(version, develop) {
   return (await pageWithStyles(version, develop)).html
+}
+
+export const musicPictures = {
+  Dusk: '3f49de19668d', Campfire: '41d42bc79d33', Ice: 'bff951185a20',
+  Lightning: '62f6646ef8dd', 'Amber gorge': '3eeccdcb4961',
+}
+
+// A standalone file and the hosted route mount the very same desktop.
+// Standalone hosts supply a data URL where Pages uses the shared poster.
+export async function mixerPage(name, poster = 'preview.webp') {
+  const root = 'examples/mixer/'
+  const clips = await readFile(root + 'clips.css', 'utf8')
+  let html = (await readFile(root + 'index.html', 'utf8')).replace('/* CLIP_STYLES */', () => name === 'waterfallmusic' ? '' : clips)
+  if (name === 'mixer') return html
+  const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
+  html = html.replace('</style>', () => style + '</style>')
+  if (name === 'waterfallmusic') return html
+    .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
+    .replace('<main></main>', '<div id="waterfallmusic"></div>')
+  return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }
