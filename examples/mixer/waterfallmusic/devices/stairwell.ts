@@ -33,7 +33,7 @@ function menu(key: string, label: string, choices: string[], value: number): Dia
   return { key, label, choices, value, min: 0, max: choices.length - 1, step: 1 }
 }
 const dials: Dial[] = [
-  menu('style', 'Path', styles, 0),
+  { ...menu('style', 'Path', styles, 0), advanced: true },
   menu(
     'rate',
     'Interval',
@@ -203,32 +203,124 @@ function face(s: Face) {
     p.steps === 0
       ? 'One flight'
       : (p.distance! > 0 ? '+' : '') + p.distance! + (p.scale ? ' deg' : ' st') + ' × ' + p.steps!
+  const pitchName = (n: number) =>
+    ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][n % 12]! + (Math.floor(n / 12) - 1)
+  const live = (h: Hit) => h.at <= s.tick && h.at + h.length > s.tick
+  const keys = Array.from({ length: 12 }, (_, i) => notes.some(h => live(h) && h.note % 12 === i))
   return html`
  <style>
- .stairwell-deck{padding:10px;background:linear-gradient(122deg,#261f45,#17172b);border:1px solid #635780;border-radius:8px;color:#f2ecff;font:600 13px/1.25 system-ui,sans-serif}
- .stairwell-deck .stairwell-count{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;font-family:ui-monospace,monospace;color:#e0c4ff}
- .stairwell-deck .stairwell-chart{display:block;width:100%;background:#101124;border-radius:6px;margin:7px 0;max-height:134px}
- .stairwell-deck .stairwell-paths{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(70px,100%),1fr));gap:4px}
- .stairwell-deck .stairwell-paths button{border-radius:4px;border:1px solid #504772;background:#211f38;color:#e4dbfd;min-width:0;min-height:48px;display:grid;justify-items:center;align-content:center;padding:3px;gap:2px;white-space:normal;font:600 12px/1.1 system-ui,sans-serif;cursor:pointer}
- .stairwell-deck .stairwell-paths button:hover{border-color:#e6dcff}
- .stairwell-deck .stairwell-paths button[aria-pressed=true]{background:#dbb8ff;color:#291449;box-shadow:inset 0 -3px #ffda70}
- .stairwell-deck .stairwell-paths button:focus-visible{outline:2px solid #ffdb81;outline-offset:1px}
- .stairwell-deck .stairwell-paths svg{width:58px;max-width:100%;height:18px}
+ .stairwell-deck{
+   container-type:inline-size;padding:clamp(9px,1.45cqi,15px);min-width:0;isolation:isolate;
+   background:linear-gradient(164deg,#ffffff16 33%,transparent 33.2%),
+   linear-gradient(104deg,#46425e,#29243c 36%,#393555 78%,#211d31);
+   border:1px solid #110e1d;border-radius:6px 18px 6px 6px;color:#eee9ff;
+   font:bold 12px/1.18 Arial,sans-serif;
+   box-shadow:inset 0 2px 1px #c3c2e166,inset 0 -4px 2px #0d0b16,0 3px 3px #070612
+ }
+ .stairwell-deck .stairwell-count{display:flex;align-items:center;justify-content:space-between;gap:6px;
+   padding:0 3px 7px;font:700 12px/1.15 monospace;flex-wrap:wrap;color:#ddd3f4}
+ .stairwell-deck .stairwell-count strong{display:flex;align-items:center;gap:6px;
+   font:italic 900 clamp(16px,3cqi,22px)/1.15 Arial,sans-serif;letter-spacing:-.04em;color:#ffdf8b;text-shadow:0 1px #000}
+ .stairwell-deck .stairwell-count strong:before{content:"";display:block;width:20px;height:18px;
+   background:linear-gradient(#fff4a9,#e49541);
+   clip-path:polygon(0 100%,0 75%,25% 75%,25% 50%,50% 50%,50% 25%,75% 25%,75% 0,100% 0,100% 100%)}
+ .stairwell-deck .stairwell-count span:last-child{color:#ffeaae}
+ .stairwell-deck .stairwell-monitor{
+   display:grid;gap:3px;grid-template-columns:auto minmax(0,1fr);position:relative;
+   border-radius:5px 12px 5px 5px;overflow:hidden;border:3px solid #0c0c1b;
+   box-shadow:0 -1px 3px #000,0 2px 1px #b7b2d859,inset 0 2px 7px #000a;
+   background:linear-gradient(115deg,#130e33ed 4%,#160f3297 55%,#31205d9c),
+    var(--cascade) center 48%/cover no-repeat,#16162c
+ }
+ .stairwell-deck .stairwell-monitor:after{content:"";position:absolute;inset:0;pointer-events:none;
+   background:repeating-linear-gradient(transparent 0 3px,#07091e29 3px 4px),
+    linear-gradient(170deg,#e7efff13 32%,transparent 32.5%)}
+ .stairwell-deck .stairwell-scale{display:flex;flex-direction:column;justify-content:space-between;align-items:center;
+   background:#121222b8;color:#ebdcff;font:700 12px/1 monospace;padding:9px 4px;min-width:36px}
+ .stairwell-deck .stairwell-scale i{display:block;flex:1;margin:6px 0;width:100%;
+   background:repeating-linear-gradient(0deg,#a89dc5 0 1px,transparent 1px 8px) right center/8px 100% no-repeat,
+   repeating-linear-gradient(0deg,#a89dc5 0 1px,transparent 1px 32px) right center/20px 100% no-repeat}
+ .stairwell-deck .stairwell-chart{display:block;width:100%;height:clamp(126px,21cqi,182px)}
+ .stairwell-deck .stairwell-empty{position:absolute;inset:0;display:grid;place-items:center;
+   font:700 13px monospace;text-shadow:0 1px 2px #000,0 0 5px #160e30;pointer-events:none}
+ .stairwell-deck .stairwell-rail{display:flex;align-items:center;justify-content:space-between;gap:10px;
+   font:700 11px/1.2 monospace;color:#ebe6fc;padding:8px 1px}
+ .stairwell-deck .stairwell-rail span{display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+ .stairwell-deck .stairwell-rail b:last-child{font-size:12px;color:#d8c7ff;white-space:nowrap}
+ .stairwell-deck .stairwell-keys{flex:1;max-width:280px;display:flex;gap:2px;align-items:start;height:17px}
+ .stairwell-deck .stairwell-keys i{display:block;height:100%;flex:1;min-width:0;
+   border-radius:0 0 2px 2px;background:linear-gradient(#a7a3bd,#faf4ff);box-shadow:0 2px #131326}
+ .stairwell-deck .stairwell-keys i[data-black=true]{height:64%;background:linear-gradient(#433e54,#110f1c);box-shadow:inset 0 1px 1px #fff5,0 1px #8f899e}
+ .stairwell-deck .stairwell-keys i[data-sound=true]{background:#ffd06b;box-shadow:0 0 7px #ffbe49}
+ .stairwell-deck .stairwell-paths{display:grid;grid-template-columns:repeat(9,minmax(0,1fr));
+   padding:6px;border-radius:6px;gap:6px 5px;background:#161326;
+   box-shadow:inset 0 2px 3px #070511,0 1px 1px #bcb6d14f}
+ .stairwell-deck .stairwell-paths button{position:relative;display:grid;grid-template-rows:25px 1fr;
+   place-items:center;padding:6px 2px 7px;gap:5px;min-width:0;min-height:59px;
+   color:#211936;border:1px solid #090819;border-radius:5px;
+   background:linear-gradient(#ebe9f3,#c1bdd5 46%,#aca8bf 47%,#d9d5e4);
+   box-shadow:inset 0 2px 1px #ffffffe0,inset 0 -4px #777589,0 2px 2px #0d0b1c;
+   font:bold 12px/1.15 Arial,sans-serif;cursor:pointer;touch-action:manipulation;white-space:normal}
+ .stairwell-deck .stairwell-paths button:hover{filter:brightness(1.15)}
+ .stairwell-deck .stairwell-paths button[aria-pressed=true]{background:linear-gradient(#ffc352,#ffe89c 45%,#ffc055 46%,#ffcc78);
+   color:#371c05;box-shadow:inset 0 2px 3px #954622,inset 0 -2px #cd8738,0 0 7px #ffc96b75}
+ .stairwell-deck .stairwell-paths button:focus-visible{outline:3px solid #fff;outline-offset:1px}
+ .stairwell-deck .stairwell-paths svg{width:88%;max-width:94px;height:25px;color:#d1beff;
+   border-radius:3px;background:linear-gradient(#17162e,#322d47);
+   box-shadow:inset 0 1px 3px #000b,0 1px #ffffffc2}
+ .stairwell-deck .stairwell-paths button[aria-pressed=true] svg{color:#ffe48e}
+ @container (width < 750px){.stairwell-deck .stairwell-paths{grid-template-columns:repeat(6,minmax(0,1fr))}}
+ @container (width < 492px){
+   .stairwell-deck .stairwell-paths{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px 4px}
+   .stairwell-deck .stairwell-paths button{grid-template-rows:19px 1fr;min-height:49px;
+     font-size:11px;gap:3px;padding:4px 2px 6px}
+   .stairwell-deck .stairwell-paths svg{height:19px}
+   .stairwell-deck .stairwell-rail{gap:6px}
+ }
  </style>
  <div class="stairwell-deck">
    <div class="stairwell-count"><strong>${styles[p.style!]}</strong><span>${offset}</span><span>${notes.length} notes</span></div>
-   <svg class="stairwell-chart" viewBox="0 0 400 106" role="img" aria-label="Pitch and duration of output notes">
-   ${[15, 34, 53, 72, 91].map(h => svg`<path d=${'M8 ' + h + 'h384'} stroke="#514765" stroke-dasharray="2 4"/>`)}
-   ${Array.from({ length: s.length }, (_, i) => svg`<line x1=${x(i)} x2=${x(i)} y1="8" y2="98" stroke="#3c3454"/>`)}
-   ${notes.map(h => svg`<rect x=${x(h.at)} y=${y(h.note) - 3.5} width=${Math.max(1, x(h.length) - 8)} height="7" rx="1.8" opacity=${0.4 + h.velocity / 215} fill=${h.at <= s.tick && h.at + h.length > s.tick ? '#ffdf84' : '#c9a6ff'}/>`)}
-   ${!notes.length ? svg`<text x="200" y="59" fill="#decfee" text-anchor="middle" font-size="17">No input notes</text>` : null}
-   ${s.tick >= 0 && s.tick < s.length ? svg`<line x1=${x(s.tick)} x2=${x(s.tick)} y1="4" y2="102" stroke="#ffd476" stroke-width="1.7"/>` : null}
+   <div class="stairwell-monitor">
+   <div class="stairwell-scale" aria-hidden="true"><span>${notes.length ? pitchName(high) : '—'}</span><i></i><span>${notes.length ? pitchName(low) : '—'}</span></div>
+   <svg class="stairwell-chart" viewBox="0 0 400 106" preserveAspectRatio="none" role="img" aria-label="Pitch and duration of output notes">
+   ${[15, 34, 53, 72, 91].map(h => svg`<path d=${'M8 ' + h + 'h384'} stroke="#bba2ee" stroke-opacity=".57" stroke-dasharray="3 4" vector-effect="non-scaling-stroke"/>`)}
+   ${Array.from({ length: s.length + 1 }, (_, i) => svg`<line x1=${x(i)} x2=${x(i)} y1="8" y2="98" stroke="#d6c8ff" stroke-opacity=${i % 4 === 0 ? 0.43 : 0.19} vector-effect="non-scaling-stroke"/>`)}
+   ${notes.map(h => {
+     const left = x(h.at),
+       top = y(h.note) - 3.5,
+       width = Math.max(1, x(h.length) - 8)
+     return svg`<g opacity=${live(h) ? 1 : 0.5 + h.velocity / 255}>
+       <rect x=${left} y=${top + 2} width=${width} height="7" rx="1" fill="#0a061b"/>
+       <rect x=${left} y=${top} width=${width} height="7" rx="1" fill=${live(h) ? '#ffce5b' : '#c2a1ff'}/>
+       <path d=${`M${left} ${top + 1}h${width}`} stroke="#fff9ff" stroke-opacity=".92" stroke-width="1.2" vector-effect="non-scaling-stroke"/>
+     </g>`
+   })}
+   ${
+     s.tick >= 0 && s.tick < s.length
+       ? svg`<path d=${'M' + x(s.tick) + ' 3v100'} stroke="#ffdc80" stroke-width="1.7" vector-effect="non-scaling-stroke"/>
+     <path d=${'M' + x(s.tick) + ' 11l-5 -8h10z'} fill="#ffdf85"/>`
+       : null
+   }
    </svg>
+   ${!notes.length ? html`<div class="stairwell-empty">No input notes</div>` : null}
+   </div>
+   <div class="stairwell-rail">
+     <b>PATH ${String(p.style! + 1).padStart(2, '0')}</b>
+     <div class="stairwell-keys" aria-label="Sounding pitch classes">
+       ${keys.map((on, i) => html`<i data-black=${String([1, 3, 6, 8, 10].includes(i))} data-sound=${String(on)}></i>`)}
+     </div>
+     <b>${dials[1]!.choices![p.rate!]}</b>
+   </div>
    <div class="stairwell-paths">${styles.map((label, i) => {
      const order = i === 14 ? [2, 0, 3, 1] : path(i, 4, p.seed!)
      return html`<button type="button" @click=${() => change({ style: i })} aria-pressed=${String(p.style === i)}>
-    <svg viewBox="0 0 60 18" aria-hidden="true">${order.map((v, j) => svg`<rect x=${i === 15 ? 7 : (60 * j) / order.length} y=${15 - 5 * v} width=${i === 15 ? 46 : 58 / order.length - 1} height="3" rx="1" fill="currentColor"/>`)}</svg>${label}
-    </button>`
+       <svg viewBox="0 0 64 23" aria-hidden="true">
+          ${order.map(
+            (v, j) => svg`<rect x=${i === 15 ? 8 : 3 + (58 * j) / order.length} y=${17.5 - 5 * v}
+            width=${i === 15 ? 48 : 58 / order.length - 1.2} height="3.4" rx=".75" fill="currentColor"/>`,
+          )}
+       </svg>${label}
+     </button>`
    })}</div>
  </div>`
 }
