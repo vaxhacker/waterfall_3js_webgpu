@@ -309,7 +309,7 @@ export function courtApps(d: Desk): DesktopApp[] {
           ${choose('Government', [...new Set([f.government, ...governments])], 0, n => {
             const gov = [...new Set([f.government, ...governments])][n]!
             change(
-              (x, _, g) => {
+              (_archive, _person, g) => {
                 rule(g, r, gov)
               },
               f.name + ' adopted ' + gov,
