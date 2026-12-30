@@ -188,7 +188,7 @@ export const softScenes: ReelScene[] = [
   softly(
     'First Down to the Water',
     'Cedar ravine · A doe and her fawn at dawn',
-    'She drinks while the fawn stands watch. In a minute they trade.',
+    'She drinks while the fawn stands watch. Look for the rings under her nose.',
     'Falls',
     {
       ...water,

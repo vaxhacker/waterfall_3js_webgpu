@@ -421,7 +421,7 @@ export const kSpace = [
   breaks(
     'The Floor Drops Out',
     'Kaleidoscope · Acid green',
-    'The liquid changes direction inside an eight-sided shaft. The beat stays at 128.',
+    'Green plasma rises inside an eight-sided shaft. The beat stays at 128.',
     'Clockwork spores',
     {
       ...beat('Signal box'),
@@ -477,8 +477,8 @@ export const kSpace = [
   ),
   breaks(
     'Pale Blue Exit Sign',
-    'Downshift · Daybreak loop',
-    'A breakbeat rolls under a slower bass figure as the last city lights go out.',
+    'Downshift · Dusk loop',
+    'Watch for blue rings as a stone skips across the pool beneath the palms.',
     'Tape dub',
     {
       ...beat('Tidal step'),

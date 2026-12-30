@@ -125,7 +125,7 @@ export const saver = defineDials({
     1,
     0.01,
     '',
-    'Sweep a warm spotlight across the waterfall and banks. Reverse the desktop clock to retrace the sweep.',
+    'Sweep a warm spotlight across the waterfall and banks. Negative values on Desktop clock reverse the sweep.',
   ],
   saverSpan: [
     1,
@@ -382,7 +382,7 @@ export const saverScenes = [
   {
     name: 'Rose Plotter',
     description: 'Polar curves · Phosphor traces',
-    note: 'Each line follows a different phase of the same rose. Try an odd petal count and slow the desktop clock.',
+    note: 'Each line follows a different phase of the same rose. Set Petal count to seven and slow the Desktop clock.',
     options: {
       ...desk,
       ...audioPresets['IDM'],
@@ -430,7 +430,7 @@ export const saverScenes = [
   {
     name: 'The Night Watchman',
     description: 'Spotlight · Rain on glass',
-    note: 'A moving circle of light roams the flooded power station. Slide the clock below zero to retrace its path.',
+    note: 'A moving circle of light roams the flooded power station. Set Desktop clock below zero to reverse the sweep.',
     options: {
       ...desk,
       ...audioPresets['Rain glass'],
@@ -526,7 +526,7 @@ export const saverScenes = [
   {
     name: 'Butter Beyond Orion',
     description: 'Warp tunnel · Galactic breakfast',
-    note: 'Switch off Loose toast to let the chrome flock sail alone against the stars. Orbit to catch their silhouettes from below.',
+    note: 'Set Loose toast to zero to let the chrome flock sail alone against the stars. Orbit to catch their silhouettes from below.',
     options: {
       ...desk,
       ...audioPresets['Drones'],

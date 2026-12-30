@@ -182,7 +182,7 @@ export const idleTour: ReelScene[] = [
       audioBreakHats: 38,
     },
     dissolve(31, 3.4),
-    ['Windows 95', 'saucers', 'skyline'],
+    ['Windows NT 4.0', 'saucers', 'skyline'],
   ),
   blank(
     'Three Windows Past Midnight',

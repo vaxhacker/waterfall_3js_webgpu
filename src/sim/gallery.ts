@@ -27,7 +27,7 @@ const originals = {
     'Macaw Crossing': 'Eight macaws cross the white curtain against a wall of bamboo.',
   },
   Motion: {
-    'Through the Ferns': 'The camera slips past soft fronds with the falls in sharp focus.',
+    'Through the Ferns': 'Look between the ferns for pink lilies in the reflection of the falls.',
     'Hemp Garden': 'A close pass along the serrated edges of the leaves.',
   },
   Weather: {
@@ -61,7 +61,7 @@ const originals = {
   },
   Math: {
     'Helical Spring': 'The ledge twists farther than the pool, winding the cascade around it.',
-    'Liquid Mandala': 'Eight ridges travel around the rim of a silver pool.',
+    'Liquid Mandala': 'Watch the eight-pointed star turn between flashes of gold.',
     'Paper Canyon': 'Sharp creases slide through sandstone like folds in a paper map.',
   },
 }

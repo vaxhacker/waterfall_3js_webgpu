@@ -84,7 +84,7 @@ const under = shoot(
     divisionB: 4,
     depthB: 5,
   },
-  ['Everything Under the Boat', 'Opus 5.6', 'underwater', 'waterline', 'dive', 'rowing boat'],
+  ['Everything Under the Boat', 'Opus 5.6', 'underwater', 'waterline', 'dive'],
 )
 
 export const everythingUnder = [
@@ -312,7 +312,7 @@ export const everythingUnder = [
   under(
     'Too Big to Notice Us',
     'Basalt deep · Midnight',
-    'Three mantas wheel under a boat with one lamp, each more than three times its length. The boat does not feel them pass.',
+    'Three mantas wheel under a boat with one lamp. Each spans more than three boat lengths from wingtip to wingtip. The boat does not feel them pass.',
     'Falls',
     {
       region: 'Basalt needles',

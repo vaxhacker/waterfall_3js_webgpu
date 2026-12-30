@@ -158,7 +158,7 @@ export const electronica: Track[] = [
     name: 'Dial-Up Paradise',
     category: 'Electronica',
     description: '96 BPM · Island cartridge',
-    note: 'Pairs of bright ripples skate between the palms. The picture wobbles on every fourth beat.',
+    note: 'Pairs of bright ripples skate between the palms. The wobble grows and fades over four beats.',
     options: {
       ...groove(96, 'Magnetic splice'),
       audioSynth: 73,
@@ -483,7 +483,7 @@ export const electronica: Track[] = [
     name: 'Sunset in Misprint',
     category: 'Electronica',
     description: '105 BPM · Offset ink',
-    note: 'The colors of the desert print slip out of register as a white curtain divides the dunes.',
+    note: 'Watch the colors slip out of register along the pyramid edges above the white curtain.',
     options: {
       ...groove(105, 'Split horizon'),
       audioRoot: 65,

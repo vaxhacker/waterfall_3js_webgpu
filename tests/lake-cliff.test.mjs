@@ -31,7 +31,9 @@ const { outputFiles } = await build({
       export { assignable } from './src/sim/modulation'
       export { applyPatch } from './src/sim/recipe'
       export { displacementLimit, poolSurface, swellTurns, SwellClock } from './src/sim/ripples'
-      export { tours } from './src/sim/tours'
+      export { tours, cueSettings } from './src/sim/tours'
+      export { fieldRecordings } from './src/sim/field-design'
+      export { restorePatch, readTourPatch } from './src/sim/config'
       export { macros } from './src/sim/macros'
       export { settingLocations } from './src/ui/setting-locations'
       export { preset, presets } from './src/sim/settings'
@@ -120,8 +122,16 @@ test('incoming crests reach the shore, stay bounded and keep phase when wave tra
 test('Pacific tour scenes use ordinary settings and retain edited and zeroed coasts through sharing', async () => {
   const tour = m.tours.find(t => t.name === 'Where the Falls Meet the Pacific')
   assert.deepEqual(tour.cues.map(c => c.scene), ['Torrey Pines Falls', 'Del Mar at Low Tide', 'Moonlight Beach Break', 'La Jolla Shores'])
-  for (const { scene } of tour.cues) {
+  for (const cue of tour.cues) {
+    const { scene } = cue
     const index = m.presets.findIndex(p => p.name === scene), s = m.preset(index)
+    assert.equal(m.fieldRecordings[s.audioFieldTake].file, 'shore', scene)
+    assert.equal(m.cueSettings(cue, s).audioFieldTake, s.audioFieldTake)
+    assert.ok(s.audioField > 0)
+    const earlier = { $mix: 1, spray: 42 }
+    assert.equal(m.restorePatch(index, earlier, assert.fail).audioFieldTake, 2)
+    assert.equal(m.readTourPatch(earlier, scene).audioFieldTake, 2)
+    assert.equal(m.restorePatch(index, { ...earlier, audioFieldTake: 4 }, assert.fail).audioFieldTake, 4)
     assert.ok(s.flow > 0 && s.beachWidth > 0 && s.oceanSwell > 0 && s.region === 'Lake cliff', scene)
     assert.ok(m.macros(s).some(slot => slot.targets.some(t => t.key === 'oceanSwell')))
     for (const [beachWidth, oceanSwell] of [[0, 0], [3.1, .37]]) {
@@ -130,6 +140,7 @@ test('Pacific tour scenes use ordinary settings and retain edited and zeroed coa
       const file = m.sceneJSON(edited, rig, new m.Simulation(), index)
       const opened = await m.readShare(new URL(await m.shareURL(file, 'https://example.org/')).hash)
       const { settings } = m.restoreScene(opened, new m.CameraRig(), new m.Simulation())
+      assert.equal(settings.audioFieldTake, s.audioFieldTake)
       assert.deepEqual([settings.beachWidth, settings.oceanSwell], [beachWidth, oceanSwell])
     }
   }
