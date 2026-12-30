@@ -668,8 +668,10 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   assert.ok(m.sameTour(m.parseTour(file), large), 'a file that the editor can open can be saved again')
   await fails(() => m.readDocument(file), /2000 stops/)
   // Written out in full, a few dozen edited stops exceed the size limit.
+  // All of these would exceed the longest string that V8 allows.
   const settings = { ...m.preset(m.sceneIndex(tour.cues[0].scene)), flow: 7.25 }
-  const mixed = { ...large, cues: large.cues.map((cue, i) => i < 1200 ? { ...cue, settings } : cue) }
+  const mixed = { ...large, cues: large.cues.map(cue => ({ ...cue, settings })) }
+  assert.ok(JSON.stringify(mixed.cues[0], null, 2).length * 2001 > 2 ** 29 - 24)
   const written = m.tourText(mixed, 'editor')
   assert.equal(JSON.parse(written).shots.length, 2001)
   assert.ok(m.sameTour(m.parseTour(written), mixed), 'the compact form takes over at any stop count')
@@ -705,9 +707,25 @@ test('the Tour Editor reopens its North Carolina download without losing stops',
   Object.defineProperty(editor, 'isConnected', { value: true })
   await editor.read(new File([text], 'long.json'))
   assert.ok(m.sameTour(m.parseTour(editor.json), m.parseTour(text)), 'an opened file can be saved again')
+  assert.match(editor.message, /^Opened/)
+  // The editor has its own limit. A few edited stops need the compact form.
+  const settings = { ...m.preset(m.sceneIndex(tour.cues[0].scene)), flow: 7.25 }
+  const edited = { ...long, cues: long.cues.map((cue, i) => i < 40 ? { ...cue, settings } : cue) }
+  await editor.read(new File([JSON.stringify(m.tourEntry(edited))], 'edited.json'))
+  assert.ok(m.sameTour(m.parseTour(editor.json), edited))
+  assert.match(editor.message, /^Opened/)
   editor.write({ ...tour, name: '水'.repeat(Math.ceil(m.maxDocument / 3)) })
   assert.equal(editor.json, null, 'no stale download when the new draft cannot fit')
   assert.match(editor.message, /8 MB/)
+  // A scene can have a longer name now, so an older file may no longer fit.
+  editor.write(tour)
+  editor.json = editor.text(tour)
+  const old = JSON.stringify({ name: 'Old', loop: true, cues: Array(108000).fill({ scene: 'Single Thread', hold: 5, mode: 'Cut', out: 0, in: 0 }) })
+  assert.ok(Buffer.byteLength(old) <= m.maxDocument)
+  await editor.read(new File([old], 'old.json'))
+  assert.equal(editor.draft.cues.length, 108000)
+  assert.equal(editor.json, null)
+  assert.match(editor.message, /^Opened “Old”, but .*8 MB/)
 })
 
 test('the JSON editors preserve pending text and use the same UTF-8 limit in both directions', async () => {

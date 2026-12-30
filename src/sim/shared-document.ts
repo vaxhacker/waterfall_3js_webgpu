@@ -2,7 +2,7 @@ import { CameraRig } from '@waterfallsim/studio/scene/camera'
 import { differsFromPreset, restoreScene, skipUnused } from '@waterfallsim/studio/scene/config'
 import { Crossfader } from '@waterfallsim/studio/scene/crossfader'
 import { Simulation } from '@waterfallsim/studio/scene/dynamics'
-import { checkedText, fitsDocument, SharingError } from '@waterfallsim/studio/scene/document-size'
+import { checkedText, fitsDocument, maxDocument, SharingError } from '@waterfallsim/studio/scene/document-size'
 import { sceneFlashes } from '@waterfallsim/studio/scene/flashes'
 import { plainText } from '@waterfallsim/studio/scene/plain-text'
 import { savedSceneNames } from '@waterfallsim/studio/scene/scene-finder'
@@ -143,14 +143,26 @@ export function sceneText(json: string) {
   const { title: _title, by: _by, ...scene }: Fields = JSON.parse(json)
   return checkedText(prettyScene(scene))
 }
+/** Every edited stop in full. Nothing when that cannot fit: thousands of them
+ * pass what the browser allows in one string, so add up the stops first. */
+function fullTour(tour: Tour) {
+  const plain = plainTour(tour)
+  let size = 0
+  for (const cue of plain.cues) {
+    size += JSON.stringify(cue, skipUnused).length
+    if (size > maxDocument) return
+  }
+  const text = JSON.stringify(plain, skipUnused, 2)
+  return fitsDocument(text) ? text : undefined
+}
 /** Open refuses more than 2,000 stops, so a shared file does as well. The Tour
  * Editor opens any count within the size limit and must be able to save it. */
 export function tourText(tour: Tour, format: 'gist' | 'file' | 'editor' = 'gist') {
   if (format !== 'editor' && tour.cues.length > maxStops) throw new SharingError(`This tour has more than ${maxStops} stops.`)
   // Prefer the full Tour Editor format when saving a file.
   if (format !== 'gist') {
-    const full = JSON.stringify(plainTour(tour), skipUnused, 2)
-    if (fitsDocument(full)) return full
+    const full = fullTour(tour)
+    if (full) return full
   }
   return checkedText(readable(tourEntry(tour)))
 }

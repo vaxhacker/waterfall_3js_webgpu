@@ -659,7 +659,9 @@ export class TourEditor extends LitElement {
       if (!current()) return
       const tour = parseTour(text)
       this.replace({ ...tour, shared: true })
-      this.message = 'Opened “' + tour.name + '”. Save keeps it in this browser.'
+      this.message = json !== null && this.json === null
+        ? 'Opened “' + tour.name + '”, but its JSON cannot be shown. ' + this.message
+        : 'Opened “' + tour.name + '”. Save keeps it in this browser.'
     } catch (error) {
       if (current()) this.message = 'Could not open tour. ' + reason(error)
     }
