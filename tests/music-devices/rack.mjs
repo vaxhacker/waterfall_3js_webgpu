@@ -76,6 +76,7 @@ export const deviceChecks = {
   basinmap: () => import('./basinmap.mjs'),
   hammerfelt: () => import('./hammerfelt.mjs'),
   windsock: () => import('./windsock.mjs'),
+  ribbonbend: () => import('./ribbonbend.mjs'),
   lightlog: () => import('./lightlog.mjs'),
   tideglass: () => import('./tideglass.mjs'),
   rockecho: () => import('./rockecho.mjs'),

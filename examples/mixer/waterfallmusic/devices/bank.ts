@@ -49,6 +49,7 @@ import { device as dicefall } from '@waterfallmusic/sdk/devices/dicefall'
 import { device as basinmap } from '@waterfallmusic/sdk/devices/basinmap'
 import { device as hammerfelt } from '@waterfallmusic/sdk/devices/hammerfelt'
 import { device as windsock } from '@waterfallmusic/sdk/devices/windsock'
+import { device as ribbonbend } from '@waterfallmusic/sdk/devices/ribbonbend'
 import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
 import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
@@ -116,6 +117,7 @@ const installed: Device[] = [
   basinmap,
   hammerfelt,
   windsock,
+  ribbonbend,
   glassfin,
   rainweir,
   mossgrid,

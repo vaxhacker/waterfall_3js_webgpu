@@ -97,7 +97,8 @@
 		"./devices/dicefall": "./waterfallmusic/devices/dicefall.ts",
 		"./devices/basinmap": "./waterfallmusic/devices/basinmap.ts",
 		"./devices/hammerfelt": "./waterfallmusic/devices/hammerfelt.ts",
-		"./devices/windsock": "./waterfallmusic/devices/windsock.ts"
+		"./devices/windsock": "./waterfallmusic/devices/windsock.ts",
+		"./devices/ribbonbend": "./waterfallmusic/devices/ribbonbend.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -209,7 +210,8 @@
 		"waterfallmusic/devices/dicefall.ts",
 		"waterfallmusic/devices/basinmap.ts",
 		"waterfallmusic/devices/hammerfelt.ts",
-		"waterfallmusic/devices/windsock.ts"
+		"waterfallmusic/devices/windsock.ts",
+		"waterfallmusic/devices/ribbonbend.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
