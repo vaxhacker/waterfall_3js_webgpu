@@ -557,7 +557,7 @@ export const device: Device = {
   continuous: () => true,
   accent: '#ff957e',
   surface: '#281338',
-  help: 'Anchor always wins. Crosses keep a reply waiting underneath. Each sound uses its own resonator or a numbered sampler pad. Empty pads stay silent. Store captures one mask pair and reply settings. Hold previews it. Recall keeps it. Program changes reset both memories.',
+  help: 'Anchor always wins. Crosses keep a reply waiting underneath. Each sound uses its own resonator or a numbered rack pad. Store captures one mask pair and reply settings. Hold previews it. Recall keeps it. Program changes reset both memories.',
   dials,
   render,
   face,
