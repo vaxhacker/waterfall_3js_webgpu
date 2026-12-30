@@ -419,6 +419,20 @@ async function realmChecks(page){
 export async function perspectiveChecks(page,mobile) {
   const before = await desk(page)
   const seat = page.getByLabel('Perspective', { exact: true })
+  const viewport = page.viewportSize()
+  try {
+    for (const width of mobile ? [320, 375] : [941, 1081, 1161, 1261, 1440, 1461, 1511, 1600, 1920]) {
+      await page.setViewportSize({ ...viewport, width })
+      const fits = await seat.evaluate(select => {
+        const bar = select.closest('nav')
+        const label = select.closest('label').querySelector('.seat-name')
+        return bar.scrollWidth <= bar.clientWidth + 1 && label.scrollWidth <= label.clientWidth + 1
+      })
+      assert.ok(fits, 'Perspective and window controls should fit at ' + width + 'px')
+    }
+  } finally {
+    await page.setViewportSize(viewport)
+  }
   const quick = page.locator('.quick')
   const sheet = page.locator('.selection')
   const touch = mobile && await page.evaluate(()=>navigator.maxTouchPoints>0)
