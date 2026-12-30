@@ -8,7 +8,13 @@ import { printUniforms } from '@waterfallsim/studio/scene/print-curve'
 import type { RockImpact } from '@waterfallsim/studio/scene/rock-impact'
 import { patternUniforms } from '@waterfallsim/studio/scene/wet-patterns'
 import { type Reveal, revealUniforms } from '@waterfallsim/studio/scene/zone-effects'
-import { type GradePreview, gradeUniforms } from '@waterfallsim/studio/scene/zones'
+import {
+  type GradeKey,
+  type GradePreview,
+  type GradeSettings,
+  gradeKeys,
+  gradeUniforms,
+} from '@waterfallsim/studio/scene/zones'
 import { dyeUniforms } from '@waterfallsim/studio/graphics/dye-atlas'
 import type { FrameScene } from '@waterfallsim/studio/graphics/frame/scene'
 import type { FrameWriter } from '@waterfallsim/studio/graphics/frame/writer'
@@ -21,6 +27,47 @@ interface Layers {
   sends: Float32Array
   hasDye: boolean
   impact: RockImpact
+}
+
+interface Grade {
+  inputs: GradeSettings[GradeKey][]
+  block: number[]
+  watch: GradeKey
+  last: GradeSettings[GradeKey]
+}
+
+// Keep one grade per camera writer. Live frames can inherit settings or
+// change in place, so compare their values and never retain a whole scene.
+const grades = new WeakMap<FrameWriter, Grade>()
+
+function frameGrade(u: FrameWriter, s: GradeSettings, preview?: GradePreview) {
+  if (preview) return gradeUniforms(s, preview)
+  const grade = grades.get(u)
+  if (!grade) {
+    const block = gradeUniforms(s)
+    grades.set(u, { inputs: gradeKeys.map(key => s[key]), block, watch: 'gradeMix', last: s.gradeMix })
+    return block
+  }
+  // During a drag or modulation, skip the scan while the most recently
+  // changed control is moving. Recheck all inputs before reusing a block.
+  if (!Object.is(grade.last, s[grade.watch])) {
+    grade.last = s[grade.watch]
+    return gradeUniforms(s)
+  }
+  let changed = false
+  let i = 0
+  for (const key of gradeKeys) {
+    const value = s[key]
+    if (!Object.is(grade.inputs[i], value)) {
+      grade.inputs[i] = value
+      grade.watch = key
+      grade.last = value
+      changed = true
+    }
+    i++
+  }
+  if (changed) grade.block = gradeUniforms(s)
+  return grade.block
 }
 
 export function writeLayers(u: FrameWriter, scene: FrameScene, options: Layers) {
@@ -41,7 +88,7 @@ export function writeLayers(u: FrameWriter, scene: FrameScene, options: Layers) 
   u.block('sphereCast', sphereCasts)
   u.row('syrupCells', s.syrupBubble * 0.001, s.syrupScatter, s.syrupPearls, s.syrupLens)
   u.block('wetPattern', patternUniforms(s, patternSide))
-  u.block('gradeMaster', gradeUniforms(s, inspecting))
+  u.block('gradeMaster', frameGrade(u, s, inspecting))
   u.block('printCurve', printUniforms(s, inspecting || s.gradeBypass ? 0 : s.gradeMix / 100))
   u.block('inkScreen', inkUniforms(s, clock.inkTurns))
   u.block('reveal', revealUniforms(s, reveal))

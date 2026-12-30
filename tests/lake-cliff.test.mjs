@@ -313,6 +313,18 @@ test('fractures interrupt exposed beds and leave the channel, caves and cap in p
   assert.ok(joints > 50 && proud > 200 && recessed > 200, JSON.stringify({ joints, proud, recessed }))
 })
 
+test('cave roofs cross metre boundaries and the same beds survive a change of sampling order', () => {
+  const form = m.cliffForm({ ...lake, terrainSeed: 321, cliffCaves: 100, slideRun: 0, lip: 0.65 })
+  // Depths in metres with every hollow checked along the shore.
+  const roofs = [[-48, 0.750556], [-22, 0.476377], [12, 0.566702], [17, 1.250354], [41, 1.775170]]
+  for (const [at, depth] of roofs) for (const along of [at - 1e-7, at, at + 1e-7]) {
+    const cut = form.face(along, 1.2) - form.out(along, 1.2)
+    assert.ok(Math.abs(cut - depth) < 0.0001, `${along} m along the shore: ${cut} m deep`)
+  }
+  const samples = roofs.flatMap(([along]) => [0.05, 0.07, 1.2, 1.21, 3.1, 3.11].map(y => [along, y, form.out(along, y)]))
+  for (const [along, y, depth] of samples.reverse()) assert.equal(form.out(along, y), depth)
+})
+
 test('the normals on a fractured wall face out even when one corner folds back', () => {
   const s = { ...lake, cliffFracture: 100, cliffCaves: 100, cliffBelly: -90, cliffShore: 45 }
   for (const preview of [true, false]) {

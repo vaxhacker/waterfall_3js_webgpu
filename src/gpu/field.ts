@@ -206,11 +206,50 @@ export function fieldScans() {
   return scans
 }
 export const hasScans = () => !!scans
+// Undo build/pack-scans.mjs before using the regular mesh reader. Check
+// headers before indexing or allocating from the downloaded mesh counts.
+export function unpackScans(planes: Uint8Array, size: number) {
+  if (!size || planes.length !== size) throw Error('Incomplete landscape scans.')
+  const bytes = planes.slice()
+  const data = new DataView(bytes.buffer, bytes.byteOffset, size)
+  let at = 0
+  function block(count: number, stride: number) {
+    if (at + count * stride * 2 > size) throw Error('Invalid landscape mesh.')
+    for (let field = 0; field < stride; field++) {
+      let value = 0
+      const start = at + field * count * 2
+      for (let i = 0; i < count; i++) {
+        value = (value + planes[start + i]! + (planes[start + count + i]! << 8)) & 65535
+        data.setUint16(at + 2 * (i * stride + field), value, true)
+      }
+    }
+    at += count * stride * 2
+  }
+  while (at < size) {
+    const vertices = data.getUint32(at, true)
+    const indices = data.getUint32(at + 4, true)
+    at += 8
+    block(vertices, 8)
+    block(indices, 1)
+    at += at % 4
+  }
+  if (at !== size) throw Error('Invalid landscape alignment.')
+  return bytes
+}
 async function download() {
   if (typeof geometry !== 'string') throw Error('Missing landscape scans.')
-  const response = await fetch(geometry)
+  const link =
+    typeof document !== 'undefined' && (document.getElementById('field-scans') as HTMLLinkElement | null)
+  const packed =
+    link && link.dataset.packed && link.getAttribute('href') === link.dataset.packed ? link : undefined
+  const response = await fetch(packed?.href ?? geometry)
   if (!response.ok) throw Error('Unable to load landscape scans.')
-  scans = decode(new Uint8Array(await response.arrayBuffer()))
+  if (packed) {
+    if (!response.body) throw Error('Missing landscape scans.')
+    const stream = response.body.pipeThrough(new DecompressionStream('gzip'))
+    const planes = new Uint8Array(await new Response(stream).arrayBuffer())
+    scans = decode(unpackScans(planes, Number(packed.dataset.size)))
+  } else scans = decode(new Uint8Array(await response.arrayBuffer()))
 }
 let loading: Promise<void> | undefined
 /** Everyone who asks shares one download. After a failure the next one tries again. */

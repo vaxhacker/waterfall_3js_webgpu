@@ -14,9 +14,9 @@ import { dyeEddyDefaults } from '@waterfallsim/studio/scene/dye'
 import { limiterExtension } from '@waterfallsim/studio/scene/limiter-design'
 import { fieldMics } from '@waterfallsim/studio/scene/field-mic-design'
 import { floorDials } from '@waterfallsim/studio/scene/hard-floor'
-import { insertDefaults, insertOwners, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
+import { insertDefaults, insertKeys, insertOwners, isSpaceInsert, masteringKeys, type Processor } from '@waterfallsim/studio/scene/insert-design'
 import { studioAdditions } from '@waterfallsim/studio/scene/studio-additions'
-import { mixerDefaults } from '@waterfallsim/studio/scene/mixer'
+import { mixerDefaults, mixerKeys } from '@waterfallsim/studio/scene/mixer'
 import { sceneryDefaults } from '@waterfallsim/studio/scene/scenery'
 import { irDials } from '@waterfallsim/studio/scene/reverb-design'
 import { beatDevil } from '@waterfallsim/studio/scene/beat-devil-design'
@@ -32,10 +32,13 @@ import { noiseMachine } from '@waterfallsim/studio/scene/noise-machine-design'
 type StripKey = keyof typeof mixerDefaults | keyof typeof insertDefaults | keyof typeof analog.defaults
 /** One strip's own faders, sends, saturation and effects, as they start. */
 function strip<const Id extends string>(id: Id) {
-  const groups = ['Mix', 'Fx', 'Tone'] as const
-  const own = Object.entries({ ...mixerDefaults, ...insertDefaults, ...analog.defaults })
-    .filter(([key]) => groups.some(group => key.startsWith(`audio${group}${id}`)))
-  return Object.fromEntries(own) as Record<Extract<StripKey, `audio${typeof groups[number]}${Id}${string}`>, number>
+  const own: Partial<Record<StripKey, number>> = {}
+  const mix = `audioMix${id}`, fx = `audioFx${id}`, tone = `audioTone${id}`
+  for (const key of mixerKeys) if (key.startsWith(mix)) own[key] = mixerDefaults[key]
+  for (const key of insertKeys) if (key.startsWith(fx)) own[key] = insertDefaults[key]
+  for (const key of Object.keys(analog.defaults) as (keyof typeof analog.defaults)[])
+    if (key.startsWith(tone)) own[key] = analog.defaults[key]
+  return own as Record<Extract<StripKey, `audio${'Mix' | 'Fx' | 'Tone'}${Id}${string}`>, number>
 }
 
 const { floorErosion, seasonStrength, seasonLength, debrisRate } = floorDials.defaults
@@ -48,8 +51,15 @@ export const depthDefaults = { bloomReach, sunRelief, contactShade, localContras
 export const fittedLandscape = { resortReplace: 0, hallCut: 1 }
 /** Effects that came after scenes were being shared, on every strip. */
 const laterEffects: readonly Processor[] = ['FUMAR0LE', 'AUDIOWARMER', 'Gate', ...colorNames, 'Converter']
-const effects = Object.fromEntries(Object.entries(insertDefaults)
-  .filter(([key]) => masteringKeys.has(key) || isSpaceInsert(key) || insertOwners.get(key)?.key.startsWith('audioIR') || laterEffects.includes(insertOwners.get(key)!.device))) as Partial<typeof insertDefaults>
+const effects: Partial<typeof insertDefaults> = {}
+const hardware: Record<string, number> = {}
+for (const [key, value] of Object.entries(audioDefaults)) if (hardwareField(key)) hardware[key] = value
+for (const key of insertKeys) {
+  const owner = insertOwners.get(key)!
+  if (masteringKeys.has(key) || isSpaceInsert(key) || owner.key.startsWith('audioIR') || laterEffects.includes(owner.device))
+    effects[key] = insertDefaults[key]
+  if (hardwareField(key)) hardware[key] = insertDefaults[key]
+}
 
 /** Settings added after scenes were already being shared. Links, files and
  * tours leave one out only when it is off, whatever their scene uses today. */
@@ -88,7 +98,7 @@ export const laterDefaults = {
   ...videoDefaults,
   px24: null,
   ...irDials.defaults,
-  ...Object.fromEntries(Object.entries({ ...audioDefaults, ...insertDefaults }).filter(([k]) => hardwareField(k))),
+  ...hardware,
   audioTekherLoop: '', audioTekherLength: 16, audioTekherMemory: 0,
   chanceA: 50, chanceB: 50, chanceC: 50, chanceD: 50,
   ...beatDevil.defaults,

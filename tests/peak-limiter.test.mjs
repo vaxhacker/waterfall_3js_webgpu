@@ -52,6 +52,19 @@ test('interpolation detects a hidden peak and limits stereo together, even acros
   }
 })
 
+test('the worklet guard table matches the signed transfer at every sample', () => {
+  for (const knee of [m.limiterParts.knee, .45]) {
+    const curve = m.limiterParts.guard(knee)
+    assert.equal(curve.length, 4097)
+    for (let i = 0; i < curve.length; i++) {
+      const x = i / 2048 - 1
+      const excess = Math.abs(x) - knee
+      const expected = excess <= 0 ? x : Math.sign(x) * (knee + Math.tanh(excess * 64) / 64)
+      assert.equal(curve[i], Math.fround(expected))
+    }
+  }
+})
+
 test('a soft knee meets both tangents and starts below the ceiling', () => {
   const curve = m.peakCurve()
   curve.configure(6, 1)

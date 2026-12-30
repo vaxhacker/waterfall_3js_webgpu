@@ -96,7 +96,6 @@ export function pipelinePlan(
     boilingSpec,
     propDescriptor,
     drawing,
-    rayGridSpec,
     mist,
     boilingMist,
     strandSteps,
@@ -177,14 +176,14 @@ export function pipelinePlan(
     warmProp: (item: SceneProp, shaped?: boolean) => warm(propKey(item), () => propDescriptor(item), shaped),
     prop: (item: SceneProp) => optional(propKey(item), () => propDescriptor(item)),
     get rayGrid() {
-      rayGrid ??= device.createComputePipeline(rayGridSpec)
+      rayGrid ??= device.createComputePipeline(specs.rayGridSpec)
       return rayGrid
     },
     warmRayGrid() {
       if (rayGrid || !device.createComputePipelineAsync) return
       preparingRays ??= variants.begin('rayGrid', () =>
         variants
-          .inTurn(() => device.createComputePipelineAsync(rayGridSpec))
+          .inTurn(() => device.createComputePipelineAsync(specs.rayGridSpec))
           .then(
             pipeline => {
               rayGrid ??= pipeline

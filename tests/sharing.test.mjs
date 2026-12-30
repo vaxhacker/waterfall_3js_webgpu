@@ -29,7 +29,7 @@ const { outputFiles } = await build({
       export { pasteSize } from './src/ui/snapshot'
       export { beginCopy } from './src/ui/clipboard'
       export { looks, preset, presets, controls, defaults } from './src/sim/settings'
-      export { presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
+      export { differsFromPreset, presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, formerScene, previousTitles, renamedScenes, readTourPatch, validateSettings, restoreScene, sceneJSON } from './src/sim/config'
       export { presetURL, readShare, readTour, shareURL, tourURL } from './src/sim/share'
       export { packText, readDocument, tourText } from './src/sim/shared-document'
       export { cue, saveTour, tourShelf } from './src/sim/tours'
@@ -58,7 +58,7 @@ const { outputFiles } = await build({
 const {
   adjustLip, lipLayouts, lipName, readLipPlan, pasteSize, beginCopy, looks, preset, readTourPatch, validateSettings, readShare, readTour, Crossfader,
   restoreScene, shareURL, presetURL, CameraRig, Simulation, modulate, deviceKeys, eqFields, channelIds, eqPlan,
-  smartLipPlan, presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, activeFields,
+  smartLipPlan, differsFromPreset, presetPatch, sparsePatch, skipUnused, presetIndex, restorePatch, activeFields,
   presets, controls, defaults, sceneJSON, tourURL, packText, readDocument, tourText, cue, saveTour, tourShelf, assignable, laterDefaults, formerSettings, formerScene, previousTitles, renamedScenes, macros, macroPresets,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -681,6 +681,21 @@ test('a long tour of scenes that were taken out opens without a wait', () => {
   for (const title of previousTitles.keys()) assert.ok(Object.keys(formerScene(title) ?? {}).length < 400, title)
   assert.equal(formerScene('The Bronze Meridian'), formerScene('The Bronze Meridian'))
   assert.equal(formerScene('The Fourteenth Mark'), undefined)
+})
+
+test('compact and full saves agree across scenes with different historical defaults', () => {
+  for (const name of ['The Drowned Forge', 'Hidden Sanctuary', 'Ribbon Candy, Still Warm', 'Torrey Pines Falls']) {
+    const index = presetIndex(name), original = preset(index)
+    const edits = { bloom: 41, audioWaterInput: 0, cliffGrain: 0 }
+    const settings = { ...original, ...edits }
+    assert.equal(JSON.stringify(sparsePatch(index, edits)), JSON.stringify(presetPatch(index, settings)), name)
+    assert.equal(differsFromPreset(index, settings), true, name)
+    assert.equal(differsFromPreset(index, { ...original, lfoClock: { ...original.lfoClock, time: 123 } }), false, name)
+    const empty = { $mix: 1 }
+    const restored = restorePatch(index, empty, () => Error('Invalid patch'), name)
+    assert.deepEqual({ ...original, ...readTourPatch(empty, name) }, restored, name)
+    assert.deepEqual(preset(index), original, name)
+  }
 })
 
 test('compact stops leave unused instrument strips on the preset and keep explicit edits', () => {

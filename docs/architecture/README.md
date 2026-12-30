@@ -40,7 +40,11 @@ Run `npm run check:sdk` to check every file, including work outside the live bun
 
 ![The Lit shell owns Lab. Lab coordinates audio, input and a Stage. Each Stage has its own camera, simulation and renderer.](ownership.svg)
 
-[The page](../../public/index.html) hosts `<cascade-lab>`. In [`firstUpdated`](../../src/main.ts), Lit connects the canvas and hooks up the controls. The shell restores a session or reads the URL before [`Lab.start`](../../src/lab.ts) loads materials and scans, then schedules `animate`. On the hosted desktop page, [opening.ts](../../src/opening.ts) has already asked for WebGPU and started the landscape worker, and [first-pipelines.ts](../../src/first-pipelines.ts) is compiling the main passes.
+[The page](../../public/index.html) hosts `<cascade-lab>`. In [`firstUpdated`](../../src/main.ts), Lit connects the canvas and hooks up the controls. The shell restores a session or reads the URL before [`Lab.start`](../../src/lab.ts) loads materials and scans, then schedules `animate`.
+
+On desktop, [opening.ts](../../src/opening.ts) requests WebGPU and starts the landscape worker while the app downloads or the standalone page parses its embedded assets. The hosted page also starts downloading the small texture atlas. The renderer takes that request once, including any failure, so **Try again** can fetch a fresh copy. [first-pipelines.ts](../../src/first-pipelines.ts) can start compiling the water while the page assembles the scenery shaders.
+
+On desktop, the first moving preview triggers editor warmup. Handheld devices and visits without a preview wait for the first full frame. Opening an editor directly starts its download immediately.
 
 A [`Stage`](../../src/gpu/stage.ts) keeps a [Three.js camera](../../src/sim/camera.ts), physics clock and wave buffers together. During a morph, two stages run at once. The arriving stage keeps its motion when it takes over.
 

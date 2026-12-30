@@ -51,6 +51,29 @@ test('Pages lists only playable apps, resolves nested assets and leaves private 
     }
   }
   assert.ok(!(await readdir(join(site, 'examples'))).includes('private'))
+
+  // The hosted music desk shares only exact copies in this release. Unmatched
+  // assets, stale files and the standalone launcher must stay embedded.
+  const image = 'assets/image-ABCD1234.webp'
+  const mesh = 'assets/field-ABCD1234.bin'
+  const stale = 'assets/stale-ABCD1234.webp'
+  await mkdir(join(site, 'assets'))
+  await writeFile(join(site, image), 'picture')
+  await writeFile(join(site, mesh), 'mesh')
+  await writeFile(join(site, stale), 'retired')
+  const picture = 'data:image/webp;base64,' + Buffer.from('picture').toString('base64')
+  const geometry = 'data:application/octet-stream;base64,' + Buffer.from('mesh').toString('base64')
+  const retired = 'data:image/webp;base64,' + Buffer.from('retired').toString('base64')
+  const launcher = join(inputs, 'waterfallmusic.html')
+  const source = (await readFile(launcher, 'utf8')).replace('start()', JSON.stringify([picture, geometry, retired]))
+  await writeFile(launcher, source)
+  await writeFile(join(inputs, 'duet.html'), source)
+  await writeExamplePages(inputs, site, worker, [image, mesh])
+  const hosted = await readFile(join(site, 'examples/waterfallmusic/index.html'), 'utf8')
+  assert.equal(hosted, source.replace(picture, image).replace(geometry, mesh))
+  assert.equal(await readFile(launcher, 'utf8'), source)
+  assert.equal(await readFile(join(site, 'examples/duet/index.html'), 'utf8'), source)
+
   await rm(join(inputs, 'controls.html'))
   await assert.rejects(writeExamplePages(inputs, site, worker), /controls\.html/)
 })

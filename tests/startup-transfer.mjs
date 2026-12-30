@@ -19,7 +19,7 @@ const types = {
 
 // Warm and cold visits need a real browser cache. Route interception disables
 // that cache, and the dev server would measure uncompressed source bytes.
-async function serveBuild(root, shouldDrop) {
+export async function serveBuild(root, shouldDrop) {
   const files = new Map()
   const requests = []
   const manifest = JSON.parse(await readFile(root + '/site.json', 'utf8'))
@@ -55,7 +55,7 @@ async function serveBuild(root, shouldDrop) {
   return { server, requests, url: 'http://127.0.0.1:' + server.address().port + '/' }
 }
 
-function measure() {
+export function measure() {
   const now = () => Math.round(performance.now())
   const profile = { frames: [], longest: 0, workers: [], gpu: {} }
   window.boot = profile
@@ -116,7 +116,7 @@ function measure() {
   })
 }
 
-async function throttle(page, mbps) {
+export async function throttle(page, mbps) {
   const network = await page.context().newCDPSession(page)
   await network.send('Network.enable')
   await network.send('Network.emulateNetworkConditions', {
@@ -127,7 +127,7 @@ async function throttle(page, mbps) {
   })
 }
 
-async function waitForStartup(page, issues, visit) {
+export async function waitForStartup(page, issues, visit) {
   const result = await page.waitForFunction(startupOutcome, undefined, { timeout: 180000 })
   const outcome = await result.jsonValue()
   await result.dispose()
@@ -215,6 +215,14 @@ export async function transferTest(root = 'dist', mbps = 24) {
       // download itself, after all the application code has arrived.
       const mesh = data.resources.find(([name]) => name.endsWith('.bin'))
       assert.ok(mesh && mesh[1] < data.app, 'Preload the landscape before the app starts')
+      assert.match(mesh[0], /^field-delta-/, 'Use the packed geometry on this browser')
+      const atlas = data.resources.filter(([name]) => name.startsWith('start-') && name.endsWith('.webp'))
+      assert.equal(atlas.length, 1, 'The renderer must consume the one early texture request')
+      assert.ok(atlas[0][1] < data.app, 'Start the texture download before the app starts')
+      assert.equal(requests.filter(({ path }) => starter(path)).length, visit === 'cold' ? 1 : 0)
+      const studios = data.resources.find(([name]) => name.startsWith('instrument-studios-'))
+      if (studios) assert.ok(data.previews?.[0]?.done <= studios[1], 'Leave the first picture ahead of editor warmup')
+      assert.ok(!requests.some(({ path }) => path.includes('mp3-export-')), 'Start without the MP3 encoder')
       assert.ok(!requests.some(({ path }) => path.startsWith('/assets/field-stage-')))
       assert.equal(terrainRequests.length, visit === 'cold' ? 1 : 0)
       assert.equal(requests.filter((r) => r.path.endsWith('.bin')).length, visit === 'cold' ? 1 : 0)
@@ -236,6 +244,8 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const retry = await browser.newPage({ viewport })
     const retryIssues = startupRequests(retry, url)
     retry.on('pageerror', (e) => errors.push(e.message))
+    // The raw scans remain available to browsers without a gzip stream.
+    await retry.addInitScript(() => Object.defineProperty(window, 'DecompressionStream', { value: undefined }))
     await retry.addInitScript(measure)
     await retry.addInitScript(observeStartupFrames)
     await throttle(retry, 6)
@@ -246,6 +256,7 @@ export async function transferTest(root = 'dist', mbps = 24) {
     const button = retry.locator('launch-status').getByRole('button', { name: 'Try again' })
     await button.waitFor({ timeout: 90000 })
     assert.ok(requests.some(({ path }) => starter(path)), 'Expected a dropped starter request')
+    assert.ok(!requests.some(({ path }) => path.includes('/field-delta-')), 'Skip unsupported packed scans')
     requests.length = 0
     interrupt = false
     retryIssues.reset() // Exclude the deliberately broken download.
@@ -257,9 +268,12 @@ export async function transferTest(root = 'dist', mbps = 24) {
       return {
         hash: location.hash,
         scene: el.agentHost.scene,
+        meshes: performance.getEntriesByType('resource').filter(r => r.name.endsWith('.bin')).map(r => r.name),
         moving: el.lab?.ready && frames[3]?.clock > frames[0]?.clock,
       }
     })
+    assert.equal(recovered.meshes.length, 1)
+    assert.match(recovered.meshes[0], /\/assets\/field-[A-Z0-9]+\.bin$/)
     assert.equal(recovered.hash, scene)
     assert.equal(recovered.scene, 'Carmine Returns')
     assert.ok(recovered.moving, 'The retried scene should be running')

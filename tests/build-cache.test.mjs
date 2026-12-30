@@ -6,7 +6,7 @@ import { dirname, join } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { litStyles, stylesForEditions } from '../build/styles.mjs'
-import { startupScripts } from '../build/assets.mjs'
+import { offlineMaterials, startupScripts } from '../build/assets.mjs'
 
 test('startup uses the main and first-pipelines modules even when lazy chunks share their prefixes', () => {
   const outputs = {
@@ -96,4 +96,30 @@ test('the two production bundles reuse CSS and a new build observes edits', asyn
   const changed = await bundle(litStyles)
   assert.notEqual(changed, original)
   assert.equal(await bundle(stylesForEditions()), changed)
+})
+
+test('standalone textures keep their bytes outside the program in stable order', async () => {
+  const materials = offlineMaterials()
+  const options = {
+    stdin: {
+      resolveDir: process.cwd(),
+      contents: `import color from './src/materials/diff.webp'
+        import cliff from './src/materials/shore/weathering.webp'
+        import small from './src/materials/compact/compact-diff.webp'
+        import start from './src/materials/start.webp'
+        console.log(color, cliff, small, start)`,
+    },
+    bundle: true, write: false, plugins: [materials.plugin], loader: { '.webp': 'dataurl' },
+  }
+  const code = (await build(options)).outputFiles[0].text
+  const archive = materials.archive()
+  const tags = [...archive.matchAll(/id="offline-material\/([^"]+)">data:image\/webp;base64,([^<]+)</g)]
+  assert.deepEqual(tags.map(tag => tag[1]), ['diff.webp', 'shore/weathering.webp'])
+  for (const [, path, contents] of tags) {
+    assert.ok(code.includes('offline-material/' + path))
+    assert.ok(!code.includes(contents))
+    assert.equal(contents, await readFile('src/materials/' + path, 'base64'))
+  }
+  for (const path of ['compact/compact-diff.webp', 'start.webp'])
+    assert.ok(code.includes(await readFile('src/materials/' + path, 'base64')))
 })

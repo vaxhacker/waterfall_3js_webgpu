@@ -231,7 +231,6 @@ export function settingEditor(key: Field) {
   return numberEditor(key)
 }
 
-const fields = Object.keys({ ...controls, ...choices, ...switches, ...textSettings }) as Field[]
 function colorTerms(key: string) {
   if (isPrintKey(key)) return 'color tone curve print curve curves'
   if (key.startsWith('eq')) return 'color eq equalizer band'
@@ -326,7 +325,6 @@ const synonyms: Partial<Record<Field, string>> = {
   ...Object.fromEntries(Object.keys(wetPatterns.controls).map(key => [
     key, 'reaction diffusion gray scott wet patterns',
   ])),
-  ...Object.fromEntries(fields.filter((key) => /^branch[A-Z]/.test(key)).map((key) => [key, 'branches'])),
   ...Object.fromEntries(gradeKeys.map((key) => [key, 'colour ' + colorTerms(key)])),
   ...Object.fromEntries(macroKeys.map((key) => [key, 'scene macros macro sessions fader'])),
   ...Object.fromEntries(Object.keys(waterfrontControls).map((key) => [key, 'waterfront'])),
@@ -514,7 +512,12 @@ export { eqEngines, eqOversampling }
 export function masteringLabels(key: Field) {
   if (masteringKeys.has(key)) return key.endsWith('Engine') ? eqEngines : eqOversampling
 }
-const searchable = once(() => fields.filter(key => !legacyControlKey(key)))
+const searchable = once(() => {
+  // Preserve the first position of a shared key. Read each control's
+  // label and options only when its own indexing step runs.
+  const fields = [...new Set([controls, choices, switches, textSettings].flatMap(table => Object.keys(table)))] as Field[]
+  return fields.filter(key => !legacyControlKey(key))
+})
 function describe(key: Field) {
   const label = normalize(settingLabel(key))
   const names = masteringLabels(key)
@@ -527,7 +530,8 @@ function describe(key: Field) {
     key.startsWith('dye') && key !== 'dyeMask' ? 'fluid dye flow prints' :
     key.startsWith('frame') ? 'motion camera starting view' :
     qualified.some(path => path.startsWith('apps gr1ph4nd')) ? 'motion camera travel grip hand griphand' : ''
-  const text = normalize([...qualified, section, key, synonyms[key], beamAliases.get(key), ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
+  const synonym = synonyms[key] ?? (/^branch[A-Z]/.test(key) ? 'branches' : '')
+  const text = normalize([...qualified, section, key, synonym, beamAliases.get(key), ...(startingControls[key] ?? []), key.replace(/[A-Z]/g, ' $&'), options].join(' '))
   return { key, label, qualified, text }
 }
 const described: ReturnType<typeof describe>[] = []

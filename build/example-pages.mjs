@@ -1,7 +1,7 @@
 // Publish the reviewed launchers, never the SDK workspace or a cache directory.
 import assert from 'node:assert/strict'
 import { execFileSync } from 'node:child_process'
-import { mkdir, readFile, writeFile } from 'node:fs/promises'
+import { mkdir, readFile, stat, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { libraries } from './sdk-examples.mjs'
 
@@ -34,7 +34,25 @@ export async function exampleDirectory() {
   return template.replace('<!-- apps -->', cards(true)).replace('<!-- demos -->', cards(false))
 }
 
-export async function writeExamplePages(inputs, destination, workerName) {
+// WaterfallMusic's standalone bundle embeds the pictures and meshes for every
+// panel. The hosted desk can use the same content-addressed files as the site.
+// Match whole literals by content, never by name or a previous build's files.
+async function shareMusicAssets(html, destination, outputs) {
+  const embedded = /"data:(?:image\/webp|application\/octet-stream);base64,([A-Za-z0-9+/]+=*)"/g
+  const sizes = new Set(Array.from(html.matchAll(embedded), ([, data]) => Buffer.byteLength(data, 'base64')))
+  const shared = new Map()
+  for (const path of outputs) {
+    if (!/^assets\/[\w.-]+-[A-Z0-9]{8}\.(?:webp|bin)$/.test(path)) continue
+    const file = join(destination, path)
+    // Skip large textures which aren't in the music bundle.
+    if (!sizes.has((await stat(file)).size)) continue
+    const type = path.endsWith('.webp') ? 'image/webp' : 'application/octet-stream'
+    shared.set(`"data:${type};base64,${await readFile(file, 'base64')}"`, JSON.stringify(path))
+  }
+  return html.replace(embedded, literal => shared.get(literal) ?? literal)
+}
+
+export async function writeExamplePages(inputs, destination, workerName, outputs = []) {
   assert.match(workerName, /^terrain-[a-f0-9]{12}\.js$/)
   const paths = []
   async function save(dir, html) {
@@ -52,6 +70,7 @@ export async function writeExamplePages(inputs, destination, workerName) {
         .replace('content="terrain-dev.js"', 'content="' + workerName + '"')
     }
     if (slug === 'waterfallmusic' || slug === 'waterfall') assert.ok(html.includes('<base href="../../">'))
+    if (slug === 'waterfallmusic' && outputs.length) html = await shareMusicAssets(html, destination, outputs)
     assert.ok(html.includes('<title>') && /<script(?: type="module")?>/.test(html), slug)
     assert.doesNotMatch(html, /<script[^>]+(?:src=|id="(?:cascade-audio|field-|aviary-|scripture-|apollo-))/i, slug)
     assert.ok(!html.includes(process.cwd()), 'Local path in ' + slug)
@@ -61,7 +80,7 @@ export async function writeExamplePages(inputs, destination, workerName) {
   return paths
 }
 
-export async function buildExamplePages(destination, workerName) {
+export async function buildExamplePages(destination, workerName, outputs) {
   execFileSync(process.execPath, ['build/sdk-waterfallsim.mjs', '--hosted'], { stdio: 'inherit' })
-  return writeExamplePages('.cache/sdk/hosted', destination, workerName)
+  return writeExamplePages('.cache/sdk/hosted', destination, workerName, outputs)
 }

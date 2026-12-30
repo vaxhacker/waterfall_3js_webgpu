@@ -492,6 +492,48 @@ test('preview framing follows the card data through a rename and never leaks int
   }
 })
 
+test('closing a slide preview stops new shader work after either asynchronous wait', async t => {
+  const app = await started(), { lab } = app
+  const canvas = { style: {}, hasAttribute: () => true, getContext: () => ({ configure() {}, unconfigure() {} }) }
+  const calls = []
+  let release
+  const hold = () => new Promise(resolve => { release = resolve })
+  const card = {
+    clear() {}, syncTerrain() {}, destroy() {},
+    compileScene() { calls.push('scene') },
+  }
+  t.mock.method(lab.renderer, 'preview', () => card)
+  t.mock.method(lab.miniatures, 'build', async () => {
+    calls.push('mesh')
+    if (calls.includes('scene')) await hold()
+  })
+  t.mock.method(landscapes, 'shaders', () => {
+    calls.push('shaders')
+    if (calls.length === 2) return hold()
+  })
+  const open = () => lab.preview(canvas, plain, () => soft, plain + 1)
+  try {
+    const stopFirst = open()
+    await beat()
+    assert.deepEqual(calls, ['mesh', 'shaders'])
+    stopFirst()
+    release()
+    await beat()
+    assert.deepEqual(calls, ['mesh', 'shaders'])
+    const stopSecond = open()
+    await beat()
+    assert.deepEqual(calls.slice(2), ['mesh', 'shaders', 'scene', 'mesh'])
+    stopSecond()
+    release()
+    await beat()
+    assert.equal(calls.at(-1), 'mesh')
+  } finally {
+    lab.stopPreview?.()
+    lab.previewStage?.destroy()
+    app.end()
+  }
+})
+
 test('an effect that fails twice leaves the scene and the graphics alone', async () => {
   for (const way of ['a morph', 'the die', 'a tour that starts']) {
     const app = await started(), { shell, lab } = app, to = scene('Ember Grotto')

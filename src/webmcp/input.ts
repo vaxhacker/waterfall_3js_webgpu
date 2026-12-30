@@ -3,7 +3,7 @@ import { readTourPatch } from '@waterfallsim/studio/scene/config'
 import { isMacro } from '@waterfallsim/studio/scene/macro-dials'
 import { macroLabel } from '@waterfallsim/studio/scene/macros'
 import { sceneCatalog, sceneFilter } from '@waterfallsim/studio/scene/scene-search'
-import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { controls, defaults, settingNames, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { choices, isChoice, isField, settingLabel, textSettings } from '@waterfallsim/studio/ui/catalog'
 import { advice } from '@waterfallsim/studio/ui/advice'
 import { pathFor } from '@waterfallsim/studio/ui/paths'
@@ -58,7 +58,7 @@ const writers: Record<keyof typeof textSettings, string> = {
   rocks: 'place_boulders', deer: 'the app hush, by the person. set_app opens it.', xmasTrees: 'the app tinsel, by the person. set_app opens it.', surgePattern: 'repeat_surges', scriptureWords: 'edit_verse',
 }
 /** Settings that are a choice, so they can’t be blended. */
-export const choiceKeys = (Object.keys(defaults) as (keyof Settings)[]).filter((key) =>
+export const choiceKeys = settingNames.filter((key) =>
   editable(key) && !Object.hasOwn(writers, key) && ['string', 'boolean'].includes(typeof defaults[key]))
 export function allowed(key: string) {
   if (Object.hasOwn(writers, key)) return { changeWith: writers[key as keyof typeof writers] }

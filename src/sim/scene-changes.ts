@@ -4,13 +4,12 @@ import { macros } from '@waterfallsim/studio/scene/macros'
 import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
 import { applyPatch, type EditableKey } from '@waterfallsim/studio/scene/recipe'
 import { linkMoves } from '@waterfallsim/studio/scene/river-link'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { defaults, settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
 
 // A route, its amount, range and lane are stored beside the setting they move.
 const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
 type Wiring = (typeof wiring)[number]
-const all = Object.keys(defaults) as (keyof Settings)[]
-const keys = all.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyControlKey(key))
+const keys = settingNames.filter((key): key is EditableKey => typeof defaults[key] !== 'object' && key !== 'macroLook' && !legacyControlKey(key))
 
 const same = (a: unknown, b: unknown) => a === b || JSON.stringify(a) === JSON.stringify(b)
 const wire = (s: Settings, part: Wiring, key: string): unknown =>
@@ -112,7 +111,7 @@ export function resetScene(from: Settings, to: Settings): Partial<Settings> {
   // the result and name those settings too, until nothing is left over.
   for (let next = to, stray = true; stray; next = applyPatch(to, patch as Partial<Settings>)) {
     stray = false
-    for (const key of all) {
+    for (const key of settingNames) {
       if (!kept(key) || key in patch || same(next[key], from[key])) continue
       patch[key] = from[key]
       stray = true

@@ -8,7 +8,7 @@ const { outputFiles } = await build({
     resolveDir: process.cwd(),
     contents: `
       export { LandscapeWorker } from './src/gpu/landscape-worker'
-      export { fieldKey } from './src/gpu/field'
+      export { fieldKey, unpackScans, loadScans, fieldScans } from './src/gpu/field'
       export { validateSettings } from './src/sim/config'
       export { modulate } from './src/sim/modulation'
       export { preset } from './src/sim/settings'
@@ -164,4 +164,31 @@ test('a worker that breaks is not tried again', async (t) => {
   delete Worker.prototype.broken
   assert.equal(await worker.build(preset(0), false), undefined)
   assert.equal(workers.length, 1)
+})
+
+test('the hosted scan download preserves every vertex and index, and a truncated transfer can retry', async t => {
+  const { packScans } = await import('../build/pack-scans.mjs')
+  const packed = packScans(scans)
+  assert.ok(packed.length < scans.length * 0.75)
+  let attempts = 0
+  browser(t, async url => {
+    if (url === 'packed.bin') return new Response(++attempts === 1 ? packed.subarray(0, 30) : packed)
+    return landed()
+  })
+  const original = await page()
+  await original.loadScans()
+  const hosted = await page()
+  const decoded = new Response(packed).body.pipeThrough(new DecompressionStream('gzip'))
+  const bytes = new Uint8Array(await new Response(decoded).arrayBuffer())
+  assert.deepEqual(Buffer.from(hosted.unpackScans(bytes, scans.length)), scans)
+  assert.throws(() => hosted.unpackScans(bytes, scans.length - 1), /Incomplete/)
+  bytes.fill(255, 0, 4)
+  assert.throws(() => hosted.unpackScans(bytes, bytes.length), /Invalid landscape mesh/)
+  document.getElementById = () => ({
+    href: 'packed.bin', getAttribute: () => 'packed.bin', dataset: { packed: 'packed.bin', size: String(scans.length) },
+  })
+  await assert.rejects(hosted.loadScans())
+  await Promise.all([hosted.loadScans(), hosted.loadScans()])
+  assert.equal(attempts, 2)
+  assert.deepEqual(hosted.fieldScans(), original.fieldScans())
 })

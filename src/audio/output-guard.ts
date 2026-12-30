@@ -7,10 +7,15 @@ export function outputGuardCurve(knee = guardKnee) {
   // The positive knee is table index 2048 + 2048 × 37/64 = 3232. tanh starts with
   // slope 1, so the shoulder meets the straight line smoothly. As tanh tends to 1
   // the output tends to 38/64, about −4.53 dBFS.
-  const width = 1 / 64
-  return Float32Array.from({ length: 4097 }, (_, i) => {
-    const x = i / 2048 - 1
-    const excess = Math.abs(x) - knee
-    return excess <= 0 ? x : Math.sign(x) * (knee + width * Math.tanh(excess / width))
-  })
+  // Build both sides together when the mixer and limiter worklet start.
+  // The middle entry is already zero.
+  const width = 1 / 64, curve = new Float32Array(4097)
+  for (let i = 1; i <= 2048; i++) {
+    const x = i / 2048
+    const excess = x - knee
+    const y = excess <= 0 ? x : knee + width * Math.tanh(excess / width)
+    curve[2048 + i] = y
+    curve[2048 - i] = -y
+  }
+  return curve
 }

@@ -5,8 +5,8 @@ interface Declaration {
   text: string
   name?: string | undefined
   fn: boolean
-  uses: ReadonlySet<string>
-  calls: ReadonlySet<string>
+  uses?: ReadonlySet<string>
+  calls?: ReadonlySet<string>
 }
 
 const heading = /^\s*(?:@\w+(?:\([^)]*\))?\s*)*(?:(fn)|struct|const|override|alias|var(?:<[^>]*>)?)\s+(\w+)/
@@ -14,15 +14,7 @@ const parsed = new Map<string, readonly Declaration[]>()
 
 function declaration(text: string): Declaration {
   const head = heading.exec(text)
-  // WGSL functions can only be called. A local named "finish" in bloom,
-  // for example, must not bring in the whole final color pass.
-  return {
-    text,
-    name: head?.[2],
-    fn: !!head?.[1],
-    uses: new Set(text.match(/(?<![\w.])[A-Za-z_]\w*/g)),
-    calls: new Set(text.match(/\b[A-Za-z_]\w*(?=\s*\()/g)),
-  }
+  return { text, name: head?.[2], fn: !!head?.[1] }
 }
 
 /** Split a shader file at the end of each top-level function, struct or value. */
@@ -240,6 +232,11 @@ export class ShaderSource {
       if (!item || kept.has(item)) return
       const active = left.reduce((value, part) => without(part, value), item)
       kept.set(item, active.text)
+      // Scan dependencies only for reached declarations, after omitting
+      // unused features. Variants sharing the same body reuse both sets.
+      active.uses ??= new Set(active.text.match(/(?<![\w.])[A-Za-z_]\w*/g))
+      // A local named "finish" must not pull in the final color function.
+      active.calls ??= new Set(active.text.match(/\b[A-Za-z_]\w*(?=\s*\()/g))
       for (const name of active.uses) {
         const next = named.get(name)
         if (next && (!next.fn || active.calls.has(name))) keep(next)

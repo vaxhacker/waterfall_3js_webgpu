@@ -244,7 +244,11 @@ function pictures(t, size, load = async () => {}) {
 }
 
 test('every texture is decoded from its file, never from an <img> on the page thread', async t => {
-  const { open, sources } = pictures(t, [1536, 1536])
+  const requested = new Set()
+  const { open, sources } = pictures(t, [1536, 1536], src => {
+    assert.equal(typeof src, 'string')
+    requested.add(src)
+  })
   const gpu = deviceForAudit()
   gpu.queue.onSubmittedWorkDone = async () => {}
   gpu.queue.copyExternalImageToTexture = () => {}
@@ -256,6 +260,7 @@ test('every texture is decoded from its file, never from an <img> on the page th
     await stream.settle(new AbortController().signal)
     assert.equal(stream.detailed, true)
     assert.ok(stream.galaxyView)
+    assert.ok(requested.size > 13)
     assert.ok(sources.length > 13)
     assert.ok(sources.every((source) => source instanceof Blob))
     assert.equal(open.size, 0)

@@ -326,22 +326,33 @@ function inheritCrickets(settings: Record<string, unknown>, saved: Record<string
 // Cliff surfaces shipped with a different starting point at each site.
 // A sparse camera edit inherits that rock, so a tour needn't repeat the
 // three dials at every cut. Full scene files still use the global defaults.
-const { cliffFracture: _fracture, cliffGrain: _grain, cliffLichen: _lichen, ...patchBaseline } = laterDefaults
-/** Values that a patch leaves out although they are not those of its scene. */
-const leftOut = eachScene((index): Readonly<Partial<Settings>> => ({
-  ...earlierWiring(index), ...patchBaseline, ...earlierScenes[presets[index]?.name ?? ''],
+const { cliffFracture: _fracture, cliffGrain: _grain, cliffLichen: _lichen, ...common } = laterDefaults
+const patchBaseline: Readonly<Partial<Settings>> = common
+const fields = (data: Partial<Settings>) => Object.keys(data) as (keyof Settings)[]
+// Only keep each scene's exceptions. Copying the entire mixer and effects
+// rack into every tour stop's cached defaults costs thousands of fields.
+const exceptions = eachScene((index): Readonly<Partial<Settings>> => ({
+  ...earlierWiring(index), ...earlierScenes[presets[index]?.name ?? ''],
 }))
-/** The settings of a scene that a patch always writes, edited or not. */
+const commonKeys = once(() => fields(patchBaseline))
+const changedDefaults = once(() => commonKeys().filter(key =>
+  key === 'hardFloor' || !same(defaults[key], patchBaseline[key])))
+// A preset view inherits the global defaults. Where the two baselines
+// agree, only an own field on the view or a historical override can differ.
 const alwaysWritten = eachScene((index) => {
-  const original = presetView(index), left = leftOut(index)
-  return (Object.keys(left) as (keyof Settings)[]).filter((key) => key === 'hardFloor' || !same(original[key], left[key]))
+  const original = presetView(index), overrides = exceptions(index)
+  const candidates = new Set([...changedDefaults(), ...fields(original), ...fields(overrides)])
+  return [...candidates].filter(key => {
+    const source = Object.hasOwn(overrides, key) ? overrides : patchBaseline
+    return Object.hasOwn(source, key) && (key === 'hardFloor' || !same(original[key], source[key]))
+  })
 })
-// A compact stop already inherits its preset. Of all the controls added
-// since that stop was saved, only the ones where the preset now differs
-// need a value here. Otherwise each new mixer strip grows every old stop.
+// A compact stop already inherits its preset. Only include the historical
+// values where those differ from the scene's current settings.
 const tourDefaults = eachScene((index) => {
-  const left = leftOut(index)
-  return Object.fromEntries(alwaysWritten(index).map(key => [key, left[key]]))
+  const overrides = exceptions(index)
+  return Object.fromEntries(alwaysWritten(index).map(key =>
+    [key, (Object.hasOwn(overrides, key) ? overrides : patchBaseline)[key]]))
 })
 const laterTourDefaults = eachScene((index) =>
   Object.fromEntries(Object.entries(tourDefaults(index)).filter(([key]) => Object.hasOwn(laterDefaults, key))))
@@ -358,7 +369,7 @@ function patchDefaults(index: number, values: Record<string, unknown>, compact =
       (name === 'Ribbon Candy, Still Warm' && values.dyeCrisp === 65)
     if (newer) return compact ? laterTourDefaults(index) : laterDefaults
   }
-  return compact ? tourDefaults(index) : leftOut(index)
+  return compact ? tourDefaults(index) : exceptions(index)
 }
 /** Works something out once for each scene. A long tour asks for every stop. */
 function eachScene<T>(make: (index: number) => T) {
@@ -391,19 +402,25 @@ export function formerScene(title: string | undefined): Readonly<Partial<Setting
 // validation. This path must reject unknown keys before merging a patch.
 export function restorePatch(index: number, patch: unknown, invalid: () => Error, title?: string, scenes?: LinkScenes) {
   if (!presets[index] || !patch || typeof patch !== 'object' || Array.isArray(patch)) throw invalid()
-  const base = preset(index)
+  const settings = preset(index)
   const values = activeFields(migrateRoom(record(patch)))
   const independent = Object.hasOwn(values, '$mix')
   if (independent) {
     if (values.$mix !== 1) throw invalid()
     delete values.$mix
   }
-  if (Object.keys(values).some((key) => !Object.hasOwn(base, key))) throw invalid()
+  if (Object.keys(values).some((key) => !Object.hasOwn(settings, key))) throw invalid()
   // Presets can now opt into a solid floor. An existing saved patch
   // predates the switch and should keep its water surface.
-  const legacy = formerScene(title) ?? patchDefaults(index, values)
+  const former = formerScene(title)
   const released = title === undefined ? undefined : scenes?.get(title)
-  const settings = { ...base, hardFloor: false, ...legacy, ...released, ...returnPower(values), ...values }
+  // The base is a fresh full copy. A retired scene supplies its own baseline.
+  settings.hardFloor = false
+  if (!former) {
+    const target: Record<string, unknown> = settings
+    for (const key of commonKeys()) target[key] = patchBaseline[key]
+  }
+  Object.assign(settings, former ?? patchDefaults(index, values), released, returnPower(values), values)
   inheritCrickets(settings, values)
   if (!independent) {
     inheritGate(settings, values)
@@ -454,7 +471,7 @@ export function readTourPatch(patch: unknown, title?: string): Partial<Settings>
   if ($mix !== 1) throw Error('Unsupported tour settings')
   // A stop saved before its scene gained a new setting keeps the look it had.
   const index = presetIndex(title)
-  const inherited = title === undefined ? leftOut() : formerScene(title) ?? patchDefaults(index, values, true)
+  const inherited = title === undefined ? patchBaseline : formerScene(title) ?? patchDefaults(index, values, true)
   const saved = activeFields(migrateRoom(values))
   const clean = { ...inherited, ...saved }
   inheritCrickets(clean, saved, index < 0 ? undefined : habitat(index))
@@ -584,10 +601,10 @@ const isLater = (key: string): key is keyof typeof laterDefaults => Object.hasOw
 
 /** Whether settings read from a link or file differ from their scene. */
 export function differsFromPreset(index: number, settings: Settings) {
-  const original = preset(index)
-  const { $mix, lfoClock, ...changes } = presetPatch(index, settings, original)
-  // A patch also holds values that the scene has itself, and leaves out some that it has not.
-  return (Object.keys({ ...changes, ...leftOut(index) }) as (keyof Settings)[]).some((key) => !same(settings[key], original[key]))
+  // The reader already supplied a full scene. Compare its values directly,
+  // ignoring the running clock, without building a second copy or a patch.
+  const original = presetView(index)
+  return settingNames.some(key => key !== 'lfoClock' && !same(settings[key], original[key]))
 }
 
 /** For JSON.stringify. Leaves later settings that are off out of a scene's
@@ -604,7 +621,7 @@ export const skipUnused = (key: string, value: unknown) =>
 
 // URL snapshots and A/B slots diff against the same named preset, preserving
 // exact values between slider steps as well as routes and display settings.
-export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = preset(index)): Partial<Settings> & { $mix: 1 } {
+export function presetPatch(index: number, settings: Settings, original: Readonly<Settings> = presetView(index)): Partial<Settings> & { $mix: 1 } {
   return changes(index, settings, Object.keys(settings) as (keyof Settings)[], original)
 }
 
@@ -620,7 +637,7 @@ export function sparsePatch(index: number, edits: Partial<Settings>) {
   if (original.hardFloor) keys.add('hardFloor')
   const order = fieldOrder()
   const sorted = [...keys].sort((a, b) => order.get(a)! - order.get(b)!)
-  return changes(index, Object.assign(presetView(index), edits), sorted, original)
+  return changes(index, Object.assign(draftFrame(original), edits), sorted, original)
 }
 
 const same = (a: unknown, b: unknown) => a === b || (typeof a === 'object' && JSON.stringify(a) === JSON.stringify(b))
@@ -632,7 +649,8 @@ function changes(index: number, settings: Settings, keys: (keyof Settings)[], or
         if (k === 'audioCricketDistance') return settings[k] !== settings.audioNatureDistance
         if (k === 'audioCricketSeed') return settings[k] !== settings.audioNatureSeed
         if (k === 'hardFloor' && original.hardFloor) return true
-        return !same(settings[k], (Object.hasOwn(left, k) ? left : original)[k])
+        const source = Object.hasOwn(left, k) ? left : Object.hasOwn(patchBaseline, k) ? patchBaseline : original
+        return !same(settings[k], source[k])
       })
       .map((k) => [k, settings[k]]),
   )

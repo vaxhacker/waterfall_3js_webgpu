@@ -6,6 +6,10 @@ Try [Detail 30](https://thewaterfall.co/?lite=detail) for an integrated GPU. [La
 
 [Preview 24 startup measurements](reviews/START-24.md#first-frame) separate starting the worker, submitting the first frame, finishing it and revealing the scene. The browser can start the GPU and load terrain while the main script downloads. A software renderer still takes considerably longer to draw.
 
+### Checking 1.27 against 1.26.1
+
+[Opening, scene changes and frame timing](reviews/PERFORMANCE-127.md) compares both releases with the local performance changes. Use `node tests/load-bytes.mjs dist` to measure the download and `node tests/load-profile.mjs dist --cuts --resume` to time a hardware browser. The browser check needs an available WebGPU adapter.
+
 ## Open windows
 
 [Preview 32 window measurements](reviews/FIELD-GUIDE-32.md#window-cost) separate main-thread work from the intervals between frames. Waterfall Designer can draw its moving sheet on a worker. Sky, glass and video monitors pace their own updates during edits. A paused camera gets one last refresh at rest.
@@ -57,7 +61,7 @@ Other touch screens start at High with a 1920-pixel long edge ceiling, unless a 
 | Other touch screens or Laptop | 1024 × 1024 | 128 MiB | 2048 × 1024 |
 | iPhone, iPad, Ultra light or Battery | 512 × 512 | 32 MiB | 2048 × 1024 |
 
-Atlas estimates count pixel storage only. They exclude framebuffer memory, the optional sky texture, simulation buffers and driver allocation overhead. The small sets load the same 25 compact files. The browser resizes them for a 512-pixel atlas. The complete set totals 2,833,388 bytes against 25,059,678 bytes for all high-resolution files. The online build fetches 12 opening layers for Hidden Sanctuary and requests other layers on demand. The single-file edition already includes both sets. If a texture allocation runs out of memory, the loader releases it and tries the next smaller size.
+Atlas estimates count pixel storage only. They exclude framebuffer memory, the optional sky texture, simulation buffers and driver allocation overhead. The small sets load the same 25 compact files. The browser resizes them for a 512-pixel atlas. The complete set totals 2,976,388 bytes against 25,441,484 bytes for all high-resolution files. The online build fetches 12 opening layers for Hidden Sanctuary and requests other layers on demand. The single-file edition already includes both sets. If a texture allocation runs out of memory, the loader releases it and tries the next smaller size.
 
 Opening **Hidden Sanctuary** with Auto fit and no saved limits gave the following WebGPU resource requests in a command audit. Totals count buffers and textures including mip levels, array layers, depth and one output texture. They exclude CPU allocations, the browser compositor, driver overhead and shader compilation. These estimates cannot establish the cause of a particular device reset.
 
@@ -324,6 +328,22 @@ The two compressed runs below each covered 106 draws and 12 morph starts. The fi
 Replay improved in this pair. The first opening was slower, and two later hold frames still took 56.4 and 43.3 ms during the first lap. The first transition exceeded a 60 Hz CPU budget too. A longer real-time hold gives the worker more chances to finish, but uploads, initial program setup and GPU work can still delay presentation. Judge playback on a graphics card with a frame trace.
 
 ## Startup and previews
+
+### Desktop startup study on 1.26.1
+
+The hosted page fetches the first texture atlas while the app loads. The renderer uses that same response. The first water pipeline can compile while the page assembles the scenery shaders. The app also walks the effects rack once to recover older settings, shares the Explorer path index and waits for the moving preview before downloading instrument editors. Only MP3 export needs the encoder download. The standalone file still embeds it.
+
+The original startup experiment (fd025f7ee) measured five interleaved pairs of builds against 1.26.1 (`cb3a7af96b`). Each run used a fresh Chrome profile and graphics cache, then revisited the same page. The [startup test](../tests/startup-transfer.mjs) served compressed files at 24 Mbit/s with 45 ms latency. Headless Chrome 154 ran at 1280 × 720 on an RTX 4090 with four shared logical CPUs.
+
+| Milestone | First visit before | First visit after | Return before | Return after |
+| --- | ---: | ---: | ---: | ---: |
+| First contentful paint | 248 ms | 320 ms | 2,192 ms | 2,356 ms |
+| First preview frame finished | 3,286 ms | 3,193 ms | 3,789 ms | 3,465 ms |
+| First full frame finished | 10,463 ms | 10,222 ms | 4,980 ms | 4,369 ms |
+| Loading screen hidden | 10,964 ms | 10,657 ms | 5,369 ms | 4,763 ms |
+| Longest main thread task | 763 ms | 576 ms | 575 ms | 392 ms |
+
+The loading artwork painted later at the median. The full waterfall appeared sooner in three of five first visits and all five return visits. First visits varied more than the median change, with shader compilation still taking most of the time.
 
 ### A desktop start after preview 36
 

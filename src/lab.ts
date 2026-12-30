@@ -78,7 +78,7 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { atDrive } from '@waterfallsim/studio/scene/output-levels'
 import { AutoFit, readFitHint, saveFitHint } from '@waterfallsim/studio/scene/auto-fit'
 import { DeviceBudget, deviceLimitsKey, frameSize, laptopStart, loadHalfReflections, loadLimits, saveHalfReflections, unrestricted, type DeviceLimits } from '@waterfallsim/studio/scene/device-budget'
-import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
+import { copySettings, draftFrame, keepBlend, materializeFrame, presets, preset, presetView, scenesToPrepare, type Parameter, type Settings, type Tool } from '@waterfallsim/studio/scene/settings'
 import { stillTime } from '@waterfallsim/studio/scene/still-time'
 
 const log = logger('Sound')
@@ -1042,8 +1042,16 @@ export class Lab {
     const track = new SlideTrack()
     let options = slides?.()
     let current = index
-    const source = opening ?? (targetIndex === undefined ? preset(index) : this.settings)
-    let base: Settings = { ...source, quality: 'Low' }
+    const source = opening ?? (targetIndex === undefined ? undefined : this.settings)
+    const shot = (scene: number) => {
+      const settings: Settings = scene === index && source ? { ...source } : preset(scene)
+      settings.quality = 'Low'
+      return settings
+    }
+    let base = shot(index)
+    // Each return to the starting shot gets fresh controls, without
+    // spreading every setting on each frame of the hold and transition.
+    let returning: Settings | undefined
     // Only a plain preset has public pixels. A morph can contain edits.
     const publicOpening = !opening && !slides && targetIndex === undefined
     context.configure({
@@ -1077,6 +1085,7 @@ export class Lab {
       if (publicOpening) destination = this.preparePick(index)
       if (!destination) landscapes.prefetch(opening ?? preset(targetIndex ?? index, this.settings))
     }
+    const pending = destination && landscapes.lookup(destination)
     const pace = this.previewPacer
     pace.software = this.pacer.software
     pace.compact = this.compact
@@ -1096,7 +1105,7 @@ export class Lab {
       }
       before = now
       // The last rock strike is known only after the full mesh arrives.
-      if (destination && landscapes.terrain(destination)) {
+      if (destination && pending?.()) {
         void landscapes.shaders(destination)
         destination = undefined
       }
@@ -1108,17 +1117,20 @@ export class Lab {
           track.reset()
           stage.cancel()
           present(canvas)
-          base = { ...(current === index ? source : preset(current)), quality: 'Low' }
+          base = shot(current)
+          returning = undefined
         }
+        if (current !== index && targetIndex !== undefined) returning ??= shot(index)
         const frame = track.advance(
           Math.min(0.2, elapsed),
           current,
           base,
           selected,
           current === index ? (targetIndex ?? index + 1) : index,
-          current !== index && targetIndex !== undefined ? { ...source, quality: 'Low' } : undefined,
+          returning,
         )
         if (frame) {
+          if (frame.swap) returning = undefined
           base = frame.settings
           current = frame.index
           stage.transition(frame, stage.arriving ? undefined : shots.get(fieldKey(frame.target)))
@@ -1163,6 +1175,7 @@ export class Lab {
         await Promise.all([landscapes.shaders(settings), stage.renderer?.prefetch(settings, 'cut')])
       } else {
         await landscapes.shaders(settings)
+        if (this.disposed || signal.aborted) return
         await stage.renderer?.compileScene(settings)
       }
       if (this.disposed || signal.aborted) return
@@ -1177,6 +1190,7 @@ export class Lab {
         if (prepared) shots.set(fieldKey(settings), prepared)
         const other = preset(targetIndex ?? (index + 1) % presets.length, base)
         const partner = await this.miniatures.build(other, signal)
+        if (this.disposed || signal.aborted) return
         await landscapes.shaders(other)
         if (this.disposed || signal.aborted) return
         if (partner) shots.set(fieldKey(other), partner)
@@ -1355,8 +1369,9 @@ export class Lab {
     if (cut && this.device && (sceneMask(settings) & pictureMask)) this.preparePicture(this.device)
     const resident = renderer.matches(settings)
     const load = this.sceneLoad
+    const pending = load && !resident ? landscapes.lookup(settings) : undefined
     if (load) {
-      load.terrain = resident ? 'resident' : landscapes.terrain(settings) ? 'cached' : 'requested'
+      load.terrain = resident ? 'resident' : pending?.() ? 'cached' : 'requested'
       if (load.terrain !== 'requested') load.terrainReadyMs = 0
     }
     const landscape = resident ? undefined : landscapes.request(settings)
@@ -1374,7 +1389,7 @@ export class Lab {
     void effects?.then(compiled, compiled)
     const other = this.otherDeck()
     if (landscape || effects || other?.()) return () => {
-      if (load && load.terrainReadyMs === undefined && landscapes.terrain(settings))
+      if (load && load.terrainReadyMs === undefined && pending?.())
         load.terrainReadyMs = Math.round(performance.now() - load.start)
       return !!landscape?.() || !!other?.() || compiling
     }
@@ -1820,7 +1835,9 @@ export class Lab {
       const scenes = ahead.smooth && ahead.slow.length ? ahead.slow : ahead.quick
       const [scene] = scenes
       if (scene === undefined) return
-      if (!begin(preset(scene))) scenes.shift()
+      // Shader hints only read settings. A full editable copy can take
+      // longer than this frame's entire background budget.
+      if (!begin(presetView(scene))) scenes.shift()
     }
   }
   /** Frames should be coming, one after the other. */

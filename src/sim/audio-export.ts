@@ -1,6 +1,5 @@
 import { floatWaveBlock, floatWaveHeader } from '@waterfallsim/studio/audio/float-wave'
 import { createPcmMaster, type PcmSettings } from '@waterfallsim/studio/audio/pcm-master'
-import { encodeMp3 } from '@waterfallsim/studio/scene/mp3-export'
 
 export type TakeBlock = { left: Float32Array, right: Float32Array, at: number }
 export type AudioFormat =
@@ -21,7 +20,14 @@ export async function encodeTake(rate: number, blocks: readonly TakeBlock[], for
     frames += at
   }
   if (!frames) throw Error('The take is empty.')
-  if (format.format === 'mp3') return encodeMp3(rate, blocks, frames, format.kbps, signal, progress)
+  if (format.format === 'mp3') {
+    const { encodeMp3 } = await import('@waterfallsim/studio/scene/mp3-export').catch(cause => {
+      signal.throwIfAborted()
+      throw Error('Could not load the MP3 encoder. Your take is still available for WAV export.', { cause })
+    })
+    signal.throwIfAborted()
+    return encodeMp3(rate, blocks, frames, format.kbps, signal, progress)
+  }
   const pcm = format.format === 'pcm' ? createPcmMaster(rate, format.settings) : undefined
   const parts: BlobPart[] = []
   let peak = 0, deadline = performance.now() + 12

@@ -199,6 +199,18 @@ export function cliffForm(s: Settings) {
       deep: (0.9 + 1.2 * chance(i, 4)) * (k ? 0.5 + 0.5 * chance(3 * i + k, 37) : 1), lean: 1.5 * (chance(3 * i + k, 42) - 0.5),
     }))
   }).flat()
+  // Each metre of shoreline only needs the hollows that can reach it.
+  // Below y = 1.7 the offset from raggedness and lean is at most
+  // 0.3 * 0.56 + 0.75 * 1.7 < 1.45 m, in addition to the width test on u below.
+  const nearby = new Map<number, typeof caves>()
+  if (sea > 0) for (const cave of caves) {
+    const reach = 1.4 * cave.wide * (0.55 + 0.75 * sea) + 1.45
+    for (let i = Math.floor(cave.at - reach); i <= cave.at + reach; i++) {
+      const list = nearby.get(i)
+      if (list) list.push(cave)
+      else nearby.set(i, [cave])
+    }
+  }
   /** Beds come in courses of one to four, each with joints of its own. */
   const courseOf = (index: number) => Math.floor(index * 0.43 + 0.8 * chance(Math.floor(index / 5), 4))
   /** Upright joints split a course of the cap into blocks. */
@@ -287,6 +299,8 @@ export function cliffForm(s: Settings) {
     const shelf = smooth(0.21, 0.85, hard + 0.55 * (chips - 0.5))
     return 0.24 * (mass - 0.45) + mix(-split, slab + beds * shelf, bevel)
   }
+  // The wall and the solid core sample several heights on the same bed in one column.
+  let lastAlong = NaN, lastBed = NaN, lastDepth = 0
   /** What thick and thin beds, hard and soft ones, add to a plain face. */
   function courses(along: number, y: number) {
     const k = y / bedHeight + 0.5 * rockNoise(0.6 * along, 21.5, seed), at = Math.floor(k), step = smooth(0.72, 1, k - at)
@@ -295,7 +309,13 @@ export function cliffForm(s: Settings) {
       // One bed in six is hard and stands far out, for as long as it lasts.
       return 1.5 * (chance(bed, 60) - 0.5) + (hard > 0.8 ? 2 * smooth(0.4, 0.75, rockNoise(0.16 * along, 6200.5 + 2.9 * bed, seed)) : 0)
     }
-    const depth = (bed: number) => mix(own(bed), mix(own(bed - 1), mix(own(bed - 2), own(bed - 3), closed(bed - 2, along)), closed(bed - 1, along)), closed(bed, along))
+    const depth = (bed: number) => {
+      if (along === lastAlong && bed === lastBed) return lastDepth
+      lastAlong = along
+      lastBed = bed
+      lastDepth = mix(own(bed), mix(own(bed - 1), mix(own(bed - 2), own(bed - 3), closed(bed - 2, along)), closed(bed - 1, along)), closed(bed, along))
+      return lastDepth
+    }
     const out = step > 0 ? mix(depth(at), depth(at + 1), step) : depth(at)
     // Right under the cap the rain never reaches the stone, and it stays smoother.
     return front.beds * out * mix(1, 0.35, smooth(capFoot - 1.3, capFoot - 0.5, y)) * (0.2 + 1.5 * rockNoise(0.9 * along, 0.7 * at + 6400, seed))
@@ -403,10 +423,11 @@ export function cliffForm(s: Settings) {
     if (open <= 0 || y >= 1.7) return d
     const cut = (0.1 + 0.6 * sea * noise(along * 0.38, 14)) * Math.exp(-(((Math.max(y, -0.1) - 0.05) / 0.27) ** 2))
     let hollow = 0
-    if (sea > 0) {
+    const local = nearby.get(Math.floor(along))
+    if (local) {
       // The stone breaks off in pieces of many sizes, so no edge runs smooth.
       const ragged = 0.62 * (noise(along * 1.9, 38, 0.8 * y) - 0.5) + 0.34 * (noise(along * 4.3, 39, 2.6 * y) - 0.5) + 0.16 * (noise(along * 9.7, 40, 6.5 * y) - 0.5)
-      for (const c of caves) {
+      for (const c of local) {
         const u = (along - c.at + 0.3 * ragged + c.lean * Math.max(0, y)) / (c.wide * (0.55 + 0.75 * sea))
         if (Math.abs(u) >= 1.4) continue
         // A flat floor just under the waves and a broken roof.
