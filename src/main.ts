@@ -127,7 +127,7 @@ import {
   sameTour,
   TourPlayer,
   tours,
-  parseTour,
+  readTourEntry,
   sceneIndex,
   cueSettings,
   type Cue,
@@ -2188,6 +2188,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
   /** The text leaves out how each scene loaded, which is long. It says what was changed by hand. */
   private session = () => JSON.stringify({
     ...this.snapshot(), loaded: undefined, originalGiven: undefined,
+    tour: this.tour?.sessionEntry,
     byHand: this.tour || this.track.active ? undefined : this.scenes.map(([owner, now]) => this.byHand(owner, now)),
   })
   /** The scene, or both sides of a mix, as edited now. */
@@ -2289,7 +2290,7 @@ export class CascadeLab extends LitElement implements HistoryShell, DesktopHost,
     // retired automatic show. Explicitly chosen named tours can continue.
     if (state.tour && !(updated && (state.gallery || state.welcoming || state.tour.name === 'Showcase'))) {
       try {
-        const tour = updated ? { ...parseTour(JSON.stringify(state.tour)), shared: unknown || !!state.tour.shared } : state.tour
+        const tour = updated ? { ...readTourEntry(state.tour), shared: unknown || !!state.tour.shared } : state.tour
         const player = new TourPlayer(tour, !!state.manual)
         if (!state.entering && (!player.seek(state.position ?? 0, state.elapsed) || sceneIndex(player.current.scene) !== this.index))
           throw Error('Unavailable cue')

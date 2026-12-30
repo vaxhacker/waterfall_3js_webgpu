@@ -101,6 +101,7 @@ const { outputFiles } = await build({
       export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { SharePanel } from './src/ui/share-panel'
       export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
@@ -136,6 +137,7 @@ const { outputFiles } = await build({
   banner: {
     js: `
       const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const navigator = window.navigator = { clipboard: { writeText: async () => {} } }
       const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
@@ -153,7 +155,7 @@ const { outputFiles } = await build({
     `,
   },
 })
-const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, SharePanel, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -358,6 +360,27 @@ test('every scene is looked at once when nothing is missing, and an effect asks 
   await finish()
   walk()
   assert.equal(asked.length, m.presets.length + 1)
+})
+
+test('a late share link cannot overwrite newer clipboard text or its notice', async t => {
+  const writes = []
+  t.mock.method(labWindow.navigator.clipboard, 'writeText', async text => { writes.push(text) })
+  const panel = new SharePanel()
+  for (const fails of [false, true]) {
+    let finish
+    panel.url = new Promise((resolve, reject) => { finish = fails ? reject : resolve })
+    const first = panel.copyLink()
+    assert.ok(await panel.copy('later selection'))
+    panel.notice = 'Copied the selection.'
+    finish('old link')
+    await first
+    assert.equal(panel.notice, 'Copied the selection.')
+  }
+  assert.deepEqual(writes, ['later selection', 'later selection'])
+  panel.url = Promise.resolve('current link')
+  await panel.copyLink()
+  assert.equal(writes.at(-1), 'current link')
+  assert.equal(panel.notice, 'Link copied.')
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -2914,6 +2937,37 @@ for (const [way, restored] of Object.entries(returns)) {
     assert.deepEqual([halted.run(9), halted.shell.tour.held], ['20 0', true])
   })
 }
+
+test('a long edited tour fits the tab checkpoint and resumes with its own settings and follow action', t => {
+  const kept = keepSession(t)
+  const budget = 5 * 1024 * 1024
+  sessionStorage.setItem = (key, text) => {
+    if (text.length > budget) throw new DOMException('Full', 'QuotaExceededError')
+    kept.set(key, text)
+  }
+  const selected = library.find(tour => tour.name === 'North Carolina Waterfalls')
+  const first = selected.cues[0]
+  const edited = { ...first, settings: { ...m.preset(m.sceneIndex(first.scene)), flow: 7.321 } }
+  const tour = { ...selected, shared: true, cues: selected.cues.with(0, edited) }
+  const { shell } = watching(tour)
+  shell.jumpToCue(2, 0.25)
+  const initial = shell.session()
+  assert.ok(initial.length < budget)
+  // A change of Follow replaces the playing tour between two checkpoints.
+  shell.tour.setFollow({ loop: false, after: {} })
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  const restored = watching().shell
+  assert.ok(restored.resumeScene())
+  assert.equal(restored.tour.position, 2)
+  assert.equal(restored.tour.elapsedHold, 0.25)
+  assert.equal(restored.tour.tour.shared, true)
+  assert.equal(restored.tour.tour.cues[0].settings.flow, 7.321)
+  assert.deepEqual(restored.tour.tour.after, {})
+  assert.ok(m.sameTour(restored.tour.tour, shell.tour.tour))
+  restored.restoreSession(initial)
+  assert.ok(m.sameTour(restored.tour.tour, tour))
+})
 
 test('a tour returns at its saved cue and hold time after a crash, on or off the air', t => {
   keepSession(t)
