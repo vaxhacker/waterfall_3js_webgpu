@@ -105,6 +105,15 @@ try {
       assert.deepEqual(errors, [], slug + ' page errors: ' + errors.join(', '))
       console.log('Opened', slug, mobile ? 'on touch' : 'on desktop')
     }
+    // A campaign bookmark must work on a cold load, including under a project path.
+    await page.goto(index + '4xsimulator/#decade')
+    const court = page.locator('#desktop-decade')
+    const begin = court.getByRole('button', { name: 'Begin First Decade', exact: true })
+    if (mobile) await begin.tap()
+    else await begin.click()
+    await court.getByText(/^Petition 1 of 10/).waitFor()
+    assert.equal(await page.evaluate(() => window.fourXSimulator.game.turn), 0)
+    assert.deepEqual(errors, [])
     await page.close()
   }
 } finally {
