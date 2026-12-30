@@ -59,7 +59,8 @@ function picker(d: Desk) {
   }
 }
 function tree(d: Desk, branch: 0 | 1): DesktopApp {
-  let selected = 0
+  let selected = 0,
+    filter = 0
   const id = topics[branch],
     project = projects[branch],
     key = funds[branch],
@@ -68,7 +69,7 @@ function tree(d: Desk, branch: 0 | 1): DesktopApp {
     id,
     title: branch ? 'Traditions' : 'Magic',
     icon: branch ? 'layers' : 'atom',
-    width: 496,
+    width: 590,
     description: branch
       ? 'Choose cultural traditions and inheritances.'
       : 'Research arcane schools in a web or a simple tree.',
@@ -78,33 +79,52 @@ function tree(d: Desk, branch: 0 | 1): DesktopApp {
         target = c[project],
         web = c.web
       const need = requires(selected, web).filter(q => !done.includes(q))
+      const highlight = new Set<number>()
+      function mark(n: number) {
+        if (highlight.has(n)) return
+        highlight.add(n)
+        for (const p of requires(n, web)) mark(p)
+      }
+      mark(selected)
+      const filters = ['All effects', 'Available', 'Economy', 'Travel & survey', 'Battle', 'Court & culture']
+      const matches = (n: number) => {
+        const text = nodes[n]![1]
+        if (filter === 0) return true
+        if (filter === 1) return !done.includes(n) && requires(n, web).every(k => done.includes(k))
+        return [
+          /credits?|ore |growth|habitat|science|construction|luxury/i,
+          /survey|jump|storm/i,
+          /firepower|soldiers|armour/i,
+          /intrigue|lore|renown|contest/i,
+        ][filter - 2]!.test(text)
+      }
       const point = (n: number) => {
-        const coords = web
-          ? [
-              [150, 152],
-              [150, 85],
-              [213, 181],
-              [87, 181],
-              [150, 25],
-              [264, 217],
-              [36, 217],
-              [251, 79],
-              [150, 269],
-              [49, 79],
-            ]
-          : [
-              [150, 25],
-              [54, 90],
-              [150, 90],
-              [246, 90],
-              [54, 154],
-              [150, 154],
-              [246, 154],
-              [54, 217],
-              [246, 217],
-              [54, 280],
-            ]
-        return { x: coords[n]![0]!, y: coords[n]![1]! }
+        if (!web) {
+          const rows = [[0], [1, 2, 3], [4, 5, 6], [10, 7, 11, 8, 12], [13, 9, 14], [15]]
+          const level = rows.findIndex(r => r.includes(n)),
+            row = rows[level]!
+          return { x: level === 5 ? 280 : (560 * (row.indexOf(n) + 0.5)) / row.length, y: 34 + level * 82 }
+        }
+        const polar = [
+          [0, 0],
+          [68, -90],
+          [68, 30],
+          [68, 150],
+          [137, -90],
+          [137, 30],
+          [137, 150],
+          [142, -30],
+          [142, 90],
+          [210, 30],
+          [214, -90],
+          [220, 1],
+          [223, 150],
+          [216, -42],
+          [220, 90],
+          [252, 51],
+        ][n]!
+        const a = (polar[1]! * Math.PI) / 180
+        return { x: 275 + Math.cos(a) * polar[0]!, y: 249 + Math.sin(a) * polar[0]! }
       }
       const hue = branch ? '#fed189' : '#b7afff'
       const toggle = (field: 'web' | 'free') =>
@@ -122,26 +142,30 @@ function tree(d: Desk, branch: 0 | 1): DesktopApp {
       ${realm}
       <div class="row"><button aria-pressed=${web} @click=${() => web || toggle('web')}>Web</button><button aria-pressed=${!web} @click=${() => !web || toggle('web')}>Tree</button>
       <button aria-pressed=${c.free} @click=${() => toggle('free')}>Instant learning</button></div>
-      <strong>${c[key]} ${key} · ${done.length}/10 · ${target < 0 ? 'Idle' : nodes[target]![0]}</strong>
-      <svg viewBox="0 0 300 306" style="width:100%;max-height:390px;background:radial-gradient(ellipse,#342953,#080e24);border-radius:12px">
-        ${web ? [68, 125].map(n => svg`<circle cx="150" cy="152" r=${n} fill="none" stroke="#a3a5ed30" stroke-dasharray="2 4"/>`) : null}
-        ${nodes.flatMap((_, n) => requires(n, web).map(p => svg`<line x1=${point(p).x} y1=${point(p).y} x2=${point(n).x} y2=${point(n).y} stroke=${done.includes(p) ? hue : '#6c6a8a'} stroke-width="1.6"/>`))}
+      <strong>${c[key]} ${key} · ${done.length}/${nodes.length} · ${target < 0 ? 'Idle' : nodes[target]![0]}</strong>
+      ${choose('Highlight', filters, filter, k => {
+        filter = k
+        d.refresh()
+      })}
+      <svg viewBox="0 0 560 516" style="width:100%;flex:none;max-height:495px;background:radial-gradient(ellipse,#342953,#080e24);border-radius:12px">
+        ${web ? [68, 137, 215].map(n => svg`<circle cx="275" cy="249" r=${n} fill="none" stroke="#a3a5ed30" stroke-dasharray="2 4"/>`) : null}
+        ${nodes.flatMap((_, n) => requires(n, web).map(p => svg`<line x1=${point(p).x} y1=${point(p).y} x2=${point(n).x} y2=${point(n).y} stroke=${highlight.has(p) && highlight.has(n) ? '#ffe396' : done.includes(p) ? hue : '#6c6a8a'} stroke-width=${highlight.has(n) ? 3 : 1.6} stroke-dasharray=${n >= 10 ? '4 3' : 'none'}/>`))}
         ${nodes.map(
           (
             [label],
             n,
-          ) => svg`<g transform=${'translate(' + point(n).x + ' ' + point(n).y + ')'} role="button" tabindex="0" aria-label=${label} style="cursor:pointer" @click=${() => select(n)} @keydown=${(
+          ) => svg`<g opacity=${matches(n) ? 1 : 0.24} transform=${'translate(' + point(n).x + ' ' + point(n).y + ')'} role="button" tabindex="0" aria-label=${label} style="cursor:pointer" @click=${() => select(n)} @keydown=${(
             e: KeyboardEvent,
           ) => {
             if (e.key === 'Enter' || e.key === ' ') select(n)
           }}>
-        <circle r="17" fill=${done.includes(n) ? '#19665d' : target === n ? '#97503c' : '#1b2039'} stroke=${selected === n ? '#fff8bd' : hue} stroke-width=${selected === n ? 3 : 1}/>
-        <path transform="translate(-10 -10) scale(.82)" d=${iconPath(glyphs[n]!)} stroke=${hue} stroke-width="2" fill="none"/>
-        <text y="27" text-anchor="middle" fill="#f3eaff" font-size="8.4" stroke="#080e24" stroke-width="3" paint-order="stroke">${label}</text></g>`,
+        <title>${nodes[n]![1]}</title><circle r=${n >= 10 ? 15 : 20} fill=${done.includes(n) ? '#19665d' : target === n ? '#97503c' : '#1b2039'} stroke=${selected === n ? '#fff8bd' : hue} stroke-width=${selected === n ? 3 : 1}/>
+        <path transform="translate(-10 -10) scale(.82)" d=${iconPath(glyphs[n % glyphs.length]!)} stroke=${hue} stroke-width="2" fill="none"/>
+        <text y="35" text-anchor="middle" fill="#f3eaff" font-size="13" stroke="#080e24" stroke-width="3" paint-order="stroke">${label}</text></g>`,
         )}
       </svg>
       <div class="card">
-       <div class="portrait-picker">${seal(selected)}<div><h2>${nodes[selected]![0]}</h2><p>${nodes[selected]![1]} · ${price(selected)} ${key}</p></div></div>
+       <div class="portrait-picker">${seal(selected)}<div><h2>${nodes[selected]![0]}</h2><small>${selected >= 10 ? 'Specialization' : 'Branch'} · ${selected + 1} of ${nodes.length}</small><p>${nodes[selected]![1]} · ${price(selected)} ${key}</p></div></div>
        ${need.length ? html`<small>Requires ${need.map(n => nodes[n]![0]).join(' + ')}</small>` : null}
        <div class="row">
         <button class="primary" ?disabled=${f.extinct || done.includes(selected) || (!c.free && !!need.length) || target === selected} @click=${() => d.edit(g => study(g, i, branch, selected))}>${done.includes(selected) ? 'Learned' : target === selected ? 'Studying' : c.free ? 'Learn now' : 'Start study'}</button>
@@ -269,7 +293,7 @@ function plots(d: Desk): DesktopApp {
      <small>Exposure costs the agent 25 health and ends trade. Skilled officers, Shadow gate and Veiled court improve the odds.</small>
      <button class="primary" ?disabled=${f.extinct} @click=${() => d.edit(g => scheme(g, i, to, spy, kind))}>Begin scheme</button>`
      }
-     <button @click=${() => d.open?.('council')}>Diplomacy · Council</button>
+     <button @click=${() => d.open?.('diplomacy')}>Diplomacy</button>
    </section>`
     },
   }
@@ -306,6 +330,12 @@ export function achievementApp(d: Desk): DesktopApp {
         'The muster rolls are aboard.',
         'Merchants travel under three flags.',
         'The old colours remain in the archive.',
+        'The gates open for the champion.',
+        'No guest leaves without a story.',
+        'Rare cargo glitters in the hold.',
+        'Wax seals bind the houses.',
+        'The envoys return with signed demands.',
+        'The banners come down in peace.',
       ][i]!,
       art: i % 2 ? 'interface' : 'skybox',
       goal: { best: 'moves', goal },

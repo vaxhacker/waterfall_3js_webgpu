@@ -1,3 +1,4 @@
+import { syncDomains } from '@4xsimulator/sdk/domains'
 import { temperateRadius, climates } from '@4xsimulator/sdk/model'
 import { change } from '@4xsimulator/sdk/culture'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
@@ -268,5 +269,6 @@ export function populate(map: MapProject, count: number): Galaxy {
     rim.size = 10
     addFaction(galaxy, id, 0)
   }
+  syncDomains(galaxy)
   return galaxy
 }

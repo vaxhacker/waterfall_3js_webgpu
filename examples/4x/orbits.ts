@@ -1,3 +1,4 @@
+import { colonyPanel, governor } from '@4xsimulator/sdk/colony-ui'
 import { localSummary } from '@4xsimulator/sdk/realm'
 import { tabletop } from '@4xsimulator/sdk/board'
 import { type Graphics, resolution } from '@4xsimulator/sdk/graphics'
@@ -268,7 +269,7 @@ class Globe {
     this.ny = new Float32Array(size ** 2)
     this.nz = new Float32Array(size ** 2)
     this.rim = new Float32Array(size ** 2)
-    this.land = surface(p, seed)
+    this.land = surface(p, seed + (p.subtype ?? 0) * 3821)
     this.image.width = this.image.height = this.size
     for (let i = 0; i < this.size ** 2; i++) {
       const x = (2 * ((i % this.size) + 0.5)) / this.size - 1
@@ -434,7 +435,7 @@ class OrbitView extends LitElement {
     const seed = d.game.seed + d.system * 7451
     stars(c, w, h, seed)
     if (detail) {
-      const key = [graphics.globeSize, seed, d.planet, p.climate, p.population > 0].join('/')
+      const key = [graphics.globeSize, seed, d.planet, p.climate, p.subtype, p.population > 0].join('/')
       if (!this.globe || this.key !== key) {
         this.globe = new Globe(p, seed + d.planet * 3547, graphics.globeSize)
         this.key = key
@@ -585,7 +586,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
       id: 'system',
       title: 'Star System',
       icon: 'atom',
-      width: 492,
+      width: 624,
       description: 'Move formations between planets and landmarks. Inspect orbits or open a planet.',
       view: () => {
         const s = d.game.systems[d.system]!
@@ -641,6 +642,7 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
             )}
           </label>
           <div class="row"><button @click=${() => d.open?.('planet-works')}>Planet Works · ${p.works?.length ?? 0}</button>${climateStatus(p, d.game.factions[p.owner] ?? d.game.factions[d.game.player], s)}</div>
+          ${governor(d)}
           ${camera()}
           <small>Drag to rotate. Release Sun lock to fly over the night side.</small>
           <div class="card">
@@ -654,6 +656,10 @@ export function orbitApps(d: Desk, graphics: Graphics): DesktopApp[] {
             </div>
             ${p.owner >= 0 ? html`<small>Colony focus · ${p.focus}</small>` : null}
             ${localSummary(d)}
+            <div class="row"><button @click=${() => d.open?.('landing')}>Planet Battle</button>
+            <button @click=${() => d.open?.('garrisons')}>Garrisons</button></div>
+            ${p.troops.map((n, k) => (n ? html`<small>${d.game.factions[k]!.name} · ${n} troops</small>` : null))}
+            ${colonyPanel(d)}
           </div>
         </section>`
       },

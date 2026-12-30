@@ -1,3 +1,5 @@
+import { superior } from '@4xsimulator/sdk/fealty'
+import { lordship, bonus } from '@4xsimulator/sdk/domains'
 import { tradition } from '@4xsimulator/sdk/culture'
 import { note, type Galaxy } from '@4xsimulator/sdk/model'
 import { landmarks } from '@4xsimulator/sdk/works'
@@ -10,24 +12,31 @@ export function levy(g: Galaxy, at: number, j: number) {
     a = g.archive
   const t =
     a?.titles.find(t => t.realm === p.owner && t.seat === at && t.world === j) ??
+    lordship(g, at, p.owner) ??
     a?.titles.find(t => t.realm === p.owner && t.seat < 0)
   const ruler = a?.people[t?.holder ?? -1]
   const remaining = Math.max(0, (p.levied ?? -12) + 12 - g.turn)
-  const force =
+  const potential =
     Math.max(3, Math.ceil(p.population / 4) + p.level * 3) +
-    (p.owner >= 0 ? 4 * tradition(g.factions[p.owner]!, 7) : 0)
+    (p.owner >= 0 ? bonus(g.factions[p.owner]!, 2) + 4 * tradition(g.factions[p.owner]!, 7) : 0)
+  const oath = t && superior(g, t)?.holder !== t.holder ? t.oath : undefined
+  const force = oath ? Math.ceil((potential * oath.levy) / 100) : potential
   const issue =
-    p.owner < 0
-      ? 'No colony'
-      : !t || !ruler
-        ? 'Title vacant'
-        : !adult(g, t.holder)
-          ? 'Ruler under regency'
-          : ruler.ill || ruler.health < 35
-            ? 'Ruler unfit to muster'
-            : remaining
-              ? 'Next levy in ' + remaining + ' months'
-              : ''
+    oath && oath.loyalty < 25
+      ? 'Lord refuses service'
+      : !force
+        ? 'No levies owed'
+        : p.owner < 0
+          ? 'No colony'
+          : !t || !ruler
+            ? 'Title vacant'
+            : !adult(g, t.holder)
+              ? 'Ruler under regency'
+              : ruler.ill || ruler.health < 35
+                ? 'Ruler unfit to muster'
+                : remaining
+                  ? 'Next levy in ' + remaining + ' months'
+                  : ''
   return { t, ruler, force, issue }
 }
 export function muster(g: Galaxy, at: number, j: number) {
@@ -58,19 +67,20 @@ export function embark(g: Galaxy, id: number, at: number, slot: number, n: numbe
   const f = vessel(g, id),
     p = g.systems[at]!.planets[slot]!,
     i = f.owner
-  if (f.at !== at || siteOf(g, f) !== slot || f.science)
+  if (f.at !== at || siteOf(g, f) !== slot || f.science || f.mining)
     throw Error('Move a military fleet to this world first.')
   if (!Number.isInteger(n) || !n || n > p.troops[i]! || p.troops[i]! - n > 1e6 || -n > (f.marines ?? 0))
     throw Error('Choose available soldiers.')
   const enemy = p.owner >= 0 && p.owner !== i
   if (n < 0 && enemy && g.treaties[i]![p.owner] !== 'War')
-    throw Error('Declare war in Council before landing on foreign territory.')
+    throw Error('Declare war in Diplomacy before landing on foreign territory.')
   if (n < 0 && enemy && p.siege && p.siege.attacker !== i) throw Error('Another army is landing.')
   if (
     n < 0 &&
     enemy &&
     g.fleets.some(
-      v => v.at === at && siteOf(g, v) === slot && !v.science && g.treaties[i]![v.owner] === 'War',
+      v =>
+        v.at === at && siteOf(g, v) === slot && !v.science && !v.mining && g.treaties[i]![v.owner] === 'War',
     )
   )
     throw Error('Break the orbital blockade first.')
@@ -100,7 +110,7 @@ export function siegeTurn(g: Galaxy) {
         guard = defence(p, s),
         defenders = p.troops[owner]!
       const general = g.fleets
-        .filter(f => f.owner === i && f.at === at && !f.science && siteOf(g, f) === j)
+        .filter(f => f.owner === i && f.at === at && !f.science && !f.mining && siteOf(g, f) === j)
         .reduce((n, f) => Math.max(n, commander(g, f)?.skill ?? 0), 0)
       const pressure = (force * (100 + 5 * general)) / (100 * (guard + defenders))
       const loss = Math.min(force, Math.ceil((guard + defenders) * [0.04, 0.1, 0.2][b.stance]!))

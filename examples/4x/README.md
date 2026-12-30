@@ -13,6 +13,8 @@ npm run test:sdk:studio -- --keep --check
 
 Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the Apps menu of its WaterfallSim desktop. Use the standalone page for a full-size desktop. Save with **Galaxy Files → Save simulation** before closing the page or its host window.
 
+For a direct start, add `#tournaments`, `#feudal` or `#wars` to the standalone address. The ZIP includes six branching scenarios. Open `06 - The champion of First Harbour.json` in **Galaxy Files**, then open **History**. Compare the local joust, a foreign regatta and a war over a neighboring colony.
+
 ## Take a tour
 
 1. Click the ringed planet at the top for **Apps**. Search by name or purpose. You can drag, stack, hide and reopen windows. The lower clock opens **Simulation**.
@@ -32,7 +34,11 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 | Starships, System Works, Planet Works, Planet Battle       | Place fleets, assign officers, harvest landmark deposits, build habitats and lead planetary landings.                                                |
 | Subterfuge                                                 | Send courtiers to carry out schemes against rival powers.                                                                                            |
 | Star System, Planet Orbit, Worlds, Biosphere               | Inspect orbits and terrain, add planets, assign ownership and alter climate, population and production.                                              |
-| Empires, Council                                           | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
+| Feudalism, Wars                                            | Grant systems and duchies, negotiate obligations, declare a cause, read war scores and settle campaigns.                                             |
+| Council, Court Travel, Space Tournaments                   | Set a capital, choose officers, visit a court, host a contest and inspect the standings.                                                             |
+| Surveys & Mining                                           | Map deposits with a scientist, deploy a mining ship and sell luxury goods.                                                                           |
+| JSON Configuration                                         | Edit a galaxy snapshot or execute a JSON batch through WaterfallScript.                                                                              |
+| Empires, Diplomacy                                         | Found, design, dissolve or restore an empire. Set government, species, policies, automation, trade pacts and wars.                                   |
 | Leaders, Academy                                           | Design and appoint governors, generals, scientists and admirals. Traits, skills, experience, age and succession affect each empire.                  |
 | Tech Ages, Technology, Research                            | Assign an era or explore 30 discoveries in drives, weapons and habitats. Each six advances change the age.                                           |
 | Ship Designer, Shipyard, Fleets, Garrisons                 | Build or place ships, refit designs, send expeditions and experiment with troop strength and cost.                                                   |
@@ -47,7 +53,7 @@ Open `.cache/sdk/4x.html`. The SDK consumer also includes 4XSimulator in the App
 
 ## Moving around
 
-Drag the wallpaper to pan and right-drag to rotate and tilt. Stars have individual elevations. Scroll or pinch to zoom, hover or hold for a quick look, and Shift-click to select without opening another window. **Camera** can center a star by name or switch to flight. With the map focused, use WASD, the arrow keys, + and −, Home to reset and Enter to inspect. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
+Drag the wallpaper to pan and right-drag to rotate and tilt. Drag vertically through the overhead view to see the reverse slope. Stars have individual elevations. Scroll or pinch to zoom, hover or hold for a quick look, and Shift-click to select without opening another window. **Camera** can center a star by name or switch to flight. With the map focused, use WASD, the arrow keys, + and −, Home to reset and Enter to inspect. Ctrl or Cmd + Z undoes an edit. Add Shift to redo. Native text fields keep their own editing shortcuts.
 
 **Graphics** uses Waterfall device detection and Auto fit. Profiles control the render scale, frame limit, sky resolution and planet detail. Adjust the custom settings to suit your display. The chart and orbital views use canvas and work with software rendering.
 
@@ -61,11 +67,27 @@ Select the capital of the Cinder March and open **Realm & Pops**. Selecting a wo
 
 ## Houses, faith and ships
 
-Use **Dynasty** to grant a fief. Its holder answers the local levy. Unlanded colonies call on the central ruler. Hereditary governments support different orders of succession. Adoption, legitimacy, births and deaths can change who inherits. Cross-realm marriages make automated delegations favor peace and trade. An active marriage adds two credits per partner per month to a working trade pact. Divorce or death ends that link when no other union connects the two courts.
+Use **Dynasty** to grant a fief. Its holder answers the local levy. A world without its own title answers to its system lord, then to the crown. Hereditary governments support different orders of succession. Adoption, legitimacy, births and deaths can change who inherits. Cross-realm marriages make automated delegations favor peace and trade. An active marriage adds two credits per partner per month to a working trade pact. Divorce or death ends that link when no other union connects the two courts.
 
 **Faiths** includes the Space Catholics and their Space Pope. Select a doctrine, convert a colony or found a faith. A colony following its state faith earns the doctrine’s benefit. **Magic** and **Traditions** can display a web or tree. Study a path over time or grant a discovery immediately.
 
 Place a formation in **Starships**. Assign a scientist to a science ship for automatic surveys, or put a general in command of a fighting fleet. Select a formation on the chart and right-click a destination to order travel along connected lanes. On **Star System**, switch between hexes, a 4 × 4 board, slots and an orbital diagram. Choose a site, then move the formation there. Hostile fleets fight at shared sites. **Planet Battle** lets you muster, embark, land and choose a stance while the monthly clock resolves each round.
+
+## The orbital board
+
+Select **Hexes** in **Star System**. **Hex grid** and **Rings** are independent overlays. Relief changes the height of a shared mesh of hex corners. Rotation adjusts the arrangement around the star. The board fits pieces onto nearby hexes for legibility. **Orbits** shows the animated diagram. A planet opens its own window while the galaxy stays in place.
+
+In **Surveys & Mining**, hollow dots still need a mineral survey. Place a science ship and assign a scientist, then advance one month. Auto survey will continue along open starpaths. Place a mining ship and choose a planet or asteroid belt. Each different luxury in storage adds one credit per colony. Three varieties add one growth, six add two. A unit of each is consumed each year. Sell locally or to a trade partner for a direct treasury transfer.
+
+Load a colony pod onto a fleet at a friendly colony. Travel to another system, open an empty planet and land the prepaid pod. You can also buy one on the spot. A sealed habitat adds 60 credits and 40 ore to the cost on an incompatible world. **Worlds** offers two terrain variants for each of eleven climates. A settled planet can clear a blocker for another site and ten housing. **Planet Works** charges for each project when queued. Cancel returns the unused portion. **First** changes the order and **Finish** completes it immediately.
+
+## From the capital to the lists
+
+**Council** appoints four officers. A steward adds credits, the archmage adds science, the marshal raises more soldiers and the high admiral improves fleet firepower. One person can hold one seat. A matching profession earns a higher bonus.
+
+Open **Space Tournaments** and choose a champion and a planet. Try an orbital joust for generals, a spelljammer regatta for admirals or an arcane duel for scientists. Each costs 40 credits plus three per escort. The host court and peaceful guests supply challengers. Advance a month at home or one month per starpath abroad. Health, profession, skill and research affect three rounds. A fall in a joust can injure the last finisher. The champion earns 30 renown for their realm. Each participating court keeps its last twelve results.
+
+**Court Travel** also offers visits and pilgrimages. The traveler can meet someone whose portrait opens their family tree. Escorts reduce storm risk. Changing the capital redirects the return route. Open **Event Viewer** for arrivals, injuries, winners and homecomings.
 
 ## Political Economy
 
@@ -193,6 +215,22 @@ advance();
 get_economy({ faction: 0 });
 ```
 
+## JSON and WaterfallScript
+
+**Galaxy Files** archives a branching campaign. **JSON Configuration** edits a single snapshot. Select **Galaxy state**, refresh, change a value and validate before applying. Applying an older snapshot replaces the current galaxy in one undoable step.
+
+Choose **Command batch** for repeatable edits. Each entry accepts a WaterfallScript command name and an optional object of arguments. A batch can contain up to 100 calls and advance up to twelve months. Use **Preview** to see the translated calls. Execution uses the same command validation and history as WaterfallScript. Try this batch on a fresh galaxy.
+
+```json
+[
+	{ "command": "set_budget", "args": { "tax": 20, "grants": 4 } },
+	{ "command": "advance", "args": { "steps": 6 } },
+	{ "command": "get_economy", "args": { "faction": 0 } }
+]
+```
+
+Use `get_court({faction:0})` for the capital, person IDs, titles, offices, contacts and standings. Use `get_sites` before issuing `move_to_site`. Other useful commands include `court_journey`, `grant_fief`, `declare_war`, `sign_peace`, `get_wars`, `queue_project`, `manage_queue`, `load_pod`, `land_pod`, `launch_ship`, `transfer_troops`, `get_paths` and `study_path`. Run `help()` for argument names and available actions. Direct design commands can bypass normal simulation costs or diplomatic restrictions.
+
 ## Integration
 
 The launcher mounts `@4xsimulator/sdk/studio`. The desktop uses Waterfall Studio windows, Apps, Event Viewer, Core history, controls and the shared script runtime. The galaxy wallpaper is a deliberate interactive surface. Editors live in windows. `@4xsimulator/sdk/genesis` and `@4xsimulator/sdk/campaign` can generate and advance a scenario without mounting the desktop.
@@ -200,3 +238,37 @@ The launcher mounts `@4xsimulator/sdk/studio`. The desktop uses Waterfall Studio
 Galaxy and MapSimulator share `@mapsimulator/sdk/model`. Star chart exchange carries the atlas, lanes, an occupied system's representative city and fleet units. Import builds a fresh simulation on that map, grouping empires by colour. Use a stars map up to 20 × 12 with no walls and at most 12 colours. Use the simulation save to keep planets, policies, leaders, accounts and history. The charts use circular orbits and compressed distances. The economy is an illustrative model, with accounts settled each simulated month.
 
 Run `node --test tests/sdk-4x.test.mjs` for simulation and history tests. The installed desktop and phone checks run as part of `npm run test:sdk:studio -- --browser`.
+
+## Feudal contracts and wars
+
+### Grant a fief
+
+In **Feudalism**, choose a system or colony and an adult from your realm. A planetary lord owes homage to the system lord, who answers to the crown. When one person holds both titles, the lower title owes no separate dues.
+
+Try 40% tax and 40% levies. The lord keeps roughly 60% of the local tax base in the title’s coffers and owes 40% of the available soldiers, rounded up. Loyalty starts at 70 and stays steady at these rates. Raise tax to 60% and loyalty falls one point a month. Below 25 the lord keeps the full tax base and refuses to muster. A gift transfers 40 credits from the treasury to the fief and restores up to 20 loyalty.
+
+The contract stays with the title through succession. With inheritance enabled in a hereditary realm, **Eldest branch**, **Youngest branch** and **House seniority** determine who inherits. **Appointment** picks another active adult leader. A minor inherits under a regency and cannot muster troops.
+
+### Choose a war aim
+
+In **Wars**, select two realms and a defending colony. The casus belli determines what the attacker gains by enforcing demands.
+
+- **Planetary claim** transfers the colony and the defender’s works there.
+- **Punitive expedition** earns 120 credits. **Border conflict** earns 60.
+- **Vassalization** makes the defender pay 8 credits a month in homage. Tribute pauses during war between the two realms. Win an **Independence** war against your liege to end the obligation.
+- **Holy war** requires different state faiths. Victory converts the colony and grants 40 renown.
+
+### Negotiate peace
+
+Positive scores favor the attacker. The score tracks relative military strength and how it has changed since the declaration. Holding the objective adds 60 points. Otherwise, each full year costs 5 points, up to 30. Fatigue rises by 2 monthly to 100.
+
+**Enforce demands** requires a score of at least 40 after adding one third of fatigue, rounded down. For **White peace** or **Keep occupations**, the absolute score must be at most 20 plus fatigue. At 30 fatigue, either side can lead by 50 points. White peace returns the objective if the attacker holds it. Keeping occupations leaves ownership unchanged. **Attacker concedes** always succeeds and pays the defender 60 credits. Peace lifts mutual sieges and starts the agreed truce of 0 to 240 months.
+
+## Design references
+
+These are the design questions behind the controls. The setting, artwork, scoring and numeric rules in 4XSimulator are original.
+
+- **Can a specialist and a generalist take different paths?** The [Beyond Earth manual, pages 60–62](https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/65980/manuals/Civilizaton_Beyond_Earth_Extended_Manual.pdf?t=1724341352#page=61) lays out branches and specialized leaves. The [new player FAQ](https://support.civilization.com/hc/en-us/articles/37734430801683-Civilization-Beyond-Earth-New-Player-FAQ) describes filtering the web. Both learning apps here offer a 16-node web with linked prerequisites, six specializations, highlighting by effect and an alternate single-parent tree. Try Dowsing before a mining expedition or Fair winds before an unguarded journey. A route highlight traces all prerequisites, including cross-links.
+- **What does a leader change?** [Galactic Paragons](https://store.steampowered.com/app/2380030/Stellaris_Galactic_Paragons/) describes council offices and careers. The [planet](https://agentmystia.github.io/StellarisWiki/Planet_interface.html) and [fleet](https://agentmystia.github.io/StellarisWiki/Fleet.html) references informed the separation of construction, orders and local command. Here a planetary lord's health and contract affect the next levy, while an appointed marshal affects its size.
+- **What happens between departure and arrival?** [Tours and Tournaments](https://www.paradoxinteractive.com/games/crusader-kings-iii/add-ons/crusader-kings-iii-tours-and-tournaments) and the [travel design diary](https://devtrackers.gg/crusader-kings/p/2d96f8c0-dev-diary-119-tours-and-travel) informed the escort and route controls. The [character and title interface](https://www.gamepressure.com/crusader-kings-3/interface-description/z2f0f6) informed the links among family, title and territory. Try sending a potential heir to a rival's capital, then inspect the acquaintance on return.
+- **Why keep a luxury instead of selling it?** The [Civilization III manual on luxury resources](https://device.report/m/f779653689947f5c798185822d2fb465e951a8b6a483b215cb2feb6b1b4db985.pdf#page=49) informed the emphasis on variety. Here you can compare the immediate revenue from selling the last unit with the recurring benefit of keeping a third variety.

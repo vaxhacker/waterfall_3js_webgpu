@@ -26,6 +26,7 @@ export interface Person {
   pregnancy: { other: number; due: number; legitimate: boolean } | null
 }
 export interface Title {
+  oath?: { tax: number; levy: number; loyalty: number; coffers: number }
   name: string
   realm: number
   holder: number

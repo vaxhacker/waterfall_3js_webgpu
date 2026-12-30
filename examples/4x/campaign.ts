@@ -1,3 +1,7 @@
+import { feudalTurn } from '@4xsimulator/sdk/fealty'
+import { syncDomains } from '@4xsimulator/sdk/domains'
+import { buildTurn } from '@4xsimulator/sdk/colonies'
+import { voyageTurn } from '@4xsimulator/sdk/voyages'
 import { review } from '@4xsimulator/sdk/honours'
 import { cultureTurn } from '@4xsimulator/sdk/culture'
 import { siegeTurn } from '@4xsimulator/sdk/muster'
@@ -28,7 +32,7 @@ export function standings(g: Galaxy) {
     // A shared system supplies both colonies, but counts for neither border.
     if (owners.size === 1) for (const id of owners) scores[id]!.systems++
   }
-  for (const f of g.fleets) if (!f.science) scores[f.owner]!.power += f.power
+  for (const f of g.fleets) if (!f.science && !f.mining) scores[f.owner]!.power += f.power
   return scores
 }
 
@@ -42,10 +46,14 @@ export function advance(g: Galaxy, steps: number) {
     g.turn++
     leadersTurn(g)
     economyTurn(g)
+    buildTurn(g)
     aiTurn(g)
     fleetTurn(g)
     siegeTurn(g)
     familyTurn(g)
+    syncDomains(g)
+    feudalTurn(g)
+    voyageTurn(g)
     cultureTurn(g)
     review(g)
   }

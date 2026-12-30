@@ -36,7 +36,7 @@ export class MapCamera {
   }
   rotate(turn: number, tilt: number) {
     this.angle = (this.angle + turn) % (2 * Math.PI)
-    this.tilt = clamp(this.tilt + tilt, 0, Math.PI * 0.345)
+    this.tilt = clamp(this.tilt + tilt, -Math.PI * 0.39, Math.PI * 0.39)
   }
   project(p: Star) {
     const dx = (p.x - this.x) * this.width,

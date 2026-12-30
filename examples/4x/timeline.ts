@@ -36,7 +36,7 @@ function changes(a: unknown, b: unknown, path: Path = [], result: Change[] = [])
       return result
     }
     if (!path.length)
-      for (const key of ['archive', 'awards'])
+      for (const key of ['archive', 'awards', 'wars'])
         if (Object.hasOwn(a, key) && !Object.hasOwn(b, key)) result.push([[key], null])
     for (const [key, v] of Object.entries(b))
       changes((a as Record<string, unknown>)[key], v, [...path, key], result)
@@ -51,7 +51,7 @@ function apply(target: Galaxy, list: Change[]) {
   for (const [path, value] of list) {
     check(Array.isArray(path) && path.length > 0 && path.length < 12)
     const field = path[0]
-    if (path.length === 1 && (field === 'archive' || field === 'awards')) {
+    if (path.length === 1 && (field === 'archive' || field === 'awards' || field === 'wars')) {
       if (value === null) delete target[field]
       else Object.assign(target, { [field]: structuredClone(value) })
       continue

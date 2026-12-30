@@ -43,6 +43,9 @@ export interface Work {
   owner: number
 }
 export interface Planet {
+  construction?: { kind: string; remaining: number }[]
+  cleared?: number[]
+  subtype?: number
   levied?: number
   siege?: { attacker: number; progress: number; stance: number; round: number }
   faith?: number
@@ -64,6 +67,7 @@ export interface Planet {
   level: number // infrastructure 0..10
 }
 export interface System {
+  explored?: number[]
   deposits?: number[]
   works?: Work[]
   name: string
@@ -87,6 +91,24 @@ export interface Leader {
   active: boolean
 }
 export interface Faction {
+  capital?: [number, number]
+  ministers?: number[]
+  luxuries?: number[]
+  visits?: {
+    traveler: number
+    system: number
+    planet: number
+    at: number
+    purpose: number
+    returning: boolean
+    legs: number[]
+    guard: number
+    contest?: number
+  }
+  contacts?: number[]
+  liege?: number
+  laurels?: number
+  games?: { turn: number; venue: string; contest: number; standings: { person: number; points: number }[] }[]
   codex?: Codex
   finance?: Finance
   extinct: boolean
@@ -106,6 +128,8 @@ export interface Faction {
   ai: boolean
 }
 export interface Fleet {
+  pods?: number
+  mining?: boolean
   site?: number
   marines?: number
   banner?: string
@@ -118,7 +142,20 @@ export interface Fleet {
   path: number[] // remaining hops, excludes current system
   power: number // 1..9999
 }
+export interface War {
+  attacker: number
+  defender: number
+  system: number
+  planet: number
+  cause: number
+  start: number
+  end: number
+  settlement: number
+  truce: number
+  initial: number
+}
 export interface Galaxy {
+  wars?: War[]
   awards?: number[]
   archive?: Archive
   version: 1

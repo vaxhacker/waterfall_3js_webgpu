@@ -1,3 +1,5 @@
+import { atlas } from '@4xsimulator/sdk/atlas'
+import { deposit, luxuries, scanned } from '@4xsimulator/sdk/voyages'
 import { localSummary } from '@4xsimulator/sdk/realm'
 import { html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -50,6 +52,7 @@ export function token(p: Pick<Planet, 'climate'> | undefined, j: number, size = 
 }
 const formats = ['Hexes', '4 × 4', 'Slots', 'Orbits']
 export function tabletop(d: Desk, diagram: () => unknown) {
+  const map = atlas(d, token)
   let format = 0,
     site = 0,
     last = -1,
@@ -90,6 +93,7 @@ export function tabletop(d: Desk, diagram: () => unknown) {
        <small>${fleets.length ? '➤ ' + fleets.length + ' ' : ''}${soldiers ? '♟ ' + soldiers : landmark?.resource ? landmark.resource + ' ' + grades(s)[-i - 1] : (world?.climate ?? 'Lanes')}</small>
      </button>`
     }
+    const luxury = deposit(s, site)
     const ore = grades(s)[-site - 1] ?? 0
     const extractor = s.works?.find(w => w.kind === land?.work)
     return html`<div class="row">${formats.map(
@@ -100,9 +104,11 @@ export function tabletop(d: Desk, diagram: () => unknown) {
         }}>${label}</button>`,
     )}</div>
     ${
-      format === 3
-        ? diagram()
-        : html`<div class=${'tiles ' + ['hexes', 'squares', 'slots'][format]}>
+      format === 0
+        ? map(site, select)
+        : format === 3
+          ? diagram()
+          : html`<div class=${'tiles ' + ['hexes', 'squares', 'slots'][format]}>
        ${cells.map(item)}
        ${format === 1 ? Array.from({ length: 16 - cells.length }, () => html`<i aria-hidden="true"></i>`) : null}
     </div>`
@@ -110,11 +116,12 @@ export function tabletop(d: Desk, diagram: () => unknown) {
     <div class="card">
       <div class="portrait-picker">${token(p, site, 54)}<div><h2>${p?.name ?? land!.name}</h2>
       <p>${p ? climateStatus(p, g.factions[p.owner] ?? g.factions[g.player], s) + ' · ' + (g.factions[p.owner]?.name ?? 'Unclaimed') + ' · ' + p.population + ' pop.' : land?.resource ? land.resource + ' · Grade ' + ore + ' / 5' : 'Lanes connect neighbouring stars.'}</p></div></div>
+      <div class="row"><button @click=${() => d.open?.('expeditions')}>Surveys & mining</button>${luxury ? html`<small>${scanned(s, g.player) ? luxuries[luxury.type] + ' · ' + luxury.amount + ' per miner' : 'Undiscovered deposit'}</small>` : null}</div>
       ${
         p
           ? html`${localSummary(d)}<div class="row">
         <button @click=${() => d.inspect(site)}>Enter orbit</button>
-        <button @click=${() => d.open?.('planet-works')}>Build</button>
+        <button @click=${() => d.open?.('planet-works')}>${p.owner < 0 ? 'Colonize' : 'Build · ' + (p.construction?.length ?? 0) + ' queued'}</button>
         <button @click=${() => d.open?.('landing')}>Armies & landings</button>
         <button @click=${() => d.open?.('resources')}>Resources</button>
       </div>`
@@ -177,7 +184,7 @@ export function landingApp(d: Desk): DesktopApp {
         p = s.planets[d.planet]!,
         b = p.siege,
         call = levy(g, d.system, d.planet)
-      const ships = g.fleets.filter(f => f.at === d.system && !f.science)
+      const ships = g.fleets.filter(f => f.at === d.system && !f.science && !f.mining)
       const ship = ships.find(v => v.id === d.ship) ?? ships.find(v => v.owner === g.player) ?? ships[0]
       const select = (n: number) => {
         stance = n

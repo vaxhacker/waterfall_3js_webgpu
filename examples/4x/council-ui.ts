@@ -82,8 +82,8 @@ export function councilApps(d: Desk): DesktopApp[] {
   }
   return [
     {
-      id: 'council',
-      title: 'Council',
+      id: 'diplomacy',
+      title: 'Diplomacy',
       icon: 'swap',
       width: 456,
       description: 'Design diplomatic networks, edit any treaty and choose AI styles.',
@@ -91,7 +91,7 @@ export function councilApps(d: Desk): DesktopApp[] {
         const g = d.game
         const ids = g.factions.flatMap((f, i) => (f.extinct ? [] : [i]))
         if (ids.length < 2)
-          return html`<section class="instrument" data-panel="council">
+          return html`<section class="instrument" data-panel="diplomacy">
         <h2>Diplomatic network</h2><p>With fewer than two active empires there are no treaties.</p>
       </section>`
         const left = ids.includes(first) ? first : ids[0]!
@@ -160,7 +160,8 @@ export function councilApps(d: Desk): DesktopApp[] {
         </div>`
         }
         const tie = marriageTie(g, left, right)
-        return html`<section class="instrument" data-panel="council" style="--plate:#262342;--mark:#d9c9ff">
+        return html`<section class="instrument" data-panel="diplomacy" style="--plate:#262342;--mark:#d9c9ff">
+          <div class="row"><button @click=${() => d.open?.('wars')}>Wars & peace treaties</button><button @click=${() => d.open?.('feudal')}>Feudalism</button></div>
         <h3>Diplomatic network</h3>
         ${network(g, ids, left, right, i => {
           if (i !== right) select(right, i)
@@ -168,6 +169,7 @@ export function councilApps(d: Desk): DesktopApp[] {
         <small>Pick two emblems in succession or use the delegation lists.</small>
         <div class="grid">${delegation(left, 'First delegation')}${delegation(right, 'Second delegation')}</div>
         <div class="card" style="border-left:3px solid ${ink[status]}">
+          <small>Sandbox override · Direct relations bypass truces and end active wars with occupations in place.</small>
           <div class="row" role="group" aria-label="Treaty">
           ${relations.map(choice =>
             toggleButton({ text: choice, pressed: choice === status, hint: effect[choice] }, () => {

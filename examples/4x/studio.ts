@@ -1,3 +1,9 @@
+import { feudalApps } from '@4xsimulator/sdk/fealty-ui'
+import { reconcileWars } from '@4xsimulator/sdk/fealty'
+import { configurations, replaceGalaxy } from '@4xsimulator/sdk/actions'
+import { courtJourneys, shield } from '@4xsimulator/sdk/court-ui'
+import { expeditions } from '@4xsimulator/sdk/expedition-ui'
+import { syncDomains } from '@4xsimulator/sdk/domains'
 import { realmApp, followWorld } from '@4xsimulator/sdk/realm'
 import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
@@ -11,7 +17,7 @@ import { monthlyIncome } from '@4xsimulator/sdk/economy'
 import { html, css, LitElement, nothing } from 'lit'
 import { offerPage, scriptPanel } from '@waterfallsim/sdk/automation'
 import { EventLog, logger } from '@waterfallsim/studio/scene/event-log'
-import '@waterfallsim/studio/ui/event-viewer'
+import { EventViewer } from '@waterfallsim/studio/ui/event-viewer'
 import { experimentsApp } from '@4xsimulator/sdk/experiments'
 import { Timeline } from '@4xsimulator/sdk/timeline'
 import { forcesApps } from '@4xsimulator/sdk/forces'
@@ -38,6 +44,30 @@ import { automation } from '@4xsimulator/sdk/automation'
 import { fromMap, toMap } from '@4xsimulator/sdk/exchange'
 
 const available = new Set<never>()
+// Retain the shared searchable event log, selection, exports and filters.
+class RoyalChronicle extends EventViewer {
+  static override styles = [
+    ...EventViewer.styles,
+    [
+      css`
+ :host{--face:#142237;--type:system-ui,sans-serif;--raised:inset 0 0 0 1px #9bb5ce45;--pressed:inset 0 0 0 1px #738fc866;--groove:none;gap:9px;color:#e2edf7;color-scheme:dark;height:clamp(300px,58vh,590px);min-height:270px;border-radius:8px;background:#0c192b}
+ .table,.field,article{border-radius:7px;background:#0c1726;color:#dce7fb;box-shadow:var(--pressed)}
+ button,button:hover,select,select option,search-field,.levels button[aria-pressed=true],.levels button[aria-pressed=true]:hover{color:#e0f3ff;background:#1b304b;border-radius:5px;box-shadow:var(--raised);min-height:30px;--silver-ink:#ebf5fa;--desk-mid:#a6b6d4}
+ .levels button[aria-pressed=true]{color:#ffd494;background:#43334a}
+ .levels button[aria-pressed=false]{opacity:.6}
+ row-table{--row-hover:#23455e;--row-chosen:#3f3b54;--row-chosen-ink:#ffdfa2;--desk-paper:#1a2a40;--ui-muted:#9eb1ce;--aqua:#ffda96;color-scheme:dark;color:#d5e4f2;--ui-label:12.5px}
+ row-table::part(cell){padding-block:5px;line-height:19px;user-select:text;border-bottom:1px solid #8da1d018}
+ row-table::part(head-level){min-width:44px;white-space:nowrap}
+ row-table::part(head){color:#ffda96;box-shadow:0 1px 0 #7f7656}
+ .field,.field p,pre{user-select:text}
+ row-table,.field{scrollbar-color:#426184 transparent;scrollbar-width:thin}
+ copy-value{--desk-face:#dceafb;--aqua:#efc987;border-radius:6px}
+ footer{color:#b1c3db}
+ `,
+    ],
+  ]
+}
+customElements.define('royal-chronicle', RoyalChronicle)
 const emblem = {
   glass:
     'data:image/svg+xml,' +
@@ -130,9 +160,8 @@ desktop-window:not([floating]){
 .tiles b,.tiles small{display:block;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .tiles small{font-size:10px}
 .instrument .tiles button[aria-pressed=true]{background:linear-gradient(#665232,#594136);color:#ffecbc}
-.hexes{padding-right:8%}
-.instrument .hexes button{clip-path:polygon(50% 0,100% 20%,100% 80%,50% 100%,0 80%,0 20%);padding:10px 3px 16px;border:none}
-.hexes button:nth-child(6n+4),.hexes button:nth-child(6n+5),.hexes button:nth-child(6n+6){transform:translateX(21%)}
+.star-map g[role=button]:is(:hover,:focus-visible)>polygon{fill:#589af848;stroke:#dafaff;stroke-width:2}
+.chronicle royal-chronicle{border-left:2px solid #bd9959;border-radius:5px;background:#142032}
 .squares{grid-template-columns:repeat(4,minmax(0,1fr))}
 .squares i{border:1px dashed #a0d8ff24;border-radius:8px}
 .slots{grid-template-columns:1fr}
@@ -280,6 +309,10 @@ export class FourXDesktop extends LitElement implements Desk {
       achievementApp(this),
       ...institutionApps(this),
       ...councilApps(this),
+      ...courtJourneys(this),
+      ...feudalApps(this),
+      expeditions(this),
+      configurations(this, source => this.automation.run(source), download),
       ...leadersApps(this),
       ...technologyApps(this),
       ...forcesApps(this),
@@ -290,7 +323,9 @@ export class FourXDesktop extends LitElement implements Desk {
         icon: 'list',
         width: 668,
         description: 'Inspect and search simulation events, desktop actions and errors.',
-        view: () => html`<event-viewer .log=${this.log}></event-viewer>`,
+        view: () => html`<section class="instrument chronicle" data-panel="events" style="--mark:#ffda99;--plate:#25203c">
+        <div class="row" style="padding:6px 10px;background:linear-gradient(110deg,#382342,#14273c);border:1px solid #caa36370;border-radius:7px">${shield(this.game.factions[this.game.player]!, 28)}<strong>Royal chronicle · ${date(this.game.turn)}</strong><small>${this.game.wars?.filter(w => w.end < 0).length ?? 0} active wars</small></div>
+        <royal-chronicle .log=${this.log}></royal-chronicle></section>`,
       },
       this.timeApp(),
       experimentsApp(this, (message, error) => (error ? this.inform(message, true) : this.app.info(message))),
@@ -500,6 +535,8 @@ export class FourXDesktop extends LitElement implements Desk {
     try {
       const next = structuredClone(old)
       action(next)
+      syncDomains(next)
+      reconcileWars(next)
       review(next)
       const step = this.history.edit(next, message, group === 'playback')
       if (!step) return true
@@ -712,6 +749,10 @@ export class FourXDesktop extends LitElement implements Desk {
         b.map.rotate(0, -0.16)
         this.refresh()
       }}>Tilt down</button>
+      <button @click=${() => {
+        b.map.rotate(0, -b.map.tilt)
+        this.refresh()
+      }}>Top down</button>
       ${toggleButton({ text: 'Height guides', pressed: b.guides }, () => {
         b.guides = !b.guides
         this.refresh()
@@ -748,7 +789,7 @@ export class FourXDesktop extends LitElement implements Desk {
         if (this.game !== before) throw Error('Campaign changed during import. Choose the file again.')
         if (chart) {
           const next = fromMap(text)
-          if (!this.edit(draft => Object.assign(draft, next), 'Imported MapSimulator chart')) return
+          if (!this.edit(draft => replaceGalaxy(draft, next), 'Imported MapSimulator chart')) return
         } else {
           const timeline = Timeline.read(text)
           this.history.attach(timeline)

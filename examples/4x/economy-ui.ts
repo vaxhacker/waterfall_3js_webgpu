@@ -1,3 +1,4 @@
+import { podPanel } from '@4xsimulator/sdk/colony-ui'
 import { climateStatus } from '@4xsimulator/sdk/works'
 import { deposits, society, supplyPlans } from '@4xsimulator/sdk/society'
 import { books, setReserves, tax } from '@4xsimulator/sdk/finance'
@@ -8,7 +9,6 @@ import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { economies, research, note, type Desk, type Planet } from '@4xsimulator/sdk/model'
 import {
-  colonize,
   growth,
   housing,
   monthlyIncome,
@@ -18,7 +18,6 @@ import {
   setProject,
   settlementCost,
   troopTrade,
-  settlementIssue,
   upgrade,
   upgradeCost,
   upgradeIssue,
@@ -90,9 +89,8 @@ function development(d: Desk, p: Planet) {
 }
 
 function frontier(d: Desk, p: Planet) {
-  const { game: g, system, planet } = d
+  const { game: g, system } = d
   const f = g.factions[g.player]!
-  const issue = settlementIssue(g, system, planet)
   const cost = settlementCost(f)
   const after = { ...f, credits: f.credits - cost.credits, ore: f.ore - cost.ore }
   const y = production({ ...p, population: Math.max(12, p.population) }, after)
@@ -100,12 +98,7 @@ function frontier(d: Desk, p: Planet) {
     <h3>Settlement forecast · ${p.focus}</h3>
     <strong>${f.species} · ${climateStatus(p, f, g.systems[system])}</strong>
     <p>+${y.credits} credits · +${y.ore} ore · +${y.science} science per month</p>
-    <p>Housing ${housing(p, f)} · Settle immediately, even without a fleet or funds.</p>
-    <button class="primary" ?disabled=${!!issue}
-      @click=${() => d.edit(g => colonize(g, system, planet))}>
-      Colonize · ${cost.credits} credits · ${cost.ore} ore
-    </button>
-    ${issue ? html`<p>${issue}</p>` : nothing}
+    <p>Housing ${housing(p, f)}</p>${podPanel(d)}
   </div>`
 }
 

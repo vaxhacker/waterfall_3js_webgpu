@@ -1,8 +1,10 @@
+import { settlePod } from '@4xsimulator/sdk/colonies'
+import { truce, warBetween, declare, peace } from '@4xsimulator/sdk/fealty'
+import { capital } from '@4xsimulator/sdk/domains'
 import { marriageTie } from '@4xsimulator/sdk/lineage'
 import { liveable } from '@4xsimulator/sdk/works'
 import { note, relations, research, type Galaxy, type Faction, type Planet } from '@4xsimulator/sdk/model'
 import {
-  colonize,
   fleetCost,
   monthlyIncome,
   settlementCost,
@@ -29,15 +31,16 @@ export function setRelation(
   if (g.factions[me]!.extinct || g.factions[other]!.extinct) throw Error('Choose two active empires.')
   if (!relations.includes(status)) throw Error('Choose Peace, Trade or War.')
   if (g.treaties[me]![other] === status) return
+  if (status === 'War') {
+    const [i, j] = capital(g, other) ?? [-1, -1]
+    declare(g, me, other, 5, i, j, true)
+    return
+  }
+  if (warBetween(g, me, other)) peace(g, me, other, 3, 12, true)
   g.treaties[me]![other] = status
   g.treaties[other]![me] = status
   if (!announce) return
-  const action =
-    status === 'War'
-      ? 'declared war on'
-      : status === 'Trade'
-        ? 'signed a trade pact with'
-        : 'agreed to peace with'
+  const action = status === 'Trade' ? 'signed a trade pact with' : 'agreed to peace with'
   note(g, `${g.factions[me]!.name} ${action} ${g.factions[other]!.name}.`)
 }
 
@@ -73,7 +76,7 @@ export function delegationStats(g: Galaxy, index: number) {
     for (const [planet, p] of s.planets.entries()) {
       if (p.owner === index) holdings.push({ system, planet, p })
     }
-  const fleets = g.fleets.filter(f => f.owner === index && !f.science)
+  const fleets = g.fleets.filter(f => f.owner === index && !f.science && !f.mining)
   const systems = new Set(holdings.map(h => h.system))
   const power = fleets.reduce((total, f) => total + strength(g, f), 0)
   return { holdings, systems, fleets, power }
@@ -95,7 +98,7 @@ function distances(edges: number[][], sources: Iterable<number>) {
   return depth
 }
 
-function negotiate(g: Galaxy, edges: number[][], nation: Standing) {
+function negotiate(g: Galaxy, edges: number[][], nation: Standing, protectedRealm: number) {
   const me = g.player
   const { policy, credits, ore } = g.factions[me]!
   const debt = credits < 0 || ore < 0
@@ -111,6 +114,7 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing) {
     .sort((a, b) => a.hops - b.hops || a.rival.power - b.rival.power)
   const front = rivals.find(r => states[r.other] === 'War')
   if (front) {
+    if (front.other === protectedRealm || !g.factions[front.other]!.ai) return
     if (front.linked || debt || nation.power * 3 < front.rival.power) treaty(g, front.other, 'Peace')
     return
   }
@@ -123,6 +127,7 @@ function negotiate(g: Galaxy, edges: number[][], nation: Standing) {
   const target = rivals.find(
     ({ other, hops, rival }) =>
       states[other] === 'Peace' &&
+      !truce(g, me, other) &&
       hops <= 3 &&
       nation.power >= rival.power &&
       nation.power > 0 &&
@@ -202,14 +207,14 @@ function reinforce(
   note(g, f.name + ' sent ' + addition + ' troops to ' + p.name + '.')
 }
 
-function govern(g: Galaxy, edges: number[][]) {
+function govern(g: Galaxy, edges: number[][], protectedRealm: number) {
   const me = g.player
   const f = g.factions[me]!
   const nation = delegationStats(g, me)
   const { systems, fleets, holdings } = nation
   if (!systems.size && !fleets.length) return
   const month = (g.turn % 12) + me
-  if (systems.size && month % 12 === 0) negotiate(g, edges, nation)
+  if (systems.size && month % 12 === 0) negotiate(g, edges, nation, protectedRealm)
   const enemy = (i: number) => g.treaties[me]![i] === 'War'
   const front = g.systems.map(s => s.planets.some(p => enemy(p.owner)))
   const atWar = front.includes(true)
@@ -272,9 +277,9 @@ function govern(g: Galaxy, edges: number[][]) {
       vacant[here]! >= 0 &&
       g.systems[here]!.surveyed.includes(me)
     ) {
-      if (settled || !canPay(f, cost)) continue
+      if (settled || (!ship.pods && !canPay(f, cost))) continue
       const slot = vacant[here]!
-      colonize(g, here, slot)
+      settlePod(g, here, slot, me, ship.pods ? ship.id : undefined)
       const colony = g.systems[here]!.planets[slot]!
       colony.focus = f.policy === 'Scholar' ? 'Research' : f.policy === 'Merchant' ? 'Trade' : 'Industry'
       systems.add(here)
@@ -323,7 +328,7 @@ export function aiTurn(g: Galaxy): void {
     for (const [index, faction] of g.factions.entries()) {
       if (faction.extinct || !faction.ai || (index === player && !g.observer)) continue
       g.player = index
-      govern(g, edges)
+      govern(g, edges, g.observer ? -1 : player)
     }
   } finally {
     g.player = player

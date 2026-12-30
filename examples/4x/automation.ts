@@ -1,3 +1,30 @@
+import { replaceGalaxy } from '@4xsimulator/sdk/actions'
+import { causes, terms, declare, peace, warScore, grantFief, appease } from '@4xsimulator/sdk/fealty'
+import {
+  capital,
+  ministries,
+  appointMinister,
+  bonus,
+  seats,
+  moveCapital,
+  syncDomains,
+} from '@4xsimulator/sdk/domains'
+import { study, paths, topics, scheme, missions, change, traits, rigs } from '@4xsimulator/sdk/culture'
+import { assignCommand, explore, mergeStack, splitStack } from '@4xsimulator/sdk/fleet'
+import {
+  deposit,
+  scanned,
+  luxuries,
+  launch,
+  sell,
+  embarkTour,
+  contests,
+  purposes,
+} from '@4xsimulator/sdk/voyages'
+import { plans, enqueue, manage, settlePod, loadPod, geology } from '@4xsimulator/sdk/colonies'
+import { moveTo, embark, muster } from '@4xsimulator/sdk/muster'
+import { improve, facilities } from '@4xsimulator/sdk/works'
+import { marry, divorce, adopt, conceive, health, invest } from '@4xsimulator/sdk/lineage'
 import { rule } from '@4xsimulator/sdk/lineage'
 import {
   classPay,
@@ -73,6 +100,8 @@ const text = { type: 'string', minLength: 1, maxLength: 48 } as const
 const faction = integer(11, 'Zero-based faction index from get_status.')
 const system = integer(239, 'Zero-based system index from list_systems.')
 const planet = integer(7, 'Zero-based planet index within get_system().planets.')
+const fleet = integer(Number.MAX_SAFE_INTEGER - 1, 'Fleet id from list_fleets.')
+const person = integer(100000, 'Person id from get_court.')
 const offset = integer(512, 'First result to return, starting at zero.')
 const world = { system, planet }
 const troops = integer(1_000_000, 'Troops stationed here for this faction. Zero removes them.')
@@ -151,7 +180,8 @@ function snapshot(g: Galaxy, faction: number) {
  * edits, but only a successful submission reaches the desktop history. */
 export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void) {
   function publish(game: Galaxy) {
-    if (!d.edit(draft => Object.assign(draft, game))) throw Error('Could not commit this simulation edit.')
+    syncDomains(game)
+    if (!d.edit(draft => replaceGalaxy(draft, game))) throw Error('Could not commit this simulation edit.')
   }
 
   function catalog(stage?: Galaxy) {
@@ -616,7 +646,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
             if (generated) throw Error('Generate only one chart per submission.')
             generated = true
           }
-          Object.assign(g, generate(a.seed, a.columns, a.rows, a.count))
+          replaceGalaxy(g, generate(a.seed, a.columns, a.rows, a.count))
           return { seed: g.seed, systems: g.systems.length }
         },
       ),
@@ -655,6 +685,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           ...world,
           name: text,
           climate: choice(climates),
+          subtype: integer(1, 'First or second terrain variant.'),
           size: integer(10, 'World size.', 1),
           richness: integer(5, 'Mineral richness.', 1),
           owner: integer(11, 'Existing empire index or -1 to release and clear a colony.', -1),
@@ -672,6 +703,8 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           const p = patch(at(planets, planet, 'planet'), values)
           if (p.owner < 0 && values.population !== undefined) throw Error('Set an owner for this population.')
           if (values.owner === -1) {
+            delete p.construction
+            delete p.works
             p.population = 0
             p.level = values.level ?? 0
           } else if (values.owner !== undefined) {
@@ -803,7 +836,7 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
           faction,
           leader: integer(23, 'Zero-based index in get_faction().leaders.'),
           name: text,
-          role: choice(['Governor', 'Scientist', 'Admiral']),
+          role: choice(['Governor', 'Scientist', 'Admiral', 'General']),
           active: flag,
           age: integer(200, 'Age in years.', 18),
           skill: integer(10, 'Office bonus.', 1),
@@ -919,6 +952,375 @@ export function automation(d: Desk, advance: (g: Galaxy, steps: number) => void)
         { project: choice(research) },
         ['project'],
         (g, a) => setProject(g, a.project),
+      ),
+      tool(
+        read,
+        'get_wars',
+        'War register',
+        'Active campaigns and recent peace treaties.',
+        { offset },
+        [],
+        (g, a) =>
+          page(
+            (g.wars ?? []).map(w => ({
+              ...w,
+              reason: causes[w.cause],
+              terms: terms[w.settlement] ?? null,
+              ...(w.end < 0 ? warScore(g, w) : {}),
+            })),
+            a.offset,
+          ),
+      ),
+      tool(
+        write,
+        'declare_war',
+        'Declare war',
+        'Choose a cause and an enemy objective. Force bypasses truces and cause requirements.',
+        { ...world, attacker: faction, defender: faction, cause: choice(causes), force: flag },
+        ['system', 'planet', 'attacker', 'defender', 'cause'],
+        (g, a) => {
+          at(at(g.systems, a.system, 'system').planets, a.planet, 'planet')
+          declare(g, a.attacker, a.defender, causes.indexOf(a.cause), a.system, a.planet, a.force)
+        },
+      ),
+      tool(
+        write,
+        'sign_peace',
+        'Negotiate peace',
+        'Choose terms relative to the original attacker. Force imposes the settlement.',
+        {
+          attacker: faction,
+          defender: faction,
+          terms: choice(terms),
+          months: integer(240, 'Truce in months.'),
+          force: flag,
+        },
+        ['attacker', 'defender', 'terms'],
+        (g, a) => peace(g, a.attacker, a.defender, terms.indexOf(a.terms), a.months ?? 24, a.force),
+      ),
+      tool(
+        write,
+        'grant_fief',
+        'Grant fief',
+        'Grant or amend an oath to a lord. Omit planet for a system title.',
+        {
+          ...world,
+          faction,
+          person,
+          tax: integer(100, 'Percent remitted.'),
+          levy: integer(100, 'Percent of potential levies.'),
+        },
+        ['system', 'faction', 'person', 'tax', 'levy'],
+        (g, a) => grantFief(g, a.faction, a.system, a.planet ?? -1, a.person, a.tax, a.levy),
+      ),
+      tool(
+        write,
+        'send_gift',
+        'Send a gift',
+        'Give a lord 40 credits for 20 loyalty.',
+        { faction, title: integer(9999, 'Local title index from get_court.') },
+        ['faction', 'title'],
+        (g, a) =>
+          appease(g, at(g.archive?.titles.filter(t => t.realm === a.faction) ?? [], a.title, 'title')),
+      ),
+      tool(
+        read,
+        'get_court',
+        'Inspect court',
+        'Read the capital, offices, travel, tournaments and people of an empire.',
+        { faction, offset: integer(100000, 'First person result.') },
+        ['faction'],
+        (g, a) => {
+          const f = at(g.factions, a.faction, 'faction')
+          return {
+            capital: capital(g, a.faction),
+            council: ministries.map((office, i) => ({ office, person: seats(f)[i], bonus: bonus(f, i) })),
+            visit: f.visits ?? null,
+            contacts: f.contacts ?? [],
+            games: f.games ?? [],
+            titles: g.archive?.titles.filter(t => t.realm === a.faction),
+            people: page(
+              g.archive?.people.flatMap((p, k) => (p.realm === a.faction ? [{ ...p, person: k }] : [])) ?? [],
+              a.offset,
+            ),
+          }
+        },
+      ),
+      tool(
+        write,
+        'set_capital',
+        'Move capital',
+        'Set the capital of the colony owner.',
+        world,
+        ['system', 'planet'],
+        (g, a) => moveCapital(g, a.system, a.planet),
+      ),
+      tool(
+        write,
+        'appoint_minister',
+        'Change council',
+        'Seat an officer by person id or vacate with -1.',
+        { faction, office: choice(ministries), person: integer(100000, 'Leader person id or -1.', -1) },
+        ['faction', 'office', 'person'],
+        (g, a) => appointMinister(g, a.faction, ministries.indexOf(a.office), a.person),
+      ),
+      tool(
+        write,
+        'court_journey',
+        'Travel or host games',
+        'Travel from the capital to a settled world. A tournament at home starts next month.',
+        {
+          ...world,
+          faction,
+          person,
+          purpose: choice(purposes),
+          escort: integer(8, 'Escort size.'),
+          contest: choice(contests),
+        },
+        ['system', 'planet', 'faction', 'person', 'purpose'],
+        (g, a) =>
+          embarkTour(
+            g,
+            a.faction,
+            a.person,
+            a.system,
+            a.planet,
+            purposes.indexOf(a.purpose),
+            a.escort ?? 0,
+            contests.indexOf(a.contest ?? contests[0]),
+          ),
+      ),
+      tool(
+        write,
+        'family_action',
+        'Family ties',
+        'Choose an adult and optional partner or child.',
+        { person, other: person, action: choice(['Marry', 'Divorce', 'Adopt', 'Conceive'] as const) },
+        ['person', 'action'],
+        (g, a) => {
+          if (a.action === 'Divorce') return divorce(g, a.person)
+          if (a.other === undefined) throw Error('Select another person.')
+          return { Marry: marry, Adopt: adopt, Conceive: conceive }[a.action](g, a.person, a.other)
+        },
+      ),
+      tool(
+        write,
+        'set_health',
+        'Health',
+        'Set personal health.',
+        { person, health: integer(100, 'Health.') },
+        ['person', 'health'],
+        (g, a) => health(g, a.person, a.health),
+      ),
+      tool(
+        write,
+        'invest_title',
+        'Invest a title',
+        'Choose a realm title and a holder.',
+        { faction, person, title: integer(5000, 'Local title index in get_court.') },
+        ['faction', 'title', 'person'],
+        (g, a) =>
+          invest(
+            g,
+            at(g.archive?.titles.filter(t => t.realm === a.faction) ?? [], a.title, 'title'),
+            a.person,
+          ),
+      ),
+      tool(
+        read,
+        'get_sites',
+        'Survey report',
+        'Read known luxury deposits and terrain. Site -3 is the asteroid belt.',
+        { system },
+        ['system'],
+        (g, a) => {
+          const s = at(g.systems, a.system, 'system')
+          return [-3, ...s.planets.keys()].map(site => {
+            const v = deposit(s, site)!
+            return {
+              site,
+              terrain: site < 0 ? null : geology(s.planets[site]!),
+              luxury: scanned(s, g.player) ? luxuries[v.type] : null,
+              yield: scanned(s, g.player) ? v.amount : null,
+            }
+          })
+        },
+      ),
+      tool(
+        write,
+        'queue_project',
+        'Queue building',
+        'Queue an improvement or clear a sector on a colony.',
+        { ...world, kind: choice(plans) },
+        ['system', 'planet', 'kind'],
+        (g, a) => enqueue(g, a.system, a.planet, a.kind),
+      ),
+      tool(
+        write,
+        'manage_queue',
+        'Manage building queue',
+        'Reorder, refund or instantly complete a project.',
+        {
+          ...world,
+          index: integer(10, 'Queue position.'),
+          action: choice(['Cancel', 'First', 'Finish'] as const),
+        },
+        ['system', 'planet', 'index', 'action'],
+        (g, a) => manage(g, a.system, a.planet, a.index, a.action),
+      ),
+      tool(
+        write,
+        'install_work',
+        'Install or remove facility',
+        'Place a facility immediately. Omit planet for system works.',
+        { ...world, faction, kind: choice(facilities.map(v => v.kind)), remove: flag },
+        ['system', 'kind'],
+        (g, a) => improve(g, a.system, a.planet, a.kind, a.remove ?? false, a.faction ?? g.player),
+      ),
+      tool(
+        write,
+        'load_pod',
+        'Load colony pod',
+        'Load a military fleet at a friendly colony.',
+        { fleet },
+        ['fleet'],
+        (g, a) => loadPod(g, a.fleet),
+      ),
+      tool(
+        write,
+        'land_pod',
+        'Land a colony pod',
+        'Use a carried pod or buy one. Seal it for hostile worlds.',
+        { ...world, faction, fleet, sealed: flag },
+        ['system', 'planet'],
+        (g, a) => settlePod(g, a.system, a.planet, a.faction ?? g.player, a.fleet, a.sealed),
+      ),
+      tool(
+        write,
+        'launch_ship',
+        'Place formation',
+        'Place a mining ship, a science ship or a fleet. Returns its id.',
+        { system, kind: choice(['Mining', 'Science', 'Fleet'] as const) },
+        ['system', 'kind'],
+        (g, a) => launch(g, a.system, a.kind),
+      ),
+      tool(
+        write,
+        'command_ship',
+        'Assign officer',
+        'Assign a scientist or general. Use -1 to release.',
+        { fleet, leader: integer(23, 'Roster index.', -1) },
+        ['fleet', 'leader'],
+        (g, a) => assignCommand(g, a.fleet, a.leader),
+      ),
+      tool(
+        write,
+        'auto_survey',
+        'Explore',
+        'Survey unknown deposits with a crewed science ship.',
+        { fleet },
+        ['fleet'],
+        (g, a) => explore(g, a.fleet),
+      ),
+      tool(
+        write,
+        'move_to_site',
+        'Move formation',
+        'Move inside a system. Landmarks are -1 to -5, planets start at 0.',
+        { fleet, system, site: integer(7, 'Planet or landmark.', -5) },
+        ['fleet', 'system', 'site'],
+        (g, a) => moveTo(g, a.fleet, a.system, a.site),
+      ),
+      tool(
+        write,
+        'fleet_stack',
+        'Split or merge',
+        'Supply a second fleet to merge or omit it to split.',
+        { fleet, other: fleet },
+        ['fleet'],
+        (g, a) => (a.other === undefined ? splitStack(g, a.fleet) : mergeStack(g, a.fleet, a.other)),
+      ),
+      tool(
+        write,
+        'muster',
+        'Raise levies',
+        'Have the local ruler raise a levy.',
+        world,
+        ['system', 'planet'],
+        (g, a) => muster(g, a.system, a.planet),
+      ),
+      tool(
+        write,
+        'transfer_troops',
+        'Move troops',
+        'Embark a positive number of troops or land a negative number.',
+        {
+          ...world,
+          fleet,
+          amount: integer(1000000, 'Signed troop count.', -1000000),
+          stance: integer(2, 'Landing stance.'),
+        },
+        ['fleet', 'system', 'planet', 'amount'],
+        (g, a) => embark(g, a.fleet, a.system, a.planet, a.amount, a.stance),
+      ),
+      tool(
+        write,
+        'sell_luxury',
+        'Sell luxury',
+        'Sell one unit locally or to a trade partner.',
+        { faction, luxury: choice(luxuries), buyer: faction },
+        ['faction', 'luxury'],
+        (g, a) => sell(g, a.faction, luxuries.indexOf(a.luxury), a.buyer),
+      ),
+      tool(read, 'get_paths', 'Research catalog', 'List discoveries and bonuses.', {}, [], () => ({
+        magic: paths[0],
+        traditions: paths[1],
+      })),
+      tool(
+        write,
+        'study_path',
+        'Learn discovery',
+        'Study or grant magic and traditions.',
+        {
+          faction,
+          branch: choice(topics),
+          node: integer(paths[0].length - 1, 'Discovery index.'),
+          grant: flag,
+        },
+        ['faction', 'branch', 'node'],
+        (g, a) => study(g, a.faction, a.branch === 'magic' ? 0 : 1, a.node, a.grant),
+      ),
+      tool(
+        write,
+        'set_culture',
+        'Species and traditions',
+        'Design species, ship rig and research options.',
+        {
+          faction,
+          trait: choice(traits),
+          climate: choice(climates),
+          rig: choice(rigs),
+          web: flag,
+          free: flag,
+        },
+        ['faction'],
+        (g, a) => {
+          const c = change(activeFaction(g, a.faction))
+          if (a.trait) c.trait = traits.indexOf(a.trait)
+          if (a.climate) c.climate = climates.indexOf(a.climate)
+          if (a.rig) c.rig = rigs.indexOf(a.rig)
+          if (a.web !== undefined) c.web = a.web
+          if (a.free !== undefined) c.free = a.free
+        },
+      ),
+      tool(
+        write,
+        'scheme',
+        'Start intrigue',
+        'Assign an adult agent to a mission.',
+        { faction, target: faction, person, mission: choice(missions) },
+        ['faction', 'target', 'person', 'mission'],
+        (g, a) => scheme(g, a.faction, a.target, a.person, missions.indexOf(a.mission)),
       ),
       tool(
         write,

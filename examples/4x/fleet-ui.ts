@@ -204,7 +204,7 @@ export function fleetApps(d: Desk): DesktopApp[] {
       description: 'Plot routes, explore unknown systems and engage hostile fleets',
       view: () => {
         const g = d.game
-        const owned = g.fleets.filter(f => f.owner === g.player && !f.science)
+        const owned = g.fleets.filter(f => f.owner === g.player && !f.science && !f.mining)
         const fleet = owned.find(f => f.id === selected) ?? owned[0]
         return html`<section class="instrument" data-panel="fleets" style="--mark:#86edff;--plate:#10354b;overflow-wrap:anywhere">
         <h3>${g.factions[g.player]!.name} · ${owned.length} in service</h3>

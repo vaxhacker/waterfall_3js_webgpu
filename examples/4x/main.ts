@@ -17,3 +17,11 @@ window.addEventListener('pagehide', () => {
     // Storage is optional. Galaxy Files still saves all branches.
   }
 })
+
+// Local bookmarks can open an inspector without replacing the wallpaper.
+function openBookmark() {
+  const app = location.hash.slice(1)
+  if (app && fourXSimulator.desktop.apps.some(v => v.id === app)) void fourXSimulator.open(app)
+}
+void fourXSimulator.updateComplete.then(openBookmark)
+window.addEventListener('hashchange', openBookmark)

@@ -1,3 +1,6 @@
+import { colonyPanel, podPanel } from '@4xsimulator/sdk/colony-ui'
+import { loadPod } from '@4xsimulator/sdk/colonies'
+import { launch } from '@4xsimulator/sdk/voyages'
 import { html } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
@@ -49,19 +52,20 @@ function worksApp(d: Desk, system: boolean): DesktopApp {
         site = system ? s : p,
         builder = d.realm !== undefined && g.factions[d.realm] ? d.realm : g.player,
         f = g.factions[builder]!
+      if (!system)
+        return html`<section class="instrument" data-panel=${id}>
+       ${systems(d, 'Work site')}${choice(
+         'World',
+         s.planets.map(v => v.name + ' · ' + v.climate),
+         d.planet,
+         k => d.select(d.system, k),
+       )}
+       <strong>${climateStatus(p, g.factions[p.owner] ?? g.factions[g.player], s)}</strong>
+       ${p.owner < 0 ? podPanel(d) : html`<button @click=${() => d.inspect(d.planet)}>Enter orbit</button>`}
+       ${colonyPanel(d)}
+       </section>`
       return html`<section class="instrument" data-panel=${id}>
         ${systems(d, 'Work site')}
-        ${
-          system
-            ? null
-            : choice(
-                'World',
-                s.planets.map(v => v.name + ' · ' + v.climate),
-                d.planet,
-                k => d.select(d.system, k),
-              )
-        }
-        ${system ? null : html`<strong>${climateStatus(p, f, s)}</strong><small>Native or temperate climates allow settlement. Habitats enable colonies on hostile worlds. Existing colonies survive removal.</small>`}
         ${choice(
           'Builder',
           g.factions.map(v => v.name),
@@ -152,7 +156,7 @@ function starships(d: Desk): DesktopApp {
         const leader = commander(g, fleet)
         const officers = f.leaders.filter(l => l.role === role)
         const peers = g.fleets.filter(
-          v => !v.science && v.at === fleet.at && v.owner === fleet.owner && v.id !== id,
+          v => !v.science && !v.mining && v.at === fleet.at && v.owner === fleet.owner && v.id !== id,
         )
         const cost = fleetCost(f, fleet.power)
         const path = route(g, fleet.at, d.system)
@@ -165,16 +169,22 @@ function starships(d: Desk): DesktopApp {
             i => select(g.fleets[i]!.id),
           )}
           <div class="card">
-            <div class="row"><strong>${science ? 'Science ship' : shipCount(fleet) + ' ships · ' + strength(g, fleet) + ' strength'}</strong>
+            <div class="row"><strong>${fleet.mining ? 'Mining ship' : science ? 'Science ship' : shipCount(fleet) + ' ships · ' + strength(g, fleet) + ' strength'}</strong>
             <button @click=${() => {
               select(id)
               d.select(fleet.at)
             }}>Locate</button></div>
-            <p>${g.systems[fleet.at]!.name} ${end ? ' → ' + end.name + ' · ' + fleet.path.length + ' jumps' : fleet.explore ? ' · Exploring' : ' · Holding'}</p>
+            <p>${g.systems[fleet.at]!.name} ${science && !leader ? ' · Survey paused · Assign a scientist' : end ? ' → ' + end.name + ' · ' + fleet.path.length + ' jumps' : fleet.explore ? ' · Exploring' : ' · Holding'}</p>
             <small>${fleet.power} hull · ${jumps(f)} jumps / month · −${cost.credits} credits, −${cost.ore} ore / month</small>
+            ${
+              fleet.mining
+                ? html`<button @click=${() => d.open?.('expeditions')}>Choose a deposit</button>`
+                : html`
             ${choice(role, ['Unassigned', ...officers.map(l => l.name + ' · Skill ' + l.skill + (l.command !== undefined && l !== leader ? ' · Reassign from ' + g.fleets.find(v => v.id === l.command)?.name : ''))], leader ? officers.indexOf(leader) + 1 : 0, i => d.edit(draft => assignCommand(draft, id, i ? f.leaders.indexOf(officers[i - 1]!) : -1)))}
             ${science ? html`<p>${leader ? 'First survey earns ' + (8 + leader.skill * 3) + ' science and 15 XP.' : 'Assign a scientist to move or survey.'}</p>` : html`<small>A general adds 5% of base firepower per skill level.</small>`}
             ${!officers.length ? html`<button @click=${() => d.open?.('academy')}>Recruit in Academy</button>` : null}
+            `
+            }
             <div class="row">
               <button class="primary" ?disabled=${!path?.length || (science && !leader)} @click=${() => d.edit(g => directOrder(g, id, d.system))}>Send to ${g.systems[d.system]!.name}</button>
               ${science ? html`<button ?disabled=${!leader || fleet.explore} @click=${() => d.edit(g => explore(g, id))}>Auto survey</button>` : null}
@@ -183,10 +193,17 @@ function starships(d: Desk): DesktopApp {
             <small>${path ? (path.length ? 'Route · ' + path.map(i => g.systems[i]!.name).join(' → ') : 'Choose a different destination above.') : 'No route via open lanes.'}</small>
           </div>
           ${
-            science
+            science || fleet.mining
               ? null
               : html`<div class="card">
             <h3>Fleet stack</h3>
+            <p>${fleet.pods ?? 0} colony pods · ${fleet.marines ?? 0} troops aboard</p>
+            <div class="row"><button @click=${() => d.edit(g => loadPod(g, id))}>Load colony pod</button>
+            <button @click=${() => {
+              d.ship = id
+              d.select(fleet.at)
+              d.open?.('system')
+            }}>Open local system</button></div>
             <p>${Math.floor(fleet.power / hull)} full ships${fleet.power % hull ? ' · One damaged ship at ' + (fleet.power % hull) + '/' + hull + ' hull' : ''}</p>
             <div class="row">
               <button ?disabled=${fleet.power > 9999 - hull} @click=${() => d.edit(g => resizeStack(g, id, 1))}>Add ship</button>
@@ -203,6 +220,11 @@ function starships(d: Desk): DesktopApp {
         <div class="row">
           <button ?disabled=${player.extinct} @click=${() => add(true)}>Place science ship</button>
           <button ?disabled=${player.extinct} @click=${() => add(false)}>Place fleet</button>
+          <button ?disabled=${player.extinct} @click=${() => {
+            const id = g.nextFleet
+            if (d.edit(g => launch(g, d.system, 'Mining'))) select(id)
+          }}>Place mining ship</button>
+          <button @click=${() => d.open?.('expeditions')}>Surveys & mining</button>
         </div>
         <small>${player.name} · Free placement. Orders advance on the simulation clock.</small>
         ${panel()}
