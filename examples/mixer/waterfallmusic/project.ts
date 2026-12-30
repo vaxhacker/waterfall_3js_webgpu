@@ -9,6 +9,9 @@ import {
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import { rackRoot, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
+import { inMood } from '@waterfallsim/studio/scene/mood-design'
 import { applyPatch } from '@waterfallsim/studio/scene/recipe'
 import {
   modulate,
@@ -264,7 +267,9 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     this.liveFrame = out
-    return { ...out, audioWf33: 0 }
+    const frame: Settings & RackPlayback = { ...out, audioWf33: 0 }
+    if (out.constellation) frame[rackRoot] = inMood(out).audioRoot * (this.receiver.tuning / standardA)
+    return frame
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
