@@ -1,3 +1,5 @@
+import { guitarRig } from '@waterfallsim/studio/scene/guitar-design'
+import '@waterfallsim/studio/ui/guitar-device'
 import { html, nothing, type LitElement } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
@@ -23,7 +25,7 @@ import { insertBlock } from '@waterfallsim/studio/ui/channel-status'
 import { sourceIcon } from '@waterfallsim/studio/ui/app-activity'
 import '@waterfallsim/studio/ui/mix-strip'
 import { returnStatus } from '@waterfallsim/studio/ui/return-status'
-import { editRack, rackOrder, type InsertEdit } from '@waterfallsim/studio/scene/rack-edit'
+import { addGuitarRig, editRack, rackOrder, type InsertEdit } from '@waterfallsim/studio/scene/rack-edit'
 import { linkDependencies } from '@waterfallsim/studio/scene/edit-links'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -133,11 +135,19 @@ export class EffectRack {
     }
     emit(this.host, 'tune', patch)
   }
+  private addRig(track: TrackId) {
+    const patch = addGuitarRig(this.host.base ?? this.host.settings, track)
+    if (!patch) return
+    for (const effect of guitarRig) this.open(track, effect)
+    this.pending = guitarRig[0]
+    emit(this.host, 'tune', patch)
+  }
   add(track: TrackId) {
     const order = this.order(track)
     const choices = availableEffects(track).filter((key) => !order.includes(key))
     return html`<rack-add .channel=${trackName(track)} .effects=${choices}
       .preview=${(device: RackEffect) => html`${this.insert(track, device, 'preview')}`}
+      @add-guitar-rig=${() => this.addRig(track)}
       @add-effect=${(event: CustomEvent<RackEffect>) => this.change(track, { add: event.detail })}></rack-add>`
   }
   openStrip(track: TrackId) {
@@ -268,6 +278,11 @@ export class EffectRack {
       case 'Reverb':
         return html`<reverb-device .editVisit=${this.visit} .track=${track} .settings=${s} .authored=${base}
           .enabled=${enabled} .paused=${paused} .pins=${pins}></reverb-device>`
+      case 'Pedal':
+      case 'Amp':
+      case 'Cabinet':
+        return html`<guitar-device .editVisit=${this.visit} .track=${track} .effect=${device} .settings=${s} .base=${base}
+          .running=${running} .pins=${pins}></guitar-device>`
       case 'Wavefolder':
         return html`<wavefolder-device .editVisit=${this.visit} .track=${track} .settings=${s} .base=${base}
           .running=${running} .pins=${pins}></wavefolder-device>`

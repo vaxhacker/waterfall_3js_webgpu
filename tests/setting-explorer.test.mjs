@@ -285,6 +285,12 @@ test('search offers exactly one preview per missing insert with numeric settings
   for (const key of ['audioLimiterGain', 'audioReturnReverbBypass', 'audioReturnEchoMs', 'audioLevel']) {
     assert.equal(m.missingInsert(scene, key), undefined, key)
   }
+  for (const [query, key] of [
+    ['falls guitar fuzz', 'audioFxFallsPedalType'],
+    ['falls preamp gain', 'audioFxFallsAmpGrid'],
+    ['falls guitar 12au7', 'audioFxFallsAmpValve'],
+    ['falls cabinet condenser', 'audioFxFallsCabMic'],
+  ]) assert.ok(m.searchSettings(query, scene).includes(key), query)
   const matches = m.searchSettings('falls reverb mix', scene)
   assert.equal(matches[0], 'audioFxFallsReverbMix')
   assert.deepEqual(m.searchRows(scene, matches), [matches[0]])

@@ -4,6 +4,10 @@ import type { SweepPattern } from '@waterfallsim/studio/scene/sweep'
 import { shipOutline } from '@waterfallsim/studio/ui/space-display'
 
 const drawings = {
+  GuitarRig: 'M2 6H14V20H2ZM6 15h4M14 13H21M21 6H41V20H21ZM22 12H40M26 16h1m5 0h1M41 13H48M48 3H62V23H48ZM59 13a4 4 0 1 1-8 0a4 4 0 1 1 8 0',
+  Pedal: 'M19 23V3H45V23ZM26 8h1m10 0h1M30 16a2 2 0 1 0 4 0a2 2 0 1 0-4 0M12 13h7m26 0h7',
+  Amp: 'M6 7H58V23H6ZM23 7V3H41V7M8 14H56M13 18h1m7 0h1m7 0h1m7 0h1m7 0h1m6 0h1',
+  Cabinet: 'M9 2H55V24H9ZM29 13a7 7 0 1 1-14 0 7 7 0 1 1 14 0ZM49 13a7 7 0 1 1-14 0 7 7 0 1 1 14 0Z',
   ROT0R: 'M29 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM55 13a10 10 0 1 1-20 0 10 10 0 1 1 20 0ZM15 17l8-8m18 0 8 8',
   TURBULENCE: 'M2 14L25 10L29 2H34L38 10L62 14L62 17L37 15L34 23H29L26 15L2 17Z',
   Spectrum: 'M5 20V16M12 20V9M19 20V13M26 20V6M33 20V3M40 20V13M47 20V7M54 20V18',
@@ -33,7 +37,7 @@ const drawings = {
   Reverse: 'M5 4V21M59 4V21M54 10H11M17 5L11 10 17 15M11 17Q14 22 25 22H43Q51 22 54 17M55 22L54 17 48 18',
   'Double back': 'M4 4V22M60 4V22M9 19L37 4V14H25V22L54 6M46 5L54 6 51 13',
   Once: 'M6 5V21M58 5V21M12 13H52M45 7L52 13 45 19',
-} satisfies Record<RackEffect | SweepPattern | 'Once', string>
+} satisfies Record<RackEffect | SweepPattern | 'GuitarRig' | 'Once', string>
 
 const nativeArtwork = typeof CSS !== 'undefined' && CSS.supports('appearance: base-select') &&
   CSS.supports('selector(select::picker(select))')

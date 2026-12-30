@@ -457,6 +457,7 @@ const instruments = bench(async (page) => {
   await (await import('./converter-device.mjs')).checkConverter(page)
   await (await import('./turbulence-browser.mjs')).checkFlight(page)
   await (await import('./studio-inserts-browser.mjs')).checkStudioInserts(page)
+  await (await import('./guitar-browser.mjs')).checkGuitarRack(page)
   await (await import('./landscape-effects.mjs')).checkLandscapeEffects(page)
   await (await import('./studio-options.mjs')).checkStudioOptions(page)
   await (await import('./valve-panels.mjs')).checkValvePanels(page)

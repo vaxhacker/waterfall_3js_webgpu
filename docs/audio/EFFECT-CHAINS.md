@@ -33,6 +33,7 @@ Select a channel by name in Mixer. The rack reads from top to bottom. Opening an
 | Spectral delay | Set eight delay times from bass to treble. Spread alternates the bands between ears. |
 | Dotted echo, Stereo trails | Use a dotted eighth repeat or unequal crossing delays on a single strip. |
 | Overdrive | Saturate one channel and filter the new harmonics. |
+| [Guitar rig](GUITAR.md) | Add Pedal, Amp and Cabinet together or separately. Balance preamp and power drive, then blend two mics. |
 | [RIPTIDE](RIPTIDE-MISTBANK.md#riptide) | Keep bass clean, drive a resonant band through a germanium pair and filter the harmonics. |
 | [MISTBANK](RIPTIDE-MISTBANK.md#mistbank) | Set the early walls and the moving tail independently. Duck both behind the dry attack. |
 | [UNDERTOW](UNDERTOW.md) | Split the sound into four bands. Shape each attack, tune feedback and morph between distortion presets. |

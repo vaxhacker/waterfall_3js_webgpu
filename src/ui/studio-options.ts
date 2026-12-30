@@ -1,3 +1,4 @@
+import { rigOptions } from '@waterfallsim/studio/scene/guitar-design'
 import { hardware, interpolation, datRates } from '@waterfallsim/studio/scene/hardware'
 import { mistbankOptions } from '@waterfallsim/studio/scene/mistbank-design'
 import { undertowButtons, undertowOptions } from '@waterfallsim/studio/scene/undertow-design'
@@ -76,7 +77,7 @@ export function beatTime(key: Parameter, scale: BeatScale, s: Settings) {
 /** Indexed audio controls keep their numeric setting and automation routes.
  * Resolve a local strip back to the same options as the device face. */
 const names: Partial<Record<Parameter | DeviceKey, readonly string[]>> = {
-  ...riptideOptions, ...mistbankOptions, ...undertowOptions,
+  ...rigOptions, ...riptideOptions, ...mistbankOptions, ...undertowOptions,
   audioRotorSpeed: rotorSpeeds,
   audioConverterClock: clocks,
   audioConverterQuantizer: quantizers,
