@@ -1,0 +1,59 @@
+Tuning 44100 432 432.000 864.000
+Tuning 44100 440 440.000 880.000
+Tuning 48000 432 432.000 864.000
+Tuning 48000 440 440.000 880.001
+First gate after simultaneous steal 12001 frames
+Glassfin OK 27 distinct controls 4 programs default peak 0.18468008935451508 dense peak 0.7364427447319031
+Sixth partial relative to fundamental 0.2500699927118757 0.013627660922923912 scan crest and trough 0.017610046790766977 0.0022725046346328518 maximum retrigger jump 0.09876520559191704
+glassfin programs 5 events 120 signals 120 ordinary peaks 0 errors 0 ""
+{"device":"rainweir","toMain":514,"opportunities":1024,"sampleRates":[{"rate":44100,"peak":0.44241371750831604,"rms":0.05235169272005588},{"rate":48000,"peak":0.43858402967453003,"rms":0.05231089262263569}],"outputs":[{"name":"Cistern","notes":12,"peak":0.5284738540649414,"rms":0.128399147612726},{"name":"Broken banks","notes":25,"peak":0.4462614357471466,"rms":0.14373822813649115},{"name":"Glass reeds","notes":7,"peak":0.5324841141700745,"rms":0.11522238028921415},{"name":"Sluice","notes":18,"peak":0.4541257321834564,"rms":0.11073069048415857},{"name":"Copper mist","notes":18,"peak":0.6779003739356995,"rms":0.1437920837549056}],"activeDials":33,"gestureCallbacks":17}
+rainweir programs 6 events 144 signals 144 ordinary peaks 0 errors 0 ""
+Woodland 36 hits over 16 steps, peak over 8 steps 0.39186
+Frost petals 40 hits over 16 steps, peak over 8 steps 0.36526
+Spore rain 99 hits over 16 steps, peak over 8 steps 0.42101
+Stone arch 38 hits over 16 steps, peak over 8 steps 0.37746
+Dense stereo peak 30 0.63826
+Dense stereo peak 300 0.63578
+Moss Grid checks passed
+Scheduled score silence, identity and transposition checks passed
+mossgrid programs 5 events 120 signals 120 ordinary peaks 0 errors 0 ""
+{"id":"soundings","controls":67,"programs":4,"energy":["220.729","254.157","251.763","0.379"]}
+soundings programs 5 events 120 signals 120 ordinary peaks 0 errors 0 ""
+Region controls with isolated output differences 48
+{
+  trials: 210,
+  programs: 4,
+  controls: 78,
+  maxPeak: 0.8747374415397644,
+  early: 2000,
+  late: 3000,
+  dryTail: 0,
+  liveTail: 0.004819780000830549,
+  baseRms: 0.09036329215306756
+}
+frostmill programs 5 events 120 signals 120 ordinary peaks 0 errors 0 ""
+Stairwell 18 traversals, gate, stride, rate, clip, replay and face actions passed
+Stairwell passed 65 seeded edge and replay cases
+stairwell programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
+Cleave passed at 2–64 divisions including gap polarity, manual edits, locking, weighted durations, variation and simultaneous note budget.
+Cleave passed 65 seeded edge and replay cases
+Cleave passed clipped playhead and hidden pattern recall checks.
+cleave programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
+Jet Steps 288 matrix cases, spans 1..24, presets [ 6, 25, 14 ]
+56 distinct placements, 6 attacks and 12 split attacks, all 14 controls responsive
+Dense inputs preserve other keys and sustained coverage through the 512-note cap
+jetsteps programs 4 events 96 signals 0 ordinary peaks 0 errors 0 ""
+Canyon Choir 41 cases, chance children 51 strum at 120 [ 0, 0.4, 0.8 ]
+canyonchoir programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
+Strata 6 hits
+Pumice 6 hits
+Overhang 4 hits
+Limestone 9 hits
+Rock Echo checks passed, dense attacks 512
+Rock Echo tap buttons update and restore the selected skip bit
+Rock Echo keeps the original on a coincident tap and excludes taps at the pattern end
+rockecho programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
+Tide Glass OK 33 96
+tideglass programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
+Light Log OK. Curves, persistent cutoff, restore. Chord, inversion, overlap, expression, filtered timeline, freeze, clear, resume and untouched output.
+lightlog programs 5 events 120 signals 0 ordinary peaks 0 errors 0 ""
