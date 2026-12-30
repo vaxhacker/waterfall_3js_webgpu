@@ -341,6 +341,14 @@ if (process.argv.includes('--check')) {
       assert.equal(await read(label), id, label)
     }
     async function browse(label, name) {
+      // A full-page capture can omit the top-layer popover. Fit the rack
+      // in the desktop viewport before opening it, then capture the viewport.
+      const viewport = page.viewportSize()
+      const fit = pictures && viewport.width > 400
+      if (fit) {
+        const height = await page.evaluate(() => document.documentElement.scrollHeight)
+        await page.setViewportSize({ width: viewport.width, height })
+      }
       const trigger = select(label)
       const original = await read(label)
       await trigger.evaluate((e) => e.scrollIntoView({ block: 'center', behavior: 'instant' }))
@@ -364,12 +372,12 @@ if (process.argv.includes('--check')) {
       if (name === 'menu-all-capsules') {
         assert.ok(await list.evaluate((e) => e.scrollHeight <= e.clientHeight + 1))
         if (pictures) await list.screenshot({ path: root + name + '.png' })
-      } else if (pictures)
-        await page.screenshot({ path: root + name + '.png', fullPage: page.viewportSize().width > 400 })
+      } else if (pictures) await page.screenshot({ path: root + name + '.png' })
       await trigger.press('ArrowDown')
       await trigger.press('Escape')
       await list.waitFor({ state: 'hidden' })
       assert.equal(await read(label), original, label + ' cancels browsing')
+      if (fit) await page.setViewportSize(viewport)
       return labels
     }
     const program = (id, label) => choose(id + ' preset', label)
