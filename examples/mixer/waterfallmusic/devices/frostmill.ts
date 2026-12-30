@@ -206,8 +206,10 @@ const render: NonNullable<Device['render']> = (p, f) => {
       b.memory[written] = Math.tanh(right[i]! + r * s.feedback * 0.01)
       written++
     }
-    left[i] = Math.tanh(a.echo(l, i))
-    right[i] = Math.tanh(b.echo(r, i))
+    // The loop restarts in silence, so fade the last two milliseconds into it.
+    const edge = Math.min(1, (n - 1 - i) / (0.002 * rate))
+    left[i] = Math.tanh(a.echo(l, i)) * edge
+    right[i] = Math.tanh(b.echo(r, i)) * edge
   }
 }
 

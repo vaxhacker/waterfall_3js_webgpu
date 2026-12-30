@@ -47,6 +47,8 @@ export interface Source {
 export interface AudioFrame extends Score {
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
+  /** Let sounds cross the seam only for repeating playback. */
+  loop?: boolean
   rate: number
   root: number
   left: Float32Array

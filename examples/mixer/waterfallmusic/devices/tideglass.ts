@@ -72,7 +72,12 @@ function data(p: Patch, score: Score) {
     .slice(0, 512)
     .map(h => {
       const start = p.align ? Math.ceil(h.at / interval) * interval : h.at
-      return { start, hold: p.gate ? h.length : env.a + env.d, velocity: p.velocity ? h.velocity / 127 : 1 }
+      return {
+        start,
+        length: h.length,
+        hold: p.gate ? h.length : env.a + env.d,
+        velocity: p.velocity ? h.velocity / 127 : 1,
+      }
     })
     .filter(h => h.start >= 0 && h.start < score.length)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
@@ -81,11 +86,11 @@ function data(p: Patch, score: Score) {
     if (at >= 0 && at < score.length) marks.add(at)
   }
   for (const h of notes) {
-    const count = p.repeat === 1 && p.gate ? Math.ceil(h.hold / interval) : p.repeat === 2 ? 9 : 1
+    const count = p.repeat === 1 ? Math.ceil(h.length / interval) : p.repeat === 2 ? 9 : 1
     for (let n = 0; n < count && n < 96; n++) {
       const a = h.start + n * interval
       if (a >= score.length) break
-      const hold = p.repeat === 1 ? h.hold - n * interval : h.hold
+      const hold = p.repeat === 1 && p.gate ? h.hold - n * interval : h.hold
       put(a)
       put(a + Math.min(env.a, hold))
       put(a + Math.min(env.a + env.d, hold))
@@ -98,10 +103,10 @@ function data(p: Patch, score: Score) {
     for (const h of notes) {
       const t = at - h.start
       if (t < 0) continue
-      if (p.repeat === 1 && p.gate) {
+      if (p.repeat === 1) {
         const offset =
-          Math.min(Math.floor(t / interval), Math.max(0, Math.ceil(h.hold / interval) - 1)) * interval
-        y = Math.max(y, h.velocity * env.read(t - offset, h.hold - offset))
+          Math.min(Math.floor(t / interval), Math.max(0, Math.ceil(h.length / interval) - 1)) * interval
+        y = Math.max(y, h.velocity * env.read(t - offset, p.gate ? h.hold - offset : h.hold))
       } else {
         let amount = h.velocity
         for (let n = 0; n <= (p.repeat === 2 ? 8 : 0) && t >= n * interval; n++) {
@@ -136,7 +141,8 @@ function process(p: Patch, score: Score) {
   if (!env.notes.length) return { notes, controls: original }
   const begin = Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
-  const limit = Math.floor((1024 - pass.length) / map.size)
+  // Reserve the last controller event of each route for its resting value.
+  const limit = Math.floor((1024 - pass.length) / map.size) - 1
   if (limit < 2) return { notes, controls: original }
   for (const e of original) if (map.has(e.cc) && e.at >= begin) env.marks.add(e.at)
   const times = [...env.marks].sort((a, b) => a - b)
@@ -155,20 +161,24 @@ function process(p: Patch, score: Score) {
       index = 0,
       last = -1
 
-    for (let i = 0; i < points.length; i++) {
-      const at = points[i]!,
-        v = values[i]!
-      while (index < prior.length && prior[index]!.at <= at) current = prior[index++]!.value
-      const depth = p.amount! * 0.01 * gain
+    const depth = p.amount! * 0.01 * gain
+    const level = (v: number) => {
       const wave = p.mode === 1 ? 2 * v - 1 : v
       const raw =
         p.mode === 2
           ? p.floor! + (p.ceiling! - p.floor!) * (depth > 0 ? v : 1 - v) * Math.abs(depth)
           : current + wave * depth * (p.mode === 1 ? 63.5 : 127)
-      const value = Math.round(Math.max(0, Math.min(127, raw)))
+      return Math.round(Math.max(0, Math.min(127, raw)))
+    }
+    for (let i = 0; i < points.length; i++) {
+      const at = points[i]!
+      while (index < prior.length && prior[index]!.at <= at) current = prior[index++]!.value
+      const value = level(values[i]!)
       if (last !== value) controls.push({ at, cc, value })
       last = value
     }
+    if (last !== level(0))
+      controls.push({ at: Math.max(score.length - 1 / 64, points.at(-1)!), cc, value: level(0) })
   }
   return { notes, controls: controls.sort((a, b) => a.at - b.at).slice(0, 1024) }
 }
@@ -192,8 +202,12 @@ function face(f: Face) {
     const u = Math.max(0, Math.min(1, (((event.clientX - box.left) / box.width) * 304 - 8) / 288))
     const v = Math.max(0, Math.min(1, (99 - (112 * (event.clientY - box.top)) / box.height) / 86))
     const total = Math.max(1, p.attack! + p.decay!)
-    const attack = Math.min(8, Math.round(total * u * 16) / 16)
-    change({ attack, decay: Math.min(8, total - attack), sustain: Math.round(v * 100) })
+    const at = (u * end) / p.stretch!
+    const sustain = Math.round(v * 100)
+    // Past the fall, a tap sets only the hold level.
+    if (at > total) return change({ sustain })
+    const attack = Math.min(8, Math.round(at * 16) / 16)
+    change({ attack, decay: Math.min(8, total - attack), sustain })
   }
   return html`<section class="tideglass">
  <style>

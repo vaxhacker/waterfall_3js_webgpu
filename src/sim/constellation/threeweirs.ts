@@ -43,7 +43,7 @@ type Reading = { recording: boolean; seconds: number; head: number }
 type Command =
   | { type: 'pulse'; frame: Frame }
   | { type: 'patch'; patch: Patch; seconds: number }
-  | { type: 'restore'; takes: Take[] }
+  | { type: 'restore'; takes: (Take | null)[] }
 
 /** Self-contained for the worklet. Each reel has a playing take and a
  * separate punch buffer. A boundary exchanges them in constant time.
@@ -231,7 +231,8 @@ export function threeWeirs(rate: number) {
       host = true
     } else if (message.type === 'restore') {
       decks.forEach((d, i) => {
-        d.restore(message.takes[i]!)
+        const take = message.takes[i]
+        if (take) d.restore(take)
       })
     } else {
       const p = message.patch
@@ -384,6 +385,9 @@ export function tapePanel(patch: Patch): Panel | undefined {
   return panel
 }
 
+// Pausing and powering off close the processor. Hand its reels to the next one.
+const parked = new WeakMap<BaseAudioContext, Take[]>()
+
 export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let patch: Patch | undefined
@@ -481,6 +485,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     release = () => {
       processor.onaudioprocess = null
       processor.disconnect()
+      parked.set(ctx, dsp.save())
     }
     connect(message => {
       if (message === 'close') return
@@ -501,9 +506,14 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input.connect(node).connect(output)
     release = () => {
       node.disconnect()
-      node.port.postMessage('close')
-      node.port.onmessage = null
-      node.port.close()
+      node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
+        if (!('takes' in data)) return
+        parked.set(ctx, data.takes)
+        node.port.postMessage('close')
+        node.port.onmessage = null
+        node.port.close()
+      }
+      node.port.postMessage({ type: 'save', ticket: 0 })
     }
     connect(message => node.port.postMessage(message))
   }).catch(buffered)
@@ -525,6 +535,11 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         previous = stamp
         send({ type: 'patch', patch: p, seconds: 15 / tempo })
       }
+      const takes = first ? parked.get(ctx) : undefined
+      // An armed reel starts over. A held one goes on looping its take.
+      if (takes) send({
+        type: 'restore', takes: takes.map((t, i) => p['record' + (i + 1)] || !t.left.length ? null : t),
+      })
       if (first && p.slot) void load(p.slot)
     },
     pulse(_p, frame) { send({ type: 'pulse', frame }) },
@@ -542,7 +557,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['clock','slot'],
+  tone: ['clock'],
   id: 'threeweirs', title: 'Three Weirs Circus', accent: '#ffd282', kind: 'effect', patterns: true, create, dials,
   help: 'Select a reel to tune it. Punch out to loop its take, or keep recording to replace it each pass. Original replays the take at normal speed. Treated follows the reel settings.',
   presets: [

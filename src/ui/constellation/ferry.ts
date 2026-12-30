@@ -197,7 +197,7 @@ const keycap = 'font:bold 11px system-ui,sans-serif;min-height:34px;padding:4px 
 function select(state: Face, key: string, label: string, options: string[]) {
   return html`<select aria-label=${label} style=${`${inset};width:100%;font-size:12px;padding:3px 1px`}
     @change=${(e: Event) => state.change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${options.map((name, i) => html`<option value=${i} ?selected=${i === state.patch[key]} title=${name}>
+    ${options.map((name, i) => html`<option value=${i} .selected=${i === state.patch[key]} title=${name}>
       ${name.replace(' triplet', ' T').replace(' dotted', ' D')}
     </option>`)}
   </select>`

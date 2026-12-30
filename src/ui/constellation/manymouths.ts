@@ -191,7 +191,7 @@ function readerPanel({ patch: p, tick, change, targets }: Face) {
             @change=${(e: Event) => change(assign(p, i, Number((e.currentTarget as HTMLSelectElement).value)))}>
             ${localTargets.map((target, n) => {
               const inactive = n > p.steps! && n <= 32
-              return html`<option value=${n} ?disabled=${inactive} ?selected=${p['map' + i] === n}>
+              return html`<option value=${n} ?disabled=${inactive} .selected=${p['map' + i] === n}>
                 ${target}${inactive ? ' · inactive' : ''}</option>`
             })}
           </select>`}
@@ -287,7 +287,7 @@ function sequence(state: Face) {
         change(key === 'steps' ? { steps: value, cell: Math.min(value - 1, cell) } : { grid: value })
       }}>
         ${indices(33).slice(key === 'steps' ? 1 : 0).map(n => html`
-          <option value=${n} ?selected=${p[key] === n}>${n || 'Off'}</option>`)}
+          <option value=${n} .selected=${p[key] === n}>${n || 'Off'}</option>`)}
       </select>
     </label>`
   const actions: Edit[] = ['Double', 'Earlier', 'Later', 'Random']

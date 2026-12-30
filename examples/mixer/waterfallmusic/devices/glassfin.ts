@@ -393,14 +393,19 @@ function render(p: Patch, f: AudioFrame) {
     return
   const strikes = schedule(f, p)
   if (!strikes.length) return
-  play(p, f, strikes)
-  echo(p, f, strikes[0]!)
-  chamber(p, f)
+  // While the pass repeats, let it ring past the end and add that tail to the first beats.
+  const size = left.length
+  const tail = f.loop ? Math.min(size, Math.round(f.rate * 3)) : 0
+  const wet = tail ? { ...f, left: new Float32Array(size + tail), right: new Float32Array(size + tail) } : f
+  play(p, wet, strikes)
+  echo(p, wet, strikes[0]!)
+  chamber(p, wet)
   const edge = Math.max(1, Math.round(f.rate * 0.002))
-  for (let i = 0; i < left.length; i++) {
-    const fade = limit((left.length - 1 - i) / edge)
-    left[i] = Math.tanh(left[i]!) * fade
-    right[i] = Math.tanh(right[i]!) * fade
+  for (let i = 0; i < size; i++) {
+    const fade = tail ? 1 : limit((size - 1 - i) / edge)
+    const fold = i < tail ? limit((tail - 1 - i) / edge) : 0
+    left[i] = Math.tanh(wet.left[i]! + (fold && fold * wet.left[size + i]!)) * fade
+    right[i] = Math.tanh(wet.right[i]! + (fold && fold * wet.right[size + i]!)) * fade
   }
 }
 

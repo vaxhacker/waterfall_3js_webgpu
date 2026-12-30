@@ -139,7 +139,7 @@ function jets(p: Patch, score: Score) {
   const variants = choose(steps, hits)
   const pattern = mod(p.pattern! - 1, variants) + 1
   const row = makeRow(steps, hits, pattern)
-  const every = Math.min(hits, p.every!)
+  const every = p.every!
   const mask = Array.from({ length: steps }, (_, i) => row[mod(i - p.shift!, steps)]!)
   const attacks: Hit[] = []
   for (let i = 0; i < 96; i++) {

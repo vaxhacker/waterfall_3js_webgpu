@@ -268,7 +268,7 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
           @change=${(e: Event) => change({ [key]: selectValue(e) })}>
           ${range(melodic ? 22 : rhythm.length).map(k => {
             const v = melodic ? k - 7 : k
-            return html`<option value=${v} ?selected=${n === v} style="background:#21182e;color:#fff4d7">${value(v)}</option>`
+            return html`<option value=${v} .selected=${n === v} style="background:#21182e;color:#fff4d7">${value(v)}</option>`
           })}
         </select>`
             : null
@@ -287,11 +287,11 @@ function rink(state: Face, lane: 'pitch' | 'beat', current: number) {
             const size = selectValue(e)
             change({ [lane + 'Count']: size, [lane + 'Start']: origin % size })
           }}>
-          ${range(16).map(n => html`<option value=${n + 1} ?selected=${n + 1 === count}>×${n + 1}</option>`)}
+          ${range(16).map(n => html`<option value=${n + 1} .selected=${n + 1 === count}>×${n + 1}</option>`)}
         </select>
         <select style=${selectStyle} aria-label=${label + ' direction'} title=${label + ' direction'}
           @change=${(e: Event) => change({ [lane + 'Way']: selectValue(e) })}>
-          ${movement.map((name, n) => html`<option value=${n} ?selected=${n === way}>${name}</option>`)}
+          ${movement.map((name, n) => html`<option value=${n} .selected=${n === way}>${name}</option>`)}
         </select>
         <button type="button" style=${keyStyle + 'color:' + paint + ';padding:3px 5px;background:#362642;border:1px solid #75627b'}
           ?disabled=${count === 1} aria-label=${'Rotate ' + label + ' by one slot, now ' + origin}
@@ -338,7 +338,7 @@ function face(state: Face) {
   const select = (key: string, label: string, min: number, items: string[]) =>
     html`<select style=${selectStyle} aria-label=${label} title=${label}
       @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${items.map((name, i) => html`<option value=${min + i} ?selected=${p[key] === min + i}>${name}</option>`)}
+      ${items.map((name, i) => html`<option value=${min + i} .selected=${p[key] === min + i}>${name}</option>`)}
     </select>`
   const stripEditor = (a: (typeof auxiliary)[number]) => {
     const size = p[a.key + 'Count']!
