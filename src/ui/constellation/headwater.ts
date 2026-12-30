@@ -45,7 +45,7 @@ function tuner({ patch: p, tick, change }: Face) {
     <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
       <select aria-label="Waveform" style="width:min(54%,153px);padding:3px 2px;font:600 12px system-ui;color:#f4f7ec;background:#0c2631;border-color:#58777b"
         @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${waves.map((name, i) => html`<option value=${i} ?selected=${p.wave === i}>${name}</option>`)}
+        ${waves.map((name, i) => html`<option value=${i} .selected=${p.wave === i}>${name}</option>`)}
       </select>
       <div style="${mono};color:#abccd3;text-align:right">PERIOD<br>
         <output style="color:${aqua};font-size:12px;white-space:nowrap;text-shadow:0 0 6px #1de8ff99">${value}</output>
