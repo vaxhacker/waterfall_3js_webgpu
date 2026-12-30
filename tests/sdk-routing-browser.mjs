@@ -51,6 +51,14 @@ export async function routingChecks(page, mobile) {
   assert.deepEqual(await audible(), [67, 62])
   await button('Undo routing').click()
   assert.deepEqual(await audible(), [60])
+  await button('Use take').click()
+  await button('MIDI channel 1 Monitor In').click()
+  assert.deepEqual(await audible(), [65, 62], 'Live input should override a selected take')
+  await button('MIDI channel 1 Monitor Auto').click()
+  assert.deepEqual(await audible(), [67, 62], 'The edited take should still be available')
+  await button('MIDI channel 1 Monitor Off').click()
+  await button('Use take').click()
+  assert.deepEqual(await audible(), [60])
 
   // A rejected return path must leave both the DOM and the graph intact.
   await from(2).selectOption('track:1')
