@@ -53,8 +53,29 @@ const slides = (event: KeyboardEvent) =>
   !editsText(event) &&
   !event.composedPath().some(node => node instanceof HTMLElement && node.matches('instrument-menu'))
 
-export function shortcuts(state: StudioState, close: () => void, blocked: () => boolean) {
+/** A number field holds its entry until Enter or blur. Hand it over first, under
+ * the field's own validation. False if the field turned the entry down. */
+function entered(event: KeyboardEvent) {
+  const field = event.composedPath()[0]
+  if (!(field instanceof HTMLElement) || !field.matches('input[type="number"]')) return true
+  const valid = (field as HTMLInputElement).checkValidity()
+  field.dispatchEvent(new Event('change', { bubbles: true }))
+  return valid
+}
+
+/** Listen on the way down as well. The script field and Apps stop their keys on the way up. */
+export function saveKey(state: StudioState) {
   return focusedKey((event: KeyboardEvent) => {
+    if (event.altKey || !(event.ctrlKey || event.metaKey) || event.key.toLowerCase() !== 's') return
+    event.preventDefault()
+    if (!event.repeat && entered(event)) void state.save('project')
+  })
+}
+
+export function shortcuts(state: StudioState, close: () => void, blocked: () => boolean) {
+  const save = saveKey(state)
+  return focusedKey((event: KeyboardEvent) => {
+    save(event)
     if (event.defaultPrevented || event.isComposing || event.altKey || blocked()) return
     const chord = event.ctrlKey || event.metaKey
     const key = event.key.toLowerCase()
@@ -62,9 +83,6 @@ export function shortcuts(state: StudioState, close: () => void, blocked: () => 
     if (chord && (key === 'z' || key === 'y') && (!editing || slides(event))) {
       event.preventDefault()
       state.undo(event.shiftKey || key === 'y')
-    } else if (chord && key === 's') {
-      event.preventDefault()
-      if (!event.repeat) void state.save('project')
     } else if (!chord && event.key === 'Escape' && !editing) {
       event.preventDefault()
       if (!event.repeat) close()
