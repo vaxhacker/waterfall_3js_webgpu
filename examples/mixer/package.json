@@ -38,7 +38,8 @@
 		"./devices/glassfin": "./waterfallmusic/devices/glassfin.ts",
 		"./devices/rainweir": "./waterfallmusic/devices/rainweir.ts",
 		"./devices/mossgrid": "./waterfallmusic/devices/mossgrid.ts",
-		"./devices/soundings": "./waterfallmusic/devices/soundings.ts"
+		"./devices/soundings": "./waterfallmusic/devices/soundings.ts",
+		"./devices/frostmill": "./waterfallmusic/devices/frostmill.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -86,7 +87,8 @@
 		"waterfallmusic/devices/glassfin.ts",
 		"waterfallmusic/devices/rainweir.ts",
 		"waterfallmusic/devices/mossgrid.ts",
-		"waterfallmusic/devices/soundings.ts"
+		"waterfallmusic/devices/soundings.ts",
+		"waterfallmusic/devices/frostmill.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
