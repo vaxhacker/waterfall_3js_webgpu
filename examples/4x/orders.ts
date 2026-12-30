@@ -73,7 +73,7 @@ function tree(d: Desk, branch: 0 | 1): DesktopApp {
       ? 'Choose cultural traditions and inheritances.'
       : 'Research arcane schools in a web or a simple tree.',
     view: () => {
-      const { g, i, f, c, realm } = picker(d)
+      const { i, f, c, realm } = picker(d)
       const done = c[id],
         target = c[project],
         web = c.web
