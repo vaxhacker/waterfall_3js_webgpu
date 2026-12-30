@@ -1,10 +1,9 @@
-import { guitarRig } from '@waterfallsim/studio/scene/guitar-design'
 import { dub, comb } from '@waterfallsim/studio/scene/space-design'
 import { blkhole } from '@waterfallsim/studio/scene/blkhole-design'
 import { availableEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { fumarole } from '@waterfallsim/studio/scene/fumarole-design'
 import { audiowarmer } from '@waterfallsim/studio/scene/audiowarmer-design'
-import { color, colorMix, colorPower, isColor, type ColorEffect } from '@waterfallsim/studio/scene/color-design'
+import { color, colorMix, colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
 import { gate } from '@waterfallsim/studio/scene/gate-design'
 import { deviceKeys, eqFields, insertReverbDefaults, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { starting, vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
@@ -67,22 +66,6 @@ export function arrangeRack(s: Settings, id: TrackId, order: readonly RackEffect
   return patch
 }
 
-function enableColor(patch: Partial<Settings>, s: Settings, id: TrackId, effect: ColorEffect) {
-  const keys = deviceKeys(id)
-  patch[keys[colorPower[effect]]] = 0
-  const mix = colorMix[effect]
-  if (mix && !s[keys[mix]]) patch[keys[mix]] = color.defaults[mix]
-}
-
-// One undoable gesture, still three ordinary inserts in the saved order.
-export function addGuitarRig(s: Settings, id: TrackId): Partial<Settings> | undefined {
-  const order = rackOrder(s, id)
-  if (guitarRig.some(effect => order.includes(effect) || !availableEffects(id).includes(effect))) return
-  const patch = arrangeRack(s, id, [...order, ...guitarRig])
-  for (const effect of guitarRig) enableColor(patch, s, id, effect)
-  return patch
-}
-
 /** One atomic settings patch per gesture. Removing a module leaves its
  * tuning available for reinsertion. The source and limiter have no slots. */
 export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Settings> | undefined {
@@ -93,7 +76,11 @@ export function editRack(s: Settings, id: TrackId, edit: InsertEdit): Partial<Se
     if (!availableEffects(id).includes(effect) || next.includes(effect)) return
     next.push(effect)
     const keys = deviceKeys(id)
-    if (isColor(effect)) enableColor(patch, s, id, effect)
+    if (isColor(effect)) {
+      patch[keys[colorPower[effect]]] = 0
+      const mix = colorMix[effect]
+      if (mix && !s[keys[mix]]) patch[keys[mix]] = color.defaults[mix]
+    }
     switch (effect) {
       case 'EQ':
         patch[keys.audioEqBypass] = 0

@@ -156,11 +156,7 @@ export function tourText(tour: Tour, format: 'gist' | 'file' = 'gist') {
     const full = JSON.stringify(plainTour(tour), skipUnused, 2)
     if (fitsDocument(full)) return full
   }
-  // A tour with a full modulation matrix can fit the reader once the
-  // indentation is removed. Keep the same compact stop format and limit.
-  const entry = tourEntry(tour)
-  const text = JSON.stringify(entry, null, 2)
-  return fitsDocument(text) ? text : checkedText(JSON.stringify(entry))
+  return checkedText(JSON.stringify(tourEntry(tour), null, 2))
 }
 export interface PackContents {
   scene?: string

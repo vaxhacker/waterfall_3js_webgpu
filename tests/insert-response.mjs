@@ -125,10 +125,6 @@ async function render(effect) {
         p.audioFlightPattern = key.includes('Step') ? 65535 : 46811
         if (/Grid|Cathode|Sag/.test(key)) p.audioFlightValve = 1
         break
-      case 'Cabinet':
-        // Offset moves only the second microphone.
-        p.audioCabBlend = 40
-        break
       case 'ROT0R':
         p.audioRotorHold = 0
         p.audioRotorSpeed = key.endsWith('Fast') ? 2 : 1

@@ -103,7 +103,7 @@ export function musicMacroChecks(m) {
       assert.deepEqual(effects, [
         'Tape', 'EQ', 'Glue', 'Converter', 'EQ+', 'Reverb', 'BLKH0LE', 'FUMAR0LE', 'AUDIOWARMER',
         'Gate', 'TURBULENCE', 'Spectrum', 'Trails', 'Peak', 'Dotted', 'Drive', 'ROT0R', 'Wavefolder',
-        'Pedal', 'Amp', 'Cabinet', 'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW',
+        'SPACEDUB', 'Comb', 'RIPTIDE', 'MISTBANK', 'UNDERTOW',
       ])
       for (const name of effects) {
         const patch = m.editRack(s, id, { add: name })

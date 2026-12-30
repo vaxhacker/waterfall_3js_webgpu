@@ -1,10 +1,12 @@
 // State-variable sections keep the integrator history when a control moves.
 // The shelf gain is its asymptote. A bell has unity gain at both ends.
 export function rigFilter(rate: number) {
-  const slew = -Math.expm1(-1 / (.005 * rate))
+  const slew = -Math.expm1(-1 / (0.005 * rate))
   const db = (level: number) => 10 ** (level / 20)
   function smooth() {
-    let current = 0, target = 0, first = true
+    let current = 0,
+      target = 0,
+      first = true
     return {
       set(value: number) {
         target = value
@@ -18,28 +20,41 @@ export function rigFilter(rate: number) {
     }
   }
   function section(kind: 'low' | 'high' | 'band' | 'peak' | 'bass' | 'treble') {
-    let s1 = 0, s2 = 0
-    const freq = smooth(), damp = smooth(), amplitude = smooth()
+    let s1 = 0,
+      s2 = 0
+    const freq = smooth(),
+      damp = smooth(),
+      amplitude = smooth()
     function set(hz: number, q = Math.SQRT1_2, gain = 1) {
       const a = Math.sqrt(gain)
       const shift = kind === 'treble' ? Math.sqrt(a) : kind === 'bass' ? 1 / Math.sqrt(a) : 1
-      freq.set(shift * Math.tan(Math.PI * Math.min(.43, hz / rate)))
+      freq.set(shift * Math.tan(Math.PI * Math.min(0.43, hz / rate)))
       damp.set(1 / (kind === 'peak' ? q * a : q))
       amplitude.set(a)
     }
     function tick(x: number) {
-      const g = freq.tick(), k = damp.tick(), a = amplitude.tick()
-      const v = (s1 + g * (x - s2)) / (1 + g * (g + k)), low = s2 + g * v
+      const g = freq.tick(),
+        k = damp.tick(),
+        a = amplitude.tick()
+      const v = (s1 + g * (x - s2)) / (1 + g * (g + k)),
+        low = s2 + g * v
       s1 = 2 * v - s1
       s2 = 2 * low - s2
-      const band = k * v, high = x - low - band
+      const band = k * v,
+        high = x - low - band
       switch (kind) {
-        case 'low': return low
-        case 'high': return high
-        case 'band': return band
-        case 'peak': return x + (a * a - 1) * band
-        case 'bass': return high + a * band + a * a * low
-        case 'treble': return a * a * high + a * band + low
+        case 'low':
+          return low
+        case 'high':
+          return high
+        case 'band':
+          return band
+        case 'peak':
+          return x + (a * a - 1) * band
+        case 'bass':
+          return high + a * band + a * a * low
+        case 'treble':
+          return a * a * high + a * band + low
       }
     }
     return { set, tick }

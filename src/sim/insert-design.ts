@@ -1,4 +1,3 @@
-import { isRig, type RigKey } from '@waterfallsim/studio/scene/guitar-design'
 import { returnHeads } from '@waterfallsim/studio/scene/return-design'
 import type { VintageBanks } from '@waterfallsim/studio/scene/vintage-effects'
 import { outputEQAdvice, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
@@ -173,11 +172,6 @@ export function deviceKeys(id: TrackId): KeyMap {
 // tables, including the original Master addresses and the two returns.
 export const masteringKeys: ReadonlySet<string> = new Set(
   [...mappings.values()].flatMap(keys => [keys.audioEqEngine, keys.audioEqOversample]),
-)
-// Group the entire guitar extension at the end of both serialized tables.
-export type RigInsertKey = `audioFx${TrackId}${LocalName<RigKey>}`
-export const rigKeys: ReadonlySet<string> = new Set(
-  [...insertOwners].filter(([, owner]) => isRig(owner.device)).map(([key]) => key),
 )
 export const insertKeys = Object.keys(insertDefaults) as InsertKey[]
 export const isInsert = (key: string): key is InsertKey => Object.hasOwn(insertDefaults,key)

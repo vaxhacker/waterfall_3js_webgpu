@@ -1,5 +1,3 @@
-import { guitarSource } from '@waterfallsim/studio/scene/guitar-kernel'
-import { isRig } from '@waterfallsim/studio/scene/guitar-design'
 import { rotorFactory, rotorReadings } from '@waterfallsim/studio/scene/rotor-kernel'
 import { wavefolderSource } from '@waterfallsim/studio/scene/wavefolder'
 import { flightSource, flightReadings } from '@waterfallsim/studio/scene/flight-processor'
@@ -21,7 +19,6 @@ function make(effect: ColorEffect) {
     source() {
       if (effect === 'TURBULENCE') return flightSource(processor)
       if (effect === 'ROT0R') return volumeStripProcessor(processor, rotorFactory())
-      if (isRig(effect)) return volumeStripProcessor(processor, guitarSource(effect))
       if (effect === 'Wavefolder') return volumeStripProcessor(processor, wavefolderSource())
       return processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`)
     },

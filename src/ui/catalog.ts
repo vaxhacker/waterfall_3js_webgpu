@@ -3,8 +3,7 @@
  */
 import { eqEngines, eqOversampling, numberEditor } from '@waterfallsim/studio/ui/number-editors'
 import { once } from '@waterfallsim/studio/scene/once'
-import { masteringKeys, rigKeys } from '@waterfallsim/studio/scene/insert-design'
-import { studioOptions } from '@waterfallsim/studio/ui/studio-options'
+import { masteringKeys } from '@waterfallsim/studio/scene/insert-design'
 import { calderaFireKeys, calderaKeys, galliumKeys } from '@waterfallsim/studio/scene/material-studio'
 import { sphereKeys } from '@waterfallsim/studio/ui/spheres-layout'
 import { worldKeys } from '@waterfallsim/studio/ui/wrlds-settings'
@@ -522,7 +521,6 @@ function describe(key: Field) {
   const options = isChoice(key) ? choices[key][1].join(' ') : names
     ? 'Tideglass mastering equalizer ' + names.join(' ') +
       (names === eqEngines ? ' linear phase FIR IIR resolution' : ' 2x double rate')
-    : rigKeys.has(key) ? ['guitar rig', key.endsWith('AmpGrid') ? 'preamp' : '', ...(studioOptions(key as Parameter) ?? [])].join(' ')
     : ''
   const qualified = searchPaths(key).map((path) => normalize(path) + ' ' + label)
   const section = growroomKeys.some(field => field === key) ? 'world vegetation hemp' :

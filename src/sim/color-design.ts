@@ -1,4 +1,3 @@
-import { rigDials, rigFields } from '@waterfallsim/studio/scene/guitar-design'
 import { rotorDials, rotorFields } from '@waterfallsim/studio/scene/rotor-design'
 import { extendDials } from '@waterfallsim/sdk/parameters/dials'
 import { configuredDials } from '@waterfallsim/studio/scene/configured-dials'
@@ -15,7 +14,7 @@ const palette = configuredDials(colorDials, [
   'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass',
   'audioFoldOvertone', 'audioFoldMultiply', 'audioFoldContour', 'audioFoldTrim', 'audioFoldMix', 'audioFoldBypass',
 ])
-export const color = extendDials(palette, { ...rotorDials, ...rigDials })
+export const color = extendDials(palette, rotorDials)
 export type ColorKey = keyof typeof color.defaults
 export const colorFields = {
   TURBULENCE: ['audioFlightDrive', 'audioFlightCutoff', 'audioFlightResonance', 'audioFlightDepth', 'audioFlightPattern', 'audioFlightEcho', 'audioFlightFeedback', 'audioFlightTrails', 'audioFlightTrailTime', 'audioFlightTrailWidth', 'audioFlightMix', 'audioFlightBypass'],
@@ -26,7 +25,6 @@ export const colorFields = {
   Drive: ['audioBurnDrive', 'audioBurnCutoff', 'audioBurnMix', 'audioBurnBypass'],
   ROT0R: rotorFields,
   Wavefolder: ['audioFoldOvertone', 'audioFoldMultiply', 'audioFoldContour', 'audioFoldTrim', 'audioFoldMix', 'audioFoldBypass'],
-  ...rigFields,
 } as const satisfies Record<string, readonly ColorKey[]>
 export type ColorEffect = keyof typeof colorFields
 // IDs travel in saved rack orders. Everywhere a person looks up a device
@@ -34,7 +32,6 @@ export type ColorEffect = keyof typeof colorFields
 export const colorLabels = {
   TURBULENCE: 'TURBULENCE', Spectrum: 'Spectral delay', Trails: 'Stereo trails',
   Peak: 'Peak limiter', Dotted: 'Dotted echo', Drive: 'Overdrive', ROT0R: 'ROT0R', Wavefolder: 'Wavefolder',
-  Pedal: 'Pedal', Amp: 'Amp', Cabinet: 'Cabinet',
 } as const satisfies Record<ColorEffect, string>
 export const colorNames = Object.keys(colorFields) as ColorEffect[]
 export const colorPower = {
@@ -46,7 +43,6 @@ export const colorPower = {
   Drive: 'audioBurnBypass',
   ROT0R: 'audioRotorBypass',
   Wavefolder: 'audioFoldBypass',
-  Pedal: 'audioPedalBypass', Amp: 'audioAmpBypass', Cabinet: 'audioCabBypass',
 } as const
 export const colorMix = {
   TURBULENCE: 'audioFlightMix',
@@ -57,6 +53,5 @@ export const colorMix = {
   Drive: 'audioBurnMix',
   ROT0R: 'audioRotorMix',
   Wavefolder: 'audioFoldMix',
-  Pedal: 'audioPedalMix', Amp: 'audioAmpMix', Cabinet: 'audioCabMix',
 } as const
 export const isColor = (id: string): id is ColorEffect => Object.hasOwn(colorFields, id)
