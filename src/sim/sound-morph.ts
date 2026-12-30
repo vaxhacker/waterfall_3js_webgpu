@@ -617,6 +617,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
   }
   jump(from: Settings, to: Settings) {
+    // Unaddressed strikes belong to the old scene, even on a same-patch
+    // cut. Explicit A/B strikes follow their slot through a swap.
+    this.beginnings.delete(undefined)
     this.begin(from, to, 'cut', 1, true)
   }
   transition(from: Settings, frame: SlideFrame) {
@@ -626,10 +629,16 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     }
     const p = this.passage
     if (p?.kind === 'tour' && p.to === frame.target) {
+      // The lead deck changes at the midpoint, before the tour can finish.
+      if ((p.progress > 0.5) !== (frame.progress > 0.5) || (frame.complete && p.progress <= 0.5))
+        this.beginnings.delete(undefined)
       p.progress = frame.progress
       p.complete = frame.complete
     } else if (frame.complete) this.jump(from, frame.target)
-    else this.begin(from, frame.target, 'tour', frame.progress, false)
+    else {
+      this.begin(from, frame.target, 'tour', frame.progress, false)
+      if (this.passage && frame.progress > 0.5) this.beginnings.delete(undefined)
+    }
     if (this.passage) this.passage.entered = isBlend(frame.mode) ? frame.complete : frame.incoming
   }
   /** Someone changed a setting on the way. The crossfade goes on. */

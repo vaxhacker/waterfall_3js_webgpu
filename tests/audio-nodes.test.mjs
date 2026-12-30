@@ -1023,6 +1023,42 @@ test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B f
   }
 })
 
+test('a scene cut drops unplayed strikes but accepts a new strike on the next deck', t => {
+  const { mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const from = { ...m.defaults, ...silent, audioPanFord: 80, audioLeakyPipe: 0, audioLeakyPipeRate: 0 }
+  const to = { ...from, audioLeakyPipe: 70 }
+  run(.04, from)
+  mixer.beginVoice('LeakyPipe')
+  mixer.beginVoice('PanFord')
+  run(.04, from)
+  mixer.jump(from, to)
+  run(.04, to)
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  run(.04, to)
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8)
+})
+
+test('a queued strike cannot follow the lead across the middle of a tour', t => {
+  const { mixer, run } = desk(t)
+  t.after(() => mixer.close())
+  const from = { ...m.defaults, ...silent, audioLeakyPipe: 0, audioLeakyPipeRate: 0 }
+  const to = { ...from, audioLeakyPipe: 70 }
+  const frame = { mode: 'Soft morph', target: to, complete: false, incoming: false }
+  run(.04, from)
+  mixer.transition(from, { ...frame, progress: .4 })
+  mixer.beginVoice('LeakyPipe')
+  run(.04, from)
+  mixer.transition(from, { ...frame, progress: .6 })
+  run(.04, to)
+  assert.equal(mixer.readVoice('LeakyPipe')?.level, 0)
+  mixer.beginVoice('LeakyPipe')
+  mixer.transition(from, { ...frame, progress: .7 })
+  run(.04, to)
+  assert.ok(mixer.readVoice('LeakyPipe')?.level > .8)
+})
+
 test('two instruments woken between frames each get their first note once', t => {
   const { ctx, mixer, run } = desk(t)
   t.after(() => mixer.close())
