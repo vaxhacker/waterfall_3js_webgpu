@@ -6,10 +6,21 @@ import { device as frostmill } from '@waterfallmusic/sdk/devices/frostmill'
 import { device as stairwell } from '@waterfallmusic/sdk/devices/stairwell'
 import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
 import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
+import { device as canyonchoir } from '@waterfallmusic/sdk/devices/canyonchoir'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
-const installed: Device[] = [glassfin, rainweir, mossgrid, soundings, frostmill, stairwell, cleave, jetsteps]
+const installed: Device[] = [
+  glassfin,
+  rainweir,
+  mossgrid,
+  soundings,
+  frostmill,
+  stairwell,
+  cleave,
+  jetsteps,
+  canyonchoir,
+]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
 
