@@ -2540,6 +2540,7 @@
     "./scene/constellation/mangrove": "./sim/constellation/mangrove.ts",
     "./scene/constellation/cavern": "./sim/constellation/cavern.ts",
     "./scene/constellation/threeweirs": "./sim/constellation/threeweirs.ts",
+    "./scene/constellation/opalfall": "./sim/constellation/opalfall.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2552,7 +2553,8 @@
     "./ui/constellation/mouthriver": "./ui/constellation/mouthriver.ts",
     "./ui/constellation/mangrove": "./ui/constellation/mangrove.ts",
     "./ui/constellation/cavern": "./ui/constellation/cavern.ts",
-    "./ui/constellation/threeweirs": "./ui/constellation/threeweirs.ts"
+    "./ui/constellation/threeweirs": "./ui/constellation/threeweirs.ts",
+    "./ui/constellation/opalfall": "./ui/constellation/opalfall.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

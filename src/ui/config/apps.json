@@ -1450,5 +1450,16 @@
     ],
     "use": "Capture the same input into three loops, then reverse and offset them independently.",
     "lore": "Three keepers work three gates on the same stream."
+  },
+  "opalfall": {
+    "words": "waterfall effect give successive echoes different pitches chances appearing",
+    "glyph": "M12 3a9 9 0 1 0 .1 0M12 12l6-6M9 12h6M12 9v6",
+    "tags": [
+      "audio",
+      "effect",
+      "opalfall"
+    ],
+    "use": "Give successive echoes different pitches and chances of appearing.",
+    "lore": "Light flashes a different color at every bounce."
   }
 }

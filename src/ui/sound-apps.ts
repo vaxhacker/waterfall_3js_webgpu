@@ -72,6 +72,11 @@ export const soundApps = [
     active: s => s.constellation?.threeweirs?.on ? 'Three Weirs Circus' : '',
   }),
   defineApp({
+    id: 'opalfall', group: 'Sound', element: 'opalfall-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.opalfall?.on ? 'Opal Falls Arcade' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',
