@@ -1,3 +1,4 @@
+import { deviceDefaults, readDevicePatch } from '@waterfallsim/sdk/parameters'
 import type { Patch, Generator, Hit } from '@waterfallmusic/sdk/generators/types'
 
 export const generators: Record<string, Generator> = {}
@@ -9,8 +10,7 @@ export type GeneratorState = {
   patches: Partial<Record<GeneratorId, Patch>>
 }
 export const generatorIds = Object.keys(generators) as GeneratorId[]
-export const generatorDefaults = (g: Generator): Patch =>
-  Object.fromEntries(g.dials.map(d => [d.key, d.value]))
+export const generatorDefaults = deviceDefaults
 export function checkedGenerator(state: GeneratorState): GeneratorState {
   if (
     !state ||
@@ -26,21 +26,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     const p = state.patches[id]
     if (!Object.hasOwn(generators, id) || typeof p !== 'object' || !p || Array.isArray(p))
       throw TypeError('Unknown MIDI generator')
-    const { dials } = generators[id]!
-    if (Object.keys(p).length !== dials.length) throw TypeError('Invalid generator controls')
-    const checked: Patch = {}
-    for (const dial of dials) {
-      const value = p[dial.key]!
-      if (
-        !Number.isFinite(value) ||
-        value < dial.min ||
-        value > dial.max ||
-        (Number.isInteger(dial.step) && !Number.isInteger(value))
-      )
-        throw RangeError('Check ' + id + ' ' + dial.label)
-      checked[dial.key] = value
-    }
-    patches[id] = checked
+    patches[id] = readDevicePatch(generators[id]!, p)
   }
   return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
 }

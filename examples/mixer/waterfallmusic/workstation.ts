@@ -1,6 +1,5 @@
-import '@waterfallsim/studio/ui/constellation/host'
+import { devicePanel } from '@waterfallsim/studio/ui/constellation/host'
 import { ids as moduleIds } from '@waterfallsim/studio/scene/constellation/bank'
-import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -178,11 +177,14 @@ export function createWorkstation(
         ? html`<img class="backdrop" style="filter:blur(4px) brightness(.75);transform:scale(1.03)" alt="" src=${pictures[backdrop]}>`
         : html``
   const panel = (id: InstrumentId) => {
-    if (moduleIds.includes(id)) {
-      const tag = unsafeStatic(id + '-studio')
-      return fixedTag`<${tag} .settings=${project.settings} .running=${transport.playing}
-        .readTick=${audio.readTick} .editor=${true}></${tag}>`
-    }
+    if (moduleIds.includes(id))
+      return devicePanel(id, {
+        settings: project.settings,
+        running: transport.playing,
+        readTick: audio.readTick,
+        editor: true,
+        padName: n => project.sampler.origin(n)?.role ?? (project.sampler.pad(n) ? 'Loaded' : 'Empty'),
+      })
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
     if (id === 'sensor')

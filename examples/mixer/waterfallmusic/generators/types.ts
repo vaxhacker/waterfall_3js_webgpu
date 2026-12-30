@@ -1,17 +1,7 @@
 import type { html, svg, TemplateResult } from 'lit'
 
-export type Patch = Record<string, number>
-export interface Dial {
-  key: string
-  label: string
-  min: number
-  max: number
-  step: number
-  value: number
-  unit?: string
-  choices?: string[]
-  hidden?: boolean
-}
+import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallsim/sdk/parameters'
+export type { Patch, Dial }
 export interface Hit {
   /** Start and duration in straight sixteenth notes. The host applies swing. */
   at: number

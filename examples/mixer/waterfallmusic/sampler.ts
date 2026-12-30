@@ -1,3 +1,4 @@
+import type { RackSample } from '@waterfallsim/studio/scene/constellation/types'
 import { css, html, type PropertyValues } from 'lit'
 import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
@@ -179,6 +180,7 @@ export class MidiSampler extends EventTarget {
   }
 
   private changed() {
+    this.rackCopy = undefined
     this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }
@@ -294,6 +296,21 @@ export class MidiSampler extends EventTarget {
       duration,
       pad,
     )
+  }
+
+  // Keep the cache bounded even with long pads and an undo history. The
+  // rendered trim follows tuning, reverse and level without any MIDI input.
+  private rackCopy: { slot: Slot; sample: RackSample } | undefined
+  readonly rackSample = (pad: number): RackSample | undefined => {
+    const slot = this.slot(pad)
+    const cached = this.rackCopy
+    if (!slot) return
+    if (cached?.slot === slot) return cached.sample
+    const buffer = this.preview(pad)
+    if (!buffer) return
+    const sample = { root: slot.settings.root, buffer }
+    this.rackCopy = { slot, sample }
+    return sample
   }
 
   private auditionContext?: AudioContext

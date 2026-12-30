@@ -1,3 +1,4 @@
+import { deviceDefaults, readDevicePatch } from '@waterfallsim/sdk/parameters'
 import { device as glaciermill } from '@waterfallsim/studio/scene/constellation/glaciermill'
 import { device as glasslake } from '@waterfallsim/studio/scene/constellation/glasslake'
 import { device as floodbell } from '@waterfallsim/studio/scene/constellation/floodbell'
@@ -93,7 +94,16 @@ export interface Slot {
   destinations: string[]
 }
 export type Rack = Partial<Record<Id, Slot>>
-export const defaultsFor = (m: Module): Patch => Object.fromEntries(m.dials.map(d => [d.key, d.value]))
+export const defaultsFor = deviceDefaults
+export function rhythmLevel(slot: Slot, tick: number) {
+  const beat = ((Math.floor(tick) % 16) + 16) % 16
+  return Number(rhythms[slot.rhythm ?? 0]!.line[beat]) / 9
+}
+
+export function panelDials(spec: Module, editor: boolean) {
+  if (editor || !(spec.patterns ?? spec.kind === 'instrument')) return spec.dials
+  return spec.dials.filter(d => spec.tone?.includes(d.key)).map(d => ({ ...d, hidden: false }))
+}
 export function fresh(id: Id): Slot {
   return {
     on: false,
@@ -144,19 +154,13 @@ export function readRack(value: unknown): Rack | null {
     )
       throw Error('Invalid Waterfall device ' + key)
     const id = key as Id
-    if (Object.keys(s.patch).length !== devices[id]!.dials.length) throw Error('Incomplete ' + key)
-    for (const d of devices[id]!.dials) {
-      const v = s.patch[d.key]
-      if (!valid(v, d.min, d.max) || (Number.isInteger(d.step) && !Number.isInteger(v)))
-        throw Error('Invalid ' + key + ' control ' + d.label)
-    }
     result[id] = {
       ...('rhythm' in s ? { rhythm: s.rhythm as number } : {}),
       on: s.on,
       level: s.level,
       source: s.source as Slot['source'],
       destinations: [...s.destinations],
-      patch: { ...s.patch } as Patch,
+      patch: readDevicePatch(devices[id]!, s.patch),
     }
   }
   return result
@@ -178,8 +182,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
       if (!Number.isFinite(raw)) return
       patches[target.id] ??= { ...original.patch }
       const p = patches[target.id]!
-      const depth =
-        (slot.level * Number(rhythms[slot.rhythm ?? 0]!.line[((Math.floor(tick) % 16) + 16) % 16]!)) / 900
+      const depth = slot.level * rhythmLevel(slot, tick) / 100
       const value = original.patch[key]! + (min + (max - min) * raw - original.patch[key]!) * depth
       p[key] = Math.max(min, Math.min(max, min + Math.round((value - min) / step) * step))
     })

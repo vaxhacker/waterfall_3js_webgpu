@@ -2,12 +2,12 @@ import {
   devices,
   ids,
   routed,
-  rhythms,
+  rhythmLevel,
   type Id,
   type Rack,
   type Slot,
 } from '@waterfallsim/studio/scene/constellation/bank'
-import type { Processor } from '@waterfallsim/studio/scene/constellation/types'
+import type { Processor, RackSources } from '@waterfallsim/studio/scene/constellation/types'
 
 /** Voices feed the Synth strip. Parallel wet returns use Grains, which
  * deliberately cannot be selected as a source. No tap points at Master. */
@@ -16,6 +16,7 @@ export function createRack(
   strips: Record<Slot['source'] | 'Grains', AudioNode>,
   // Real mixer callers supply a post-fader tap, isolated from the wet return.
   fromStrip: (id: Slot['source']) => AudioNode = id => strips[id],
+  samples?: RackSources,
 ) {
   type Voice = {
     connected: boolean
@@ -97,20 +98,22 @@ export function createRack(
       }
       const gain = voice.output.gain
       gain.setTargetAtTime(slot.level / 100, ctx.currentTime, 0.012)
-      voice.unit.update(patches[id] ?? slot.patch, root, tempo)
+      voice.unit.update(patches[id] ?? slot.patch, root, tempo, samples)
     }
   }
   return {
     update,
+    get ready() {
+      return Promise.all(Array.from(live.values(), v => v.unit.ready)).then(() => undefined)
+    },
     pulse(step: number, time: number, seconds: number, root: number) {
       if (!rack || !live.size) return
       const patches = routed(rack, step, windows)
       for (const [id, v] of live) {
         const s = rack[id]
         if (s?.on) {
-          const pattern = rhythms[s.rhythm ?? 0]!
           v.envelope.gain.setTargetAtTime(
-            Number(pattern.line[((step % 16) + 16) % 16]) / 9,
+            rhythmLevel(s, step),
             time,
             Math.min(0.008, seconds / 8),
           )

@@ -1,3 +1,4 @@
+import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { medallion } from '@waterfallsim/studio/ui/constellation/medallion'
 import { busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
 import { html, svg, LitElement } from 'lit'
@@ -5,14 +6,14 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import {
   control,
-  makerPlate,
+  deviceHeading,
   parameters,
   programs,
   trim,
 } from '@waterfallsim/studio/ui/constellation/controls'
 import { faces } from '@waterfallsim/studio/ui/constellation/bank'
 import {
-  defaultsFor,
+  panelDials,
   devices,
   destinations,
   fresh,
@@ -75,10 +76,12 @@ export function mount(id: Id) {
       settings: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
+      padName: { attribute: false },
     }
     declare editor?: boolean
     declare settings: Settings
     declare running?: boolean
+    declare padName?: (n: number) => string
     declare readTick?: () => number | undefined
     constructor() {
       super()
@@ -98,7 +101,7 @@ export function mount(id: Id) {
     private load(values: Patch) {
       const before = this.deviceSlot
       this.previous = before
-      this.edit({ patch: { ...defaultsFor(spec), ...values } })
+      this.edit({ patch: values })
     }
     private assign(index: number, value: string) {
       const next = this.deviceSlot.destinations.map(v => (v === value ? '' : v))
@@ -117,7 +120,7 @@ export function mount(id: Id) {
         const value = (this.settings?.constellation?.[to.id]?.patch[dial.key] ?? dial.value) - dial.min
         return { name: to.name, value: value / (dial.max - dial.min) }
       })
-      const patterns = !this.editor && (spec.kind === 'instrument' || spec.patterns)
+      const patterns = !this.editor && (spec.patterns ?? spec.kind === 'instrument')
       const blocked = (channel: Slot['source'] | 'Grains') =>
         !busAudible(this.settings, channel)
           ? channel + ' muted or soloed out'
@@ -138,11 +141,7 @@ export function mount(id: Id) {
       )
       const label = mod ? 'Depth' : effect ? 'Return' : 'Level'
       return html`<article style=${'--accent:' + spec.accent}>
-        ${makerPlate}
-        <div class="topline">
-          <span class="model">${spec.kind}</span><strong>${spec.title}</strong>
-          <button aria-pressed=${on} @click=${() => this.edit({ on: !on })}>Power</button>
-        </div>
+        ${deviceHeading(spec.kind, spec.title, 'Power', on, () => this.edit({ on: !on }))}
         ${
           effect || spec.sense
             ? html`<div class="switches">Source
@@ -155,10 +154,10 @@ export function mount(id: Id) {
           · ${this.settings?.audioTempo ?? 120} BPM
           <span>${mod ? 'Modulation' : effect ? 'Parallel send' : 'Synth strip'}</span>
         </div>
-        <div class="scope">${patterns ? roll(id, slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value })) : draw({ patch, tick, targets, change })}</div>
+        <div class="scope">${patterns ? roll(id, slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value })) : draw({ patch, tick, targets, change, tempo: this.settings.audioTempo, padName: this.padName })}</div>
         <div class="parameters">
           ${control({ ...level, label }, slot.level, v => this.edit({ level: v }))}
-          ${parameters(patterns ? spec.dials.filter(d => spec.tone?.includes(d.key)).map(d => ({ ...d, hidden: false })) : spec.dials, patch, change)}
+          ${parameters(panelDials(spec, !!this.editor), patch, change)}
         </div>
         ${
           spec.modulate
@@ -173,7 +172,7 @@ export function mount(id: Id) {
               })}</div>`
             : null
         }
-        ${programs(spec.presets, patch, values => this.load(values))}
+        ${programs(spec, patch, values => this.load(values))}
         ${
           this.previous
             ? html`<button @click=${() => {
@@ -189,3 +188,18 @@ export function mount(id: Id) {
   customElements.define(tag, Studio)
 }
 for (const id of ids) mount(id)
+
+/** Render any installed device inside a Lit host. Apply its bubbling tune
+ * events to the host's settings. The default view omits the note editors. */
+export function devicePanel(id: Id, options: {
+  settings: Settings
+  editor?: boolean
+  padName?: (n: number) => string
+  running?: boolean
+  readTick?: () => number | undefined
+}) {
+  if (!ids.includes(id) || !/^[a-z][a-z0-9-]*$/.test(id)) throw RangeError('Unknown device')
+  const tag = unsafeStatic(id + '-studio')
+  return fixedTag`<${tag} .settings=${options.settings} .editor=${!!options.editor}
+    .padName=${options.padName} .running=${!!options.running} .readTick=${options.readTick}></${tag}>`
+}

@@ -1,5 +1,5 @@
 import { createRack } from '@waterfallsim/studio/scene/constellation/host'
-import { rackRoot, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
+import { rackRoot, rackPads, type RackPlayback } from '@waterfallsim/studio/scene/constellation/types'
 import { isOutputStage } from '@waterfallsim/studio/scene/master-output'
 import { rivetTape, rivetKits } from '@waterfallsim/studio/scene/rivet-kits'
 import { noteOutputs } from '@waterfallsim/studio/scene/note-output'
@@ -210,7 +210,10 @@ export function createStudio(
   const tape = tapeRack(nodes, sum, undefined, readKey, library)
   const mixer = createMixer(nodes, sum, tape.b.input, output, tape, readKey)
   const { inputs } = mixer
-  const rack = createRack(ctx, inputs, id => mixer.strip(id).output)
+  const rack = createRack(ctx, inputs, id => mixer.strip(id).output, {
+    rivet: library.rivet.sample,
+    pad: n => written[rackPads]?.(n),
+  })
   const panFord = mixer.strip('PanFord')
   const tail = createTail(nodes, panFord.balance, panFord.output)
   // The Master tone and peak guard that the other strips share would bend
@@ -665,7 +668,7 @@ export function createStudio(
     return mixer.readTap(stage === 'Source' ? sum : master.tap(stage, mixer.releaseTap))
   }
   return {
-    get ready() { return Promise.all([ready, wildlife?.ready, kits.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
+    get ready() { return Promise.all([ready, rack.ready, wildlife?.ready, kits.ready, waterPlayer.ready, tape.ready, grains.ready, tone.ready, mixer.ready, master.ready, instruments.ready, tail.ready, headroom.ready]).then(() => undefined) },
     debugState: () => ({
       running: stopRefill !== undefined,
       loadedVoices: instruments.loadedVoices,

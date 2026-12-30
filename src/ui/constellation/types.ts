@@ -5,6 +5,8 @@ export interface Face {
   change: (values: Patch) => void
   /** Fractional sixteenth note. */
   tick: number
+  tempo?: number
+  padName?: ((n: number) => string) | undefined
   /** Normalized values for the assigned destinations, plus target names. */
   targets: { name: string; value: number }[]
 }

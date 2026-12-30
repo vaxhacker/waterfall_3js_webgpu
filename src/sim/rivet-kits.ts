@@ -24,7 +24,15 @@ export function rivetTape(ctx: BaseAudioContext, read: (path: string) => Promise
     })
     return pending
   }
-  return { load, get tape() { return tape } }
+  async function sample(cut: number) {
+    const zone = kits[Math.floor((cut - 1) / 3)]?.[(cut - 1) % 3]
+    if (!zone) return
+    await load()
+    if (!tape) return
+    const [start, duration] = zone
+    return { buffer: tape, start, duration, root: 60 }
+  }
+  return { load, sample, get tape() { return tape } }
 }
 
 export function rivetKits(nodes: VoiceNodes, bank: ReturnType<typeof rivetTape>) {

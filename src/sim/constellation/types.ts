@@ -1,20 +1,24 @@
 /** A host with a project-specific reference can supply its effective root on
  * the playback frame. It is never part of a device patch or a saved scene. */
 export const rackRoot = Symbol('rackRoot')
-export type RackPlayback = { [rackRoot]?: number }
-
-export type Patch = Record<string, number>
-export interface Dial {
-  key: string
-  label: string
-  min: number
-  max: number
-  step: number
-  value: number
-  unit?: string
-  choices?: string[]
-  hidden?: boolean
+export const rackPads = Symbol('rackPads')
+/** Runtime-only sources. A device persists only the pad or kit index. The host
+ * owns the buffer and returns a stable identity until the material changes. */
+export interface RackSample {
+  readonly buffer: AudioBuffer
+  readonly root: number
+  readonly start?: number
+  readonly duration?: number
 }
+export type RackPadReader = (pad: number) => RackSample | undefined
+export interface RackSources {
+  pad?: RackPadReader
+  rivet?: (cut: number) => Promise<RackSample | undefined>
+}
+export type RackPlayback = { [rackRoot]?: number; [rackPads]?: RackPadReader }
+
+import type { DevicePatch as Patch, DeviceDial as Dial } from '@waterfallsim/sdk/parameters'
+export type { Patch, Dial }
 export type Frame = {
   step: number
   time: number
@@ -24,7 +28,8 @@ export type Frame = {
 export interface Processor {
   /** Bus input is already connected by the host for effects. */
   input?: AudioNode
-  update(patch: Patch, root: number, tempo: number): void
+  readonly ready?: Promise<void> | undefined
+  update(patch: Patch, root: number, tempo: number, sources?: RackSources): void
   pulse(patch: Patch, frame: Frame): void
   close(): void
 }

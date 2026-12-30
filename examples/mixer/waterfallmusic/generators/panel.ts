@@ -2,7 +2,7 @@ import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { html, svg } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { trim, makerPlate, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
+import { trim, deviceHeading, parameters, programs } from '@waterfallsim/studio/ui/constellation/controls'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -79,25 +79,21 @@ export class GeneratorPanel extends SequencePanel {
       this.requestUpdate()
     }
     return html`<article style=${'--accent:' + spec.accent}>
-      ${makerPlate}
-        <div class="topline">
-        <span class="model">MIDI generator</span><strong>${spec.title}</strong>
-        <button aria-pressed=${active}
-          @click=${() => sequence.setGenerator(track, { ...state, active: active ? null : model })}>
-          Generator</button>
-      </div>
-      <div class="switches">
+      ${deviceHeading('MIDI generator', spec.title, 'Generator', active, () =>
+        sequence.setGenerator(track, { ...state, active: active ? null : model }),
+      )}
+      <div class="switches track">
         <select aria-label="Generator track" @change=${(e: Event) => {
           this.track = Number((e.currentTarget as HTMLSelectElement).value)
           this.requestUpdate()
         }}>
           ${channelNumbers.map(
             n => html`<option value=${n} ?selected=${n === track}>
-            Track ${n} · CH ${sequence.track(n).channel} ${sequence.generator(n).active === model ? ' · ' + spec.title : ''}
+            Track ${n} · CH ${sequence.track(n).channel}${sequence.generator(n).active === model ? ' · On' : ''}
           </option>`,
           )}
         </select>
-        <span>CH ${sequence.track(track).channel} · ${label}</span>
+        ${active ? null : html`<span>Source · ${label}</span>`}
       </div>
       <div class="scope">${spec.face({ html, svg, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
@@ -113,7 +109,7 @@ export class GeneratorPanel extends SequencePanel {
       </div>
       ${roll(notes, sequence.length, active && transport.playing ? tick : -1)}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
-      ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
+      ${programs(spec, patch, change)}
       <div class="switches">
         <button ?disabled=${!active} aria-pressed=${active && !!state.layer} @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo)}>Export .mid</button>
@@ -122,6 +118,11 @@ export class GeneratorPanel extends SequencePanel {
   }
 }
 if (!customElements.get('music-generator')) customElements.define('music-generator', GeneratorPanel)
+export function generatorPanel(id: GeneratorId, sequence: StepSequence, transport: MusicTransport) {
+  if (!Object.hasOwn(generators, id)) throw RangeError('Unknown MIDI generator')
+  return html`<music-generator .model=${id} .sequence=${sequence} .transport=${transport}></music-generator>`
+}
+
 export function generatorApps(sequence: StepSequence, transport: MusicTransport): DesktopApp[] {
   return generatorIds.map(id => ({
     id: 'generate-' + id,
@@ -129,7 +130,6 @@ export function generatorApps(sequence: StepSequence, transport: MusicTransport)
     description: 'MIDI generator',
     icon: 'sliders',
     width: 690,
-    view: () =>
-      html`<music-generator .model=${id} .sequence=${sequence} .transport=${transport}></music-generator>`,
+    view: () => generatorPanel(id, sequence, transport),
   }))
 }
