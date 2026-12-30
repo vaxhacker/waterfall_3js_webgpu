@@ -1,4 +1,4 @@
-import { drawBorders, drawRoutes } from '@4xsimulator/sdk/atlas'
+import { drawBorders, drawRoutes } from '@4xsimulator/sdk/boundaries'
 import { createSky } from '@4xsimulator/sdk/sky'
 import { chart, type ShipMark } from '@4xsimulator/sdk/chart'
 import { MapCamera, type Point } from '@4xsimulator/sdk/navigation'

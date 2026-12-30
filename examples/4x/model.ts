@@ -1,6 +1,6 @@
 import type { Caravan } from '@4xsimulator/sdk/caravans'
 import type { Machine } from '@4xsimulator/sdk/privileges'
-import type { Airship } from '@4xsimulator/sdk/voyages'
+import type { Airship } from '@4xsimulator/sdk/airships'
 import type { Title } from '@4xsimulator/sdk/institutions'
 import type { Cohorts, Deposits, Priority } from '@4xsimulator/sdk/society'
 import type { Codex } from '@4xsimulator/sdk/culture'

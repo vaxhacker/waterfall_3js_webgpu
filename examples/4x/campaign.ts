@@ -1,5 +1,5 @@
 import { caravanTurn } from '@4xsimulator/sdk/caravans'
-import { voyageTurn } from '@4xsimulator/sdk/voyages'
+import { voyageTurn } from '@4xsimulator/sdk/airships'
 import { review } from '@4xsimulator/sdk/honours'
 import { cultureTurn } from '@4xsimulator/sdk/culture'
 import { siegeTurn } from '@4xsimulator/sdk/muster'

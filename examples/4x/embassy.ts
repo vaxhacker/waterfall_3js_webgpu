@@ -21,7 +21,7 @@ import {
   port,
   recall,
   type Airship,
-} from '@4xsimulator/sdk/voyages'
+} from '@4xsimulator/sdk/airships'
 
 const months = (n: number) => n + (n === 1 ? ' month' : ' months')
 const crossings = [1, 3, 6, 12]

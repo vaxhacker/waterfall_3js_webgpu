@@ -22,7 +22,7 @@ import {
   envoys,
   journey,
   recall,
-} from '@4xsimulator/sdk/voyages'
+} from '@4xsimulator/sdk/airships'
 import {
   classPay,
   castes,

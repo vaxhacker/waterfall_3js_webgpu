@@ -10,7 +10,7 @@ const { outputFiles } = await build({
       export * as perspective from '@4xsimulator/sdk/perspective'
       export * as privileges from '@4xsimulator/sdk/privileges'
       export * as diet from '@4xsimulator/sdk/diet'
-      export * as voyages from '@4xsimulator/sdk/voyages'
+      export * as voyages from '@4xsimulator/sdk/airships'
       export * as caravans from '@4xsimulator/sdk/caravans'
       export * as polity from '@4xsimulator/sdk/institutions'
       export * as labor from '@4xsimulator/sdk/society'

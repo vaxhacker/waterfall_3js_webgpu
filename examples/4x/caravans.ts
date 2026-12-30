@@ -1,7 +1,7 @@
 import { note, type Galaxy, type Planet } from '@4xsimulator/sdk/model'
 import { post } from '@4xsimulator/sdk/finance'
 import { route } from '@4xsimulator/sdk/fleet'
-import { port } from '@4xsimulator/sdk/voyages'
+import { port } from '@4xsimulator/sdk/airships'
 
 export const luxuries = ['Gold', 'Silk', 'Amber', 'Spices'] as const
 export type Caravan = {
