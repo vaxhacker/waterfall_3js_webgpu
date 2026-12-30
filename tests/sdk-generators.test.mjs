@@ -3,9 +3,10 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 
-async function api(directory, contents) {
+async function api(directory, contents, loader) {
   const { outputFiles } = await build({
     stdin: { contents, resolveDir: resolve(directory) },
+    loader,
     bundle: true,
     write: false,
     platform: 'node',
@@ -148,6 +149,40 @@ test('A pending generator recall follows transport without opening its panel', (
   assert.equal(s.generator(1).patches[id].cue, 1)
   s.advanceGenerators(30 / s.tempo)
   assert.equal(s.generator(1).patches[id].cue, 0)
+})
+test('The running clock recalls a queued generator before scheduling MIDI with no UI attached', async () => {
+  const id = Object.keys(generators).find(key => generators[key].advance)
+  if (!id) return
+  const { MusicTransport } = await api(
+    'examples/mixer',
+    "export { MusicTransport } from '@waterfallmusic/sdk/transport'",
+    { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+  )
+  const sequence = new StepSequence()
+  const patch = { ...generatorDefaults(generators[id]), armed: 1, boundary: 2, cue: 1 }
+  sequence.setGenerator(1, { active: id, patches: { [id]: patch } })
+  const context = { currentTime: 15 / sequence.tempo }
+  const project = Object.assign(new EventTarget(), {
+    sequence,
+    audio: { context },
+    clips: { events: new EventTarget() },
+    sampler: new EventTarget(),
+    update() {},
+  })
+  const clock = new MusicTransport(project)
+  const scheduled = []
+  clock.midi.schedule = () => scheduled.push(sequence.generator(1).patches[id].cue)
+  // Drive the actual timer callback without opening a sound card or MIDI port.
+  clock.activeDuration = sequence.seconds
+  clock.state = 'playing'
+  clock.tick()
+  context.currentTime = 30 / sequence.tempo
+  clock.state = 'paused'
+  clock.tick()
+  assert.equal(sequence.generator(1).patches[id].cue, 1)
+  clock.state = 'playing'
+  clock.tick()
+  assert.deepEqual(scheduled, [1, 0])
 })
 test('Rhythms round trip and accept only the six named bank positions', () => {
   for (const id of Object.keys(devices)) {
