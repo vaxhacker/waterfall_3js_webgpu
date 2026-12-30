@@ -3,13 +3,8 @@ import { busAudible, mixKey } from '@waterfallsim/studio/scene/mixer'
 import { html, svg, LitElement } from 'lit'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import {
-  control,
-  makerPlate,
-  parameters,
-  programs,
-  trim,
-} from '@waterfallsim/studio/ui/constellation/controls'
+import { containingWindow } from '@waterfallsim/studio/ui/window-stack'
+import { control, parameters, programs, trim } from '@waterfallsim/studio/ui/constellation/controls'
 import { faces } from '@waterfallsim/studio/ui/constellation/bank'
 import {
   defaultsFor,
@@ -39,10 +34,10 @@ function roll(
   const index = slot.rhythm ?? 0
   const beat = ((Math.floor(tick) % 16) + 16) % 16
   const pattern = rhythms[index]!
-  return html`<section style="background:linear-gradient(135deg,#273531,#11191a);border:1px solid #73776a;border-radius:6px;padding:11px;box-shadow:inset 0 2px 6px #0008">
+  return html`<section style="padding:6px var(--pad) 0">
     <header style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin:0 0 9px">
       ${medallion(id, playing ? tick : 0, color)}
-      <label style="display:grid;min-width:0;gap:4px;flex:1"><b style="font:600 11px monospace;letter-spacing:.12em;color:#e9d5a2">PULSE LEVELS</b>
+      <label style="display:grid;min-width:0;gap:4px;flex:1"><b style="font:600 11px monospace;letter-spacing:.12em;color:var(--accent)">PULSE LEVELS</b>
       <select aria-label="Rhythm" @change=${(e: Event) => choose(Number((e.currentTarget as HTMLSelectElement).value))}>
         ${rhythms.map((v, n) => html`<option value=${n} ?selected=${n === index}>${v.name}</option>`)}
       </select></label>
@@ -137,24 +132,26 @@ export function mount(id: Id) {
         ),
       )
       const label = mod ? 'Depth' : effect ? 'Return' : 'Level'
-      return html`<article style=${'--accent:' + spec.accent}>
-        ${makerPlate}
-        <div class="topline">
-          <span class="model">${spec.kind}</span><strong>${spec.title}</strong>
-          <button aria-pressed=${on} @click=${() => this.edit({ on: !on })}>Power</button>
-        </div>
-        ${
-          effect || spec.sense
-            ? html`<div class="switches">Source
-          <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
-            ${sources.map(s => html`<option ?selected=${s === slot.source}>${s}</option>`)}
-          </select> · ${effect ? 'Grains return' : 'Control signal'}</div>`
-            : null
-        }
-        <div class="status">${status}
-          · ${this.settings?.audioTempo ?? 120} BPM
-          <span>${mod ? 'Modulation' : effect ? 'Parallel send' : 'Synth strip'}</span>
-        </div>
+      const frame = containingWindow(this)
+      const titled = frame && 'heading' in frame && frame.heading === spec.title
+      return html`<article aria-label=${spec.title} style="--accent:${spec.accent}">
+        <header class="device-bar">
+          <div class="topline">
+            ${titled ? null : html`<strong>${spec.title}</strong>`}
+            <button aria-pressed=${on} @click=${() => this.edit({ on: !on })}>Power</button>
+          </div>
+          ${
+            effect || spec.sense
+              ? html`<label class="switches">Source
+                <select aria-label="Input strip" @change=${(e: Event) => this.edit({ source: (e.currentTarget as HTMLSelectElement).value as Slot['source'] })}>
+                  ${sources.map(s => html`<option ?selected=${s === slot.source}>${s}</option>`)}
+                </select> → ${effect ? 'Grains return' : 'Control signal'}</label>`
+              : null
+          }
+          <div class="status">${status} · ${this.settings?.audioTempo ?? 120} BPM
+            <span>${mod ? 'Modulation' : effect ? 'Parallel send' : 'Synth strip'}</span>
+          </div>
+        </header>
         <div class="scope">${patterns ? roll(id, slot, tick, on && !!this.running, spec.accent, value => this.edit({ rhythm: value })) : draw({ patch, tick, targets, change })}</div>
         <div class="parameters">
           ${control({ ...level, label }, slot.level, v => this.edit({ level: v }))}
