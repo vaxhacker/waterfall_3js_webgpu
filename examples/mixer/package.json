@@ -43,7 +43,8 @@
 		"./generators/floodgate": "./waterfallmusic/generators/floodgate.ts",
 		"./generators/springheads": "./waterfallmusic/generators/springheads.ts",
 		"./generators/onedrop": "./waterfallmusic/generators/onedrop.ts",
-		"./generators/patchcreek": "./waterfallmusic/generators/patchcreek.ts"
+		"./generators/patchcreek": "./waterfallmusic/generators/patchcreek.ts",
+		"./generators/lockstep": "./waterfallmusic/generators/lockstep.ts"
 	},
 	"peerDependencies": {
 		"@waterfallsim/sdk": "*",
@@ -96,7 +97,8 @@
 		"waterfallmusic/generators/floodgate.ts",
 		"waterfallmusic/generators/springheads.ts",
 		"waterfallmusic/generators/onedrop.ts",
-		"waterfallmusic/generators/patchcreek.ts"
+		"waterfallmusic/generators/patchcreek.ts",
+		"waterfallmusic/generators/lockstep.ts"
 	],
 	"peerDependenciesMeta": {
 		"@waterfallsim/studio": {
