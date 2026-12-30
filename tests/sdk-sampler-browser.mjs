@@ -204,7 +204,8 @@ async function noFileLoading(page) {
     project.tune(Object.fromEntries(Object.entries(before).filter(([key, value]) =>
       JSON.stringify(project.settings[key]) !== JSON.stringify(value))))
     await settle()
-    const changed = Object.keys(before).filter(key => key.startsWith('audio') &&
+    // The LFO clock runs by itself.
+    const changed = Object.keys(before).filter(key => key !== 'lfoClock' &&
       JSON.stringify(project.settings[key]) !== JSON.stringify(before[key]))
     for (const app of desktop.apps) if (desktop.isOpen(app.id)) desktop.close(app.id)
     for (const id of open) await desktop.open(id)
@@ -329,14 +330,16 @@ export async function samplerChecks(page) {
   await button('Undo').click()
   assert.deepEqual(await state(), edited)
   await pad(2).click()
-  await button('Sample WF-33').waitFor()
+  assert.equal(await pad(2).getAttribute('aria-pressed'), 'true')
+  assert.equal(await host.locator('.wave').count(), 0, 'An empty pad shows no waveform')
   assert.deepEqual(await state(), edited)
   assert.deepEqual(await sequence(), score)
   await close()
   await host.waitFor({state:'detached'})
   await open()
   await pad(16).click()
-  await button('Sample WF-33').waitFor()
+  assert.equal(await pad(16).getAttribute('aria-pressed'), 'true')
+  await host.locator('.wave').waitFor()
   assert.deepEqual(await state(), edited)
 
   if (viewport) {

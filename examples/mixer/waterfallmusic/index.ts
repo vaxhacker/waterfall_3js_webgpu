@@ -265,7 +265,16 @@ export function createMusicControllers<App extends string = MusicWindow>(
         links.every(link => hostTarget(link.target, { commands, dials })),
       ),
     )
-  const factory = presets().map(p => ({ ...p, routes: available(p.routes) }))
+  const layouts = song
+    ? presets()
+    : presets()
+        .slice(0, 1)
+        .map(p => ({
+          ...p,
+          title: 'Transport',
+          tip: 'A plays, B stops. D-pad left and right move the cursor. Up opens the Mixer.',
+        }))
+  const factory = layouts.map(p => ({ ...p, routes: available(p.routes) }))
   const host: ControllerHost = {
     namespace: 'waterfallmusic',
     commands,
@@ -274,7 +283,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     read,
     apply,
     presets: factory,
-    retired: id => /^@(?:track[12]\..+|open\.(?:clips|eq|history))$/.test(id),
+    // Without a score there is nothing to put in their place. Leave them saved.
+    ...(song && { retired: (id: string) => /^@(?:track[12]\..+|open\.(?:clips|eq|history))$/.test(id) }),
     defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],

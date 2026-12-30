@@ -87,7 +87,7 @@ export class InputProcessing extends SettingsPanel {
   private compressor() {
     const mode = this.chain?.mode
     return html`<strong>External input compressor</strong>
-      <small>Mic, tab and file → Input EQ → compressor → detector cuts → envelope. Leaves playback and Glue settings alone.</small>
+      <small>${this.allowsFileImports ? 'Mic, tab and file' : 'Mic and tab'} → Input EQ → compressor → detector cuts → envelope. Leaves playback and Glue settings alone.</small>
       ${mode === 'Water' || mode === 'Mix' ? html`<div class="note">${mode} bypasses this compressor. Settings are saved for external audio.</div>` : nothing}
       ${this.toggle('Compress external input', 'chainCompress', { text: true })}
       <preset-picker subject="Input compressor" .bank=${appBanks.input}
