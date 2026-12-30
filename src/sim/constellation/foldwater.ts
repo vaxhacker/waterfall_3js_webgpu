@@ -110,7 +110,9 @@ export function waveFile(p: Patch) {
   view.setUint16(34, 16, true)
   tag(36, 'data')
   view.setUint32(40, data.length * 2, true)
-  data.forEach((v, i) => view.setInt16(44 + i * 2, Math.round(v * 32767), true))
+  data.forEach((v, i) => {
+    view.setInt16(44 + i * 2, Math.round(v * 32767), true)
+  })
   return bytes
 }
 

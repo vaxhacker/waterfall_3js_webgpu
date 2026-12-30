@@ -32,7 +32,8 @@ class Capture extends AsyncDirective {
   private subscription: AbortController | undefined
 
   private connect() {
-    const controller = this.subscription = new AbortController()
+    const controller = new AbortController()
+    this.subscription = controller
     listen((patch, samples) => {
       if (patch === this.patch) {
         this.arrived = performance.now()
