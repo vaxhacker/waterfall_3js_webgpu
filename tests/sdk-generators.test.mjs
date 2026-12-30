@@ -291,3 +291,45 @@ test('timed CC volume and expression do not silence the gate that triggered them
   assert.ok(s.messages().some(e => e.automation && e.bytes[2] === 0))
   assert.deepEqual(gateEnvelope(1, s.messages()), before)
 })
+
+test('a queued recall schedules the built-in receiver at the same boundary and can be cancelled', async () => {
+  const { MusicTransport } = await api(
+    'examples/mixer',
+    "export { MusicTransport } from '@waterfallmusic/sdk/transport'",
+    { '.css': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
+  )
+  const sequence = new StepSequence()
+  const original = generatorDefaults(generators.onedrop)
+  const choose = patch => sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+  choose(original)
+  const starts = [], mutes = []
+  let stops = 0
+  const context = {
+    currentTime: sequence.seconds - .06,
+    createGain: () => ({ connect() {}, disconnect() {} }),
+    createBufferSource: () => ({
+      connect() {}, disconnect() {}, stop() { stops++ },
+      start(at, phase) { starts.push([at, phase, this.buffer.pitch]) },
+    }),
+  }
+  const project = Object.assign(new EventTarget(), {
+    sequence, audio: { context, input: () => ({}) },
+    clips: { events: new EventTarget(), clipBuffer() {} },
+    sampler: Object.assign(new EventTarget(), { render() {} }),
+    destination: (_, source) => source,
+    receiver: {
+      channel: 1,
+      render: () => ({ pitch: sequence.messages().find(e => e.bytes[0] === 144).bytes[1] }),
+    },
+  })
+  const transport = new MusicTransport(project)
+  transport.clock = { start: 0, origin: 0, end: Infinity }
+  transport.state = 'playing'
+  transport.stopVoice = Object.assign(() => {}, { muteAt: at => mutes.push(at) })
+  choose({ ...original, cue: 2, armed: 15, boundary: 16 })
+  assert.deepEqual(starts, [[sequence.seconds, 0, 47]])
+  assert.equal(sequence.generator(1).patches.onedrop.cue, 2)
+  choose(original)
+  assert.deepEqual(mutes, [sequence.seconds, undefined])
+  assert.equal(stops, 1)
+})

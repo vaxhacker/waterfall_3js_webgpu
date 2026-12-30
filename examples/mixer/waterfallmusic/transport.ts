@@ -54,19 +54,20 @@ function startParts(
   stop: number,
 ) {
   const active: AudioBufferSourceNode[] = []
-  const routes = new Map<AudioBufferSourceNode, { source: Bus; channel: number; target: AudioNode }>()
+  const routes = new Map<GainNode, { source: Bus; channel: number; target: AudioNode }>()
   const route = () => {
-    for (const [voice, path] of routes) {
+    for (const [gate, path] of routes) {
       const next = input(mix, parts.song.destination(path.channel, path.source))
       if (next !== path.target) {
-        voice.disconnect(path.target)
-        voice.connect(next)
+        gate.disconnect(path.target)
+        gate.connect(next)
         path.target = next
       }
     }
   }
   const release = () => {
     parts.song.removeEventListener('audio-route', route)
+    for (const gate of routes.keys()) gate.disconnect()
     routes.clear()
     for (const voice of active) {
       voice.stop()
@@ -81,15 +82,27 @@ function startParts(
       voice.loop = true
       voice.loopEnd = parts.score.seconds
       const target = input(mix, parts.song.destination(channel, id))
-      voice.connect(target)
-      routes.set(voice, { source: id, channel, target })
+      const gate = ctx.createGain()
+      voice.connect(gate)
+      gate.connect(target)
+      routes.set(gate, { source: id, channel, target })
       const when = Math.max(start, ctx.currentTime)
       voice.start(when, parts.score.patternTime(when - origin))
       active.push(voice)
       if (Number.isFinite(stop)) voice.stop(stop)
     }
     parts.song.addEventListener('audio-route', route)
-    return release
+    // A scheduled mute can be cancelled when a recall is changed before
+    // the downbeat. Stopping the source here would make that irreversible.
+    return Object.assign(release, {
+      muteAt(time?: number) {
+        for (const gate of routes.keys()) {
+          gate.gain.cancelScheduledValues(ctx.currentTime)
+          gate.gain.setValueAtTime(1, ctx.currentTime)
+          if (time !== undefined) gate.gain.setValueAtTime(0, time)
+        }
+      },
+    })
   } catch (error) {
     release()
     throw error
@@ -118,10 +131,35 @@ export class MusicTransport extends EventTarget {
   private readonly recallEdited = () => {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx || !this.clock) return
+    this.cancelRecall()
     this.midi.schedule(this.clock, ctx.currentTime)
     this.gates?.schedule()
+    this.prepareRecall()
   }
-  private stopVoice: (() => void) | undefined
+  private stopVoice: ReturnType<typeof startParts> | undefined
+  private upcoming?: { at: number; release: ReturnType<typeof startParts> }
+  private cancelRecall() {
+    if (!this.upcoming) return
+    this.upcoming.release()
+    this.upcoming = undefined
+    this.stopVoice?.muteAt()
+  }
+  private prepareRecall() {
+    const { audio, sequence } = this.project
+    const ctx = audio.context
+    if (!ctx || !this.clock || !this.stopVoice || this.upcoming || this.pending !== undefined) return
+    const { origin, start, end } = this.clock
+    const lap = Math.floor((Math.max(ctx.currentTime, start) - origin) / sequence.seconds)
+    const at = origin + (lap + 1) * sequence.seconds
+    if (at >= end || at - ctx.currentTime > 0.4) return
+    const parts = sequence.nextLap(() =>
+      renderParts(this.project, this.project, this.repeat || this.duration > this.span),
+    )
+    if (!parts) return
+    const release = startParts(audio, ctx, parts, at, origin, end)
+    this.stopVoice.muteAt(at)
+    this.upcoming = { at, release }
+  }
   private voices: ReturnType<typeof clips> | undefined
   private span: number
   private readonly beforePreview = () => {
@@ -214,6 +252,7 @@ export class MusicTransport extends EventTarget {
       return
     }
     if (!this.playing || this.pending !== undefined) return
+    this.cancelRecall()
     // Coalesce controller sweeps without waiting for the end of a drag.
     this.pending = window.setTimeout(() => {
       this.pending = undefined
@@ -251,9 +290,16 @@ export class MusicTransport extends EventTarget {
       this.stop()
       return
     }
+    const recall = this.upcoming
+    if (recall && recall.at <= audio.context.currentTime) {
+      this.upcoming = undefined
+      this.stopVoice?.()
+      this.stopVoice = recall.release
+    }
     this.project.sequence.advanceGenerators(t)
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
+    this.prepareRecall()
     this.voices?.schedule()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
@@ -323,6 +369,7 @@ export class MusicTransport extends EventTarget {
     this.pending = undefined
     this.midi.stop()
     delete this.clock
+    this.cancelRecall()
     this.stopVoice?.()
     this.stopVoice = undefined
     this.gates?.close()
