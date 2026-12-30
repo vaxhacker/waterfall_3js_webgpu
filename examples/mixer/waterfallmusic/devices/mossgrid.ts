@@ -15,7 +15,7 @@ const dial = (key: string, label: string, value: number, max: number, min = 0, u
   min,
   unit,
   step: 1,
-  advanced: max === 65535,
+  advanced: max === 65535 || ['locked', 'dry', 'mute', 'edit'].includes(key),
 })
 const select = (key: string, label: string, value: number, choices: string[]): Dial => ({
   ...dial(key, label, value, choices.length - 1),
@@ -315,9 +315,9 @@ function face({ html, svg, patch, change, tick, length }: Face) {
         change({ [row]: p[row]! ^ (1 << (8 * (y & 1) + x)) })
       }
     }
-    return html`<button type="button" style=${'--leaf:' + color} title=${name} aria-label=${name}
+    return html`<button type="button" ?data-printed=${frozen} style=${'--leaf:' + color} title=${name} aria-label=${name}
       tabindex=${x === 0 && y === 0 ? 0 : -1} aria-pressed=${value > 0} class=${active ? 'mg-live' : ''} @click=${edit}>
-      <i style=${'width:' + (frozen ? 20 + value * 19 : 69) + '%'}></i></button>`
+      <i style=${'width:' + (frozen ? 20 + value * 19 : 69) + '%'}></i>${frozen && value ? html`<b>${value}</b>` : null}</button>`
   }
   function steer(e: KeyboardEvent) {
     const delta: Record<string, number> = { ArrowUp: -8, ArrowDown: 8, ArrowLeft: -1, ArrowRight: 1 }
@@ -337,14 +337,15 @@ function face({ html, svg, patch, change, tick, length }: Face) {
     const title = names[lane] + ' · ' + label + ' ' + level + ' of 3'
     const playing = !!(live.hits[lane] && !silent && read(p.gain!, lane))
     return html`<div class="mg-voice" style=${'--leaf:' + colors[lane]}>
+      <span class="mg-name">${names[lane]}</span>
       <button type="button" class="mg-bar" title=${title} aria-label=${title}
         @click=${() => change({ [key]: p[key]! + ((((level + 1) & 3) - level) << (lane * 2)) })}>
-        <b>${level}</b><i style=${'height:' + (5 + level * 19) + '%'}></i>
+        <b>${level}</b><i style=${'height:' + (4 + level * 20) + '%'}></i>
       </button>
       <button type="button" aria-label=${'Mute ' + names[lane]} title=${'Mute ' + names[lane]}
         class=${playing ? 'mg-strike' : 'mg-lane'} aria-pressed=${silent}
         @click=${() => change({ mute: p.mute! ^ (1 << lane) })}>${silent ? 'M' : lane + 1}</button>
-      <button type="button" aria-label=${names[lane] + ' echo'} title=${names[lane] + ' echo'} aria-pressed=${!dry}
+      <button class="mg-echo" type="button" aria-label=${names[lane] + ' echo'} title=${names[lane] + ' echo'} aria-pressed=${!dry}
         @click=${() => change({ dry: p.dry! ^ (1 << lane) })}>FX</button>
     </div>`
   }
@@ -355,50 +356,127 @@ function face({ html, svg, patch, change, tick, length }: Face) {
   const w = 288 / count
   return html`
     <style>
-      .mossgrid-face{container-type:inline-size;font:600 12px/1.3 system-ui,sans-serif;color:#effabc;
-        background:radial-gradient(90% 120% at 28% 0%,#2b4836,transparent),#10241f;
-        border:1px solid #426351;padding:10px;border-radius:13px;box-sizing:border-box;min-width:0}
-      .mossgrid-face *{box-sizing:border-box}
-      .mossgrid-face .mg-heading,.mossgrid-face .mg-strip{display:flex;align-items:center;justify-content:space-between;gap:5px;flex-wrap:wrap}
-      .mossgrid-face .mg-heading{margin-bottom:9px;font:600 11px/1.3 ui-monospace,monospace;letter-spacing:.06em;color:#bfd5c6}
-      .mossgrid-face strong{font:italic bold 17px/1.1 Georgia,serif;color:#d6ff98}
-      .mossgrid-face .mg-columns{display:grid;gap:12px;grid-template-columns:minmax(0,1fr);align-items:center}
-      @container(min-width:470px){.mossgrid-face .mg-columns{grid-template-columns:minmax(0,1fr) minmax(0,1.06fr)}}
-      .mossgrid-face .mg-grid,.mossgrid-face .mg-bank{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:3px}
-      .mossgrid-face .mg-grid{grid-template-rows:repeat(8,minmax(0,1fr));background:#081c17;border-radius:9px;padding:4px;width:100%;aspect-ratio:1;max-width:328px;margin:auto}
-      .mossgrid-face button,.mossgrid-face select{display:block;appearance:auto;cursor:pointer;border-radius:6px;
-        min-width:0;width:100%;border:1px solid #537362;color:#e5f5d5;background:#203c30;font:inherit;
-        margin:0;line-height:1.2;padding:4px 1px;min-height:32px;box-shadow:none;touch-action:manipulation}
-      .mossgrid-face button:hover,.mossgrid-face select:hover{border-color:#ddffa3}
-      .mossgrid-face button:focus-visible,.mossgrid-face select:focus-visible{outline:2px solid white;outline-offset:1px;z-index:1}
-      .mossgrid-face .mg-grid button{display:grid;place-items:center;border:1px solid transparent;background:#1d362c;
-        height:100%;min-height:0;padding:0;position:relative;border-radius:22%}
+      .mossgrid-face{
+        container-type:inline-size;
+        font:700 12px/1.24 Arial,sans-serif;color:#effbd9;
+        background:
+         radial-gradient(ellipse at 35% -20%,#81905780,transparent 53%),
+         repeating-linear-gradient(104deg,#ffffff03 0 1px,#00000009 2px 3px),
+         linear-gradient(154deg,#344832,#172c20 35%,#243c29);
+        border:1px solid #05130b;padding:clamp(7px,1.2cqi,13px);border-radius:14px;min-width:0;
+        box-shadow:inset 0 2px #bed49f9c,inset 0 -3px 1px #071609,0 3px 7px #0006
+      }
+      .mossgrid-face *{box-sizing:border-box;min-width:0}
+      .mossgrid-face .mg-heading,.mossgrid-face .mg-strip{
+        display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap
+      }
+      .mossgrid-face .mg-heading{
+        margin-bottom:9px;letter-spacing:.03em;color:#e8ffaf;
+        background:linear-gradient(109deg,#dee1a4 0%,#aabc79 46%,#78905d);
+        box-shadow:inset 0 1px #ffffbbb3,inset 0 -2px #61724d,0 2px 3px #05140999;
+        border:1px solid #172311;padding:6px 8px;border-radius:7px 7px 3px 3px
+      }
+      .mossgrid-face .mg-heading span{
+        font:700 12px monospace;color:#deff9e;letter-spacing:.015em;
+        background:#111f0f;text-shadow:0 0 4px #b5ff4f80;box-shadow:inset 0 2px 5px #0009,0 1px #f0ffd188;
+        padding:6px 9px;border-radius:3px
+      }
+      .mossgrid-face strong{display:flex;align-items:center;gap:8px;font:700 italic 21px/1.1 Georgia,serif;color:#23371a;letter-spacing:-.045em;text-shadow:0 1px #fff9}
+      .mossgrid-face .mg-columns{display:grid;gap:10px;grid-template-columns:minmax(0,1fr);align-items:start}
+      .mossgrid-face .mg-crop,.mossgrid-face .mg-rack{
+        padding:7px;background:linear-gradient(120deg,#244232aa,#0b2119);
+        box-shadow:inset 0 2px 6px #020b06,0 1px #cfe39d80;border-radius:9px
+      }
+      .mossgrid-face .mg-crop{background:linear-gradient(#172b1acc,#071713a6),var(--cascade) center 60%/cover,#233629}
+      .mossgrid-face .mg-grid,.mossgrid-face .mg-bank{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
+      .mossgrid-face .mg-grid{
+        grid-template-rows:repeat(8,minmax(0,1fr));background:#04160ee6;border:1px solid #040e07;border-radius:10px;
+        padding:5px;width:100%;aspect-ratio:1;max-width:400px;margin:auto;box-shadow:0 3px 8px #020d0980,inset 0 2px 3px #030b04
+      }
+      .mossgrid-face button,.mossgrid-face select{
+        display:block;appearance:auto;cursor:pointer;border-radius:5px;width:100%;border:1px solid #0b140a;
+        color:#f7ffdf;background:linear-gradient(#597451,#3c5737 41%,#2a422e 51%,#2c422a);font:inherit;
+        margin:0;line-height:1.16;padding:4px 2px;min-height:40px;
+        box-shadow:inset 0 1px #daffd481,inset 0 -2px #0b2316,0 2px 2px #030a07a8;touch-action:manipulation
+      }
+      .mossgrid-face button:hover,.mossgrid-face select:hover{border-color:#e9ffc7}
+      .mossgrid-face :focus-visible{outline:2px solid white;outline-offset:1px;z-index:1}
+      .mossgrid-face .mg-grid button{display:grid;place-items:center;border:1px solid #102719;
+        background:radial-gradient(circle at 31% 18%,#344b34,#162d21 78%);box-shadow:inset 0 1px #ebffce30,inset 0 -2px #05161078;
+        height:100%;min-height:0;padding:0;position:relative;border-radius:26%}
       .mossgrid-face .mg-grid button:hover{border-color:white}
-      .mossgrid-face .mg-grid button.mg-live{background:#365b43;box-shadow:inset 0 0 0 1.5px var(--leaf)}
-      .mossgrid-face .mg-grid button i{display:block;aspect-ratio:1;border-radius:65% 8%;transform:scale(.2);background:#587965}
-      .mossgrid-face .mg-grid button[aria-pressed=true] i{background:var(--leaf);transform:none}
-      .mossgrid-face .mg-grid button:nth-child(even) i{border-radius:8% 65%}
-      .mossgrid-face .mg-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(60px,1fr));gap:4px;margin-top:7px}
-      .mossgrid-face .mg-actions button{font-size:11px}
-      .mossgrid-face .mg-trace{display:block;background:#081c17;border-radius:6px;width:100%;margin:8px 0}
-      .mossgrid-face .mg-strip{font-size:11px}
-      .mossgrid-face .mg-strip select{width:auto;flex:1;padding-inline:6px}
-      .mossgrid-face .mg-strip button{width:auto;padding-inline:9px}
-      .mossgrid-face .mg-bank{margin-top:6px}
-      .mossgrid-face .mg-voice{display:grid;gap:3px;min-width:0}
-      .mossgrid-face .mg-voice button{font:600 11px/1 ui-monospace,monospace;padding:0;position:relative}
-      .mossgrid-face .mg-voice .mg-bar{height:63px;background:#0c211c;color:var(--leaf)}
-      .mossgrid-face .mg-bar i{position:absolute;left:20%;width:60%;bottom:8%;border-radius:5px 5px 2px 2px;background:var(--leaf)}
+      .mossgrid-face .mg-grid button.mg-live{
+        background:radial-gradient(ellipse at 50% 44%,#447958,#162d1f);
+        box-shadow:inset 0 0 0 1.7px var(--leaf),inset 0 0 8px color-mix(in srgb,var(--leaf) 28%,transparent)
+      }
+      .mossgrid-face .mg-grid button i{
+        display:block;aspect-ratio:1;border-radius:75% 10%;transform:scale(.22);
+        background:#63836b;box-shadow:inset 0 1px 1px #fff6
+      }
+      .mossgrid-face .mg-grid button[aria-pressed=true] i{
+        background:linear-gradient(132deg,#fffa 0%,transparent 44%,#08221f66 45% 49%,transparent 50% 66%,#070b1030),var(--leaf);
+        box-shadow:inset 0 1px #fff9,0 2px 2px #001606cc,0 0 7px color-mix(in srgb,var(--leaf) 48%,transparent);transform:none
+      }
+      .mossgrid-face .mg-grid button:nth-child(even) i{transform:scaleX(-1) scale(.22)}
+      .mossgrid-face .mg-grid button:nth-child(even)[aria-pressed=true] i{transform:scaleX(-1)}
+      .mossgrid-face .mg-grid button[data-printed] i{border-radius:24%}
+      .mossgrid-face .mg-grid b{position:absolute;background:#061a11e6;color:var(--leaf);padding:1px 3px;border-radius:3px;font:700 12px monospace}
+      .mossgrid-face .mg-actions{display:grid;grid-template-columns:repeat(auto-fit,minmax(63px,1fr));gap:4px;margin-top:8px}
+      .mossgrid-face .mg-actions button{font-size:12px}
+      .mossgrid-face .mg-trace{
+        display:block;width:100%;margin:7px 0 9px;border-radius:6px;border:1px solid #061008;
+        background:linear-gradient(90deg,#02180fd9,#02180f7a 58%,#02180fbf),
+          repeating-linear-gradient(0deg,#0c1e1766 0 1px,transparent 1px 3px),var(--cascade) center 64%/cover,#071b11;
+        box-shadow:inset 0 2px 5px #04130c,0 1px #9fbca182
+      }
+      .mossgrid-face .mg-strip{font-size:12px}
+      .mossgrid-face .mg-strip span{letter-spacing:.055em;text-transform:uppercase;color:#d3edbd}
+      .mossgrid-face .mg-strip select{width:auto;flex:1;padding-inline:8px;background:#0a1c10;color:#dcf98e;font:700 13px monospace}
+      .mossgrid-face .mg-strip button{width:auto;padding-inline:12px}
+      .mossgrid-face .mg-strip .mg-print{
+        background:linear-gradient(#f2eeaf,#c9d788 45%,#acc86f 48%,#a3c36f);
+        color:#1a3313;box-shadow:inset 0 1px #fff8,inset 0 -2px #526036,0 2px 2px #010f0880
+      }
+      .mossgrid-face .mg-bank{margin-top:9px}
+      .mossgrid-face .mg-voice{display:grid;gap:4px;min-width:0}
+      .mossgrid-face .mg-name{text-align:center;color:var(--leaf);font:700 11px Arial,sans-serif}
+      .mossgrid-face .mg-voice button{font:700 13px/1 monospace;padding:0;position:relative}
+      .mossgrid-face .mg-voice .mg-bar{
+        height:83px;color:var(--leaf);background:repeating-linear-gradient(0deg,#14271b 0 7px,#304028 7px 8px);
+        box-shadow:inset 0 3px 5px #0009,0 1px #93aa7890
+      }
+      .mossgrid-face .mg-bar i{
+        position:absolute;left:18%;width:64%;bottom:6%;border-radius:4px 4px 2px 2px;
+        background:repeating-linear-gradient(0deg,#061f1442 0 1px,transparent 1px 6px),linear-gradient(90deg,#fff4,transparent 46%,#0003),var(--leaf);
+        border-top:2px solid #fff;box-shadow:0 -1px 5px color-mix(in srgb,var(--leaf) 48%,transparent)
+      }
       .mossgrid-face .mg-bar b{position:absolute;top:7%;left:0;width:100%;text-align:center}
-      .mossgrid-face .mg-voice button[aria-pressed=true]{background:var(--leaf);border-color:var(--leaf);color:#132019}
-      .mossgrid-face .mg-voice button:nth-child(2)[aria-pressed=true]{color:#ffbd9a;background:#392b27;border-color:#8c5b48}
-      .mossgrid-face .mg-voice .mg-strike{box-shadow:inset 0 -4px var(--leaf)}
+      .mossgrid-face .mg-voice .mg-echo{font-size:12px;color:#c5cbbd;background:linear-gradient(#43584a,#213627)}
+      .mossgrid-face .mg-echo::before{content:"";display:block;width:44%;margin:0 auto 4px;height:4px;border-radius:3px;background:#081308}
+      .mossgrid-face .mg-voice .mg-echo[aria-pressed=true]{color:var(--leaf);background:linear-gradient(#354737,#13291a);border-color:var(--leaf)}
+      .mossgrid-face .mg-echo[aria-pressed=true]::before{background:var(--leaf);box-shadow:0 0 6px var(--leaf)}
+      .mossgrid-face .mg-voice button:nth-of-type(2)[aria-pressed=true]{color:#ffb3a0;background:#431b17;border-color:#b55f4d}
+      .mossgrid-face .mg-voice .mg-strike{background:linear-gradient(#ffffff85,transparent 50%,#0002),var(--leaf);color:#112310;box-shadow:inset 0 -3px #0004,0 0 5px var(--leaf)}
+      @container (min-width:635px){
+        .mossgrid-face .mg-columns{grid-template-columns:minmax(0,.88fr) minmax(342px,1.12fr);align-items:stretch}
+        .mossgrid-face .mg-crop,.mossgrid-face .mg-rack{align-content:center;display:grid}
+      }
+      @container (max-width:339px){
+        .mossgrid-face .mg-heading{justify-content:center}
+        .mossgrid-face .mg-grid{gap:2px;padding:3px}
+        .mossgrid-face .mg-actions{grid-template-columns:repeat(2,1fr)}
+        .mossgrid-face .mg-bank{grid-template-columns:repeat(4,minmax(0,1fr));row-gap:9px}
+        .mossgrid-face .mg-voice button{min-height:44px}
+      }
     </style>
     <div class="mossgrid-face">
-      <div class="mg-heading"><strong>${frozen ? 'Pulse print' : 'Seed field'}</strong>
+      <div class="mg-heading"><strong><svg width="32" height="28" viewBox="0 0 32 28" fill="currentColor" aria-hidden="true">
+          <path d="M15 25C3 26 2 18 2 8Q17 10 15 25M16 16Q13 0 30 1Q30 17 16 16M18 25Q20 16 30 18Q29 28 18 25"/>
+          <path d="M5 12L16 25M17 15L27 4M18 25L27 20" stroke="#c7d894" stroke-width="1.4"/>
+        </svg>${frozen ? 'Pulse print' : 'Seed field'}</strong>
         <span>${fractions[p.division!]} · ${cursor + 1}/${count} · ${activeHits} hits</span></div>
       <div class="mg-columns">
-        <div>
+        <div class="mg-crop">
           <div class="mg-grid" role="group" aria-label=${frozen ? 'Printed hits' : 'Seed cells'} @keydown=${steer}>
             ${lanes.map(y => lanes.map(x => cell(x, y)))}
           </div>
@@ -415,22 +493,22 @@ function face({ html, svg, patch, change, tick, length }: Face) {
             ${!frozen && hasPrint ? html`<button type="button" @click=${() => change({ locked: 1 })}>Recall 8</button>` : null}
           </div>
         </div>
-        <div>
+        <div class="mg-rack">
           <div class="mg-strip"><span>${activeHits ? 'Voice strikes' : 'No active hits'}</span>
             ${
               frozen
                 ? html`<span>8 pulses held</span>`
                 : html`
-               <button type="button" title="Capture the first eight pulses for editing" @click=${() => change(print(p))}>Print 8</button>`
+               <button class="mg-print" type="button" title="Capture the first eight pulses for editing" @click=${() => change(print(p))}>Print 8</button>`
             }
           </div>
           <svg class="mg-trace" viewBox="0 0 300 84" role="img" aria-label=${activeHits + ' strikes across ' + count + ' pulses'}>
-            <rect x=${6 + cursor * w} y="2" width=${w} height="80" fill="#3c5941" rx="2"/>
+            <rect x=${6 + cursor * w} y="2" width=${w} height="80" fill="#6a905778" stroke="#d4ff92" stroke-width=".8" rx="2"/>
             ${frames.map((s, i) =>
               s.hits.map(
                 (v, j) => svg`
               <rect x=${6 + (i + 0.1) * w} y=${5 + j * 9.6} rx="2" width=${0.8 * w} height="6.4"
-                fill=${v ? colors[j] : '#3c5749'} opacity=${!v ? 0.55 : p.mute! & (1 << j) || !read(p.gain!, j) ? 0.2 : 0.4 + v * 0.2}/>`,
+                fill=${v ? colors[j] : '#0c1e14'} stroke=${v ? '#051814' : '#8bac9342'} stroke-width='.48' opacity=${!v ? 0.77 : p.mute! & (1 << j) || !read(p.gain!, j) ? 0.2 : 0.4 + v * 0.2}/>`,
               ),
             )}
           </svg>
