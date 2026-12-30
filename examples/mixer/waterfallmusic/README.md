@@ -128,12 +128,12 @@ Open **MIDI Mixer → Routing**. In **PX track**, pick the track that will recei
 
 For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On PX 3 choose PX 2 after track effects and set **Monitor In**. PX 3 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Send PX 3 to CH 3 so it can have its own instrument. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
 
-| Monitor | When the selected input plays |
-| --- | --- |
-| In | Replaces the local pattern, even when unarmed. |
-| Auto | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
-| Off | Plays the local pattern. An armed input remains available to print. |
-| No Input | Clears the input and its arm. The local pattern stays available. |
+| Monitor  | When the selected input plays                                                                                          |
+| -------- | ---------------------------------------------------------------------------------------------------------------------- |
+| In       | Replaces the local pattern, even when unarmed.                                                                         |
+| Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
+| Off      | Plays the local pattern. An armed input remains available to print.                                                    |
+| No Input | Clears the input and its arm. The local pattern stays available.                                                       |
 
 **Arm** here enables internal capture. It does not grant MIDI OUT access. **Undo** restores one MIDI routing or take edit, including a primary move or layer change, while retaining later mute or level edits.
 
@@ -243,7 +243,7 @@ Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/
 | `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
 | `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24M`, `tune`, `receive`, `frame`, `describe`                                                            |
-| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `renderTap`, `exportSong`                                                                               |
+| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `renderTap`, `exportSong`                                                                  |
 | `@waterfallmusic/sdk/clips`                                        | `mountClips`, `download`                                                                                                   |
 | `@waterfallmusic/sdk/clip-transport`                               | `createClipDeck`, `wave`                                                                                                   |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
