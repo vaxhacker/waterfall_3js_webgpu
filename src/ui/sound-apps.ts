@@ -57,6 +57,11 @@ export const soundApps = [
     active: s => s.constellation?.mouthriver?.on ? 'Gurgle Choir' : '',
   }),
   defineApp({
+    id: 'mangrove', group: 'Sound', element: 'mangrove-studio', opaque: true,
+    keys: [], needs: ['running', 'readTick'],
+    active: s => s.constellation?.mangrove?.on ? 'Mangrove Jamboree' : '',
+  }),
+  defineApp({
     id: 'spectra',
     group: 'Sound',
     element: 'spectra-scope',

@@ -2537,6 +2537,7 @@
     "./scene/constellation/facets": "./sim/constellation/facets.ts",
     "./scene/constellation/windover": "./sim/constellation/windover.ts",
     "./scene/constellation/mouthriver": "./sim/constellation/mouthriver.ts",
+    "./scene/constellation/mangrove": "./sim/constellation/mangrove.ts",
     "./ui/constellation/glaciermill": "./ui/constellation/glaciermill.ts",
     "./ui/constellation/glasslake": "./ui/constellation/glasslake.ts",
     "./ui/constellation/floodbell": "./ui/constellation/floodbell.ts",
@@ -2546,7 +2547,8 @@
     "./ui/constellation/slatequarry": "./ui/constellation/slatequarry.ts",
     "./ui/constellation/facets": "./ui/constellation/facets.ts",
     "./ui/constellation/windover": "./ui/constellation/windover.ts",
-    "./ui/constellation/mouthriver": "./ui/constellation/mouthriver.ts"
+    "./ui/constellation/mouthriver": "./ui/constellation/mouthriver.ts",
+    "./ui/constellation/mangrove": "./ui/constellation/mangrove.ts"
   },
   "dependencies": {
     "@babel/parser": "7.28.6",

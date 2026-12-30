@@ -1417,5 +1417,16 @@
     ],
     "use": "Sequence sustained synthetic vowels and short consonant bursts.",
     "lore": "A chorus warms up behind the velvet curtain."
+  },
+  "mangrove": {
+    "words": "waterfall effect plant grain voices sound buffer each tree spread differently",
+    "glyph": "M4 4h16v16H4zM4 12h16M12 4v16",
+    "tags": [
+      "audio",
+      "effect",
+      "mangrove"
+    ],
+    "use": "Plant grain voices in a sound buffer and let each tree spread differently.",
+    "lore": "Every branch finds a different route to the water."
   }
 }

@@ -240,6 +240,13 @@
           "windover",
           "mouthriver"
         ]
+      },
+      {
+        "heading": "Waterfall effects",
+        "family": "Sound",
+        "ids": [
+          "mangrove"
+        ]
       }
     ]
   ]
