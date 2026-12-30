@@ -497,7 +497,8 @@ rack-device {
 }
 .unit {
   border-top: 2px solid var(--light);
-  padding: clamp(8px, 1.4cqi, 17px);
+  --inset: clamp(8px, 1.4cqi, 17px);
+  padding: 8px 0 var(--inset);
   color: #fbfcff;
   background: var(--surface);
   flex: 1 0 100%;
@@ -549,6 +550,17 @@ rack-device {
   border-color: color-mix(in srgb, var(--light) 43%, transparent);
   max-width: 100%;
   min-height: 33px;
+}
+.unit > :is(.identity, .deviceControls, details) {
+  margin-inline: var(--inset);
+}
+/* The rack already supplies a title and an outer edge. */
+.unit .art > :is(section, div) {
+  border-radius: 0;
+  border: 0;
+}
+.unit .art :is(.glassfin-head, .js-band, .tideglass > header, .lightlog > header) > strong {
+  display: none;
 }
 .unit .art {
   min-width: 0;
