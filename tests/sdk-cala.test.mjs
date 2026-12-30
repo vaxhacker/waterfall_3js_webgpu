@@ -880,6 +880,45 @@ test('A cancelled slider goes back to the design while the pointer is still down
   control.disconnect()
 })
 
+test('The exact entry beside a slider or dial reaches the design, then a drag goes on from it', async t => {
+  const result = await build({
+    stdin: { resolveDir: root, contents: "export * from '@calastudio/sdk/controls'" },
+    bundle: true, platform: 'browser', target: 'es2022', format: 'esm', write: false, loader: { '.css': 'text' },
+    plugins: [{ name: 'studio', setup(b) {
+      b.onResolve({ filter: /^@waterfallsim\/studio\/ui\/(panel-dial|number-field)$/ }, ({ path }) =>
+        ({ path: resolve(path.replace('@waterfallsim/studio', 'src') + '.ts') }))
+    } }],
+    banner: { js: 'const HTMLElement = class extends EventTarget {}, customElements = { define() {}, get() {} }, window = globalThis,' +
+      'document = { createTreeWalker() {}, createComment() {}, createElement: () => ({}) };' +
+      'const HTMLInputElement = class { type = "range"; hasPointerCapture() { return true } setPointerCapture() {} }; globalThis.CalaThumb = HTMLInputElement;' },
+  })
+  const { ParameterControl } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
+  const Thumb = globalThis.CalaThumb
+  delete globalThis.CalaThumb
+  const entry = part => {
+    if (!part?.strings) return Array.isArray(part) ? part.map(entry).find(Boolean) : undefined
+    if (!part.strings.join('').includes('type="number"')) return part.values.map(entry).find(Boolean)
+    return part.values[part.strings.findIndex(text => text.endsWith('@change='))]
+  }
+  for (const rotary of [true, false]) {
+    const book = new Workshop(original), control = new ParameterControl()
+    t.after(() => { control.disconnect(); book.dispose() })
+    const type = n => entry(control.render(book, 'grout', rotary))({ currentTarget: {
+      value: String(n), valueAsNumber: n, validity: { valid: true }, checkValidity: () => true } })
+    type(5)
+    assert.equal(book.saved.design.grout, 5)
+    // The entry arrives after the press on the thumb, when the field loses the focus.
+    const pointer = { button: 0, isPrimary: true, pointerId: 4, composedPath: () => [new Thumb()], preventDefault() {} }
+    control.start('grout', pointer)
+    type(6)
+    control.adjust('grout', 8)
+    control.end(pointer)
+    assert.equal(book.saved.design.grout, 8, rotary ? 'dial' : 'slider')
+    book.undo()
+    assert.equal(book.design.grout, 6)
+  }
+})
+
 test('Save takes in the number still being typed, and a rejected one saves nothing', t => {
   class Field extends EventTarget {
     constructor(value, valid) {
@@ -998,10 +1037,14 @@ test('Desktop shortcuts reach a page without focus, pass fields that keep their 
   for (const { run, capture } of host.heard) if (!capture) run(back)
   assert.equal(host.state.design.grout, original.grout, 'Undo works inside the desktop')
   // A desktop open as an app in this one saves its own project.
-  inside.push(new CalaDesktop({ initial: original }))
+  const own = []
+  inside.push(new CalaDesktop({ initial: original, deliver: file => own.push(file) }))
+  inside[0].connectedCallback()
   const inner = event('s', new Node())
   for (const { run, capture } of host.heard) if (capture) run(inner)
   assert.deepEqual([files.length, inner.defaultPrevented], [2, undefined])
+  for (const { run, capture } of inside[0].heard) if (capture) run(inner)
+  assert.deepEqual([files.length, own.length, inner.defaultPrevented], [2, 1, true])
   inside.pop().dispose()
   // Adoption changes the owner before the old page is told.
   host.ownerDocument = new Page()

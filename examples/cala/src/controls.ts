@@ -18,7 +18,7 @@ export function capturePointer(element: HTMLElement, id: number) {
 }
 
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
-type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
+type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture; moved?: boolean }
 
 /** One native slider or Studio dial. Its exact entry shares the same range and
  * update handler. Never apply a late release to a newly opened design. */
@@ -83,7 +83,17 @@ export class ParameterControl {
   }
   /** A typed value counts whatever the thumb is doing, and ends a drag still under way. */
   private enter(key: Control, n: number) {
-    if (this.grip?.key === key) this.cancel()
+    const { grip, book } = this
+    if (grip && book && grip.key === key && !grip.moved) {
+      // Pressing the thumb takes the focus, which hands over the entry first.
+      // Keep it as a step of its own and let the drag go on from there.
+      grip.session.cancel()
+      book.patch({ [key]: n })
+      const session = book.beginGesture()
+      if (session) grip.session = session
+      return
+    }
+    if (grip?.key === key) this.cancel()
     this.adjust(key, n, true)
     this.restore()
   }
@@ -102,6 +112,7 @@ export class ParameterControl {
         this.restore()
         return
       }
+      this.grip.moved = true
       this.grip.session.preview({ [key]: n })
     } else {
       if (book.previewing) return
