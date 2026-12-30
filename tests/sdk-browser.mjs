@@ -4,6 +4,7 @@ import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
 import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
+import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -1046,6 +1047,8 @@ export async function checkStudioBrowser(folder) {
       await musicControls(page, mobile)
       await open('waterfallmusic')
       await musicInstruments(page,mobile)
+      await open('waterfallmusic')
+      await musicAppearanceChecks(page)
       if(!mobile){
         await open('waterfallmusic')
         await checkMusicMapping(page)
@@ -1228,7 +1231,7 @@ export async function checkHostedMusic(browser, folder) {
     if (url.origin === host) {
       const name = pages.get(url.pathname)
       if (name) return route.fulfill({ path: resolve(files, name) })
-      if (/^\/(?:preview\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
+      if (/^\/(?:preview\.webp|wallpapers\/[a-z-]+\.webp|audio\/[a-z0-9./_-]+\.(?:wav|mp3|ogg))$/i.test(url.pathname)) {
         assets.push(url.pathname)
         return route.fulfill({ path: resolve(files, url.pathname.slice(1)) })
       }
@@ -1251,6 +1254,20 @@ export async function checkHostedMusic(browser, folder) {
     await page.locator('music-toolbar').waitFor({ state: 'attached' })
     assert.equal(await page.evaluate(() => document.baseURI), host + '/')
     assert.ok(assets.includes('/preview.webp'))
+    const fullSize = () => assets.filter(name => name.startsWith('/wallpapers/') && !name.endsWith('-small.webp'))
+    await page.locator('img.backdrop').evaluate(img => img.decode())
+    assert.deepEqual(fullSize(), ['/wallpapers/hidden-sanctuary.webp'])
+    await page.getByRole('button', {name:'Desktop pictures', exact:true}).click()
+    const thumbs = page.locator('.wallpapers img')
+    await thumbs.first().waitFor()
+    assert.equal(await thumbs.evaluateAll(async images => {
+      await Promise.all(images.map(img => img.decode()))
+      return images.filter(img => img.naturalWidth === 480).length
+    }), 15)
+    assert.equal(fullSize().length, 1)
+    await page.locator('.wallpapers').getByRole('button', {name:'Dusk', exact:true}).click()
+    await page.locator('img.backdrop').evaluate(img => img.decode())
+    assert.deepEqual(fullSize(), ['/wallpapers/hidden-sanctuary.webp','/wallpapers/golden-hour.webp'])
     assert.equal(await page.evaluate(() => window.waterfallMusic.transport.playing), false)
     assert.equal(assets.filter(path => path.startsWith('/audio/')).length, 0)
     await checkHostedTransport(page)
