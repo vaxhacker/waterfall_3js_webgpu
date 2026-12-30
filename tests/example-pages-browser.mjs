@@ -56,6 +56,12 @@ try {
           el.waterfallScript.call('calculate', { expression: '6*7' }))
         assert.equal(answer, 42)
       }
+      if (slug === 'phosphor') {
+        await page.locator('#play:enabled').waitFor()
+        const picture = await page.evaluate(() => window.waterfallAutomation.waterfallScript.call('picture'))
+        assert.equal(picture.look, 'Flux spiral')
+        assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1)
+      }
       if (slug === 'mapsimulator') {
         await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
       }

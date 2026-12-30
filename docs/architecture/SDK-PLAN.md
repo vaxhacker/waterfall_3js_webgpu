@@ -16,8 +16,8 @@ The SDK builds independently of the site release process.
 | `npm run test:sdk` | Unit tests, clean archive installs, strict TypeScript consumer builds and standalone examples in `.cache/sdk/` |
 | `npm run test:sdk:browser` | Fresh installs, desktop and touch checks in Chrome, and stereo comparisons using offline audio |
 | `npm run sdk:studio` | Optional Studio archive and host imports in `.cache/sdk/` |
-| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, MapSimulator, Duet, viewer and tools from installed archives |
-| `npm run sdk:hosted` | Prepare the ten example pages for the site build |
+| `npm run test:sdk:studio` | Rebuild WaterfallSim, WaterfallMusic, Phosphor, MapSimulator, Duet, viewer and tools from installed archives |
+| `npm run sdk:hosted` | Prepare the eleven example pages for the site build |
 | `npm run test:sdk:studio -- --keep --check --browser` | Keep the external project, check types and exercise offline startup, desktop interactions and video capture with software WebGPU |
 
 The [package guide](../../packages/sdk/README.md) shows how to use the
@@ -58,6 +58,7 @@ release or stable compatibility guarantee is implied.
 ## One automation path for the examples
 
 Open WaterfallScript from Apps on a desktop or press **ƒx** on a small page.
+In Phosphor, open **WaterfallScript** at the bottom of **Light sculptor**.
 Use `help()` for the script vocabulary and `help("name")` for its arguments.
 Inspect a single control with `help("adjust", "vtMosaic")` in Signal desk.
 Use `help("tune_eq", "values", "audioEqTrim")` to inspect the nested EQ trim
@@ -88,6 +89,7 @@ flowchart LR
 | Signal desk | `video_` | `apply_look({name:"Prism"})` |
 | Waterfall viewer | `waterfall_` | `catalog({offset:0})` |
 | WaterfallMusic | `music_` | `track(16, {channel:14}); channel(14)` |
+| Phosphor | `phosphor_` | `look({name:"Split geode"})` |
 | MapSimulator | `map_` | `get_status()` |
 
 Daybook shares revision positions and accepts undoable appends. It keeps note
@@ -135,9 +137,13 @@ Serve `local/` on localhost, for example with
   worker entry points, page, branding and static media. The same
   [host build settings](../../build/host.mjs) drive local development.
   The installed example also loads [tools.ts](../../examples/waterfallsim/tools.ts).
-  It registers WaterfallMusic, MapSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
+  It registers WaterfallMusic, Phosphor, MapSimulator, Duet, Signal desk, Daybook and Pad Check in Apps. Search
   for a title or choose a shortcut. Each tool opens its standalone page
   in a separate window on demand. The normal site omits this registration.
+- [Phosphor](../../examples/phosphor/README.md) opens in `phosphor.html`.
+  Press **Play** to drive the picture from a local track. **Boost** changes
+  Sens0R input independently of playback volume. Try **Split geode** with
+  **Ricochet**, then open **Performance** to inspect the render budget.
 - `duet.html` is a single offline file. The [desktop](../../examples/mixer/desktop.ts)
   is also written to `.cache/sdk/duet.html` in the original checkout. It
   uses the Studio Apps orb, title bars, folding and resize controls. The
@@ -177,10 +183,10 @@ has no aliases or symlinks to project sources.
 
 ## Installing the example SDKs
 
-Both [MapSimulator](../../examples/map/README.md) and
+[Phosphor](../../examples/phosphor/README.md), [MapSimulator](../../examples/map/README.md) and
 [WaterfallMusic](../../examples/mixer/waterfallmusic/README.md) can run
 outside the repository or supply parts to another host. Run
-`npm run test:sdk:studio -- --keep --check --browser`. Open `local/map.html`
+`npm run test:sdk:studio -- --keep --check --browser`. Open `local/phosphor.html`, `local/map.html`
 or `local/waterfallmusic.html` in the generated folder. The same files
 are also written to `.cache/sdk/` beside their installable archives.
 
@@ -188,6 +194,10 @@ are also written to `.cache/sdk/` beside their installable archives.
 flowchart TB
   M[MapSimulator launcher] --> MS["@mapsimulator/sdk"]
   W[WaterfallMusic launcher] --> WS["@waterfallmusic/sdk"]
+  P[Phosphor launcher] --> PS["@phosphor/sdk"]
+  PS --> H
+  PS --> S
+  PS --> V["Studio · Sens0R, display budgets and video"]
   D[Duet and Core mixer] --> WS
   MS --> H["Core · history and controls"]
   MS --> S["Studio · Apps, desktop, windows and dials"]
@@ -202,7 +212,7 @@ flowchart TB
 The consumer contains just the example launchers, page assets and
 installed packages. Its compiler runs without checkout aliases. The
 package build checks every library module against an explicit export.
-Use `@mapsimulator/sdk/model` or `@waterfallmusic/sdk/sequence` to work
+Use `@phosphor/sdk/music`, `@mapsimulator/sdk/model` or `@waterfallmusic/sdk/sequence` to work
 without desktop startup. The Core mixer only needs the clip modules,
 Core and Lit. Importing its library leaves the host document alone.
 
@@ -259,6 +269,7 @@ Run `npm run sdk:hosted` to build release inputs in `.cache/sdk/hosted/` from in
 | App | Desktop (1280 × 811) | Phone (360 × 780) |
 | --- | --- | --- |
 | WaterfallMusic | [PX-24M](sdk-examples/waterfallmusic-px24m.png) · [MIDI Mixer](sdk-examples/waterfallmusic-midi.png) · [Audio Mixer](sdk-examples/waterfallmusic-mixer.png) · [MIDI Effects](sdk-examples/waterfallmusic-midi-effects.png) · [Sampler](sdk-examples/waterfallmusic-sampler.png) · [KEYBINDINGZ](sdk-examples/waterfallmusic-controls.png) · [WaterfallScript](sdk-examples/waterfallmusic-script.png) | [Bottom transport](sdk-examples/waterfallmusic-phone.png) |
+| Phosphor | [Flux spiral](sdk-examples/phosphor/desktop-after.jpg) · [Split geode](sdk-examples/phosphor/desktop-geode.jpg) · [Glass loom](sdk-examples/phosphor/desktop-loom.jpg) · [Double helix](sdk-examples/phosphor/desktop-helix.jpg) · [WaterfallScript](sdk-examples/phosphor/desktop-script.jpg) | [Light sculptor](sdk-examples/phosphor/phone-after.jpg) · [WaterfallScript](sdk-examples/phosphor/phone-script.jpg) · [Split geode](sdk-examples/phosphor/phone-geode.jpg) |
 | MapSimulator | [Atlas](sdk-examples/mapsimulator-atlas.png) · [Unit Designer](sdk-examples/mapsimulator-units.png) · [Star chart](sdk-examples/mapsimulator-stars.png) | [Movement](sdk-examples/mapsimulator-phone.png) |
 
 ### Core examples and installed host

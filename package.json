@@ -18,7 +18,7 @@
     "test:examples": "npm run check:examples && npm run test:sdk -- --browser && npm run test:sdk:studio -- --check --browser",
     "test:sdk:studio": "node build/sdk-waterfallsim.mjs",
     "sdk:hosted": "node build/sdk-waterfallsim.mjs --hosted",
-    "test:sdk": "node --test --test-concurrency=1 tests/calculator.test.mjs tests/sdk-automation.test.mjs tests/sdk-boundary.test.mjs tests/sdk-check.test.mjs tests/sdk-eq.test.mjs tests/sdk-eq-transfer.test.mjs tests/sdk-history.test.mjs tests/sdk-input.test.mjs tests/sdk-parameters.test.mjs tests/sdk-studio.test.mjs tests/sdk-music.test.mjs tests/sdk-midi-effects.test.mjs tests/sdk-map.test.mjs && node tests/sdk-consumer.mjs",
+    "test:sdk": "node --test --test-concurrency=1 tests/calculator.test.mjs tests/sdk-automation.test.mjs tests/sdk-boundary.test.mjs tests/sdk-check.test.mjs tests/sdk-eq.test.mjs tests/sdk-eq-transfer.test.mjs tests/sdk-history.test.mjs tests/sdk-input.test.mjs tests/sdk-parameters.test.mjs tests/sdk-phosphor.test.mjs tests/sdk-studio.test.mjs tests/sdk-music.test.mjs tests/sdk-midi-effects.test.mjs tests/sdk-map.test.mjs && node tests/sdk-consumer.mjs",
     "test:sdk:browser": "node tests/sdk-consumer.mjs --browser",
     "test": "node tests/parallel.mjs --cpu tests/studio-suites.mjs tests/world-suites.mjs tests/simulation.test.mjs",
     "audio:release": "node tests/the-squirts/release.mjs",

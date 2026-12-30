@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Examples · WaterfallSim SDK</title>
-  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a map editor and seven small apps built with the WaterfallSim SDK.">
+  <meta name="description" content="Try a graphing calculator, a MIDI workstation, a music visualizer, a map editor and seven small apps built with the WaterfallSim SDK.">
   <link rel="icon" href="../icon.svg">
   <style>
     * { box-sizing:border-box }
@@ -18,7 +18,7 @@
     header span, h2 { font:600 12px/1.4 ui-monospace,monospace; color:#8ddac9; text-transform:uppercase; letter-spacing:.14em }
     h1 { margin:36px 0 24px; font-size:clamp(40px,6vw,68px); line-height:1.1; letter-spacing:-.05em; font-weight:630 }
     h2 { margin:38px 0 14px }
-    .apps,.demos { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px }
+    .apps,.demos { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:16px }
     .demos { grid-template-columns:repeat(2,minmax(0,1fr)); gap:0 30px }
     section a { display:block; position:relative; border:1px solid #34474b; border-radius:14px; background:#111f22; padding:0 20px 22px }
     .cover { display:block; width:100%; margin:8px auto; max-height:142px }
@@ -66,6 +66,17 @@
         </g>
         <path stroke="#ffd497" stroke-width="2" d="M145 13V108"/>
         <path fill="#ffd497" d="M138 10H152L145 19Z"/>
+      </g>
+      <g id="phosphor" fill="none" stroke-width="2">
+        <path fill="url(#grid)" d="M0 10H300V108H0z"/>
+        <path stroke="#ffaf89" d="M0 58H15L21 49L30 76L38 26L46 89L55 40L64 66L71 58H88M212 58H225L231 46L239 70L246 30L254 86L261 47L270 64L277 58H300"/>
+        <g transform="translate(150 58)" stroke="#83edda">
+          <ellipse id="petal" rx="25" ry="50"/>
+          <use href="#petal" transform="rotate(30)"/><use href="#petal" transform="rotate(60)"/>
+          <use href="#petal" transform="rotate(90)" stroke="#c5a3ff"/>
+          <use href="#petal" transform="rotate(120)" stroke="#c5a3ff"/>
+          <use href="#petal" transform="rotate(150)" stroke="#c5a3ff"/>
+        </g>
       </g>
       <g id="map" fill="none">
         <path d="M0 93L69 31L136 66L218 18L300 63V109H0Z" fill="#204647"/>

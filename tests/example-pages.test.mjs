@@ -6,7 +6,7 @@ import { test } from 'node:test'
 import { libraries } from '../build/sdk-examples.mjs'
 import { examplePages, writeExamplePages } from '../build/example-pages.mjs'
 
-const slugs = ['calculatorsimulator', 'controls', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'video', 'waterfall', 'waterfallmusic']
+const slugs = ['calculatorsimulator', 'controls', 'duet', 'input', 'mapsimulator', 'mixer', 'notes', 'phosphor', 'video', 'waterfall', 'waterfallmusic']
 
 test('the examples directory covers every installed app and each independent demo once', async () => {
   assert.deepEqual(examplePages.map(app => app.slug).sort(), slugs)

@@ -8,6 +8,7 @@ import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
+import { checkPhosphor } from './sdk-phosphor.mjs'
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
@@ -968,6 +969,7 @@ export async function checkStudioBrowser(folder) {
       } })
     })
     const open = name => page.goto(pathToFileURL(resolve(folder, 'local', name + '.html')).href)
+    await checkPhosphor(browser, resolve(folder, 'local/phosphor.html'))
     await open('index')
     await page.waitForFunction(() => {
       const host = document.querySelector('cascade-lab')
@@ -1005,7 +1007,7 @@ export async function checkStudioBrowser(folder) {
     assert.equal(await mark.locator('svg').evaluate(svg => svg.outerHTML), original)
     console.log('Passed installed simulator orb customization, fallback and reset')
     const tools = [
-      ['duet', '#play'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
+      ['duet', '#play'], ['phosphor', '#stage'], ['webcam', '#start'], ['gamepad', '#connect'], ['notes', '#editor'],
       ['waterfallmusic', 'music-toolbar'], ['mapsimulator', 'map-desktop [data-sample=hex][data-painted]'],
     ]
     assert.deepEqual(await lab.evaluate(host => host.desktop.apps.map(app => app.id)), tools.map(([id]) => id))
@@ -1205,6 +1207,7 @@ export async function checkHostedMusic(browser, folder) {
     ['/examples/waterfallmusic/', 'waterfallmusic-hosted.html'],
     ['/examples/mapsimulator/', 'map.html'],
     ['/examples/duet/', 'duet.html'],
+    ['/examples/phosphor/', 'phosphor.html'],
   ])
   page.on('pageerror', error => errors.push(error.message))
   await page.route('**/*', async route => {
@@ -1221,6 +1224,10 @@ export async function checkHostedMusic(browser, folder) {
     return route.abort()
   })
   try {
+    await page.goto(host + '/examples/phosphor/')
+    await page.locator('#play:enabled').waitFor()
+    assert.equal(await page.getByRole('button', { name: 'Play', exact: true }).count(), 1)
+    assert.deepEqual(assets, [], 'Phosphor must be self-contained')
     await page.goto(host + '/examples/mapsimulator/')
     await page.waitForFunction(() => window.mapSimulator?.shadowRoot?.querySelector('[data-painted]'))
     await page.getByRole('button', { name: 'Apps', exact: true }).waitFor()
@@ -1235,7 +1242,7 @@ export async function checkHostedMusic(browser, folder) {
     assert.equal(assets.filter(path => path.startsWith('/audio/')).length, 0)
     await checkHostedTransport(page)
     assert.deepEqual(errors, [])
-    console.log('Passed the three hosted desktops under /examples/ with on-demand site assets')
+    console.log('Passed the hosted desktops under /examples/ with on-demand site assets')
   } finally {
     await page.close()
   }

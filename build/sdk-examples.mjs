@@ -11,6 +11,7 @@ export const libraries = {
     name: '@waterfallmusic/sdk',
     hosts: ['main.ts', 'duet.ts', 'waterfallmusic/main.ts', 'index.html', 'desktop.css', 'clips.css'],
   },
+  phosphor: { name: '@phosphor/sdk', hosts: ['main.ts', 'index.html', 'afterglow.mp3'] },
   map: { name: '@mapsimulator/sdk', hosts: ['main.ts', 'index.html'] },
 }
 

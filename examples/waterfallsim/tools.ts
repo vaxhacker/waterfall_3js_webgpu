@@ -24,6 +24,7 @@ function tool(id: string, title: string, icon: DesktopApp['icon'], width: number
 
 desktop.install(
   tool('duet', 'Duet', 'sound', 998, 'mixer.html'),
+  tool('phosphor', 'Phosphor', 'video', 1200, 'phosphor.html'),
   tool('webcam', 'Signal desk', 'video', 1010, 'video.html'),
   tool('gamepad', 'Pad Check', 'keys', 820, 'input.html'),
   tool('notes', 'Daybook', 'list', 850, 'notes.html'),

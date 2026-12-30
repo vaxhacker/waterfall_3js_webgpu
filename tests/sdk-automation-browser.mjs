@@ -160,7 +160,27 @@ export async function coreAutomationChecks(browser,folder){
   console.log('Passed installed editor, WebMCP and WaterfallScript checks for all four Core examples')
 }
 
+export async function phosphorAutomationChecks(browser,folder) {
+  await withRegistry(browser,folder,async(page,enter)=>{
+    const p=await enter('phosphor','phosphor',6)
+    await page.locator('#play:enabled').waitFor()
+    const before=await p.run('picture')
+    assert.ok((await p.run('catalog')).looks.includes('Split geode'))
+    await submit(page,'look({name:"Split geode"})\nresponse({model:"Ricochet",strength:92})')
+    const active=await p.run('picture')
+    assert.equal(active.look,'Split geode')
+    assert.equal(active.model,'Ricochet')
+    assert.equal(active.strength,92)
+    assert.ok((await p.request('sculpt',{drift:101})).error)
+    assert.deepEqual(await p.run('picture'),active)
+    await page.getByRole('button',{name:'Undo',exact:true}).click()
+    assert.deepEqual(await p.run('picture'),before)
+    assert.equal(await page.getByRole('button',{name:'Play',exact:true}).count(),1)
+  })
+}
+
 export async function studioAutomationChecks(browser,folder) {
+  await phosphorAutomationChecks(browser,folder)
   await withRegistry(browser,folder,async(page,enter)=>{
     const video=await enter('video','video',8)
     assert.match(await video.script('help("adjust","vtMosaic")'),/maximum/)
@@ -275,5 +295,5 @@ export async function studioAutomationChecks(browser,folder) {
     await map.script('generate({kind:"stars",seed:17})')
     assert.equal((await map.run('get_status')).kind,'stars')
   })
-  console.log('Passed installed WebMCP and WaterfallScript checks for Signal desk, waterfall viewer, Duet, WaterfallMusic and MapSimulator')
+  console.log('Passed installed WebMCP and WaterfallScript checks for Phosphor, Signal desk, waterfall viewer, Duet, WaterfallMusic and MapSimulator')
 }

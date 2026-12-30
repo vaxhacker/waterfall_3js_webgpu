@@ -973,9 +973,4 @@ export function scenesToPrepare(from: number) {
   return { slow, quick }
 }
 
-export function resolution(size: Settings['size'], width: number, height: number, limit: number) {
-  const target = [0, 1920, 3840, 7680, 15360][sizes.indexOf(size)] ?? 0
-  const longest = Math.max(width, height, 1)
-  const scale = Math.min(target || longest, limit) / longest
-  return { width: Math.max(1, Math.round(width * scale)), height: Math.max(1, Math.round(height * scale)) }
-}
+export { resolution } from '@waterfallsim/studio/scene/display'
