@@ -135,6 +135,7 @@ test('actions check their input', async () => {
   assert.match((await use('change_settings', { flow: 12 })).error, /has no flow\. It takes settings, seconds\./)
   assert.match((await use('get_status', { verbose: true })).error, /It takes nothing/)
   assert.match((await use('open_scene', { json: ' '.repeat(8 * 1024 * 1024 + 1) })).error, /larger than 8 MB/)
+  assert.match((await use('open_scene', { json: '川'.repeat(3 * 1024 * 1024) })).error, /larger than 8 MB/)
   assert.match((await use('set_app', { id: 'constructor', open: true })).error, /no app/)
   assert.equal(calls.length, 0)
   assert.equal((await use('do_action', { action: 'splash', x: 2, z: 3 })).done, 'splash')
@@ -263,7 +264,7 @@ test('settings follow the water and the music', async () => {
   host.input = 'Tab'
   assert.equal((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'bass' })).notes, undefined)
   // Silence and full strength, whichever way the detector is turned.
-  for (const chainDepth of [22, -40]) for (const [from, to] of [[10, 60], [60, 10]]) {
+  for (const chainDepth of [1, -1, 22, -40]) for (const [from, to] of [[10, 60], [60, 10]]) {
     host.settings = { ...host.settings, chainDepth }
     await use('automate_setting', { key: 'bloom', from, to, source: 'music' })
     const at = (signal) => Number(modulate(host.settings, 0, signal).bloom.toFixed(1))
@@ -275,6 +276,22 @@ test('settings follow the water and the music', async () => {
   assert.deepEqual((await use('get_settings', { keys: ['bloom'] }))[0].automation, [{ source: 'music', hears, low: 10, high: 60 }])
   host.settings = { ...host.settings, sceneDepth: 0 }
   assert.match((await use('automate_setting', { key: 'bloom', from: 10, to: 60, source: 'rain' })).notes[0], /sceneDepth is 0/)
+})
+
+test('automation refuses unreachable ranges before replacing an existing route', async () => {
+  const { host, use, calls } = shell({ input: 'Tab' })
+  const range = { key: 'bloom', from: 10, to: 60 }
+  for (const [source, depth, value] of [
+    ['music', 'chainDepth', 0.1], ['bass', 'chainDepth', -0.5],
+    ['rain', 'sceneDepth', 0.9], ['B', 'depthB', 0.1],
+  ]) {
+    host.settings = { ...defaults, [depth]: value, routes: { bloom: 1, flow: 2 } }
+    const before = structuredClone(host.settings)
+    const result = await use('automate_setting', { ...range, source })
+    assert.match(result.error, new RegExp(`${depth}.* -?1%.*endpoints`))
+    assert.deepEqual(host.settings, before)
+  }
+  assert.equal(calls.length, 0)
 })
 
 test('automation publishes units without display spacing and accepts preexisting clients', async () => {
@@ -911,6 +928,20 @@ test('Glue macro endpoints must be valid detector or circuit IDs even when the m
   }
 })
 
+test('hardware macro endpoints keep Master, strip and return selectors readable at the pivot', async () => {
+  for (const key of ['audioFxMasterWarmMachine', 'audioFxFallsConverterReplay', 'audioTapeBDigital']) {
+    const { use, host, calls } = shell()
+    const edit = (from, to, position) => use('edit_macro', { number: 1, targets: [{ key, from, to }], position })
+    for (const [from, to, at] of [[0.5, 2, 0], [0.5, 2, 50], [0, 1.5, 100]])
+      assert.match((await edit(from, to, at)).error ?? '', /whole number/, key)
+    assert.equal(calls.length, 0)
+    assert.equal((await edit(1, 2, 0)).key, 'macro1', key)
+    const reopened = validateSettings(JSON.parse(JSON.stringify(host.settings)))
+    assert.equal(reopened[key], 1)
+    assert.equal(targetValue(reopened.macroMap[0].targets[0], 0), 1)
+  }
+})
+
 test('a partial camera edit passes only supplied fields to the camera and validates before moving', async () => {
   const moved = []
   const { use } = shell({ moveCamera(change) { moved.push(change) } })
@@ -1238,6 +1269,9 @@ test('the Core connection, script prompt and Studio use the same command catalog
   assert.deepEqual(await use('get_status'), await api.call('get_status'))
   assert.equal(enter('get_status().camera.target[1]').lines[0].text, '2')
   assert.equal(enter('get_status().scene').lines[0].text, '"Golden Hour"')
+  const mapped = enter('[4,9,2].map(flow)')
+  assert.equal(mapped.patch.flow, 2)
+  assert.equal(mapped.glides.size, 0, 'the array index is never a glide time')
   assert.equal(enter('get_status({ extra: 3 })').lines[0].wrong, true)
   assert.equal(enter('get_status({ extra: 3 })').lines[0].text.endsWith((await use('get_status', { extra: 3 })).error), true)
   assert.match(new SceneScript().run('get_status()', defaults).lines[0].text, /running WaterfallSim/)
@@ -1321,6 +1355,7 @@ test('a failed script cannot dispatch an action, smuggle a callback or bypass a 
     'send_surge({ across: 101 })', 'send_surge({ size: undefined })',
     'send_surge({ size: () => 1 })', 'tap_pool({x:0,z:slider("flow")})',
     'send_surge({ __proto__: 1 })', 'send_surge({ surprise: 1 })',
+    'for (const x: number of [1, "two"]) flow(7)',
     'let big = "x"; for (let i = 0; i < 17; i++) big = [big,big]; place_boulders({boulders:big})',
   ]) await assert.rejects(session.run(source), undefined, source)
   host.blocked = 'Busy picture'
@@ -1387,6 +1422,48 @@ test('SDK scene JSON can round-trip realistic files without expanding the langua
   assert.equal(enter(examples.open_scene).errorOffset, undefined)
   await session.run('open_scene(read_scene())')
   assert.deepEqual(calls, [['openScene', json], ['openScene', json]])
+})
+
+test('invalid arguments of asynchronous commands roll back script names and captured counters before dispatch', async () => {
+  const { api, enter, calls } = connectedScene()
+  const session = api.session()
+  const setup = 'function counter() { let n = 0; return () => ++n } const advanceCounter = counter(); let tally = 0'
+  await session.run(setup)
+  assert.equal(enter(setup).errorOffset, undefined)
+  for (const command of [
+    'do_action({action:"typo"})', 'do_action({action:"drop", x:11})',
+    'use_loupe({x:5})', 'read_picture_at({x:5,y:200})',
+    'show_binding({source:"pad:b7",level:150})', 'find_articles({limit:0})', 'read_article({id:42})',
+  ]) {
+    const source = 'let tmp = advanceCounter(); tally = tally + 1; ' + command
+    const prompt = enter(source)
+    assert.equal(prompt.pending, undefined, command)
+    assert.match(prompt.lines[0].text, /Line 1, column/, command)
+    await assert.rejects(session.run(source), /Line 1, column/, command)
+  }
+  assert.deepEqual(calls, [])
+  assert.equal(enter('tally + advanceCounter()').lines[0].text, '1')
+  assert.equal((await session.run('tally + advanceCounter()')).value, 1)
+  assert.match(enter('tmp').lines[0].text, /Unknown name/)
+  await assert.rejects(session.run('tmp'), /Unknown name/)
+})
+
+test('sparse camera targets from JavaScript fail before any camera edit', async () => {
+  const moved = []
+  const { api } = connectedScene({ moveCamera(change) { moved.push(change) } })
+  for (const i of [0, 1, 2]) {
+    const target = [1, 2, 3]
+    delete target[i]
+    await assert.rejects(api.call('move_camera', { azimuth: 90, target }), /three numbers/)
+  }
+  await api.call('move_camera', { target: [1, 2, 3] })
+  assert.deepEqual(moved, [{ target: [1, 2, 3] }])
+})
+
+test('a nested scene read checks encoded bytes before passing the result back', async () => {
+  const { api, calls } = connectedScene({ json: () => '川'.repeat(3 * 1024 * 1024) })
+  await assert.rejects(api.session().run('read_scene().json.length'), /larger than 8 MB/)
+  assert.deepEqual(calls, [])
 })
 
 test('SDK scene reads capture the view when called, even if another client moves it immediately', async () => {

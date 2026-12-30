@@ -37,6 +37,14 @@ test('the EQ entry imports only public nodes, the processor and pure plot geomet
   ])
 })
 
+test('input EQ keys exclude the output engine and oversampling controls', () => {
+  for (const field of ['Engine', 'Oversample']) {
+    assert.throws(() => api.eqKey('chain', field), /Input EQ/)
+    assert.equal(outputEQDefaults[api.eqKey('audio', field)], 0)
+  }
+  assert.equal(api.inputEQDefaults[api.eqKey('chain', 'Mix')], 100)
+})
+
 test('SVG paths share the studio grid, clipping and exact band positions', () => {
   assert.equal(plotFrequencies.length, 721)
   for (const [step, hz] of [20, 200, 2000, 20000].entries())

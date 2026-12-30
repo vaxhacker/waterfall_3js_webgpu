@@ -1,6 +1,5 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { html, LitElement, nothing, svg } from 'lit'
-import { Euler } from 'three'
 import { PilotControls, actions, pilotMap, type PilotAction } from '@waterfallsim/studio/controls/pilot'
 import { sourceLabel, type InputOwner } from '@waterfallsim/studio/controls/devices'
 import { response, shapes, type Shape } from '@waterfallsim/studio/controls/bindings'
@@ -22,6 +21,8 @@ export type PilotSession = Omit<InputOwner, 'app' | 'active'> & {
   scene: string
   blocked?: string
   flight: Flight
+  /** A finished recording waits for the next frame to be stored. */
+  unsaved?: () => boolean
   panel?: StudioWindow
   trials?: FlightTrials
   exit: () => void
@@ -111,11 +112,10 @@ class PathfinderStudio extends LitElement {
     const rig = this.rig
     if (!rig || this.preview || !this.scene) return
     if (this.flight) return this.flight
-    const camera = rig.camera, { x, y, z } = camera.position
-    const e = new Euler().setFromQuaternion(camera.quaternion, 'YXZ')
-    const flight = new Flight({ x, y, z, yaw: e.y, pitch: e.x, roll: e.z, fov: camera.fov, t: 0 }, this.track)
+    const flight = new Flight(rig.pilotFrame(), this.track)
     flight.sticks = centered
     const gate: PilotSession = { scene: this.scene, flight, controls: this.pad,
+      unsaved: () => !!flight.track && flight.track !== this.track,
       acceptsMotion: () => !this.pad.testing && !this.pad.learning && !flight.playing && this.pad.level('Brake') < .55,
       update: this.updatePilot, suspend: this.suspend,
       exit: () => this.exit(), key: e => this.pad.key(e, this.command, () => {

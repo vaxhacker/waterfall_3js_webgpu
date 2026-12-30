@@ -70,7 +70,7 @@ export class MidiChannelMixer extends SequencePanel {
   private wheel(e: PointerEvent) {
     const el = e.currentTarget as HTMLElement
     if (e.type === 'pointerdown') {
-      if (!e.isPrimary || e.button !== 0) return
+      if (this.drag || !e.isPrimary || e.button !== 0) return
       el.setPointerCapture(e.pointerId)
       this.drag = { id: e.pointerId, y: e.clientY, initial: this.sequence.channel(this.selected)[this.field] }
     } else if (this.drag?.id === e.pointerId)
@@ -147,8 +147,8 @@ export class MidiChannelMixer extends SequencePanel {
  <div role="slider" aria-label="Data wheel" tabindex="0" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value}
  aria-valuetext=${name(n) + ' ' + title + ' ' + data(value, this.field)}
  title="Drag up or down. Hold Shift for fine steps. Double-click for default." class="wheel" style=${'--angle:' + (value * 2.5 - 160) + 'deg'}
- @pointerdown=${this.wheel} @pointermove=${this.wheel} @lostpointercapture=${() => {
-   delete this.drag
+ @pointerdown=${this.wheel} @pointermove=${this.wheel} @lostpointercapture=${(e: PointerEvent) => {
+   if (this.drag?.id === e.pointerId) delete this.drag
  }}
  @keydown=${this.keys} @dblclick=${() => this.put(reset)}
  @wheel=${(e: WheelEvent) => {

@@ -262,9 +262,33 @@ export async function smokeTest(url) {
       const current = page.locator('.scene')
       const original = await current.innerText()
       assert.ok(original.trim())
+      const opener = button('Keyboard shortcuts (?)')
+      await opener.press('Enter')
+      const help = page.getByRole('dialog', { name: 'Controls', exact: true })
+      await help.waitFor()
+      assert.ok(await help.evaluate(el => el.matches(':modal:focus-within')))
+      for (const key of ['Tab', 'Shift+Tab']) {
+        await page.keyboard.press(key)
+        assert.ok(await help.evaluate(el => el.matches(':focus-within')), key)
+      }
+      await help.getByRole('button', { name: 'Changes', exact: true }).press('Enter')
+      await page.getByRole('dialog', { name: 'Changes', exact: true }).waitFor()
+      await page.keyboard.press('Escape')
+      await help.waitFor()
+      await page.keyboard.press('Escape')
+      await help.waitFor({ state: 'detached' })
+      assert.ok(await opener.evaluate(el => el.matches(':focus')))
       const library = page.locator('preset-browser')
       await page.locator('.scene').click()
       const search = library.getByLabel('Search presets')
+      await search.fill('Hailstone')
+      await search.press('ArrowDown')
+      const warning = library.locator('.card:focus').filter({ hasText: 'Hailstone' })
+      assert.ok(await warning.evaluate(el => el.matches(':focus') && !!el.querySelector('.warning')))
+      assert.ok(await library.evaluate(el => {
+        const index = el.shadowRoot.querySelector('.card:focus').closest('.tile').dataset.scene
+        return el.inspected === Number(index) && !el.pending && !el.stop
+      }), 'Keyboard browsing must keep a scene marked Flashes on its still image')
       await search.fill('runescape')
       assert.equal(await library.locator('.card').count(), 11)
       await search.fill('after dark')
@@ -286,6 +310,12 @@ export async function smokeTest(url) {
       assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
       await page.keyboard.press('f')
       await button('Close tours').waitFor()
+      const tourSearch = page.getByLabel('Search tours')
+      assert.ok(await tourSearch.evaluate(el => el.matches(':focus')))
+      await page.keyboard.type('FSOL')
+      assert.equal(await tourSearch.inputValue(), 'FSOL')
+      await page.keyboard.press('Escape')
+      assert.equal(await tourSearch.inputValue(), '')
       await page.keyboard.press('Escape')
       await button('Close tours').waitFor({ state: 'detached' })
       assert.equal(await current.innerText(), original, 'Browsing tours must keep the current scene')
@@ -312,6 +342,22 @@ export async function smokeTest(url) {
       await button('Resume tour').click()
       await button('Hold tour').click()
       await button('Stop tour').click()
+      // In FELIS the dialogs live several shadow roots below the shell.
+      // Synthetic shortcuts exercise the composed path without writing the clipboard.
+      await page.locator('cascade-lab').evaluate(el => el.openInstrument('felis'))
+      const felis = page.locator('studio-window#felis')
+      for (const name of [/^Browse all \d+ coats/, /^Film$/]) {
+        await felis.getByRole('button', { name }).click()
+        const dialog = felis.locator('dialog[open]')
+        const intercepted = await dialog.getByRole('button', { name: 'Close', exact: true }).evaluate(el =>
+          ['z', 'y', 'c'].filter(key => !el.dispatchEvent(new KeyboardEvent('keydown', {
+            key, ctrlKey: true, bubbles: true, cancelable: true, composed: true,
+          }))))
+        assert.deepEqual(intercepted, [])
+        await page.keyboard.press('Escape')
+        await dialog.waitFor({ state: 'hidden' })
+      }
+      await felis.getByRole('button', { name: /^Close FELIS/ }).click()
       assert.deepEqual(errors, [])
       console.log('Manual presentation, cue jump, previous, hold and return passed')
       return

@@ -14,7 +14,7 @@ export const hints: Record<Tool, string> = {
   Pour: 'Hold and drag over the pool to pour',
   Splash: 'Click or flick to toss water',
   Skip: 'Click to aim or drag across the pool to skip a stone',
-  Drop: 'Click to drop · Flick to throw · Choose the object with the arrow',
+  Drop: 'Click to drop · Flick to throw · Hold Drop to choose an object',
 }
 
 interface ToolDock {

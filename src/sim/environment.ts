@@ -86,14 +86,23 @@ export function focusDistance(s: Settings, t: number, targetDistance?: number) {
 export { focalLength }
 // The station can advance its readout between host updates. Preserve
 // the latest physical surface sample until the simulation supplies another.
-export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface) {
+function forecastFrame(s: Settings, time: number, surface?: WeatherSurface) {
   const previous = forecastSample(s)
   surface ??= previous
   if (previous) {
     if (previous.time === time && previous.snow === surface?.snow && previous.moisture === surface.moisture) return s
   } else if (!weatherActive(s, surface)) return s
   const frame = draftFrame(s)
+  if (s.seasonStrength || previous?.catchment) thawFrame(frame)
   applyForecast(frame, time, surface)
+  return frame
+}
+
+export function weatherFrame(s: Settings, time: number, surface?: WeatherSurface) {
+  const frame = forecastFrame(s, time, surface)
+  // Each seasonal sample restores the authored freeze. Reapply exposure
+  // and shelter on every physics step, leaving the sampled liquid mix alone.
+  if (frame !== s && forecastSample(frame)?.catchment) applyIce(frame, time, surface)
   return frame
 }
 
@@ -101,12 +110,15 @@ export function airState(s: Settings, t: number, surface?: WeatherSurface) {
   return s.iceHours || s.iceGrowth || hasIceCone(s) || hasMixture(s) || weatherActive(s, surface) ? applyAir(copySettings(s), t, surface) : s
 }
 const iceClock = (s: Settings, t: number) => s.iceHours || s.iceGrowth ? 500 * iceThickness(s, t) : s.freeze
+function applyIce(s: Settings, t: number, surface?: WeatherSurface) {
+  s.freeze = iceClock(s, t)
+  shelterWater(s, (own) => iceClock(forecastFrame(own, t, surface), t))
+}
 // Only call on a private frame copy.
 export function applyAir(s: Settings, t: number, surface?: WeatherSurface) {
-  applyForecast(s, t, surface)
   thawFrame(s)
-  s.freeze = iceClock(s, t)
-  shelterWater(s, (own) => iceClock(weatherFrame(own, t, surface), t))
+  applyForecast(s, t, surface)
+  applyIce(s, t, surface)
   if (hasMixture(s)) Object.assign(s, mixtureProperties(s))
   return s
 }

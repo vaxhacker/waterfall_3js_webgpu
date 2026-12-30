@@ -62,7 +62,7 @@ import { sceneJSON, restoreScene } from '@waterfallsim/studio/scene/config'
 import { photoPlan, type Exposure, type PhotoOptions, type ProgressListener } from '@waterfallsim/studio/scene/photo'
 import type { PhotoProof } from '@waterfallsim/studio/scene/photo-proof'
 import { renderPhoto } from '@waterfallsim/studio/graphics/photo'
-import { FrameCapture } from '@waterfallsim/studio/ui/snapshot'
+import { FrameCapture, type FrozenFrame } from '@waterfallsim/studio/ui/snapshot'
 import { Vector3 } from 'three'
 import { materialSide } from '@waterfallsim/studio/scene/texture-budget'
 import { loadRock, streamedMaps } from '@waterfallsim/studio/graphics/materials'
@@ -83,6 +83,7 @@ import { stillTime } from '@waterfallsim/studio/scene/still-time'
 
 const log = logger('Sound')
 const pictures = logger('Graphics')
+const photoChanged = 'The scene changed before the photo was drawn. Take it again.'
 
 // All milestones are elapsed from the same selection. Terrain and pipelines
 // overlap, so adding their durations would count part of the wait twice.
@@ -268,12 +269,12 @@ export class Lab {
   }
   readonly controlFrame = new ControlFrame()
   get live() {
-    return this.photoFrame ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
+    return this.photoFrame?.settings ?? materializeFrame(liveSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain))
   }
   /** The same values for reading only: a view, whose own keys are just its
    * changes. To spread, list, keep or send them, ask for `live`. */
   get glance() {
-    return this.photoFrame ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
+    return this.photoFrame?.settings ?? renderSettings(this.controlFrame.sample(this.rock.view(this.settings)), this.sim, this.chain)
   }
   index = 0
   crossfader: Crossfader | undefined
@@ -434,8 +435,11 @@ export class Lab {
   onPicture: (live: Settings) => void = () => {}
   private exporting = false
   private photoOpen = false
-  private photoFrame: Settings | undefined
+  photoFrame: FrozenFrame | undefined
+  /** The held controls of that picture. Its settings already include them. */
   photoControls: ControlFrame | undefined
+  /** Counts what replaces the picture on stage: another scene, or another place in a mix or tour. */
+  private staging = 0
   private exposure: AbortController | undefined
   hdrActive = false
   private format: GPUTextureFormat = 'bgra8unorm'
@@ -897,8 +901,23 @@ export class Lab {
     }
     this.pacer.compact = this.compact
     progress(2, 'Starting graphics')
-    const { adapter, device } = await takeGraphics()
+    // Before we have a device, neither its lost promise nor the frame clock
+    // can detect a stall. Keep slow downloads and shaders outside this limit.
+    const request = takeGraphics()
+    const graphics = generation ? await request : await Promise.race([
+      request,
+      new Promise<void>(expire => {
+        this.retryTimer = window.setTimeout(() => { if (current() && !this.ready) expire() }, 30_000)
+      }),
+    ])
+    if (!graphics) {
+      // A WebGPU request cannot be cancelled. Retire any late answer.
+      void request.then(({ device }) => device.destroy(), () => {})
+      throw new Error('WebGPU did not respond. Close other graphics tabs and try again.')
+    }
+    const { adapter, device } = graphics
     if (!current()) return device.destroy()
+    if (!generation) clearTimeout(this.retryTimer)
     const context = canvas.getContext('webgpu')
     if (!context) {
       device.destroy()
@@ -1317,6 +1336,10 @@ export class Lab {
     this.audio.close()
   }
   prepareSwitch(settings: Settings, cut = false, selection?: Selection) {
+    if (cut) {
+      this.staging++
+      this.retireTool()
+    }
     this.sceneLoad = selection && this.ready ? {
       ...selection, scene: presets[this.index]?.name ?? 'Custom', terrain: 'requested',
     } : undefined
@@ -1431,6 +1454,8 @@ export class Lab {
    * side, the picture goes on waiting for that. The far side has land of its own. */
   fade(frame: SlideFrame, replace?: 'active' | 'other') {
     const { renderer, following } = this
+    if (this.drag && (replace === 'active' || this.stage.crosses(frame.incoming))) this.retireTool()
+    this.staging++
     this.index = frame.index
     this.settings = frame.settings
     this.stage.scrub(frame, replace)
@@ -1535,7 +1560,17 @@ export class Lab {
     if (this.exporting || this.recordSize || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     // The dialog releases held controls. Keep the picture as it was when
     // the shutter opened, across every tile and retry, without editing JSON.
-    this.photoFrame = copySettings(this.live)
+    const { staging } = this, settings = copySettings(this.live)
+    // The camera, bodies and clocks as a file would keep them. An edit to
+    // the settings since then does not reach the held picture.
+    const stage = () => sceneJSON(settings, this.camera, this.sim, 0)
+    const held = stage()
+    this.photoFrame = {
+      settings,
+      shown: this.shown ?? [this.canvas.clientWidth, this.canvas.clientHeight],
+      json: this.json(),
+      current: () => staging === this.staging && stage() === held,
+    }
     this.photoControls = this.controlFrame.active ? this.controlFrame.snapshot() : undefined
     this.photoOpen = true
     this.keys.clear()
@@ -1546,8 +1581,7 @@ export class Lab {
   endPhoto() {
     this.cancelPhoto()
     this.photoOpen = false
-    this.photoFrame = undefined
-    this.photoControls = undefined
+    this.photoFrame = this.photoControls = undefined
     this.before = this.report = performance.now()
     this.frames = 0
     this.invalidate()
@@ -1560,13 +1594,15 @@ export class Lab {
     this.exposure?.abort()
   }
   async expose(options: PhotoOptions, detail: Exposure['detail'], report: ProgressListener, review?: (proof: PhotoProof) => void) {
-    if (!this.photoOpen || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
+    const { photoFrame } = this
+    if (!this.photoOpen || !photoFrame || this.disposed || !this.device || this.exposure) throw Error('No frozen picture available.')
+    if (!photoFrame.current()) throw Error(photoChanged)
     const plan = this.photoPlan(options)
-    const live = this.live
-    const json = this.json()
+    const { settings: live, json } = photoFrame
     this.exposure = new AbortController()
     const { signal } = this.exposure
     const device = this.device
+    let drawing = false
     try {
       report({ phase: 'Preparing', done: 0, total: plan.exposures })
       const maps = this.maps && streamedMaps(this.maps)
@@ -1575,22 +1611,26 @@ export class Lab {
       signal.throwIfAborted()
       await device.queue.onSubmittedWorkDone()
       signal.throwIfAborted()
-      if (this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
       return await renderPhoto(
         device, plan,
-        (image, offset) => this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail }),
+        (image, offset) => {
+          if (!drawing && this.renderer) this.renderer.geometryScale = this.geometry.scale(true)
+          drawing = true
+          this.stage.draw(image, live, 0, 0, 0, 1, undefined, { plan, offset, detail })
+        },
         json, signal, report, review,
       )
     } finally {
-      if (!this.disposed && device === this.device) this.stage.releasePhoto()
+      if (drawing && !this.disposed && device === this.device) this.stage.releasePhoto()
       this.exposure = undefined
       this.invalidate()
     }
   }
-  async snapshot(clipboard = false, controls?: ControlFrame) {
+  /** Pass the held photoFrame to save exactly that, or controls to hold them for the next picture. */
+  async snapshot(clipboard = false, source?: FrozenFrame | ControlFrame) {
     if (this.exporting || this.disposed || this.photoOpen || this.exposure) return 'A capture is already in progress.'
     this.exporting = true
-    const request = new FrameCapture(clipboard, controls)
+    const request = new FrameCapture(clipboard, source)
     this.stopPicture()
     this.capture = request
     this.invalidate()
@@ -1599,7 +1639,7 @@ export class Lab {
       if (!this.disposed) this.onCopyBlocked(file)
     })
     this.exporting = false
-    if (request.delivered) this.onPicture(this.live)
+    if (request.delivered) this.onPicture(request.frozen?.settings ?? this.live)
     if (!this.disposed) this.onNotice(message, request.problem)
     return message
   }
@@ -1883,7 +1923,7 @@ export class Lab {
   private animate = (now: number) => {
     if (this.disposed || this.failed) return
     this.frame = requestAnimationFrame(this.animate)
-    this.readControls?.(now)
+    if (!this.capture?.frozen) this.readControls?.(now)
     this.rest.paint(now)
     this.advance(now)
   }
@@ -1950,9 +1990,55 @@ export class Lab {
       this.interrupt(String(error), error)
     }
   }
+  private prepareCanvas(settings: Settings) {
+    const canvas = this.canvas!, device = this.device!
+    const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
+    const requested = this.budget.render(settings)
+    const shown = this.capture?.frozen?.shown ?? this.shown ?? [canvas.clientWidth, canvas.clientHeight] as const
+    // Remember it only while something reports the next resize.
+    if (this.watchSize && !this.capture?.frozen) this.shown = shown
+    const { width, height } = this.recordSize ?? frameSize(
+      requested,...shown,window.devicePixelRatio,
+      device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
+    )
+    const resized = canvas.width !== width || canvas.height !== height
+    if (resized) {
+      canvas.width = width
+      canvas.height = height
+    }
+    // PNG export uses the SDR output transform even on HDR displays.
+    const hdr = requested.hdr && !this.capture && !this.recordSize
+    if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+    return { requested, width, height, resized }
+  }
   private drawFrame(now: number) {
+    // The Photo dialog has closed. Draw its held shot before advancing
+    // controls, fades, the camera, the cue clock or either simulation.
+    if (this.capture?.frozen && !this.capture.frozen.current()) {
+      // The held camera and water are gone. Neither scene could be saved whole.
+      this.capture.cancel(photoChanged)
+      this.capture = undefined
+    }
+    if (this.capture?.frozen) {
+      if (!this.pacer.allow(now, this.ready)) return
+      const { settings, json } = this.capture.frozen
+      this.before = now
+      this.prepareCanvas(settings)
+      this.renderer!.syncTerrain(settings, this.sim, undefined, true)
+      this.stage.held = true
+      try {
+        this.paint(this.context!.getCurrentTexture(), settings, 0, 0)
+      } finally {
+        this.stage.held = false
+      }
+      this.submitted(this.device!, now)
+      this.capture.encode(this.canvas!, () => json)
+      this.capture = undefined
+      this.invalidate()
+      return
+    }
     if (this.motionPending && !this.photoOpen && !this.exposure && !this.stats.onFrame) this.syncMotion()
-    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture)) {
+    if ((!this.recovering && (this.photoOpen || this.exposure)) || (this.ready && this.obscured() && !this.capture && !this.recordingFeed)) {
       this.fit?.suspend()
       // Leave the last canvas frame in the compositor behind the menu.
       this.before = this.report = now
@@ -2059,23 +2145,7 @@ export class Lab {
       const elapsed = Math.max(0, (now - this.before) / 1000)
       const dt = Math.min(0.1, elapsed)
       this.before = now
-      const adaptive = settings.size === 'Auto' && (!this.capture || this.capture.clipboard) ? this.governor.scale : 1
-      const requested = this.budget.render(settings)
-      const shown = this.shown ?? [canvas.clientWidth, canvas.clientHeight] as const
-      // Remember it only while something reports the next resize.
-      if (this.watchSize) this.shown = shown
-      const { width, height } = this.recordSize ?? frameSize(
-        requested,...shown,window.devicePixelRatio,
-        device.limits.maxTextureDimension2D,adaptive,this.budget.limits.edge,
-      )
-      const resized = canvas.width !== width || canvas.height !== height
-      if (resized) {
-        canvas.width = width
-        canvas.height = height
-      }
-      // PNG export uses the SDR output transform even on HDR displays.
-      const hdr = requested.hdr && !this.capture && !this.recordSize
-      if (hdr !== this.hdrActive || (hdr && !this.hdrAvailable)) this.configureRange(hdr)
+      const { requested, width, height, resized } = this.prepareCanvas(settings)
       this.keepLand(settings)
       this.renderer!.syncTerrain(settings, this.sim, undefined, true)
       if (this.paths.current && (this.keys.size > Number(this.keys.has('boost')) || this.camera.auto)) this.releasePath()
@@ -2213,7 +2283,8 @@ export class Lab {
           this.capture = undefined
           capture.encode(canvas, () => this.json())
           // A paused scene may never request another frame. Restore the
-          // temporary Color inspection once the capture owns its pixels.
+          // temporary Color inspection or the live controls once the capture
+          // owns its pixels.
           if (this.gradePreview || capture.controls) this.invalidate()
         }
       } else {
@@ -2351,15 +2422,20 @@ export class Lab {
     }
     this.invalidate()
   }
-  /** Drop every gesture in progress. The Probe takes over the canvas, so
-   * the release of a finger that is already down never reaches `up`. */
+  /** A tool's hit point belongs to the departing scene. Camera gestures
+   * can keep running across the cut. */
+  retireTool() {
+    if (this.drag && this.drag.action !== 'Orbit' && this.drag.action !== 'pan') this.letGo()
+  }
+  /** The Probe takes over the canvas, including camera gestures. */
   letGo() {
     this.pointers.clear()
     this.sim.pourAt = null
     delete this.drag
   }
   up = (e: PointerEvent) => {
-    this.pointers.delete(e.pointerId)
+    // Capture can deliver a retired finger's release during a newer drag.
+    if (!this.pointers.delete(e.pointerId)) return
     if (
       e.type !== 'pointercancel' &&
       this.drag?.action === 'Pour' &&

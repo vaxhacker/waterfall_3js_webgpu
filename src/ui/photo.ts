@@ -104,9 +104,9 @@ export class PhotoStudio extends LitElement {
   }
   private quick = () => {
     const lab = this.lab
-    const controls = lab?.photoControls
+    const frozen = lab?.photoFrame
     this.close()
-    void lab?.snapshot(false, controls)
+    void lab?.snapshot(false, frozen)
   }
   private cancel = () => {
     this.cancelling = true

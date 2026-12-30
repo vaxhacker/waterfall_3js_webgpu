@@ -194,7 +194,7 @@ The Apps orb glows twice when you earn an achievement, unless you prefer reduced
 | [![Amber windows over a blue industrial spillway](docs/studio/ancoats.webp)](https://thewaterfall.co/#p=10j8qx8) | [![Sunset over palms and luminous ribbons of water](docs/studio/coast.webp)](https://thewaterfall.co/#p=i6d1ui) | [![Two pairs of sundogs seen through bands of aurora](docs/studio/winter.webp)](https://thewaterfall.co/#p=x6bspp) |
 | Follow the spillway upstream for four minutes. Grains cut beats from the waterfall at 96 BPM. | Bend lines around the landscape, then let them dissolve into [Brïn Éo](https://thewaterfall.co/#p=1o6vsp8) and [Fields of Perihelion](https://thewaterfall.co/#p=ns7ac0). | Move two suns, catch a methane double rainbow and watch a moon cross the sky. |
 
-**Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Select **Drop**, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
+**Drop a [rubber duck](docs/GUIDE.md#drop-a-rubber-duck).** Hold **Drop** on the bottom bar, choose **Rubber duck** and drag across the pool to toss it. Watch the wake turn it back upright.
 
 **Play with the picture.** Try **Apps → Darkroom → White orchard** for brilliant leaves over deep water. [Compare prints](docs/reviews/DARKROOM-19.md). Use **Apps → Screensavers** to switch a program on or off. In **Apps → Glitch & Bash**, try **Prism edges** and drag the joystick. [See the video devices](docs/VIDEO.md).
 

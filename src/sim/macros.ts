@@ -36,6 +36,10 @@ export function availableTarget(key: string): key is Parameter {
   return canMap(key) && !legacyControlKey(key)
 }
 
+// An indexed endpoint can also become the saved value at the pivot.
+export const indexedTarget = (key: string) =>
+  hardwareChoice(key) || key.endsWith('GlueSource') || key.endsWith('GlueModel')
+
 // A level deliberately set to silence stays there until the player raises
 // it. Keep custom fade-ins working when silence belongs to the mapping.
 const floors = new Map<Parameter, number>([
@@ -140,7 +144,7 @@ export function readTarget(item: unknown, used: Set<string>): MacroTarget {
     key,
     low: finite(low, min, max),
     high: finite(high, min, max),
-    home: hardwareChoice(key) || key.endsWith('GlueSource') || key.endsWith('GlueModel') ? Math.round(pivot) : pivot,
+    home: indexedTarget(key) ? Math.round(pivot) : pivot,
     at: finite(at, 0, 100),
     curve: finite(curve, 0.1, 5),
     ...(scale !== undefined ? { scale: scale as MacroScale } : {}),

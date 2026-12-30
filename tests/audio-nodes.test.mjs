@@ -344,7 +344,7 @@ test('PAN•FORD keeps the echo of a loop note after one played by hand', t => {
 })
 
 /** A real mixer with its decks. `run` plays a scene and says how many notes began. */
-function desk(t, sample, ceiling) {
+function desk(t, sample, ceiling, trace = false) {
   browser(t, ['cancelAndHoldAtTime'])
   m.timers.clear()
   t.after(() => m.timers.clear())
@@ -355,8 +355,11 @@ function desk(t, sample, ceiling) {
   const params = ['gain', 'frequency', 'Q', 'detune', 'pan', 'delayTime', 'offset', 'playbackRate', 'threshold', 'knee', 'ratio', 'attack', 'release']
   const ctx = Object.assign(new EventTarget(), { currentTime: 5, sampleRate: 48000, state: 'running', createPeriodicWave: () => ({}) })
   const node = () => Object.assign(new EventTarget(), Object.fromEntries(params.map(name => [name, param()])), {
-    context: ctx, fftSize: 2048, frequencyBinCount: 1024, connect: to => to, start() { begun++ },
-    ...move(['disconnect', 'stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFrequencyResponse']),
+    context: ctx, fftSize: 2048, frequencyBinCount: 1024, start() { begun++ },
+    edges: trace ? new Set() : undefined,
+    connect(to) { this.edges?.add(to); return to },
+    disconnect(to) { if (to) this.edges?.delete(to); else this.edges?.clear() },
+    ...move(['stop', 'setPeriodicWave', 'getFloatTimeDomainData', 'getFrequencyResponse']),
   })
   ctx.destination = node()
   ctx.createBuffer = (count, length, sampleRate) => {
@@ -383,6 +386,75 @@ function desk(t, sample, ceiling) {
   return { ctx, mixer, run }
 }
 const silent = Object.fromEntries(['Synth', 'Grains', 'Drops', 'Beat', 'Euclid'].map(name => [`audio${name}`, 0]))
+
+test('PAN•FORD and the dry sum share return compensation before the fixed 5 ms guard', t => {
+  const { ctx, mixer } = desk(t, undefined, undefined, true)
+  t.after(() => mixer.close())
+  ctx.audioWorklet = { addModule: () => new Promise(() => {}) }
+  const deck = mixer.voices[0]
+  const scene = { ...m.defaults, ...silent, audioPanFord: 50, audioMixFallsTapeA: -60,
+    audioFxTapeAGlueMix: 100, audioFxTapeAGlueRatio: 1, audioFxTapeAGlueBypass: 0,
+    effectChains: { Master: [], TapeA: ['Glue'], TapeB: [] } }
+  function delay(id) {
+    const pending = [[deck.scopeTap(id), 0]], seen = new Set()
+    for (const [node, elapsed] of pending) {
+      if (node === mixer.fade.ports[0]) return elapsed
+      if (seen.has(node)) continue
+      seen.add(node)
+      for (const next of node.edges ?? []) pending.push([next, elapsed + node.delayTime.value * 1000])
+    }
+    assert.fail('Missing dry path for ' + id)
+  }
+  // At startup delay banks switch immediately, leaving one route to trace.
+  ctx.currentTime = 0
+  for (const [option, ms] of [0, 1, 10].entries()) {
+    deck.updateScene({ ...scene, audioFxTapeAGlueLookahead: option }, 0)
+    assert.equal(delay('Falls'), ms)
+    assert.equal(delay('PanFord'), ms + 5)
+  }
+  deck.align({ sources: 0, returns: .001 })
+  assert.equal(delay('Falls'), 1)
+  assert.equal(delay('PanFord'), 6)
+})
+
+test('lowering the last A send leaves queued echoes until decay, while mute and solo cut the return', t => {
+  const { ctx, mixer } = desk(t)
+  t.after(() => mixer.close())
+  const deck = mixer.voices[0], gain = deck.scopeTap('TapeA').gain
+  gain.setTargetAtTime = value => { gain.value = value }
+  const scene = { ...m.defaults, ...silent, audioTapeALevel: 0, audioMixFallsTapeA: -60, audioMixFallsSolo: 1,
+    audioReturnEchoMode: 0, audioReturnEchoBypass: 0, audioReturnEchoFeedback: 0, audioReturnEchoBeats: 0,
+    audioReturnEchoMs: 800, effectChains: { TapeA: [], TapeB: [], Master: [] } }
+  function step(seconds, patch = {}) {
+    ctx.currentTime += seconds
+    deck.updateScene({ ...scene, ...patch }, ctx.currentTime)
+    return gain.value
+  }
+  const send = { audioMixFallsTapeA: 0 }
+  assert.equal(step(0), 0)
+  assert.equal(step(.1, send), 1)
+  assert.equal(step(.1), 1)
+  assert.equal(step(.7), 1)
+  assert.equal(step(.4), 0)
+  scene.audioReturnEchoFeedback = 50
+  assert.equal(step(.3, send), 1)
+  assert.equal(step(.1), 1)
+  assert.equal(step(1.6), 1)
+  assert.equal(step(.1, { audioTapeAMute: 1 }), 0)
+  assert.equal(step(.02), 0)
+  for (const cut of [{ audioMixFallsMute: 1 }, { audioTapeBSolo: 1 }, { audioReturnEchoBypass: 1 }]) {
+    assert.equal(step(.3, send), 1)
+    assert.equal(step(.1, cut), 0)
+  }
+  scene.audioReturnEchoMode = 1
+  scene.audioTempo = 120
+  scene.audioReturnEchoRegen = 0
+  scene.audioReturnEchoTap16Level = 100
+  assert.equal(step(.3, send), 1)
+  assert.equal(step(.1), 1)
+  assert.equal(step(1.9), 1)
+  assert.equal(step(.4), 0)
+})
 
 test('the running mixer and its voices cannot read scene controls behind Sens0R', t => {
   const { ctx, mixer } = desk(t)
@@ -1024,6 +1096,24 @@ test('Master EQ solo follows the last PAN•FORD echo on either side of an A/B f
   }
 })
 
+test('Begin retries each pending instrument independently within the same scene', t => {
+  const { mixer, run, ctx } = desk(t)
+  t.after(() => mixer.close())
+  const scene = { ...m.defaults, ...silent }
+  const started = []
+  mixer.voices[0].beginVoice = id => { started.push(id); return id === 'PanFord' }
+  for (const pair of [['LeakyPipe', 'PanFord'], ['PanFord', 'LeakyPipe']]) {
+    for (const id of pair) mixer.beginVoice(id)
+    run(.02, scene)
+    assert.deepEqual(started.splice(0), pair)
+    run(.02, scene)
+    assert.deepEqual(started.splice(0), ['LeakyPipe'])
+    ctx.currentTime += 2
+    run(.02, scene)
+    assert.deepEqual(started, [])
+  }
+})
+
 test('a scene cut drops unplayed strikes but accepts a new strike on the next deck', t => {
   const { mixer, run } = desk(t)
   t.after(() => mixer.close())
@@ -1497,6 +1587,58 @@ test('hiding a blend cannot unmute its silent deck or undo a more recent mute', 
     ctx.currentTime += .6
     mixer.settleBlend()
     assert.equal(gain.rests * mixer.levels.trims[mixer.active].gain.value, 0)
+  }
+})
+
+test('hiding a blend ends its loss measurement when one deck is left', t => {
+  const a = { ...m.defaults, ...silent, audioLevel: 60 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  const { ctx, mixer, run } = desk(t, settings => ({ settings, distance: 8, time: 0 }))
+  const readings = []
+  mixer.strained = both => { readings.push(both); return false }
+  run(.1, a)
+  mixer.transition(a, { target: b, mode: 'Soft morph', progress: .3, incoming: true, complete: false })
+  run(.1, a)
+  assert.equal(readings.at(-1), true)
+  const drawn = readings.length
+  mixer.settleBlend()
+  assert.equal(readings.length, drawn, 'the picture was drawn a moment ago')
+  ctx.currentTime += .6
+  mixer.settleBlend()
+  mixer.settleBlend()
+  assert.deepEqual(readings.slice(drawn), [false])
+})
+
+test('a blend that ends just before the page hides stops measuring once its first deck has closed', t => {
+  const a = { ...m.defaults, ...silent, audioLevel: 60 }, b = { ...a, audioRoar: a.audioRoar + 5 }
+  for (const end of ['complete', 'cancel']) {
+    const { ctx, mixer, run } = desk(t, settings => ({ settings, distance: 8, time: 0 }))
+    const readings = [], markers = []
+    mixer.strained = both => { readings.push(both); return false }
+    // atAudioTime waits for a silent source to end.
+    const create = ctx.createConstantSource
+    ctx.createConstantSource = () => {
+      const marker = create()
+      marker.stop = at => markers.push([at ?? 0, marker])
+      return marker
+    }
+    run(.1, a)
+    mixer.transition(a, { target: b, mode: 'Soft morph', progress: .9, incoming: true, complete: false })
+    run(.1, a)
+    if (end === 'cancel') mixer.cancelTransition()
+    else {
+      mixer.transition(a, { target: b, mode: 'Soft morph', progress: 1, incoming: true, complete: true })
+      run(.02, b)
+    }
+    assert.equal(readings.at(-1), true)
+    assert.equal(mixer.voices.filter(Boolean).length, 2)
+    const drawn = readings.length
+    // No picture from here on. Only the audio clock goes on.
+    ctx.currentTime += 1
+    for (const [at, marker] of markers) if (at <= ctx.currentTime) marker.onended?.()
+    mixer.settleBlend()
+    assert.equal(mixer.voices.filter(Boolean).length, 1)
+    assert.deepEqual(readings.slice(drawn), [false], end)
+    mixer.close()
   }
 })
 

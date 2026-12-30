@@ -347,6 +347,9 @@ export function createMixer(
     else set(param, value, 0.009)
   }
   let only: Bus | undefined
+  // Remember who fed the delay so that lowering the last send can leave
+  // its repeats audible. Muting or soloing away those strips still cuts A.
+  const echoSenders: typeof strips = []
   let latest: MixerFrame | undefined
   let listener: AreaResponse | undefined
   function refresh() {
@@ -383,14 +386,19 @@ export function createMixer(
     for (const strip of strips) {
       const open = busAudible(s, strip.id, solo, only)
       strip.insert.update(s, timing.sources, open, false, area)
-      if (strip.a(s, open)) sentA = true
+      if (strip.a(s, open)) {
+        if (!sentA) echoSenders.length = 0
+        echoSenders.push(strip)
+        sentA = true
+      }
       if (strip.b(s, open)) sentB = true
       strip.sendOpen = open
       strip.dryOpen = open && !returnsOnly
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
-    tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
+    const tailA = !sentA && echoSenders.some(strip => strip.sendOpen)
+    tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area, tailA)
     first = false
   }
   const processors = new Map<ChannelId, ReturnType<typeof createInsert>>(strips.map(strip=>[strip.id,strip.insert]))

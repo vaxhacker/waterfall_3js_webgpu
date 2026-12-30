@@ -518,6 +518,55 @@ test('single-scene frames skip browser statistics except when finishing a blend'
   assert.equal(reads, 2)
 })
 
+test('blend protection counts a final loss reading and discards losses across a long gap', () => {
+  const { watchBlends } = load({})
+  for (const [gap, brief] of [[80, true], [6000, false]]) {
+    const stats = { totalDuration: 5, underrunEvents: 0, underrunDuration: 0 }
+    const ctx = { currentTime: 1, playbackStats: stats }
+    const check = watchBlends(ctx)
+    assert.equal(check(true, 0), false)
+    stats.underrunDuration = .16
+    assert.equal(check(true, 160), false)
+    stats.underrunDuration = .24
+    check(false, 160 + gap)
+    assert.equal(check(true, 8000), brief)
+    assert.equal(check(true, 310000), false)
+  }
+  const clock = watchBlends({ currentTime: 1 })
+  assert.equal(clock(true, 0), false)
+  assert.equal(clock(true, 140), false)
+  clock(false, 280)
+  assert.equal(clock(true, 500), true)
+  // Subtracting two clock readings can round to just under the limit.
+  for (const start of [0, 1]) {
+    const device = { currentTime: start }, lag = watchBlends(device)
+    assert.equal(lag(true, 0), false)
+    device.currentTime = start + .05
+    assert.equal(lag(true, 150), false)
+    assert.equal(lag(true, 300), true, `from ${start} s`)
+  }
+})
+
+test('blend protection adds up short losses exactly and stops counting once one deck plays', () => {
+  const { watchBlends } = load({})
+  for (const start of [0, .1, .7]) {
+    const stats = { totalDuration: 5, underrunEvents: 0, underrunDuration: start }
+    const check = watchBlends({ currentTime: 1, playbackStats: stats })
+    for (let i = 0; i <= 10; i++) {
+      stats.underrunDuration = start
+      for (let n = 0; n < i; n++) stats.underrunDuration += .02
+      assert.equal(check(i < 10, i * 20), i === 10, `${start}, reading ${i}`)
+    }
+  }
+  const stats = { totalDuration: 5, underrunEvents: 0, underrunDuration: 0 }, ctx = { currentTime: 1, playbackStats: stats }
+  const check = watchBlends(ctx)
+  assert.equal(check(true, 0), false)
+  ctx.currentTime = 1.6
+  assert.equal(check(false, 600), false)
+  stats.underrunDuration = .24
+  assert.equal(check(true, 2000), false)
+})
+
 test('a batched audio clock catching up on slow frames never shortens a healthy blend', () => {
   const { watchBlends } = load({})
   // An 80 ms output clock, alternating between a 40 ms frame and a busy 280 ms one.

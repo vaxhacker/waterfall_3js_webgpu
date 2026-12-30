@@ -56,6 +56,22 @@ test('a real v1 scene exports authored Falls values and reopens the edited EQ on
   assert.deepEqual(await read(stripSetup), file)
 })
 
+test('scene export resolves fractional EQ choices like playback and preserves continuous values', async t => {
+  const { source, setup, scene } = await files(t)
+  Object.assign(scene.settings, {
+    audioEqEngine: 1.5, audioEqOversample: 0.49, audioEqBypass: 0.5, audioEqMode: 1.6,
+    audioEqAdaptive: 0.35, audioEqSideHOn: 0.75, audioEqSideHType: 2.1,
+    audioEqMix: 51.32, audioEqTrim: -1.2345, audioEqSideHHz: 570.5,
+  })
+  await writeFile(source, JSON.stringify(scene))
+  await transferEQ(['export', source, 'Master', setup])
+  const { values } = await read(setup)
+  assert.deepEqual([values.audioEqEngine, values.audioEqOversample, values.audioEqBypass, values.audioEqMode], [2, 0, 1, 2])
+  assert.deepEqual([values.audioEqAdaptive, values.audioEqSideHOn, values.audioEqSideHType], [0, 1, 2])
+  assert.deepEqual([values.audioEqMix, values.audioEqTrim, values.audioEqSideHHz], [51.32, -1.2345, 570.5])
+  assert.deepEqual(await read(source), scene)
+})
+
 test('bad inputs leave no output and neither command can overwrite a file', async t => {
   const { source, setup, edited, scene } = await files(t)
   await assert.rejects(transferEQ(['export', source, 'Falls']), /node build\/sdk-eq/)

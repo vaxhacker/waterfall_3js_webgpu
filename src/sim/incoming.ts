@@ -1,7 +1,8 @@
 import { parseGist, readGist, readGistHash, type Fetcher, type GistRef } from '@waterfallsim/studio/scene/gist'
 import { pngSignature, sceneFromPNG } from '@waterfallsim/studio/scene/png'
 import { readShare, readTourLink } from '@waterfallsim/studio/scene/share'
-import { maxDocument, plainNames, readCredit, readDocument, SharingError, tooLarge, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
+import { checkSize, SharingError } from '@waterfallsim/studio/scene/document-size'
+import { plainNames, readCredit, readDocument, type SharedDocument } from '@waterfallsim/studio/scene/shared-document'
 
 export type Incoming =
   | { kind: 'gist'; gist: GistRef }
@@ -25,7 +26,8 @@ function readAddress(word: string): Incoming | undefined {
   if (gist) return { kind: 'gist', gist }
   // Which site a link was made on does not matter. Everything it holds is
   // after the #, and that is all this reads.
-  const hash = /#(?:gist|scene|p|t|tour)=.+$/.exec(word)?.[0]
+  // Older greeting cards use the same payload as a tour link.
+  const hash = /#(?:gist|scene|p|t|tour|card)=.+$/.exec(word)?.[0].replace(/^#card=/, '#tour=')
   if (!hash) return
   if (!hash.startsWith('#gist=')) return { kind: 'link', hash }
   const named = readGistHash(hash)
@@ -110,7 +112,7 @@ export async function openFile(file: Blob): Promise<SharedDocument> {
     }
     return readDocument(scene)
   }
-  if (file.size > maxDocument) throw tooLarge()
+  checkSize(file)
   const text = await file.text()
   if (!/^\s*\{/.test(text)) throw new SharingError('This file is not a WaterfallSim scene, tour or photo.')
   return readDocument(text)

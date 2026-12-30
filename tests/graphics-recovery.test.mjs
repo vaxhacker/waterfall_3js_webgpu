@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { Vector3 } from 'three'
 import { build } from 'esbuild'
 import { deviceForAudit } from './gpu-commands.mjs'
 import { nativeGpu } from './native-gpu.mjs'
@@ -129,10 +130,224 @@ async function running(t, lab = new Lab()) {
     for (const gpu of devices) assert.equal(gpu.log.live, 0)
   })
   await lab.start(canvas)
+  assert.equal(page.timers.size, 0, 'the graphics acquisition deadline ends before drawing')
   await frame()
   assert.ok(lab.ready, errors.join())
   return { lab, devices, pictures, changes, errors, frame, timer }
 }
+
+test('capture keeps recording behind the library and fits replay to its initial aspect', async t => {
+  const { lab, devices, frame, errors } = await running(t)
+  const device = devices[0]
+  const output = device.createTexture({ size: [640, 360], format: 'bgra8unorm' })
+  let presented = 0
+  const context = {
+    configure() {}, unconfigure() { output.destroy() },
+    getCurrentTexture() { presented++; return output },
+  }
+  page.document.createElement = () => ({ getContext: () => context })
+  const feed = lab.recordPicture(lab.canvas)
+  delete page.document.createElement
+  lab.sim.paused = false
+  lab.obscured = () => true
+  lab.recordSize = { width: 640, height: 360 }
+  const start = lab.sim.time
+  await frame()
+  assert.ok(lab.sim.time > start)
+  assert.equal(presented, 1)
+  // Unlike fixed-size video export, replay lets the live surface rotate.
+  lab.recordSize = undefined
+  Object.assign(lab.canvas, { clientWidth: 360, clientHeight: 640 })
+  device.output.destroy()
+  device.output = device.createTexture({ size: [360, 640], format: 'bgra8unorm' })
+  lab.invalidate()
+  await frame()
+  assert.deepEqual(errors, [])
+  assert.equal(presented, 2)
+  assert.deepEqual([lab.canvas.width, lab.canvas.height], [360, 640])
+  assert.deepEqual([feed.canvas.width, feed.canvas.height], [640, 360])
+  const { pipeline } = lab.recordingFeed.display.connection
+  assert.equal(pipeline.fragment.constants.targetAspect, 640 / 360)
+  feed.close()
+  const last = lab.sim.time
+  await frame()
+  assert.equal(lab.sim.time, last)
+})
+
+test('capture from Photo saves the held frame before the next running cue or orbit', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.sim.paused = false
+  lab.camera.auto = true
+  await frame()
+  assert.equal(lab.beginPhoto(), undefined)
+  const frozen = lab.photoFrame
+  const held = JSON.parse(lab.json())
+  await frame(150)
+  lab.endPhoto()
+  const result = lab.snapshot(false, frozen)
+  const capture = lab.capture
+  let saved, cues = 0
+  lab.beforeRender = () => { cues++ }
+  capture.encode = (_, scene) => {
+    saved = JSON.parse(scene())
+    capture.cancel('Inspected PNG metadata')
+  }
+  await frame(50)
+  assert.deepEqual(errors, [])
+  assert.ok(saved)
+  assert.equal(await result, 'Inspected PNG metadata')
+  assert.deepEqual(saved.camera, held.camera)
+  assert.equal(saved.physics.time, held.physics.time)
+  assert.equal(saved.physics.signalTime, held.physics.signalTime)
+  assert.equal(cues, 0)
+  await frame()
+  assert.equal(cues, 1)
+  assert.ok(lab.sim.time > held.physics.time)
+})
+
+test('a held photo is saved with its own scene or not at all once the scene changes', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.settings = { ...lab.settings, flow: 4.3 }
+  lab.sim.paused = false
+  await frame()
+  const other = JSON.parse(lab.json())
+  other.settings.flow = 9.1
+  other.physics.time = other.physics.signalTime = 0
+  const changes = {
+    load: () => lab.applyScene(JSON.stringify(other)),
+    clear: () => lab.clear(),
+    // While paused, none of these moves a clock.
+    drop: () => lab.sim.skip(new Vector3(0, 1, 0), new Vector3(1, 0, 0), lab.settings),
+    fire: () => { lab.sim.hearth.wet = lab.sim.hearth.wet ? 0 : .5 },
+    orbit: () => { lab.camera.yaw += .2 },
+    mix: () => lab.fade(new Crossfader({ index: 0, settings: lab.settings }, 4).frame()),
+    edit: () => { lab.settings = { ...lab.settings, flow: 7 } },
+  }
+  for (const [name, change] of Object.entries(changes)) for (const held of [true, false]) {
+    lab.sim.paused = false
+    lab.controlFrame.update(new Map([['flow', .25]]))
+    await frame()
+    await frame()
+    lab.sim.paused = true
+    assert.equal(lab.beginPhoto(), undefined, name)
+    const frozen = lab.photoFrame, { flow } = lab.live, authored = lab.settings.flow
+    assert.notEqual(flow, authored)
+    // The dialog lets go of the held control.
+    lab.controlFrame.update(new Map())
+    if (held) change()
+    lab.endPhoto()
+    let shown
+    const render = lab.stage.draw
+    lab.stage.draw = function(...args) { shown ??= args[1].flow; return render.apply(this, args) }
+    const result = lab.snapshot(false, frozen), { capture } = lab
+    if (!held) change()
+    let saved, drawn
+    capture.encode = (_, scene) => {
+      saved = JSON.parse(scene())
+      drawn = lab.sim.time
+      capture.cancel('Inspected PNG metadata')
+    }
+    await frame()
+    const message = await result
+    if (name === 'edit') {
+      assert.equal(message, 'Inspected PNG metadata')
+      assert.equal(shown, flow, 'the picture is from before the edit and has the held control')
+      assert.equal(saved.settings.flow, authored, 'its scene is from before the edit')
+      assert.equal(saved.physics.time, drawn)
+    } else {
+      assert.match(message, /scene changed/, name)
+      assert.equal(saved, undefined)
+    }
+    assert.equal(lab.capture, undefined)
+    lab.stage.draw = render
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('Print keeps its picture and scene together when the scene changes behind the dialog', async t => {
+  const { lab, devices, frame, errors } = await running(t)
+  Object.assign(devices[0].limits, { maxTextureDimension2D: 8192, maxStorageBufferBindingSize: 1 << 27, maxBufferSize: 1 << 28 })
+  lab.settings = { ...lab.settings, flow: 4.3 }
+  lab.sim.paused = true
+  await frame()
+  const other = JSON.parse(lab.json())
+  other.settings.flow = 9.1
+  const shot = [{ edge: 0, samples: 2, budget: 'Normal' }, 'Current', () => {}]
+  assert.equal(lab.beginPhoto(), undefined)
+  // Stop at the first progress report. Which scene goes with the file is known by then.
+  const asked = []
+  lab.photoFrame = new Proxy(lab.photoFrame, { get: (from, key) => { asked.push(key); return from[key] } })
+  lab.settings = { ...lab.settings, flow: 7 }
+  const edited = lab.expose(shot[0], shot[1], () => lab.cancelPhoto())
+  await assert.rejects(edited, { name: 'AbortError' })
+  assert.ok(asked.includes('json') && asked.includes('settings'), 'both come from the held frame')
+  lab.applyScene(JSON.stringify(other))
+  await assert.rejects(lab.expose(...shot), /scene changed/)
+  assert.equal(lab.exposure, undefined)
+  lab.endPhoto()
+  assert.deepEqual(errors, [])
+})
+
+test('the runtime still takes a picture with held controls, as before Photo froze its own', async t => {
+  const { lab, frame, errors } = await running(t)
+  lab.sim.paused = true
+  const authored = lab.settings.flow
+  lab.controlFrame.update(new Map([['flow', .25]]))
+  lab.invalidate()
+  await frame()
+  const { flow } = lab.live
+  assert.notEqual(flow, authored)
+  assert.equal(lab.beginPhoto(), undefined)
+  const controls = lab.photoControls
+  lab.controlFrame.update(new Map())
+  lab.endPhoto()
+  assert.equal(lab.photoControls, undefined)
+  const result = lab.snapshot(false, controls), { capture } = lab
+  let drawn
+  const render = lab.stage.draw
+  lab.stage.draw = function(...args) { drawn ??= args.find(value => value?.flow !== undefined)?.flow; return render.apply(this, args) }
+  capture.encode = () => capture.cancel('Inspected controls')
+  await frame()
+  assert.equal(await result, 'Inspected controls')
+  assert.equal(drawn, flow)
+  assert.deepEqual(errors, [])
+  await frame()
+  assert.equal(lab.beginPhoto(), undefined)
+  assert.equal(lab.photoControls, undefined)
+  lab.endPhoto()
+})
+
+test('capture from Photo keeps both solved cameras of a visible Match blend', async t => {
+  const { lab, frame, errors } = await running(t)
+  const mix = new Crossfader({ index: 0, settings: lab.settings }, 4)
+  Object.assign(mix.shape, { matchStrength: 50, matchX: 72, matchY: 35 })
+  mix.mode = 'Match'
+  lab.crossfader = mix
+  mix.seek(.5)
+  lab.fade(mix.frame())
+  lab.sim.paused = true
+  lab.invalidate()
+  await frame()
+  await frame()
+  const { stage } = lab
+  assert.equal(stage.blend.mode, 'Match')
+  const view = () => [lab.camera.vp.toArray(), stage.arriving.camera.vp.toArray(), stage.matchLevel]
+  assert.equal(lab.beginPhoto(), undefined)
+  const frozen = lab.photoFrame, before = view()
+  lab.endPhoto()
+  const result = lab.snapshot(false, frozen)
+  const { capture } = lab
+  let saved
+  capture.encode = () => {
+    saved = view()
+    capture.cancel('Inspected cameras')
+  }
+  await frame(50)
+  assert.deepEqual(errors, [])
+  assert.equal(await result, 'Inspected cameras')
+  assert.deepEqual(saved, before)
+  assert.equal(stage.held, false)
+})
 
 test('lost graphics in a hidden stream keep both sides of a mix and ignore the old device', async t => {
   const { lab, devices, changes, pictures, frame, timer, errors } = await running(t)
@@ -255,6 +470,34 @@ test('a hidden tour keeps its transition, both simulations and its clock across 
   assert.deepEqual([changes, errors, tour.position, lab.index], [[1, 0], [], 1, 4])
   assert.equal(lab.sim, other)
   assert.equal(shell.tour, tour)
+})
+
+test('a stalled first graphics request offers a retry and retires a late device', async t => {
+  const lab = new Lab(), errors = [], loading = []
+  const request = page.request
+  t.after(() => {
+    page.request = request
+    lab.dispose()
+  })
+  let finish
+  page.request = () => new Promise(resolve => { finish = resolve })
+  lab.onLoading = step => loading.push(step)
+  lab.onError = message => errors.push(message)
+  const start = lab.start({ getContext: () => assert.fail('a late device must never reach the canvas') })
+  await settle()
+  assert.deepEqual(loading, [2])
+  assert.equal(page.timers.size, 1)
+  const [[id, timer]] = page.timers
+  assert.equal(timer.ms, 30_000)
+  page.timers.delete(id)
+  timer.run()
+  await start
+  assert.match(errors[0], /WebGPU did not respond/)
+  const late = device()
+  finish(late)
+  await settle()
+  assert.ok(late.destroyed)
+  assert.deepEqual([lab.ready, lab.hasDevice, errors.length, page.frames.size, page.timers.size], [false, false, 1, 0, 0])
 })
 
 test('a stalled queue triggers one restart, a hung replacement times out and a late device is retired', async t => {

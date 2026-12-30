@@ -136,9 +136,13 @@ async function landform(page) {
   assert.equal(await snapshot(page), painted)
 
   await at(3, 2)
+  await canvas.evaluate(el => {
+    el.addEventListener('pointerdown', e => { el.dataset.pointer = String(e.pointerId) }, { once: true })
+  })
   await page.mouse.down()
+  const pointerId = Number(await canvas.getAttribute('data-pointer'))
   await at(6, 2)
-  await canvas.dispatchEvent('pointercancel', { pointerType: 'mouse', bubbles: true })
+  await canvas.dispatchEvent('pointercancel', { pointerType: 'mouse', pointerId, bubbles: true })
   await page.mouse.up()
   assert.equal(await snapshot(page), painted)
   assert.equal(await page.evaluate(() => window.mapSimulator.session.atlas === window.mapSimulator.project.state), true)

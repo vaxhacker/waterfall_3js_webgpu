@@ -1,6 +1,7 @@
-import { assignable } from '@waterfallsim/studio/scene/modulation'
+import { assignable, fittingScale } from '@waterfallsim/studio/scene/modulation'
 import { routeUnits } from '@waterfallsim/studio/scene/route-units'
 import { editRoute } from '@waterfallsim/studio/scene/routing'
+import { firstSceneLane } from '@waterfallsim/studio/scene/scene-detectors'
 import { isMacro, macroKeys } from '@waterfallsim/studio/scene/macro-dials'
 import { macros } from '@waterfallsim/studio/scene/macros'
 import { channels, controls, lfoDials, shapes, type Channel, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
@@ -64,7 +65,12 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
     ...(seconds === undefined ? {} : { [`rate${id}`]: Math.min(12, 1 / seconds), [`sync${id}`]: false }),
   }
   const next = { ...settings, ...wave }
-  const strength = id ? next[`depth${id}`] : lane && lane > 3 ? next.sceneDepth : next.chainDepth
+  const depth = id ? `depth${id}` as const : (lane ?? 0) >= firstSceneLane ? 'sceneDepth' : 'chainDepth'
+  const strength = next[depth]
+  // A zero-depth route can be armed for later. A moving source must be
+  // able to reach the requested endpoints within the mapping's 100× limit.
+  if (strength && Math.abs(strength) < 1)
+    throw Error(`${depth} is ${strength}%. Set it to ${strength < 0 ? '-1% or lower' : '1% or higher'} to reach both endpoints. Nothing was changed.`)
   const down = from > to !== strength < 0
   const bit = id ? bitOf(id) : chainBit
   const units = routeUnits(key, bit)
@@ -76,16 +82,15 @@ function automate(host: AgentHost, args: Record<string, unknown>) {
     ...wave,
     ...editRoute({ ...next, ...without(settings, id && !shared.length ? [key, ...dialsOf(id)] : [key]) }, {
       key, bit, units, amount: down ? -1 : 1,
-      // The source may be turned down. Stretch it, so that it reaches both ends.
-      range: { min: Math.min(from, to), max: Math.max(from, to), scale: Math.min(100, 100 / (Math.abs(strength) || 100)), curve: 1 },
+      range: { min: Math.min(from, to), max: Math.max(from, to), scale: fittingScale(strength), curve: 1 },
       ...(lane === undefined ? {} : { lane }),
     }),
   })
   if (((host.settings.routes[key] ?? 0) & bit) === 0) throw Error('The page did not take this change.')
   const notes = [
     ...(slideIdles(key, host.settings) ? [slideLeads] : slideHolds(key, host.settings) ? [slideRests] : []),
-    ...(strength ? [] : [`${id ? `depth${id}` : lane && lane > 3 ? 'sceneDepth' : 'chainDepth'} is 0, so nothing moves until you raise it.`]),
-    ...(lane !== undefined && lane <= 3 && !host.input ? ['No music is connected. The person has to choose a microphone, tab or file in the Input app. You can open it with set_app.'] : []),
+    ...(strength ? [] : [`${depth} is 0, so nothing moves until you raise it.`]),
+    ...(depth === 'chainDepth' && !host.input ? ['No music is connected. The person has to choose a microphone, tab or file in the Input app. You can open it with set_app.'] : []),
     ...(id && next[`envelope${id}`] ? [`This LFO has an envelope, so the wave can stay short of from and to. Set envelope${id} to false for the full way.`] : []),
     ...(shared.length && Object.keys(wave).length ? [`This LFO also moves ${shared.join(', ')}, which now has the same speed and shape.`] : []),
   ]

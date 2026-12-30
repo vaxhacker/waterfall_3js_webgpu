@@ -46,16 +46,31 @@ export function controlFor(id: string) {
   return id.slice(0, -1)
 }
 
-interface Connection {
-  name: string
-  channels: string[]
-  blocked: Set<string>
-  held: Map<string, number>
+/** Per-pad state shared by the SDK sampler and the Studio device router.
+ * A held control must return to neutral after connection or reassignment. */
+export class PadConnection {
+  readonly name: string
+  readonly channels: string[]
+  readonly blocked = new Set<string>()
+  constructor(pad: PadSnapshot, public held: Map<string, number>) {
+    this.name = pad.id
+    this.channels = padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length)
+    this.rearm()
+  }
+  rearm(select?: (source: string) => boolean) {
+    for (const id of this.held.keys()) if (!select || select(id)) this.blocked.add(controlFor(id))
+  }
+  update(values: Map<string, number>) {
+    this.held = values
+    if (!this.blocked.size) return
+    const held = new Set([...values.keys()].map(controlFor))
+    for (const control of this.blocked) if (!held.has(control)) this.blocked.delete(control)
+  }
 }
 
 /** Supply one snapshot per frame. The host owns polling and dispatch. */
 export class GamepadSampler {
-  private readonly seen = new Map<number, Connection>()
+  private readonly seen = new Map<number, PadConnection>()
   private readonly readings = new Map<string, number>()
   private active = new Map<string, number>()
   private disposed = false
@@ -69,9 +84,7 @@ export class GamepadSampler {
   /** On a focus change, block previously held controls until they return to
    * neutral. A predicate can restrict this to sources whose meaning changed. */
   rearm(select?: (source: string) => boolean) {
-    for (const { held, blocked } of this.seen.values()) for (const id of held.keys()) {
-      if (!select || select(id)) blocked.add(controlFor(id))
-    }
+    for (const connection of this.seen.values()) connection.rearm(select)
   }
 
   /** Preview displays physical readings without dispatch, even on exit while
@@ -97,19 +110,11 @@ export class GamepadSampler {
       const values = padLevels(pad, deadZone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
-        connection = {
-          name: pad.id, channels: padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length),
-          blocked: new Set([...values.keys()].map(controlFor)), held: values,
-        }
+        connection = new PadConnection(pad, values)
         this.seen.set(pad.index, connection)
-      }
-      connection.held = values
+      } else connection.update(values)
+      if (preview) connection.rearm()
       const { blocked } = connection
-      if (preview) for (const id of values.keys()) blocked.add(controlFor(id))
-      if (blocked.size) {
-        const held = new Set([...values.keys()].map(controlFor))
-        for (const control of blocked) if (!held.has(control)) blocked.delete(control)
-      }
       for (const [id, level] of values) {
         this.readings.set(id, Math.max(this.readings.get(id) ?? 0, level))
         if (!blocked.size || !blocked.has(controlFor(id))) next.set(id, Math.max(next.get(id) ?? 0, level))

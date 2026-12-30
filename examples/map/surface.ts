@@ -63,6 +63,9 @@ export class MapSurface extends LitElement {
   private readonly visibility = () => {
     if (document.hidden) this.cancel()
   }
+  private cancelPointer(e: PointerEvent) {
+    if (e.pointerId === this.pointer) this.cancel()
+  }
   private readonly cancel = () => {
     if (this.pointer === undefined) return
     const pointer = this.pointer
@@ -112,7 +115,7 @@ export class MapSurface extends LitElement {
   }
   protected override render() {
     return html`<canvas aria-label=${this.label} tabindex=${this.editable ? 0 : -1} @pointerdown=${this.touch}
-      @pointermove=${this.touch} @pointerup=${this.touch} @pointercancel=${this.cancel} @lostpointercapture=${this.cancel} @blur=${this.cancel}
+      @pointermove=${this.touch} @pointerup=${this.touch} @pointercancel=${this.cancelPointer} @lostpointercapture=${this.cancelPointer} @blur=${this.cancel}
       @keydown=${(e: KeyboardEvent) => {
         if (e.key === 'Escape' && this.pointer !== undefined) {
           e.preventDefault()

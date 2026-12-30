@@ -7,11 +7,16 @@ import { build } from 'esbuild'
 // Resolve through the example package map. A browser or simulated document
 // here would hide an unwanted dependency on desktop startup in the wire model.
 const entry = resolve('examples/mixer')
-const result = await build({
-  stdin: {contents:"export * from '@waterfallmusic/sdk/sequence'",resolveDir:entry},
-  bundle:true,write:false,platform:'node',format:'esm',metafile:true,
-})
-const {StepSequence,channelNumbers}=await import('data:text/javascript;base64,'+Buffer.from(result.outputFiles[0].contents).toString('base64'))
+async function musicModule(contents, expectedInputs) {
+  const { outputFiles, metafile } = await build({
+    stdin: { contents, resolveDir: entry },
+    bundle: true, write: false, platform: 'node', format: 'esm', metafile: true,
+  })
+  if (expectedInputs !== undefined)
+    assert.equal(Object.keys(metafile.inputs).length, expectedInputs, contents)
+  return import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
+}
+const {StepSequence,channelNumbers}=await musicModule("export * from '@waterfallmusic/sdk/sequence'", 3)
 const notes=s=>s.messages().filter(e=>e.voice!==undefined)
 
 test('the SDK has explicit subpaths and the wire model loads without UI or audio',async()=>{
@@ -19,7 +24,6 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','appearance'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
-  assert.equal(Object.keys(result.metafile.inputs).length,3)
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
 })
@@ -162,28 +166,12 @@ test('replacing a sequence publishes once, owns its cells and leaves physical ho
   assert.equal(snapshots.length,1)
 })
 
-async function sampleModules() {
-  const lib = await build({
-    stdin: {
-      contents: "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'",
-      resolveDir: entry,
-    },
-    bundle: true,
-    write: false,
-    platform: 'node',
-    format: 'esm',
-    metafile: true,
-  })
-  assert.equal(
-    Object.keys(lib.metafile.inputs).length,
-    3,
-    'Reading a bank should not pull in Studio, the UI or a player',
-  )
-  return import('data:text/javascript;base64,' + Buffer.from(lib.outputFiles[0].contents).toString('base64'))
-}
+// Reading a bank should not pull in Studio, the UI or a player.
+const { legoweltBanks, SampleLibrary } = await musicModule(
+  "export * from '@waterfallmusic/sdk/legowelt';export * from '@waterfallmusic/sdk/library'", 3,
+)
 
 test('the six Legowelt banks identify 80 individual sounds from 19 packs without audio or local paths', async () => {
-  const { legoweltBanks, SampleLibrary } = await sampleModules()
   const library = new SampleLibrary(legoweltBanks)
   assert.deepEqual(
     library.describe().map(b => b.total),
@@ -214,7 +202,6 @@ test('the six Legowelt banks identify 80 individual sounds from 19 packs without
 })
 
 test('a local library rejects unusable mappings before requesting a decoder', async () => {
-  const { legoweltBanks, SampleLibrary } = await sampleModules()
   const first = legoweltBanks[0]
   for (const wrong of [
     { id: 'pas/th' },
@@ -250,11 +237,94 @@ test('a local library rejects unusable mappings before requesting a decoder', as
   assert.equal(library.describe()[0].linked, 0)
 })
 
-const sender = await build({
-  stdin:{contents:"export * from '@waterfallmusic/sdk/midi-output'",resolveDir:entry},
-  bundle:true,write:false,platform:'node',format:'esm',
+// Record graph scheduling and WAV length without opening a device or rendering PCM.
+class ClipContext {
+  currentTime = 0
+  starts = []
+  constructor(channels, length, rate) {
+    this.result = this.createBuffer(channels, length, rate)
+    this.sampleRate = rate
+    this.destination = this.createGain()
+  }
+  createBuffer(numberOfChannels, length, sampleRate) {
+    const data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+    return { numberOfChannels, length, sampleRate, duration: length / sampleRate, getChannelData: i => data[i] }
+  }
+  createGain() {
+    const param = () => ({ setTargetAtTime() {} })
+    return { context: this, connect: node => node, disconnect() {}, gain: param(), pan: param(), delayTime: param() }
+  }
+  createDelay() { return this.createGain() }
+  createStereoPanner() { return this.createGain() }
+  createConvolver() { return this.createGain() }
+  createBufferSource() {
+    return { ...this.createGain(), stop() {}, start: (time, offset) => this.starts.push([time, offset]) }
+  }
+  async startRendering() { return this.result }
+}
+
+const { createClipDeck, outputEQDefaults } = await musicModule(
+  "export * from '@waterfallmusic/sdk/clip-transport';export {outputEQDefaults} from '@waterfallsim/sdk/audio/eq'",
+)
+const dry = { ...outputEQDefaults, audioEqBypass: 1 }
+const linear = { ...outputEQDefaults, audioEqBypass: 0, audioEqMix: 100, audioEqEngine: 3 }
+
+test('hosted clips align through linear EQ on export, seek and subsequent laps', () => {
+  const deck = createClipDeck()
+  const ctx = new ClipContext(2, 48000, 48000)
+  deck.loadBuffer(0, ctx.createBuffer(1, 4800, 48000))
+  deck.loadBuffer(1, ctx.createBuffer(1, 4800, 48000))
+  deck.setStrip(0, linear, 1, 0, false)
+  deck.setStrip(1, dry, 1, 0, false)
+  assert.equal(deck.leadFrames(48000), 4096)
+  const lead = 4096 / 48000
+  const dest = [ctx.destination, ctx.destination]
+  deck.patchClips(ctx, dest, lead, 0, false).close()
+  assert.deepEqual(ctx.starts, [[0, 0], [lead, 0]])
+  ctx.starts.length = 0
+  const patch = deck.patchClips(ctx, dest, .2, .03, true, .25)
+  assert.equal(ctx.starts.length, 4)
+  for (const [i, [time, offset]] of ctx.starts.entries()) {
+    const downbeat = i < 2 ? .2 : .42
+    assert.ok(Math.abs(time + (i % 2 ? 0 : lead) - downbeat) < 1e-9)
+    assert.ok(Math.abs(offset - (i < 2 ? .03 : 0)) < 1e-9)
+  }
+  let recues = 0
+  deck.events.addEventListener('clips-change', () => recues++)
+  deck.setStrip(0, linear, .5, 0, false)
+  assert.equal(recues, 0)
+  deck.setStrip(0, dry, .5, 0, false)
+  assert.equal(recues, 1)
+  patch.close()
+  deck.loadBuffer(0, ctx.createBuffer(1, 4800, 48000), true)
+  deck.setStrip(0, linear, 1, 0, false)
+  assert.equal(deck.leadFrames(48000), 0)
+  assert.equal(deck.leadFrames(48000, true), 4096)
 })
-const {MidiQueue,MidiOutput}=await import('data:text/javascript;base64,'+Buffer.from(sender.outputFiles[0].contents).toString('base64'))
+
+test('clip WAV spans the longest duration across input rates and removes EQ preroll', async t => {
+  const before = globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = ClipContext
+  t.after(() => {
+    if (before) globalThis.OfflineAudioContext = before
+    else delete globalThis.OfflineAudioContext
+  })
+  const ctx = new ClipContext(2, 1, 48000)
+  const deck = createClipDeck()
+  deck.setStrip(0, linear, 1, 0, false)
+  deck.setStrip(1, dry, 1, 0, false)
+  for (const rate of [96000, 48000, 44100]) {
+    deck.loadBuffer(0, ctx.createBuffer(1, rate, rate))
+    // A shorter clip can have more frames.
+    deck.loadBuffer(1, ctx.createBuffer(1, 72000, 96000))
+    const { blob } = await deck.mixdown()
+    const header = new DataView(await blob.arrayBuffer())
+    assert.equal(header.getUint32(24, true), 48000)
+    assert.equal(header.getUint32(40, true), 48000 * 4)
+  }
+})
+
+const {MidiQueue,MidiOutput}=await musicModule("export * from '@waterfallmusic/sdk/midi-output'")
 
 // Model the timestamped port independently of the scheduler. clear() drops
 // only unsent messages, making duplicate attacks and stuck notes observable.
@@ -435,6 +505,39 @@ test('disarming one MIDI channel cancels pending attacks and releases held notes
   }
 })
 
+test('partial disarm cancels queued attacks and releases only its own held notes between refills',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  await output.connect(async()=>access)
+  await output.select(port.id)
+  for(const channel of [1,2]){
+    score.setStep(channel,1,{velocity:90,gate:100})
+    output.arm(channel,true)
+  }
+  const clock={origin:.055,start:.055,end:Infinity}
+  const advance=ms=>{
+    now=ms
+    port.advance(ms)
+  }
+  output.schedule(clock,0)
+  advance(53)
+  output.arm(1,false)
+  advance(64)
+  const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4))
+  assert.deepEqual(notes(),[{at:55,bytes:[145,60,90]}])
+  output.arm(1,true)
+  output.schedule(clock,.064)
+  advance(70)
+  output.arm(1,false)
+  advance(200)
+  assert.deepEqual(notes().map(e=>[Math.round(e.at),...e.bytes]),[
+    [55,145,60,90],[64,144,60,90],[70,128,60,0],[180,129,60,0],
+  ])
+  output.disconnect()
+})
+
 test('a port without queue cancellation never receives a future attack after Stop',async()=>{
   const s=new StepSequence()
   s.setStep(1,1,{velocity:85,gate:100})
@@ -450,6 +553,19 @@ test('a port without queue cancellation never receives a future attack after Sto
   assert.deepEqual(log.at(-1),[144,60,85])
   q.stop()
   assert.deepEqual(log.at(-1),[128,60,0])
+})
+
+test('a timer-backed MIDI port also drops a disarmed channel before the next refill',async()=>{
+  const score=new StepSequence(), sent=[]
+  for(const channel of [1,2])score.setStep(channel,1,{velocity:100})
+  const channels=new Set([1,2])
+  const q=new MidiQueue({send(bytes){sent.push(bytes)}},score,{origin:.025,start:.025,end:1},channels)
+  q.schedule(0)
+  channels.delete(1)
+  q.invalidate()
+  await new Promise(resolve=>setTimeout(resolve,45))
+  q.stop()
+  assert.deepEqual(sent.map(bytes=>bytes[0]&15),[1,1,1,1,1,1])
 })
 
 test('opening a MIDI port can be cancelled before it finishes',async()=>{
@@ -489,6 +605,31 @@ test('a release and the next downbeat share a window across 924 tempo, length, s
       }
     }
   }
+})
+
+test('disarming one MIDI channel leaves the queued time of its neighbor alone, also after a refill',async t=>{
+  let now=0
+  t.mock.method(performance,'now',()=>now)
+  const score=new StepSequence(),port=midiPort(),output=new MidiOutput(score)
+  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
+  const clock={origin:.025,start:.025,end:1}
+  await output.connect(async()=>access)
+  await output.select(port.id)
+  for(const channel of [1,2]){
+    score.setTrack(channel,{channel})
+    score.setStep(channel,1,{note:60,velocity:85,gate:100})
+    output.arm(channel,true)
+  }
+  output.schedule(clock,0,now)
+  now=22
+  port.advance(now)
+  output.arm(1,false)
+  // The audio clock trails the wall clock by 2 ms at this refill.
+  output.schedule(clock,.020,now)
+  now=25
+  port.advance(now)
+  assert.deepEqual(port.sent.map(e=>e.bytes[0]).filter(status=>[8,9].includes(status>>4)),[145])
+  output.disconnect()
 })
 
 test('WaterfallMusic ships separate 4K stills and small previews under both host modes', async () => {

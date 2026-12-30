@@ -16,17 +16,24 @@ const { outputFiles } = await build({
       export { plainText } from './src/sim/plain-text'
       export * from './src/sim/incoming'
       export { shareURL, tourURL, readShare, readTour } from './src/sim/share'
-      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour } from './src/sim/tours'
+      export { tours, parseTour, saveTour, addTours, tourShelf, tourEntry, sameTour, sceneIndex } from './src/sim/tours'
       export { sceneJSON, restoreScene } from './src/sim/config'
       export { preset, presets } from './src/sim/settings'
       export { earlierScenes } from './src/sim/earlier-scenes'
       export { tagPNG } from './src/sim/png'
       export { CameraRig } from './src/sim/camera'
       export { Simulation } from './src/sim/dynamics'
+      export { TourEditor } from './src/ui/tours'
+      export { readJSON, saveJSON } from './src/ui/json-files'
     `,
     resolveDir: process.cwd(),
   },
-  loader: { '.bin': 'binary' },
+  loader: { '.bin': 'binary', '.css': 'empty' },
+  banner: { js: `
+    const customElements = { define() {} }
+    const matchMedia = () => ({ matches: false })
+    const window = new EventTarget(), document = new EventTarget()
+  ` },
   bundle: true,
   target: 'es2022',
   write: false,
@@ -655,8 +662,19 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   for (const format of ['file', 'gist']) {
     const text = m.tourText(tour, format)
     assert.ok(m.sameTour(m.readDocument(text).tours[0], tour))
-    await fails(() => m.tourText(large, format), /2000 stops/)
   }
+  for (const format of ['gist', 'file']) await fails(() => m.tourText(large, format), /2000 stops/)
+  const file = m.tourText(large, 'editor')
+  assert.ok(m.sameTour(m.parseTour(file), large), 'a file that the editor can open can be saved again')
+  await fails(() => m.readDocument(file), /2000 stops/)
+  // Written out in full, a few dozen edited stops exceed the size limit.
+  // All of these would exceed the longest string that V8 allows.
+  const settings = { ...m.preset(m.sceneIndex(tour.cues[0].scene)), flow: 7.25 }
+  const mixed = { ...large, cues: large.cues.map(cue => ({ ...cue, settings })) }
+  assert.ok(JSON.stringify(mixed.cues[0], null, 2).length * 2001 > 2 ** 29 - 24)
+  const written = m.tourText(mixed, 'editor')
+  assert.equal(JSON.parse(written).shots.length, 2001)
+  assert.ok(m.sameTour(m.parseTour(written), mixed), 'the compact form takes over at any stop count')
   const padding = '水'.repeat(Math.ceil(m.maxDocument / 3))
   await fails(() => m.sceneText(JSON.stringify({ notes: padding })), /8 MB/)
   await fails(() => m.tourText({ ...tour, name: padding }, 'file'), /8 MB/)
@@ -674,6 +692,56 @@ test('a saved tour and its compact Gist both fit the reader, including UTF-8 byt
   const compact = m.tourText(long, 'file')
   assert.equal(JSON.parse(compact).shots.length, count)
   assert.ok(m.sameTour(m.readDocument(compact).tours[0], long))
+})
+
+test('the Tour Editor reopens its North Carolina download without losing stops', async () => {
+  const editor = new m.TourEditor()
+  const tour = m.tours.find(tour => tour.name === 'North Carolina Waterfalls')
+  editor.open(tour)
+  editor.json = editor.text(editor.draft)
+  const file = new File([editor.json], 'tour.json')
+  assert.ok(file.size <= m.maxDocument)
+  assert.ok(m.sameTour(m.parseTour(await m.readJSON(file)), tour))
+  const long = { ...tour, cues: Array(2001).fill(tour.cues[0]) }
+  const text = JSON.stringify(long)
+  Object.defineProperty(editor, 'isConnected', { value: true })
+  await editor.read(new File([text], 'long.json'))
+  assert.ok(m.sameTour(m.parseTour(editor.json), m.parseTour(text)), 'an opened file can be saved again')
+  assert.match(editor.message, /^Opened/)
+  // The editor has its own limit. A few edited stops need the compact form.
+  const settings = { ...m.preset(m.sceneIndex(tour.cues[0].scene)), flow: 7.25 }
+  const edited = { ...long, cues: long.cues.map((cue, i) => i < 40 ? { ...cue, settings } : cue) }
+  await editor.read(new File([JSON.stringify(m.tourEntry(edited))], 'edited.json'))
+  assert.ok(m.sameTour(m.parseTour(editor.json), edited))
+  assert.match(editor.message, /^Opened/)
+  editor.write({ ...tour, name: '水'.repeat(Math.ceil(m.maxDocument / 3)) })
+  assert.equal(editor.json, null, 'no stale download when the new draft cannot fit')
+  assert.match(editor.message, /8 MB/)
+  // A scene can have a longer name now, so an older file may no longer fit.
+  editor.write(tour)
+  editor.json = editor.text(tour)
+  const old = JSON.stringify({ name: 'Old', loop: true, cues: Array(108000).fill({ scene: 'Single Thread', hold: 5, mode: 'Cut', out: 0, in: 0 }) })
+  assert.ok(Buffer.byteLength(old) <= m.maxDocument)
+  await editor.read(new File([old], 'old.json'))
+  assert.equal(editor.draft.cues.length, 108000)
+  assert.equal(editor.json, null)
+  assert.match(editor.message, /^Opened “Old”, but .*8 MB/)
+})
+
+test('the JSON editors preserve pending text and use the same UTF-8 limit in both directions', async () => {
+  const editor = new m.TourEditor()
+  const tour = custom()
+  editor.open(tour)
+  const typed = ' \n{ "name": "未完成"'
+  editor.pendingImport = true
+  editor.json = typed
+  editor.updateDraft({ loop: !tour.loop })
+  assert.equal(editor.json, typed)
+  const exact = '水'.repeat(Math.floor(m.maxDocument / 3)) + ' '.repeat(m.maxDocument % 3)
+  assert.equal(await m.readJSON(new File([exact], 'tour.json')), exact)
+  const long = exact + ' '
+  assert.throws(() => m.saveJSON(long, 'tour'), /8 MB/)
+  assert.throws(() => m.readJSON(new File([long], 'tour.json')), /8 MB/)
 })
 
 test('long tours compare quickly, also when one stop differs', () => {

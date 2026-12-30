@@ -5,7 +5,7 @@ import { atDrive, levelDrop } from '@waterfallsim/studio/scene/output-levels'
 import { analogStage } from '@waterfallsim/studio/scene/analog'
 import { sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { debugSound } from '@waterfallsim/studio/scene/sound-debug'
-import type { MixTiming } from '@waterfallsim/studio/scene/audio-timing'
+import { delayBank, type MixTiming } from '@waterfallsim/studio/scene/audio-timing'
 import { BarEntry } from '@waterfallsim/studio/scene/bar-entry'
 import { refillClock, scheduleAhead } from '@waterfallsim/studio/scene/audio-playback'
 import type { MonitoredVoice, VoiceReading } from '@waterfallsim/studio/scene/voice'
@@ -227,7 +227,10 @@ export function createStudio(
   const bass = gain(0)
   let bassFirst = true
   panFord.output.disconnect()
-  panFord.output.connect(bass)
+  // This split skips the dry sum, so match its return compensation
+  // before the bass headroom detector adds its own fixed lookahead.
+  const bassTime = delayBank(panFord.output)
+  bassTime.output.connect(bass)
   const headroom = bassHeadroom(nodes, bass, output, destination)
   const beats: BeatStep[] = []
   const timeline = new PulseClock(({ step, swung, seconds, swing }, clock) => {
@@ -546,6 +549,7 @@ export function createStudio(
     if (stopRefill === undefined && ctx.currentTime >= silentFrom) nodes.begin()
     room = area
     mixer.update(s.audioBeatDevil ? beatMix(s, timeline.at(ctx.currentTime), beats) : s, timing, area)
+    bassTime.move(mixer.timing.returns)
     tone.update(s)
     const standalone = s.effectChains?.Master
     const order = deckOrder ?? (standalone && !sameOrder(standalone, masterEffects) ? standalone : defaultDeck)
@@ -641,6 +645,7 @@ export function createStudio(
     parts.end('Metal', metalBank.close)
     nodes.stop()
     parts.end('Grains', grains.close)
+    bassTime.close()
     mixer.close()
     tape.close()
     master.close()
@@ -666,7 +671,10 @@ export function createStudio(
     get timing(){return mixer.timing},
     get masterSeconds() { return master.seconds },
     get area() { return room },
-    align: mixer.align,
+    align(plan: MixTiming) {
+      mixer.align(plan)
+      bassTime.move(plan.returns)
+    },
     readVoice(id: MonitoredVoice): VoiceReading | undefined {
       if (id === 'BeatDevil') return stopRefill === undefined || !design.audioBeatDevil ? undefined : { time: ctx.currentTime, beats }
       if (id === 'Strata') {

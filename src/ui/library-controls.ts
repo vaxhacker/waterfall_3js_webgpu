@@ -1,37 +1,60 @@
 import { html, nothing } from 'lit'
-import { toggleChoice } from '@waterfallsim/studio/scene/library-choices'
+import { choiceIds, toggleChoice } from '@waterfallsim/studio/scene/library-choices'
 import { tagKey } from '@waterfallsim/studio/scene/library-search'
 import { mostStars } from '@waterfallsim/studio/scene/star-ratings'
 import { icon } from '@waterfallsim/studio/ui/icons'
 
+/** Choices that storage refused, by key. They stay until the document closes
+ * and are written along with the next choice that gets through. */
+const refused = new Map<string, ReadonlyMap<string, boolean>>()
+
 /** The storage key and validation belong to each catalog. A failed read or
  * a read-only browser must never prevent the local controls from working. */
 export function loadStars<Id extends string>(key: string, decode: (data: string | null) => Set<Id>) {
+  let saved: Set<Id>
   try {
-    return decode(localStorage.getItem(key))
+    saved = decode(localStorage.getItem(key))
   } catch {
-    return new Set<Id>()
+    saved = new Set<Id>()
   }
+  for (const [id, on] of refused.get(key) ?? []) {
+    if (on) saved.add(id as Id)
+    else saved.delete(id as Id)
+  }
+  return saved
 }
 
-export function toggleStar<Id extends string>(key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>) {
-  const next = toggleChoice(saved, id)
-  // Another tab may have saved more since this one read the list.
-  const stored = loadStars(key, decode)
-  if (next.has(id)) stored.add(id)
-  else stored.delete(id)
-  try {
-    localStorage.setItem(key, JSON.stringify([...stored]))
-  } catch {
-    // Keep the temporary set until the document closes.
+/** Apply the intended changes to the latest list from every tab. */
+function storeStars(key: string, changes: ReadonlyMap<string, boolean>, aliases?: ReadonlyMap<string, string>) {
+  const stored = choiceIds(localStorage.getItem(key), aliases)
+  for (const [id, on] of changes) {
+    if (on) stored.add(id)
+    else stored.delete(id)
   }
-  return next
+  const text = JSON.stringify([...stored])
+  localStorage.setItem(key, text)
+  refused.delete(key)
+  return text
+}
+
+export function toggleStar<Id extends string>(
+  key: string, saved: ReadonlySet<Id>, id: Id, decode: (data: string | null) => Set<Id>, aliases?: ReadonlyMap<string, Id>,
+) {
+  const changes = new Map(refused.get(key)).set(id, !saved.has(id))
+  try {
+    return decode(storeStars(key, changes, aliases))
+  } catch {
+    refused.set(key, changes)
+    return toggleChoice(saved, id)
+  }
 }
 
 /** Add several at once, from a shared list. False if nothing could be saved. */
-export function addStars<Id extends string>(key: string, saved: ReadonlySet<Id>, ids: Iterable<Id>) {
+export function addStars(key: string, ids: Iterable<string>, aliases?: ReadonlyMap<string, string>) {
   try {
-    localStorage.setItem(key, JSON.stringify([...saved, ...ids].filter((id, i, all) => all.indexOf(id) === i)))
+    const changes = new Map(refused.get(key))
+    for (const id of ids) changes.set(id, true)
+    storeStars(key, changes, aliases)
     return true
   } catch {
     return false

@@ -74,20 +74,21 @@ export const bindingTools: readonly AgentTool[] = [
     description: `Open ${appTitles.bindings} and select a source. Optionally start Test with a percentage on the mirror. Test suspends live controls until endTest, closing or folding the window. Use get_binding_preview for an isolated calculation.`,
     inputSchema: object({ source, level: percent, endTest: { type: 'boolean' } }, ['source']),
     annotations: {},
-    async run({ bindings }, args) {
+    run({ bindings }, args) {
       const id = sourceId(args.source)
       if (args.endTest !== undefined && typeof args.endTest !== 'boolean') throw Error('endTest takes true or false.')
       if (args.endTest && args.level !== undefined) throw Error('Choose level or endTest.')
       const test = args.endTest ? null : args.level === undefined ? undefined : integer(args.level, 'level', 0, 100)
-      const error = await bindings.show({ source: id, ...(test !== undefined && { test }) })
-      if (error) throw Error(error)
-      return { source: id, testing: bindings.read().testing }
+      return bindings.show({ source: id, ...(test !== undefined && { test }) }).then(error => {
+        if (error) throw Error(error)
+        return { source: id, testing: bindings.read().testing }
+      })
     },
   },
   {
     name: 'edit_bindings',
     title: 'Edit keyboard and gamepad assignments',
-    description: 'Apply browser-local edits together. set adds or updates source + target, keeping omitted options. remove deletes one target. clear unbinds one source. move transfers a source to a free input (to). gamepads takes enabled or deadZone. reset restores the entire factory profile. Commands take amount and shape only. Other outputs also accept attack and release in ms. Only sliders have mode. Read back with get_bindings.',
+    description: 'Apply browser-local edits together. set adds or updates source + target, keeping omitted options. remove deletes one target. clear unbinds one source. move transfers a source to a free input (to). gamepads takes enabled or deadZone. reset restores factory mappings, tuning and feedback, clearing controller overrides but keeping saved presets. Commands take amount and shape only. Other outputs also accept attack and release in ms. Only sliders have mode. Read back with get_bindings.',
     inputSchema: object({
       revision: { type: 'integer', minimum: 0, description: 'Optional revision from get_bindings to protect against intervening edits.' },
       edits: { type: 'array', minItems: 1, maxItems: batchLimit, items: edit },

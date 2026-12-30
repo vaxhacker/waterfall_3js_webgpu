@@ -41,9 +41,10 @@ const byHand = 4
 export class AchievementWatch implements ReactiveController {
   private round: number
   private baseline: { loaded: Settings; settings: Settings } | undefined
-  private timer = 0
+  private lastSample: number | undefined
+  private active = 0
   private stopKeys?: () => void
-  private untouched = 0
+  private quietSince: number | undefined
   private held = new Set<Deed>()
   private glowing = false
   private measuring = 0
@@ -79,28 +80,40 @@ export class AchievementWatch implements ReactiveController {
     this.cycles = 0
     this.glowing = false
     this.stone = undefined
-    this.untouched = 0
+    this.active = 0
+    this.lastSample = this.quietSince = undefined
     const work = this.work()
     this.level = undefined
     this.baseline = work && { loaded: work.loaded, settings: { ...work.now } }
   }
   private readonly receive = ({ key }: StorageEvent) => this.progress.receive(key)
-  private readonly touch = () => (this.untouched = 0)
-  private readonly tick = () => {
-    if (document.hidden || !this.running()) {
-      this.untouched = 0
-      return
+  private readonly touch = () => { this.quietSince = undefined }
+  private tick(at: number) {
+    if (document.hidden || !this.running()) return this.interrupt()
+    const elapsed = at - (this.lastSample ?? at)
+    this.lastSample = at
+    if (elapsed < 0 || elapsed >= 3 * second) this.quietSince = at
+    else this.active += elapsed
+    this.quietSince ??= at
+    if (at - this.quietSince >= quietMinutes * minute && !this.held.has('still')) {
+      this.held.add('still')
+      this.progress.did('still', this.round)
+      if (this.round !== this.progress.round) return this.syncRound()
     }
+    if (this.active < minute) return
+    this.active -= minute
     const now = new Date()
-    this.progress.did('minute')
-    this.syncRound()
+    this.progress.did('minute', this.round)
+    if (this.round !== this.progress.round) return this.syncRound()
     this.progress.collect('day', [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-'))
     if (now.getHours() < 4) this.once('late')
-    if (++this.untouched >= quietMinutes) this.once('still')
   }
   // Count real foreground time only while the simulation clock advances.
   // Timer throttling, sleep and pauses must never fill in missing minutes.
-  private readonly interrupt = () => { this.streak = undefined }
+  private readonly interrupt = () => {
+    this.streak = undefined
+    this.lastSample = this.quietSince = undefined
+  }
   private session({ loaded, now, live }: Work, at: number) {
     if (!this.running()) return this.interrupt()
     const last = this.streak?.scene === loaded && this.streak.time <= live.time ? this.streak : undefined
@@ -177,9 +190,10 @@ export class AchievementWatch implements ReactiveController {
   /** Compare the scene with how it was given. */
   readonly measure = (at = performance.now()) => {
     this.syncRound()
+    this.tick(at)
     const work = document.hidden ? undefined : this.work()
     if (!work) {
-      this.interrupt()
+      this.streak = undefined
       this.level = undefined
       return
     }
@@ -206,7 +220,6 @@ export class AchievementWatch implements ReactiveController {
     this.progress.reach('splitSeconds', Math.floor(level.split ?? 0), this.round)
   }
   hostConnected() {
-    this.timer = window.setInterval(this.tick, minute)
     this.measuring = window.setInterval(this.measure, second)
     document.addEventListener('visibilitychange', this.interrupt)
     addEventListener('storage', this.receive)
@@ -215,7 +228,6 @@ export class AchievementWatch implements ReactiveController {
       addEventListener(event, this.touch, { capture: true, passive: true })
   }
   hostDisconnected() {
-    clearInterval(this.timer)
     clearInterval(this.measuring)
     document.removeEventListener('visibilitychange', this.interrupt)
     this.interrupt()

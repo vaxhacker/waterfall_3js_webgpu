@@ -609,6 +609,9 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     this.note('released')
     this.levels.hold()
     this.releaseAt = 0
+    // One deck is left. What it loses later is not the fault of the blend.
+    // A hidden page may not draw the frame that would end the measurement.
+    this.strained?.(false)
   }
   private settle(incoming: boolean, seconds: number) {
     if (incoming) this.active = this.other
@@ -892,6 +895,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   settleBlend() {
     const p = this.passage
     if (this.quiet || p?.kind !== 'tour' || !p.opened || this.ctx.currentTime - this.updated < 0.5) return
+    // One deck plays from here on. What it loses is not the fault of the blend.
+    this.strained?.(false)
     p.brief = true
     const selected = this.takeOver(p) ? p.arrivingLevel : p.leavingLevel
     // The next picture may be minutes away. Respect both the selected

@@ -97,10 +97,12 @@ const { outputFiles } = await build({
       export { CascadeLab } from './src/main'
       export { inputDispatcher } from './src/controls/input-dispatcher'
       export { landscapes } from './src/gpu/cache'
+      export { scenePath } from './src/path-store'
       export { findTour, TourEditor } from './src/ui/tours'
       export { TourLibrary } from './src/ui/tour-library'
       export { tours as library } from './src/sim/tours'
       export { SceneStudio } from './src/ui/studio'
+      export { SharePanel } from './src/ui/share-panel'
       export { SceneSharing } from './src/ui/scene-sharing'
       export { GlassMonitor } from './src/gpu/glass-monitor'
       export { SkyMonitor } from './src/gpu/sky-monitor'
@@ -121,7 +123,8 @@ const { outputFiles } = await build({
       export { PhraseGlass } from './src/ui/phrase-glass'
       export { ScriptureStudio } from './src/ui/scripture-studio'
       export { Wf2080Studio } from './src/ui/wf2080-studio'
-      export { difference } from './src/sim/edit-history'
+      export { changedSettings, difference } from './src/sim/edit-history'
+      import './src/ui/pathfinder'
       export { SideChain } from './src/ui/sidechain'
       export const labDocument = document
       export const labWindow = window
@@ -135,7 +138,8 @@ const { outputFiles } = await build({
   loader: { '.bin': 'empty', '.css': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
   banner: {
     js: `
-      const window = Object.assign(new EventTarget(), { devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const window = Object.assign(new EventTarget(), { elements: new Map(), devicePixelRatio: 1, innerWidth: 1280, innerHeight: 720, setTimeout: () => 1 })
+      const navigator = window.navigator = { clipboard: { writeText: async () => {} } }
       const requestAnimationFrame = draw => { document.nextFrame = draw; return 1 }
       const matchMedia = () => ({matches: false})
       const document = Object.assign(new EventTarget(), {hidden: false, querySelector: () => null})
@@ -148,12 +152,12 @@ const { outputFiles } = await build({
       }
       class ResizeObserver { observe() {} disconnect() {} }
       const addEventListener = window.addEventListener.bind(window)
-      const customElements = {define() {}}
+      const customElements = {define(name, element) { window.elements.set(name, element) }}
       const location = {protocol: 'file:'}
     `,
   },
 })
-const { CascadeLab, inputDispatcher, landscapes, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, difference, SideChain } = await import(
+const { CascadeLab, inputDispatcher, landscapes, scenePath, findTour, TourEditor, TourLibrary, library, SceneStudio, SceneSharing, SharePanel, GlassMonitor, SkyMonitor, VideoMonitor, eventLog, fieldKey, seatKey, seatRocks, labDocument, labWindow, InstrumentMenu, soundPrograms, renderSettings, PhraseGlass, ScriptureStudio, PanFordStudio, Wf2080Studio, AudioFader, SoundMixer, InstrumentView, sceneToken, StripTone, HistoryStore, changedSettings, difference, SideChain } = await import(
   'data:text/javascript;base64,' +
     Buffer.from(`${outputFiles[0].text}\n//# sourceURL=cascade-controller.mjs`).toString('base64')
 )
@@ -358,6 +362,27 @@ test('every scene is looked at once when nothing is missing, and an effect asks 
   await finish()
   walk()
   assert.equal(asked.length, m.presets.length + 1)
+})
+
+test('a late share link cannot overwrite newer clipboard text or its notice', async t => {
+  const writes = []
+  t.mock.method(labWindow.navigator.clipboard, 'writeText', async text => { writes.push(text) })
+  const panel = new SharePanel()
+  for (const fails of [false, true]) {
+    let finish
+    panel.url = new Promise((resolve, reject) => { finish = fails ? reject : resolve })
+    const first = panel.copyLink()
+    assert.ok(await panel.copy('later selection'))
+    panel.notice = 'Copied the selection.'
+    finish('old link')
+    await first
+    assert.equal(panel.notice, 'Copied the selection.')
+  }
+  assert.deepEqual(writes, ['later selection', 'later selection'])
+  panel.url = Promise.resolve('current link')
+  await panel.copyLink()
+  assert.equal(writes.at(-1), 'current link')
+  assert.equal(panel.notice, 'Link copied.')
 })
 
 test('a shared scene keeps its edited speed in both the controls and physics metadata', async () => {
@@ -565,6 +590,7 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   lab.onPlay = (action, live, body) => played.push({ action, shape: live.skipShape, body })
   const tap = point => {
     lab.position = () => ({ point })
+    lab.pointers.set(1, point)
     lab.drag = { x: 0, y: 0, action: 'Skip', point, lens: true }
     lab.up({ type: 'pointerup', clientX: 0, clientY: 0, pointerId: 1 })
   }
@@ -576,6 +602,68 @@ test('a rejected lens throw cannot take credit for an earlier automatic stone', 
   assert.equal(lab.sim.bodies.length, 2)
   assert.deepEqual(played, [{ action: 'skip', shape: 'Tile', body: lab.sim.bodies[1] }])
   assert.equal(played[0].body.stone.skipShape, 'Tile')
+})
+
+function touchTool(lab, tool = 'Drop') {
+  lab.tool = tool
+  lab.settings = { ...lab.settings, ball: 'Basketball' }
+  lab.canvas.setPointerCapture = () => {}
+  lab.canvas.getBoundingClientRect = () => ({ left: 0, top: 0, width: 390, height: 844 })
+  lab.position = () => ({ point: lab.camera.target.clone().set(0, 0, 3), lens: false })
+  const finger = (type, pointerId) => ({ type, pointerId, pointerType: 'touch', button: 0, clientX: 170, clientY: 420 })
+  return {
+    down: id => lab.down(finger('pointerdown', id)),
+    up: (id, type = 'pointerup') => lab.up(finger(type, id)),
+  }
+}
+
+test('canvas throws stay with the scene the finger touched', () => {
+  for (const replace of [
+    ({ shell }) => shell.load(1),
+    ({ lab }) => lab.applyScene(m.sceneJSON(m.preset(1), new m.CameraRig(), new m.Simulation(), 1)),
+  ]) {
+    const app = controller(), { lab } = app
+    const hand = touchTool(lab)
+    hand.down(1)
+    assert.equal(lab.drag.action, 'Drop')
+    replace(app)
+    assert.equal(lab.index, 1)
+    hand.up(1)
+    assert.equal(lab.sim.bodies.length, 0)
+    hand.down(2)
+    hand.up(2)
+    assert.equal(lab.sim.bodies.length, 1)
+  }
+})
+
+test('a held pour stops only when its A/B deck loses the picture', () => {
+  const { lab } = controller()
+  lab.stage.reversed = false
+  lab.stage.scrub = () => {}
+  const hand = touchTool(lab, 'Pour')
+  hand.down(1)
+  const frame = { settings: lab.settings, index: lab.index, incoming: false }
+  lab.fade(frame, 'other')
+  assert.ok(lab.sim.pourAt)
+  lab.fade({ ...frame, incoming: true })
+  assert.equal(lab.sim.pourAt, null)
+  assert.equal(lab.pointers.size, 0)
+  hand.down(2)
+  lab.fade(frame, 'active')
+  assert.equal(lab.sim.pourAt, null)
+})
+
+test('a retired Probe finger cannot finish or cancel a newer throw', () => {
+  for (const type of ['pointerup', 'pointercancel']) {
+    const { lab } = controller(), hand = touchTool(lab)
+    hand.down(1)
+    lab.letGo()
+    hand.down(2)
+    hand.up(1, type)
+    assert.equal(lab.sim.bodies.length, 0, type)
+    hand.up(2)
+    assert.deepEqual(lab.sim.bodies.map(b => b.kind), ['Basketball'])
+  }
 })
 
 test('the finger left on the screen after a pinch turns the view', () => {
@@ -664,6 +752,174 @@ test('release recovery preserves a kept mix and the original scene behind Cancel
   assert.equal(copy.lab.settings.flow, 6.789)
   assert.equal(copy.lab.camera.yaw, 0.525)
   assert.ok(copy.lab.sim.paused)
+})
+
+test('release notice watches unsent prompts in background and recently closed terminals', () => {
+  const { shell } = controller()
+  const template = shell.render()
+  const drafts = template.values[template.strings.findIndex(s => s.endsWith('.drafts='))]
+  assert.equal(drafts(), false)
+  const selected = { draft: '' }, other = { draft: 'const unfinished = ' }
+  shell.scriptSession.terminals = { selected, items: [other, selected] }
+  assert.equal(drafts(), true)
+  shell.scriptSession.terminals = { selected, items: [selected], closed: other }
+  assert.equal(drafts(), true)
+  other.draft = ''
+  assert.equal(drafts(), false)
+  selected.draft = 'flow(7)'
+  assert.equal(drafts(), true)
+  assert.ok(!shell.session().includes(selected.draft), 'unsubmitted code stays in memory')
+})
+
+test('release recovery preserves imported Reset targets and the original behind a mix', () => {
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), flow: 6.25 }
+  shell.applyShared(lab.json())
+  assert.equal(shell.loadedScene.flow, 6.25)
+  shell.change({ detail: { flow: 9 } })
+  const restored = controller()
+  restored.shell.restoreSession(shell.session())
+  assert.equal(restored.lab.settings.flow, 9)
+  assert.equal(restored.shell.loadedScene.flow, 6.25)
+  assert.equal(restored.shell.inputScene.shared, true)
+  lab.stage.scrub = () => {}
+  shell.openMix(1)
+  const updated = controller()
+  updated.shell.restoreSession(shell.session())
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+  updated.shell.finishMix('cancel')
+  assert.equal(updated.lab.settings.flow, 9)
+  assert.equal(updated.shell.loadedScene.flow, 6.25)
+})
+
+test('a session keeps the display settings of its Reset points, also behind an A/B mix', () => {
+  const edits = shell => Object.keys(changedSettings(shell.lab.settings, shell.loadedScene)).filter(key => key !== 'lfoClock')
+  const { shell, lab } = controller()
+  lab.settings = { ...m.preset(0), quality: 'Low', size: '1080p' }
+  shell.applyShared(lab.json())
+  assert.deepEqual(edits(shell), [])
+  const text = shell.session()
+  lab.stage.scrub = () => {}
+  shell.openMix(1)
+  const mixed = controller()
+  mixed.shell.restoreSession(shell.session())
+  mixed.shell.finishMix('cancel')
+  assert.deepEqual([mixed.shell.loadedScene.quality, mixed.shell.loadedScene.size], ['Low', '1080p'])
+  assert.deepEqual(edits(mixed.shell), [])
+  const again = controller()
+  again.shell.restoreSession(text)
+  again.shell.change({ detail: { quality: 'High' } })
+  const reloaded = controller()
+  reloaded.shell.restoreSession(again.shell.session())
+  assert.equal(reloaded.lab.settings.quality, 'High')
+  assert.equal(reloaded.shell.loadedScene.quality, 'Low', 'Reset still knows the quality it opened with')
+})
+
+test('release recovery keeps the position of a new user tour named Showcase', () => {
+  const { shell, lab } = controller()
+  lab.settings = m.preset(0)
+  const tour = m.parseTour(JSON.stringify({
+    name: 'Showcase', loop: false,
+    cues: [0, 1].map(i => ({ scene: m.presets[i].name, mode: 'Cut', hold: 10, in: 0, out: 0 })),
+  }))
+  shell.tour = new m.TourPlayer(tour, true)
+  shell.tour.seek(0, 3)
+  const current = shell.session()
+  const previous = JSON.parse(current)
+  delete previous.reset
+  for (const text of [current, JSON.stringify(previous)]) {
+    const updated = controller()
+    updated.shell.restoreSession(text)
+    assert.equal(updated.shell.tour.tour.name, 'Showcase')
+    assert.equal(updated.shell.tour.elapsedHold, 3)
+    assert.equal(updated.shell.tour.held, true)
+  }
+})
+
+/** Path storage that writes nothing until `commit` says how it went. */
+function slowPaths(t) {
+  let commit
+  const had = Object.getOwnPropertyDescriptor(globalThis, 'indexedDB')
+  Object.defineProperty(globalThis, 'indexedDB', { configurable: true, value: { open() {
+    const open = {}
+    queueMicrotask(() => {
+      const tx = { objectStore: () => ({ put: () => ({}) }) }
+      commit = failed => failed ? tx.onabort() : tx.oncomplete()
+      open.result = { transaction: () => tx, close() {} }
+      open.onsuccess()
+    })
+    return open
+  } } })
+  t.after(() => had ? Object.defineProperty(globalThis, 'indexedDB', had) : delete globalThis.indexedDB)
+  return { commit: failed => commit(failed), settle: () => new Promise(resolve => setImmediate(resolve)) }
+}
+
+test('an update waits for a flight that is recording or not yet saved', async t => {
+  const { commit, settle } = slowPaths(t)
+  const { shell, lab } = controller()
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex(s => s.endsWith('.busy='))]
+  assert.equal(busy(), false)
+  lab.pilot = { take: [] }
+  assert.equal(busy(), true)
+  delete lab.pilot
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 0, roll: 0, fov: 50, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const failed of [true, false]) {
+    const saved = scenePath('Update guard', track).catch(() => 'refused')
+    await settle()
+    assert.equal(busy(), true)
+    commit(failed)
+    assert.equal(await saved, failed ? 'refused' : track)
+    await settle()
+    assert.equal(busy(), failed, 'only a stored take may be reloaded')
+  }
+})
+
+test('an update waits for Control automation, which a reload would lose', () => {
+  const { shell } = controller()
+  const template = shell.render()
+  const [busy, drafts] = ['.busy=', '.drafts='].map(name => template.values[template.strings.findIndex(s => s.endsWith(name))])
+  const { take } = shell.devices
+  assert.deepEqual([busy(), drafts()], [false, false])
+  take.record()
+  assert.equal(busy(), true, 'not even a click may end a recording')
+  take.perform(new Map([['flow', .5]]), new Map(), .5)
+  take.stop()
+  assert.deepEqual([busy(), drafts()], [false, true], 'a kept take asks first')
+  take.clear()
+  assert.deepEqual([busy(), drafts()], [false, false])
+})
+
+test('an update waits for the frame that collects a flight stopped after five minutes', async t => {
+  const { commit, settle } = slowPaths(t)
+  const { shell, lab } = controller()
+  const template = shell.render()
+  const busy = template.values[template.strings.findIndex(s => s.endsWith('.busy='))]
+  const view = new (labWindow.elements.get('pathfinder-studio'))()
+  view.requestUpdate = () => {}
+  view.dispatchEvent = event => {
+    if (event.type !== 'pilot-enter') return true
+    event.detail.panel = { hasAttribute: () => false, toggleAttribute() {} }
+    event.detail.leave = () => {}
+    shell.pilotControls = event.detail
+    lab.pilot = event.detail.flight
+    return true
+  }
+  Object.assign(view, { scene: 'Update flight', rig: lab.camera })
+  const flight = view.enter()
+  assert.equal(busy(), false)
+  flight.record()
+  for (let n = 0; n <= 3000; n++) flight.advance(.1)
+  assert.deepEqual([flight.take, flight.track.at(-1).t], [undefined, 300])
+  assert.equal(busy(), true, 'the window has not stored it yet')
+  view.collect()
+  assert.equal(shell.pilotControls.unsaved(), false)
+  assert.equal(busy(), true, 'now it is being written')
+  await settle()
+  commit(false)
+  await settle()
+  assert.equal(busy(), false)
 })
 
 test('an update waits while there is a way back to your own scene', () => {
@@ -1483,6 +1739,15 @@ function watching(tour, next) {
     get now() { return [shell.tour?.tour.name, shell.tour?.position, shell.tour?.follow?.tour.name] },
   }
 }
+
+test('canvas throws stay with their original scene when a tour advances', () => {
+  const tour = watching(short), hand = touchTool(tour.lab)
+  hand.down(1)
+  tour.run(2.1)
+  assert.equal(tour.lab.index, 1)
+  hand.up(1)
+  assert.equal(tour.lab.sim.bodies.length, 0)
+})
 
 test('a waiting tour follows the last scene as if both were one tour, with Loop on or off', () => {
   for (const loop of [true, false]) {
@@ -2914,6 +3179,56 @@ for (const [way, restored] of Object.entries(returns)) {
     assert.deepEqual([halted.run(9), halted.shell.tour.held], ['20 0', true])
   })
 }
+
+test('a long edited tour fits the tab checkpoint and resumes with its own settings and follow action', t => {
+  const kept = keepSession(t)
+  const budget = 5 * 1024 * 1024
+  sessionStorage.setItem = (key, text) => {
+    if (text.length > budget) throw new DOMException('Full', 'QuotaExceededError')
+    kept.set(key, text)
+  }
+  const selected = library.find(tour => tour.name === 'North Carolina Waterfalls')
+  const first = selected.cues[0]
+  const edited = { ...first, settings: { ...m.preset(m.sceneIndex(first.scene)), flow: 7.321 } }
+  const tour = { ...selected, shared: true, cues: selected.cues.with(0, edited) }
+  const { shell } = watching(tour)
+  shell.jumpToCue(2, 0.25)
+  const initial = shell.session()
+  assert.ok(initial.length < budget)
+  // A change of Follow replaces the playing tour between two checkpoints.
+  shell.tour.setFollow({ loop: false, after: {} })
+  shell.keepScene()
+  assert.equal(kept.size, 1)
+  const restored = watching().shell
+  assert.ok(restored.resumeScene())
+  assert.equal(restored.tour.position, 2)
+  assert.equal(restored.tour.elapsedHold, 0.25)
+  assert.equal(restored.tour.tour.shared, true)
+  assert.equal(restored.tour.tour.cues[0].settings.flow, 7.321)
+  assert.deepEqual(restored.tour.tour.after, {})
+  assert.ok(m.sameTour(restored.tour.tour, shell.tour.tour))
+  restored.restoreSession(initial)
+  assert.ok(m.sameTour(restored.tour.tour, tour))
+})
+
+test('a long edited tour named Showcase keeps its place, its edits and the Reset point together', () => {
+  const selected = library.find(tour => tour.name === 'North Carolina Waterfalls')
+  const first = selected.cues[0]
+  const edited = { ...first, settings: { ...m.preset(m.sceneIndex(first.scene)), flow: 7.321 } }
+  const { shell } = watching({ ...selected, name: 'Showcase', cues: selected.cues.with(0, edited) })
+  shell.jumpToCue(2, 0.25)
+  const flow = shell.loadedScene.flow
+  const text = shell.session()
+  assert.ok(text.length < 5 * 1024 * 1024)
+  assert.ok(JSON.parse(text).reset)
+  const restored = watching().shell
+  restored.restoreSession(text)
+  assert.equal(restored.tour.tour.name, 'Showcase')
+  assert.equal(restored.tour.position, 2)
+  assert.equal(restored.tour.elapsedHold, 0.25)
+  assert.equal(restored.tour.tour.cues[0].settings.flow, 7.321)
+  assert.equal(restored.loadedScene.flow, flow)
+})
 
 test('a tour returns at its saved cue and hold time after a crash, on or off the air', t => {
   keepSession(t)
@@ -4667,6 +4982,47 @@ test('a hidden window gets a new scene all at once, when it is seen again', () =
   const shown = given()
   assert.deepEqual(shown, [shell.sceneOwner, m.presets[4].name, shell.editable])
   assert.ok(shown.every((value, i) => value !== first[i]))
+})
+
+test('move_camera claims a recorded PATHFINDER visit even before its track arrives', () => {
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 0, roll: 0, fov: 50, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const playing of [true, false]) {
+    const { shell, lab } = controller()
+    const { paths, camera } = lab
+    lab.settings = { ...m.preset(4), path: 'Manual', breath: 0, intro: 0, diveEnabled: false, macroRatio: 0 }
+    camera.frame(lab.settings)
+    if (playing) paths.update(shell.inputScene, track, 0)
+    shell.agentHost.moveCamera({ azimuth: 90, elevation: 0, distance: 10, target: [0, 2, 0] })
+    paths.update(shell.inputScene, track, 1 / 60)
+    camera.update(1, 50, 0, lab.live, undefined, undefined, paths.current?.eye)
+    assert.equal(paths.current, undefined)
+    assert.equal(shell.agentHost.view.azimuth, 90)
+    assert.ok(Math.abs(camera.camera.position.x - 10) < 1e-6)
+    paths.update({}, track, 0)
+    assert.equal(paths.current.eye.x, point.x, 'the next visit can still use the recording')
+  }
+})
+
+test('move_camera keeps the pitch, roll and zoom of a recorded view that it was not asked to change', () => {
+  const point = { x: 2, y: 4, z: 8, yaw: 0, pitch: 1.1, roll: .5, fov: 16, t: 0 }
+  const track = [point, { ...point, t: 3 }]
+  for (const path of ['Manual', 'Orbit']) for (const change of [{ azimuth: 90 }, { distance: 5 }]) {
+    const { shell, lab } = controller()
+    const { paths, camera } = lab
+    lab.settings = { ...m.preset(4), path, breath: 0, intro: 0, diveEnabled: false, macroRatio: 0 }
+    camera.frame(lab.settings)
+    paths.update(shell.inputScene, track, 0)
+    shell.agentHost.moveCamera(change)
+    const label = path + ' ' + JSON.stringify(change)
+    assert.equal(paths.current, undefined, label)
+    assert.equal(lab.settings.path, 'Manual', label)
+    assert.ok(Math.abs(camera.pitch + 1.1) < 1e-9, label)
+    assert.equal(shell.agentHost.view.elevation, -63.03, label)
+    assert.deepEqual(camera.manualLens, { roll: .5, fov: 16 }, label)
+    camera.update(1, 50, 0, { ...lab.live, bankGuard: 0 })
+    assert.ok(Math.abs(camera.camera.fov - 16) < 1e-6, label)
+  }
 })
 
 test('an agent reads the camera where its path has taken it, and takes over from there', () => {

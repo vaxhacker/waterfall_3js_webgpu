@@ -7,6 +7,7 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import { action } from '@waterfallsim/studio/ui/shared'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { findTour, firstTour, isRange, savedTours, tourActions, withKeptFollow } from '@waterfallsim/studio/ui/tours'
+import type { TourPicker } from '@waterfallsim/studio/ui/tour-picker'
 import '@waterfallsim/studio/ui/tour-picker'
 import styles from './styles/tour-library.css'
 import actions from './styles/tour-actions.css'
@@ -38,8 +39,14 @@ export class TourLibrary extends LitElement {
     this.source = findTour(active, this.saved) ?? null
     this.selected = active
   }
-  focusSearch() {
-    this.renderRoot.querySelector('tour-picker')?.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
+  async focusSearch() {
+    // A keyboard opening mounts two nested views. The picker owns the
+    // input and can finish rendering after the library has updated.
+    await this.updateComplete
+    const picker = this.renderRoot.querySelector<TourPicker>('tour-picker')
+    if (!picker) return
+    await picker.updateComplete
+    if (picker.isConnected) picker.shadowRoot?.querySelector('input')?.focus({ preventScroll: true })
   }
   private select = ({ detail }: CustomEvent<Tour>) => {
     if (detail !== this.source) {

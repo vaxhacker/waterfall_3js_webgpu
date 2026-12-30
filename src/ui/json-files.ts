@@ -1,15 +1,18 @@
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { exportName } from '@waterfallsim/studio/app/brand'
+import { checkSize } from '@waterfallsim/studio/scene/document-size'
 
 interface FileOptions {
   kind: 'scene' | 'tour'
   text: () => string
   read: (file: File) => Promise<void>
+  onError?: (message: string) => void
+  onSave?: (text: string) => void
 }
 
 export function readJSON(file: File) {
-  if (file.size > 8 * 1024 * 1024) throw Error('Choose a JSON file under 8 MB.')
+  checkSize(file)
   return file.text()
 }
 
@@ -25,9 +28,11 @@ export function saveTextFile(text: string, label: string, extension: 'json' | 'c
 
 /** Hosts may supply their own file name while sharing Studio's download lifetime and MIME types. */
 export function downloadText(text: string, filename: string, extension: 'json' | 'csv') {
-  const link = document.createElement('a')
   const type = extension === 'json' ? 'application/json' : 'text/csv;charset=utf-8'
-  link.href = URL.createObjectURL(new Blob([text], { type }))
+  const blob = new Blob([text], { type })
+  if (extension === 'json') checkSize(blob)
+  const link = document.createElement('a')
+  link.href = URL.createObjectURL(blob)
   link.download = filename
   link.click()
   setTimeout(() => URL.revokeObjectURL(link.href), 30000)
@@ -35,10 +40,20 @@ export function downloadText(text: string, filename: string, extension: 'json' |
 
 /** Scene and tour editors both own the text. Read the current buffer only on
  * export, so a running simulation doesn't allocate blobs on every frame. */
-export function jsonFiles({ kind, text, read }: FileOptions) {
+export function jsonFiles({ kind, text, read, onError, onSave }: FileOptions) {
   const picker = createRef<HTMLInputElement>()
   const tour = kind === 'tour'
-  const save = () => saveJSON(text(), tour ? 'tour' : '')
+  const save = () => {
+    const current = text()
+    try {
+      saveJSON(current, tour ? 'tour' : '')
+    } catch (error) {
+      if (!onError) throw error
+      onError(error instanceof Error ? error.message : 'Could not save the file.')
+      return
+    }
+    onSave?.(current)
+  }
   const open = (event: Event) => {
     const field = event.currentTarget as HTMLInputElement
     const file = field.files?.[0]

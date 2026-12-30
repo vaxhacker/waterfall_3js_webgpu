@@ -105,7 +105,10 @@ lab.onStats = () => {
 lab.onWait = waiting => {
   if (live) message.value = waiting ? 'Preparing the scene…' : ''
 }
-window.addEventListener('pagehide', () => lab.dispose(), { once: true })
+// Back and Forward can resume this same viewer, even during startup.
+window.addEventListener('pagehide', event => {
+  if (!event.persisted) lab.dispose()
+})
 void lab.start(find<HTMLCanvasElement>('canvas'))
 
 const sceneState = () => ({

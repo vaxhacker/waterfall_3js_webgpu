@@ -407,7 +407,7 @@ export class SamplerPanel extends SequencePanel {
   private request = 0
   private message = ''
   private dragging?: { id: number; edge: keyof Trim; frames: number; trim: Trim }
-  private dialing = false
+  private dialing?: number
 
   private showAudition = () => this.requestUpdate()
   private auditionPad = async () => {
@@ -483,6 +483,9 @@ export class SamplerPanel extends SequencePanel {
     }
   }
 
+  private cancelPointer(e: PointerEvent) {
+    if (e.pointerId === this.dragging?.id) this.cancelTrim()
+  }
   private cancelTrim = () => {
     if (!this.dragging) return
     delete this.dragging
@@ -528,9 +531,10 @@ export class SamplerPanel extends SequencePanel {
     this.cancelTrim()
     this.sampler.edit(this.selected, trim)
   }
-  private endDial = () => {
-    if (this.dialing) this.sampler.commit()
-    this.dialing = false
+  private endDial = (e?: PointerEvent) => {
+    if (this.dialing === undefined || (e && e.pointerId !== this.dialing)) return
+    this.sampler.commit()
+    delete this.dialing
   }
 
   private pads() {
@@ -576,7 +580,7 @@ export class SamplerPanel extends SequencePanel {
     const peaks = bank.waveform(n)
     const path = peaks.map((peak, i) => `M${i + 0.5} ${50 - peak * 49}v${peak * 98}`).join('')
     const edit = (changes: Partial<SampleSettings>) =>
-      bank.edit(n, changes, this.dialing ? Object.keys(changes)[0] : undefined)
+      bank.edit(n, changes, this.dialing !== undefined ? Object.keys(changes)[0] : undefined)
     return html`<div class="screen">
       ${origin ? html`<div class="credit"><b>${origin.role}</b> · ${origin.pack} · ${origin.credit}</div>` : null}
       <div class="readout">
@@ -586,7 +590,7 @@ export class SamplerPanel extends SequencePanel {
       <div class="wave" role="img" aria-label=${`Trim from frame ${start} to ${end} of ${frames}`}
         title="Drag the nearest edge or enter the exact frame below"
         @pointerdown=${this.beginTrim} @pointermove=${this.moveTrim} @pointerup=${this.finishTrim}
-        @pointercancel=${this.cancelTrim} @lostpointercapture=${this.cancelTrim}>
+        @pointercancel=${this.cancelPointer} @lostpointercapture=${this.cancelPointer}>
         <svg viewBox=${`0 0 ${peaks.length} 100`} preserveAspectRatio="none" aria-hidden="true">
           <path stroke="currentColor" stroke-width="1.1" d=${path}></path>
         </svg>
@@ -599,7 +603,7 @@ export class SamplerPanel extends SequencePanel {
       </div>
     </div>
     <div class="controls" @pointerdown=${(event: PointerEvent) => {
-      this.dialing = (event.target as Element).localName === 'panel-dial'
+      if ((event.target as Element).localName === 'panel-dial') this.dialing ??= event.pointerId
     }} @pointerup=${this.endDial} @lostpointercapture=${this.endDial} @pointercancel=${this.endDial}>
       ${dialField('Level %', level, 0, 100, 'Pad level before MIDI volume', v => edit({ level: v }))}
       ${dialField('Tune ¢', cents, -2400, 2400, 'Fine tuning in cents', v => edit({ cents: v }))}

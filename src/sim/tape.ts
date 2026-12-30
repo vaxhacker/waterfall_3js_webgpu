@@ -42,10 +42,12 @@ export function tapeRack(
       mute = auxKey(id, 'Mute'),
       solo = auxKey(id, 'Solo')
     const position = auxKey(id, 'Pan')
-    function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number, area?: AreaResponse) {
+    function update(s: RackFrame, routed: boolean, exclusive: boolean, wait: number, area?: AreaResponse, tail = false) {
       // −60 dB would still pass 10^(−60/20) = 0.001 of the signal. Here the bottom
       // stop closes the return altogether, even when soloed.
-      const open = routed && s[mute] < 0.5 && (!exclusive || s[solo] >= 0.5) && s[level] > -60
+      const enabled = s[mute] < 0.5 && (!exclusive || s[solo] >= 0.5) && s[level] > -60
+      const ringing = effect.ringing(s, enabled && tail)
+      const open = enabled && (routed || ringing)
       const wet = effect.update(s, open, area)
       // The direct send and the effect share an input. Only bypass needs the
       // direct send. A silent wet pattern still owns this route. Opening both
@@ -65,13 +67,13 @@ export function tapeRack(
     a,
     b,
     solo: (s: TapeDesign) => s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5,
-    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait = 0, area?: AreaResponse) {
+    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait = 0, area?: AreaResponse, tailA = false) {
       if (idle !== undefined) {
         idle()
         idle = undefined
       }
       master?.update(s, s.audioTapeBypass < 0.5 && effectOrder(s, 'Master').includes('Tape') ? s.audioTapeMix : 0)
-      a.update(s, sentA, exclusive, wait, area)
+      a.update(s, sentA, exclusive, wait, area, tailA)
       b.update(s, sentB, exclusive, wait, area)
       first = false
     },

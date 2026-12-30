@@ -58,21 +58,25 @@ type Entry = {
 }
 const recent = new Map<string, Entry>()
 const unreadable = new Set<string>()
+/** Recordings that a reload would lose: still being written, or refused by storage. */
+export const unsavedPaths = new Map<string, Track>()
 // Looking at other stops in the editor must not evict either live camera.
 let showing: string | undefined, coming: string | undefined
-function retryFailed(scene: string) {
-  if (recent.get(scene)?.state === 'failed') recent.delete(scene)
+function revisit(scene: string) {
+  // Another tab can replace a take or fill an empty slot. Share any reads
+  // already in flight and never discard an optimistic local recording.
+  const state = recent.get(scene)?.state
+  if (state === 'saved' || state === 'failed') recent.delete(scene)
 }
 export function keepPaths(scene?: string, next?: string) {
-  // Keep a failed lookup stable through the whole join, including arrival.
-  // Give storage another chance when this scene is requested on a later visit.
-  if (scene && scene !== showing && scene !== coming) retryFailed(scene)
-  if (next && next !== showing && next !== coming) retryFailed(next)
+  // Use one lookup through the whole join, including arrival.
+  if (scene && scene !== showing && scene !== coming) revisit(scene)
+  if (next && next !== showing && next !== coming) revisit(next)
   showing = scene
   coming = next
 }
 export function openScenePath(scene: string) {
-  retryFailed(scene)
+  revisit(scene)
   return scenePath(scene)
 }
 export const pathChanges = new EventTarget()
@@ -81,6 +85,7 @@ export function scenePath(scene: string, save?: Track) {
   const old = recent.get(scene)
   if (old && !save) return old.ready
   const ready = access(scene, save)
+  if (save) unsavedPaths.set(scene, save)
   // The take has already finished in memory. Reopening the scene before
   // its transaction commits must not play the previous recording first.
   const slot: Entry = { state: save ? 'writing' : 'reading', path: save, ready }
@@ -93,6 +98,7 @@ export function scenePath(scene: string, save?: Track) {
     }
   }
   ready.then(path => {
+    if (save && unsavedPaths.get(scene) === save) unsavedPaths.delete(scene)
     slot.state = 'saved'
     slot.path = path
     if (recent.get(scene) === slot && (unreadable.delete(scene) || save)) pathChanges.dispatchEvent(new Event('change'))

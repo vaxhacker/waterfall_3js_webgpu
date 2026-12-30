@@ -45,6 +45,8 @@ export class Stage {
   /** Keep scored runs comparable regardless of the last live frame. */
   scored = false
   fixedRays = false
+  /** Redraw the last picture for a still. Both cameras keep their solved view. */
+  held = false
   constructor(private readonly budget = new DeviceBudget()) {}
   incomingPose: CameraFrame | undefined
   camera = new CameraRig()
@@ -532,7 +534,7 @@ export class Stage {
       const partner = other?.sim ?? next.sim
       if (other) budget = other.steps
       next.renderer!.syncTerrain(state, partner)
-      if (!film) {
+      if (!film && !this.held) {
         const elapsed = this.sim.paused ? 0 : Math.min(0.1, dt)
         budget = advanceLive(next.sim, elapsed, frame.target, state, this.detector)
         if (!this.incomingPose) next.camera.advance(elapsed, state, stationary)
@@ -600,7 +602,7 @@ export class Stage {
       }
       if (this.near) this.releaseSwitcher()
       const matching = frame.mode === 'Match'
-      if (matching && !film) {
+      if (matching && !film && !this.held) {
         const active = { rig: camera, settings, terrain: sim.terrain }
         const other = { rig: secondCamera, settings: state, terrain: partner.terrain }
         this.matchLevel = alignShots(
@@ -617,7 +619,7 @@ export class Stage {
         // Feedback belongs to the composite. Move its history to the renderer doing the
         // join, then neutralize the other input on a temporary settings frame.
         // Processing both independently would leave two trails through the transition.
-        joins.takeVideoEffects(other)
+        if (!film) joins.takeVideoEffects(other)
         if (matching)
           first = Object.assign(draftFrame(first), videoEffectsBetween(first, second, this.matchLevel))
         second = Object.assign(draftFrame(second), videoEffectDials.defaults)
@@ -638,7 +640,7 @@ export class Stage {
       return renderer.growing || next.renderer!.growing
     }
     // A blend that has arrived leaves its copies with the world that drew it.
-    if (next?.renderer && !frame?.switcher && videoEffectsActive(settings))
+    if (!film && next?.renderer && !frame?.switcher && videoEffectsActive(settings))
       renderer.takeVideoEffects(next.renderer)
     renderer.render(output, camera, sim, settings, steps, undefined, format, this.effect, display)
     return renderer.growing

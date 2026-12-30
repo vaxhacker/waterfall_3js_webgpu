@@ -49,9 +49,14 @@ function fixture(t) {
     { key, composedPath: () => [target], ...extra })
   const press = (key, extra, target) => window.dispatchEvent(event(key, extra, target))
   const up = key => window.dispatchEvent(Object.assign(new Event('keyup'), { key }))
+  const learn = () => {
+    const session = new AbortController()
+    const cancel = () => session.abort()
+    dispatcher.learn(devices, () => true, id => { actions.push(id); cancel() }, cancel, session.signal)
+  }
   dispatcher.connect(host)
   t.after(() => dispatcher.disconnect(host))
-  return { dispatcher, actions, host, devices, event, press, up, canvas }
+  return { dispatcher, actions, host, devices, event, press, up, learn, canvas }
 }
 
 test('disconnecting the last host removes both keyboard phases and pointer capture', t => {
@@ -132,14 +137,9 @@ test('a focused child claims once, keeps its receiver and leaves composition and
 })
 
 test('Learn consumes Escape ahead of a drag and waits for a true lone Shift or a complete chord', t => {
-  const { dispatcher, devices, press, up, actions } = fixture(t)
+  const { dispatcher, devices, press, up, learn, actions } = fixture(t)
   const done = new AbortController()
   dispatcher.register('drag', () => actions.push('drag'), done.signal)
-  const learn = () => {
-    const session = new AbortController()
-    const cancel = () => session.abort()
-    dispatcher.learn(devices, () => true, id => { actions.push(id); cancel() }, cancel, session.signal)
-  }
   learn()
   press('Escape')
   assert.equal(devices.learn, undefined)
@@ -155,6 +155,20 @@ test('Learn consumes Escape ahead of a drag and waits for a true lone Shift or a
   done.abort()
   press('h')
   assert.deepEqual(actions, ['key:shift+c', 'key:shift', 'hide'])
+})
+
+test('Learn discards a pending Shift even when the chord cannot be assigned', t => {
+  const { devices, press, up, learn, actions } = fixture(t)
+  learn()
+  for (const [key, modifiers] of [['?'], ['F2'], ['Control', { ctrlKey: true }], ['Process', { isComposing: true }]]) {
+    press('Shift')
+    press(key, { shiftKey: true, ...modifiers })
+    up(key)
+    up('Shift')
+    assert.ok(devices.learn, `Shift+${key} must leave Learn listening`)
+  }
+  press('h')
+  assert.deepEqual(actions, ['key:h'])
 })
 
 test('focused input, interrupted typing, native range, selection and dialogs protect browser actions', t => {
@@ -178,6 +192,33 @@ test('focused input, interrupted typing, native range, selection and dialogs pro
   press('h')
   press('Escape')
   assert.deepEqual(actions, ['copy', 'escape'])
+})
+
+test('Escape from tour search returns shortcuts immediately after the picker unmounts', t => {
+  const { actions, press, host } = fixture(t)
+  const search = Object.assign(new HTMLInputElement(), { type: 'search', isConnected: true })
+  host.popup = () => 'tours'
+  press('Escape', {}, search)
+  search.isConnected = false
+  host.popup = () => null
+  press('f')
+  assert.deepEqual(actions, ['escape', 'tours'])
+})
+
+test('Undo, Redo and Copy leave a nested native dialog alone even when the host cannot see it', t => {
+  const { actions, press } = fixture(t)
+  const button = new HTMLButtonElement()
+  const dialog = new HTMLElement()
+  dialog.matches = selectors => selectors.includes('dialog[open]')
+  const composedPath = () => [button, dialog]
+  for (const modifiers of [{ ctrlKey: true }, { metaKey: true }]) {
+    for (const key of ['z', 'y', 'c']) press(key, { ...modifiers, composedPath }, button)
+    press('Z', { ...modifiers, shiftKey: true, composedPath }, button)
+  }
+  assert.deepEqual(actions, [])
+  press('z', { ctrlKey: true }, button)
+  press('c', { metaKey: true }, button)
+  assert.deepEqual(actions, ['history', 'copy'])
 })
 
 test('Tab returns Space to a button and native undo stays in a text field', t => {
@@ -336,6 +377,33 @@ test('PATHFINDER, Test and Learn share one physical poll, rearming after every h
   assert.equal(pilot.device.hasPad, false)
 })
 
+test('PATHFINDER Pad keeps pilot commands on focused sliders and leaves native navigation alone', t => {
+  const { devices, press, up, actions } = fixture(t)
+  const pilot = new PilotControls()
+  const range = Object.assign(new HTMLInputElement(), { type: 'range' })
+  const fire = name => actions.push(name)
+  const leave = devices.acquire({
+    controls: pilot, app: 'PATHFINDER', active: () => true,
+    key: e => pilot.key(e, fire, () => fire('exit')), suspend: () => pilot.clear(),
+  })
+  t.after(leave)
+  pilot.testing = true
+  assert.equal(press('ArrowRight', {}, range), true)
+  assert.equal(press('Home', {}, range), true)
+  assert.equal(pilot.device.level('key:arrowright'), 0)
+  press('r', {}, range)
+  assert.equal(pilot.device.level('key:r'), 1)
+  assert.equal(devices.level('key:r'), 0)
+  up('r')
+  press('c', {}, range)
+  up('c')
+  pilot.learn('Climb')
+  press('Escape', {}, range)
+  assert.equal(pilot.learning, undefined)
+  press('Escape', {}, range)
+  assert.deepEqual(actions, ['Controls', 'Controls'])
+})
+
 test('an exclusive adapter owns keys and one poll until invalidated, with idempotent release', t => {
   const { dispatcher, host, devices, actions, press } = fixture(t)
   const device = new Devices(() => assert.fail())
@@ -436,6 +504,31 @@ test('only bound pad channels change owners, with hysteresis, neutral on transfe
   assert.deepEqual(actions, ['next cue', 'home', 'next cue', 'pause', 'next cue'])
 })
 
+test('a learned Sony D-pad shortcut suppresses its scene alias through focus transfer', t => {
+  const { devices, actions } = fixture(t)
+  const app = { scope: 'timeline', handlers: { next: () => actions.push('next cue') }, enabled: () => true }
+  const raw = { index: 0, id: 'DualSense', connected: true, mapping: '', buttons: [] }
+  const sample = (x, focus) => devices.poll([{ ...raw, axes:[0,0,-1,0,0,-1,x,0] }], focus)
+  devices.learn = id => {
+    assert.equal(id, 'raw:a6-')
+    assert.ok(devices.apps.assign('timeline', id, 'next'))
+    devices.learn = undefined
+    devices.clear()
+  }
+  sample(0)
+  sample(-1)
+  sample(0, app)
+  sample(-1, app)
+  sample(-1)
+  assert.deepEqual(actions, ['next cue'])
+  sample(0)
+  sample(-1)
+  sample(-1, app)
+  sample(0, app)
+  sample(1, app)
+  assert.deepEqual(actions, ['next cue', 'previous', 'next'])
+})
+
 test('the simulator and every app use the dispatcher for keyboard listeners and controller polling', () => {
   const missed = []
   for (const file of readdirSync('src', { recursive: true })) {
@@ -447,4 +540,27 @@ test('the simulator and every app use the dispatcher for keyboard listeners and 
     }
   }
   assert.deepEqual(missed, [])
+})
+
+test('a held MIDI note stops driving the scene when focus moves, with gamepads off and no new message', t => {
+  const { dispatcher, host, devices } = fixture(t)
+  const source = 'midi:1:2:note60', fired = []
+  devices.enabled = false
+  devices.routes = { [source]: [route('forward')] }
+  assert.ok(devices.apps.assign('timeline', source, 'next'))
+  let focus
+  dispatcher.focusedApp = () => focus
+  const send = velocity => devices.midi.enqueue(1, [0x91, 60, velocity])
+  send(127)
+  dispatcher.frame(host, .016)
+  assert.equal(devices.level(source), 1)
+  focus = { scope: 'timeline', enabled: () => true, handlers: { next: () => fired.push('next') } }
+  dispatcher.frame(host, .016)
+  assert.equal(devices.level(source), 0)
+  assert.deepEqual(fired, [])
+  send(0)
+  dispatcher.frame(host, .016)
+  send(127)
+  dispatcher.frame(host, .016)
+  assert.deepEqual(fired, ['next'])
 })

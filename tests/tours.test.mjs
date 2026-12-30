@@ -20,6 +20,8 @@ const { outputFiles } = await build({
       export * from './src/sim/shot'
       export { inOneBreath } from './src/sim/in-one-breath'
       export { CameraRig } from './src/sim/camera'
+      export { Simulation } from './src/sim/dynamics'
+      export { airState } from './src/sim/environment'
       export { sessionPresets } from './src/sim/audio-design'
       export { dubNotes } from './src/sim/dub-sessions'
       export * from './src/sim/transition'
@@ -43,14 +45,14 @@ const { outputFiles } = await build({
   format: 'esm',
 })
 const {
-  shots, ShotPath, waterMark, CameraRig, inOneBreath, bowSource, bowAngle, slideFront, slides,
+  shots, ShotPath, waterMark, CameraRig, Simulation, airState, inOneBreath, bowSource, bowAngle, slideFront, slides,
   positionShot, TourCursor, reels, videoTransitions, tourURL, readTour,
   sessionPresets,
   dubNotes,
   cue,
   cueSettings,
   parseTour, sceneConfig, tourConfig, tourEntry,
-  atTime, tourTiming, trimHold, splitJoin,
+  atTime, liveOffset, tourTiming, trimHold, splitJoin,
   tourShelf,
   saveTour, cueView, compactTour, sameTour,
   preset, presets, modulate, presetIndex, formerScene, category, tourFlashes,
@@ -849,6 +851,28 @@ test('all built-in timelines match player hold and departure clocks', () => {
   }
 })
 
+test('Random Follow keeps the last hold on the ruler clock when the next tour is queued', () => {
+  const last = cue('Victoria Falls', 10, 'Soft morph', 1, 2)
+  const tour = { name: 'Follow', loop: false, after: {}, cues: [last] }
+  const player = new TourPlayer(tour)
+  const [item] = tourTiming(tour).intervals
+  player.tick(5)
+  assert.equal(liveOffset(player, item), 5)
+  player.follow = { tour: example, exit: last }
+  assert.equal(liveOffset(player, item), 5)
+  player.playAt(0, 8)
+  player.playAt(0, liveOffset(player, item))
+  assert.equal(player.elapsedHold, 8)
+  player.tick(2.5)
+  assert.equal(player.tour, example)
+  assert.equal(liveOffset(player, tourTiming(example).intervals[0]), 0)
+
+  const loop = new TourPlayer({ ...tour, after: undefined, loop: true })
+  loop.tick(11)
+  assert.equal(liveOffset(loop, tourTiming(loop.tour).intervals[0]), 11)
+  assert.equal(liveOffset({ entering: false, progress: .8 }, item), 8)
+})
+
 test('playhead addresses any hold or transition without reapplying elapsed time', () => {
   const from = sceneIndex(example.cues[0].scene)
   const to = sceneIndex(example.cues[1].scene)
@@ -946,6 +970,95 @@ test('revisiting a marker restores shot, water travel, camera, LFO and partner c
   assert.ok(Math.abs(sample(7.4).signalTime - .25) < 1e-8)
   stage.camera.reducedMotion = true
   assert.equal(sample(1).radius, sample(5).radius)
+})
+
+test('seeking across the end of an entrance keeps the world running and starts the shot at zero', () => {
+  const world = () => ({ camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null })
+  const stage = { ...world(), arriving: world() }
+  const cursor = new TourCursor(preset(0)), path = new ShotPath()
+  const settings = { ...preset(0), path: 'Orbit', drift: .3, timeScale: .25, frameRadius: 14 }
+  const second = { ...example.cues[1], settings, shot: shots['Slow push'] }
+  for (const [mode, age] of [['Fade', 2], ['Soft morph', 2.5], ['Cut', .4], ['Cut', 0]]) {
+    const first = { ...example.cues[0], mode, hold: 4, out: .5, in: 2, cutZoom: age ? 12 : 0, cutRelease: .4 }
+    const tour = { ...example, cues: [first, second] }
+    const timing = tourTiming(tour)
+    const visit = seconds => {
+      const { index, start } = atTime(timing, seconds)
+      const { cue, previous, base, offset, frame } = cursor.sample({ tour, index, offset: seconds - start })
+      positionShot(stage, path, cue, base, offset, frame, previous)
+      return frame && !frame.swap ? stage.arriving : stage
+    }
+    const boundary = timing.intervals[1].start
+    for (const delta of age ? [-.01, 0, .01, 0, -.01] : [0, .01]) {
+      const { sim, camera } = visit(boundary + delta)
+      assert.ok(Math.abs(sim.signalTime - (age + delta)) < 1e-8, mode)
+      assert.equal(sim.time, sim.signalTime * settings.timeScale)
+      assert.equal(camera.clock, sim.signalTime * settings.drift)
+      if (!delta) assert.equal(camera.radius, settings.frameRadius)
+    }
+    assert.equal(visit(0).camera.arrival, 0)
+  }
+})
+
+test('a seek leaves a river still that the weather has frozen', () => {
+  const base = { ...preset(0), riverEnabled: true, riverLinked: false, riverVelocity: 1.2, timeScale: 1, freeze: 0, iceHours: 0, iceGrowth: 0 }
+  const frozen = { ...base, seasonStrength: 10, airTemp: -12, iceHours: 100 }
+  const previous = { ...example.cues[0], mode: 'Soft morph', out: 0, in: 3 }
+  const travel = settings => {
+    const world = { camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null }
+    positionShot(world, new ShotPath(), { ...example.cues[1], settings }, settings, 0, undefined, previous)
+    return world.sim.riverTravel
+  }
+  assert.ok(Math.abs(travel(base) - 3.6) < 1e-8)
+  assert.equal(travel(frozen), 0)
+})
+
+test('a seek through changing weather follows live playback and never moves the river backward', () => {
+  const base = { ...preset(0), riverEnabled: true, riverLinked: false, riverVelocity: 1.2, timeScale: 1, freeze: 0, iceHours: 0, iceGrowth: 0 }
+  const weathers = {
+    'ice that grows': { airTemp: -12, iceGrowth: 6 },
+    'ice that grows on a linked river': { airTemp: -12, iceGrowth: 6, riverLinked: true, fallDirection: 1 },
+    'short seasons': { seasonStrength: 100, seasonLength: 12 },
+    'seasons over old ice': { seasonStrength: 60, seasonLength: 30, iceHours: 3, iceGrowth: 1 },
+    'no weather': {},
+    'the last moments before a thaw': { riverVelocity: 8, freeze: 100, iceHours: 240, seasonStrength: 100, seasonLength: 14 },
+    'fast seasons and a fast river': { riverVelocity: 4, freeze: 100, iceHours: 240, seasonStrength: 100, seasonLength: 12 },
+    'a sheltered river that never quite stops': { riverVelocity: 8, freeze: 95, iceColumn: .05, iceHours: 240, seasonStrength: 100, seasonLength: 12 },
+  }
+  for (const [name, patch] of Object.entries(weathers)) {
+    const settings = Object.freeze({ ...base, ...patch })
+    const seek = offset => {
+      const world = { camera: new CameraRig(), sim: { mossGrowth: { clear() {} } }, arriving: null }
+      positionShot(world, new ShotPath(), { ...example.cues[0], hold: 100 }, settings, offset)
+      return world.sim.riverTravel
+    }
+    if (settings.freeze === 100) {
+      let frozen = 0, thawed = settings.seasonLength / 2
+      while (thawed - frozen > 1e-4) {
+        const at = (frozen + thawed) / 2
+        if (airState(settings, at).freeze === 100) frozen = at
+        else thawed = at
+      }
+      assert.ok(frozen > 1)
+      assert.equal(seek(frozen), 0, `${name}: still frozen at ${frozen} s`)
+    }
+    let last = 0
+    for (let at = 0; at <= 26; at += .13) {
+      const travel = seek(at)
+      assert.ok(travel >= last, `${name}: ${travel} m at ${at} s is less than ${last} m before it`)
+      last = travel
+    }
+    const live = new Simulation()
+    // Live steps are the slow part of this test. An error would add up most in the fast river.
+    for (let n = 1; n <= (settings.riverVelocity === 4 ? 720 : 420); n++) {
+      live.advance(1 / 30, airState(settings, live.time))
+      if (n % 10) continue
+      const travel = seek(live.time)
+      // Playback keeps the speed from the start of each step.
+      const slack = .05 + .01 * live.riverTravel + settings.riverVelocity / 30
+      assert.ok(Math.abs(travel - live.riverTravel) < slack, `${name}: ${travel} m and live ${live.riverTravel} m at ${live.time} s`)
+    }
+  }
 })
 
 test('a bad ruler event never interrupts the current shot, and wrap belongs to looping tours only', () => {

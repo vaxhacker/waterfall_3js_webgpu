@@ -129,15 +129,6 @@ export function watchBlends(ctx: PlaybackDevice) {
     if (!both && wall === undefined) return false
     const stats = readStats(ctx), lost = stats?.underrunDuration, time = ctx.currentTime
     if (previous && stats && countersReset(previous, stats)) wall = undefined
-    if (!both) {
-      // One gap can register twice. A 150 ms underrun and 150 ms of clock lag still
-      // count as 150 ms when judging a finished blend.
-      const gone = Math.max((lost ?? 0) - (before ?? lost ?? 0), behind)
-      if (wall !== undefined && wall - from > 1000 && gone < 0.05) rest = Math.max(300_000, rest / 2)
-      wall = undefined
-      previous = undefined
-      return false
-    }
     // Losses from before the blend, or while the page was away, don't count.
     if (wall === undefined || now - wall > 5000) {
       before = lost
@@ -154,16 +145,25 @@ export function watchBlends(ctx: PlaybackDevice) {
     }
     if (stats) previous = stats
     before ??= lost
-    wall = now
-    clock = time
+    // The first single-deck frame can carry the final underrun of the blend.
     // A reported 205 ms loss triggers a rest. The same lag inferred from the
     // clocks alone gets another 45 ms of slack.
-    if ((lost ?? 0) - (before ?? 0) < 0.2 && behind < 0.25) return false
-    until = now + rest
-    rest *= 4
-    wall = undefined
-    log.warn('Two scenes at once were too much. The sound changes over quickly between scenes for a while')
-    return true
+    const reported = (lost ?? 0) - (before ?? 0)
+    // Adding up many short losses can round to just under the limit.
+    if (reported >= 0.2 - 1e-6 || behind >= 0.25 - 1e-6) {
+      until = now + rest
+      rest *= 4
+      wall = undefined
+      log.warn('Two scenes at once were too much. The sound changes over quickly between scenes for a while')
+      return true
+    }
+    // One gap can register on both clocks. Never count it twice.
+    if (!both && wall !== undefined && wall - from > 1000 && Math.max(reported, behind) < 0.05)
+      rest = Math.max(300_000, rest / 2)
+    wall = both ? now : undefined
+    if (!both) previous = undefined
+    clock = time
+    return false
   }
 }
 

@@ -8,6 +8,7 @@ const { outputFiles } = await build({
     export { midiSamples } from './src/controls/midi-input'
     export { identify, models, legends } from './src/controls/controllers/catalog'
     export { controllerPresets } from './src/controls/controllers/presets'
+    export { editProfile } from './src/controls/profiles'
     export { PadBook } from './src/controls/controllers/profiles'
     export { HapticMix } from './src/sim/haptic-mix'
     export { eqPoints } from './src/sim/equalizer'
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
   platform: 'node', bundle: true, format: 'esm', write: false, target: 'es2022',
   loader: { '.bin': 'empty', '.wgsl': 'empty', '.webp': 'empty' },
 })
-const { identify, models, legends, controllerPresets, PadBook, HapticMix, eqPoints,
+const { identify, models, legends, controllerPresets, editProfile, PadBook, HapticMix, eqPoints,
   Devices, Router, midiSamples, controllerFrame, navigate, CameraRig, defaults, controls, routes, validTarget, keySource,
   triggerReport, sceneJSON, restoreScene, Simulation,
   ControlFrame, makeTarget, shifted, materializeFrame, route, response } =
@@ -1045,6 +1046,64 @@ test('every controller preset has valid editable routes and survives a save', ()
   }
 })
 
+test('a staged defaults reset clears controller overrides only on commit and keeps named presets', t => {
+  const { open } = profileStorage(t)
+  const d = open()
+  const programs = controllerPresets()
+  const shared = programs.find(p => p.title === 'Wildlife photographer')
+  const slot = programs.find(p => p.title === 'Dam break')
+  d.book.saved.set('My layout', { ...slot, title:'My layout' })
+  d.apps.assign('timeline', 'key:h', 'next')
+  d.setProgram(undefined, shared)
+  d.setProgram(0, slot)
+  const revision = d.revision
+  const reset = editProfile(d.state(), { action:'reset' })
+  assert.throws(() => editProfile(reset, { action:'gamepads', deadZone:99 }))
+  assert.equal(d.revision, revision)
+  assert.equal(open().program(0).title, slot.title)
+  const changed = editProfile(reset, { action:'set', source:'key:-', target:'rise' })
+  d.install(editProfile(changed, { action:'gamepads', deadZone:22 }))
+  assert.equal(d.revision, revision + 1)
+  const restored = open()
+  assert.equal(restored.inputId('pad:b7', 0), 'pad:b7')
+  assert.equal(restored.program(0).title, 'Classic')
+  assert.equal(restored.program(0).tune.trigger, 100)
+  assert.equal(restored.program(0).sense.triggers, 'Default')
+  assert.equal(restored.program(0).zone, .22)
+  assert.equal(restored.book.saved.get('My layout').routes['pad:b7'][0].target, '+flow')
+  assert.equal(restored.apps.lookup('timeline', 'key:h'), 'next')
+  assert.equal(restored.routes['key:-'][0].target, 'rise')
+  const trigger = value => ({ ...pad(0,0,0), buttons:Array.from({length:8}, (_,i) => ({value:i === 7 ? value : 0})) })
+  restored.poll([trigger(0)])
+  restored.poll([trigger(1)])
+  const motion = new Map()
+  restored.advance(.1, defaults, motion)
+  assert.deepEqual(Object.fromEntries(motion), { closer:1 })
+  assert.equal(restored.offsets.size, 0)
+})
+
+test('a first controller override cuts a held shared Adjust unless another pad still owns it', t => {
+  const { open } = profileStorage(t)
+  const d = open(), motion = new Map()
+  d.bind('pad:b0', [route('+bloom', { mode:'Adjust', amount:100, release:4000 })])
+  const classic = controllerPresets().find(p => p.title === 'Classic')
+  for (const second of [false, true]) {
+    const pads = value => [pad(0,0,value), second ? pad(1,0,value) : null]
+    d.poll(pads(0))
+    d.poll(pads(1))
+    assert.ok(d.advance(.1, defaults, motion)?.bloom)
+    d.setProgram(0, classic)
+    d.poll(pads(1)) // Must not fire the new Pause command while held.
+    d.poll([null, second ? pad(1,0,1) : null])
+    const patch = d.advance(.1, defaults, motion)
+    if (second) assert.ok(patch?.bloom)
+    else assert.equal(patch, undefined)
+    d.poll([])
+    assert.equal(d.advance(.1, defaults, motion), undefined)
+    d.removeProgram(0)
+  }
+})
+
 test('independent presets and simultaneous trigger assignments survive edits, disconnects and reload', t => {
   const { open, files, key } = profileStorage(t)
   const d = open(), motion = new Map()
@@ -1078,6 +1137,37 @@ test('independent presets and simultaneous trigger assignments survive edits, di
   restored.removeProgram(0)
   assert.equal(restored.inputId('pad:b7',0), 'pad:b7')
   assert.equal(restored.inputId('pad:b7',1), 'pad:b7|1')
+})
+
+test('Learn measures physical stick and trigger travel before preset gain and curve', t => {
+  const { open } = profileStorage(t)
+  const programs = controllerPresets()
+  for (const port of [undefined, 0]) {
+    const d = open()
+    for (const title of ['Wildlife photographer', 'Cinematic flight', 'Low pass']) {
+      const program = programs.find(p => p.title === title)
+      d.setProgram(port, program)
+      const learned = []
+      d.clear() // InputDispatcher.learn starts each session with fresh neutral detection.
+      d.learnPort = port
+      d.learn = id => learned.push(id)
+      const sample = (left = 0, right = 0, rt = 0) => d.poll([{
+        ...pad(0,0,0), axes:[left,0,right,0],
+        buttons:Array.from({length:8}, (_,i) => ({value:i === 7 ? rt : 0})),
+      }])
+      sample(1) // A held input still needs to return to neutral.
+      sample()
+      sample(.5)
+      assert.deepEqual(learned, [])
+      sample(1)
+      sample(0,1)
+      sample(0,0,1)
+      assert.deepEqual(learned, ['pad:a0+', 'pad:a2+', 'pad:b7'].map(id => d.inputId(id, port)))
+      d.learn = undefined
+      sample(0,1)
+      assert.equal(d.level(d.inputId('pad:a2+', port)), program.tune.look / 100)
+    }
+  }
 })
 
 test('Learn can listen to one unconfigured raw controller while another is playing', t => {
@@ -1144,10 +1234,12 @@ test('Haptics starts with editable 48 dB/oct cuts and a limiter, then remembers 
   assert.equal(copy.settings.audioEqAHz,45)
 })
 
-function musicHost(){
+function musicHost({ title, tip, touch, move } = {}){
   const command='@play', dial='@level'
   const defaults={'key:j':[route(command)], 'pad:b0':[route(command)]}
-  const preset={...controllerPresets()[0],routes:{'pad:b0':[route(command)]},zone:.23}
+  const [classic]=controllerPresets()
+  const preset={...classic,routes:{'pad:b0':[route(command)]},zone:.23,title:title??classic.title,tip:tip??classic.tip,
+    sense:{...classic.sense,touch:touch??classic.sense.touch},tune:{...classic.tune,move:move??classic.tune.move}}
   let level=30, fired=0, held=0
   const devices=new Devices({namespace:'sequencer',commands:{[command]:'Play'},
     dials:{[dial]:{title:'Level',min:0,max:127,step:1,unit:''}},defaults,presets:[preset],
@@ -1158,6 +1250,52 @@ function musicHost(){
   const tick=()=>{devices.pollMidi(); devices.advanceHost(.02)}
   return {devices, tick, level:()=>level, count:()=>fired, held:()=>held}
 }
+
+test('a scripted layout reset keeps the recorded automation and the first preset of its host', () => {
+  const record = take => {
+    take.record()
+    take.perform(new Map([['flow', .5]]), new Map(), .5)
+    take.stop()
+    assert.ok(take.duration > 0)
+  }
+  const d = new Devices(() => {})
+  record(d.take)
+  d.editBindings([{ action:'reset' }])
+  assert.ok(d.take.duration > 0)
+  d.reset()
+  assert.equal(d.take.duration, 0, 'the editor asks before its reset')
+  const { devices } = musicHost({ title:'Two hands', tip:'A plays', touch:'Off', move:180 })
+  const seen = () => { const { title, tip, tune, sense, zone } = devices.program(); return [title, tip, tune.move, sense.touch, zone] }
+  const first = ['Two hands', 'A plays', 180, 'Off', .23]
+  assert.deepEqual(seen(), first)
+  record(devices.take)
+  devices.book.base.tune.move = 40
+  devices.sense.touch = 'Camera'
+  devices.editBindings([{ action:'reset' }])
+  assert.deepEqual(seen(), first)
+  assert.ok(devices.take.duration > 0)
+  devices.editBindings([{ action:'reset' }, { action:'gamepads', deadZone:30 }])
+  assert.deepEqual(seen(), first.with(4, .3))
+  devices.reset()
+  assert.deepEqual(seen(), first)
+  assert.equal(devices.take.duration, 0)
+})
+
+test('a scripted reset gives every input its own copy of the routes of the host', () => {
+  const dial = '@level', link = route('+' + dial, { mode:'Absolute', amount:100 })
+  let level = 30
+  const defaults = { 'midi:1:1:cc1':[link], 'midi:1:1:cc2':[link] }
+  const devices = new Devices({ namespace:'sequencer', commands:{}, dials:{ [dial]:{ title:'Level', min:0, max:127, step:1, unit:'' } },
+    defaults, presets:[{ ...controllerPresets()[0], routes:{ 'pad:b0':[link] } }], read:() => level, invoke() {}, apply(changes) { level = changes.get(dial) ?? level } })
+  const send = cc => { devices.midi.enqueue(1, [0xb0, cc, 127]); devices.pollMidi(); devices.advanceHost(.02) }
+  const move = () => { level = 30; send(1); const first = level; level = 30; send(2); return [first, level] }
+  assert.deepEqual(move(), [127, 127])
+  devices.midi.disconnect()
+  devices.editBindings([{ action:'reset' }])
+  assert.deepEqual(devices.routes, defaults, 'the host keeps its own layout')
+  assert.notEqual(devices.routes['midi:1:1:cc1'][0], link)
+  assert.deepEqual(move(), [127, 127])
+})
 
 test('a public controller host uses one atomic, revision-guarded catalog', () => {
   const {devices:d}=musicHost()
@@ -1176,6 +1314,104 @@ test('a public controller host uses one atomic, revision-guarded catalog', () =>
   assert.throws(()=>d.editBindings([edit],snapshot.revision),/revision/)
   assert.ok(d.describe().bindingSchema.modes.includes('Absolute'))
   assert.throws(()=>d.setProgram(1,controllerPresets()[0]))
+})
+
+test('a held MIDI input cannot cross between the scene and Timeline, even without gamepad polling', () => {
+  for (const pads of [true, false]) {
+    const d = new Devices(() => {})
+    const source = 'midi:1:2:note60'
+    d.routes = { [source]: [route('forward')], 'midi:1:2:note61': [route('rise')] }
+    assert.ok(d.apps.assign('timeline', source, 'next'))
+    const actions = []
+    const timeline = { scope: 'timeline', enabled: () => true, handlers: { next: () => actions.push('next') } }
+    const motion = new Map()
+    function frame(focus, velocity) {
+      if (velocity !== undefined) d.midi.enqueue(1, [0x91, 60, velocity])
+      if (pads) d.poll([], focus)
+      d.pollMidi(focus)
+      d.advance(.02, defaults, motion)
+      return motion.get('forward') ?? 0
+    }
+    d.midi.enqueue(1, [0x91, 61, 127])
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline, 0), 0)
+    assert.equal(frame(), 0)
+    assert.deepEqual(actions, [])
+    assert.equal(frame(timeline, 127), 0)
+    assert.equal(frame(undefined, 117), 0, 'still down when focus left Timeline')
+    assert.equal(frame(undefined, 0), 0)
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline, 115), 0)
+    assert.equal(frame(timeline, 0), 0)
+    assert.deepEqual(actions, ['next'])
+    assert.equal(motion.get('rise'), 1, 'unrelated input stays held')
+    assert.equal(frame(undefined, 127), 1)
+    assert.equal(frame(timeline), 0, 'focus alone retires the old route')
+    d.midi.disconnect()
+    frame()
+    assert.equal(motion.size, 0)
+  }
+})
+
+test('both forms of Note Off release only the matching poly pressure and rearm its command', () => {
+  for (const off of [[0x81, 60, 100], [0x91, 60, 0]]) {
+    const actions = []
+    const d = new Devices(action => actions.push(action))
+    const source = 'midi:1:2:poly60'
+    d.routes = { [source]: [route('rise'), route('pause')] }
+    d.midi.enqueue(1, [0x91, 60, 127])
+    d.midi.enqueue(1, [0xa1, 60, 127])
+    d.midi.enqueue(1, [0xa1, 61, 127])
+    d.midi.enqueue(1, [0xa0, 60, 127])
+    d.midi.enqueue(2, [0xa1, 60, 127])
+    d.pollMidi()
+    const motion = new Map()
+    d.advance(.02, defaults, motion)
+    assert.equal(motion.get('rise'), 1)
+    d.midi.enqueue(1, off)
+    d.pollMidi()
+    d.advance(.02, defaults, motion)
+    assert.equal(motion.size, 0)
+    assert.deepEqual([...d.levels.keys()], ['midi:1:2:poly61', 'midi:1:1:poly60', 'midi:2:2:poly60'])
+    d.midi.enqueue(1, [0xa1, 60, 127])
+    d.pollMidi()
+    assert.deepEqual(actions, ['pause', 'pause'])
+  }
+})
+
+test('an absolute fader at zero writes once and rearms on movement or disconnect', () => {
+  const d = new Devices(() => {})
+  const source = 'midi:1:2:cc74'
+  d.routes = { [source]: [route('+spray', { mode: 'Absolute', amount: 100 })] }
+  const [, min, max] = controls.spray
+  const frame = value => {
+    d.midi.enqueue(1, [0xb1, 74, value])
+    d.pollMidi()
+    return d.advance(.02, defaults, new Map())
+  }
+  assert.deepEqual(frame(0), { spray: min })
+  assert.equal(frame(0), undefined, 'a mouse edit can stand')
+  assert.equal(d.busy, false)
+  assert.deepEqual(frame(127), { spray: max })
+  assert.equal(frame(127), undefined)
+  assert.deepEqual(frame(0), { spray: min })
+  d.midi.disconnect()
+  assert.deepEqual(frame(0), { spray: min })
+  d.clear()
+  assert.deepEqual(frame(0), { spray: min })
+})
+
+test('a pressure release follows its own absolute route, without writing to untouched keys', () => {
+  const { devices: d, tick, level } = musicHost()
+  d.editBindings([{ action: 'set', source: 'midi:1:1:poly60', target: '+@level', mode: 'Absolute', amount: 100 }])
+  const send = (status, value) => {
+    d.midi.enqueue(1, [status, 60, value])
+    tick()
+    return level()
+  }
+  assert.equal(send(0x80, 0), 30)
+  assert.equal(send(0xa0, 80), 80)
+  assert.equal(send(0x80, 0), 0)
 })
 
 test('MIDI channel voice, transport, velocity-zero release and malformed packets', () => {

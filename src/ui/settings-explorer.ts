@@ -185,7 +185,7 @@ export class SettingsExplorer extends SettingsPanel {
     }
     this.open = opened
     this.remember()
-  }, id => trailTo(this.all, id).find(node => node.id === id))
+  }, (id, filtered) => trailTo(filtered ? this.nodes : this.all, id).find(node => node.id === id))
   private readonly model = new ExplorerTree()
   private readonly feed = new SettingFeed()
   /** Everything, and what the tree shows of it. */
@@ -396,6 +396,7 @@ export class SettingsExplorer extends SettingsPanel {
       custom: this.folders.nodes(), recent: this.recent.keys, favorites: this.favorites, tags, whole: this.shape === 'one' })
     const matches = this.results()
     this.nodes = matches ? pruned(this.all, new Set(matches), base, this.asksForMix ? mixFolder : undefined) : this.all
+    if (matches) this.folders.trimSelection()
     // With a separate column for the values, list each one only there.
     if (this.shape !== 'one' && !matches && this.navigationFor !== this.all) {
       this.navigationFor = this.all

@@ -43,9 +43,18 @@ function openBook(json: string) {
   if (data?.version !== 1 || !ids.includes(data.active)) throw Error('Invalid notebook')
   const restore = (id: Note) => DocumentHistory.restore<string>(data.notes[id], readText)
   // Finish validating every history before replacing any of the open notes.
-  notes = { field: restore('field'), ideas: restore('ideas'), list: restore('list') }
+  const next = { field: restore('field'), ideas: restore('ideas'), list: restore('list') }
+  // Opening a file also replaces the only autosave, including inactive notes and redo history.
+  const hasWork = ids.some(id => notes[id].value || notes[id].canUndo || notes[id].canRedo)
+  if (
+    hasWork &&
+    !window.confirm('Replace all notes and revisions? Cancel and use Save file to keep a copy first.')
+  )
+    return false
+  notes = next
   active = data.active
   search.value = ''
+  return true
 }
 
 function disableAutosave(reason = 'Autosave unavailable.') {
@@ -225,7 +234,10 @@ file.onchange = async () => {
   try {
     const text = await selected.text()
     if (request !== revision) return
-    openBook(text)
+    if (!openBook(text)) {
+      message.textContent = 'Open canceled. Your notes are unchanged.'
+      return
+    }
     showNote()
     message.textContent = 'Opened notebook'
   } catch {

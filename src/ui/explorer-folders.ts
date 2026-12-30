@@ -71,7 +71,7 @@ export class ExplorerFolders implements ReactiveController {
     return !!this.adding && this.adding === this.current().split('#')[0] && !!this.folder(this.adding)
   }
   constructor(private host: Host, private current: () => string, private visit: (path: string, expand: boolean) => void,
-    private lookup: (id: string) => ExplorerNode | undefined) {
+    private lookup: (id: string, filtered?: boolean) => ExplorerNode | undefined) {
     host.addController(this)
     provideValueKeys(host, () => this.actionFor)
     host.addEventListener('keydown', inputDispatcher.focused(this.keyboard), true)
@@ -287,14 +287,23 @@ export class ExplorerFolders implements ReactiveController {
   }
   private group(at: string) {
     if (owner(at)) {
-      const folder = this.folder(at)
-      if (shortcut(at)) return folder?.links.map(l => parentOf(at) + '#' + l.key) ?? []
-      return this.list(owner(at)!).filter(f => f.parent === folder?.parent).map(f => parentOf(at) + ' › ' + f.id)
+      // Use the filtered model, including rows outside the scroll viewport.
+      // Folders and their shortcuts are separate selection groups.
+      const siblings = this.lookup(parentOf(at), true)?.children ?? []
+      const link = !!shortcut(at)
+      return siblings.filter(row => !!row.field === link).map(row => row.id)
     }
     const tree = this.treeFor(at)?.shadowRoot
     if (at.startsWith('source#')) return [...(this.host.shadowRoot?.querySelector('setting-list')?.shadowRoot?.querySelectorAll<HTMLElement>('setting-row') ?? [])].map(markedField)
     return [...(tree?.querySelectorAll<HTMLElement>('[role=treeitem]') ?? [])]
       .map(el => el.dataset.id ?? '').filter(id => parentOf(id) === parentOf(at) && !!shortcut(id))
+  }
+  /** A search or tag filter can hide a previously marked sibling. */
+  trimSelection() {
+    const first = this.marked[0]
+    if (!first || !owner(first)) return
+    const visible = new Set(this.group(first))
+    this.marked = this.marked.filter(id => visible.has(id))
   }
   private readonly pick = (e: MouseEvent) => {
     const at = this.target(e)
@@ -397,6 +406,9 @@ export class ExplorerFolders implements ReactiveController {
         if (known(field)) recentSettings.remove(field)
         return
       }
+      // A row can leave the filtered tree while its menu or shortcut is pending.
+      if ((action === 'remove' || action === 'cut') && scope && !this.lookup(at, true))
+        return this.announce('Clear the filter to move or delete this.')
       if (action === 'remove' && scope) {
         this.save(scope, without(this.list(scope), this.take(at)), parentOf(at))
         return
@@ -484,7 +496,9 @@ export class ExplorerFolders implements ReactiveController {
     if (this.edit) return
     const el = event.composedPath()[0]
     if (!(el instanceof Element) || isInput(el)) return
-    const at = this.target(event) || (owner(this.current()) ? this.current() : '')
+    // Blank space acts on the chosen folder, unless the filter hides it.
+    const current = this.current()
+    const at = this.target(event) || (owner(current) && this.lookup(current, true) ? current : '')
     if (!owner(at) && !shortcut(at) && !collection(at)) return
     event.preventDefault()
     event.stopPropagation()
@@ -513,9 +527,14 @@ export class ExplorerFolders implements ReactiveController {
       item(label, () => this.command(action, at), this.keys.layout[action])
     if (menu.picker) {
       for (const to of ['mine', 'shared'] as const) {
-        for (const f of this.list(to)) {
-          const path = folderPath(to, this.list(to), f.id)
-          item((to === 'mine' ? 'My folders' : 'Scene') + ' › ' + f.name, () => this.pasteAt(path, this.take(at)))
+        const list = this.list(to)
+        for (const f of list) {
+          const path = folderPath(to, list, f.id)
+          const repeated = list.some(other => other !== f && other.name.toLowerCase() === f.name.toLowerCase())
+          const label = repeated
+            ? path.split(' › ').slice(1).map(id => list.find(row => row.id === id)!.name).join(' › ')
+            : f.name
+          item((to === 'mine' ? 'My folders' : 'Scene') + ' › ' + label, () => this.pasteAt(path, this.take(at)))
         }
       }
     } else {

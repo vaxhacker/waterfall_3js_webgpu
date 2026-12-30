@@ -20,6 +20,9 @@ export function presetEditor<T>(options: {
   }
   capture: () => T
   cancel: () => void
+  /** Return false to stop a pending edit whose preset changed since it began,
+   * for instance in another tab. Runs just before the library is written. */
+  review?: (edit: PresetEdit) => boolean
   done: (message: string) => void
   error: (message: string) => void
 }) {
@@ -29,6 +32,7 @@ export function presetEditor<T>(options: {
     const form = event.currentTarget as HTMLFormElement
     const name = form.querySelector('input')?.value.trim() ?? ''
     try {
+      if (edit && options.review?.(edit) === false) return
       if (!edit) {
         library.save(name, capture())
         form.reset()

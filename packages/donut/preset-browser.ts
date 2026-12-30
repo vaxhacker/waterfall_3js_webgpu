@@ -21,6 +21,8 @@ const scopes = [
   ['all','All '+PRESETS.length], ['scenes','Scenes '+SCENES.length], ['lists','Lists '+(PRESETS.length-SCENES.length)],
 ] as const
 type Scope = PresetKind | 'all' | 'saved'
+// Every read numbers the waves afresh.
+const version = (row: SavedSurface) => JSON.stringify(row.data, (key, value) => key === 'id' ? undefined : value)
 
 /** An embeddable, document-neutral browser. Only an explicit recall or A/B assignment calls the host. */
 export class PresetGallery {
@@ -31,7 +33,7 @@ export class PresetGallery {
   private last = ''
   private stars = loadStars(starKey,decodeStars)
   private favorites = false
-  private editing: PresetEdit | undefined
+  private editing: (PresetEdit & { version: string }) | undefined
   private message = ''
   private storageError = ''
   private rows: readonly SavedSurface[] = []
@@ -47,9 +49,20 @@ export class PresetGallery {
     try {
       this.rows = this.library.list()
       this.storageError = ''
+      this.checkEdit()
     } catch {
       this.storageError = 'Cannot read saved presets in this browser. The built-in presets are still available.'
     }
+  }
+  /** Another tab may have saved a different preset under the same name. */
+  private checkEdit() {
+    const edit = this.editing
+    if (!edit) return true
+    const current = this.rows.find(row => row.name === edit.name)
+    if (current && version(current) === edit.version) return true
+    this.editing = undefined
+    this.message = 'This preset changed. Review it and try again.'
+    return false
   }
   connect() {
     this.unwatch?.()
@@ -120,6 +133,13 @@ export class PresetGallery {
       ${presetEditor({
         library:this.library, editing:this.editing, nameLimit:presetNameLimit,
         capture:() => capture(s), cancel:() => finish(), done:finish,
+        review:() => {
+          // The storage event may still be waiting behind this click.
+          this.rows = this.library.list()
+          if (this.checkEdit()) return true
+          this.update()
+          return false
+        },
         error:message => { this.message = message; this.update() },
       })}
       <small role="status">${this.storageError || this.message}</small>
@@ -133,7 +153,11 @@ export class PresetGallery {
         <div class="buttons" @click=${(event: Event) => {
           const box = (event.currentTarget as HTMLElement).closest('.personal')
           requestAnimationFrame(() => box?.querySelector<HTMLElement>('form input, form .back')?.focus())
-        }}>${presetActions(item.name, edit => { this.editing = edit; this.message = ''; this.update() })}</div>
+        }}>${presetActions(item.name, edit => {
+          this.editing = { ...edit, version:version(item) }
+          this.message = ''
+          this.update()
+        })}</div>
       </section>`)}
       ${this.query && !items.length ? 'No saved presets match.' : nothing}
     </div>`

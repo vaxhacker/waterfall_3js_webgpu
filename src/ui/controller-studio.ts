@@ -331,7 +331,7 @@ export class ControllerStudio extends LitElement {
     <div class="matrix">${actions.map(([id, title]) => {
       const sources = Object.entries(d.apps.layout[scope] ?? {}).filter(([, action]) => action === id)
       return html`<button class="route" aria-label="Assign ${input} to ${title}"
-        ?disabled=${!allowed || !!assigned} ?data-live=${this.monitoring && assigned === id && d.level(source) >= .55}
+        ?disabled=${!allowed || !!assigned} ?data-live=${this.monitoring && assigned === id && d.level(this.source(source)) >= .55}
         @click=${() => save(id)}>
         <b>${title}</b><span>←</span><span>${sources.map(([key]) => layoutName(key)).join(' · ') || 'Unassigned'}</span>
       </button>`

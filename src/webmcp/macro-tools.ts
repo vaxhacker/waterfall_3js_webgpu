@@ -2,7 +2,7 @@ import { macroKeys, macroScales, type MacroTarget } from '@waterfallsim/studio/s
 import { macroPresetPatch, presetLimit, presetNameLimit, saveMacroPreset } from '@waterfallsim/studio/scene/macro-library'
 import { controlStyles, labelStyles, wallpapers } from '@waterfallsim/studio/scene/macro-look'
 import { macroPresets } from '@waterfallsim/studio/scene/macro-presets'
-import { availableTarget, macroLabelLimit, macros, maxMacroTargets, targetValue } from '@waterfallsim/studio/scene/macros'
+import { availableTarget, indexedTarget, macroLabelLimit, macros, maxMacroTargets, targetValue } from '@waterfallsim/studio/scene/macros'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { AgentHost, AgentTool } from '@waterfallsim/studio/automation/host'
 import { list, number, object, oneOf, readsShared, text, whole } from '@waterfallsim/studio/automation/input'
@@ -65,9 +65,7 @@ export const macroTools: readonly AgentTool[] = [
         if (used.has(target)) throw Error(`${target} is in the list twice.`)
         used.add(target)
         const [, min, max] = controls[target]
-        // Glue detectors and circuits are indexed choices. A fractional endpoint also
-        // becomes the home value and would make the saved scene unreadable.
-        const endpoint = target.endsWith('GlueSource') || target.endsWith('GlueModel') ? whole : number
+        const endpoint = indexedTarget(target) ? whole : number
         const from = endpoint(item, 'from', min, max), to = endpoint(item, 'to', min, max)
         if (from === undefined || to === undefined || from === to) throw Error(`${target} needs from and to: two different numbers from ${min} to ${max}.`)
         const scale = item.scale === undefined ? undefined : oneOf(item, 'scale', macroScales)

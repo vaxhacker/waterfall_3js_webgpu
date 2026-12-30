@@ -1,7 +1,7 @@
 import { entryCode } from '@waterfallsim/studio/scene/entry-code'
 import { linkScenes } from '@waterfallsim/studio/scene/link-releases'
 import { brand } from '@waterfallsim/studio/app/brand'
-import { compactTour, parseTour, sameTour, tours, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
+import { compactTour, readTourEntry, sameTour, tours, sceneIndex, type Tour } from '@waterfallsim/studio/scene/tours'
 import { Crossfader } from '@waterfallsim/studio/scene/crossfader'
 import { compactBoards, expandBoards } from '@waterfallsim/studio/scene/vintage-link'
 import { reels } from '@waterfallsim/studio/scene/reels'
@@ -85,7 +85,7 @@ export async function tourURL(tour: Tour, base = playSite) {
   if (tour.cues.length > 512) throw Error('A tour link can contain up to 512 cues. Save a JSON file instead.')
   const builtIn = tours.find((t) => sameTour(t, tour))
   if (builtIn) return link(base, '#t=' + entryCode(builtIn.name))
-  const checked = parseTour(JSON.stringify(tour))
+  const checked = readTourEntry(tour)
   return link(base, tourPrefix + (await encode(compactTour(checked))))
 }
 const previousTourCodes = new Map([
@@ -133,7 +133,7 @@ export async function readTourLink(hash: string): Promise<{ tour: Tour; title?: 
     return { ...stop, settings: restorePatch(i, patch, invalid, cue.scene, scenes) }
   })
   return {
-    tour: parseTour(JSON.stringify({ ...data, cues })),
+    tour: readTourEntry({ ...data, cues }),
     ...('title' in data ? { title: data.title } : {}),
     ...('by' in data ? { by: data.by } : {}),
   }

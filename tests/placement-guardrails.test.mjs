@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       export { TinselStudio } from './src/ui/tinsel'
       export { DeerMap } from './src/ui/deer-map'
       export { TreeMap } from './src/ui/tree-map'
+      export { PlacementMap } from './src/ui/placement/map'
       export { Herding } from './src/ui/herding'
       export { Planting } from './src/ui/planting'
       export { deerPlaces, deerKey, deerSpace } from './src/ui/deer-places'
@@ -60,6 +61,34 @@ function studio(app, name, screen = computer) {
   })
   return ui
 }
+
+test('a placement map uses the last touch position even when it arrives only on release', () => {
+  const item = { dataset: { id: '0' }, focus() {} }
+  const surface = {
+    setPointerCapture() {},
+    getBoundingClientRect: () => ({ left: 0, top: 0, right: 240, bottom: 240, width: 240, height: 240 }),
+  }
+  const point = (type, clientX) => ({
+    type, currentTarget: surface, target: { closest: () => item }, clientX, clientY: 60,
+    pointerId: 7, isPrimary: true, pointerType: 'touch', button: 0,
+  })
+  for (const [end, expected] of [[190, 6.1], [241, 0], [290, 0]]) {
+    const map = new h.PlacementMap()
+    map.board = {
+      area: { x: -12, z: -6, across: 24 }, start: { orbX: 0 }, sites: [], snap: 0,
+      selected: 0, pieces: [{ id: 0, x: 0, z: 0 }], resolve: p => ({ ...p, value: { orbX: p.x } }),
+    }
+    const writes = []
+    map.addEventListener('tune', e => writes.push(e.detail.orbX))
+    map.grab(point('pointerdown', 120))
+    map.motion(point('pointermove', 170))
+    // Touch consumes nine pixels of slack and the map spans ten pixels per metre.
+    assert.deepEqual(writes, [4.1])
+    map.release(point('pointerup', end))
+    assert.deepEqual(writes, [4.1, expected])
+    assert.equal(map.drag.active, false)
+  }
+})
 
 test('a jump waits for the first places and is released on replacement or close', async () => {
   const land = {}

@@ -38,7 +38,7 @@ export class CalculationTape {
   }
   evaluate(expression: string, { degrees = false, cursor = 0, phase = 0 }: Evaluation = {}) {
     if (expression.length > 320) throw RangeError('Use up to 320 characters.')
-    const input = expression.replace(/\b[A-Z]\b/g, s =>
+    const input = expression.replace(/(?<![A-Za-z])[A-Z]\b/g, s =>
       registers.includes(s) ? '(' + this.recall(s) + ')' : s,
     )
     const result = compile(input, degrees)(cursor, phase, this.answer)

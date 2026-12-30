@@ -28,10 +28,18 @@ export function atTime({ intervals }: TourTiming, seconds: number) {
   return item
 }
 
-/** Where the player stands inside its cue. On the way in, its progress
- * belongs to the entrance and the first cue has not started. */
-export const liveOffset = (player: Pick<TourPlayer, 'entering' | 'progress'>, item: Interval) =>
-  player.entering ? 0 : limit(player.progress, 0, 1) * (item.end - item.start)
+/** Seconds into this cue on the editor and script timeline. */
+export function liveOffset(
+  player: Pick<TourPlayer, 'entering' | 'progress'> & { elapsedHold?: number },
+  item: Interval,
+) {
+  if (player.entering) return 0
+  // Progress includes the join to a queued tour. This ruler ends at the
+  // last hold, so use its clock when the player supplies one.
+  const hold = item.next === undefined ? player.elapsedHold : undefined
+  const span = item.end - item.start
+  return limit(hold ?? player.progress * span, 0, span)
+}
 
 export const limit = (n: number, min: number, max: number) => Math.max(min, Math.min(max, n))
 export const hundredths = (n: number) => Number(n.toFixed(2))

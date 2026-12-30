@@ -234,7 +234,7 @@ Change any setting while a tour plays. The tour goes on and leaves that one sett
 
 Click the scene name above the waterfall to browse the wide **Scene library**. The selected card scrolls into view on opening. Search by title, landscape, liquid or texture mode, or choose a category. Hover a card or focus it with the keyboard for an independent 384 × 216 WebGPU preview on larger screens. The main scene holds its last frame while browsing. Smaller screens use the same gallery with still pictures from the simulation. Click a card or **Load** for an immediate change. **Morph to** blends into the selected scene using the transition timings. Escape returns to the waterfall.
 
-Turn on **Live tiles** for moving previews on the cards themselves. Visible, non-flashing cards take turns using one 256 × 144 renderer capped at 20 fps. Hovering or focusing a card gives priority to the larger preview. Live tiles start off.
+Turn on **Live tiles** for moving previews on the cards themselves. Visible, non-flashing cards take turns using one 256 × 144 renderer capped at 20 fps. Hovering or focusing a card gives priority to the larger preview. Cards marked **Flashes** keep a still image in both places while you browse. Live tiles start off.
 
 [![The searchable scene library and selected shot](../renders/Library.webp)](CATALOG.md#scenes)
 
@@ -252,7 +252,7 @@ If an old bookmark opens a different scene, compare the openings in the [first](
 
 ### Drop a rubber duck
 
-Select **Drop** on the bottom bar and choose **Rubber duck**. Click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
+Hold **Drop** on the bottom bar to open the object picker. With a keyboard, tab to **Drop** and press **↓**. Choose **Rubber duck**, then click the water to let it fall. Drag to throw. Increase **Object radius** for a close shot or try a shallow eddy on the river. The duck shares gravity, current and collision impulses with the other objects. Its hollow hull rocks at impact, then rights itself as buoyancy pushes it back up. Vary **Buoyancy** or try a denser liquid to see the waterline move.
 
 ![A rubber duck floating in the pool with the waterfall reflected behind it](../renders/Rubber-duck.png)
 
@@ -1010,7 +1010,7 @@ For a firelight study, open [A Fire in the Snow](https://thewaterfall.co/#p=1dro
 
 ## Print a frozen frame
 
-Open the camera or press **Shift+P** when the water is in the right place. The picture, tour and simulation hold together. **Quick PNG** saves a regular picture. For a larger print, choose a size, set the number of samples and select **Render photo**. When it finishes, select **Save PNG**. **Change settings** lets you render another version of the same moment.
+Open the camera or press **Shift+P** when the water is in the right place. The picture, tour and simulation hold together. **Quick PNG** saves the held frame at the live device limit and returns to the scene. For a larger print, choose a size, set the number of samples and select **Render photo**. When it finishes, select **Save PNG**. **Change settings** lets you render another version of the same moment.
 
 | Control | What changes |
 | --- | --- |

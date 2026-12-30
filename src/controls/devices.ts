@@ -1,5 +1,5 @@
 import { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import { controlFor, padLevels } from '@waterfallsim/sdk/input/gamepads'
+import { controlFor, PadConnection, padLevels } from '@waterfallsim/sdk/input/gamepads'
 export { padLevels } from '@waterfallsim/sdk/input/gamepads'
 import { ExplorerKeys } from '@waterfallsim/studio/controls/explorer-keys'
 import { AppBindings, type FocusedApp } from '@waterfallsim/studio/controls/app-bindings'
@@ -7,7 +7,7 @@ import { Router, route, shapes, hostKeys, type Command, type ControllerTargets, 
 import { ControllerPorts } from '@waterfallsim/studio/controls/controllers/ports'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import { PadBook, readProgram, copyProgram, tuneLevels, type Program } from '@waterfallsim/studio/controls/controllers/profiles'
-import { keySource, padChannels, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
+import { keySource, padSource, plainInput, sourceLabel } from '@waterfallsim/sdk/input/names'
 import { DualSenseTriggers } from '@waterfallsim/studio/controls/dualsense'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { mixFeedback } from '@waterfallsim/studio/controls/controllers/outputs'
@@ -201,9 +201,7 @@ export class Devices extends Router {
   learn: ((source: string) => void) | undefined
   learnPort: number | undefined
   private readonly down = new Map<string, string>()
-  private readonly seen = new Map<number, {
-    name: string; channels: string[]; blocked: Set<string>; held: Map<string,number>; axes?: number[]
-  }>()
+  private readonly seen = new Map<number, PadConnection & { axes?: number[] }>()
   private padSources = new Set<string>()
   // Show the actual position even while a held control waits for neutral.
   readonly physical = new Map<string, number>()
@@ -263,10 +261,20 @@ export class Devices extends Router {
   // turn a button still down on this pad into a newly assigned command.
   private releaseSlot(port: number) {
     const connection = this.seen.get(port)
-    if (connection) for (const id of connection.held.keys()) connection.blocked.add(controlFor(id))
+    connection?.rearm()
+    const slotted = this.book.slots.has(port)
     const suffix = `|${port}`
     for (const source of this.activeInputs()) {
-      if (!source.endsWith(suffix) || !padSource(source)) continue
+      if (!padSource(source)) continue
+      if (slotted) {
+        if (!source.endsWith(suffix)) continue
+      } else {
+        // The first override detaches this pad from the shared layout.
+        // Cut its envelope only if no other armed pad owns the signal.
+        if (!connection?.held.has(source) || !this.padSources.has(source)) continue
+        if ([...this.seen].some(([other, pad]) => other !== port && !this.book.slots.has(other) &&
+            pad.held.has(source) && !pad.blocked.has(controlFor(source)))) continue
+      }
       this.triggered.delete(source)
       this.disconnect(source)
       this.padSources.delete(source)
@@ -433,29 +441,37 @@ export class Devices extends Router {
       learning: !!this.learn, connected: seen.size, channels: [...[...seen.values()].flatMap(pad => pad.channels),
         ...this.midi.sources()] }
   }
-  install({ routes, deadZone, enabled }: Profile) {
+  install({ routes, deadZone, enabled, resetControllers }: Profile) {
     if (this.host && !readRoutes(routes, false, this.host)) throw Error('Invalid controller routes')
+    if (resetControllers) this.resetControllers()
     this.routes = routes
     this.deadZone = deadZone
     this.enabled = enabled
     this.save()
   }
-  reset() {
+  private resetControllers() {
     this.ports.sync([])
     const next = new PadBook()
     for (const [name, p] of this.book.saved) next.saved.set(name, p)
     this.book = next
     void this.triggers.disconnect()
-    this.sense = sensePreferences()
-    this.triggers.setStrength(this.sense.resistance)
+    if (this.host) next.base = this.initialProgram(this.host)
+    else {
+      this.sense = sensePreferences()
+      this.triggers.setStrength(this.sense.resistance)
+    }
+  }
+  reset() {
+    this.resetControllers()
+    // Only the editor asks first. A script that resets the layout keeps the recorded automation.
     this.take.clear()
+    this.effects.clear()
     // The editor confirms before replacing both keyboard and gamepad routes.
     this.saveState = 'defaults'
     this.explorer.reset()
     this.apps.restore(undefined)
     const profile = defaultProfile()
     if (this.host) {
-      this.book.base = this.initialProgram(this.host)
       this.install({ ...profile, deadZone: this.deadZone, routes: readRoutes(this.host.defaults, false, this.host)! })
     } else this.install(profile)
   }
@@ -524,21 +540,26 @@ export class Devices extends Router {
     if (hidPort !== undefined && this.ports.hidPort === undefined) void this.triggers.disconnect()
   }
 
+  // A held input cannot change meaning mid-press. Both adapters can run
+  // independently, including MIDI when gamepads are disabled.
+  private syncFocus(focused?: FocusedApp) {
+    if (this.testing || this.learn) focused = undefined
+    if (this.focused !== focused) {
+      const reassigned = (id: string) => !!((this.focused && this.apps.lookup(this.focused.scope, id)) ||
+        (focused && this.apps.lookup(focused.scope, id)))
+      for (const connection of this.seen.values()) connection.rearm(reassigned)
+      this.midi.blockHeld(reassigned)
+      this.triggered.clear()
+      this.focused = focused
+    }
+    return focused
+  }
+
   /** Standard pads share a layout. Unmapped devices get a separate bank
    * of numbered channels. Never fire a button held on connect or refocus. */
   poll(pads: readonly (Gamepad | null)[], focused?: FocusedApp, assignments?: ReadonlyMap<string, string>) {
     this.syncOutputs(pads)
-    if (this.testing || this.learn) focused = undefined
-    if (this.focused !== focused) {
-      // A held button cannot change meaning mid-press. Leave unrelated
-      // channels alone, including the other stick and keyboard movement.
-      for (const connection of this.seen.values()) for (const id of connection.held.keys()) {
-        if ((this.focused && this.apps.lookup(this.focused.scope, id)) || (focused && this.apps.lookup(focused.scope, id)))
-          connection.blocked.add(controlFor(id))
-      }
-      this.triggered.clear()
-      this.focused = focused
-    }
+    focused = this.syncFocus(focused)
     if (!this.seen.size && !pads.some(pad => pad?.connected)) {
       this.status = 'Press a button to connect a gamepad'
       return
@@ -562,10 +583,7 @@ export class Devices extends Router {
       const values = padLevels(pad, zone)
       let connection = this.seen.get(pad.index)
       if (!connection) {
-        connection = {
-          name: pad.id, channels: padChannels(pad.mapping === 'standard', pad.buttons.length, pad.axes.length),
-          blocked: new Set([...values.keys()].map(controlFor)), held: values,
-        }
+        connection = new PadConnection(pad, values)
         this.seen.set(pad.index, connection)
       }
       if (!pad.mapping && !this.learn) {
@@ -579,20 +597,31 @@ export class Devices extends Router {
                 assignments?.has(negative) || assignments?.has(positive)) continue
             const value = pad.axes[axis]
             if (value === undefined) continue
+            // A focused shortcut can own a raw input learned before this
+            // fallback mapping. Keep its standard alias disarmed through
+            // a focus change until the physical control returns to neutral.
+            const raw = value < 0 ? negative : positive
+            const claimed = focused && values.has(raw) && this.apps.lookup(focused.scope, raw)
             if (i >= 6) {
               const first = i === 6 ? 14 : 12
-              if (justMapped && value) {
+              if ((justMapped || claimed) && value) {
                 connection.blocked.add(`pad:b${first}`)
                 connection.blocked.add(`pad:b${first + 1}`)
               }
               if (Math.abs(value) === 1) values.set(`pad:b${value < 0 ? first : first + 1}`, 1)
             } else if (i >= 4) {
+              if (claimed) connection.blocked.add(`pad:b${i + 2}`)
               if (value > -.95) values.set(`pad:b${i + 2}`, (value + 1) / 2)
-            } else axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, zone)
+            } else {
+              if (claimed) connection.blocked.add(controlFor(`pad:a${i}+`))
+              axisLevel(values, `pad:a${i}`, value, pad.axes[axes[i ^ 1] ?? i] ?? 0, zone)
+            }
           }
         }
       }
-      tuneLevels(values, setup?.tune ?? this.book.base.tune)
+      // Learn measures physical travel. A low gain can put even a full
+      // throw below its threshold, and a high gain can falsely arm a nudge.
+      if (!this.learn) tuneLevels(values, setup?.tune ?? this.book.base.tune)
       const { blocked } = connection
       // Keep these physical inputs visible, but block their normal routes
       // until release, even if the HID stream drops in the middle of a pull.
@@ -606,11 +635,7 @@ export class Devices extends Router {
           if (axis !== undefined) blocked.add(`raw:a${axis}`)
         }
       }
-      connection.held = values
-      if (blocked.size) {
-        const held = new Set([...values.keys()].map(controlFor))
-        for (const control of blocked) if (!held.has(control)) blocked.delete(control)
-      }
+      connection.update(values)
       for (const [id, level] of values) {
         this.physical.set(id, Math.max(this.physical.get(id) ?? 0, level))
         if (this.learn && this.learnPort !== undefined && pad.index !== this.learnPort) continue
@@ -655,6 +680,7 @@ export class Devices extends Router {
   }
 
   pollMidi(focused?: FocusedApp) {
+    focused = this.syncFocus(focused)
     if (this.midi.waiting) this.midi.drain(({ source, level }) => this.controllerInput(source, level, focused))
   }
 }

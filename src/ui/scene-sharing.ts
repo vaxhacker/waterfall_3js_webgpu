@@ -8,6 +8,7 @@ import { icon } from '@waterfallsim/studio/ui/icons'
 import '@waterfallsim/studio/ui/open-panel'
 import type { OpenPanel, OpenRequest } from '@waterfallsim/studio/ui/open-panel'
 import '@waterfallsim/studio/ui/share-panel'
+import type { SharePanel } from '@waterfallsim/studio/ui/share-panel'
 import '@waterfallsim/studio/ui/community-panel'
 import { communityID, enabled, count } from '@waterfallsim/studio/ui/community-client'
 import { action } from '@waterfallsim/studio/ui/shared'
@@ -182,6 +183,7 @@ export class SceneSharing extends LitElement {
           ${this.scene ? html`<share-panel ?hidden=${this.view !== 'share'} .visit=${this.visit} .scene=${this.scene} .tour=${this.tour}
             @review-publication=${() => this.community('', true)}></share-panel>` : nothing}
           <open-panel ?hidden=${this.view !== 'open'} @open-shared=${this.apply} @keep-mine=${this.keepMine}
+            @library-saved=${() => this.renderRoot.querySelector<SharePanel>('share-panel')?.refreshLibrary()}
             @open-community=${({ detail }: CustomEvent<string>) => this.community(detail)}></open-panel>
         </studio-tabs>
       </dialog>

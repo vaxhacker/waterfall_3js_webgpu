@@ -30,6 +30,20 @@ const staff = [
   ['Dr. Purrcival P. Biscuit', 'Feline Safety Officer'],
 ] as const
 
+// A standalone download can be renamed or moved without the two text files.
+// Create each document once per page, when Credits first opens.
+const licenseLinks = new Map<string, string>()
+function licenseLink(file: string) {
+  if (!licenseLinks.size) {
+    const embedded = document.getElementById('cascade-licenses')?.textContent
+    if (!embedded) return './' + file
+    const texts: Record<string, string> = JSON.parse(embedded)
+    for (const [name, text] of Object.entries(texts))
+      licenseLinks.set(name, URL.createObjectURL(new Blob([text], { type: 'text/plain;charset=utf-8' })))
+  }
+  return licenseLinks.get(file) ?? './' + file
+}
+
 /** Help owns navigation and focus. This page is entirely presentational. */
 export class CompanyCredits extends LitElement {
   static override styles = credits
@@ -54,8 +68,8 @@ export class CompanyCredits extends LitElement {
       <aside aria-label="Samples and software licenses">
         <span>Instrument and drum samples by <a href="https://www.legowelt.org/samples/" target="_blank" rel="noopener">Legowelt</a>.
           Roland JV-2080 samples by Legowelt and Elektrovolt.</span>
-        <a href="./LICENSE.txt" target="_blank" rel="noopener">WaterfallSim · AGPL v3</a>
-        <a href="./THIRD-PARTY-NOTICES.txt" target="_blank" rel="noopener">Three.js, Lit and asset licenses</a>
+        <a href=${licenseLink('LICENSE.txt')} target="_blank" rel="noopener">WaterfallSim · AGPL v3</a>
+        <a href=${licenseLink('THIRD-PARTY-NOTICES.txt')} target="_blank" rel="noopener">Three.js, Lit and asset licenses</a>
       </aside>`
   }
 }
