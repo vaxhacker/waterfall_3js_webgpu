@@ -11,7 +11,12 @@ import type { Processor } from '@waterfallsim/studio/scene/constellation/types'
 
 /** Voices feed the Synth strip. Parallel wet returns use Grains, which
  * deliberately cannot be selected as a source. No tap points at Master. */
-export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] | 'Grains', AudioNode>) {
+export function createRack(
+  ctx: BaseAudioContext,
+  strips: Record<Slot['source'] | 'Grains', AudioNode>,
+  // Real mixer callers supply a post-fader tap, isolated from the wet return.
+  fromStrip: (id: Slot['source']) => AudioNode = id => strips[id],
+) {
   type Voice = {
     connected: boolean
     envelope: GainNode
@@ -26,7 +31,7 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
     for (const [id, tap] of taps) {
       const slot = next?.[id]
       if (!slot?.on || slot.source !== tap.source) {
-        strips[tap.source].disconnect(tap.node)
+        fromStrip(tap.source).disconnect(tap.node)
         windows.delete(id)
         taps.delete(id)
       }
@@ -37,7 +42,7 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
       if (!devices[id]!.sense || !slot?.on || taps.has(id)) continue
       const node = ctx.createAnalyser()
       node.fftSize = 2048
-      strips[slot.source].connect(node)
+      fromStrip(slot.source).connect(node)
       taps.set(id, { node, source: slot.source })
       windows.set(id, new Float32Array(node.fftSize))
     }
@@ -46,7 +51,7 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
   let rack: Rack | null = null
   function release(id: Id, voice: Voice) {
     live.delete(id)
-    if (voice.connected && voice.unit.input) strips[voice.source].disconnect(voice.unit.input)
+    if (voice.connected && voice.unit.input) fromStrip(voice.source).disconnect(voice.unit.input)
     voice.envelope.disconnect()
     voice.output.disconnect()
     voice.unit.close()
@@ -72,21 +77,21 @@ export function createRack(ctx: BaseAudioContext, strips: Record<Slot['source'] 
         // A sampling instrument can listen to Falls without feeding Synth back into itself.
         const source = spec.kind === 'effect' ? slot.source : 'Falls'
         const connected = !!unit.input && (spec.capture?.(slot.patch) ?? true)
-        if (connected && unit.input) strips[source].connect(unit.input)
+        if (connected && unit.input) fromStrip(source).connect(unit.input)
         output.connect(spec.kind === 'effect' ? strips.Grains : strips.Synth)
         voice = { connected, envelope, output, unit, source }
         live.set(id, voice)
       }
       if (spec.kind === 'effect' && voice.source !== slot.source && voice.unit.input) {
-        strips[voice.source].disconnect(voice.unit.input)
-        strips[slot.source].connect(voice.unit.input)
+        fromStrip(voice.source).disconnect(voice.unit.input)
+        fromStrip(slot.source).connect(voice.unit.input)
         voice.source = slot.source
       }
       if (spec.capture && voice.unit.input) {
         const armed = spec.capture(slot.patch)
         if (armed !== voice.connected) {
-          if (armed) strips[voice.source].connect(voice.unit.input)
-          else strips[voice.source].disconnect(voice.unit.input)
+          if (armed) fromStrip(voice.source).connect(voice.unit.input)
+          else fromStrip(voice.source).disconnect(voice.unit.input)
           voice.connected = armed
         }
       }
