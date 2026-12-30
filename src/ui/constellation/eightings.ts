@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { partial, period, ratio, springs } from '@waterfallsim/studio/scene/constellation/eightings'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -106,7 +107,7 @@ function drawbar({ patch: p, change }: Face, n: number) {
         font-weight:800;border:1px solid ${chosen ? tint : tint + '55'};box-shadow:inset 0 -3px #0003,inset 0 1px #fff3">${n}</button>
     <div tabindex="0" role="slider" aria-orientation="vertical" aria-label=${'Partial ' + n + ' level'}
       aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value} title=${'Level ' + n + ' · ' + value}
-      @pointerdown=${grab} @pointermove=${drag} @keydown=${press}
+      @pointerdown=${grab} @pointermove=${drag} @keydown=${focusedKey(press)}
       style="position:relative;cursor:ns-resize;touch-action:none;user-select:none;height:151px;
         outline-offset:0;border-radius:4px;opacity:${p.solo && !chosen ? 0.42 : 1}">
       <div style="position:absolute;inset:12px 16%;background:repeating-linear-gradient(#b7b7cc56 0 1px,transparent 1px 9px)"></div>

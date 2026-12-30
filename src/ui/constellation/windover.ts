@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
@@ -195,7 +196,7 @@ function playingArea(state: Face, point: Point) {
       style="width:100%;display:block;cursor:crosshair;touch-action:none;user-select:none;outline-offset:-4px"
       @pointerdown=${(e: PointerEvent) => steer(e, change)}
       @pointermove=${(e: PointerEvent) => steer(e, change)}
-      @keydown=${(e: KeyboardEvent) => keyboard(e, point, change)}>
+      @keydown=${focusedKey((e: KeyboardEvent) => keyboard(e, point, change))}>
       ${postcard}${wheel(tick)}${boardwalk}
       <g fill="none" stroke=${ink}>
         <rect x="24" y="24" width="432" height="202" opacity=".5"/>

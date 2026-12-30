@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
   cycle,
@@ -75,7 +76,7 @@ function pullerScope({ patch: p, tick, change }: Face) {
     aria-label=${`Ribbon · Bend ${p.bend} percent · Fold ${p.fold} percent`}
     aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown"
     style="display:block;width:100%;touch-action:none;cursor:crosshair;user-select:none;outline-offset:-3px"
-    @pointerdown=${pull} @pointermove=${pull} @keydown=${nudge}>
+    @pointerdown=${pull} @pointermove=${pull} @keydown=${focusedKey(nudge)}>
     <defs>
       <linearGradient id="fw-gold" x2="0" y2="1">
         <stop stop-color="#fff9cf"/><stop offset=".22" stop-color="#f3b26d"/>

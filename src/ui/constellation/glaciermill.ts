@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import { contour, head, peaks, readHopper, snow } from '@waterfallsim/studio/scene/constellation/glaciermill'
@@ -42,7 +43,7 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
   return html`<svg viewBox="0 0 400 123" width="100%" role="slider" tabindex="0"
     aria-label="Grain position in waveform" aria-valuemin="0" aria-valuemax="999"
     aria-valuenow=${p.position!} aria-valuetext=${(p.position! * length / 1000).toFixed(3) + ' seconds'}
-    @pointerdown=${slide} @pointermove=${slide} @keydown=${keypress}
+    @pointerdown=${slide} @pointermove=${slide} @keydown=${focusedKey(keypress)}
     style="display:block;cursor:crosshair;touch-action:none;outline-offset:-3px">
     <defs>
       <linearGradient id="gmGlass" x2="0" y2="100%">

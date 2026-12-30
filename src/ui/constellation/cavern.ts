@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { blocks, feeds, intervals, paths, sockets, surfaces } from '@waterfallsim/studio/scene/constellation/cavern'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -38,7 +39,7 @@ function handle({ patch: p, change }: Face, mic: boolean) {
       aria-label=${title + ' position. Use left and right for X, up and down for Y'}
       aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p[x]}
       aria-valuetext=${'X ' + p[x] + ' percent, Y ' + p[y] + ' percent'}
-      @pointerdown=${slide} @pointermove=${slide} @keydown=${arrow}
+      @pointerdown=${slide} @pointermove=${slide} @keydown=${focusedKey(arrow)}
       style="touch-action:none;cursor:grab;outline-offset:0">
     <title>${title} · drag or use arrows</title>
     <circle r="39" fill="transparent"/>

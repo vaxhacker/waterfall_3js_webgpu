@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
   controls, globalControls, reels, tapePanel,
@@ -122,10 +123,10 @@ function slide({ patch: p, change }: Face, spec: Range, reel: number, tint: stri
       <span style="font-size:11px">${label}<span style="color:#d4b88f">${unit === ' steps' ? '' : unit === '%' ? ' %' : unit}</span></span>
       <input type="number" aria-label=${title + ' value'} min=${min} max=${max} step="1" .value=${String(value)}
         style=${`width:${max > 9999 ? 63 : 53}px;height:26px;padding:1px 2px;border:1px solid #845347;border-radius:3px;color:${tint};background:#1b131d;text-align:center;font:bold 12px monospace`}
-        @change=${update} @keydown=${(e: KeyboardEvent) => {
+        @change=${update} @keydown=${focusedKey((e: KeyboardEvent) => {
           if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur()
           if (e.key === 'Escape') (e.currentTarget as HTMLInputElement).value = String(value)
-        }}/>
+        })}/>
     </label>
     <input type="range" min=${min} max=${max} step="1" aria-label=${title} .value=${String(value)}
       aria-valuetext=${spec.key === 'pan' ? (value === 64 ? 'Center' : `${Math.abs(value - 64)} ${value < 64 ? 'left' : 'right'}`) : value + unit}
@@ -210,7 +211,7 @@ export const face: Draw = state => {
           <label style="font-size:12px;color:#ffde91">Set
             <input aria-label="Local set number, zero disables restore" type="number" min="0" max="99" step="1"
               .value=${String(slot)} @change=${setNumber} ?disabled=${panel?.busy}
-              @keydown=${(e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur() }}
+              @keydown=${focusedKey((e: KeyboardEvent) => { if (e.key === 'Enter') (e.currentTarget as HTMLInputElement).blur() })}
               style="width:46px;height:32px;border:1px solid #835348;border-radius:4px;background:#130e16;text-align:center;font:bold 13px monospace"/>
           </label>
           <button style=${button + `background:#532539;border-color:#b16b58;opacity:${disabled ? .56 : 1}`}

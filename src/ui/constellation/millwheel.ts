@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
@@ -131,7 +132,7 @@ function lengthStrip({ patch: p, change }: Face, index: number) {
     aria-valuemin="1" aria-valuemax="16" aria-valuenow=${p.length}
     style="display:grid;grid-template-columns:repeat(16,1fr);outline-offset:-2px;cursor:ew-resize;touch-action:none;
       height:36px;font:700 clamp(10px,2.6cqi,14px) monospace;background:#100c11"
-    @pointerdown=${point} @pointermove=${point} @keydown=${key}>
+    @pointerdown=${point} @pointermove=${point} @keydown=${focusedKey(key)}>
     ${slots.map(i => {
       const last = i + 1 === p.length
       const active = i < p.length!
@@ -259,7 +260,7 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
         title=${label + ' ' + read(i, p[lane + i]!)}
         @focus=${(e: FocusEvent) => focus(i, e.currentTarget as HTMLElement)}
         @blur=${(e: FocusEvent) => inspect((e.currentTarget as HTMLElement).parentElement!, '')}
-        @keydown=${(e: KeyboardEvent) => key(e, i)}></span>`)}
+        @keydown=${focusedKey((e: KeyboardEvent) => key(e, i))}></span>`)}
     </div>
   </div>`
 }

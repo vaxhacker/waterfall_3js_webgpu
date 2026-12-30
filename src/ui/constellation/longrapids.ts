@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -77,7 +78,7 @@ function levelPad({ change }: Face, line: Pattern, i: number) {
     aria-orientation="vertical"
     style=${'position:absolute;top:16.6667%;height:71.4286%;touch-action:none;cursor:ns-resize;' +
       'outline-offset:-3px;outline-color:#12292c;left:' + b.start * 100 + '%;width:' + (b.end - b.start) * 100 + '%'}
-    @keydown=${nudge} @pointerdown=${(e: PointerEvent) => {
+    @keydown=${focusedKey(nudge)} @pointerdown=${(e: PointerEvent) => {
       if (e.button !== 0) return
       const pad = e.currentTarget as HTMLElement
       pad.focus({ preventScroll: true })
@@ -159,11 +160,11 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
         ${p.digits ? html`<input aria-label=${name + ' value in percent'} inputmode="numeric" type="text" maxlength="3"
           style=${style + ';box-shadow:inset 0 2px 3px #0005;background:#fff3cf'} .value=${String(value)}
           @focus=${(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select()}
-          @keydown=${(e: KeyboardEvent) => {
+          @keydown=${focusedKey((e: KeyboardEvent) => {
             const input = e.currentTarget as HTMLInputElement
             if (e.key === 'Escape') input.value = String(value)
             if (e.key === 'Enter' || e.key === 'Escape') input.blur()
-          }}
+          })}
           @change=${(e: Event) => {
             const input = e.currentTarget as HTMLInputElement
             const level = /^\d+$/.test(input.value) ? Math.min(100, Number(input.value)) : value

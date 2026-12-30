@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -164,7 +165,7 @@ function board(state: Face) {
     <svg tabindex="0" role="slider" aria-label=${`${tool}, gate ${cursor + 1} of ${count}`}
       aria-description=${description} aria-orientation="vertical" aria-valuemin="0"
       aria-valuemax=${p.tool === 1 ? 13 : 100} aria-valuenow=${p.tool === 1 ? bend : level} aria-valuetext=${status}
-      @keydown=${(e: KeyboardEvent) => keyboard(e, state)} @pointerdown=${draw} @pointermove=${draw}
+      @keydown=${focusedKey((e: KeyboardEvent) => keyboard(e, state))} @pointerdown=${draw} @pointermove=${draw}
       viewBox=${`0 0 480 ${120 * rows}`} preserveAspectRatio="none"
       style="width:100%;height:calc(${rows} * ${size});display:block;cursor:crosshair;touch-action:none;user-select:none">
       ${Array.from({ length: rows }, (_, row) => svg`<g transform=${`translate(0 ${row * 120})`}>

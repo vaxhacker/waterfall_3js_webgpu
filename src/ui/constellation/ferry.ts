@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -116,7 +117,7 @@ function buoy({ patch: p, change }: Face, key: 'start' | 'end') {
     <path d="M0 168v121" stroke="#ffce7d" stroke-dasharray="3 4" stroke-width="2"/>
     <g role="slider" tabindex="0" aria-label=${start ? 'Start of motion' : 'End of motion'}
       aria-valuemin=${lo} aria-valuemax=${hi} aria-valuenow=${value} aria-valuetext=${value + '%'}
-      style="cursor:ew-resize;touch-action:none" @pointerdown=${drag} @pointermove=${drag} @keydown=${keyboard}>
+      style="cursor:ew-resize;touch-action:none" @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(keyboard)}>
       <title>${start ? 'Start' : 'End'} of motion · drag or use arrow keys</title>
       <rect x="-29" y="270" width="58" height="58" fill="transparent"/>
       <path d="M0 277l10 11h11q6 0 6 6v20q0 6 -6 6h-42q-6 0 -6 -6v-20q0 -6 6 -6h11Z"

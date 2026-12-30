@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { Directive, directive, type ChildPart } from 'lit/directive.js'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
@@ -123,7 +124,7 @@ function scope({ patch: p, change, tick }: Face, seconds: number) {
     <svg viewBox="0 0 448 192" width="100%" role="slider" tabindex="0" aria-label="Offset"
       aria-valuemin="0" aria-valuemax="100" aria-valuenow=${p.offset} aria-valuetext=${p.offset + '% of a cycle'}
       style="display:block;touch-action:none;cursor:ew-resize;border-radius:8px;user-select:none"
-      @pointerdown=${drag} @pointermove=${drag} @keydown=${move}>
+      @pointerdown=${drag} @pointermove=${drag} @keydown=${focusedKey(move)}>
       <title>Move the wave with a drag or the arrow keys. The boat marks its phase.</title>
       <defs>
         <radialGradient id="shoal-tube"><stop stop-color="#12474c"/><stop offset=".8" stop-color="#0b303b"/><stop offset="1" stop-color="#091f2b"/></radialGradient>

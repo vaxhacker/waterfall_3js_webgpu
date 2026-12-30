@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import {
@@ -79,7 +80,7 @@ function lagoon(trees: Tree[], f: Face) {
   return html`<button style="display:block;width:100%;padding:0;overflow:hidden;border:1px solid #416568;cursor:crosshair"
       aria-label=${'Replant ' + tag + ' at ' + x / 6 + ' percent. Left and right arrows move the roots.'}
       title=${'Plant ' + tag + ' here. Arrow keys move the roots. Enter replants.'}
-      @keydown=${nudge} @click=${sow}>
+      @keydown=${focusedKey(nudge)} @click=${sow}>
     <svg viewBox="0 0 600 208" width="100%" style="display:block" aria-hidden="true">
       <defs>
         <linearGradient id="mangrove-sky" x2="0" y2="1">

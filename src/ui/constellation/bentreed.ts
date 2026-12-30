@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
   center, inputAt, last, mirror, nullCurve, outputAt, randomize, smooth, stroke, transfer,
@@ -131,7 +132,7 @@ function pane({ patch: p, change }: Face) {
       aria-label="Transfer curve output" aria-valuemin="-1" aria-valuemax="1" aria-valuenow=${value}
       aria-valuetext=${cursor === center ? 'Zero input, fixed at zero' : 'Input ' + signed(input) + ', output ' + signed(value)}
       aria-description="Left and right select input. Up and down edit output. Delete restores the selected point."
-      @keydown=${adjust} @pointerdown=${draw} @pointermove=${draw} @pointerup=${draw}
+      @keydown=${focusedKey(adjust)} @pointerdown=${draw} @pointermove=${draw} @pointerup=${draw}
       style="display:block;touch-action:none;cursor:crosshair;user-select:none;border-radius:11px;outline-offset:-2px">
       <title>Transfer curve · Input across, output up</title>
       <g stroke="#94e7c5" opacity=".23" stroke-width="1">

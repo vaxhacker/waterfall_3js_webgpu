@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
 import type { Patch } from '@waterfallsim/studio/scene/constellation/types'
@@ -24,7 +25,7 @@ function numeric(label: string, value: number, min: number, max: number, step: n
       min=${min} max=${max} step=${step}
       style="width:100%;height:32px;font:12px monospace;border-radius:4px;padding:2px 4px;color:#adffec;background:#0a2129;border:1px solid #527476;box-shadow:inset 0 2px 4px #0008"
       @change=${update}
-      @keydown=${(event: KeyboardEvent) => {
+      @keydown=${focusedKey((event: KeyboardEvent) => {
         const input = event.currentTarget as HTMLInputElement
         event.stopPropagation()
         if (event.key === 'Escape') input.value = String(value)
@@ -32,7 +33,7 @@ function numeric(label: string, value: number, min: number, max: number, step: n
           event.preventDefault()
           input.blur()
         }
-      }}>
+      })}>
   </label>`
 }
 
@@ -111,7 +112,7 @@ function drawing({ patch: p, tick, change }: Face, pitch: boolean, selected: num
       aria-valuetext=${pitch ? `${current} hertz at A2` : `${current} amplitude`}
       aria-keyshortcuts="ArrowLeft ArrowRight ArrowUp ArrowDown Home End"
       style="flex:1;min-width:0;touch-action:none;user-select:none;cursor:crosshair;outline-offset:-3px"
-      @pointerdown=${start} @keydown=${keys}>
+      @pointerdown=${start} @keydown=${focusedKey(keys)}>
       <svg viewBox="0 0 512 128" preserveAspectRatio="none" aria-hidden="true"
         style=${`display:block;width:100%;height:clamp(102px,${pitch ? 25 : 21}cqi,${pitch ? 148 : 124}px);pointer-events:none`}>
         <defs>

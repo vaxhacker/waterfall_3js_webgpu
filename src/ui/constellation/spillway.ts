@@ -1,3 +1,4 @@
+import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { divisions, spans, gatePosition, gateShape, gates, type Lane } from '@waterfallsim/studio/scene/constellation/spillway'
 import type { Draw, Face } from '@waterfallsim/studio/ui/constellation/types'
@@ -116,10 +117,10 @@ function timeControl(state: Face, slice: boolean) {
     ${state.patch[mode]
       ? html`<input type="number" style="${select};padding-left:6px" min="5" max=${slice ? 2000 : 4000}
           aria-label=${name + ' milliseconds'} .value=${String(state.patch[key])} inputmode="numeric"
-          @change=${update} @keydown=${(event: KeyboardEvent) => {
+          @change=${update} @keydown=${focusedKey((event: KeyboardEvent) => {
             event.stopPropagation()
             if (event.key === 'Enter') (event.currentTarget as HTMLInputElement).blur()
-          }}>`
+          })}>`
       : slice ? selector(state, 'span', 'Slice as a fraction of the delay', spans.map(s => s[0]))
         : selector(state, 'division', 'Delay division', divisions.map(d => d[0]))}
   </div>`
@@ -226,7 +227,7 @@ function ticket(state: Face, lane: Lane, i: number, position: number) {
       background:${active ? shade : i % 4 === 0 ? '#251e36' : '#16162b'};outline-offset:-2px;
       box-shadow:inset 0 0 0 ${on ? '2px ' + ivory : '1px #4d3a53'}"
     @click=${(e: MouseEvent) => { if (e.detail === 0) change({ edit: indexOf(lane, i) }) }}
-    @keydown=${(e: KeyboardEvent) => gateKey(e, state, lane, i)}>
+    @keydown=${focusedKey((e: KeyboardEvent) => gateKey(e, state, lane, i))}>
     <span style="border-radius:50%;width:6px;height:6px;pointer-events:none;
       background:${active ? ivory : '#615169'};box-shadow:0 0 7px ${active ? hue : 'transparent'}"></span>
     <svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"
