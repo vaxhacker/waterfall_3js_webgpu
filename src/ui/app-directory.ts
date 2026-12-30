@@ -108,7 +108,8 @@ export function findApps(query = '', favorites?: ReadonlySet<AppId>, order: AppO
     // Keep every prefix match, in place. A unique whole keyword can lead
     // the preview even if an earlier group contains a longer word.
     const whole = words && !words.includes(' ') ? ids.filter(id => index.get(id)?.terms.includes(` ${words} `)) : []
-    // Keep the original Eurorack shortcut to LFO Studio when VideoRack also matches.
+    // Preserve the original shortcuts as new editors share those words.
+    if (words === 'microphone' && ids.includes('input')) return { groups, ids, keyword: 'input' as const }
     if (words === 'eurorack' && ids.includes('lfo')) return { groups, ids, keyword: 'lfo' as const }
     return whole.length === 1 ? { groups, ids, keyword: whole[0] } : { groups, ids }
   }

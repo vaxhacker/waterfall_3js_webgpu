@@ -17,6 +17,9 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: `
+      import './src/ui/constellation/host'
+      export { devices } from './src/sim/constellation/bank'
+      export { faces } from './src/ui/constellation/bank'
       export { definedApps } from './src/ui/apps'
       export { revealInstrument } from './src/ui/instrument-jump'
       export { appDirectory, appGlyph, findApps } from './src/ui/app-directory'
@@ -224,8 +227,18 @@ test('every defined app stands in the menu once, and its element is loaded', asy
     assert.ok(view.includes(`'${id}'`))
     files.push(await readFile(studio.resolve(id), 'utf8'))
   }
-  for (const { element } of m.definedApps)
-    if (element !== 'trial-studio')
+  // The shared host defines one custom element per device at runtime.
+  assert.ok(studios.includes("import '@waterfallsim/studio/ui/constellation/host'"))
+  assert.deepEqual(Object.keys(m.faces).sort(), Object.keys(m.devices).sort())
+  for (const [id, spec] of Object.entries(m.devices)) {
+    const app = m.definedApps.find(item => item.id === id)
+    assert.equal(app?.title, spec.title, id)
+    assert.equal(app.element, id + '-studio')
+    assert.equal(typeof m.faces[id], 'function', id)
+    assert.ok(customElements.get(app.element), app.element + ' is not registered')
+  }
+  for (const { id, element } of m.definedApps)
+    if (element !== 'trial-studio' && !Object.hasOwn(m.devices, id))
       assert.ok(
         files.some((text) => text.includes(`define('${element}'`)),
         `${element} has no registration in the editor bundles`,
@@ -248,6 +261,8 @@ test('a live microphone and the virtual microphones stay searchable in their ori
   const matches = m.findApps('microphone')
   assert.ok(matches.ids.includes('field') && matches.ids.includes('input'))
   assert.equal(matches.keyword, 'input')
+  assert.ok(matches.ids.includes('cavern'))
+  assert.equal(m.findApps('microphone', new Set(['cavern'])).keyword, 'cavern')
   assert.equal(m.findApps('microphones').keyword, 'field')
   assert.equal(m.findApps('microphone', new Set(['field'])).keyword, undefined)
   assert.equal(m.findApps('microphone', undefined, 'A–Z').keyword, undefined)
