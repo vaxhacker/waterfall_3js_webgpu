@@ -225,6 +225,9 @@ class ControlTip extends LitElement {
     // Moving between siblings in one shadow tree can hide focus and hover
     // events from the window. Subscribe once to each tree as we enter it.
     const path = e.composedPath()
+    // Several independent desks can share one page. Scope initial visits
+    // to the owning desk, then follow movements inside its nested roots.
+    if (this.hasAttribute('scoped') && e.currentTarget === window && !path.includes(this.getRootNode())) return
     for (const item of path) {
       if (item instanceof ShadowRoot && !this.roots.has(item)) {
         this.roots.add(item)

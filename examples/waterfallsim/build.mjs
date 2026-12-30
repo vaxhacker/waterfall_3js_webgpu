@@ -4,7 +4,7 @@ import { cp, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { studioAudio } from '@waterfallsim/studio/audio-archive'
 import { litStyles } from '@waterfallsim/studio/styles'
-import { development, entries, startup, page, musicPictures, mixerPage } from './build/host.mjs'
+import { development, entries, startup, page, mixerPage } from './build/host.mjs'
 
 const outdir = 'local'
 const { version } = JSON.parse(await readFile('package.json', 'utf8'))
@@ -100,17 +100,10 @@ for (const name of [
         : name === 'tools'
           ? 'examples/tools.ts'
           : 'examples/' + name + '/main.ts'
-  const pictures = {}
-  if (music) {
-    for (const [label, id] of Object.entries(musicPictures))
-      pictures[label] =
-        'data:image/webp;base64,' + (await readFile('public/gallery/' + id + '.webp', 'base64'))
-  }
   const { metafile: demo, outputFiles } = await build({
     ...development(outdir, litStyles),
     ...(standalone && { loader: { '.webp': 'dataurl', '.wgsl': 'text', '.svg': 'text', '.bin': 'dataurl' } }),
     ...(music && {
-      define: { MUSIC_WALLPAPERS: JSON.stringify(pictures) },
       loader: { '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
     }),
     entryPoints: { [name]: entry },
@@ -121,10 +114,6 @@ for (const name of [
   })
   for (const path of Object.keys(demo.inputs)) {
     if (path === entry || path === sharedInteraction) continue
-    if (music && path === '<define:MUSIC_WALLPAPERS>') {
-      assert.equal(demo.inputs[path].imports.length, 0)
-      continue
-    }
     assert.ok(path.startsWith('node_modules/'), path)
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.
     const fit =
@@ -163,6 +152,8 @@ for (const name of [
     if (music) {
       for (const file of [
         'ui/instrument-menu',
+        'ui/interface-studio',
+        'ui/window-theme',
         'ui/instrument-view',
         'ui/mixer',
         'ui/px24-studio',

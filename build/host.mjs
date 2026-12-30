@@ -60,9 +60,27 @@ export async function page(version, develop) {
   return (await pageWithStyles(version, develop)).html
 }
 
+// Keep the original six SDK names stable for wallpaper.show(). Each
+// thumbnail is a separate export so opening the picker never decodes a
+// wall of 4K images. Only the standalone host needs to inline them.
 export const musicPictures = {
-  Dusk: '3f49de19668d', Campfire: '41d42bc79d33', Ice: 'bff951185a20',
-  Lightning: '62f6646ef8dd', 'Amber gorge': '3eeccdcb4961',
+  Waterfall: 'hidden-sanctuary', Dusk: 'golden-hour', Campfire: 'ember-grotto', Ice: 'first-snow',
+  Lightning: 'jade-monsoon', 'Amber gorge': 'red-maple-pass', 'Ice Cathedral': 'ice-cathedral',
+  'Seljalandsfoss': 'seljalandsfoss', 'Velvet Meridian': 'velvet-meridian',
+  'The River Stops': 'the-river-stops', 'Havasu Falls': 'havasu-falls',
+  'Glass Observatory': 'glass-observatory', 'Jog Falls': 'jog-falls',
+  'Victoria Falls': 'victoria-falls', 'Temple of Tides': 'temple-of-tides',
+}
+
+async function desktopPictures(inline) {
+  const url = async name => {
+    const path = 'wallpapers/' + name + '.webp'
+    return inline ? 'data:image/webp;base64,' + await readFile('public/' + path, 'base64') : path
+  }
+  const pictures = {}
+  for (const [name, file] of Object.entries(musicPictures))
+    pictures[name] = { src: await url(file), preview: await url(file + '-small') }
+  return JSON.stringify(pictures).replaceAll('<', '\\u003c')
 }
 
 // A standalone file and the hosted route mount the very same desktop.
@@ -74,8 +92,12 @@ export async function mixerPage(name, poster = 'preview.webp') {
   if (name === 'mixer') return html
   const style = (await readFile(root + 'desktop.css', 'utf8')).replace('./preview.webp', () => poster)
   html = html.replace('</style>', () => style + '</style>')
-  if (name === 'waterfallmusic') return html
-    .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
-    .replace('<main></main>', '<div id="waterfallmusic"></div>')
+  if (name === 'waterfallmusic') {
+    const pictures = await desktopPictures(poster.startsWith('data:'))
+    return html
+      .replace('<title>Duet · Two-track mixer</title>', '<title>WaterfallMusic · MIDI workstation</title>')
+      .replace('<main></main>', () => '<div id="waterfallmusic"></div>' +
+        '<script id="desktop-pictures" type="application/json">' + pictures + '</script>')
+  }
   return html.replace('<main></main>', '<duet-desktop><main slot="mixer"></main><aside slot="eq"></aside><aside slot="history"></aside></duet-desktop>')
 }

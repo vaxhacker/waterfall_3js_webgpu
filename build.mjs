@@ -222,6 +222,7 @@ if (verified) {
       ...minerals.map(item => item.path),
       ...(await assetsIn('public/gallery')).map((file) => 'gallery/' + file),
       ...outputs,
+      ...(includeExamples ? (await assetsIn('public/wallpapers')).map(file => 'wallpapers/' + file) : []),
       ...examples,
     ]),
   )
