@@ -15,7 +15,7 @@ export async function tabAudio(devices: MediaDevices) {
   try {
     const [picture] = selection.getVideoTracks()
     const surface = picture?.getSettings().displaySurface
-    if (surface && surface !== 'browser')
+    if (surface !== 'browser')
       throw new TabError(
         'Choose a browser tab and enable Share tab audio. Windows and screens are disconnected.',
       )

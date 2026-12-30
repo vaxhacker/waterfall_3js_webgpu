@@ -8,7 +8,7 @@ const read = path => JSON.parse(readFileSync(path + '/package.json', 'utf8'))
 const { targets } = policy(read('packages/sdk'), read('src'))
 const { outputFiles, metafile } = await build({
   stdin: {
-    contents: ['music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation']
+    contents: ['player', 'music', 'model', 'programs', 'signal', 'fractal', 'video', 'live', 'automation']
       .map(id => "export * from '@phosphor/sdk/" + id + "'")
       .concat(
         "export * from '@waterfallsim/studio/scene/display-control'",
@@ -26,6 +26,7 @@ const { outputFiles, metafile } = await build({
   metafile: true,
 })
 const {
+  Player,
   Picture,
   pictureCommands,
   DisplayControl,
@@ -480,6 +481,45 @@ test('receiver sharpening stays on the same scanline at the left and right edges
     for (let x = 1; x < 12; x++) assert.deepEqual(row.slice(x * 4, x * 4 + 4), row.slice(0, 4))
   }
 })
+
+for (const surface of ['browser', undefined]) {
+  test(surface ? 'unsharing stops granted audio while resume is pending' : 'an unidentified surface releases both tracks', async t => {
+    const track = () => ({ readyState: 'live', stop() { this.readyState = 'ended' } })
+    const audio = track(), video = { ...track(), getSettings: () => ({ displaySurface: surface }) }
+    const selection = { getVideoTracks: () => [video], getAudioTracks: () => [audio], getTracks: () => [video, audio] }
+    const device = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
+    const original = Object.getOwnPropertyDescriptor(globalThis, 'MediaStream')
+    t.after(() => {
+      if (device) Object.defineProperty(navigator, 'mediaDevices', device)
+      else delete navigator.mediaDevices
+      if (original) Object.defineProperty(globalThis, 'MediaStream', original)
+      else delete globalThis.MediaStream
+    })
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getDisplayMedia: async () => selection } })
+    globalThis.MediaStream = class {
+      constructor(tracks) {
+        this.active = true
+        this.getTracks = () => tracks
+      }
+    }
+    const resume = Promise.withResolvers()
+    const player = new Player(() => {})
+    player.context = { resume: () => resume.promise }
+    const request = player.share()
+    await new Promise(resolve => setImmediate(resolve))
+    assert.equal(video.readyState, 'ended')
+    if (surface) {
+      assert.equal(audio.readyState, 'live')
+      player.unshare()
+    }
+    assert.equal(audio.readyState, 'ended')
+    resume.resolve()
+    await request
+    assert.equal(player.picking, false)
+    assert.equal(player.listening, false)
+    if (!surface) assert.match(player.error, /browser tab/)
+  })
+}
 
 test('silent video swaps atomically, protects the last good feed and releases a late camera grant', async () => {
   const device = Object.getOwnPropertyDescriptor(navigator, 'mediaDevices')
