@@ -9,6 +9,7 @@ import { ensureFamilies } from '@4xsimulator/sdk/lineage'
 import { review } from '@4xsimulator/sdk/honours'
 import { orderApps, achievementApp } from '@4xsimulator/sdk/orders'
 import { landingApp } from '@4xsimulator/sdk/board'
+import { genealogyApp, genealogyStyles } from '@4xsimulator/sdk/genealogy'
 import { courtApps } from '@4xsimulator/sdk/court'
 import { institutionApps } from '@4xsimulator/sdk/institutions-ui'
 import { societyApps } from '@4xsimulator/sdk/society-ui'
@@ -225,7 +226,7 @@ function home(g: Galaxy) {
 }
 
 export class FourXDesktop extends LitElement implements Desk {
-  static override styles = [...foundation, styles, financeStyles]
+  static override styles = [...foundation, styles, financeStyles, genealogyStyles]
   readonly desktop = new Desktop(this, () =>
     this.renderRoot.querySelector<HTMLElement>('instrument-menu')?.focus(),
   )
@@ -303,6 +304,7 @@ export class FourXDesktop extends LitElement implements Desk {
       ...financeApps(this),
       ...societyApps(this),
       ...courtApps(this),
+      genealogyApp(this),
       realmApp(this),
       landingApp(this),
       ...orderApps(this),

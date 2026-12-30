@@ -200,5 +200,5 @@ export function neighbours(g: Galaxy, i: number) {
   return g.links.flatMap(([a, b]) => (a === i ? [b] : b === i ? [a] : []))
 }
 export function date(turn: number) {
-  return String(2400 + Math.floor(turn / 12)) + ' · ' + String(1 + (turn % 12)).padStart(2, '0')
+  return String(2400 + Math.floor(turn / 12)) + ' · ' + String(1 + (((turn % 12) + 12) % 12)).padStart(2, '0')
 }

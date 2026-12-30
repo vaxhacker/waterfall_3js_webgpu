@@ -7,6 +7,11 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export {kinship} from '@4xsimulator/sdk/kinship'
+      export {familyStats} from '@4xsimulator/sdk/pedigree'
+      export {familyEvents} from '@4xsimulator/sdk/chronicle'
+      export {successionInfo} from '@4xsimulator/sdk/succession'
+      export {date} from '@4xsimulator/sdk/model'
       export * as fealty from '@4xsimulator/sdk/fealty'
       export {scriptFromJSON} from '@4xsimulator/sdk/actions'
       export * as settlement from '@4xsimulator/sdk/colonies'
@@ -52,6 +57,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=4x-campaign.js' },
 })
 const {
+  kinship, familyStats, familyEvents, successionInfo, date,
   fealty, scriptFromJSON, settlement, domains, voyages, court, military, arcana, grades,habitability, supplyPlans,
   fleetOps, improve, liveable, MapCamera,
   Experiment,
@@ -2139,4 +2145,211 @@ test('a directed realm controls its own peace despite AI defaults and a generate
    restored.undo()
    assert.equal(restored.value.wars[0].cause,0)
  }finally{api.close()}
+})
+
+test('kinship traces half siblings and cousins through a deceased common ancestor', () => {
+  const g = sandbox()
+  const [root, left, right, first, second] = [80, 55, 52, 29, 27].map(age => court.citizen(g, 0, age))
+  const a = g.archive
+  a.people[root].parents = []
+  a.people[left].parents[0] = root
+  a.people[right].parents[0] = root
+  a.people[first].parents[0] = left
+  a.people[second].parents[0] = right
+  court.death(g, root)
+  assert.match(kinship(a, left, right).label, /half/i)
+  const cousins = kinship(a, first, second)
+  assert.match(cousins.label, /cousin/i)
+  assert.deepEqual(cousins.common, [root])
+  assert.deepEqual(cousins.path, [first, left, root, right, second])
+  assert.equal(cousins.steps.length, 4)
+  assert.match(cousins.steps[0], /parent/i)
+  assert.match(cousins.steps[3], /child/i)
+})
+
+test('birth and adoptive branches count a shared grandchild once', () => {
+  const g = sandbox()
+  const [root, parent, guardian, child] = [76, 50, 49, 19].map(age => court.citizen(g, 0, age))
+  const a = g.archive
+  a.people[parent].parents[0] = root
+  a.people[guardian].parents[0] = root
+  a.people[child].parents[0] = parent
+  court.adopt(g, guardian, child)
+  const before = structuredClone(a)
+  const stats = familyStats(a, root)
+  assert.equal(stats.generations, 2)
+  assert.equal(stats.descendants.length, 3)
+  assert.deepEqual(new Set(stats.levels[0]), new Set([parent, guardian]))
+  assert.deepEqual(stats.levels[1], [child])
+  assert.deepEqual(familyStats(a, parent).siblings, [guardian])
+  assert.equal(familyStats(a, child).ancestors.filter(id => id === root).length, 1)
+  assert.deepEqual(familyStats(a, child).ancestorLevels[1].filter(id => id === root), [root])
+  assert.match(kinship(a, child, guardian).label, /adopt/i)
+  assert.deepEqual(kinship(a, child, guardian).path, [child, guardian])
+  assert.deepEqual(a, before)
+})
+
+test('personal history survives a save without the galaxy event log', () => {
+  const g = sandbox()
+  g.archive.families = g.archive.illness = false
+  const id = court.citizen(g, 0, 30), partner = court.citizen(g, 1, 28)
+  court.marry(g, id, partner)
+  court.conceive(g, id, partner)
+  advance(g, 9)
+  const baby = g.archive.people.length - 1
+  advance(g, 1)
+  court.divorce(g, id)
+  advance(g, 1)
+  court.death(g, id)
+  g.log = []
+  const events = familyEvents(reload(g), id)
+  assert.deepEqual(events.map(row => row.turn), [11, 10, 9, 0, -360])
+  assert.match(events[1].text, /divorc/i)
+  assert.equal(events[2].other, baby)
+  assert.equal(events[3].other, partner)
+})
+
+test('disabling courtship keeps existing pregnancies and stops new matches', () => {
+  const g = sandbox(), a = g.archive
+  a.illness = false
+  const parent = court.citizen(g, 0, 24), partner = court.citizen(g, 0, 25)
+  court.marry(g, parent, partner)
+  court.conceive(g, parent, partner)
+  court.setCourtship(g, 'galaxy')
+  court.setCourtship(g, 'off')
+  const marriages = a.unions.length
+  assert.equal(a.families, false)
+  advance(g, 48)
+  assert.equal(a.unions.length, marriages)
+  assert.deepEqual(a.people.filter(p => p.born > 0).map(p => p.parents), [[parent, partner]])
+  reload(g)
+})
+
+test('courtship grows unrelated adult families within realms or across borders, even after reload', () => {
+  for (const mode of ['realm', 'galaxy']) {
+    const g = sandbox(), a = g.archive
+    a.illness = false
+    for (const realm of g.factions.keys()) {
+      court.citizen(g, realm, 24)
+      court.citizen(g, realm, 25)
+    }
+    const marriages = a.unions.length
+    court.setCourtship(g, mode)
+    assert.equal(a.courtship, mode)
+    advance(g, 12)
+    const resumed = reload(g)
+    advance(g, 36)
+    advance(resumed, 36)
+    assert.deepEqual(resumed.archive, a)
+    const couples = a.unions.slice(marriages)
+    assert.ok(couples.length)
+    assert.equal(couples.some(u => a.people[u.a].realm !== a.people[u.b].realm), mode === 'galaxy')
+    for (const u of couples) {
+      assert.ok(court.eligible({ ...g, turn: u.from }, u.a, u.b))
+      assert.equal(court.spouse(a, u.a), u.b)
+      assert.equal(court.spouse(a, u.b), u.a)
+    }
+    const rulers = new Set(a.titles.map(t => t.holder))
+    assert.ok(a.people.some(p => p.born > 0 && p.legitimate && p.parents.length === 2 &&
+      p.parents.every(k => !rulers.has(k)) && court.spouse(a, p.parents[0]) === p.parents[1]))
+    reload(g)
+  }
+})
+
+test('old saves retain ruler-only courtship and history restores changes in both directions', () => {
+  const original = reload(sandbox())
+  assert.equal(original.archive.families, true)
+  assert.equal(original.archive.courtship, undefined)
+  const history = new Timeline(original)
+  const extended = structuredClone(original)
+  court.setCourtship(extended, 'realm')
+  history.edit(extended, 'Court marriages')
+  const limited = structuredClone(extended)
+  court.setCourtship(limited, 'rulers')
+  assert.equal(limited.archive.courtship, undefined)
+  assert.equal(limited.archive.families, true)
+  history.edit(limited, 'Rulers only')
+  const restored = Timeline.read(history.save())
+  restored.undo()
+  assert.deepEqual(restored.value, extended)
+  restored.undo()
+  assert.deepEqual(restored.value, original)
+  restored.redo()
+  restored.redo()
+  assert.deepEqual(restored.value, limited)
+  const invalid = structuredClone(original)
+  assert.throws(() => court.setCourtship(invalid, 'everyone'))
+  assert.deepEqual(invalid, original)
+  invalid.archive.courtship = 'everyone'
+  assert.throws(() => readGalaxy(JSON.stringify(invalid)))
+})
+
+test('genealogy scripts query the current branch and roll back invalid comparisons', () => {
+  const g = sandbox()
+  const h = new Timeline(g)
+  const api = automation({
+    system: 0, planet: 0,
+    get game() {return h.value},
+    edit(fn) {
+      const draft = structuredClone(h.value)
+      fn(draft)
+      h.edit(draft, 'Change courtship')
+      return true
+    },
+  }, advance)
+  try {
+    const p = g.archive.titles.find(t => t.realm === g.player && t.seat < 0).holder
+    const parent = g.archive.people[p].parents[0]
+    const command = 'get_genealogy({other:' + parent + '})'
+    const value = JSON.parse(api.run(command))
+    assert.equal(value.person,p)
+    assert.equal(value.kinship.label,'Parent')
+    assert.equal(value.courtship,'rulers')
+    assert.equal(h.steps.size,0)
+    const changed = JSON.parse(api.run('set_courtship({mode:"galaxy"});' + command))
+    assert.equal(changed.courtship,'galaxy')
+    assert.equal(h.value.archive.courtship,'galaxy')
+    assert.throws(() => api.run('set_courtship({mode:"off"});get_genealogy({other:99999})'))
+    assert.throws(() => api.run('set_courtship({mode:"everyone"})'))
+    assert.equal(h.steps.size,1)
+    assert.equal(h.value.archive.courtship,'galaxy')
+    h.undo()
+    assert.deepEqual(h.value,g)
+  } finally {api.close()}
+})
+
+test('title claims predict inheritance and appointment and leave the selected branch untouched', () => {
+  const g = sandbox(), a = g.archive
+  const t = a.titles.find(t => t.realm===1 && t.seat<0)
+  const holder = t.holder
+  const [oldest,youngest] = court.children(a,holder)
+  for (const [law, expected] of [['Eldest branch',oldest],['Youngest branch',youngest],['Appointment',g.factions[1].leaders[1].person]]) {
+    t.law=law
+    const snapshot=structuredClone(g)
+    const info = id => successionInfo(g,id).find(c=>a.titles[c.title]===t)
+    assert.equal(info(holder).next,expected)
+    assert.equal(info(expected).rank,1)
+    assert.equal(info(expected).rule,law)
+    assert.deepEqual(g,snapshot)
+    court.succession(snapshot,snapshot.archive.titles[a.titles.indexOf(t)])
+    assert.equal(snapshot.archive.titles[a.titles.indexOf(t)].holder,expected)
+  }
+  assert.equal(date(-1),'2399 · 12')
+  assert.equal(date(-12),'2399 · 01')
+})
+
+test('records distinguish former spouses, shared ancestry and unrelated namesakes', () => {
+  const g=sandbox(), a=g.archive
+  const id=court.citizen(g,0,28), partner=court.citizen(g,1,29)
+  a.people[partner].name=a.people[id].name
+  assert.deepEqual(kinship(a,id,partner).path,[])
+  court.marry(g,id,partner)
+  assert.equal(kinship(a,id,partner).label,'Spouse')
+  court.divorce(g,id)
+  assert.equal(kinship(a,partner,id).label,'Former spouse')
+  const crown=a.titles.find(t=>t.realm===1 && t.seat<0)
+  const [child, sibling]=court.children(a,crown.holder)
+  const result=kinship(a,child,sibling)
+  assert.equal(result.label,'Sibling')
+  assert.deepEqual(result.common,a.people[child].parents)
 })

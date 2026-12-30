@@ -736,7 +736,8 @@ export function fromMap(json: string): Galaxy {
 
 function checkArchive(g: Galaxy) {
   const a = g.archive!
-  record(a, 'people unions titles states faiths illness inheritance families')
+  record(a, 'people unions titles states faiths illness inheritance families', ['courtship'])
+  if (a.courtship !== undefined) check(a.courtship === 'realm' || a.courtship === 'galaxy', 'courtship')
   const valid = (id: number) => integer(id, 0, a.people.length - 1)
   const realm = (id: number) => integer(id, 0, g.factions.length - 1)
   const turn = (n: number) => integer(n, 0, g.turn)

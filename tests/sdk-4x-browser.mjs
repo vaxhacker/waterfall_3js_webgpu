@@ -197,6 +197,7 @@ export async function fourXChecks(page, mobile) {
   await medievalChecks(page,mobile)
   await realmChecks(page)
   await courtAndWarChecks(page)
+  await genealogyChecks(page)
   console.log(
     '4XSimulator',
     mobile ? 'phone' : 'desktop',
@@ -369,4 +370,40 @@ async function courtAndWarChecks(page){
   await button(page,'Undo').click()
   assert.deepEqual((await desk(page)).game,before)
   console.log('Tournament, contracts, treaties and JSON batches passed')
+}
+
+async function genealogyChecks(page) {
+  const before = await desk(page)
+  const a = before.game.archive
+  const ruler = a.titles.find(t => t.realm === 1 && t.seat < 0).holder
+  const children = a.people.flatMap((p,i) => p.parents.includes(ruler) ? [i] : [])
+  await open(page, 'Genealogy')
+  const root = page.locator('#desktop-genealogy')
+  await button(root, 'Find person').click()
+  await root.getByRole('searchbox').fill('#' + ruler)
+  await root.locator('.branch button').click()
+  await root.locator('.family-chart button').filter({hasText:a.people[children[0]].name}).first().click()
+  await button(root, 'Life & titles').click()
+  await root.getByText('Life events',{exact:true}).waitFor()
+  await button(root, 'Kinship').click()
+  await root.locator('button').filter({hasText:'Change comparison'}).click()
+  await root.getByRole('searchbox').fill('#' + children[1])
+  await root.locator('.branch button').click()
+  assert.equal(await root.locator('.result').innerText(),'Sibling')
+  await button(root, 'Swap people').click()
+  await button(root, 'Generations').click()
+  assert.deepEqual((await desk(page)).game,before.game)
+  await root.getByLabel('Automatic courtship',{exact:true}).selectOption('3')
+  assert.equal((await desk(page)).game.archive.courtship,'galaxy')
+  await root.getByLabel('Time span',{exact:true}).selectOption('1')
+  await button(root,'Advance galaxy').click()
+  const after=await desk(page)
+  assert.equal(after.game.turn,before.game.turn+60)
+  assert.ok(after.game.archive.people.length>a.people.length)
+  await button(root, 'Tree').click()
+  await button(root,'Close Genealogy').click()
+  await button(page,'Undo').click()
+  await button(page,'Undo').click()
+  assert.deepEqual((await desk(page)).game,before.game)
+  console.log('Genealogy, kinship, simulated families and undo passed')
 }
