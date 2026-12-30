@@ -1,0 +1,102 @@
+import { html, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
+import { indexedSelect, rangeInput } from '@waterfallsim/sdk/controls'
+import { defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+
+// A transport tick changes the playhead without changing the programs.
+// Validate each factory bank once, including the larger scene memories.
+const banks = new WeakMap<Device, Patch[]>()
+
+/** The host owns accessible numeric controls. Devices supply their own
+ * interactive instrument face and can use the same change callback. */
+export function devicePanel(
+  d: Device,
+  sequence: StepSequence,
+  n: number,
+  tick: number,
+  patch: Patch,
+  now: () => number,
+) {
+  const change = (values: Patch, expected?: Patch) => {
+    const chain = sequence.chain(n)
+    if (!chain.order.includes(d.id)) return
+    if (expected && Object.entries(expected).some(([key, value]) => chain.patches?.[d.id]?.[key] !== value))
+      return
+    sequence.editChain(n, { configure: d.id, patch: values })
+  }
+  let programs = banks.get(d)
+  if (!programs) {
+    programs = d.presets.map(p => patchFor(d, p.patch))
+    banks.set(d, programs)
+  }
+  const program = programs.findIndex(p => d.dials.every(f => p[f.key] === patch[f.key]))
+  const buildControls = (advanced: boolean) => {
+    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    if (!fields.length) return null
+    return html`<div class="deviceControls">${fields.map(field => {
+      const value = patch[field.key]!
+      const name = d.title + ' ' + field.label
+      const set = (v: number) => change({ [field.key]: v })
+      if (field.choices) {
+        const index = value - field.min
+        return html`<label class="selector" title=${name}>
+          <span>${field.label}</span>
+          <span class="selectorCap" aria-hidden="true">
+            ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
+            ${field.choices[index]}
+          </span>
+          ${indexedSelect({ label: name }, field.choices, value, set, field.min)}
+        </label>`
+      }
+      // A linear scale makes adjacent levels and numbered lanes easy to compare.
+      // The dial and its index follow the same horizontal native range.
+      const linear = advanced || /(?:level|gain|mix|pan|balance|volume|wet|dry|\d+)$/i.test(field.key)
+      const span = field.max - field.min
+      const position = span > 0 ? Math.min(1, Math.max(0, (value - field.min) / span)) : 0
+      return html`<label class=${linear ? 'rail' : 'dial'} title=${name}
+        style=${`--travel:${position * 100}%;--angle:${position * 270 - 135}deg`}>
+        ${linear ? null : html`<i aria-hidden="true"><b></b></i>`}
+        <span>${field.label}</span>
+        <output>${Number(value.toFixed(4))} ${field.unit ?? ''}</output>
+        ${rangeInput({ ...field, unit: field.unit ?? '', name, value, tip: field.label, change: set })}
+      </label>`
+    })}</div>`
+  }
+  const controls = (advanced: boolean) =>
+    guard([d, sequence, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+      buildControls(advanced),
+    )
+  // A device keeps the same view when moved, reordered or recalled.
+  const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
+  const before = sequence.score(n, d.id)
+  return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
+    style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
+    <div class="identity">
+      <div>
+        <svg aria-hidden="true" viewBox="0 0 44 46" fill="none" stroke="currentColor" stroke-width="3">
+          <path d="M2 5h9q12 0 12 12v12q0 8 8 8h10M2 12h8q6 0 6 7v10q0 15 15 15h10M2 19h4q3 0 3 4v5q0 9 4 15"/>
+          <path d="M22 2q8 4 8 15v9q0 4 4 4h7M33 2q4 6 4 15v6h4" opacity=".58"/>
+        </svg>
+        <small>WATERFALL · ${d.kind}</small>
+        <h3>${d.title}</h3>
+      </div>
+      <label>Program <b aria-hidden="true">${program < 0 ? '––' : String(program + 1).padStart(2, '0')}</b>
+        ${indexedSelect(
+          { label: d.title + ' program' },
+          ['Custom', ...d.presets.map(p => p.name)],
+          program + 1,
+          i => {
+            if (i) change(programs[i - 1]!)
+          },
+        )}
+      </label>
+      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
+    </div>
+    <p>${d.help}</p>
+    <div class="art">${d.face({ ...before, html, svg, patch, tick, change, now })}</div>
+    ${controls(false)}
+    ${d.dials.some(f => f.advanced) ? html`<details><summary>Advanced values</summary>${controls(true)}</details>` : null}
+  </div>`
+}

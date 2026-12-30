@@ -193,9 +193,9 @@ export function createWorkstation(
       id: 'midi',
       title: 'MIDI Mixer',
       icon: 'sliders',
-      width: 1010,
+      width: 1340,
       view: () =>
-        html`<midi-channel-mixer .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
+        html`<midi-channel-mixer .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi}></midi-channel-mixer>`,
     },
     {
       id: 'steps',
@@ -219,7 +219,7 @@ export function createWorkstation(
       width: 1180,
       view: () => {
         const s = project.settings
-        return html`<sound-mixer ${ref(sound)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        return html`<sound-mixer ${ref(sound)} .routedSources=${project.routedStrips()} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}></sound-mixer>`
       },
     },

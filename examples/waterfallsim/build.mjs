@@ -112,7 +112,13 @@ for (const name of [
     ...(name === 'cala' && { legalComments: 'inline' }),
     minify: desktop || process.argv.includes('--hosted'),
   })
+  // Mixer and Duet share Music's clip utilities. Only WaterfallMusic owns
+  // the device catalog, including any code imported by a hidden editor.
+  const musicRoot = 'node_modules/@waterfallmusic/sdk/waterfallmusic/'
+  if (music) assert.ok(Object.hasOwn(demo.inputs, musicRoot + 'devices/bank.ts'), 'Missing Music rack')
   for (const path of Object.keys(demo.inputs)) {
+    if (!music && path.startsWith(musicRoot))
+      assert.doesNotMatch(path.slice(musicRoot.length), /^(devices|generators)\//, name + ' includes ' + path)
     if (path === entry || path === sharedInteraction) continue
     assert.ok(path.startsWith('node_modules/'), path)
     // Auto fit reads the public adapter and mobile helpers. The scene renderer stays out.

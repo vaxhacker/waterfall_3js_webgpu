@@ -29,7 +29,7 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { isBlend } from '@waterfallsim/studio/scene/transition'
 import type { SoundScene } from '@waterfallsim/studio/scene/soundscape'
-import { createStudio, soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
+import { createStudio, soundLibrary, type SourcePatch } from '@waterfallsim/studio/scene/sound-studio'
 import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
 import { sameBoards, sameDeckFX } from '@waterfallsim/studio/scene/vintage-effects'
 
@@ -279,6 +279,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     private readonly edge?: EdgeReader,
     private readonly ceiling?: () => number | undefined,
     private readonly strained?: (both: boolean) => boolean,
+    private readonly patchSources?: SourcePatch,
   ) {
     this.meters = meterBank(ctx)
     this.library = soundLibrary(ctx)
@@ -376,7 +377,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     if (!this.voices[index]) {
       nextScene(this.ctx)
       this.levels.prepare(index)
-      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.drive(index))
+      this.voices[index] = createStudio(this.ctx, this.fade.ports[index], this.library, this.edge, this.key, this.ceiling, () => this.levels.drive(index), this.patchSources)
       this.voices[index].setMasterOrder(this.route.deck)
       this.voices[index].monitor(this.listening?.id)
       this.voices[index].eqScope.monitor(this.eqSolo)

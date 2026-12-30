@@ -1,0 +1,785 @@
+import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+
+const circuits = ['Loop', 'Intake', 'Arc']
+const paths = [
+  'Pulse · filters and gain control in the return',
+  'Pulse · filters before the delay',
+  'Parabolic wave · unfiltered delay',
+]
+const rows = [
+  ['pitch', 'Pitch'],
+  ['amp', 'Level'],
+  ['fm', 'Freq mod'],
+  ['am', 'Amp mod'],
+  ['high', 'High pass'],
+  ['low', 'Low pass'],
+  ['time', 'Delay'],
+  ['back', 'Feedback'],
+] as const
+const voices = [1, 2, 3, 4, 5, 6, 7, 8]
+const pan = [-0.24, 0.33, -0.8, 0.97, 0.66, -0.51, 0.08, -0.99]
+const tau = Math.PI * 2
+const clip = (x: number, lo = 0, hi = 1) => Math.min(hi, Math.max(lo, x))
+const reflect = (x: number) => 100 - Math.abs((((x % 200) + 200) % 200) - 100)
+
+function matrix(...values: number[][]) {
+  const patch: Patch = {}
+  rows.forEach(([key], i) => {
+    for (const v of voices) patch[key + v] = values[i]![v - 1]!
+  })
+  return patch
+}
+
+// Each drawing is independent of the master curves used to play it.
+const programs = [
+  {
+    name: 'Porcelain tide',
+    patch: {
+      engine: 0,
+      contour: 50,
+      aperture: 51,
+      span: 58,
+      flow: 49,
+      coupling: 34,
+      drift: 25,
+      width: 86,
+      volume: 67,
+      ...matrix(
+        [43, 57, 66, 71, 80, 86, 52, 94],
+        [81, 59, 55, 39, 31, 13, 37, 10],
+        [8, 7, 4, 12, 8, 22, 6, 16],
+        [44, 77, 63, 82, 79, 95, 73, 98],
+        [8, 14, 24, 18, 22, 31, 8, 47],
+        [36, 44, 39, 50, 43, 57, 29, 63],
+        [22, 71, 43, 91, 11, 56, 84, 33],
+        [64, 78, 42, 75, 62, 86, 53, 80],
+      ),
+    },
+  },
+  {
+    name: 'Obsidian rotor',
+    patch: {
+      engine: 1,
+      contour: 42,
+      aperture: 44,
+      span: 12,
+      flow: 81,
+      coupling: 80,
+      drift: 33,
+      width: 62,
+      volume: 65,
+      ...matrix(
+        [61, 61, 62, 45, 69, 71, 54, 80],
+        [73, 62, 54, 72, 35, 31, 80, 13],
+        [36, 20, 71, 27, 63, 24, 12, 87],
+        [87, 80, 70, 62, 84, 92, 56, 98],
+        [9, 11, 3, 14, 27, 11, 8, 22],
+        [56, 34, 55, 40, 36, 40, 30, 59],
+        [43, 42, 45, 28, 61, 73, 29, 54],
+        [85, 87, 78, 51, 96, 83, 94, 82],
+      ),
+    },
+  },
+  {
+    name: 'Ice on wire',
+    patch: {
+      engine: 2,
+      contour: 62,
+      aperture: 50,
+      span: 87,
+      flow: 47,
+      coupling: 14,
+      drift: 7,
+      width: 98,
+      volume: 60,
+      ...matrix(
+        [29, 41, 56, 56, 68, 69, 79, 92],
+        [52, 53, 71, 43, 37, 18, 13, 12],
+        [0, 1, 2, 4, 0, 1, 2, 6],
+        [91, 87, 92, 76, 96, 82, 73, 95],
+        [15, 27, 18, 16, 37, 44, 21, 50],
+        [40, 51, 57, 26, 66, 38, 45, 68],
+        [52, 93, 24, 84, 96, 31, 71, 68],
+        [57, 78, 42, 73, 81, 50, 70, 78],
+      ),
+    },
+  },
+  {
+    name: 'Shorted relay',
+    patch: {
+      engine: 0,
+      contour: 39,
+      aperture: 79,
+      span: 24,
+      flow: 91,
+      coupling: 96,
+      drift: 61,
+      width: 92,
+      volume: 58,
+      ...matrix(
+        [54, 82, 45, 76, 62, 64, 95, 41],
+        [92, 30, 69, 41, 58, 69, 35, 89],
+        [95, 64, 89, 100, 71, 65, 20, 43],
+        [35, 51, 82, 69, 48, 79, 90, 62],
+        [27, 58, 34, 44, 22, 18, 67, 2],
+        [70, 97, 66, 92, 80, 73, 61, 45],
+        [5, 15, 73, 92, 11, 10, 35, 97],
+        [96, 87, 99, 92, 88, 90, 81, 95],
+      ),
+    },
+  },
+  {
+    name: 'Silt cathedral',
+    patch: {
+      engine: 1,
+      contour: 25,
+      aperture: 33,
+      span: 96,
+      flow: 55,
+      coupling: 51,
+      drift: 93,
+      width: 96,
+      volume: 71,
+      ...matrix(
+        [56, 71, 67, 80, 41, 64, 30, 78],
+        [76, 65, 75, 60, 87, 66, 65, 38],
+        [35, 43, 51, 40, 13, 15, 21, 54],
+        [96, 92, 85, 99, 94, 96, 78, 89],
+        [12, 9, 40, 33, 0, 13, 1, 17],
+        [13, 40, 48, 57, 42, 55, 36, 39],
+        [99, 83, 52, 91, 70, 94, 90, 53],
+        [95, 100, 96, 77, 90, 89, 98, 88],
+      ),
+    },
+  },
+  {
+    name: 'Ribbon fracture',
+    patch: {
+      engine: 2,
+      contour: 55,
+      aperture: 50,
+      span: 42,
+      flow: 90,
+      coupling: 94,
+      drift: 78,
+      width: 71,
+      volume: 62,
+      ...matrix(
+        [34, 63, 47, 28, 60, 61, 77, 88],
+        [95, 38, 79, 85, 60, 68, 48, 36],
+        [44, 71, 32, 38, 56, 83, 76, 62],
+        [63, 42, 86, 97, 77, 87, 53, 95],
+        [11, 20, 9, 6, 33, 43, 51, 63],
+        [29, 37, 60, 63, 78, 70, 72, 80],
+        [82, 78, 59, 75, 54, 39, 31, 25],
+        [43, 53, 45, 66, 88, 77, 92, 84],
+      ),
+    },
+  },
+]
+
+const initial: Patch = programs[0]!.patch
+const macros = [
+  ['contour', 'Pitch curve'],
+  ['aperture', 'Cutoff'],
+  ['span', 'Delay span'],
+  ['flow', 'Flow'],
+  ['coupling', 'Cross feed'],
+  ['drift', 'Tape drift'],
+  ['width', 'Stereo width'],
+  ['volume', 'Output'],
+] as const
+const percent = (key: string, label: string, advanced = false): Dial => ({
+  key,
+  label,
+  min: 0,
+  max: 100,
+  step: 1,
+  value: initial[key]!,
+  unit: '%',
+  advanced,
+})
+const choice = (key: string, label: string, choices: string[], value = 0): Dial => ({
+  key,
+  label,
+  min: 0,
+  max: choices.length - 1,
+  step: 1,
+  value,
+  choices,
+  advanced: true,
+})
+const dials: Dial[] = [
+  ...macros.map(([key, label]) => percent(key, label, key === 'aperture' || key === 'volume')),
+  choice('engine', 'Circuit', circuits),
+  choice(
+    'row',
+    'Edit row',
+    rows.map(r => r[1]),
+    6,
+  ),
+  choice('tool', 'Bar gesture', ['Draw', 'Reflect']),
+  choice('mute', 'Mute', ['Off', 'On']),
+  { key: 'scale', label: 'Scope zoom', min: 1, max: 12, step: 1, value: 4, unit: '×', advanced: true },
+  { key: 'scatter', label: 'Mutation', min: 1, max: 100, step: 1, value: 33, unit: '%', advanced: true },
+  { key: 'seed', label: 'Variation seed', min: 1, max: 65535, step: 1, value: 93, advanced: true },
+  ...rows.flatMap(([key, label]) => voices.map(v => percent(key + v, label + ' ' + v, true))),
+]
+
+function ratio(p: Patch, v: number) {
+  const curve = 2 ** ((50 - p.contour!) / 28)
+  return 2 ** (7 * (p['pitch' + v]! / 100) ** curve - 6)
+}
+
+function tapTime(p: Patch, v: number) {
+  const x = p['time' + v]! / 100
+  return 0.00035 * 2 ** (2.4 + 5.1 * x + (p.span! - 50) * (0.04 + x * 0.011))
+}
+
+function correction(phase: number, step: number) {
+  if (phase < step) return -((1 - phase / step) ** 2)
+  if (phase > 1 - step) return (1 + (phase - 1) / step) ** 2
+  return 0
+}
+
+function wave(arc: boolean, phase: number, step: number, duty: number) {
+  if (arc) {
+    const x = phase * 4
+    return x < 2 ? x * (2 - x) : (x - 2) * (x - 4)
+  }
+  // Cancel the discontinuity at each edge of the asymmetrical pulse.
+  const fall = phase - duty
+  return (
+    (fall < 0 ? 1 : 0) - duty + (correction(phase, step) - correction(fall < 0 ? fall + 1 : fall, step)) * 0.5
+  )
+}
+
+function emitter(p: Patch, v: number) {
+  const angle = ((1 + (pan[v - 1]! * p.width!) / 100) * Math.PI) / 4
+  return {
+    phase: (v * 0.381966) % 1,
+    duty: 0.21 + ((v * 3) % 8) * 0.04,
+    left: Math.cos(angle),
+    right: Math.sin(angle),
+    amp: p['amp' + v]! * 0.01,
+  }
+}
+
+function makeVoice(p: Patch, v: number, frame: AudioFrame) {
+  const { rate, tempo, root } = frame
+  const pole = (hz: number) => 1 - Math.exp(-tau * Math.min(0.42, hz / rate))
+  const curve = 2 ** ((50 - p.aperture!) / 45)
+  const flow = p.flow! / 100
+  const depth = flow * p.drift! * 0.0016
+  const time = Math.max(2, tapTime(p, v) * rate)
+  const seed = (v * 0.731) % 1
+  const chaos = 3.873 + 0.015 * v
+  return {
+    ...emitter(p, v),
+    speed: (root * ratio(p, v)) / rate,
+    fm: ((p.engine === 2 ? 2.1 : p.engine === 1 ? 0.94 : 1.47) * flow * p['fm' + v]!) / 100,
+    am: ((p.engine === 1 ? 1 - (1 - flow) ** 2 : flow) * p['am' + v]!) / 100,
+    hp: pole(12 * 2 ** (8 * (p['high' + v]! / 100) ** curve)),
+    lp: pole(120 * 2 ** (7 * (p['low' + v]! / 100) ** curve)),
+    high: 0,
+    low: 0,
+    power: 0,
+    time,
+    depth,
+    back: Math.sqrt(p['back' + v]! / 100) * 0.986,
+    memory: new Float32Array(Math.ceil(time * (1 + depth)) + 3),
+    head: 0,
+    // Smoothly read successive states of a logistic map. Every section
+    // has its own traversal speed in beats and a distinct starting orbit.
+    chaos,
+    from: seed,
+    to: chaos * seed * (1 - seed),
+    t: 0,
+    advance: (tempo / (60 * rate)) * (0.31 + ((v * 5) % 8) * 0.19),
+  }
+}
+
+function render(p: Patch, frame: AudioFrame) {
+  const { left, right, rate } = frame
+  const sections = voices.map(v => makeVoice(p, v, frame))
+  const trim = 1 - Math.exp(-75 / rate)
+  const reject = 1 - Math.exp((-tau * 12) / rate)
+  const slew = 1 - Math.exp((-tau * 1400) / rate)
+  const cross = 0.01 * p.coupling!
+  const gain = p.mute ? 0 : 0.01 * p.volume!
+  const fade = Math.max(1, Math.min(rate / 140, left.length / 4))
+  let dcL = 0,
+    dcR = 0,
+    bus = 0
+  for (let i = 0; i < left.length; i++) {
+    let sum = 0,
+      l = 0,
+      r = 0
+    for (const s of sections) {
+      const u = s.t * s.t * (3 - 2 * s.t)
+      const motion = (s.from + (s.to - s.from) * u) * 2 - 1
+      s.t += s.advance
+      if (s.t >= 1) {
+        s.t -= 1
+        s.from = s.to
+        s.to = s.chaos * s.to * (1 - s.to)
+      }
+
+      const step = clip(s.speed * (1 + s.fm * (motion + 1.8 * bus)), 0.000001, 0.32)
+      const carrier = wave(p.engine === 2, s.phase, step, s.duty)
+      s.phase += step
+      if (s.phase >= 1) s.phase -= 1
+      const gate = 1 - s.am * clip((1 - motion) * 0.59 + bus * 0.6)
+      const source = carrier * s.amp * gate
+
+      const line = s.memory
+      let pos = s.head - s.time * (1 + s.depth * motion)
+      if (pos < 0) pos += line.length
+      const a = Math.floor(pos)
+      const b = a + 1 === line.length ? 0 : a + 1
+      const tap = line[a]! + (line[b]! - line[a]!) * (pos - a)
+      const echo = tap * s.back
+      let input = p.engine === 0 ? source + echo : source
+      if (p.engine !== 2) {
+        s.high += (input - s.high) * s.hp
+        s.low += (input - s.high - s.low) * s.lp
+        input = s.low
+      }
+      if (p.engine === 0) {
+        // Power follower in the loop limits sustained resonance, leaving
+        // quiet returns at unity so the filter shapes each circulation.
+        s.power += (input * input - s.power) * trim
+        if (s.power > 0.16) input *= 0.4 / Math.sqrt(s.power)
+      } else input += echo
+      const write = input / (1 + Math.abs(input) * 0.19)
+      line[s.head++] = write
+      if (s.head === line.length) s.head = 0
+      const signal = 0.64 * write + 0.36 * tap
+      sum += signal
+      l += signal * s.left
+      r += signal * s.right
+    }
+    // All sections read the same previous sum, independent of their order.
+    bus += ((cross * sum) / (0.7 + Math.abs(sum)) - bus) * slew
+    dcL += (l - dcL) * reject
+    dcR += (r - dcR) * reject
+    l -= dcL
+    r -= dcR
+    const level = gain * Math.min(1, i / fade, (left.length - 1 - i) / fade)
+    left[i] = (level * l) / (1 + Math.abs(l))
+    right[i] = (level * r) / (1 + Math.abs(r))
+  }
+  rememberTrace(p, frame)
+}
+
+// The host renders a complete pass and supplies a fresh patch copy on
+// each paint. Keep only short stereo strips, never a reference to audio
+// buffers. This display cache is write-only to the synthesizer.
+const scopes = new Map<number, { stamp: string; strips: Float32Array[] }>()
+const displayOnly = new Set(['scale', 'row', 'tool', 'seed', 'scatter'])
+const signalKeys = dials.filter(d => !displayOnly.has(d.key)).map(d => d.key)
+const points = 224
+
+function stamp(p: Patch, s: Score) {
+  return [s.length, s.tempo, ...signalKeys.map(k => p[k])].join('/')
+}
+
+function rememberTrace(p: Patch, frame: AudioFrame) {
+  const { left, right, rate, channel } = frame
+  if (channel < 1 || channel > 16 || !left.length) return
+  const count = Math.max(1, Math.min(128, Math.ceil((20 * left.length) / rate)))
+  const stride = Math.max(1, Math.round(rate / 12000))
+  const strips = Array.from({ length: count }, (_, index) => {
+    const start = Math.floor(((index + 0.5) * left.length) / count)
+    const strip = new Float32Array(points * 2)
+    for (let i = 0; i < points; i++) {
+      const n = (start + i * stride) % left.length
+      strip[i * 2] = left[n]!
+      strip[i * 2 + 1] = right[n]!
+    }
+    return strip
+  })
+  scopes.set(channel, { stamp: stamp(p, frame), strips })
+}
+
+// Before the first pass, plot the unprocessed carriers against a common
+// phase axis. No local tuning or timebase is needed for the sketch.
+function portrait(p: Patch) {
+  const strip = new Float32Array(points * 2)
+  if (p.mute) return strip
+  for (const v of voices) {
+    const s = emitter(p, v)
+    const speed = 0.114 * ratio(p, v)
+    for (let j = 0; j < points; j++) {
+      const x = (wave(p.engine === 2, s.phase, speed, s.duty) * s.amp * p.volume!) / 300
+      strip[2 * j] = strip[2 * j]! + s.left * x
+      strip[2 * j + 1] = strip[2 * j + 1]! + s.right * x
+      s.phase = (s.phase + speed) % 1
+    }
+  }
+  return strip
+}
+
+function scope(f: Face) {
+  const { patch: p, html, svg, tick, length } = f
+  const cache = scopes.get(f.channel)
+  const recorded = cache?.stamp === stamp(p, f) ? cache.strips : undefined
+  const index = recorded ? Math.floor(clip(tick / length) * recorded.length) % recorded.length : 0
+  const strip = recorded?.[index] ?? portrait(p)
+  const zoom = p.scale! * 77
+  let d = '',
+    peak = 0
+  for (let i = 0; i < points; i++) {
+    const l = strip[2 * i]!,
+      r = strip[2 * i + 1]!
+    peak = Math.max(peak, Math.abs(l), Math.abs(r))
+    d += (i ? 'L' : 'M') + (l * zoom).toFixed(1) + ' ' + (-r * zoom).toFixed(1)
+  }
+  const db = 20 * Math.log10(peak)
+  const level = Number.isFinite(db) ? Math.max(0, 100 + db * 2) : 0
+  return html`<div class="pwProbe">
+    <div class="pwRim"><div class="pwGlass">
+      <svg viewBox="-100 -100 200 200" role="img" aria-label=${recorded ? 'Stereo output phase trace' : 'Dry oscillator phase preview'}>
+        <g fill="none" stroke="#c6ffab" stroke-width=".6" opacity=".33">
+          ${[20, 40, 60, 80, 94].map(r => svg`<circle r=${r} stroke-dasharray=${r === 94 ? 'none' : '2 3'} />`)}
+          <path d="M-97 0H97M0 -97V97M-67 -67L67 67M-67 67L67 -67"/>
+          ${Array.from({ length: 60 }, (_, i) => svg`<path transform=${'rotate(' + i * 6 + ')'} d=${i % 5 ? 'M0 94v-3' : 'M0 94v-8'}/>`)}
+        </g>
+        <g fill="none" stroke-linecap="round" stroke-linejoin="round">
+          <path d=${d} stroke="#5aff70" opacity=".18" stroke-width="4.6"/>
+          <path d=${d} stroke="#c3ff94" opacity=".87" stroke-width="1.05"/>
+          <path class="pwBeam" d=${d} stroke="#fcffcc" pathLength="100" stroke-dasharray="7 93" stroke-width="1.6">
+            ${recorded && !p.mute && (f.now?.() ?? tick) >= 0 ? svg`<animate attributeName="stroke-dashoffset" from="100" to="0" dur="0.83s" repeatCount="indefinite"/>` : null}
+          </path>
+        </g>
+        <circle r="1.4" fill="#ebff9c"/>
+      </svg>
+    </div></div>
+    <div class="pwMonitor">
+      <div class="pwReadout"><span>${recorded ? 'L / R' : 'DRY'}</span>
+        <span>${!recorded ? 'PREVIEW' : peak === 0 ? '−∞ dB' : db.toFixed(1) + ' dB'}</span></div>
+      <div class="pwMeter" aria-hidden="true"><i style=${'width:' + level + '%'}></i></div>
+      ${rail(f, 'scale', 'Zoom', 1, 12, '×')}
+      ${rail(f, 'volume', 'Output')}
+    </div>
+  </div>`
+}
+
+function rail(f: Face, key: string, label: string, min = 0, max = 100, unit = '%', off = false) {
+  const value = f.patch[key]!
+  return f.html`<label class="pwRail">
+    <span>${label}<output>${off ? 'Off' : value + unit}</output></span>
+    <input type="range" aria-label=${'Phase Well ' + label} aria-valuetext=${value + unit}
+      min=${min} max=${max} step="1" .value=${String(value)} ?disabled=${off}
+      @input=${(e: Event) => f.change({ [key]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+  </label>`
+}
+
+function mutate(p: Patch, row: number, all: boolean) {
+  const result: Patch = {}
+  let seed = p.seed!
+  rows.forEach(([prefix], index) => {
+    if (!all && index !== row) return
+    for (const v of voices) {
+      seed = (seed * 25173 + 13849) & 65535
+      const key = prefix + v
+      const value = p[key]!
+      const jump = Math.round((seed / 32767.5 - 1) * p.scatter!)
+      const moved = reflect(value + jump)
+      result[key] = moved === value ? reflect(value + (jump < 0 ? -1 : 1)) : moved
+    }
+  })
+  result.seed = seed || 1
+  return result
+}
+
+function shift(p: Patch, key: string, dy: number) {
+  return Object.fromEntries(voices.map(v => [key + v, reflect(p[key + v]! + dy)]))
+}
+
+function keyEdit(f: Face, key: string, v: number, e: KeyboardEvent) {
+  const p = f.patch,
+    value = p[key + v]!
+  const step = e.shiftKey ? 10 : 1
+  const jumps: Record<string, number> = {
+    ArrowUp: step,
+    ArrowRight: step,
+    ArrowDown: -step,
+    ArrowLeft: -step,
+    Home: -value,
+    End: 100 - value,
+    PageUp: 10,
+    PageDown: -10,
+  }
+  if (!Object.hasOwn(jumps, e.key)) return
+  e.preventDefault()
+  const delta = jumps[e.key]!
+  f.change(p.tool ? shift(p, key, delta) : { [key + v]: clip(value + delta, 0, 100) })
+}
+
+function draw(f: Face, key: string, start: PointerEvent) {
+  if (start.button !== 0 || !start.isPrimary) return
+  const p = f.patch,
+    field = start.currentTarget as HTMLElement
+  const box = field.getBoundingClientRect()
+  if (!box.width || !box.height) return
+  const column = (x: number) => 1 + Math.floor(clip((x - box.left) / box.width, 0, 0.9999) * 8)
+  let last = column(start.clientX)
+  let height = Math.round(100 * clip((box.bottom - start.clientY) / box.height))
+  const expected = { ...p }
+  field.setPointerCapture(start.pointerId)
+  const focus = field.children[last - 1] as HTMLElement | undefined
+  focus?.focus({ preventScroll: true })
+  function move(event: PointerEvent) {
+    if (event.pointerId !== start.pointerId) return
+    const v = column(event.clientX)
+    const y = Math.round(100 * clip((box.bottom - event.clientY) / box.height))
+    // Reflect the original drawing. A bar that bounced off a boundary
+    // must keep travelling back as the pointer moves farther.
+    const patch: Patch = p.tool
+      ? shift(p, key, Math.round((100 * (start.clientY - event.clientY)) / box.height))
+      : {}
+    if (!p.tool) {
+      const steps = Math.abs(v - last)
+      for (let i = 0; i < steps; i++)
+        patch[key + (last + i * Math.sign(v - last))] = Math.round(height + ((y - height) * i) / steps)
+      patch[key + v] = y
+      last = v
+      height = y
+    }
+    if (Object.keys(patch).every(k => expected[k] === patch[k])) return
+    f.change(patch, { ...expected })
+    Object.assign(expected, patch)
+  }
+  function finish(event: PointerEvent) {
+    if (event.pointerId !== start.pointerId) return
+    field.removeEventListener('pointermove', move)
+    field.removeEventListener('pointerup', finish)
+    field.removeEventListener('pointercancel', finish)
+    field.removeEventListener('lostpointercapture', finish)
+    if (field.hasPointerCapture(start.pointerId)) field.releasePointerCapture(start.pointerId)
+  }
+  field.addEventListener('pointermove', move)
+  field.addEventListener('pointerup', finish)
+  field.addEventListener('pointercancel', finish)
+  field.addEventListener('lostpointercapture', finish)
+  move(start)
+}
+
+function editor(f: Face) {
+  const { patch: p, html, change } = f
+  const off = p.engine === 2
+  const row = off && (p.row === 4 || p.row === 5) ? 6 : p.row!
+  const [key, label] = rows[row]!
+  return html`<div class="pwEdit">
+    <div class="pwRows" role="group" aria-label="Function matrix" data-short=${String(off)}>
+      ${rows.map(([k, title], i) =>
+        off && (i === 4 || i === 5)
+          ? null
+          : html`<button type="button" aria-pressed=${String(i === row)} @click=${() => change({ row: i })}>
+          ${title}
+          <span aria-hidden="true">${voices.map(v => html`<i style=${'height:' + (1 + p[k + v]! * 0.085) + 'px'}></i>`)}</span>
+        </button>`,
+      )}
+    </div>
+    <div class="pwBed">
+      <div class="pwDigits" aria-hidden="true">${voices.map(v => html`<span>${p[key + v]}</span>`)}</div>
+      <div class="pwFaders" @pointerdown=${(e: PointerEvent) => draw(f, key, e)}>
+        ${voices.map(v => {
+          const value = p[key + v]!
+          const unit = key === 'time' ? ' · ' + (1000 * tapTime(p, v)).toFixed(2) + ' ms' : ''
+          return html`<div tabindex="0" role="slider" aria-orientation="vertical"
+            aria-label=${'Phase Well ' + label + ' ' + v} title=${label + ' ' + v + ' · ' + value + '%' + unit}
+            aria-valuemin="0" aria-valuemax="100" aria-valuenow=${value} aria-valuetext=${value + '%' + unit}
+            @keydown=${(e: KeyboardEvent) => keyEdit(f, key, v, e)}>
+            <i style=${'height:' + value + '%'}></i>
+          </div>`
+        })}
+      </div>
+      <div class="pwDigits pwNumbers" aria-hidden="true">${voices.map(v => html`<span>0${v}</span>`)}</div>
+    </div>
+    <div class="pwTools">
+      <button type="button" aria-pressed=${String(!p.tool)} @click=${() => change({ tool: 0 })}>Draw</button>
+      <button type="button" aria-pressed=${String(!!p.tool)} @click=${() => change({ tool: 1 })}>Reflect</button>
+      <button type="button" title=${'Randomize ' + label} @click=${() => change(mutate(p, row, false))}>Stir row</button>
+      <button type="button" title="Randomize all eight rows" @click=${() => change(mutate(p, row, true))}>Stir all</button>
+    </div>
+    <div class="pwTwin">${rail(f, 'aperture', 'Cutoff', 0, 100, '%', off)}${rail(f, 'scatter', 'Mutation', 1)}</div>
+  </div>`
+}
+
+function face(f: Face) {
+  const { patch: p, html, change } = f
+  return html`<style>
+    .pwDeck {
+      padding:clamp(8px,1.65cqi,17px); border-radius:16px; border:1px solid #6c624f;
+      box-shadow:inset 0 2px 2px #fffce8,inset 0 -3px 3px #796c54,0 5px 8px #0007;
+      background:repeating-linear-gradient(115deg,#fff4d30a 0 2px,#79553009 3px 4px),
+        linear-gradient(147deg,#fff9e2,#d9c9ab 43%,#ede0c3 68%,#cdbda2);
+      font:700 12px/1.25 system-ui,sans-serif; color:#342e24; color-scheme:light;
+      text-shadow:0 1px #fff9db; user-select:none;
+    }
+    .pwDeck .pwHeader { display:flex; gap:11px; flex-wrap:wrap; align-items:center; padding-bottom:12px }
+    .pwDeck .pwMode { flex:1 1 275px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
+    .pwDeck .pwPath {
+      display:flex; align-items:center; gap:8px; flex:1 1 238px; color:#4d4535; font-size:12px;
+    }
+    .pwDeck .pwPath svg { flex:none; width:34px; height:24px; color:#665435 }
+    .pwDeck button {
+      min-width:0; padding:4px 2px; border-radius:5px; min-height:35px; cursor:pointer;
+      color:#3f3526; border:1px solid #877959; text-shadow:0 1px #fffeec;
+      font:750 clamp(11px,1.8cqi,13px)/1.12 system-ui; letter-spacing:-0.02em;
+      background:linear-gradient(#fff9e8,#f1e5cd 49%,#e6d9bb 50%,#d6c3a0);
+      box-shadow:0 2px 2px #5d492556,inset 0 1px 1px white,inset 0 -2px 1px #9d855ea6;
+    }
+    .pwDeck button:is(:active,[aria-pressed="true"]) {
+      color:#eaffc7; text-shadow:0 0 5px #beff7566; border-color:#283225;
+      background:linear-gradient(#25392f,#475442); box-shadow:inset 0 3px 5px #0b160f,0 1px #fffee7;
+    }
+    .pwDeck button:hover,.pwDeck input:hover { filter:brightness(1.07) }
+    .pwDeck .pwMode button:before {
+      content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:100%;
+      background:#877959; box-shadow:inset 0 1px 2px #1a160d,0 1px #ffffec;
+      vertical-align:2px;
+    }
+    .pwDeck .pwMode button[aria-pressed="true"]:before {
+      background:#cdff9f; box-shadow:0 0 6px 2px #acfc70aa;
+    }
+    .pwDeck .pwMode .pwMute { color:#862e12 }
+    .pwDeck .pwMode .pwMute[aria-pressed="true"] {
+      background:#722809; border-color:#431400; color:#ffe9b3; box-shadow:inset 0 3px 4px #351300;
+    }
+    .pwDeck .pwMode .pwMute[aria-pressed="true"]:before { background:#ffe49d; box-shadow:0 0 4px 2px #ff9437 }
+    .pwDeck .pwMain { display:grid; gap:clamp(9px,2cqi,20px); grid-template-columns:minmax(0,1fr) minmax(0,2fr) }
+    .pwDeck .pwProbe {
+      display:grid; gap:10px; padding:clamp(7px,1.25cqi,14px); align-content:center; min-width:0;
+      background:linear-gradient(132deg,#aea183,#e4d5b7 43%,#d2c2a3);
+      border-radius:12px; box-shadow:inset 0 2px 4px #5b472e8a,0 1px #fffde5;
+    }
+    .pwDeck .pwRim {
+      margin:auto; width:min(100%,228px); padding:6px; border:1px solid #736749;
+      box-shadow:0 3px 4px #3d291ac2,0 -2px 1px #fffae4,inset 0 -1px #fffff293;
+      border-radius:50%; background:conic-gradient(from -30deg,#d7c594,#fffde0,#99885c,#4d4030,#c09b60,#f8efbc,#d7c594);
+    }
+    .pwDeck .pwGlass {
+      border-radius:50%; overflow:hidden; border:4px solid #282e23; position:relative;
+      background:radial-gradient(circle at 55% 48%,#325e34,#16391f 58%,#051712);
+      box-shadow:inset 0 4px 12px 3px #020f09,0 1px #fffee4;
+    }
+    .pwDeck .pwGlass:after {
+      content:""; position:absolute; inset:0;
+      background:radial-gradient(ellipse 100% 65% at 31% -5%,#ffffe666,transparent 68%),
+        repeating-linear-gradient(transparent 0 2px,#04190826 2px 3px);
+    }
+    .pwDeck .pwGlass svg { display:block; width:100%; aspect-ratio:1; height:auto }
+    .pwDeck .pwReadout,.pwDeck .pwRail > span {
+      display:flex; justify-content:space-between; align-items:center; gap:3px;
+    }
+    .pwDeck .pwReadout { font:bold 11px ui-monospace,monospace; color:#433a27 }
+    .pwDeck .pwMeter {
+      margin:4px 0 9px; height:10px; padding:1px; border:1px solid #524930; border-radius:3px;
+      background:#343b2c; box-shadow:inset 0 1px 2px #111b0c,0 1px #fff8d8;
+    }
+    .pwDeck .pwMeter i { display:block; height:100%; background:repeating-linear-gradient(90deg,#beee76 0 5px,transparent 5px 7px) }
+    .pwDeck .pwRail { display:block; min-width:0; font-size:12px }
+    .pwDeck .pwRail output { color:#534727; font:bold 12px ui-monospace,monospace }
+    .pwDeck .pwRail input {
+      display:block; width:100%; margin:0; height:30px; appearance:none; border:none; cursor:ew-resize;
+      background:linear-gradient(#3a2f20,#655735 64%,#f7ecce) center/100% 6px no-repeat,
+        repeating-linear-gradient(90deg,#786c4e 0 1px,transparent 1px 10%) center/98% 12px no-repeat;
+    }
+    .pwDeck .pwRail input::-webkit-slider-thumb {
+      appearance:none; width:23px; height:19px; border-radius:4px; border:1px solid #353428;
+      background:linear-gradient(90deg,transparent 45%,#ffd98d 45% 55%,transparent 55%),linear-gradient(#877e62,#3e4337 45%,#252d24);
+      box-shadow:inset 0 1px #fffeeb91,0 2px 2px #4b3c24;
+    }
+    .pwDeck .pwRail input::-moz-range-thumb {
+      width:22px; height:18px; border-radius:4px; background:#364532; border:1px solid #353428;
+    }
+    .pwDeck .pwRail input:disabled { opacity:.45; cursor:default }
+    .pwDeck .pwEdit { display:grid; gap:9px; grid-template-rows:auto 1fr auto auto }
+    .pwDeck .pwRows,.pwDeck .pwTools,.pwDeck .pwTwin { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
+    .pwDeck .pwRows[data-short="true"] { grid-template-columns:repeat(3,minmax(0,1fr)) }
+    .pwDeck .pwRows button { display:grid; place-items:center; align-content:center; gap:3px; min-height:41px }
+    .pwDeck .pwRows button span { display:flex; width:76%; max-width:62px; gap:2px; height:10px; align-items:end }
+    .pwDeck .pwRows i { flex:1; background:#736749; border-radius:1px }
+    .pwDeck .pwRows [aria-pressed="true"] i { background:#ccff94; box-shadow:0 0 3px #caff5777 }
+    .pwDeck .pwTwin { grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,3cqi,30px); padding-inline:2px }
+    .pwDeck .pwBed {
+      display:grid; grid-template-rows:auto 1fr auto; min-height:160px; border:3px solid #4a4635;
+      background:linear-gradient(#0d211ce8,#09261c82 37%,#0821198f 72%,#111d18ed),var(--cascade) center 45%/cover no-repeat,#143a27;
+      box-shadow:inset 0 3px 10px #05120d,0 2px 1px #ffffdf,0 -1px 1px #68542d;
+      border-radius:9px; color:#edffce; text-shadow:0 1px 2px black; font:bold clamp(12px,2cqi,15px) ui-monospace,monospace;
+    }
+    .pwDeck .pwFaders,.pwDeck .pwDigits { display:grid; grid-template-columns:repeat(8,minmax(0,1fr)); text-align:center }
+    .pwDeck .pwDigits { padding:7px 0 }
+    .pwDeck .pwNumbers { font-size:11px; color:#d0e9b8 }
+    .pwDeck .pwFaders {
+      touch-action:none; cursor:crosshair; min-height:90px;
+      background:repeating-linear-gradient(to top,#edffe535 0 1px,transparent 1px 20%);
+    }
+    .pwDeck .pwFaders > div {
+      display:flex; align-items:end; justify-content:center; border-left:1px solid #eafdd129; position:relative;
+    }
+    .pwDeck .pwFaders > div:hover { background:#b5fb6730 }
+    .pwDeck .pwFaders i {
+      width:68%; position:relative; pointer-events:none;
+      background:repeating-linear-gradient(to top,#13271666 0 1px,transparent 1px 5px),
+        linear-gradient(to top,#499062be,#cefb80ec);
+      box-shadow:inset 1px 0 #f4ff9769,inset -1px 0 #f4ff9769;
+    }
+    .pwDeck .pwFaders i:before {
+      content:""; position:absolute; height:5px; top:-2px; left:-5%; right:-5%; border-radius:2px;
+      background:linear-gradient(#fff9dd,#f7c580); box-shadow:0 0 5px #ffe187,0 2px #1a3c1c;
+    }
+    .pwDeck :is(button,input):focus-visible { outline:3px solid #175e59; outline-offset:1px }
+    .pwDeck [role="slider"]:focus-visible { outline:2px solid #fff4bc; outline-offset:-2px }
+    @container (width < 550px) {
+      .pwDeck .pwMain { grid-template-columns:minmax(0,1fr) }
+      .pwDeck .pwProbe { grid-template-columns:minmax(0,1fr) minmax(0,1fr); align-items:center }
+      .pwDeck .pwRim { max-width:158px; padding:4px }
+      .pwDeck .pwHeader { gap:7px; padding-bottom:7px }
+      .pwDeck .pwPath { font-size:11px }
+      .pwDeck .pwRows,.pwDeck .pwTools { gap:3px }
+    }
+    @container (width < 313px) {
+      .pwDeck .pwMode button:before { margin-right:3px; width:5px; height:5px }
+      .pwDeck .pwRows button,.pwDeck .pwTools button { font-size:10.5px; padding-inline:0 }
+      .pwDeck .pwRows button span { gap:1px }
+      .pwDeck .pwRail,.pwDeck .pwRail output { font-size:11px }
+    }
+    @media (prefers-reduced-motion:reduce) { .pwDeck .pwBeam { display:none } }
+  </style>
+  <div class="pwDeck">
+    <div class="pwHeader">
+      <div class="pwMode" role="group" aria-label="Oscillator circuit">
+        ${circuits.map(
+          (name, i) => html`<button type="button" aria-pressed=${String(i === p.engine)} title=${paths[i]}
+          @click=${() => change({ engine: i })}>${name}</button>`,
+        )}
+        <button type="button" class="pwMute" aria-pressed=${String(!!p.mute)} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
+      </div>
+      <div class="pwPath">
+        <svg viewBox="0 0 34 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+          <path d="M1 3h10q7 0 7 7v9M1 7h8q5 0 5 5v6M1 11h5q4 0 4 5v4M16 3q7 1 7 10v4m4-5v5M6 22q4-2 10 0t13-1m1-1 2 1"/>
+        </svg>
+        ${paths[p.engine!]}
+      </div>
+    </div>
+    <div class="pwMain">${scope(f)}${editor(f)}</div>
+  </div>`
+}
+
+export const device: Device = {
+  id: 'phasewell',
+  title: 'Phase Well',
+  kind: 'instrument',
+  continuous: () => true,
+  help: 'Eight self-running oscillators share a modulation signal. Draw one row or reflect it as a group. Flow adds motion to the pitch, levels and delay taps.',
+  accent: '#d8f69d',
+  surface: '#29362c',
+  dials,
+  presets: programs,
+  render,
+  face,
+}

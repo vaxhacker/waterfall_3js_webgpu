@@ -3,7 +3,7 @@ import { mapAutomationChecks } from './sdk-map-automation.mjs'
 import { sensorHostChecks } from './sdk-sensor-host.mjs'
 import { toolbarChecks } from './sdk-music-toolbar.mjs'
 import { hostChecks } from './sdk-music-host-browser.mjs'
-import { midiEffectsChecks } from './sdk-midi-effects-browser.mjs'
+import { midiEffectsChecks, channelChainChecks } from './sdk-midi-effects-browser.mjs'
 import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
@@ -501,15 +501,15 @@ async function musicInstruments(page, mobile) {
   const button = name => page.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.sequence.describe())
   await button('MIDI Mixer').click()
-  const wheel=page.getByRole('slider',{name:'Data wheel'})
-  await wheel.waitFor()
+  const midi=page.locator('midi-channel-mixer')
+  await midi.waitFor()
+  assert.equal(await midi.getByRole('slider',{name:'Data wheel'}).count(),0)
+  assert.equal(await midi.getByRole('meter').count(),16)
   const before=await page.evaluate(()=>window.waterfallMusic.mixer.tracks[0].state.level)
-  await button('Part 16').click()
-  await button('Pan').click()
-  await wheel.press('ArrowRight')
+  await button('Select MIDI channel 16').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Pan'}).press('ArrowRight')
   assert.equal((await model()).channels[15].pan,65)
-  await button('Expression').click()
-  await button('Decrement').click()
+  await midi.getByRole('slider',{name:'MIDI channel 16 Expression'}).press('ArrowLeft')
   assert.equal((await model()).channels[15].expression,126)
   await button('MIDI channel 16 mute').click()
   assert.equal((await model()).channels[15].mute,true)
@@ -532,12 +532,13 @@ async function musicInstruments(page, mobile) {
   await button('Print WF-33 to Track 1').click()
   await page.getByText(/No notes on channel 1\./).waitFor()
   await page.getByLabel('WF-33 input',{exact:true}).selectOption('16')
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.audioTo(16)),'Steel')
   // A print, file input or second device here would conceal broken live playback.
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await button('Play mix').click()
   await page.waitForFunction(()=>{
     const {project,transport}=window.waterfallMusic
-    return transport.playing && project.audio.meterLevels('Wf33').some(x=>x>.0001) &&
+    return transport.playing && project.audio.meterLevels('Steel').some(x=>x>.0001) &&
       project.audio.meterLevels('Master').some(x=>x>.0001)
   })
   await button('Pause mix').click()
@@ -782,7 +783,7 @@ async function studioMusic(page) {
       return new Int16Array(await blob.arrayBuffer(),44).reduce((n,x)=>Math.max(n,Math.abs(x)),0)
     }
     const wf=await peak()
-    project.tune({audioMixWf33Mute:1})
+    project.tune({audioMixFallsMute:1})
     const muted=await peak()
     project.tune({audioEuclid:70})
     const agate=await peak()
@@ -1068,6 +1069,8 @@ export async function checkStudioBrowser(folder) {
         await documentChecks(page)
         await open('waterfallmusic')
         await midiEffectsChecks(page)
+        await open('waterfallmusic')
+        await channelChainChecks(page)
         await open('waterfallmusic')
         await toolbarChecks(page)
         await page.setViewportSize({width:1280,height:800})

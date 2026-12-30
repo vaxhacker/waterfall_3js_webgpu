@@ -36,10 +36,50 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
   return edges
 }
 
+/** Independent source taps keep a gate upstream of the destination's
+ * inserts. Two senders can share a destination without gating one another. */
+export class InstrumentInputs {
+  private paths = new WeakMap<GainNode, { source: GainNode; destination: GainNode; pan?: StereoPannerNode }>()
+  readonly patch = (strips: Record<Bus, GainNode>) => {
+    const sources = { ...strips }
+    for (const id of Object.keys(strips) as Bus[]) {
+      const destination = strips[id]
+      const source = destination.context.createGain()
+      source.connect(destination)
+      sources[id] = source
+      this.paths.set(destination, { source, destination })
+    }
+    return sources
+  }
+  /** Attach clips upstream of the gate without changing its routing. */
+  source(strip: GainNode) {
+    const path = this.paths.get(strip)
+    if (!path) throw Error('Missing instrument input')
+    return path.source
+  }
+  connect(strip: GainNode, destination: GainNode, pan?: number) {
+    const path = this.paths.get(strip)
+    if (!path) throw Error('Missing instrument input')
+    if (path.destination !== destination || !!path.pan !== (pan !== undefined)) {
+      path.source.disconnect()
+      path.pan?.disconnect()
+      delete path.pan
+      path.destination = destination
+      if (pan !== undefined) {
+        path.pan = strip.context.createStereoPanner()
+        path.source.connect(path.pan).connect(destination)
+      } else path.source.connect(destination)
+    }
+    if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
+    return path.source.gain
+  }
+}
+
 /** Sample-accurate strip gates, shared by online and offline playback.
  * Schedule short notes on the Web Audio clock. Frame updates only refill
  * lookahead and never decide whether an individual note will sound. */
 export class MidiGates {
+  private routed = new Set<Bus>()
   private strips = new Map<AudioParam, Edge[]>()
   private until = 0
   private dirty = true
@@ -73,12 +113,20 @@ export class MidiGates {
       this.dirty = false
       this.until = 0
       const routes = this.project.gateRouting()
+      for (const bus of this.routed) {
+        if (routes.has(bus)) continue
+        const strip = this.mixer.input(bus)!
+        this.project.instruments.connect(strip, strip)
+      }
+      this.routed = new Set(routes.keys())
       if (!routes.size) return
       const messages = sequence.messages()
       const cache = new Map<number, Edge[]>()
       for (const [id, ch] of routes) {
-        const gain = this.mixer.input(id)?.gain
-        if (!gain) throw Error('No input on ' + id)
+        const strip = this.mixer.input(id)
+        const destination = this.mixer.input(this.project.destination(ch, id))
+        if (!strip || !destination) throw Error('No input on ' + id)
+        const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan)
         const edges = cache.get(ch) ?? gateEnvelope(ch, messages)
         cache.set(ch, edges)
         this.strips.set(gain, edges)
@@ -112,5 +160,10 @@ export class MidiGates {
     this.project.sequence.removeEventListener('change', this.invalidate)
     this.project.removeEventListener('gate-change', this.invalidate)
     this.release()
+    for (const bus of this.routed) {
+      const strip = this.mixer.input(bus)
+      if (strip) this.project.instruments.connect(strip, strip)
+    }
+    this.routed.clear()
   }
 }

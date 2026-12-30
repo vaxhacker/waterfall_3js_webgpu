@@ -48,6 +48,13 @@ export class MidiInputs {
   private slots: Saved[] = []
   private inputs = new Map<number, OpenInput>()
   private pending: ControlSample[] = []
+  private readonly monitors = new Set<(sample: ControlSample | undefined, port: number) => void>()
+  /** Observe decoded activity without requesting access or draining the binding queue.
+   * An empty sample releases one port, or all ports for a complete reset. */
+  monitor(listener: (sample: ControlSample | undefined, port: number) => void) {
+    this.monitors.add(listener)
+    return () => this.monitors.delete(listener)
+  }
   private held = new Set<string>()
   private observed = new Set<string>()
   /** Discovery includes user-operated messages, without recording values or timing. */
@@ -144,6 +151,7 @@ export class MidiInputs {
       return
     }
     this.pending.push(...samples)
+    for (const listener of this.monitors) for (const sample of samples) listener({ ...sample }, port)
   }
   /** Drain inside the host frame so focus, modal and Learn checks happen
    * before a command can fire. A command may synchronously cancel the queue. */
@@ -167,6 +175,7 @@ export class MidiInputs {
     if (pending === this.pending) this.pending = []
   }
   private releasePort(port: number) {
+    for (const listener of this.monitors) listener(undefined, port)
     const prefix = 'midi:' + port + ':'
     this.pending = this.pending.filter(sample => !sample.source.startsWith(prefix))
     for (const id of this.held) if (id.startsWith(prefix)) {
@@ -175,6 +184,7 @@ export class MidiInputs {
     }
   }
   clear() {
+    for (const listener of this.monitors) listener(undefined, 0)
     this.pending = []
     for (const id of this.held) this.release(id)
     this.held.clear()

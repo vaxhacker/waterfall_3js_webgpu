@@ -1,0 +1,205 @@
+import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
+import { device as etchbox } from '@waterfallmusic/sdk/devices/etchbox'
+import { device as rushcut } from '@waterfallmusic/sdk/devices/rushcut'
+import { device as spectraveil } from '@waterfallmusic/sdk/devices/spectraveil'
+import { device as breakdeck } from '@waterfallmusic/sdk/devices/breakdeck'
+import { device as ionbath } from '@waterfallmusic/sdk/devices/ionbath'
+import { device as shardpad } from '@waterfallmusic/sdk/devices/shardpad'
+import { device as cellarium } from '@waterfallmusic/sdk/devices/cellarium'
+import { device as stillroom } from '@waterfallmusic/sdk/devices/stillroom'
+import { device as driftbank } from '@waterfallmusic/sdk/devices/driftbank'
+import { device as phasewell } from '@waterfallmusic/sdk/devices/phasewell'
+import { device as orbitloom } from '@waterfallmusic/sdk/devices/orbitloom'
+import { device as octaslice } from '@waterfallmusic/sdk/devices/octaslice'
+import { device as bufferbend } from '@waterfallmusic/sdk/devices/bufferbend'
+import { device as strataforge } from '@waterfallmusic/sdk/devices/strataforge'
+import { device as vitreous } from '@waterfallmusic/sdk/devices/vitreous'
+import { device as cracklebank } from '@waterfallmusic/sdk/devices/cracklebank'
+import { device as sluicebeat } from '@waterfallmusic/sdk/devices/sluicebeat'
+import { device as rivetroll } from '@waterfallmusic/sdk/devices/rivetroll'
+import { device as slipgate } from '@waterfallmusic/sdk/devices/slipgate'
+import { device as stonejar } from '@waterfallmusic/sdk/devices/stonejar'
+import { device as chalkline } from '@waterfallmusic/sdk/devices/chalkline'
+import { device as cirrusbay } from '@waterfallmusic/sdk/devices/cirrusbay'
+import { device as brackish } from '@waterfallmusic/sdk/devices/brackish'
+import { device as orbitrain } from '@waterfallmusic/sdk/devices/orbitrain'
+import { device as turnstile } from '@waterfallmusic/sdk/devices/turnstile'
+import { device as talus } from '@waterfallmusic/sdk/devices/talus'
+import { device as inkreef } from '@waterfallmusic/sdk/devices/inkreef'
+import { device as crossferry } from '@waterfallmusic/sdk/devices/crossferry'
+import { device as stitchpool } from '@waterfallmusic/sdk/devices/stitchpool'
+import { device as driftwood } from '@waterfallmusic/sdk/devices/driftwood'
+import { device as baylight } from '@waterfallmusic/sdk/devices/baylight'
+import { device as irisdrop } from '@waterfallmusic/sdk/devices/irisdrop'
+import { device as plumbline } from '@waterfallmusic/sdk/devices/plumbline'
+import { device as rucksack } from '@waterfallmusic/sdk/devices/rucksack'
+import { device as tidegate } from '@waterfallmusic/sdk/devices/tidegate'
+import { device as fingerpier } from '@waterfallmusic/sdk/devices/fingerpier'
+import { device as sandclock } from '@waterfallmusic/sdk/devices/sandclock'
+import { device as airbrush } from '@waterfallmusic/sdk/devices/airbrush'
+import { device as springbox } from '@waterfallmusic/sdk/devices/springbox'
+import { device as contourbay } from '@waterfallmusic/sdk/devices/contourbay'
+import { device as pillarchord } from '@waterfallmusic/sdk/devices/pillarchord'
+import { device as millwheel } from '@waterfallmusic/sdk/devices/millwheel'
+import { device as skyladder } from '@waterfallmusic/sdk/devices/skyladder'
+import { device as conduit } from '@waterfallmusic/sdk/devices/conduit'
+import { device as reedgate } from '@waterfallmusic/sdk/devices/reedgate'
+import { device as cliffshift } from '@waterfallmusic/sdk/devices/cliffshift'
+import { device as dicefall } from '@waterfallmusic/sdk/devices/dicefall'
+import { device as basinmap } from '@waterfallmusic/sdk/devices/basinmap'
+import { device as hammerfelt } from '@waterfallmusic/sdk/devices/hammerfelt'
+import { device as windsock } from '@waterfallmusic/sdk/devices/windsock'
+import { device as ribbonbend } from '@waterfallmusic/sdk/devices/ribbonbend'
+import { device as foamcurve } from '@waterfallmusic/sdk/devices/foamcurve'
+import { device as overtonemill } from '@waterfallmusic/sdk/devices/overtonemill'
+import { device as glassfin } from '@waterfallmusic/sdk/devices/glassfin'
+import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
+import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
+import { device as soundings } from '@waterfallmusic/sdk/devices/soundings'
+import { device as frostmill } from '@waterfallmusic/sdk/devices/frostmill'
+import { device as stairwell } from '@waterfallmusic/sdk/devices/stairwell'
+import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
+import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
+import { device as canyonchoir } from '@waterfallmusic/sdk/devices/canyonchoir'
+import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
+import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
+import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
+import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
+
+// Each device owns an independent numeric patch per MIDI channel.
+const installed: Device[] = [
+  pulseforge,
+  etchbox,
+  rushcut,
+  spectraveil,
+  breakdeck,
+  ionbath,
+  shardpad,
+  cellarium,
+  stillroom,
+  driftbank,
+  phasewell,
+  orbitloom,
+  octaslice,
+  bufferbend,
+  strataforge,
+  vitreous,
+  cracklebank,
+  sluicebeat,
+  rivetroll,
+  slipgate,
+  stonejar,
+  chalkline,
+  cirrusbay,
+  brackish,
+  orbitrain,
+  turnstile,
+  talus,
+  inkreef,
+  crossferry,
+  stitchpool,
+  driftwood,
+  baylight,
+  irisdrop,
+  plumbline,
+  rucksack,
+  tidegate,
+  fingerpier,
+  sandclock,
+  airbrush,
+  springbox,
+  contourbay,
+  pillarchord,
+  millwheel,
+  skyladder,
+  conduit,
+  reedgate,
+  cliffshift,
+  dicefall,
+  basinmap,
+  hammerfelt,
+  windsock,
+  ribbonbend,
+  foamcurve,
+  overtonemill,
+  glassfin,
+  rainweir,
+  mossgrid,
+  soundings,
+  frostmill,
+  stairwell,
+  cleave,
+  jetsteps,
+  canyonchoir,
+  rockecho,
+  tideglass,
+  lightlog,
+]
+export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
+if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
+
+export function defaultsFor(d: Device): Patch {
+  return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
+}
+export function patchFor(d: Device, values: Patch): Patch {
+  if (!values || typeof values !== 'object' || Array.isArray(values))
+    throw TypeError('Expected a device patch')
+  const full = defaultsFor(d)
+  for (const [key, value] of Object.entries(values)) {
+    const field = d.dials.find(f => f.key === key)
+    if (
+      !field ||
+      !Number.isFinite(value) ||
+      ((field.choices || field.step === 1) && !Number.isInteger(value)) ||
+      value < field.min ||
+      value > field.max
+    )
+      throw RangeError(d.title + ' · ' + key)
+    full[key] = value
+  }
+  return full
+}
+export function processDevice(d: Device, patch: Patch, score: Score): Score {
+  if (!d.process) return score
+  const events = d.process(patch, score)
+  const notes: Hit[] = []
+  const controls: Control[] = []
+  for (const hit of events.notes) {
+    if (notes.length >= 512) break
+    if (
+      !Number.isFinite(hit.at) ||
+      !Number.isFinite(hit.length) ||
+      hit.at < 0 ||
+      hit.at >= score.length ||
+      hit.length <= 0 ||
+      !Number.isInteger(hit.note) ||
+      hit.note < 0 ||
+      hit.note > 127 ||
+      !Number.isInteger(hit.velocity) ||
+      hit.velocity < 1 ||
+      hit.velocity > 127
+    )
+      continue
+    notes.push({ ...hit, length: Math.min(score.length - hit.at, hit.length) })
+  }
+  for (const c of events.controls ?? score.controls) {
+    if (controls.length >= 1024) break
+    if (
+      Number.isFinite(c.at) &&
+      c.at >= 0 &&
+      c.at < score.length &&
+      Number.isInteger(c.cc) &&
+      c.cc >= 0 &&
+      c.cc < 120 &&
+      Number.isInteger(c.value) &&
+      c.value >= 0 &&
+      c.value <= 127
+    )
+      controls.push({ ...c })
+  }
+  return {
+    ...score,
+    notes: notes.sort((a, b) => a.at - b.at),
+    controls: controls.sort((a, b) => a.at - b.at),
+  }
+}

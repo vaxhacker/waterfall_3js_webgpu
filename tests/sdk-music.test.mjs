@@ -19,7 +19,9 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
   for(const key of ['studio','transport','project','controllers','sequence','receiver','ui','desktop','clips','appearance'])
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
-  assert.equal(Object.keys(result.metafile.inputs).length,3)
+  for (const path of Object.keys(result.metafile.inputs)) {
+    assert.ok(path==='<stdin>' || /^examples\/mixer\/waterfallmusic\/(sequence|midi-effects|devices\/[a-z0-9-]+)\.ts$/.test(path),path)
+  }
   await assert.rejects(build({stdin:{contents:"import '@waterfallmusic/sdk/waterfallmusic/project.ts'",resolveDir:entry},logLevel:'silent',bundle:true,write:false}), /Could not resolve/)
   assert.deepEqual(notes(new StepSequence()),[])
 })
@@ -510,4 +512,49 @@ test('WaterfallMusic ships separate 4K stills and small previews under both host
         key === 'src' ? [3840,2160] : [480,270],name)
     }
   }
+})
+
+
+test('MIDI queue repeats timed CC changes and recenters expression after seek and stop',()=>{
+  const score=new StepSequence()
+  score.clock(120,2)
+  const first=score.messages.bind(score)
+  score.messages=()=>[
+    ...first(),
+    {seconds:.025,automation:true,bytes:[0xb0,74,35]},
+    {seconds:.08,automation:true,bytes:[0xb0,74,73]},
+    {seconds:.09,automation:true,bytes:[0xe0,20,83]},
+    {seconds:.1,automation:true,bytes:[0xd0,98]},
+  ]
+  const port=midiPort()
+  const queue=new MidiQueue(port,score,{origin:0,start:0,end:1},new Set([1]))
+  for(let ms=0;ms<400;ms+=20) {
+    port.advance(ms)
+    queue.schedule(ms/1000,ms)
+  }
+  const changes=port.sent.filter(e=>e.bytes[1]===74)
+  assert.deepEqual(changes.map(e=>[Math.round(e.at),e.bytes[2]]),[[25,35],[80,73],[275,35],[330,73]])
+  queue.stop(400)
+  assert.deepEqual(port.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  assert.equal(port.queued.length,0)
+  const chase=midiPort()
+  const next=new MidiQueue(chase,score,{origin:0,start:.15,end:1},new Set([1]))
+  next.schedule(.15,0)
+  assert.deepEqual(chase.sent.filter(e=>e.bytes[1]===74).map(e=>e.bytes[2]),[73])
+  next.disarm(1,0)
+  assert.deepEqual(chase.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
+  next.stop(0)
+})
+
+test('channel score pairs different gates without reordering simultaneous attacks',()=>{
+  const s=new StepSequence()
+  s.clock(137,4)
+  s.setTrack(6,{channel:4})
+  s.setStep(4,1,{note:64,gate:84,velocity:96})
+  s.setStep(6,1,{note:48,gate:25,velocity:77})
+  assert.deepEqual(s.score(4).notes.map(h=>[h.note,Math.round(h.length*100)]),[[64,84],[48,25]])
+  s.editChain(4,{add:'pitch'})
+  s.editChain(4,{set:{semitones:7}})
+  assert.deepEqual(s.score(4).notes.map(h=>h.note),[71,55])
+  assert.deepEqual(s.messages().filter(e=>e.bytes[0]===0x93).map(e=>e.bytes[1]),[71,55])
 })

@@ -1,0 +1,99 @@
+import type { ControlSample } from '@waterfallsim/studio/controls/midi-input'
+import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { decodePart } from '@waterfallmusic/sdk/receiver'
+
+const hold = 155
+const stage = () => ({ peak: 0, until: 0 })
+function peak(s: ReturnType<typeof stage>, velocity: number, now: number) {
+  if (velocity >= s.peak || now >= s.until) {
+    s.peak = velocity
+    s.until = now + hold
+  }
+  return s.peak
+}
+
+/** One read-only meter bank per open view. Raw controller input never
+ * acquires a MIDI port and is never forwarded to the output queue. */
+export class MidiLevels {
+  private revision = -1
+  private previous?: number | undefined
+  private channels = channelNumbers.map(() => ({
+    keys: new Map<string, number>(),
+    pulse: 0,
+    hardware: stage(),
+    before: stage(),
+    after: stage(),
+    input: [] as ReturnType<typeof decodePart>['notes'],
+    output: [] as ReturnType<typeof decodePart>['notes'],
+  }))
+  constructor(private readonly sequence: StepSequence) {}
+  readonly observe = (sample: ControlSample | undefined, port: number, now = performance.now()) => {
+    if (!sample) {
+      for (const channel of this.channels) {
+        for (const id of channel.keys.keys())
+          if (!port || id.startsWith('midi:' + port + ':')) channel.keys.delete(id)
+        channel.hardware = stage()
+        channel.pulse = 0
+      }
+      return
+    }
+    const [, , part, key] = sample.source.split(':')
+    const channel = this.channels[Number(part) - 1]
+    if (!channel || !key) return
+    channel.pulse = now + hold
+    if (key === 'cc120' || key === 'cc123') {
+      for (const id of channel.keys.keys()) if (id.startsWith('midi:' + port + ':')) channel.keys.delete(id)
+      channel.hardware = stage()
+    } else if (key.startsWith('note')) {
+      if (sample.level) {
+        const velocity = Math.round(sample.level * 127)
+        channel.keys.set(sample.source, velocity)
+        peak(channel.hardware, velocity, now)
+      } else channel.keys.delete(sample.source)
+    }
+  }
+  read(position: number | undefined, now = performance.now()) {
+    const s = this.sequence
+    const dirty = this.revision !== s.performanceVersion
+    if (dirty) {
+      this.revision = s.performanceVersion
+      const input = s.messages('input'),
+        output = s.messages()
+      for (const n of channelNumbers) {
+        const channel = this.channels[n - 1]!
+        channel.input = decodePart(n, input).notes
+        channel.output = decodePart(n, output).notes
+      }
+    }
+    const clock = position === undefined ? 0 : s.patternTime(position)
+    const elapsed =
+      position === undefined || this.previous === undefined || dirty
+        ? 0
+        : Math.max(0, Math.min(0.12, position - this.previous))
+    const start = clock - elapsed
+    const current = (notes: ReturnType<typeof decodePart>['notes']) => {
+      let value = 0
+      if (position !== undefined)
+        for (const hit of notes) {
+          const end = hit.start + hit.duration
+          if ((hit.start <= clock && end > start) || (start < 0 && end > s.seconds + start))
+            value = Math.max(value, hit.velocity)
+        }
+      return value
+    }
+    this.previous = position
+    return this.channels.map(channel => {
+      if (position === undefined || dirty) {
+        channel.before = stage()
+        channel.after = stage()
+      }
+      const input = peak(channel.before, current(channel.input), now)
+      const hardware = peak(channel.hardware, Math.max(0, ...channel.keys.values()), now)
+      return {
+        input: Math.max(input, hardware),
+        output: peak(channel.after, current(channel.output), now),
+        active: !!input || !!hardware || channel.pulse > now,
+      }
+    })
+  }
+}

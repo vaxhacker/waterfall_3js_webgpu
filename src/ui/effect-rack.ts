@@ -1,4 +1,4 @@
-import { html, nothing, type LitElement } from 'lit'
+import { html, nothing } from 'lit'
 import { repeat } from 'lit/directives/repeat.js'
 import { guard } from 'lit/directives/guard.js'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
@@ -30,6 +30,7 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import type { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { effectNames } from '@waterfallsim/studio/ui/rack-add'
 import { equalizerAddress } from '@waterfallsim/studio/ui/eq-address'
+import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/vintage-panel'
 import '@waterfallsim/studio/ui/equalizer'
@@ -324,8 +325,7 @@ export class EffectRack {
     await this.host.updateComplete
     await new Promise((resolve) => requestAnimationFrame(resolve))
     if (!this.host.isConnected) return
-    const row = this.host.renderRoot.querySelector<LitElement>(`rack-device[data-device="${device}"]`)
-    row?.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
-    row?.shadowRoot?.querySelector<HTMLButtonElement>('button')?.focus({ preventScroll: true })
+    const row = this.host.renderRoot.querySelector<RackDevice>(`rack-device[data-device="${device}"]`)
+    row?.reveal('start')
   }
 }

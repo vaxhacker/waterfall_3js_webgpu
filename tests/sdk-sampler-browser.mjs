@@ -307,6 +307,9 @@ async function verifySamplePacks(page, folder) {
     const { blob } = await encode()
     const mix = peak(new Int16Array(await blob.arrayBuffer(), 44))
     check(mix > 0, 'No bank in export')
+    check(project.audioTo(10)==='Drums','Missing matching strip')
+    project.routeAudio(10,'Grains')
+    check(s.routing.channel===10,'Audio To changed MIDI input')
     project.tune({ audioMixGrainsMute: 1 })
     const out = await encode()
     check(peak(new Int16Array(await out.blob.arrayBuffer(), 44)) === 0, 'Grains not muted')
@@ -467,12 +470,12 @@ export async function samplerChecks(page) {
       return new Int16Array(await blob.arrayBuffer(), 44).reduce((n, v) => Math.max(n, Math.abs(v)), 0)
     }
     const live = await peak()
-    project.tune({ audioMixGrainsMute: 1 })
+    project.tune({ audioMixDrumsMute: 1 })
     const muted = await peak()
     return { live, muted }
   })
   assert.ok(mix.live > 0, 'Expected a sampler impulse in WAV export')
-  assert.equal(mix.muted, 0, 'Sampler bypassed the Grains mute')
+  assert.equal(mix.muted, 0, 'Sampler bypassed its default strip mute')
   await page.reload()
   if(process.env.WATERFALLMUSIC_LEGOWELT) {
     await verifySamplePacks(page,process.env.WATERFALLMUSIC_LEGOWELT)
