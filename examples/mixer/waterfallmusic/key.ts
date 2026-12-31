@@ -134,6 +134,12 @@ export class MusicKey extends LitElement {
   override click() {
     if (this.hasUpdated) this.button.click()
   }
+  override connectedCallback() {
+    super.connectedCallback()
+    // Draw at once instead of a moment later. Until then the content has no place,
+    // and a window that measures its panel would get the size without the keys.
+    if (!this.hasUpdated) this.performUpdate()
+  }
   override disconnectedCallback() {
     this.rest()
     super.disconnectedCallback()

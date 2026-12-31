@@ -1,3 +1,9 @@
+/* No focus ring on a key, as on the native controls here. See midi-mixer.css. */
+@media (forced-colors: none) {
+  music-key[data-ring] {
+    outline: none !important;
+  }
+}
 .mr {
   --sea: #81efde;
   --sun: #ffbf83;

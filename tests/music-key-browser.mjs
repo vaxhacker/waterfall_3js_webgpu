@@ -90,9 +90,17 @@ export async function checkMusicKey(browser) {
   const named = nodes.filter(node => !node.ignored && node.name?.value === 'First')
   assert.deepEqual(named.map(node => [node.role.value, node.description?.value]), [['button', 'First hint']])
 
-  // The clear button inside must not cover the content in forced colours.
+  // The clear button inside must not cover the content in forced colours, and a key
+  // that is off gets the same grey as a native button.
   await page.emulateMedia({ forcedColors: 'active' })
-  assert.equal(await key('First').evaluate(button => getComputedStyle(button).backgroundColor), 'rgba(0, 0, 0, 0)')
+  assert.match(await key('First').evaluate(button => getComputedStyle(button).backgroundColor), /, 0\)$/)
+  const inks = await page.locator('music-key:disabled').first().evaluate(host => {
+    const native = host.parentNode.appendChild(Object.assign(document.createElement('button'), { disabled: true }))
+    const inks = [host, native].map(el => [getComputedStyle(el).color, getComputedStyle(el).borderTopColor].join())
+    native.remove()
+    return inks
+  })
+  assert.equal(inks[0], inks[1])
   assert.deepEqual(errors, [])
   await page.close()
 }

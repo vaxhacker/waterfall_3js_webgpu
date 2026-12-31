@@ -118,6 +118,13 @@ input:focus-visible,
   outline: 2px solid #ffd791;
   outline-offset: 1px;
 }
+/* build/styles.mjs takes the focus ring off every control in this root, except in
+ * high contrast. A key gets the same, for the ring is on the element around it. */
+@media (forced-colors: none) {
+  music-key[data-ring] {
+    outline: none !important;
+  }
+}
 main {
   overflow-x: auto;
   scroll-snap-type: x mandatory;
