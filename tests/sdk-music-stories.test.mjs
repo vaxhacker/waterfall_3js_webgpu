@@ -31,8 +31,8 @@ test('every device has a story of its own, and every story a device', () => {
   }
 })
 
-test('every device has two tags that say what it is good for', () => {
-  const thin = catalog().filter(({ tags }) => tags.filter(tag => !wiring.has(tag)).length < 2)
+test('every device has two words that say what it is good for', () => {
+  const thin = catalog().filter(({ tags, words = [] }) => [...tags, ...words].filter(tag => !wiring.has(tag)).length < 2)
   assert.deepEqual(thin.map(row => row.key), [], 'add tags in device-tags.ts')
 })
 

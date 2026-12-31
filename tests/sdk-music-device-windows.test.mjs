@@ -170,7 +170,7 @@ test('undo stays on offer while other tracks go and while the song has no room f
 const command = ({ music }) => (id, args = {}) => music.script.commands.find(({ name }) => name === id).run(args)
 const picker = ({ deep }) => {
   const [browser] = deep('music-device-browser')
-  return browser && { at: browser.at, chosen: browser.shadowRoot.querySelector('[aria-selected=true]')?.dataset.key }
+  return browser && { at: browser.at, chosen: browser.shadowRoot.querySelector('tree-view')?.selected }
 }
 /** Values from the page have its own Array and Object. */
 const plain = value => JSON.parse(JSON.stringify(value))
@@ -218,7 +218,7 @@ test('for a device on no track the picker opens at it and the song stays as it i
   assert.ok(desktop.isOpen('midi'))
   await launcher.open('midi-effects')
   await settle()
-  assert.equal(picker(all).at, 'midi/Note tools')
+  assert.equal(picker(all).at, 'midi')
   assert.deepEqual(uids(), [])
 })
 

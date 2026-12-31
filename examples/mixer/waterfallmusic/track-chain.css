@@ -194,9 +194,22 @@ rack-device[data-wide]:not([folded]) {
   flex: none;
   width: 68px;
 }
-/* Nothing is installed here yet, so the falls fill the space. */
+/* Nothing is installed here yet, so the falls fill the space, with the key that
+   adds a device in the middle of them. */
+.rack:has(> .empty) {
+  --falls-height: 132px;
+  position: relative;
+}
+.rack:has(> .empty) music-add-device {
+  position: absolute;
+  inset-inline: 0;
+  bottom: calc(var(--falls-height) / 2 + 9px);
+  width: fit-content;
+  margin-inline: auto;
+  translate: 0 50%;
+}
 .empty {
-  min-height: 132px;
+  height: var(--falls-height);
   background: var(--falls) 62% 46% / cover;
   box-shadow: inset 0 0 14px #000c;
 }

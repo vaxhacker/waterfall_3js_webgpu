@@ -1,6 +1,6 @@
 /** The Waterfall Co. mail-order catalog: one small story per device.
  *
- * The device picker prints the story under the help line. The help says what
+ * The device picker prints the story under the picture. The help says what
  * to press. The story says what it is like to own one. It is for reading only,
  * so the search does not look in here.
  *

@@ -8,7 +8,7 @@ import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
-import { deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -37,9 +37,9 @@ import amber from './cascade-amber.webp'
 /** What only the desk around a track can supply. A device that needs a part
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
-  /** The panel of a Studio instrument, such as `wf33`. A `preview` is a picture
-   * of it, beside the one on the track. */
-  studio?(id: string, preview?: boolean): TemplateResult
+  /** The panel of a Studio instrument, such as `wf33`. With a project it is a
+   * picture of the window as that song has it. */
+  studio?(id: string, picture?: MusicProject): TemplateResult
   /** Record the current WF-33 pattern, for the sampler. */
   capture?(): AudioBuffer
 }
@@ -232,7 +232,10 @@ export function previewDevice(
   const { sequence } = project
   const { tempo, length } = sequence
   const channel = typeof place === 'number' ? place : 1
-  if (key === avenue.key) return html`<music-avenue inert></music-avenue>`
+  if (key === avenue.key) {
+    const device = devicesOn(project, place).find(device => device.entry.key === key)
+    return html`<music-avenue inert .device=${device} .owner=${project.tracks}></music-avenue>`
+  }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
     const track = to === 'source' || to === 'off' ? 'Master' : to
@@ -253,17 +256,18 @@ export function previewDevice(
       .channel=${channel}></midi-step-editor>`
   if (bank === 'sampler')
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
-  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, true) ?? nothing
+  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, project) ?? nothing
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
+    const { values } = sequence.chain(channel)
     return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
       <h3 style="margin:0;color:#9dffe1">${name}</h3>
-      ${fields.map(field => midiControls[field].label).join(' · ')}
+      ${fields.map(field => `${midiControls[field].label} ${values[field]} ${midiControls[field].unit}`).join(' · ')}
     </section>`
   }
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, startFor(d), still, { titled: d.id === 'legowelt' })}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...defaultsFor(d), ...sequence.chain(channel).patches?.[id] }, still, { titled: d.id === 'legowelt' })}</div>`
 }

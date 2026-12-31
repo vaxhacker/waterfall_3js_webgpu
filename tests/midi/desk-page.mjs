@@ -70,7 +70,12 @@ export function musicDesk(t, options = () => ({})) {
     runScripts: 'outside-only', url: 'https://music.test/', pretendToBeVisual: true, virtualConsole,
   })
   const { window } = dom
+  // JSDOM has the element and none of its methods.
+  const dialog = window.HTMLDialogElement.prototype
+  dialog.show = dialog.showModal = function () { this.open = true }
+  dialog.close = function () { this.open = false; this.dispatchEvent(new window.Event('close')) }
   window.matchMedia = () => ({ matches: false, addEventListener() {}, removeEventListener() {} })
+  window.CSS = { supports: () => false, escape: text => text.replace(/[^\w-]/g, '\\$&') }
   window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
   window.eval(missing)
   const api = code.runInContext(dom.getInternalVMContext())
