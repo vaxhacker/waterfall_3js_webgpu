@@ -35,3 +35,17 @@ test('WaterfallMusic CLI exchanges real song files, preserves per-tab names and 
   await assert.rejects(readFile(failed), { code: 'ENOENT' })
   assert.equal(JSON.parse(await readFile(song, 'utf8')).tempo, 146)
 })
+
+test('WaterfallMusic refuses an unusable output before reading the first prompt line', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'music-script-out-'))
+  t.after(() => rm(dir, { recursive: true, force: true }))
+  const existing = join(dir, 'song.json')
+  await writeFile(existing, 'keep me')
+  for (const [file, reason] of [[existing, /EEXIST/], [join(dir, 'missing', 'take.json'), /ENOENT/]]) {
+    const result = cli(['-i', '--out', file], 'clock(137).tempo\n.exit\n')
+    assert.equal(result.status, 1)
+    assert.match(result.stderr, reason)
+    assert.equal(result.stdout, '', 'No editing session should have started')
+  }
+  assert.equal(await readFile(existing, 'utf8'), 'keep me')
+})
