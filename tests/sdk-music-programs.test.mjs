@@ -105,6 +105,24 @@ test('the next device in the same place is not called an edit of the last one', 
   assert.deepEqual(now(d), ['Late', false])
 })
 
+test('Undo brings a placed device back with its edited preset, and a new one starts anew', () => {
+  const key = 'constellation:foreverfalls'
+  const d = device(key)
+  assert.ok(d.find().programKey)
+  const [, preset] = d.source().list()
+  d.source().load(preset.id)
+  const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
+  d.write({ [dial]: 0 })
+  assert.deepEqual(now(d), [preset.name, true])
+  const gone = d.find()
+  const undo = gone.remove()
+  forgetPrograms(gone)
+  undo()
+  assert.deepEqual(now(d), [preset.name, true])
+  d.find().remove()
+  assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])
+})
+
 test('renaming a preset leaves another kind of device with a preset of that name alone', () => {
   const late = device('chain:timing')
   const high = device('chain:pitch', late.project)
