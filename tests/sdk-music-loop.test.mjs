@@ -1,5 +1,6 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 // The loop range, the count of a bar and the cursor, up to the samples and the
-// MIDI bytes that leave the desk.
+// notes played by the internal score.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bundle, desk as open, Device, rate, Sound } from './transport/sound-desk.mjs'
@@ -12,7 +13,6 @@ const api = await bundle(`
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
   export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
-  export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
   export { MidiGates } from '@waterfallmusic/sdk/gates'
   export * from '@waterfallmusic/sdk/loop-clock'
   export * from '@waterfallmusic/sdk/loop-audio'
@@ -229,7 +229,6 @@ test('sound and MIDI jump together, wherever Play starts', async t => {
     near(looping[0].loopEnd - looping[0].loopStart, length * tick, 1e-12, label)
     transport.stop()
     ctx.players.length = 0
-    transport.midi.port.clear()
     ctx.currentTime += 1
   }
 })
@@ -591,7 +590,7 @@ test('rack, MIDI and strip gates agree on both passes of a swung range', t => {
       }
       ctx.currentTime = 0
       gain.steps.length = 0
-      const midi = new api.MidiQueue(port, s, { origin, start: 0, end, loop }, new Set([1]))
+      const midi = new MidiQueue(port, s, { origin, start: 0, end, loop }, new Set([1]))
       const gates = new api.MidiGates(song, ctx, ctx, origin, 0, end, loop)
       const rack = api.startRack(song, ctx, ctx, 0, origin, end, end, loop)
       for (; ctx.currentTime < end; ctx.currentTime += 0.05) {

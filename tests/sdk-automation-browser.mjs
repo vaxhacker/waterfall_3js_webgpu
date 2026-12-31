@@ -216,7 +216,7 @@ export async function studioAutomationChecks(browser,folder) {
     const {run,request,script}=await enter('waterfallmusic','music',31)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
-    assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})
+    assert.equal('midiOutput' in await run('get_status'), false)
     assert.equal((await run('get_channels')).length,16)
     await run('set_clock',{tempo:132,length:24,swing:35})
     assert.equal(await local('clock().swing'),'35')

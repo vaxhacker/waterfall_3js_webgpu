@@ -1,19 +1,20 @@
 // A desk that plays into memory, for tests of the transport.
 //
-// The song, the transport, the MIDI queue, the strip gates, the rack and the
+// The song, the transport, the strip gates, the rack and the
 // clip deck are the real ones. Only the audio device is replaced: it keeps every
 // player and every gain step with its time, and listen() adds them up into the
 // samples that a loudspeaker would have got. Time moves only when run() says so.
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
+import { MidiQueue } from '../midi/score-queue.mjs'
 import { ownElements } from '../midi/shared-process.mjs'
 
 const studio = createRequire(resolve('src/package.json'))
 /** Bundle SDK entries with the mixer and the clip EQ replaced by plain wires. */
 export async function bundle(contents) {
   const { outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer') },
+    stdin: { contents: contents + "\nexport { MidiGates as TestGates } from '@waterfallmusic/sdk/gates'", resolveDir: resolve('examples/mixer') },
     plugins: [
       {
         name: 'silent-mixer',
@@ -235,7 +236,7 @@ const quiet = ['window', 'AudioBuffer', 'OfflineAudioContext']
  * attack, as loud as the velocity and three frames wide, because a loop can wrap
  * between two frames. Its right side says the place in the
  * pattern in seconds. */
-export function desk(t, { MusicProject, MusicTransport }) {
+export function desk(t, { MusicProject, MusicTransport, TestGates }) {
   const saved = quiet.map(key => [key, globalThis[key]])
   Object.assign(globalThis, {
     window: globalThis,
@@ -269,16 +270,32 @@ export function desk(t, { MusicProject, MusicTransport }) {
   // The picture is of no interest here, and drawing it takes most of the time.
   t.mock.method(song, 'update', () => {})
   const transport = new MusicTransport(song)
-  // The port keeps what a synthesizer would hear, so a cleared message is gone.
+  // Observe the score on the same clock as the real strip gates. The
+  // reference listener is confined to the test, outside the transport.
   let sent = []
-  const port = {
+  const listener = {
     send: (bytes, at = performance.now()) => sent.push({ bytes: [...bytes], at: at / 1000 }),
     clear() {
       sent = sent.filter(({ at }) => at <= ctx.currentTime + 1e-9)
     },
-    close: async () => {},
   }
-  Object.assign(transport.midi, { port, channels: new Set([1]) })
+  const { schedule, close } = TestGates.prototype
+  let queue
+  t.mock.method(TestGates.prototype, 'schedule', function (change = this.context.currentTime) {
+    if (this.context === ctx) {
+      const { origin, start, stop: end, loop } = this
+      queue ??= new MidiQueue(listener, s, { origin, start, end, loop }, new Set([1]))
+      queue.schedule(ctx.currentTime, performance.now(), change)
+    }
+    return schedule.call(this, change)
+  })
+  t.mock.method(TestGates.prototype, 'close', function () {
+    if (this.context === ctx) {
+      queue?.stop()
+      queue = undefined
+    }
+    return close.call(this)
+  })
   t.after(() => {
     transport.close()
     song.close()

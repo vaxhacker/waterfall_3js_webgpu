@@ -14,7 +14,6 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'
-      export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { devices as rackDevices, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
       export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
@@ -29,7 +28,6 @@ const { outputFiles } = await build({
   loader: { '.css': 'text' },
 })
 const {
-  MidiQueue,
   deviceBank,
   defaultsFor,
   patchFor,
@@ -1389,7 +1387,7 @@ test('Internal gate limits are independent of the attack clock', () => {
     assert.equal(run(32), 32 - at, id)
   }
 })
-test('Orbit Loom keeps simultaneous objects independent up to the MIDI port', () => {
+test('Orbit Loom keeps simultaneous objects independent in the channel score', () => {
   const p = {
     ...single,
     objects: 128,
@@ -1407,20 +1405,15 @@ test('Orbit Loom keeps simultaneous objects independent up to the MIDI port', ()
   s.clock(120, 16)
   s.editChain(1, { add: 'orbitloom' })
   s.editChain(1, { configure: 'orbitloom', patch: p })
-  const wire = []
-  const port = {
-    clear() {},
-    send(bytes) {
-      if ([128, 144].includes(bytes[0])) wire.push(bytes)
-    },
-  }
-  const queue = new MidiQueue(port, s, { origin: 0, start: 0, end: 1 }, new Set([1]))
-  for (let j = 0; j < 10; j++) queue.schedule(j / 10, j * 100)
+  // Listen from a cold start, without notes carried in from a previous loop.
+  const [opening] = s.laps(() => s.messages(), 0, 0)
+  const hits = opening.filter(e => e.seconds < 1 && [128, 144].includes(e.bytes[0]))
   assert.deepEqual(
-    wire.map(m => m[0]),
+    hits.map(e => e.bytes[0]),
     [...Array(128).fill(144), ...Array(128).fill(128)],
   )
-  assert.ok(wire.every(m => m[1] === 60))
+  assert.equal(new Set(hits.map(e => e.voice)).size, 128)
+  assert.ok(hits.every(e => e.bytes[1] === 60))
 })
 test('Orbit Loom has a reachable period and an exact centre for every signed slope', () => {
   const d = deviceBank.get('orbitloom')

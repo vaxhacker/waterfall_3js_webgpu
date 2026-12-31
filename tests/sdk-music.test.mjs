@@ -1,3 +1,4 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 import { wireModel } from './music-devices/wire-model.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
@@ -22,7 +23,7 @@ test('the SDK has explicit subpaths and the wire model loads without UI or audio
     assert.match(exports['./'+key],/^\.\/(?:waterfallmusic\/)?[\w-]+\.ts$/)
   assert.ok(Object.keys(exports).every(k=>!k.includes('*')))
   // Music plays its own sounds. Nothing may link or decode an outside file.
-  for(const key of ['library','sample-shelf','legowelt'])assert.equal(exports['./'+key],undefined)
+  for(const key of ['library','sample-shelf','legowelt','generators/clip','midi-output'])assert.equal(exports['./'+key],undefined)
   const wireFiles = Object.keys(result.metafile.inputs)
   assert.ok(wireFiles.every(path => path === '<stdin>' || wireModel(path)),
     'A wire consumer must not import Lit, the desktop or Web Audio: ' + wireFiles.join(', '))
@@ -168,21 +169,13 @@ test('replacing a sequence publishes once, owns its cells and leaves physical ho
   assert.equal(snapshots.length,1)
 })
 
-const sender = await build({
-  stdin:{contents:"export * from '@waterfallmusic/sdk/midi-output'",resolveDir:entry},
-  bundle:true,write:false,platform:'node',format:'esm',
-})
-const {MidiQueue,MidiOutput}=await import('data:text/javascript;base64,'+Buffer.from(sender.outputFiles[0].contents).toString('base64'))
-
-// Model the timestamped port independently of the scheduler. clear() drops
-// only unsent messages, making duplicate attacks and stuck notes observable.
+// Collect internal score messages on an independent clock.
 function midiPort() {
   let time=0
   const sent=[]
   const queued=[]
   return {
-    id:'test-only', name:'Lab output', state:'connected', sent, queued, opens:0,
-    async open(){this.opens++}, async close(){this.opens--},
+    sent, queued,
     send(bytes,at=time){
       const item={bytes:[...bytes],at}
       if(at<=time)sent.push(item)
@@ -196,7 +189,7 @@ function midiPort() {
   }
 }
 
-test('MIDI output follows every post-FX note, sends setup once and truncates a partial last lap',()=>{
+test('The internal score follows every post-FX note and truncates a partial last lap',()=>{
   for (const [tempo,length] of [[300,1],[117,7],[133,24]]) {
     const score=new StepSequence(), port=midiPort()
     score.clock(tempo,length)
@@ -215,13 +208,12 @@ test('MIDI output follows every post-FX note, sends setup once and truncates a p
     }
     port.advance(end*1000+1)
     queue.stop(end*1000+1)
-    const events=score.messages().filter(e=>(e.bytes[0]&15)===15)
-    assert.deepEqual(port.sent.slice(0,4).map(e=>e.bytes),events.slice(0,4).map(e=>e.bytes))
+    const events=score.messages().filter(e=>(e.bytes[0]&15)===15 && e.voice!==undefined)
     const expected=[]
     for(let lap=0;lap<4;lap++){
       const base=origin+lap*score.seconds
       const live=new Set()
-      for(const e of events.slice(4)){
+      for(const e of events){
         if(e.bytes[0]>>4===9){
           if(base+e.seconds>=end-1e-9)continue
           live.add(e.voice)
@@ -229,7 +221,7 @@ test('MIDI output follows every post-FX note, sends setup once and truncates a p
         expected.push({bytes:e.bytes,at:Math.min(base+e.seconds,end)*1000})
       }
     }
-    const actual=port.sent.slice(4)
+    const actual=port.sent
     const canonical=rows=>rows.map(e=>[Math.round(e.at*1e4),...e.bytes].join('/')).sort()
     assert.deepEqual(canonical(actual),canonical(expected))
     assert.ok(port.sent.every((e,i)=>!i||e.at>=port.sent[i-1].at))
@@ -247,6 +239,7 @@ test('MIDI seek chases held unisons, then fader, mute, late refill and stop resp
   const queue=new MidiQueue(port,score,{origin:-.05,start:.05,end:Infinity},new Set([3]))
   const run=ms=>{port.advance(ms);queue.schedule(ms/1000,ms)}
   const notes=()=>port.sent.filter(e=>[8,9].includes(e.bytes[0]>>4)).map(e=>e.bytes)
+  const volume=()=>score.messages().find(e=>e.bytes[0]===178 && e.bytes[1]===7).bytes[2]
   run(0)
   assert.deepEqual(port.sent,[])
   run(60)
@@ -254,14 +247,14 @@ test('MIDI seek chases held unisons, then fader, mute, late refill and stop resp
   assert.deepEqual(notes(),[on,on])
   score.setChannel(3,{volume:29})
   run(90)
-  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.equal(volume(),29)
   assert.deepEqual(notes(),[on,on])
   score.hold([{field:'volume',channel:3,value:75}])
   run(92)
-  assert.deepEqual(port.sent.at(-1).bytes,[178,7,75])
+  assert.equal(volume(),75)
   score.hold([])
   run(95)
-  assert.deepEqual(port.sent.at(-1).bytes,[178,7,29])
+  assert.equal(volume(),29)
   assert.deepEqual(notes(),[on,on])
   score.setTrack(1,{mute:true})
   run(105)
@@ -272,117 +265,6 @@ test('MIDI seek chases held unisons, then fader, mute, late refill and stop resp
   port.advance(2000)
   assert.deepEqual(notes(),[on,on,off,off,on,off])
   assert.equal(port.queued.length,0)
-})
-
-test('MIDI output requires a port and armed channels, forgets a hot unplug and contains send errors',async()=>{
-  const score=new StepSequence(), port=midiPort(), output=new MidiOutput(score)
-  const clock={origin:0,start:0,end:Infinity}
-  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
-  await output.connect(async()=>access)
-  assert.equal(port.opens,0)
-  assert.throws(()=>output.arm(1,true))
-  await assert.rejects(output.select('unknown'),RangeError)
-  await output.select(port.id)
-  assert.equal(port.opens,1)
-  output.schedule(clock,0,0)
-  assert.equal(port.sent.length,0)
-  assert.throws(()=>output.arm(17,true),RangeError)
-  output.arm(1,true)
-  assert.deepEqual(output.describe(),{connected:true,armed:[1]})
-  output.schedule(clock,0,0)
-  assert.equal(port.sent.length,4)
-  port.state='disconnected'
-  access.dispatchEvent(new Event('statechange'))
-  assert.equal(port.opens,0)
-  assert.deepEqual(output.describe(),{connected:false,armed:[]})
-  port.state='connected'
-  access.dispatchEvent(new Event('statechange'))
-  assert.deepEqual(output.describe(),{connected:false,armed:[]})
-  await output.select(port.id)
-  output.arm(2,true)
-  port.send=()=>{throw Error('unplug')}
-  output.schedule(clock,0,0)
-  assert.match(output.error,/failed/)
-  assert.equal(port.opens,0)
-  let finish
-  const late=output.connect(()=>new Promise(resolve=>{finish=resolve}))
-  output.disconnect()
-  finish(access)
-  await late
-  assert.deepEqual(output.ports(),[])
-  await output.connect(async()=>{throw Error('denied')})
-  assert.match(output.error,/permission/)
-  assert.equal(output.pending,false)
-  output.disconnect()
-})
-
-test('disarming one MIDI channel cancels pending attacks and releases held notes without touching its neighbor',async t=>{
-  let now=0
-  t.mock.method(performance,'now',()=>now)
-  for(const clear of [true,false])for(const held of [false,true]){
-    now=0
-    const score=new StepSequence(),port=midiPort(),output=new MidiOutput(score)
-    if(!clear)delete port.clear
-    const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
-    const clock={origin:.025,start:.025,end:1}
-    const advance=ms=>{now=ms;port.advance(ms)}
-    const notes=()=>port.sent.map(e=>e.bytes[0]).filter(status=>[8,9].includes(status>>4))
-    try{
-      await output.connect(async()=>access)
-      await output.select(port.id)
-      for(const channel of [1,2]){
-        score.setTrack(channel,{channel})
-        score.setStep(channel,1,{note:60,velocity:85,gate:100})
-        output.arm(channel,true)
-      }
-      output.schedule(clock,0,now)
-      advance(held?26:22)
-      if(held)output.schedule(clock,.026,now)
-      output.arm(1,false)
-      assert.deepEqual(output.describe().armed,[2])
-      if(held)assert.deepEqual(notes(),[144,145,128])
-      advance(28)
-      if(clear&&!held)assert.deepEqual(notes(),[145])
-      output.schedule(clock,.028,now)
-      assert.deepEqual(notes(),held?[144,145,128]:[145])
-      output.stop()
-      assert.deepEqual(notes(),held?[144,145,128,129]:[145,129])
-    }finally{
-      output.disconnect()
-    }
-  }
-})
-
-test('a port without queue cancellation never receives a future attack after Stop',async()=>{
-  const s=new StepSequence()
-  s.setStep(1,1,{velocity:85,gate:100})
-  const log=[]
-  const port={send(bytes,at){assert.equal(at,undefined);log.push([...bytes])}}
-  const q=new MidiQueue(port,s,{origin:.025,start:.025,end:1},new Set([1]))
-  q.schedule(0)
-  assert.deepEqual(log,[])
-  q.stop()
-  await new Promise(resolve=>setTimeout(resolve,40))
-  assert.deepEqual(log,[])
-  q.schedule(.04)
-  assert.deepEqual(log.at(-1),[144,60,85])
-  q.stop()
-  assert.deepEqual(log.at(-1),[128,60,0])
-})
-
-test('opening a MIDI port can be cancelled before it finishes',async()=>{
-  const output=new MidiOutput(new StepSequence()),port=midiPort()
-  const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
-  await output.connect(async()=>access)
-  let finish
-  port.open=()=>new Promise(resolve=>{port.opens++;finish=resolve})
-  const selecting=output.select(port.id)
-  output.disconnect()
-  finish()
-  await selecting
-  assert.equal(port.opens,0)
-  assert.equal(output.pending,false)
-  assert.deepEqual(output.describe(),{connected:false,armed:[]})
 })
 
 test('a release and the next downbeat share a window across 924 tempo, length, seek and origin combinations',()=>{
@@ -430,37 +312,6 @@ test('WaterfallMusic ships separate 4K stills and small previews under both host
   }
 })
 
-
-test('MIDI queue repeats timed CC changes and recenters expression after seek and stop',()=>{
-  const score=new StepSequence()
-  score.clock(120,2)
-  const first=score.messages.bind(score)
-  score.messages=()=>[
-    ...first(),
-    {seconds:.025,automation:true,bytes:[0xb0,74,35]},
-    {seconds:.08,automation:true,bytes:[0xb0,74,73]},
-    {seconds:.09,automation:true,bytes:[0xe0,20,83]},
-    {seconds:.1,automation:true,bytes:[0xd0,98]},
-  ]
-  const port=midiPort()
-  const queue=new MidiQueue(port,score,{origin:0,start:0,end:1},new Set([1]))
-  for(let ms=0;ms<400;ms+=20) {
-    port.advance(ms)
-    queue.schedule(ms/1000,ms)
-  }
-  const changes=port.sent.filter(e=>e.bytes[1]===74)
-  assert.deepEqual(changes.map(e=>[Math.round(e.at),e.bytes[2]]),[[25,35],[80,73],[275,35],[330,73]])
-  queue.stop(400)
-  assert.deepEqual(port.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
-  assert.equal(port.queued.length,0)
-  const chase=midiPort()
-  const next=new MidiQueue(chase,score,{origin:0,start:.15,end:1},new Set([1]))
-  next.schedule(.15,0)
-  assert.deepEqual(chase.sent.filter(e=>e.bytes[1]===74).map(e=>e.bytes[2]),[73])
-  next.disarm(1,0)
-  assert.deepEqual(chase.sent.slice(-2).map(e=>e.bytes),[[0xe0,0,64],[0xd0,0]])
-  next.stop(0)
-})
 
 test('channel score pairs different gates without reordering simultaneous attacks',()=>{
   const s=new StepSequence()
@@ -686,31 +537,6 @@ test('edits before held notes in a rack do not reattack either unison', () => {
   assert.equal(port.sent.filter(e => e.bytes[0] === 128).length, 2)
 })
 
-test('Stop, disarm and device removal release sustain and leave strip volume alone', () => {
-  for (const action of ['stop', 'disarm', 'remove']) {
-    const score = new StepSequence(), port = midiPort()
-    score.setStep(1, 1, { velocity: 100, gate: 100 })
-    score.editChain(1, { add: 'tideglass' })
-    score.editChain(1, { configure: 'tideglass', patch: { route1: 65, route2: 8, base: 0 } })
-    const queue = new MidiQueue(port, score, { origin: 0, start: 0, end: Infinity }, new Set([1]))
-    queue.schedule(0, 0)
-    port.advance(36)
-    const cc = n => port.sent.findLast(e => e.bytes[0] === 176 && e.bytes[1] === n)?.bytes[2]
-    assert.ok(cc(64) > 0)
-    // Output 2 asks for CC 7. The strip keeps it.
-    assert.equal(cc(7), score.channel(1).volume, action)
-    if (action === 'stop') queue.stop(36)
-    if (action === 'disarm') queue.disarm(1, 36)
-    if (action === 'remove') {
-      score.editChain(1, { remove: 'tideglass' })
-      queue.schedule(.036, 36)
-    }
-    port.advance(200)
-    assert.equal(cc(64), 0, action)
-    assert.equal(cc(7), score.channel(1).volume, action)
-  }
-})
-
 // The song written out lap by lap, without the sequencer's own wrapping. A
 // delayed note lands on whichever lap is running and stops at that lap's end.
 function delayedAttacks(score, end) {
@@ -753,7 +579,7 @@ test('a note delayed past the end of the cycle plays in the next lap and never i
   assert.equal(score.laps(() => 0).length, 1)
 })
 
-test('MIDI output matches a written-out song for delays that cross one or many laps', () => {
+test('The internal score matches a written-out song for delays that cross one or many laps', () => {
   for (const [tempo, length, delays] of [
     [120, 16, [300, 0]], [300, 16, [0, 127]], [260, 1, [499, 127]], [300, 1, [499, 60]], [137, 5, [499, 127]], [300, 3, [250, 20]],
   ]) {
@@ -1021,29 +847,6 @@ test('a listener keeps its held unison voice through two subscriptions when a si
   const [, b, firstOff] = branch()
   s.setTrack(1, { mute: true })
   assert.deepEqual(branch(), [b, firstOff])
-})
-
-test('stop, disarm and removal release only sustain pedals held by this queue', () => {
-  for (const action of ['stop', 'disarm', 'remove']) {
-    const s = new StepSequence(), port = midiPort()
-    const messages = s.messages.bind(s)
-    let pedal = true
-    s.messages = () => [...messages(), ...(pedal ? [
-      { seconds: 0, automation: true, bytes: [176, 64, 127] },
-      { seconds: 0, automation: true, bytes: [177, 64, 0] },
-    ] : [])]
-    const queue = new MidiQueue(port, s, { origin: 0, start: 0, end: 1 }, new Set([1, 2]))
-    queue.schedule(0, 0)
-    port.sent.length = 0
-    if (action === 'stop') queue.stop(0)
-    if (action === 'disarm') queue.disarm(1, 0)
-    if (action === 'remove') {
-      pedal = false
-      queue.invalidate()
-      queue.schedule(0, 0)
-    }
-    assert.deepEqual(port.sent.map(e => e.bytes), [[176, 64, 0]], action)
-  }
 })
 
 // Resolve only public Studio exports even when the example hasn't installed Studio yet.

@@ -1,3 +1,4 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -10,7 +11,6 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
     contents: `
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
-      export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
       export { MidiGates } from '@waterfallmusic/sdk/gates'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { createMixer } from '@waterfallsim/studio/scene/mixer'
@@ -29,10 +29,10 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
-const { StepSequence, MidiQueue, MidiGates, generators, generatorDefaults, createMixer, audioNodes, audioDefaults } =
+const { StepSequence, MidiGates, generators, generatorDefaults, createMixer, audioNodes, audioDefaults } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-// Timestamped port with a separate delivery clock. No hardware or timers.
+// Compare against the score with a separate clock.
 function performanceFor(sequence, channel) {
   const sent = [], queued = []
   let now = 0
@@ -271,7 +271,7 @@ const fourFalls = (extra = {}) => generator('fourfalls', {
   p0: 61, v0: 92, c0: 100, level0: 100, shift0: 0, gate: 100, ...extra,
 })
 
-test('Four Falls follows the strip, its chain, solo, send and explicit port grants', () => {
+test('Four Falls follows the strip, its chain, solo and send', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   s.setTrack(1, { channel: 7, transpose: 2 })
@@ -283,13 +283,6 @@ test('Four Falls follows the strip, its chain, solo, send and explicit port gran
   assert.deepEqual(attacks(s).map(e => e.bytes), [[150, 66, 92]])
   assert.equal(s.enabled(1, false, 4), false)
   assert.equal(s.enabled(1, false, 7), true)
-  const parked = performanceFor(s, 4)
-  parked.refill(0)
-  assert.deepEqual([...parked.sent, ...parked.queued], [])
-  const live = performanceFor(s, 7)
-  live.refill(0)
-  assert.deepEqual(live.sent.map(e => e.bytes), [[150, 66, 92]])
-  assert.deepEqual(live.queued.map(e => e.bytes), [[134, 66, 0]])
   s.setChannel(4, { mute: true })
   s.setRouting(7, { to: 8 })
   s.setChannel(7, { solo: true })
@@ -330,7 +323,7 @@ test('generator and PX unisons follow the same mixer layers and a monitored gene
   assert.deepEqual(attacks(s).map(e => e.bytes), [[144, 77, 70], [145, 77, 70], [150, 77, 70]])
 })
 
-test('Lucky Crate preserves local kit and pad numbers across FX without changing the port bytes', () => {
+test('Lucky Crate preserves local kit and pad numbers across FX without changing the channel notes', () => {
   const s = new StepSequence()
   s.clock(120, 1)
   const choose = voiceKit => s.setGenerator(3, generator('luckycrate', {

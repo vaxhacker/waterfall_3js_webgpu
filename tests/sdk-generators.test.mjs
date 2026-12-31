@@ -1,3 +1,4 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
@@ -34,7 +35,7 @@ const { StepSequence, generators, generatorDefaults, generate } = await api(
 let playback
 const loadPlayback = () => (playback ??= api(
   'examples/mixer',
-  "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
+  "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
 const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
@@ -123,27 +124,6 @@ test('Music rack programs round trip on their own strips and reject invalid edit
   assert.ok(count >= 379, 'missing rack programs')
 })
 
-test('preview MIDI file encodes tempo, release before retrigger, and the silent tail', async () => {
-  const { clipBytes } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/generators/clip'")
-  const note = { at: 0, length: 1, note: 60, velocity: 96 }
-  const bytes = clipBytes([note, { ...note, at: 1 }], 4, 120)
-  assert.equal(new DataView(bytes.buffer).getUint32(18), bytes.length - 22)
-  assert.deepEqual(
-    [...bytes.slice(22)],
-    [
-      0, 255, 81, 3, 7, 161, 32, 0, 144, 60, 96, 120, 128, 60, 0, 0, 144, 60, 96, 120, 128, 60, 0, 129, 112,
-      255, 47, 0,
-    ],
-  )
-  assert.throws(() => clipBytes([{ ...note, note: 128 }], 4, 120))
-  for (const channel of [0, 1.5, 17]) assert.throws(() => clipBytes([note], 4, 120, channel))
-  for (const channel of [1, 3, 16]) {
-    const clip = clipBytes([note], 4, 120, channel)
-    assert.equal(clip[30], 0x90 | (channel - 1))
-    assert.equal(clip[34], 0x80 | (channel - 1))
-  }
-})
-
 test('A preview can change its patch without interrupting the playing generator', () => {
   const [active, idle] = Object.keys(generators)
   if (!idle) return
@@ -169,7 +149,7 @@ test('A pending generator recall follows transport without opening its panel', (
   s.advanceGenerators(30 / s.tempo)
   assert.equal(s.generator(1).patches[id].cue, 0)
 })
-test('The running clock recalls a queued generator before scheduling MIDI with no UI attached', async () => {
+test('The running clock recalls a queued generator before scheduling gates with no UI attached', async () => {
   const id = Object.keys(generators).find(key => generators[key].advance)
   assert.ok(id)
   const { MusicTransport } = await loadPlayback()
@@ -186,7 +166,7 @@ test('The running clock recalls a queued generator before scheduling MIDI with n
   })
   const clock = new MusicTransport(project)
   const scheduled = []
-  clock.midi.schedule = () => scheduled.push(sequence.generator(1).patches[id].cue)
+  clock.gates = { schedule: () => scheduled.push(sequence.generator(1).patches[id].cue) }
   // Drive the actual timer callback without opening a sound card or MIDI port.
   clock.activeDuration = sequence.seconds
   clock.state = 'playing'
@@ -445,7 +425,7 @@ test('PX and generator notes keep distinct voices across all sixteen bars and MI
 })
 
 test('strip gates and the audio buffers follow MIDI when a delayed note crosses the loop', async () => {
-  const { MusicTransport, MidiGates, MidiQueue } = await loadPlayback()
+  const { MusicTransport, MidiGates } = await loadPlayback()
   const saved = { AudioBuffer: globalThis.AudioBuffer, window: globalThis.window }
   globalThis.AudioBuffer = class {
     constructor({ numberOfChannels, length, sampleRate }) {
@@ -711,45 +691,6 @@ test('Millrace density adds attacks, offbeat redistributes them, gate and pitch 
   assert.deepEqual(times({ gate: 10 }), times({ gate: 100 }))
   assert.deepEqual(times({ tones: 0 }), times({ tones: 100 }))
   assert.notDeepEqual(take({ ...p, tones: 0 }), take({ ...p, tones: 100 }))
-})
-
-test('Millrace exports the preview on a single channel with every strum, release and trailing rest', async () => {
-  const { clipBytes } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/generators/clip'")
-  for (const channel of [1, 8, 16])
-    for (const length of [1, 7, 16, 23, 24]) {
-      const p = { ...millrace, gate: 100, strum: 100, density: 100, rest3: 63 }
-      const hits = take(p, length)
-      const file = clipBytes(hits, length, 120, channel)
-      assert.equal(file[9], 0)
-      assert.equal(file[11], 1)
-      const expected = hits
-        .flatMap(h => [
-          [Math.round(h.at * 120), 0x90 + channel - 1, h.note, h.velocity],
-          [Math.round((h.at + h.length) * 120), 0x80 + channel - 1, h.note, 0],
-        ])
-        .sort((a, b) => a[0] - b[0] || a[1] - b[1])
-      // Fixed format-0 header, track header and the initial tempo event.
-      let offset = 29,
-        tick = 0
-      const actual = []
-      while (offset < file.length) {
-        let delta = 0,
-          byte
-        do {
-          byte = file[offset++]
-          delta = 128 * delta + (byte & 127)
-        } while (byte & 128)
-        tick += delta
-        if (file[offset] === 255) {
-          assert.deepEqual([...file.slice(offset)], [255, 47, 0])
-          break
-        }
-        actual.push([tick, ...file.slice(offset, offset + 3)])
-        offset += 3
-      }
-      assert.equal(tick, length * 120)
-      assert.deepEqual(actual, expected)
-    }
 })
 
 test('sixteen bars of Millrace become the notes of another track and stay when the source changes', () => {

@@ -309,7 +309,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 1530,
       view: () =>
-        html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi} .windows=${windows} .context=${context}></midi-channel-mixer>`,
+        html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .windows=${windows} .context=${context}></midi-channel-mixer>`,
     },
     {
       id: 'roll',
@@ -572,7 +572,6 @@ export function createWorkstation(
       if (!e.persisted) close()
       else {
         transport.pause()
-        transport.midi.disconnect()
         project.sampler.stopAudition()
         disconnect()
       }

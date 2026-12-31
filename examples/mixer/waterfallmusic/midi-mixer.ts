@@ -7,7 +7,6 @@ import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
-import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import {
   audioLabel,
   audioLevel,
@@ -39,14 +38,12 @@ const name = (n: number) => 'MIDI channel ' + n
 export class MidiChannelMixer extends SequencePanel {
   static override properties = {
     ...SequencePanel.properties,
-    output: { attribute: false },
     transport: { attribute: false },
     input: { attribute: false },
     windows: { attribute: false },
     context: { attribute: false },
   }
   static override styles = [styles, routingStyles]
-  declare output?: MidiOutput
   declare transport?: MusicTransport
   declare input?: MidiInputs
   /** Lets a device, or the whole chain, open in a window of its own. */
@@ -94,7 +91,6 @@ export class MidiChannelMixer extends SequencePanel {
     this.bindings?.abort()
     this.bindings = new AbortController()
     const { signal } = this.bindings
-    this.output?.addEventListener('change', this.refreshOutput, { signal })
     for (const type of ['change', 'audio-name', 'tracks'])
       this.transport?.project.addEventListener(type, this.refreshOutput, { signal })
   }
@@ -114,7 +110,7 @@ export class MidiChannelMixer extends SequencePanel {
         return bus ? [[n, audioLevel(project, bus)]] : []
       }),
     )
-    if (this.isConnected && (changed.has('output') || changed.has('transport'))) this.follow()
+    if (this.isConnected && changed.has('transport')) this.follow()
     if (changed.has('sequence') || this.errorAt !== this.sequence.version) this.routeError = ''
     if (changed.has('input') || changed.has('sequence')) this.watch()
   }
@@ -189,7 +185,7 @@ export class MidiChannelMixer extends SequencePanel {
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? midiInput(project, n, name(n), action => this.editRoute(action), this.readings) : nothing}
-      ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings, this.output) : nothing}
+      ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings) : nothing}
       <div class="knobs"><div class="dials">${project?.receiver.channel === n ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
@@ -354,7 +350,7 @@ export class MidiChannelMixer extends SequencePanel {
         }
         <span class="legend"><i></i>IN <i></i>OUT</span>
       </header>
-      ${this.routeError || this.output?.error ? html`<div role="alert">${this.routeError || this.output?.error}</div>` : nothing}
+      ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
       <main ${ref(this.chainSize.strips)}>${
         this.channels.length
           ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row" style=${`--used:${this.channels.length}`}>${repeat(

@@ -9,7 +9,6 @@ import {
   type Lap,
   type RenderedPart,
 } from '@waterfallmusic/sdk/devices/audio'
-import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
@@ -54,6 +53,14 @@ import {
   soundingLaps,
   type StepRange,
 } from '@waterfallmusic/sdk/loop-clock'
+
+/** Absolute AudioContext times, including after a seek. */
+interface PlaybackClock {
+  origin: number
+  start: number
+  end: number
+  loop?: LoopClock | undefined
+}
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -304,7 +311,7 @@ const sixteenth = ({ tempo }: { tempo: number }) => 15 / tempo
 const songPosition = (elapsed: number, duration: number) => elapsed % duration
 /** The start of lap 0 on the audio clock. A loop range that was dropped while
  * the song played has moved it. */
-const lapOrigin = ({ origin, loop }: MidiClock, score: { tempo: number }) =>
+const lapOrigin = ({ origin, loop }: PlaybackClock, score: { tempo: number }) =>
   loop ? origin + loop.lapsFrom * sixteenth(score) : origin
 
 function startParts(
@@ -312,7 +319,7 @@ function startParts(
   ctx: BaseAudioContext,
   parts: ReturnType<typeof gatherParts>,
   start: number,
-  clock: MidiClock,
+  clock: PlaybackClock,
   options: {
     running?: PlayingParts | undefined
     change?: number
@@ -484,14 +491,7 @@ export class MusicTransport extends EventTarget {
   private start = 0
   private ticket = 0
   private closed = false
-  readonly midi: MidiOutput
-  // A file can change the score but never the output grants of this desk.
-  // Only a deliberate deletion revokes the grant for a recycled channel.
-  private readonly trackRemoved = (event: Event) => {
-    const n = (event as CustomEvent<number>).detail
-    if (this.midi.describe().armed.includes(n)) this.midi.arm(n, false)
-  }
-  private clock?: MidiClock
+  private clock?: PlaybackClock
   private timer: number | undefined
   private pending: number | undefined
   private previous = 0
@@ -511,7 +511,6 @@ export class MusicTransport extends EventTarget {
     if (!this.playing || !ctx || !this.clock) return
     this.rack?.pump(ctx.currentTime, true)
     this.cancelRecall()
-    this.midi.schedule(this.clock, ctx.currentTime)
     this.gates?.schedule()
     this.prepareRecall()
   }
@@ -641,7 +640,6 @@ export class MusicTransport extends EventTarget {
   error = ''
   constructor(readonly project: MusicProject) {
     super()
-    this.midi = new MidiOutput(project.sequence)
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
     this.barLength = project.sequence.length
@@ -652,7 +650,6 @@ export class MusicTransport extends EventTarget {
     project.sequence.addEventListener('generator-recall', this.recallEdited)
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
-    project.addEventListener('midi-track-removed', this.trackRemoved)
   }
   get playing() {
     return this.state === 'playing'
@@ -768,10 +765,7 @@ export class MusicTransport extends EventTarget {
   /** The old notes are already on their way. Leave them alone up to
    * the instant at which the replacement audio starts. */
   private refill(ctx: AudioContext, at: number) {
-    const clock = this.clock!
-    const now = ctx.currentTime
-    const change = Math.max(at, now)
-    this.midi.schedule(clock, now, undefined, change)
+    const change = Math.max(at, ctx.currentTime)
     this.gates?.schedule(change)
     this.rack?.pump(change, true)
   }
@@ -912,7 +906,6 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
-    const queued = this.playing && project.sequence.recallQueued
     const going = opened && (this.playing || this.starting)
     if (opened) this.halt(this.position, this.state !== 'stopped')
     this.revising = true
@@ -929,7 +922,6 @@ export class MusicTransport extends EventTarget {
       this.tempo !== sequence.tempo ||
       this.barLength !== sequence.length ||
       duration !== this.duration
-    if (changed) this.midi.stop()
     // Read the running position on the old clock. An edit to tempo preserves
     // the beat, even when validating the score took more than one frame.
     const oldTempo = this.tempo
@@ -951,9 +943,6 @@ export class MusicTransport extends EventTarget {
       else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
     } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
     else {
-      // Cancelling a recall leaves the current page playing. Book it on the
-      // running MIDI queue before a short note can pass during the render.
-      if (queued && this.clock) this.midi.schedule(this.clock, ctx.currentTime)
       this.cancelRecall(true)
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
@@ -1038,7 +1027,7 @@ export class MusicTransport extends EventTarget {
   }
   /** The first moment from `now` on at which the players of an edit can take over, and
    * how long they may take. An attack inside the fade would sound in part from both,
-   * while MIDI, the gates and the rack play one of them. So the fade has to fall between
+   * while the gates and the rack play one of them. So the fade has to fall between
    * two attacks of the notes that go and of the ones that come. */
   private handover(now: number, next: Attacks): { at: number; cross: number } {
     const { sequence } = this.project
@@ -1119,7 +1108,6 @@ export class MusicTransport extends EventTarget {
       this.pending !== undefined && this.playingVersion !== this.project.sequence.performanceVersion
     if (!editing && !this.upcoming?.loop) {
       this.turnPages(Math.max(audio.context.currentTime, this.start))
-      this.midi.schedule(this.clock!, audio.context.currentTime)
       this.gates?.schedule()
       this.prepareRecall()
       this.rack?.pump(audio.context.currentTime)
@@ -1250,7 +1238,6 @@ export class MusicTransport extends EventTarget {
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
     this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock, { fade })
     this.rack = startRack(this.project, audio, ctx, this.start, origin, end, end, loop)
-    this.midi.schedule(this.clock, ctx.currentTime)
   }
   togglePlayback = () => {
     if (this.playing || this.starting) this.pause()
@@ -1276,7 +1263,6 @@ export class MusicTransport extends EventTarget {
     clearInterval(this.timer)
     clearTimeout(this.pending)
     this.pending = undefined
-    this.midi.stop()
     delete this.clock
     this.cancelRecall(true)
     this.stopVoice?.()
@@ -1329,7 +1315,6 @@ export class MusicTransport extends EventTarget {
     if (this.closed) return
     this.closed = true
     this.stop()
-    this.midi.disconnect()
     musicOutput.removeEventListener('change', this.outputChanged)
     musicOutput.removeEventListener('speaker', this.speakerChosen)
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
@@ -1337,7 +1322,6 @@ export class MusicTransport extends EventTarget {
     this.project.sequence.removeEventListener('generator-recall', this.recallEdited)
     this.project.sampler.removeEventListener('change', this.invalidateNotes)
     this.project.removeEventListener('change', this.edited)
-    this.project.removeEventListener('midi-track-removed', this.trackRemoved)
   }
 }
 

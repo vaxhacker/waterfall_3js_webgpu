@@ -221,7 +221,10 @@ test('a tempo edit counts beats spent rendering on the running clock', async t =
 })
 
 test('switching Loop and changing tempo leave a held MIDI note sounding', async t => {
-  const { s, transport, run, midi } = desk(t)
+  const { s, song, ctx, transport, run } = desk(t)
+  const gain = ctx.createGain().gain
+  t.mock.method(song.instruments, 'connect', () => gain)
+  song.receive('Drums', 1)
   s.clock(120, 16)
   s.setStep(1, 1, { note: 60, velocity: 100, time: 8, gate: 100 })
   await transport.play()
@@ -231,10 +234,10 @@ test('switching Loop and changing tempo leave a held MIDI note sounding', async 
   run(start + 0.5)
   s.clock(240)
   run(start + 1.1)
-  const events = midi()
-  assert.deepEqual(events.map(e => e.bytes[0]), [0x90, 0x80])
-  // Four steps at the old speed and four at the new one.
-  assert.ok(Math.abs(events[1].at - start - 0.75) < 1e-6)
+  // Check the internal strip gate for all four steps at the old speed
+  // and four at the new one, including both changes of clock.
+  for (let ms = 0; ms < 750; ms++) assert.ok(gain.at(start + ms / 1000) > 0)
+  assert.equal(gain.at(start + 0.75 + 1e-9), 0)
 })
 
 test('a tempo change keeps the round', async t => {

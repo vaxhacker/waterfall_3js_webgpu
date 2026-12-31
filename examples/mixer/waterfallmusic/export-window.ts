@@ -1,14 +1,12 @@
-import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
+import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { checkField } from '@waterfallsim/studio/ui/preference-fields'
-import { channelTitle, channelTitles } from '@waterfallmusic/sdk/channel-title'
-import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
 import type { MusicKey } from '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/key'
-import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { renderLimit, renderSong } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
@@ -24,38 +22,6 @@ const usual: ExportChoices = { bits: 16, normalize: false, loop: false }
 const depths: readonly WaveBits[] = [16, 24, 32]
 // Avoid amplifying near-silence when normalizing the mix.
 const normalizationFloor = 1e-5
-
-const midiName = (label: string) =>
-  label
-    .replaceAll(' · ', ' - ')
-    // biome-ignore lint/suspicious/noControlCharactersInRegex: file systems refuse them.
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, '_') + '.mid'
-
-/** The notes of one MIDI track as they reach its instrument, after every note
- * device. The file holds the pattern once, at the tempo of the song. */
-export function exportMidi(project: MusicProject, channel: number, controllers = true) {
-  const { sequence } = project
-  const { length, bars, tempo } = sequence
-  const label = channelTitle(project, channel)
-  // Steps are sixteenths here and seconds in the sequence.
-  const step = 15 / tempo
-  const steps = length * bars
-  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity, releaseVelocity }) => ({
-    // A note that was delayed past the end sounds at the start of the next round.
-    at: (start / step) % steps,
-    length: (end - start) / step,
-    note,
-    velocity,
-    ...(releaseVelocity !== undefined && { releaseVelocity }),
-  }))
-  // Export performance gestures, never a hardware choice or strip setup.
-  const moves = controllers
-    ? sequence.messages().filter(e => e.automation && (e.bytes[0] & 15) === channel - 1)
-    : []
-  if (!notes.length && !moves.length) throw Error(label + ' is silent here. No file was saved.')
-  const bytes = clipBytes(notes, steps, tempo, channel, moves)
-  return { name: midiName(label), blob: new Blob([bytes], { type: 'audio/midi' }) }
-}
 
 // The clock's bar length includes the selected number of sixteenths.
 function timing({ sequence }: MusicProject) {
@@ -148,9 +114,6 @@ export class MusicExport extends LitElement {
   private song?: object
   private count: string | undefined
   private readonly input = createRef<HTMLInputElement>()
-  private owner: string | undefined
-  /** The MIDI track to save as notes, in place of the sound above. */
-  private midi: number | undefined
   private job: AbortController | undefined
   private done = 0
   private notice = ''
@@ -159,18 +122,9 @@ export class MusicExport extends LitElement {
   private readonly action = createRef<MusicKey>()
   private readonly stopper = createRef<MusicKey>()
 
-  /** The toolbar asks for a WAV even if this window last saved a MIDI track. */
-  async focusWav(current: () => boolean) {
-    if (this.midi) {
-      this.chooseFile('wav')
-      await this.updateComplete
-    }
-    if (current()) this.focusExport()
-  }
-
   /** The selected count can be replaced immediately by typing. */
   focusExport() {
-    if (this.midi || !this.input.value) return this.action.value?.focus()
+    if (!this.input.value) return this.action.value?.focus()
     this.input.value.focus()
     this.input.value.select()
   }
@@ -198,11 +152,9 @@ export class MusicExport extends LitElement {
     if (this.song !== project.scene) {
       this.song = project.scene
       this.count = undefined
-      this.midi = undefined
       this.notice = ''
       this.failed = false
     }
-    if (this.midi && this.owner !== project.trackId(this.midi)) this.midi = undefined
   }
 
   private choose(change: Partial<ExportChoices>) {
@@ -214,29 +166,9 @@ export class MusicExport extends LitElement {
     }
     this.requestUpdate()
   }
-  private chooseFile(id: string) {
-    this.midi = this.project.tracks.midi.find(n => 'midi' + n === id)
-    this.owner = this.midi ? this.project.trackId(this.midi) : undefined
-    this.notice = ''
-    this.requestUpdate()
-  }
-
   private cancel = () => this.job?.abort()
-  private saveMidi(channel: number) {
-    try {
-      const { name, blob } = exportMidi(this.project, channel)
-      this.save(blob, name)
-      this.failed = false
-      this.notice = 'Exported ' + name + '.'
-    } catch (error) {
-      this.failed = true
-      this.notice = (error as Error).message
-    }
-    this.requestUpdate()
-  }
   private export = async () => {
     if (this.job) return
-    if (this.midi) return this.saveMidi(this.midi)
     const input = this.input.value
     if (!input?.reportValidity()) return
     const bars = input.valueAsNumber
@@ -279,22 +211,13 @@ export class MusicExport extends LitElement {
   }
 
   protected override render() {
-    const { project, job, midi } = this
+    const { project, job } = this
     const { bar, max } = timing(project)
     const count = this.count ?? String(Math.min(project.sequence.bars, max))
     const bars = Number(count)
     const valid = Number.isSafeInteger(bars) && bars >= 1 && bars <= max
-    const files = [
-      { id: 'wav', label: 'WAV' },
-      ...[...channelTitles(project)]
-        .filter(([n]) => project.tracks.midi.includes(n))
-        .map(([n, title]) => ({ id: 'midi' + n, label: title, detail: 'MIDI file', group: 'midi' })),
-    ]
     return html`
-      ${
-        midi
-          ? nothing
-          : html`<div class="row fields">
+      <div class="row fields">
         <label>Bars<input ${ref(this.input)} type="number" inputmode="numeric" min="1" max=${max}
           step="1" required .value=${count} ?disabled=${!!job}
           @input=${(e: Event) => {
@@ -309,40 +232,27 @@ export class MusicExport extends LitElement {
             if (!e.repeat) void this.export()
           }} /></label>
         <output aria-label="Length in seconds">${valid ? (bars * bar).toFixed(2) + ' s' : 'Enter 1–' + max + ' bars'}</output>
-      </div>`
-      }
+      </div>
       <details>
-        <summary>${midi ? 'MIDI · ' + channelTitle(project, midi) : 'Options'}</summary>
+        <summary>Options</summary>
         <div class="fields options">
-          ${
-            files.length > 1
-              ? html`<label>File${rowMenu(html, { label: 'File' }, files, midi ? 'midi' + midi : 'wav', id =>
-                  this.chooseFile(id),
-                )}</label>`
-              : nothing
-          }
-          ${
-            midi
-              ? nothing
-              : html`
-            <label>Bit depth${choiceMenu(
-              html,
-              {
-                label: 'Bit depth',
-                choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
-              },
-              depths.indexOf(this.choices.bits),
-              index => this.choose({ bits: depths[index]! }),
-            )}</label>
-            <div class="checks">
-              ${this.check('Render as loop', 'loop')}
-              ${this.check('Normalize', 'normalize')}
-            </div>`
-          }
+          <label>Bit depth${choiceMenu(
+            html,
+            {
+              label: 'Bit depth',
+              choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
+            },
+            depths.indexOf(this.choices.bits),
+            index => this.choose({ bits: depths[index]! }),
+          )}</label>
+          <div class="checks">
+            ${this.check('Render as loop', 'loop')}
+            ${this.check('Normalize', 'normalize')}
+          </div>
         </div>
       </details>
       <div class="row actions">
-        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job || (!midi && !valid)} @click=${this.export}
+        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job || !valid} @click=${this.export}
           @keydown=${(e: KeyboardEvent) => {
             // The Enter that opened this window may still be held down.
             if (e.repeat && e.key === 'Enter') e.preventDefault()
@@ -371,5 +281,10 @@ export function exportApp(project: MusicProject, save: (blob: Blob, name: string
     width: 380,
     view: () => html`<music-export ${ref(panel)} .project=${project} .save=${save}></music-export>`,
   }
-  return { app, focus: (current = () => true) => panel.value?.focusWav(current) }
+  return {
+    app,
+    focus: (current = () => true) => {
+      if (current()) panel.value?.focusExport()
+    },
+  }
 }

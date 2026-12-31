@@ -103,7 +103,7 @@ const api = await bundle(`
 `)
 
 async function oneDrop(t, tracks = 1) {
-  const { song, s, transport, run, midi } = playing(t, api)
+  const { song, s, transport, run, midi, clicks } = playing(t, api)
   s.clock(120, 16)
   const docs = new api.MusicDocuments(song, transport)
   const h = new api.MusicHistory(docs)
@@ -125,7 +125,7 @@ async function oneDrop(t, tracks = 1) {
   }
   const notes = bar => midi().filter(({ at, bytes }) =>
     bytes[0] === 0x90 && Math.floor((at - start + 1e-6) / 2) === bar).map(({ bytes }) => bytes[1])
-  return { docs, h, s, transport, until, choose, page, notes, midi }
+  return { docs, h, s, transport, until, choose, page, notes, clicks }
 }
 
 test('Undo of a queued One Drop recall stays undone while the song plays on', async t => {
@@ -224,7 +224,7 @@ test('Undo of a pan drag across a One Drop recall keeps the page that played', a
 })
 
 test('Undo just before a One Drop recall keeps both MIDI attacks on the downbeat', async t => {
-  const { h, s, transport, until, choose, midi } = await oneDrop(t)
+  const { h, s, until, choose, page, clicks } = await oneDrop(t)
   // One eighth of a sixteenth at 120 BPM ends before the new players take over.
   s.setNotes(2, { length: 16, notes: [{ at: 0, note: 96, velocity: 111, length: 0.125 }] })
   s.setTrack(2, { channel: 1 })
@@ -233,11 +233,15 @@ test('Undo just before a One Drop recall keeps both MIDI attacks on the downbeat
   h.look()
   until(1.99)
   assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  const downbeat = () => s.messages().filter(({ bytes, seconds }) =>
+    bytes[0] === 0x90 && seconds === 0).map(({ bytes }) => bytes[1]).sort()
+  assert.deepEqual(downbeat(), [50, 96])
   until(2.24)
-  const attacks = midi().filter(({ at, bytes }) =>
-    bytes[0] === 0x90 && Math.abs(at - transport.start - 2) < 0.1)
-  assert.deepEqual(attacks.map(({ bytes }) => bytes[1]).sort(), [50, 96])
-  for (const { at } of attacks) assert.ok(Math.abs(at - transport.start - 2) < 1e-6)
+  assert.deepEqual(downbeat(), [50, 96])
+  // The test instrument mixes simultaneous attacks into a single click.
+  const played = clicks(2.1).filter(([at]) => Math.abs(at - 2) < 0.1)
+  assert.deepEqual(played.map(([at]) => at), [2])
 })
 
 for (const when of ['before', 'after']) test('Undo of an edit ' + when + ' the boundary keeps the recalled page', async t => {
@@ -364,7 +368,7 @@ test('undoing the key lets a held MIDI note sound on', async t => {
   assert.ok(h.redo())
   run(transport.start + 0.8)
   assert.deepEqual(midi().slice(before), [], 'No release and no new attack')
-  // An undo that does change notes still reaches the port.
+  // An undo that does change notes still changes the playing score.
   s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 70, velocity: 100 }] })
   h.look()
   assert.ok(h.undo())

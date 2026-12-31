@@ -1,3 +1,4 @@
+import { MidiQueue } from './midi/score-queue.mjs'
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { random, rounds, seed } from './music-chaos.mjs'
@@ -5,13 +6,11 @@ import { defaults, modules } from './music-dsp.mjs'
 
 const {
   sequence: { StepSequence, channelNumbers },
-  output: { MidiQueue },
   bank: { deviceBank },
   sources: { generators },
   effects: { midiDevices },
 } = await modules({
   sequence: 'sequence',
-  output: 'midi-output',
   bank: 'devices/bank',
   sources: 'generators/bank',
   effects: 'midi-effects',
@@ -20,12 +19,11 @@ const {
 const channel = ([status]) => (status & 15) + 1
 const note = ([status]) => status >> 4 === 8 || status >> 4 === 9
 
-// A receiving port, with its own millisecond clock. Count each unison separately.
+// A score reader with its own millisecond clock. Count each unison separately.
 // Only packets already delivered can require an immediate release on Stop.
-function receiver(score, armed) {
+function receiver(score, channels) {
   let now = 0
   const held = [], pending = []
-  const expression = new Set()
   function deliver([status, key, velocity]) {
     const address = (status & 15) * 128 + key
     if (status >> 4 === 9) {
@@ -35,21 +33,12 @@ function receiver(score, armed) {
       const index = held.indexOf(address)
       assert.notEqual(index, -1, `unmatched release on channel ${(status & 15) + 1}, note ${key}`)
       held.splice(index, 1)
-    } else {
-      // A stopped performance must leave the pitch wheel centred,
-      // channel pressure at zero and slide (CC74) at its midpoint.
-      const type = status >> 4
-      if (type === 14 || type === 13 || (type === 11 && key === 74)) {
-        const neutral = type === 14 ? key === 0 && velocity === 64 : type === 13 ? key === 0 : velocity === 64
-        if (neutral) expression.delete(status)
-        else expression.add(status)
-      }
     }
   }
   const port = {
     clear() { pending.length = 0 },
     send(bytes, at = now) {
-      assert.ok(armed.has(channel(bytes)), 'sent on an unarmed channel')
+      assert.ok(channels.has(channel(bytes)), 'note on an unrelated channel')
       assert.ok(bytes.slice(1).every(n => Number.isInteger(n) && n >= 0 && n <= 127))
       assert.ok(at >= now)
       if (at === now) deliver(bytes)
@@ -59,25 +48,19 @@ function receiver(score, armed) {
       }
     },
   }
-  const queue = new MidiQueue(port, score, { start: 0, origin: 0, end: Infinity }, armed)
+  const queue = new MidiQueue(port, score, { start: 0, origin: 0, end: Infinity }, channels)
   return {
     pending,
-    expression,
     keys: () => held.toSorted((a, b) => a - b),
     refill(ms) {
       now = ms
       while (pending.length && pending[0].at <= now) deliver(pending.shift().bytes)
       queue.schedule(ms / 1000, now)
     },
-    disarm(n) {
-      queue.disarm(n, now)
-      armed.delete(n)
-    },
     stop() {
       queue.stop(now)
       assert.deepEqual(pending, [])
       assert.deepEqual(held, [])
-      assert.deepEqual([...expression], [], 'expression not reset')
       queue.stop(now)
     },
   }
@@ -91,7 +74,7 @@ for (const device of [...Object.values(generators), ...processors]) {
     const n = 1 + Math.floor(draw() * 16)
     const score = new StepSequence()
     score.clock(300, 24)
-    score.setStep(17 - n, 1, { note: 0, velocity: 127 }) // An unarmed neighbour.
+    score.setStep(17 - n, 1, { note: 0, velocity: 127 }) // A neighbour on another channel.
     for (let i = 1; i <= 24; i++)
       score.setStep(n, i, { note: 48 + i % 3, velocity: i % 2 ? 127 : 1, gate: 100 })
     const wire = () => score.laps(() => score.messages(), 0, 0)[0]
@@ -150,11 +133,11 @@ for (const device of [...Object.values(generators), ...processors]) {
   })
 }
 
-test(`MIDI chaos • disarm under 16-channel unisons, repitch and re-arm • seed ${seed}`, () => {
+test(`MIDI chaos • mute and repitch 16-channel unisons • seed ${seed}`, () => {
   const score = new StepSequence()
   score.clock(300, 2) // 50 ms per step, 100 ms per lap, shorter than one refill.
-  const armed = new Set(channelNumbers)
-  const player = receiver(score, armed)
+  const channels = new Set(channelNumbers)
+  const player = receiver(score, channels)
   for (const n of channelNumbers) {
     score.setStep(n, 1, { note: 60, velocity: 1, gate: 100 })
     score.setStep(n, 2, { note: 60, velocity: 127, gate: 100 })
@@ -185,15 +168,16 @@ test(`MIDI chaos • disarm under 16-channel unisons, repitch and re-arm • see
     }
     const n = i % 16 + 1
     const keep = player.pending.filter(e => channel(e.bytes) !== n)
-    player.disarm(n)
+    score.setChannel(n, { mute: true })
+    player.refill(ms)
     assert.deepEqual(player.keys(), expected.filter(key => (key >> 7) !== n - 1), `immediate release ${n}`)
     assert.deepEqual(player.pending, keep, 'other channels retained their original timestamps')
-    armed.add(n) // The next edit invalidates the queue.
+    score.setChannel(n, { mute: false })
   }
   player.stop()
 })
 
-test('MIDI chaos • disarm and Stop reset only their own held pitch bend, slide and pressure', () => {
+test('MIDI chaos • muting one channel leaves pitch bend, slide and pressure on the other', () => {
   const score = new StepSequence()
   score.clock(120, 4)
   for (const n of [1, 16]) {
@@ -204,11 +188,10 @@ test('MIDI chaos • disarm and Stop reset only their own held pitch bend, slide
     score.editChain(n, { add: 'ribbonbend' })
     score.editChain(n, { configure: 'ribbonbend', patch: { slideDefault: 127 } })
   }
-  const player = receiver(score, new Set([1, 16]))
-  player.refill(0)
-  player.refill(62)
-  assert.deepEqual(player.expression, new Set([0xb0, 0xd0, 0xe0, 0xbf, 0xdf, 0xef]))
-  player.disarm(16)
-  assert.deepEqual(player.expression, new Set([0xb0, 0xd0, 0xe0]))
-  player.stop()
+  const expression = () => new Set(score.messages()
+    .filter(e => e.automation && (e.bytes[0] >> 4 !== 11 || e.bytes[1] === 74))
+    .map(e => e.bytes[0]))
+  assert.deepEqual(expression(), new Set([0xb0, 0xd0, 0xe0, 0xbf, 0xdf, 0xef]))
+  score.setChannel(16, { mute: true })
+  assert.deepEqual(expression(), new Set([0xb0, 0xd0, 0xe0]))
 })

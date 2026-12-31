@@ -161,11 +161,8 @@ export async function stripKeyChecks(page) {
 export async function stripTouchChecks(page) {
   await fillTracks(page)
   await page.evaluate(async feed => {
-    const { desktop, sequence, transport } = window.waterfallMusic
+    const { desktop, sequence } = window.waterfallMusic
     sequence.setRouting(2, { feed })
-    const port = { id: 'keys', name: 'Keys', state: 'connected' }
-    const access = Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) })
-    await transport.midi.connect(async () => access)
     return desktop.open('midi')
   }, feed)
   const mixer = page.locator('midi-channel-mixer')
@@ -213,7 +210,6 @@ export async function stripTouchChecks(page) {
       }
     }
   } finally {
-    await page.evaluate(() => window.waterfallMusic.transport.midi.disconnect())
     if (viewport) await page.setViewportSize(viewport)
   }
   console.log('Passed touch sizes and label sizes on the MIDI strips and the chain')

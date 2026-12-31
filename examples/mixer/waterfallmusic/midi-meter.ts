@@ -31,7 +31,7 @@ function decode(sequence: StepSequence, lap: number) {
 }
 
 /** One read-only meter bank per open view. Raw controller input never
- * acquires a MIDI port and is never forwarded to the output queue. */
+ * acquires a MIDI port or alters the score. */
 export class MidiLevels {
   private revision = -1
   private lap = 0

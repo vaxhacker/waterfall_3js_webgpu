@@ -17,7 +17,7 @@ import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameC
 import { mixerScrollBarChecks } from './sdk-music-mixer-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
-import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
+import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicInternalMidiChecks } from './sdk-music-browser.mjs'
 import { calaChecks } from './sdk-cala-browser.mjs'
 import { mapChecks } from './sdk-map-browser.mjs'
 import { checkPhosphor } from './sdk-phosphor.mjs'
@@ -683,9 +683,9 @@ export async function channelTwoChecks(page,mobile) {
   const read=()=>page.evaluate(()=>{
     const {sequence:s,receiver,transport}=window.waterfallMusic
     const attacks=stage=>s.messages(stage).filter(e=>e.bytes[0]>>4===9).map(e=>e.bytes.slice(0,2))
-    return [attacks('input'),attacks('output'),receiver.channel,transport.playing,transport.midi.describe().armed]
+    return [attacks('input'),attacks('output'),receiver.channel,transport.playing]
   })
-  const expected=[[[144,42],[145,60]],[[144,42],[145,67]],2,false,[]]
+  const expected=[[[144,42],[145,60]],[[144,42],[145,67]],2,false]
   assert.deepEqual(await read(),expected)
   await open('midi')
   assert.equal(await mixer.locator('.strips').getByRole('button',{name:'Routing',exact:true}).count(),0)
@@ -1385,7 +1385,7 @@ export async function checkStudioBrowser(folder) {
         await open('waterfallmusic')
         await musicTimingChecks(page)
         await open('waterfallmusic')
-        await musicMidiOutputChecks(page)
+        await musicInternalMidiChecks(page)
         await open('waterfallmusic')
         await samplerChecks(page)
         await open('waterfallmusic')

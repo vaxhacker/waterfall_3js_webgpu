@@ -23,7 +23,6 @@ export type {
 export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
 export * from '@waterfallmusic/sdk/midi-meter'
 export * from '@waterfallmusic/sdk/midi-mixer'
-export * from '@waterfallmusic/sdk/midi-output'
 
 export * from '@waterfallmusic/sdk/script'
 export * from '@waterfallmusic/sdk/sampler'

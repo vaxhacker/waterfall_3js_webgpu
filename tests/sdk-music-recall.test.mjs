@@ -233,9 +233,9 @@ test('a song keeps every free stretch style of One Wave', t => {
   }
 })
 
-test('optional mixer tracks start empty, keep addresses and release attached routes', async t => {
+test('optional mixer tracks start empty, keep addresses and release attached routes', t => {
   const docs = desk(t)
-  const { project: p, transport } = docs
+  const { project: p } = docs
   const s = p.sequence
   const empty = docs.save()
   assert.deepEqual(p.tracks, { midi: [], audio: [] })
@@ -247,15 +247,7 @@ test('optional mixer tracks start empty, keep addresses and release attached rou
   s.setRouting(1, { to: 2 })
   p.receive('Wf33', 2)
   p.sampler.route({channel:2})
-  const port = {id:'offline', state:'connected', async open() {}, async close() {}, send() {}}
-  const access = Object.assign(new EventTarget(), {outputs:new Map([[port.id,port]])})
-  await transport.midi.connect(async () => access)
-  await transport.midi.select(port.id)
-  transport.midi.arm(2, true)
-  transport.midi.arm(3, true)
-  assert.deepEqual(transport.midi.describe().armed,[2,3])
   p.removeMidiTrack(2)
-  assert.deepEqual(transport.midi.describe().armed, [3])
   assert.equal(p.receiver.channel, 0)
   assert.equal(p.sampler.routing.channel, 0)
   assert.deepEqual(s.routing(1), {})
@@ -273,7 +265,6 @@ test('optional mixer tracks start empty, keep addresses and release attached rou
   assert.deepEqual(p.tracks, {midi:[1,3], audio:[a,c]})
   const sparse = docs.save()
   docs.load(empty)
-  assert.deepEqual(transport.midi.describe().armed,[3])
   assert.deepEqual(p.tracks, {midi:[],audio:[]})
   docs.load(sparse)
   assert.equal(docs.save(), sparse)

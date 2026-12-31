@@ -8,7 +8,6 @@ import {
 } from '@waterfallmusic/sdk/constellation/faces/controls'
 import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
-import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import millraceStyles from './millrace.css'
@@ -18,7 +17,7 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { trim, parameters, programs } from '@waterfallmusic/sdk/generators/controls'
 import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { expression, type MidiEvent, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import type { Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
@@ -29,14 +28,6 @@ import {
   generatorDefaults,
   type GeneratorId,
 } from '@waterfallmusic/sdk/generators/bank'
-
-function downloadClip(model: string, bytes: Uint8Array<ArrayBuffer>) {
-  const a = document.createElement('a')
-  a.href = URL.createObjectURL(new Blob([bytes], { type: 'audio/midi' }))
-  a.download = model + '.mid'
-  a.click()
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000)
-}
 
 function roll(notes: Hit[], length: number, position: number) {
   const lo = Math.min(...notes.map(n => n.note), 127)
@@ -147,12 +138,6 @@ export class GeneratorPanel extends SequencePanel {
       }
     }
     const { notes, input } = this.preview
-    const download = () => {
-      const events: MidiEvent[] = []
-      const keys = notes.map(hit => ({ ...hit, ...hit.gesture }))
-      expression({ notes: keys }, channel - 1, 15 / sequence.tempo, events)
-      downloadClip(model, clipBytes(notes, length, sequence.tempo, channel, events))
-    }
     const label = state.active ? generators[state.active]!.title : 'Steps'
     const readPatch = () => sequence.generator(track).patches[model] ?? generatorDefaults(spec)
     const change = (edits: Patch) => {
@@ -182,7 +167,6 @@ export class GeneratorPanel extends SequencePanel {
           source,
           selectSource,
         )}
-        <button @click=${download}>Export .mid</button>
       </div>`
       const face = spec.face({
         html,
@@ -208,8 +192,7 @@ export class GeneratorPanel extends SequencePanel {
       if (current.active === model) sequence.setGenerator(track, { ...current, layer: !current.layer })
     }
     const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!state.layer}
-      @click=${toggleLayer}>Layer steps</button>
-      <button @click=${download}>Export .mid</button>`
+      @click=${toggleLayer}>Layer steps</button>`
     const toggle = () => {
       const current = sequence.generator(track)
       if (current.active && current.active !== model && current.active !== state.active) return

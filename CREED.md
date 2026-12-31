@@ -52,7 +52,7 @@ Test the rendered panel at desktop and phone widths. Check for editable duplicat
 
 Devices may show the playhead and follow the clock. Opening, enabling, editing or auditioning a device must leave song playback and position alone. Closing any window leaves the song running and the transport in place.
 
-Keep one MIDI routing network. Each track sends its steps and generator through the assigned channel and device chain to its listeners. A selected input plays immediately. Choose No Input to disconnect it. Show MIDI To until a receiving instrument converts the signal to audio, then show Audio To. Restore the previous MIDI destination when the last instrument is removed. A route change must agree across open views, saved songs, playback and export. Hardware sends always require an explicit choice.
+Keep one MIDI routing network. Each track sends its steps and generator through the assigned channel and device chain to its listeners. A selected input plays immediately. Choose No Input to disconnect it. Show MIDI To until a receiving instrument converts the signal to audio, then show Audio To. Restore the previous MIDI destination when the last instrument is removed. A route change must agree across open views, saved songs, playback and export. Keep MIDI inside WaterfallMusic. External controllers can drive bindings. Never import or export MIDI files or send notes to hardware.
 
 On desktop and phone, close every window and check that the toolbar stays and still works. Check that no open window sits under it. Edit Millrace while stopped and while playing. Open MIDI Mixer, change a route, save and reload. Check both the destination and a second, unaffected channel.
 

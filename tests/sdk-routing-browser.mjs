@@ -55,29 +55,22 @@ export async function routingChecks(page, mobile) {
     return documents.save()
   })
 
-  // The Export window saves the notes of a track. What belongs to sound goes away.
+  // Even with MIDI tracks present, the only format controls belong to WAV.
   await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
   const saving = page.locator('music-export')
   await saving.locator('summary').click()
-  await saving.getByLabel('File', { exact: true }).click()
-  await saving.locator('[role=option][data-id="midi2"]').click()
-  assert.equal(await saving.getByRole('spinbutton').count() + await saving.getByRole('checkbox').count(), 0)
+  assert.equal(await saving.getByLabel('File', { exact: true }).count(), 0)
+  assert.equal(await saving.getByRole('spinbutton').count(), 1)
+  assert.equal(await saving.getByRole('combobox', { name: 'Bit depth' }).count(), 1)
   assert.ok(await saving.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The Export window overflows')
-  if (!mobile) {
-    const midi = await downloaded(page, saving.getByRole('button', { name: 'Export', exact: true }))
-    assert.equal(midi.toString('ascii', 0, 4), 'MThd')
-    assert.equal(midi.readUInt16BE(12), 480)
-    // Channel two, the one passing note, an exact sixteenth, then 360 ticks of rest.
-    assert.deepEqual([...midi.subarray(29)], [0, 0x91, 65, 80, 120, 0x81, 65, 0, 0x82, 104, 255, 47, 0])
-  }
   const final = await page.evaluate(() => {
-    const { sequence, documents, transport, desktop } = window.waterfallMusic
+    const { sequence, documents, desktop } = window.waterfallMusic
     desktop.close('export')
-    return { song: documents.save(), steps: sequence.steps(1), armed: transport.midi.describe().armed }
+    return { song: documents.save(), steps: sequence.steps(1) }
   })
-  assert.deepEqual(final, { song: snapshot, steps: original, armed: [] })
+  assert.deepEqual(final, { song: snapshot, steps: original })
   if (!mobile) await audioTapChecks(page)
-  console.log('Passed internal MIDI routing and MIDI files on', mobile ? 'phone' : 'desktop')
+  console.log('Passed internal MIDI routing and WAV options on', mobile ? 'phone' : 'desktop')
 }
 
 // Drive both directions of the same connection through the strip controls.
@@ -235,14 +228,13 @@ async function audioTapChecks(page) {
       documents.load(previous)
     })
     const state = await page.evaluate(() => {
-      const { project, transport } = window.waterfallMusic
+      const { project } = window.waterfallMusic
       return {
         printed: project.clips.takes().some(({ buffer }) => buffer),
         live: !!project.audio.context,
-        armed: transport.midi.describe().armed,
       }
     })
-    assert.deepEqual(state, { printed: false, live: false, armed: [] })
+    assert.deepEqual(state, { printed: false, live: false })
     console.log('Passed strip taps and mixer mute', { main, pre, post, mixed })
   } finally {
     await page.evaluate(() => {

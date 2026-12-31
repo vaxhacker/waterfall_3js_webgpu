@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MidiInputs, MidiOutput, StepSequence, createMusicControllers } from './midi/workstation.mjs'
+import { StepSequence, createMusicControllers } from './midi/workstation.mjs'
 import './midi/instruments.mjs'
 import './midi/routing.mjs'
 import './midi/documents.mjs'
@@ -69,50 +69,6 @@ test('remapping a solo track moves its note pair while program and held controls
     [0xce, 7], [0xbe, 7, 100], [0xbe, 10, 64], [0xbe, 11, 40],
     [0x9e, 21, 85], [0x8e, 21, 0],
   ])
-})
-
-test('WaterfallMusic output loops back into WaterfallSim with independent releases on all 16 channels', async t => {
-  const score = new StepSequence()
-  score.clock(60, 1) // Hold every key beyond the first scheduling window.
-  const channels = Array.from({ length: 16 }, (_, i) => i + 1)
-  for (const n of channels) {
-    score.setChannel(n, { program: 127 - n, volume: n, pan: 64, expression: 127 })
-    score.setStep(n, 1, { note: 60, velocity: n, gate: 100 })
-  }
-  const input = new MidiInputs(assert.fail, assert.fail)
-  const cable = {
-    id: 'loopback', state: 'connected',
-    async open() {}, async close() {},
-    send(bytes) { input.enqueue(99, Uint8Array.from(bytes)) },
-  }
-  const output = new MidiOutput(score)
-  t.after(() => output.disconnect())
-  await output.connect(async () => Object.assign(new EventTarget(), { outputs: new Map([[cable.id, cable]]) }))
-  await output.select(cable.id)
-  for (const n of channels) output.arm(n, true)
-  output.schedule({ origin: 0, start: 0, end: 1 }, 0)
-  const take = () => {
-    const samples = []
-    input.drain(({ source, level }) => samples.push([source, level]))
-    return samples
-  }
-  const key = (n, value) => [`midi:99:${n}:note60`, value / 127]
-  assert.deepEqual(take(), [
-    ...channels.flatMap(n => {
-      const id = `midi:99:${n}:`
-      return [
-        [id + 'program' + (127 - n), 1], [id + 'program' + (127 - n), 0],
-        [id + 'cc7', n / 127], [id + 'cc10', 64 / 127], [id + 'cc11', 1],
-      ]
-    }),
-    ...channels.map(n => key(n, n)),
-  ])
-  output.arm(10, false)
-  assert.deepEqual(take(), [key(10, 0)])
-  output.stop()
-  assert.deepEqual(take(), channels.filter(n => n !== 10).map(n => key(n, 0)))
-  output.disconnect()
-  assert.deepEqual(take(), [])
 })
 
 /** Play the wire on a synth that keeps one voice per pitch. A release that

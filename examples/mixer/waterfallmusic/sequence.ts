@@ -162,7 +162,7 @@ export function expression(
       const steps = spans * Math.max(1, Math.floor(Math.min(limit, seconds * 60) / spans))
       for (let i = 1; i < steps; i++) times.add(h.at + (h.length * i) / steps)
       // Key-up belongs to the next voice or to neutral. Sample the tail
-      // one MIDI file tick earlier, still inside the final interval.
+      // just before release, still inside the final interval.
       times.add(h.at + h.length - Math.min(1 / 120, h.length / (2 * steps)))
     }
     let previous: number | undefined

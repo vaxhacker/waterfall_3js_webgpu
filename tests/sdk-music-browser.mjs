@@ -312,20 +312,15 @@ export async function musicTimingChecks(page) {
   console.log('Passed running tempo, loop, Mix input continuity and independent sampler tests')
 }
 
-export async function musicMidiOutputChecks(page) {
+export async function musicInternalMidiChecks(page) {
   await fillTracks(page)
   await page.evaluate(async()=>{
     const desk=window.waterfallMusic
-    const wire=[]
-    const port={id:'test-private-id',name:'Test device',state:'connected',
-      async open(){this.opened=true},async close(){this.opened=false},
-      send(bytes){wire.push([...bytes])}}
-    const access=Object.assign(new EventTarget(),{outputs:new Map([[port.id,port]])})
-    window.testMidi={wire,port,access,requests:[]}
-    Object.defineProperty(navigator,'requestMIDIAccess',{configurable:true,value:async options=>{
-      window.testMidi.requests.push(options)
-      return access
-    }})
+    window.midiRequests = 0
+    Object.defineProperty(navigator, 'requestMIDIAccess', { configurable: true, value: async () => {
+      window.midiRequests++
+      throw Error('Only controller input may request MIDI access')
+    } })
     desk.sequence.clock(60,8)
     desk.sequence.setTrack(1,{channel:16,transpose:12})
     desk.sequence.setStep(1,1,{note:43,velocity:96,gate:100})
@@ -353,44 +348,17 @@ export async function musicMidiOutputChecks(page) {
   await search.waitFor({state:'detached'})
   assert.equal(await opener.getAttribute('aria-expanded'),'false')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.documents.save()),saved)
-  assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
-  // The menu names no hardware until it may ask the browser. One port is taken at once.
-  const to=routeMenu(panel,'MIDI channel 16 MIDI To')
-  await to.choose('find')
-  await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])
-  assert.deepEqual([await to.text(),await to.value()],['Test device','port:test-private-id'])
-  // Leaving the hardware closes the port. Choosing it again asks nothing new.
+  const to = routeMenu(panel, 'MIDI channel 16 MIDI To')
+  assert.deepEqual(await to.menu.evaluate(el => el.rows().map(row => row.id)),
+    Array.from({ length: 16 }, (_, n) => String(n)))
+  await to.choose('3')
+  assert.equal(await to.value(), '3')
+  assert.deepEqual(await page.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    return sequence.messages().filter(e => e.bytes[0] === 0x92).map(e => e.bytes)
+  }), [[0x92, 55, 96]])
   await to.choose('0')
-  assert.deepEqual(await page.evaluate(()=>[window.waterfallMusic.transport.midi.describe(),window.testMidi.port.opened]),
-    [{connected:false,armed:[]},false])
-  await to.choose('port:test-private-id')
-  await page.waitForFunction(()=>window.waterfallMusic.transport.midi.describe().armed.includes(16))
-  assert.equal(await page.evaluate(()=>window.testMidi.requests.length),1)
-  assert.deepEqual(await page.evaluate(()=>window.testMidi.wire),[])
-  assert.deepEqual(await page.evaluate(()=>{
-    const h=window.waterfallMusic
-    if(JSON.stringify(h.documents.save()).includes('test-private-id'))throw Error('Device leaked to song')
-    return h.transport.midi.describe()
-  }),{connected:true,armed:[16]})
-  await page.evaluate(async()=>{
-    const h=window.waterfallMusic
-    h.desktop.close('midi')
-    await h.transport.play()
-    if(h.transport.error)throw Error(h.transport.error)
-  })
-  await page.waitForFunction(()=>window.testMidi.wire.some(e=>e[0]===159))
-  const played=await page.evaluate(()=>{
-    const {transport}=window.waterfallMusic
-    transport.pause()
-    const {port,access,wire}=window.testMidi
-    port.state='disconnected'
-    access.dispatchEvent(new Event('statechange'))
-    return {wire,output:transport.midi.describe(),opened:port.opened}
-  })
-  assert.ok(played.wire.every(([status])=>(status&15)===15))
-  assert.deepEqual(played.wire.filter(e=>e[0]>>4===9||e[0]>>4===8),[[159,55,96],[143,55,0]])
-  assert.deepEqual(played.output,{connected:false,armed:[]})
-  assert.equal(played.opened,false)
-  console.log('Passed opt-in MIDI routing, device privacy, post-FX output, pause and hot unplug')
+  assert.equal(await to.value(), '0')
+  assert.equal(await page.evaluate(() => window.midiRequests), 0)
+  console.log('Passed internal MIDI routing and device picker without requesting MIDI access')
 }

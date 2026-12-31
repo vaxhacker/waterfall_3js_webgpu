@@ -220,7 +220,6 @@ export function musicSongCommands(
     return {
       ...clock,
       playbackError,
-      midiOutput: transport.midi.describe(),
       length: sequence.length,
       swing: project.settings.audioSwing,
       tuning: project.receiver.tuning,
@@ -247,7 +246,7 @@ export function musicSongCommands(
     command(
       'get_status',
       'Inspect transport',
-      'Read clock, play state, cue position, active step, length, looping, reference pitch and armed MIDI sends. Hardware identities are omitted.',
+      'Read clock, play state, cue position, active step, length, looping and reference pitch.',
       {},
       [],
       status,

@@ -7,7 +7,6 @@ const { outputFiles, metafile } = await build({
   stdin: {
     contents: [
       "export * from '@waterfallmusic/sdk/generators/bank'",
-      "export * from '@waterfallmusic/sdk/generators/clip'",
       "export { snapshot as foamMemory } from '@waterfallmusic/sdk/generators/foamreader'",
       "export * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'",
       "export * as junglegym from '@waterfallmusic/sdk/constellation/junglegym'",
@@ -22,7 +21,7 @@ const { outputFiles, metafile } = await build({
   format: 'esm',
 })
 const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-const { generatorIds, generators, generatorDefaults, checkedGenerator, generate, generateForTrack, clipBytes } = api
+const { generatorIds, generators, generatorDefaults, checkedGenerator, generate, generateForTrack } = api
 
 const original = [
   'catchwater', 'oxbow', 'foamreader', 'sunbreak', 'splitcurrent', 'forklight', 'floodgate', 'springheads',
@@ -104,24 +103,15 @@ test('Note Water Motel advances past muted input attacks without editing, swingi
   assert.deepEqual(generateForTrack(sequence, 3, state('notemotel', { ...patch, stepSource: 0 })), generate(source, 16))
 })
 
-test('Four Falls always exports both note edges on the mixer channel', () => {
+test('Four Falls leaves its channel to the mixer', () => {
   const spec = generators.fourfalls
   const patch = generatorDefaults(spec)
   assert.ok(!spec.dials.some(d => /^(routing|port[0-9]|channel[0-9])$/.test(d.key)))
   const notes = generate(checkedGenerator(state(spec.id, patch)), 16)
   assert.ok(notes.length && notes.every(n => n.channelOverride === undefined))
-  for (let channel = 1; channel <= 16; channel++) {
-    // Even a note supplied by an outside host cannot reroute a single edge.
-    const input = { ...notes[0], at: 0, length: 1, channelOverride: 17 - channel }
-    const bytes = clipBytes([input], 16, 120, channel)
-    assert.equal(bytes[30], 143 + channel)
-    assert.equal(bytes[34], 127 + channel)
-  }
-  for (const channel of [0, -1, 16.5, 17, NaN, null])
-    assert.throws(() => clipBytes(notes, 4, 120, channel))
 })
 
-test('Jungle Gym editor and MIDI include the fourth page even when the host has short or odd bars', () => {
+test('Jungle Gym editor and score include the fourth page even when the host has short or odd bars', () => {
   const patch = generatorDefaults(generators.junglegym)
   for (const field of Object.keys(patch)) if (field.startsWith('hit')) patch[field] = -1
   patch.hit0_48 = 100
@@ -132,8 +122,6 @@ test('Jungle Gym editor and MIDI include the fourth page even when the host has 
     const played = Array.from({ length: Math.ceil(64 / length) }, (_, bar) =>
       generateForTrack({ length }, 1, source, bar).map(n => ({ ...n, at: n.at + bar * length }))).flat()
     assert.deepEqual(played, preview)
-    const bytes = clipBytes(preview, 64, 120)
-    assert.deepEqual([...bytes.slice(29, 34)], [173, 0, 144, 36, 100]) // 5,760 ticks
   }
 })
 
@@ -181,15 +169,12 @@ test('Rock Skip samples through the last bounce at overload', () => {
   assert.deepEqual(notes, generate(state('ricochet', patch), 24))
 })
 
-test('Split generators keep part numbers in the multitrack file, including empty lanes', () => {
+test('Split generators keep part numbers, including empty lanes', () => {
   for (const [id, count] of Object.entries({ forklight: 4, braided: 5, fourfalls: 4, pebblegrid: 16, roadbook: 4 })) {
     const source = state(id, generatorDefaults(generators[id]))
     const parts = api.generatorParts(source, 16)
     assert.equal(parts.length, count, id)
     assert.ok(parts.flat().length, id)
-    const bytes = api.partsBytes(parts, 16, 120, 16)
-    assert.deepEqual([...bytes.slice(8, 12)], [0, 1, 0, count + 1], id)
-    assert.equal(Buffer.from(bytes).toString('latin1').match(/MTrk/g).length, count + 1)
   }
 })
 

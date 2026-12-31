@@ -92,6 +92,7 @@ test('the standalone generator leaves the stored cards when choosing a preset', 
   window.document.body.append(panel)
   sequence.setGenerator(1, { active: 'lockstep', patches: {} })
   await settle()
+  assert.ok(!deep('button, music-key', panel).some(key => /export|download/i.test(key.textContent)))
   deep('button', panel).find(key => key.textContent.trim() === 'Store').click()
   await settle()
   const card = () => sequence.generator(1).patches.lockstep.card1_0
@@ -2084,27 +2085,17 @@ test('Export takes one bar count and refreshes the duration when the clock chang
   assert.equal(bars().value, initial)
 })
 
-test('Export offers only WAV and MIDI files and forgets a removed MIDI source', async t => {
+test('Export keeps only WAV options with MIDI and audio tracks present', async t => {
   const { project, desktop, deep, settle } = await desk(t)
   project.addAudioTrack()
   await desktop.open('export')
   await settle()
   const [panel] = deep('music-export')
-  const file = () => deep('music-dropdown', panel).find(el => el.label === 'File')
   deep('summary', panel)[0].click()
-  deep('.field', file())[0].click()
   await settle()
-  const items = deep('[role=option]', file())
-  assert.deepEqual(items.map(el => el.dataset.id), ['wav', 'midi1'])
-  items[1].click()
-  await settle()
-  assert.equal(file().value, 'midi1')
-  assert.equal(deep('input[type=number]', panel).length, 0)
-  project.removeMidiTrack(1)
-  assert.equal(project.addMidiTrack(), 1)
-  await settle()
-  assert.equal(file().value, 'wav')
+  assert.deepEqual(deep('music-dropdown', panel).map(el => el.label), ['Bit depth'])
   assert.equal(deep('input[type=number]', panel).length, 1)
+  assert.doesNotMatch(panel.shadowRoot.textContent, /MIDI/i)
 })
 
 test('a song load retires the previous song’s device windows and folds', async t => {
@@ -2270,7 +2261,7 @@ test('changing transport and detaching in the same turn releases the old project
   const { music, window, project } = await desk(t, 0)
   const count = watchTracks(project)
   const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), {
-    sequence: project.sequence, transport: music.transport, output: music.transport.midi,
+    sequence: project.sequence, transport: music.transport,
   })
   window.document.body.append(mixer)
   await mixer.updateComplete
@@ -2281,51 +2272,27 @@ test('changing transport and detaching in the same turn releases the old project
   assert.equal(count(), 0)
 })
 
-test('MIDI To offers the hardware outputs, which all tracks share', async t => {
+test('MIDI To lists only internal tracks and ignores stale hardware choices', async t => {
   const { music, desktop, deep, settle, window } = await desk(t, 2)
-  // The page has arrays and objects of its own.
-  const plain = value => JSON.parse(JSON.stringify(value))
-  const { midi } = music.transport
-  const port = id => ({ id, name: 'Port ' + id, state: 'connected', async open() {}, async close() {}, send() {} })
-  const ports = [port('a'), port('b')]
-  let answer = async () => { throw Error('denied') }
-  const connect = midi.connect.bind(midi)
-  t.mock.method(midi, 'connect', () => connect(() => answer()))
+  let requests = 0
+  Object.defineProperty(window.navigator, 'requestMIDIAccess', { configurable: true, value() { requests++ } })
   await desktop.open('midi')
   await settle()
   const mixer = deep('midi-channel-mixer')[0]
-  const menu = n => deep('music-route-menu', mixer).find(({ label }) => label === 'MIDI channel ' + n + ' MIDI To')
-  const hardware = n => [...menu(n).rows()].filter(({ group }) => group === 'Hardware')
-  const state = () => plain(midi.describe())
-  const choose = async (n, id) => {
-    menu(n).dispatchEvent(new window.CustomEvent('route-choose', { detail: { id } }))
-    for (let i = 0; i < 3; i++) await settle()
+  const menu = () => deep('music-route-menu', mixer).find(el => el.label === 'MIDI channel 1 MIDI To')
+  assert.deepEqual([...menu().rows()].map(row => row.id), ['0', '2'])
+  const choose = async id => {
+    menu().dispatchEvent(new window.CustomEvent('route-choose', { detail: { id } }))
+    await settle()
   }
-  const alerts = () => deep('[role=alert]', mixer).map(el => el.textContent)
-  assert.deepEqual(hardware(1).map(({ id }) => id), ['find'], 'Nothing is asked before somebody chooses it')
-  await choose(1, 'find')
-  assert.equal(alerts().length, 1)
-  assert.equal(menu(1).text, 'No Output')
-  await choose(1, '0')
-  assert.deepEqual(alerts(), [], 'The message goes with the next choice')
-
-  // With more than one output the menu lists them and takes none by itself.
-  answer = async () => Object.assign(new EventTarget(), { outputs: new Map(ports.map(p => [p.id, p])) })
-  await choose(1, 'find')
-  assert.deepEqual(hardware(1).map(({ id }) => id), ['port:a', 'port:b'])
-  assert.deepEqual(state(), { connected: false, armed: [] })
-  await choose(1, 'port:b')
-  assert.deepEqual([menu(1).text, menu(1).value, midi.selected], ['Port b', 'port:b', 'b'])
-  // The other track joins the open output. Another one would take it away from the first track.
-  assert.match(hardware(2)[0].blocked, /plays into Port b/)
-  assert.equal(hardware(2)[1].blocked, undefined)
-  await choose(2, 'port:b')
-  assert.deepEqual(state(), { connected: true, armed: [1, 2] })
-  // A channel in place of the hardware, then nothing at all.
-  await choose(1, '2')
-  assert.deepEqual([menu(1).value, music.project.sequence.routing(1).to, state().armed], ['2', 2, [2]])
-  await choose(2, '0')
-  assert.deepEqual([menu(2).text, state()], ['No Output', { connected: false, armed: [] }])
+  await choose('2')
+  await choose('find')
+  await choose('port:external')
+  assert.equal(music.project.sequence.routing(1).to, 2)
+  assert.equal(requests, 0)
+  assert.equal('midi' in music.transport, false)
+  await choose('0')
+  assert.equal(music.project.sequence.routing(1).to, undefined)
 })
 
 test('a queued redraw cannot subscribe a detached mixer or Export window', async t => {
@@ -2333,7 +2300,7 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
   const count = watchTracks(project)
   for (const tag of ['music-export', 'midi-channel-mixer']) {
     const panel = Object.assign(window.document.createElement(tag), {
-      project, sequence: project.sequence, transport: music.transport, output: music.transport.midi,
+      project, sequence: project.sequence, transport: music.transport,
     })
     window.document.body.append(panel)
     panel.remove()

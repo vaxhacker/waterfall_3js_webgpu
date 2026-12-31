@@ -135,7 +135,7 @@ export async function channelChainChecks(page) {
   await play(page,1,'Wf33')
   await routeMenu(mixer,'MIDI channel 1 Audio To').choose('Chant')
   const result=await page.evaluate(async initial=>{
-    const {documents,sequence,controls,project,encode,transport}=window.waterfallMusic
+    const {documents,sequence,controls,project,encode}=window.waterfallMusic
     sequence.clock(120,4)
     sequence.setStep(1,1,{note:63,velocity:96})
     const save=documents.save()
@@ -163,14 +163,12 @@ export async function channelChainChecks(page) {
     project.receive('Rings',2)
     const shared=await peak()
     project.receive('Rings',0)
-    const before=transport.midi.describe().armed
     controls.devices.midi.enqueue(1,[144,36,120])
-    return {empty,restored,order,notes,active,silent,redirected,shared,before}
+    return {empty,restored,order,notes,active,silent,redirected,shared}
   })
   assert.ok(result.empty&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
   assert.deepEqual(result.order,['range','pitch'])
   assert.deepEqual(result.notes,[64])
-  assert.deepEqual(result.before,[])
   const meter=control('meter','MIDI channel 1 input velocity')
   await page.waitForFunction(el=>el.getAttribute('aria-valuenow')==='120',await meter.elementHandle())
   await page.evaluate(()=>window.waterfallMusic.controls.devices.midi.enqueue(1,[128,36,0]))
@@ -313,7 +311,7 @@ export async function stripRoutingChecks(page) {
   assert.equal(await panel.getByRole('button',{name:'Generator',exact:true}).count(),0)
   await panel.getByRole('button',{name:'Layer steps',exact:true}).click()
   const result = await page.evaluate(() => {
-    const {documents,sequence,project,transport} = window.waterfallMusic
+    const {documents,sequence,project} = window.waterfallMusic
     sequence.editChain(3,{add:'pitch'})
     sequence.editChain(3,{set:{semitones:1}})
     sequence.setStep(3,1,{note:60,velocity:91})
@@ -330,12 +328,11 @@ export async function stripRoutingChecks(page) {
     return {input:notes('input'), output:notes('output'), saved:documents.save()===snapshot,
       gate:project.channel('Rings'), receiver:project.channel('Wf33'), sampler:project.sampler.routing.channel,
       bus:project.audioTo(3), generator:sequence.generator(3).active,
-      armed:transport.midi.describe().armed, odd:odd.messages().every(e=>e.seconds<=odd.seconds)}
+      odd:odd.messages().every(e=>e.seconds<=odd.seconds)}
   })
   assert.ok(result.saved && result.odd && result.input.length > 1)
   assert.deepEqual(result.output,result.input.map(n=>n+1))
   assert.equal(result.generator,'catchwater')
-  assert.deepEqual(result.armed,[])
   assert.equal(result.receiver,3)
   assert.equal(result.sampler,16)
   assert.equal(result.gate,0)
@@ -555,8 +552,8 @@ export async function networkChecks(page) {
   assert.deepEqual(await page.evaluate(() => {
     const {sequence, transport} = window.waterfallMusic
     const notes = sequence.messages().filter(m=>m.bytes[0]>>4===9)
-    return [transport.playing,[...new Set(notes.map(m=>m.bytes[0]))],sequence.track(2).channel,transport.midi.describe().armed]
-  }),[true,[144,147],2,[]])
+    return [transport.playing,[...new Set(notes.map(m=>m.bytes[0]))],sequence.track(2).channel]
+  }),[true,[144,147],2])
   await desk.getByRole('button',{name:'Stop mix',exact:true}).click()
   await page.evaluate(song=>window.waterfallMusic.documents.load(song),snapshot)
   assert.equal(await send(1).value(),'3')

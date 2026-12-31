@@ -1039,7 +1039,7 @@ test('Escape closes the panel of the bar and nothing else', async t => {
 
 /** A clock that ticks by hand. */
 const byHand = ({ window, project }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
-  project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
+  project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '',
   songSteps: 16, loopRange: { start: 0, length: 16 },
 }), 'place', { get() { return project.sequence.stepAt(this.position) } })
 

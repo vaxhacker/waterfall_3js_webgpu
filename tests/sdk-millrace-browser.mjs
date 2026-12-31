@@ -27,6 +27,7 @@ export async function millraceChecks(page) {
   // It belongs on a track, so Apps does not list it. Its old name still finds it.
   await open()
   await face.waitFor()
+  assert.equal(await page.locator('music-generator').getByRole('button', { name: /export|download/i }).count(), 0)
   assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.isOpen('midi')), true)
   assert.equal(await toolbar.count(), 1)
   assert.equal(await toolbar.isVisible(), true)
@@ -108,13 +109,12 @@ export async function millraceChecks(page) {
   assert.equal(await audio.value(), 'Drone')
   assert.equal(await plays(mixer, 3), 'WF-33')
   const wire = await page.evaluate(() => {
-    const { sequence, transport } = window.waterfallMusic
+    const { sequence } = window.waterfallMusic
     return {
       channels: [...new Set(sequence.messages().filter(e => e.voice !== undefined).map(e => 1 + (e.bytes[0] & 15)))],
-      armed: transport.midi.describe().armed,
     }
   })
-  assert.deepEqual(wire, { channels: [3], armed: [] })
+  assert.deepEqual(wire, { channels: [3] })
 
   await playback('Play mix').click()
   await page.waitForFunction(() => window.waterfallMusic.transport.playing && window.waterfallMusic.transport.position > 0)

@@ -6,7 +6,7 @@ import {
 } from './midi/workstation.mjs'
 import { period, random, rounds, seed } from './music-chaos.mjs'
 
-// The pattern cells and sampler follow the MIDI file limits. The sampler
+// The pattern cells and sampler use the MIDI value ranges. The sampler
 // needs room above its first key for fifteen more pads.
 const cells = {
   baseNote: [0, 127], durationMs: [0, 9999], note: [0, 127], velocity: [0, 127], gate: [1, 100],
