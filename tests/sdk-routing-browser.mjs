@@ -70,7 +70,7 @@ export async function routingChecks(page, mobile) {
   // A return path is shown with its reason and cannot be chosen.
   assert.match((await from(2).row('track:1')).blocked, /Makes a loop · CH 0[12] → CH 0[12]/)
   await from(2).field.click()
-  await from(2).menu.locator('#rows [data-id="track:1"]').click({ force: true })
+  await from(2).menu.locator('[role=option][data-id="track:1"]').click({ force: true })
   await page.keyboard.press('Escape')
   assert.equal(await from(2).value(), '')
   assert.equal(await mixer.getByRole('alert').count(), 0)

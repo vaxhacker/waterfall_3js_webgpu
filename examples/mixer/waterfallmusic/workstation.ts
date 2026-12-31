@@ -1,4 +1,5 @@
 import '@waterfallsim/studio/ui/face-picker'
+import { isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
@@ -285,6 +286,7 @@ export function createWorkstation(
           }),
         )
         return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+         .stripOwner=${(id: ChannelId) => (isReturn(id) || strips.has(id) ? project.trackId(id) : undefined)}
         .trackActions=${(track: string) => {
           const bus = project.tracks.audio.find(id => id === track)
           return trackControls(

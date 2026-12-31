@@ -30,6 +30,7 @@ const studies = [
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
   'sdk-music-picker-browser', // The same for the device picker.
   'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
+  'sdk-music-returns-browser', // Four returns with real effects, live and in exports.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
