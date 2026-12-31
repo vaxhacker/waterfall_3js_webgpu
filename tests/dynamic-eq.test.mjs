@@ -81,7 +81,10 @@ test('at rest a moving band adds nothing, for every shape, slope and engine', ()
   // Range would change the sound of a band that never opens.
   const shapes = filterChoices.flatMap(([label, type], i) => type === 'peaking' || type.endsWith('shelf') ? [[label, i]] : [])
   let state = 5
-  const x = Float32Array.from({ length: 4096 }, () => (state = Math.imul(state, 48271) % 2147483647) / 2 ** 31 * .1)
+  const x = Float32Array.from({ length: 4096 }, () => {
+    state = Math.imul(state, 48271) % 2147483647
+    return state / 2 ** 31 * .1
+  })
   for (const [label, shape] of shapes) for (const [engine, gain, hz, scale] of [[0, 9, 300, 100], [5, -13.1, 5000, 100], [5, 0, 1000, 100], [1, 24, 19000, 100], [6, -24, 40, -50]]) {
     const patch = { audioEqEngine: engine, audioEqCType: shape, audioEqCHz: hz, audioEqCGain: gain, audioEqCThreshold: 0, audioEqScale: scale }
     const plan = eqPlan('audio', scene(patch))
@@ -319,7 +322,10 @@ test('a band does not learn from its own ringing', () => {
 
 /** A row of numbers that looks random and is the same on every run. */
 function dice(seed) {
-  const next = () => (seed = Math.imul(seed, 1664525) + 1013904223 >>> 0) / 2 ** 32
+  const next = () => {
+    seed = Math.imul(seed, 1664525) + 1013904223 >>> 0
+    return seed / 2 ** 32
+  }
   return { next, pick: list => list[Math.floor(next() * list.length)] }
 }
 const gains = filterChoices.flatMap(([, type], i) => type === 'peaking' || type.endsWith('shelf') ? [i] : [])

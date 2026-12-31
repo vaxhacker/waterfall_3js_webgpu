@@ -39,8 +39,8 @@ function trigger({ type, hz, q }: MovingBand, rate: number) {
 export function bandTable(band: MovingBand, { engine, oversample }: Pick<Plan, 'engine' | 'oversample'>, rate: number, low = -30, high = 30) {
   const banks = new Map<number, ReturnType<typeof movingSections>>()
   const bank = (db: number) => {
-    let sections = banks.get(db)
-    if (!sections) banks.set(db, sections = movingSections(band, db))
+    const sections = banks.get(db) ?? movingSections(band, db)
+    banks.set(db, sections)
     return sections
   }
   return dynamicTable(bank(1).length, (k, gains) => movingTerms(gains.map(db => bank(db)[k]!), rate, engine, oversample), low, high)

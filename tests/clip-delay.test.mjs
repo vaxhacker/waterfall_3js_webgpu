@@ -102,7 +102,7 @@ test('turning Spectral on or off keeps every pass on the beat, once each', async
   // Both clips are one click. What the two strips play has to stay the same.
   const listen = async (turns, place = 0) => {
     const { ctx, load, play, created } = desk(), clips = deck(), into = [ctx.createGain(), ctx.createGain()], out = ctx.createChannelMerger(2)
-    into.forEach((node, i) => node.connect(out, 0, i))
+    for (const [i, node] of into.entries()) node.connect(out, 0, i)
     clips.clipBuffer(0).getChannelData(0)[place] = .5
     clips.setStrip(1, outputEQDefaults, 1, 0, false)
     const hosted = clips.patchClips(ctx, into, .1, 0, true, .1)
