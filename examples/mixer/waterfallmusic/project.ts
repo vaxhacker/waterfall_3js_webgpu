@@ -753,7 +753,9 @@ export class MusicProject extends EventTarget {
     const aimed = this.layout.midi.flatMap(n =>
       sequence
         .pattern(n)
-        .lanes.flatMap(({ key, muted }, i) => (!muted && Object.hasOwn(patch, key) ? [{ n, i, key, owner: this.trackId(n) }] : [])),
+        .lanes.flatMap(({ key, muted }, i) =>
+          !muted && Object.hasOwn(patch, key) ? [{ n, i, key, owner: this.trackId(n) }] : [],
+        ),
     )
     const mute = (muted: boolean) => {
       for (const { n, i, key, owner } of aimed) {

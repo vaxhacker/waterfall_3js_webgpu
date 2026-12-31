@@ -510,7 +510,9 @@ test('a PX-24 lane lets go of a removed strip or return, and Undo gives it back'
     const pattern = s.pattern(n)
     pattern.on = true
     // The levels are in dB.
-    keys.forEach((key, i) => Object.assign(pattern.lanes[i], { key, low: key === 'mist' ? 0 : -20, high: key === 'mist' ? 100 : 0 }))
+    keys.forEach((key, i) => {
+      Object.assign(pattern.lanes[i], { key, low: key === 'mist' ? 0 : -20, high: key === 'mist' ? 100 : 0 })
+    })
     s.setPattern(n, pattern)
   }
   const muted = n => s.pattern(n).lanes.map(lane => lane.muted)
