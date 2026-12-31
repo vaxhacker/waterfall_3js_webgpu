@@ -607,6 +607,7 @@
     "./scene/environmental-acoustics": "./sim/environmental-acoustics.ts",
     "./scene/environmental-design": "./sim/environmental-design.ts",
     "./scene/environmental-water": "./sim/environmental-water.ts",
+    "./scene/eq-compare": "./sim/eq-compare.ts",
     "./scene/eq-exchange": "./sim/eq-exchange.ts",
     "./scene/equations": "./sim/equations.ts",
     "./scene/event-log": "./sim/event-log.ts",

@@ -49,6 +49,18 @@ svg { position: relative; display: block; width: 100%; height: 100%; }
 .guide { stroke: currentColor; opacity: .44; stroke-dasharray: 2 3; }
 polyline { stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 polygon { fill: currentColor; opacity: .1; }
+.clash { fill: #ff6a45; fill-opacity: .55; }
+.move {
+  position: absolute;
+  box-sizing: border-box;
+  width: 9px;
+  height: 9px;
+  border: 2px solid #07171e;
+  border-radius: 50%;
+  background: var(--band, currentColor);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
 .other { stroke: var(--reference); stroke-dasharray: 5 3; stroke-width: 1.65; opacity: .89; }
 .db, .scale { color: #b7cbd5; }
 .db {

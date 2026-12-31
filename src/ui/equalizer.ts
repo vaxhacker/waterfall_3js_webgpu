@@ -17,6 +17,7 @@ import {
   eqPoints,
   filterChoices,
   hasGain,
+  movingFields,
   slopeQ,
   outputEQDefaults,
   type EQBus,
@@ -25,6 +26,7 @@ import {
   type EQScope,
   type EQSolo,
 } from '@waterfallsim/sdk/audio/eq/bands'
+import { compareEQ } from '@waterfallsim/studio/scene/eq-compare'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
 import { canOversample, isLinearPhase } from '@waterfallsim/sdk/audio/mastering'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
@@ -40,12 +42,12 @@ import { effectPower } from '@waterfallsim/studio/ui/device-power'
 import '@waterfallsim/studio/ui/face-picker'
 import '@waterfallsim/studio/ui/preset-picker'
 import { readEQZoom } from '@waterfallsim/studio/ui/third-octave'
-import { bandColors, gainRange, plotFrequencies, zoomSteps, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
+import { bandColors, gainRange, plotFrequencies, zoomSteps, type EqPlot, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
 
-const resetFields = ['Hz', 'Gain', 'Q', 'Type'] as const
+const resetFields: readonly string[] = ['Hz', 'Gain', 'Q', 'Type']
 const modeHelp = [
   'Use the first curve for both channels. Keep the second curve for later.',
   'Shape the center and stereo difference independently. Select Mid or Side to edit its curve.',
@@ -134,6 +136,8 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
 
 type Patch = Partial<Settings>
 type History = { before: Patch; after: Patch; links: EditLinks }
+/** A channel that this one can be compared with. */
+export interface EQPeer { id: TrackId; name: string }
 const modeNames = [['Stereo'], ['Mid', 'Side'], ['Left', 'Right']] as const
 const auditions = new WeakMap<EQScope, Equalizer>()
 
@@ -145,6 +149,8 @@ export class Equalizer extends SettingsPanel {
     bus: {},
     track: {},
     stripName: {attribute:false},
+    peers: {attribute:false},
+    peer: { state: true },
     selected: { state: true },
     lane: { state: true },
     floating: { type: Boolean, reflect: true },
@@ -166,6 +172,8 @@ export class Equalizer extends SettingsPanel {
   declare bus: EQBus
   declare track:TrackId
   declare stripName?:string
+  declare peers?: readonly EQPeer[]
+  declare private peer: TrackId | undefined
   declare selected: number
   declare lane: EQLane
   declare floating?: boolean
@@ -187,6 +195,7 @@ export class Equalizer extends SettingsPanel {
   private chain?: Sidechain
   private readonly port = new RackConnection(this)
   private view: EQScope | undefined
+  private comparison: { mine: EQScope; theirs: EQScope; session: ReturnType<typeof compareEQ>; ready: boolean; at: number } | undefined
   private monitor: EQSolo | undefined
   private lastMode = -1
   private lastPlayingMode = -1
@@ -214,6 +223,7 @@ export class Equalizer extends SettingsPanel {
     new VisibleMeter(this, 120, () => this.bus === 'audio' && this.running !== false, () => {
       if (this.view !== this.currentScope()) this.requestUpdate()
     })
+    new VisibleMeter(this, 80, () => !!this.peer && !this.frozen, this.compare, () => this.endComparison())
     this.addEventListener('tune', this.remember)
     this.addEventListener(
       'pointerdown',
@@ -244,6 +254,7 @@ export class Equalizer extends SettingsPanel {
     this.observer.observe(this)
   }
   override disconnectedCallback() {
+    this.endComparison()
     this.memory.close()
     this.stop()
     this.observer?.disconnect()
@@ -299,6 +310,43 @@ export class Equalizer extends SettingsPanel {
       }
       this.requestUpdate()
     }
+  }
+  private endComparison() {
+    if (!this.comparison) return
+    this.comparison.session.close()
+    this.comparison = undefined
+    this.showClashes()
+    this.requestUpdate()
+  }
+  private showClashes(clashes?: EqPlot['clashes']) {
+    const plot = this.renderRoot.querySelector<EqPlot>('eq-plot')
+    if (plot) plot.clashes = clashes
+  }
+  private compare = () => {
+    const mine = this.view, theirs = this.peer && eqScope(this.port.current, this.peer)
+    if (this.comparison && (this.comparison.mine !== mine || this.comparison.theirs !== theirs)) this.endComparison()
+    if (!mine || !theirs) return
+    const now = performance.now()
+    this.comparison ??= { mine, theirs, session: compareEQ(mine, theirs), ready: false, at: now }
+    const { session, at } = this.comparison
+    this.comparison.at = now
+    this.showClashes(session.read((now - at) / 1000))
+    if (session.ready !== this.comparison.ready) {
+      this.comparison.ready = session.ready
+      this.requestUpdate()
+    }
+  }
+  private match() {
+    if (!this.comparison?.ready) return
+    const patch: Patch = {}
+    const { at, bounded } = this.book
+    const tuning = this.comparison.session.match(this.rate, this.base[at('Engine')])
+    for (const [key, value] of Object.entries(tuning)) {
+      const field = at(key.slice('audioEq'.length) as EQField)
+      patch[field] = bounded(field, value)
+    }
+    this.chooseLane(0)
+    this.tune(patch)
   }
   private currentScope() {
     if (this.bus === 'chain') return this.chain?.eqScope
@@ -357,6 +405,8 @@ export class Equalizer extends SettingsPanel {
       this.history.length=0
       this.cursor=0
       this.plot=undefined
+      this.peer = undefined
+      this.endComparison()
     }
     if (this.history.length && (changes.has('settings') || changes.has('authored'))) this.reconcile(true)
     const view = this.currentScope()
@@ -467,10 +517,14 @@ export class Equalizer extends SettingsPanel {
     event.stopPropagation()
     event.preventDefault()
   }
+  /** Every dial of one band. The detector's bands stand still. */
+  private get fields() {
+    return this.bus === 'audio' ? [...bandFields, ...movingFields] : bandFields
+  }
   selectBand(field: string) {
     for (const lane of [0, 1] as const) {
       const index = bands.findIndex(({ id }) =>
-        bandFields.some((suffix) => field === this.book.at(`${bandID(lane, id)}${suffix}`)),
+        this.fields.some((suffix) => field === this.book.at(`${bandID(lane, id)}${suffix}`)),
       )
       if (index < 0) continue
       this.stop()
@@ -483,9 +537,14 @@ export class Equalizer extends SettingsPanel {
   gate(field: string) {
     const { at } = this.book
     if (this.bus === 'audio' && field === at('Oversample'))
-      return { focus: at('Engine'), hint: 'Select a Tideglass engine to use oversampling.' }
+      return { focus: at('Engine'), hint: 'This engine does not oversample.' }
     if (field === at('Width')) return { focus: at('Mode'), hint: 'Choose Mid/Side to set its width.' }
     const id = bandID(this.lane, bands[this.selected]!.id)
+    if (this.bus === 'audio' && movingFields.some(name => field === at(`${id}${name}`))) {
+      return field === at(`${id}Range`)
+        ? { focus: at(`${id}Type`), hint: 'Only a bell or a shelf can move with the level.' }
+        : { focus: at(`${id}Range`), hint: 'Set a range to make this band move.' }
+    }
     if (field === at(`${id}Gain`)) return { focus: at(`${id}Type`), hint: 'This filter has no gain. Choose a bell or a shelf to set it.' }
     if (field === at(`${id}Q`)) return {
       focus: at(`${id}Type`),
@@ -498,7 +557,7 @@ export class Equalizer extends SettingsPanel {
     const patch: Patch = {}
     const base = this.base
     for (const { id } of bands) {
-      for (const field of bandFields) {
+      for (const field of this.fields) {
         const a = this.book.at(`${bandID(this.lane, id)}${field}`)
         const b = this.book.at(`${bandID(this.lane ? 0 : 1, id)}${field}`)
         patch[b] = this.book.bounded(b, base[a])
@@ -517,7 +576,7 @@ export class Equalizer extends SettingsPanel {
     const id = bandID(this.lane, band)
     if (this.pairEdits && this.mastering && this.mode) {
       const other = bandID(this.lane ? 0 : 1, band)
-      for (const field of bandFields) {
+      for (const field of this.fields) {
         const value = patch[at(`${id}${field}`)]
         const target = at(`${other}${field}`)
         if (value !== undefined) patch[target] = this.book.bounded(target, value)
@@ -557,7 +616,7 @@ export class Equalizer extends SettingsPanel {
       if (index === 1 && i !== this.selected) continue
       const id = bandID(this.lane, band.id)
       if (index === 6) patch[this.book.at(`${id}On`)] = 0
-      else for (const suffix of bandFields) {
+      else for (const suffix of this.fields) {
         if (index !== 1 && suffix !== resetFields[index - 2]) continue
         const field = this.book.at(`${id}${suffix}`)
         patch[field] = defaults[field]
@@ -716,6 +775,7 @@ export class Equalizer extends SettingsPanel {
         <label for="oversample">Oversample</label>
         ${indexedSelect({
           id: 'oversample', label: 'EQ oversampling', setting: oversample,
+          disabled: !canOversample(Math.round(this.base[engine])),
           hint: 'Design the filters at twice the sample rate to refine the high end. Playback stays at the mixer rate.',
         }, eqOversampling, Math.round(this.base[oversample]), i => this.change('Oversample', i))}
         ${this.routing(oversample, 'EQ oversampling')}
@@ -775,6 +835,32 @@ export class Equalizer extends SettingsPanel {
     </div>`
   }
 
+  /** The rest appears once the band has somewhere to go. */
+  private movement(id: ReturnType<typeof bandID>) {
+    const { at } = this.book
+    const range = at(`${id}Range`)
+    return html`${this.dial(range, 'Range')}
+      ${this.base[range] || this.settings[range] ? html`
+        ${this.dial(at(`${id}Threshold`), 'Threshold')}
+        ${this.dial(at(`${id}Attack`), 'Attack')}
+        ${this.dial(at(`${id}Release`), 'Release')}
+        ${this.toggle('Spectral', at(`${id}Spectral`))}` : nothing}`
+  }
+  private comparing() {
+    const peers = this.peers?.filter(({ id }) => id !== this.track) ?? []
+    if (this.bus !== 'audio' || !peers.length) return nothing
+    return html`<label><span>Compare</span>
+      ${indexedSelect({ label: 'Compare with a channel', hint: 'Red shows where both channels fight for the same range.' },
+        ['Off', ...peers.map(({ name }) => name)], peers.findIndex(({ id }) => id === this.peer) + 1, i => {
+          this.endComparison()
+          this.peer = peers[i - 1]?.id
+        })}
+    </label>
+    ${this.peer ? html`<button type="button" ?disabled=${!this.comparison?.ready}
+      aria-description="Set the bands to give this channel the tone of the other one."
+      @click=${() => this.match()}>Match</button>` : nothing}`
+  }
+
   private meter() {
     return html`<third-octave .zoomDb=${this.zoomDb} .scope=${this.view} .pre=${this.pre} .frozen=${this.frozen}></third-octave>`
   }
@@ -783,7 +869,7 @@ export class Equalizer extends SettingsPanel {
 
   private displayTools() {
     const off = this.display === 'off'
-    return html`${this.mastering ? html`<label>Zoom
+    return html`${this.comparing()}${this.mastering ? html`<label>Zoom
       ${indexedSelect({ label: 'EQ graph zoom', hint: 'Auto keeps the active points in view.' },
         zoomSteps.map(db => db ? '±' + db + ' dB' : 'Auto'), zoomSteps.indexOf(this.zoomDb),
         i => { this.zoomDb = zoomSteps[i]! })}
@@ -946,6 +1032,7 @@ export class Equalizer extends SettingsPanel {
               ${fixedQ && !gain ? html`<span class="fixed-q">Fixed Q</span>` : this.dial(field, vertical, gain ? gainOptions : qOptions)}
             </div>
             ${gain && q ? this.dial(at(`${id}Q`), 'Q', qOptions) : nothing}
+            ${gain && bus === 'audio' ? this.movement(id) : nothing}
           </div>
           ${this.mastering ? this.huntTools(!this.view || this.bypass || !!dormant) : nothing}
           ${limitedQ ? html`<span class="q-range">Q ${effectiveQ.toFixed(2)} · 0.35–1.41</span>` : nothing}

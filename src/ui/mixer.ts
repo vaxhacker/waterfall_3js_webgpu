@@ -77,6 +77,10 @@ export class SoundMixer extends AudioPanel {
   private channelName(id: TrackId) {
     return this.stripInfo(id)?.name ?? trackName(id)
   }
+  /** What one channel's EQ can be compared with: the strips of this desk. */
+  private readonly peers = () => ([...channelIds, 'Master'] as const)
+    .filter(id => id === 'Master' || isReturn(id) || !this.audioStrips || this.audioStrips.has(id))
+    .map(id => ({ id, name: this.channelName(id) }))
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
   /** Set false for a host without a haptic output, independently of its routing labels. */
@@ -111,7 +115,7 @@ export class SoundMixer extends AudioPanel {
   declare private restore: MixerUndo | undefined
   private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] } | undefined
   private undoVisit: object | undefined
-  private readonly effects = new EffectRack(this, id => this.stripInfo(id))
+  private readonly effects = new EffectRack(this, id => this.stripInfo(id), this.peers)
   declare private short?: boolean
   // Separate reader identities reset the channel meters' peak holds on a flip.
   private readonly bankReaders: Record<Side, MeterReader> = {

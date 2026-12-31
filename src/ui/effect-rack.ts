@@ -68,7 +68,8 @@ export class EffectRack {
   private currentOrder: readonly RackEffect[] = []
   private frame: number | undefined
   private requested: RackEffect | undefined
-  constructor(private readonly host: RackHost, private readonly stripInfo?: (track: TrackId) => AudioStripLabel | undefined) {
+  constructor(private readonly host: RackHost, private readonly stripInfo?: (track: TrackId) => AudioStripLabel | undefined,
+    private readonly peers?: () => readonly EQPeer[]) {
     host.addController({
       hostDisconnected: () => this.cancelFrame(),
       hostConnected: () => { if (this.track) host.requestUpdate() },
@@ -222,7 +223,7 @@ export class EffectRack {
       track, device, enabled, rate, paused, pins, folded, this.visit,
       source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
       source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
-      ...(device === 'EQ' ? [this.stripInfo?.(track)?.name, ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
+      ...(device === 'EQ' ? [this.stripInfo?.(track)?.name, this.peers?.().map(peer => peer.name).join(), ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
       device === 'Glue' && s.senseFalls,
       (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
       path && !!s.audioLevel,
@@ -236,7 +237,7 @@ export class EffectRack {
     const { settings: s, base } = this.host
     switch (device) {
       case 'EQ':
-        return html`<eq-studio bus="audio" floating .stripName=${this.stripInfo?.(track)?.name} .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
+        return html`<eq-studio bus="audio" floating .stripName=${this.stripInfo?.(track)?.name} .peers=${this.peers?.()} .settings=${s} .authored=${base} .scene=${this.visit} .track=${track}
         .readAuthored=${this.readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
       case 'Glue':
         return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`

@@ -7,7 +7,8 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { Equalizer } from './src/ui/equalizer'
     export { channelIds } from './src/sim/insert-design'
-    export { eqCurve } from './src/sim/equalizer'
+    export { eqCurve, movingFields } from './src/sim/equalizer'
+    export { displayValue } from './src/ui/parameter-help'
     export { controls, preset } from './src/sim/settings'
     export { applyPatch, finitePatch } from './src/sim/recipe'
     export { sceneJSON, restoreScene, readAppPatch } from './src/sim/config'
@@ -108,6 +109,57 @@ test('EQ presets, copy and swap respect every destination and keep exact in-rang
       assert.equal(saved[a], swap || lane ? Math.min(max, Math.max(min, q)) : .977, a)
       assert.equal(saved[b], swap || !lane ? .977 : q, b)
     }
+  }
+})
+
+test('a band keeps its movement when its curve is copied, linked or reset', () => {
+  const moved = { Range: -9, Threshold: -30, Attack: 20, Release: 80, Spectral: 1 }
+  for (const id of destinations) {
+    const { panel, saved, at } = editor(id)
+    if (id === 'Input') {
+      assert.deepEqual(panel.fields, ['Hz', 'Gain', 'Q', 'Type', 'On'], 'the detector has no moving bands')
+      continue
+    }
+    assert.deepEqual(panel.fields.slice(5), m.movingFields)
+    const read = lane => Object.fromEntries(m.movingFields.map(name => [name, saved[at((lane ? 'SideC' : 'C') + name)]]))
+    for (const [name, value] of Object.entries(moved)) saved[at('C' + name)] = value
+    panel.lane = 0
+    panel.exchange(false)
+    assert.deepEqual(read(1), moved, id + ' copies')
+    panel.selected = 2
+    Object.defineProperty(panel, 'renderRoot', { value: { querySelector: () => null } })
+    panel.resetBand(1)
+    assert.deepEqual(read(0), { Range: 0, Threshold: .1, Attack: 50, Release: 50, Spectral: 0 }, id + ' resets')
+    assert.deepEqual(read(1), moved, id + ' leaves the other curve')
+    panel.exchange(true)
+    assert.deepEqual(read(0), moved, id + ' swaps')
+  }
+})
+
+test('the movement dials lead to the dial that wakes them', () => {
+  const { panel, at } = editor('Master')
+  panel.lane = 0
+  panel.selected = 2
+  assert.equal(panel.gate(at('CThreshold')).focus, at('CRange'))
+  assert.equal(panel.gate(at('CSpectral')).focus, at('CRange'))
+  assert.equal(panel.gate(at('CRange')).focus, at('CType'))
+  assert.equal(panel.gate(at('CGain')).focus, at('CType'))
+  assert.equal(m.displayValue(at('CThreshold'), .1), 'Auto')
+  assert.match(m.displayValue(at('CThreshold'), -30), /^.30(\.0)? ?dB/)
+})
+
+test('Match writes one curve for every destination, within its dials', () => {
+  for (const id of destinations.filter(id => id !== 'Input')) {
+    const { panel, saved, at } = editor(id)
+    const before = { ...saved }
+    panel.chooseLane = lane => { panel.lane = lane }
+    panel.match()
+    assert.deepEqual(saved, before, id + ' does nothing before it has listened')
+    panel.comparison = { ready: true, session: { match: () => ({ audioEqEngine: 5, audioEqMode: 0, audioEqCHz: 900, audioEqCGain: 40, audioEqCQ: 1.2 }) } }
+    panel.match()
+    assert.equal(saved[at('Engine')], 5)
+    assert.equal(saved[at('CHz')], 900)
+    assert.equal(saved[at('CGain')], m.controls[at('CGain')][2], id + ' stays on the dial')
   }
 })
 

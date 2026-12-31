@@ -3,8 +3,9 @@ import { snap } from '@waterfallsim/studio/ui/press-drag'
 import { eqFloorDb } from '@waterfallsim/sdk/audio/decibels'
 import { plotFrequencies, plotX as x } from '@waterfallsim/sdk/audio/eq/plot'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { eqBandGain, hasGain, slopeQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
+import { html, svg, LitElement, nothing, type PropertyValues } from 'lit'
+import type { CollisionRegion } from '@waterfallsim/sdk/audio/eq-collision'
+import { bandID, bands, eqBandGain, hasGain, slopeQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
 import type { MeterId, SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { formatDb } from '@waterfallsim/studio/ui/level-reading'
@@ -60,7 +61,7 @@ function moved(from: number, to: number, [, min, max, step]: Dial) {
 
 /** One editing surface for channels, output and input. The live display
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
-class EqPlot extends LitElement {
+export class EqPlot extends LitElement {
   static override properties = {
     scene: { attribute: false },
     lane: { attribute: false },
@@ -78,6 +79,7 @@ class EqPlot extends LitElement {
     sampleRate: { type: Number },
     spectrum: { attribute: false },
     scope: { attribute: false },
+    clashes: { attribute: false },
     pre: { type: Boolean },
     fft: { type: Boolean },
     wave: { type: Boolean },
@@ -109,6 +111,8 @@ class EqPlot extends LitElement {
   declare spectrum?: SpectrumReader
   declare sampleRate?: number
   declare scope?: EQScope
+  /** Where another channel fights for the same range, if one is compared. */
+  declare clashes?: readonly CollisionRegion[] | undefined
   declare fft?: boolean
   declare wave?: boolean
   declare waterfall?: boolean
@@ -181,6 +185,7 @@ class EqPlot extends LitElement {
     this.follow()
   }
   private clear() {
+    this.showMoves(false)
     this.traces?.paint()
     shareSpectrum(this.scope)
   }
@@ -215,6 +220,7 @@ class EqPlot extends LitElement {
           wave ? this.right : undefined,
         )
       : this.bus && this.spectrum?.(this.bus, this.bins)
+    this.showMoves()
     if (ok) {
       this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
       shareSpectrum(this.scope, fft ? this.bins : undefined)
@@ -226,6 +232,21 @@ class EqPlot extends LitElement {
       )
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
+  }
+  /** A bead rides from each point to where a moving band is right now. */
+  private showMoves(running = true) {
+    if (!this.studio) return
+    const lane = this.lane ? 1 : 0
+    for (const [i, { id }] of bands.entries()) {
+      const bead = this.renderRoot.querySelector<HTMLElement>('[data-move="' + i + '"]')
+      if (!bead) continue
+      const move = running ? this.scope?.moves.get(bandID(lane, id)) : undefined, point = this.points[i]
+      bead.hidden = !move || !point
+      if (move && point) {
+        bead.style.left = x(point.hz) + '%'
+        bead.style.top = y(point.gain + move[0], this.span) + '%'
+      }
+    }
   }
   private position(point: TonePoint) {
     if (hasGain(point.type)) return point.gain
@@ -481,6 +502,8 @@ class EqPlot extends LitElement {
           ? 'M4 6.8H96M4 28.4H96M4 71.6H96M4 93.2H96'
           : 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96')}/>
         <path class="zero" d="M4 50H96"/>
+        ${(this.clashes ?? []).map(({ from, to, amount }) => svg`<path class="clash" opacity=${amount.toFixed(2)}
+          d=${'M' + fixed(x(from)) + ' 3V97H' + fixed(x(to)) + 'V3Z'}></path>`)}
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
         <polyline class="other" points=${this.other ? path(this.other) : ''}/>
         <path class="overtones" d=${guides}/>
@@ -492,6 +515,8 @@ class EqPlot extends LitElement {
         ? 'Locked' : !snapped ? 'Hunt' : harmonic === 1 ? 'Fundamental' : 'Overtone ' + (harmonic - 1)}</span>` : nothing}
       ${this.studio ? html`<span class="db unity" aria-hidden="true">0</span>` : nothing}
       <span class="probe" hidden aria-hidden="true"><span></span></span>
+      ${this.studio ? this.points.map((_, i) => html`<i class="move" data-move=${i} hidden aria-hidden="true"
+        style=${'--band:' + bandColors[i]}></i>`) : nothing}
       ${this.points.map((point, index) => {
         const { label, hz, gain, q, type, active } = point
         const vertical = hasGain(type) ? 'gain' : 'Q'
