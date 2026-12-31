@@ -44,12 +44,8 @@ import {
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
+import { resetChannels, stripReturn, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
-import { readMacros } from '@waterfallsim/studio/scene/macros'
-import type { MacroTarget } from '@waterfallsim/studio/scene/macro-dials'
-import { anchorReset } from '@waterfallsim/studio/scene/octopus'
-import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
@@ -310,75 +306,6 @@ function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot)
   return { paths: inOrder(next.paths, was.paths), feeds: inOrder(next.feeds, was.feeds) }
 }
 
-type Dials = Settings['macroMap']
-/** Give each macro target back as it was. One that was edited since stays. */
-function returnedDials(now: Dials, before: Dials, after: Dials): Dials {
-  if (alike(now, after)) return before
-  const dials = now.map((dial, i) => {
-    const [was, left, current] = [before, after, now].map(
-      bank => new Map(bank[i]?.targets.map(target => [target.key, target])),
-    ) as [Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>]
-    const targets = [...new Set([...was.keys(), ...current.keys()])].flatMap(
-      key => (alike(current.get(key), left.get(key)) ? was : current).get(key) ?? [],
-    )
-    return { ...dial, targets }
-  })
-  try {
-    return readMacros(dials)
-  } catch {
-    // The dial is full by now, or another one took the target.
-    return now
-  }
-}
-
-const wiring = ['routes', 'routeAmounts', 'routeRanges', 'chainLanes'] as const
-/** Modulation, macro dials and the Octopus find a strip by its number. Take
- * them off `strip`, so they never play the next track that gets it. */
-function unlinked(s: Settings, strip: Partial<Settings>): Partial<Settings> {
-  const own = (key: string) => Object.hasOwn(strip, key)
-  const others = (targets: readonly MacroTarget[]) => targets.filter(({ key }) => !own(key))
-  const patch: Partial<Settings> = {}
-  for (const key of wiring) {
-    const links = Object.entries(s[key])
-    const kept = links.filter(([id]) => !own(id))
-    if (kept.length < links.length) Object.assign(patch, { [key]: Object.fromEntries(kept) })
-  }
-  if (s.macroMap.some(dial => dial.targets.some(({ key }) => own(key))))
-    patch.macroMap = s.macroMap.map(dial => ({ ...dial, targets: others(dial.targets) }))
-  const octopus = strip.octopus ?? s.octopus
-  const { source, mix, targets } = octopus
-  // Without its input an arm has nothing to follow. A signal mix is an input of its own.
-  if (own(source))
-    patch.octopus = mix ? { source: emptyOctopus.source, mix, targets: others(targets) } : emptyOctopus
-  else if (targets.some(({ key }) => own(key))) patch.octopus = { ...octopus, targets: others(targets) }
-  return patch
-}
-
-/** The settings that give a strip its sound back. Some of them hold an entry
- * for every strip, and the Octopus belongs to the whole desk. */
-function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, bus: Bus) {
-  const keys = Object.keys(blank) as (keyof Settings)[]
-  const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
-  for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue', ...wiring] as const) {
-    if (!Object.hasOwn(blank, key)) continue
-    const own = (id: string) => id === bus || Object.hasOwn(blank, id)
-    const old = { ...before[key] } as Record<string, unknown>
-    const current = { ...now[key] } as Record<string, unknown>
-    // Keep the order of the saved strips, so an undone removal saves the same file.
-    const ids = [...new Set([...Object.keys(old), ...Object.keys(current)])]
-    const bank = ids.filter(id => (own(id) ? old : current)[id] !== undefined)
-    const kept = Object.fromEntries(bank.map(id => [id, (own(id) ? old : current)[id]]))
-    Object.assign(patch, { [key]: bank.length ? kept : defaults[key] })
-  }
-  delete patch.octopus
-  if (alike(now.octopus, after.octopus)) patch.octopus = before.octopus
-  else anchorReset(now, patch)
-  // Moving a fader also moves the rest point of the macro dial on it.
-  if (!alike(before.macroMap, after.macroMap))
-    patch.macroMap = returnedDials(now.macroMap, before.macroMap, after.macroMap)
-  return patch
-}
-
 export class MusicProject extends EventTarget {
   soundVersion = soundVersion.value
   private layout = readTrackLayout({ midi: [], audio: [] })
@@ -556,7 +483,7 @@ export class MusicProject extends EventTarget {
       avenue: withoutAvenue(before.avenue, bus),
       [mixKey(bus, 'TapeB')]: -60,
     }
-    const blank = { ...strip, ...unlinked(before, strip) }
+    const blank = { ...strip, ...unlinkStrip(before, strip) }
     let after: Settings
     let cleared: Settings
     this.remove(
