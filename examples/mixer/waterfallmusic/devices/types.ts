@@ -127,6 +127,9 @@ export interface AudioFrame extends Score {
   /** The first frame of each pass in an open buffer, which holds two or more. The
    * last one repeats. They can differ by a frame, because each starts on one. */
   starts?: readonly number[]
+  /** How many passes of an open buffer are played before the one that repeats.
+   * Nobody hears the ones after them, in which the sound settles. */
+  heard?: number
   rate: number
   root: number
   left: Float32Array
@@ -203,6 +206,11 @@ export interface Device {
    * first echo. When a pass is shorter, the host plays more of them unheard and
    * repeats a later one. Only for a device that carries its sound over the loop. */
   settles?: (patch: Patch, score: Score) => number
+  /** Seconds until the first return of every delay, without the ones that its
+   * feedback adds. The host plays all passes up to there as they are, so that a
+   * sound returns when it is due and not a few passes early. The same as
+   * `settles` if omitted. */
+  due?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */

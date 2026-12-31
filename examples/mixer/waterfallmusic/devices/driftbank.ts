@@ -130,21 +130,25 @@ export const passFrames = (f: AudioFrame) => (f.open && f.starts?.[1]) || f.left
 /** The host can tile one track over a longer song, even on export. Remember
  * the scheduled score (never the audio) so the lamp can use the same clock
  * as that track. Before a render or during editing just follow the score.
- * Face.tick wraps with the song. A later tile plays the settled pass, never
- * the unheard passes in between. Keep this bookkeeping out of the DSP. */
+ * Face.tick wraps with the song. After the passes that are heard once comes the
+ * settled one, never the unheard passes in between. Keep this bookkeeping out
+ * of the DSP. */
 export function sceneClock() {
   type Run = Pick<Face, 'patch' | 'notes' | 'controls' | 'tempo' | 'length'> & {
     bars: number
     steps: number
+    /** Sixteenths that are heard once, and where the settled pass starts. */
+    once: number
     offset: number
   }
   const tracks = new Map<number, Run>()
-  const clocks = new WeakMap<Face['change'], { run: Run; tick: number; repeated: boolean }>()
+  const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
     if (!f.scheduled) return
     const { channel, notes, controls, tempo, length, bars = 1 } = f
     const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
-    tracks.set(channel, { patch, notes, controls, tempo, length, bars, steps, offset: length - steps })
+    const once = steps * (f.heard ?? 1)
+    tracks.set(channel, { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps })
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
@@ -161,10 +165,13 @@ export function sceneClock() {
       return { ...state, steps: state.length }
     }
     const prev = clocks.get(change)
-    const repeated = prev?.run === run && (prev.repeated || tick < prev.tick)
-    clocks.set(change, { run, tick, repeated })
-    const { steps, offset, notes, controls, length, bars } = run
-    const position = (t: number) => (t < 0 ? t : (t % steps) + (repeated || t >= steps ? offset : 0))
+    const rounds = prev?.run === run ? prev.rounds + Number(tick < prev.tick) : 0
+    clocks.set(change, { run, tick, rounds })
+    const { steps, once, offset, notes, controls, length, bars } = run
+    const position = (t: number) => {
+      const elapsed = rounds * state.length + t
+      return t < 0 || elapsed < once ? elapsed : offset + (t % steps)
+    }
     return {
       ...state,
       steps,
@@ -824,9 +831,13 @@ function output(p: Patch, f: AudioFrame) {
   }
 }
 const clock = sceneClock()
-function settles(p: Patch, { tempo }: Score) {
+/** The echoes with all their returns, or the first one of each. */
+function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo
-  return Math.max(tail(step * p.low!, p.lowReturn!, p.mix!), tail(step * p.high!, p.highReturn!, p.mix!))
+  return Math.max(
+    tail(step * p.low!, all ? p.lowReturn! : 0, p.mix!),
+    tail(step * p.high!, all ? p.highReturn! : 0, p.mix!),
+  )
 }
 function render(p: Patch, f: AudioFrame) {
   clock.record(p, f)
@@ -1235,7 +1246,8 @@ export const device: Device = {
   // Long enough for a cloud, whose grains are never the same twice, to change
   // over unheard. It ends on the downbeat, so no note is struck twice.
   carries: p => (p[soundRun.key] ? 0.2 : 0),
-  settles,
+  settles: (p, s) => wait(p, s, true),
+  due: (p, s) => wait(p, s, false),
   dials,
   presets,
   render,

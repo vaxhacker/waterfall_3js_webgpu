@@ -258,22 +258,99 @@ test('a longer device leaves the other tracks as they were', () => {
   }
 })
 
-test('a device that settles later than its pass is heard in the pass that repeats', () => {
+/** What the desk plays of a part in its first seconds: the passes that are heard once, and then
+ * the one that repeats. For cycles of a whole number of frames. */
+function played({ buffer, prefix = 0, opening = 0 }, cycle, seconds) {
+  const data = buffer.getChannelData(0)
+  const loop = Math.round((prefix * cycle + opening) * rate)
+  const at = i => (i < loop ? i : loop + ((i - loop) % Math.round(cycle * rate)))
+  return Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => data[at(i)])
+}
+const top = data => data.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+
+test('a sound that is due after a few passes is heard then, and not a pass early', () => {
   const [part] = render(songWith(['test-late'], { 'test-late': { repeats: 1 } }))
-  assert.equal(part.opening, 2)
-  assert.equal(part.buffer.length, 4 * rate)
-  const data = part.buffer.getChannelData(0)
+  // Five seconds in bars of two. The third one is heard as it is, and the fourth repeats.
+  assert.deepEqual([part.prefix, part.opening, part.buffer.length], [2, 2, 8 * rate])
+  const data = played(part, 2, 14)
+  assert.equal(top(data.slice(0, 5 * rate)), 0, 'nothing sounds before it is due')
+  assert.ok(Math.abs(top(data.slice(5 * rate, 5.1 * rate)) / volume - 0.25) < 0.005)
+  assert.ok(Math.abs(top(data.slice(6 * rate)) / volume - 0.25) < 0.005)
+  // It goes on smoothly into the pass that repeats and around the loop.
+  const smooth = jump(data.slice(5.1 * rate, 5.9 * rate))
+  assert.ok(jump(data.slice(5.1 * rate)) <= smooth * 1.3)
+})
+
+test('a shorter track keeps its place in the opening of a longer song', () => {
+  const song = songWith(['test-late'], { 'test-late': { repeats: 1 } })
+  const s = song.sequence
+  s.setChain(2, { ...s.chain(2), order: ['test-drone'], patches: { 'test-drone': { repeats: 2 } } })
+  assert.equal(s.seconds, 4)
+  const of = loop => render(song, [], loop).find(part => part.channel === 1)
+  const part = of(true)
+  assert.deepEqual([part.prefix, part.opening, part.buffer.length], [1, 4, 12 * rate])
+  const data = played(part, 4, 16)
+  assert.equal(top(data.slice(0, 5 * rate)), 0)
+  for (let at = 5; at < 16; at++) assert.ok(top(data.slice(at * rate, (at + 1) * rate)) > 0.2 * volume, at + ' s')
+  // A file of one round ends before the sound is due.
+  assert.equal(of(false).buffer.length, 4 * rate)
+  assert.equal(top(of(false).buffer.getChannelData(0)), 0)
+})
+
+test('two delays in a row add up', () => {
+  const wait = (id, seconds) =>
+    deviceBank.set(id, {
+      ...base,
+      id,
+      kind: 'effect',
+      carries: () => 0.01,
+      settles: () => seconds,
+      render(_, { left, right }) {
+        for (const side of [left, right]) {
+          side.copyWithin(seconds * rate, 0)
+          side.fill(0, 0, seconds * rate)
+        }
+      },
+    })
+  wait('test-wait', 3)
+  wait('test-wait-more', 2.5)
+  const buffer = new AudioBuffer({ length: 2 * rate, numberOfChannels: 2, sampleRate: rate })
+  for (const side of [0, 1]) buffer.getChannelData(side).fill(0.5)
+  const song = songWith(['test-wait', 'test-wait-more'], {})
+  const [part] = render(song, [{ channel: 1, source: 'Wf33', buffer }])
+  const data = played(part, 2, 12)
+  assert.equal(top(data.slice(0, 5.5 * rate)), 0)
   assert.ok(
-    data.slice(0, 1.8 * rate).every(v => v === 0),
-    'the first pass is still silent',
+    data.slice(5.5 * rate).every(x => Math.abs(x - 0.5) < 1e-6),
+    'from there on it is steady',
   )
-  const level = data.slice(2 * rate).reduce((top, v) => Math.max(top, Math.abs(v)), 0)
-  assert.ok(Math.abs(level / volume - 0.25) < 0.005, 'level ' + level)
-  // It comes in with a fade, and goes on smoothly into and around the loop.
-  const smooth = jump(data.slice(2 * rate, 3 * rate))
-  assert.ok(jump(data, 1.7 * rate, 2 * rate + 50) <= smooth * 1.3)
-  const around = Float32Array.from([...data.slice(-50), ...data.slice(2 * rate, 2 * rate + 50)])
-  assert.ok(jump(around) <= smooth * 1.3)
+})
+
+test('Frost Mill returns a sound after the time that its delay names, however short the bar is', () => {
+  // A bar of one sixteenth at 30 BPM lasts half a second, and so does a step of the delay.
+  for (const memory of [12, 32]) {
+    const song = songWith(['frostmill'], {
+      frostmill: {
+        ...{ repeats: 1, read: 1, memory, hold: 1, count: 1, positionA: 100, recycleA: 0, smearA: 0 },
+        ...{ shiftA: 0, waver: 0, width: 0, echo: 0, filter: 0 },
+      },
+    })
+    song.sequence.clock(30, 1)
+    assert.equal(song.sequence.seconds, 0.5)
+    const buffer = new AudioBuffer({ length: rate / 2, numberOfChannels: 2, sampleRate: rate })
+    for (const side of [0, 1])
+      buffer.getChannelData(side).forEach((_, i, data) => {
+        data[i] = 0.6 * Math.sin((2 * Math.PI * 110 * i) / rate)
+      })
+    const [part] = render(song, [{ channel: 1, source: 'Wf33', buffer }])
+    const due = memory / 2
+    const data = played(part, 0.5, due + 2)
+    const first = data.findIndex(x => Math.abs(x) > 0.05) / rate
+    assert.ok(first >= due && first < due + 0.02, memory + ' steps: ' + first + ' s')
+    // The level of the same renderer when it runs past the delay without a loop.
+    for (const at of [0.1, 0.5, 1, 1.5])
+      assert.ok(Math.abs(top(data.slice((due + at) * rate, (due + at + 0.1) * rate)) - 0.4403) < 0.001)
+  }
 })
 
 test('the join of two passes is never louder than the passes', () => {
