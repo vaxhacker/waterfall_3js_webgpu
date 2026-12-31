@@ -727,6 +727,36 @@ test('a band that opens waits for its neighbour to make room', () => {
   assert.ok(20 * Math.log10(loudest(out) / Math.max(before, after)) < 1, [before, after, loudest(out)].join(' '))
 })
 
+test('two cuts that take turns hold the sound down', () => {
+  // The new one waited for its glide and only then for its attack. That let 8.6 dB through.
+  const x = sine(.8, 80, () => .5), hit = { audioEqCHz: 80, audioEqDHz: 85, audioEqCQ: 1, audioEqDQ: 1, audioEqCThreshold: -90, audioEqDThreshold: -90 }
+  const one = setup({ ...hit, audioEqCRange: -24, audioEqDRange: 0 }), other = setup({ ...hit, audioEqCRange: 0, audioEqDRange: -24 })
+  one.lanes[0] = [...one.lanes[0], undefined]
+  other.lanes[0] = [undefined, ...other.lanes[0]]
+  const kernel = dynamicKernel(rate, one), loudest = list => list.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+  const before = loudest(render(kernel, [x, x])[0].subarray(-9600))
+  kernel.update(other)
+  const [out] = render(kernel, [x, x]), over = db(loudest(out) / Math.max(before, loudest(out.subarray(-9600))))
+  assert.ok(over < 4, over + ' dB')
+})
+
+test('a Range that opens goes on opening in the next kernel', () => {
+  // An edit elsewhere in the same moment brought the whole boost at once, 13 dB too early.
+  const hit = { audioEqCHz: 3000, audioEqCThreshold: -90, audioEqCAttack: 0 }
+  const x = sine(.32, 3000, () => .08), piece = x.subarray(0, 384), read = kernel => kernel.read()[0][0]
+  const alone = dynamicKernel(rate, setup({ ...hit, audioEqCRange: .1 }))
+  render(alone, [x, x])
+  const handed = dynamicKernel(rate, setup({ ...hit, audioEqCRange: 24 }), alone.state())
+  alone.update(setup({ ...hit, audioEqCRange: 24 }))
+  for (const kernel of [alone, handed]) render(kernel, [piece, piece])
+  close(read(handed), read(alone), .05, 'opened together')
+  // And once more while it opens.
+  const third = dynamicKernel(rate, setup({ ...hit, audioEqCRange: 24 }), handed.state())
+  for (const kernel of [alone, third]) render(kernel, [piece, piece])
+  close(read(third), read(alone), .05, 'opened further')
+  assert.ok(read(alone) < 16, read(alone) + ' dB after 16 ms')
+})
+
 test('a band that stops keeps its place among the others until it has faded', () => {
   // Behind them its filters got another sound than the one they knew, and clicked.
   const shelf = filterChoices.findIndex(([, type]) => type === 'highshelf')

@@ -494,25 +494,60 @@ test('turning a Range leaves the filters of the other bands alone', async () => 
   }
 })
 
-test('next to a moving band no filter of Classic glides', async () => {
+test('next to a moving band Classic glides only what stands still', async () => {
   // The glide of Web Audio starts later and goes on longer than a movement. A
   // band that opened, or took the place of another, was up to 23 dB too loud.
+  // With a new path for everything a resonant low cut rang at each edit.
   const c = { audioEqEngine: 0, audioEqCHz: 1000, audioEqCQ: 4, audioEqCGain: 24, audioEqDHz: 1100, audioEqDThreshold: -90, audioEqDAttack: 0 }
-  const settings = { ...outputEQDefaults, ...c, audioEqDRange: .1 }
-  const { ctx, eq, hear } = await opened(settings), x = sine(.1, .1, 1000), make = ctx.createBiquadFilter
+  const settings = { ...outputEQDefaults, ...c, audioEqDRange: .1, audioEqFGain: 1 }
+  const { ctx, eq, hear } = await opened(settings), x = sine(.128, .1, 1000), make = ctx.createBiquadFilter
   let made = 0
   ctx.createBiquadFilter = () => { made++; return make() }
   hear([x, x])
-  const turned = patch => {
+  let now = settings
+  const turned = (patch, frames) => {
     made = 0
-    eq.update({ ...settings, ...patch })
-    hear([x, x])
+    now = { ...now, ...patch }
+    eq.update(now)
+    const part = x.subarray(0, frames)
+    hear([part, part])
     return made > 0
   }
-  assert.deepEqual([
-    turned({ audioEqCGain: 1, audioEqDRange: 24 }), turned({ audioEqCGain: 1, audioEqDRange: 12 }),
-    turned({ audioEqCGain: 1, audioEqDRange: 12, audioEqFGain: 3 }),
-  ], [true, false, true])
+  for (const [label, patch, path, frames] of [
+    ['a still band and the movement', { audioEqCGain: 1, audioEqDRange: 24 }, true],
+    ['the movement alone', { audioEqDRange: 12 }, false],
+    ['a still band alone', { audioEqFGain: 1.5 }, false],
+    ['another band', { audioEqEGain: 3 }, true],
+    ['a large step of a still band', { audioEqFGain: 12 }, false, 1536],
+    ['the movement right after it', { audioEqDRange: 24 }, true],
+    ['a small step', { audioEqFGain: 11 }, false, 1536],
+    ['the movement right after that', { audioEqDRange: 12 }, false],
+    ['the filter of the moving band', { audioEqDGain: 1 }, true],
+    // E goes and B comes: as many filters as before, but each band moves up one place.
+    ['a still band in its place', { audioEqEGain: 0, audioEqBGain: 1 }, true],
+  ]) assert.equal(turned(patch, frames), path, label)
+  eq.disconnect()
+})
+
+test('a short movement is heard while a new path still builds up', async () => {
+  // A deep band in the bass takes a quarter of a second. A step of a pattern was over by then.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 1, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+    audioEqCHz: 1000, audioEqCRange: -.1, audioEqCThreshold: -90, audioEqCAttack: 0, audioEqFGain: 1,
+  }
+  const desk = studio(rate, biquad)
+  delete desk.ctx.startRendering
+  desk.ctx.currentTime = 1
+  for (const audioEqCRange of [-.1, -12]) designMoving(eqPlan('audio', { ...settings, audioEqCRange }), rate)
+  const eq = createEqualizer(desk.ctx, 'audio')
+  eq.update(settings)
+  await eq.ready
+  const x = sine(.096, .1, 1000), hear = () => desk.play(eq.input, eq.output, [x, x])[0]
+  for (let i = 0; i < 5; i++) hear()
+  eq.update({ ...settings, audioEqFGain: 1.5 })
+  hear()
+  eq.update({ ...settings, audioEqFGain: 1.5, audioEqCRange: -12 })
+  assert.ok(level(hear(), 1000, .06, .03) < -29, 'the cut never came')
   eq.disconnect()
 })
 

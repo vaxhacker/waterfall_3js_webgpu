@@ -50,6 +50,11 @@ export interface DynamicPast {
   down: number
   rise: number
   fall: number
+  /** A new range that still opens, from 1 to 0, and the movement it opened from. */
+  opening: number
+  origin: number
+  /** Its range, as far as 30 dB allow. */
+  span: number
   /** The level that Auto has learned, for how many frames, and the loudest moment. */
   learned: number
   seed: number
@@ -303,9 +308,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     let excess = 0
     let loud = 0, fade = 0
     let rms = 0, attack = 0, release = 0, seedFrames = 0, span = 0
-    // The part of the range that is open. A dial that opens it further glides,
+    // A dial that opens the band further glides from where the movement was,
     // however fast the attack, for another band may still be on its way back.
-    let room = 0
+    // The attack runs meanwhile, so the slower of the two decides.
+    let opening = 0, origin = 0
     function configure() {
       rms = coefficient(Math.max(.002, 1 / band.hz))
       attack = coefficient(band.attack)
@@ -313,6 +319,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       // Down by 4 dB in the half cycle between two peaks, twice as fast as the level.
       fade = Math.exp(-band.hz / rate)
       seedFrames = Math.ceil(rate * Math.max(.01, 2 / band.hz))
+      const last = span
       span = Math.max(-30 - band.gain, Math.min(30 - band.gain, band.range))
       // It cannot be further out than it can go now.
       const most = Math.max(0, span), least = Math.max(0, -span)
@@ -320,7 +327,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       rise = Math.min(rise, most)
       down = Math.min(down, least)
       fall = Math.min(fall, least)
-      room = Math.max(-least, Math.min(most, room))
+      if (span === last) return
+      opening = 1
+      origin = rise - fall
     }
     /** A wider band hears more of what a narrow one had stored up. */
     function widen(damping: number) {
@@ -347,7 +356,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       }
     }
     configure()
-    room = span
+    // Beside bands that play already a new one opens from nothing. One that
+    // moves on from another kernel does so from where it was there.
+    if (!past) opening = 0
+    else if (before && before.span === span) ({ opening, origin } = before)
     if (before?.filters) voice.adopt(before.filters, rise - fall)
 
     function trigger(x: number, j: number) {
@@ -365,7 +377,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     }
 
     function movement(left: number, right: number) {
-      if (room !== span) room = Math.abs(span - room) < 1e-6 ? span : room + glide * (span - room)
+      if (opening) opening = opening > 1e-6 ? opening * (1 - glide) : 0
       power = trigger(left, 0)
       if (ears > 1) power = Math.max(power, trigger(right, 3))
       // A full-scale sine has a mean square of one half.
@@ -386,14 +398,15 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       // A 6 dB knee into 3:1, easing into the full range.
       const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
       const target = span && over > -3 && (!auto || (seed && audible))
-        ? -room * Math.expm1(-2 * excess / (3 * Math.abs(span))) : 0
+        ? -span * Math.expm1(-2 * excess / (3 * Math.abs(span))) : 0
       // Boost and cut have their own memory. A range that changes sign while
       // the band is out cannot jump straight to the other side.
       const boost = Math.max(0, target), cut = Math.max(0, -target)
       up = Math.max(boost, up + release * (boost - up))
       down = Math.max(cut, down + release * (cut - down))
-      rise += attack * (up - rise)
-      fall += attack * (down - fall)
+      const high = up + opening * (Math.max(0, origin) - up), low = down + opening * (Math.max(0, -origin) - down)
+      rise = Math.min(rise + attack * (up - rise), Math.max(rise, high))
+      fall = Math.min(fall + attack * (down - fall), Math.max(fall, low))
       return rise - fall
     }
 
@@ -406,7 +419,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     }
     return {
       /** Open from nothing, next to whatever plays already. */
-      enter() { room = 0 },
+      enter() {
+        opening = 1
+        origin = 0
+      },
       leave: () => leave(),
       get gone() { return !voice && !leaving.length },
       set(next: DynamicBand) {
@@ -432,7 +448,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       },
       read: () => [(rise - fall + excess) * band.scale, level, threshold] as DynamicReading,
       state: (): DynamicPast => ({
-        up, down, rise, fall, learned: baseline, seed, loud,
+        up, down, rise, fall, span, opening, origin, learned: baseline, seed, loud,
         hz: band.hz, damping: band.trigger[1], memory, filters: voice?.filters,
       }),
       get resting() {
@@ -441,7 +457,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       rest() {
         memory.fill(0)
         power = up = down = rise = fall = excess = loud = 0
-        room = span
+        opening = 0
         level = -300
         leaving = []
         voice?.rest()
@@ -523,7 +539,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         awake = true
         for (let i = 0; i < lanes.length; i++) {
           if (linked && i) break
-          for (const [place, band] of lanes[i]!.entries()) {
+          const bands = lanes[i]!
+          for (let place = 0; place < bands.length; place++) {
+            const band = bands[place]
             // At its old place it still gets the sound that its filters know.
             for (const old of ending) if (old.lane === i && old.place === place) old.band.run(inputs[i]!, outputs[i]!, frames)
             band?.run(inputs[i]!, outputs[i]!, frames)
