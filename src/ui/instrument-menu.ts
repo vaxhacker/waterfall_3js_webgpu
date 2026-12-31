@@ -136,7 +136,8 @@ export class InstrumentMenu extends LitElement {
   static override styles = [...foundation, meterStyles, nameStyles, appsButtonStyles, grips, styles]
   declare docked?: boolean
   private readonly motion = new DockBar('Apps', () => this.place())
-  /** Omit to show the entire Simulator catalog. Extensions have their own list. */
+  /** Omit to show the entire Simulator catalog. Extensions have their own list.
+   * A host's own short list has search and groups, without categories, orders or favorites. */
   declare available?: ReadonlySet<AppId>
   /** Names a host gives its windows where they differ from the catalog. */
   declare titles?: Partial<Record<AppId, string>>
@@ -171,6 +172,9 @@ export class InstrumentMenu extends LitElement {
   private presetIndex?: typeof MenuPresets
   private tip = ''
   private showTree = true
+  private get sorted(): AppOrder {
+    return this.available ? 'Groups' : this.order
+  }
   private titleOf(id: AppId) {
     return this.titles?.[id] ?? appDirectory[id].title
   }
@@ -597,7 +601,7 @@ export class InstrumentMenu extends LitElement {
       ? new Set([...selection].filter(id => this.available?.has(id))) : this.available ?? selection
     if (!this.query && !favorites && !this.rated && this.order === 'Groups') return unfiltered
     return this.rated ? rankApps(findApps(this.query, favorites, 'A–Z'), (id) => this.wholeStars(id))
-      : findApps(this.query, favorites, this.order, this.recent)
+      : findApps(this.query, favorites, this.sorted, this.recent)
   }
   private keyword(event: CustomEvent<string>) {
     this.filter(toggleTag(this.query, event.detail))
@@ -664,7 +668,7 @@ export class InstrumentMenu extends LitElement {
       return
     }
     if (!(e.target instanceof HTMLInputElement) || !ids.length) return
-    if (e.altKey && e.key.toLowerCase() === 's') {
+    if (!this.available && e.altKey && e.key.toLowerCase() === 's') {
       e.preventDefault()
       const id = ids[this.current] ?? this.shown
       if (!e.repeat && id && ids.includes(id)) this.favorite(id)
@@ -740,7 +744,7 @@ export class InstrumentMenu extends LitElement {
       : status ? status + ' active.' : ''
     return {
       id, active, shown, bus, enabled, detail, count, tile, view: this.view,
-      dim: !this.lit(id), peek: this.shown === id, saved: this.stars.has(id), stars: this.wholeStars(id),
+      dim: !this.lit(id), peek: this.shown === id, saved: !this.available && this.stars.has(id), stars: this.wholeStars(id),
       scope: id === 'color' ? this.scope : undefined,
     } as const
   }
@@ -762,7 +766,7 @@ export class InstrumentMenu extends LitElement {
       ${bus && enabled ? menuMeter(bus) : nothing}
       ${shown ? html`<i title="Open" aria-label="Open"></i>` : nothing}
       </div>
-      ${favoriteButton(this.titleOf(id), saved, (event) => this.favorite(id, event), active ? 0 : -1)}
+      ${this.available ? nothing : favoriteButton(this.titleOf(id), saved, (event) => this.favorite(id, event), active ? 0 : -1)}
       ${count ? html`<button class="reveal" aria-label=${'Show presets for ' + this.titleOf(id)}
         @focus=${() => this.peek(id)}
         @click=${() => this.renderRoot.querySelector<AppFolders>('app-folders')?.reveal(id)}>
@@ -781,8 +785,6 @@ export class InstrumentMenu extends LitElement {
     const { ids } = this.results
     const id = ids[this.current]
     const count = (this.family ? ids.filter((id) => this.lit(id)).length : ids.length) + this.extraApps.length
-    const categories = this.available ? familyKeys.filter(k => k.id === everything ||
-      [...this.available!].some(id => familyOf(id) === k.id)) : familyKeys
     return html`
       <div class="find">
       <label data-no-tips>
@@ -790,17 +792,18 @@ export class InstrumentMenu extends LitElement {
         <input type="search" role="combobox" aria-label="Find an app" placeholder="Search"
           autocomplete="off" spellcheck="false" .value=${this.query}
           aria-autocomplete="list" aria-expanded="true" aria-controls="choices"
-          aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
+          aria-description=${this.available ? 'Search by name or keyword. Arrow keys choose and Enter opens an app.' : 'Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app.'}
+          aria-keyshortcuts=${this.available ? nothing : 'Alt+S'}
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
         ${this.query || this.available ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
         <small aria-live="polite">${count} ${count === 1 ? 'app' : 'apps'}</small>
       </label>
-      <div class="sift">
-        <choice-keys name="Category" .keys=${categories} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
+      ${this.available ? nothing : html`<div class="sift">
+        <choice-keys name="Category" .keys=${familyKeys} .chosen=${this.family ?? everything} @choice=${this.changeFamily}></choice-keys>
         <choice-keys name="Order" .keys=${orderKeys} .chosen=${this.rated ? '' : this.order} @choice=${this.changeOrder}></choice-keys>
       </div>
-      ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}
+      ${favoritesOnly(this.starred, this.stars.size, (event) => this.filterFavorites(event))}`}
       <view-switch .view=${this.view} @view-change=${this.changeView}></view-switch>
       </div>
     `
@@ -829,7 +832,7 @@ export class InstrumentMenu extends LitElement {
   private choices(rated: number) {
     const { ids, groups } = this.results
     const solo = this.settings && anySolo(this.settings)
-    const flat = !this.rated && this.order !== 'Groups'
+    const flat = !this.rated && this.sorted !== 'Groups'
     const visible = new Set(ids)
     const row = (id?: AppId) => {
       if (this.movingRows && (!id || !this.movingRows.has(id))) return noChange

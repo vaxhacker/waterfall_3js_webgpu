@@ -75,7 +75,7 @@ const shelf = new DeviceShelf()
 /** Long enough to pass over a row with the arrow keys and not draw it. */
 const settle = 90
 const kindIds = Object.keys(kindNames) as DeviceKind[]
-/** A device under Favorites or Recent is in its own folder as well. */
+/** A device under Favorites is in its own folder as well. */
 const keyOf = (id: string) => id.slice(id.indexOf('|') + 1)
 const everything: DeviceLook = { query: '', tags: new Set(), place: 'all' }
 
@@ -109,7 +109,7 @@ export class MusicDeviceBrowser extends LitElement {
   declare preview?: DevicePreview
   declare programs?: DevicePrograms
   /** The same presets in any order, when there is a quicker way to list them.
-   * The search and the counts read those of every device. */
+   * The search reads those of every device. */
   declare names?: DevicePrograms
   /** Keys that are on this track already and cannot be added again. */
   declare present: ReadonlySet<string>
@@ -124,7 +124,7 @@ export class MusicDeviceBrowser extends LitElement {
    * whole kind such as `midi`. */
   declare at?: string | undefined
   declare private look: DeviceLook
-  /** The selected row: a device key, after `favorites|` or `recent|` there. */
+  /** The selected row: a device key, after `favorites|` there. */
   declare private active: string
   declare private program: string | undefined
   /** A narrow picker shows the tree or one device. A wide one shows both. */
@@ -139,14 +139,11 @@ export class MusicDeviceBrowser extends LitElement {
   private devices: readonly IndexedDevice[] = []
   private found: FoundDevices = {
     rows: [],
-    counts: new Map(),
     tags: new Map(),
     near: false,
     presets: new Map(),
   }
   private presets: PresetFinder | undefined
-  /** How many presets each device has, once its bank was read. */
-  private sizes: ReadonlyMap<string, number> = new Map()
   private nodes: readonly TreeNode[] = []
   private tags = tagList([])
   private closed = new Set<string>()
@@ -247,19 +244,12 @@ export class MusicDeviceBrowser extends LitElement {
     if (this.isConnected && (this.active !== this.aim || other)) this.settleOn(this.active)
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
-   * at a time and leave the window free to answer in between. The rows show how
-   * many presets they have as soon as that is known. */
+   * at a time and leave the window free to answer in between. */
   private readBanks() {
     window.clearTimeout(this.reading)
     if (!this.isConnected) return
     const keys = this.devices.map(({ entry }) => entry.key)
     const banks = new Map<string, readonly Program[]>()
-    let shown = performance.now()
-    const count = () => {
-      this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
-      this.requestUpdate()
-      shown = performance.now()
-    }
     const some = () => {
       const programs = this.names ?? this.programs
       if (!programs) return
@@ -269,13 +259,11 @@ export class MusicDeviceBrowser extends LitElement {
         banks.set(key, programs(key))
       }
       if (banks.size < keys.length) {
-        // Drawing the rows for every bank would take longer than reading them.
-        if (performance.now() - shown > 300) count()
         this.reading = window.setTimeout(some, 16)
         return
       }
       this.presets = presetFinder(banks, this.devices)
-      count()
+      this.requestUpdate()
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
@@ -323,10 +311,6 @@ export class MusicDeviceBrowser extends LitElement {
     else this.renderRoot.querySelector<HTMLElement>('.back')?.focus()
   }
 
-  private listed(place: 'favorites' | 'recent') {
-    const keys = place === 'favorites' ? [...shelf.favorites] : shelf.recent
-    return keys.flatMap(key => this.devices.find(({ entry }) => entry.key === key)?.entry ?? [])
-  }
   private ask(look: Partial<DeviceLook>) {
     this.look = { ...this.look, ...look }
     this.step = 'tree'
@@ -355,7 +339,6 @@ export class MusicDeviceBrowser extends LitElement {
     const key = keyOf(id)
     if (!key || this.blocked(key)) return
     const program = id === this.active ? this.program : undefined
-    shelf.use(key)
     emit<DeviceChoice>(this, 'add-device', { key, ...(program ? { program } : {}) })
   }
 
@@ -368,7 +351,6 @@ export class MusicDeviceBrowser extends LitElement {
       return {
         id: before + entry.key,
         label: entry.title,
-        count: this.sizes.get(entry.key) || undefined,
         dim: state === 'blocked' ? 'off' : state === 'idle' ? 'soft' : undefined,
         tip: reason,
       }
@@ -401,19 +383,18 @@ export class MusicDeviceBrowser extends LitElement {
     }
     // The folder of the best answer comes first.
     if (this.asking) return folders(rows, kinds.length > 1)
-    const kept = (['favorites', 'recent'] as const).flatMap(place => {
-      const list = this.listed(place)
-      const name = place === 'favorites' ? 'Favorites' : 'Recent'
-      return list.length
-        ? [
-            branch(
-              place,
-              name,
-              list.map(entry => leaf(entry, place + '|')),
-            ),
-          ]
-        : []
-    })
+    const starred = [...shelf.favorites].flatMap(
+      key => this.devices.find(({ entry }) => entry.key === key)?.entry ?? [],
+    )
+    const kept = starred.length
+      ? [
+          branch(
+            'favorites',
+            'Favorites',
+            starred.map(entry => leaf(entry, 'favorites|')),
+          ),
+        ]
+      : []
     if (kinds.length === 1) return [...kept, ...folders(rows)]
     return [
       ...kept,
@@ -469,7 +450,6 @@ export class MusicDeviceBrowser extends LitElement {
   }
   private readonly rowIcon = ({ id, children }: TreeNode) => {
     if (id === 'favorites') return icon('star', 14)
-    if (id === 'recent') return icon('clock', 14)
     if (children) return nothing
     if (this.blocked(keyOf(id))) return factIcon('blocked', 15)
     const fact = this.factsHere(keyOf(id))?.[0]

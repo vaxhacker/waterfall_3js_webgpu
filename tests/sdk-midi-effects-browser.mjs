@@ -98,7 +98,10 @@ export async function midiEffectsChecks(page) {
       await page.setViewportSize(viewport)
     }
   }
-  await bar('Remove MIDI Effects').click()
+  // The chain takes it off, and its window goes with it.
+  assert.equal(await bar('Remove MIDI Effects').count(),0)
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await page.locator('midi-channel-mixer').getByRole('button',{name:'Remove MIDI Effects',exact:true}).click()
   await rack.waitFor({state:'detached'})
   assert.deepEqual(await read(16),pristine)
   assert.deepEqual(await wire(),dry)
@@ -198,7 +201,6 @@ export async function stripRoutingChecks(page) {
   })
   assert.ok(await inside(mixer.locator('.strip .plays').first()))
   assert.equal(await mixer.getByRole('button',{name:/^(Routing|Strips)$/}).count(),0)
-  assert.equal(await mixer.locator('music-audio-print').count(),0)
   assert.equal(await page.locator('music-toolbar').count(),1)
   const transport = page.locator('music-dock > music-toolbar')
   assert.equal(await mixer.locator('music-toolbar').count(),0)

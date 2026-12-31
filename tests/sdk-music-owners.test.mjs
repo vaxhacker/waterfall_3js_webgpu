@@ -404,7 +404,9 @@ for (const id of ['foreverfalls', 'headwater']) {
     const { panel } = await import('./midi/device-panel.mjs')
     const { rack, preview, chain, window, row } = await panel(t, 1, `constellation:${id}`)
     assert.ok(rack.shadowRoot.querySelector('program-bar'))
-    assert.ok(rack.removable && rack.power)
+    assert.ok(rack.power)
+    // The window has a × already. The chain on the track has the one that takes it off.
+    assert.equal(rack.removable, false)
     assert.equal(chain.shadowRoot.querySelector('music-channel-strip'), null)
     for (const host of [rack, preview]) {
       const face = host.querySelector(`music-${id}-studio`)

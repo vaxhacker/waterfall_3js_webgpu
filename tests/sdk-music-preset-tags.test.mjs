@@ -69,7 +69,7 @@ const finder = presetFinder(new Map(devices.map(({ entry: { key } }) => [
   key, [...presetTags(key)].map(([name, tags]) => ({ id: 'factory:' + name, name, bank: 'Factory', tags })),
 ])), devices)
 const search = query => {
-  const found = findDevices(devices, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] }, finder)
+  const found = findDevices(devices, { query, tags: new Set(), place: 'all' }, { favorites: new Set() }, finder)
   return { ...found, presets: new Map([...found.presets].map(([key, { name }]) => [key, name])) }
 }
 /** Each row as `Title` or `Title → preset`. */

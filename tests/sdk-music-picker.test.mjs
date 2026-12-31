@@ -120,7 +120,7 @@ async function mount(t, props = {}, setup) {
 test('search ranks titles, reads every field and forgives a slip', t => {
   const { api } = page(t)
   const index = api.indexDevices(fixture())
-  const none = { favorites: new Set(), recent: [] }
+  const none = { favorites: new Set() }
   const look = (query, tags = [], place = 'all') => api.findDevices(index, { query, tags: new Set(tags), place }, none)
   const keys = (...args) => Array.from(look(...args).rows, row => row.key)
 
@@ -141,14 +141,11 @@ test('search ranks titles, reads every field and forgives a slip', t => {
   assert.equal(api.nearly('wf4', 'wf33'), false, 'a short word has to be right')
   assert.deepEqual(keys('qqqqqq'), [])
 
-  // Tags, folders and words narrow together, and the counts follow.
+  // Tags, folders and words narrow together, and the tags count what is left.
   assert.deepEqual(keys('', ['Generator']), ['chain:orbitloom', 'chain:pulseforge'])
   assert.deepEqual(keys('', ['Generator', 'Drums']), ['chain:pulseforge'])
   assert.deepEqual(keys('pulse', ['Generator'], 'midi/Pattern makers'), ['chain:orbitloom'])
-  const { counts, tags } = look('pulse')
-  assert.equal(counts.get('all'), 2)
-  assert.equal(counts.get('instrument/Drums'), 1)
-  assert.equal(counts.get('effect'), undefined)
+  const { tags } = look('pulse')
   assert.equal(tags.get('Melody'), 1)
   assert.equal(tags.get('Space'), undefined)
 })
@@ -157,7 +154,7 @@ test('everyday names put the right effects first', t => {
   const { api } = page(t)
   const index = api.indexDevices(fixture())
   const find = query => Array.from(
-    api.findDevices(index, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] }).rows, row => row.title)
+    api.findDevices(index, { query, tags: new Set(), place: 'all' }, { favorites: new Set() }).rows, row => row.title)
   const folder = name => fixture().filter(row => row.folder === name).map(row => row.title)
   const starts = (query, expected) => assert.deepEqual(find(query).slice(0, expected.length), expected, query)
   // Then the rest of the folder, before a title or help that only mentions it.
@@ -176,7 +173,7 @@ test('everyday names put the right effects first', t => {
   const plural = api.indexDevices([
     device('a', 'Rock Echo', 'midi', 'Note tools'), device('b', 'SPACEDUB', 'effect', 'Delays and echoes')])
   for (const query of ['echo', 'echoes', 'delay'])
-    assert.equal(api.findDevices(plural, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] }).rows[0].key, 'b', query)
+    assert.equal(api.findDevices(plural, { query, tags: new Set(), place: 'all' }, { favorites: new Set() }).rows[0].key, 'b', query)
   // A letter on its way to a folder's name still looks at titles.
   assert.equal(find('e')[0], 'Equinox')
 })
@@ -302,7 +299,7 @@ test('only the selected device is drawn, once it settles', async t => {
   view.present = new Set(view.present)
   view.preview = () => assert.fail('drawn again')
   assert.equal(view.isUpdatePending, false)
-  assert.equal(find('h4').textContent, 'Presets · 2')
+  assert.equal(find('h4').textContent, 'Presets')
   assert.deepEqual(all('.choices').map(g => [g.getAttribute('aria-label'), ...[...g.querySelectorAll('button span')].map(b => b.textContent)]),
     [['Factory presets', 'Low <b>'], ['User presets', 'Mine']])
 })
@@ -430,7 +427,7 @@ test('the search finds presets too, after names and tags', async t => {
   await type('suspended rain')
   await settle(400)
   assert.deepEqual(rows(), [drift.key])
-  assert.equal(row(drift.key).querySelector('.count').textContent, String(bank.length))
+  assert.equal(row(drift.key).querySelector('.count'), null, 'only folders say how much is in them')
   assert.equal(active(), drift.key)
   assert.equal(status(), '1 device')
   assert.equal(tree().shadowRoot.getElementById(row(drift.key).getAttribute('aria-describedby')).textContent, 'Suspended rain')
@@ -486,23 +483,6 @@ test('the picker opens at a device, a folder or a kind', async t => {
     assert.equal(step(), 'tree')
   }
   assert.equal(rows().length, fixture().length, 'the rest is still there')
-})
-
-test('a row says how many presets it has before the last bank is read', async t => {
-  const asked = new Set()
-  const { type, row, settle, view } = await mount(t, {
-    entries: [drift, ...fixture()],
-    programs: id => {
-      // The slowest real banks take longer than this.
-      for (const until = performance.now() + 25; performance.now() < until;);
-      asked.add(id)
-      return bank
-    },
-  })
-  await type('drift bank')
-  while (!row(drift.key).querySelector('.count') && asked.size < view.entries.length) await settle(20)
-  assert.equal(row(drift.key).querySelector('.count')?.textContent, String(bank.length))
-  assert.ok(asked.size < view.entries.length / 2, asked.size + ' banks were read')
 })
 
 test('devices that do not fit are greyed out, say why and stay in reach', async t => {
@@ -612,12 +592,12 @@ test('tags combine, never lead nowhere, and one press clears them', async t => {
   assert.equal(rows().length, 250)
 })
 
-test('favorites and recent appear with their first device and are kept', async t => {
+test('favorites appear with their first device and are kept', async t => {
   const stored = 'waterfallmusic.picker.v1'
   const { window, find, type, settle, places, row, active, added } = await mount(t, {}, window =>
-    window.localStorage.setItem(stored, '{"favorites":7,"recent":["gone",3]}'))
+    window.localStorage.setItem(stored, '{"favorites":7}'))
   const kept = id => places().find(([place]) => place === id)?.[1]
-  assert.equal(kept('favorites') ?? kept('recent'), undefined, 'neither has a device yet')
+  assert.equal(kept('favorites'), undefined, 'it has no device yet')
   await type('orbit')
   find('[aria-label^=Favorite]').click()
   await settle()
@@ -626,8 +606,9 @@ test('favorites and recent appear with their first device and are kept', async t
   await settle()
   assert.equal(added.length, 1)
   await type('')
-  assert.deepEqual(places().slice(0, 2), [['favorites', 1], ['recent', 1]])
-  assert.deepEqual(JSON.parse(window.localStorage.getItem(stored)), { favorites: ['chain:orbitloom'], recent: ['chain:pulseforge', 'gone'] })
+  assert.deepEqual(places()[0], ['favorites', 1])
+  assert.equal(kept('recent'), undefined, 'an added device is only in its folder')
+  assert.deepEqual(JSON.parse(window.localStorage.getItem(stored)), { favorites: ['chain:orbitloom'] })
   row('favorites').querySelector('.row').click()
   await settle()
   row('favorites|chain:orbitloom').querySelector('.row').click()

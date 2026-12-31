@@ -487,7 +487,7 @@ test('effects have one plain folder per type', () => {
   for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
     const devices = query in synonyms ? track : strip
     const look = { query, tags: new Set(), place: 'all' }
-    const { rows, near } = findDevices(devices, look, { favorites: new Set(), recent: [] })
+    const { rows, near } = findDevices(devices, look, { favorites: new Set() })
     assert.ok(rows.length && !near, query)
   }
 })

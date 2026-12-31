@@ -455,6 +455,38 @@ test('all four returns have a chain, and its windows close with the return', asy
   assert.deepEqual(errors, [])
 })
 
+test('the window of a device has one ×, and its chain still takes it off', async t => {
+  const { project, windows, api, desktop, deep, guests, settle, errors } = await desk(t)
+  const uid = api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  void windows.open(1, uid)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  const keys = (root, start) => deep('button', root).filter(b => b.getAttribute('aria-label')?.startsWith(start + ' Equalizer')).length
+  assert.deepEqual([keys(guests()[0], 'Close'), keys(guests()[0], 'Remove'), keys(mixer, 'Remove')], [1, 0, 1])
+  assert.deepEqual(errors, [])
+})
+
+test('the Apps menu has search and its groups, and nothing to sort or filter them', async t => {
+  const { deep, settle, window, errors } = await desk(t)
+  const [menu] = deep('instrument-menu')
+  // jsdom scrolls nothing.
+  window.HTMLElement.prototype.scrollTo = () => {}
+  // Another build of this menu may have left its order in this browser.
+  window.localStorage.setItem('waterfallsim.app-order.v1', 'A–Z')
+  menu.order = 'A–Z'
+  menu.expanded = true
+  menu.filter('')
+  await settle()
+  assert.equal(deep('choice-keys', menu).length + deep('.saved', menu).length + deep('.favorite', menu).length, 0)
+  assert.ok(deep('h3', menu).length > 1, 'the groups keep their names')
+  assert.equal(deep('input[type=search]', menu).length, 1)
+  // Close it again, so that nothing draws after the page is gone.
+  menu.expanded = false
+  await settle()
+  assert.deepEqual(errors, [])
+})
+
 test('undo opens nothing when the strip of the effect is gone', async t => {
   const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
   const strip = project.addAudioTrack()

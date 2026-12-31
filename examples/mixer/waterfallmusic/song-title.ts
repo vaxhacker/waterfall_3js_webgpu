@@ -263,8 +263,8 @@ export function songTitle(
   return named(
     group === 'concertA'
       ? 'Concert A'
-      : group === 'beatUnit' || group === 'length'
-        ? 'Time signature'
+      : group === 'length'
+        ? 'Bar length'
         : group === 'key'
           ? 'Piano Roll · Key'
           : words(group!),
