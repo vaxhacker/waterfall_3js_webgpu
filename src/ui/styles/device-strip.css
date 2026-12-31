@@ -14,6 +14,7 @@
 ::slotted(*) { min-width:0; }
 /* A titlebar around the face has the power and the presets. */
 .header[data-bare] { display:flex; flex-wrap:wrap; }
+[data-bare] .power { display:flex; align-items:center; gap:8px; }
 @container (width < 601px) {
   .header { grid-template-columns:minmax(106px,auto) minmax(155px,1fr); gap:8px; }
   ::slotted(:not([slot])) { grid-column:1 / -1; }

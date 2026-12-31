@@ -4,7 +4,7 @@ import type { Recipes } from '@waterfallsim/studio/ui/preset-picker'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { effectPower } from '@waterfallsim/studio/ui/device-power'
 import '@waterfallsim/studio/ui/preset-picker'
-import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
+import { bypassLabel, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import styles from './styles/device-strip.css'
 
 /** Power and immediate preset recall apply only to this device.
@@ -29,7 +29,7 @@ export class DeviceStrip extends LitElement {
     const bare = this.titled.on
     return html`<div class="header" ?data-bare=${bare}>
       <div class="power">
-        ${bare ? nothing : effectPower(this)}
+        ${bare ? bypassLabel(!!this.settings.routes[this.field]) : effectPower(this)}
         <slot name="modulation"></slot>
       </div>
       ${this.recipes && !bare ? html`<preset-picker instant compact .subject=${this.subject || this.label}

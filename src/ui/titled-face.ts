@@ -1,4 +1,4 @@
-import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { html, type ReactiveController, type ReactiveControllerHost } from 'lit'
 
 /** The nearest element around this one that matches, through any number of shadow roots. */
 export function closestAround(from: Element, selector: string): Element | undefined {
@@ -26,3 +26,8 @@ export class TitledFace implements ReactiveController {
     this.host.requestUpdate()
   }
 }
+
+/** The power switch is in the titlebar, but its sources stay in the face. This
+ * names them. It goes when `--unused-routes` hides a row that has no source. */
+export const bypassLabel = (used: boolean) =>
+  html`<span style=${used ? '' : 'display:var(--unused-routes, inline)'}>Bypass</span>`

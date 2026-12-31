@@ -1,5 +1,5 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { html, type PropertyDeclarations, type PropertyValues } from 'lit'
+import { html, nothing, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { panFordPresets, returnSeconds } from '@waterfallsim/studio/scene/pan-ford-design'
 import type { MeterReader } from '@waterfallsim/studio/scene/mixer'
 import type { PictureCamera } from '@waterfallsim/studio/scene/scene-crop'
@@ -14,6 +14,7 @@ import { stripStatus } from '@waterfallsim/studio/ui/monitor-status'
 import { applies, groups, nameOf, type Cell } from '@waterfallsim/studio/ui/pan-ford-console'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import { reading } from '@waterfallsim/studio/ui/setting-text'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import '@waterfallsim/studio/ui/choice-wheel'
 import '@waterfallsim/studio/ui/key-rack'
 import '@waterfallsim/studio/ui/maker-plate'
@@ -53,6 +54,7 @@ export class PanFordStudio extends InstrumentPanel {
   declare meterLevels?: MeterReader
   /** Highlight the last setting touched on the routing face. */
   declare private picked: Parameter
+  private readonly titled = new TitledFace(this)
 
   constructor() {
     super()
@@ -153,7 +155,7 @@ export class PanFordStudio extends InstrumentPanel {
       <header>
         <div class="name"><h2>${wordmark}</h2><p>Bass &amp; drone<span> generator</span></p></div>
         <maker-plate></maker-plate>
-        <key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>
+        ${this.titled.on ? nothing : html`<key-rack class="presets" label="Preset" .keys=${presetKeys} .chosen=${recipes.find(({ matches }) => matches(s))?.name ?? ''} @pick=${this.load}></key-rack>`}
         <div class="led"><span aria-hidden="true">L<br>R</span><stereo-meter compact bus="PanFord" label="PAN•FORD" .reader=${this.running ? this.meterLevels : undefined}></stereo-meter></div>
       </header>
       <div class="rim"><phrase-glass .scene=${this.sliderVisit} .settings=${s} .base=${this.stored} .running=${!!this.running} .readVoice=${this.readVoice}

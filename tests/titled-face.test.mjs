@@ -13,6 +13,9 @@ const { outputFiles } = await build({
   stdin: {
     contents: `import '@waterfallsim/studio/ui/device-strip'
       import '@waterfallsim/studio/ui/equalizer'
+      import '@waterfallsim/studio/ui/leaky-pipe-studio'
+      import '@waterfallsim/studio/ui/pan-ford'
+      import '@waterfallsim/studio/ui/vintage-panel'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
       export { defaults } from '@waterfallsim/studio/scene/settings'`,
     resolveDir: resolve('src'),
@@ -52,6 +55,14 @@ test('a strip under a titlebar keeps only its own controls, and gets the rest ba
   const two = await mount(titled, 'device-strip', props)
   assert.deepEqual(['device-power', 'preset-picker', '[data-bare]'].map(part => has(two, part)), [false, false, true])
   assert.ok(has(two, 'slot[name=modulation]') && has(two, 'slot:not([name])'))
+  // The sources of the switch stay here, with a name. It goes when a row without a source does.
+  const named = two.shadowRoot.querySelector('.power span')
+  assert.equal(named.textContent, 'Bypass')
+  assert.match(named.getAttribute('style'), /--unused-routes/)
+  two.settings = { ...props.settings, routes: { audioTapeBypass: 1 } }
+  await two.updateComplete
+  assert.equal(named.getAttribute('style'), '')
+  two.settings = props.settings
   assert.equal(closestAround(two, '[data-titled]'), titled)
   assert.equal(closestAround(one, '[data-titled]'), undefined)
 
@@ -99,4 +110,26 @@ test('the Equalizer keeps its name, mode and undo under a titlebar. A host witho
   assert.deepEqual(await open(three), [])
   assert.ok(buttons(three).includes('Recall'))
   assert.equal(has(three, 'input[type=file]'), false)
+})
+
+test('sound keys on a faceplate go when the titlebar has the same presets', async t => {
+  const { defaults, plain, titled, mount } = desk(t)
+  for (const tag of ['leakypipe-studio', 'pan-ford-studio']) {
+    const props = { settings: { ...defaults } }
+    const own = await mount(plain, tag, props), bare = await mount(titled, tag, props)
+    assert.deepEqual([has(own, '.presets'), has(bare, '.presets')], [true, false], tag)
+    assert.equal(bare.shadowRoot.querySelectorAll('header').length, own.shadowRoot.querySelectorAll('header').length)
+  }
+})
+
+test('EQ+ leaves its switch and Try sound to the titlebar. A vintage stage keeps both', async t => {
+  const { plain, titled, mount } = desk(t)
+  const labels = face => [...face.shadowRoot.querySelectorAll('.power, .actions button')].map(button => button.textContent.trim())
+  const props = { inline: true, track: 'Master', rack: {} }
+  assert.deepEqual(labels(await mount(plain, 'vintage-panel', props)), ['Switch in', 'Try sound', 'Reset', 'Store A', 'Swap A/B'])
+  assert.deepEqual(labels(await mount(titled, 'vintage-panel', props)), ['Reset', 'Store A', 'Swap A/B'])
+  const stage = await mount(titled, 'vintage-panel', { track: 'Master', effect: 'Drive', fx: {} })
+  stage.opened = true
+  await stage.updateComplete
+  assert.deepEqual(labels(stage).slice(0, 2), ['Switch in', 'Try sound'])
 })

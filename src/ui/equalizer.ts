@@ -40,7 +40,7 @@ import '@waterfallsim/studio/ui/preset-picker'
 import { readEQZoom } from '@waterfallsim/studio/ui/third-octave'
 import { bandColors, gainRange, plotFrequencies, zoomSteps, type PointEdit } from '@waterfallsim/studio/ui/eq-plot'
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
-import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
+import { bypassLabel, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
 
@@ -626,7 +626,7 @@ export class Equalizer extends SettingsPanel {
         <div>Equalizer<span>Spectrum</span></div>
       </div>
       <div class="power">
-        ${bare ? nothing : effectPower({
+        ${bare ? bypassLabel(!!this.base.routes[at('Bypass')]) : effectPower({
           settings: this.base, field: at('Bypass'), mix: at('Mix'), label: 'EQ', onBypass: () => this.stop(),
           hint: 'Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend.',
         })}
