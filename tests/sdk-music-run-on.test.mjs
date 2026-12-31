@@ -422,6 +422,90 @@ test('a file of one bar holds the return of a sound from four bars before to its
     }
 })
 
+// In the three tests below a file has so many bars, from a bar counted from 0, out of a song of so
+// many bars. Two bars fit into a song of four and not into one of three. Some of these files go
+// on past the end of the song, and some are longer than the song.
+/** The peak of each bar of a file when one bar of the file begins with a tone and the rest is
+ * silent. A bar has four sixteenths and lasts half a second. */
+function peaksOf(id, patch, [bars, first, cycle], sounding = 0) {
+  const song = songWith([id], { [id]: patch })
+  const s = song.sequence
+  s.clock(120, 4)
+  s.setNotes(3, { length: 4 * cycle, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+  assert.equal(s.bars, cycle)
+  assert.equal(s.loopBars(first / 2, bars / 2), 0)
+  const bar = rate / 2
+  const buffer = new AudioBuffer({ length: bars * bar, numberOfChannels: 2, sampleRate: rate })
+  for (const side of [0, 1])
+    for (let i = 0; i < bar / 2; i++)
+      buffer.getChannelData(side)[sounding * bar + i] = 0.6 * Math.sin((2 * Math.PI * 110 * i) / rate)
+  const [part] = render(song, [{ channel: 1, source: 'Wf33', buffer }])
+  const pass = part.buffer.getChannelData(0).slice(-buffer.length)
+  return Array.from({ length: bars }, (_, n) => top(pass.slice(n * bar, (n + 1) * bar)))
+}
+
+test('a long delay returns the bars that a file repeats, whatever the length of the song', () => {
+  for (const file of [[2, 0, 4], [2, 0, 3], [2, 2, 3], [3, 0, 3], [3, 0, 4]])
+    // Delays of two and three bars.
+    for (const late of [2, 3])
+      for (const [bar, peak] of peaksOf('frostmill', { ...longTap, recycleA: 0, memory: 4 * late }, file).entries()) {
+        const [bars, first, cycle] = file
+        const due = bar === late % bars ? 0.4403 : 0
+        assert.ok(Math.abs(peak - due) < 0.001, `${bars} bars from bar ${first + 1} of ${cycle}, ${late} late: ${peak} in bar ${bar + 1}, not ${due}`)
+      }
+})
+
+test('a file has the piece of the song that a device froze in Play', () => {
+  // Both keep the first bar of the song, the only one with a tone, for good.
+  for (const file of [[2, 0, 4], [2, 0, 3], [2, 2, 3], [3, 0, 4], [3, 3, 4]]) {
+    const [bars, first, cycle] = file
+    for (const [id, patch] of [
+      ['frostmill', { ...longTap, recycleA: 0, memory: 4, freeze: 1, capture: Math.round(100 / cycle) }],
+      // A Reach of 13 % is half a second.
+      ['stillroom', { ...longTape, reach: 13, freeze: 1, latch: 4 }],
+    ])
+      for (const [bar, peak] of peaksOf(id, patch, file, (cycle - first) % cycle).entries())
+        assert.ok(peak > 0.3, `${id}: ${bars} bars from bar ${first + 1} of ${cycle}, ${peak} in bar ${bar + 1}`)
+  }
+})
+
+test('a device with a delay has the sound, the notes and the controls of a file at one time', () => {
+  // Bars of one second at 60 BPM. Every bar of the file has a mark of its own in each of the three.
+  const step = rate / 4
+  const marks = { sound: 1, note: 2, control: 3 }
+  for (const [bars, first, cycle] of [
+    [2, 0, 4], [2, 0, 3], [2, 1, 3], [2, 2, 3], [3, 0, 3], [3, 0, 4], [3, 3, 4], [1, 2, 3], [4, 1, 6], [4, 0, 3], [3, 1, 2],
+  ])
+    for (const late of [1, 2, 3]) {
+      const returns = {
+        ...echo,
+        settles: () => late,
+        render(_, { left, right, notes, controls }) {
+          const wait = 4 * late
+          for (const side of [left, right]) {
+            side.copyWithin(wait * step, 0)
+            side.fill(0, 0, wait * step)
+            const mark = (at, value) => { if ((at + wait) * step < side.length) side[Math.round((at + wait) * step)] += value }
+            for (const { at, note } of notes) mark(at, note / 100)
+            for (const { at, value } of controls) mark(at, value / 100)
+          }
+        },
+      }
+      const each = Array.from({ length: bars }, (_, bar) => bar)
+      const blank = () => ({ left: new Float32Array(bars * rate), right: new Float32Array(bars * rate) })
+      const frame = {
+        ...{ ...blank(), rate, tempo: 60, bars, length: 4 * bars, part: { first, cycle }, loop: true },
+        notes: each.map(bar => ({ at: 4 * bar + marks.note, length: 1, note: 20 + bar, velocity: 90 })),
+        controls: each.map(bar => ({ at: 4 * bar + marks.control, cc: 20, value: 30 + bar })),
+      }
+      for (const side of [frame.left, frame.right]) for (const bar of each) side[(4 * bar + marks.sound) * step] = (10 + bar) / 100
+      renderOn(returns, { repeats: 1 }, frame, { left: frame.left.slice(), right: frame.right.slice() }, 0.01)
+      const heard = Object.values(marks).map(at => each.map(bar => Math.round(100 * frame.left[(4 * bar + at) * step])))
+      const due = each.map(bar => (((bar - late) % bars) + bars) % bars)
+      assert.deepEqual(heard, [10, 20, 30].map(from => due.map(bar => from + bar)), `${bars} bars from bar ${first + 1} of ${cycle}, ${late} late`)
+    }
+})
+
 test('Drift Bank and Cirrus Bay hold an echo of one bar to the end of every repeat', () => {
   const echo = { ...{ low: 16, high: 16, mix: 100 }, ...{ lowTime: 16, highTime: 16, echo: 100 }, lowReturn: 0, highReturn: 0 }
   const level = data => Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length)

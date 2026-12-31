@@ -1232,6 +1232,7 @@ export const device: Device = {
   cycle: soundBars,
   settles: (p, s) => wait(p, s, true),
   due: (p, s) => wait(p, s, false),
+  keeps: p => (p.freeze ? p.latch! : 0),
   // The same input runs through both passes, so only the grains and the echoes
   // still differ at the end. It ends on the downbeat, before the next attack.
   carries: p => (p[soundRun.key] ? 0.1 : 0),
