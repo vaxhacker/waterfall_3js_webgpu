@@ -167,7 +167,6 @@ parameter-routes::part(sockets) { gap: 2px; }
 }
 @container (width <= 745px) {
   header { grid-template-columns: minmax(0, 1fr) 122px 128px auto; }
-  section { grid-template-columns: minmax(0, 1fr) 248px; }
   header preset-picker { grid-column: 1 / -1; grid-row: 2; }
   .identity { max-width: 187px; }
   .readout small + small:not(.info) { display: none; }
@@ -301,8 +300,8 @@ parameter-routes::part(sockets) { gap: 2px; }
   .processing { gap: 7px; padding: 8px; }
   .processing strong { flex: 1 0 calc(100% - 84px); order: -2; }
   .processing > button { order: -1; min-height: 34px; }
-  .hunt-tools { grid-template-columns: repeat(2, minmax(0,1fr)); }
-  .processor { flex-basis: 138px; grid-template-columns: minmax(0, 1fr); }
+  .processor { flex-basis: 118px; grid-template-columns: minmax(0, 1fr); }
+  .processor:has(#engine) { flex-basis: 182px; }
   .timing { text-align: start; }
   .hunt-tools button, .hunt-tools select { min-height: 34px; }
 }
@@ -362,7 +361,7 @@ parameter-routes::part(sockets) { gap: 2px; }
   .bar .shape parameter-routes { grid-column: 2; }
 }
 /* A dial needs 75 px for its sockets. */
-@container (635px < width <= 745px) or (width < 338px) {
+@container (width < 338px) {
   .band-dials:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @container (width < 266px) {
