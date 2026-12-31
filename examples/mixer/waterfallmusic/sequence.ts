@@ -12,6 +12,7 @@ import { songEnd } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
 import {
+  aroundBars,
   chainCycles,
   chainInputs,
   chainWraps,
@@ -1054,11 +1055,13 @@ export class StepSequence extends EventTarget {
   // it starts, out of its devices. `past` has all its notes from before, in seconds from
   // there, for the receivers. `inputs` is what comes to each device in the whole song, see
   // Score.part, and `song` what the channel plays in it, after `laps` with notes of their own.
+  // `track` has the notes of the track with this number, as its effects get them in the song.
   private sustained?: {
     laps: number
     inputs: Record<string, readonly Hit[]>
     output: Hit[]
     past: Voiced[]
+    track: Hit[]
     song: Score | undefined
   }[]
   private sourceBar(bar: number) {
@@ -1147,6 +1150,13 @@ export class StepSequence extends EventTarget {
         laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
         output: still(score?.notes),
         past,
+        track: this.lane(n, plan).pre.map(({ start, end, note, velocity, ...hit }) => ({
+          at: start / tick,
+          length: (end - start) / tick,
+          note,
+          velocity,
+          ...localVoice(hit),
+        })),
         song: score,
       }
     })
@@ -1745,9 +1755,23 @@ export class StepSequence extends EventTarget {
       const hit = change(source)
       return hit ? [{ ...source, ...hit }] : []
     })
+    post.push(...this.movedIn(this.sustained?.[i]?.track, 2 * channelNumbers.length + i, change))
     const lane: Lane = { pre, post }
     plan.tracks.set(track, lane)
     return lane
+  }
+  /** Notes from the rest of the song that a stage moves into the chosen bars. They get
+   * voices in a `lane` of their own, see voiceAddress. */
+  private movedIn(notes: readonly Hit[] | undefined, lane: number, change: ReturnType<typeof onSong>) {
+    const tick = 15 / this.tempo
+    const used = new Set<number>()
+    return aroundBars(this.clockOfSong, notes).flatMap((hit: Hit & LocalVoice): Voiced[] => {
+      const { at, length, note, velocity } = hit
+      const out = change({ start: at * tick, end: (at + length) * tick, note, velocity })
+      return out
+        ? [{ ...out, voice: voiceAddress(used, lane, out.start / tick, out.note), ...localVoice(hit) }]
+        : []
+    })
   }
   /** Stable ownership across parallel paths, even if a preceding note disappears. */
   private copies(incoming: Voiced[], slots: Map<number, number>, base: number, i: number, plan: EventPlan) {
@@ -1940,6 +1964,10 @@ export class StepSequence extends EventTarget {
         const out = process(hit)
         if (out) notes.push({ ...out, voice: hit.voice, ...localVoice(hit) })
       }
+      // The first device gets the notes of the channel, and here all of them work at once.
+      const id = chain.order.find(id => !chain.bypassed.includes(id))
+      const song = id && this.sustained?.[index]?.inputs[id]
+      if (song) notes.push(...this.movedIn(song, channelNumbers.length + index, process))
     }
     const result = { notes, score }
     plan.outputs.set(n, result)

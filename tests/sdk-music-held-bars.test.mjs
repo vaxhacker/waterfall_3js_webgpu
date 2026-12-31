@@ -218,6 +218,20 @@ test('chains of devices keep to the song in any bars, also in those that run on 
     }
 })
 
+test('the first beat of the song stays in a file that runs on into it, at any tempo', () => {
+  // At these tempos the bar line between the two comes out a hair too early in seconds.
+  for (const [tempo, offsetMs] of [[38, 0], [61, 0], [33, -50], [137, -50]]) {
+    const make = () => {
+      const s = songOf([key(0, 4)], [['timing'], ['skyladder']], { bars: 4, set: { offsetMs } })
+      s.clock(tempo, 16)
+      return s
+    }
+    const cut = make(), whole = 240 / tempo
+    cut.loopBars(whole, 4 * whole)
+    assert.equal(cut.tap(1, 'channel').length, make().tap(1, 'channel').length, tempo + ' BPM')
+  }
+})
+
 test('an early note is not struck again beside the one that is down already', () => {
   // The note on the second bar line plays 50 ms early, so a file of that bar begins inside it.
   const early = () => songOf([key(16, 4), key(24, 4)], [['timing']], { set: { offsetMs: -50 } })
@@ -230,6 +244,70 @@ test('an early note is not struck again beside the one that is down already', ()
   assert.deepEqual(sameBars(track, 1), [[0, 0.45, 60, 100], [0.95, 1.45, 60, 100]])
   // Nothing is earlier than the song, so there it waits for the first bar line.
   assert.deepEqual(sameBars(() => songOf([key(0, 4)], [['timing']], { set: { offsetMs: -50 } }), 0), [[0, 0.5, 60, 100]])
+})
+
+test('a note that one stage moves over the edge of the file comes back with the next', async t => {
+  // 80 ms early on the track and 80 ms late in Timing is on the beat again.
+  const back = (keys, ms, chain = []) => () => {
+    const s = songOf(keys, [['timing'], ...chain], { bars: 4, set: { offsetMs: -ms } })
+    s.setEffects(1, { offsetMs: ms })
+    return s
+  }
+  assert.equal(sameBars(back([key(16, 6)], -80, [['skyladder']]), 1).length, 6)
+  assert.deepEqual(sameBars(back([key(16, 6)], -80), 1), [[0, 6 * sixteenth, 60, 100]])
+  // The same at the end of the bar: late on the track, it would be in the next one.
+  assert.deepEqual(sameBars(back([key(31.5, 0.5)], 80), 1), [[31.5 * sixteenth - bar, bar, 60, 100]])
+  assert.deepEqual(sameBars(back([key(31.5, 0.5)], 80, [['skyladder']]), 1).map(([start]) => start), [31.5 * sixteenth - bar])
+
+  const { s, song, both } = desk(t)
+  song.receiver.render.mock.restore()
+  const bus = song.destination(1, 'Wf33')
+  song.tune({ audioWf33Sound: 1, audioWf33: 100 })
+  s.setNotes(1, { length: 32, notes: [key(16, 6)] })
+  s.setEffects(1, { offsetMs: -80 })
+  for (const add of ['timing', 'skyladder']) s.editChain(1, { add })
+  s.editChain(1, { set: { offsetMs: 80 } })
+  const [live, file] = await both(bus, 1)
+  assert.ok(level(live, 0.01, 0.7) > 0.001)
+  near(level(file, 0.01, 0.7), level(live, 0.01, 0.7), 0.01, 'the six attacks')
+})
+
+test('a note that Timing moves over a bar line is in the file of the bar that plays it', () => {
+  // The last one of a bar comes 50 ms late, at the start of the next. The first one of a bar
+  // comes 50 ms early, at the end of the one before.
+  assert.deepEqual(sameBars(() => songOf([key(15.8, 2)], [['timing']], { set: { offsetMs: 50 } }), 1), [[0.025, 0.275, 60, 100]])
+  assert.deepEqual(sameBars(() => songOf([key(16, 2)], [['timing']], { set: { offsetMs: -50 } }), 0), [[1.95, bar, 60, 100]])
+  // Around every bar line of the song, with the track, the channel and the one it sends to.
+  const keys = [0, 16, 32, 48].flatMap((at, i) => [key(at, 3, 60 + i), key(at + 7, 2, 50 + i), key(at + 15.75, 0.25, 70 + i)])
+  const offsets = [-80, -30, 0, 30, 80]
+  for (const track of offsets)
+    for (const channel of offsets)
+      for (const chain of [[], [['skyladder']], [['pitch'], ['length']]]) {
+        const made = () => {
+          const s = songOf(keys, [...chain, ['timing']], { bars: 4, set: { offsetMs: channel, gateScale: 150, semitones: 2 } })
+          s.setEffects(1, { offsetMs: track })
+          return s
+        }
+        for (const [first, count] of [[0, 1], [1, 1], [2, 2], [3, 1]]) sameBars(made, first, count, [track, channel, chain].join())
+        // Up to the end of the song and on through its first bar.
+        const song = made(), file = made()
+        file.loopBars(3 * bar, 2 * bar)
+        assert.deepEqual(between(file, 0, bar), between(song, 3 * bar, 4 * bar))
+        assert.deepEqual(between(file, bar, 2 * bar), between(song, 0, bar))
+      }
+  const sent = () => {
+    const s = new api.StepSequence()
+    s.clock(120, 16)
+    s.setNotes(2, { length: 64, notes: keys })
+    s.setEffects(2, { offsetMs: -80 })
+    s.setRouting(2, { ...s.routing(2), to: 1 })
+    for (const [n, offsetMs] of [[2, 30], [1, 60]]) {
+      s.editChain(n, { add: 'timing' })
+      s.editChain(n, { set: { offsetMs } })
+    }
+    return s
+  }
+  for (const first of [0, 1, 2, 3]) sameBars(sent, first)
 })
 
 test('WF-33 goes on with a held key and does not strike it again', async t => {
