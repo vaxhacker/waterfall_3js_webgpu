@@ -134,10 +134,10 @@ function renderLap(song: MusicProject, loop: boolean) {
     rendered.push({
       source: 'Wf33',
       channel: song.receiver.channel,
-      buffer: song.receiver.render(song.clips.clipBuffer(1), song.performance, true),
+      buffer: song.receiver.render(song.clips.clipBuffer(1), song.performance, true, song.soundVersion),
     })
   }
-  const sampler = song.sampler.render(song.sequence)
+  const sampler = song.sampler.render(song.sequence, song.soundVersion)
   if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
   return renderDevices(song, song, rendered, loop)
 }

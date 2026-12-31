@@ -252,7 +252,8 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false) {
+  /** `version` is the sound version of the song, which decides how it pans. */
+  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, version?: number) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
@@ -290,7 +291,7 @@ export class Wf33Receiver extends EventTarget {
     }
     let next = 0
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const placed = midiPan(pan)
+    const placed = midiPan(pan, version)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
