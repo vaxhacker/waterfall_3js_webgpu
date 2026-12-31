@@ -164,7 +164,8 @@ export function opalKernel(
   const loop = new Float32Array(maxPeriod)
   const capacity = 9 * maxPeriod + 1
   const source = new Float32Array(2 * size)
-  const pulses = makeQueue<{ step: number; time: number }>()
+  // Each one keeps the swing as it was known before it, see cancel.
+  const pulses = makeQueue<{ step: number; time: number; before: [number, number, number] }>()
   const limit = (v: number) => Math.max(-1, Math.min(1, v))
   const voices = Array.from({ length: 8 }, () => ({
     wheel: new Float32Array(0),
@@ -478,7 +479,7 @@ export function opalKernel(
     }
   }
   function pulse(time: number, tick: number, seconds: number, late = 0) {
-    pulses.push({ step: tick, time })
+    pulses.push({ step: tick, time, before: [even, downbeat, swing] })
     // The rack hands us steps that are swung already. Use the same pair displacement
     // for alternate taps without a second, independently editable swing value.
     if (!(tick % 2)) {
@@ -491,7 +492,13 @@ export function opalKernel(
       if (patch) timing(patch)
     }
   }
-  return { configure, process, pulse, cancel: pulses.cancel, detect }
+  function cancel(from: number) {
+    const first = pulses.cancel(from)
+    if (!first) return // A step that never comes says nothing about the swing.
+    ;[even, downbeat, swing] = first.before
+    if (patch) timing(patch)
+  }
+  return { configure, process, pulse, cancel, detect }
 }
 
 export function opalSource() {

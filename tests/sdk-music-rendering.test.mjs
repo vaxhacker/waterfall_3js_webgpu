@@ -1762,8 +1762,9 @@ test('Chop House opens and closes at the halves of each step, also with swing an
 })
 
 test('Opal Fall moves its alternate taps by the swing of the song', async t => {
-  /** The frames of the first tap of a click, one sixteenth later and with a shifted pitch. */
-  const taps = async swing => {
+  /** The frames of the first tap of a click, one sixteenth later and with a shifted pitch.
+   * `cut` takes the second step back again, as a loop of only the first one does. */
+  const taps = async (swing, cut = false) => {
     const patch = { ...fresh('opalfall').patch, notes: 1, algorithm: 0, feedback: 0, division: 2 }
     const slot = { ...fresh('opalfall'), on: true, level: 100, patch }
     const { ctx } = graph(true)
@@ -1776,6 +1777,7 @@ test('Opal Fall moves its alternate taps by the swing of the song', async t => {
     await stage.ready
     clock.pulse({ step: 0, time: 0, seconds: (1 + swing) * .125, root: 110 }, {}, 0)
     clock.pulse({ step: 1, time: (1 + swing) * .125, seconds: (1 - swing) * .125, root: 110 }, {}, 0)
+    if (cut) clock.refill(.05, [{ frame: { step: 0, time: .125, seconds: .125, root: 110 }, patches: {} }])
     const input = new Float32Array(128 * 200)
     input[4800] = 1
     const heard = run(0, input)
@@ -1786,6 +1788,7 @@ test('Opal Fall moves its alternate taps by the swing of the song', async t => {
   assert.ok(straight.length)
   // A quarter of a sixteenth of 125 ms.
   assert.deepEqual(await taps(.25), straight.map(i => i + .25 * .125 * rate))
+  assert.deepEqual(await taps(.25, true), straight, 'A step that was taken back says nothing about the swing')
 })
 
 test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
