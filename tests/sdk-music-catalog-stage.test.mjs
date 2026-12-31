@@ -18,7 +18,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
     contents: ['catalog-stage', 'chain-place', 'device-facts', 'devices/bank', 'documents', 'programs', 'project', 'track-chain', 'track-devices', 'transport']
-      .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n') + `\nexport { nothing } from 'lit'`,
+      .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n') + `\nexport { nothing, render } from 'lit'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
   plugins: [litStyles], loader: { '.svg': 'text', '.webp': 'dataurl', '.wgsl': 'text', '.bin': 'dataurl' },
@@ -153,6 +153,25 @@ test('a preset chosen in the picker is the one on the track, folded or open', as
   await settle(20)
   assert.equal(bar().program.name, 'Default')
   assert.ok(adder().present.has(reed.key))
+})
+
+test('the picture of a device leaves its presets to the picker, as the chain leaves them to the titlebar', async t => {
+  const { window, api, transport, settle } = deviceChain(t)
+  const deep = root => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.shadowRoot ? deep(el.shadowRoot) : [])])
+  const presets = async titled => {
+    const place = window.document.createElement('div')
+    window.document.querySelector('main').append(place)
+    api.render(api.catalogPreview(transport, 1, 'strip:EQ'), place)
+    if (!titled) place.querySelector('[data-titled]').removeAttribute('data-titled')
+    // Tell the parts about it.
+    if (!titled) window.document.querySelector('main').append(place)
+    await settle(30)
+    const found = deep(place).filter(el => el.localName === 'select' && /preset/i.test(el.getAttribute('aria-label') ?? '')).length
+    place.remove()
+    return found
+  }
+  assert.equal(await presets(true), 0)
+  assert.ok(await presets(false), 'the face alone has them')
 })
 
 test('every device that a place takes has a picture, with any preset, and the song stays as it is', async t => {

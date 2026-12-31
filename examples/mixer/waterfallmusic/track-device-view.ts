@@ -115,8 +115,8 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
 }
 
 /** Studio draws these panels. The mark tells them that a titlebar shows the presets. */
-function studioView(id: string, { studio }: DeviceContext) {
-  return studio ? html`<div data-titled>${studio(id)}</div>` : nothing
+function studioView(id: string, { studio }: DeviceContext, picture?: MusicProject) {
+  return studio ? html`<div data-titled>${studio(id, picture)}</div>` : nothing
 }
 
 const views: Record<string, View> = {
@@ -241,7 +241,7 @@ export function previewDevice(
     const track = to === 'source' || to === 'off' ? 'Master' : to
     // A circuit inside an effect shows the effect.
     const [effect] = id.split(':') as [RackEffect]
-    return html`${effectFace(track, effect, effectView(project, 'preview', true))}`
+    return html`<div data-titled>${effectFace(track, effect, effectView(project, 'preview', true))}</div>`
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
@@ -257,7 +257,7 @@ export function previewDevice(
       .channel=${channel}></midi-step-editor>`
   if (bank === 'sampler')
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
-  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, project) ?? nothing
+  if (bank === 'wf33' || bank === 'studio') return studioView(id || bank, context, project)
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]

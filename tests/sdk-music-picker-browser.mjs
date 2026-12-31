@@ -20,8 +20,8 @@ const { outputFiles } = await build({
   stdin: {
     contents: `import './main'
       import { programSource } from '@waterfallmusic/sdk/programs'
-      import { addableDevices, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
-      Object.assign(window, { programSource, addableDevices, catalog, trackDevices })`,
+      import { addableDevices, addDevice, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      Object.assign(window, { programSource, addableDevices, addDevice, catalog, trackDevices })`,
     resolveDir: resolve('examples/mixer/waterfallmusic'), loader: 'ts',
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
@@ -96,6 +96,11 @@ async function open(width, height, touch = false, more = {}) {
         }).map(el => el.className || el.localName)
       })
       assert.deepEqual(out, [], name)
+      // The transport bar stays in sight, except on a phone.
+      const { width, height } = tab.viewportSize()
+      const [bottom, bar] = await tab.evaluate(() => ['dialog[open]', 'music-dock'].map(name => window.find(name)[0]?.getBoundingClientRect())
+        .map((box, i) => i ? box.top : box?.bottom))
+      if (bottom && width > 640 && height > 480) assert.ok(bottom <= bar - 11, `${name}: the picker ends at ${bottom} and the bar starts at ${bar}`)
       if (folder) await tab.screenshot({ path: resolve(folder, `icons-${name}-${tab.viewportSize().width}.png`) })
     },
   }
@@ -111,10 +116,11 @@ async function presets() {
     return width * height > 1 ? 'written out: ' + li.title : li.title
   }))
   await show()
-  await tab.waitForFunction(() => window.find('music-device-browser')[0].sizes.size)
   await shot('open')
   await item('Grains and samples').click()
   await item('Cirrus Bay').click()
+  // The banks before it are read first, which takes a while on a busy machine.
+  await item('Cirrus Bay').locator('.count').waitFor({ timeout: 40_000 })
   await settle(450)
   assert.equal(await item('Cirrus Bay').locator('.count').innerText(), '8')
   await shot('folder')
@@ -218,8 +224,21 @@ async function greyed() {
 
 /** Every device has a picture, and drawing it leaves the song alone. */
 async function pictures() {
-  const { tab, show, shot, picker, notes } = await open(1440, 960)
+  const { tab, show, shot, picker, notes, item, add } = await open(1440, 960)
   await notes()
+  // A song has one Agate. The row names the track that has it, and nothing explains it.
+  await tab.evaluate(() => {
+    const { project, sequence } = window.waterfallMusic
+    sequence.renameChannel(2, 'Rings')
+    window.addDevice(project, 2, 'studio:agate')
+    sequence.selectChannel(1)
+  })
+  await show('agate')
+  assert.equal(await item('Agate').locator('.row small:not(.count)').innerText(), 'CH 02 · Rings')
+  assert.equal((await add.innerText()).trim(), 'Move Agate to CH 01 · Bass')
+  const written = await picker.locator('article p').evaluateAll(all => all.map(el => el.className))
+  assert.deepEqual(written, ['', 'words', 'lore'], 'one line about it, its tags and its story')
+  await shot('elsewhere')
   const before = await tab.evaluate(() => window.waterfallMusic.documents.save())
   for (const [name, text] of [['overtone', 'overtone mill'], ['pulseforge', 'pulse forge'], ['effect', 'pedal'], ['pattern', 'orbit loom'],
     ['drumwelt', 'drumwelt'], ['waterfall-effect', 're-201'], ['compressor', '1176'], ['circuit', 'albion ex'], ['avenue', 'avenue'], ['modulator', 'cascade'], ['studio', 'belfry'],
@@ -269,6 +288,11 @@ async function pictures() {
   console.log(`One device: ${report.middle.toFixed(0)} ms, the slowest ${report.worst.toFixed(0)} ms`)
   assert.equal(await tab.evaluate(() => window.waterfallMusic.documents.save()), before, 'the song is the same')
   assert.ok(await picker.isVisible())
+  for (const [width, height] of [[1440, 900], [1024, 600]]) {
+    await tab.setViewportSize({ width, height })
+    await show('agate')
+    await shot('size-' + height)
+  }
 }
 
 /** The first device of an empty track, from here or from somewhere else. */
