@@ -18,6 +18,17 @@
   background: var(--aqua, currentColor);
   opacity: 1;
 }
+:host([rows]) {
+  width: auto;
+  height: 9px;
+  cursor: ns-resize;
+}
+:host([rows])::before {
+  inset: 4px 0;
+}
+:host([rows]:is(:hover, [dragging]))::before {
+  inset: 3px 0;
+}
 @media (forced-colors: active) {
   :host(:focus-visible) { outline: 2px solid var(--aqua, Highlight); outline-offset: -1px; }
 }
@@ -27,7 +38,10 @@
     content: '';
     position: absolute;
     z-index: 1;
-    inset: 0 -10px;
+    inset: 0 calc(-1 * var(--splitter-reach, 10px));
+  }
+  :host([rows])::after {
+    inset: calc(-1 * var(--splitter-reach, 10px)) 0;
   }
 }
 @media (forced-colors: active) {

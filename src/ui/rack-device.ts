@@ -30,6 +30,8 @@ export class RackDevice extends LitElement {
 
   private drag?: {
     pointer: number; from: number; to: number; origin: number; y: number
+    /** Set when devices stand side by side. */
+    across?: { origin: number; x: number }
     pane: Element | undefined; target?: RackDevice | undefined; frame?: number
     stopKeys: () => void
   }
@@ -57,13 +59,19 @@ export class RackDevice extends LitElement {
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     const stopKeys = inputDispatcher.register('drag', this.escape)
     this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane, stopKeys }
+    const beside = (row: HTMLElement) => row.offsetLeft !== this.offsetLeft
+    if (Array.from(this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')).some(beside))
+      this.drag.across = { origin: e.clientX, x: e.clientX }
     window.addEventListener('blur', this.cancel)
   }
   private over(e: PointerEvent) {
     const drag = this.drag
     if (!drag || drag.pointer !== e.pointerId) return
     drag.y = e.clientY
-    if (!this.hasAttribute('data-dragging') && Math.abs(drag.y - drag.origin) < 4) return
+    const { across } = drag
+    if (across) across.x = e.clientX
+    if (!this.hasAttribute('data-dragging') && Math.abs(drag.y - drag.origin) < 4 &&
+      (!across || Math.abs(across.x - across.origin) < 4)) return
     this.setAttribute('data-dragging', '')
     if (!drag.frame) this.place()
   }
@@ -76,8 +84,9 @@ export class RackDevice extends LitElement {
     let distance = Infinity, next: RackDevice | undefined
     for (const row of this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')) {
       if (row.offset === undefined) continue
-      const { top, bottom } = row.getBoundingClientRect()
-      const d = Math.max(top - drag.y, drag.y - bottom, 0)
+      const { top, bottom, left, right } = row.getBoundingClientRect()
+      const x = drag.across?.x ?? left
+      const d = Math.hypot(Math.max(left - x, x - right, 0), Math.max(top - drag.y, drag.y - bottom, 0))
       if (d < distance) {
         distance = d
         next = row
@@ -88,6 +97,7 @@ export class RackDevice extends LitElement {
       drag.target = next
       drag.to = next?.offset ?? drag.from
       if (drag.to !== drag.from) next?.setAttribute('data-placement', drag.to < drag.from ? 'before' : 'after')
+      next?.toggleAttribute('data-across', !!drag.across)
     }
     const pane = drag.pane
     if (!pane) return
@@ -110,6 +120,7 @@ export class RackDevice extends LitElement {
     delete this.drag
     if (frame) cancelAnimationFrame(frame)
     target?.removeAttribute('data-placement')
+    target?.removeAttribute('data-across')
     this.removeAttribute('data-dragging')
     const header = this.renderRoot.querySelector('header')
     if (header?.hasPointerCapture(pointer)) header.releasePointerCapture(pointer)

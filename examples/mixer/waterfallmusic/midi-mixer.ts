@@ -7,6 +7,7 @@ import {
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { html, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
+import { ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { audioLabel, channelRouting, listeners, routingStyles } from '@waterfallmusic/sdk/midi-routing'
@@ -21,6 +22,7 @@ import { undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import {
   channelNumbers,
@@ -51,6 +53,7 @@ export class MidiChannelMixer extends SequencePanel {
   declare windows?: DeviceWindows
   /** What the desk supplies to the devices on a track. */
   declare context?: DeviceContext
+  private readonly chainSize = new ChainSize(this)
   private get channels(): readonly number[] {
     return this.transport?.project.tracks.midi ?? channelNumbers
   }
@@ -367,7 +370,7 @@ export class MidiChannelMixer extends SequencePanel {
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
       </header>
       ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
-      <main>${
+      <main ${ref(this.chainSize.strips)}>${
         this.channels.length
           ? html`<div class="strips">${repeat(
               this.channels,
@@ -378,9 +381,9 @@ export class MidiChannelMixer extends SequencePanel {
       }</main>
       ${
         project && this.channels.length
-          ? html`<music-track-chain .project=${project} .transport=${this.transport} .channel=${n}
+          ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain .project=${project} .transport=${this.transport} .channel=${n}
         .windows=${this.windows} .context=${this.context} .input=${this.input}
-        @open-note-source=${this.openSource}></music-track-chain>`
+        @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
           : nothing
       }
       ${

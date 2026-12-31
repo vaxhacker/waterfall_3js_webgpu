@@ -434,9 +434,6 @@ article > [role="alert"] {
     min-height: 81px;
   }
 }
-music-track-chain {
-  margin-top: 10px;
-}
 /* Nothing is installed here yet, so the falls fill the space. */
 .empty {
   display: grid;
@@ -651,6 +648,67 @@ main > .empty {
   }
   .legend {
     letter-spacing: 0;
+  }
+}
+/* The chain and what it leaves open. The falls show beside a narrow chain. */
+.bay {
+  display: flex;
+  min-width: 0;
+  border-radius: 6px;
+  background: #17302f var(--falls) 62% 60% / cover;
+}
+.pane {
+  flex: 0 1 var(--chain-width, 100%);
+  min-width: 0;
+}
+column-splitter {
+  flex: none;
+  --splitter-reach: 12px;
+  --ui-muted: #cfe0e6;
+}
+/* A phone has no room to divide. The chain fills the width and the window scrolls. */
+@container (width < 600px) {
+  column-splitter {
+    display: none;
+  }
+  .pane {
+    flex-basis: 100%;
+  }
+  .bay {
+    margin-top: 10px;
+  }
+}
+@container (width >= 600px) {
+  :host([data-split]) article {
+    --room: calc(min(var(--own-height, 100dvh), var(--window-height, 100dvh)) - 46px);
+    display: flex;
+    flex-direction: column;
+    min-height: min(var(--own-height, 0px), var(--room));
+    max-height: max(400px, var(--room));
+  }
+  :host([data-split]) main {
+    flex: none;
+    height: var(--strips-height);
+    max-height: max(150px, var(--room) - 370px);
+  }
+  :host([data-split]) .bay {
+    flex: 1 1 auto;
+    min-height: 200px;
+  }
+  :host([data-split]) .pane {
+    overflow: auto;
+    overscroll-behavior: contain;
+    scrollbar-width: thin;
+    scrollbar-color: #658592 #0f1a1f;
+  }
+}
+/* A finger holds more than the line shows. Keep that clear of the keys. */
+@media (pointer: coarse) {
+  #strips-line {
+    margin-block: 12px;
+  }
+  #chain-line {
+    margin-inline: 12px;
   }
 }
 /* Forced colours drop gradients and shadows, which carry the faders, meters

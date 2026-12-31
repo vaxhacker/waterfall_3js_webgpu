@@ -289,6 +289,7 @@ async function smallScreens() {
     await settle(tab)
     const wide = await chain.evaluate(el => ({ inner: el.scrollWidth, outer: el.clientWidth }))
     assert.ok(wide.inner <= wide.outer + 1, name + ' ' + JSON.stringify(wide))
+    if (width < 600) assert.equal(await tab.locator('midi-channel-mixer column-splitter:visible').count(), 0, name + ' has no room to divide')
     await chain.evaluate(el => el.scrollIntoView({ block: 'start' }))
     await shot('chain-' + name.replace(' ', '-'))
     await tab.evaluate(() => { const { windows } = window.waterfallMusic; void windows.open(1, '1:chain:glassfin'); return windows.open(1, '1:strip:EQ') })
@@ -304,10 +305,105 @@ async function smallScreens() {
   }
 }
 
+/** Both lines around the chain, by pointer and by key, while a song plays. */
+async function resizing() {
+  const { tab, mixer, chain, add, shot } = await open(1440, 960)
+  await add('chain:timing', 'chain:glassfin', 'strip:EQ', 'strip:Reverb')
+  await tab.evaluate(async () => {
+    window.editors = window.find('midi-step-editor, eq-studio, [data-model="glassfin"]')
+    await window.waterfallMusic.transport.play()
+  })
+  const song = () => tab.evaluate(() => JSON.stringify(window.waterfallMusic.documents.save()))
+  const before = await song()
+  const width = mixer.getByRole('separator', { name: 'Width of the device chain' })
+  const height = mixer.getByRole('separator', { name: 'Height of the channel strips' })
+  const main = mixer.locator('main')
+  const box = async host => { const { x, y, width, height } = await host.boundingBox(); return { x, y, width, height } }
+  const drag = async (line, dx, dy) => {
+    await line.scrollIntoViewIfNeeded()
+    const at = await box(line)
+    const x = at.x + at.width / 2, y = Math.max(at.y, 140) + 4
+    await tab.mouse.move(x, y)
+    await tab.mouse.down()
+    await tab.mouse.move(x + dx, y + dy, { steps: 9 })
+    const now = await box(line)
+    await tab.mouse.up()
+    await settle(tab)
+    return { x: now.x - at.x, y: now.y - at.y }
+  }
+  const columns = () => chain.locator('.group').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  const full = await box(chain)
+  assert.equal(await columns(), 2, 'A wide chain has two columns')
+  const down = await drag(height, 0, -120)
+  assert.ok(Math.abs(down.y + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(down))
+  const side = await drag(width, -700, 0)
+  assert.ok(Math.abs(side.x + 700) <= 2, 'The line follows the pointer ' + JSON.stringify(side))
+  assert.equal(await columns(), 1, 'A narrow chain has one column')
+  assert.ok(Math.abs((await box(chain)).width - full.width + 700) <= 16)
+  await shot('resized')
+  // Strips scroll inside their part, and every key can still be reached.
+  await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.channel(1).mute), true)
+  await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
+  const wide = (await box(chain)).width
+  await width.press('ArrowRight')
+  assert.equal(Math.round((await box(chain)).width - wide), 16)
+  const strips = (await box(main)).height
+  await height.press('ArrowUp')
+  assert.equal(Math.round((await box(main)).height - strips), -16)
+  const kept = await tab.evaluate(() => localStorage.getItem('waterfallmusic.chain-size.v1'))
+  assert.match(kept, /"width":\d+/)
+  assert.match(kept, /"strips":\d+/)
+  // Another mixer opens with the same size.
+  await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
+  await settle(tab)
+  assert.equal(Math.round((await box(chain)).width - wide), 16)
+  await width.dblclick()
+  await height.dblclick()
+  await settle(tab)
+  assert.equal(Math.round((await box(chain)).width), Math.round(full.width))
+  assert.equal(await tab.evaluate(() => localStorage.getItem('waterfallmusic.chain-size.v1')), '{}')
+  assert.equal(await song(), before, 'The size is not part of the song')
+  assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing && window.editors.every(el => el.isConnected)), 'No editor was mounted again')
+  await tab.context().close()
+}
+
+/** With two columns the signal runs right, then down. A device can be dropped
+ * beside another one as well as under it. */
+async function dragAcross() {
+  const { tab, chain, add } = await open(1440, 960)
+  await add('chain:pitch', 'chain:timing', 'chain:velocity', 'chain:length')
+  await chain.evaluate(async el => {
+    for (const row of el.renderRoot.querySelectorAll('rack-device')) row.dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+    await el.updateComplete
+  })
+  const row = id => chain.locator(`rack-device[data-uid="1:chain:${id}"]`)
+  await row('pitch').scrollIntoViewIfNeeded()
+  const boxes = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => { const { x, y } = row.getBoundingClientRect(); return [x, y] }))
+  for (let i = 1; i < boxes.length; i++) {
+    const [x, y] = boxes[i], [px, py] = boxes[i - 1]
+    assert.ok(y > py || (y === py && x > px), 'Reading order is signal order')
+  }
+  assert.equal(boxes[0][1], boxes[1][1], 'Two stand side by side')
+  const order = () => tab.evaluate(() => window.waterfallMusic.sequence.chain(1).order)
+  assert.deepEqual(await order(), ['pitch', 'timing', 'velocity', 'length'])
+  // The first row holds PX and Transpose. Timing and Velocity share the second.
+  const from = await row('timing').boundingBox(), to = await row('velocity').boundingBox()
+  assert.equal(from.y, to.y)
+  await tab.mouse.move(from.x + from.width / 3, from.y + from.height / 2)
+  await tab.mouse.down()
+  await tab.mouse.move(to.x + to.width / 3, to.y + to.height / 2, { steps: 8 })
+  assert.equal(await row('velocity').getAttribute('data-placement'), 'after')
+  await tab.mouse.up()
+  await settle(tab)
+  assert.deepEqual(await order(), ['pitch', 'velocity', 'timing', 'length'])
+  await tab.context().close()
+}
+
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, smallScreens]) {
+  for (const check of [emptyChain, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

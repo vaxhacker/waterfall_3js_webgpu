@@ -62,7 +62,7 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) desktop-window {max-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px)}
     /* A window keeps the size it was dragged to. Hold that to the free space too. */
     :host([data-music]:not([data-embedded])) desktop-window[sized] {
-      --window-height:calc(100dvh - var(--music-top,86px) - var(--dock-height,0px) - 28px) !important;
+      --window-height:calc(100dvh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
     }
     /* Each device window opens a step lower than the one before it, clear of
        the transport. A small screen has no room for steps. */
@@ -93,7 +93,7 @@ export class DuetDesktop extends LitElement {
     /* Studio remembers an explicitly resized window across sessions. A
        saved full-page height still needs to fit in this desk's free space. */
     :host([data-embedded]) desktop-window[sized] {
-      --window-height:calc(100cqh - var(--music-top,86px) - var(--dock-height,0px) - 28px) !important;
+      --window-height:calc(100cqh - var(--music-top,86px) - var(--step,0px) - var(--dock-height,0px) - 28px) !important;
     }
     @container desk (width < 1680px) {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}

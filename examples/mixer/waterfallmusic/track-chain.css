@@ -82,8 +82,10 @@ h2 {
   height: 28px;
   padding: 0;
 }
+/* Each device adapts to its own column. */
 rack-device {
   display: block;
+  container: studio-chain / inline-size;
   --rack-peak-width: auto;
 }
 .state {
@@ -145,11 +147,16 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
+/* More room makes more columns. The signal runs to the right, then down. */
 .group {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr));
+  align-items: start;
   gap: 6px;
   min-width: 0;
+  border-radius: 3px;
+  /* An open device can leave room beside it. */
+  background: #17302f var(--falls) 62% 46% / cover;
 }
 .group:empty {
   display: none;
@@ -246,6 +253,9 @@ rack-add {
   }
 }
 @media (forced-colors: active) {
+  .rack {
+    --falls: none !important;
+  }
   .empty {
     border: 1px solid;
   }

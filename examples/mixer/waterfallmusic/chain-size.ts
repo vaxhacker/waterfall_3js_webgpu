@@ -1,0 +1,128 @@
+import { html, type ReactiveController, type ReactiveControllerHost } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
+import type { ColumnSplitter } from '@waterfallsim/studio/ui/column-splitter'
+import '@waterfallsim/studio/ui/column-splitter'
+
+const storageKey = 'waterfallmusic.chain-size.v1'
+const narrowest = 320
+const lowest = 150
+
+interface Size {
+  /** The chain, in pixels. Without a width it fills the mixer. */
+  readonly width?: number
+  /** The channel strips above it. Without a height the two take what they
+   * need and the window scrolls. With one, each scrolls by itself. */
+  readonly strips?: number
+}
+const usable = (value: unknown, least: number): value is number =>
+  Number.isFinite(value) && Number(value) >= least
+
+function saved(): Size {
+  try {
+    const { width, strips } = JSON.parse(localStorage.getItem(storageKey) ?? '{}') ?? {}
+    return { ...(usable(width, narrowest) && { width }), ...(usable(strips, lowest) && { strips }) }
+  } catch {
+    return {}
+  }
+}
+
+/** The two lines around the device chain of a mixer. One sets its width, the
+ * other divides the height between it and the strips. CSS does the layout from
+ * `--chain-width`, `--strips-height` and `data-split`, so a drag draws nothing
+ * again. The size stays in this browser. */
+export class ChainSize implements ReactiveController {
+  /** The parts it measures. The owner puts them in its view. */
+  readonly strips = createRef<HTMLElement>()
+  readonly bay = createRef<HTMLElement>()
+  private readonly lines = { strips: createRef<ColumnSplitter>(), chain: createRef<ColumnSplitter>() }
+  private size = saved()
+  /** How far the window had scrolled when a drag split it. */
+  private lost = 0
+  private readonly observer = new ResizeObserver(() => this.measure())
+
+  constructor(private readonly host: ReactiveControllerHost & HTMLElement) {
+    host.addController(this)
+  }
+  hostConnected() {
+    this.apply()
+  }
+  hostUpdated() {
+    // Observing the same part again changes nothing.
+    for (const { value } of [this.strips, this.bay]) if (value) this.observer.observe(value)
+  }
+  hostDisconnected() {
+    this.observer.disconnect()
+  }
+  private measure() {
+    const { value: strips } = this.lines.strips
+    const { value: chain } = this.lines.chain
+    const { value: main } = this.strips
+    const { value: bay } = this.bay
+    if (!strips || !chain || !main || !bay) return
+    strips.value = main.offsetHeight
+    strips.max = Math.max(innerHeight, main.offsetHeight)
+    chain.max = Math.max(narrowest, bay.clientWidth - chain.offsetWidth)
+    chain.value = Math.min(this.size.width ?? Infinity, chain.max)
+  }
+  private apply() {
+    const { width, strips } = this.size
+    const { style } = this.host
+    const put = (name: string, value?: number) =>
+      value === undefined ? style.removeProperty(name) : style.setProperty(name, value + 'px')
+    put('--chain-width', width)
+    put('--strips-height', strips)
+    this.host.toggleAttribute('data-split', strips !== undefined)
+  }
+  private readonly setWidth = (event: CustomEvent<number>) => {
+    const { width: _, ...rest } = this.size
+    const { max } = event.currentTarget as ColumnSplitter
+    this.size = event.detail < max ? { ...rest, width: event.detail } : rest
+    this.apply()
+  }
+  private readonly setStrips = (event: CustomEvent<number>) => {
+    const line = event.currentTarget as ColumnSplitter
+    const main = this.strips.value!
+    const put = (strips: number) => {
+      this.size = { ...this.size, strips: Math.max(lowest, strips) }
+      this.apply()
+    }
+    if (this.size.strips === undefined) {
+      // The window stops scrolling now. Keep the line under the pointer.
+      const { top } = line.getBoundingClientRect()
+      put(main.offsetHeight)
+      this.lost = Math.max(0, line.getBoundingClientRect().top - top)
+      main.scrollTop += this.lost
+    }
+    put(event.detail - this.lost)
+    // CSS keeps room for the chain. Remember what it allowed.
+    put(main.offsetHeight)
+  }
+  private reset(side: keyof Size) {
+    const { [side]: _, ...rest } = this.size
+    this.size = rest
+    this.apply()
+    this.save()
+  }
+  private readonly save = () => {
+    this.lost = 0
+    this.measure()
+    try {
+      localStorage.setItem(storageKey, JSON.stringify(this.size))
+    } catch {
+      // Private windows and full disks refuse. The size lasts until the page closes.
+    }
+  }
+
+  /** The line between the strips and the chain. */
+  stripsLine() {
+    return html`<column-splitter rows id="strips-line" ${ref(this.lines.strips)} label="Height of the channel strips" .min=${lowest}
+      title="Drag to divide the height. Double-click for the usual size."
+      @resize-column=${this.setStrips} @resize-end=${this.save} @resize-reset=${() => this.reset('strips')}></column-splitter>`
+  }
+  /** The line at the side of the chain. */
+  chainLine() {
+    return html`<column-splitter id="chain-line" ${ref(this.lines.chain)} label="Width of the device chain" .min=${narrowest}
+      title="Drag to set the width. Double-click for the full width."
+      @resize-column=${this.setWidth} @resize-end=${this.save} @resize-reset=${() => this.reset('width')}></column-splitter>`
+  }
+}
