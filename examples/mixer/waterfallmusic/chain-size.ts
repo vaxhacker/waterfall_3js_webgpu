@@ -62,9 +62,10 @@ export class ChainSize implements ReactiveController {
     const { value: bay } = this.bay
     if (!strips || !chain || !main || !bay) return
     strips.value = main.offsetHeight
-    // Once split, CSS keeps room for the chain.
+    // Once split, CSS keeps room for the chain. A drag counts from where it
+    // began, so its limit waits for the end.
     const most = parseFloat(getComputedStyle(main).maxHeight) || innerHeight
-    strips.max = Math.max(most, main.offsetHeight)
+    if (!strips.hasAttribute('dragging')) strips.max = Math.max(most, main.offsetHeight)
     chain.max = Math.max(narrowest, bay.clientWidth - chain.offsetWidth)
     chain.value = Math.min(this.size.width ?? Infinity, chain.max)
   }

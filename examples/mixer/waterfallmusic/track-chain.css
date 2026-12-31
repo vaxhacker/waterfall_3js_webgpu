@@ -82,13 +82,13 @@ h2 {
   height: 28px;
   padding: 0;
 }
-/* Each device adapts to its own column. Its case is solid, so the falls only
-   show where no device stands. */
+/* Each device adapts to its own column: its face by the first name, its bar by
+   the second. Its case is solid, so the falls only show where no device stands. */
 rack-device {
   display: block;
   border-radius: 3px;
   background: #1b1e21;
-  container: studio-chain / inline-size;
+  container: studio-chain rack-titlebar / inline-size;
   --rack-peak-width: auto;
 }
 .state {
@@ -202,6 +202,24 @@ rack-device {
 }
 music-add-device {
   max-width: 100%;
+}
+/* Beside another device, leave the name of this one its room. */
+@container studio-chain (width < 760px) {
+  .state {
+    gap: 6px;
+  }
+  .out,
+  .shared {
+    max-width: 12ch;
+    line-height: 1.15;
+    white-space: normal;
+  }
+  .state stereo-meter {
+    width: 48px;
+  }
+  .state music-note-meter {
+    width: 64px;
+  }
 }
 @container studio-chain (width < 590px) {
   .state {

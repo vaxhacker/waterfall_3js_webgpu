@@ -105,6 +105,7 @@ export function undoDeviceButton(project: MusicProject) {
  */
 export class MusicTrackChain extends SequencePanel {
   static override properties = {
+    ...SequencePanel.properties,
     project: { attribute: false },
     transport: { attribute: false },
     channel: { type: Number },

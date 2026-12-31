@@ -205,7 +205,9 @@ async function windowsWhilePlaying() {
     return { stops: window.stops, playing: transport.playing, position: transport.position - window.began.position, wall: (performance.now() - window.began.wall) / 1000 }
   })
   assert.deepEqual(played.stops, [])
-  assert.ok(played.playing && Math.abs(played.position - played.wall) < 0.25, JSON.stringify(played))
+  // One bar at 120 BPM repeats every two seconds.
+  const late = (played.wall - played.position + 0.25) % 2
+  assert.ok(played.playing && late >= 0 && late < 0.5, JSON.stringify(played))
   await tab.context().close()
 }
 
