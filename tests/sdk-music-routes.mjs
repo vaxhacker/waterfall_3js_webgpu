@@ -205,7 +205,7 @@ export async function routeMenuChecks(page) {
   await page.evaluate(() => window.waterfallMusic.project.tune({ effectChains: { Falls: ['Tape'], Field: ['EQ'] } }))
   await desk.locator('mix-strip[track=Falls] .status').first().click()
   const reset = desk.getByRole('button', { name: 'Reset Audio 01 strip', exact: true })
-  const undo = desk.getByRole('button', { name: 'Undo change', exact: true })
+  const undo = page.locator('history-buttons[editing]').getByRole('button', { name: 'Undo', exact: true })
   const chains = () => page.evaluate(() => window.waterfallMusic.project.settings.effectChains)
   await reset.click()
   const levels = () => page.evaluate(() => {
@@ -213,45 +213,18 @@ export async function routeMenuChecks(page) {
     return [audioMixFallsTapeA, audioMixFallsDry]
   })
   assert.notDeepEqual(await levels(), [-6, -20])
-  await undo.waitFor()
-  await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFallsDry: -3, effectChains: { Field: ['EQ', 'Glue'] } }))
-  await desk.locator('mix-strip[track=Field] input[data-setting=audioMixFieldDry]').press('ArrowDown')
-  const quieter = await page.evaluate(() => window.waterfallMusic.project.settings.audioMixFieldDry)
-  assert.ok(quieter < 0)
-  assert.equal(await undo.count(), 1)
   await undo.click()
   assert.deepEqual(await levels(), [-6, -20])
-  assert.deepEqual(await chains(), { Falls: ['Tape'], Field: ['EQ', 'Glue'] })
-  assert.equal(await page.evaluate(() => window.waterfallMusic.project.settings.audioMixFieldDry), quieter)
-  await undo.waitFor({ state: 'detached' })
+  assert.deepEqual(await chains(), { Falls: ['Tape'], Field: ['EQ'] })
 
-  // A reset waits for its own strip. It never reaches the next one or another song.
+  // The first Undo brings the reset strip back. The second restores the mix.
   await reset.click()
-  await undo.waitFor()
   await page.evaluate(() => window.waterfallMusic.project.removeAudioTrack('Falls'))
-  await undo.waitFor({ state: 'detached' })
-  await page.evaluate(() => window.waterfallMusic.project.undoRemoveTrack())
+  await undo.click()
+  assert.notDeepEqual(await levels(), [-6, -20])
   await undo.click()
   assert.deepEqual(await levels(), [-6, -20])
-  await desk.locator('mix-strip[track=Falls] .status').first().click()
-  await reset.click()
-  await undo.waitFor()
-  await page.evaluate(() => {
-    const { project } = window.waterfallMusic
-    project.removeAudioTrack('Falls')
-    project.addAudioTrack()
-  })
-  await undo.waitFor({ state: 'detached' })
-  await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFallsDry: -20 }))
-  await desk.locator('mix-strip[track=Falls] .status').first().click()
-  await reset.click()
-  await undo.waitFor()
-  await page.evaluate(() => {
-    const { documents } = window.waterfallMusic
-    const song = JSON.parse(documents.save())
-    documents.load(JSON.stringify({ ...song, tempo: song.tempo + 1 }))
-  })
-  await undo.waitFor({ state: 'detached' })
+  assert.deepEqual(await chains(), { Falls: ['Tape'], Field: ['EQ'] })
   await page.evaluate(song => {
     window.waterfallMusic.desktop.close('mixer')
     window.waterfallMusic.documents.load(song)

@@ -32,19 +32,14 @@ export async function routingChecks(page, mobile) {
   const from = n => routeMenu(mixer, 'MIDI channel ' + n + ' MIDI From')
   assert.equal(await button('Routing').count(),0)
   await from(1).choose('track:2')
-  assert.equal(await button('MIDI channel 1 Monitor Auto').getAttribute('aria-pressed'), 'true')
-  await button('MIDI channel 1 Monitor In').click()
   assert.deepEqual(await audible(), [65])
   await from(1).choose('track:2', 'pre')
   assert.deepEqual(await audible(), [65, 62])
-  await button('MIDI channel 1 Monitor Auto').click()
-  await button('MIDI channel 1 Arm').click()
-  assert.deepEqual(await audible(), [60], 'Auto monitoring must respect a playing local pattern')
-  await button('MIDI channel 1 Monitor Off').click()
-  assert.equal(await button('MIDI channel 1 Arm').getAttribute('aria-pressed'), 'true')
   assert.equal(await from(1).point(), 'pre')
   assert.equal((await field('MIDI channel 1 MIDI tap').innerText()).trim(), 'Pre FX')
-  assert.deepEqual(await audible(), [60], 'An input that is not monitored must stay silent')
+  await from(1).choose('')
+  assert.deepEqual(await audible(), [60])
+  await from(1).choose('track:2', 'pre')
 
   // A return path is shown with its reason and cannot be chosen.
   assert.match((await from(2).row('track:1')).blocked, /Makes a loop · CH 0[12] → CH 0[12]/)
@@ -61,18 +56,15 @@ export async function routingChecks(page, mobile) {
     return documents.save()
   })
 
-  await page.evaluate(() => window.waterfallMusic.desktop.open('notes'))
-  const monitor = page.locator('midi-note-monitor')
-  const points = monitor.locator('rect[data-note]')
-  const stage = monitor.getByLabel('Monitor tap', { exact: true })
-  await pickOption(stage, 'Pre Track FX')
-  await pickOption(monitor.getByLabel('Monitor track', { exact: true }), 'PX 2')
-  assert.equal(await points.count(), 2)
-  await pickOption(stage, 'After Track FX')
-  assert.equal(await points.count(), 1)
-  assert.ok(await monitor.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'Tap monitor overflows')
+  // The Export window saves the notes of a track. What belongs to sound goes away.
+  await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
+  const saving = page.locator('music-export')
+  await saving.getByLabel('Track', { exact: true }).click()
+  await saving.locator('[role=option][data-id="midi2"]').click()
+  assert.equal(await saving.getByRole('spinbutton').count() + await saving.getByRole('checkbox').count(), 0)
+  assert.ok(await saving.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The Export window overflows')
   if (!mobile) {
-    const midi = await downloaded(page, monitor.getByRole('button', { name: 'Export MIDI' }))
+    const midi = await downloaded(page, saving.getByRole('button', { name: 'Export', exact: true }))
     assert.equal(midi.toString('ascii', 0, 4), 'MThd')
     assert.equal(midi.readUInt16BE(12), 480)
     // Channel two, the one passing note, an exact sixteenth, then 360 ticks of rest.
@@ -80,12 +72,12 @@ export async function routingChecks(page, mobile) {
   }
   const final = await page.evaluate(() => {
     const { sequence, documents, transport, desktop } = window.waterfallMusic
-    desktop.close('notes')
+    desktop.close('export')
     return { song: documents.save(), steps: sequence.steps(1), armed: transport.midi.describe().armed }
   })
   assert.deepEqual(final, { song: snapshot, steps: original, armed: [] })
   if (!mobile) await audioTapChecks(page)
-  console.log('Passed internal MIDI routing, monitoring and tap monitor on', mobile ? 'phone' : 'desktop')
+  console.log('Passed internal MIDI routing and MIDI files on', mobile ? 'phone' : 'desktop')
 }
 
 // Drive both directions of the same connection through the strip controls.
@@ -112,7 +104,6 @@ async function checkSoloAndDelivery(page) {
     await click('MIDI channel ' + n + ' solo')
   }
   await routeMenu(mixer, 'MIDI channel 2 MIDI From').choose('channel:1')
-  await click('MIDI channel 2 Monitor In')
   assert.deepEqual(await wire(), one, 'Parallel From and To doubled a note')
   const routed = await page.evaluate(() => window.waterfallMusic.documents.save())
   await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
@@ -186,20 +177,12 @@ async function audioTapChecks(page) {
       audioMixBirdsTapeB: -60, audioMixBirdsMute: 0, audioMixBirdsBypass: 1,
     }))
     const input = routeMenu(desk, 'Audio 03 Audio From')
-    const listen = mode => desk.getByRole('button',{name:'Audio 03 '+mode,exact:true}).click()
     await input.choose('Field')
     await pickOption(source, 'Audio 3')
     await pickOption(stage, 'Pre FX')
-    assert.equal(await peak(),0,'Off must not pass the tap')
-    await listen('Monitor Auto')
-    assert.equal(await peak(),0,'Unarmed Auto must remain silent')
-    await listen('Arm')
-    assert.equal(await peak(),post,'Auto must open the selected tap when armed')
+    assert.equal(await peak(),post,'Selecting the tap opens it immediately')
     await input.choose('Field', 'mixer')
     assert.equal(await peak(),mixed)
-    await listen('Monitor In')
-    await listen('Arm')
-    assert.equal(await peak(),mixed,'In must remain open without arm')
     assert.equal(await output.value(),'main','Receiving a tap must keep the primary output')
     await input.choose('')
     assert.equal(await peak(),0)
@@ -219,7 +202,7 @@ async function audioTapChecks(page) {
     await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixFieldSolo: 0 }))
     await group.choose('sends')
     assert.equal(await peak(), 0, 'A dry path leaked past Sends Only')
-    await desk.getByRole('button', { name: 'Undo strip routing' }).click()
+    await page.locator('history-buttons[editing]').getByRole('button', { name: 'Undo', exact: true }).click()
     assert.equal(await peak(), routed)
     // A new song sends to both after the level.
     await desk.getByRole('button', { name: 'Return A Pre', exact: true }).click()

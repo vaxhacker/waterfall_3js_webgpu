@@ -254,7 +254,7 @@ export function previewDevice(
     return html`${constellationPanel(id as Id, {
       titled: true,
       settings: { ...project.settings, constellation: project.constellation },
-      // The preset is staged, but the input menu names the open desk’s strips.
+      // The patch belongs to the preview. Strip names belong to the open song.
       ...deviceStrips(transport.project, id as Id),
     })}`
   if (bank === 'generator')

@@ -1,24 +1,5 @@
 import assert from 'node:assert/strict'
 
-// The script panel stays dark on every desk, so its hint cannot use the desk's muted ink.
-async function scriptHintContrast(page) {
-  await page.evaluate(() => window.waterfallMusic.desktop.open('script'))
-  const hint = page.locator('.music-script > small')
-  await hint.waitFor()
-  const contrast = await hint.evaluate(el => {
-    const light = color => {
-      const [r, g, b] = color.match(/[\d.]+/g).slice(0, 3).map(Number).map(n => n / 255)
-        .map(n => n <= .04045 ? n / 12.92 : ((n + .055) / 1.055) ** 2.4)
-      return .2126 * r + .7152 * g + .0722 * b
-    }
-    const [low, high] = [getComputedStyle(el).color, getComputedStyle(el.parentElement).backgroundColor]
-      .map(light).sort((a, b) => a - b)
-    return (high + .05) / (low + .05)
-  })
-  await page.evaluate(() => window.waterfallMusic.desktop.close('script'))
-  return contrast
-}
-
 export async function musicAppearanceChecks(page) {
   const button = name => page.getByRole('button', { name, exact: true })
   const picture = page.locator('img.backdrop')
@@ -42,7 +23,13 @@ export async function musicAppearanceChecks(page) {
     await theme.selectOption('Windows 95')
     assert.equal(await token('desk-name'), 'Windows 95')
     assert.equal(await token('opacity'), '1')
-    assert.ok(await scriptHintContrast(page) >= 4.5, 'The WaterfallScript hint must stay readable on a light desk')
+    await page.evaluate(() => window.waterfallMusic.desktop.open('script'))
+    const script = page.locator('.music-script')
+    await script.getByRole('button', { name: 'clock()', exact: true }).click()
+    await script.locator('article pre').first().waitFor()
+    assert.equal(await script.locator('article code').first().innerText(), 'clock()')
+    assert.equal(await script.locator('small').count(), 0)
+    await page.evaluate(() => window.waterfallMusic.desktop.close('script'))
     await panel.locator('select').last().selectOption('PlayStation')
     assert.match(await token('display'), /Courier/)
     const sliders = panel.locator('flow-slider')

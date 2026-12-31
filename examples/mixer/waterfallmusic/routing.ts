@@ -3,8 +3,6 @@ export type TapStage = 'pre' | 'post' | 'channel' | 'channel-pre'
 export interface MidiFeed {
   source: number
   stage: TapStage
-  monitor: 'in' | 'auto' | 'off'
-  armed: boolean
   onStrip?: true
 }
 /** Paired edges in seconds from the beginning of the current pattern. */
@@ -14,7 +12,8 @@ export interface TapNote {
   note: number
   velocity: number
 }
-/** A printed pass stores its original loop and realized note times in sixteenths. */
+/** The notes a track has of its own, from the piano roll. They repeat after `length`.
+ * Times are straight sixteenths. Only `active` ones play and show. */
 export interface MidiTake {
   length: number
   notes: { at: number; length: number; note: number; velocity: number }[]
@@ -51,26 +50,28 @@ function integer(value: number, min: number, max: number) {
 }
 
 function readFeed(feed: MidiFeed, count: number): MidiFeed {
-  if (!fields(feed, ['source', 'stage', 'monitor', 'armed', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
+  if (!fields(feed, ['source', 'stage', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
     throw TypeError('Invalid MIDI input')
-  const { source, stage, monitor, armed } = feed
+  const { source, stage } = feed
   if (!integer(source, 1, count)) throw RangeError('Unknown MIDI source')
   if (stage !== 'pre' && stage !== 'post' && stage !== 'channel' && stage !== 'channel-pre')
     throw RangeError('Unknown MIDI tap')
-  if (monitor !== 'in' && monitor !== 'auto' && monitor !== 'off') throw RangeError('Unknown monitor mode')
-  if (typeof armed !== 'boolean') throw TypeError('Invalid record arm')
-  return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
+  return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
+/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
+ * about 5 MB, and a song file takes 8. */
+export const mostNotes = 16 * 256
+
 function readTake(take: MidiTake): MidiTake {
-  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid MIDI take')
+  if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')
   const { length, notes, active } = take
-  // A printed PX cycle can span 16 bars of 24 steps each.
-  if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid MIDI take length')
-  if (typeof active !== 'boolean') throw TypeError('Invalid take playback switch')
-  if (!list(notes, 512)) throw RangeError('A MIDI take holds up to 512 notes')
+  // A cycle can span 16 bars of 24 steps each.
+  if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
+  if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
+  if (!list(notes, mostNotes)) throw RangeError(`A track holds up to ${mostNotes} notes`)
   const copy = notes.map(hit => {
-    if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid take note')
+    if (!fields(hit, ['at', 'length', 'note', 'velocity'])) throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity } = hit
     if (!integer(note, 0, 127) || !integer(velocity, 1, 127))
       throw RangeError('Invalid MIDI note or velocity')
@@ -83,7 +84,7 @@ function readTake(take: MidiTake): MidiTake {
       at + duration <= at ||
       at + duration > length + 4 * Number.EPSILON * length
     )
-      throw RangeError('A take note must start and end inside its loop')
+      throw RangeError('A note must start and end inside its loop')
     return { at, length: Math.min(duration, length - at), note, velocity }
   })
   return { length, notes: copy, active }
@@ -96,8 +97,7 @@ export class RoutingCycle extends RangeError {
   }
 }
 
-/** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
- * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
+/** Check the complete candidate before publishing an edit. */
 export function validateRouting(
   routes: readonly TrackRouting[],
   channels: readonly number[],

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
+  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -279,6 +279,31 @@ test('a guitar program keeps the mix, and one switch turns the device on', () =>
   assert.equal(d.read().audioAmpBypass, 0)
 })
 
+// A factory sound and a user's sound may share a device, never its stored takes.
+for (const [id, edits] of Object.entries({
+  lockstep: { card1_0: 13, card8_1: 26 },
+  foamreader: { Isaved: 1, IIsaved: 1 },
+  onedrop: { Aroot: 6, Droot: 5 },
+  forklight: { slot0_0: 18, slot31_0: 8 },
+  roadbook: { card0_root: 54, card2_root: 59 },
+  springheads: { stored1: 0, s4_a4: 39 },
+  catchwater: { savedLength: 7, saved_seed: 89 },
+  sunbreak: { fav0: 1, fav15: 2 },
+  ricochet: { pos1_0: 8, vel2_0: 10 },
+})) test(id + ' presets leave the memory slots alone', () => {
+  const d = device('generator:' + id)
+  const s = d.project.sequence
+  d.source().save('My sound')
+  const state = s.generator(1)
+  const patch = { ...d.read(), ...state.patches[id], ...edits }
+  s.setGenerator(1, { ...state, patches: { ...state.patches, [id]: patch } })
+  for (const program of d.source().list()) {
+    d.source().load(program.id)
+    const after = s.generator(1).patches[id]
+    for (const [key, value] of Object.entries(edits)) assert.equal(after[key], value, key + ' on ' + program.name)
+  }
+})
+
 test('a Millrace program leaves the other take alone and can be undone', () => {
   const d = device('generator:millrace')
   const stored = () => d.project.sequence.generator(1).patches.millrace
@@ -446,14 +471,17 @@ test('nobody outside can change a preset', () => {
   }
 })
 
-test('preset edits follow undo but never a new track with the same number', () => {
+test('preset edits follow undo but never a new track with the same number', t => {
   const d = device('chain:timing')
   d.write({ offsetMs: 20 })
   d.source().save('Late')
   d.write({ offsetMs: 21 })
   const { project } = d
+  const transport = new MusicTransport(project)
+  const history = new MusicHistory(new MusicDocuments(project, transport))
+  t.after(() => { history.close(); transport.close() })
   project.removeMidiTrack(1)
-  project.undoRemoveTrack()
+  assert.ok(history.undo())
   assert.deepEqual(now(d), ['Late', true])
   project.removeMidiTrack(1)
   project.addMidiTrack()

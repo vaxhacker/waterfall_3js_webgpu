@@ -17,6 +17,8 @@ export interface DropRow {
   /** Marked as chosen apart from `value`, for a list with several connections.
    * Choosing it again is up to the host. */
   readonly on?: boolean | undefined
+  /** An explicit choice of a displayed fallback replaces a stored preference. */
+  readonly reselect?: boolean
   /** Nothing in it yet. It is drawn faintly and can still be chosen. */
   readonly empty?: boolean | undefined
   /** Why this cannot be chosen, or true when that needs no words. */
@@ -350,13 +352,13 @@ export class MusicDropdown extends LitElement {
     menu.toggleAttribute('data-sheet', sheet)
     menu.style.maxHeight = Math.max(80, bottom - top) + 'px'
     const field = this.field.getBoundingClientRect()
+    menu.style.minWidth = sheet ? '' : Math.max(132, field.width) + 'px'
     const want = menu.offsetHeight
     if (sheet) {
       menu.style.left = x + gap + 'px'
       menu.style.top = Math.max(top, bottom - want) + 'px'
       return
     }
-    menu.style.minWidth = Math.max(132, field.width) + 'px'
     const below = bottom - field.bottom - 1
     const above = field.top - 1 - top
     const under = want <= below || below >= above
@@ -396,7 +398,7 @@ export class MusicDropdown extends LitElement {
   private pick(row: DropRow) {
     if (!this.open || this.disabled || this.barred || row.blocked) return
     this.close()
-    if (row.id !== this.value || row.on !== undefined) emit(this, 'drop-choose', row.id)
+    if (row.id !== this.value || row.on !== undefined || row.reselect) emit(this, 'drop-choose', row.id)
   }
 
   private readonly fieldKey = (event: KeyboardEvent) => {

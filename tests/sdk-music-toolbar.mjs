@@ -262,7 +262,6 @@ async function songChecks(page,toolbar,field,drawer) {
 
 export async function toolbarChecks(page) {
   const toolbar = page.locator('music-dock > music-toolbar')
-  const input = page.locator('music-input-status')
   const openMixer = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
   const closeMixer = () => page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
   const steps = page.locator('midi-step-editor')
@@ -360,21 +359,11 @@ export async function toolbarChecks(page) {
   await meter.locator('[data-head]').waitFor({state:'attached'})
   assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.version),version)
 
-  // The silent in-app mix tap needs no file, microphone, tab or hardware input.
-  await page.evaluate(async () => {
-    const { project, desktop } = window.waterfallMusic
-    await desktop.open('input')
-    await project.chain.connect('Mix')
-    desktop.close('input')
-  })
-  const disconnect = button(input,'Disconnect sidechain')
-  await disconnect.waitFor()
-  assert.match(await input.locator('.source').innerText(),/Mixer output/)
-  assert.equal(await transport.count(),1)
   await button(toolbar,'Pause mix').click()
   await button(toolbar,'Play mix').waitFor()
   assert.equal(await panel.evaluate(view=>view.running),false)
   assert.equal(await meter.locator('[data-head]').count(),0)
+  // The sidechain follows the mix without a choice, and through a pause.
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
   // Half a second at 120 beats a minute is one beat.
@@ -382,10 +371,6 @@ export async function toolbarChecks(page) {
   assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).getAttribute('aria-valuetext'),'Bar 1, beat 2')
   for (const [part,shown] of [['place-field slide-digits','1.2.1'],['slide-digits.time','0:00.5']])
     assert.equal(await toolbar.locator(part).evaluate(el=>el.value),shown)
-  assert.equal(await disconnect.isVisible(),true)
-  await disconnect.click()
-  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
-  assert.equal(await disconnect.count(),0)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0.5)
   await button(toolbar,'Play mix').click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
@@ -398,8 +383,6 @@ export async function toolbarChecks(page) {
 
   if (viewport) {
     try {
-      await page.evaluate(()=>window.waterfallMusic.project.chain.connect('Water'))
-      await disconnect.waitFor()
       // The most digits every number can have: bar 16, 300 BPM, 50 %, 330 Hz, 432.5 Hz and full volume.
       const song = await page.evaluate(()=>{
         const {project:p,sequence:s,transport:t} = window.waterfallMusic
@@ -436,15 +419,20 @@ export async function toolbarChecks(page) {
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
-          const notice = element.getRootNode().querySelector('music-input-status').getBoundingClientRect()
           const deep = root => [...root.querySelectorAll('*')].flatMap(item => [item,...(item.shadowRoot ? deep(item.shadowRoot) : [])])
           const shown = deep(element.shadowRoot).filter(item => item.getClientRects().length)
           // What the eye sees and the hand takes. A number is its caption, its digits and its unit.
           const parts = shown.filter(item => item.matches('button,input[type=range],.caption,.value,slide-digits')).map(item => [item,item.getBoundingClientRect()])
           const name = item => item.getAttribute('aria-label') || item.label || item.textContent.trim()
           const covered = parts.flatMap(([a,p],i) => parts.slice(i+1)
-            .filter(([b,q]) => Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
+            .filter(([,q]) => Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
             .map(([b]) => [a,b].map(name).join(' / ')))
+          // Compare beat labels with one another, independently of the slider hit area.
+          const beats = shown.filter(item => item.matches('.view > b'))
+          for (let i = 1; i < beats.length; i++) {
+            if (beats[i - 1].getBoundingClientRect().right > beats[i].getBoundingClientRect().left)
+              covered.push([beats[i - 1], beats[i]].map(name).join(' / '))
+          }
           // Nothing comes near the orb, not even the numbers under the slider.
           const orb = shown.find(item => item.localName==='water-orb'), ball = orb.getBoundingClientRect()
           const near = shown.filter(item => item!==orb && item.getRootNode()!==orb.shadowRoot && !orb.contains(item) &&
@@ -463,11 +451,10 @@ export async function toolbarChecks(page) {
             volume: element.shadowRoot.querySelector('stream-fader').getBoundingClientRect().width >= (innerWidth < 340 ? 60 : 80),
             horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left === 0 && box.right === innerWidth,
             vertical: box.top >= 0 && box.bottom === innerHeight,
-            notice: notice.height > 0 && notice.bottom <= box.top,
-            windows: windows.length > 0 && windows.every(panel => panel.bottom <= notice.top + 1),
+            windows: windows.length > 0 && windows.every(panel => panel.bottom <= box.top + 1),
           }
         })
-        assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
+        assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,windows:true},'Transport clear of every window at ' + width)
         if (open) await drawer(false)
       }
       await page.evaluate(({tuning,...settings})=>{
@@ -519,10 +506,6 @@ export async function toolbarChecks(page) {
       await toolbar.getByRole('alert').filter({hasText:'Nothing to export'}).waitFor()
       assert.equal(await panelOf.isVisible(),false)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)
-      // On a phone the open panel lies over the notice.
-      await drawer(false)
-      await disconnect.click()
-      assert.equal(await disconnect.count(),0)
     } finally {
       await page.setViewportSize(viewport)
     }

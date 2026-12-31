@@ -237,7 +237,7 @@ export class GeneratorPanel extends SequencePanel {
       </div>
       ${detail}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
-      ${this.titled ? null : programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
+      ${this.titled ? null : programs(spec.presets, patch, change, spec.sound, generatorDefaults(spec))}
       <div class="switches">${actions}</div>
     </article>`
   }

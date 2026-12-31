@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, silence, stripOf,
+  ChainLevels, MusicProject, addDevice, effectCount, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, stripOf,
   trackDevices,
 } from './midi/workstation.mjs'
 
@@ -11,7 +11,7 @@ test('Apps keeps a device only while it cannot go on a track', () => {
   for (const { key } of rest)
     for (const app of [key.replace(':', '-'), key.split(':').at(-1)])
       assert.ok(!deviceNames.has(app), app + ' has to stay in Apps')
-  for (const app of ['midi', 'mixer', 'input', 'notes', 'bindings', 'interface', 'wallpaper'])
+  for (const app of ['midi', 'mixer', 'bindings', 'interface', 'wallpaper'])
     assert.ok(!deviceNames.has(app), app + ' is a tool')
   for (const app of ['steps', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])
     assert.ok(deviceNames.has(app), app + ' belongs on a track')
@@ -71,34 +71,6 @@ test('a device that makes its own notes is a source, and stops being one while b
   ])
   sequence.editChain(1, { bypass: 'orbitloom', off: true })
   assert.deepEqual(brief(noteSources(project, 1)), [['px', 'PX 01', true]])
-})
-
-test('a silent track gives the first reason that its own data proves', t => {
-  const { project, sequence, write } = desk(t)
-  const part = patch => sequence.setChannel(1, { ...sequence.channel(1), ...patch })
-  assert.equal(silence(project, 1), 'No notes')
-  write(1)
-  assert.equal(silence(project, 1), 'No instrument')
-  assert.equal(silence(project, 1, true), undefined, 'A MIDI port plays it')
-  sequence.editChain(1, { add: 'range' })
-  sequence.editChain(1, { set: { lowNote: 100, highNote: 110 } })
-  assert.equal(silence(project, 1), 'Note range stops every note')
-  sequence.editChain(1, { remove: 'range' })
-  sequence.editChain(1, { add: 'glassfin' })
-  project.routeAudio(1, 'off')
-  assert.equal(silence(project, 1), 'No audio output')
-  project.routeAudio(1, project.addAudioTrack())
-  assert.equal(silence(project, 1), undefined)
-  sequence.editChain(1, { bypass: 'glassfin', off: true })
-  assert.equal(silence(project, 1), 'Glassfin bypassed')
-  sequence.editChain(1, { bypass: 'glassfin', off: false })
-  part({ volume: 0 })
-  assert.equal(silence(project, 1), 'Volume is at zero')
-  part({ volume: 100, mute: true })
-  assert.equal(silence(project, 1), 'Muted')
-  part({ mute: false })
-  sequence.setChannel(2, { ...sequence.channel(2), solo: true })
-  assert.equal(silence(project, 1), 'Another track is soloed')
 })
 
 test('a track that sounds without notes is measured at its own strip', t => {

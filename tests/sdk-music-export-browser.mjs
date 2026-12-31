@@ -466,7 +466,7 @@ try {
   })
 
   await check('all tracks in one archive', async () => {
-    assert.ok(await mixed.isDisabled())
+    assert.equal(await mixed.count(), 0)
     await pickOption(field('Track'), 'All individual tracks')
     assert.ok(await mixed.isEnabled())
     assert.equal(await mixed.isChecked(), false)

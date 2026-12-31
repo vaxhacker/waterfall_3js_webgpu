@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
-  takeOff, removedDevice, mixKey, savedPatch,
+  takeOff, mixKey, savedPatch,
 } from './midi/workstation.mjs'
 
 function desk(t, limit) {
@@ -71,6 +71,83 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
   }
 })
 
+test('every edit in the piano roll is a step with its name', t => {
+  const { p, s, h, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  const pitches = () => s.written(1).notes.map(hit => hit.note)
+  const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
+  draw(60)
+  const chord = draw(64)
+  assert.deepEqual([h.step(chord).name, h.step(chord).track], ['Piano Roll', 'MIDI 1'])
+  assert.equal(h.step(edit(() => s.setKey({ root: 9, scale: 'Minor' }))).name, 'Piano Roll · Key')
+  assert.ok(h.undo())
+  assert.equal(s.key, undefined)
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60])
+  assert.ok(h.redo())
+  assert.deepEqual(pitches(), [60, 64])
+  edit(() => s.setNotes(1, undefined))
+  assert.deepEqual(pitches(), [])
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+test('undoing the key lets a held MIDI note sound on', async t => {
+  const api = await bundle(`
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+    export { MusicHistory } from '@waterfallmusic/sdk/history'
+  `)
+  const { song, s, transport, run, midi } = playing(t, api)
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 63, velocity: 100 }] })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  await transport.play()
+  run(transport.start + 0.4)
+  s.setKey({ root: 0, scale: 'Minor' })
+  h.look()
+  const before = midi().length
+  assert.ok(before > 0)
+  assert.ok(h.undo())
+  run(transport.start + 0.6)
+  assert.ok(h.redo())
+  run(transport.start + 0.8)
+  assert.deepEqual(midi().slice(before), [], 'No release and no new attack')
+  // An undo that does change notes still reaches the port.
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 70, velocity: 100 }] })
+  h.look()
+  assert.ok(h.undo())
+  run(transport.start + 1)
+  assert.deepEqual(midi().at(-1).bytes.slice(0, 2), [144, 63])
+})
+
+test('undoing the swing while a song plays keeps every MIDI note', async t => {
+  const api = await bundle(`
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+    export { MusicHistory } from '@waterfallmusic/sdk/history'
+  `)
+  const { song, s, transport, run, midi } = playing(t, api)
+  transport.loop = false
+  s.clock(120, 16)
+  s.setStep(1, 10, { velocity: 100, note: 65 })
+  // Late enough that the swing pushes it over the end.
+  s.setStep(1, 16, { velocity: 100, note: 60, delayMs: 100 })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  song.tune({ audioSwing: 50 })
+  h.look()
+  await transport.play()
+  run(transport.start + 0.4)
+  assert.ok(h.undo())
+  assert.equal(song.settings.audioSwing, 0)
+  for (let at = 0.5; at < 2; at += 0.05) run(transport.start + at)
+  const attacks = midi().filter(({ bytes }) => bytes[0] >> 4 === 9).map(({ bytes }) => bytes[1])
+  assert.deepEqual(attacks, [65, 60])
+})
+
 test('Swap back exchanges the two songs even after undoing Open', t => {
   const { p, h, docs, edit } = desk(t)
   const first = docs.save()
@@ -105,35 +182,40 @@ test('transport position, user level and temporary controls stay outside the tre
   assert.equal(p.settings.audioLevel, 37)
 })
 
-test('local Undo can be undone, taken again and redone down the older branch', t => {
+test('one history step covers a route, layer, channel or removal and redo returns its branch', t => {
   const { p, s, h, docs, edit } = desk(t)
-  edit(() => p.addMidiTrack())
-  edit(() => p.addMidiTrack())
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
   const a = p.addAudioTrack(), b = p.addAudioTrack()
+  addDevice(p, 1, 'chain:pitch')
+  s.setStep(2, 4, { velocity: 88 })
   h.look()
-  const local = (change, reverse) => {
+  const check = change => {
     const before = docs.save()
     const id = edit(change)
     const after = docs.save()
-    const first = edit(reverse)
-    assert.ok(docs.save() === before)
     assert.ok(h.undo())
+    assert.ok(docs.save() === before)
+    assert.ok(h.redo())
     assert.ok(docs.save() === after)
-    edit(reverse)
-    assert.ok(docs.save() === before)
+    assert.ok(h.undo())
+    edit(() => s.setChannel(1, { pan: 31 }))
     assert.ok(h.go(id))
-    assert.ok(h.go(first))
-    assert.ok(docs.save() === before)
+    assert.ok(docs.save() === after)
+    assert.ok(h.undo())
   }
-  local(() => s.setRouting(1, { to: 2 }), () => s.undoRouting())
-  local(() => p.routeAudio(1, b), () => p.undoInput())
-  local(() => p.routeStrip(a, b), () => p.undoSubmix())
-  edit(() => addDevice(p, 1, 'chain:pitch'))
-  const device = () => trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')
-  local(() => takeOff(p, device()), () => removedDevice(p).undo())
-  edit(() => s.setStep(2, 4, { velocity: 88 }))
-  local(() => p.removeMidiTrack(2), () => assert.ok(p.undoRemoveTrack()))
-  local(() => p.removeAudioTrack(b), () => assert.ok(p.undoRemoveTrack()))
+  check(() => s.setRouting(1, { to: 2 }))
+  check(() => s.setLayers(1, [2, 3]))
+  s.setLayers(1, [2, 3])
+  h.look()
+  check(() => s.setTrack(1, { channel: 3 }))
+  check(() => p.routeAudio(1, b))
+  check(() => p.routeStrip(a, b))
+  check(() => p.listenTo(b, a))
+  check(() => p.routeClip(0, b))
+  check(() => takeOff(p, trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
+  check(() => p.removeMidiTrack(2))
+  check(() => p.removeAudioTrack(b))
+  check(() => p.removeReturn('A'))
 })
 
 test('a sampler edit and its own Undo stay on their branch with one copy of the take', t => {
@@ -183,7 +265,8 @@ test('a route refused by the live graph leaves playback, takes and undo records 
   assert.ok(docs.save() === before)
   assert.equal(released, false)
   graph.mock.restore()
-  edit(() => p.undoSubmix())
+  assert.ok(h.undo())
+  assert.deepEqual(p.submix, {})
 })
 
 test('a bounded tree coalesces old edits, keeping the start, forks and current edit', t => {

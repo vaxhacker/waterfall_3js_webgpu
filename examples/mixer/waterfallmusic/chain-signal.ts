@@ -1,8 +1,7 @@
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
-import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
-import { channelHeading, patterns, players, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, patterns } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
@@ -10,17 +9,19 @@ import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 /** Something that plays notes into a track. */
 export interface NoteSource {
   readonly title: string
-  readonly kind: 'px' | 'generator' | 'take' | 'track' | 'device'
+  /** `notes` are the track's own, from the piano roll. */
+  readonly kind: 'px' | 'generator' | 'notes' | 'track' | 'device'
   /** Nothing is written in it yet. */
   readonly empty?: boolean
   /** The track that shows it, and its device there. Absent when no editor can reach it. */
   readonly channel?: number
   readonly key?: string
   readonly uid?: string
+  /** The PX track that has the notes, for `notes` alone. */
+  readonly track?: number
 }
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
-const titleOf = (id: string) => (isBasic(id) ? midiDevices[id].name : (deviceBank.get(id)?.title ?? id))
 
 /** Where the notes on a track come from, in the order they arrive. A track
  * without any gets its own empty pattern, which is the place to write some. */
@@ -29,6 +30,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
+  // The track that the piano roll of this channel shows. Others can play into it too.
+  const own = sequence.rollTrack(n)
   const other = (channel: number): NoteSource => ({
     kind: 'track',
     title: channelHeading(project, channel),
@@ -36,13 +39,12 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   })
   for (const t of channelNumbers) {
     const { feed, take } = sequence.routing(t)
-    const home = sequence.track(t).channel
-    const live = feed && sequence.monitoring(t)
-    if ((live && feed.onStrip ? t : home) !== n && !sequence.layerChannels(t).includes(n)) continue
-    if (live) {
+    if (!sequence.playsInto(t, n)) continue
+    if (feed && !take?.active) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (take?.active) add({ kind: 'take', title: 'Take ' + px(t).slice(3), channel: t })
+    } else if (take?.active)
+      add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
     else {
       const { active, layer } = sequence.generator(t)
       if (active) {
@@ -62,6 +64,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   }
   for (const s of project.tracks.midi) {
     // An instrument on the sender keeps its notes there.
+    // Notes drawn in place of an input are in place of the same MIDI To as well.
+    if (sequence.routing(n).take?.active && sequence.sharedInput(n) === s) continue
     if (sequence.routing(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
       add(other(s))
   }
@@ -95,37 +99,6 @@ export function ownSound(project: MusicProject, n: number) {
   const bus = project.audioTo(n)
   if (bus === 'off' || bus === 'source' || !playsItself(project, n)) return
   return project.tracks.midi.some(other => other !== n && project.audioTo(other) === bus) ? undefined : bus
-}
-
-/** Why a playing track makes no sound, or nothing when the engine's own data
- * does not settle it. `external`: its notes also go to a MIDI port. */
-export function silence(project: MusicProject, n: number, external = false): string | undefined {
-  const { sequence } = project
-  const part = sequence.channel(n)
-  if (part.mute) return 'Muted'
-  if (!sequence.channelAudible(n)) return 'Another track is soloed'
-  const { order, bypassed } = sequence.chain(n)
-  const working = order.filter(id => !bypassed.includes(id))
-  const pattern = patterns(project, n).some(p => !p.bypassed)
-  if (!playsItself(project, n) && !sequence.score(n).notes.length) {
-    const stops = working.find((id, i) => {
-      const next = working[i + 1]
-      const after = next === undefined ? sequence.score(n) : sequence.score(n, next)
-      return sequence.score(n, id).notes.length && !after.notes.length
-    })
-    return stops === undefined ? 'No notes' : titleOf(stops) + ' stops every note'
-  }
-  const heard = pattern || listeners(project, n).length
-  if (external || (!heard && sequence.routing(n).to)) return
-  if (!heard) {
-    const off = players(project, n).map(({ title }) => title)
-    return off.length ? off.join(' and ') + ' bypassed' : 'No instrument'
-  }
-  if (!part.volume) return 'Volume is at zero'
-  if (!part.expression) return 'Expression is at zero'
-  const bus = project.audioTo(n)
-  if (bus === 'off') return 'No audio output'
-  if (bus !== 'source' && !project.audible(bus)) return stripHeading(project, bus) + ' is muted or soloed out'
 }
 
 /** A point to read notes at: what a PX track plays, or what leaves a device,

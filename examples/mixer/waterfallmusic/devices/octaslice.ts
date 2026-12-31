@@ -358,7 +358,9 @@ function parameters(lib: LoopLibrary) {
     main('blend', 'Gesture mix', 73),
     main('punch', 'Punch', 23),
     main('level', 'Output', 78),
-    ...sceneWords.flatMap(words => words.map(({ stored, label, size }) => dial(stored, label, -1, size - 1, -1))),
+    ...sceneWords.flatMap(words =>
+      words.map(({ stored, label, size }) => dial(stored, label, -1, size - 1, -1)),
+    ),
   ]
   return fields
 }

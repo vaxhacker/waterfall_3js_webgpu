@@ -22,8 +22,8 @@ const { StripFocus } = await import(
 
 const strip = n => `<div class="strip"${n === 1 ? ' data-selected' : ''}>
   <button class="number">${n}</button><mixer-channel-name></mixer-channel-name>
-  <music-route-menu></music-route-menu><mixer-channel-monitor></mixer-channel-monitor>
-  <input type="range"><button class="mute">M</button><button class="arm" disabled>Arm</button></div>`
+  <music-route-menu></music-route-menu>
+  <input type="range"><button class="mute">M</button><button disabled>Disabled</button></div>`
 
 function mixer(t, count = 4) {
   const { window } = new JSDOM('<button id="before"></button><strip-host></strip-host><button id="after"></button>')
@@ -108,7 +108,7 @@ test('Down goes into one strip, Up and Escape come back out', async t => {
   press('ArrowRight')
   press('ArrowDown')
   assert.equal(root.activeElement, find(2, 'mixer-channel-name'))
-  assert.deepEqual(stops(), [0, 6, 0, 0], 'Every control of this strip and none of the others')
+  assert.deepEqual(stops(), [0, 5, 0, 0], 'Every control of this strip and none of the others')
   assert.ok(press('ArrowUp').defaultPrevented)
   assert.equal(root.activeElement, number(2), 'Up leaves the name, which has no use for it')
   assert.deepEqual(stops(), [0, 1, 0, 0])
@@ -163,7 +163,7 @@ test('A pointer reaches every strip and changes no keys', async t => {
   click(find(3, 'mixer-channel-name'))
   // The element around a focused field stays parked. Chrome would blur the field.
   assert.ok(find(3, 'mixer-channel-name').hasAttribute('tabindex'))
-  assert.deepEqual(stops(), [0, 0, 5, 0], 'Tab goes on in the same strip')
+  assert.deepEqual(stops(), [0, 0, 4, 0], 'Tab goes on in the same strip')
   press('Enter')
   await delay(5)
   assert.equal(root.activeElement, null)

@@ -73,6 +73,13 @@ export class PlaceField extends LitElement {
     this.at = step
     this.fast.mark()
   }
+  /** Drop a pending position without seeking in the replacement song. */
+  discard() {
+    this.typing = false
+    this.grab = this.draft = undefined
+    this.told = Number.NaN
+    this.fast.mark()
+  }
   private get field() {
     return this.renderRoot.querySelector('input')!
   }

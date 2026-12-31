@@ -219,27 +219,15 @@ async function filePicker(page, { initial, portable }) {
 
   await open()
   await upload('{}')
-  await panel.getByRole('status').filter({ hasText: 'Could not open' }).waitFor()
+  await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), initial)
+  // A file opens at once, and the message about the last one goes.
   await upload(portable)
-  await button('Load song').waitFor()
-  assert.equal(await save(page), initial)
-  await button('Cancel').click()
-  await button('Choose file').waitFor()
-  assert.equal(await save(page), initial)
-  await upload(portable)
-  await button('Load song').waitFor()
-  await close()
-  await panel.waitFor({ state: 'detached' })
-  await open()
-  await button('Choose file').waitFor()
-  assert.equal(await save(page), initial)
-
-  await upload(portable)
-  await button('Load song').click()
-  assert.equal(await save(page), portable)
+  await page.waitForFunction(expected => window.waterfallMusic.documents.save() === expected, portable)
+  assert.equal(await panel.getByRole('alert').count(), 0)
+  assert.deepEqual((await panel.getByRole('button').allInnerTexts()).filter(Boolean).map(name => name.trim()), ['Save', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
-  await button('Save song').click()
+  await button('Save').click()
   const file = await ready
   assert.equal(file.suggestedFilename(), 'WaterfallMusic.song.json')
   assert.equal(await readFile(await file.path(), 'utf8'), portable)
@@ -268,7 +256,7 @@ async function routingFiles(page, initial) {
       sequence.setTrack(2, { channel: 1 })
       sequence.setStep(2, 1, { note: 66, velocity: 90 })
       sequence.setTrack(3, { channel: 3 })
-      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, monitor: 'in', armed: true, onStrip:true } })
+      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, onStrip:true } })
       sequence.setRouting(5, {to:6})
       sequence.setRouting(4, { take: {
         active: true, length: 5, notes: [
@@ -304,7 +292,7 @@ async function routingFiles(page, initial) {
         invalidSend: s => { s.routing[4].to = 17 },
         extraPort: s => { s.routing[2].feed.port = port.id },
         hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
-        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3, monitor: 'in', armed: false } },
+        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3 } },
         channelLoop: s => { s.tracks[2].channel = 1 },
         takeBoundary: s => { s.routing[3].take.notes[1].length = 5 },
         takePitch: s => { s.routing[3].take.notes[1].note = 128 },
@@ -330,7 +318,7 @@ async function routingFiles(page, initial) {
       if (documents.save() !== routed || midi.hasAccess || midi.describe().armed.length)
         throw Error('Recall lost routes or granted output access')
       sequence.setRouting(3, {})
-      sequence.clearTake(4)
+      sequence.setNotes(4, undefined)
       sequence.setRouting(5,{})
       const cleared = JSON.parse(documents.save())
       documents.load(original)
@@ -346,7 +334,7 @@ async function routingFiles(page, initial) {
   }, initial)
   assert.equal(result.version, 4)
   assert.equal(result.size, result.tracks)
-  assert.deepEqual(result.preview, { feeds: 1, takes: 1, active: 1 })
+  assert.deepEqual(result.preview, { feeds: 1, rolls: 1 })
   assert.equal(result.takeHits, 2)
   assert.equal(result.cleared, 4)
   assert.equal(result.stillRouted, false)
@@ -359,5 +347,5 @@ export async function documentChecks(page) {
   await invalidFiles(page, songs.portable)
   await filePicker(page, songs)
   await routingFiles(page, songs.initial)
-  console.log('Passed WaterfallMusic song exchange, routing, MIDI takes, safe recall, file preview and reversible swaps')
+  console.log('Passed WaterfallMusic song exchange, routing, piano roll notes, safe recall, file preview and reversible swaps')
 }

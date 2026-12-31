@@ -18,7 +18,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
   isStudioReturn,
   readReturns,
@@ -112,7 +112,7 @@ function clips(
     const bus = song.clipTo(index)
     if (bus === 'off') return undefined
     const feed = song.stripFeeds[bus]
-    return feed && (feed.monitor ?? 'in') === 'in' ? undefined : input(mix, bus)
+    return feed ? undefined : input(mix, bus)
   }
   const outputs = ([0, 1] as const).map(index => routedOutput(sends[index], target(index)))
   const route = () => {
@@ -738,6 +738,7 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
+    const version = project.sequence.performanceVersion
     this.takesChanged = false
     this.revising = true
     try {
@@ -745,7 +746,6 @@ export class MusicTransport extends EventTarget {
     } finally {
       this.revising = false
     }
-    this.midi.stop()
     project.sampler.stopAudition()
     project.clips.events.dispatchEvent(new Event('stop-preview'))
     const { sequence, audio } = project
@@ -756,6 +756,8 @@ export class MusicTransport extends EventTarget {
       this.tempo !== sequence.tempo ||
       this.barLength !== sequence.length ||
       duration !== this.duration
+    // An edit that changes no note, such as another key, leaves the held ones alone.
+    if (changed || sequence.performanceVersion !== version) this.midi.stop()
     // Read the running position on the old clock. An edit to tempo preserves
     // the beat, even when validating the score took more than one frame.
     const cue = (this.position * this.tempo) / sequence.tempo
@@ -1102,15 +1104,14 @@ export function renderTap(project: MusicProject, source?: AudioTap) {
 /** Copy everything that sounds, so later edits cannot reach a render. */
 function snapshot(project: MusicProject) {
   const song = new MusicProject(createClipDeck({ allowFileImport: false, strips: project.clips.takes() }))
-  song.restoreTracks(everyTrack)
+  song.prepareTracks()
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const { sequence, receiver } = song
   const data = project.describe()
   song.constellation = structuredClone(data.constellation)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
-  // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
-  song.replaceSubmix(data.submix, false, data.sendModes, project.activeStripFeeds())
+  song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
   sequence.replaceFrom(project.sequence)
   song.sampler.replaceFrom(project.sampler)
   // A bounce includes held controller values. Saved projects omit them.
@@ -1139,7 +1140,7 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
     return lane ? [...out, ...sends(lane)] : out
   }
   // Listen to the selected strip's inputs without printing other monitors of its output.
-  const feeds = song.activeStripFeeds()
+  const feeds = song.stripFeeds
   const feedsStrip = (id: ChannelId) => reachesChannel(id, bus, node => next(node, feeds))
   const others = lanes.filter(id => !feedsStrip(song.returnChannel(id)))
   for (const id of lanes) {
@@ -1175,7 +1176,7 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
 function exportRouting(song: MusicProject, only?: Bus) {
   const alone = only && onlyStrip(song, only)
   const returns = returnGraph(alone?.returns ?? song.returnLanes)
-  const feeds = { ...song.activeStripFeeds() }
+  const feeds = { ...song.stripFeeds }
   // One track alone: what it passes through hears this track only.
   for (const id of alone?.downstream ?? []) delete feeds[id]
   const routing = [alone?.paths ?? song.submix, song.sendModes, feeds, returns] as const

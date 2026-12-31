@@ -13,6 +13,7 @@ import type { SongSlider, BeatRange } from '@waterfallmusic/sdk/song-slider'
 import type { StreamFader } from '@waterfallmusic/sdk/stream-fader'
 import { beatSteps, beatUnits, mostBeats } from '@waterfallmusic/sdk/time-signature'
 import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
+import type { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/orb-bar'
 import '@waterfallmusic/sdk/place-field'
@@ -133,6 +134,18 @@ export class MusicToolbar extends ClockPanel {
   /** Opens the host's export window. Without one, the button saves the whole song. */
   declare openExport?: () => void
   private busy = false
+  private scene?: object
+  protected override willUpdate(changed: PropertyValues<this>) {
+    const { scene } = this.transport.project
+    if (scene === this.scene && !changed.has('transport')) return
+    this.scene = scene
+    this.scrubbed = undefined
+    // The toolbar stays mounted across file opens. Release the old gestures first.
+    for (const field of this.renderRoot.querySelectorAll<DragNumber | PlaceField | SongSlider>(
+      'drag-number, place-field, song-slider',
+    ))
+      field.discard()
+  }
   private status = ''
   /** Where the hand holds the song, in beats. The song itself plays on until it lets go. */
   private scrubbed: number | undefined
@@ -241,6 +254,7 @@ export class MusicToolbar extends ClockPanel {
     }
   }
   private readonly export = () => {
+    if (this.busy) return
     if (!this.openExport) return void this.bounce()
     // The panel would lie over the window.
     this.inner<OrbBar>('orb-bar').close()

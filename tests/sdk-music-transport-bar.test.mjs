@@ -7,6 +7,7 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { openMenu, popovers } from './music-dropdown.mjs'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -15,7 +16,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['controllers', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['controllers', 'documents', 'history', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -62,7 +63,7 @@ function page(t) {
   }
   const heard = (el, ...names) => {
     const events = []
-    for (const name of names) el.addEventListener(name, e => events.push([name.split('-')[1], e.detail]))
+    for (const name of names) el.addEventListener(name, e => events.push([name.split('-').at(-1), e.detail]))
     return events
   }
   return { window, sdk, mount, heard, resize }
@@ -166,6 +167,109 @@ test('digits after an arrow key replace the number, and Escape stays inside it',
   assert.deepEqual([field.selectionStart, field.selectionEnd], [0, 3], 'The next digit takes its place')
   assert.equal(press('Escape'), false, 'Escape closes no panel around the number')
   assert.equal(field.value, '120')
+})
+
+test('the next digit replaces the number after every step, also one that lands on what was typed', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const label = number.shadowRoot.querySelector('label'), field = label.querySelector('input'), { key, type } = hand(tab, field)
+  const all = () => [field.value, field.selectionStart, field.selectionEnd]
+  field.focus()
+  for (const [name, step] of [
+    ['arrow', () => key('keydown', 'ArrowUp')],
+    ['wheel', () => label.dispatchEvent(new tab.window.WheelEvent('wheel', { deltaY: -1, cancelable: true }))],
+  ]) {
+    number.value = 120
+    await number.updateComplete
+    // The cursor stands behind the last digit, as it does after typing.
+    type('121')
+    field.setSelectionRange(3, 3)
+    step()
+    await number.updateComplete
+    assert.deepEqual(all(), ['121', 0, 3], name)
+    key('keydown', 'Escape')
+  }
+  // A double-click between two typed digits takes the number back to its start.
+  const events = tab.heard(number, 'number-change')
+  type('98')
+  label.dispatchEvent(new tab.window.Event('dblclick'))
+  field.blur()
+  assert.deepEqual([events, field.value], [[], '120'])
+})
+
+test('a number, a place and a slider drop what the hand has not finished, and say nothing', async t => {
+  const tab = page(t)
+  const { mount, heard, window, resize } = tab
+  const wait = ms => new Promise(done => window.setTimeout(done, ms))
+  const number = await mount('drag-number', tempo), told = heard(number, 'number-input', 'number-change')
+  const label = number.shadowRoot.querySelector('label'), digits = label.querySelector('input')
+  // The owner has another number by now. What was typed belongs to the one before.
+  const next = async value => { number.discard(); number.value = value; await number.updateComplete; told.length = 0 }
+  digits.focus()
+  hand(tab, digits).type('177')
+  await next(90)
+  assert.deepEqual([digits.value, digits.selectionStart, digits.selectionEnd], ['90', 0, 2])
+  hand(tab, digits).key('keydown', 'Enter')
+  digits.blur()
+  digits.focus()
+  label.dispatchEvent(new window.WheelEvent('wheel', { deltaY: -1, cancelable: true }))
+  await next(80)
+  await wait(400)
+  hand(tab, digits).key('keydown', 'ArrowUp')
+  await next(70)
+  hand(tab, digits).key('keyup', 'ArrowUp')
+  const { pointer } = hand(tab, label)
+  pointer('pointerdown', 100, 100)
+  pointer('pointermove', 100, 70)
+  await next(60)
+  pointer('pointermove', 100, 40)
+  pointer('pointerup', 100, 40)
+  assert.deepEqual([told, digits.value], [[], '60'])
+
+  const place = await mount('place-field', { label: 'Position', bar: 16, unit: 4, song: 64 }), moved = heard(place, 'place-input', 'place-change')
+  const text = place.shadowRoot.querySelector('input'), surface = hand(tab, place.shadowRoot.querySelector('div'))
+  text.focus()
+  hand(tab, text).type('3.1.1')
+  place.discard()
+  place.value = 4
+  await 0
+  assert.equal(text.value, '1.2.1')
+  hand(tab, text).key('keydown', 'Enter')
+  surface.pointer('pointerdown', 0, 100)
+  surface.pointer('pointermove', 0, 60)
+  place.discard()
+  moved.length = 0
+  surface.pointer('pointermove', 0, 20)
+  surface.pointer('pointerup', 0, 20)
+  assert.deepEqual([moved, text.value], [[], '1.2.1'])
+
+  const slider = await mount('song-slider', { label: 'Song position', bars: 4, beats: 4, loop: { start: 0, length: 4 } })
+  const asked = heard(slider, 'seek', 'loop-change')
+  await resize(slider, 1020)
+  const cap = slider.shadowRoot.querySelector('input'), thumb = hand(tab, cap)
+  thumb.pointer('pointerdown')
+  thumb.type('9')
+  slider.discard()
+  slider.position = 2
+  // The mouse is still down, and the browser goes on moving its own handle.
+  thumb.type('10')
+  thumb.send('change')
+  assert.deepEqual([asked, slider.position], [[], 2])
+  const mark = hand(tab, slider.shadowRoot.querySelector('.mark.end'))
+  mark.pointer('pointerdown', 260)
+  mark.pointer('pointermove', 400)
+  slider.discard()
+  mark.pointer('pointermove', 500)
+  mark.pointer('pointerup', 500)
+  assert.deepEqual(asked, [])
+  // The next hold of either one counts again.
+  thumb.pointer('pointerdown')
+  thumb.type('8')
+  thumb.send('change')
+  mark.pointer('pointerdown', 260)
+  mark.pointer('pointermove', 510)
+  mark.pointer('pointerup', 510)
+  assert.deepEqual(asked.map(([name]) => name), ['seek', 'change'])
 })
 
 test('a click on a highlighted number keeps the highlight, and it can still be dragged', async t => {
@@ -328,7 +432,7 @@ test('the digits slide without a new layout and count the places they need', asy
 })
 
 test('keys, numbers and faders name themselves and report what they switch', async t => {
-  const { mount, heard } = page(t)
+  const { mount, heard, window } = page(t)
   const key = await mount('soft-key', { label: 'Loop' })
   const button = key.shadowRoot.querySelector('button')
   assert.deepEqual([button.getAttribute('aria-label'), button.hasAttribute('aria-pressed')], ['Loop', false])
@@ -338,6 +442,18 @@ test('keys, numbers and faders name themselves and report what they switch', asy
   Object.assign(key, { disabled: false, busy: true })
   await key.updateComplete
   assert.deepEqual([button.getAttribute('aria-busy'), button.disabled], ['true', true])
+  // A host only listens for the click. It never has to ask whether the key waits.
+  let clicks = 0
+  key.addEventListener('click', () => clicks++)
+  for (const [state, heard] of [[{ busy: true }, 0], [{ busy: false, disabled: true }, 0], [{ disabled: false }, 2]]) {
+    clicks = 0
+    Object.assign(key, state)
+    await key.updateComplete
+    // On the button, and on the element around it.
+    button.dispatchEvent(new window.MouseEvent('click', { bubbles: true, composed: true, cancelable: true }))
+    key.click()
+    assert.equal(clicks, heard, JSON.stringify(state))
+  }
   const orb = await mount('water-orb', { label: 'Play' }), asked = heard(orb, 'orb-toggle')
   const ball = orb.shadowRoot.querySelector('button')
   ball.click()
@@ -441,6 +557,23 @@ test('the export key waits for the song and then says what went wrong', async t 
   assert.equal(root.querySelector('[role=alert]').textContent, 'Nothing to export')
 })
 
+test('two clicks on the export key render the song once', async t => {
+  const { bar, key, settle } = await desk(t)
+  const done = []
+  let started = 0
+  bar.encode = () => { started++; return new Promise(resolve => done.push(resolve)) }
+  key('Export WAV').click()
+  await settle()
+  key('Rendering…').click()
+  await settle()
+  assert.equal(started, 1)
+  for (const resolve of done) resolve({ blob: undefined, clipped: false })
+  await settle()
+  key('Export WAV').click()
+  assert.equal(started, 2, 'Once it is done, the next click counts')
+  for (const resolve of done) resolve({ blob: undefined, clipped: false })
+})
+
 test('a host with an export window opens it, and the panel gets out of its way', async t => {
   const { bar, key, root, bounced, window, resize } = await desk(t)
   const done = []
@@ -470,21 +603,23 @@ test('dragging the tempo changes the clock once, when the hand lets go', async t
   assert.ok(project.sequence.tempo > 120)
 })
 
-test('a removed track can still be brought back after tempo, tuning and volume edits', async t => {
-  const { project, number, window } = await desk(t)
+test('tempo, tuning and track removal can be undone in order', async t => {
+  const { project, number, window, sdk, transport } = await desk(t)
   project.addMidiTrack()
   const [n] = project.tracks.midi
   project.sequence.renameChannel(n, 'Bass')
   project.addMidiTrack()
+  const history = new sdk.MusicHistory(new sdk.MusicDocuments(project, transport))
+  t.after(() => history.close())
   project.removeMidiTrack(n)
-  const label = project.removedTrack
-  assert.ok(label)
+  history.look()
   for (const [name, value] of [['BPM', 90], ['Swing', 10], ['Root Hz', 98], ['Concert A', 443], ['Main volume', 40]])
     number(name).dispatchEvent(new window.CustomEvent(name === 'BPM' ? 'number-change' : 'number-input', { detail: value }))
-  assert.equal(project.removedTrack, label)
-  assert.equal(project.undoRemoveTrack(), true)
-  assert.equal(project.sequence.channelName(n), 'Bass')
   assert.equal(project.sequence.tempo, 90)
+  assert.ok(history.undo())
+  assert.equal(project.sequence.tempo, 120)
+  assert.ok(history.undo())
+  assert.equal(project.sequence.channelName(n), 'Bass')
 })
 
 test('the slider and the digits follow songs of any length, tempo and meter', async t => {
@@ -566,6 +701,78 @@ test('another song in the same bar shows its own length, tempo and tuning', asyn
   transport.seek(2)
   await settle()
   assert.equal(slider.position, 3)
+})
+
+test('nothing that was begun in one song ends in the next one', async t => {
+  const tab = await desk(t)
+  const { sdk, bar, project, transport, settle, number, place, slider, window, resize } = tab
+  const field = name => number(name).shadowRoot.querySelector('input')
+  const documents = new sdk.MusicDocuments(project, transport)
+  await resize(slider, 1020)
+  /** A saved song of four bars. */
+  const saved = tempo => {
+    project.sequence.clock(tempo)
+    project.sequence.setStep(1, 5, { velocity: 90, bar: 4 })
+    project.receiver.tuneA(tempo + 340)
+    return documents.save()
+  }
+  const songs = [saved(90), saved(100)]
+  const other = async () => {
+    // The last song we saved is still loaded. Open the other one first.
+    documents.load(songs[0])
+    songs.reverse()
+    await settle()
+    return project.sequence.tempo
+  }
+  const read = () => [project.sequence.tempo, project.receiver.tuning, project.settings.audioSwing, transport.position]
+  const begin = {
+    'typed tempo': () => hand(tab, field('BPM')).type('177'),
+    'typed tuning': () => hand(tab, field('Concert A')).type('466'),
+    'typed swing': () => hand(tab, field('Swing')).type('31'),
+    'typed place': () => hand(tab, place.shadowRoot.querySelector('input')).type('3.1.1'),
+    'turned wheel': () => number('BPM').shadowRoot.querySelector('label').dispatchEvent(new window.WheelEvent('wheel', { deltaY: -1, cancelable: true })),
+    'dragged tempo': () => {
+      const { pointer } = hand(tab, number('BPM').shadowRoot.querySelector('label'))
+      pointer('pointerdown', 100, 100)
+      pointer('pointermove', 100, 70)
+    },
+    'dragged song': () => {
+      const cap = hand(tab, slider.shadowRoot.querySelector('input'))
+      cap.pointer('pointerdown')
+      cap.type('9')
+    },
+  }
+  const end = {
+    'typed tempo': () => hand(tab, field('BPM')).key('keydown', 'Enter'),
+    'typed tuning': () => hand(tab, field('Concert A')).key('keydown', 'Enter'),
+    'typed swing': () => field('Swing').blur(),
+    'typed place': () => hand(tab, place.shadowRoot.querySelector('input')).key('keydown', 'Enter'),
+    'turned wheel': () => new Promise(done => window.setTimeout(done, 400)),
+    'dragged tempo': () => hand(tab, number('BPM').shadowRoot.querySelector('label')).pointer('pointerup', 100, 70),
+    'dragged song': () => hand(tab, slider.shadowRoot.querySelector('input')).send('change'),
+  }
+  const wrong = []
+  for (const name of Object.keys(begin)) {
+    const focus = { 'typed tempo': 'BPM', 'turned wheel': 'BPM', 'typed tuning': 'Concert A', 'typed swing': 'Swing' }[name]
+    if (focus) field(focus).focus()
+    begin[name]()
+    await settle()
+    const tempo = await other()
+    await end[name]()
+    await settle()
+    const now = read()
+    if (now.join() !== [tempo, tempo + 340, 0, 0].join()) wrong.push(name + ' ' + now)
+    window.document.activeElement?.blur()
+  }
+  assert.deepEqual(wrong, [])
+  // Another transport is another song as well.
+  const project2 = new sdk.MusicProject(), transport2 = new sdk.MusicTransport(project2)
+  t.after(() => { transport2.close(); project2.close() })
+  hand(tab, field('BPM')).type('177')
+  bar.transport = transport2
+  await settle()
+  hand(tab, field('BPM')).key('keydown', 'Enter')
+  assert.equal(project2.sequence.tempo, 120)
 })
 
 test('the place in the song is dragged, typed and stepped number by number', async t => {

@@ -428,6 +428,7 @@ export const generator: Generator = {
   accent: yellow,
   help: 'Switch the lures on or off. Pick pitches and divisions, then slide their weights. Cast again for a variation. Catch a take and lower Memory to let new notes in.',
   dials,
+  sound: dials.filter(d => !d.key.startsWith('saved')).map(d => d.key),
   presets: [
     { name: 'Glow minnows', patch: { ...initial } },
     {

@@ -40,6 +40,7 @@ export type MusicWindow =
   | 'steps'
   | 'midi'
   | 'wf33'
+    | 'roll'
   | 'agate'
   | 'sensor'
   | 'octopus'
@@ -189,6 +190,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'steps',
       'midi',
       'wf33',
+      'roll',
       'agate',
       'sensor',
       'octopus',
@@ -205,6 +207,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
             steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
+            roll: 'Piano Roll',
             agate: 'Agate',
             sensor: 'Sens0R',
             octopus: 'Octopus',

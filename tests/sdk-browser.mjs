@@ -10,6 +10,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
 import { millraceChecks } from './sdk-millrace-browser.mjs'
 import { routingChecks } from './sdk-routing-browser.mjs'
+import { pianoRollChecks } from './sdk-music-piano-roll-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
@@ -558,11 +559,6 @@ export async function musicInstruments(page, mobile) {
   await button('Stop mix').click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   await button('Close MIDI Mixer').click()
-  if(!mobile){
-    await button('MIDI Monitor').click()
-    await page.locator('midi-note-monitor rect[data-note^="CH 16"]').waitFor()
-    await button('Close MIDI Monitor').click()
-  }
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
   await button('Close PX-24XXL · CH 16 · WF-33').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
@@ -1375,6 +1371,8 @@ export async function checkStudioBrowser(folder) {
       await networkChecks(page)
       await open('waterfallmusic')
       await routingChecks(page, mobile)
+      await open('waterfallmusic')
+      await pianoRollChecks(page, mobile)
       if (!mobile) {
         await open('waterfallmusic')
         await generatorTimingChecks(page)

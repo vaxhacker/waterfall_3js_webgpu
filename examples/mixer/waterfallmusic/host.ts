@@ -57,7 +57,7 @@ export function mountWaterfallMusic(container: HTMLElement, options: MusicHostOp
   const deskProject = project ?? new MusicProject()
   // A new song on the page sends after the level, on all four returns. A desk in
   // another page and a saved song keep the sends that they had before.
-  if (page && !project) deskProject.replaceSubmix({}, false, { TapeA: 'post', TapeB: 'post' })
+  if (page && !project) deskProject.replaceSubmix({}, { TapeA: 'post', TapeB: 'post' })
   // Keep the two print buffers and controller strip state local to this desk.
   // The deck's view never joins the document or the launcher.
   const deckView = document.createElement('div')

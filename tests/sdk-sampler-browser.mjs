@@ -305,18 +305,14 @@ export async function samplerChecks(page) {
   }
   await close()
   const apps = await page.evaluate(() => window.waterfallMusic.launcher.apps.map(a => a.id))
-  const sources = [['input', 'input-source'], ['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]
+  const sources = [['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]
   // Some source editors only ship with the expanded instrument bank.
-  assert.ok(apps.includes('input'))
+  assert.ok(!apps.includes('input'))
   for (const [id, tag] of sources.filter(([id]) => apps.includes(id))) {
     await openDevice(page, id)
     const panel = page.locator(tag).first()
     await panel.waitFor({state:'attached'})
     assert.equal(await panel.locator('input[type=file]').count(), 0, id)
-    if (id === 'input') {
-      await panel.locator('#source').waitFor({state:'attached'})
-      assert.equal(await panel.locator('option[value=File]').count(), 0)
-    }
     await closeDevice(page, id)
   }
   await page.reload()

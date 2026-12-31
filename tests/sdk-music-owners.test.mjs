@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, silence, songDevices, studioApp, trackDevices,
+  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
+  devicesOn, fresh, players, programSource, songDevices, studioApp, trackDevices,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -48,9 +48,7 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
   assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 13)
   assert.equal(s.routing(1).to, 2)
   s.setStep(1, 1, { velocity: 0 })
-  assert.equal(silence(p, 1), undefined)
   p.routeAudio(1, 'off')
-  assert.equal(silence(p, 1), 'No audio output')
   assert.equal(song().devices.placed.length, 13)
   const copy = desk(t)
   copy.docs.load(docs.save())
@@ -143,9 +141,10 @@ test('order, bypass, identity and undo survive interleaved placements and change
   assert.deepEqual(song().devices.placed.map(d => d.key), [second, third, first])
   row(second).setBypassed(true)
   const saved = docs.save()
+  const history = songHistory(t, docs)
   p.removeMidiTrack(1)
   assert.deepEqual(song().devices.placed.map(d => d.key), [third])
-  assert.ok(p.undoRemoveTrack())
+  assert.ok(history.undo())
   assert.equal(docs.save(), saved)
   addDevice(p, 2, second)
   assert.equal(row(second, 2).id, id)
@@ -247,10 +246,11 @@ test('modulators and pattern instruments have separate positions on the same tra
   const other = desk(t)
   other.docs.load(file)
   assert.equal(other.docs.save(), file)
+  const history = songHistory(t, docs)
   p.removeMidiTrack(1)
   assert.ok(!song().devices)
   assert.ok(Object.values(p.constellation).every(slot => !slot.on))
-  assert.ok(p.undoRemoveTrack())
+  assert.ok(history.undo())
   assert.equal(docs.save(), file)
 })
 
@@ -287,6 +287,7 @@ test('Studio app power follows the song across changes of track and placement or
   row(headwater, 2).moveTo(0)
   assert.deepEqual(song().devices.placed.map(d => d.id), [2, 1])
   row(headwater, 2).moveTo(1)
+  const history = songHistory(t, docs)
   p.removeMidiTrack(2)
   assert.deepEqual(p.settings.routes, { audioBells: 17 })
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
@@ -294,7 +295,7 @@ test('Studio app power follows the song across changes of track and placement or
   const other = desk(t)
   other.docs.load(docs.save())
   assert.equal(other.docs.save(), docs.save())
-  assert.ok(p.undoRemoveTrack())
+  assert.ok(history.undo())
   assert.equal(docs.save(), file)
   for (const bypassedApps of [null, 'lfo', ['sensor', 'sensor'], ['other'], [1]]) {
     assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })))

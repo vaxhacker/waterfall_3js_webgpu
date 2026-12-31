@@ -92,7 +92,7 @@ export async function exportAudio(
   if (track === 'main')
     add('Main', 'waterfallmusic.wav', await renderSong(project, seconds, undefined, options))
   else {
-    const routed = [...project.routedStrips(), ...project.returns.map(id => project.returnOutput(id))]
+    const routed = project.routedStrips()
     const strips = track === 'all' ? project.tracks.audio.filter(bus => routed.includes(bus)) : [track]
     if (!strips.length) throw Error('Nothing plays into an audio track yet. No file was saved.')
     if (strips.length > 1 && (strips.length * seconds * 48000 * bits) / 4 > zipLimit)
@@ -329,8 +329,8 @@ export class MusicExport extends LitElement {
     return notes.join(' ')
   }
 
-  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string, always = false) {
-    return html`<label title=${tip}><input type="checkbox" .checked=${live(always || this.choices[key])} ?disabled=${always}
+  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string) {
+    return html`<label title=${tip}><input type="checkbox" .checked=${live(this.choices[key])}
       aria-description=${tip} @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
   }
 
@@ -402,7 +402,7 @@ export class MusicExport extends LitElement {
         ${this.check('Normalize', 'normalize', 'Raises the highest peak of each file to full scale.')}
         ${
           track === 'main'
-            ? this.check('Include returns and main effects', 'mixed', 'Main always includes them.', true)
+            ? nothing
             : this.check('Include returns and main effects', 'mixed', 'Plays each track alone through them.')
         }
       </div>`

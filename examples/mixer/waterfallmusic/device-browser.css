@@ -290,8 +290,6 @@ footer {
 @media (max-width: 640px), (max-height: 480px) {
   dialog {
     --room: 6px;
-    /* A phone needs the room of the bar as well. */
-    --foot: var(--covered, 0px);
     border-radius: 9px;
   }
 }

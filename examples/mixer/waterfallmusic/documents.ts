@@ -15,7 +15,6 @@ import { devices, readRack, type Rack } from '@waterfallmusic/sdk/constellation/
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
-  everyTrack,
   instrumentChannels,
   audioTrackLimit,
   Px24XXL,
@@ -42,7 +41,8 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { readReturns, returnGraph, returnIds, type ReturnLanes } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
-import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import type { BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -89,6 +89,8 @@ export interface MusicSong {
   clipOutputs: [ClipDestination, ClipDestination]
   /** Only when the bar length alone would imply another beat. */
   beatUnit?: BeatUnit
+  /** The key of the piano roll. Absent when it is off. */
+  key?: SongKey
   /** The part that repeats, in sixteenths. Omit for the full song. */
   loopRange?: StepRange
 }
@@ -244,6 +246,7 @@ function readSong(text: string) {
     'constellation',
     'returns',
     'beatUnit',
+    'key',
     'loopRange',
     'sendModes',
     'submix',
@@ -331,6 +334,10 @@ function readSong(text: string) {
     sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
     if (sequence.chosenBeat !== song.beatUnit) throw TypeError('Expected another beat than the bar implies.')
   }
+  if (song.key !== undefined) {
+    sequence.setKey(song.key)
+    if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
+  }
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
   for (const id of buses) {
@@ -386,7 +393,7 @@ function readSong(text: string) {
       song.routing,
     )
   )
-    throw TypeError('Invalid MIDI routing or takes.')
+    throw TypeError('Invalid MIDI routing or notes.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
@@ -440,8 +447,7 @@ function summary(
   }
   const routes = {
     feeds: routing.filter(route => route.feed).length,
-    takes: routing.filter(route => route.take).length,
-    active: routing.filter(route => route.take?.active).length,
+    rolls: routing.filter(route => route.take?.active).length,
   }
   return {
     tempo: sequence.tempo,
@@ -451,7 +457,7 @@ function summary(
     concertA,
     receiver,
     hits,
-    ...(routes.feeds || routes.takes || routing.some(route => route.to) ? { routes } : {}),
+    ...(routes.feeds || routes.rolls || routing.some(route => route.to) ? { routes } : {}),
     ...(paths || !same(sends, legacySends) ? { audio: { paths, ...sends } } : {}),
   }
 }
@@ -529,6 +535,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
+      ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing,
@@ -575,6 +582,7 @@ export class MusicDocuments extends EventTarget {
       current.beatUnit !== song.beatUnit ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
+    const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
       transport.revise(song.loop, song.loopRange, () =>
         project.revisit(
@@ -602,6 +610,10 @@ export class MusicDocuments extends EventTarget {
             }
             if (scoreChanged) project.sequence.replaceFrom(sequence)
             else project.sequence.hold([])
+            // Swing is a setting of the studio, but it moves every note.
+            if (swing && !scoreChanged) project.sequence.timingChanged()
+            // The key only helps to draw, so it alone never plans the notes again.
+            if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
             local()
             if (swap !== undefined) this.previous = swap
           },
@@ -627,8 +639,8 @@ export class MusicDocuments extends EventTarget {
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
-      // Stage the complete graph before publishing the saved track list.
-      project.restoreTracks(everyTrack)
+      // The checked song decides its own tracks. Its parts can go in while every address is open.
+      project.prepareTracks()
       project.hold({})
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
@@ -645,8 +657,7 @@ export class MusicDocuments extends EventTarget {
       }
       project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
-      project.clearInputUndo()
-      project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
+      project.replaceSubmix(song.submix ?? {}, song.sendModes ?? legacySends, song.stripFeeds ?? {})
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
