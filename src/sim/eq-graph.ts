@@ -194,43 +194,74 @@ function rising(plan: Plan, lane: Plan['lanes'][0], rate: number) {
     const left = .1 / boosts.length * top / Math.max(1e-6, top - 1)
     if (left < 1) longest = Math.max(longest, Math.log(left) / Math.log(remains(filter)) / rate)
   }
-  return Math.min(.08, longest)
+  return Math.min(.05, longest)
 }
 
-/** Seconds until the low and high cuts of a lane shut out what they should. What
- * they let through at first is mostly no louder than the sound that comes in, so
- * they get a moment, and a dial that somebody turns is heard at once. Below a
- * band that is up by more than 6 dB, or can open that far, it would be loud: the
- * further up, the closer they have to come first to what they let through in the end. */
+/** Seconds until the low and high cuts of a lane shut out what they should. Below
+ * a band that is up, or can open, a tone that they still let through is loud. A
+ * resonant one also overshoots. So play the tones around the corner into empty
+ * filters, and wait until none is louder than it comes in and than it is in the
+ * end. Below a boost of more than 6 dB, which people hear at once, they have to be
+ * softer still: 12 dB for each further 6 dB. At most a quarter of a second. */
 function closing(plan: Plan, lane: Plan['lanes'][0], rate: number) {
   const still = [...plan.common, ...lane.filters]
-  if (!still.some(passes)) return 0
-  const resting = restingBank(lane)
-  const raised = still.filter(section => section.gain > 0 && !passes(section) && !resting.some(other => sameSection(section, other)))
   const open = [...lane.moving, ...lane.spectral].flatMap(band => {
     // Scale can turn a band around, so that its cut is a boost.
     const most = Math.max(band.gain * band.scale, Math.max(-30, Math.min(30, band.gain + band.range)) * band.scale)
     return most > 0 ? movingSections(band, most) : []
   })
+  const resting = restingBank(lane)
+  const raised = still.filter(section => section.gain > 0 && !passes(section) && !resting.some(other => sameSection(section, other)))
   const louder = Math.max(1, plan.wet * lane.level)
-  const design = (bank: Bank) => bank.map(section => sectionCoefficients(section, rate, plan.engine))
   let longest = 0
   for (const type of ['highpass', 'lowpass'] as const) {
     const cut = still.filter(section => section.type === type)
     if (!cut.length) continue
-    const places = [...spread, ...[...cut, ...raised, ...open].flatMap(({ hz }) => beside.map(x => x * hz))].map(hz => sine(hz, rate))
-    const filters = design(cut), kept = through(filters, places), boost = through(design([...raised, ...open]), places)
-    let left = 1
-    for (let i = 0; i < places.length; i++) {
-      const end = Math.sqrt(Math.max(0, kept[i]!)), up = Math.sqrt(boost[i]!) * louder
-      // With this part of its start left, the cut lets through end + (1 - end) · left.
-      // Within 1 dB below a large boost, and 2 dB elsewhere.
-      if (end < 1) left = Math.min(left, ((up > 2 ? 1.12 : 1.26) * Math.max(Math.min(1, 4 / up ** 2), up * end) / up - end) / (1 - end))
-    }
-    const slowest = Math.log(Math.max(...filters.map(remains))) * rate
-    longest = Math.max(longest, Math.log(left) / slowest, Math.min(.012, Math.log(.03) / slowest))
+    const corner = type === 'highpass' ? Math.max(...cut.map(({ hz }) => hz)) : Math.min(...cut.map(({ hz }) => hz))
+    const tones = around.map(k => corner * (type === 'highpass' ? k : 1 / k)).filter(hz => hz > 10 && hz < rate * .45)
+    // Twenty points in each turn of the highest tone are enough.
+    const clock = rate / Math.max(1, Math.floor(rate / (20 * Math.max(corner, ...tones))))
+    // What sits far above only changes the level here, and at once.
+    const slow = still.filter(({ hz }) => hz < clock * .2), quick = still.filter(section => !slow.includes(section))
+    const filters = slow.map(section => sectionCoefficients(section, clock, plan.engine))
+    const design = (bank: Bank) => bank.map(section => sectionCoefficients(section, rate, plan.engine))
+    const places = tones.map(hz => sine(hz, rate)), shut = design(cut)
+    const sent = through(design([...quick, ...open]), places), boost = through(design([...raised, ...open]), places)
+    const end = Math.min(.25, Math.log(.01) / Math.log(Math.max(...shut.map(remains))) / rate)
+    tones.forEach((hz, i) => {
+      const up = boost[i]! * louder ** 2, most = up > 4 ? (4 / up) ** 2 : 1
+      longest = Math.max(longest, late(filters, 2 * Math.PI * hz / clock, Math.sqrt(sent[i]!) * louder, most, Math.ceil(end * clock)) / clock)
+    })
+    // They get a moment in any case.
+    longest = Math.max(longest, Math.min(.012, Math.log(.03) / (Math.log(Math.max(...shut.map(remains))) * rate)))
   }
   return longest
+}
+/** Tones beside the corner of a low cut, as parts of it. A high cut has them on the other side. */
+const around = [.45, .6, .7, .78, .85, .92, 1, 1.1, 1.25]
+/** After how many samples a tone that starts now, in empty filters, has a power
+ * within 1 dB of `most`, or of what it has in the end. `turn` is its angle per
+ * sample, and `level` how loud it arrives. */
+function late(filters: readonly ReturnType<typeof masterCoefficients>[], turn: number, level: number, most: number, length: number) {
+  const size = filters.length, state = new Float64Array(4 * size), power = new Float64Array(length)
+  for (let n = 0; n < length; n++) {
+    let x = level * Math.cos(turn * n), y = level * Math.sin(turn * n)
+    for (let k = 0; k < size; k++) {
+      const [b0, b1, b2, a0, a1, a2] = filters[k]!, at = 4 * k
+      const u = (b0 * x + state[at]!) / a0, v = (b0 * y + state[at + 1]!) / a0
+      state[at] = b1 * x - a1 * u + state[at + 2]!
+      state[at + 1] = b1 * y - a1 * v + state[at + 3]!
+      state[at + 2] = b2 * x - a2 * u
+      state[at + 3] = b2 * y - a2 * v
+      x = u
+      y = v
+    }
+    power[n] = x * x + y * y
+  }
+  const limit = 1.26 * Math.max(most, power[length - 1] ?? 0)
+  let last = length - 1
+  while (last >= 0 && power[last]! <= limit) last--
+  return last + 1
 }
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
@@ -799,7 +830,8 @@ export function createEqualizer<B extends EQBus>(
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering
     // before counting its own delay. Latency changes follow the mix clock.
-    const moves = isMovingPlan(plan)
+    // The path after the last moving band waits like the ones before it.
+    const moves = isMovingPlan(plan) || !!active?.moving
     // A bounce has no callbacks to wait for, but its filters start empty too.
     const built = moves && replace ? settling(plan, ctx.sampleRate) : 0
     const warm = !sameDelay || !(plan.engine || moves) ? 0 : live ? Math.max(.012, (ctx as AudioContext).baseLatency || 0, built) : built
