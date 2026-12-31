@@ -27,10 +27,12 @@ export type { Patch, Dial }
 export type Frame = {
   step: number
   time: number
+  /** The length of this step, with the swing already in it. */
   seconds: number
   barSteps?: number | undefined
   root: number
-  /** Seconds of the step that had already gone by at `time`, when an effect comes in late. */
+  /** Seconds of the step that had already gone by at `time`, when an effect comes in
+   * late. The step began at `time - late`. */
   late?: number
 }
 export interface Processor {

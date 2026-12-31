@@ -88,6 +88,7 @@ export function column(p: Patch, f: Frame, tempo: number) {
   const rolls = [1, 2, 3, 4, 6, 8][Math.round(values[0]! * 5)]!
   return {
     time: f.time,
+    late: f.late ?? 0,
     seconds: f.seconds,
     root: f.root,
     slice: sliceAt(p, i),
@@ -156,7 +157,6 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     const wanted = Math.max(1, Math.min(capacity - 1, Math.round(c.window * rate)))
     duration = Math.max(1, Math.round(c.seconds * rate))
     count = c.repeats
-    clock = within = roll = 0
     // A lock requested at startup first collects a complete window. A performance lock captures
     // the available history as soon as there is at least one whole step.
     if (!c.lock) {
@@ -189,7 +189,20 @@ export function sluiceKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     delay = Math.max(1, Math.min(comb.length / 2, Math.round(rate / Math.max(c.root, 25))))
     resonance = c.resonator
     level = c.level
+    // Coming in later, be in the cut that the step has reached. Without a recording
+    // of its start, that cut begins with the audio of now.
+    clock = Math.round(c.late * rate)
+    const cut = duration / count
+    roll = Math.min(count - 1, Math.floor(clock / cut))
+    within = Math.floor(clock - roll * cut) % width
+    if (!locked && clock <= recorded) source = (source + capacity - clock) % capacity
     splice()
+    if (locked) {
+      // Go round at the end of the recording, as playing does.
+      const oldest = (head + capacity - locked) % capacity
+      const place = ((source + capacity - oldest) % capacity) + within
+      read = (oldest + (place % locked)) % capacity
+    } else if (clock <= recorded) read = (source + within) % capacity
   }
 
   function process(

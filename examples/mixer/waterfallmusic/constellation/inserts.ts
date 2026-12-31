@@ -20,6 +20,8 @@ type Listener = {
 }
 // The same instant in seconds, reached by two different sums.
 const epsilon = 1e-9
+// Its first part can have gone by before the clock or the effect came in.
+const ends = ({ frame }: Beat) => frame.time - (frame.late ?? 0) + frame.seconds
 export class InsertClock {
   readonly listeners = new Set<Listener>()
   patches: Patches = {}
@@ -38,7 +40,7 @@ export class InsertClock {
     // A newly inserted step effect needs the current step and any pulses
     // already queued by the scheduler. Keep just that part of the clock.
     const beat = { frame, patches }
-    this.beats = this.beats.filter(b => b.frame.time + b.frame.seconds > now)
+    this.beats = this.beats.filter(beat => ends(beat) > now)
     this.beats.push(beat)
     for (const unit of this.listeners) unit.pulse(beat)
   }
@@ -262,10 +264,10 @@ function mount(
         const { root, tempo } = monitor()
         tune(slot, slot.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
+        // A strip that was silent can still have some of these steps.
+        listener.stop()
         listener.update()
-        for (const beat of clock.beats) {
-          if (beat.frame.time + beat.frame.seconds > ctx.currentTime) listener.pulse(beat)
-        }
+        for (const beat of clock.beats) if (ends(beat) > ctx.currentTime) listener.pulse(beat)
       }
     }
     blend()

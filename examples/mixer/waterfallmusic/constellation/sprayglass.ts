@@ -152,9 +152,9 @@ export function sprayKernel(
       if (next) return Math.max(0, next.step - (next.time - time) / next.seconds)
       return seconds > 0 ? time / seconds : 0
     }
-    const span =
-      next && next.step === clock.step + 1 && next.time > clock.time ? next.time - clock.time : clock.seconds
-    return clock.step + Math.max(0, Math.min(1, (time - clock.time) / span))
+    const began = clock.time - (clock.late ?? 0)
+    const span = next && next.step === clock.step + 1 && next.time > began ? next.time - began : clock.seconds
+    return clock.step + Math.max(0, Math.min(1, (time - began) / span))
   }
 
   // Centre the first reader exactly on the attack, even at +24 st. Reverse

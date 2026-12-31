@@ -249,8 +249,10 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
       port.gain.value = left
       starboard.gain.value = right
     },
-    pulse(p, frame) {
-      if (closed || !(frame.seconds > 0)) return
+    pulse(p, { late = 0, ...played }) {
+      if (closed || !(played.seconds > 0)) return
+      // A sweep starts with its step, also when the ferry comes in later.
+      const frame = { ...played, time: played.time - late }
       while (sweeps.length > 1 && sweeps[1]!.frame.time <= context.currentTime) sweeps.shift()
       const previous = sweeps.at(-1)
       let until = frame.time + frame.seconds
@@ -266,7 +268,7 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
         if (proportion > 0 && proportion < 2) until = frame.time + (2 - proportion) * frame.seconds
       } else {
         const at = Math.max(frame.time, context.currentTime)
-        const { left, right } = reading(p, frame.step)
+        const { left, right } = reading(p, frame.step + (at - frame.time) / frame.seconds)
         port.gain.linearRampToValueAtTime(left, at)
         starboard.gain.linearRampToValueAtTime(right, at)
       }

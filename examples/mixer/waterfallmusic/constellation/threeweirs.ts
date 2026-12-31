@@ -115,6 +115,7 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     step = 0
   let extra = Infinity,
     extraStep = 0,
+    played = -1,
     started = false,
     host = false
   let output = 0.4,
@@ -375,11 +376,15 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
       if (pulse) stepFrames = Math.max(1, pulse.seconds * rate)
       started = true
       const following = pulses.next
-      const due = following ? Math.round(following.time * rate) : next + stepFrames
+      const late = (pulse?.late ?? 0) * rate
+      const due = following ? Math.round(following.time * rate) : next - late + stepFrames
       if (mode !== 2) {
         const unit = mode === 1 ? step * 2 : step
-        for (const deck of decks) deck.trigger(unit)
-        extra = mode === 1 ? Math.round((next + due) / 2) : Infinity
+        // A new tempo tells the step that sounds again. Its reels run already.
+        if (!late || step !== played) for (const deck of decks) deck.trigger(unit)
+        played = step
+        extra = mode === 1 ? Math.round((next - late + due) / 2) : Infinity
+        if (extra < next) extra = Infinity
         extraStep = unit + 1
       }
       next = host && !following ? Infinity : due

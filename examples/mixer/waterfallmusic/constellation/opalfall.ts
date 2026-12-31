@@ -477,15 +477,17 @@ export function opalKernel(
       }
     }
   }
-  function pulse(time: number, tick: number, seconds: number) {
+  function pulse(time: number, tick: number, seconds: number, late = 0) {
     pulses.push({ step: tick, time })
-    // The rack hands us already-swung starts. Use the same pair displacement
+    // The rack hands us steps that are swung already. Use the same pair displacement
     // for alternate taps without a second, independently editable swing value.
     if (!(tick % 2)) {
       even = tick
-      downbeat = time
+      downbeat = time - late
     } else if (even === tick - 1 && seconds > 0) {
-      swing = Math.max(0, Math.min(0.5, (time - downbeat) / seconds - 1))
+      const long = time - late - downbeat
+      const straight = (long + seconds) / 2
+      swing = Math.max(0, Math.min(0.5, long / straight - 1))
       if (patch) timing(patch)
     }
   }
@@ -505,7 +507,7 @@ export function opalSource() {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
           else if ('cancel' in data) this.engine.cancel(data.cancel)
-          else this.engine.pulse(data.time, data.step, data.seconds)
+          else this.engine.pulse(data.time, data.step, data.seconds, data.late)
         }
       }
       process(inputs, outputs) {
@@ -520,7 +522,7 @@ const install = audioModule(opalSource)
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   type Message =
     | { patch: Patch; root: number; tempo: number }
-    | { step: number; time: number; seconds: number }
+    | { step: number; time: number; seconds: number; late: number | undefined }
     | { cancel: number }
   const input = ctx.createGain()
   const queue: Message[] = []
@@ -556,7 +558,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     start(processor, m => {
       if ('patch' in m) engine.configure(m.patch, m.root, m.tempo)
       else if ('cancel' in m) engine.cancel(m.cancel)
-      else engine.pulse(m.time, m.step, m.seconds)
+      else engine.pulse(m.time, m.step, m.seconds, m.late)
     })
   }
   let ready: Promise<void> | undefined
@@ -581,8 +583,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       tonic = root
       write({ patch: last, root, tempo })
     },
-    pulse(_p, { time, step, seconds }) {
-      if (!closed) write({ time, step, seconds })
+    pulse(_p, { time, step, seconds, late }) {
+      if (!closed) write({ time, step, seconds, late })
     },
     cancelPulses(from) {
       if (!closed) write({ cancel: from })

@@ -1699,6 +1699,95 @@ function stripEffect(id, slot) {
   return { ctx, nodes, advance, stage, clock, edit, beat, pulse, envelope }
 }
 
+test('the first strip effect of a playing song comes in on the step that sounds', () => {
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  for (let i = 0; i < 16; i++) patch['cut' + i] = 100 + 50 * i
+  // The song can hear of the new effect before or after the mixer makes its strip.
+  for (const mixer of ['first', 'last']) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    const floodbell = { ...fresh('floodbell'), on: true }
+    song.setConstellation({ floodbell })
+    const { ctx, nodes, advance } = millGraph()
+    const rack = music.startRack(song, ctx, ctx, 0, 0, 2)
+    // 40% into a sixteenth of 125 ms, with the next one on its way.
+    advance(.05)
+    rack.pump(.05)
+    song.setConstellation({ floodbell, millwheel: { ...fresh('millwheel'), on: true, patch } })
+    if (mixer === 'last') rack.pump(.05, true)
+    const before = nodes.length
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    if (mixer === 'first') rack.pump(.05, true)
+    const { frequency } = nodes.slice(before).find(n => n.type === 'lowpass')
+    for (let time = .054; time < .3; time += .008) {
+      advance(time)
+      rack.pump(time)
+      const { index } = music.position(patch, time / .125)
+      assert.equal(frequency.at(time), music.frequency(patch['cut' + index]), 'mixer ' + mixer + ' ' + time.toFixed(3))
+    }
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
+test('Chop House opens and closes at the halves of each step, also with swing and from within a step', () => {
+  // In thirty-seconds, the first half of every sixteenth is open.
+  const patch = { ...fresh('chophouse').patch, smooth: 0, rate: 6, length: 2, g0: 100, g1: 0 }
+  // The song starts so many seconds before the clock, with so much swing in percent.
+  for (const [origin, swing] of [[0, 0], [-.09375, 0], [-.02, 0], [0, 40], [-.2, 40]]) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    song.tune({ audioSwing: swing })
+    song.setConstellation({ chophouse: { ...fresh('chophouse'), on: true, level: 100, patch } })
+    const { ctx, nodes, advance } = millGraph(true)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, 0, origin, 1)
+    const { gain } = nodes.find(n => n.kind === 'Gain' && [...n.outputs].some(to => to.kind === 'StereoPanner'))
+    const starts = Array.from({ length: 8 }, (_, step) => origin + (step + step % 2 * swing / 100) * .125)
+    for (let i = 0; i < 24; i++) {
+      advance(i * .016)
+      rack.pump(ctx.currentTime)
+      const time = ctx.currentTime + .0011
+      const step = starts.findLastIndex(start => start <= time)
+      const open = (time - starts[step]) / (starts[step + 1] - starts[step]) < .5
+      assert.equal(gain.at(time), Number(open), [origin, swing, time.toFixed(4)].join(' '))
+    }
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
+test('Opal Fall moves its alternate taps by the swing of the song', async t => {
+  /** The frames of the first tap of a click, one sixteenth later and with a shifted pitch. */
+  const taps = async swing => {
+    const patch = { ...fresh('opalfall').patch, notes: 1, algorithm: 0, feedback: 0, division: 2 }
+    const slot = { ...fresh('opalfall'), on: true, level: 100, patch }
+    const { ctx } = graph(true)
+    const run = runWorklets(t, ctx)
+    const inserts = new StripProcessors(() => ({ opalfall: slot }))
+    const stage = inserts.order.Master[0].create(ctx.createGain())
+    const clock = inserts.clock(ctx)
+    clock.update({}, 110, 120)
+    stage.update(true)
+    await stage.ready
+    clock.pulse({ step: 0, time: 0, seconds: (1 + swing) * .125, root: 110 }, {}, 0)
+    clock.pulse({ step: 1, time: (1 + swing) * .125, seconds: (1 - swing) * .125, root: 110 }, {}, 0)
+    const input = new Float32Array(128 * 200)
+    input[4800] = 1
+    const heard = run(0, input)
+    stage.close()
+    return [...heard.keys()].filter(i => Math.abs(heard[i]) > .02)
+  }
+  const straight = await taps(0)
+  assert.ok(straight.length)
+  // A quarter of a sixteenth of 125 ms.
+  assert.deepEqual(await taps(.25), straight.map(i => i + .25 * .125 * rate))
+})
+
 test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
   // Continuous plays every step in full. Downpour plays the second one at 3 of 9.
   for (const id of ['millwheel', 'bentreed']) {
@@ -1952,6 +2041,59 @@ test('Cavern does not play a knock that a loop or a new tempo took out of the so
     rack.close()
     stage.close()
     song.close()
+  }
+})
+
+test('a strip effect goes on through a step that is told to it again on the way', async t => {
+  // A swung pair and the next step. The clock starts anew within each half of the
+  // pair and gives the same steps, as after an edit that leaves the song alone. One
+  // hundredth of full level, or of a filter's frequency, is the most that may differ:
+  // Sluice fades into the same audio and Shoal reads its curve at other places.
+  const steps = [[4, 0, .09], [5, .09, .05], [6, .14, .09]]
+  const breaks = [11, 42].map(blocks => blocks * 128 / rate)
+  function restart(clock, now) {
+    clock.stop()
+    clock.update({}, 110, 214)
+    for (const [step, began, seconds] of steps) {
+      const late = Math.max(0, now - began)
+      if (late < seconds) clock.pulse({ step, time: began + late, seconds, late, root: 110, barSteps: 16 }, {}, now)
+    }
+  }
+  for (const [id, patch] of Object.entries(stepped)) {
+    const play = async again => {
+      const slot = { ...fresh(id), on: true, level: 100, patch: { ...fresh(id).patch, ...patch } }
+      const { ctx } = graph(true)
+      const run = runWorklets(t, ctx)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      restart(clock, 0)
+      stage.update(true)
+      await stage.ready
+      const heard = run(0, l.slice(0, 128 * 80), now => { if (again && breaks.includes(now)) restart(clock, now) })
+      stage.close()
+      return heard
+    }
+    const whole = await play(false), broken = await play(true)
+    const error = whole.reduce((max, x, i) => Math.max(max, Math.abs(x - broken[i])), 0)
+    assert.ok(error < .01, id + ' ' + error)
+  }
+  for (const id of ['chophouse', 'ferry', 'millwheel', 'shoal']) {
+    const play = again => {
+      const { ctx, nodes, advance, clock, stage } = stripEffect(id, {})
+      restart(clock, 0)
+      for (const now of again ? breaks : []) {
+        advance(now)
+        restart(clock, now)
+      }
+      const params = nodes.flatMap(n => Object.values(n).filter(value => value instanceof Param))
+      const values = Array.from({ length: 200 }, (_, i) => params.map(param => param.at(i * .001)))
+      stage.close()
+      return values
+    }
+    const whole = play(false), broken = play(true)
+    const error = Math.max(...whole.flatMap((row, i) => row.map((x, k) => Math.abs(x - broken[i][k]) / Math.max(1, Math.abs(x)))))
+    assert.ok(error < .01, id + ' ' + error)
   }
 })
 

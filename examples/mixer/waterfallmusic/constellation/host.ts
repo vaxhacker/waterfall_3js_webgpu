@@ -348,11 +348,12 @@ export function createRack(
     }
     return calls
   }
-  /** What a pulse tells the effects on the strips. */
+  /** What a pulse tells the effects on the strips. The clock keeps it for the
+   * first one that comes in later. */
   function beatOf(pulse: Pulse, heard: Windows) {
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const start = Math.max(time, from)
-    if (!rack || !inserts?.listeners.size || start >= to) return
+    if (!rack || !inserts || start >= to) return
     const late = start - time
     return {
       frame: { step, time: start, seconds, root, barSteps, ...(late > epsilon && { late }) },
@@ -568,7 +569,7 @@ export function createRack(
       return false
     },
     pulse(step: number, time: number, seconds: number, root: number, rest?: PulseOptions) {
-      if (!rack || (!live.size && !inserts?.listeners.size)) return
+      if (!rack || (!live.size && !inserts)) return
       const heard = snapshot()
       const pulse = { step, time, seconds, root, ...rest }
       const beat = beatOf(pulse, heard)

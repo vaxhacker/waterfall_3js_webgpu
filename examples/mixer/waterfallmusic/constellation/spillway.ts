@@ -142,6 +142,8 @@ export function spillwayCue(p: Patch, frame: Frame) {
     ...timing(p, frame.seconds),
     step: frame.step,
     time: frame.time,
+    /** When the step began, in seconds. The effect can come in later. */
+    began: frame.time - (frame.late ?? 0),
     seconds: frame.seconds,
     send: laneCue(p, 'Send', frame.step),
     echo: laneCue(p, 'Echo', frame.step),
@@ -207,10 +209,10 @@ export function spillwayKernel(rate: number, makeQueue: typeof pulseQueue = puls
   function trigger(c: Cue) {
     // Prefer the actual scheduled pair of swung timestamps. If the next beat is still outside
     // lookahead, reuse the preceding pair's swing fraction until the next timestamp arrives.
-    const previousSpan = active && c.step === active.step + 1 ? (c.time - active.time) / active.seconds : 0
+    const previousSpan = active && c.step === active.step + 1 ? (c.began - active.began) / active.seconds : 0
     nextWidth = samples(c.width)
     distance = Math.max(samples(c.delay), c.direction ? nextWidth : 1)
-    frameStart = Math.round(c.time * rate)
+    frameStart = Math.round(c.began * rate)
     frameLength = samples(c.seconds * (previousSpan > 0 && previousSpan < 2 ? 2 - previousSpan : 1))
     smoothing = glide(c.soften)
     hp = filter(c.hp)

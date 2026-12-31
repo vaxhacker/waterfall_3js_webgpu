@@ -400,7 +400,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const interval = intervals[p.knocks!]!
-      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock) send({ time: frame.time })
+      // A knock falls on the start of its step. Coming in later, it is over.
+      if (!closed && !frame.late && interval && frame.step % interval === 0 && feeds(p).knock)
+        send({ time: frame.time })
     },
     cancelPulses(from) {
       if (!closed) send({ cancel: from })

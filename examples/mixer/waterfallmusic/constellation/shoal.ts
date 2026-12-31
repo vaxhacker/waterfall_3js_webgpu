@@ -309,11 +309,17 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       paint(point ? shifted(p, point.shift) : p, now, tick, seconds)
       if (!p.freeze) for (const frame of queue) trace(shifted(p, frame.shift), frame, now)
     },
-    pulse(p, frame) {
+    pulse(p, { late = 0, ...frame }) {
       prune()
-      const point = { ...frame, shift: follow(p, frame.step, frame.seconds) }
+      const { time, seconds } = frame
+      const tick = frame.step + late / seconds
+      const point = { ...frame, time: time - late, shift: follow(p, tick, seconds) }
       queue.push(point)
-      if (!p.freeze) trace(shifted(p, point.shift), point, ctx.currentTime)
+      if (p.freeze) return
+      const moved = shifted(p, point.shift)
+      // Come in on the place the step has reached.
+      if (late) paint(moved, time, tick, seconds)
+      trace(moved, point, time)
     },
     cancelPulses(from) {
       while (queue.length && queue.at(-1)!.time >= from) queue.pop()
