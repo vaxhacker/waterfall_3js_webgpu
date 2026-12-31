@@ -111,6 +111,12 @@ It covers the 42 machines, the four master limiter modes at one drive and ceilin
 | comb | response from 30 Hz to near half the rate |
 | left, quarter, hush | crosstalk, peaks between samples, and noise with nothing playing |
 
+The test also flips between the sounds, from 250 ms each down to 3 ms. It reports the peak while flipping, the gain of a loud and a quiet tone at each speed, and whether the same beat sounds the same two and a half seconds later as it does when nothing was flipped. Run only that part with `--flips`. It takes about a tenth of the time.
+
+```sh
+npm run audio:deep -- --flips --out .cache/flips
+```
+
 `sounds.mjs` computes every sound, so there are no recordings to load. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
 
 ## Judge blind

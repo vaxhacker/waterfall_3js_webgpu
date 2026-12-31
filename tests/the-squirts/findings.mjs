@@ -1,14 +1,14 @@
 // Plain statements about what a device got wrong. A finding is a reason to
 // look and listen. Colour, noise and folding can all be intended.
 const dynamics = new Set(['limiter', 'glue', 'warm'])
-export function findings(device, exact, sounds) {
+export function findings(device, exact, sounds, flips) {
   const out = [],
     say = (kind, size, text) => out.push({ id: device.id, name: device.name, kind, size, text })
-  const { jump, fold, quarter, hush, left } = exact
+  const { jump, fold, quarter, hush, left } = exact // empty when only the flips ran
   if (dynamics.has(device.family) && jump?.dip > 2) {
     say('dip', jump.dip, `cuts ${jump.dip.toFixed(1)} dB too far after a loud hit before it settles`)
   }
-  if (device.family === 'limiter') {
+  if (device.family === 'limiter' && quarter) {
     const ceiling = device.settings.audioLimiterCeiling,
       over = quarter.between - ceiling
     if (quarter.sample > ceiling + 0.02)
@@ -43,6 +43,29 @@ export function findings(device, exact, sounds) {
   if (hot?.peak > 6) say('hot', hot.peak, `peaks at ${hot.peak.toFixed(1)} dB on ${hot.sound}`)
   const shifted = heard.reduce((a, b) => (b.dc > (a?.dc ?? 0) ? b : a), undefined)
   if (shifted?.dc > 0.02) say('offset', shifted.dc, `adds an offset of ${shifted.dc} to ${shifted.sound}`)
+  if (flips?.error) say('failed', 99, `fails when sounds flip: ${flips.error}`)
+  else if (flips) {
+    const { comeback, peak } = flips,
+      ceiling = device.settings?.audioLimiterCeiling
+    if (Math.abs(comeback) > 0.5)
+      say(
+        'stuck',
+        Math.abs(comeback),
+        `plays ${Math.abs(comeback).toFixed(1)} dB ${comeback > 0 ? 'louder' : 'quieter'} 2.5 seconds after rapid flipping stops`,
+      )
+    if (device.family === 'limiter' && peak > ceiling + 0.02)
+      say(
+        'flip-ceiling',
+        peak - ceiling,
+        `lets samples ${(peak - ceiling).toFixed(2)} dB over the ceiling while sounds flip`,
+      )
+    if (hot && peak > hot.peak + 3)
+      say(
+        'flip-peak',
+        peak - hot.peak,
+        `peaks ${(peak - hot.peak).toFixed(1)} dB higher while sounds flip than on any sound alone`,
+      )
+  }
   for (const s of sounds.filter(s => s.error)) say('failed', 99, `fails on ${s.sound}: ${s.error}`)
   return out
 }

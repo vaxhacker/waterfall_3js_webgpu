@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { hear, ladder, read, signals, truePeak } from './the-squirts/exact.mjs'
 import { findings } from './the-squirts/findings.mjs'
+import { flip, flipping, pairing } from './the-squirts/flips.mjs'
 import { play } from './the-squirts/gear.mjs'
 import { bank, names, render } from './the-squirts/sounds.mjs'
 
@@ -159,4 +160,42 @@ test('playing through a device takes its lookahead out', () => {
     72,
   )
   assert.deepEqual(y.l, x.l)
+})
+
+test('rapid flipping leaves a wire alone and catches a device that sticks or blows up', () => {
+  const patterns = { flipped: flipping(rate), paired: pairing(rate) }
+  const device = { id: 'box/1', name: 'Box', family: 'warm' }
+  const wire = flip(same, patterns)
+  assert.deepEqual([wire.comeback, wire.left], [0, -140])
+  assert.ok(wire.peak <= 0 && wire.peak > -3)
+  assert.ok(wire.speeds.every(s => Math.abs(s.all) + Math.abs(s.loud) + Math.abs(s.quiet) < 0.001))
+  assert.deepEqual(findings(device, {}, [], wire), [])
+  const half = flip(
+    each(v => v / 2),
+    patterns,
+  )
+  assert.ok(half.speeds.every(s => Math.abs(s.loud + 6.02) < 0.01 && Math.abs(s.quiet + 6.02) < 0.01))
+  // Halves its output for good once it has heard sound in the flipping part.
+  const sticky = x => {
+    const { from, until } = patterns.flipped
+    const worn = x.l.length === patterns.flipped.x.l.length && x.l.subarray(from, until).some(Boolean)
+    const l = x.l.map((v, i) => (worn && i >= until ? v / 2 : v))
+    const r = x.r.map((v, i) => (worn && i >= until ? v / 2 : v))
+    return { l, r, stop: x.stop }
+  }
+  const stuck = flip(sticky, patterns)
+  close(stuck.comeback, -6.02, 0.01, 'stuck level')
+  close(stuck.left, -6.02, 0.01, 'stuck difference')
+  assert.deepEqual(
+    findings(device, {}, [], stuck).map(f => f.kind),
+    ['stuck'],
+  )
+  assert.throws(
+    () =>
+      flip(
+        each(v => (v > 0.7 ? Number.NaN : v)),
+        patterns,
+      ),
+    /nonfinite/,
+  )
 })

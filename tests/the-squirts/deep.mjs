@@ -1,15 +1,17 @@
 // The deep test: exact readings and the whole sound bank through each device.
 //   node tests/the-squirts/deep.mjs --out .cache/deep-devices [--only limiter] [--rate 48000] [--jobs 3]
+// --flips runs only the rapid switching between sounds.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { hear, read, signals } from './exact.mjs'
 import { findings } from './findings.mjs'
+import { flip, flipping, pairing } from './flips.mjs'
 import { delay, gear, play } from './gear.mjs'
 import { bank, names, render } from './sounds.mjs'
 
-export function examine(device, rate, tones, list = names) {
+export function examine(device, rate, tones, patterns, list = names) {
   const late = delay(device.make, rate),
     exact = {},
     sounds = []
@@ -22,6 +24,12 @@ export function examine(device, rate, tones, list = names) {
       sounds.push({ sound, family: bank[sound].family, error: error.message })
     }
   }
+  let flips
+  try {
+    flips = flip(x => play(device.make(rate), x, late), patterns)
+  } catch (error) {
+    flips = { error: error.message }
+  }
   return {
     id: device.id,
     name: device.name,
@@ -30,18 +38,20 @@ export function examine(device, rate, tones, list = names) {
     late,
     exact,
     sounds,
-    findings: findings(device, exact, sounds),
+    flips,
+    findings: findings(device, exact, sounds, flips),
   }
 }
 
 if (!isMainThread && workerData?.squirts) {
-  const { rate } = workerData,
+  const { rate, only } = workerData,
     devices = new Map((await gear()).map(d => [d.id, d])),
-    tones = signals(rate)
+    tones = only ? {} : signals(rate),
+    patterns = { flipped: flipping(rate), paired: pairing(rate) }
   parentPort.on('message', id => {
     if (!id) return parentPort.close()
     try {
-      parentPort.postMessage(examine(devices.get(id), rate, tones))
+      parentPort.postMessage(examine(devices.get(id), rate, tones, patterns, only ? [] : names))
     } catch (error) {
       parentPort.postMessage({ id, failure: error.message })
     }
@@ -54,6 +64,7 @@ if (!isMainThread && workerData?.squirts) {
       only: { type: 'string', default: '' },
       rate: { type: 'string', default: '48000' },
       jobs: { type: 'string', default: '3' },
+      flips: { type: 'boolean', default: false },
     },
   })
   const rate = Number(values.rate),
@@ -69,7 +80,7 @@ if (!isMainThread && workerData?.squirts) {
       { length: Math.min(jobs, queue.length) },
       () =>
         new Promise((resolve, reject) => {
-          const worker = new Worker(import.meta.filename, { workerData: { squirts: true, rate } })
+          const worker = new Worker(import.meta.filename, { workerData: { squirts: true, rate, only: values.flips } })
           worker.on('error', reject)
           worker.on('exit', resolve)
           worker.on('message', result => {
@@ -91,7 +102,7 @@ if (!isMainThread && workerData?.squirts) {
   for (const f of found) console.log(`${f.id.padEnd(12)} ${f.name}: ${f.text}`)
   for (const r of failed) console.error(`${r.id} did not run: ${r.failure}`)
   console.log(
-    `${results.length - failed.length} devices, ${names.length} sounds each, ${found.length} findings, ${failed.length} failures`,
+    `${results.length - failed.length} devices, ${values.flips ? 'flips only' : `${names.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
   )
   if (failed.length) process.exitCode = 1
 }
