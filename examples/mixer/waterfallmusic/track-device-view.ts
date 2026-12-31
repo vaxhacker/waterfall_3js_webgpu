@@ -20,6 +20,7 @@ import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/ban
 import {
   isBasic,
   midiControls,
+  padReaders,
   midiDevices,
   type BasicDevice,
   type MidiControl,
@@ -139,7 +140,7 @@ const views: Record<string, View> = {
     const { sequence } = project
     const now = () =>
       transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
-    return rackPanel(
+    const panel = rackPanel(
       model,
       // One Wave draws the notes actually rendered after MIDI processing,
       // including Transpose added after the instrument in the stored order.
@@ -158,6 +159,21 @@ const views: Record<string, View> = {
             : undefined,
       },
     )
+    if (!padReaders.includes(id)) return panel
+    const { channel } = device
+    const linked = !!sequence.chain(channel).samplerPads?.includes(id)
+    const pads = linked ? project.sampler.describe().pads.flatMap((pad, i) => (pad ? [i + 1] : [])) : []
+    const owner = project.trackId(channel)
+    const select = (event: Event) => {
+      if (project.trackId(channel) !== owner || !sequence.chain(channel).order.includes(id)) return
+      sequence.editChain(channel, { sampler: id, linked: (event.currentTarget as HTMLInputElement).checked })
+    }
+    return html`<div>
+      <label class="param"><input type="checkbox" .checked=${linked} @change=${select}>
+        Use loaded Sampler pads
+        ${linked ? (pads.length ? ' · ' + pads.join(', ') + ' · other pads built in' : ' · none loaded, using built-in pads') : nothing}
+      </label>${panel}
+    </div>`
   },
   px: (_, { project, transport, device }) =>
     html`<midi-step-editor .sequence=${project.sequence} .project=${project} .transport=${transport}

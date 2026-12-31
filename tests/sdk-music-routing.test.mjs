@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, TrackLevels, audioTrackLimit,
-  catalog, channelHeading, channelTitle, players, stripHeading, stripTitle,
+  catalog, channelHeading, channelTitle, players, renderDevices, stripHeading, stripTitle,
 } from './midi/workstation.mjs'
 
 const synth = catalog().find(row => row.kind === 'instrument').key.slice('chain:'.length)
@@ -168,4 +168,147 @@ test('a late MIDI output cannot take over a rerouted or recycled track', async t
     assert.equal(sequence.routing(1).to, 2, action)
     assert.deepEqual(errors.map(e => e.message), [])
   }
+})
+
+test('routed gestures and timed controllers reach the same score as local playback exactly once', t => {
+  const p = desk(t)
+  const s = p.sequence
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
+  s.setChannel(1, { volume: 23, pan: 10, expression: 37, program: 6 })
+  s.editChain(1, { add: 'conduit' })
+  s.editChain(1, { configure: 'conduit', patch: { bend: 200, pressure: 93, wheel: 64 } })
+  const source = s.score(1)
+  const moves = n => s.messages().filter(e => e.automation && (e.bytes[0] & 15) === n - 1)
+    .map(({seconds,bytes}) => [seconds,bytes[0] >> 4,...bytes.slice(1)])
+  const expected = moves(1)
+  assert.equal(expected.length, 7)
+  const check = n => {
+    const received = s.score(n)
+    assert.deepEqual(received.controls, source.controls)
+    assert.deepEqual(received.notes, source.notes)
+    assert.deepEqual(moves(n), expected)
+    assert.equal(received.expression, 127)
+    assert.equal(s.channel(n).pan, 64)
+    assert.equal(s.channel(n).program, 0)
+  }
+  s.setRouting(1, { to: 2 })
+  check(2)
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  check(2)
+  s.setRouting(1, {})
+  check(2)
+  s.setRouting(2, { to: 3, feed: { source: 1, stage: 'channel', onStrip: true } })
+  check(3)
+  s.setChannel(1, { mute: true })
+  assert.deepEqual(moves(2), [])
+  assert.deepEqual(moves(3), [])
+  s.setChannel(1, { mute: false })
+  s.setRouting(2, { feed: { source: 1, stage: 'channel-pre', onStrip: true } })
+  assert.deepEqual(moves(2), [])
+  assert.equal(s.score(2).notes[0].bend, undefined)
+})
+
+test('a high rate pitch gesture keeps all 32 periods on the scheduled wheel', t => {
+  const s = desk(t).sequence
+  s.editChain(1, { add: 'baylight' })
+  s.editChain(1, { configure: 'baylight', patch: { wave: 0, shift: 0, attack: 0, decay: 0, shape: 0,
+    speed: 7, target: 0, range: 2, amount: 25, base: 0 } })
+  for (const tempo of [90, 120, 180, 240]) {
+    s.clock(tempo, 16)
+    s.setStep(1, 1, { note: 60, velocity: 100, gate: 100, time: 4 })
+    let high = false, cycles = 0
+    for (const {bytes:[status,lo,hi]} of s.messages()) {
+      if (status !== 224) continue
+      const v = (lo + 128 * hi - 8192) / 4096
+      if (v > .25 && !high) { high = true; cycles++ }
+      if (v < -.25) high = false
+    }
+    assert.equal(cycles, 32, String(tempo))
+  }
+})
+
+test('CC74 takeover leaves one owner after post-device routing and preserves the per-note curve', t => {
+  const s = desk(t).sequence
+  s.clock(120, 16)
+  s.setNotePattern(1, 1, {durationMs: 1500})
+  s.setStep(1, 1, {note: 60, velocity: 100})
+  s.editChain(1, {add:'baylight'})
+  s.editChain(1, {configure:'baylight',patch:{target:1,delivery:1,base:50,amount:40,shift:0,attack:0,decay:0,speed:3}})
+  s.setRouting(1, {to: 2})
+  s.editChain(2, {add:'foamcurve'})
+  s.editChain(2, {configure:'foamcurve',patch:{takeover:1,cc1:74,depth:0,smooth:0}})
+  assert.ok(s.score(2).notes[0].curves.timbre.length > 1)
+  assert.deepEqual(s.messages().filter(e => e.bytes[0] === 177 && e.bytes[1] === 74).map(e => e.bytes[2]), [64])
+})
+
+test('linking a specific rack reader to session pads is reversible and invalidates dry renders', t => {
+  const p = desk(t)
+  const s = p.sequence
+  const saved = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({length,sampleRate,numberOfChannels}) {
+      Object.assign(this,{length,sampleRate,numberOfChannels})
+      this.sides=Array.from({length:numberOfChannels},()=>new Float32Array(length))
+    }
+    getChannelData(i){return this.sides[i]}
+  }
+  t.after(()=>{if(saved)globalThis.AudioBuffer=saved;else delete globalThis.AudioBuffer})
+  s.clock(120,4)
+  s.setStep(1, 1, {note:60,velocity:100,gate:100})
+  s.editChain(1, {add:'overtonemill'})
+  s.editChain(1, {configure:'overtonemill',patch:{source:1,wet:0}})
+  const play=()=>renderDevices(p,p,[])[0].buffer.getChannelData(0)
+  const stock=play()
+  assert(stock.some(x=>Math.abs(x)>.0001))
+  p.sampler.loadBuffer(1,new AudioBuffer({length:16384,sampleRate:48000,numberOfChannels:1}))
+  assert.deepEqual(play(),stock)
+  s.editChain(1,{sampler:'overtonemill',linked:true})
+  assert(play().every(x=>x===0))
+  const doc=documents(t,p), bytes=doc.save()
+  s.editChain(1,{sampler:'overtonemill',linked:false})
+  assert.deepEqual(play(),stock)
+  doc.load(bytes)
+  assert.deepEqual(s.chain(1).samplerPads,['overtonemill'])
+  assert(play().every(x=>x===0))
+  p.sampler.clear(1)
+  assert.deepEqual(play(),stock)
+  s.editChain(1,{remove:'overtonemill'})
+  assert.equal(s.chain(1).samplerPads,undefined)
+  assert.throws(()=>s.editChain(1,{sampler:'overtonemill',linked:true}))
+})
+
+test('PX Lift distinguishes missing, zero and full key-up velocity on the wire and in a reopened song',t=>{
+  const p=desk(t),s=p.sequence
+  for(const [i,lift] of [-1,0,127].entries())s.setStep(1,i+1,{velocity:108,releaseVelocity:lift})
+  const doc=documents(t,p),file=doc.save()
+  s.setStep(1,3,{releaseVelocity:-1})
+  doc.load(file)
+  assert.deepEqual(s.steps(1).slice(0,3).map(h=>h.releaseVelocity),[undefined,0,127])
+  assert.deepEqual(s.messages().filter(e=>e.bytes[0]===128).map(e=>e.bytes[2]),[0,0,127])
+  assert.throws(()=>s.setStep(1,2,{releaseVelocity:128}))
+  assert.throws(()=>s.setStep(1,2,{releaseVelocity:-2}))
+})
+
+
+test('all eighteen rack pad readers can be linked, moved and disconnected independently',t=>{
+  const s=desk(t).sequence
+  const readers=['abyssal','bufferbend','chalkline','shardpad','cirrusbay','driftbank','breakdeck',
+    'strataforge','octaslice','vitreous','cracklebank','rivetroll','talus','soundings','inkreef',
+    'crossferry','rushcut','overtonemill']
+  for(const id of readers){
+    s.editChain(1,{add:id})
+    s.editChain(1,{sampler:id,linked:true})
+    assert.deepEqual(s.chain(1).samplerPads,[id])
+    s.editChain(1,{remove:id})
+    assert.equal(s.chain(1).samplerPads,undefined)
+  }
+  s.editChain(1,{add:'chalkline'})
+  s.editChain(1,{add:'talus'})
+  s.editChain(1,{sampler:'talus',linked:true})
+  s.editChain(1,{move:'talus',to:0})
+  assert.deepEqual(s.chain(1).samplerPads,['talus'])
+  s.editChain(1,{add:'pitch'})
+  assert.throws(()=>s.editChain(1,{sampler:'pitch',linked:true}))
+  assert.throws(()=>s.setChain(1,{...s.chain(1),samplerPads:new Array(1)}))
 })

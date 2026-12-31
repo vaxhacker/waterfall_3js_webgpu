@@ -1126,6 +1126,10 @@ export class MusicProject extends EventTarget {
     key => Object.hasOwn(this.missingDials, key),
   )
   readonly sampler = new MidiSampler(0)
+  /** Read only for explicitly linked devices. A bounce has its own sampler snapshot. */
+  get rackPadSources() {
+    return this.sampler.instrumentSources()
+  }
   readonly receiver = new Wf33Receiver(this.sequence, 0)
   readonly audio: FallsAudio = new FallsAudio(
     undefined,
