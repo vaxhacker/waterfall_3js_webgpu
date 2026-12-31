@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { breakCard, held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 const dials: Dial[] = [
@@ -405,6 +405,35 @@ export const device: Module = {
         wear: 18,
         drive: 22,
         blend: 39,
+      },
+    },
+    {
+      name: 'House band, first set',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(2),
+        span: 100,
+        head: 0.75,
+        feedback: 18,
+        wow: 8,
+        wear: 30,
+        drive: 40,
+        blend: 16,
+      },
+    },
+    {
+      name: 'House band, last set',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 55,
+        wow: 38,
+        wear: 78,
+        drive: 66,
+        blend: 40,
       },
     },
   ],

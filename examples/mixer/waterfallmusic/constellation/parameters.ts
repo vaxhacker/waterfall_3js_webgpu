@@ -158,9 +158,7 @@ export function kitPrograms<T extends { name: string; patch: Record<string, numb
   names = kitNames,
 ) {
   return programs.map((program, i) =>
-    names.length
-      ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % names.length) } }
-      : program,
+    names.length ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % names.length) } } : program,
   )
 }
 

@@ -1,4 +1,5 @@
 import { kitTitles, padLabel, padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'
+import { breakLoop, breakNames, breakRate } from '@waterfallmusic/sdk/devices/breaks'
 import { heldTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
 import { unpack } from '@waterfallmusic/sdk/devices/tape'
 
@@ -10,8 +11,7 @@ export const hitNames = kitNames.flatMap(name => ['kick', 'snare', 'hat'].map(ro
 const kitRate = 32000
 /** Hits count through the kits, sixteen pads each. */
 function read(index: number) {
-  if (!Number.isInteger(index) || index < 0 || index >= 16 * kitNames.length)
-    throw RangeError('Unknown hit')
+  if (!Number.isInteger(index) || index < 0 || index >= 16 * kitNames.length) throw RangeError('Unknown hit')
   return padSound(index >> 4, index & 15).left
 }
 export function legoweltHit(index: number) {
@@ -83,12 +83,17 @@ export const heldNames = heldNotes.map(([name]) => 'Legowelt · ' + name)
 export const held = (note: number) => voices.length + note
 /** Menu place of a drum pad, counted through the kits. */
 export const padCard = (index: number) => voices.length + heldNotes.length + index
+/** Menu place of a one-bar drum break, after every kit. */
+export const breakCard = (index: number) => padCard(16 * kitNames.length + index)
 /** Everything with a pitch: the voices and the held notes, without the drums. */
 export const tunedCount = voices.length + heldNotes.length
 export const sampleNames = [
   ...voices,
   ...heldNames,
-  ...kitNames.flatMap((name, kit) => Array.from({ length: 16 }, (_, pad) => name + ' · ' + padLabel(kit, pad))),
+  ...kitNames.flatMap((name, kit) =>
+    Array.from({ length: 16 }, (_, pad) => name + ' · ' + padLabel(kit, pad)),
+  ),
+  ...breakNames.map(name => 'Break · ' + name),
 ]
 export function sampleDial(key = 'sourceCard', label = 'Source', value = held(0)) {
   return {
@@ -125,12 +130,19 @@ export function preparedSample(index: number) {
   const found = samples.get(index)
   if (found) return found
   const note = heldNotes[index - voices.length]
+  const loop = index - breakCard(0)
   const signal = note
     ? unpack('held-' + index, heldTakes[index - voices.length]!).left
     : index < voices.length
       ? referenceTone(index)
-      : read(index - tunedCount)
-  const sample = { signal, rate: kitRate, root: note?.[1] ?? (index < 4 ? 48 : 60) }
+      : loop < 0
+        ? read(index - tunedCount)
+        : breakLoop(loop).left
+  const sample = {
+    signal,
+    rate: loop < 0 ? kitRate : breakRate,
+    root: note?.[1] ?? (index < 4 ? 48 : 60),
+  }
   samples.set(index, sample)
   return sample
 }

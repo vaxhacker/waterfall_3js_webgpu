@@ -16,6 +16,7 @@ const { outputFiles } = await build({
         "export * as padVoice from '@waterfallmusic/sdk/devices/pad-voice'",
         "export { padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'",
         "export * as prepared from '@waterfallmusic/sdk/constellation/legowelt'",
+        "export * as breaks from '@waterfallmusic/sdk/devices/breaks'",
         "export { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'",
         "export { renderDevices } from '@waterfallmusic/sdk/devices/audio'",
         "export { avenueKernel } from '@waterfallsim/studio/scene/avenue-kernel'",
@@ -27,7 +28,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  deviceBank, patchFor, padVoice, padSound, prepared, constellation, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceApp, devicesOn, stripDevices,
+  deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceApp, devicesOn, stripDevices,
   MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
