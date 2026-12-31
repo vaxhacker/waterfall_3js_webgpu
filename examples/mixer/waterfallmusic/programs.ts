@@ -29,6 +29,7 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
@@ -211,7 +212,8 @@ function shapeOf(device: TrackDevice) {
 }
 
 /** What everybody may see of a program. The patch stays here. */
-const card = ({ id, name, bank }: Program): Program => Object.freeze({ id, name, bank })
+const card = ({ id, name, bank, tags }: Program): Program =>
+  Object.freeze({ id, name, bank, ...(tags && { tags }) })
 
 interface Bank {
   readonly factory: readonly Row[]
@@ -224,15 +226,17 @@ interface Bank {
 // Two devices of one kind can start from other dials, as the Equalizer does on
 // Master. Each kind of start brings a factory list of its own.
 const banks = new WeakMap<DeviceSettings['factory'], Bank>()
-function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape) {
+function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, check }: Shape): Bank {
   const known = banks.get(authored)
   if (known) return known
   const named = authored.some(({ name }) => clean(name) === 'default')
+  const tags = presetTags(key)
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
     ({ name, patch }) => ({
       id: 'factory:' + name,
       name,
       bank: 'Factory' as const,
+      tags: Object.freeze([...(tags.get(name) ?? [])]),
       patch: structuredClone(check(patch)),
     }),
   )
@@ -273,7 +277,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
-  const bank = bankOf(settings.factory, shape)
+  const bank = bankOf(device.entry.key, settings.factory, shape)
   const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
     let text: string | null = null

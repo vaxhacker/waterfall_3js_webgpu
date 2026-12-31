@@ -347,7 +347,10 @@ test('nobody outside can change a preset', () => {
   d.source().save('Fourth')
   for (const bank of [() => d.source().list(), () => d.find().settings.factory, () => programsFor(1, 'chain:pitch')]) {
     const before = structuredClone(bank())
-    for (const row of bank()) { change(row); change(row.patch ?? {}) }
+    for (const row of bank()) {
+      for (const part of [row, row.patch ?? {}]) change(part)
+      try { row.tags.push('mine') } catch { /* The same. */ }
+    }
     try { bank().length = 0 } catch { /* The same. */ }
     assert.deepEqual(structuredClone(bank()), before)
   }
