@@ -80,10 +80,10 @@ export function avenueKnob(
         : html`<span><input type="number" min=${d.min} max=${d.max} step=${d.step} aria-label=${full + ' value'} .value=${String(v)}
       @change=${(e: Event) => {
         const el = e.currentTarget as HTMLInputElement
-        edit(el.valueAsNumber)
-        el.value = String(
-          Math.max(d.min, Math.min(d.max, Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : v)),
-        )
+        const typed = el.valueAsNumber
+        // Lit skips the write when the edit snaps back to the current value.
+        el.value = String(v)
+        edit(typed)
       }}/>${d.unit}</span>`
     }
    </label>

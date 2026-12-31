@@ -98,7 +98,7 @@ async function bundle(contents) {
   const { metafile, outputFiles } = await build({
     stdin: { contents, resolveDir: resolve('examples/mixer') },
     alias, bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
-    loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl' },
+    loader: { '.css': 'text', '.svg': 'text' },
   })
   const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
   return { api, inputs: Object.keys(metafile.inputs) }

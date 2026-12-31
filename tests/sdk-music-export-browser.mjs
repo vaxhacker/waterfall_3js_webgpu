@@ -569,11 +569,11 @@ try {
       p.sequence.setStep(1, 5, { note: 40 })
       const after = await pcm(await pending)
       const changed = await pcm(await kit.exportAudio(p, choices, 1))
-      // A cancelled render rejects before it is done.
+      // Repeat the one-bar pattern. Preparing one pass should leave most
+      // of the eight-bar render outstanding when we cancel it.
       const abort = new AbortController()
       let last = 0
       const began = performance.now()
-      p.sequence.setStep(1, 1, { bar: 8 })
       const reason = await kit.exportAudio(p, choices, 8, {
         signal: abort.signal, progress: done => { last = done; if (done > 0.002) abort.abort() },
       }).then(() => 'finished', error => error.name)

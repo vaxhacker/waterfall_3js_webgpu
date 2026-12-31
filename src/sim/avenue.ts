@@ -105,6 +105,8 @@ for (const [b, bank] of centers.entries()) {
   channel['solo' + b] = sw(tag + ' monitor')
 }
 for (const [k, v] of Object.entries(channel)) for (const side of ['L', 'R']) avenueDials[side + k] = v
+// Append controls to preserve the order of existing automation targets.
+avenueDials.rounded = sw('Rounded Tone')
 export const avenueDefaults = (): AvenuePatch =>
   Object.fromEntries(Object.entries(avenueDials).map(([k, d]) => [k, d.initial]))
 
@@ -151,12 +153,13 @@ export function readAvenue(value: unknown): AvenueRack | null {
       unit.name.length > 48 ||
       !unit.patch ||
       Array.isArray(unit.patch) ||
-      Object.keys(unit.patch).length !== Object.keys(avenueDials).length
+      Object.keys(unit.patch).length !== Object.keys(avenueDials).length - Number(!Object.hasOwn(unit.patch, 'rounded'))
     )
       throw TypeError('Invalid Avenue channel')
     const patch: AvenuePatch = {}
     for (const [key, d] of Object.entries(avenueDials)) {
-      const x = unit.patch[key]!
+      // Older scenes and saved presets predate the optional Tone voicing.
+      const x = key === 'rounded' && !Object.hasOwn(unit.patch, key) ? 0 : unit.patch[key]!
       if (
         !Number.isFinite(x) ||
         x < d.min ||

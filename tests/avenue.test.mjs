@@ -79,7 +79,7 @@ test('Avenue scene and share round trip, no changes to unassigned strips', async
     s = m.preset(0)
   assert.ok(!m.sceneJSON(s, cam, sim, 0).includes('"avenue"'))
   const avenue = {
-    Master: { name: 'Print', patch: m.avenueProgram('Cobalt lacquer') },
+    Master: { name: 'Print', patch: { ...m.avenueProgram('Cobalt lacquer'), rounded: 1 } },
     Bells: { name: 'Dry', patch: patch() },
   }
   const saved = m.sceneJSON({ ...s, avenue }, cam, sim, 0)
@@ -436,7 +436,7 @@ test('The serialized Avenue worklet runs the default kernel without listening op
   const actual = pair(), expected = pair()
   for (let block = 0; block < 20; block++) {
     if (block === 5) {
-      const edit = { ...p, quality: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
+      const edit = { ...p, quality: 1, rounded: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
       processor.port.onmessage({ data: edit })
       kernel.update(edit)
     }
@@ -636,6 +636,68 @@ test('Resetting a ringing bass boost to zero fades cleanly back to dry in both e
   }
 })
 
+test('Returning to a solo, the whole tone chain or a phase path cannot replay an old note', () => {
+  const rate = 48000
+  const bass = { ToneOn: 1, Lhz0: 0, Lshape0: 3, Lgain0: 10 }
+  const note = Float32Array.from({ length: rate / 2 }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 32 * i / rate))
+  for (const quality of [0, 1]) {
+    for (const [initial, change] of [
+      [{ ...bass, Lsolo0: 1 }, { Lsolo0: 0 }],
+      [bass, { Lsolo1: 1 }],
+      [{ InputOn: 1, phase: 2 }, { phase: 1 }],
+      [{ InputOn: 1, phase: 2 }, { phase: 0 }],
+    ]) {
+      const p = patch({ quality, ...initial }), unit = m.avenueKernel(rate, p)
+      const l = new Float32Array(rate), r = new Float32Array(rate)
+      const feed = (t, length, x) => unit.process(t, x, x, l.subarray(0, length), r.subarray(0, length))
+      feed(0, note.length, note)
+      unit.update({ ...p, ...change })
+      feed(0.5, rate / 10, note)
+      feed(0.6, rate)
+      unit.update(p)
+      feed(1.6, rate / 5)
+      for (const side of [l, r]) {
+        const peak = Math.max(...side.subarray(0, rate / 5).map(Math.abs))
+        assert.ok(peak < 1e-6, JSON.stringify({ quality, initial, change, peak }))
+      }
+    }
+  }
+})
+
+test('Pass-filter bypass and sidechain bell reset stay near the endpoint levels', () => {
+  const rate = 48000
+  const key = {
+    LimiterOn: 1, Lsc: 1, Rsc: 1, Llisten: 1, Rlisten: 1,
+    LbellOn: 1, RbellOn: 1, Lbell: 100, Rbell: 100,
+  }
+  for (const quality of [0, 1]) {
+    for (const [hz, initial, change, gain] of [
+      [1000, { FilterOn: 1 }, { LhighPass: 1, RhighPass: 1 }, 0],
+      [1000, { FilterOn: 1, LhighPass: 1, RhighPass: 1 }, { LhighPass: 0, RhighPass: 0 }, 0],
+      [1000, { FilterOn: 1 }, { LlowPass: 5, RlowPass: 5 }, 0],
+      [100, { ...key, Lboost: 10, Rboost: 10 }, { Lboost: 0, Rboost: 0 }, 10],
+      [100, { ...key, Lboost: -10, Rboost: -10 }, { Lboost: 0, Rboost: 0 }, -10],
+    ]) {
+      const p = patch({ quality, ...initial }), unit = m.avenueKernel(rate, p)
+      // Quadrature input gives a level at every sample, including the fade.
+      const wave = fn => Float32Array.from({ length: rate / 5 }, (_, i) => 0.01 * fn(2 * Math.PI * hz * i / rate))
+      const x = wave(Math.sin), y = wave(Math.cos), l = new Float32Array(x.length), r = new Float32Array(x.length)
+      const level = i => db(100 * Math.hypot(l.at(i), r.at(i)))
+      unit.process(0, x, y, l, r)
+      near(level(-1), gain, 0.01, 'initial gain')
+      unit.update({ ...p, ...change })
+      unit.process(0.2, x, y, l, r)
+      near(level(-1), 0, 0.01, 'settled gain')
+      let excursion = 0
+      for (let i = 0; i < l.length; i++) {
+        const v = level(i)
+        excursion = Math.max(excursion, Math.min(gain, 0) - v, v - Math.max(gain, 0))
+      }
+      assert.ok(excursion < 0.15, JSON.stringify({ quality, initial, change, excursion }))
+    }
+  }
+})
+
 test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut', () => {
   for (const rate of [44100, 48000]) {
     for (const shape of [0, 4]) for (const gain of [0.05, 3, 10]) {
@@ -662,4 +724,50 @@ test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut
       }
     }
   }
+})
+
+test('Rounded Tone opens old patches at their original voicing and keeps validation strict', () => {
+  const original = m.avenueProgram('Cobalt lacquer')
+  const { rounded, ...legacy } = original
+  assert.equal(rounded, 0)
+  const restore = patch => m.readAvenue({ Master: { name: 'Print', patch } }).Master.patch
+  assert.deepEqual(restore(legacy), original)
+  assert.deepEqual(restore({ ...legacy, rounded: 1 }), { ...original, rounded: 1 })
+  const { Lgain0, ...missing } = legacy
+  for (const broken of [missing, { ...missing, rounded: 1 }, { ...legacy, fake: 1 }, { ...legacy, rounded: 0.5 }])
+    assert.throws(() => restore(broken))
+  assert.deepEqual(render(legacy), render(original))
+  assert.deepEqual(render({ rounded: 1 }), render({}))
+})
+
+test('Rounded Tone uses gradual shelves, a wider bell at higher gain and a gentle top roll-off', () => {
+  const p = { ToneOn: 1, rounded: 1 }
+  const zero = response(p, 32768)
+  near(zero(1000), 0, 0.005, 'midband')
+  near(zero(16000), -0.27, 0.04, 'top')
+  const low = response({ ...p, Lgain1: 2, Lhz1: 4, Lshape1: 0 }, 32768)
+  near(low(724), 0.55, 0.09, 'light shelf')
+  const top = response({ ...p, Lgain3: 10, Lhz3: 4 }, 32768)
+  assert.ok(top(16000) > 2.2 && top(16000) < 3)
+  for (const shape of [1, 2, 3]) {
+    const bell = Lgain1 => response({ ...p, Lgain1, Lhz1: 1, Lshape1: shape }, 32768)
+    const quiet = bell(2), loud = bell(8), dip = bell(-8)
+    near(loud(256), 8, 0.01, 'peak')
+    assert.ok((quiet(362) - zero(362)) / 2 < (loud(362) - zero(362)) / 8)
+    for (const hz of [64, 256, 512, 8000]) near(loud(hz) + dip(hz), 2 * zero(hz), 0.001, 'reciprocal')
+  }
+})
+
+test('Rounded Tone can switch voicing under signal in Live and Full at production rates', () => {
+  for (const rate of [44100, 48000, 96000, 192000])
+    for (const quality of [0, 1])
+      for (const rounded of [0, 1]) {
+        const p = { ToneOn: 1, Lhz0: 0, Lgain0: 8, Lhz3: 4, Lgain3: 8, quality, rounded }
+        const { l, r } = play(p, { rate, hz: 64, count: 32768, edit: { rounded: 1 - rounded } })
+        assert.ok(l.every(v => Number.isFinite(v) && Math.abs(v) < 2))
+        assert.ok(r.every(v => Number.isFinite(v) && Math.abs(v) < 1))
+        let jump = 0
+        for (let i = 8192; i < 16384; i++) jump = Math.max(jump, Math.abs(l[i] - l[i - 1]))
+        assert.ok(jump < 0.04, JSON.stringify({ rate, quality, rounded, jump }))
+      }
 })
