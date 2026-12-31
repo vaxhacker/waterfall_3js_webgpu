@@ -10,7 +10,8 @@ import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLevel, audioRows, listeners } from '@waterfallmusic/sdk/midi-routing'
-import type { RouteChoice, RouteRow } from '@waterfallmusic/sdk/route-menu'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
+import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -32,8 +33,8 @@ export function audioStripRouting(project: MusicProject) {
     const current = project.submix[bus] ?? 'main'
     const own = source ? (source === true ? 'Track' : source) : 'No Input'
     const strips = () => audioRows(project).filter(row => row.id !== bus)
-    const from = (): RouteRow[] => [
-      { id: '', label: own, detail: source ? 'plays into this strip' : undefined },
+    const from = (): DropRow[] => [
+      { id: '', label: own },
       ...strips().map(row => ({
         ...row,
         blocked:
@@ -45,14 +46,15 @@ export function audioStripRouting(project: MusicProject) {
                 ? 'Makes a loop · this strip feeds it'
                 : undefined,
         level: audioLevel(project, row.id, probes.post),
-        points: stages.map((id, i) => ({
-          id,
-          label: taps[i]!,
-          level: audioLevel(project, row.id, probes[id]),
-        })),
       })),
     ]
-    const to = (): RouteRow[] => [
+    const points = (): DropRow[] =>
+      stages.map((id, i) => ({
+        id,
+        label: taps[i]!,
+        level: feed && audioLevel(project, feed.bus, probes[id]),
+      }))
+    const to = (): DropRow[] => [
       { id: 'main', label: 'Main', level: audioLevel(project, 'Master') },
       { id: 'sends', label: 'Sends Only' },
       ...strips().map(row => ({
@@ -76,8 +78,8 @@ export function audioStripRouting(project: MusicProject) {
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
       <music-route-menu class="source" ?data-tap=${!!feed} caption="Audio From" .label=${here + ' Audio From'} .rows=${from}
         .value=${feed?.bus ?? ''} .text=${feed ? titles.get(feed.bus)! : own}
-        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined} usual="post"
-        .pointLabel=${here + ' tap'} .point=${feed?.stage} .pointText=${feed && taps[stages.indexOf(feed.stage)]}
+        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined}
+        .points=${points} .pointLabel=${here + ' tap'} .point=${feed?.stage}
         @route-choose=${listen}></music-route-menu>
       <mixer-channel-monitor .label=${here} .mode=${feed ? (feed.monitor ?? 'in') : 'off'} ?disabled=${!feed}
         .armed=${feed ? !!feed.armed : undefined}

@@ -541,7 +541,7 @@ export async function networkChecks(page) {
   assert.deepEqual(await page.evaluate(()=>window.waterfallMusic.sequence.layerChannels(1)),[5])
   const snapshot = await page.evaluate(() => window.waterfallMusic.documents.save())
   await input(5).field.click()
-  await input(5).menu.getByRole('button',{name:/^Remove layer PX 01/}).click()
+  await input(5).menu.locator('[role=option][data-id="track:1"][aria-selected=true]').click()
   assert.deepEqual(await page.evaluate(()=>window.waterfallMusic.sequence.layerChannels(1)),[])
   await desk.getByRole('button',{name:'Play mix',exact:true}).click()
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
