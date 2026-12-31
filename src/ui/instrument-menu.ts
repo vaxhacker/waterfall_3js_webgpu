@@ -787,7 +787,7 @@ export class InstrumentMenu extends LitElement {
           aria-description="Search by name or keyword. Arrow keys preview, Enter opens and Alt+S stars an app." aria-keyshortcuts="Alt+S"
           aria-activedescendant=${ifDefined(id ? `app-${id}` : undefined)}
           @input=${(e: InputEvent) => this.filter((e.target as HTMLInputElement).value)}>
-        ${this.query ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
+        ${this.query || this.available ? nothing : html`<small class="keys" aria-hidden="true">Arrow keys preview · Enter opens · Alt+S stars</small>`}
         <small aria-live="polite">${count} ${count === 1 ? 'app' : 'apps'}</small>
       </label>
       <div class="sift">

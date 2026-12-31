@@ -341,7 +341,7 @@ export class MidiChannelMixer extends SequencePanel {
         </div>`
             : nothing
         }
-        <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
+        <span class="legend"><i></i>IN <i></i>OUT</span>
       </header>
       ${this.routeError || this.output?.error ? html`<div role="alert">${this.routeError || this.output?.error}</div>` : nothing}
       <main ${ref(this.chainSize.strips)}>${
