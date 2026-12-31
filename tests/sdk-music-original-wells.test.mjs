@@ -391,6 +391,41 @@ test('the output rejects DC on both passes without filtering the voice returns o
   }
 })
 
+/** The pass that opens and the one that repeats, for a bar of `length` sixteenths. */
+function playPasses(patch, { tempo = 120, length = 16, rate = 48000, channel = 12 } = {}) {
+  const size = (length * 15 * rate) / tempo
+  const stereo = n => ({ left: new Float32Array(n), right: new Float32Array(n) })
+  const first = stereo(Math.round(size))
+  // The repeat is rounded up, as the host does it.
+  const repeat = { ...frame(), tempo, length, rate, channel, loop: true, ...stereo(Math.ceil(size - 1e-6)) }
+  renderOn(well, patchFor(well, patch), repeat, first, well.carries(patchFor(well, patch)))
+  return { first, repeat }
+}
+
+test('a pass of any length repeats without DC and without a step at its ends', () => {
+  const pushed = {
+    ...startFor(well), engine: 3, volume: 100, flow: 100, ...row('pitch', 0), ...row('back', 100),
+    ...row('time', 0), ...row('amp', 100), ...row('am', 0), ...row('fm', 0),
+  }
+  const older = { ...well.presets[0].patch, volume: 100, repeats: 1 }
+  for (const rate of [44100, 48000, 96000])
+    for (const length of [1, 2, 3, 6, 16])
+      for (const [name, patch] of [['Cavity', pushed], ['start', startFor(well)], ['Loop', older]]) {
+        const where = `${name}, ${50 * length} ms at ${rate} Hz`
+        const { first, repeat } = playPasses(patch, { tempo: 300, length, rate })
+        for (const side of ['left', 'right']) {
+          const x = repeat[side]
+          const mean = x.reduce((sum, v) => sum + v, 0) / x.length
+          assert.ok(Math.abs(mean) < 1e-5, where + ' has a mean of ' + mean) // was up to 0.993
+          assert.ok(rms(x) > 0.001 && x.every(v => Math.abs(v) < 1), where)
+          let usual = 0
+          for (let i = 1; i < x.length; i++) usual = Math.max(usual, Math.abs(x[i] - x[i - 1]))
+          for (const before of [x, first[side]])
+            assert.ok(Math.abs(x[0] - before.at(-1)) <= 1.2 * usual, where + ' clicks')
+        }
+      }
+})
+
 test('the new Phase Well programs keep their levels and the faster loop preserves every sample', () => {
   const start = startFor(well)
   assert.equal(start.engine, 5)
@@ -476,34 +511,98 @@ function panel(t, initial, channel = 12) {
   return { state, edits, paint, find, button, window: dom.window }
 }
 
-test('the scope keeps the last repeat at fractional frame counts, through edits and longer siblings', t => {
-  const patch = startFor(well)
-  const ui = panel(t, patch, 13)
-  const beam = () => ui.find('.pwBeam').getAttribute('d')
-  const trace = () => ui.find('.pwGlass svg').getAttribute('aria-label')
-  assert.equal(trace(), 'Dry oscillator phase preview')
-  for (const tempo of [120, 137, 143, 300]) {
-    const n = (240 * rate) / tempo
-    const stereo = size => ({ left: new Float32Array(size), right: new Float32Array(size) })
-    const pass = { ...frame(), channel: 13, tempo, ...stereo(Math.ceil(n)) }
-    renderOn(well, patch, pass, stereo(Math.round(n)), well.carries(patch))
-    ui.paint(patch, { tempo, length: 16, bars: 1, tick: 4 })
-    assert.equal(trace(), 'Stereo output phase trace')
-    const count = Math.ceil((20 * pass.left.length) / rate)
-    const i = Math.floor(((Math.floor(count / 4) + 0.5) * pass.left.length) / count)
-    const zoom = patch.scale * 77
-    const path = beam()
-    assert.ok(
-      path.startsWith(
-        'M' + (pass.left[i] * zoom).toFixed(1) + ' ' + (-pass.right[i] * zoom).toFixed(1) + 'L',
-      ),
-    )
-    pass.left.fill(0)
-    ui.paint({ pitch1: 0 }, { tempo: tempo + 1, length: 32, bars: 2, tick: 20 })
-    assert.equal(trace(), 'Stereo output phase trace')
-    assert.equal(beam(), path)
+/** What the scope shows, and what it should show at `tick` of a 16-step pass. */
+function reader(ui) {
+  return {
+    beam: () => ui.find('.pwBeam').getAttribute('d'),
+    trace: () => ui.find('.pwGlass svg').getAttribute('aria-label'),
+    level: () => ui.find('.pwReadout span:last-child').textContent.trim(),
+    begins(pass, tick) {
+      const count = Math.min(128, Math.ceil((20 * pass.left.length) / pass.rate))
+      const i = Math.floor(((Math.floor((tick / 16) * count) + 0.5) * pass.left.length) / count)
+      const zoom = ui.state.patch.scale * 77
+      return 'M' + (pass.left[i] * zoom).toFixed(1) + ' ' + (-pass.right[i] * zoom).toFixed(1) + 'L'
+    },
   }
-  assert.match(panel(t, patch, 14).find('.pwReadout').textContent, /PREVIEW/)
+}
+const output = 'Stereo output phase trace'
+const preview = 'Dry oscillator phase preview'
+
+test('the scope shows the pass that repeats, at fractional frame counts and after a long wait', t => {
+  const start = startFor(well)
+  const ui = panel(t, start, 13)
+  const { beam, trace, level, begins } = reader(ui)
+  assert.equal(trace(), preview)
+  // With all delays at 2.2 seconds the host renders passes that nobody hears.
+  for (const patch of [start, { ...start, ...row('time', 100) }])
+    for (const tempo of [120, 137, 143, 300]) {
+      const { repeat } = playPasses(patch, { tempo, channel: 13 })
+      ui.paint(patch, { tempo, length: 16, bars: 1, tick: 4 })
+      assert.equal(trace(), output)
+      assert.ok(beam().startsWith(begins(repeat, 4)), tempo + ' BPM')
+      assert.match(level(), /dB$/)
+      // The panel keeps a copy, and a longer song shows the same bar again.
+      const path = beam()
+      repeat.left.fill(0)
+      ui.paint({}, { length: 32, bars: 2, tick: 20 })
+      assert.equal(trace(), output)
+      assert.equal(beam(), path)
+    }
+  assert.equal(reader(panel(t, start, 14)).trace(), preview)
+})
+
+test('the scope never passes off an old patch, another song or an export as the output', t => {
+  const patch = startFor(well)
+  const ui = panel(t, patch, 11)
+  const { beam, trace, level, begins } = reader(ui)
+  const { repeat } = playPasses(patch, { channel: 11 })
+  ui.paint({}, { tick: 4 })
+  const path = beam()
+  assert.equal(trace(), output)
+
+  // An export renders the same patch once more, all bars at once and to an end.
+  const bounce = { ...frame([], 440, 2), channel: 11 }
+  well.render(patchFor(well, patch), bounce)
+  ui.paint()
+  assert.equal(beam(), path)
+  assert.ok(path.startsWith(begins(repeat, 4)))
+
+  // The host needs a moment for an edit. The figure stays, but not as the output.
+  ui.paint({ pitch1: 7 })
+  assert.equal(beam(), path)
+  assert.notEqual(trace(), output)
+  assert.equal(level(), '')
+  assert.equal(ui.find('.pwBeam animate'), null)
+  // Another tempo or bar length is another sound too.
+  for (const score of [{ tempo: 121 }, { length: 12 }]) {
+    ui.paint({ pitch1: patch.pitch1 }, { tempo: 120, length: 16 })
+    assert.equal(trace(), output)
+    ui.paint({}, score)
+    assert.notEqual(trace(), output)
+  }
+
+  // Mute is silent at once, before the host has rendered it and after.
+  ui.paint({ mute: 1 }, { tempo: 120, length: 16 })
+  assert.equal(level(), '−∞ dB')
+  assert.equal(beam(), '')
+  playPasses(ui.state.patch, { channel: 11 })
+  ui.paint()
+  assert.equal(level(), '−∞ dB')
+  assert.equal(beam(), '')
+
+  // Stopped, there is no output, whatever another song left on this channel.
+  playPasses(patch, { channel: 11 })
+  ui.paint({ mute: 0 }, { tick: -1 })
+  assert.equal(trace(), preview)
+  assert.equal(level(), 'PREVIEW')
+  const other = well.presets.find(p => p.patch.engine === 4).patch
+  ui.paint(other)
+  assert.equal(trace(), preview)
+  ui.paint({}, { tick: 0 })
+  assert.equal(trace(), preview)
+  playPasses(other, { channel: 11 })
+  ui.paint()
+  assert.equal(trace(), output)
 })
 
 test('Phase Well names each circuit accessibly and shows only the controls it uses', t => {
@@ -675,19 +774,19 @@ test('Stir all replaces all 64 bars in one edit and one Undo restores just that 
 })
 
 test('Phase Well repeats a sound that starts later than its bar', () => {
-  // All delays at their longest, 2.2 seconds, against a bar of 0.8 seconds at 300 BPM.
+  // All delays at their longest, 2.2 seconds, against bars of 50 to 800 ms.
   const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
   assert.ok(well.settles(patch) > 2.197)
-  const bar = () => ({
-    ...frame(),
-    tempo: 300,
-    left: new Float32Array(0.8 * rate),
-    right: new Float32Array(0.8 * rate),
-  })
-  const first = bar()
-  const repeat = bar()
-  renderOn(well, patch, repeat, first, well.carries(patch))
-  const level = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
-  assert.ok(level(repeat.left) > 0.01 && level(repeat.right) > 0.01, 'level ' + level(repeat.left))
-  assert.equal(level(first.left.subarray(0, 0.5 * rate)), 0)
+  for (const [tempo, length] of [[300, 16], [300, 8], [300, 4], [300, 2], [300, 1], [120, 1]]) {
+    const { first, repeat } = playPasses(patch, { tempo, length })
+    const bar = `${length} steps at ${tempo} BPM`
+    for (const side of ['left', 'right']) {
+      assert.ok(rms(repeat[side]) > 0.01, bar + ', ' + side + ' ' + rms(repeat[side]))
+      // The first tap is still to come. Only the end already leads into the
+      // repeat, over the last 0.2 seconds or the last quarter of a short bar.
+      const size = first[side].length
+      const quiet = size - Math.min(0.2 * rate, size >> 2)
+      assert.ok(first[side].subarray(0, quiet).every(x => x === 0), bar + ', opening')
+    }
+  }
 })

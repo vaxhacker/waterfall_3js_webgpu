@@ -1,5 +1,5 @@
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
-import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const circuits = ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum']
 const paths = [
@@ -542,23 +542,107 @@ function guard(x: number) {
 // An 8 Hz Butterworth high-pass loses about 0.1 dB at 20 Hz. Integrate
 // the guarded output so even asymmetric peaks cannot leave a DC bias.
 // These states belong to the stereo mix only, never to a voice or its tap.
+// What comes out still has to go through the guard.
 function acOutput(rate: number) {
   const step = (tau * 8) / rate
   let band = 0,
     low = 0
   return (x: number) => {
-    const high = guard(x - low - Math.SQRT2 * band)
-    band += step * high
+    const high = x - low - Math.SQRT2 * band
+    band += step * guard(high)
     low += step * band
     return high
   }
 }
+
+/** The last stage of the first three circuits. */
+const squash = (x: number) => x / (1 + Math.abs(x))
 
 // Keep the original 7 ms edges for stand-alone passes. The host blends
 // an open render itself, with no dips between the two passes.
 function outputLevel({ left, rate, open }: AudioFrame, gain: number) {
   const fade = Math.max(1, Math.min(rate / 140, left.length / 4))
   return (i: number) => (open ? gain : gain * Math.min(1, i / fade, (left.length - 1 - i) / fade))
+}
+
+/** Seconds over which the host leads one pass into the next. A fifth of a
+ * second gives the slower loops room to overlap. */
+const seam = 0.2
+
+/** Finish a side that is going to repeat: join its ends, take off any steady
+ * push on the speaker, and limit it. A wave below 20 Hz has no mean over a
+ * second, but the short piece of it that a short pass repeats does. No filter
+ * can know that piece while it runs, so this works on the whole side, which
+ * still has the level from before its limiter. */
+function finish(
+  { pass = 0, rate }: AudioFrame,
+  side: Float32Array,
+  limit: (x: number) => number,
+  levelAt: (i: number) => number,
+) {
+  const size = side.length
+  // The last pass repeats. It can be a frame longer than the ones before it.
+  const from = pass && pass * (Math.floor(size / pass) - 1)
+  const last = size - from
+  // The host eases the end of the repeat into the end of the pass before it, and
+  // turns that up where the two differ, which would move the mean again. So let
+  // them agree over that stretch, and ease from one to the other just ahead of it.
+  const joined = pass && Math.min(Math.round(seam * rate), last >> 2)
+  const lead = size - joined
+  let aa = 0,
+    ab = 0,
+    bb = 0
+  for (let i = lead - joined; i < lead; i++) {
+    const own = side[i]!
+    const other = side[i - last]!
+    aa += own * own
+    ab += own * other
+    bb += other * other
+  }
+  // 1 for the same signal, 0 for an unrelated one. This keeps the power even.
+  const alike = aa && bb ? Math.max(-0.9, ab / Math.sqrt(aa * bb)) : 1
+  for (let k = 0; k < joined; k++) {
+    const i = lead - joined + k
+    const u = (k + 1) / joined
+    const b = u * u * (3 - 2 * u)
+    const a = 1 - b
+    side[i] = (a * side[i]! + b * side[i - last]!) / Math.sqrt(a * a + b * b + 2 * a * b * alike)
+  }
+  side.copyWithin(lead, lead - last, size - last)
+
+  const mean = (offset: number) => {
+    let sum = 0
+    for (let i = from; i < size; i++) sum += limit(side[i]! - offset) * levelAt(i)
+    return sum / last
+  }
+  let low = Infinity,
+    high = -Infinity
+  for (let i = from; i < size; i++) {
+    low = Math.min(low, side[i]!)
+    high = Math.max(high, side[i]!)
+  }
+  // The mean falls by one at most when the offset grows by one. Follow the line
+  // through the last two tries, or halve the range where the line leaves it.
+  let offset = 0,
+    rest = mean(0),
+    slope = 1
+  for (let n = 0; n < 40 && Math.abs(rest) > 1e-6; n++) {
+    if (rest > 0) low = Math.max(low, offset)
+    else high = Math.min(high, offset)
+    let next = offset + rest / slope
+    if (!(next > low && next < high)) next = (low + high) / 2
+    const then = mean(next)
+    slope = clip((rest - then) / (next - offset), 1e-3)
+    offset = next
+    rest = then
+  }
+  // The pass before the repeat drifts to the same offset ahead of the join.
+  const start = from - pass
+  const drift = pass - joined
+  for (let i = 0; i < size; i++) {
+    const u = pass ? clip((i - start) / drift) : 1
+    side[i] = limit(side[i]! - offset * u * u * (3 - 2 * u)) * levelAt(i)
+  }
 }
 
 function renderTwins(p: Patch, frame: AudioFrame) {
@@ -579,6 +663,8 @@ function renderTwins(p: Patch, frame: AudioFrame) {
   const leftOut = acOutput(rate)
   const rightOut = acOutput(rate)
   const fadeAt = outputLevel(frame, 1)
+  // What repeats goes through its limiter afterwards.
+  const again = frame.open ? !!frame.pass : !!frame.loop
 
   function advance(bank: Twin[], other: Twin[], sum: number) {
     let out = 0
@@ -628,10 +714,13 @@ function renderTwins(p: Patch, frame: AudioFrame) {
     // complete eight-voice banks, independent of iteration order within one.
     const leftSum = advance(l, r, rightSum)
     rightSum = advance(r, l, leftSum)
+    const outL = leftOut(gain * leftSum)
+    const outR = rightOut(gain * rightSum)
     const fade = fadeAt(i)
-    left[i] = fade * leftOut(gain * leftSum)
-    right[i] = fade * rightOut(gain * rightSum)
+    left[i] = again ? outL : fade * guard(outL)
+    right[i] = again ? outR : fade * guard(outR)
   }
+  if (again) for (const samples of [left, right]) finish(frame, samples, guard, fadeAt)
 }
 
 function renderClassic(p: Patch, frame: AudioFrame) {
@@ -643,6 +732,8 @@ function renderClassic(p: Patch, frame: AudioFrame) {
   const slew = 1 - Math.exp((-tau * 1400) / rate)
   const cross = 0.01 * p.coupling!
   const levelAt = outputLevel(frame, p.mute ? 0 : 0.01 * p.volume!)
+  // A closed pass keeps the sound of older songs.
+  const again = !!frame.open && !!frame.pass
   let dcL = 0,
     dcR = 0,
     bus = 0
@@ -701,9 +792,10 @@ function renderClassic(p: Patch, frame: AudioFrame) {
     l -= dcL
     r -= dcR
     const level = levelAt(i)
-    left[i] = (level * l) / (1 + Math.abs(l))
-    right[i] = (level * r) / (1 + Math.abs(r))
+    left[i] = again ? l : (level * l) / (1 + Math.abs(l))
+    right[i] = again ? r : (level * r) / (1 + Math.abs(r))
   }
+  if (again) for (const samples of [left, right]) finish(frame, samples, squash, levelAt)
 }
 
 function render(p: Patch, frame: AudioFrame) {
@@ -715,23 +807,42 @@ function render(p: Patch, frame: AudioFrame) {
 // The host renders a complete pass and supplies a fresh patch copy on
 // each paint. Keep only short stereo strips, never a reference to audio
 // buffers. This display cache is write-only to the synthesizer.
-const scopes = new Map<number, { stamp: string; root: number; bars: number; strips: Float32Array[] }>()
+interface Trace {
+  /** All that shapes the sound and that a panel knows too. */
+  sound: string
+  /** 2 for a pass that runs on, 1 for one that starts over, 0 for one that ends. */
+  rank: number
+  root: number
+  bars: number
+  strips: Float32Array[]
+}
+const scopes = new Map<number, Trace>()
+/** What each editor last showed as the output of its playing song. An edit takes
+ * the host a moment to render. The figure stays meanwhile, without a level. */
+const heard = new WeakMap<Face['change'], Trace>()
 const displayOnly = new Set(['scale', 'row', 'tool', 'seed', 'scatter'])
 const signalKeys = dials.filter(d => !displayOnly.has(d.key)).map(d => d.key)
 const points = 224
 
-function stamp(p: Patch) {
-  return signalKeys.map(k => p[k]).join('/')
-}
+/** No note reaches this device, so two passes that agree here sound the same,
+ * whichever song or export they are from. Only the tuning is not in a panel's
+ * score, and it is the one thing left out. */
+const soundOf = (p: Patch, { tempo, length, bars = 1 }: Score) =>
+  [tempo, Math.round(length / bars), ...signalKeys.map(k => p[k])].join('/')
 
 function rememberTrace(p: Patch, frame: AudioFrame) {
-  const { left, right, rate, channel } = frame
+  const { left, right, rate, channel, open, pass } = frame
   if (channel < 1 || channel > 16 || !left.length) return
-  // An open frame contains the first pass followed by the repeating one.
-  // The opening is rounded to a frame, the repeat rounded up. An odd
-  // frame belongs to the repeat, which is the pass shown by the panel.
-  const passes = frame.open ? 2 : 1
-  const length = Math.ceil(left.length / passes)
+  const sound = soundOf(p, frame)
+  const rank = open ? 2 : frame.loop ? 1 : 0
+  // An export of the playing song renders the same patch to an end. The panel
+  // keeps the pass that the speakers repeat.
+  const shown = scopes.get(channel)
+  if (shown && shown.sound === sound && shown.root === frame.root && shown.rank > rank) return
+  // An open frame holds the first pass, any that nobody hears and the one that
+  // repeats, which the panel shows. That one can be a frame longer.
+  const passes = open && pass ? Math.floor(left.length / pass) : 1
+  const length = left.length - (passes > 1 ? pass! * (passes - 1) : 0)
   const bars = (frame.bars ?? passes) / passes
   const count = Math.max(1, Math.min(128, Math.ceil((20 * length) / rate)))
   const stride = Math.max(1, Math.round(rate / 12000))
@@ -745,14 +856,13 @@ function rememberTrace(p: Patch, frame: AudioFrame) {
     }
     return strip
   })
-  scopes.set(channel, { stamp: stamp(p), root: frame.root, bars, strips })
+  scopes.set(channel, { sound, rank, root: frame.root, bars, strips })
 }
 
 // Before the first pass, plot the unprocessed carriers against a common
 // phase axis. No local tuning or timebase is needed for the sketch.
 function portrait(p: Patch) {
   const strip = new Float32Array(points * 2)
-  if (p.mute) return strip
   const gain = p.engine! >= 3 ? twinGain(p) : p.volume! / 300
   for (const v of voices) {
     const s = emitter(p, v)
@@ -769,28 +879,40 @@ function portrait(p: Patch) {
 
 function scope(f: Face) {
   const { patch: p, html, svg, tick, length } = f
-  const cache = scopes.get(f.channel)
-  // Keep the last rendered trace through edits to a twin circuit. A longer
-  // sibling can extend the panel clock beyond this channel's own cycle.
-  const recorded = cache && (p.engine! >= 3 || cache.stamp === stamp(p)) ? cache.strips : undefined
-  const period = (length / (f.bars ?? 1)) * (cache?.bars ?? 1)
+  // Only a playing song has an output, and only the sound of this very patch is it.
+  const playing = (f.now?.() ?? tick) >= 0
+  const last = scopes.get(f.channel)
+  const live = playing && last?.sound === soundOf(p, f) ? last : undefined
+  if (live) heard.set(f.change, live)
+  else if (!playing) heard.delete(f.change)
+  const trace = p.mute ? undefined : (live ?? heard.get(f.change))
+  const recorded = trace?.strips
+  // A longer sibling can extend the panel clock beyond this channel's own cycle.
+  const period = (length / (f.bars ?? 1)) * (trace?.bars ?? 1)
   const index =
     recorded && period > 0 ? Math.floor(((Math.max(0, tick) % period) / period) * recorded.length) : 0
   const strip = recorded ? recorded[index]! : portrait(p)
   const zoom = p.scale! * 77
   let d = '',
     peak = 0
-  for (let i = 0; i < points; i++) {
+  for (let i = 0; i < points && !p.mute; i++) {
     const l = strip[2 * i]!,
       r = strip[2 * i + 1]!
     peak = Math.max(peak, Math.abs(l), Math.abs(r))
     d += (i ? 'L' : 'M') + (l * zoom).toFixed(1) + ' ' + (-r * zoom).toFixed(1)
   }
-  const db = 20 * Math.log10(peak)
+  const named = p.mute
+    ? 'Muted'
+    : live
+      ? 'Stereo output phase trace'
+      : trace
+        ? 'Phase trace from before the edit'
+        : 'Dry oscillator phase preview'
+  const db = 20 * Math.log10(live ? peak : 0)
   const level = Number.isFinite(db) ? Math.max(0, 100 + db * 2) : 0
   return html`<div class="pwProbe">
     <div class="pwRim"><div class="pwGlass">
-      <svg viewBox="-100 -100 200 200" role="img" aria-label=${recorded ? 'Stereo output phase trace' : 'Dry oscillator phase preview'}>
+      <svg viewBox="-100 -100 200 200" role="img" aria-label=${named}>
         <g fill="none" stroke="#c6ffab" stroke-width=".6" opacity=".33">
           ${[20, 40, 60, 80, 94].map(r => svg`<circle r=${r} stroke-dasharray=${r === 94 ? 'none' : '2 3'} />`)}
           <path d="M-97 0H97M0 -97V97M-67 -67L67 67M-67 67L67 -67"/>
@@ -800,15 +922,15 @@ function scope(f: Face) {
           <path d=${d} stroke="#5aff70" opacity=".18" stroke-width="4.6"/>
           <path d=${d} stroke="#c3ff94" opacity=".87" stroke-width="1.05"/>
           <path class="pwBeam" d=${d} stroke="#fcffcc" pathLength="100" stroke-dasharray="7 93" stroke-width="1.6">
-            ${recorded && !p.mute && (f.now?.() ?? tick) >= 0 ? svg`<animate attributeName="stroke-dashoffset" from="100" to="0" dur="0.83s" repeatCount="indefinite"/>` : null}
+            ${trace && live ? svg`<animate attributeName="stroke-dashoffset" from="100" to="0" dur="0.83s" repeatCount="indefinite"/>` : null}
           </path>
         </g>
         <circle r="1.4" fill="#ebff9c"/>
       </svg>
     </div></div>
     <div class="pwMonitor">
-      <div class="pwReadout"><span>${recorded ? 'L / R' : 'DRY'}</span>
-        <span>${!recorded ? 'PREVIEW' : peak === 0 ? '−∞ dB' : db.toFixed(1) + ' dB'}</span></div>
+      <div class="pwReadout"><span>${recorded || p.mute ? 'L / R' : 'DRY'}</span>
+        <span>${peak === 0 ? '−∞ dB' : live ? db.toFixed(1) + ' dB' : trace ? '' : 'PREVIEW'}</span></div>
       <div class="pwMeter" aria-hidden="true"><i style=${'width:' + level + '%'}></i></div>
       ${rail(f, 'scale', 'Zoom', 1, 12, '×')}
       ${rail(f, 'volume', 'Output')}
@@ -1235,8 +1357,7 @@ export const device: Device = {
   dials,
   start: deepCurrent,
   cycle: soundBars,
-  // A fifth of a second gives the slower loops room to overlap.
-  carries: p => (p.repeats ? 0.2 : 0),
+  carries: p => (p.repeats ? seam : 0),
   // The latest first tap, with room for a reference pitch down to 293 Hz.
   settles: p => {
     let late = 0

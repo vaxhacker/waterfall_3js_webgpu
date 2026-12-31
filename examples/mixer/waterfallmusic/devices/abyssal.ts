@@ -70,8 +70,19 @@ function laneName(p: Patch, i: number) {
   return labels[i]!
 }
 /** True for a fader that nothing reads in the chosen mode. */
-const laneIdle = (p: Patch, i: number) =>
-  i === 34 ? p.blend !== 5 : i === 36 || i === 37 ? !p.spin : i === 38 && p.chord! < ringNames.length
+function laneIdle(p: Patch, i: number) {
+  // Shape bends every wave but the sine, and the grains of a recording.
+  if (i === 14) return !!p.oscA && !(p.w0! || p.w1! || p.w2! || p.w3!)
+  if (i === 15) return !!p.oscB && !(p.w4! || p.w5! || p.w6! || p.w7!)
+  // The hard tone path can mix its filter out. A bank may still follow Cutoff.
+  if (i === 20) return filterOut(p) && p.filtA !== 1 && p.filtB !== 1
+  if (i === 21) return filterOut(p)
+  if (i === 34) return p.blend !== 5
+  if (i === 36 || i === 37) return !p.spin
+  return i === 38 && p.chord! < ringNames.length
+}
+/** The hard tone path, with none of its filter in the mix. */
+const filterOut = (p: Patch) => !!p.stage && !p.fmix
 
 function take(f: AudioFrame, index: number) {
   const id = 'pad-' + takes[index]
@@ -224,21 +235,49 @@ function storeMotion(i: number, curve: readonly number[]): Patch {
   return patch
 }
 
-/** Sixteenths of one turn at 1×, up to 16 bars. Zero holds the fader. */
+/** Sixteenths in 16 bars, the most that a song repeats after. */
+const longestPass = 256
+/** The longest loop that can be stored: 16 bars at the 4× motion rate. */
+const longestLoop = 4 * longestPass
+/** Sixteenths of one turn at 1×. Zero holds the fader. */
 function motionLength(p: Patch, i: number) {
   const length = clamp(Math.round(p['len' + i] || 0), 0, 64)
-  return length && length + clamp(Math.round(p['more' + i] || 0), 0, 192)
+  return length && length + clamp(Math.round(p['more' + i] || 0), 0, longestLoop - 64)
 }
 /** `len` stops at 64, as it always did. `more` holds what a longer loop adds. */
 const storeLength = (i: number, length: number): Patch => ({
   ['len' + i]: Math.min(64, length),
   ['more' + i]: Math.max(0, length - 64),
 })
+/** Hold a fader. `more` keeps the length of its loop meanwhile. */
+const pauseLoop = (p: Patch, i: number): Patch => {
+  const length = motionLength(p, i)
+  return { ['len' + i]: 0, ...(length && { ['more' + i]: length }) }
+}
+/** The length a loop has, or had when it was paused. Older songs did not keep
+ * it, so theirs come back with the 16 sixteenths they always came back with. */
+const loopLength = (p: Patch, i: number) =>
+  motionLength(p, i) || clamp(Math.round(p['more' + i] || 0), 0, longestLoop) || 16
 
 /** Points of the curve per sixteenth. */
 function motionRate(p: Patch, i: number) {
   const length = motionLength(p, i)
   return length ? ((motionPoints(p, i) / 2) * 2 ** p.speed!) / length : 0
+}
+/** Sixteenths that one turn takes at the chosen motion rate. */
+const motionTurn = (p: Patch, i: number) => (2 * motionLength(p, i)) / 2 ** p.speed!
+/** A loop that 1.28 could not hold, with 64 points or more than 64 sixteenths. */
+const isLongLoop = (p: Patch, i: number) =>
+  motionLength(p, i) > 64 || (motionLength(p, i) > 0 && motionPoints(p, i) === 64)
+
+/** Bars until the sound repeats. A loop is heard to its end, so one that takes
+ * longer than Repeats says asks for more, in bars of 16 sixteenths. Only the
+ * loops of an older song that starts over in every bar stay cut, as they were. */
+function motionBars(p: Patch) {
+  let turn = 16 * soundBars(p)
+  for (let i = 0; i < laneCount; i++)
+    if ((p[soundRun.key] || isLongLoop(p, i)) && !laneIdle(p, i)) turn = Math.max(turn, motionTurn(p, i))
+  return 2 ** Math.ceil(Math.log2(Math.min(longestPass, turn) / 16))
 }
 
 // The harmonic mean preserves a ramp. At a turn or a plateau the tangent is flat.
@@ -266,21 +305,22 @@ function motionValue(segment: ReturnType<typeof motionSegment>, x: number) {
  * end of the first one. Long enough to hide a change of phase or pitch. */
 const seam = 0.25
 
-/** How far a fader is on its way back at `tick`, 0 to 1. A loop that does not
- * fit the pass would jump at the loop point. It glides back instead, over the
- * last quarter of the pass or its last bar, whichever is shorter, and arrives
- * before the seam.
- * The two drifts and the tape's pitch keep their place, because a slide back
- * would play a scale. The blend of the seam covers their change. */
-function motionReturn(tick: number, pass: number, turns: number, i: number, tail: number) {
-  if (!pass || i === 8 || i === 9 || i === 17 || Math.abs(turns - Math.round(turns)) < 1e-9) return 0
-  const span = Math.min(16, pass / 4)
-  const u = clamp((tick - (pass - tail - span)) / span)
+/** How far a fader is on its way back at `tick`, 0 to 1. Every pass reads the
+ * faders from its own start. A loop that does not fit the pass would jump there.
+ * It glides back instead, over the last quarter of the pass or its last bar,
+ * whichever is shorter, but never before it has been heard once in full.
+ * The two drifts and the tape's pitch do jump, on the downbeat, because a slide
+ * back would play a scale. */
+function motionReturn(tick: number, pass: number, turns: number, i: number) {
+  if (!pass || i === 8 || i === 9 || i === 17 || Math.abs(turns - Math.round(turns)) < 1e-4) return 0
+  const from = Math.max(pass - Math.min(16, pass / 4), turns > 1 ? pass / turns : 0)
+  const u = clamp((tick - from) / (pass - from))
   return u * u * (3 - 2 * u)
 }
 
-/** One fader in percent. `pass` is the length of a loop that runs on, or 0. */
-function laneAt(p: Patch, i: number, tick: number, pass = 0, tail = 0): number {
+/** One fader in percent. `tick` counts from the start of the pass. `pass` is
+ * the length of one that runs on into the next, or 0. */
+function laneAt(p: Patch, i: number, tick: number, pass = 0): number {
   const rate = motionRate(p, i)
   if (!rate) return clamp(p['v' + i] || 0, 0, 100)
   const points = motionPoints(p, i)
@@ -289,7 +329,7 @@ function laneAt(p: Patch, i: number, tick: number, pass = 0, tail = 0): number {
     const k = Math.floor(phase)
     return motionValue(motionSegment(p, i, k, points), phase - k)
   }
-  const back = motionReturn(tick, pass, (pass * rate) / points, i, tail)
+  const back = motionReturn(tick, pass, (pass * rate) / points, i)
   return back ? at(tick) + back * (at(tick - pass) - at(tick)) : at(tick)
 }
 
@@ -297,7 +337,7 @@ function laneAt(p: Patch, i: number, tick: number, pass = 0, tail = 0): number {
 const laneMost = (p: Patch, i: number) =>
   motionRate(p, i) ? Math.max(...readMotion(p, i)) : clamp(p['v' + i] || 0, 0, 100)
 
-function compileMotion(p: Patch, pass: number, tail: number): (tick: number, v: Float64Array) => void {
+function compileMotion(p: Patch, pass: number): (tick: number, v: Float64Array) => void {
   const base = new Float64Array(laneCount)
   const moving: {
     index: number
@@ -324,7 +364,7 @@ function compileMotion(p: Patch, pass: number, tail: number): (tick: number, v: 
       const phase = (tick - from) * rate
       const k = Math.floor(phase)
       const value = motionValue(segments[k & mask]!, phase - k)
-      const back = motionReturn(tick, pass, turns, index, tail)
+      const back = motionReturn(tick, pass, turns, index)
       if (!back) {
         v[index] = value / 100
         continue
@@ -830,10 +870,10 @@ function createTape(p: Patch, f: AudioFrame) {
     if (free) target *= pull
     if (!speed) speed = target
     if (blend >= 1) trim(v)
-    if (level < 0) level = v[16]!
     // A resting tape would hold one sample as a steady push on the speaker.
     // Below 5% of full speed it fades out, like a head that sees no change.
     const loud = free ? v[16]! * Math.min(1, Math.abs(pull) * 20) : v[16]!
+    if (level < 0) level = loud
     const silent = level === 0 && loud === 0
     for (let j = 0; j < n; j++) {
       speed += (target - speed) * slew
@@ -1200,15 +1240,22 @@ function combGain(x: number) {
   return 1 - (1 - y) * 10 ** ((-7 * y) / 20)
 }
 
+/** The lowest pitch a comb can get, at A440. Any key may come in Keys mode. */
+function lowestComb(p: Patch) {
+  const [viaA, viaB] = driftRoutes[p.chordRoute!]!
+  const span = (steps: number, route: number) => (steps ? 48 : 12) * driftShare(steps, route)
+  const reach = span(p.rangeA!, viaA) + span(p.rangeB!, viaB)
+  const { notes } = combChords[p.chord! - ringNames.length]!
+  return noteHz((p.mode ? 0 : p.key!) + p.lift! - reach) * 2 ** (Math.min(...notes) / 12)
+}
+/** Seconds that a comb can hold at most. */
+const longestComb = 0.6
+
 function createCombs(p: Patch, rate: number) {
   const chord = combChords[p.chord! - ringNames.length]!
   // The lowest comb of the deepest chord needs half a second under a low root,
   // most need a few ms. Twice the time leaves room for the song's own pitch.
-  const [viaA, viaB] = driftRoutes[p.chordRoute!]!
-  const span = (steps: number, route: number) => (steps ? 48 : 12) * driftShare(steps, route)
-  const reach = span(p.rangeA!, viaA) + span(p.rangeB!, viaB)
-  const lowest = noteHz((p.mode ? 0 : p.key!) + p.lift! - reach) * 2 ** (Math.min(...chord.notes) / 12)
-  const longest = Math.ceil(Math.min(0.6, 2 / lowest) * rate) + 8
+  const longest = Math.ceil(Math.min(longestComb, 2 / lowestComb(p)) * rate) + 8
   const shelf = 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate)
   const shelfCut = 1 - 10 ** (-0.2 / 20)
   // A new pitch is reached within 10 ms.
@@ -1560,18 +1607,77 @@ function createBlend(p: Patch, rate: number) {
   }
 }
 
+/** Takes out what stands still. Two banks at one pitch multiply to a constant,
+ * and a drive bends a narrow pulse to one side. The guard at the end would turn
+ * that into a steady push on the speaker. A 12 dB high-pass at 8 Hz costs 0.1 dB
+ * at 20 Hz. */
+function createBlock(rate: number) {
+  const g = Math.tan((Math.PI * 8) / rate)
+  const norm = 1 / (1 + g * (g + Math.SQRT2))
+  const side = () => ({ band: 0, low: 0 })
+  const l = side(),
+    r = side()
+  return (bus: Bus, n: number) => {
+    for (const s of [l, r]) {
+      const data = s === l ? bus.left : bus.right
+      let { band: bandState, low: lowState } = s
+      for (let j = 0; j < n; j++) {
+        const x = data[j]!
+        const high = (x - lowState - (g + Math.SQRT2) * bandState) * norm
+        const band = bandState + g * high
+        const low = lowState + g * band
+        bandState = band + g * high
+        lowState = low + g * band
+        data[j] = high
+      }
+      s.band = bandState
+      s.low = lowState
+    }
+  }
+}
+
+/** Seconds until a run has all its sound. The two delays let nothing past them,
+ * so a short bar would repeat their silence. The left one reaches 5 ms further.
+ * A chord of combs starts late too, after one turn of its lowest one, and the
+ * filters need a fifth of a second to come to rest. */
+function abyssalWait(p: Patch) {
+  const delays = p.spin ? 0.01 * Math.max(laneMost(p, 24) + 0.005 * laneMost(p, 36), laneMost(p, 25)) : 0
+  const combs = p.chord! >= ringNames.length && laneMost(p, 26) ? Math.min(longestComb, 1 / lowestComb(p)) : 0
+  return delays + combs + 0.2
+}
+
+/** The pass that each channel last rendered: its bars, the sixteenths in a bar and
+ * the bars that its patch asked for. A panel gets the length of the whole song. */
+const played = new Map<number, { bars: number; bar: number; cycle: number; open: boolean }>()
+
+/** An export of the playing song renders all its bars, to an end. The panel keeps
+ * the pass that the speakers repeat. */
+function rememberPass(p: Patch, f: AudioFrame, passes: number) {
+  const bars = (f.bars ?? passes) / passes
+  const next = { bars, bar: Math.round(f.length / (bars * passes)), cycle: motionBars(p), open: !!f.open }
+  const last = played.get(f.channel)
+  if (last?.open && !next.open && last.bar === next.bar && last.cycle === next.cycle && p[soundRun.key])
+    return
+  played.set(f.channel, next)
+}
+
 function renderAbyssal(p: Patch, f: AudioFrame) {
   const { rate, left, right } = f
   left.fill(0)
   right.fill(0)
   const size = Math.min(left.length, right.length)
+  if (!size) return
   const stepSeconds = 15 / f.tempo
   const step = stepSeconds * rate
   const changes = p.mode ? keyChanges(f.notes, step) : []
-  if (!size || (p.mode && !changes.length) || !f.sources.length) return
-  // A run that the host joins to itself holds the first pass and the one that
-  // repeats. Count from the second, so that the faders shown are those heard.
-  const pass = f.open ? f.length / 2 : 0
+  // A run that the host joins to itself holds several passes of this many frames.
+  // The last one repeats, and can be a frame longer. Each reads the faders from
+  // its own start, so all of them move like the panel does.
+  const pass = (f.open && f.pass) || size
+  const passes = Math.max(1, Math.floor(size / pass))
+  rememberPass(p, f, passes)
+  if ((p.mode && !changes.length) || !f.sources.length) return
+  const older = isOlder(p)
   const drift = createDrift(p)
   const { octaves } = drift
   const banks = [0, 1].map(bank =>
@@ -1592,7 +1698,8 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const chordRoute = drift.route(...driftRoutes[p.chordRoute!]!)
   const transpose = 2 ** (p.lift! / 12)
   const side = p.wide! / 100
-  const sampleMotion = compileMotion(p, pass, seam / stepSeconds)
+  const sampleMotion = compileMotion(p, p[soundRun.key] ? pass / step : 0)
+  const block = older ? undefined : createBlock(rate)
   const v = new Float64Array(laneCount)
   const a = createBus(),
     b = createBus(),
@@ -1600,10 +1707,18 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   const attack = 1 - Math.exp(-420 / rate)
   const release = 1 - Math.exp(-54 / rate)
   const fade = Math.max(1, Math.min(Math.round(0.006 * rate), size / 3))
+  // Output moves within 2 ms like the other faders. It used to take a step at
+  // every block, and an older song still does.
+  const smooth = older ? 0 : 1 - Math.exp(-1 / (0.002 * rate))
   let index = 0,
     level = 0,
-    hz = 0
+    hz = 0,
+    gain = -1,
+    start = 0
   let held: Hit | undefined
+  // Until the first key the oscillators wait at its pitch. In an older song they
+  // wait at Root.
+  const early = older ? undefined : changes.find(change => change.hit)?.hit
   let target = p.mode ? 0 : 1
   for (let i = 0; i < size; ) {
     if (changes[index]?.at === i) {
@@ -1611,12 +1726,18 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
       index++
       target = held ? held.velocity / 127 : 0
     }
-    // A key starts a new block, so its pitch and level are in place at once.
-    const n = Math.min(blockSize - (i & (blockSize - 1)), size - i, (changes[index]?.at ?? size) - i)
+    if (i === start + pass && start + 2 * pass <= size) start = i
+    // A key and a pass start a new block, so all is in place at once.
+    const n = Math.min(
+      blockSize - (i & (blockSize - 1)),
+      size - i,
+      (changes[index]?.at ?? size) - i,
+      start + 2 * pass <= size ? start + pass - i : size,
+    )
     const tick = i / step
-    sampleMotion(tick - pass, v)
+    sampleMotion((i - start) / step, v)
     if (held || !hz || !p.mode) {
-      const note = held ? keyPitch(held, tick) : p.key!
+      const note = held ? keyPitch(held, tick) : early ? keyPitch(early, early.at) : p.key!
       hz = f.root * 2 ** ((clamp(note, 0, 127) - 69) / 12)
     }
     drift.follow(v, n / rate)
@@ -1651,9 +1772,12 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
     pan?.(v, mix, n)
     room(v, mix, n)
     if (p.order) chord(v, chordHz, mix, n)
+    block?.(mix, n)
 
-    const gain = 2.6 * v[31]!
+    const loud = 2.6 * v[31]!
+    if (older || gain < 0) gain = loud
     for (let j = 0; j < n; j++) {
+      gain += (loud - gain) * smooth
       let l = mixL[j]!,
         r = mixR[j]!
       if (side !== 1) {
@@ -1671,6 +1795,10 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
     i += n
   }
 }
+
+/** Settings that never change the sound: the fader on show and how far Random
+ * throws. A host need not render again for them. */
+export const silentKeys: readonly string[] = ['lane', 'chance']
 
 /** What the settings added later mean for a song that has none of them: the
  * sound it always had. The first page of any preset starts from here too. */
@@ -1717,6 +1845,17 @@ for (let i = 0; i < laneCount; i++) {
   settled['more' + i] = 0
   for (let k = 0; k < packed; k++) settled['h' + i + '_' + k] = 0
 }
+
+const extraKeys = Object.keys(settled).filter(
+  key => !/^(v|len|more|g|h)\d+/.test(key) && !silentKeys.includes(key),
+)
+/** Whether a patch asks for nothing that 1.28 did not have. It then keeps every
+ * sample of its sound. A fader's loop counts only while it plays. */
+const isOlder = (p: Patch) =>
+  extraKeys.every(key => p[key] === settled[key]) &&
+  labels.every((_, i) =>
+    i < 32 ? !isLongLoop(p, i) : !motionLength(p, i) && p['v' + i] === settled['v' + i],
+  )
 
 // Each row follows one bank of eight strips. The two routing rows use strand order.
 // Motion rows begin with their period in sixteenths, followed by sixteen points.
@@ -2405,7 +2544,8 @@ const scopeProfiles = [
 
 function waterfall(s: Face): ReturnType<Face['html']> {
   const { html, svg, patch: p } = s
-  const tick = Math.max(0, s.tick)
+  const clock = ownClock(s, s.tick)
+  const tick = Math.max(0, clock.tick)
   const bins = new Float32Array(129)
   // Sixteen columns per octave. Shorter windows spread each partial further.
   function project(index: number, octaves: number, level: number, scan: number, radius: number) {
@@ -2433,15 +2573,14 @@ function waterfall(s: Face): ReturnType<Face['html']> {
     }
   }
 
-  const [pass, tail] = carried(s)
   const height = (z: number) => Math.round(69 * Math.sqrt(z / (z + 15)))
   let peak = 0
   const rows = []
   for (let j = 20; j >= 0; j--) {
     bins.fill(0)
     const at = tick - j * 0.4
-    const time = at < 0 && s.length > 0 ? mod(at, s.length) : at
-    const value = (i: number) => laneAt(p, i, time, pass, tail) / 100
+    const time = at < 0 && clock.pass ? mod(at, clock.pass) : at
+    const value = (i: number) => laneAt(p, i, time, clock.loop) / 100
     const drifts = [driftAt(p.rangeA!, value(8)), driftAt(p.rangeB!, value(9))] as const
     const bent = (a: number, b: number) =>
       driftShare(p.rangeA!, a) * drifts[0] + driftShare(p.rangeB!, b) * drifts[1]
@@ -2640,9 +2779,24 @@ function waterfall(s: Face): ReturnType<Face['html']> {
   </div>`
 }
 
-/** The pass a run carries over and the length of its seam, in sixteenths. */
-const carried = ({ patch, length, tempo }: Face): [number, number] =>
-  patch[soundRun.key] ? [length, (seam * tempo) / 15] : [0, 0]
+/** Where this channel is in its own pass, in sixteenths, with a tick below zero
+ * while stopped. The pass is shorter than the song when only another channel
+ * needs all its bars. `loop` is its length if the sound runs on, or 0. */
+function ownClock(s: Face, at = s.now?.() ?? s.tick) {
+  const { bars = 1, length, patch: p } = s
+  const bar = length / bars
+  const cycle = motionBars(p)
+  const last = played.get(s.channel)
+  let own = cycle
+  if (last?.cycle === cycle && last.bar === Math.round(bar) && !(bars % last.bars)) own = last.bars
+  else while (own < bars && bars % own) own += cycle
+  const pass = Math.min(own, bars) * bar
+  return { pass, tick: at < 0 || !pass ? at : at % pass, loop: p[soundRun.key] ? pass : 0 }
+}
+/** Sixteenths of a loop, as its menu counts them, that fit a pass too short for
+ * all of it. Zero if it is heard to the end. */
+const heardLength = (p: Patch, i: number, pass: number) =>
+  motionTurn(p, i) > pass + 1e-6 ? Math.max(1, Math.round((pass * 2 ** p.speed!) / 2)) : 0
 
 // Bind a native drag to the chain and patch that started it. The host can
 // reuse the same eight DOM nodes across a channel, program or bank change.
@@ -2652,10 +2806,15 @@ function strips(s: Face): ReturnType<Face['html']> {
   const { html, svg, patch: p } = s
   const selected = clamp(Math.round(p.lane ?? 8), 0, laneCount - 1)
   const page = Math.floor(selected / 8)
-  const tick = Math.max(0, s.now?.() ?? s.tick)
-  const [pass, tail] = carried(s)
+  const clock = ownClock(s)
+  const tick = Math.max(0, clock.tick)
   const select = (lane: number) => {
     if (selected !== lane) s.change({ lane }, p)
+  }
+  // The same place on another page, or the next fader there that is in use.
+  const turnTo = (bank: number) => {
+    const places = Array.from({ length: 8 }, (_, k) => bank * 8 + ((selected + k) % 8))
+    select(places.find(lane => !laneIdle(p, lane)) ?? places[0]!)
   }
   const release = (event: Event) => {
     stripDrags.delete(event.currentTarget as HTMLInputElement)
@@ -2663,10 +2822,13 @@ function strips(s: Face): ReturnType<Face['html']> {
   const fader = (i: number) => {
     const name = laneName(p, i)
     const idle = laneIdle(p, i)
-    const value = Math.round(laneAt(p, i, tick, pass, tail))
+    const value = Math.round(laneAt(p, i, tick, clock.loop))
     const length = motionLength(p, i)
-    const motion = length ? 'Loop · ' + length : 'Hold'
-    const status = length ? 'loop of ' + length + ' sixteenths' : 'manual'
+    const heard = heardLength(p, i, clock.pass)
+    const motion = heard ? heard + ' of ' + length : length ? 'Loop · ' + length : 'Hold'
+    const status = length
+      ? 'loop of ' + length + ' sixteenths' + (heard ? ', ' + heard + ' of them play' : '')
+      : 'manual'
     const begin = (event: PointerEvent) => {
       if (event.button !== 0 || !event.isPrimary) return
       const input = event.currentTarget as HTMLInputElement
@@ -2677,9 +2839,10 @@ function strips(s: Face): ReturnType<Face['html']> {
       const input = event.currentTarget as HTMLInputElement
       const drag = stripDrags.get(input)
       if (drag && (drag.channel !== s.channel || drag.lane !== i)) return
-      const delta = { lane: i, ['v' + i]: input.valueAsNumber, ['len' + i]: 0 }
-      s.change(delta, drag?.expected ?? p)
-      if (drag) drag.expected = { ...drag.expected, ...delta }
+      const before = drag?.expected ?? p
+      const delta = { lane: i, ['v' + i]: input.valueAsNumber, ...pauseLoop(before, i) }
+      s.change(delta, before)
+      if (drag) drag.expected = { ...before, ...delta }
     }
     const curve = length ? readMotion(p, i) : []
     const head = length ? 64 * mod(((tick - p.from!) * motionRate(p, i)) / curve.length, 1) : 0
@@ -2702,6 +2865,7 @@ function strips(s: Face): ReturnType<Face['html']> {
         aria-pressed=${selected === i}
         aria-label=${'Select ' + name + ' motion'}
         title=${name + ' · ' + status}
+        ?disabled=${idle}
         @click=${() => select(i)}
       >
         <span>${name}</span>
@@ -2827,8 +2991,9 @@ function strips(s: Face): ReturnType<Face['html']> {
           repeating-linear-gradient(#fff0 0 2px, #ffffff05 2px 3px),
           linear-gradient(#354957, #192833 75%, #304653);
       }
-      .ab-strip-lane[data-idle] :is(.ab-strip-track, .ab-strip-display) {
+      .ab-strip-lane[data-idle] > * {
         opacity: 0.35;
+        cursor: default;
       }
       .ab-strip-lane[data-picked] {
         --ab-strip-mark: var(--ab-gold);
@@ -3041,7 +3206,7 @@ function strips(s: Face): ReturnType<Face['html']> {
           <button
             type="button"
             aria-pressed=${page === bank}
-            @click=${() => select(bank * 8 + (selected % 8))}
+            @click=${() => turnTo(bank)}
           >
             ${title}<span aria-hidden="true"
               >${String(bank * 8 + 1).padStart(2, '0')}–${String(bank * 8 + 8).padStart(2, '0')}</span
@@ -3093,18 +3258,22 @@ type EditorPoint = { at: number; value: number }
 // Pointer timestamps stay monotonic across transport wrap and while stopped.
 // The final held value lasts until release, including a motionless tail.
 // 64 points follow a long gesture to within 1% where 16 miss it by 4%.
-function editorTake(path: EditorPoint[], tempo: number, i: number): Patch {
-  const end = path[path.length - 1]!
+// Sixteen bars can repeat, so a take ends there.
+function editorTake(path: EditorPoint[], tempo: number, i: number, speed: number): Patch {
+  const end = Math.min(path[path.length - 1]!.at, (longestPass * 15000) / tempo)
+  // A loop is counted at 1×. Another rate has to give back the time it took.
+  const beats = 2 ** (speed - 1)
+  const length = clamp(Math.round((end * tempo * beats) / 15000), 1, longestPass * beats)
   let right = 1
   const curve = Array.from({ length: 64 }, (_, j) => {
-    const t = (end.at * j) / 64
+    const t = (end * j) / 64
     while (right < path.length - 1 && path[right]!.at < t) right++
     const a = path[right - 1]!
     const b = path[right] ?? a
     const f = b.at > a.at ? (t - a.at) / (b.at - a.at) : 1
     return Math.round(a.value + (b.value - a.value) * f)
   })
-  return { ...storeLength(i, clamp(Math.round((end.at * tempo) / 15000), 1, 256)), ...storeMotion(i, curve) }
+  return { ...storeLength(i, length), ...storeMotion(i, curve) }
 }
 
 function editorStroke(s: Face, start: PointerEvent | MouseEvent, record: boolean) {
@@ -3117,27 +3286,28 @@ function editorStroke(s: Face, start: PointerEvent | MouseEvent, record: boolean
   if (pane.dataset.paint || !box.width || !box.height) return
   const p = s.patch
   const i = p.lane!
-  const len = 'len' + i
+  if (laneIdle(p, i)) return
+  const clock = ownClock(s)
   const preview = pane.querySelector<SVGPathElement>('.ab-motion-preview')!
   const curve = readMotion(p, i)
   const previewPatch = storeMotion(i, curve)
   const path: EditorPoint[] = []
-  let edits: Patch = { [len]: p[len] || 16 }
+  let edits = storeLength(i, loopLength(p, i))
   let last = -1
-  let value = Math.round(laneAt(p, i, Math.max(0, s.now?.() ?? s.tick), ...carried(s)))
+  let value = Math.round(laneAt(p, i, Math.max(0, clock.tick), clock.loop))
   const draw = (time: number, next: number, column: number) => {
     if (record) {
       const at = Math.max(0, time - start.timeStamp)
       if (path.length >= 2048) path.splice(0, path.length, ...path.filter((_, j) => !(j & 1)))
       path.push({ at, value: next })
-      edits = editorTake(path, s.tempo * 2 ** (p.speed! - 1), i)
+      edits = editorTake(path, s.tempo, i, p.speed!)
     } else {
       if (last < 0) last = column
       const steps = Math.max(1, Math.abs(column - last))
       for (let k = 1; k <= steps; k++) {
         curve[last + k * Math.sign(column - last)] = Math.round(value + ((next - value) * k) / steps)
       }
-      edits = { [len]: p[len] || 16, ...storeMotion(i, curve) }
+      edits = { ...storeLength(i, loopLength(p, i)), ...storeMotion(i, curve) }
       last = column
     }
     value = next
@@ -3219,25 +3389,30 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
   const i = p.lane!
   const name = laneName(p, i)
   const len = 'len' + i
+  const idle = laneIdle(p, i)
   const length = motionLength(p, i)
   const key = 'g' + i + '_'
   const points = readMotion(p, i)
   const count = points.length
   const fine = count === 64
-  const tick = s.now?.() ?? s.tick
-  const head =
-    length && tick >= 0 ? (100 * mod((tick - p.from!) * motionRate(p, i) + 0.5, count)) / count : -1
+  const { tick, pass } = ownClock(s)
+  // Where the curve is at `at`, in percent of the grid. A point lies in the
+  // middle of its column.
+  const spot = (at: number) => (100 * mod((at - p.from!) * motionRate(p, i) + 0.5, count)) / count
+  const head = length && !idle && tick >= 0 ? spot(tick) : -1
+  // The part of a loop that a pass is too short for, in percent. It is dimmed.
+  const cut = heardLength(p, i, pass) ? 100 * (1 - pass / motionTurn(p, i)) : 0
   const path = editorPath(p, i)
   const replace = (clear: boolean) => {
     const curve = clear ? points.map(() => p['v' + i]!) : [...points].reverse()
-    s.change({ ...storeLength(i, clear ? 0 : length || 16), ...storeMotion(i, curve) }, p)
+    s.change({ ...storeLength(i, clear ? 0 : loopLength(p, i)), ...storeMotion(i, curve) }, p)
   }
   const nudge = (e: KeyboardEvent, j: number) => {
-    if ((e.currentTarget as HTMLElement).closest('[data-paint]')) return
+    if (idle || (e.currentTarget as HTMLElement).closest('[data-paint]')) return
     const value = editorKey(e, points[j]!)
     if (value === undefined) return
     const curve = points.map((old, k) => (k === j ? value : old))
-    s.change({ ...storeLength(i, length || 16), ...storeMotion(i, curve) }, p)
+    s.change({ ...storeLength(i, loopLength(p, i)), ...storeMotion(i, curve) }, p)
   }
   // Four times the points along the same curve, or every fourth of them.
   const refine = () => {
@@ -3246,14 +3421,17 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
     )
     s.change(storeMotion(i, curve), p)
   }
+  // Up to 16 bars at the chosen motion rate.
+  const most = longestPass * 2 ** (p.speed! - 1)
   const lengths = Array.from({ length: 65 }, (_, n) => n)
-  for (let n = 72; n <= 256; n += 8) lengths.push(n)
+  for (let n = 72; n <= most; n += n < 256 ? 8 : 64) lengths.push(n)
   if (!lengths.includes(length)) lengths.push(length)
   return html`<section
     class="ab-motion-unit"
     aria-label=${name + ' motion editor'}
     data-lane=${i}
     data-channel=${s.channel}
+    ?data-idle=${idle}
   >
     <style>
       .ab-motion-unit {
@@ -3458,6 +3636,17 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
         box-shadow: 0 0 5px var(--ab-gold);
         pointer-events: none;
       }
+      .ab-motion-cut {
+        position: absolute;
+        top: 0;
+        bottom: 0;
+        background: #01070ba8;
+        pointer-events: none;
+      }
+      .ab-motion-unit[data-idle] :is(.ab-motion-tools, .ab-motion-grid, .ab-motion-rec) {
+        opacity: 0.35;
+        pointer-events: none;
+      }
       .ab-motion-unit .ab-motion-rec {
         position: relative;
         display: flex;
@@ -3532,7 +3721,8 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           aria-pressed=${String(!!length)}
           aria-label=${'Loop ' + name}
           title=${length ? 'Return to manual level' : 'Play saved curve'}
-          @click=${() => s.change(length ? { [len]: 0 } : storeLength(i, 16), p)}
+          ?disabled=${idle}
+          @click=${() => s.change(length ? pauseLoop(p, i) : storeLength(i, loopLength(p, i)), p)}
         >
           Loop
         </button>
@@ -3540,7 +3730,11 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           data-key=${len}
           aria-label=${name + ' loop length in sixteenths'}
           title="Loop length in sixteenths"
-          @change=${(e: Event) => s.change(storeLength(i, Number((e.currentTarget as HTMLSelectElement).value)), p)}
+          ?disabled=${idle}
+          @change=${(e: Event) => {
+            const n = Number((e.currentTarget as HTMLSelectElement).value)
+            s.change(n ? storeLength(i, n) : pauseLoop(p, i), p)
+          }}
         >
           ${lengths.map(
             n => html`<option value=${n} .selected=${n === length}>${n ? n + '/16' : 'Hold'}</option>`,
@@ -3551,14 +3745,15 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           aria-pressed=${String(fine)}
           aria-label=${'64 points in the ' + name + ' curve'}
           title="Points of the curve"
+          ?disabled=${idle}
           @click=${refine}
         >
           ${count}
         </button>
-        <button type="button" aria-label=${'Reverse ' + name + ' motion'} @click=${() => replace(false)}>
+        <button type="button" aria-label=${'Reverse ' + name + ' motion'} ?disabled=${idle} @click=${() => replace(false)}>
           Reverse
         </button>
-        <button type="button" aria-label=${'Clear ' + name + ' motion'} @click=${() => replace(true)}>
+        <button type="button" aria-label=${'Clear ' + name + ' motion'} ?disabled=${idle} @click=${() => replace(true)}>
           Clear
         </button>
       </div>
@@ -3580,7 +3775,8 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           html`<div
             class="ab-motion-node"
             role="slider"
-            tabindex="0"
+            tabindex=${idle ? -1 : 0}
+            aria-disabled=${idle}
             data-key=${fine ? 'point' + j : key + j}
             aria-label=${name + ' point ' + (j + 1)}
             aria-orientation="vertical"
@@ -3591,6 +3787,14 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
             @keydown=${(e: KeyboardEvent) => nudge(e, j)}
           ></div>`,
       )}
+      ${
+        cut
+          ? [0, 100].map(
+              turn =>
+                html`<span class="ab-motion-cut" style=${`left:${spot(pass) - turn}%;width:${cut}%`}></span>`,
+            )
+          : null
+      }
       ${head >= 0 ? html`<span class="ab-motion-head" style=${'left:' + head + '%'}></span>` : null}
     </div>
     <button
@@ -3600,6 +3804,7 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
       aria-label=${'Record ' + name + ' motion'}
       title=${'Record ' + name + ' motion'}
       aria-keyshortcuts="Enter Space ArrowUp ArrowDown Escape"
+      ?disabled=${idle}
       @pointerdown=${(e: PointerEvent) => editorStroke(s, e, true)}
       @click=${(e: MouseEvent) => editorStroke(s, e, true)}
     >
@@ -3608,14 +3813,14 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
   </section>`
 }
 
-/** Pull every fader toward a throw of the dice by the random amount. A loop gets
- * new points and keeps its length. Output and the bank levels stay, so that a
- * throw is always heard. */
+/** Pull every fader in use toward a throw of the dice by the random amount. A loop
+ * gets new points and keeps its length. Output and the bank levels stay, so that
+ * a throw is always heard. */
 function randomFaders(p: Patch): Patch {
   const patch: Patch = {}
   const near = (value: number) => Math.round(value + (p.chance! / 100) * (100 * Math.random() - value))
   for (let i = 0; i < laneCount; i++) {
-    if (i >= 31 && i <= 33) continue
+    if ((i >= 31 && i <= 33) || laneIdle(p, i)) continue
     patch['v' + i] = near(p['v' + i]!)
     if (p['len' + i]) Object.assign(patch, storeMotion(i, readMotion(p, i).map(near)))
   }
@@ -3630,12 +3835,13 @@ const abyssalRoots = Array.from(
 
 function abyssalFace(s: Face): ReturnType<Face['html']> {
   const { html, patch: p, change } = s
-  function select(key: string, name: string, choices: readonly string[], base = 0) {
+  function select(key: string, name: string, choices: readonly string[], base = 0, idle = false) {
     return html`<div class="ab-shell-select">
       <select
         aria-label=${name}
         title=${name}
         data-key=${key}
+        ?disabled=${idle}
         @change=${(e: Event) => {
           const field = e.currentTarget as HTMLSelectElement
           if (field.selectedIndex >= 0) change({ [key]: Number(field.value) }, p)
@@ -3664,6 +3870,31 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
       >
         ${choices.map((choice, i) => html`<option value=${i} .selected=${value === i}>${choice}</option>`)}
       </select>
+    </div>`
+  }
+
+  // A run too short for a fader's loop would play like the shortest one that
+  // holds it, so the menu starts there.
+  function repeats() {
+    const { key, choices = [] } = soundRun
+    const least = 1 + Math.log2(motionBars({ ...p, [key]: 1 }))
+    const run = p[key] ?? 0
+    const value = run && Math.max(run, least)
+    return html`<div>
+      <span>Repeats</span>
+      <div class="ab-shell-select">
+        <select
+          aria-label="Bars before the sound repeats"
+          title="Bars before the sound repeats"
+          data-key=${key}
+          @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) }, p)}
+        >
+          ${choices.map((choice, i) => {
+            const short = i > 0 && i < least
+            return html`<option value=${i} ?hidden=${short} ?disabled=${short} .selected=${value === i}>${choice}</option>`
+          })}
+        </select>
+      </div>
     </div>`
   }
 
@@ -3727,7 +3958,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         </div>`
       })}
       ${osc ? menu('Noise ' + bank, 'hiss' + bank, 'Noise of bank ' + bank, noiseNames) : null}
-      ${osc ? slider(p['hiss' + bank] ? 'Rate' : 'Colour', 'tone' + bank, 'Noise colour of bank ' + bank, 0, 100) : null}
+      ${osc ? slider(p['hiss' + bank] ? 'Rate' : 'Colour', 'tone' + bank, (p['hiss' + bank] ? 'Click rate of bank ' : 'Noise colour of bank ') + bank, 0, 100) : null}
       ${menu('Low-pass ' + bank, 'filt' + bank, 'Low-pass on bank ' + bank, filterNames)}
       ${p['filt' + bank] === 2 ? slider('Cutoff ' + bank, 'cut' + bank, 'Low-pass cutoff of bank ' + bank, 0, 100) : null}
       ${menu('Drift ' + bank, 'range' + bank, 'Range of drift ' + bank, rangeNames)}
@@ -3935,6 +4166,10 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           inset 0 2px 5px #0009,
           0 1px 0 #ffffff3d;
         text-shadow: 0 0 7px color-mix(in srgb, currentColor 33%, transparent);
+      }
+      .ab-shell-select select:disabled {
+        opacity: 0.35;
+        cursor: default;
       }
       .ab-shell-select option {
         background: var(--ab-ink);
@@ -4209,7 +4444,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           <div class="ab-shell-matrix" role="group" aria-label="Pitch matrix">${matrix(0)}${matrix(4)}</div>
           <div class="ab-shell-voicing">
             <div><span>Play</span>${select('mode', 'Play mode', ['Continuous', 'Keys'])}</div>
-            <div><span>Root</span>${select('key', 'Root note in Continuous mode', abyssalRoots, 24)}</div>
+            <div><span>Root</span>${select('key', 'Root note in Continuous mode', abyssalRoots, 24, !!p.mode)}</div>
             <div><span>Chord</span>${select('chord', 'Resonator chord', chordNames)}</div>
           </div>
         </div>
@@ -4220,12 +4455,13 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
       </div>
       <div class="ab-shell-bridge ab-shell-pair">${voices('A')}${voices('B')}</div>
       <div class="ab-shell-extra" role="group" aria-label="Motion">
-        ${menu('Repeats', soundRun.key, 'Bars before the sound repeats', soundRun.choices!)}
+        ${repeats()}
         ${menu('Motion rate', 'speed', 'Motion speed', motionSpeeds)}
-        ${action('Restart', 'Start all loops from here', () => ({
-          from: clamp(Math.round(s.now?.() ?? 0), 0, 1023),
-        }))}
-        ${action('Random', 'Move all faders by the random amount', () => randomFaders(p))}
+        ${action('Restart', 'Start all loops from here', () => {
+          const { tick, pass } = ownClock(s)
+          return { from: tick < 0 ? 0 : clamp(Math.round(tick) % (pass || 1), 0, 1023) }
+        })}
+        ${action('Random', 'Move all faders but Output and the bank levels by the random amount', () => randomFaders(p))}
         ${slider('Amount', 'chance', 'Random amount', 0, 100)}
         ${menu('Tape pitch', 'tapeRoute', 'Pitch to tape', driftOptions)}
         ${menu('Chord pitch', 'chordRoute', 'Pitch to chord', driftOptions)}
@@ -4237,9 +4473,9 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         ${p.blend === 5 ? slider('Ring level', 'ringGain', 'Ring level', 0, 200) : null}
         ${p.blend ? menu('Tape to ring', 'tapeIn', 'Tape in the ring', tapeNames) : null}
         ${menu('Echo', 'echo', 'Echo length', echoTimes)}
-        ${slider('Feedback', 'returnGain', 'Echo feedback', 0, 88)}
+        ${p.echo ? slider('Feedback', 'returnGain', 'Echo feedback', 0, 88) : null}
         ${menu('Tone', 'stage', 'Tone path', stageNames)}
-        ${p.stage ? slider('Low to high', 'ftype', 'Filter from low-pass to high-pass', 0, 100) : null}
+        ${p.stage && p.fmix ? slider('Low to high', 'ftype', 'Filter from low-pass to high-pass', 0, 100) : null}
         ${p.stage ? slider('Filter mix', 'fmix', 'Filter mix', 0, 100) : null}
         ${menu('Spin', 'spin', 'Spin', spinNames)}
         ${menu('Room', 'room', 'Room', roomNames)}
@@ -4323,7 +4559,7 @@ function parameters() {
     add('v' + i, name, 0, 100)
     add('len' + i, name + ' loop', 0, 64)
     for (let j = 0; j < 16; j++) add('g' + i + '_' + j, name + ' point ' + (j + 1), 0, 100)
-    add('more' + i, name + ' loop past 64', 0, 192)
+    add('more' + i, name + ' loop past 64, or its length while paused', 0, longestLoop)
     for (let j = 0; j < packed; j++)
       add('h' + i + '_' + j, name + ' points between ' + (j + 1), 0, place ** 7 - 1)
   })
@@ -4346,8 +4582,9 @@ export const device: Device = {
   presets: abyssalPrograms,
   panelOnly: true,
   viewKey: 'lane',
-  cycle: soundBars,
+  cycle: motionBars,
   carries: p => (p[soundRun.key] ? seam : 0),
+  settles: abyssalWait,
   render: renderAbyssal,
   face: abyssalFace,
 }
