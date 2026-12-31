@@ -94,8 +94,9 @@ test('a timing shift preserves release-before-retrigger order on adjacent steps'
 })
 
 test('an instrument that can play by itself does so when it is added, and older songs keep theirs', () => {
-  // Others have a start patch too, for new settings that older songs leave alone.
-  const starters = [...deviceBank.values()].filter(d => d.start && d.continuous)
+  // Other devices start with newer settings too. These also start without notes.
+  const starters = [...deviceBank.values()].filter(
+    d => d.start && d.continuous?.(startFor(d)) && !d.continuous(defaultsFor(d)))
   assert.deepEqual(starters.map(d => d.id).sort(), ['brackish', 'cirrusbay', 'driftbank'])
   // The app hands every instrument its sixteen built-in sounds.
   const tone = Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i / 9) * 0.5)

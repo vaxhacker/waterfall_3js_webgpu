@@ -30,6 +30,9 @@ export function spreadHz(hz: number, mean: number, spread: number) {
 /** Signed frequency reverses phase travel below zero. The mean includes only active slots. */
 export function cloud(p: Patch, root = a2, sampleRate = Infinity) {
   const count = activeCount(p)
+  // Independent sines add in power. Older banks budgeted for unison
+  // instead, dividing each amplitude by the entire active count.
+  const divisor = p.normalize ? Math.sqrt(count) : count
   const frequencies = Array.from({ length: count }, (_, i) => p[`hz${i + 1}`]!)
   const mean = frequencies.reduce((sum, value) => sum + value, 0) / count
   const ceiling = sampleRate * 0.47
@@ -37,8 +40,8 @@ export function cloud(p: Patch, root = a2, sampleRate = Infinity) {
   return frequencies.map((hz, i) => {
     const target = spreadHz(hz, mean, p.spread!) * ratio
     const frequency = limit(target, -ceiling, ceiling)
-    // Keep headroom even at full unison. A stationary oscillator would contribute DC.
-    const gain = frequency === 0 ? 0 : (0.8 * p.volume! * p[`amp${i + 1}`]!) / count
+    // A stationary oscillator would contribute DC.
+    const gain = frequency === 0 ? 0 : (0.8 * p.volume! * p[`amp${i + 1}`]!) / divisor
     return { frequency, gain }
   })
 }
@@ -46,6 +49,7 @@ export function cloud(p: Patch, root = a2, sampleRate = Infinity) {
 function program(ratios: number[], levels: number[], controls: Patch): Patch {
   const patch: Patch = {
     count: ratios.length,
+    normalize: 1,
     spread: 1,
     transpose: 1,
     glide: 180,
@@ -90,7 +94,8 @@ const presets = [
     patch: program(
       Array.from({ length: 24 }, (_, i) => 4 + 3.4 * Math.sin((i * Math.PI) / 12)),
       Array.from({ length: 24 }, (_, i) => Number((0.65 + 0.3 * Math.cos((i * Math.PI) / 6)).toFixed(3))),
-      { tuneSlot: 7, levelSlot: 7, spread: 0.08, transpose: 2, glide: 2600, volume: 0.88 },
+      // Narrow spread keeps these 24 tones nearly in phase at the attack.
+      { tuneSlot: 7, levelSlot: 7, spread: 0.08, transpose: 2, glide: 2600, volume: 0.35 },
     ),
   },
 ]
@@ -154,8 +159,8 @@ export function createBank(context: BaseAudioContext, output: AudioNode): Proces
       const channel = voices[i]
       channel.pitch(tone.frequency, time, p.glide! / 1000)
     }
-    // Retarget unfinished fades as a group. The sum of two safe mixes interpolated
-    // with identical weights stays bounded, even when the count changes mid-fade.
+    // Retarget unfinished fades together so a change of count or gain law
+    // interpolates the whole mix with the same weights.
     if (tones.length !== previous.length || tones.some((tone, i) => tone.gain !== previous[i]!.gain)) {
       voices.forEach((channel, i) => {
         channel.level(tones[i]?.gain ?? 0, time, 0.014, true)
@@ -182,7 +187,7 @@ export function createBank(context: BaseAudioContext, output: AudioNode): Proces
 }
 
 export const device: Module = {
-  tone: ['count', 'spread', 'glide', 'volume'],
+  tone: ['count', 'spread', 'glide', 'volume', 'normalize'],
   id: 'glasslake',
   title: 'Lake-O-Phone',
   kind: 'instrument',
@@ -190,6 +195,7 @@ export const device: Module = {
   help: 'Draw pitch above and strength below. Pick a sine for exact tuning. Values use A2 as the starting point and follow the shared root.',
   dials: [
     dial('count', 'Sines', 1, capacity, 1),
+    { ...dial('normalize', 'Divide by', 0, 1, 1), legacyValue: 0, choices: ['Sines', '√ Sines'] },
     { ...dial('spread', 'Spread', 0, 5, 0.01), unit: '×' },
     { ...dial('transpose', 'Transpose', -5, 5, 0.01), unit: '×' },
     { ...dial('glide', 'Glide', 0, 5000, 1), unit: ' ms' },

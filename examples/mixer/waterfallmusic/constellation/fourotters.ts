@@ -20,6 +20,7 @@ function crew(speed: number[], depth: number[], level: number[], columns: number
 }
 
 const initial: Patch = {
+  bend: 2,
   grain: 3456,
   fade: 0.36,
   repeat: 0.17,
@@ -45,6 +46,12 @@ function dial(
 }
 
 const dials: Dial[] = [
+  // The clocked reader remains available for songs whose grains looped mid-fade.
+  {
+    ...dial('bend', 'Bend by', 0, 2, 1),
+    legacyValue: 0,
+    choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'],
+  },
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
   dial('fade', 'Linear fade', 0, 1, 0.01),
   dial('repeat', 'Repeat chance', 0, 1, 0.01),
@@ -63,7 +70,8 @@ const dials: Dial[] = [
 ]
 
 /** Positive spread puts the first stream at the right, negative at the left. */
-export function pan(i: number, spread: number) {
+export function pan(i: number, spread: number, bend = 0) {
+  if (bend && (i === 1 || i === 2)) return i === 1 ? spread / 2 : -spread / 2
   return ((3 - 2 * i) * spread) / 3
 }
 
@@ -71,7 +79,7 @@ export function flight(p: Patch) {
   const master = 10 ** (p.trim! / 20)
   const lanes = pilots.map(i => {
     const gain = master * p['level' + i]!
-    const x = pan(i, p.spread!)
+    const x = pan(i, p.spread!, p.bend)
     return {
       speed: p['speed' + i]!,
       depth: p['depth' + i]!,
@@ -82,6 +90,7 @@ export function flight(p: Patch) {
   })
   return {
     lanes,
+    bend: p.bend ?? 0,
     size: p.grain!,
     fade: p.fade!,
     repeat: p.repeat!,
@@ -92,10 +101,38 @@ export function flight(p: Patch) {
 }
 type Flight = ReturnType<typeof flight>
 
-/** Self-contained for the worklet and the offline renderer. The history
- * holds a full grain while the next one records, even at 44,100 samples.
- * Repeats store the rendered FM waveform before the fade and dropout gate. */
-export function otterEngine(sampleRate: number) {
+/** Per-channel output for the sample kernels. An engine switch can discard
+ * an open grain or a sounding oscillator. Ramp from its last sample over
+ * 4 ms without adding latency to normal playback. The optional soft knee
+ * is the existing Otter curve, also used on the ten-voice sum. */
+export function streamOutput(sampleRate: number) {
+  const size = Math.round(sampleRate * 0.004)
+  let last = 0,
+    start = 0,
+    remaining = 0
+  return {
+    switchMode() {
+      start = last
+      remaining = size
+    },
+    sample(value: number, limit = false, trim = 1) {
+      if (limit) {
+        const over = Math.abs(value) - 0.7
+        if (over > 0) value = Math.sign(value) * (0.7 + 0.3 * Math.tanh(over / 0.3))
+      }
+      value *= trim
+      last = remaining ? value + (start - value) * (remaining-- / size) : value
+      return last
+    },
+  }
+}
+
+/** The history holds a full grain while the next one records, even at 44,100 samples.
+ * Clocked repeats store the rendered waveform. A one-pass reader keeps
+ * the raw capture, even if a slow head outlives the circular history. */
+export function otterEngine(sampleRate: number, output = streamOutput) {
+  const leftOut = output(sampleRate),
+    rightOut = output(sampleRate)
   const ring = new Float32Array(131072)
   const mask = ring.length - 1
   const readers = Array.from({ length: 4 }, () => ({
@@ -126,13 +163,17 @@ export function otterEngine(sampleRate: number) {
   }
 
   function set(next: Flight) {
-    if (!plan || !position || plan.tone !== next.tone) {
+    if (plan && plan.bend !== next.bend && position) {
+      leftOut.switchMode()
+      rightOut.switchMode()
+    }
+    if (!plan || !position || plan.tone !== next.tone || plan.bend !== next.bend) {
       // Wait for fresh history when switching sources, including on infinite repeat.
       position = phase = 0
       previous.fill(0)
       for (let i = 0; i < 4; i++) {
         const r = readers[i]!
-        r.length = r.age = r.peak = 0
+        r.length = r.age = r.head = r.peak = 0
         r.left = next.lanes[i]!.left
         r.right = next.lanes[i]!.right
       }
@@ -140,9 +181,14 @@ export function otterEngine(sampleRate: number) {
     plan = next
   }
 
-  function guard(x: number) {
-    const over = Math.abs(x) - 0.7
-    return over > 0 ? Math.sign(x) * (0.7 + 0.3 * Math.tanh(over / 0.3)) : x
+  // Copy at capture time. Repeated grains can change speed without resampling
+  // an already bent waveform. An empty capture may always be replaced.
+  function capture(r: (typeof readers)[number]) {
+    for (let k = 0; k < r.length; k++) {
+      const x = ring[(r.origin + k) & mask]!
+      r.saved[k] = x
+      r.peak = Math.max(r.peak, Math.abs(x))
+    }
   }
 
   function process(input: Float32Array | undefined, left: Float32Array, right: Float32Array) {
@@ -168,32 +214,56 @@ export function otterEngine(sampleRate: number) {
         r.left += slew * (lane.left - r.left)
         r.right += slew * (lane.right - r.right)
         if (r.age === r.length) {
-          // Stagger the first captures by a quarter grain, even if the size
-          // changes while the input is filling the history buffer.
-          if (position < p.size + (r.length ? 0 : Math.floor((p.size * i) / 4))) {
+          // Only the old clock staggers its first captures by a quarter grain.
+          if (position < p.size + (r.length || p.bend ? 0 : Math.floor((p.size * i) / 4))) {
             wave[i] = 0
             continue
           }
           // Don't trap silence if Repeat is already at 100% on startup.
           r.replay = r.length === p.size && r.peak > 0 && random() < p.repeat
           r.quiet = random() < p.dropout
+          if (!p.bend || r.length !== p.size) r.head = 0
           r.length = p.size
           r.origin = position - r.length
-          r.age = r.head = 0
-          if (!r.replay) r.peak = 0
+          r.age = 0
+          if (!r.replay) {
+            r.peak = 0
+            if (p.bend) capture(r)
+          }
         }
 
-        const length = r.length,
-          age = r.age++
-        let y = r.saved[age]!
-        if (!r.replay) {
-          // One sample of latency on every crosspoint makes cycles and
-          // self-modulation independent of the evaluation order.
-          let mod = 0
-          for (let j = 0; j < 4; j++) {
-            if (lane.from & (1 << j)) mod += previous[j]!
+        // Every crosspoint reads the previous sample, including feedback.
+        let mod = 0
+        for (let j = 0; j < 4; j++) {
+          if (lane.from & (1 << j)) mod += previous[j]!
+        }
+        const length = r.length
+        const phaseBend = p.bend === 2
+        const rate = phaseBend
+          ? lane.speed * Math.abs(1 + lane.depth * mod)
+          : Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
+        const age = p.bend ? r.head : r.age++
+        let y = 0
+        if (p.bend) {
+          // The same head drives playback, both edges of the trapezoid and
+          // capture. Never interpolate across a splice. Bound the cost of
+          // very deep phase FM without clipping the phasor's speed.
+          const taps = Math.max(1, Math.min(10, Math.ceil(Math.abs(rate))))
+          for (let k = 0; k < taps; k++) {
+            const pos = Math.max(0, Math.min(length - 1, age + (rate * k) / taps))
+            const index = Math.floor(pos)
+            const x = r.saved[index]!
+            y += x + (r.saved[Math.min(length - 1, index + 1)]! - x) * (pos - index)
           }
-          const rate = Math.max(-10, Math.min(10, lane.speed + lane.depth * mod))
+          y /= taps
+          r.head += rate
+          if (r.head >= length || r.head < 0) {
+            // Carry fractional overshoot into the next capture, in either direction.
+            r.head -= length * Math.floor(r.head / length)
+            r.age = length
+          }
+        } else if (r.replay) y = r.saved[age]!
+        else {
           // Average interpolated substeps at higher speeds to tame aliasing.
           const taps = Math.max(1, Math.ceil(Math.abs(rate)))
           const hop = rate / taps
@@ -211,16 +281,20 @@ export function otterEngine(sampleRate: number) {
           y = r.saved[age]!
           r.peak = Math.max(r.peak, Math.abs(y))
         }
-        const edge = p.fade * (length - 1) * 0.5
-        const envelope = edge ? Math.min(1, age / edge, (length - 1 - age) / edge) : 1
+        const end = p.bend ? length : length - 1
+        // Retain a 1 ms de-click ramp even with the new fade turned down.
+        const edge = p.bend
+          ? Math.min(end / 2, Math.max(sampleRate * 0.001, p.fade * end * 0.5))
+          : p.fade * end * 0.5
+        const envelope = edge ? Math.min(1, age / edge, (end - age) / edge) : 1
         const signal = r.quiet ? 0 : y * envelope
-        wave[i] = signal
+        wave[i] = phaseBend ? Math.cos((2 * Math.PI * age) / length) : signal
         a += signal * r.left
         b += signal * r.right
       }
       previous.set(wave)
-      left[n] = guard(a)
-      right[n] = guard(b)
+      left[n] = leftOut.sample(a, true)
+      right[n] = rightOut.sample(b, true)
     }
   }
   return { set, process }
@@ -231,7 +305,7 @@ const engine = ${otterEngine.toString()}
 registerProcessor('wf-fourotters', class extends AudioWorkletProcessor {
   constructor(options) {
     super()
-    this.dsp = engine(sampleRate)
+    this.dsp = engine(sampleRate, ${streamOutput.toString()})
     this.dsp.set(options.processorOptions)
     this.active = true
     this.port.onmessage = ({ data }) => {
@@ -310,7 +384,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 }
 
 export const device: Module = {
-  tone: ['tone', 'frequency', 'grain', 'fade', 'spread', 'trim'],
+  tone: ['tone', 'frequency', 'bend', 'grain', 'fade', 'spread', 'trim'],
   id: 'fourotters',
   kind: 'effect',
   patterns: true,
