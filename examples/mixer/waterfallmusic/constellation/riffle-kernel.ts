@@ -371,10 +371,15 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   function voice(c: number, t: number, fade: number, volume: number) {
     const ch = sides[c]!,
       data = pages[ch.bank]![c]!
-    let x =
-      ch.direct && pitch === 1 && fromPitch === 1 && !shift
-        ? data[Math.min(at, frames - 1)]!
-        : sample(data, ch, t)
+    let x: number
+    if (ch.direct && pitch === 1 && fromPitch === 1 && !shift) x = data[Math.min(at, frames - 1)]!
+    else if (repeats === 1 && targetPitch === 1 && fromPitch === 1 && ch.length < duration) {
+      // A moved offbeat can be shorter than its destination. End that
+      // copy at its own edge, without wrapping into a second attack.
+      const remaining = ch.length - t
+      x = remaining <= 0 ? 0 : sample(data, ch, t)
+      if (smooth && remaining < smooth) x *= Math.max(0, remaining / smooth)
+    } else x = sample(data, ch, t)
     // A pitched-up voice may wrap inside a column. Ease into the first
     // sample inside the same fragment, leaving unpitched copies untouched.
     if (smooth && pitch * ch.detune > 1) {

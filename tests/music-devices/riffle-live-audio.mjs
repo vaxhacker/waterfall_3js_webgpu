@@ -162,3 +162,25 @@ test('Moving all eight offbeats on a 16-step grid applies swing exactly once', (
     assert.equal(output.subarray(2 * bar).filter(x => x !== 0).length, 16 * 40)
   }
 })
+
+test('Moving a short swung slice into a long step does not add attacks with Stutter off', () => {
+  const rate = 48000, tick = 6000, bar = 16 * tick
+  const patch = { ...neutral, steps: 16, beats: 4, link: 0 }
+  const order = Array.from({ length: 16 }, (_, i) => i ^ 1)
+  const plan = livePlan({ ...patch, ...writeRows(patch, 0, order) })
+  const frame = n => (n + (n % 2) * .5) * tick
+  const input = new Float32Array(3 * bar)
+  const left = new Float32Array(input.length), right = left.slice()
+  const kernel = captureKernel(rate, roll)
+  kernel.command({ plan, tempo: 120 })
+  for (let i = 0; i < 48; i++) {
+    const at = frame(i)
+    input.fill((i % 16 + 1) / 32, at, at + 40)
+    kernel.command({ at, step: i % 16, seconds: (frame(i + 1) - at) / rate })
+  }
+  kernel.process(input, input, left, right, 0)
+  for (const [step, from] of order.entries())
+    assert.equal(left[frame(32 + step)], (from + 1) / 32)
+  match(right.subarray(2 * bar), input.subarray(2 * bar))
+  assert.equal(left.subarray(2 * bar).filter(x => x !== 0).length, 16 * 40)
+})
