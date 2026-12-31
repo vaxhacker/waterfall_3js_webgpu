@@ -2052,6 +2052,53 @@ test('changing transport and detaching in the same turn releases the old project
   assert.equal(count(), 0)
 })
 
+test('MIDI To offers the hardware outputs, which all tracks share', async t => {
+  const { music, desktop, deep, settle, window } = await desk(t, 2)
+  // The page has arrays and objects of its own.
+  const plain = value => JSON.parse(JSON.stringify(value))
+  const { midi } = music.transport
+  const port = id => ({ id, name: 'Port ' + id, state: 'connected', async open() {}, async close() {}, send() {} })
+  const ports = [port('a'), port('b')]
+  let answer = async () => { throw Error('denied') }
+  const connect = midi.connect.bind(midi)
+  t.mock.method(midi, 'connect', () => connect(() => answer()))
+  await desktop.open('midi')
+  await settle()
+  const mixer = deep('midi-channel-mixer')[0]
+  const menu = n => deep('music-route-menu', mixer).find(({ label }) => label === 'MIDI channel ' + n + ' MIDI To')
+  const hardware = n => [...menu(n).rows()].filter(({ group }) => group === 'Hardware')
+  const state = () => plain(midi.describe())
+  const choose = async (n, id) => {
+    menu(n).dispatchEvent(new window.CustomEvent('route-choose', { detail: { id } }))
+    for (let i = 0; i < 3; i++) await settle()
+  }
+  const alerts = () => deep('[role=alert]', mixer).map(el => el.textContent)
+  assert.deepEqual(hardware(1).map(({ id }) => id), ['find'], 'Nothing is asked before somebody chooses it')
+  await choose(1, 'find')
+  assert.equal(alerts().length, 1)
+  assert.equal(menu(1).text, 'No Output')
+  await choose(1, '0')
+  assert.deepEqual(alerts(), [], 'The message goes with the next choice')
+
+  // With more than one output the menu lists them and takes none by itself.
+  answer = async () => Object.assign(new EventTarget(), { outputs: new Map(ports.map(p => [p.id, p])) })
+  await choose(1, 'find')
+  assert.deepEqual(hardware(1).map(({ id }) => id), ['port:a', 'port:b'])
+  assert.deepEqual(state(), { connected: false, armed: [] })
+  await choose(1, 'port:b')
+  assert.deepEqual([menu(1).text, menu(1).value, midi.selected], ['Port b', 'port:b', 'b'])
+  // The other track joins the open output. Another one would take it away from the first track.
+  assert.match(hardware(2)[0].blocked, /plays into Port b/)
+  assert.equal(hardware(2)[1].blocked, undefined)
+  await choose(2, 'port:b')
+  assert.deepEqual(state(), { connected: true, armed: [1, 2] })
+  // A channel in place of the hardware, then nothing at all.
+  await choose(1, '2')
+  assert.deepEqual([menu(1).value, music.project.sequence.routing(1).to, state().armed], ['2', 2, [2]])
+  await choose(2, '0')
+  assert.deepEqual([menu(2).text, state()], ['No Output', { connected: false, armed: [] }])
+})
+
 test('a queued redraw cannot subscribe a detached mixer or Export window', async t => {
   const { music, window, project } = await desk(t)
   const count = watchTracks(project)
