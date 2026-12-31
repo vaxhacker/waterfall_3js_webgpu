@@ -1,6 +1,6 @@
 import { valveTable } from '@waterfallsim/studio/audio/quad-valve'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
-import { afterFade, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
+import { afterFade, atRenderStop, type audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { tankFields, vintageRoom, type TankFrame } from '@waterfallsim/studio/scene/vintage-room-design'
 import { meterReader } from '@waterfallsim/studio/scene/strip-worklet'
 import { tankName, tankSource } from '@waterfallsim/studio/scene/vintage-room-processor'
@@ -109,12 +109,15 @@ export function roomResponses(nodes: ReturnType<typeof audioNodes>, source: Audi
     const release = () => last.processor.port.postMessage('retire')
     const wait = last.releaseTankDrive && nodes.lead ? afterFade(ctx, 0, release) : undefined
     if (last.releaseTankDrive && !wait) release()
-    const cancel = afterFade(ctx, .2, () => {
+    const done = () => {
       wait?.()
       last.close()
       fading = undefined
       if (!signal.aborted) sync()
-    })
+    }
+    // A third tank may be waiting. In an export its worklet starts only where the
+    // render stops, and until then the tank before it has to take the input.
+    const cancel = atRenderStop(ctx, ctx.currentTime + .2, done) ?? afterFade(ctx, .2, done)
     fading = () => {
       wait?.()
       cancel()

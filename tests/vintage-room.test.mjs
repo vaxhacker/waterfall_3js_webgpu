@@ -9,7 +9,7 @@ const { outputFiles } = await build({
     contents: `export * from './src/sim/vintage-room-design'
       export * from './src/sim/vintage-room'
       export { nextScene } from './src/sim/audio-module'
-      export { audioNodes } from './src/sim/audio-nodes'
+      export { audioNodes, openRenderStops } from './src/sim/audio-nodes'
       export * from './src/sim/vintage-room-processor'
       export * from './src/audio/plate-modes'
       export * from './src/audio/quad-valve'`,
@@ -392,6 +392,33 @@ test('a tank keeps receiving input until a delayed gain fade starts and abort ca
   advance(1)
   assert.deepEqual(plate.messages, ['close'])
   assert.equal(playing.size, 0)
+})
+
+test('an export stops for a third tank, so that no input falls between two of them', async t => {
+  // Chrome renders ahead of the page. What a callback does between two stops comes
+  // late, and a worklet made there is silent until the next stop.
+  const { ctx, set, opened, models, advance, stop } = roomGraph(t), stops = m.openRenderStops(ctx)
+  const song = 480000, commands = unit => unit.messages.filter(message => typeof message === 'string')
+  await set(1)
+  advance(6144 / 48000)
+  await set(4)
+  advance(12288 / 48000)
+  await set(2)
+  assert.deepEqual(models(), [1, 4])
+  // The fade ends at frame 6144 + 9600 = 15744, which is a whole block of 128.
+  assert.equal(stops.before(song), 15744)
+  // A late page: the audio clock is past the fade, but the render has not stopped.
+  advance(15900 / 48000)
+  assert.deepEqual(commands(opened[1]), [], 'the second tank still takes the input')
+  assert.deepEqual(models(), [1, 4])
+  ctx.currentTime = 15744 / 48000
+  stops.run()
+  assert.deepEqual(commands(opened[1]), ['retire'])
+  assert.deepEqual(models(), [4, 2])
+  // The scene closes in the middle of the next fade. Nothing is left to stop for.
+  assert.equal(stops.before(song), 25344)
+  stop.abort()
+  assert.equal(stops.before(song), song)
 })
 
 test('a slow module cannot resurrect an abandoned scene', async t => {
