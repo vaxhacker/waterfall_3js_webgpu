@@ -11,7 +11,9 @@ td{padding:0}td button{width:100%;min-width:34px;height:24px;border:0;border-rad
 td button:hover,td button:focus-visible{outline:2px solid #e7e9e5}td button.done{background:#277c87}td button[aria-current=true]{background:#f8a553}
 #grid{overflow-x:auto}
 </style>
-<header><h1 id="title">Tour</h1><audio id="audio" controls src="__AUDIO__"></audio><output id="now"></output></header>
+<header><h1 id="title">Tour</h1>
+<!-- biome-ignore lint/a11y/useMediaCaption: the label beside the player names every sound as it plays -->
+<audio id="audio" controls src="__AUDIO__"></audio><output id="now"></output></header>
 <div id="grid"><table><thead><tr id="bends"><th></th></tr></thead><tbody id="sounds"></tbody></table></div>
 <script type="application/json" id="data">"__TOUR__"</script>
 <script>
