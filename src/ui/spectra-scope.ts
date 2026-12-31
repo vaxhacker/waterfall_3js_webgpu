@@ -169,6 +169,12 @@ export class SpectraScope extends LitElement {
       this.stop()
     }
     if (changes.has('held')) this.frozen = this.held ? this.measure?.reading(true) : undefined
+    // Report a held loudness reading of the full mix, in whole seconds measured.
+    // The Audio Engineer achievements count it. Silence has no average to hold.
+    if (this.view === 'Loudness' && this.source === 'Master' && (changes.has('held') || changes.has('view'))) {
+      const reading = this.frozen?.loud.at(-1)
+      if (reading && Number.isFinite(reading.integrated)) emit(this, 'master-reading-held', Math.floor(reading.time))
+    }
     if (changes.has('view')) this.display.end()
     if (changes.has('source') || changes.has('view') || changes.has('palette')) emit(this, 'spectra-change', this.configuration)
     if (changes.has('view') || changes.has('source')) this.probe = undefined
