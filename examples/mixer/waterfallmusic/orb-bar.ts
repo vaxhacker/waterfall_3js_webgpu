@@ -22,7 +22,7 @@ type Room = (typeof rooms)[number][0]
  * @slot orb The round button. The bar gives it its size in --orb-size.
  * @slot slider The long slider.
  * @slot keys, clock, pace, level The row. They stay in it at any width.
- * @slot feel, level-icon, level-number They leave the row below 940 px. `feel` goes to the panel.
+ * @slot feel, level-icon They leave the row below 940 px. `feel` goes to the panel.
  * @slot beat, output They move into the panel below 1200 px.
  * @slot tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
@@ -106,7 +106,7 @@ export class OrbBar extends LitElement {
         <slot name="clock"></slot>
         <div class="group pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
         ${left > 2 ? beat : nothing}
-        <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot>${left > 1 ? html`<slot name="level-number"></slot>` : nothing}</div>
+        <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot></div>
         <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
       <div class="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>

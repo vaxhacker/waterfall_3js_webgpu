@@ -1423,7 +1423,9 @@ async function studio(t){
     const synth=project.receiver.render.bind(project.receiver)
     project.receiver.render=(...args)=>Object.assign(synth(...args),{synth:true})
     const audio={context,resume:async()=>{},input:id=>strips[id]}
-    Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||key==='lost'?a[key]:()=>{}})})
+    // This desk has no mixer, so the sidechain finds no mix to listen to.
+    const missing=['lost','keyTap']
+    Object.defineProperty(project,'audio',{value:new Proxy(audio,{get:(a,key)=>key in a||missing.includes(key)?a[key]:()=>{}})})
     const transport=new sdk.MusicTransport(project)
     transport.loop=loop
     edit(project.sequence)

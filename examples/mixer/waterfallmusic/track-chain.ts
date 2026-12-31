@@ -525,7 +525,7 @@ export class MusicTrackChain extends SequencePanel {
   private level(device: TrackDevice) {
     const track = stripOf(device)
     if (!track) return nothing
-    if (device.index === undefined) return html`<span class="shared">Fixed last</span>`
+    if (device.index === undefined) return nothing
     const { title, key } = device.entry
     const effect = key.slice('strip:'.length) as RackEffect
     // An EQ+ from the settings of WaterfallSim can sit before the first insert, and shares the tap there.
@@ -624,7 +624,7 @@ export class MusicTrackChain extends SequencePanel {
     if (bus && this.app && this.windows?.isOut(this.place)) return nothing
     if (!this.windowed && this.windows?.isOut(this.place))
       return html`<section class="rack" aria-label=${label} style=${art}><div class="rackbar">
-        <h2>Device chain</h2><p class="out">In its own window</p>
+        <h2>Device chain</h2>
         <div class="keys"><button type="button" @click=${() => this.breakOut()}>Show window</button></div></div></section>`
     return html`<section class="rack" aria-label=${label} style=${art}>
       ${

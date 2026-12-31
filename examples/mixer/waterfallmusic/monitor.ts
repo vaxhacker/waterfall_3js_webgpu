@@ -311,8 +311,6 @@ export class MusicToolbar extends ClockPanel {
      </div>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
-     <drag-number slot="level-number" .label=${'Main volume'} .caption=${''} .unit=${'%'} .value=${volume}
-       .reset=${defaults.audioLevel} @number-input=${setVolume}></drag-number>
      <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
