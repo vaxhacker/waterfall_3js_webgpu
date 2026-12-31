@@ -53,7 +53,7 @@ test('every factory preset has two to four tags that its device does not have', 
     assert.deepEqual(names.filter((name, i) => names.indexOf(name) !== i), [], key + ' repeats a preset')
   }
   assert.equal(new Set(presetWords).size, presetWords.length)
-  assert.deepEqual(presetWords.filter(word => !/^[a-z]+$/.test(word)), [], 'the finder takes them as they are')
+  assert.deepEqual(presetWords.filter(word => !/^[a-z0-9]+$/.test(word)), [], 'the finder takes them as they are')
 })
 
 test('a preset without good tags is named', () => {
@@ -88,6 +88,10 @@ test('real words find devices by their presets, after titles and device tags', (
   assert.deepEqual(answers('slapback').filter(row => row.startsWith('Reverb') || row.startsWith('SPACEDUB')),
     ['Reverb → Far wall', 'SPACEDUB → 201 · Short slap'])
   includes('bells', ['Belfry', 'WF-33 → Chimes', 'One Wave → Tine drop'])
+  includes('dx200', ['DRUMWELT → FM Arcade'])
+  includes('fm', ['DRUMWELT → FM Arcade'])
+  // Drum pads are no synth pads.
+  assert.ok(!answers('dark pad').some(row => row.startsWith('DRUMWELT')))
   includes('slow', ['Timing → Behind', 'Etch Box → Slow Distillate', 'BLKH0LE → Rack · Midnight hall'])
 
   for (const query of ['bass', 'dark pad', 'kick', 'bells', 'slow', 'dark', 'glass']) {

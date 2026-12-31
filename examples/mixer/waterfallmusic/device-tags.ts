@@ -47,12 +47,13 @@ export const chainShelves: Shelves = {
     foamcurve: 'controllers envelope',
     tideglass: 'controllers envelope',
     windsock: 'controllers expression',
-    conduit: 'controllers',
+    conduit: 'controllers steps',
   },
   Monitors: {
     lightlog: 'notes controllers log',
   },
   Drums: {
+    legowelt: 'drums sampler legowelt',
     pulseforge: 'drums rhythm techno',
     etchbox: 'drums bass acid',
     rushcut: 'drums breaks',
@@ -147,6 +148,7 @@ export const stripShelves: Shelves = {
     'EQ+': 'eq equalizer vintage',
   },
   Dynamics: {
+    Avenue: 'mastering stereo tape equalizer limiter compressor filter mid-side',
     Glue: 'compressor sidechain mastering',
     Gate: 'gate noise drums',
     Peak: 'limiter mastering',
@@ -257,18 +259,18 @@ export const constellationShelves: Shelves = {
     frosthold: 'freeze spectral',
   },
   'Cycles and shapes': {
-    cascade8: 'curves notes',
+    cascade8: 'curves notes lfo',
     headwater: 'lfo steps',
     spincycle: 'lfo orbit',
     gyre: 'lfo oscillators',
-    eddyfield: 'flow chaos',
-    compassrose: 'path rotation',
+    eddyfield: 'flow chaos evolving',
+    compassrose: 'path rotation lfo',
     wavebuoys: 'wave steps',
     manymouths: 'steps drawing',
     longrapids: 'steps drawing',
     bendbank: 'sweep crossfade',
     knobcreek: 'gestures chance',
-    wetheaven: 'gestures blend',
+    wetheaven: 'gestures blend steps',
   },
   Chance: {
     loadeddice: 'random curve',
@@ -280,7 +282,7 @@ export const constellationShelves: Shelves = {
   },
   Followers: {
     sounding: 'sample-and-hold noise',
-    tracefossil: 'waveform capture',
+    tracefossil: 'waveform capture lfo',
   },
 }
 

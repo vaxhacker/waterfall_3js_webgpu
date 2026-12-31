@@ -1,4 +1,4 @@
-import { addPitchedSample, reelNames } from '@waterfallmusic/sdk/constellation/legowelt'
+import { addPitchedSample, held, heldNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import {
   breed as cross,
   gene,
@@ -145,7 +145,7 @@ export function stepAt(p: Patch, tick: number) {
 }
 
 const synthesis = ['Morph', 'Resonator', 'Pluck', 'Wavetable', 'Noise']
-const models = [...synthesis, ...reelNames]
+const models = [...synthesis, ...heldNames]
 const formants = [
   [800, 1150, 2900],
   [500, 1750, 2450],
@@ -177,8 +177,8 @@ const hidden = (key: string, label: string, max: number, min = 0): Dial => ({
 })
 
 const dials: Dial[] = [
-  menu('sourceA', 'Source A', models, reelNames.length ? synthesis.length : 2),
-  menu('sourceB', 'Source B', models, reelNames.length ? synthesis.length + 1 : 1),
+  menu('sourceA', 'Source A', models, synthesis.length),
+  menu('sourceB', 'Source B', models, synthesis.length + 1),
   knob('blend', 'Blend to B', 0, 100, 41, '%'),
   knob('partials', 'Partials', 1, 5, 3),
   knob('spread', 'Spread', 0, 100, 19, ' ct'),
@@ -367,7 +367,7 @@ function render(ctx: BaseAudioContext, p: Patch, hz: number, color: number, seco
       const level = amount / h ** (2.1 - 1.12 * color)
       const seed = 127 * h + Math.round(1e6 * ratio)
       if (model >= synthesis.length) {
-        addPitchedSample(data, rate, 0, model - synthesis.length, frequency * rate, level)
+        addPitchedSample(data, rate, 0, held(model - synthesis.length), frequency * rate, level)
       } else if (model === 1) resonate(data, frequency, color, level)
       else if (model === 2) pluck(data, frequency, color, level, seed)
       else if (model === 4) resonate(data, frequency, color, level, seed)

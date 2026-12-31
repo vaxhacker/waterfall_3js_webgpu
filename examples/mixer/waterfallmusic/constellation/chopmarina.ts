@@ -1,5 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const lanes = ['player', 'slice', 'stretchStep', 'pitchStep', 'gate', 'ratchet'] as const
 export type Lane = (typeof lanes)[number]
@@ -35,7 +35,7 @@ function sequence(pattern: Pattern) {
 
 const initial = sequence(opening)
 const dials: Dial[] = [
-  ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, i)),
+  ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, held(i))),
   { key: 'slices', label: 'Slices', min: 2, max: 16, step: 1, value: 8 },
   { key: 'rate', label: 'Step rate', min: 0, max: 2, step: 1, value: 0, choices: ['1/16', '1/8', '1/4'] },
   { key: 'order', label: 'Order', min: 0, max: 1, step: 1, value: 0, choices: ['Forward', 'Scatter'] },
@@ -69,10 +69,10 @@ const presets: Module['presets'] = [
       ...defaults,
       slices: 5,
       rate: 1,
-      card0: 2,
-      card1: 4,
-      card2: 6,
-      card3: 7,
+      card0: held(2),
+      card1: held(4),
+      card2: held(6),
+      card3: held(7),
       ...sequence({
         player: [1, 2, 3],
         slice: [1, 2, 3, 4, 5],
@@ -92,9 +92,9 @@ const presets: Module['presets'] = [
       stretch: 260,
       pitch: -7,
       soften: 26,
-      card0: 7,
-      card1: 6,
-      card3: 5,
+      card0: held(7),
+      card1: held(6),
+      card3: held(5),
       ...sequence({
         player: [1, 4, 2, 3],
         slice: [1, 2, 1, 3, 1, 4],

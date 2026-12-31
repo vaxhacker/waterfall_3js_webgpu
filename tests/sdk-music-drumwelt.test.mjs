@@ -1,0 +1,329 @@
+import assert from 'node:assert/strict'
+import {
+  MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
+  test,
+} from './midi/programs.mjs'
+
+const key = 'chain:legowelt'
+const kits = [
+  'Ruby Dub', 'Miami Laser', 'FM Arcade', 'DX Basement', 'DX Bazaar',
+  'FM Parlor', 'FM Toybox', 'Acid Shed', 'Night Shift', 'Laser Mill',
+  'DX Furnace', 'Wizard Loft', 'Wolf Room', 'Noise Annex',
+]
+const model = () => {
+  const drum = deviceBank.get('legowelt')
+  assert.ok(drum, 'DRUMWELT is always present, even without a document or a private sound pack')
+  return drum
+}
+const hit = (note, at = 0, length = 1, velocity = 111) => ({ note, at, length, velocity })
+const sounds = data => data.some(x => Math.abs(x) > 0.00001)
+function play(notes, patch = {}, controls = [], rate = 12000, opening) {
+  const d = model()
+  const left = new Float32Array(rate / 2), right = new Float32Array(left.length)
+  d.render(Object.freeze(patchFor(d, patch)), {
+    rate, root: 440, length: 4, channel: 1, tempo: 120, scheduled: true,
+    notes, controls, sources: [], left, right, opening, loop: !!opening,
+  })
+  for (const data of [left, right]) assert.ok(data.every(x => Number.isFinite(x) && Math.abs(x) <= 1))
+  return left
+}
+
+test('DRUMWELT has one track instrument, sixteen notes and fourteen complete Factory kits', t => {
+  const drum = model()
+  assert.equal(drum.kind, 'instrument')
+  const entry = catalog().find(d => d.key === key)
+  assert.equal(entry.title, 'DRUMWELT')
+  assert.equal(entry.kind, 'instrument')
+  assert.ok(entry.tags.includes('drums'))
+  assert.deepEqual(drum.presets.map(p => p.name), kits)
+  const d = device(key)
+  t.after(() => d.project.close())
+  const tracks = d.project.tracks
+  assert.deepEqual(names(d, 'Factory'), ['Default', ...kits])
+  assert.deepEqual(programsFor(1, key), d.source().list())
+  for (const [i, name] of kits.entries()) {
+    d.source().load('factory:' + name)
+    assert.equal(d.read().preset, i)
+    assert.deepEqual(d.source().current(), { id: 'factory:' + name, edited: false })
+    const original = d.read()
+    d.write({ note0: 113, 'p15.transpose': -19, 'p8.warpStyle': 5, 'p4.group': 7 })
+    assert.equal(d.source().current().edited, true)
+    const saved = d.source().save('Edited ' + name)
+    d.source().load('factory:' + name)
+    assert.deepEqual(d.read(), original)
+    d.source().load(saved.id)
+    assert.equal(d.read().note0, 113)
+    assert.equal(d.read()['p15.transpose'], -19)
+  }
+  assert.deepEqual(d.project.tracks, tracks)
+  assert.deepEqual(d.project.sequence.chain(1).order, ['legowelt'])
+  for (const bad of [{ note0: -1 }, { note16: 64 }, { 'p0.tone': 1 }, { 'p0.file': 1 }, { 'p1.group': 9 },
+    { 'p15.warpStyle': 6 }, { 'p16.level': 50 }, { 'p4.start': NaN }, { preset: kits.length }])
+    assert.throws(() => d.write(bad), RangeError)
+})
+
+test('all 224 pads play, each from a recording of its own', () => {
+  const seen = new Set()
+  const takes = new Set()
+  for (const { name, patch } of model().presets) {
+    for (let i = 0; i < 16; i++) {
+      const take = padSound(patch.preset, i)
+      assert.equal(take, padSound(patch.preset, i), 'each take is decoded once')
+      takes.add(take)
+      const data = play([hit(36 + i)], patch)
+      assert.ok(sounds(data), name + ' pad ' + (i + 1))
+      seen.add(Buffer.from(data.buffer).toString('base64'))
+    }
+  }
+  assert.equal(seen.size, 224)
+  assert.equal(takes.size, 224)
+  for (const { id, rate, left, right } of takes) {
+    assert.ok(rate === 32000 && left === right, id)
+    // A cut that is not silent clicks at the end of every hit.
+    assert.ok(Math.abs(left.at(-1)) < 0.02, id + ' ends in silence')
+  }
+  // The recordings ship inside the page, so a much larger set needs a decision.
+  const samples = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
+  assert.ok(samples < 8_000_000, samples + ' bytes once unpacked')
+  assert.ok(!sounds(play([hit(35), hit(52)])))
+})
+
+test('Chop finds attacks inside trim and picks slices by cycle, velocity or a repeatable seed', () => {
+  const { padSettings, cuts, detectCuts, response, strike } = padVoice
+  const audio = new Float32Array(12800)
+  for (const n of [0, 3200, 6400, 9600]) audio.fill(1, n, n + 120)
+  const p = { ...padSettings({}, 0), chop: 4 }
+  assert.deepEqual(detectCuts(audio, p), { cut1: 25, cut2: 50, cut3: 75 })
+  assert.deepEqual(detectCuts(audio, { ...p, start: 25, end: 75, chop: 2 }), { cut1: 50 })
+  assert.deepEqual(cuts({ ...p, cut1: 99, cut2: 14 }), [0, 97, 98, 99, 100])
+  assert.deepEqual([0, 1, 2, 3, 4].map(t => strike({ ...p, pick: 1 }, 41, t).slice), [0, 1, 2, 3, 0])
+  assert.deepEqual([1, 33, 66, 127].map(v => strike({ ...p, pick: 2 }, v, 0).slice), [0, 1, 2, 3])
+  const roll = () => Array.from({ length: 16 }, (_, i) => strike({ ...p, pick: 3, drift: 200, jitter: 12 }, 85, i))
+  const hits = roll()
+  assert.deepEqual(hits, roll())
+  assert.ok(new Set(hits.map(hit => hit.slice)).size > 1)
+  assert.ok(hits.every(hit => hit.voice.start >= hit.slice * 25 && hit.voice.start < hit.voice.end))
+  assert.equal(response({ ...p, sensitivity: 30 }, 29), 0)
+  assert.ok(response({ ...p, curve: 50 }, 60) > 60)
+  assert.ok(response({ ...p, curve: -50 }, 60) < 60)
+})
+
+test('One Wave reads the native rate, preserves timing and keeps a single sample-and-hold clock', () => {
+  const { PadVoice, padSettings } = padVoice
+  const sound = padSound(0, 0)
+  const make = changes => new PadVoice(48000, {
+    sound, patch: { ...padSettings({}, 0), warpBeats: 1, ...changes },
+    note: 36, velocity: 127, turn: 0, tempo: 120, root: 440,
+  })
+  const read = (voice, length) => {
+    const left = new Float32Array(length)
+    voice.render(left, new Float32Array(length))
+    return left
+  }
+  const crush = { bits: 6, holdFrames: 11, crush: 100 }
+  const split = make(crush)
+  const whole = read(make(crush), 1024)
+  assert.deepEqual([...read(split, 128), ...read(split, 896)], [...whole])
+  assert.ok(whole.every((v, i) => i % 11 === 0 || v === whole[i - 1]))
+  const normal = 48000 * sound.left.length / sound.rate
+  for (const [warp, transpose, expected] of [
+    [0, 12, normal / 2], [0, -12, normal * 2], [1, 12, normal], [2, 12, 24000], [3, 12, 12000],
+  ]) {
+    const voice = make({ warp, transpose })
+    let age = 0
+    while (voice.active && age < 60000) age += read(voice, 64).length
+    assert.ok(Math.abs(age - expected) <= 64, 'warp ' + warp + ' played ' + age + ' frames')
+  }
+})
+
+test('mapped notes layer, thresholds ignore soft hits and the hat group chokes across a loop', () => {
+  const kick = play([hit(36)])
+  assert.deepEqual(play([hit(60)], { note0: 60 }), kick)
+  assert.ok(!sounds(play([hit(36)], { note0: 60 })))
+  assert.notDeepEqual(play([hit(36)], { note1: 36 }), kick)
+  assert.deepEqual(play([hit(36)], { note1: 36, 'p1.sensitivity': 120 }), kick)
+  const hats = [hit(41), hit(40, 0.5)]
+  assert.ok(!sounds(play(hats).subarray(4000)))
+  assert.ok(sounds(play(hats, { 'p5.group': 0 }).subarray(4000)))
+  const opening = { left: new Float32Array(6000), right: new Float32Array(6000) }
+  const late = [hit(41, 3.75)]
+  const loop = play(late, {}, [], 12000, opening)
+  assert.deepEqual(opening.left, play(late))
+  assert.ok(sounds(loop.subarray(0, 1000)))
+  assert.ok(!sounds(play([hit(40), ...late], {}, [], 12000, opening).subarray(3000, 5000)))
+})
+
+test('each pad has an independent One Wave reader, gate, modulation, trim, chops and Stretch', () => {
+  const short = [hit(36, 0, 0.08)]
+  const dry = play(short)
+  for (const patch of [
+    { 'p0.transpose': 4 }, { 'p0.start': 20 }, { 'p0.filter': 1, 'p0.cutoff': 100 },
+    { 'p0.chop': 4, 'p0.slice': 2 }, { 'p0.crush': 80 }, { 'p0.pitchEnv': 1 },
+  ]) {
+    assert.notDeepEqual(play(short, patch), dry)
+    assert.deepEqual(play([hit(37)], patch), play([hit(37)]))
+  }
+  const gated = play(short, { 'p0.play': 1, 'p0.release': 2 })
+  assert.ok(sounds(dry.subarray(250)) && !sounds(gated.subarray(250)))
+  const repeat = play([hit(36, 0, 4)], { 'p0.play': 2 })
+  assert.ok(sounds(repeat.subarray(3000)))
+  const matrix = { 'p0.route1Source': 8, 'p0.route1Target': 1, 'p0.route1Depth': 90 }
+  assert.notDeepEqual(play(short, matrix, [{ at: 0, cc: 1, value: 127 }]), play(short, matrix))
+  for (let style = 0; style < 6; style++) {
+    const stretch = { 'p0.warp': 4, 'p0.warpRatio': 210, 'p0.warpStyle': style }
+    const data = play(short, stretch)
+    assert.ok(sounds(data))
+    assert.notDeepEqual(data, dry)
+    assert.deepEqual(play(short, stretch), data)
+  }
+})
+
+test('the same single stereo part returns after song reopen and remove undo, and obeys power', t => {
+  model()
+  const initial = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ length }) { this.data = [new Float32Array(length), new Float32Array(length)] }
+    getChannelData(n) { return this.data[n] }
+  }
+  t.after(() => { if (initial) globalThis.AudioBuffer = initial; else delete globalThis.AudioBuffer })
+  const open = () => {
+    const project = new MusicProject(), transport = new MusicTransport(project)
+    t.after(() => { transport.close(); project.close() })
+    const docs = new MusicDocuments(project, transport)
+    return { project, docs }
+  }
+  const { project, docs } = open()
+  const d = device(key, project)
+  d.source().load('factory:Miami Laser')
+  d.write({ note1: 80, 'p1.warp': 4, 'p1.warpRatio': 140, 'p1.filter': 1 })
+  project.sequence.setStep(1, 1, { note: 80, velocity: 110, gate: 90 })
+  const render = song => {
+    const parts = []
+    renderDevices(song, song, parts)
+    return parts.map(p => p.buffer.getChannelData(0))
+  }
+  const first = render(project)
+  assert.equal(first.length, 1)
+  assert.ok(sounds(first[0]))
+  const file = docs.save(), opened = open()
+  opened.docs.load(file)
+  assert.equal(opened.docs.save(), file)
+  assert.deepEqual(render(opened.project), first)
+  const undo = d.find().remove()
+  assert.deepEqual(render(project), [])
+  undo()
+  assert.deepEqual(render(project), first)
+  d.find().setBypassed(true)
+  assert.deepEqual(render(project), [])
+})
+
+test('the preview and rack show a waterfall pad face with just the host program bar', async t => {
+  model()
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, preview, row, rack, chain, transport } = await panel(t, 1, key)
+  const heard = []
+  const pending = []
+  let closed = 0
+  window.AudioContext = class {
+    sampleRate = 24000
+    currentTime = 0
+    resume = async () => {}
+    close = async () => { closed++ }
+    createBuffer(n, length, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() {
+      return { connect() {}, disconnect() {}, start() {
+        heard.push(this.buffer.getChannelData(0))
+        pending.push(this.onended)
+      } }
+    }
+  }
+  assert.ok(rack.shadowRoot.querySelector('program-bar'))
+  for (const host of [preview, rack]) {
+    const face = host.querySelector('legowelt-drum')
+    await face.updateComplete
+    const root = face.shadowRoot
+    assert.equal(root.querySelectorAll('[data-pad]').length, 16)
+    assert.equal(root.querySelector('input[type=file],program-bar,[aria-label=Preset],[aria-label=Channel]'), null)
+    root.querySelector('[data-pad="5"]').click()
+    await face.updateComplete
+    if (host === preview) {
+      assert.equal(heard.length, 0)
+      continue
+    }
+    assert.ok(heard.some(sounds))
+    assert.equal(transport.playing, false)
+    transport.stop()
+    assert.equal(closed, 1)
+    const input = root.querySelector('[aria-label="Incoming note"]')
+    assert.equal(input.value, '41')
+    input.value = '121'
+    input.dispatchEvent(new window.Event('change'))
+    await chain.updateComplete
+    assert.equal(row().settings.read().note5, 121)
+    row().settings.write({ 'p5.chop': 2, 'p5.pick': 1 })
+    await chain.updateComplete
+    await face.updateComplete
+    const press = () => {
+      const pad = root.querySelector('[data-pad="5"]')
+      const start = heard.length
+      for (const type of ['keydown', 'keyup'])
+        pad.dispatchEvent(new window.KeyboardEvent(type, { key: 'Enter' }))
+      while (pending.length && heard.length < start + 100) pending.shift()()
+      assert.ok(!pending.length)
+      return heard.slice(start)
+    }
+    const first = press()
+    assert.notDeepEqual(press(), first, 'a finished preview still advances to the next slice')
+    assert.deepEqual(press(), first)
+    for (const title of ['Loop', 'Chop', 'Filter', 'Mod', 'Velocity', 'Warp']) {
+      ;[...root.querySelectorAll('nav button')].find(b => b.textContent.startsWith(title)).click()
+      await face.updateComplete
+    }
+    assert.ok(root.querySelector('[aria-label="Warp"]'))
+  }
+})
+
+test('the Constellation instruments play the same kits and twelve held notes, in tune', () => {
+  const { held, heldNames, kitNames, padCard, preparedSample, sampleNames, tunedCount } = prepared
+  assert.deepEqual(kitNames, kits)
+  assert.equal(heldNames.length, 12)
+  // Songs store the place in this menu. The synthesized voices keep theirs.
+  assert.deepEqual(sampleNames.slice(0, 8), ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire'])
+  assert.equal(sampleNames.length, tunedCount + 16 * kits.length)
+  assert.equal(sampleNames[padCard(17)], 'Miami Laser · Whip snare')
+  assert.equal(preparedSample(padCard(17)).signal, padSound(1, 1).left)
+  for (const [i, name] of heldNames.entries()) {
+    const { signal, rate, root } = preparedSample(held(i))
+    // Compare a second of the note with itself one period later. A true root
+    // lines up with itself; a wrong octave above it, or a semitone off, does not.
+    const at = Math.round(0.3 * rate), span = Math.round(0.6 * rate)
+    const match = note => {
+      const lag = rate / (440 * 2 ** ((note - 69) / 12)), whole = Math.floor(lag), part = lag - whole
+      let xy = 0, xx = 0, yy = 0
+      for (let n = at; n < at + span; n++) {
+        const x = signal[n], y = signal[n + whole] * (1 - part) + signal[n + whole + 1] * part
+        xy += x * y; xx += x * x; yy += y * y
+      }
+      return xy / Math.sqrt(xx * yy)
+    }
+    const right = match(root)
+    assert.ok(right > 0.6, name + ' lines up at its root: ' + right.toFixed(2))
+    assert.ok(right > match(root - 1) && right > match(root + 1), name + ' is in tune')
+    assert.ok(Math.abs(signal.at(-1)) < 0.02, name + ' ends in silence')
+  }
+})
+
+test('kits play in the instruments with drums, and note generators still only send notes', () => {
+  const spec = id => constellation[id]
+  for (const id of ['beaconrock', 'slatequarry']) {
+    const dial = spec(id).dials.find(d => d.key === 'voiceKit')
+    assert.deepEqual(dial.choices, ['Synthesis', ...kits], id)
+    // A song from before the kits has no such setting and stays as it was.
+    assert.equal(dial.legacyValue, 0, id)
+    assert.ok(spec(id).presets.every(p => p.patch.voiceKit > 0), id)
+  }
+  for (const d of deviceBank.values()) if (d.kind === 'generator') assert.ok(!d.dials.some(x => x.key === 'voiceKit'), d.id)
+})

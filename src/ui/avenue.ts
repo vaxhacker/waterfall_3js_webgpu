@@ -330,7 +330,7 @@ export class AvenueStudio extends LitElement {
     </main>
     <div class="rail"><i class="screw"></i><label>Track name <input maxlength="48" .value=${this.unit.name} @change=${(e: Event) => this.send({ ...this.unit, name: (e.target as HTMLInputElement).value.trim() || id })}></label>
     <span role="status">${this.message || (!p.power ? 'Bypassed' : this.reading?.state === 'active' ? 'Processing' : this.reading?.state === 'unavailable' ? 'Worklet unavailable' : 'Waiting for audio')}</span>
-    <span>${p.quality ? 'Full · FIR key · added latency' : 'Live · IIR key'}</span><i class="screw"></i></div>
+    <span>${p.quality ? 'Full' : 'Live'} · IIR key</span><i class="screw"></i></div>
    </article>`
   }
 }

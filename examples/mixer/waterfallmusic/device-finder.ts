@@ -135,6 +135,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   gritty: ['dirty'],
   mellow: ['soft'],
   punchy: ['punch'],
+  lofi: ['crush'],
 }
 const singular = (word: string) => (word.length > 2 ? word.replace(/(?<=o)es$|(?<=[^s])s$/, '') : word)
 const meanings = new Map(

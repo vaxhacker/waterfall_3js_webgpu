@@ -171,6 +171,22 @@ Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** e
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
 
+### Waterfall Avenue
+
+Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Master. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
+
+Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. **Undo** and **Redo** cover the console edits. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
+
+### DRUMWELT
+
+Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. **DX Basement**, **DX Bazaar** and **DX Furnace** are the Yamaha DX200, **FM Parlor** the PSS-795 home keyboard and **FM Toybox** tuned hits from DX synths. The sixteen pads start on notes 36–51, from the bottom left. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
+
+Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
+
+Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
+
+The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **DX200 bass**.
+
 ### Connect two Constellation slots
 
 1. Open **Falls Forever** in **Apps** and turn it on.

@@ -1,5 +1,4 @@
 import { channelIds, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { baseHalfBand } from '@waterfallsim/studio/scene/half-band'
 
 export type AvenuePatch = Record<string, number>
 export type AvenueTrack = { name: string; patch: AvenuePatch }
@@ -109,25 +108,32 @@ for (const [k, v] of Object.entries(channel)) for (const side of ['L', 'R']) ave
 export const avenueDefaults = (): AvenuePatch =>
   Object.fromEntries(Object.entries(avenueDials).map(([k, d]) => [k, d.initial]))
 
-// What the filters that double the rate and halve it again add to low sounds.
-const doubling = baseHalfBand.reduce((sum, w) => sum + (1 - w) / (1 + w), 0)
-/** How late a strip with this patch plays. The limiter in Full looks ahead by
- * 512 samples. The other strips wait for it. Full without the limiter is
- * under three samples late, which is not worth a delay on every other strip. */
-export function avenueSeconds(p: AvenuePatch | undefined, rate: number) {
-  if (!p?.power || !p.quality || !p.LimiterOn) return 0
-  return (rate < 80000 ? 256 + doubling : 512) / rate
+/** Full's resampling phase varies with frequency. There is no fixed delay to compensate. */
+export function avenueSeconds(_patch: AvenuePatch | undefined, _rate: number) {
+  return 0
+}
+
+/** Both ST knobs read the detector even when a loaded patch has unequal sides. */
+export function avenueControl(p: AvenuePatch, key: string) {
+  if (!p.LimiterMode && (key === 'Rratio' || key === 'Rrecovery')) return 'L' + key.slice(1)
+  return key
 }
 
 /** Paired gain edits preserve offsets. Switches and selectors move together. */
 export function avenueEdit(p: AvenuePatch, key: string, value: number, linked = false) {
+  key = avenueControl(p, key)
   const d = avenueDials[key]!
   if (!Object.hasOwn(avenueDials, key) || !Number.isFinite(value)) throw RangeError('Invalid Avenue control')
   const snap = (v: number) =>
     +Math.min(d.max, Math.max(d.min, d.min + Math.round((v - d.min) / d.step) * d.step)).toFixed(4)
   const v = snap(value),
     q = { ...p, [key]: v }
-  if (linked && Object.hasOwn(channel, key.slice(1))) {
+  if (key === 'LimiterMode' && v === 0) {
+    q.Rratio = p.Lratio!
+    q.Rrecovery = p.Lrecovery!
+  } else if (!p.LimiterMode && (key === 'Lratio' || key === 'Lrecovery')) {
+    q['R' + key.slice(1)] = v
+  } else if (linked && Object.hasOwn(channel, key.slice(1))) {
     const other = (key[0] === 'L' ? 'R' : 'L') + key.slice(1)
     q[other] = d.choices ? v : snap(p[other]! + v - p[key]!)
   }

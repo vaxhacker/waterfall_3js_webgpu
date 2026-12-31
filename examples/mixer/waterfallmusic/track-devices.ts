@@ -1,4 +1,5 @@
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
 import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -15,6 +16,7 @@ import {
   stripShelves,
   studioFolders,
 } from '@waterfallmusic/sdk/device-tags'
+import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
@@ -66,6 +68,9 @@ export interface CatalogEntry {
   readonly key: string
   readonly title: string
   readonly help: string
+  /** What it is like to own one, from device-stories.ts. For reading only:
+   * the search leaves it out. Absent until somebody has written it. */
+  readonly story?: string
   readonly kind: DeviceKind
   /** Second level of the tree, inside its kind. */
   readonly folder: string
@@ -223,6 +228,7 @@ const families: Readonly<Record<string, string>> = {
 function stripEntries(): CatalogEntry[] {
   const shelf = byDevice(stripShelves)
   return [
+    avenue,
     ...stripEffects.map(id => {
       const [title, help] = effectInfo[id]
       const { folder, tags } = shelved(shelf.get(id))
@@ -339,6 +345,12 @@ function everyEntry() {
   ]
   const place = ({ kind, folder }: CatalogEntry) => kind + '/' + folder
   const folders = [...new Set(all.map(place))]
+  // In place, never on a copy: addDevice() knows PX, WF-33 and the Sampler by
+  // the very objects above.
+  for (const entry of all) {
+    const story = deviceStories[entry.key]
+    if (story) Object.assign(entry, { story })
+  }
   return all.sort(
     (a, b) =>
       kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || folders.indexOf(place(a)) - folders.indexOf(place(b)),
@@ -978,7 +990,7 @@ function sharing(project: MusicProject, channel: number, bus: Bus) {
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {
   const order = rackOrder(project.settings, bus)
-  return order.map((effect, index): TrackDevice => {
+  const rows = order.map((effect, index): TrackDevice => {
     const entry = entries.get(stripKey(effect))!
     return {
       uid: stripUid(bus, effect),
@@ -1012,6 +1024,8 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       },
     }
   })
+  if (project.settings.avenue?.[bus]) rows.push(avenueRow(project, bus, channel, shared))
+  return rows
 }
 
 /** The effects on an audio strip, a return or the Master, in playing order.
@@ -1143,6 +1157,7 @@ const otherCircuit = ({ settings }: MusicProject, bus: TrackId, circuit?: string
 
 /** `EQ+:classic` is the effect EQ+ with the circuit `classic` in it. */
 function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry) {
+  if (entry === avenue) return addAvenue(project, bus)
   const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
   const patch = addEffect(project.settings, bus, effect, model)
   if (!patch) {
@@ -1186,8 +1201,8 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
       giveOutput(project, channel, output)
       const bus = stripsOf(project, channel)[0]!
       // An unused strip can still hold this effect from before.
-      const there = rackOrder(project.settings, bus).includes(effect)
-      uid = there ? stripUid(bus, effect) : installEffect(project, bus, entry)
+      const there = stripRows(project, bus).find(row => row.entry.key === stripKey(effect))
+      uid = there?.uid ?? installEffect(project, bus, entry)
     })
     return uid
   }

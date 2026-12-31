@@ -202,7 +202,12 @@ export class MusicDeviceBrowser extends LitElement {
     }, settle)
   }
   protected override updated(changes: PropertyValues) {
-    if (changes.has('active')) this.reveal()
+    if (changes.has('active')) {
+      this.reveal()
+      // The next story starts at its first line, however far this one was read.
+      const words = this.renderRoot.querySelector('.words')
+      if (words) words.scrollTop = 0
+    }
     if (changes.has('step') && changes.get('step')) this.follow()
   }
   private reveal() {
@@ -381,7 +386,7 @@ export class MusicDeviceBrowser extends LitElement {
   }
 
   private device(entry: CatalogEntry) {
-    const { key, title, help, kind, folder, tags, scope } = entry
+    const { key, title, help, story, kind, folder, tags, scope } = entry
     const here = this.present.has(key)
     const from = scope === 'song' ? this.elsewhere?.get(key) : undefined
     const starred = shelf.favorites.has(key)
@@ -403,7 +408,7 @@ export class MusicDeviceBrowser extends LitElement {
               shelf.star(key, !starred)
               this.requestUpdate()
             }}>${icon('star', 16)}</button></header>
-        <small>${[kindNames[kind], folder].filter((name, i, all) => all.indexOf(name) === i).join(' · ')}${
+        <div class="words"><small>${[kindNames[kind], folder].filter((name, i, all) => all.indexOf(name) === i).join(' · ')}${
           tags.length ? html` <span>${tags.join(', ')}</span>` : nothing
         }</small>
         ${help ? html`<p>${help}</p>` : nothing}
@@ -416,6 +421,7 @@ export class MusicDeviceBrowser extends LitElement {
               }</p>`
             : nothing
         }
+        ${story ? html`<p class="lore">${story}</p>` : nothing}</div>
         ${
           // Until the picture is ready its place is empty, so nothing jumps.
           !shown || shown.draw

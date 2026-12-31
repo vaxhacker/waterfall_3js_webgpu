@@ -13,15 +13,19 @@
 /** Short words that a musician types. Add one only when no other fits. */
 export const presetWords: readonly string[] = [
   // What it is. A `bass` line stays around C3 (MIDI 48) or below. `fx` makes
-  // no sound by itself: it watches, or waits for a key.
-  'bass lead pad keys bells pluck strings organ voice drone chords drums kick snare hats loop noise fx',
+  // no sound by itself, or is a sound effect such as a laser.
+  'bass lead pad keys bells pluck strings organ voice drone chords loop noise fx',
+  'drums kick snare hats percussion',
+  // Where a recording comes from: FM synthesis, Yamaha's DX200, or the drum
+  // machines of electro and techno.
+  'fm dx200 electro',
   // How it feels, next to the other presets of the same device. `clean` also
   // stands for the plain setting that leaves things as they are.
   // `short`: notes under a sixteenth, or a quick decay. `long`: notes over
   // two sixteenths, or a long tail.
   'dark bright warm soft hard clean dirty wide deep thin high short long slow fast calm wild strange',
   // What an effect does.
-  'room hall echo slap dub glue punch crush shimmer tape freeze stutter wobble',
+  'room hall echo slap dub glue punch crush shimmer freeze stutter wobble',
   // How a pattern moves. `straight` stands on sixteenths or halves of them,
   // `swing` is late or uneven against them. In a bar of sixteen steps
   // `sparse` starts up to ten times and `busy` fifteen times or more.
@@ -291,14 +295,20 @@ export const presetSheet: Readonly<Record<string, string>> = {
   'chain:mossgrid': `
     Default, Woodland: soft straight warm; Frost petals: calm soft sparse; Spore rain: busy fast short;
     Stone arch: busy deep soft straight`,
+  'chain:legowelt': `
+    Default, Ruby Dub: dub echo warm; Miami Laser: bright electro hard; FM Arcade: crush dx200 fm;
+    DX Basement: deep dx200 fm punch; DX Bazaar: dx200 fm percussion; FM Parlor: clean fm soft;
+    FM Toybox: bass bells fm long; Acid Shed: deep electro strange; Night Shift: electro percussion short;
+    Laser Mill: bright electro fx; DX Furnace: dirty dx200 fm hard; Wizard Loft: bright short;
+    Wolf Room: dark deep long; Noise Annex: fx noise strange`,
   'constellation:slatequarry': `
-    Default: hard straight; Open cut: deep room; Ore lift: busy dirty hard; Night shift: dark hall long`,
+    Default: hard straight; Open cut: deep room; Ore lift: busy dirty hard; Night shift: hall long`,
   'constellation:stackshack': `
-    Default, Short order: clean punch short; Tin roof: bright short thin wide;
-    Night ferry: dark long slow strange; Double scoop: warm wide`,
+    Default, Short order: clean punch short; Tin roof: bright short thin; Night ferry: long slow strange;
+    Double scoop: deep warm`,
   'constellation:rainradarbox': `
-    Default, Silver curtain: busy hats swing; Glass steps: clean soft straight;
-    Whitewater: busy fast hats wild; Under the ledge: hats swing`,
+    Default, Silver curtain: busy hats swing; Glass steps: clean straight; Whitewater: busy fast hats wild;
+    Under the ledge: hats swing`,
   'constellation:junglegymbox': `
     Default, Canopy run: hats straight; Bare branches: clean hard sparse straight;
     Bark and wire: short soft straight; Vine whip: busy hard wild`,
@@ -359,7 +369,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Milk glass: calm room soft; Railway arch: dark hall slow; Mica rain: bright hall;
     Low cloud: calm dark deep`,
   'constellation:darwin': `
-    Default, Coral nursery: high pluck; Kelp forest: dark long soft; Silver spray: bright noise short;
+    Default, Coral nursery: high soft strings; Kelp forest: dark long soft; Silver spray: bright noise short;
     Glass minnows: bells long strange`,
   'studio:synth': `
     Default: chords dub; Acid · Frog hop: busy hard; Acid · Jellyfish: busy long;
@@ -442,14 +452,14 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Coin counter: short straight; Tidal ledger: deep echo slow; Dividend: dirty fast strange;
     Long division: deep echo long slow`,
   'constellation:looptavern': `
-    Default, Amber hour: dirty warm; Velvet stairs: deep dirty slow; Last ferry: slow strange wobble;
+    Default, Amber hour: dirty warm; Velvet stairs: bells dirty slow; Last ferry: slow strange wobble;
     Counter service: clean fast high`,
   'constellation:notemotelbox': `
     Default, Pool lights: calm sparse straight; Freight elevator: deep falling hard straight;
     Daybreak: high slow sparse`,
   'constellation:chopmarina': `
     Default, Dockside shuffle: busy straight; Three against five: bells strange;
-    Mooring bells: bells deep long slow; Spray off the bow: fast random short wild`,
+    Mooring bells: deep long slow; Spray off the bow: fast random short wild`,
   'studio:grains': `
     Default: calm dark; Silt choir: deep long pad wide; Switchback: high short strange wild;
     Flood bells: bells pluck; Frost tape: freeze slow strange`,
@@ -574,7 +584,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Soft attack: dirty soft; Bent wire: dirty strange wild`,
   'strip:RIPTIDE': `
     Default, Pebble beach: dirty warm; Clear edges: bright hard; Cross currents: dirty hard;
-    Furnace spray: bright dirty hard; Oxide wash: soft tape warm; Jetty lights: dirty glue`,
+    Furnace spray: bright dirty hard; Oxide wash: soft warm; Jetty lights: dirty glue`,
   'strip:UNDERTOW': `
     Default, Shore break: dirty hard; Low current: bass deep dirty; Salt spray: bright dirty;
     Wire bridge: dirty strange; Razor foam: bright dirty hard; Flood gate: hard short;
@@ -598,18 +608,21 @@ export const presetSheet: Readonly<Record<string, string>> = {
 
   // Tone and level
   'strip:EQ': `
-    Default, Flat: clean straight; Clear spray: bright clean; Deep pool: dark deep warm;
-    Soft rapids: soft warm; First drops: bright thin; Under the ledge: dark deep; Warm tape: dark soft warm;
+    Default, Flat: clean soft; Clear spray: bright clean; Deep pool: dark deep warm; Soft rapids: soft warm;
+    First drops: bright thin; Under the ledge: dark deep; Warm tape: dark soft warm;
     Pocket radio: thin voice; Night listen: soft thin; Bell garden: bells strange; Dub spring: deep dub;
     Wide banks: bright wide; Mono bass: bass clean; Center voice: clean voice; Distant rain: dark soft wide;
     Two shores: warm wide; Tideglass · Live keys: clean keys; Tideglass · Air veil: bright soft;
     Tideglass · River mist: clean soft; Tideglass · Open shore: bright wide;
     Tideglass · Hollow rock: clean thin`,
   'strip:EQ+': `
-    Default: clean straight; Spillway: deep punch; Throat: hard voice; Line 600: clean thin;
+    Default: clean soft; Spillway: deep punch; Throat: hard voice; Line 600: clean thin;
     Four Coils: bright punch; Albion: bright warm; Long Throw: punch warm; Red Room: bright dirty punch;
     Nine Stops: bright deep; Pinpoint: clean punch; Tracking Four: bright clean punch; Velvet: soft warm;
     Balance: dark warm; Cutting Room: bright clean; Spillway EX: bright deep punch; Albion EX: bright warm`,
+  'strip:Avenue': `
+    Default, Flat transfer: clean soft; Cobalt lacquer: bright glue wide; Open windows: clean wide;
+    Night pressing: glue hard`,
   'strip:Glue': `
     Default: clean glue; Light touch: clean glue soft; Keep the snap: drums punch;
     Parallel lift: glue hard punch; Opto · Float: glue slow soft; FET · Crack: dirty hard punch;
