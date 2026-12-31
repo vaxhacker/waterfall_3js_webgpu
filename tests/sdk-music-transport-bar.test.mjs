@@ -128,6 +128,12 @@ test('Home, L, O and S work the transport, and a field keeps its own keys', t =>
       assert.equal(press('Home', {}, field), '', role ?? tag)
       field.remove()
     }
+    // The title of a window and many drawn controls take it without such a role.
+    const title = document.body.appendChild(document.createElement('div'))
+    let docked = 0
+    title.addEventListener('keydown', event => { docked++; event.preventDefault() })
+    assert.deepEqual([press('Home', {}, title), docked], ['', 1])
+    title.remove()
   } finally {
     disconnect()
   }

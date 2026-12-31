@@ -406,7 +406,7 @@ export async function toolbarChecks(page) {
   // Half a second at 120 beats a minute is one beat.
   assert.equal(await toolbar.locator('song-slider').evaluate(el=>el.position),1)
   assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).getAttribute('aria-valuetext'),'Bar 1, beat 2')
-  for (const [part,shown] of [['place-field slide-digits','1.2.1'],['slide-digits.time','0:00.5']])
+  for (const [part,shown] of [['place-field.place slide-digits','1.2.1'],['slide-digits.time','0:00.5']])
     assert.equal(await toolbar.locator(part).evaluate(el=>el.value),shown)
   assert.equal(await disconnect.isVisible(),true)
   await disconnect.click()

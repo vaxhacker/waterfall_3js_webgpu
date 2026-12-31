@@ -396,15 +396,25 @@ export function createMusicControllers<App extends string = MusicWindow>(
     },
     connect(options?: Parameters<typeof connectControllers>[1]) {
       const disconnect = connectControllers(devices, options)
-      const forget = inputDispatcher.register('preview', event => {
-        const command = fixedKey(event)
+      const press = (event: KeyboardEvent, command: HostKey | undefined) => {
         if (!command || !actions.has(command) || devices.learn || devices.testing) return
         if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
         event.preventDefault()
         // A held key would stop what it has just started.
         if (!event.repeat) host.invoke(command)
+      }
+      // Space presses a focused button, so Shift+Space has to come first.
+      const forget = inputDispatcher.register('preview', event => {
+        if (event.key === ' ') press(event, fixedKey(event))
       })
+      // Many controls and the title of a window have a Home of their own. It
+      // reaches the page only when none of them took it.
+      const home = (event: KeyboardEvent) => {
+        if (event.key === 'Home' && !event.defaultPrevented) press(event, fixedKey(event))
+      }
+      window.addEventListener('keydown', home)
       return () => {
+        window.removeEventListener('keydown', home)
         forget()
         disconnect()
       }

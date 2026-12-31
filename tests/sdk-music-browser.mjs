@@ -321,8 +321,9 @@ export async function musicTimingChecks(page) {
     return {curves,first}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
-  // Left and right samples alternate in the file.
-  assert.equal(Math.floor(proof.first/2),80,'Instrument gate muted an independent clip')
+  // Left and right samples alternate in the file. The dry mix waits 12 frames
+  // for the tape on Return A, so that both arrive together.
+  assert.equal(Math.floor(proof.first/2),80+12,'Instrument gate muted an independent clip')
   console.log('Passed running tempo, loop, Mix input continuity and independent clip tests')
 }
 

@@ -64,7 +64,7 @@ export async function musicAppearanceChecks(page) {
     await button('Close UI Settings').click()
     // The narrowest bar keeps Undo and Redo instead of this key. Apps has it too.
     if (await button('Desktop pictures').isVisible()) await button('Desktop pictures').click()
-    else await page.evaluate(() => document.querySelector('duet-desktop').launch('wallpaper'))
+    else await page.locator('duet-desktop').evaluate(desk => desk.launch('wallpaper'))
     const tiles = page.locator('.wallpapers')
     await tiles.getByRole('button', { name:'Ice', exact:true }).click()
     assert.deepEqual(await readImage(), [3840,2160,'none','none'])

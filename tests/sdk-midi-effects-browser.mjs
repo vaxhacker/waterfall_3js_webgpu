@@ -137,7 +137,7 @@ export async function channelChainChecks(page) {
     const save=documents.save()
     const plain=JSON.parse(save)
     plain.audioTo[0]='off'
-    plain.chains[0].order=[]
+    Object.assign(plain.chains[0],{order:[],bypassed:[]})
     documents.load(JSON.stringify(plain))
     const empty=project.audioTo(1)==='off'&&!sequence.chain(1).order.length
     documents.revert()

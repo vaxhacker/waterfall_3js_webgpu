@@ -119,6 +119,9 @@ async function inputNameChecks(page) {
   const saved = await page.evaluate(() => {
     const { desktop, documents, project } = window.waterfallMusic
     const song = documents.save()
+    // The wheel reads a strip from outside the first sixteen until somebody
+    // picks another. Its name brings the strip in, so make room for one.
+    project.removeAudioTrack(project.tracks.audio.at(-1))
     project.renameAudio(29, 'Lead')
     void desktop.open('constellation-millwheel')
     return song
