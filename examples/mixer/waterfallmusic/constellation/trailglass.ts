@@ -1,5 +1,5 @@
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
-import { preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export type Point = { x: number; y: number }
@@ -482,7 +482,7 @@ export const device: Module = {
     {
       name: 'Foxfire',
       patch: {
-        sourceCard: 2,
+        sourceCard: held(2),
         ...writeTrail(1, shape(3)),
         ...rename(1, 'Lantern'),
         mode1: 1,
@@ -506,7 +506,7 @@ export const device: Module = {
     {
       name: 'Moraine',
       patch: {
-        sourceCard: 4,
+        sourceCard: held(4),
         ...writeTrail(1, shape(1)),
         ...rename(1, 'Drift'),
         mode1: 0,
@@ -530,7 +530,7 @@ export const device: Module = {
     {
       name: 'Star chart',
       patch: {
-        sourceCard: 1,
+        sourceCard: held(1),
         duration1: 4,
         every1: 3,
         grain1: 42,

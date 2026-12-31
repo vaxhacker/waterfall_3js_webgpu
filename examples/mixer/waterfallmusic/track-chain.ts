@@ -412,6 +412,7 @@ export class MusicTrackChain extends SequencePanel {
   private level(device: TrackDevice) {
     const track = stripOf(device)
     if (!track) return nothing
+    if (device.index === undefined) return html`<span class="shared">Fixed last</span>`
     const { title, key } = device.entry
     const effect = key.slice('strip:'.length) as RackEffect
     // An old EQ+ sits before the first insert and shares the tap there.

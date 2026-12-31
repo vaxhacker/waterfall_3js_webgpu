@@ -345,9 +345,6 @@ test('nobody outside can change a preset', () => {
   other.source().load('user:Fourth')
   assert.deepEqual(other.read(), { semitones: 5 })
   // The settings of a device can hold lists and objects as well.
-  const deep = device('studio:agate')
-  const { factory } = deep.find().settings
-  const text = JSON.stringify(factory)
   const spoil = value => {
     if (!value || typeof value !== 'object') return
     for (const key of Object.keys(value)) {
@@ -355,6 +352,11 @@ test('nobody outside can change a preset', () => {
       try { value[key] = null } catch { /* The same. */ }
     }
   }
-  spoil(factory)
-  assert.equal(JSON.stringify(deep.find().settings.factory), text)
+  for (const key of ['studio:agate', 'strip:Avenue', 'strip:EQ', 'constellation:darwin', 'chain:legowelt', 'chain:amp']) {
+    const deep = device(key)
+    const { factory } = deep.find().settings
+    const text = JSON.stringify(factory)
+    spoil(factory)
+    assert.equal(JSON.stringify(deep.find().settings.factory), text, key)
+  }
 })
