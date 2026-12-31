@@ -265,6 +265,98 @@ async function pxControls() {
   }
 }
 
+async function pxStroke() {
+  const { tab, row } = await open(1440, 960)
+  const editor = row('px').locator('midi-step-editor')
+  const bar = n => editor.getByRole('slider', { name: 'Velocity step ' + n, exact: true })
+  await bar(1).scrollIntoViewIfNeeded()
+  const a = await bar(1).boundingBox(), b = await bar(4).boundingBox()
+  const y = a.y + a.height / 2
+  const move = box => tab.mouse.move(box.x + box.width / 2, y)
+  await move(a)
+  await tab.mouse.down()
+  await tab.evaluate(() => window.waterfallMusic.sequence.launch(1, 2))
+  await settle(tab)
+  await move(b)
+  await tab.mouse.up()
+  await settle(tab)
+  const read = () => tab.evaluate(() => window.waterfallMusic.sequence.steps(1).map(s => s.velocity))
+  assert.ok((await read()).every(v => !v), 'launch cancels a held velocity stroke')
+  await move(a)
+  await tab.mouse.down()
+  await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 13, { velocity: 92 }))
+  await settle(tab)
+  await move(b)
+  await tab.mouse.up()
+  await settle(tab)
+  assert.equal((await read())[12], 92, 'a stroke preserves unrelated edits')
+  assert.equal(await button(editor, 'Step 4').getAttribute('aria-pressed'), 'true')
+  assert.ok(await button(editor, 'Reset Vel for step 4').isVisible())
+  const last = (await read())[3]
+  await tab.keyboard.press('ArrowUp')
+  await settle(tab)
+  assert.ok((await read())[3] > last, 'keyboard continues on the last painted step')
+  await tab.context().close()
+}
+
+async function pxTouch() {
+  const { tab, row } = await open(360, 844, true)
+  const editor = row('px').locator('midi-step-editor')
+  const slider = n => editor.getByRole('slider', { name: 'Velocity step ' + n, exact: true })
+  await slider(2).scrollIntoViewIfNeeded()
+  const a = await slider(2).boundingBox(), b = await slider(4).boundingBox()
+  const y = a.y + a.height / 2
+  const cdp = await tab.context().newCDPSession(tab)
+  const touch = (type, box, delta = 0) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: box ? [{ x: box.x + box.width / 2 + delta, y }] : [],
+  })
+  await touch('touchStart', a)
+  await touch('touchMove', a, 1)
+  await touch('touchEnd')
+  await settle(tab)
+  assert.equal(await button(editor, 'Step 2').getAttribute('aria-pressed'), 'true')
+  assert.equal(await slider(2).getAttribute('aria-valuenow'), '0', 'a small movement still selects')
+  await touch('touchStart', a)
+  await touch('touchMove', b)
+  await touch('touchEnd')
+  await settle(tab)
+  assert.equal(await button(editor, 'Step 4').getAttribute('aria-pressed'), 'true')
+  assert.ok(Number(await slider(4).getAttribute('aria-valuenow')) > 0, 'touch paints across steps')
+  await tab.context().close()
+}
+
+async function pxLaneWindow() {
+  for (const touch of [false, true]) {
+    const { tab, row } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
+    const px = row('px')
+    const editor = px.locator('midi-step-editor')
+    const press = async key => { if (touch) await key.tap(); else await key.click() }
+    const page = name => press(button(editor.locator('.pages'), name))
+    const read = () => tab.evaluate(() => window.waterfallMusic.project.sequence.pattern(1).lanes)
+    await page('Lanes')
+    await press(button(editor, 'Enable automation lanes'))
+    await press(button(editor, 'Edit lane B'))
+    await press(button(editor.locator('.commands'), 'Copy'))
+    const lanes = await read()
+    await press(editor.locator('preset-strip button[aria-label$=" preset"]').last())
+    await press(button(editor, 'Edit lane B'))
+    await page('Patterns')
+    assert.equal(await button(editor, 'Rotate right').count(), 1, 'only note rotation is visible')
+    assert.equal(await editor.locator('.matrix:visible').count(), 0)
+    await press(button(px, 'Open PX-24XXL in its own window'))
+    const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await full.waitFor()
+    assert.equal(await button(full, 'Edit lane B').getAttribute('aria-pressed'), 'true')
+    await press(button(full, 'Restore pattern'))
+    assert.deepEqual(await read(), lanes)
+    await press(button(full, 'Edit lane A'))
+    await press(button(full.locator('.commands'), 'Clear'))
+    await press(button(full.locator('.commands'), 'Paste'))
+    assert.deepEqual((await read())[0].values, lanes[1].values)
+    await tab.context().close()
+  }
+}
+
 async function pxResetScope() {
   for (const touch of [false, true]) {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
@@ -840,7 +932,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

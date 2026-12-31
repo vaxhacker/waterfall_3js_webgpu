@@ -383,5 +383,5 @@ button:enabled:focus-visible, .layer:has(:focus-visible), input[type=number]:foc
 :host([data-page]) article { display: flex; flex-direction: column; padding-block: 6px; }
 :host([data-page]) slot[name=performance] { display: block; order: -1; }
 :host([data-page]) footer,
-:host([data-page]:not([data-page=Lanes])) :is(header, .bank) { display: none; }
+:host([data-page]:not([data-page=Lanes])) :is(header, .bank, .matrix, .tools, .picker) { display: none; }
 :host([data-page]) .model span { overflow-wrap: anywhere; }

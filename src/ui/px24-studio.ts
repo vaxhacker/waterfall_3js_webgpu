@@ -2,7 +2,7 @@ import type { TargetMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { routeSockets } from '@waterfallsim/studio/ui/parameter-routes'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
-import { html, LitElement, nothing } from 'lit'
+import { html, LitElement, nothing, type PropertyValues } from 'lit'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { divisions, initialPattern, position, stepSwing, steps, target, valueAt, type Lane, type Pattern } from '@waterfallsim/studio/scene/px24'
 import { loadProgram, matchesProgram, px24Presets, type Program } from '@waterfallsim/studio/scene/px24-presets'
@@ -35,11 +35,17 @@ const kinds = [{ id: 'All' }, { id: 'Audio', tint: '#ffb643' }, { id: 'Visual', 
 const audio = (key: Parameter) => key.startsWith('audio')
 const starter = initialPattern()
 
+// Music can replace the panel when a track moves between rack and window.
+// Keep the tools with the track's visit, without putting them in the song.
+type LaneTools = { selected: number; step: number; clipboard: readonly number[] | undefined }
+const trackTools = new WeakMap<object, LaneTools>()
+const trackOriginals = new WeakMap<object, Program>()
+
 class PX24Studio extends LitElement {
   static override styles = [styles, column]
   static override properties = {
     model: { type: String }, subtitle: { type: String }, externalTransport: { type: Boolean },
-    editVisit: { attribute: false },
+    editVisit: { attribute: false }, page: { attribute: 'data-page' },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
@@ -49,6 +55,7 @@ class PX24Studio extends LitElement {
   declare subtitle?: string
   declare externalTransport?: boolean
   declare editVisit?: object
+  declare page?: string
   declare settings: Settings
   declare readTime?: () => number
   declare readTick?: () => number | undefined
@@ -57,8 +64,9 @@ class PX24Studio extends LitElement {
   declare private step: number
   declare private query: string | undefined
   declare private kind: string
-  private readonly originals = new WeakMap<object, Program>()
-  private clipboard?: readonly number[]
+  private readonly localOriginals = new WeakMap<object, Program>()
+  private get originals() { return this.externalTransport ? trackOriginals : this.localOriginals }
+  private clipboard: readonly number[] | undefined
   private mapping?: { index: number; cancel: () => void; visit: object | undefined }
 
   constructor() {
@@ -85,9 +93,25 @@ class PX24Studio extends LitElement {
     this.patch({ lanes })
   }
 
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (this.externalTransport && changed.has('editVisit')) {
+      const tools = this.editVisit && trackTools.get(this.editVisit)
+      this.selected = tools?.selected ?? 0
+      this.step = tools?.step ?? 0
+      this.clipboard = tools?.clipboard
+      this.query = undefined
+    }
+    if (this.page && this.page !== 'Lanes') {
+      this.mapping?.cancel()
+      this.query = undefined
+    }
+  }
+
   // The moving readouts never replace a step under the pointer or a focused field.
   protected override updated() {
     if (this.mapping && this.mapping.visit !== this.editVisit) this.mapping.cancel()
+    if (this.externalTransport && this.editVisit)
+      trackTools.set(this.editVisit, { selected: this.selected, step: this.step, clipboard: this.clipboard })
     this.meters()
   }
 
