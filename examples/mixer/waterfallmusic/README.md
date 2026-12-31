@@ -34,6 +34,18 @@ Edit a strip label in either mixer to name a channel. Press Enter or leave the f
 
 The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy pattern swing never changes the transport.
 
+## Move around the song
+
+The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped.
+
+The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position, the ruler and the metronome count. 3/4 and 6/8 are equally long and sound the same.
+
+The loop has a start and a length. Changing them never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. WAV export always contains the whole song.
+
+The metronome goes straight to the loudspeaker and is never in an export or a print. A count-in runs before Play when a track is armed. Press **Tap** once for each beat. The tempo changes when the taps are even.
+
+In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, `transport.setLoopRange({ start, length })`, `transport.metronome.set(settings)` and `transport.tap()`. Places and lengths are whole sixteenths, counted from 0.
+
 ## PX-24XXL
 
 Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song length sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
@@ -73,7 +85,7 @@ if (out.describe().connected) out.arm(10, true);
 out.disconnect();
 ```
 
-For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
+For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port. With a `LoopClock` in `loop` the queue follows a loop range and its jumps.
 
 ## Sample the current pattern
 
@@ -324,6 +336,10 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `songDevices`, `addDevice` and `addStripDevice`. Runs in Node |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong`, `exportSong`                                                                               |
+| `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                |
+| `@waterfallmusic/sdk/metronome`, `/tap-tempo`                      | `Metronome`, its settings and ticks, and `TapTempo`. The transport has one of each                                         |
+| `@waterfallmusic/sdk/transport-fields`, `/metronome-menu`          | `music-position`, `music-signature`, `music-loop-range`, `music-tap` and `music-metronome`. Each takes a `transport`       |
+| `@waterfallmusic/sdk/place-field`                                  | `music-place`, one field for bars.beats.sixteenths, on its own                                                             |
 | `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |

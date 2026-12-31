@@ -64,6 +64,77 @@ async function rebindChecks(page) {
   ])
 }
 
+/** The fields that say where the song is and how it is counted, with a real mouse
+ * and keyboard. The song is left as it was found. */
+async function fieldChecks(page, toolbar) {
+  const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
+  const field = name => toolbar.getByRole('spinbutton',{name,exact:true})
+  const position = field('Position')
+  await read(m => {
+    m.transport.stop()
+    m.sequence.clock(120,16)
+    m.transport.seek(0)
+  })
+  // Drag the beat: 16 px down are two beats.
+  await position.fill('1.4.1')
+  await position.press('Enter')
+  const box = await position.boundingBox()
+  const x = box.x + box.width / 2, y = box.y + box.height / 2
+  await page.mouse.move(x,y)
+  await page.mouse.down()
+  await page.mouse.move(x,y + 16,{steps:4})
+  await page.mouse.up()
+  assert.equal(await read(m => m.transport.place),4)
+  // A click selects one number. Typing replaces it, and arrow keys change it.
+  await page.mouse.click(x,y)
+  await page.keyboard.type('3')
+  await page.keyboard.press('Enter')
+  assert.equal(await position.inputValue(),'1.3.1')
+  await page.mouse.click(x,y)
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('Enter')
+  assert.equal(await read(m => m.transport.place),13)
+
+  // The lower number offers what fits, and counts without changing the bar.
+  const beats = field('Beats in a bar'), unit = toolbar.getByRole('combobox',{name:'Beat length',exact:true})
+  await beats.fill('6')
+  await beats.press('Enter')
+  assert.deepEqual(await unit.locator('option').allTextContents(),['4','8','16'])
+  await unit.selectOption('8')
+  assert.equal(await read(m => m.sequence.length),12)
+  await position.fill('1.6.2')
+  await position.press('Enter')
+  assert.equal(await read(m => m.transport.place),11)
+
+  const length = field('Loop length'), start = field('Loop start')
+  await length.fill('0.3')
+  await length.press('Enter')
+  await start.fill('1.3')
+  await start.press('Enter')
+  assert.deepEqual(await read(m => m.transport.loopRange),{start:4,length:6})
+  assert.deepEqual(await read(m => { const { beatUnit, loopRange } = JSON.parse(m.documents.save()); return { beatUnit, loopRange } }),
+    { beatUnit:8, loopRange:{start:4,length:6} })
+
+  // Escape closes the metronome's menu and no window behind it.
+  const windows = await read(m => m.desktop.apps.filter(app => m.desktop.isOpen(app.id)).map(app => app.id))
+  await toolbar.getByRole('button',{name:'Metronome settings',exact:true}).click()
+  const menu = toolbar.getByRole('dialog',{name:'Metronome',exact:true})
+  await menu.getByRole('combobox',{name:'Count-in'}).selectOption('2 bars')
+  await page.keyboard.press('Escape')
+  await menu.waitFor({state:'hidden'})
+  assert.equal(await read(m => m.transport.metronome.describe().countIn),2)
+  assert.deepEqual(await read(m => m.desktop.apps.filter(app => m.desktop.isOpen(app.id)).map(app => app.id)),windows)
+  await read(m => {
+    m.transport.metronome.set({countIn:0})
+    m.transport.setLoopRange()
+    m.sequence.setSignature(4,4)
+    m.sequence.clock(120,16)
+    m.transport.seek(0)
+  })
+}
+
 export async function toolbarChecks(page) {
   const toolbar = page.locator('music-dock > music-toolbar')
   const input = page.locator('music-input-status')
@@ -165,7 +236,19 @@ export async function toolbarChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
   assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).inputValue(),'0.5')
-  assert.match(await toolbar.locator('output').textContent(), /01\.02\.01\s+0\.50s/)
+  assert.equal(await toolbar.locator('output').textContent(), '0.50s')
+  assert.equal(await value('Position').inputValue(), '1.2.1')
+  await value('Position').fill('1.3.2')
+  await value('Position').press('Enter')
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),1.125)
+  // Shift+Space goes on from where playback last stopped, wherever the cursor is.
+  await page.evaluate(()=>{ window.waterfallMusic.transport.stopPoint = 4 })
+  await page.keyboard.press('Shift+Space')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
+  assert.ok(await page.evaluate(()=>window.waterfallMusic.transport.place) < 9)
+  await page.keyboard.press('Shift+Space')
+  await page.waitForFunction(()=>!window.waterfallMusic.transport.playing)
+  await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
   assert.equal(await disconnect.isVisible(),true)
   await disconnect.click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
@@ -178,6 +261,8 @@ export async function toolbarChecks(page) {
   await button(toolbar,'Play mix').waitFor()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   assert.equal(await panel.evaluate(view=>view.running),false)
+
+  await fieldChecks(page,toolbar)
 
   if (viewport) {
     try {
@@ -195,7 +280,7 @@ export async function toolbarChecks(page) {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
           const notice = element.getRootNode().querySelector('music-input-status').getBoundingClientRect()
-          const shown = [...element.shadowRoot.querySelectorAll('button,output,input,label')]
+          const shown = [...element.shadowRoot.querySelectorAll('button,output,input,label,music-position,music-signature,music-loop-range,music-tap,music-metronome')]
             .filter(item => item.getClientRects().length).map(item => [item,item.getBoundingClientRect()])
           const covered = shown.flatMap(([a,p],i) => shown.slice(i+1)
             .filter(([b,q]) => !a.contains(b) && !b.contains(a) &&
