@@ -447,6 +447,8 @@ export class MusicToolbar extends ClockPanel {
    .fields{gap:4px}
    label{font-size:11px}
    output{font-size:12px;padding:8px 3px}
+   /* Bar and beat are enough here. The seconds return with the full bar. */
+   .seconds{display:none}
    input[type=number]{appearance:textfield}
    input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
  }
@@ -474,16 +476,13 @@ export class MusicToolbar extends ClockPanel {
     const readout = this.renderRoot.querySelector('output')
     const pad = (n: number) => String(n).padStart(2, '0')
     const step = t.step - 1
-    if (readout)
-      readout.textContent =
-        pad(t.project.sequence.barNumber(t.position)) +
-        '.' +
-        pad(1 + Math.floor(step / 4)) +
-        '.' +
-        pad((step % 4) + 1) +
-        '  ' +
-        t.position.toFixed(2) +
-        's'
+    const [bar, seconds] = readout?.children ?? []
+    if (bar && seconds) {
+      bar.textContent = [t.project.sequence.barNumber(t.position), 1 + Math.floor(step / 4), (step % 4) + 1]
+        .map(pad)
+        .join('.')
+      seconds.textContent = '  ' + t.position.toFixed(2) + 's'
+    }
   }
   private async bounce() {
     this.busy = true
@@ -516,7 +515,7 @@ export class MusicToolbar extends ClockPanel {
        t.loop = !t.loop
      }}>↻</button>
    </div>
-   <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"></output>
+   <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"><span></span><span class="seconds"></span></output>
    <button class="more" aria-label=${'Position, tempo, tuning and export. ' + s.tempo + ' BPM'} aria-expanded=${this.more}
      title="Position, tempo, tuning and export" @click=${() => {
        this.more = !this.more
