@@ -351,6 +351,34 @@ try {
     for (const row of measured) assert.ok(row.peak < 1e-5, JSON.stringify(row))
   })
 
+  await check('the first beat at full level', async () => {
+    // One sample wide hits, the first 1.7 ms into the file. An output that
+    // opens with a glide would leave little of the first one and all of the last.
+    const hits = await page.evaluate(async () => {
+      const { rate } = test
+      const p = new kit.MusicProject()
+      const places = [80, 2047, 11920]
+      const samples = new AudioBuffer({ length: 12000, numberOfChannels: 1, sampleRate: rate })
+      for (const i of places) samples.getChannelData(0)[i] = .25
+      const strip = p.addAudioTrack()
+      p.clips.loadBuffer(0, samples)
+      p.routeClip(0, strip)
+      const levels = buffer => places.map(i => buffer.getChannelData(0)[i])
+      const stems = []
+      try {
+        const song = levels(await kit.renderSong(p, .25))
+        for (const mixed of [false, true])
+          await kit.renderStrips(p, [strip], .25, { mixed }, (_, buffer) => stems.push(levels(buffer)))
+        return [song, ...stems]
+      } finally { p.close() }
+    })
+    assert.equal(hits.length, 3)
+    for (const [first, second, last] of hits) {
+      assert.ok(last > .05, JSON.stringify(hits))
+      for (const x of [first, second]) assert.ok(Math.abs(x / last - 1) < 1e-3, JSON.stringify(hits))
+    }
+  })
+
   await check('insert latency at Main and every stem', async () => {
     const measured = await page.evaluate(async () => {
       const { rate } = test
