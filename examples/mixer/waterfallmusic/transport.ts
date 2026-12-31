@@ -7,6 +7,7 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
+import { returnGraph } from '@waterfallmusic/sdk/returns'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -606,8 +607,9 @@ export async function renderSong(
   const { sequence, receiver } = song
   const data = project.describe()
   song.constellation = structuredClone(project.constellation)
+  song.restoreReturns(project.lentReturns)
   song.replaceSubmix(data.submix, false, data.sendModes, data.stripFeeds)
-  mix.submix(data.submix, data.sendModes, project.activeStripFeeds())
+  mix.submix(data.submix, data.sendModes, project.activeStripFeeds(), returnGraph(project.lentReturns))
   sequence.replaceFrom(project.sequence)
   // Samples stay in the live bank. Its input still consumes the MIDI send
   // in the snapshot, just as any other instrument on that strip does.
