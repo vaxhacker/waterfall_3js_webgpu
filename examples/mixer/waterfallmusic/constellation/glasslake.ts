@@ -195,7 +195,12 @@ export const device: Module = {
   help: 'Draw pitch above and strength below. Pick a sine for exact tuning. Values use A2 as the starting point and follow the shared root.',
   dials: [
     dial('count', 'Sines', 1, capacity, 1),
-    { ...dial('normalize', 'Divide by', 0, 1, 1), legacyValue: 0, choices: ['Sines', '√ Sines'] },
+    {
+      ...dial('normalize', 'Divide by', 0, 1, 1),
+      legacyValue: 0,
+      added: true,
+      choices: ['Sines', '√ Sines'],
+    },
     { ...dial('spread', 'Spread', 0, 5, 0.01), unit: '×' },
     { ...dial('transpose', 'Transpose', -5, 5, 0.01), unit: '×' },
     { ...dial('glide', 'Glide', 0, 5000, 1), unit: ' ms' },

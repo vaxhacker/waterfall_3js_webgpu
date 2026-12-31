@@ -55,6 +55,9 @@ export interface DeviceDial {
   actionOnly?: boolean
   /** Value to restore when reading a patch predating this control. */
   legacyValue?: number
+  /** Came after songs were first saved without it. A song leaves it out while it
+   * holds its legacyValue, so that saving an older song does not change the file. */
+  added?: true
 }
 export interface DeviceDefinition {
   id: string
