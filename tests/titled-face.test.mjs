@@ -56,7 +56,7 @@ test('a strip under a titlebar keeps only its own controls, and gets the rest ba
   assert.deepEqual(['device-power', 'preset-picker', '[data-bare]'].map(part => has(two, part)), [false, false, true])
   assert.ok(has(two, 'slot[name=modulation]') && has(two, 'slot:not([name])'))
   // The sources of the switch stay here, with a name. It goes when a row without a source does.
-  const named = two.shadowRoot.querySelector('.power span')
+  const named = two.shadowRoot.querySelector('[part=bypass]')
   assert.equal(named.textContent, 'Bypass')
   assert.match(named.getAttribute('style'), /--unused-routes/)
   two.settings = { ...props.settings, routes: { audioTapeBypass: 1 } }

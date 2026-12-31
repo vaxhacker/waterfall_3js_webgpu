@@ -30,4 +30,4 @@ export class TitledFace implements ReactiveController {
 /** The power switch is in the titlebar, but its sources stay in the face. This
  * names them. It goes when `--unused-routes` hides a row that has no source. */
 export const bypassLabel = (used: boolean) =>
-  html`<span style=${used ? '' : 'display:var(--unused-routes, inline)'}>Bypass</span>`
+  html`<span part="bypass" style=${used ? '' : 'display:var(--unused-routes, inline)'}>Bypass</span>`
