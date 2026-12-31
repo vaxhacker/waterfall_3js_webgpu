@@ -187,9 +187,17 @@ export class SoundMixer extends AudioPanel {
       this.revealStrip()
     }
     // The painted console is opaque even when the rest of the rack is glass.
-    const bank = this.renderRoot.querySelector('.console')
+    const bank = this.renderRoot.querySelector<HTMLElement>('.console')
+    if (bank && this.audioStrips) this.levelRows(bank)
     if (bank) emit(this, 'opaque-area', bank.getBoundingClientRect())
   })
+
+  // A scroll bar under the numbered strips lifts their faders. Its height
+  // depends on the browser and is zero while every strip fits.
+  private levelRows(bank: HTMLElement) {
+    const bars = [...bank.querySelectorAll<HTMLElement>('.channels, .generators')].map(row => row.offsetHeight - row.clientHeight)
+    bank.style.setProperty('--scroll-bar', Math.max(0, ...bars) + 'px')
+  }
 
   private observeBank() {
     this.bankSize.observe(this)
