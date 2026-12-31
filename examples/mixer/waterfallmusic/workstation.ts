@@ -203,11 +203,12 @@ export function createWorkstation(
   shell.initialApp = 'midi'
   shell.shortcuts = ['midi', 'roll', 'mixer', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
   const available = new Set<AppId>(['mixer', 'bindings', 'interface', ...ownWindow])
+  const appTitles = { mixer: 'Audio Mixer' }
   shell.artworkFor = id => (available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined)
   shell.menu =
     () => html`<instrument-menu .settings=${appearance.menuSettings(project.settings)} .artwork=${desktop.artwork}
     .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
-    .available=${available} .mixerOpen=${desktop.isOpen('mixer')}
+    .available=${available} .titles=${appTitles} .mixerOpen=${desktop.isOpen('mixer')}
     .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
     @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
     @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
@@ -248,7 +249,7 @@ export function createWorkstation(
   }
   // Audio Mixer shows the effects of a strip like every other chain, with the
   // same picker, presets and windows.
-  const mixerApp = { id: 'mixer', title: 'Audio Mixer' } as const
+  const mixerApp = { id: 'mixer', title: appTitles.mixer } as const
   const stripRack: StripRack = {
     reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
     tools: track =>

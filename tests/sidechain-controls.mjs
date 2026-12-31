@@ -31,17 +31,13 @@ export async function checkSidechain(socket, key, action) {
   assert.equal(await socket.getAttribute('aria-expanded'), 'false')
 }
 
-/** Connect or remove a sidechain. A `source` names the bank that is `open` at first,
- * the `bank` to choose and the `name` of the source in it. */
 export async function toggleSidechain(socket, key, source) {
-  const panel = await openSidechain(socket, key, 'click', source?.open)
+  const panel = await openSidechain(socket, key, 'click', source?.bank)
   if (await socket.getAttribute('aria-pressed') === 'true') {
     await panel.getByRole('button', { name: 'Disconnect', exact: true }).click()
   } else {
-    if (source) {
-      await panel.getByRole('button', { name: source.bank, exact: true }).click()
-      await panel.getByRole('button', { name: source.name, exact: true }).click()
-    } else await panel.locator('button[data-lane="8"]').click()
+    if (source) await panel.getByRole('button', { name: source.name, exact: true }).click()
+    else await panel.locator('button[data-lane="8"]').click()
     await panel.locator('route-amount').getByRole('slider').press('Escape')
   }
   await panel.waitFor({ state: 'hidden' })
