@@ -332,7 +332,9 @@ export class MidiSteps extends SequencePanel {
  }}></step-values>`,
  )}
  <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} ?data-second=${j >= 8} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
- ${keyed(patternKey, html`<div class="parameters">
+ ${keyed(
+   patternKey,
+   html`<div class="parameters">
  ${rows.map(([label, key, min, max, initial, tip]) => {
    const offset = key === 'note' ? 60 : 0
    const beat = beatSteps(song.signature.unit)
@@ -348,7 +350,8 @@ export class MidiSteps extends SequencePanel {
      @focusin=${() => focus(j)}>${number(label + ' step ' + (j + 1), value, min, max, tip, v => song.setStep(t, j + 1, { [key]: v + offset }, slot))}</span>`
    })}`
  })}
- ${compact ? add : nothing}</div>`)}
+ ${compact ? add : nothing}</div>`,
+ )}
  </div></section>`
     return html`<px24-studio ?data-compact=${compact} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
@@ -364,8 +367,23 @@ export class MidiSteps extends SequencePanel {
  ${compact ? [notes, patterns] : [patterns, notes]}
  <div class="row">
  ${field('Length', song.length, 1, 24, 'Steps per bar', n => song.clock(song.tempo, n))}
- ${keyed(patternKey, field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote => song.setNotePattern(t, slot, { baseNote })))}
- ${keyed(patternKey, field('Dur. ms', pattern.durationMs, 0, 9999, 'Base duration in milliseconds. Zero uses Gate %.', durationMs => song.setNotePattern(t, slot, { durationMs })))}
+ ${keyed(
+   patternKey,
+   field('Base note', pattern.baseNote, 0, 127, 'MIDI note at pitch zero', baseNote =>
+     song.setNotePattern(t, slot, { baseNote }),
+   ),
+ )}
+ ${keyed(
+   patternKey,
+   field(
+     'Dur. ms',
+     pattern.durationMs,
+     0,
+     9999,
+     'Base duration in milliseconds. Zero uses Gate %.',
+     durationMs => song.setNotePattern(t, slot, { durationMs }),
+   ),
+ )}
  ${field('Delay ms', song.trackDelay(t), 0, 127, 'Note delay for this channel in milliseconds', ms => song.setTrackDelay(t, ms))}
  ${field('Transpose', route.transpose, -48, 48, 'Transpose notes in semitones', transpose => song.setTrack(t, { transpose }))}
  ${field('Velocity %', route.velocityScale, 0, 200, 'Scale note velocities', velocityScale => song.setTrack(t, { velocityScale }))}
