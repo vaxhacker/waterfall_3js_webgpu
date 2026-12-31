@@ -267,8 +267,9 @@ function motionValue(segment: ReturnType<typeof motionSegment>, x: number) {
 const seam = 0.25
 
 /** How far a fader is on its way back at `tick`, 0 to 1. A loop that does not
- * fit the pass would jump at the loop point. It returns by hand instead, over
- * a sixteenth of a bar's worth up to a full bar, and is back before the seam.
+ * fit the pass would jump at the loop point. It glides back instead, over the
+ * last quarter of the pass or its last bar, whichever is shorter, and arrives
+ * before the seam.
  * The two drifts and the tape's pitch keep their place, because a slide back
  * would play a scale. The blend of the seam covers their change. */
 function motionReturn(tick: number, pass: number, turns: number, i: number, tail: number) {
@@ -291,6 +292,10 @@ function laneAt(p: Patch, i: number, tick: number, pass = 0, tail = 0): number {
   const back = motionReturn(tick, pass, (pass * rate) / points, i, tail)
   return back ? at(tick) + back * (at(tick - pass) - at(tick)) : at(tick)
 }
+
+/** The highest place a fader reaches. A curve never passes its points. */
+const laneMost = (p: Patch, i: number) =>
+  motionRate(p, i) ? Math.max(...readMotion(p, i)) : clamp(p['v' + i] || 0, 0, 100)
 
 function compileMotion(p: Patch, pass: number, tail: number): (tick: number, v: Float64Array) => void {
   const base = new Float64Array(laneCount)
@@ -371,9 +376,9 @@ function strandMaterial(source: Source) {
 }
 
 /** A bank adds one block of its four strands to a bus. */
-type Bank = (v: Float64Array, hz: number, drift: Drift, n: number, out: Bus) => void
+type Bank = (v: Float64Array, hz: number, n: number, out: Bus) => void
 
-function createTakes(p: Patch, f: AudioFrame, bank: number): Bank | undefined {
+function createTakes(p: Patch, f: AudioFrame, drift: Drift, bank: number): Bank | undefined {
   const index = bank ? p.bankB! : p.bankA!
   const source = take(f, index)
   if (!source || source.left.length < 2 || !(source.rate > 0)) return
@@ -384,12 +389,17 @@ function createTakes(p: Patch, f: AudioFrame, bank: number): Bank | undefined {
   const base = (2 ** (bank ? p.octB! : p.octA!) * source.rate) / (nativeHz * f.rate)
   const voices = Array.from({ length: 4 }, (_, strand) => {
     const i = 4 * bank + strand
+    const [a, b] = drift.route(p['a' + i]!, p['b' + i]!)
     return {
       i,
+      a,
+      b,
+      // The pitch is worked out again only when one of these has moved.
+      hz: 0,
+      bend: 0,
+      target: 0,
       duration: f.rate * (0.88 + 0.08 * strand),
       ratio: base * strandRatio(p, i),
-      a: p['a' + i]!,
-      b: p['b' + i]!,
       old: levels[0]!,
       next: levels[0]!,
       oldScale: 1,
@@ -404,13 +414,18 @@ function createTakes(p: Patch, f: AudioFrame, bank: number): Bank | undefined {
       right: 0,
     }
   })
-  return (v, hz, drift, n, out) => {
+  const { octaves } = drift
+  return (v, hz, n, out) => {
     const outL = out.left,
       outR = out.right
     for (const s of voices) {
-      const [a, b] = drift.route(s.a, s.b)
-      const bend = a * drift.octaves[0]! + b * drift.octaves[1]!
-      const target = Math.min(limit / 8, hz * s.ratio * 2 ** bend)
+      const bend = s.a * octaves[0]! + s.b * octaves[1]!
+      if (s.hz !== hz || s.bend !== bend) {
+        s.hz = hz
+        s.bend = bend
+        s.target = Math.min(limit / 8, hz * s.ratio * 2 ** bend)
+      }
+      const { target } = s
       const pan = v[12 + bank]! * strandSpread[s.i]!
       const gain = 0.38 * v[s.i]! * v[32 + bank]!
       const gainL = gain * Math.sqrt(1 - pan)
@@ -475,8 +490,18 @@ function createTakes(p: Patch, f: AudioFrame, bank: number): Bank | undefined {
         // A block that cannot reach that speed needs no division.
         fade += fastest < 0.99 * advance * reserve ? advance : Math.max(advance, speed / reserve)
       }
-      Object.assign(s, { speed, left, right, fade, advance, reserve })
-      Object.assign(s, { old, next, oldScale, nextScale, oldPos, nextPos })
+      s.speed = speed
+      s.left = left
+      s.right = right
+      s.fade = fade
+      s.advance = advance
+      s.reserve = reserve
+      s.old = old
+      s.next = next
+      s.oldScale = oldScale
+      s.nextScale = nextScale
+      s.oldPos = oldPos
+      s.nextPos = nextPos
     }
   }
 }
@@ -506,18 +531,21 @@ function corner(phase: number, step: number) {
 }
 const wrap = (phase: number) => (phase < 0 ? phase + 1 : phase)
 
-/** Shape turns a triangle into a saw and narrows both pulses. */
-function wave(kind: number, phase: number, step: number, shape: number) {
+/** Shape turns a triangle into a saw and narrows both pulses. Returns the part
+ * of a turn that the wave rises or stays high. Both parts last two samples or
+ * more, which the rounding of edges and corners needs. */
+function waveWidth(kind: number, step: number, shape: number) {
+  if (kind === 1) return Math.min(0.5 + 0.5 * shape, Math.max(0.5, 1 - 2 * step))
+  return Math.max(0.5 - 0.47 * shape, Math.min(0.5, 2 * step))
+}
+function wave(kind: number, phase: number, step: number, width: number) {
   if (kind === 1) {
-    // A fall of at least two samples keeps the corner rounding valid.
-    const rise = Math.min(0.5 + 0.5 * shape, Math.max(0.5, 1 - 2 * step))
+    const rise = width
     const up = 2 / rise,
       down = 2 / (1 - rise)
     const line = phase < rise ? phase * up - 1 : 1 - (phase - rise) * down
     return line + (up + down) * step * (corner(phase, step) - corner(wrap(phase - rise), step))
   }
-  // 3% of a turn is still a full sample at 1.4 kHz.
-  const width = Math.max(0.5 - 0.47 * shape, Math.min(0.5, 2 * step))
   if (kind === 2) {
     const level = phase < width ? 1 : -1
     // The mean of a narrow pulse is far from zero. Take it out.
@@ -535,23 +563,27 @@ function wave(kind: number, phase: number, step: number, shape: number) {
   )
 }
 
-/** Level of one oscillator strand against a recorded one. A full sine is 9 dB
- * louder than the recordings are on average, and the banks should swap at the
- * same loudness. */
-const oscillatorLevel = 0.36
+/** A full sine is 15 dB above the average of the eight recordings, over three
+ * places of Scan each. With this the two kinds of bank swap at one loudness. */
+const oscillatorLevel = 0.18
 
 /** Four free oscillators and a noise source, as the original has in each bank. */
-function createOscillators(p: Patch, f: AudioFrame, bank: number): Bank {
+function createOscillators(p: Patch, f: AudioFrame, drift: Drift, bank: number): Bank {
   const glide = 1 - Math.exp(-1 / (0.002 * f.rate))
   const base = 2 ** (bank ? p.octB! : p.octA!) / f.rate
   const voices = Array.from({ length: 4 }, (_, strand) => {
     const i = 4 * bank + strand
+    const [a, b] = drift.route(p['a' + i]!, p['b' + i]!)
     return {
       i,
+      a,
+      b,
+      // The pitch is worked out again only when one of these has moved.
+      hz: 0,
+      bend: 0,
+      target: 0,
       kind: p['w' + i]!,
       ratio: base * strandRatio(p, i),
-      a: p['a' + i]!,
-      b: p['b' + i]!,
       // Start apart, so eight strands do not begin as one click.
       phase: (0.13 + 0.31 * i) % 1,
       step: 0,
@@ -575,14 +607,20 @@ function createOscillators(p: Patch, f: AudioFrame, bank: number): Bank {
     seed = (Math.imul(seed, 1664525) + 1013904223) | 0
     return seed / 2147483648
   }
-  return (v, hz, drift, n, out) => {
+  const { octaves } = drift
+  return (v, hz, n, out) => {
     const outL = out.left,
       outR = out.right
     const shape = v[14 + bank]!
     const full = 0.38 * oscillatorLevel * v[32 + bank]!
     for (const s of voices) {
-      const [a, b] = drift.route(s.a, s.b)
-      const target = Math.min(0.45, hz * s.ratio * 2 ** (a * drift.octaves[0]! + b * drift.octaves[1]!))
+      const bend = s.a * octaves[0]! + s.b * octaves[1]!
+      if (s.hz !== hz || s.bend !== bend) {
+        s.hz = hz
+        s.bend = bend
+        s.target = Math.min(0.45, hz * s.ratio * 2 ** bend)
+      }
+      const { target } = s
       const pan = v[12 + bank]! * strandSpread[s.i]!
       const gainL = full * v[s.i]! * Math.sqrt(1 - pan)
       const gainR = full * v[s.i]! * Math.sqrt(1 + pan)
@@ -594,12 +632,13 @@ function createOscillators(p: Patch, f: AudioFrame, bank: number): Bank {
         continue
       }
       const { kind } = s
+      const width = waveWidth(kind, Math.max(step, target), shape)
       for (let j = 0; j < n; j++) {
         step += (target - step) * glide
         left += (gainL - left) * glide
         right += (gainR - right) * glide
         let sample: number
-        if (kind) sample = wave(kind, phase, step, shape)
+        if (kind) sample = wave(kind, phase, step, width)
         else {
           const x = phase * 2048
           const i = Math.floor(x)
@@ -610,7 +649,10 @@ function createOscillators(p: Patch, f: AudioFrame, bank: number): Bank {
         phase += step
         if (phase >= 1) phase -= 1
       }
-      Object.assign(s, { phase, step, left, right })
+      s.phase = phase
+      s.step = step
+      s.left = left
+      s.right = right
     }
     // The noise fader is squared, the oscillators' faders are straight.
     const level = full * v[10 + bank]! ** 2
@@ -636,13 +678,18 @@ function createOscillators(p: Patch, f: AudioFrame, bank: number): Bank {
 
 /** A 12 dB low-pass without a peak, for a whole bank. */
 function createBankFilter(rate: number) {
-  let g = 0
+  let g = 0,
+    set = 0,
+    target = 0
   let bandL = 0,
     lowL = 0,
     bandR = 0,
     lowR = 0
   return (hz: number, { left, right }: Bus, n: number) => {
-    const target = Math.tan(Math.PI * Math.min(0.45, hz / rate))
+    if (set !== hz) {
+      set = hz
+      target = Math.tan(Math.PI * Math.min(0.45, hz / rate))
+    }
     const move = g ? (target - g) / n : 0
     if (!g) g = target
     for (let j = 0; j < n; j++) {
@@ -831,6 +878,9 @@ function createSoftTone(rate: number) {
   // State variable low-pass, two shelves and a symmetric soft knee.
   const channel = () => ({ band: 0, low: 0, bass: 0, air: 0 })
   const states = [channel(), channel()] as const
+  // The cutoff glides by the sample. Both sides read the same glide.
+  const gs = new Float64Array(blockSize),
+    norms = new Float64Array(blockSize)
   return (v: Float64Array, bus: Bus, n: number) => {
     const target = Math.tan((Math.PI * 55 * range ** v[20]!) / rate)
     if (!g) g = target
@@ -840,17 +890,19 @@ function createSoftTone(rate: number) {
     const open = clamp(1 - 10 * (1 - v[20]!)) * (1 - v[21]!)
     const drive = v[30]!,
       mixed = v[35]!
-    const start = g
+    for (let j = 0; j < n; j++) {
+      g += glide * (target - g)
+      gs[j] = g
+      norms[j] = 1 / (1 + g * (g + k))
+    }
     for (const side of ['left', 'right'] as const) {
       const data = bus[side]
       const s = side === 'left' ? states[0] : states[1]
       let { band: bandState, low: lowState, bass: bassState, air: airState } = s
-      g = start
       for (let j = 0; j < n; j++) {
-        g += glide * (target - g)
-        const norm = 1 / (1 + g * (g + k))
+        const g = gs[j]!
         const input = data[j]!
-        const band = (bandState + g * (input - lowState)) * norm
+        const band = (bandState + g * (input - lowState)) * norms[j]!
         const filtered = lowState + g * band
         bandState = 2 * band - bandState
         lowState = 2 * filtered - lowState
@@ -860,6 +912,10 @@ function createSoftTone(rate: number) {
         bassState = 2 * bottom - bassState
         airState = 2 * body - airState
         const y = x + bottom * bass + (x - body) * air
+        if (!drive) {
+          data[j] = y
+          continue
+        }
         const driven = (y * (1 + 3 * drive)) / (1 + 5 * drive * Math.abs(y))
         data[j] = mixed === 1 ? driven : y + mixed * (driven - y)
       }
@@ -881,6 +937,10 @@ function between(table: readonly number[], x: number) {
   return table[i]! + (at - i) * (table[i + 1]! - table[i]!)
 }
 
+// The hard drive's top (2) and its slope at rest are in the reference. That it
+// bends as a parabola in between, and so holds from 4 on, is inferred.
+const driveHold = 4
+
 /** The original's tone path: a filter that turns from low-pass to high-pass
  * and mixes with the dry sound, a drive with a ceiling, then two shelves. */
 function createHardTone(p: Patch, rate: number) {
@@ -889,6 +949,9 @@ function createHardTone(p: Patch, rate: number) {
     wet = p.fmix! / 100
   const channel = () => ({ band: 0, low: 0, bass: 0, air: 0 })
   const states = [channel(), channel()] as const
+  // The cutoff glides by the sample. Both sides read the same glide.
+  const gs = new Float64Array(blockSize),
+    norms = new Float64Array(blockSize)
   // Both shelves turn at note 79. Moving the pole by the root of the gain puts
   // half of the decibels there, for a cut as well as a boost.
   const pole = (gain: number) => {
@@ -909,25 +972,26 @@ function createHardTone(p: Patch, rate: number) {
     const push = (1 + 8 * v[30]!) ** 2
     const after = 0.5 * Math.max(0.33, 1 / push)
     const mixed = v[35]!
-    const start = g
+    for (let j = 0; j < n; j++) {
+      g += glide * (target - g)
+      gs[j] = g
+      norms[j] = 1 / (1 + g * (g + k))
+    }
     for (const side of ['left', 'right'] as const) {
       const data = bus[side]
       const s = side === 'left' ? states[0] : states[1]
       let { band: bandState, low: lowState, bass: bassState, air: airState } = s
-      g = start
       for (let j = 0; j < n; j++) {
-        g += glide * (target - g)
+        const g = gs[j]!
         const input = data[j]!
-        const band = (bandState + g * (room * input - lowState)) / (1 + g * (g + k))
+        const band = (bandState + g * (room * input - lowState)) * norms[j]!
         const filtered = lowState + g * band
         bandState = 2 * band - bandState
         lowState = 2 * filtered - lowState
         const rest = room * input - k * band - filtered
         const x = input + wet * (filtered + type * (rest - filtered) - input)
-        // The curve bends from the start and holds at 2 from 4 on. Its top and
-        // slope are in the reference, the bend between them is inferred.
-        const u = clamp(push * x, -4, 4)
-        const driven = after * u * (1 - Math.abs(u) / 8)
+        const u = clamp(push * x, -driveHold, driveHold)
+        const driven = after * u * (1 - Math.abs(u) / (2 * driveHold))
         const y = x + mixed * (driven - x)
         const bottom = bassState + low * (y - bassState)
         const lifted = y + (bass - 1) * bottom
@@ -982,19 +1046,22 @@ const whisper = 1e-18
 
 /** Spin as the original has it: two delays without any dry sound. The left one
  * also feeds both inputs. */
-function createDelays(rate: number) {
-  // One second and 5 ms, plus room for the interpolation.
-  const longest = Math.ceil(1.01 * rate)
-  const l = createLine(longest),
-    r = createLine(longest)
+function createDelays(p: Patch, rate: number) {
+  // One second and 5 ms at most, plus room for the interpolation. Memory that
+  // fits a processor's cache is a good part of the speed.
+  const longest = (i: number) => Math.ceil((0.01 * laneMost(p, i) + 0.01) * rate)
+  const longestL = longest(24),
+    longestR = longest(25)
+  const l = createLine(longestL),
+    r = createLine(longestR)
   // A new time is reached within 40 ms, so a moving fader bends the pitch.
   const slew = 1 - Math.exp(-3 / (0.04 * rate))
   let write = 0,
     timeL = 0,
     timeR = 0
   return (v: Float64Array, { left, right }: Bus, n: number) => {
-    const goalL = clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longest)
-    const goalR = clamp(v[25]! * rate, 3, longest)
+    const goalL = clamp((v[24]! + 0.005 * v[36]!) * rate, 3, longestL)
+    const goalR = clamp(v[25]! * rate, 3, longestR)
     if (!timeL) {
       timeL = goalL
       timeR = goalR
@@ -1085,12 +1152,15 @@ function createRings(p: Patch, rate: number) {
 }
 
 // Six tuned combs. Semitones from the root, then the sign of the feedback:
-// a comb that turns its signal round sounds an octave lower and hollow.
+// a comb that turns its signal round sounds an octave lower and hollow. The
+// original's knobs are read as rounded down to whole semitones. That is
+// inferred, because it gives clean chords.
 interface CombChord {
   name: string
   notes: readonly number[]
   hollow?: readonly number[]
   cents?: readonly number[]
+  level?: number
 }
 const combChords: readonly CombChord[] = [
   { name: 'Minor 11', notes: [0, 3, 7, 10, 14, 17] },
@@ -1111,7 +1181,7 @@ const combChords: readonly CombChord[] = [
   { name: 'Whole tones', notes: [0, -2, 0, 2, 0, -2], cents: [2, 12, 5, 6, 10, 4] },
   { name: 'Hollow 9', notes: [0, 8, 0, 14, 0, 6], hollow: [1, 1, 1, 1, 0, 1], cents: [2, 9, 5, 4, 11, 4] },
   { name: 'Hollow minor 11', notes: [0, 3, 7, 10, 14, 17], hollow: [1, 1, 1, 1, 1, 1] },
-  { name: 'Major ♯11, near', notes: [0, 4, 7, 11, 14, 18] },
+  { name: 'Major ♯11, near', notes: [0, 4, 7, 11, 14, 18], level: 1.27 },
   { name: 'Minor pentatonic', notes: [0, 3, 5, 7, 10, 9] },
 ]
 const chordNames = [...ringNames, ...combChords.map(c => 'Comb · ' + c.name)]
@@ -1123,7 +1193,8 @@ const combTones = [130, 115, 127, 116, 133, 131]
 const combWobble = { hz: 6, seconds: 0.00002 }
 
 /** Loop gain of a comb. The knob is nearly linear to its middle, then opens
- * the last fractions: 0.4 s at C3 half way up, 4 s at 0.6 and 10 s at 1. */
+ * the last fractions. A comb at C3 rings 0.36 s half way up, 1.5 s at 0.6 and
+ * 2 s at 1. Higher notes, which the shelf in the loop spares, ring longer. */
 function combGain(x: number) {
   const y = 0.988 * between([0, 0.1, 0.6, 0.98, 0.99, 1], x)
   return 1 - (1 - y) * 10 ** ((-7 * y) / 20)
@@ -1131,23 +1202,44 @@ function combGain(x: number) {
 
 function createCombs(p: Patch, rate: number) {
   const chord = combChords[p.chord! - ringNames.length]!
-  // The lowest comb of the deepest chord needs half a second under a low root.
-  const longest = Math.ceil(0.6 * rate)
+  // The lowest comb of the deepest chord needs half a second under a low root,
+  // most need a few ms. Twice the time leaves room for the song's own pitch.
+  const reach = driftRoutes[p.chordRoute!]!.reduce<number>(
+    (sum, route, k) => sum + (route && (route === 2 ? 1 : p[k ? 'rangeB' : 'rangeA'] ? 48 : 12)),
+    0,
+  )
+  const lowest = noteHz((p.mode ? 0 : p.key!) + p.lift! - reach) * 2 ** (Math.min(...chord.notes) / 12)
+  const longest = Math.ceil(Math.min(0.6, 2 / lowest) * rate) + 8
   const shelf = 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate)
   const shelfCut = 1 - 10 ** (-0.2 / 20)
   // A new pitch is reached within 10 ms.
   const settle = 1 - Math.exp((-3 * blockSize) / (0.01 * rate))
-  const loud = p.chord === ringNames.length + 18 ? 1.27 : 1
   const combs = chord.notes.map((note, i) => ({
     ...createLine(longest),
     ratio: 2 ** (note / 12 + (chord.cents ?? combCents)[i]! / 1200),
     sign: chord.hollow?.[i] ? -1 : 1,
     tone: combTones[i]!,
+    goal: 0,
+    g: 0,
     delay: 0,
     band: 0,
     low: 0,
     bass: 0,
   }))
+  /** Set the low-pass and the delay of every comb. */
+  function tune(hz: number, tone: number) {
+    for (const s of combs) {
+      let freq = hz * s.ratio
+      while (freq > rate * 0.2) freq *= 0.5
+      s.g = Math.tan(Math.PI * Math.min(noteHz(s.tone * tone) / rate, 0.45))
+      // The low-pass delays the loop too. Take that off, or a dark comb is flat.
+      const x = Math.tan((Math.PI * freq) / rate) / s.g
+      const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
+      s.goal = rate / freq - late
+    }
+  }
+  let tuned = 0,
+    toned = -1
   const wetL = new Float64Array(blockSize),
     wetR = new Float64Array(blockSize)
   const unused = !motionRate(p, 26) && !p.v26
@@ -1159,21 +1251,21 @@ function createCombs(p: Patch, rate: number) {
     wetR.fill(0)
     const loop = combGain(v[27]!)
     // Equal loudness from a short to a long ring, for sound without a pitch.
-    const feed = 0.5 * loud * Math.sqrt(1 - loop * loop)
+    const feed = 0.5 * (chord.level ?? 1) * Math.sqrt(1 - loop * loop)
     turn = (turn + (combWobble.hz * n) / rate) % 1
     const wobble = combWobble.seconds * rate * Math.sin(2 * Math.PI * turn)
-    combs.forEach((s, c) => {
+    if (tuned !== hz || toned !== v[38]!) {
+      tuned = hz
+      toned = v[38]!
+      tune(tuned, toned)
+    }
+    for (let c = 0; c < combs.length; c++) {
+      const s = combs[c]!
       const input = c & 1 ? right : left
       const wet = c & 1 ? wetR : wetL
-      let freq = hz * s.ratio
-      while (freq > rate * 0.2) freq *= 0.5
-      const cut = Math.PI * Math.min(noteHz(s.tone * v[38]!) / rate, 0.45)
-      const g = Math.tan(cut)
+      const { g } = s
       const norm = 1 / (1 + g * (g + Math.SQRT2))
-      // The low-pass delays the loop too. Take that off, or a dark comb is flat.
-      const x = Math.tan((Math.PI * freq) / rate) / g
-      const late = (Math.atan2(Math.SQRT2 * x, 1 - x * x) * rate) / (2 * Math.PI * freq)
-      const goal = clamp(rate / freq - late + wobble, 3, longest)
+      const goal = clamp(s.goal + wobble, 3, longest)
       const from = s.delay || goal
       const to = from + (goal - from) * settle
       const move = (to - from) / n
@@ -1197,7 +1289,7 @@ function createCombs(p: Patch, rate: number) {
       s.band = bandState
       s.low = lowState
       s.bass = bass
-    })
+    }
     write += n
     const mixed = v[26]!
     for (let j = 0; j < n; j++) {
@@ -1357,6 +1449,10 @@ function createRoom(p: Patch, rate: number) {
   let write = 0,
     turn = 0,
     lastSway = 0
+  let decay = -1,
+    backL = 0,
+    backR = 0,
+    even = 0
   /** Three diffusers, one after the other. */
   const spread = (s: typeof l, input: number) => {
     const a = s.one[s.i]! - scatter * input
@@ -1378,13 +1474,19 @@ function createRoom(p: Patch, rate: number) {
   }
   return (v: Float64Array, { left, right }: Bus, n: number) => {
     // Decay half way up is the room as the table has it, a quarter to four times.
-    const seconds = rt * 16 ** (v[29]! - 0.5)
-    const backL = 10 ** ((-3 * l.ms) / 1000 / seconds),
+    if (decay !== v[29]!) {
+      decay = v[29]!
+      const seconds = rt * 16 ** (decay - 0.5)
+      backL = 10 ** ((-3 * l.ms) / 1000 / seconds)
       backR = 10 ** ((-3 * r.ms) / 1000 / seconds)
+      // The shelves take part of what comes round, so a long room needs only half
+      // of the correction for its feedback to sound as loud as the plate.
+      even = 0.85 * (1 - backL * backR) ** 0.25
+    }
     turn = (turn + (sway[0] * n) / rate) % 1
     const swayTo = depth * Math.sin(2 * Math.PI * turn)
     const move = (swayTo - lastSway) / n
-    const wet = 0.85 * v[28]! * Math.sqrt(1 - backL * backR),
+    const wet = even * v[28]!,
       dry = 1 - 0.62 * v[28]!
     for (let j = 0; j < n; j++) {
       lastSway += move
@@ -1484,16 +1586,19 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
   // A run that the host joins to itself holds the first pass and the one that
   // repeats. Count from the second, so that the faders shown are those heard.
   const pass = f.open ? f.length / 2 : 0
+  const drift = createDrift(p)
+  const { octaves } = drift
   const banks = [0, 1].map(bank =>
-    p[bank ? 'oscB' : 'oscA'] ? createOscillators(p, f, bank) : createTakes(p, f, bank),
+    p[bank ? 'oscB' : 'oscA'] ? createOscillators(p, f, drift, bank) : createTakes(p, f, drift, bank),
   )
   const filters = [p.filtA!, p.filtB!].map(on => (on ? createBankFilter(rate) : undefined))
+  // Below zero: with the Cutoff fader.
+  const cutoffs = [p.filtA === 1 ? -1 : p.cutA! / 100, p.filtB === 1 ? -1 : p.cutB! / 100]
   const tape = createTape(p, f)
   const blend = createBlend(p, rate)
   const echo = createEcho(p, step)
-  const drift = createDrift(p)
   const tone = p.stage ? createHardTone(p, rate) : createSoftTone(rate)
-  const delays = p.spin ? createDelays(rate) : undefined
+  const delays = p.spin ? createDelays(p, rate) : undefined
   const pan = p.spin ? undefined : createPan(rate, stepSeconds)
   const chord = p.chord! >= ringNames.length ? createCombs(p, rate) : createRings(p, rate)
   const room = p.room ? createRoom(p, rate) : createPlate(rate)
@@ -1529,16 +1634,15 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
       hz = f.root * 2 ** ((clamp(note, 0, 127) - 69) / 12)
     }
     drift.follow(v, n / rate)
-    const [driftA, driftB] = drift.octaves as [number, number]
-    const tapeHz = hz * 2 ** (tapeRoute[0] * driftA + tapeRoute[1] * driftB)
-    const chordHz = hz * transpose * 2 ** (chordRoute[0] * driftA + chordRoute[1] * driftB)
+    const tapeHz = hz * 2 ** (tapeRoute[0] * octaves[0]! + tapeRoute[1] * octaves[1]!)
+    const chordHz = hz * transpose * 2 ** (chordRoute[0] * octaves[0]! + chordRoute[1] * octaves[1]!)
 
-    for (const [bank, bus] of [a, b].entries()) {
+    for (let bank = 0; bank < 2; bank++) {
+      const bus = bank ? b : a
       bus.left.fill(0)
       bus.right.fill(0)
-      banks[bank]?.(v, hz, drift, n, bus)
-      const follow = p[bank ? 'filtB' : 'filtA'] === 1
-      const cutoff = follow ? v[20]! : p[bank ? 'cutB' : 'cutA']! / 100
+      banks[bank]?.(v, hz, n, bus)
+      const cutoff = cutoffs[bank]! < 0 ? v[20]! : cutoffs[bank]!
       filters[bank]?.(noteHz(30 + 110 * cutoff), bus, n)
     }
     if (p.tapeIn) tape?.(v, tapeHz, n, a)
@@ -1555,6 +1659,8 @@ function renderAbyssal(p: Patch, f: AudioFrame) {
     echo?.(mix, n)
     tone(v, mix, n)
     delays?.(v, mix, n)
+    // The original has this switch too. Which of its two stored values means
+    // which order is not known, and nothing here depends on it.
     if (!p.order) chord(v, chordHz, mix, n)
     pan?.(v, mix, n)
     room(v, mix, n)
@@ -1628,7 +1734,10 @@ for (let i = 0; i < laneCount; i++) {
 
 // Each row follows one bank of eight strips. The two routing rows use strand order.
 // Motion rows begin with their period in sixteenths, followed by sixteen points.
+// The fifth row is Mix. A curve of steps holds each of its points for a quarter
+// of the way to the next, so that a stepped drift jumps instead of sliding.
 type AbyssalRow = [number, number, number, number, number, number, number, number]
+type AbyssalMotion = [number, ...AbyssalRow, ...AbyssalRow]
 function abyssalProgram(
   name: string,
   controls: {
@@ -1647,11 +1756,13 @@ function abyssalProgram(
     tapeRoute?: number
     chordRoute?: number
     lane: number
-  },
+  } & Patch,
   a: AbyssalRow,
   b: AbyssalRow,
   rows: [AbyssalRow, AbyssalRow, AbyssalRow, AbyssalRow],
-  motion: Record<number, [number, ...AbyssalRow, ...AbyssalRow]>,
+  motion: Record<number, AbyssalMotion>,
+  mix: readonly number[] = extraHome,
+  steps: Record<number, AbyssalMotion> = {},
 ) {
   const patch: Patch = {
     ...settled,
@@ -1670,12 +1781,17 @@ function abyssalProgram(
   }
   // Preserve a useful manual mix when motion is stopped. A static strip starts
   // with all sixteen points at its current level when the player enables a loop.
-  rows.flat().forEach((value, i) => {
-    const curve = motion[i]
+  const levels = [...rows.flat(), ...mix]
+  levels.forEach((value, i) => {
+    const [length, ...points] = motion[i] ?? [0, ...levels.slice(0, 16).fill(value)]
     patch['v' + i] = value
-    patch['len' + i] = curve?.[0] ?? 0
-    for (let j = 0; j < 16; j++) patch['g' + i + '_' + j] = curve?.[j + 1] ?? value
+    Object.assign(patch, storeLength(i, length), storeMotion(i, points))
   })
+  for (const [key, [length, ...points]] of Object.entries(steps)) {
+    const i = Number(key)
+    const held = points.flatMap(value => [value, value, value, value])
+    Object.assign(patch, storeLength(i, length), storeMotion(i, held))
+  }
   return { name, patch }
 }
 
@@ -2000,6 +2116,225 @@ const abyssalPrograms: Device['presets'] = [
       20: [16, 81, 64, 49, 74, 52, 46, 68, 48, 65, 74, 56, 68, 54, 47, 72, 54],
       31: [8, 98, 91, 47, 13, 7, 52, 96, 74, 10, 15, 87, 21, 94, 84, 73, 39],
     },
+  ),
+  // A recorded choir over tuned oscillators. The blend leans into their product
+  // and back while two unequal delays spread both to the sides.
+  abyssalProgram(
+    'Drowned Organ',
+    {
+      bankA: 2,
+      bankB: 7,
+      oscB: 1,
+      tape: 7,
+      octA: 0,
+      octB: 0,
+      rev: 0,
+      chord: 5,
+      key: 50,
+      mode: 0,
+      lane: 34,
+      blend: 5,
+      ringGain: 170,
+      w4: 1,
+      w5: 3,
+      w6: 2,
+      s4: 0,
+      s5: -12,
+      s6: 7,
+      s7: 15,
+      f4: 4,
+      f6: -3,
+      f7: 5,
+      toneB: 72,
+      spin: 1,
+      room: 4,
+    },
+    [0, 1, 1, 0, 0, 0, 0, 0],
+    [0, 0, 0, 0, 2, 0, 2, 2],
+    [
+      [54, 40, 38, 22, 38, 46, 27, 20],
+      [50, 50, 30, 34, 70, 88, 72, 40],
+      [0, 50, 20, 46, 72, 30, 54, 56],
+      [31, 47, 30, 52, 34, 46, 18, 92],
+    ],
+    {
+      0: [64, 54, 60, 63, 60, 52, 41, 33, 30, 32, 40, 50, 57, 58, 52, 47, 49],
+      2: [48, 38, 30, 18, 9, 8, 16, 30, 44, 52, 50, 42, 36, 34, 36, 40, 41],
+      5: [32, 46, 50, 48, 40, 30, 24, 25, 32, 42, 50, 53, 50, 43, 38, 38, 42],
+      6: [56, 27, 18, 10, 6, 10, 21, 33, 42, 45, 41, 32, 23, 19, 21, 27, 30],
+      7: [40, 20, 28, 36, 38, 32, 21, 10, 4, 4, 10, 18, 22, 20, 15, 13, 15],
+      9: [64, 50, 58, 66, 70, 66, 56, 44, 34, 30, 33, 41, 50, 57, 58, 54, 50],
+      10: [64, 30, 34, 42, 53, 62, 67, 66, 59, 49, 40, 33, 29, 27, 26, 27, 28],
+      11: [48, 34, 26, 15, 6, 3, 8, 20, 35, 45, 46, 38, 28, 24, 28, 35, 38],
+      15: [40, 40, 52, 66, 76, 78, 70, 55, 38, 25, 18, 17, 22, 28, 32, 35, 37],
+      20: [64, 72, 76, 80, 81, 78, 70, 61, 54, 52, 56, 64, 72, 77, 77, 74, 71],
+      34: [64, 8, 4, 2, 6, 17, 33, 50, 62, 66, 60, 47, 32, 20, 13, 10, 9],
+    },
+    [100, 100, 8, 100, 42, 62, 84, 100],
+  ),
+  // Two banks of oscillators walk in whole semitones. The drive has a ceiling,
+  // and the filter closes on it while the room keeps the last note.
+  abyssalProgram(
+    'Copper Stair',
+    {
+      bankA: 5,
+      bankB: 7,
+      oscA: 1,
+      oscB: 1,
+      tape: 3,
+      octA: 0,
+      octB: 0,
+      rev: 1,
+      chord: 9,
+      key: 45,
+      mode: 0,
+      lane: 8,
+      w0: 1,
+      w1: 0,
+      w2: 3,
+      w3: 1,
+      w4: 0,
+      w5: 2,
+      w6: 1,
+      w7: 0,
+      f2: -4,
+      f3: 6,
+      f4: 3,
+      s5: 0,
+      s6: 7,
+      s7: 24,
+      f6: 5,
+      hissA: 1,
+      toneA: 66,
+      toneB: 64,
+      rangeA: 1,
+      rangeB: 1,
+      filtA: 1,
+      chordRoute: 1,
+      stage: 1,
+      fmix: 88,
+      room: 5,
+    },
+    [1, 1, 1, 1, 1, 0, 1, 0],
+    [0, 0, 2, 0, 2, 2, 0, 1],
+    [
+      [46, 60, 30, 24, 40, 24, 28, 12],
+      [50, 50, 22, 20, 60, 86, 58, 30],
+      [14, 38, 10, 40, 58, 46, 52, 54],
+      [30, 34, 26, 46, 34, 44, 22, 96],
+    ],
+    {
+      2: [24, 30, 12, 0, 0, 14, 38, 46, 30, 10, 0, 0, 8, 26, 40, 44, 38],
+      5: [48, 24, 34, 40, 36, 24, 10, 0, 0, 6, 18, 30, 34, 28, 18, 14, 18],
+      6: [32, 28, 40, 46, 38, 22, 8, 2, 6, 18, 32, 38, 32, 20, 14, 16, 22],
+      7: [64, 12, 6, 0, 0, 5, 14, 24, 30, 28, 20, 10, 2, 0, 3, 9, 13],
+      14: [40, 58, 72, 84, 88, 80, 64, 46, 32, 26, 28, 36, 44, 48, 50, 52, 55],
+      20: [32, 58, 66, 72, 70, 60, 48, 40, 38, 44, 56, 68, 74, 70, 62, 56, 55],
+      30: [64, 22, 28, 36, 44, 48, 45, 36, 26, 18, 14, 14, 18, 22, 24, 23, 22],
+    },
+    [100, 92, 0, 80, 0, 50, 90, 100],
+    {
+      // 0 0 3 3, -2 -2 5 5, 7 7 3 3, -5 -5 0 0 semitones
+      8: [64, 50, 50, 53, 53, 48, 48, 55, 55, 57, 57, 53, 53, 45, 45, 50, 50],
+      9: [48, 50, 50, 62, 62, 55, 55, 50, 50, 57, 57, 62, 62, 45, 45, 53, 53],
+    },
+  ),
+  // The tape slows, stands still and runs back, three times in four bars. What
+  // it says is inside the product of a gong and two narrow pulses.
+  abyssalProgram(
+    'Hand on the Reel',
+    {
+      bankA: 3,
+      bankB: 0,
+      oscB: 1,
+      tape: 4,
+      octA: -1,
+      octB: 0,
+      rev: 0,
+      chord: 1,
+      key: 53,
+      mode: 0,
+      lane: 39,
+      blend: 5,
+      under: 60,
+      tapeIn: 1,
+      w4: 3,
+      w5: 2,
+      w6: 0,
+      w7: 0,
+      s5: -12,
+      s6: 12,
+      s7: 19,
+      f4: 5,
+      f6: -4,
+      f7: 3,
+      toneB: 58,
+      filtB: 1,
+      room: 2,
+      order: 1,
+    },
+    [1, 0, 0, 1, 0, 0, 1, 0],
+    [0, 0, 2, 0, 2, 0, 0, 0],
+    [
+      [42, 36, 28, 16, 44, 52, 34, 18],
+      [50, 50, 24, 14, 66, 78, 70, 62],
+      [72, 38, 12, 58, 68, 34, 56, 54],
+      [20, 30, 24, 54, 38, 52, 20, 100],
+    ],
+    {
+      4: [48, 34, 24, 16, 20, 32, 46, 52, 44, 30, 18, 14, 20, 30, 38, 40, 38],
+      5: [40, 40, 44, 40, 28, 16, 10, 14, 26, 40, 48, 46, 38, 30, 28, 32, 37],
+      8: [64, 50, 51, 53, 54, 53, 50, 46, 43, 42, 43, 46, 49, 51, 52, 51, 50],
+      10: [56, 24, 30, 40, 52, 60, 62, 56, 44, 32, 24, 18, 14, 12, 14, 17, 21],
+      18: [64, 12, 16, 24, 34, 42, 46, 44, 36, 26, 18, 12, 8, 6, 6, 8, 10],
+      20: [48, 68, 74, 78, 76, 68, 58, 50, 48, 52, 60, 68, 72, 72, 69, 66, 66],
+      34: [64, 60, 72, 82, 86, 80, 68, 52, 38, 30, 30, 36, 44, 50, 54, 56, 58],
+    },
+    [100, 100, 60, 100, 0, 50, 100, 100],
+    { 39: [32, 100, 100, 100, 88, 70, 54, 40, 22, 10, 6, 14, 32, 50, 68, 86, 98] },
+  ),
+  // Marble answers itself through combs so low that they become echoes. One
+  // drift moves a single semitone, enough to make the answers disagree.
+  abyssalProgram(
+    'Well Shaft',
+    {
+      bankA: 6,
+      bankB: 4,
+      tape: 0,
+      octA: 0,
+      octB: -1,
+      rev: 0,
+      chord: 14,
+      key: 60,
+      mode: 0,
+      lane: 26,
+      s1: -5,
+      s3: 10,
+      s6: 7,
+      rangeA: 1,
+      spin: 1,
+      room: 3,
+      chordRoute: 5,
+    },
+    [2, 0, 0, 2, 0, 0, 0, 0],
+    [0, 0, 2, 0, 1, 1, 0, 0],
+    [
+      [56, 40, 32, 26, 52, 44, 36, 22],
+      [50, 50, 12, 40, 80, 72, 20, 74],
+      [22, 50, 4, 30, 76, 24, 52, 58],
+      [19, 37, 46, 58, 24, 40, 16, 100],
+    ],
+    {
+      0: [16, 60, 22, 6, 0, 0, 0, 44, 18, 4, 0, 0, 52, 24, 8, 0, 0],
+      2: [24, 0, 0, 40, 16, 4, 0, 0, 0, 34, 12, 2, 0, 0, 0, 0, 20],
+      3: [40, 0, 26, 10, 2, 0, 0, 0, 0, 0, 30, 14, 4, 0, 0, 0, 0],
+      5: [64, 34, 40, 44, 44, 38, 30, 22, 18, 18, 22, 28, 34, 36, 35, 33, 33],
+      8: [64, 50, 54, 58, 60, 58, 54, 48, 42, 38, 38, 42, 47, 51, 53, 52, 50],
+      9: [56, 50, 50, 51, 54, 57, 58, 56, 52, 47, 44, 43, 44, 46, 48, 49, 50],
+      11: [48, 40, 48, 58, 66, 70, 66, 56, 44, 34, 28, 26, 28, 32, 36, 38, 39],
+      20: [64, 76, 72, 66, 60, 58, 62, 70, 78, 82, 82, 78, 74, 72, 73, 75, 76],
+    },
+    [100, 100, 0, 100, 0, 66, 88, 100],
   ),
 ]
 
@@ -4018,6 +4353,10 @@ export const device: Device = {
   surface: '#14252f',
   help: 'Start playback for a continuous texture, or choose Keys to follow the channel. Select a fader to draw or record its motion.',
   dials: parameters(),
+  // A recorded bank against a tuned one. Of the four ways to fill the two banks
+  // of this program it has the most partials, 286 against 191 for recordings
+  // only and 151 for oscillators only, and it reaches as wide as any.
+  start: abyssalPrograms[12]!.patch,
   presets: abyssalPrograms,
   panelOnly: true,
   viewKey: 'lane',
