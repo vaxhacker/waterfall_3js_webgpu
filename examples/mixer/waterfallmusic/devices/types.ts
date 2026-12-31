@@ -93,8 +93,10 @@ export interface Score {
   taken?: ReadonlySet<number>
   /** A file repeats just these bars of a song. `first` is the place of the first
    * one in the song, from 0, and `cycle` the number of bars that the song has. A
-   * run of several passes can begin before the song does. */
-  part?: { first: number; cycle: number }
+   * run of several passes can begin before the song does. `laps` is how often the song
+   * plays before the notes of this channel repeat. `counted` has the notes that a device
+   * which counts over several bars has had by then, since it last began again. */
+  part?: { first: number; cycle: number; laps?: number; counted?: Readonly<Record<string, number>> }
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */

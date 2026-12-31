@@ -318,6 +318,23 @@ export const chainWraps = (chain: MidiChain) =>
     const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
     return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
   })
+/** For each device that counts notes over several bars: how many it has had when a bar of
+ * the song begins, since it last began again. */
+export function chainCounts(chain: MidiChain, song: Score, bar: number) {
+  const step = song.length / (song.bars ?? 1)
+  const counts: Record<string, number> = {}
+  for (const id of chain.order) {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    if (d?.kind !== 'transform') continue
+    const from = bar - (bar % cycleOf(d, chain.patches?.[id] ?? defaultsFor(d)))
+    if (from === bar) continue
+    // Steps of a triplet do not add up to the bar line exactly.
+    counts[id] = processChain(chain, song, id).notes.filter(
+      ({ at }) => at >= from * step - 1e-9 && at < bar * step - 1e-9,
+    ).length
+  }
+  return counts
+}
 
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. */

@@ -10,7 +10,7 @@ import {
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
-import { chainCycles, chainWraps, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
+import { chainCounts, chainCycles, chainWraps, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
   generate,
@@ -1004,8 +1004,11 @@ export class StepSequence extends EventTarget {
   private selection?: { first: number; bars: number; cycle: number }
   // For each channel, the notes from before the selection that are still held where
   // it starts: on their way into the devices, out of them, and as voices for the
-  // receivers. `song` is what the channel plays in the whole song.
+  // receivers. `song` is what the channel plays in the whole song, after `laps` with
+  // notes of their own. `counted` is for its devices, see Score.part.
   private sustained?: {
+    laps: number
+    counted: Record<string, number>
     input: Hit[]
     output: Hit[]
     voices: (Voiced & { age: number })[]
@@ -1034,6 +1037,12 @@ export class StepSequence extends EventTarget {
   }
   /** Read the whole song, before the choice, for the notes that are down when a bar begins. */
   private heldInto(bar: number, bars: number) {
+    const laps = this.laps(() =>
+      channelNumbers.map(n => {
+        const { first: _, ...score } = this.score(n)
+        return JSON.stringify(score)
+      }),
+    )
     const plan = this.plan()
     const tick = 15 / this.tempo
     const from = bar * this.length
@@ -1052,8 +1061,11 @@ export class StepSequence extends EventTarget {
         // A number below zero belongs to no voice of the chosen bars.
         return age > 1e-9 && end > 1e-9 ? [{ ...hit, voice: -1 - i, start: 0, end, age }] : []
       })
+      const whole = this.scoreInput(n, input)
       return {
-        input: still(this.scoreInput(n, input).notes),
+        counted: chainCounts(this.chains[n - 1]!, whole, bar),
+        laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
+        input: still(whole.notes),
         output: still(score?.notes),
         voices,
         song: score,
@@ -1804,7 +1816,12 @@ export class StepSequence extends EventTarget {
         ? { [readStrikes]: this.delayed.inputs.read(n, this.lap, this.planning) }
         : {}),
       ...(this.selection && {
-        part: { first: this.selection.first % this.selection.cycle, cycle: this.selection.cycle },
+        part: {
+          first: this.selection.first % this.selection.cycle,
+          cycle: this.selection.cycle,
+          laps: this.sustained![n - 1]!.laps,
+          counted: this.sustained![n - 1]!.counted,
+        },
         held: this.sustained![n - 1]!.input,
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
