@@ -61,7 +61,12 @@ class MusicConsole extends LitElement {
     @media (prefers-reduced-transparency:reduce), (forced-colors:active) {
       .music-script { background:var(--paper) }
     }
-    movable-tabs { height:100% }
+    /* Keep the bottom row clear of the window's resize grip and its larger touch target. */
+    movable-tabs { height:100%; --grip-clearance:24px }
+    movable-tabs[edge=bottom]::part(bar), movable-tabs[edge=top] command-prompt {
+      padding-inline-end:var(--grip-clearance);
+    }
+    @media (pointer:coarse) { movable-tabs { --grip-clearance:46px } }
     .body { display:flex; flex-direction:column; min-height:0; flex:1; overflow:auto }
     button {
       font:inherit; color:var(--command-accent); background:none; cursor:pointer;
