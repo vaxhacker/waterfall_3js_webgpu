@@ -264,14 +264,16 @@ try {
       // A sample-by-sample comparison needs the export rate even on a 44.1 kHz device.
       const previous = kit.musicOutput.value.rate
       kit.musicOutput.set({ rate })
+      // Restoring Auto while playing replaces the context, disconnecting all
+      // three recording taps before the first batch of samples arrives.
       try {
         await transport.play()
+        await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
       } finally {
+        transport.stop()
         kit.musicOutput.set({ rate: previous })
       }
       const live = context.sampleRate
-      await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
-      transport.stop()
       const report = { live }
       for (const [bus, { data, known }] of Object.entries(heard)) {
         const file = left(await kit.renderSong(p, seconds, { bus, stage: 'mixer' }, { start }))
