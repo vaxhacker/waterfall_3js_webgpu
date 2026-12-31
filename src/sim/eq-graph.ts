@@ -172,6 +172,15 @@ function alike(a: Plan, b: Plan, rate: number) {
   })
 }
 
+/** Whether every band that moves in `next` moves alike in `plan`, whatever it does at rest. */
+function movesIn(plan: Plan | undefined, next: Plan) {
+  const name = (band: Plan['lanes'][0]['moving'][0]) => JSON.stringify({ ...band, gain: 0 })
+  return next.lanes.every((lane, i) => (['moving', 'spectral'] as const).every(kind => {
+    const known = plan ? plan.lanes[i]![kind].map(name) : []
+    return lane[kind].every(band => known.includes(name(band)))
+  }))
+}
+
 /** How much of its start a filter still has in it after one sample. */
 function remains([, , , a0, a1, a2]: ReturnType<typeof masterCoefficients>) {
   const root = a1 * a1 - 4 * a0 * a2
@@ -240,7 +249,7 @@ function closing(plan: Plan, lane: Plan['lanes'][0], rate: number) {
     const cut = still.filter(section => section.type === type)
     if (!cut.length) continue
     const corner = type === 'highpass' ? Math.max(...cut.map(({ hz }) => hz)) : Math.min(...cut.map(({ hz }) => hz))
-    const tones = around.map(k => corner * (type === 'highpass' ? k : 1 / k)).filter(hz => hz > 20 && hz < rate * .45)
+    const tones = around.map(k => corner * (type === 'highpass' ? k : 1 / k)).filter(hz => hz > 10 && hz < rate * .45)
     // Twenty points in each turn of the highest tone are enough.
     const clock = rate / Math.max(1, Math.floor(rate / (20 * Math.max(corner, ...tones))))
     // What sits far above only changes the level here, and at once.
@@ -422,7 +431,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   // It also stops all of them just below half the rate.
   const stills = (of: Plan) => paths.map((_, i): Still => ({ level: of.wet * of.lanes[i]!.level,
     bank: [...of.common, ...of.lanes[i]!.filters].map(section => of.engine ? section :
-      { ...section, hz: Math.min(ctx.sampleRate * .49, section.hz), q: section.type.endsWith('shelf') ? Math.SQRT1_2 : section.q }) }))
+      { ...section, hz: section.analog ? section.hz : Math.min(ctx.sampleRate * .49, section.hz), q: section.type.endsWith('shelf') ? Math.SQRT1_2 : section.q }) }))
   // Only beside moving bands does it matter where a filter is on its way.
   const courses = moving ? stills(plan).map(still => course(still, ctx.sampleRate, plan.engine)) : []
   /** Whether its filters are within a step of this plan by now. Without a delay,
@@ -430,7 +439,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
    * another path takes over. A band that opens would be heard at the old level. */
   function near(next: Plan, level = false) {
     if (next.mode !== plan.mode || (level && !frames && (Math.abs(next.dry - plan.dry) > .1 ||
-      next.wet > plan.wet * 1.12 || plan.wet > next.wet * 1.12))) return false
+      next.wet > plan.wet * 1.125 || plan.wet > next.wet * 1.125))) return false
     const goals = courses.length ? stills(next) : []
     return courses.every((filters, i) => filters.near(goals[i]!, ctx.currentTime, lead))
   }
@@ -721,15 +730,18 @@ export function createEqualizer<B extends EQBus>(
     return !!active?.matches(plan, waits) && (!active.moving || active.moving.plays(plan) ||
       retiring.every(({ path }) => path.moving !== active!.moving || path.near(plan, true)))
   }
-  /** Whether a plan that has not been heard yet is no longer wanted: these
-   * settings are what plays now, or much closer to it. Without moving bands a
-   * short step is still heard, only later. */
+  /** Whether a plan that has not been heard yet is no longer wanted, because
+   * these settings are what plays now, or nearly. Without moving bands a short
+   * step is still heard, only later. */
   function withdrawn(plan: Plan) {
-    if (ctx.currentTime >= turn || !(isMovingPlan(plan) || active?.moving)) return false
     const last = retiring.at(-1), before = last?.at === turn + leaving ? last.path : undefined
+    if (ctx.currentTime >= turn || !(isMovingPlan(plan) || active?.moving || before?.moving)) return false
     if (before?.matches(plan)) return true
-    const flat = { ...plan, common: [], lanes: [{ ...plan.lanes[0], filters: [], level: 1 }, { ...plan.lanes[1], filters: [], level: 1 }] } satisfies Plan
-    return alike(before?.plan ?? flat, plan, ctx.sampleRate) && !alike(active!.plan, plan, ctx.sampleRate)
+    // A movement that is still wanted may wait there too. Each new edit would hold it back.
+    if (!movesIn(before?.plan, plan)) return false
+    const [first, second] = plan.lanes
+    const now = before?.plan ?? { ...plan, common: [], lanes: [{ ...first, filters: [], level: 1 }, { ...second, filters: [], level: plan.mode ? 1 : 0 }] }
+    return alike(now, plan, ctx.sampleRate) && !alike(now, active!.plan, ctx.sampleRate)
   }
   /** Give new settings to the path that is about to take over. Without a delay
    * its Mix and Trim stand outside of it, in the fade that is still to come. */
@@ -867,8 +879,7 @@ export function createEqualizer<B extends EQBus>(
     // before counting its own delay. Latency changes follow the mix clock.
     // A bounce has no callbacks to wait for, but its filters start empty too.
     const built = moves && replace ? settling(plan, ctx.sampleRate) : 0
-    // Beside moving bands another delay waits for the filters too. They would ring louder than the step in time is long.
-    const warm = !sameDelay ? built : !(plan.engine || moves) ? 0 : live ? Math.max(.012, (ctx as AudioContext).baseLatency || 0, built) : built
+    const warm = !sameDelay || !(plan.engine || moves) ? 0 : live ? Math.max(.012, (ctx as AudioContext).baseLatency || 0, built) : built
     const fill = !first && replace ? wait + warm : 0
     const start = ctx.currentTime + lead + fill
     if (fill) {

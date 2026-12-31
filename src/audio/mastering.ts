@@ -366,8 +366,11 @@ function converter(rate: number) {
   return taps
 }
 
+/** Every corner stops just below half the rate. A steep slope stops as a whole:
+ * its parts keep their distances, also those that stand above. */
 function corner(point: MasterSection, rate: number) {
-  return point.hz > rate * .49 ? { ...point, hz: rate * .49 } : point
+  const { hz, analog } = point, around = analog && point.around || hz, scale = rate * .49 / around
+  return scale >= 1 ? point : { ...point, hz: hz * scale, ...(point.around && { around: around * scale }) }
 }
 
 // Exact two-phase form of a recursive section at twice the host rate.

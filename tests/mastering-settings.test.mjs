@@ -381,6 +381,21 @@ test('every new slope follows its curve on the engines that match analog filters
   }
 })
 
+test('a wide steep bell near the top keeps its shape on the engines that bend the top', () => {
+  // Its parts stand on both sides of the middle. Those above half the rate were
+  // each moved back below it, and the bell was up to 10 dB off.
+  const bend = hz => Math.tan(Math.PI * Math.min(.49 * 48000, hz) / 48000)
+  for (const engine of [0, 1]) for (const choice of slopes.filter(({ type }) => type === 'peaking')) {
+    for (const hz of [8000, 12000, 16000]) for (const q of [.5, 1]) for (const gain of [-12, 6]) {
+      const curve = m.eqCurve('audio', slopeScene(engine, choice, hz, gain, q), spread, 48000)
+      curve.forEach((v, i) => {
+        const target = slopeDb(choice, bend(spread[i]) / bend(hz), q, gain)
+        assert.ok(Math.abs(v - target) < .05, [engine, choice.label, hz, gain, q, spread[i], v, target].join(' '))
+      })
+    }
+  }
+})
+
 test('a sharp steep cut near the top is the boost turned over', () => {
   const bells = slopes.filter(({ type }) => type === 'peaking')
   for (const choice of bells) for (const hz of [12000, 16000]) for (const q of [3, 10]) {

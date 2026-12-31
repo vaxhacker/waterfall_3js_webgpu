@@ -166,7 +166,7 @@ const rough = .0115
  * gain is. */
 export function movingTerms(points: readonly MasterSection[], rate: number, engine: number, doubled: boolean): readonly SectionTerms[] {
   if (isWarped(engine, doubled)) {
-    return points.map(point => placedTerms(masterCoefficients({ ...point, hz: Math.min(point.hz, .49 * rate) }, rate)))
+    return points.map(point => placedTerms(sectionCoefficients(point, rate, engine)))
   }
   const over = doubled ? 2 : 1, heard = rate > 40000 ? Math.tan(Math.PI * 20000 / rate) ** 2 : Infinity
   // The matched design at the plain rate is close to every target here. From a
