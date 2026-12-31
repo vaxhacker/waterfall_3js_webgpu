@@ -19,6 +19,7 @@ export class StepLane extends LitElement {
     format: { attribute: false },
     commit: { attribute: false, hasChanged: () => false },
     owner: { attribute: false },
+    rolling: { type: Boolean },
     selected: { state: true },
   }
   declare label: string
@@ -33,6 +34,7 @@ export class StepLane extends LitElement {
   declare commit: (values: number[]) => void
   /** Changing the owner ends a stroke even when two patterns look alike. */
   declare owner: unknown
+  declare rolling: boolean
   declare private selected: number
   private stroke: { id: number; last: number; row: number[] } | undefined
 
@@ -50,7 +52,11 @@ export class StepLane extends LitElement {
 
   protected override willUpdate(changes: PropertyValues) {
     // Ignore a moving playhead and fresh copies of the same row.
-    if (['label', 'values', 'min', 'max', 'step', 'owner'].some(key => changes.has(key))) {
+    // In a rolling lane the owner includes the saved row. An automatic
+    // redraw can arrive mid-stroke without changing the user's edit.
+    const replaced =
+      changes.has('values') && (!this.rolling || this.stroke?.row.length !== this.values.length)
+    if (replaced || ['label', 'min', 'max', 'step', 'owner', 'rolling'].some(key => changes.has(key))) {
       this.stroke = undefined
       if (this.selected >= this.values.length) this.selected = 0
     }

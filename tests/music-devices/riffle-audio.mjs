@@ -80,10 +80,9 @@ test("Tail reads the previous shuffled slot before effects, attack reads the cur
 	assert.deepEqual(tail.left.slice(16, 24), tail.left.slice(0, 8));
 	assert.deepEqual([...tail.left.slice(24)], [17, 18, 19, 20, 21, 22, 23, 24]);
 	const loop = run(x, {}, lanes, { ...frame, loop: true });
-	assert.deepEqual(
-		[...loop.left.slice(0, 8)],
-		[31, 32, 31, 32, 31, 32, 31, 32],
-	);
+	// Looping does not make a later bar available on the first pass.
+	assert.deepEqual(loop.left.slice(0, 8), tail.left.slice(0, 8));
+	assert.deepEqual(loop.left.slice(16, 24), tail.left.slice(0, 8));
 	const attack = run(x, { tail: 0 }, lanes, frame);
 	assert.deepEqual(
 		[...attack.left.slice(16, 24)],

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import './music-devices/riffle-live.mjs'
+import './music-devices/riffle-transport.mjs'
 import './music-devices/riffle-live-audio.mjs'
 import './music-devices/riffle-live-browser.mjs'
 import './music-devices/riffle-live-panel.mjs'

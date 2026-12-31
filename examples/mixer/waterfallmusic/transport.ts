@@ -1733,6 +1733,7 @@ async function render(
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
+    clock.foldTail = wrap
     clock.passes = strip => !!alone?.passing.includes(strip)
     // The group must process the track, without adding its own instruments.
     const isolated: Partial<Record<Bus, GainNode>> = {}

@@ -76,12 +76,15 @@ export class StepRules extends LitElement {
       this.commit(mask)
     }
   }
-  private cancel() {
+  private cancel(e?: PointerEvent) {
+    if (e && this.edit?.id !== e.pointerId) return
     this.edit = undefined
     this.requestUpdate()
   }
   private key(e: KeyboardEvent) {
-    if (e.key === 'Escape') {
+    if (e.key === 'Escape' && this.edit) {
+      e.preventDefault()
+      e.stopPropagation()
       this.cancel()
       return
     }
@@ -114,7 +117,7 @@ export class StepRules extends LitElement {
           }
         }}></button>`
     })}
-   </div><p>Draw to exclude cells from Roll and Auto. Each step keeps at least one choice.</p>`
+   </div>`
   }
   static override styles = css`
   :host{display:block;min-width:0}
@@ -123,7 +126,6 @@ export class StepRules extends LitElement {
   button{min-height:0;min-width:0;border:none;border-radius:2px;background:repeating-linear-gradient(-45deg,#33212c,#33212c 3px,#622b37 3px,#622b37 4px);padding:0;cursor:inherit}
   button[aria-pressed=true]{background:color-mix(in srgb,var(--signal,#65e6d2) 48%,#132732)}
   button:is(:hover,:focus-visible){outline:2px solid white;z-index:1}
-  p{margin:8px 0;font:12px/1.35 system-ui;color:#bed1d9}
  `
 }
 export function registerStepRules() {

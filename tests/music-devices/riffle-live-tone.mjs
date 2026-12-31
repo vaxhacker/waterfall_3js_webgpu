@@ -165,3 +165,45 @@ test('frequency shifting rejects the mirror and upward pitching removes folded t
     assert.ok(amplitude(pitched, rate / 5) < .002)
   }
 })
+
+test('The live factory patterns retain their pitches, frequency offsets and pan direction', () => {
+  const preset = name => ({ ...initial, ...map.presets.find(p => p.name === name).patch })
+  const values = (p, i) => {
+    const { row, scale } = livePlan(p).lines[i]
+    return row.map(r => scale[r])
+  }
+  const rain = preset('After the rain')
+  const bell = preset('Bell on a wire')
+  assert.deepEqual(values(rain, 6), [0, 0, 7, 0, 0, 12, 7])
+  assert.deepEqual(values(bell, 7), [0, 40, 120, 240, 200, 120, 40, -40])
+  // A constant input isolates the left and right gains of the factory pan lane.
+  const pan = livePlan({ ...bell, beats: 1, shiftOn: 0, gateOn: 0, smooth: 0, gain: 0 })
+  const [left, right] = play(pan, new Float32Array(8000).fill(.25))
+  for (const [i, balance] of [-65, -30, 0, 30, 65, 30, 0, -30].entries()) {
+    const k = 4000 + i * 500 + 100
+    const l = left[k] ** 2, r = right[k] ** 2
+    assert.ok(Math.abs((r - l) / (r + l) - balance / 100) < .01, 'pan ' + i)
+  }
+})
+
+test('Resizing a pitch or shift grid keeps neutral cells at zero on both channels', () => {
+  const p = { ...initial, ...map.presets[0].patch, beats: 1, smooth: 0, link: 1 }
+  for (const [i, key, value] of [[6, 'rows6', 24], [7, 'rows7', 20], [6, 'pitchMax', 7], [7, 'shiftMin', -100]]) {
+    Object.assign(p, map.resizeLane(p, i, key, value))
+    const { scale, row } = livePlan(p).lines[i]
+    assert.ok(row.every(r => scale[r] === 0), key)
+  }
+  const input = Float32Array.from({ length: 8000 }, (_, i) => i / 16384)
+  const plan = livePlan({ ...p, ...map.writeRows(p, 0, [0,1,2,3,4,5,6,7]), panOn: 0, gain: 0 })
+  for (const output of play(plan, input)) assert.deepEqual(output.subarray(4000), input.subarray(0, 4000))
+})
+
+test('Smoothing a rising pitch covers the splice inside the slice', () => {
+  const rate = 48000, pass = rate / 2, length = pass / 4
+  const input = Float32Array.from({ length: pass * 2 }, (_, i) => .5 * Math.sin(2 * Math.PI * 217 * i / rate))
+  const plan = setup({ smooth: 10, pitchOn: 1 }, { 6: Array(4).fill(19) })
+  const [out] = play(plan, input, input, 128, rate)
+  let jump = 0
+  for (let i = pass + length / 2; i < pass + length; i++) jump = Math.max(jump, Math.abs(out[i] - out[i - 1]))
+  assert.ok(jump < .05, 'largest jump ' + jump)
+})

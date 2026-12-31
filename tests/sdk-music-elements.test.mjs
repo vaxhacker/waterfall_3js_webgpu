@@ -656,7 +656,7 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
     b.click()
   }
   assert.equal(panel.querySelector('input[type=file],audio,video'),null)
-  assert.equal(panel.querySelector('.rf-status').textContent,'Press Play to capture')
+  assert.equal(panel.querySelector('.rf-status').textContent,'Stopped')
   const scope = panel.querySelector('music-slice-scope')
   await scope.updateComplete
   assert.deepEqual(Array.from(scope.shadowRoot.querySelectorAll('svg'), svg => svg.getAttribute('aria-label')),
@@ -706,7 +706,17 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
   const stroke = (type, col, row) => surface.dispatchEvent(Object.assign(new window.MouseEvent(type,
     { clientX: 10 * col + 5, clientY: 10 * (rules.rows - row) - 5, bubbles: true, cancelable: true }),
   { pointerId: 3, isPrimary: true }))
+  assert.equal(rules.shadowRoot.querySelector('p'), null)
+  stroke('pointerdown', 1, 2)
+  const escapeKey = new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true, composed: true, cancelable: true })
+  let escaped = false
+  panel.addEventListener('keydown', () => { escaped = true }, { once: true })
+  surface.dispatchEvent(escapeKey)
+  assert.ok(escapeKey.defaultPrevented && !escaped)
+  stroke('pointerup', 1, 2)
+  assert.equal(rack[id].patch.rule7x1, 0)
   stroke('pointerdown', 1, 0)
+  surface.dispatchEvent(Object.assign(new window.MouseEvent('pointercancel'), { pointerId: 4 }))
   stroke('pointerup', 8, 7)
   for (let i = 0; i < 8; i++) assert.equal(rack[id].patch['rule7x' + (i + 1)], 1 << i)
   press('Rules')
@@ -731,8 +741,30 @@ test('the Riffle insert edits the host rack through reusable Lit controls, witho
     press('8 steps')
     press('Reset lane')
     press('32 steps')
-    assert.deepEqual(Array.from(effect.values), Array(32).fill(index === 7 ? 0 : 3))
+    assert.deepEqual(Array.from(effect.values), Array(32).fill(index === 7 ? 0 : index === 6 ? 4 : 3))
   }
+  press('Shift')
+  rack[id].patch = { ...rack[id].patch, rows7: 13, shiftMin: -240, shiftMax: 240 }
+  draw()
+  press('Reset lane')
+  const shift = panel.querySelector('music-step-lane')
+  await shift.updateComplete
+  assert.ok(shift.values.every(v => shift.format(v) === '0 Hz'))
+  press('Left')
+  press('Auto')
+  const rolling = panel.querySelector('music-step-lane')
+  await rolling.updateComplete
+  const rollGrid = rolling.shadowRoot.querySelector('.grid')
+  rollGrid.getBoundingClientRect = () => ({ left: 0, bottom: 320, width: 320, height: 320 })
+  rollGrid.setPointerCapture = () => {}
+  const paint = type => rollGrid.dispatchEvent(Object.assign(new window.MouseEvent(type,
+    { clientX: 1, clientY: 1, bubbles: true, cancelable: true }), { pointerId: 7, isPrimary: true }))
+  paint('pointerdown')
+  rolling.values = Array(32).fill(7)
+  await rolling.updateComplete
+  paint('pointerup')
+  await rolling.updateComplete
+  assert.equal(rolling.values[0], 31, 'the stroke survives an automatic roll')
   for (const name of ['music-step-rules','music-step-lane','music-slice-scope'])
     assert.ok(window.customElements.get(name))
 })

@@ -1,9 +1,11 @@
 import type { Plan, roll } from '@waterfallmusic/sdk/constellation/riffle-map'
 
+type Cue = { at: number; step: number; seconds: number; offset?: number }
 export type Command =
   | { plan: Plan; tempo: number }
-  | { at: number; step: number; seconds: number }
+  | Cue
   | { cancelFrom: number }
+  | { foldTail: true }
   | { reset: true; keepHeld?: boolean }
 export type Trace = {
   input: Float32Array
@@ -26,10 +28,14 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   const capacity = Math.ceil(rate * 30)
   const bank = () => [new Float32Array(capacity), new Float32Array(capacity)] as const
   const pages = [bank(), bank(), bank()]
+  // Up to 24 beats per page. Remember the recorded position of each
+  // swung sixteenth so moving a slice does not apply swing a second time.
+  const offsets = pages.map(() => new Float64Array(24 * 4 + 1))
+  let foldTail = false
   const bins = 192
   const traces = pages.map(() => new Float32Array(bins * 2))
   const result = new Float32Array(bins * 2)
-  const events: { at: number; step: number; seconds: number }[] = []
+  const events: Cue[] = []
   let p: Plan | undefined,
     tempo = 0,
     count = 0,
@@ -46,7 +52,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     segment = -1,
     active = -1,
     head = 0
-  let clock = -1,
+  let clock = -Infinity,
     clockSpan = 1,
     clockStep = 0,
     until = 0,
@@ -147,7 +153,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     reading = past = -1
     at = frames = lastFrames = 0
     slot = segment = active = -1
-    clock = -1
+    clock = -Infinity
     carry = 0
     angle = 0
     if (clearEvents) events.length = 0
@@ -155,6 +161,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     shift = 0
     until = 0
     for (const x of traces) x.fill(0)
+    for (const row of offsets) row.fill(0)
     result.fill(0)
     for (const ch of sides) {
       ch.last = ch.saved = 0
@@ -168,6 +175,10 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     carry += exact - size
   }
   function command(m: Command) {
+    if ('foldTail' in m) {
+      foldTail = true
+      return
+    }
     if ('reset' in m) {
       if (m.keepHeld && reading >= 0 && p && (p.lock || p.hold >= 0)) return
       reset()
@@ -224,6 +235,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       past = -1
     }
     traces[writing]!.fill(0)
+    offsets[writing]!.fill(0)
     at = 0
     slot = -1
     segment = -1
@@ -248,8 +260,14 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   function value(plan: Plan, lane: number, index: number, neutral: number) {
     const l = plan.lines[lane]!
     if (!l.on) return neutral
-    const [lo, hi] = l.bounds
-    return lo + ((hi - lo) * rows[lane]![index]!) / (l.limit - 1)
+    return l.scale[rows[lane]![index]!]!
+  }
+  function boundary(page: number, n: number, index: number, plan: Plan) {
+    const pulse = (index * plan.beats * 4) / plan.steps
+    const k = Math.floor(pulse)
+    const marks = offsets[page]!
+    const delta = marks[k]! + (pulse - k) * ((marks[k + 1] ?? 0) - marks[k]!)
+    return Math.max(0, Math.min(n, Math.round((n * index) / plan.steps + delta)))
   }
   function begin(plan: Plan, i: number, span: number) {
     slot = i
@@ -288,14 +306,15 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       const source = line[c]![active]!
       const direction = line[2 + c]![active]!
       const n = usePrior ? lastFrames : frames
-      const start = Math.round((n * source) / plan.steps)
-      const len = Math.max(1, Math.round((n * (source + 1)) / plan.steps) - start)
+      const page = usePrior ? past : reading
+      const start = Math.min(n - 1, boundary(page, n, source, plan))
+      const len = Math.max(1, boundary(page, n, source + 1, plan) - start)
       // Pitch variation reuses an earlier capture at the new repeat
       // rate. Never read back a page being filled on this pass.
       const length = Math.max(1, Math.round(len / repeats))
       ch.detune = reuse ? ch.fragment / length : 1
       if (!reuse) {
-        ch.bank = usePrior ? past : reading
+        ch.bank = page
         ch.length = length
         ch.fragment = repeats > 1 ? length : 0
         ch.first = start + (tail !== (direction === 1) ? len - ch.length : 0)
@@ -352,10 +371,24 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   function voice(c: number, t: number, fade: number, volume: number) {
     const ch = sides[c]!,
       data = pages[ch.bank]![c]!
-    const x =
+    let x =
       ch.direct && pitch === 1 && fromPitch === 1 && !shift
         ? data[Math.min(at, frames - 1)]!
         : sample(data, ch, t)
+    // A pitched-up voice may wrap inside a column. Ease into the first
+    // sample inside the same fragment, leaving unpitched copies untouched.
+    if (smooth && pitch * ch.detune > 1) {
+      const width = Math.min(ch.length * 0.25, smooth * pitch * ch.detune)
+      const pos = t % ch.length
+      // Fade on both sides of the join. Fractional playback may land past
+      // sample zero, where the pitch filter still sees part of the old tail.
+      const nearEnd = (ch.length - pos) / width
+      const distance = t < ch.length ? nearEnd : Math.min(nearEnd, pos / Math.min(32, width))
+      if (distance < 1) {
+        const u = 1 - distance
+        x += (sample(data, ch, 0) - x) * u * u * (3 - 2 * u)
+      }
+    }
     ch.pan = ch.previous + (ch.level - ch.previous) * panRate
     const y = ch.muted ? 0 : x * ch.pan * volume
     ch.last = ch.saved * (1 - fade) + y * fade
@@ -385,7 +418,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         const cue = events.shift()!
         // An initial scheduled pulse follows any preroll silence. Start a full
         // capture on that sample. Later pulses interpolate the host's swing.
-        const newRun = clock < 0
+        const newRun = clock === -Infinity
         // A delayed host callback is not a transport restart. Keep writing
         // and reading the existing pages. The sample clock can run on its
         // own until another pulse arrives on the grid.
@@ -399,26 +432,38 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
           // Discard monitored stutter fragments as well as the recording,
           // preserving the future pulses already scheduled by the host.
           reset(false)
+          // A seek, a mid-step insert or a late worklet can start us inside a
+          // take. The page still begins on the host grid. Silence its missing head.
+          clockStep = ((cue.step % pulses) + pulses) % pulses
+          const boundary = Math.round(((clockStep + (cue.offset ?? 0)) * size) / pulses)
+          at = (boundary + frame - cue.at) % size
+          if (at) for (const channel of pages[writing]!) channel.fill(0, 0, at)
         }
         // The song can wrap a short loop inside a longer capture. Follow
         // consecutive pulses, keeping the recording and playback in phase.
-        if (newRun || late) clockStep = Math.round((at * pulses) / size) % pulses
-        else if (cue.at > clock) clockStep = (clockStep + 1) % pulses
+        if (!newRun && late) clockStep = Math.round((at * pulses) / size) % pulses
+        else if (!newRun && cue.at > clock) clockStep = (clockStep + 1) % pulses
         clock = cue.at
         clockSpan = cue.seconds * rate
         if (late && !newRun && Math.abs(clockStep / pulses - at / size) * size > rate * 0.01) clockSpan = 0
       }
       if (at >= size) complete(plan)
+      if (frame === clock && !limit && clockStep && Math.abs(clockSpan - size / pulses) > 1) {
+        const delta = at - (clockStep * size) / pulses
+        if (Math.abs(delta) <= (size / pulses) * 0.5 + 1) offsets[writing]![clockStep] = delta
+      }
       pages[writing]![0][at] = a
       pages[writing]![1][at] = b
       const bin = Math.min(bins - 1, Math.floor((at * bins) / size))
       const input = traces[writing]!
       input[bin] = Math.max(input[bin]!, Math.abs(a))
       input[bin + bins] = Math.max(input[bin + bins]!, Math.abs(b))
-      let x = a,
-        y = b
+      // Only the wet route is muted while a loop fills. The final page
+      // arrives here through the exporter's normal tail fold.
+      let x = foldTail ? 0 : a,
+        y = foldTail ? 0 : b
       const elapsed = frame - clock
-      const synced = clock >= 0 && elapsed >= 0 && elapsed < clockSpan && !limit
+      const synced = clock !== -Infinity && elapsed >= 0 && elapsed < clockSpan && !limit
       head = synced ? (clockStep + elapsed / clockSpan) / pulses : at / size
       if (reading >= 0) {
         // Invert the same rounded boundaries used to cut the source. Choosing
@@ -462,8 +507,8 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
         sides[1].position += pitch * sides[1].detune
         angle = (angle + shift) % (2 * Math.PI)
       } else {
-        sides[0].last = x
-        sides[1].last = y
+        sides[0].last = foldTail ? a : x
+        sides[1].last = foldTail ? b : y
       }
       left[i] = x
       right[i] = y

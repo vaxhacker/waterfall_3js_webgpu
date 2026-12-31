@@ -23,7 +23,7 @@ function browserGlobal(t, name, value) {
 
 // Use the real mixer adapter, audio-module loader and serialized processor.
 // Only the Web Audio connections and message ports come from the test.
-function rack(t, { fallback = false, offline = false, fail = false } = {}) {
+function rack(t, { fallback = false, offline = false, fail = false, foldTail = false } = {}) {
   const { ctx, mixer } = mixerGraph()
   t.after(() => mixer.close())
   ctx.sampleRate = rate
@@ -82,6 +82,7 @@ function rack(t, { fallback = false, offline = false, fail = false } = {}) {
   }
   const host = new inserts.StripProcessors(() => ({ rifflelive: slot }))
   const clock = host.clock(ctx)
+  clock.foldTail = foldTail
   const output = ctx.createGain()
   const mount = () => {
     const stage = host.order.Master[0].create(output)
@@ -323,4 +324,23 @@ test('Riffle export fails instead of silently dropping a missing processor', asy
   r.reject(Error('module unavailable'))
   await assert.rejects(stage.ready, /module unavailable/)
   stage.close()
+})
+
+test('Folding the loop tail gives the opening one wet take without the dry first pass', async t => {
+  for (const fallback of [false, true]) {
+    const r = rack(t, { fallback, offline: true, foldTail: true })
+    const stage = r.mount()
+    r.cue()
+    r.release()
+    await stage.ready
+    const first = r.run(pair(1))
+    const second = r.run(pair(2))
+    const tail = r.run([new Float32Array(pass), new Float32Array(pass)])
+    for (const [side, channel] of first.entries()) {
+      assert.ok(channel.every(x => x === 0))
+      assert.deepEqual(second[side], pair(1)[side])
+      assert.deepEqual(tail[side], pair(2)[side])
+    }
+    stage.close()
+  }
 })

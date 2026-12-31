@@ -91,6 +91,8 @@ export interface Processor {
   /** For an effect that `playsAlone`. From now on play only what comes in. An export
    * calls this before the first update if another file has the rest. */
   passOnly?(): void
+  /** The mixer folds the final recording into the first pass of a loop file. */
+  foldTail?(): void
   close(): void
 }
 export interface Module {

@@ -17,6 +17,9 @@ import {
   copyPattern,
   pastePattern,
   rangeFor,
+  laneScale,
+  nearestRow,
+  resizeLane,
   resetLive,
   rollEdit,
   rowCount,
@@ -103,11 +106,11 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   const source = t ? (frozen ? t.hold : t.step) : -1
   const silent = t?.count && !t.input.some(v => v > 1e-5)
   const status = !running
-    ? 'Press Play to capture'
+    ? 'Stopped'
     : !t
       ? 'Listening'
       : t.clipped
-        ? '30 s limit'
+        ? 'Full'
         : !t.count
           ? 'Filling ' + Math.floor(t.phase * 100) + '%'
           : frozen
@@ -118,10 +121,11 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
                 ? 'No signal'
                 : 'Live · ' + pad(t.count)
   const [lo, hi] = rangeFor(p, id)
+  const scale = laneScale(p, i)
   const format = (row: number) => {
     if (i < 2) return 'Slice ' + (row + 1)
     if (i < 4) return arrows[row]!
-    const value = Math.round(lo + ((hi - lo) * row) / (n - 1))
+    const value = Number(scale[row]!.toFixed(2))
     if (i === 8) {
       const pan = lo + hi - value
       return pan === 0 ? 'Center' : Math.abs(pan) + (pan < 0 ? ' L' : ' R')
@@ -133,7 +137,9 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   const view = (flag: number, title: string, hint: string) =>
     html`<button type="button" aria-pressed=${!!(p.scope! & flag)} title=${hint} @click=${() => change({ scope: p.scope! ^ flag })}>${title}</button>`
   const menu = (key: string, label: string, choices: string[], min = 0) =>
-    choiceMenu(html, { label, choices, min, setting: key }, p[key]!, v => change({ [key]: v }))
+    choiceMenu(html, { label, choices, min, setting: key }, p[key]!, v =>
+      change(key === 'rows' + i ? resizeLane(p, i, key, v) : { [key]: v }),
+    )
   const count = (key: string, label: string) => {
     const d = fields.get(key)!
     return menu(
@@ -153,8 +159,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
   const reset = () => {
     if (p.rules) return rules(Array(steps).fill(0))
     if (id === 'shift' || id === 'pitch' || id === 'pan') {
-      // Use the lower middle on even grids. Reset hidden steps as well.
-      const row = id === 'shift' ? 0 : Math.floor((n - 1) / 2)
+      const row = nearestRow(scale, id === 'pan' ? lo + hi : 0)
       return change(writeRows({ ...p, steps: 32 }, i, Array(32).fill(row)))
     }
     change(resetLane(p, id))
@@ -215,7 +220,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
       p.rules
         ? html`<music-step-rules .label=${laneNames[id] + ' rules'} .rows=${n} .masks=${masks(p, i)} .commit=${rules}></music-step-rules>`
         : html`<music-step-lane .matrix=${true} .label=${laneNames[lanes[chosen]!]} .values=${values(i)} .min=${0} .max=${n - 1} .step=${1}
-       .owner=${[slot, chosen, p.link].join('-')} .position=${step} .format=${format}
+       .owner=${[slot, chosen, p.link, p[auto], ...rowsFor(p, i)].join('-')} .rolling=${!!p[auto]} .position=${step} .format=${format}
        .waveform=${p.scope! & gridWaveform && t ? sequencePeaks(t, chosen) : undefined}
        .commit=${(row: number[]) => change({ ...enable, ...writeRows(p, i, row) })}></music-step-lane>`
     }
@@ -232,7 +237,7 @@ export const face: Draw = ({ patch: p, change, context, running }) => {
        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d=${v === 0 ? 'M3 1v14l11-7Z' : v === 1 ? 'M13 1v14L2 8Z' : 'M2 4l2-2 4 4 4-4 2 2-4 4 4 4-2 2-4-4-4 4-2-2 4-4Z'}/></svg>
       </button>`,
           )}</div>`
-        : html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change({ [k]: v })))}</div>`
+        : html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change(/(Min|Max)$/.test(k) ? resizeLane(p, i, k, v) : { [k]: v })))}</div>`
     }
     <div class="rf-dice">
      <button type="button" class="rf-roll" @click=${() => change({ ...enable, ...rollEdit(p, i, p[mode], values(i)) })}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor"/><path d="M4 4h.01M8 8h.01M12 12h.01" stroke="currentColor" stroke-linecap="round" stroke-width="2.6"/></svg>Roll</button>
@@ -349,5 +354,13 @@ article[data-instrument=rifflelive]{background:#0b171f;color:#dde9ef}
  .rf-shortcuts button{min-width:30px}
  .riffle-deck .rf-mix .channel{padding:6px}
  .rf-status{letter-spacing:.02em}
+}
+@media (pointer: coarse){
+ .rf :is(button,music-dropdown,select),.rf-dir button,.rf-keys button{min-height:44px}
+ .rf .rf-tab .rf-led{min-width:32px}
+ .rf .rf-tab .rf-pick{padding-inline:2px}
+ .rf-shortcuts button,.rf-nudge button{min-width:44px}
+ .rf-dir{display:flex;flex-wrap:wrap}
+ .rf-dir button{flex:1 1 32px;min-width:32px}
 }
 </style>`
