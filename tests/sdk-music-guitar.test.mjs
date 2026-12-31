@@ -356,3 +356,25 @@ test('the cabinet editor registers on demand and keeps two microphone layouts se
   menu.dispatchEvent(new Event('change', { bubbles: true }))
   assert.equal(hosts[0].patch, previous)
 })
+
+test('parallel Pedal and Amp mix the original dry frames with the oversampled wet path', () => {
+  for(const title of ['Pedal','Amp'])for(const rate of [44100,48000,96000]){
+    const dry=[new Float32Array(512),new Float32Array(512)]
+    dry[0][0]=0.8
+    dry[1][97]=-0.4
+    const process=mix=>{
+      const [a,b]=dry.map(line=>line.slice())
+      const unit=createProcessor(title,{['audio'+title+'Mix']:mix},rate)
+      for(let i=0;i<a.length;i+=73)unit.process(a.subarray(i,i+73),b.subarray(i,i+73))
+      return [a,b]
+    }
+    const wet=process(100)
+    for(const mix of [1,35,80]){
+      const out=process(mix)
+      for(const ch of [0,1]){
+        const target=dry[ch].map((v,i)=>v+(wet[ch][i]-v)*mix/100)
+        assert.ok(out[ch].every((v,i)=>Math.abs(v-target[i])<1e-6),[title,rate,mix,ch].join(' '))
+      }
+    }
+  }
+})
