@@ -25,7 +25,10 @@ function render(input, patch, worklet = false) {
       sampleRate: rate, AudioWorkletProcessor: class { port = { postMessage() {} } },
       registerProcessor(_, ctor) { Processor = ctor },
     })
-    const node = new Processor({ processorOptions: { immediate: true, limiterCountsMainCut: patch.limiterCountsMainCut } })
+    const node = new Processor({ processorOptions: {
+      immediate: true, limiterCountsMainCut: patch.limiterCountsMainCut,
+      limiterRecoversInGaps: patch.limiterRecoversInGaps,
+    } })
     const params = Object.fromEntries(kernel.limiterKeys.map(k => [k, Float32Array.of(s[k])]))
     play = (x, a, b) => node.process([[x, x]], [[a, b]], params)
   }
@@ -150,4 +153,32 @@ test('no program adds a second deep cut after a loud entry at 1× or 4×', () =>
       assert.ok(db(power(290) / low) < .5, `${name} at ${1 << audioLimiterOversample}×`)
     }
   }
+})
+
+test('Music can release Studio in gaps without opening at low-frequency zero crossings', () => {
+  const stock = { ...counted, audioLimiterRelease: 200, audioLimiterOversample: 2 }
+  const quick = { ...stock, limiterRecoversInGaps: true }
+  const bass = tone(20, 9600, .8)
+  assert.deepEqual(render(bass, quick), render(bass, stock))
+
+  const hit = tone(3000, 9600, .018)
+  for (let i = 960; i < 1536; i++) hit[i] *= .75 / .018
+  const before = render(hit, stock), after = render(hit, quick)
+  assert.deepEqual(render(hit, quick, true), after)
+  assert.deepEqual(after.subarray(0, 1536 + delay), before.subarray(0, 1536 + delay))
+  const point = 1536 + 48 * 60 + 4 + delay
+  assert.ok(db(Math.abs(after[point] / before[point])) > 3)
+  assert.ok(reference(64)(after) <= roof + 1e-6)
+})
+
+test('an independent Studio envelope can recover while the other side is loud', () => {
+  const s = { ...base, ...counted, limiterRecoversInGaps: true, audioLimiterLink: 0 }
+  const left = tone(3000, 7200, .018)
+  for (let i = 0; i < 960; i++) left[i] *= .8 / .018
+  function run(right) {
+    const y = new Float32Array(left.length)
+    kernel.limiterKernel(rate).process(s, left, right, y, new Float32Array(left.length))
+    return y
+  }
+  assert.deepEqual(run(tone(1000, left.length, .8)), run(new Float32Array(left.length)))
 })

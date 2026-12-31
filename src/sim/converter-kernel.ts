@@ -2,7 +2,7 @@ import { softRail } from '@waterfallsim/studio/audio/headroom'
 import { valveDelay, valveTable, quadValve } from '@waterfallsim/studio/audio/quad-valve'
 import { triode } from '@waterfallsim/studio/audio/triode'
 import { crossover } from '@waterfallsim/studio/audio/crossover'
-import { variableClock } from '@waterfallsim/studio/audio/variable-clock'
+import { clockTable, variableClock } from '@waterfallsim/studio/audio/variable-clock'
 import type { ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
 
 export interface ConverterMeter {
@@ -24,7 +24,7 @@ export function converterLatency(host: number, clock = 0, rate = 12000, bank = 0
 
 // Build interpolation tables on the control thread, once per worklet.
 // The window scales separately below 3 kHz to fit the fixed time budget.
-export function converterTables(rate: number) {
+export function converterTables(rate: number, options: { bandlimitClock?: boolean } = {}) {
   const sinc = new Float32Array(12 * 256 + 2)
   const blackman = new Float32Array(12 * 256 + 2)
   for (let i = 0; i < sinc.length; i++) {
@@ -32,7 +32,9 @@ export function converterTables(rate: number) {
     sinc[i] = i ? Math.sin(a) / a : 1
     blackman[i] = 0.42 + 0.5 * Math.cos(a / 12) + 0.08 * Math.cos(a / 6)
   }
-  return { sinc, blackman, delay: converterDelay(rate), taps: valveTable(rate) }
+  const delay = converterDelay(rate)
+  const wide = options.bandlimitClock ? clockTable(rate, delay) : undefined
+  return { sinc, blackman, delay, taps: valveTable(rate), wide }
 }
 export type ConverterTables = ReturnType<typeof converterTables>
 
@@ -60,7 +62,7 @@ export function converterKernel(
   const protectL = split(), protectR = split()
   const recordL = oversample(host, tables.taps, valve), recordR = oversample(host, tables.taps, valve)
   const playL = oversample(host, tables.taps, valve), playR = oversample(host, tables.taps, valve)
-  const wide = clock(host, delay)
+  const wide = clock(host, delay, tables.wide)
   let sockets = 0, bass = 0, protection = 0, studio = 0, originalReady = 0, wideReady = 0
   let rectangular = false, selected = false
   const panel = new Float32Array(8)

@@ -49,6 +49,10 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
    * High notes then fold no false tones into the audible range. */
   extraOversampling?: boolean
+  /** Couple only the high-frequency difference between the wet tape channels. */
+  differentialCrosstalk?: boolean
+  /** Smooth both fractional sampling and the resulting steps of the wide clock. */
+  bandlimitClock?: boolean
   /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
@@ -350,9 +354,9 @@ export function insertPath(
   }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
-    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, extraOversampling: false })
-    : reader(deckFields, { ...tape.defaults, extraOversampling: false }, deviceKeys(id)))
-  const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
+    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, extraOversampling: false, differentialCrosstalk: false })
+    : reader(deckFields, { ...tape.defaults, extraOversampling: false, differentialCrosstalk: false }, deviceKeys(id)))
+  const readConverter = sampler && reader(converterKeys, { ...converter.defaults, bandlimitClock: false }, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
   const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, extraOversampling: false }, keys)
@@ -467,6 +471,7 @@ export function insertPath(
       const wasOn = !!sampler.meter
       const prime = first
       const values = readConverter(s)
+      values.bandlimitClock = !!s.bandlimitClock
       if (!open) values.audioConverterBypass = 1
       clock = open && ctx.audioWorklet ? converterSeconds(s, keys, ctx.sampleRate) : 0
       sampler.update(values)
@@ -575,6 +580,7 @@ export function insertPath(
         if (!wet) release = true
         const frame = readTape(s)
         frame.extraOversampling = !!s.extraOversampling
+        frame.differentialCrosstalk = !!s.differentialCrosstalk
         deck.update(frame, wet)
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first

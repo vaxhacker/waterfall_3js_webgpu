@@ -36,9 +36,12 @@ async function extras() {
  * the two. WaterfallSim sets none. */
 export const musicSound = {
   extraOversampling: true,
+  differentialCrosstalk: true,
+  bandlimitClock: true,
   followSteps: true,
   ladderBendsEveryStage: true,
   limiterCountsMainCut: true,
+  limiterRecoversInGaps: true,
 }
 
 /** Each entry has an id, a name, a family and make(rate), which returns a

@@ -2,7 +2,10 @@ import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings }
 import { limiter, limiterFactors, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
 /** What a host can choose beside the dials. See PeakSettings.countMainCut. */
-export interface LimiterOptions { limiterCountsMainCut?: boolean }
+export interface LimiterOptions {
+  limiterCountsMainCut?: boolean
+  limiterRecoversInGaps?: boolean
+}
 type Frame = LimiterDesign & LimiterOptions
 export type LimiterMeter = ReturnType<typeof createPeakLimiter>['meter']
 
@@ -18,6 +21,7 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
   const controls = {} as PeakSettings
   function process(s: Frame, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
     controls.countMainCut = !!s.limiterCountsMainCut
+    controls.recoverInGaps = !!s.limiterRecoversInGaps
     controls.gainDb = s.audioLimiterGain
     controls.ceilingDb = s.audioLimiterCeiling
     controls.releaseMs = s.audioLimiterRelease
@@ -71,6 +75,7 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
       super()
       this.dsp = make(sampleRate, processorOptions.immediate, seconds, bank)
       this.settings.limiterCountsMainCut = !!processorOptions.limiterCountsMainCut
+      this.settings.limiterRecoversInGaps = !!processorOptions.limiterRecoversInGaps
       this.port.onmessage = () => { this.active = false }
     }
     process(

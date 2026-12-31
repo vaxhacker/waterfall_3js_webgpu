@@ -108,13 +108,15 @@ export async function prepare({ lockControls = false, hosted = {} } = {}) {
   const tables = new Map()
   const create = {
     converter(rate) {
-      if (!tables.has(rate)) tables.set(rate, m.converterTables(rate))
+      if (!tables.has(rate)) tables.set(rate, m.converterTables(rate, { bandlimitClock: hosted.bandlimitClock }))
       return m.converterKernel(rate, tables.get(rate))
     },
     warm: m.makeWarmth,
     glue: m.glueKernel,
     echo: (rate, s) => m.echoKernel(rate, s, m.echoTime, m.transport),
-    tape: (rate, s, seed) => m.createTapeDeck(rate, { mode: 'insert', seed, extraOversampling: !!s.extraOversampling }),
+    tape: (rate, s, seed) => m.createTapeDeck(rate, {
+      mode: 'insert', seed, extraOversampling: !!s.extraOversampling, differentialCrosstalk: !!s.differentialCrosstalk,
+    }),
     vent: m.makeVents,
     room: m.roomNetwork,
   }
