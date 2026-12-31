@@ -382,32 +382,23 @@ export function deviceHeading(kind: string, title: string, label: string, on: bo
 }
 
 const factory = new WeakMap<DeviceDefinition, Patch[]>()
-// Existing embeds can pass a list of partial patches. A complete device
-// definition also gives us factory defaults for Reset and exact recall.
-export function programs(
-  source: DeviceDefinition | { name: string; patch: Patch }[],
-  patch: Patch,
-  load: (p: Patch) => void,
-  undo?: () => void,
-) {
-  const spec = Array.isArray(source) ? undefined : source
-  const presets = Array.isArray(source) ? source : source.presets
-  let bank = spec && factory.get(spec)
-  if (spec && !bank) {
+/** One button per factory program, and Reset for the settings of a fresh device.
+ * A program is pressed while every dial still has its value. */
+export function programs(spec: DeviceDefinition, patch: Patch, load: (p: Patch) => void, undo?: () => void) {
+  let bank = factory.get(spec)
+  if (!bank) {
     bank = spec.presets.map((_, i) => deviceProgram(spec, i))
     factory.set(spec, bank)
   }
   return html`<nav class="patches" aria-label="Programs">
 
-    ${presets.map((p, i) => {
-      const values = bank?.[i] ?? p.patch
-      const pressed = spec
-        ? spec.dials.every(d => patch[d.key] === values[d.key])
-        : Object.entries(values).every(([key, v]) => patch[key] === v)
+    ${spec.presets.map((p, i) => {
+      const values = bank[i]!
+      const pressed = spec.dials.every(d => patch[d.key] === values[d.key])
       return html`<button type="button" aria-pressed=${pressed}
         @click=${() => load({ ...values })}>${p.name}</button>`
     })}
-    <button type="button" @click=${() => load(spec ? deviceDefaults(spec) : {})}>Reset</button>
+    <button type="button" @click=${() => load(deviceDefaults(spec))}>Reset</button>
     ${undo ? html`<button @click=${undo}>Undo program</button>` : null}
   </nav>`
 }

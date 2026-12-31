@@ -1,5 +1,5 @@
 // What a song file says about its bars and its loop. Both fields are optional: a
-// song that never chose them is written as in 1.28.
+// song that never chose them is written without them.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { bundle, desk as open } from './transport/sound-desk.mjs'

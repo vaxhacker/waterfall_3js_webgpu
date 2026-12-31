@@ -159,7 +159,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   const { sequence } = project
   const n = project.addMidiTrack()
   notes(sequence, n)
-  // In the order of a song from before the picker.
+  // Added in an order that the signal does not take.
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
     sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
@@ -515,26 +515,6 @@ test('undoRemoveTrack restores every device of every track', t => {
   }
 })
 
-test('in a song from before the gates, a sound that leaves its track goes quiet', t => {
-  const { project, docs } = desk(t)
-  const song = JSON.parse(docs.save())
-  song.legacySources = true
-  song.clipOutputs = ['Field', 'Grains']
-  song.trackLayout = { midi: [1, 2], audio: mixerBuses.map(b => b.id) }
-  song.settings.audioBells = 33
-  docs.load(JSON.stringify(song))
-  const free = () => songDevices(project).find(d => d.entry.key === 'studio:bells')
-  assert.equal(free().reason, 'This older song plays it without a track.')
-  addDevice(project, 1, 'studio:bells')
-  assert.equal(free(), undefined)
-  assert.equal(project.settings.audioBells, 33)
-  const undo = on(project, 1, 'studio:bells').remove()
-  assert.equal(free(), undefined, 'It does not start to play by itself')
-  undo()
-  assert.equal(project.settings.audioBells, 33)
-  assert.equal(on(project, 1, 'studio:bells').entry.title, 'Belfry')
-})
-
 test('effects have one plain folder per type', () => {
   const folders = [...new Set(catalog().filter(e => e.kind === 'effect').map(e => e.folder))]
   assert.deepEqual(folders.sort(), [
@@ -730,7 +710,7 @@ test('each older circuit goes into EQ+ and keeps its own knobs', t => {
   assert.deepEqual([eq().settings.read().lift, eq().bypassed], [9, true])
 })
 
-test('a rack from an older song stays as it is until somebody edits it', t => {
+test('a rack that nobody has arranged stays as it is until somebody edits it', t => {
   const { project, docs } = desk(t)
   const n = project.addMidiTrack()
   const bus = project.addAudioTrack()
@@ -795,10 +775,10 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   ].sort())
 })
 
-// Audio 01 to 16, and one of the strips that only older songs use.
+// Audio 01 to 16, and one of the strips that match no MIDI channel.
 const blank = new MusicProject()
 const slots = Array.from({ length: 16 }, (_, i) => blank.audioTo(i + 1))
-const older = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
+const spare = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
   .find(id => id && !slots.includes(id))
 blank.close()
 /** A project with new MIDI channels and no audio channel. */
@@ -945,14 +925,14 @@ test('an opened song connects only what never had an instrument', t => {
 
 test('no song grows past 16 audio channels by itself', t => {
   const p = empty(t)
-  // An older song can hold others in place of the matching one.
-  for (const id of [...slots.slice(1), older]) p.routeStrip(id, 'sends')
+  // Another strip holds the place of the matching one.
+  for (const id of [...slots.slice(1), spare]) p.routeStrip(id, 'sends')
   assert.equal(p.tracks.audio.length, 16)
   p.sequence.editChain(1, { add: 'glassfin' })
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 16)
   // Making room is no reason to connect something later.
-  p.removeAudioTrack(older)
+  p.removeAudioTrack(spare)
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 15)
 })

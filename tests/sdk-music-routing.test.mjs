@@ -101,19 +101,12 @@ test('a route that would run in a circle is named before it is chosen', t => {
   }
 })
 
-test('a new audio track is refused at 16 and an older desk keeps every strip', t => {
+test('a new audio track is refused at 16 until another one goes', t => {
   const p = desk(t, 1, 0)
   for (let i = 0; i < audioTrackLimit; i++) p.addAudioTrack()
   assert.equal(p.tracks.audio.length, 16)
   assert.throws(() => p.addAudioTrack(), /16\/16/)
-  const docs = documents(t, p)
-  const song = JSON.parse(docs.save())
-  delete song.trackLayout
-  docs.load(JSON.stringify(song))
-  assert.equal(p.tracks.audio.length, 31)
-  assert.throws(() => p.addAudioTrack(), /31\/16/)
-  assert.equal(JSON.parse(docs.save()).trackLayout.audio.length, 31)
-  while (p.tracks.audio.length > 15) p.removeAudioTrack(p.tracks.audio.at(-1))
+  p.removeAudioTrack(p.tracks.audio.at(-1))
   p.addAudioTrack()
   assert.equal(p.tracks.audio.length, 16)
 })

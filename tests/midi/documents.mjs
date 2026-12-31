@@ -43,24 +43,16 @@ test('song recall on a second desk reproduces swung unisons without live control
   assert.equal(target.save(), saved)
 })
 
-test('legacy songs reset missing MIDI racks and a swap restores the note filter', t => {
+test('an opened song brings its own note filter and a swap restores the other one', t => {
   const docs = desk(t)
   const { sequence } = docs.project
   sequence.setStep(16, 1, { note: 0, velocity: 1 })
   const original = sequence.messages()
-  const legacy = JSON.parse(docs.save())
-  // Missing effects are valid only for the original v1 file format.
-  for (const track of legacy.tracks) delete track.effects
-  assert.throws(() => docs.inspect(JSON.stringify(legacy)), /Invalid MIDI effects/)
-  legacy.version = 1
-  legacy.inputs.Wf33 = 1
-  legacy.samplerChannel = 10
-  for (const field of ['routing', 'legacySources', 'clipOutputs', 'stripFeeds', 'sendModes', 'submix'])
-    delete legacy[field]
+  const open = docs.save()
   sequence.setEffects(16, { lowNote: 1 })
   const filtered = sequence.messages()
   assert.equal(filtered.length, original.length - 2)
-  docs.load(JSON.stringify(legacy))
+  docs.load(open)
   assert.deepEqual(sequence.messages(), original)
   docs.revert()
   assert.deepEqual(sequence.messages(), filtered)

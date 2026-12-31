@@ -88,7 +88,7 @@ const frame = routed(copy, 0);
 validation succeeds. Use `rackDestinations` to enumerate valid targets.
 For MIDI-triggered modulation, call `routed(rack, tick, undefined, grid)`.
 A `NoteGrid` contains the loop length in sixteenths and a map of one-based
-channels to time-ordered attacks. A WaterfallMusic v3 song stores the rack
+channels to time-ordered attacks. A WaterfallMusic song stores the rack
 in its optional top-level `constellation` field.
 
 ## Process a block without speakers

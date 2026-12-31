@@ -519,7 +519,7 @@ test('Music Constellation facets ignores bad notes', () => {
 test('Music Constellation mouthriver sings the word of the step on the pitch of the key', () => {
   // Steps of two sixteenths: "ahh", hold, "sss", rest and then "eee".
   const words = { ...fresh('mouthriver').patch, cell0: 40, cell1: 35, cell2: 53, cell3: 34, cell4: 36 }
-  // The short consonants of 1.28.
+  // Consonants at their shortest, without a slide between the vowels.
   const patch = { ...words, length: 0, slide: 0 }
   const hits = [0, 2, 4, 6, 8].map(at => ({ at, note: 57, velocity: 100, duration: .19 }))
   const { started } = follow('mouthriver', { channel: 3, patch }, hits)
@@ -1000,64 +1000,5 @@ test('Music Constellation chords stay loud and below full scale', () => {
     assert.ok(top(one.out) > .02 && top(one.out) < .5, id + ' one note ' + top(one.out))
     assert.ok(top(chord.out) > 1.2 * top(one.out) && top(chord.out) < .95, id + ' chord ' + top(chord.out))
     assert.ok(top(wall.out) >= top(chord.out) && top(wall.out) < .95, id + ' wall ' + top(wall.out))
-  }
-})
-
-// What each pattern told its nodes at 28b87a5e85, before any device in this list
-// could follow a channel. Every program for two bars, as weighted sums.
-const before = {
-  // Measured before it could play notes, at 7f38b38b05.
-  glaciermill: [403, 3068.86205, 3247.31753, 1596, 66785.2391, 2915.0125],
-  floodbell: [256, 1701.625, 4363.608, 855147.912, 0, 4752.63421],
-  ripplewell: [36, 255, 317.895, 127, 28543.0065, 2332.01],
-  watershed: [57, 444.25, 561.841104, 213, 45300.2236, 2332.01],
-  confluence: [72, 532, 609.97576, 134.5, 5531130.95, 2751.94255],
-  foldwater: [226, 1744, 2469.3995, 226147.613, 0, 82650.7514],
-  eightings: [32, 0, 11484, 58261.5, 0, 2784.17541],
-  mouthriver: [58, 447, 506.146667, 210.25, 157139.446, 3750.44675],
-  notemotelbox: [58, 472.875, 509.53125, 108.621145, 2345084.84, 2721.97046],
-  rainradarbox: [184, 1349.59591, 1387.14424, 710, 375465.026, 4183.45683],
-  junglegymbox: [174, 1400.625, 1448.73625, 687, 420387.113, 4265.77471],
-  facets: [35, 0, 13860, 5047.08919, 2266467.91, 19344.462],
-}
-/** What a 1.28 song holds where the programs of today differ. */
-const settings = {
-  // For every program in turn.
-  floodbell: [{ harmonic: 2, spread: 18 }, { harmonic: 2 }, { harmonic: 3 }, { harmonic: 0 }, { harmonic: 4 }],
-  eightings: { touch: 0, poly: 0, curve: 0 },
-  mouthriver: { length: 0, slide: 0 },
-}
-function pattern(id) {
-  const total = Array(6).fill(0)
-  for (const [i, program] of [{}, ...devices[id].presets.map(p => p.patch)].entries()) {
-    const patch = { ...program, ...(settings[id]?.[i] ?? settings[id]) }
-    const { ctx, nodes, advance } = graph()
-    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
-    const rack = createRack(ctx, buses)
-    for (let step = 0; step < 32; step++) {
-      advance(Math.max(0, step / 8 - .05))
-      rack.update({ [id]: { ...fresh(id), on: true, patch: { ...fresh(id).patch, ...patch } } }, step, 110, 120)
-      rack.pulse(step, step / 8, 1 / 8, 110)
-    }
-    const add = (i, x) => { total[i] += x }
-    nodes.filter(n => n.started).forEach((n, i) => {
-      const weight = 1 + i % 7
-      add(0, 1)
-      add(1, weight * n.startTime)
-      add(2, weight * Math.min(n.endTime, 99))
-      add(3, weight * (n.playbackRate ?? n.frequency ?? n.offset).value)
-      if (n.buffer) for (const plane of n.buffer.planes) for (let k = 0; k < plane.length; k++) total[4] += weight * (1 + k % 5) * plane[k] ** 2
-    })
-    for (const [i, n] of nodes.entries())
-      for (const [k, e] of (n.gain?.events ?? []).entries()) add(5, (1 + (i + k) % 7) * e.n * (1 + e.time))
-    rack.stop()
-  }
-  return total.map(x => +x.toPrecision(9))
-}
-test('Music Constellation patterns still play what they did before they could follow a channel', () => {
-  for (const id of [...players, 'facets', 'glaciermill']) {
-    pattern(id).forEach((x, i) => {
-      assert.ok(Math.abs(x - before[id][i]) <= 1e-6 * Math.abs(before[id][i]), id + ' sum ' + i + ': ' + x + ' for ' + before[id][i])
-    })
   }
 })

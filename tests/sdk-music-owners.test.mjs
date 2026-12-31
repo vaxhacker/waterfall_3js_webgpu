@@ -57,29 +57,26 @@ test('12 pattern instruments sit on a track without consuming its notes or chang
   assert.equal(copy.docs.save(), docs.save())
 })
 
-test('only placement requires v4, and a v3 pattern stays free until placed', t => {
+test('a song lists its placed devices, and a pattern without a track stays free until placed', t => {
   const { p, docs, row, song } = desk(t)
   p.routeAudio(1, 'Bells')
   p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 31, rhythm: 2 } })
-  const old = docs.save()
-  assert.equal(song().version, 3)
+  const free = docs.save()
   assert.equal(song().devices, undefined)
   assert.ok(songDevices(p).find(d => d.uid === first)?.on)
   assert.equal(p.audioInputSources().get('Synth')[0].channel, undefined)
   addDevice(p, 1, first)
-  assert.equal(song().version, 4)
   assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
-  assert.deepEqual(song().constellation, JSON.parse(old).constellation)
+  assert.deepEqual(song().constellation, JSON.parse(free).constellation)
   assert.equal(row(first).id, 1)
   assert.equal(p.audioInputSources().get('Bells')[0].channel, 1)
   const placed = docs.save()
-  docs.load(old)
-  assert.equal(docs.save(), old)
+  docs.load(free)
+  assert.equal(docs.save(), free)
   assert.equal(row(first), undefined)
   docs.revert()
   assert.equal(docs.save(), placed)
   row(first).remove()
-  assert.equal(song().version, 3)
   assert.ok(!('devices' in song()))
   assert.equal(p.constellation.foreverfalls.on, false)
   addDevice(p, 1, first)
@@ -92,9 +89,7 @@ test('song validation rejects conflicting or incomplete ownership before swappin
   addDevice(p, 1, second)
   const before = docs.save()
   for (const edit of [
-    s => { s.version = 3 },
     s => { delete s.trackLayout },
-    s => { delete s.devices },
     s => { s.devices.placed = [] },
     s => { s.devices.next = 2 },
     s => { s.devices.next = 4.5 },
@@ -119,72 +114,6 @@ test('song validation rejects conflicting or incomplete ownership before swappin
     assert.equal(docs.save(), before)
     assert.equal(docs.canRevert, false)
   }
-})
-
-// Builds between cf8ce67547 and 929278f02b saved these as pattern instruments
-// on a track, before they learned to play the track's notes. Glacier Mill 77 was
-// the last to learn it, so later builds saved it so as well.
-const once = [
-  'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence', 'ripplewell', 'watershed',
-  'rainradarbox', 'junglegymbox', 'notemotelbox', 'glaciermill',
-]
-/** Such a song: the slots have no channel, the list has the track. */
-function patternSong({ p, song }) {
-  p.setConstellation(Object.fromEntries(once.map(id => [id, { ...fresh(id), on: true }])))
-  const placed = once.map((id, i) => ({ id: i + 1, key: 'constellation:' + id, track: 1 + (i % 2) }))
-  return { ...song(), version: 4, devices: { next: once.length + 1, placed } }
-}
-
-test('a song with a pattern on a track opens the same after its instrument learned to play notes', t => {
-  const d = desk(t)
-  const { p, docs, row, song } = d
-  p.routeAudio(1, 'Bells')
-  p.routeAudio(2, 'Falls')
-  const saved = patternSong(d)
-  docs.load(JSON.stringify(saved))
-  assert.deepEqual(song(), saved)
-  const heard = [...p.audioInputSources().values()].flat()
-  for (const { id, key, track } of saved.devices.placed) {
-    const model = key.slice('constellation:'.length)
-    const { title } = constellation[model]
-    assert.equal(row(key, track).id, id)
-    assert.equal(p.constellation[model].channel, undefined, title + ' would drop its pattern for the notes')
-    assert.deepEqual(heard.filter(s => s.label === title).map(s => s.channel), [track], title)
-    assert.ok(!songDevices(p).some(s => s.uid === key), title)
-  }
-  // A channel in the slot as well would put one instrument in two places.
-  const both = structuredClone(saved)
-  both.constellation.floodbell.channel = 2
-  assert.throws(() => docs.load(JSON.stringify(both)), /placement/)
-})
-
-test('a pattern from such a song leaves its old place when it moves to the notes of a track', t => {
-  const d = desk(t)
-  const { p, docs, row, song } = d
-  docs.load(JSON.stringify(patternSong(d)))
-  const key = 'constellation:floodbell'
-  const back = row(key).remove()
-  assert.equal(row(key), undefined)
-  assert.equal(p.constellation.floodbell.on, false)
-  back()
-  assert.equal(row(key).id, 1)
-  assert.equal(p.constellation.floodbell.on, true)
-
-  const late = row(key).remove()
-  addDevice(p, 2, key)
-  late()
-  assert.equal(p.constellation.floodbell.channel, 2)
-  assert.equal(row(key), undefined, 'undo took it back from its new track')
-
-  const eight = 'constellation:eightings'
-  addDevice(p, 1, eight)
-  assert.equal(p.constellation.eightings.channel, 1)
-  assert.equal(row(eight, 2), undefined)
-  assert.equal(trackDevices(p, 1).filter(r => r.entry.key === eight).length, 1)
-  const after = song()
-  assert.ok(!after.devices.placed.some(r => r.key === key || r.key === eight))
-  docs.load(JSON.stringify(after))
-  assert.deepEqual(song(), after)
 })
 
 test('an exhausted id counter refuses a new device before powering it up', t => {
@@ -366,7 +295,7 @@ browserTest(() => {})('three Studio modulators share the picker, presets, placem
   assert.equal(copy.docs.save(), file)
   assert.ok(copy.row(sensor, 2).bypassed)
   p.removeMidiTrack(2)
-  assert.equal(song().version, 3)
+  assert.ok(!('devices' in song()))
   assert.ok(p.undoRemoveTrack())
   assert.equal(docs.save(), file)
   for (const off of [false, 0, 1, null, 'true']) {
@@ -382,7 +311,7 @@ test('LFO Studio and Sens0R rest just their own edges, including an Octopus mix'
   p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
   const authored = p.settings
-  const old = docs.save()
+  const empty = docs.save()
   const expected = p.frame(.25).audioBells
   p.sequence.setChannel(1, { mute: true })
   addDevice(p, 1, lfo)
@@ -408,8 +337,8 @@ test('LFO Studio and Sens0R rest just their own edges, including an Octopus mix'
   assert.ok(p.settings.octopus.mix.sources.every(s => s.lane !== 'A' || s.mute))
   undo()
   assert.equal(docs.save(), active)
-  docs.load(old)
-  assert.equal(docs.save(), old)
+  docs.load(empty)
+  assert.equal(docs.save(), empty)
   assert.equal(p.frame(.25).audioBells, expected)
   for (const key of [lfo, sensor, octopus]) assert.ok(songDevices(p).find(d => d.uid === key).on)
 })

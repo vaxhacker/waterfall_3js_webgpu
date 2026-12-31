@@ -42,9 +42,10 @@ function setup() {
   const routes = new Map([['Choir', 1], ['Bells', 2]])
   const project = Object.assign(new EventTarget(), {
     sequence, gateRouting: () => new Map(routes),
-    destination: (_channel, id) => id,
+    // Each instrument plays into its own strip here, and into none once it has no channel.
+    destination: channel => [...routes].find(([, n]) => n === channel)?.[0],
     instruments: { connect: (strip, destination) => {
-      assert.equal(destination.gain, strip.gain)
+      if (destination) assert.equal(destination.gain, strip.gain)
       return strip.gain
     } },
   })
@@ -256,7 +257,7 @@ function levels() {
   return { context, voice: (...channels) => node(channels) }
 }
 
-test('a mono instrument on a MIDI channel fills both ears, except in songs from 1.28 and older', t => {
+test('a mono instrument on a MIDI channel fills both ears', t => {
   const project = desk(t)
   project.receive('Didgeridoo', 2)
   project.routeAudio(2, 'Falls')
@@ -268,23 +269,16 @@ test('a mono instrument on a MIDI channel fills both ears, except in songs from 
   const mono = voice(1)
   mono.connect(taps.Didgeridoo)
   const gates = new MidiGates(project, { input: id => strips[id] }, context, 0)
-  const heard = (pan, version) => {
-    // Opening another song changes the version of a desk that is already wired.
-    project.soundVersion = version
+  const heard = pan => {
     project.sequence.setChannel(2, { pan })
     gates.schedule()
     return strips.Falls.read().map(level => Number(level.toFixed(9)))
   }
-  const half = Number(Math.SQRT1_2.toFixed(9))
-  assert.equal(project.soundVersion, 1, 'A new song')
-  for (let i = 0; i < 2; i++) {
-    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 1)), [[1, 1], [2, 0], [0, 2]])
-    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 0)), [[half, half], [1, 0], [0, 1]])
-  }
+  assert.deepEqual([64, 0, 127].map(heard), [[1, 1], [2, 0], [0, 2]])
   assert.deepEqual(strips.Didgeridoo.read(), [0, 0])
-  // Stereo instruments pan alike in every song.
+  // A pan moves the far ear of a stereo voice into the near one.
   mono.disconnect()
   voice(1, .5).connect(taps.Didgeridoo)
-  for (const pan of [64, 0, 127, 30]) assert.deepEqual(heard(pan, 1), heard(pan, 0))
+  assert.deepEqual([64, 0, 127].map(heard), [[1, .5], [1.5, 0], [0, 1.5]])
   gates.close()
 })

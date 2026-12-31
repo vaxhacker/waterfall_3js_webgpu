@@ -135,18 +135,11 @@ export async function channelChainChecks(page) {
     sequence.clock(120,4)
     sequence.setStep(1,1,{note:63,velocity:96})
     const save=documents.save()
-    const old=JSON.parse(save)
-    old.version=1
-    old.samplerChannel=10
-    // Version 1 had none of these.
-    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
-    delete old.routing
-    delete old.legacySources
-    delete old.clipOutputs
-    delete old.audioTo
-    delete old.chains
-    documents.load(JSON.stringify(old))
-    const legacy=project.audioTo(1)==='source'&&!sequence.chain(1).order.length
+    const plain=JSON.parse(save)
+    plain.audioTo[0]='off'
+    plain.chains[0].order=[]
+    documents.load(JSON.stringify(plain))
+    const empty=project.audioTo(1)==='off'&&!sequence.chain(1).order.length
     documents.revert()
     const restored=documents.save()===save
     const order=sequence.chain(1).order
@@ -168,9 +161,9 @@ export async function channelChainChecks(page) {
     project.receive('Rings',0)
     const before=transport.midi.describe().armed
     controls.devices.midi.enqueue(1,[144,36,120])
-    return {legacy,restored,order,notes,active,silent,redirected,shared,before}
+    return {empty,restored,order,notes,active,silent,redirected,shared,before}
   })
-  assert.ok(result.legacy&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
+  assert.ok(result.empty&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
   assert.deepEqual(result.order,['range','pitch'])
   assert.deepEqual(result.notes,[64])
   assert.deepEqual(result.before,[])

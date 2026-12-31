@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { audioTrackLimit, mixerBuses, MusicDocuments, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
+import { audioTrackLimit, mixerBuses, MusicDocuments, MusicProject, MusicTransport, createMusicControllers } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -12,78 +12,41 @@ function desk(t) {
   return new MusicDocuments(project, transport)
 }
 
-function legacy(docs, version) {
-  const song = JSON.parse(docs.save())
-  song.version = version
-  song.inputs.Wf33 = 1
-  song.inputs['rack:glasslake'] = 0
-  delete song.constellation
-  delete song.clipOutputs
-  delete song.legacySources
-  if (version === 1) {
-    for (const field of ['routing', 'chains', 'audioTo', 'samplerChannel']) delete song[field]
-    for (const track of song.tracks) delete track.effects
-  } else {
-    song.routing[2] = { to: 5 }
-    song.samplerChannel = 7
-  }
-  return JSON.stringify(song)
-}
-
-for (const version of [1, 2]) {
-  test(`reopening the same v${version} file preserves position, holds and the only Swap back copy`, t => {
-    const docs = desk(t)
-    const { project, transport } = docs
-    const { sequence } = project
-    const file = legacy(docs, version)
-    sequence.setStep(1, 1, { note: 76, velocity: 91 })
-    const first = docs.save()
-    docs.load(file)
-    const migrated = docs.save()
-    assert.equal(project.sampler.routing.channel, version === 1 ? 10 : 7)
-    assert.equal(JSON.parse(migrated).inputs['rack:glasslake'], 0)
-    if (version === 2) assert.equal(sequence.routing(3).to, 5)
-    transport.seek(0.2)
-    sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
-    const state = transport.describe()
-    let changes = 0
-    for (const target of [docs, project, sequence, transport])
-      target.addEventListener('change', () => changes++)
-    docs.load(file)
-    assert.equal(changes, 0)
-    assert.deepEqual(transport.describe(), state)
-    assert.equal(sequence.channel(16).volume, 11)
-    docs.revert()
-    assert.equal(docs.save(), first)
-    docs.revert()
-    assert.equal(docs.save(), migrated)
-    sequence.setStep(1, 2, { velocity: 88 })
-    const edited = docs.save()
-    docs.load(file)
-    assert.equal(docs.save(), migrated)
-    docs.revert()
-    assert.equal(docs.save(), edited)
-  })
-}
-
-test('legacy clip outputs cannot be edited into an unreadable save or swap', t => {
+test('reopening the same file preserves position, holds and the only Swap back copy', t => {
   const docs = desk(t)
-  const { project } = docs
-  project.routeClip(0, 'off')
-  project.routeClip(1, 'Synth')
-  const modern = docs.save()
-  docs.load(legacy(docs, 1))
-  const old = docs.save()
-  assert.deepEqual(JSON.parse(old).clipOutputs, ['Field', 'Grains'])
-  assert.throws(() => project.routeClip(0, 'off'), RangeError)
-  assert.throws(() => project.routeClip(1, 'Field'), RangeError)
-  assert.equal(project.canUndoInput, false)
-  assert.equal(docs.save(), old)
-  docs.inspect(old)
+  const { project, transport } = docs
+  const { sequence } = project
+  // The same song, laid out by another program.
+  const other = JSON.parse(docs.save())
+  other.routing[2] = { to: 5 }
+  other.samplerChannel = 7
+  const file = JSON.stringify(other, null, 2)
+  sequence.setStep(1, 1, { note: 76, velocity: 91 })
+  const first = docs.save()
+  docs.load(file)
+  const opened = docs.save()
+  assert.equal(project.sampler.routing.channel, 7)
+  assert.equal(sequence.routing(3).to, 5)
+  transport.seek(0.2)
+  sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
+  const state = transport.describe()
+  let changes = 0
+  for (const target of [docs, project, sequence, transport])
+    target.addEventListener('change', () => changes++)
+  docs.load(file)
+  assert.equal(changes, 0)
+  assert.deepEqual(transport.describe(), state)
+  assert.equal(sequence.channel(16).volume, 11)
   docs.revert()
-  assert.equal(docs.save(), modern)
+  assert.equal(docs.save(), first)
   docs.revert()
-  assert.equal(docs.save(), old)
+  assert.equal(docs.save(), opened)
+  sequence.setStep(1, 2, { velocity: 88 })
+  const edited = docs.save()
+  docs.load(file)
+  assert.equal(docs.save(), opened)
+  docs.revert()
+  assert.equal(docs.save(), edited)
 })
 
 test('an inactive default generator keeps Layer steps across desks', t => {
@@ -120,7 +83,7 @@ function rack() {
   }
 }
 
-test('the Music rack is detached from callers and Studio, clears on older songs and swaps back', t => {
+test('the Music rack is detached from callers and Studio, clears in a song without one and swaps back', t => {
   const docs = desk(t)
   const { project } = docs
   const blank = docs.save()
@@ -146,12 +109,10 @@ test('the Music rack is detached from callers and Studio, clears on older songs 
   const other = desk(t)
   other.load(song)
   assert.equal(other.save(), song)
-  for (const file of [blank, legacy(docs, 1), legacy(docs, 2)]) {
-    other.load(file)
-    assert.deepEqual(other.project.constellation, {})
-    other.revert()
-    assert.equal(other.save(), song)
-  }
+  other.load(blank)
+  assert.deepEqual(other.project.constellation, {})
+  other.revert()
+  assert.equal(other.save(), song)
 })
 
 test('malformed rack data is rejected before changing the desk, transport or swap', t => {
@@ -180,7 +141,6 @@ test('malformed rack data is rejected before changing the desk, transport or swa
     assert.throws(() => { docs.project.constellation = value })
     reject({ ...JSON.parse(song), constellation: value })
   }
-  reject({ ...JSON.parse(legacy(docs, 1)), constellation: rack() })
   reject({ ...JSON.parse(blank), settings: { constellation: rack() } })
   assert.equal(changes, 0)
   assert.deepEqual(docs.transport.describe(), state)
@@ -189,37 +149,25 @@ test('malformed rack data is rejected before changing the desk, transport or swa
   assert.equal(docs.save(), song)
 })
 
-test('One Wave songs written before free stretch reopen with neutral defaults on the same strip', t => {
+test('a song keeps every free stretch style of One Wave', t => {
   const source = desk(t)
   const target = desk(t)
   const { sequence } = source.project
   sequence.editChain(4, { add: 'onewave' })
-  sequence.editChain(4, {
-    configure: 'onewave',
-    patch: { tone: 3, mode: 1, warp: 2, warpBeats: 1.5, warpStyle: 2, warpAnchor: 21.3, grainMs: 25 },
-  })
-  const current = JSON.parse(source.save())
-  const previous = structuredClone(current)
-  const old = previous.chains[3].patches.onewave
-  for (const k of ['warpRatio', 'warpQuality', 'warpProtect', 'warpRepeats', 'warpGate',
-    'warpDensity', 'warpSpray', 'warpDrift', 'warpReverse']) delete old[k]
-  assert.equal(Object.keys(old).length, 115)
-  target.inspect(JSON.stringify(previous))
-  target.load(JSON.stringify(previous))
-  assert.deepEqual(JSON.parse(target.save()), current)
-  const before = target.save()
-  for (const bad of [{ warpRatio: 75 }, { warp: 4 }, { warpStyle: 3 }, { missing: 1 }]) {
-    const broken = structuredClone(previous)
-    Object.assign(broken.chains[3].patches.onewave, bad)
-    assert.throws(() => target.load(JSON.stringify(broken)))
-    assert.equal(target.save(), before)
-  }
+  sequence.editChain(4, { configure: 'onewave', patch: { tone: 3, mode: 1, warpBeats: 1.5, warpAnchor: 21.3, grainMs: 25 } })
   for (let warpStyle = 0; warpStyle < 6; warpStyle++) {
     sequence.editChain(4, {
       configure: 'onewave', patch: { warp: 4, warpStyle, warpRatio: 325, warpDrift: 67, warpDensity: 6 },
     })
     target.load(source.save())
     assert.deepEqual(JSON.parse(target.save()), JSON.parse(source.save()))
+  }
+  const before = target.save()
+  for (const bad of [{ warpRatio: 24 }, { warpStyle: 6 }, { unknown: 1 }]) {
+    const broken = JSON.parse(before)
+    Object.assign(broken.chains[3].patches.onewave, bad)
+    assert.throws(() => target.load(JSON.stringify(broken)))
+    assert.equal(target.save(), before)
   }
 })
 
@@ -288,11 +236,8 @@ test('track limits and malformed layouts are checked before replacing live state
     assert.throws(() => docs.load(JSON.stringify({...JSON.parse(original),trackLayout})))
     assert.equal(docs.save(),original)
   }
-  const legacy = JSON.parse(original)
-  delete legacy.trackLayout
-  docs.load(JSON.stringify(legacy))
-  assert.equal(p.tracks.midi.length,16)
-  assert.equal(p.tracks.audio.length,31)
+  while (p.tracks.midi.length < 16) p.addMidiTrack()
+  while (p.tracks.audio.length < audioTrackLimit) p.addAudioTrack()
   assert.throws(() => p.addAudioTrack(), RangeError)
   assert.throws(() => p.addMidiTrack(), RangeError)
 })
@@ -355,62 +300,6 @@ test('notes and instruments open a silent MIDI track when every strip is in use'
   other.load(text)
   assert.equal(other.save(), text)
 })
-
-test('an older song keeps more strips than the limit when it is opened, edited, undone and exported', async t => {
-  const docs = desk(t)
-  const { project: p } = docs
-  const ids = mixerBuses.map(b => b.id)
-  for (const count of [20, 31]) {
-    const file = desk(t)
-    file.project.renameAudio(1, 'First')
-    const song = JSON.parse(file.save())
-    song.trackLayout = { midi: [1, 2], audio: ids.slice(0, count) }
-    song.mixer.names[count - 1] = 'Last'
-    song.submix = { [ids[count - 1]]: ids[0], [ids[count - 2]]: 'sends' }
-    song.stripFeeds = { [ids[17]]: { bus: ids[16], stage: 'post', monitor: 'in' } }
-    song.audioTo[1] = ids[count - 1]
-    const text = JSON.stringify(song)
-    docs.load(text)
-    assert.deepEqual(JSON.parse(docs.save()), song)
-    assert.equal(p.tracks.audio.length, count)
-    // Every strip that is there can still be used.
-    p.renameAudio(count, 'Tail')
-    p.routeAudio(1, ids[count - 1])
-    p.routeStrip(ids[18], ids[17])
-    const before = docs.save()
-    p.removeAudioTrack(ids[18])
-    p.removeAudioTrack(ids[count - 1])
-    assert.throws(() => p.addAudioTrack(), RangeError)
-    assert.equal(p.undoRemoveTrack(), true)
-    assert.equal(p.undoRemoveTrack(), true)
-    assert.deepEqual(new Set(p.tracks.audio), new Set(ids.slice(0, count)))
-    docs.load(before)
-    assert.equal(docs.save(), before)
-    const real = globalThis.OfflineAudioContext
-    globalThis.OfflineAudioContext = fakeContext()
-    try {
-      await assert.rejects(renderSong(p, 1), /The render starts here/)
-    } finally {
-      globalThis.OfflineAudioContext = real
-    }
-  }
-})
-
-/** Enough of an audio context to build the mixer. The export copies the song before it renders. */
-function fakeContext() {
-  const node = () =>
-    new Proxy(function () {}, {
-      get: (_, key) =>
-        key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : key === Symbol.iterator ? undefined : node(),
-      set: () => true,
-      apply: () => node(),
-      construct: () => node(),
-    })
-  return function (_channels, length, sampleRate) {
-    const own = { length, sampleRate, currentTime: 0, startRendering: () => Promise.reject(Error('The render starts here')) }
-    return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
-  }
-}
 
 test('undo brings a removed MIDI track back with its notes, devices and connections', t => {
   const docs = desk(t)
@@ -528,23 +417,16 @@ test('mapped keys and sticks work existing tracks and never add one', t => {
   p.addMidiTrack()
   press('1')
   assert.equal(s.channel(1).mute, true)
-  // A host that names a channel means it, as in 1.28.
+  // A host that names a channel means it.
   controls.set('@midi3.volume', 12)
   assert.equal(s.channel(3).volume, 12)
   assert.deepEqual(p.tracks.midi, [1, 3])
 })
 
-test('PUREMOODS and BEAT DEVIL are gone from the desk, and an old song that used them opens without them', t => {
-  const docs = desk(t)
-  const { project: p } = docs
-  const clean = docs.save()
-  const song = JSON.parse(clean)
-  song.settings = { ...song.settings, audioMood: 5, audioBeatDevil: 2 }
-  docs.load(JSON.stringify(song))
-  assert.equal(p.settings.audioMood, 0)
-  assert.equal(p.settings.audioBeatDevil, 0)
+test('PUREMOODS and BEAT DEVIL belong to WaterfallSim and stay off on this desk', t => {
+  const { project: p } = desk(t)
   assert.equal(p.frame(0).audioMood, 0)
-  assert.equal(docs.save(), clean)
+  assert.equal(p.frame(0).audioBeatDevil, 0)
   assert.throws(() => p.tune({ audioMood: 3 }), /audioMood is a WaterfallSim scene effect/)
   assert.throws(() => p.hold({ audioBeatDevil: 1 }), /audioBeatDevil is a WaterfallSim scene effect/)
   // An SDK host can hand back every sound setting that it read, both still Off.
@@ -555,41 +437,4 @@ test('PUREMOODS and BEAT DEVIL are gone from the desk, and an old song that used
   const controls = createMusicControllers(mix, () => {}, p.sequence, p)
   for (const key of ['audioMood', 'audioBeatDevil'])
     assert.throws(() => controls.set('@studio.' + key, 1))
-})
-
-test('opening the same older song twice keeps the previous one for Swap back', t => {
-  const file = desk(t)
-  file.project.addAudioTrack()
-  file.project.addMidiTrack()
-  file.project.receive('Wf33', 1)
-  const arm = key => ({ key, low: 0, high: 1, at: 50, home: 0, curve: 1 })
-  const macros = Array.from({ length: 8 }, (_, i) => ({ label: 'Macro ' + i, targets: i ? [] : [arm('audioMood'), arm('audioMixFallsPan')] }))
-  // Each of these holds something this desk leaves out or fills in.
-  const older = {
-    'a route to a removed effect': { settings: { routes: { audioMood: 1, audioMixFallsPan: 1 } } },
-    'a removed effect that is on': { settings: { audioMood: 1 } },
-    'an Octopus arm on a removed effect': { settings: { octopus: { source: 'octopusInput', targets: [arm('audioMood')] } } },
-    'a removed effect as the Octopus input': { settings: { octopus: { source: 'audioBeatDevil', targets: [arm('audioMixFallsPan')] } } },
-    'a macro on a removed effect': { settings: { macroMap: macros } },
-    'a track missing from the layout': { trackLayout: { midi: [], audio: [] } },
-    'no layout': { trackLayout: undefined },
-  }
-  for (const [name, change] of Object.entries(older)) {
-    const docs = desk(t)
-    docs.project.addMidiTrack()
-    docs.project.sequence.setStep(1, 1, { note: 61, velocity: 99 })
-    const mine = docs.save()
-    const song = JSON.parse(file.save())
-    const text = JSON.stringify({ ...song, ...change, settings: { ...song.settings, ...change.settings } })
-    docs.load(text)
-    const opened = docs.save()
-    assert.notEqual(opened, text, name)
-    docs.load(text)
-    docs.load(opened)
-    assert.equal(docs.save(), opened, name)
-    docs.revert()
-    assert.equal(docs.save(), mine, name)
-    docs.revert()
-    assert.equal(docs.save(), opened, name)
-  }
 })

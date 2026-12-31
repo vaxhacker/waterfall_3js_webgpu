@@ -226,15 +226,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   source.project.setConstellation(rack)
   const saved = source.save()
   const song = JSON.parse(saved)
-  // The song leaves out a newer control that still has its older value. Nothing else may be missing.
-  for (const [id, slot] of Object.entries(rack)) {
-    const { patch, ...rest } = song.constellation[id]
-    const { patch: full, ...outside } = JSON.parse(JSON.stringify(slot))
-    assert.deepEqual(rest, outside)
-    const older = bank.devices[id].dials.filter(d => d.added && full[d.key] === d.legacyValue).map(d => d.key)
-    for (const key of older) delete full[key]
-    assert.deepEqual(patch, full, id)
-  }
+  assert.deepEqual(song.constellation, JSON.parse(JSON.stringify(rack)))
   assert.deepEqual(song.chains[3], original)
   assert.ok(!Object.hasOwn(song.settings, 'constellation'))
   target.load(saved)

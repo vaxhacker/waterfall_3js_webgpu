@@ -1,6 +1,6 @@
+// Every device in one song: what a file holds of its settings, and what a reader refuses.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { defaults } from './music-dsp.mjs'
 import { MusicDocuments, MusicProject, MusicTransport, deviceBank, constellation, fresh, generators } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -13,48 +13,50 @@ function desk(t) {
   return new MusicDocuments(project, transport)
 }
 
-test('only new devices opt in, including after saving an old song', t => {
+test('a song keeps the settings of every device and refuses a value out of range', t => {
   const source = desk(t), target = desk(t)
-  const changed = d => d.dials.some(f => f.key === 'soundVersion')
-  const chain = [...deviceBank.values()].filter(changed)
-  const rack = Object.values(constellation).filter(changed)
-  const seq = source.project.sequence
-  for (const [i, d] of chain.entries()) seq.editChain(i + 1, { add: d.id })
-  seq.setGenerator(1, { active: 'junglegym', patches: { junglegym: defaults(generators.junglegym) } })
-  source.project.setConstellation(Object.fromEntries(rack.map(d => [d.id, fresh(d.id)])))
-  const song = JSON.parse(source.save())
-  function patches(song) {
-    return [
-      ...chain.map((d, i) => song.chains[i].patches[d.id]),
-      ...rack.map(d => song.constellation[d.id].patch),
-      song.tracks[0].generator.patches.junglegym,
-    ]
+  const { sequence } = source.project
+  const chain = [...deviceBank.values()]
+  const track = i => 1 + i % 16
+  for (const [i, d] of chain.entries()) sequence.editChain(track(i), { add: d.id })
+  for (const [i, g] of Object.values(generators).entries()) {
+    const n = track(i)
+    const { patches } = sequence.generator(n)
+    const patch = Object.fromEntries(g.dials.map(d => [d.key, d.value]))
+    sequence.setGenerator(n, { active: g.id, patches: { ...patches, [g.id]: patch } })
   }
-  for (const p of patches(song)) assert.equal(p.soundVersion, 1)
-  target.load(JSON.stringify(song))
-  assert.deepEqual(patches(JSON.parse(target.save())), patches(song))
-  assert.equal(target.project.frame(0).soundVersion, 1)
-  assert.equal(song.soundVersion, 1)
-  assert.throws(() => target.load(JSON.stringify({ ...song, soundVersion: 2 })))
-  delete song.soundVersion
-  for (const p of patches(song)) delete p.soundVersion
-  target.load(JSON.stringify(song))
-  assert.equal(target.project.frame(0).soundVersion, 0)
-  const restored = target.save()
-  assert.equal(JSON.parse(restored).soundVersion, 0)
-  for (const p of patches(JSON.parse(restored))) assert.equal(p.soundVersion, 0)
-  source.load(restored)
-  assert.deepEqual(patches(JSON.parse(source.save())), patches(JSON.parse(restored)))
-  source.project.sequence.editChain(16, { add: 'turnstile' })
-  assert.equal(source.project.sequence.chain(16).patches.turnstile.soundVersion, 1)
-  const bad = structuredClone(song)
-  const p = patches(bad)[0]
-  delete p[Object.keys(p)[0]]
-  assert.throws(() => target.load(JSON.stringify(bad)))
-  patches(song)[0].soundVersion = 2
-  assert.throws(() => target.load(JSON.stringify(song)))
-  delete song.chains[0].patches
-  delete song.tracks[0].generator.patches.junglegym
-  target.load(JSON.stringify(song))
-  for (const p of patches(JSON.parse(target.save()))) assert.equal(p.soundVersion, 0)
+  const rack = Object.fromEntries(Object.keys(constellation).map(id => [id, fresh(id)]))
+  source.project.setConstellation(rack)
+
+  const text = source.save()
+  target.load(text)
+  assert.equal(target.save(), text)
+  for (const [i, d] of chain.entries()) {
+    const { [d.id]: patch } = target.project.sequence.chain(track(i)).patches
+    const start = { ...Object.fromEntries(d.dials.map(f => [f.key, f.value])), ...d.start }
+    assert.deepEqual(patch, start, d.id)
+  }
+  for (const [i, g] of Object.values(generators).entries())
+    assert.deepEqual(target.project.sequence.generator(track(i)).patches[g.id],
+      sequence.generator(track(i)).patches[g.id], g.id)
+  for (const [id, slot] of Object.entries(rack)) assert.deepEqual(target.project.constellation[id], slot, id)
+
+  // One dial past its end is enough to refuse the file, and the open song stays.
+  const over = {
+    chain: song => { song.chains[0].patches[chain[0].id][chain[0].dials[0].key] = chain[0].dials[0].max + 1 },
+    generator: song => {
+      const [g] = Object.values(generators)
+      song.tracks[0].generator.patches[g.id][g.dials[0].key] = g.dials[0].max + 1
+    },
+    constellation: song => {
+      const [d] = Object.values(constellation)
+      song.constellation[d.id].patch[d.dials[0].key] = d.dials[0].max + 1
+    },
+  }
+  for (const [name, spoil] of Object.entries(over)) {
+    const song = JSON.parse(text)
+    spoil(song)
+    assert.throws(() => target.load(JSON.stringify(song)), name)
+    assert.equal(target.save(), text)
+  }
 })

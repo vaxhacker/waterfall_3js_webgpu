@@ -28,7 +28,7 @@ globalThis.AudioBuffer ??= class {
   }
 }
 
-const run = { key: 'repeats', label: 'Repeats', min: 0, max: 5, step: 1, value: 0, added: true }
+const run = { key: 'repeats', label: 'Repeats', min: 0, max: 5, step: 1, value: 0 }
 const bars = p => (p.repeats ? 2 ** (p.repeats - 1) : 1)
 const base = {
   title: 'Test',
@@ -165,10 +165,10 @@ const jump = (data, from = 1, to = data.length) => {
   return most
 }
 
-test('a drone runs on over the loop point, and an older song keeps its restart', () => {
-  const [old] = render(songWith(['test-drone'], { 'test-drone': { repeats: 0 } }))
-  assert.equal(old.opening, undefined)
-  assert.equal(old.buffer.length, 2 * rate)
+test('a drone runs on over the loop point, or restarts there when it is set to', () => {
+  const [restarting] = render(songWith(['test-drone'], { 'test-drone': { repeats: 0 } }))
+  assert.equal(restarting.opening, undefined)
+  assert.equal(restarting.buffer.length, 2 * rate)
   const [part] = render(songWith(['test-drone'], { 'test-drone': { repeats: 1 } }))
   assert.equal(part.opening, 2)
   assert.equal(part.buffer.length, 4 * rate)
@@ -192,8 +192,8 @@ test('an echo from the end of a pass is heard in the next one', () => {
   for (const side of [0, 1]) buffer.getChannelData(side).fill(0.5, 1.9 * rate, 1.95 * rate)
   const input = () => [{ channel: 1, source: 'Wf33', buffer }]
   const level = (part, seconds) => Math.abs(part.buffer.getChannelData(0)[Math.round(seconds * rate)])
-  const [old] = render(songWith(['test-echo'], { 'test-echo': { repeats: 0 } }), input())
-  assert.equal(level(old, 0.42), 0)
+  const [restarting] = render(songWith(['test-echo'], { 'test-echo': { repeats: 0 } }), input())
+  assert.equal(level(restarting, 0.42), 0)
   const [part] = render(songWith(['test-echo'], { 'test-echo': { repeats: 1 } }), input())
   assert.equal(part.opening, 2)
   assert.equal(level(part, 0.42), 0, 'nothing has played yet in the first pass')
@@ -318,24 +318,19 @@ test('an export runs on inside the song, like playback, and fades at its end', (
   assert.equal(alone.buffer.length, 2 * rate)
 })
 
-test('a song from before a new dial opens, and is saved as it was', () => {
+test('a song keeps the settings of a device and refuses one that it does not have', () => {
   const song = new MusicProject()
   const s = song.sequence
   s.setChain(1, {
     ...s.chain(1),
     order: ['test-drone'],
-    patches: { 'test-drone': {}, 'test-echo': { repeats: 0 } },
+    patches: { 'test-drone': { repeats: 0 } },
   })
   const documents = new MusicDocuments(song, new MusicTransport(song))
-  const saved = JSON.parse(documents.save())
-  assert.deepEqual(saved.chains[0].patches, { 'test-drone': {}, 'test-echo': {} })
-  assert.doesNotThrow(() => documents.inspect(JSON.stringify(saved)))
-  // A file may also spell out the older value.
-  const spelled = structuredClone(saved)
-  spelled.chains[0].patches['test-drone'].repeats = 0
-  assert.doesNotThrow(() => documents.inspect(JSON.stringify(spelled)))
-  spelled.chains[0].patches['test-drone'].other = 0
-  assert.throws(() => documents.inspect(JSON.stringify(spelled)))
+  const unknown = JSON.parse(documents.save())
+  assert.doesNotThrow(() => documents.inspect(JSON.stringify(unknown)))
+  unknown.chains[0].patches['test-drone'].other = 0
+  assert.throws(() => documents.inspect(JSON.stringify(unknown)))
   s.editChain(1, { configure: 'test-drone', patch: { repeats: 2 } })
   const changed = JSON.parse(documents.save())
   assert.deepEqual(changed.chains[0].patches['test-drone'], { repeats: 2 })
@@ -382,7 +377,7 @@ test('what a device moves over the loop point is missing from the first pass onl
     )
   s.setStep(1, 15, { velocity: 100 })
   s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 0 } } })
-  assert.deepEqual(starts(), [[14]], 'an older setting has one pass, as before')
+  assert.deepEqual(starts(), [[14]], 'without repeats there is one pass')
   s.editChain(1, { configure: 'test-canon', patch: { repeats: 1 } })
   assert.deepEqual(starts(), [[14], [2, 14]])
   // Playback that joins later has the echo right away.
@@ -626,21 +621,4 @@ test('the page that a panel shows starts no new render', () => {
   s.editChain(1, { configure: 'test-glide', patch: { repeats: 2 } })
   render(song)
   assert.equal(glide.renders, renders + 1)
-})
-
-test('loading the same song with an older value spelled out keeps Swap Back', () => {
-  const song = new MusicProject()
-  const documents = new MusicDocuments(song, new MusicTransport(song))
-  const s = song.sequence
-  s.setStep(1, 3, { velocity: 77 })
-  const before = documents.save()
-  s.setChain(1, { ...s.chain(1), order: ['test-drone'], patches: { 'test-drone': {} } })
-  const file = documents.save()
-  documents.load(before)
-  documents.load(file)
-  const spelled = JSON.parse(file)
-  spelled.chains[0].patches['test-drone'].repeats = 0
-  documents.load(JSON.stringify(spelled))
-  documents.revert()
-  assert.equal(documents.save(), before)
 })

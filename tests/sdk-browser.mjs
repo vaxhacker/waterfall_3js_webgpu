@@ -1130,20 +1130,11 @@ async function musicControls(page, mobile) {
   await button('End test').click()
   await page.keyboard.press('j')
   assert.equal(await mute(), false)
-  // A Music profile can mix retired links with a shortcut that still works.
-  await page.evaluate(() => {
-    const key = 'waterfallmusic.bindings.v1'
-    const profile = JSON.parse(localStorage.getItem(key))
-    const links = profile.routes['key:j']
-    links.push({ ...links[0], target: '+@track1.level' })
-    profile.routes['key:e'] = [{ ...links[0], target: '@open.eq' }]
-    localStorage.setItem(key, JSON.stringify(profile))
-  })
+  // The shortcut comes back with the page.
   await page.reload()
   await fillTracks(page)
   const restored = await page.evaluate(() => window.waterfallMusic.controls.describe().routes)
   assert.deepEqual(restored['key:j'].map(link => link.target), ['@midi1.mute'])
-  assert.equal(restored['key:e'], undefined)
   await page.keyboard.press('j')
   assert.equal(await mute(), true)
   await page.keyboard.press('j')

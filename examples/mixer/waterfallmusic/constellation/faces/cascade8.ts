@@ -41,9 +41,9 @@ const noteLabels = Array.from({ length: 128 }, (_, n) => n + ' · ' + names[n % 
 const value = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 
 function triggerStrip({ patch: p, change, sockets }: Face) {
-  const source = p.noteSource ?? 0
-  const note = p.noteFilter ?? -1
-  const depth = p.velocityDepth ?? 0
+  const source = p.noteSource!
+  const note = p.noteFilter!
+  const depth = p.velocityDepth!
   return html`<div style="display:grid;gap:6px;padding:7px;border:1px solid #37454e;background:#151d23;border-radius:5px;${digits}">
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,123px),1fr));gap:6px">
       <span style="color:${source ? cyan : amber}">Trigger · ${source ? 'MIDI' : 'Clock'}</span>

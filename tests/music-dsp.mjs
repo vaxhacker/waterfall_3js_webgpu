@@ -24,8 +24,6 @@ export const rate = 48000
 export const tone = (hz, n = rate, amplitude = 0.3) =>
   Float32Array.from({ length: n }, (_, i) => amplitude * Math.sin(2 * Math.PI * hz * i / rate))
 export const defaults = d => Object.fromEntries(d.dials.map(f => [f.key, f.value]))
-/** The settings of a rack device in a song from 1.28. */
-export const settings128 = d => Object.fromEntries(d.dials.map(f => [f.key, f.legacyValue ?? f.value]))
 export const hit = (note = 60, length = 4, at = 0) => ({ at, note, length, velocity: 100 })
 export const db = x => 20 * Math.log10(Math.max(1e-12, x))
 export function rms(x, start = 0, end = x.length) {

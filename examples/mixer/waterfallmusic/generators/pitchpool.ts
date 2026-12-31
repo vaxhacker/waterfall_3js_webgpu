@@ -73,7 +73,6 @@ const dials: Dial[] = [
     max: 100,
     step: 1,
     value: 0,
-    legacyValue: 0,
     display: value => Number(multiplier(value).toFixed(3)) + '×',
   },
   { key: 'rest', label: 'Rest chance', min: 0, max: 100, step: 1, value: 19, unit: '%' },
@@ -88,7 +87,6 @@ const dials: Dial[] = [
     max: 1,
     step: 1,
     value: 0,
-    legacyValue: 0,
     hidden: true,
   })),
   ...degrees.flatMap(i => [
@@ -107,7 +105,7 @@ const dials: Dial[] = [
 
 function pool(p: Patch) {
   const scale = scales[p.scale!]!
-  const shift = (p.pitchUp ?? 0) - (p.pitchDown ?? 0) + 12 * ((p.octaveUp ?? 0) - (p.octaveDown ?? 0))
+  const shift = p.pitchUp! - p.pitchDown! + 12 * (p.octaveUp! - p.octaveDown!)
   const key = 36 + p.base! * 12 + p.root! + shift
   return degrees.map(i => ({
     weight: p[`weight${i}`]!,
@@ -131,7 +129,7 @@ function draw(seed: number, step: number, lane: number) {
 // A routed amount of ±100 halves or doubles the selected division. The host
 // samples routes on its timeline and still applies swing to both note edges.
 export function spacing(p: Patch) {
-  return rates[p.rate!]! / multiplier(p.speed ?? 0)
+  return rates[p.rate!]! / multiplier(p.speed!)
 }
 
 export function generate(p: Patch, length: number): Hit[] {
@@ -180,7 +178,7 @@ const lime = '#c0fc71'
 const violet = '#b996ff'
 
 // Hosts can keep these seven overlay values out of document and undo state.
-// Legacy faces write and clear only the held flag, never a saved musical dial.
+// Without a hold, a face writes and clears only the held flag, never a musical dial.
 type PerformanceFace = Face & { hold?: (values: Patch) => () => void }
 type Press = Pick<PerformanceFace, 'change' | 'hold'>
 

@@ -265,7 +265,7 @@ test('a guitar program keeps the mix, and one switch turns the device on', () =>
     assert.deepEqual([d.read().audioAmpMix, d.read().audioAmpMono], [37, 1], name)
     assert.deepEqual(now(d), [name, false])
   }
-  // A song from before the titlebar can have the amp's own switch off.
+  // The amp also has a switch among its settings. The titlebar speaks for both.
   d.write({ audioAmpBypass: 1 })
   assert.equal(d.find().bypassed, true)
   d.source().load(list[0].id)

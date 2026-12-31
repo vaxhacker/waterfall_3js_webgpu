@@ -24,8 +24,7 @@ function render(input, patch, worklet = false) {
       sampleRate: rate, AudioWorkletProcessor: class { port = { postMessage() {} } },
       registerProcessor(_, ctor) { Processor = ctor },
     })
-    const node = new Processor({ processorOptions: { immediate: true, soundVersion: worklet === 'switch' ? 1 - patch.soundVersion : patch.soundVersion } })
-    if (worklet === 'switch') node.port.onmessage({ data: patch.soundVersion })
+    const node = new Processor({ processorOptions: { immediate: true, limiterCountsMainCut: patch.limiterCountsMainCut } })
     const params = Object.fromEntries(kernel.limiterKeys.map(k => [k, Float32Array.of(s[k])]))
     play = (x, a, b) => node.process([[x, x]], [[a, b]], params)
   }
@@ -36,6 +35,10 @@ function render(input, patch, worklet = false) {
   }
   return left
 }
+
+// WaterfallMusic counts the cut of the main attack. WaterfallSim leaves the
+// option out, and both the main attack and the catch then cut a held peak.
+const counted = { limiterCountsMainCut: true }
 
 test('Studio stops counting a held peak twice as the main attack builds', t => {
   const start = 4800
@@ -49,11 +52,11 @@ test('Studio stops counting a held peak twice as the main attack builds', t => {
       assert.ok(Math.max(...x) <= roof + 1e-6)
       return db(wanted / Math.min(...x.subarray(begin, begin + 1440)))
     }
-    const old = dip({}), current = dip({ soundVersion: 1 }), classic = dip({ audioLimiterAlgorithm: 0 })
-    t.diagnostic('Extra cut dB at ' + (1 << audioLimiterOversample) + 'x ' + [old, current, classic])
-    assert.ok(old > 3)
+    const twice = dip({}), once = dip(counted), classic = dip({ audioLimiterAlgorithm: 0 })
+    t.diagnostic('Extra cut dB at ' + (1 << audioLimiterOversample) + 'x ' + [twice, once, classic])
+    assert.ok(twice > 3)
     // A discontinuity really does overshoot between samples at 4x.
-    assert.ok(Math.abs(current - classic) < 0.01)
+    assert.ok(Math.abs(once - classic) < 0.01)
   }
 })
 
@@ -71,23 +74,21 @@ test('4x Studio holds the correction over successive half cycles of a 50 Hz tone
     }
     return db(level(150) / level(50))
   }
-  const old = h3({}), current = h3({ soundVersion: 1 }), classic = h3({ audioLimiterAlgorithm: 0 })
-  t.diagnostic('50 Hz H3, dBc ' + [old, current, classic])
-  assert.ok(old > -50 && classic < -130)
-  assert.ok(current < -120)
+  const twice = h3({}), once = h3(counted), classic = h3({ audioLimiterAlgorithm: 0 })
+  t.diagnostic('50 Hz H3, dBc ' + [twice, once, classic])
+  assert.ok(twice > -50 && classic < -130)
+  assert.ok(once < -120)
 })
 
-test('Studio worklet follows the song, with no change for Classic or missing versions', () => {
+test('the limiter worklet takes the option of its host, and Classic sounds the same with it', () => {
   const x = tone(200, 16384, 0.8)
   for (const audioLimiterAlgorithm of [0, 3]) {
     const patch = { audioLimiterAlgorithm, audioLimiterOversample: 2 }
-    const before = render(x, patch)
-    assert.deepEqual(render(x, { ...patch, soundVersion: 0 }), before)
-    for (const soundVersion of [0, 1]) {
-      const p = { ...patch, soundVersion }
-      assert.deepEqual(render(x, p, true), render(x, p))
-      if (audioLimiterAlgorithm) assert.deepEqual(render(x, p, 'switch'), render(x, p))
-      if (!audioLimiterAlgorithm) assert.deepEqual(render(x, p), before)
-    }
+    const plain = render(x, patch)
+    const once = render(x, { ...patch, ...counted })
+    assert.deepEqual(render(x, patch, true), plain)
+    assert.deepEqual(render(x, { ...patch, ...counted }, true), once)
+    if (audioLimiterAlgorithm) assert.notDeepEqual(once, plain)
+    else assert.deepEqual(once, plain)
   }
 })

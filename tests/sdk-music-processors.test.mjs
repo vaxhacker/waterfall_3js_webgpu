@@ -137,7 +137,7 @@ test('volume, pan and expression stay with the channel strip in every rack devic
     }
   }
   assert.deepEqual([...reserved.keys()].sort(), ['conduit', 'foamcurve', 'tideglass', 'windsock'])
-  // An older song can still hold one of them. It reads as Off, and the raw
+  // A host can still write one of them. It reads as Off, and the raw
   // processor ignores it too. The strip's own values pass through untouched.
   for (const [id, dials] of reserved) {
     const d = api.deviceBank.get(id)

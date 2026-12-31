@@ -42,31 +42,10 @@ const { createMusicControllers, StepSequence } = await import(
 const key = 'waterfallmusic.bindings.v1'
 const mix = { playing: false, position: 0, duration: 1, togglePlayback() {}, stop() {}, seek() {}, async exportWave() {} }
 const open = (song, apps) => createMusicControllers(mix, () => {}, song, undefined, apps).devices
-const link = target => ({ target, amount: 100, shape: 'Linear', attack: 0, release: 0, mode: 'Hold' })
-const targets = routes => Object.fromEntries(Object.entries(routes).map(([id, set]) => [id, set.map(r => r.target)]))
 
 test('controllers start without a score', () => {
   const devices = open()
   assert.ok(Object.values(devices.routes).flat().every(r => !r.target.includes('midi')))
-})
-
-test('links to removed tracks take the factory link and every other link survives', () => {
-  const first = open(new StepSequence())
-  first.save()
-  const saved = JSON.parse(store.get(key))
-  const factory = targets(first.routes)
-  const input = Object.keys(saved.routes).find(id => id.startsWith('pad:'))
-  saved.routes[input] = [link('+@track1.level')]
-  saved.routes['key:e'] = [link('@open.eq')]
-  saved.routes['key:q'] = [link('@transport.stop')]
-  store.set(key, JSON.stringify(saved))
-  const next = open(new StepSequence())
-  next.restore()
-  assert.equal(next.saveState, 'saved')
-  const now = targets(next.routes)
-  assert.deepEqual(now[input], factory[input])
-  assert.equal(now['key:e'], undefined)
-  assert.deepEqual(now['key:q'], ['@transport.stop'])
 })
 
 test('a smaller host never overwrites links it does not know', () => {
@@ -77,52 +56,4 @@ test('a smaller host never overwrites links it does not know', () => {
   small.save()
   assert.equal(small.saveState, 'unreadable')
   assert.equal(store.get(key), before)
-})
-
-test('a host that still has a retired name keeps its shortcut', () => {
-  const apps = [{ id: 'history', title: 'History' }]
-  const first = open(new StepSequence(), apps)
-  first.save()
-  const saved = JSON.parse(store.get(key))
-  saved.routes['key:j'] = [link('@open.history')]
-  store.set(key, JSON.stringify(saved))
-  const next = open(new StepSequence(), apps)
-  next.restore()
-  assert.deepEqual(targets(next.routes)['key:j'], ['@open.history'])
-})
-
-test("the player's own layout keeps its name, and a removed factory layout does not", () => {
-  open(new StepSequence()).save()
-  const saved = JSON.parse(store.get(key))
-  const layout = { ...saved.controllers.base, group: 'WaterfallMusic', zone: 0.16, sense: saved.sense,
-    routes: { 'pad:b6': [link('+@track1.level')], 'pad:b0': [link('@transport.stop')] }, edited: false }
-  for (const [title, expected, mine] of [['Stage', 'Stage', true], ['Equalizers', 'Two hands', false]]) {
-    const named = { ...layout, title }
-    saved.controllers.base = { ...saved.controllers.base, title, edited: false }
-    saved.controllers.slots = [[0, named]]
-    saved.controllers.saved = mine ? [named] : []
-    saved.routes['pad:b6'] = [link('+@track1.level')]
-    store.set(key, JSON.stringify(saved))
-    const next = open(new StepSequence())
-    next.restore()
-    assert.equal(next.saveState, 'saved')
-    assert.equal(next.book.base.title, expected)
-    assert.equal(next.book.slots.get(0).title, expected)
-    assert.deepEqual(targets(next.book.slots.get(0).routes)['pad:b0'], ['@transport.stop'])
-    if (mine) assert.ok(next.book.saved.has('Stage'))
-  }
-})
-
-test('a host without a score leaves an older layout for one that has it', () => {
-  const full = open(new StepSequence())
-  full.save()
-  const saved = JSON.parse(store.get(key))
-  for (const id of ['pad:b6', 'pad:b7']) saved.routes[id] = [link('+@track1.level')]
-  store.set(key, JSON.stringify(saved))
-  const small = open()
-  small.restore()
-  small.save()
-  const next = open(new StepSequence())
-  next.restore()
-  assert.deepEqual(targets(next.routes), targets(full.routes))
 })

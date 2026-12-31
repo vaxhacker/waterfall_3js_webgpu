@@ -55,28 +55,12 @@ test('ownership is supplied by the host and never accepted in a slot', () => {
     assert.equal(ownerRole(id), role)
     for (const owner of [0, 1, 16, -1, 1.5, 17, '1', NaN, null, undefined])
       assert.throws(() => readRack({ [id]: { ...slot, owner } }), TypeError)
-    // An older song can own a note instrument that has no channel yet.
+    // The host names the track. A channel of the slot itself wins, see below.
     assert.equal(outputChannel(id, slot, 4), spec.kind === 'instrument' ? 4 : 0)
     if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
   }
   assert.deepEqual(counts, { autonomous: 12, modulator: 17 })
   assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }, 4), 6)
-})
-
-test('old control fields and four-output saves upgrade without resetting edits or adding connections', () => {
-  const cascade = fresh('cascade8')
-  cascade.patch.cycle = 13
-  delete cascade.patch.noteSource
-  delete cascade.patch.noteFilter
-  delete cascade.patch.velocityDepth
-  const wet = fresh('wetheaven')
-  wet.destinations = ['', 'foreverfalls/gain', '', '']
-  const copy = readRack({ cascade8: cascade, wetheaven: wet })
-  assert.deepEqual(copy.cascade8.patch, { ...fresh('cascade8').patch, cycle: 13 })
-  assert.deepEqual(copy.wetheaven.destinations, [...wet.destinations, '', '', '', ''])
-  assert.equal(wet.destinations.length, 4)
-  delete cascade.patch.cycle
-  assert.throws(() => readRack({ cascade8: cascade }))
 })
 
 test('rack input rejects unknown data, hidden getters, invalid channels and unsafe returns', () => {

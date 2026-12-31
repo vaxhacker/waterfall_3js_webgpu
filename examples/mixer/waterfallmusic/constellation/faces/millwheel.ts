@@ -334,7 +334,7 @@ export const face: Draw = state => {
   return html`<div style="border:1px solid #805947;border-radius:5px;overflow:hidden;user-select:none">
     ${foundry(state)}
     <div class="cluster" data-style="slide">
-      ${options.map(d => control(d, p[d.key] ?? d.value, v => change({ [d.key]: v })))}
+      ${options.map(d => control(d, p[d.key]!, v => change({ [d.key]: v })))}
     </div>
     ${track(state, 'cut', index)}
     ${lengthStrip(state, index)}

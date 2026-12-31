@@ -361,7 +361,7 @@ test('the old MIDI Effects rack is a device at the start of the chain while a so
   assert.deepEqual(uids(), ['1:midi-effects'])
 })
 
-test('a rack of an older song belongs to the pattern it changes', async t => {
+test('MIDI Effects belong to the pattern they change', async t => {
   const { api, project, sequence, settle } = await desk(t, 2)
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
   sequence.setTrack(2, { channel: 1 })
@@ -447,7 +447,7 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   await press()
   assert.equal(desktop.active, windows.idOf(1))
   assert.equal(shown.at(-1).getRootNode().host.windowed, true)
-  // A host with a mixer of its own still gets the event of 1.28.
+  // A host with a mixer of its own takes the event and shows the strip itself.
   mixer.addEventListener('open-audio-strip', event => event.preventDefault())
   shown.length = 0
   await press()

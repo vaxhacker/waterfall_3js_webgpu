@@ -53,16 +53,6 @@ async function roundTrip(page) {
     project.hold({ audioWf33X: 90 })
     const portable = documents.save()
     const preview = documents.inspect(portable)
-    const old=JSON.parse(portable)
-    old.version=1
-    old.samplerChannel=10
-    // Version 1 had none of these.
-    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
-    delete old.routing
-    delete old.legacySources
-    delete old.clipOutputs
-    for (const row of old.tracks) row.pattern.swing=15
-    documents.inspect(JSON.stringify(old))
     if (authored !== portable || sequence.channel(16).volume !== 0 || project.performance.audioWf33X !== 90)
       throw Error('A temporary hold was captured or released')
     if (documents.canRevert) throw Error('Inspect created history')
@@ -101,15 +91,14 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'legacySources', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'soundVersion', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
   assert.deepEqual(data.trackLayout.midi, Array.from({ length: 16 }, (_, i) => i + 1))
   assert.equal(data.audioTo[15], 'Steel')
   assert.equal(data.format, 'WaterfallMusic')
-  assert.equal(data.version, 3)
-  assert.equal(data.legacySources,false)
+  assert.equal(data.version, JSON.parse(result.initial).version)
   assert.equal(data.samplerChannel,0)
   assert.deepEqual(data.clipOutputs,['Falls','Field'])
   assert.equal(data.inputs.Apollo, 7)
@@ -165,7 +154,7 @@ async function invalidFiles(page, song) {
       route: s => { s.audioTo[1] = 'invalid' },
       chain: s => { s.chains[1].order = ['range','range'] },
       format: s => { s.format = 'wrong' },
-      version: s => { s.version = 2 },
+      version: s => { s.version = 99 },
       device: s => { s.device = 'other' },
       tempo: s => { s.tempo = 29 },
       length: s => { s.length = 25 },
@@ -178,7 +167,6 @@ async function invalidFiles(page, song) {
       badChannel: s => { s.inputs.Apollo = 1.5 },
       wf33Invalid: s => { s.inputs.Wf33 = -1 },
       badClip: s => { s.clipOutputs = ['Field','missing'] },
-      badSourceMode: s => { s.legacySources = 'no' },
       tooFew: s => { s.channels.pop() },
       tooMany: s => { s.tracks.push(s.tracks[0]) },
       bank: s => { s.channels[15].program = 128 },
@@ -205,16 +193,6 @@ async function invalidFiles(page, song) {
       edit(bad)
       reject(label, JSON.stringify(bad))
     }
-    // v1 scores written before MIDI Effects have neutral racks on recall.
-    const legacy = JSON.parse(text)
-    legacy.version = 1
-    legacy.samplerChannel = 10
-    for (const key of ['sendModes', 'returns', 'submix', 'stripFeeds']) delete legacy[key]
-    delete legacy.routing
-    delete legacy.clipOutputs
-    delete legacy.legacySources
-    for (const track of legacy.tracks) delete track.effects
-    documents.inspect(JSON.stringify(legacy))
     // Reloading the same song, even with reordered fields, is a no-op.
     documents.load(JSON.stringify(Object.fromEntries(Object.entries(JSON.parse(before)).reverse())))
     documents.removeEventListener('change', changed)
@@ -273,7 +251,7 @@ async function filePicker(page, { initial, portable }) {
 }
 
 async function routingFiles(page, initial) {
-  const result = await page.evaluate(async legacy => {
+  const result = await page.evaluate(async plain => {
     const { documents, sequence, transport } = window.waterfallMusic
     const { midi } = transport
     const port = {
@@ -301,8 +279,8 @@ async function routingFiles(page, initial) {
       const wire = JSON.stringify(sequence.messages())
       const preview = documents.inspect(routed)
       if (routed.includes(port.id) || routed.includes(port.name)) throw Error('Port leaked into song')
-      documents.load(legacy)
-      if (documents.save() !== legacy) throw Error('Old song retained routes or takes')
+      documents.load(plain)
+      if (documents.save() !== plain) throw Error('A plain song retained routes or takes')
       documents.revert()
       if (documents.save() !== routed || JSON.stringify(sequence.messages()) !== wire)
         throw Error('Swap dropped routing, a take or the original note stream')
@@ -314,8 +292,8 @@ async function routingFiles(page, initial) {
       const before = JSON.stringify(transport.describe())
       const revision = sequence.version
       const corrupt = {
-        wrongVersion: s => { s.version = 1 },
-        futureVersion: s => { s.version = 4 },
+        wrongVersion: s => { s.version = 0 },
+        futureVersion: s => { s.version = 99 },
         nullRoute: s => { s.routing[0]=null },
         missing: s => { delete s.routing },
         wrongSize: s => { s.routing.pop() },
@@ -347,7 +325,7 @@ async function routingFiles(page, initial) {
       if (documents.save() !== routed || sequence.version !== revision || JSON.stringify(transport.describe()) !== before)
         throw Error('Invalid route changed the live desk')
       documents.revert()
-      if (documents.save() !== legacy) throw Error('Invalid route changed swap history')
+      if (documents.save() !== plain) throw Error('Invalid route changed swap history')
       documents.load(routed)
       if (documents.save() !== routed || midi.hasAccess || midi.describe().armed.length)
         throw Error('Recall lost routes or granted output access')
@@ -355,22 +333,20 @@ async function routingFiles(page, initial) {
       sequence.clearTake(4)
       sequence.setRouting(5,{})
       const cleared = JSON.parse(documents.save())
-      documents.load(legacy)
+      documents.load(plain)
       const data = JSON.parse(routed)
       return {
-        version: data.version, size: data.routing.length, tracks: data.tracks.length,
-        preview: preview.routes, takeHits: preview.hits[3], cleared: cleared.version,
+        size: data.routing.length, tracks: data.tracks.length,
+        preview: preview.routes, takeHits: preview.hits[3],
         stillRouted: cleared.routing.some(r=>r.feed || r.take || r.to),
       }
     } finally {
       midi.disconnect()
     }
   }, initial)
-  assert.equal(result.version, 3)
   assert.equal(result.size, result.tracks)
   assert.deepEqual(result.preview, { feeds: 1, takes: 1, active: 1 })
   assert.equal(result.takeHits, 2)
-  assert.equal(result.cleared, 3)
   assert.equal(result.stillRouted, false)
   assert.equal(await save(page), initial)
 }
@@ -381,5 +357,5 @@ export async function documentChecks(page) {
   await invalidFiles(page, songs.portable)
   await filePicker(page, songs)
   await routingFiles(page, songs.initial)
-  console.log('Passed WaterfallMusic song exchange, v1/v2 routing, MIDI takes, safe recall, file preview and reversible swaps')
+  console.log('Passed WaterfallMusic song exchange, routing, MIDI takes, safe recall, file preview and reversible swaps')
 }
