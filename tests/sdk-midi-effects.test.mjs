@@ -287,22 +287,40 @@ test('every device plays through the last bar of a sixteen-bar cycle',()=>{
     s.editChain(1,{add:id})
     return s
   }
+  // The first bar has one extra input. A carrying echo gains its
+  // late taps only on the repeat. Pin each actual bar in both passes.
+  const repeat=values=>Array.from({length:16},(_,i)=>values[i%values.length])
+  const after=(first,rest)=>[first,...Array(15).fill(rest)]
+  const incoming=after(48,47)
+  const expected={
+    cellarium:[repeat([35,34])],
+    orbitloom:[repeat([16,15,17,16]),repeat([16,15,17,16])],
+    orbitrain:[repeat([23,24,24,25]),repeat([23,24,24,25])],
+    rockecho:[after(90,159),after(165,159)],
+    foamcurve:[incoming], ribbonbend:[incoming], windsock:[incoming,incoming], tideglass:[incoming,incoming],
+  }
   for(const [id,d] of deviceBank){
-    const s=build(id), bars=Array(16).fill(0)
-    const messages=wire(s)
-    const on=messages.filter(e=>e.bytes[0]===144), off=messages.filter(e=>e.bytes[0]===128)
-    for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
-    if(!d.process)assert.deepEqual(bars,[48,...Array(15).fill(47)],id)
-    else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
-    // Rain Weir varies with each bar. Every other default pattern settles after
-    // one run, and a run is as many bars as the device asks for.
-    else {
-      const run=d.cycle?.(startFor(d))??1, settled=bars.slice(run)
-      assert.ok(settled.some(n=>n>0) && settled.every((n,i)=>n===settled[i%run]),id+' '+bars)
+    const s=build(id)
+    const passes=s.laps(()=>wire(s))
+    if(expected[id])assert.equal(passes.length,expected[id].length,id)
+    for(const [lap,messages] of passes.entries()){
+      const bars=Array(16).fill(0)
+      const on=messages.filter(e=>e.bytes[0]===144),off=messages.filter(e=>e.bytes[0]===128)
+      for(const e of on)bars[Math.floor(e.seconds/2+1e-9)]++
+      if(expected[id])assert.deepEqual(bars,expected[id][lap],id+' lap '+lap)
+      else if(!d.process)assert.deepEqual(bars,incoming,id)
+      else if(id==='rainweir')assert.ok(bars.every(n=>n>=11),id)
+      else {
+        // Only the input to bar one differs. Check it and the rest
+        // of the first run as well as each subsequent run.
+        const run=d.cycle?.(startFor(d))??1
+        assert.ok(bars.every(n=>n>0),id+' '+bars)
+        for(let i=1;i+run<bars.length;i++)assert.equal(bars[i],bars[i+run],id+' bar '+(i+1))
+      }
+      assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
+      assert.equal(off.length,on.length,id)
+      assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)
     }
-    assert.equal(new Set(on.map(e=>e.voice)).size,on.length,id)
-    assert.equal(off.length,on.length,id)
-    assert.deepEqual(new Set(off.map(e=>e.voice)),new Set(on.map(e=>e.voice)),id)
   }
   const swell=build('tideglass').messages().filter(e=>e.automation)
   assert.ok(swell.length>1024)

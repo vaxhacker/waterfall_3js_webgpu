@@ -79,6 +79,7 @@ const canon = {
   kind: 'transform',
   cycle: bars,
   wraps: p => p.repeats > 0,
+  whole: p => p.repeats === 5,
   process(p, score) {
     canon.seen.push({ first: score.first, until: score.until, held: score.held?.map(h => [h.at, h.note]), bars: score.bars })
     const notes = [...score.notes]
@@ -368,4 +369,22 @@ test('a device that reads bar by bar knows what still sounds and for how long', 
     { first: undefined, until: 16, held: [[-4, 64]], bars: 1 },
   ])
   assert.deepEqual(notes.map(h => [h.at, h.length]), [[12, 10]])
+})
+
+test('a device can read the whole song without making it longer', () => {
+  const s = new StepSequence()
+  s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 5 } } })
+  // The test's own cycle asks for 16 bars. Replace it by one bar, as in Windsock.
+  const { cycle } = canon
+  canon.cycle = () => 1
+  try {
+    s.setStep(9, 1, { velocity: 100, bar: 3 })
+    const { bars } = s
+    assert.ok(bars > 1 && bars < 16)
+    canon.seen.length = 0
+    s.score(1)
+    assert.deepEqual(canon.seen.map(({ bars, until }) => [bars, until]), [[bars, undefined]])
+  } finally {
+    canon.cycle = cycle
+  }
 })

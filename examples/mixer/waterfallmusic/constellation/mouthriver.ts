@@ -185,24 +185,32 @@ function sing(
   gate: number,
   bank: Buffers,
 ) {
-  // Let an extended one-shot finish even when the next syllable starts.
-  if (!bank.loop && p.length)
-    gate = Math.max(gate, bank.forward.duration / Math.max(0.01, Math.abs(p.bend!) || 1))
-  const { rise, end, level } = envelope(p, gate)
+  const extended = !bank.loop && !!p.length
   const amp = ctx.createGain()
   const trim = ctx.createGain()
   amp.connect(trim).connect(output)
-  amp.gain.setValueAtTime(0, start)
-  amp.gain.linearRampToValueAtTime(0.115 * level, start + rise)
-  amp.gain.setValueAtTime(0.115 * level, start + gate)
-  amp.gain.linearRampToValueAtTime(0, start + end)
-
   const length = bank.forward.duration
   const last = length - 1 / rate
   let cursor = p.bend! < 0 ? last : 0
   let changed = start
   let speed = p.bend!
   let backwards = speed < 0
+
+  // Track remaining source seconds, including a pause at zero. Only the
+  // extended consonants can outlive their gate when a bend slows them down.
+  function schedule(time: number) {
+    const left = backwards ? cursor + 1 / rate : length - cursor
+    const hold = extended ? Math.max(gate, time - start + left / Math.abs(speed)) : gate
+    const { rise, end, level } = envelope(p, hold)
+    if (time === start) amp.gain.setValueAtTime(0, start)
+    if (time <= start + rise) amp.gain.linearRampToValueAtTime(0.115 * level, start + rise)
+    if (Number.isFinite(hold)) {
+      amp.gain.setValueAtTime(0.115 * level, start + hold)
+      amp.gain.linearRampToValueAtTime(0, start + end)
+    }
+    return start + end
+  }
+  let end = schedule(start)
 
   function read(time: number) {
     const source = ctx.createBufferSource()
@@ -222,27 +230,38 @@ function sing(
       splice.disconnect()
     }
     source.start(time, backwards ? Math.max(0, last - cursor) : cursor)
-    source.stop(start + end)
+    if (Number.isFinite(end)) source.stop(end)
     return { source, splice }
   }
 
   let head = read(start)
   return {
-    end: start + end,
+    get end() {
+      return end
+    },
     bend(next: number, now: number) {
       const time = Math.max(now, start)
-      if (next === speed || time >= start + end) return
+      if (next === speed || time >= end) return
       const elapsed = time - changed
       cursor = advance(cursor, speed, elapsed, length, bank.loop, bank.intro)
       if (!bank.loop && elapsed > 0 && ((speed > 0 && cursor >= length) || (speed < 0 && cursor <= 0))) return
+      const turn = !!next && backwards !== next < 0
       speed = next
       changed = time
-      if (speed && backwards !== speed < 0) {
+      if (turn) {
         backwards = !backwards
         if (time === start) cursor = backwards ? last : 0
         // A turn during the slide would seek past the other buffer's
         // loop end. Keep the phase by wrapping in the new direction.
         else if (bank.intro) cursor = advance(cursor, speed, 0, length, bank.loop, bank.intro)
+      }
+      if (extended) {
+        amp.gain.cancelScheduledValues(time)
+        end = schedule(time)
+      }
+      // A scheduled stop cannot be withdrawn. Park a fresh zero-rate
+      // source on pause so a later resume can finish the syllable.
+      if (turn || (extended && !speed)) {
         head.splice.gain.cancelScheduledValues(time)
         head.splice.gain.setValueAtTime(1, time)
         head.splice.gain.linearRampToValueAtTime(0, time + 0.003)
@@ -250,6 +269,7 @@ function sing(
         head = read(time)
       } else {
         head.source.playbackRate.setValueAtTime(Math.abs(speed), time)
+        if (extended) head.source.stop(end)
       }
     },
     retire(time: number) {
@@ -369,6 +389,11 @@ function hidden(key: string, label: string, min: number, max: number): Dial {
 export const device: Module = {
   tone: ['resonance', 'attack', 'release', 'length', 'slide'],
   id: 'mouthriver',
+  active(key, p) {
+    if (key === 'length') return cells.some((_, i) => !!shape(readCell(p, i))?.[5])
+    if (key === 'slide') return cells.some((_, i) => shape(readCell(p, i))?.[5] === 0)
+    return true
+  },
   title: 'Gurgle Choir',
   accent: '#ffbd65',
   kind: 'instrument',
@@ -390,7 +415,7 @@ export const device: Module = {
     { key: 'release', label: 'Release', min: 0, max: 6000, step: 1, value: initial.release!, unit: ' ms' },
     {
       key: 'length',
-      label: 'Length',
+      label: 'Consonant extension',
       min: 0,
       max: 100,
       step: 1,

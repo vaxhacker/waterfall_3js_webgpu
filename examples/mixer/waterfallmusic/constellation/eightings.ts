@@ -23,6 +23,7 @@ const initial: Patch = {
   velocity: 110,
   touch: 1,
   poly: 1,
+  curve: 0.1,
   attack: 8,
   decay: 147,
   sustain: 52,
@@ -59,6 +60,7 @@ const dials: Dial[] = [
     added: true,
   },
   { ...dial('poly', 'Envelopes', 0, 1), choices: ['Shared', '16 voices'], legacyValue: 0, added: true },
+  { ...dial('curve', 'Curve', -0.9, 0.9, '', false, 0.01), legacyValue: 0, added: true },
   dial('attack', 'Attack', 2, 8002, ' ms'),
   dial('decay', 'Decay', 2, 6002, ' ms'),
   dial('sustain', 'Sustain', 0, 127),
@@ -98,12 +100,13 @@ export function tuning(p: Patch, n: number, root: number, sampleRate: number) {
 
 type Point = { time: number; value: number }
 
-// Linear envelope knots in audio clock seconds. A short gate can release partway
+// Envelope knots in audio clock seconds. A short gate can release partway
 // through either ramp. It never forces an attack to finish early.
 export function envelope(p: Patch, time: number, seconds: number): Point[] {
   const hold = (period(p) * seconds * p.gate!) / 100
   const attack = p.attack! / 1000
   const decay = p.decay! / 1000
+  const tail = p.release! / 1000
   // The velocity-sensitive envelope peaks at the strike strength. Only
   // the sustain product is squared, including when the gate cuts decay.
   const velocity = p.velocity! / 127
@@ -111,11 +114,29 @@ export function envelope(p: Patch, time: number, seconds: number): Point[] {
   const level = (p.sustain! / 127) * velocity
   const sustain = p.touch ? level * level : level
   const points = [{ time, value: 0 }]
+  if (p.curve) {
+    // A monotone quadratic bend, approximated by 16 short native ramps.
+    // Stop the attack or decay at the gate, preserving its original slope.
+    const curve = p.curve
+    function segment(from: number, to: number, start: number, duration: number, until: number) {
+      for (let i = 1; i <= 16; i++) {
+        const elapsed = Math.min((i * duration) / 16, until)
+        const t = elapsed / duration
+        points.push({ time: time + start + elapsed, value: from + (to - from) * (t + curve * t * (t - 1)) })
+        if (elapsed === until) break
+      }
+    }
+    segment(0, peak, 0, attack, hold)
+    if (hold > attack) segment(peak, sustain, attack, decay, hold - attack)
+    if (hold > attack + decay) points.push({ time: time + hold, value: sustain })
+    segment(points.at(-1)?.value ?? 0, 0, hold, tail, tail)
+    return points
+  }
   if (hold > attack) points.push({ time: time + attack, value: peak })
   if (hold > attack + decay) points.push({ time: time + attack + decay, value: sustain })
   const value =
     hold <= attack ? peak * (hold / attack) : peak - (peak - sustain) * Math.min(1, (hold - attack) / decay)
-  points.push({ time: time + hold, value }, { time: time + hold + p.release! / 1000, value: 0 })
+  points.push({ time: time + hold, value }, { time: time + hold + tail, value: 0 })
   return points
 }
 
@@ -129,7 +150,7 @@ export function amplitude(points: Point[], time: number) {
   return 0
 }
 
-function springVoice(ctx: BaseAudioContext, output: AudioNode) {
+function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1) {
   const contour = ctx.createGain()
   contour.gain.value = 0
   contour.connect(output)
@@ -139,11 +160,29 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode) {
     const pan = ctx.createStereoPanner()
     level.gain.value = 0
     tone.connect(level).connect(pan).connect(contour)
-    tone.start()
+    if (at === undefined) tone.start()
+    else tone.start(at)
     return { n, tone, level, pan, last: undefined as ReturnType<typeof tuning> | undefined }
   })
-  let previous: Point[] = []
-  let interval = 1
+  // The shared engine keeps its free-running phase and retriggers this
+  // contour. Polyphonic oscillators instead live for exactly one envelope.
+  const scheduled: { time: number; points: Point[] }[] = []
+  const amp = contour.gain
+  let stop = Infinity
+  let stolen = false
+  const end = () => scheduled.at(-1)?.points.at(-1)?.time ?? -Infinity
+  function finish(time: number) {
+    stop = time
+    for (const { tone } of bank) tone.stop(time)
+  }
+  function fade(time: number) {
+    const last = scheduled.at(-1)
+    if (!last) return
+    const cut = Math.max(time - 0.003, ctx.currentTime)
+    amp.cancelScheduledValues(cut)
+    amp.linearRampToValueAtTime(amplitude(last.points, cut), cut)
+    amp.linearRampToValueAtTime(0, time)
+  }
 
   function update(p: Patch, root: number) {
     const now = ctx.currentTime
@@ -165,45 +204,54 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode) {
 
   return {
     update,
-    get end() {
-      return previous.at(-1)?.time ?? -Infinity
+    get start() {
+      return at ?? -Infinity
     },
-    strike(p: Patch, time: number, seconds: number, root: number, reference: number) {
-      const ratio = p.poly && reference > 0 ? root / reference : 1
-      if (!bank[0]?.last) {
-        interval = ratio
-        update(p, reference)
-      } else if (interval !== ratio) {
-        // Retune a reused bank at its silent attack, never during the tail
-        // that is still playing when the host queues this strike.
-        interval = ratio
-        for (const part of bank) {
-          const next = tuning(p, part.n, root, ctx.sampleRate)
-          part.tone.frequency.setValueAtTime(next.frequency, time)
-          // High notes may also move a partial into or out of the Nyquist fade.
-          if (next.gain !== part.last?.gain) part.level.gain.setValueAtTime(next.gain, time)
-          if (next.pan !== part.last?.pan) part.pan.pan.setValueAtTime(next.pan, time)
-          part.last = next
-        }
+    get end() {
+      return stop
+    },
+    strike(p: Patch, time: number, seconds: number) {
+      // The 1.28 shared contour damps its previous note over 3 ms.
+      if (end() > time - 0.003) fade(time)
+      else amp.setValueAtTime(0, time)
+      const points = envelope(p, time, seconds)
+      scheduled.push({ time, points })
+      while (scheduled[1] && scheduled[1].time < ctx.currentTime) scheduled.shift()
+      for (const point of points.slice(1)) amp.linearRampToValueAtTime(point.value, point.time)
+      if (at !== undefined) finish(end())
+    },
+    retire(time: number, steal = false) {
+      stolen = steal
+      fade(time)
+      finish(time)
+    },
+    // An edited strike may also have stolen a tail. Restore its remaining
+    // knots and its original stop time before scheduling the replacement.
+    cancel(from: number) {
+      let rewind = Infinity
+      const first = scheduled.find(strike => strike.time >= from - 1e-9)
+      if (first) {
+        rewind = first.time
+        scheduled.splice(scheduled.indexOf(first))
       }
-      const amp = contour.gain
-      // Preserve the ramp already in flight, then damp the old note over 3 ms.
-      // This works with offline lookahead too, without reading AudioParam.value.
-      if (this.end > time - (p.poly ? 0 : 0.003)) {
-        const cut = Math.max(time - 0.003, ctx.currentTime)
-        amp.cancelScheduledValues(cut)
-        amp.linearRampToValueAtTime(amplitude(previous, cut), cut)
-        amp.linearRampToValueAtTime(0, time)
-      } else {
-        amp.setValueAtTime(0, time)
+      if (stolen && stop >= from - 1e-9) {
+        stolen = false
+        rewind = stop
+        finish(end())
       }
-      previous = envelope(p, time, seconds)
-      for (const point of previous.slice(1)) amp.linearRampToValueAtTime(point.value, point.time)
+      if (rewind === Infinity) return
+      const cut = Math.max(ctx.currentTime, rewind - 0.003)
+      amp.cancelScheduledValues(cut)
+      const points = scheduled.at(-1)?.points
+      if (points) {
+        for (const point of points)
+          if (point.time >= cut) amp.linearRampToValueAtTime(point.value, point.time)
+      }
     },
     close() {
       contour.disconnect()
       for (const { tone, level, pan } of bank) {
-        tone.stop()
+        tone.stop(ctx.currentTime)
         tone.disconnect()
         level.disconnect()
         pan.disconnect()
@@ -212,38 +260,95 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode) {
   }
 }
 
+function protectedSum(ctx: BaseAudioContext, output: AudioNode) {
+  // The largest single bank sums to 8 × 0.11. Keep that whole range
+  // linear, and bend only overlap peaks. Scale by 16 before the shaper
+  // so its input domain covers even sixteen perfectly coherent banks.
+  const sum = ctx.createGain()
+  sum.gain.value = 1 / 16
+  const guard = ctx.createWaveShaper()
+  guard.curve = Float32Array.from({ length: 32001 }, (_, i) => {
+    const x = (i - 16000) / 1000
+    return Math.abs(x) <= 0.88 ? x : Math.sign(x) * (0.88 + 0.119 * Math.tanh((Math.abs(x) - 0.88) / 0.119))
+  })
+  sum.connect(guard).connect(output)
+  return {
+    sum,
+    close() {
+      sum.disconnect()
+      guard.disconnect()
+    },
+  }
+}
+
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
-  // Allocate banks only when tails actually overlap. Reuse an idle bank
-  // first, then steal the oldest strike with the existing 3 ms fade.
-  const voices = [springVoice(ctx, output)]
+  let mix: ReturnType<typeof protectedSum> | undefined
+  type Voice = ReturnType<typeof springVoice>
+  let shared: Voice | undefined
+  const voices = new Set<Voice>()
   let reference: number | undefined
+  function release(voice: Voice) {
+    voice.close()
+    voices.delete(voice)
+  }
   return {
     update(p, root) {
       reference = root
-      for (const voice of voices) voice.update(p, root)
+      for (const voice of voices) {
+        if (voice.end <= ctx.currentTime) release(voice)
+        else if (voice.start <= ctx.currentTime && p.poly) voice.update(p, root)
+      }
+      if (!p.poly) {
+        if (!shared) {
+          for (const voice of voices)
+            if (voice.end > ctx.currentTime + 0.003) voice.retire(ctx.currentTime + 0.003)
+          shared = springVoice(ctx, output)
+        }
+        shared.update(p, root)
+      } else if (shared) {
+        shared.retire(ctx.currentTime + 0.003)
+        voices.add(shared)
+        shared = undefined
+      }
     },
     pulse(p, { time, seconds, step, root }) {
-      let voice = voices[0]
-      if (!voice || step % period(p)) return
-      if (p.poly) {
-        const idle = voices.findIndex(v => v.end <= time)
-        if (idle < 0 && voices.length < 16) voice = springVoice(ctx, output)
-        else voice = voices.splice(Math.max(0, idle), 1)[0] ?? voice
-        voices.push(voice)
-        if (voice.end > time) time = Math.max(time, ctx.currentTime + 0.003)
+      if (step % period(p)) return
+      if (!p.poly) {
+        if (!shared) {
+          shared = springVoice(ctx, output)
+          shared.update(p, root)
+        }
+        shared.strike(p, time, seconds)
+        return
       }
-      voice.strike(p, time, seconds, root, reference ?? root)
+      const ringing = [...voices].filter(voice => voice.end > time)
+      if (ringing.length >= 16) ringing[0]?.retire(time, true)
+      mix ??= protectedSum(ctx, output)
+      const base = reference || root
+      const voice = springVoice(ctx, mix.sum, time, base ? root / base : 1)
+      voice.update(p, base)
+      voice.strike(p, time, seconds)
+      voices.add(voice)
+    },
+    cancelPulses(from) {
+      shared?.cancel(from)
+      for (const voice of voices) {
+        if (voice.start >= from - 1e-9) release(voice)
+        else voice.cancel(from)
+      }
     },
     close() {
-      for (const voice of voices) voice.close()
-      voices.length = 0
+      shared?.close()
+      for (const voice of voices) release(voice)
+      mix?.close()
     },
   }
 }
 
 export const device: Module = {
-  tone: ['attack', 'decay', 'sustain', 'release', 'touch', 'poly'],
+  tone: ['attack', 'decay', 'sustain', 'release', 'touch', 'poly', 'curve'],
   id: 'eightings',
+  active: (key, p) => !(p.solo && p.selected !== 2 && (key === 'wheel' || key === 'depth')),
   title: 'Eight Springs Resort',
   kind: 'instrument',
   accent: '#ffb275',

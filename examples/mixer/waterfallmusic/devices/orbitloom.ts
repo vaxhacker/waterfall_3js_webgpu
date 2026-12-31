@@ -13,8 +13,8 @@ const mod = (x: number, n: number) => ((x % n) + n) % n
 const turn = Math.PI * 2
 const roundTime = (t: number) => Math.round(t * 1e9) / 1e9
 const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
-// One turn in sixteenths. The last four are 4, 8, 16 and 32 bars of 4/4.
-const cycles = [4, 6, 8, 12, 16, 24, 32, 64, 128, 256, 512]
+// One turn in sixteenths. The host can hold at most 16 bars.
+const cycles = [4, 6, 8, 12, 16, 24, 32, 64, 128, 256]
 const ratios = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2, 2]
 // The step a crossing waits for, in sixteenths. Songs store the place in the list.
 const grids = [0.25, 1 / 3, 0.5, 2 / 3, 1, 4 / 3, 1.5, 2, 3, 4, 6, 8, 8 / 3, 16 / 3, 32 / 3, 16, 64 / 3]
@@ -72,7 +72,7 @@ menu(
   'Period',
   [
     ...['1 beat', '1½ beats', '2 beats', '3 beats', '4 beats', '6 beats', '8 beats'],
-    ...['4 bars', '8 bars', '16 bars', '32 bars'],
+    ...['4 bars', '8 bars', '16 bars'],
   ],
   2,
 )
@@ -94,7 +94,7 @@ knob('launch', 'Launch', 0, 359, 0, '°')
 knob('spiral', 'Rate spread', 0, 75, 38, '%')
 knob('tilt', 'Rate step', -150, 150, 23, '%')
 knob('wrap', 'Rate shift', -75, 75, -10, '%')
-knob('pitch', 'Pitch', 24, 96, 61)
+knob('pitch', 'Pitch', 1, 127, 61)
 knob('span', 'Pitch spread', 0, 63, 14, 'st')
 knob('step', 'Pitch step', -24, 24, 5, 'st')
 knob('shift', 'Pitch shift', -24, 24, -7, 'st')
@@ -148,6 +148,7 @@ menu(
 )
 // Where a pitch goes that is not in the scale.
 menu('fit', 'Fit', ['Nearest', 'Up'])
+menu('unison', 'Unisons', ['Separate', 'One per key'])
 knob('mask', 'Custom degrees', 0, 4095, 661)
 menu('follow', 'Harmony input', ['Internal', 'Held root', 'Held chord'])
 menu('chord', 'Voicing', ['Single', 'Fifths', 'Triad', 'Seventh', 'Fourths', 'Open ninth', 'Wide'])
@@ -184,7 +185,45 @@ for (const i of [0, 1]) {
   knob('high' + i, label + 'high', 0, 127, i ? 100 : 110)
   knob('track' + i, label + 'path', 1, 12, i ? 2 : 1)
 }
-for (const d of dials) if (d.key === 'ladder' || d.key === 'fit' || d.key.startsWith('all')) d.added = true
+for (const d of dials)
+  if (d.key === 'ladder' || d.key === 'fit' || d.key === 'unison' || d.key.startsWith('all')) d.added = true
+for (const d of dials) {
+  const path = /^(spin|phase|gear|note|force)(\d+)$/.exec(d.key)
+  const port = /^(source|track|low|high)(\d)$/.exec(d.key)
+  if (path) d.shown = p => Number(path[2]) < p.objects! && (path[1] === 'spin' || p['spin' + path[2]] !== 2)
+  if (port)
+    d.shown = p => {
+      const i = port[2]!
+      if (!p['target' + i]) return false
+      const source = p['source' + i]!
+      if (port[1] === 'source') return true
+      if (source < 5) return port[1] !== 'track'
+      const live = series(p.objects!).filter(n => p['spin' + n] !== 2)
+      if (live.length < (source === 7 ? 2 : 1)) return false
+      return port[1] === 'track' || live.includes(p['track' + i]! - 1)
+    }
+  // A slope has no effect on an interval of width zero.
+  const all = d.key.startsWith('all')
+  const parameter = all ? d.key.slice(3).toLowerCase() : d.key
+  if (['spiral', 'tilt', 'wrap', 'step', 'shift', 'rise', 'bias'].includes(parameter)) {
+    const rate = all ? 'allSpiral' : 'spiral'
+    const widths: Record<string, string> = {
+      tilt: rate,
+      wrap: rate,
+      step: 'span',
+      shift: 'span',
+      rise: 'range',
+      bias: 'range',
+    }
+    const width = widths[parameter]
+    d.shown = p => !!p.ladder === all && (!width || !!p[width])
+  }
+  if (d.key === 'mask') d.shown = p => p.scale === custom
+  if (['invert', 'order'].includes(d.key)) d.shown = p => !!p.chord
+  if (['strum', 'fade'].includes(d.key)) d.shown = p => !!p.chord && (p.order === 0 || p.order === 4)
+  if (d.key === 'unison') d.shown = p => carries(p) && p.objects! > 1
+  if (d.key === 'stride') d.shown = p => p.objects! > 1
+}
 const fields = new Map(dials.map(d => [d.key, d]))
 
 // Reflect at both limits. A large increment can pass either wall several
@@ -201,13 +240,23 @@ function across(p: Patch, i: number, step: number, shift: number) {
   const lap = mod(x, 2)
   return lap > 1 ? 2 - lap : lap
 }
-function orbit(p: Patch, i: number) {
+// At centre the interval is 63.5 ± its half-width, bounded by MIDI 1..127.
+// Slide *both* ends towards the chosen limit before taking the folded
+// position. Signed step and shift have an exact zero in tenths of a percent.
+function distribute(centre: number, spread: number, position: number) {
+  const width = (63.5 * spread) / 63
+  const middle = Math.max(1, 63.5 - width)
+  const value = middle + position * (63.5 + width - middle)
+  const limit = centre < 64 ? 1 : 127
+  return value + (Math.abs(centre - 64) / 63) * (limit - value)
+}
+function orbit(p: Patch, i: number, length: number) {
   let force = fold(p.bias! + i * p.rise!, p.range!)
   let interval = fold(p.shift! + i * p.step!, p.span!)
   let speed = 1 + fold(p.wrap! + i * p.tilt!, p.spiral!) / 100
   if (p.ladder) {
-    force = p.range! * (2 * across(p, i, p.allRise!, p.allBias!) - 1)
-    interval = p.span! * (2 * across(p, i, p.allStep!, p.allShift!) - 1)
+    force = distribute(p.velocity!, p.range!, across(p, i, p.allRise!, p.allBias!)) - p.velocity!
+    interval = distribute(p.pitch!, p.span!, across(p, i, p.allStep!, p.allShift!)) - p.pitch!
     // The fastest path runs 1, 2 or 4 times the clock at a spread of 0, 50 or
     // 100%, and the slowest as many times slower.
     const spread = p.allSpiral! / 100
@@ -216,7 +265,10 @@ function orbit(p: Patch, i: number) {
   }
   const velocity = clamp(Math.round(p.velocity! + force + (p['force' + i] ?? 0)), 1, 127)
   const note = Math.round(p.pitch! + interval + (p['note' + i] ?? 0))
-  const rate = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / cycles[p.cycle!]!
+  const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / cycles[p.cycle!]!
+  // A slow ratio or the bottom of a spread must still be able to
+  // finish a turn before the run resets. The panel uses this same rate.
+  const rate = carries(p) ? Math.max(1 / length, speedPerStep) : speedPerStep
   const start = mod(p.launch! + i * p.fan! + (p['phase' + i] ?? 0), 360)
   const state = p['spin' + i] ?? 0
   const sign = state === 1 ? -1 : 1
@@ -230,7 +282,7 @@ function orbit(p: Patch, i: number) {
     sign,
     mute: state === 2,
     // A set that starts together at the top is heard after its first full turn.
-    first: p.ladder && wait === 0 ? 1 / rate : wait,
+    first: carries(p) && wait === 0 ? 1 / rate : wait,
   }
 }
 type Path = ReturnType<typeof orbit>
@@ -243,7 +295,7 @@ function degrees(p: Patch) {
 }
 function harmony(p: Patch, s: Score, at: number) {
   const held = p.follow!
-    ? s.notes
+    ? (carries(p) && s.held ? [...s.held, ...s.notes] : s.notes)
         .filter(n => n.at <= at && n.at + n.length > at)
         .map(n => n.note)
         .sort((a, b) => a - b)
@@ -327,7 +379,7 @@ function crossings(p: Patch, s: Score, active: Path[]) {
         wait = late < 1 ? Math.min(left, (late * (grid - left)) / (1 - late)) : left
       }
       const due = roundTime(raw + wait)
-      if (due >= s.length && !carry) continue
+      if (due >= s.length && (!carry || s.first)) continue
       const at = due >= s.length ? roundTime(due % s.length) : due
       const carrier = active[mod(position + lap * p.stride!, active.length)]!
       const base = carrier.note + fold(p.drift! * lap, 12)
@@ -344,8 +396,7 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
   const duration = grid * p.length! * 0.01
   const stroke = (Math.abs(p.strum!) * grid) / 100
   const pending: Hit[] = []
-  // Many paths often meet on one note. Where notes are carried, count them
-  // after they are joined.
+  // When paths run on, allocate the budget by bar after sorting the attacks.
   const carry = carries(p)
   const most = carry ? Infinity : noteLimit(s)
   // Give each crossing one attack before allocating extra harmony voices.
@@ -353,14 +404,14 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
     for (const c of list) {
       if (part >= c.chord.length) continue
       let at = roundTime(c.at + (stroke * part) / Math.max(1, c.chord.length - 1))
-      if (at >= s.length && !carry) continue
+      if (at >= s.length && (!carry || s.first)) continue
       if (at >= s.length) at = roundTime(at % s.length)
       const velocity = clamp(c.velocity - part * p.fade!, 1, 127)
       pending.push({
         at,
         note: c.chord[part]!,
         velocity,
-        length: Math.min(duration, s.length - at),
+        length: Math.min(duration, ((carry && s.until) || s.length) - at),
         lane: c.i,
       })
       if (pending.length === most) break
@@ -369,7 +420,11 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
   const notes: Hit[] = []
   const last = new Map<number, Hit>()
   for (const h of pending.sort((a, b) => a.at - b.at || a.lane! - b.lane!)) {
-    const old = last.get(h.note)
+    // Each object owns its own note-offs. The MIDI scheduler gives even
+    // simultaneous voices distinct handles. A DIN port sees one pair per
+    // voice on the same channel and pitch, without those internal handles.
+    const key = carry && !p.unison ? h.lane! * 128 + h.note : h.note
+    const old = last.get(key)
     if (old && old.at === h.at) {
       if (h.velocity > old.velocity) {
         old.velocity = h.velocity
@@ -379,7 +434,7 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
       continue
     }
     if (old && old.at + old.length > h.at) old.length = h.at - old.at
-    last.set(h.note, h)
+    last.set(key, h)
     notes.push(h)
   }
   return carry ? [...inputNotes({ ...s, notes })] : notes
@@ -432,8 +487,8 @@ function controls(p: Patch, s: Score, { paths, active, list, leads }: ReturnType
  * Keep the last few answers, by all that a crossing depends on. */
 const drawn = new Map<string, ReturnType<typeof schedule>>()
 function view(p: Patch, s: Score) {
-  const held = p.follow ? s.notes.map(n => [n.at, n.length, n.note]) : []
-  const key = [s.length, s.bars, ...dials.map(d => p[d.key]), ...held.flat()].join()
+  const held = p.follow ? [...(s.held ?? []), ...s.notes].map(n => [n.at, n.length, n.note]) : []
+  const key = [s.length, s.bars, s.until, s.first, ...dials.map(d => p[d.key]), ...held.flat()].join()
   const found = drawn.get(key) ?? schedule(p, s)
   drawn.delete(key)
   drawn.set(key, found)
@@ -441,7 +496,7 @@ function view(p: Patch, s: Score) {
   return found
 }
 function schedule(p: Patch, s: Score) {
-  const paths = series(p.objects!).map(i => orbit(p, i))
+  const paths = series(p.objects!).map(i => orbit(p, i, s.length))
   const active = paths.filter(path => !path.mute)
   const list = crossings(p, s, active)
   const notes = scoreNotes(p, s, list)
@@ -462,7 +517,20 @@ function setRow(field: string, ...values: number[]): Patch {
 const neutral = { spiral: 0, span: 12, shift: 0, pitch: 60, scale: 0, depth: 0, tonic: 0, bias: 0 }
 const tides = { target0: 13, source0: 6, track0: 1, target1: 1, source1: 7, track1: 3 }
 /** Four bars before the paths line up again. */
-const run = { repeats: 2 }
+const run = {
+  repeats: 2,
+  ladder: 0,
+  fit: 0,
+  // The older factory voicings share one MIDI key per pitch.
+  unison: 1,
+  allSpiral: 35,
+  allTilt: 20,
+  allWrap: 0,
+  allStep: 26,
+  allShift: 0,
+  allRise: -22,
+  allBias: 0,
+}
 /** One slope over a set that starts together, on the original's rules. */
 const procession = { ladder: 1, fit: 1, fan: 0, launch: 0, curve: 3, length: 95, fade: 0, stride: 0 }
 const programs: Device['presets'] = [
@@ -827,6 +895,8 @@ programs.push(
       objects: 9,
       cycle: 2,
       depth: 100,
+      unison: 0,
+      allStep: 24,
       allSpiral: 40,
       scale: 14,
       tonic: 4,
@@ -876,7 +946,7 @@ programs.push(
 )
 const presets = programs.map(({ name, patch }) => ({
   name,
-  patch: { ...run, ladder: 0, fit: 0, ...patch },
+  patch: { ...run, ...patch },
 }))
 
 const dust = series(137).map(i => ({
@@ -904,12 +974,21 @@ function face(f: Face) {
   function put(key: string, value: number) {
     change({ [key]: value })
   }
+  function unavailable(key: string, value: number) {
+    // Period names assume 16 sixteenths per bar, up to 16 bars.
+    if (key === 'cycle' && carries(p)) return cycles[value]! > (16 * 16 * p.speed!) / 100
+    if (key.startsWith('track')) return !paths[value - 1] || paths[value - 1]!.mute
+    if (key.startsWith('source')) return (value === 7 && active.length < 2) || (value >= 5 && !active.length)
+    return false
+  }
   function select(key: string, label = '') {
     const field = fields.get(key)!
-    return html`<label class="ol-choice">${label ? html`<span>${label}</span>` : null}<select title=${field.label} aria-label=${field.label}
+    const off = field.shown?.(p) === false
+    const distance = key.startsWith('source') && p[key] === 7 && active.length < 2
+    return html`<label class="ol-choice">${label ? html`<span>${label}</span>` : null}<select ?disabled=${off} aria-description=${distance ? 'Distance needs two active paths' : ''} title=${field.label} aria-label=${field.label}
       @change=${(event: Event) => put(key, Number((event.target as HTMLSelectElement).value))}>
       ${series(field.max - field.min + 1).map(
-        i => html`<option value=${i + field.min} .selected=${p[key] === i + field.min}>
+        i => html`<option value=${i + field.min} .selected=${p[key] === i + field.min} ?disabled=${unavailable(key, i + field.min)}>
        ${field.choices?.[i] ?? i + field.min}
       </option>`,
       )}
@@ -923,7 +1002,7 @@ function face(f: Face) {
       <span>${label}</span>
       <i style=${'--ol-angle:' + (-142 + ((v - field.min) * 284) / (field.max - field.min)) + 'deg'}></i>
       <b>${v > 0 && field.min < 0 ? '+' : ''}${v}${unit}</b>
-      <input aria-label=${field.label} type="range" min=${field.min} max=${field.max} step=${field.step} .value=${String(v)}
+      <input ?disabled=${field.shown?.(p) === false} aria-label=${field.label} type="range" min=${field.min} max=${field.max} step=${field.step} .value=${String(v)}
         @input=${(event: Event) => put(key, (event.target as HTMLInputElement).valueAsNumber)}>
     </label>`
   }
@@ -932,9 +1011,10 @@ function face(f: Face) {
     dial(p.ladder ? 'all' + key[0]!.toUpperCase() + key.slice(1) : key, label)
   function trim(key: string, value: string) {
     const field = fields.get(key)!
+    const off = field.shown?.(p) === false
     return html`<label class="ol-trim" title=${field.label + ' · ' + p[key]}>
       <b>${value}</b>
-      <input type="range" aria-label=${field.label} min=${field.min} max=${field.max} step="1" .value=${String(p[key])}
+      <input type="range" ?disabled=${off} aria-label=${field.label} min=${field.min} max=${field.max} step="1" .value=${String(p[key])}
         @input=${(event: Event) => put(key, (event.target as HTMLInputElement).valueAsNumber)}>
     </label>`
   }
@@ -1001,24 +1081,14 @@ function face(f: Face) {
   const lastNote = last ? noteName(last.note) : '—'
   const adjust = (i: number) => change({ scale: custom, mask: mask ^ (1 << mod(i - p.tonic!, 12)) })
   function control(i: number) {
-    const source = p['source' + i]!
-    const pathSource = source >= 5
-    const path = paths[p['track' + i]! - 1]
-    const warning =
-      !p['target' + i] || !pathSource
-        ? ''
-        : !path || path.mute
-          ? 'No active path'
-          : source === 7 && active.length < 2
-            ? 'Distance needs two active paths'
-            : ''
+    const pathSource = p['source' + i]! >= 5
     return html`<div class="ol-port"><b>${i ? 'B' : 'A'}</b>
       ${select('target' + i)}${select('source' + i)}
       <div class="ol-limits">
         ${pathSource ? select('track' + i, 'Path') : null}
         ${trim('low' + i, 'Lo ' + p['low' + i]!)}${trim('high' + i, 'Hi ' + p['high' + i]!)}
       </div>
-    </div>${warning ? html`<small>${warning}</small>` : null}`
+    </div>`
   }
   return html`<style>
     .ol-machine{--gold:#ffd692;--aqua:#8ef6e4;--plate:repeating-linear-gradient(0deg,#b7946911 0 1px,transparent 1px 3px),linear-gradient(135deg,#cc9b5f24,transparent 42%),linear-gradient(#423729,#2e271f 45%,#251f19);
@@ -1032,6 +1102,7 @@ function face(f: Face) {
     .ol-machine button,.ol-machine select{font:bold 12px/1.2 monospace;text-align:center;color:var(--gold);background:#151711;border:1px solid #100d09;box-shadow:0 1px #946f45,inset 0 2px 3px #080905;border-radius:3px;min-height:30px;padding:2px 4px;max-width:100%}
     .ol-machine select{width:100%}
     .ol-machine button:hover,.ol-machine select:hover{border-color:var(--aqua)}
+    .ol-machine label:has(:disabled:not(option)){opacity:.45}
     .ol-machine .ol-choice,.ol-machine .ol-dial,.ol-machine .ol-trim{display:grid;align-items:center;text-align:center;gap:4px}
     .ol-machine .ol-choice span,.ol-machine .ol-dial span{color:#f7e7cf;text-shadow:0 1px #000}
     .ol-machine .ol-dial{position:relative;justify-items:center;padding-block:3px;cursor:ew-resize}
@@ -1147,13 +1218,13 @@ function face(f: Face) {
           </div>
           <div class="ol-screen"><span>NOTE <b>${lastNote}</b></span><span>VEL <b>${last?.velocity ?? 0}</b></span><span>OUT <b>${notes.length}</b></span></div>
           <div class="ol-panel">
-            <div class="ol-head"><strong>Pickup</strong><span>Crossing · onset</span></div>
+            <div class="ol-head"><strong>Pickup</strong>${select('unison', 'Unisons')}</div>
             <svg class="ol-strip" viewBox="0 0 480 90" preserveAspectRatio="none" role="img" aria-label="Crossings and grid delay by path">
               ${clock.map(x => svg`<path d=${'M' + x + ' 0v90'} stroke="#31554d" stroke-width="1"/>`)}
               ${list.map(c => {
-                if (c.due < from || c.raw >= from + bar) return null
-                const start = across(c.raw),
-                  stop = across(c.due),
+                if (c.at < from || c.at >= from + bar) return null
+                const start = across(c.raw + c.at - c.due),
+                  stop = across(c.at),
                   y = 5 + (80 * (c.i + 0.5)) / paths.length
                 return svg`<path d=${'M' + start + ' ' + y + 'H' + stop} stroke="#d5a363" stroke-width="1.5"/>
                   <circle cx=${start} cy=${y} r="2" fill="#f6d097"/>
@@ -1197,7 +1268,7 @@ function face(f: Face) {
             })}
           </div>
           <div class="ol-panel">
-            <div class="ol-head"><strong>Controller orbits</strong><span>${p.target0 && p.target0 === p.target1 ? 'Shared CC · A wins ties' : 'MIDI'}</span></div>
+            <div class="ol-head" aria-description=${p.target0 && p.target0 === p.target1 ? 'Shared CC · A wins ties' : ''}><strong>Controller orbits</strong><span>MIDI</span></div>
             ${control(0)}${control(1)}
           </div>
         </div>
@@ -1214,11 +1285,12 @@ export const device: Device = {
   help: 'Each planet sends MIDI as it crosses the top mark. Depth delays the note toward the next grid line. Drag a ring to set its starting phase. Stride swaps pitch and velocity assignments each turn.',
   dials,
   presets,
-  start: { ...run, ladder: 0, fit: 0 },
+  start: { ...run, ladder: 1, fit: 1, unison: 0, velocity: 86 },
+  wraps: carries,
   cycle: patternBars,
   process(p, s) {
-    const events = schedule(p, s)
-    return { notes: events.notes, controls: controls(p, s, events) }
+    const events = view(p, s)
+    return { notes: events.notes.map(h => ({ ...h })), controls: controls(p, s, events) }
   },
   face,
 }

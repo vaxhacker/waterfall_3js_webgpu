@@ -73,6 +73,21 @@ const dials: Dial[] = [
     ? { ...d, advanced: true }
     : d,
 )
+const used = (p: Patch, ...sources: number[]) =>
+  flags.some(i => p['target' + i] && p['amount' + i] && sources.includes(p['input' + i]!))
+for (const d of dials) {
+  if (['pivot', 'lift', 'linked'].includes(d.key)) d.shown = p => !!p.knee
+  if (d.key === 'outCurve') d.shown = p => !!p.knee && !p.linked
+  if (d.key === 'moves') d.shown = p => used(p, 2, 3, 8)
+  if (d.key === 'steps') d.shown = p => used(p, 7)
+  if (d.key === 'seed' || d.key === 'variation') d.shown = p => used(p, 6)
+  if (d.key === 'bendRange') d.shown = p => used(p, 2)
+  if (d.key === 'glide') d.shown = p => !!(p.rise || p.fall)
+  if (d.key === 'base') d.shown = p => flags.some(i => !!(p['target' + i] && p['mode' + i]))
+  if (d.key === 'lower' || d.key === 'upper')
+    d.shown = p => flags.some(i => !!p['target' + i] && !p['mode' + i])
+  if (/^(amount|mode)/.test(d.key)) d.shown = p => !!p['target' + d.key.at(-1)]
+}
 function curve(p: Patch, x: number) {
   const part = (a: number, v: number) => clip(v, 1) ** (2 ** (a / 45))
   const u = clip(x)
@@ -87,23 +102,35 @@ interface Point {
   value: number
 }
 const axes = { 2: 'bend', 3: 'pressure', 8: 'timbre' } as const
-/** The moves of a note while it is the newest one sounding, 16 points a step
- * at most, which is as fine as the ramps below. */
-function gesture(h: Hit, later: readonly Hit[], axis: (typeof axes)[keyof typeof axes]) {
-  const curve = h.curves?.[axis]
-  if (!curve?.length) return undefined
-  const count = Math.min(curve.length, Math.max(1, Math.ceil(h.length * 16)))
-  const end = h.at + h.length
-  // Sorted by time, so the first note past the end is the last to look at.
-  const over: Hit[] = []
-  for (const k of later) {
-    if (k.at >= end) break
-    over.push(k)
+// Split at key-down and key-up, so only the newest held key moves the
+// destination. Read every source slice before thinning the mapped line.
+function gesture(score: Score, axis: (typeof axes)[keyof typeof axes], bendRange: number) {
+  const notes = [...(score.held ?? []), ...score.notes.slice(0, noteLimit(score))].sort((a, b) => a.at - b.at)
+  const points: Point[] = []
+  const stack: Hit[] = []
+  let next = 0
+  for (let start = 0; start < score.length; ) {
+    while (next < notes.length && notes[next]!.at <= start) stack.push(notes[next++]!)
+    while (stack.length && stack.at(-1)!.at + stack.at(-1)!.length <= start) stack.pop()
+    const h = stack.at(-1)
+    const stop = Math.min(score.length, notes[next]?.at ?? Infinity, h ? h.at + h.length : Infinity)
+    if (h) {
+      const values = h.curves?.[axis]
+      const count = values?.length || 1
+      // Resuming an earlier note also restores its current sample, even
+      // when the release falls between two samples of that curve.
+      const from = Math.max(0, Math.min(count - 1, Math.floor(((start - h.at) * count) / h.length + 1e-9)))
+      for (let j = from; j < count; j++) {
+        const at = Math.max(start, h.at + (h.length * j) / count)
+        if (at >= stop) break
+        const v = values?.[j] ?? h[axis] ?? (axis === 'bend' ? 0 : undefined)
+        if (v !== undefined && Number.isFinite(v))
+          points.push({ at, value: clip(axis === 'bend' ? 63.5 * (1 + v / bendRange) : v) })
+      }
+    }
+    start = stop
   }
-  return Array.from({ length: count }, (_, i) => ({
-    at: h.at + (h.length * i) / count,
-    value: curve[Math.floor((i * curve.length) / count)]!,
-  })).filter(({ at }) => !over.some(k => k.at <= at && at < k.at + k.length))
+  return points
 }
 function readings(p: Patch, score: Score, line: number): Point[] {
   const source = p['input' + line]!
@@ -113,19 +140,24 @@ function readings(p: Patch, score: Score, line: number): Point[] {
       .filter(c => c.cc === cc)
       .map(c => ({ at: c.at, value: cc === 64 ? (c.value >= 64 ? 127 : 0) : c.value }))
       .sort((a, b) => a.at - b.at)
+  if (p.moves && (source === 2 || source === 3 || source === 8))
+    return gesture(score, axes[source], p.bendRange!)
   const n = Math.round(p.steps!)
+  // Smoothing may need to read several runs at once. Keep the
+  // counter and random sequence local to the chosen repeat period.
+  const period = p.repeats ? (soundBars(p) * score.length) / (score.bars ?? 1) : Infinity
+  let run = 0,
+    origin = 0
   const cents = (bend: number) => 63.5 * (1 + bend / p.bendRange!)
   return score.notes
     .slice(0, noteLimit(score))
     .sort((a, b) => a.at - b.at)
-    .flatMap((h, i, all) => {
-      if (p.moves && (source === 2 || source === 3 || source === 8)) {
-        const moves = gesture(h, all.slice(i + 1), axes[source])
-        if (moves)
-          return moves
-            .filter(m => Number.isFinite(m.value))
-            .map(m => ({ at: m.at, value: clip(source === 2 ? cents(m.value) : m.value) }))
+    .flatMap((h, index) => {
+      if (Math.floor(h.at / period) !== run) {
+        run = Math.floor(h.at / period)
+        origin = index
       }
+      const i = index - origin
       let value: number | undefined
       switch (source) {
         case 0:
@@ -158,6 +190,9 @@ function readings(p: Patch, score: Score, line: number): Point[] {
       return value === undefined || !Number.isFinite(value) ? [] : [{ at: h.at, value: clip(value) }]
     })
 }
+// An internal slice has no preceding CC history. Let the actual writer
+// stand until a source arrives instead of replaying this slice into itself.
+const wrapsLine = (p: Patch, s: Score) => !!p.repeats && !s.first && s.until === undefined
 // Sample interrupted ramps from the current value. A chord consumes all its strikes,
 // then leaves the final strike in control of the destination. A line that runs on
 // starts where the pass ends, because that is what came before it.
@@ -166,35 +201,22 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
   const mode = p['mode' + line]!,
     depth = p['amount' + line]! / 100
   const base = score.controls.filter(c => c.cc === cc).sort((a, b) => a.at - b.at)
-  const runs = p[soundRun.key]!
+  const runs = wrapsLine(p, score)
   const first = runs ? -Infinity : raw[0]!.at
-  let changes = [
+  const changes = [
     ...raw,
     ...(mode ? base.filter(c => c.at >= first).map(c => ({ at: c.at, value: NaN })) : []),
   ].sort((a, b) => a.at - b.at)
-  if (runs) {
-    // Two passes that are not heard. No ramp is longer than 8 steps, so after
-    // them the start of the pass follows from its end.
-    const again = <T extends { at: number }>(events: T[]) =>
-      [-2, -1, 0].flatMap(turn => events.map(e => ({ ...e, at: e.at + turn * score.length })))
-    changes = again(changes)
-    base.splice(0, base.length, ...again(base))
-  }
   let index = 0,
-    baseline = p.base!,
-    input = 0
+    baseline = (runs ? base.at(-1)?.value : undefined) ?? p.base!,
+    input = runs ? raw.at(-1)!.value : 0
   while (index < base.length && base[index]!.at < first) baseline = base[index++]!.value
   let current = mode ? baseline : p.lower!
-  const append = (at: number, v: number) => {
-    if (at >= score.length || at < 0) return
-    const value = Math.round(clip(v))
-    if (events.at(-1)?.value !== value) events.push({ cc, value, at })
-  }
+  const targets: Point[] = []
   for (let i = 0; i < changes.length; i++) {
     const { at, value } = changes[i]!
     if (Number.isFinite(value)) input = value
-    const next = changes[i + 1]?.at ?? score.length
-    if (next === at) continue
+    if (changes[i + 1]?.at === at) continue
     while (index < base.length && base[index]!.at <= at) baseline = base[index++]!.value
     const v = curve(p, input) / 127
     const target = clip(
@@ -202,12 +224,54 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
         ? p.lower! + (p.upper! - p.lower!) * (depth < 0 ? 1 - v : v) * Math.abs(depth)
         : baseline + depth * (mode === 2 ? 127 * v - 63.5 : v * 127),
     )
+    targets.push({ at, value: target })
+  }
+  const fraction = (x: number) => (p.glide ? Math.log1p(15 * x) / Math.log(16) : x)
+  if (runs) {
+    // The value just before the first change must return to itself. A
+    // full turn is a monotone contraction even when rise and fall differ.
+    // Solve in MIDI units, without assuming two warm-up passes suffice.
+    const last = targets.at(-1)!
+    const before = targets[0]!.at
+    const after = before + score.length
+    const advance = (value: number, j: number) => {
+      const target = targets[j]!
+      const span = target.value >= value ? p.rise! : p.fall!
+      const elapsed = (targets[j + 1]?.at ?? after) - target.at
+      return span && elapsed < span ? value + (target.value - value) * fraction(elapsed / span) : target.value
+    }
+    current = last.value
+    if ((p.rise || p.fall) && targets.some(target => target.value !== last.value)) {
+      let low = 0,
+        high = 127
+      for (let n = 0; n < 42; n++) {
+        const start = (low + high) / 2
+        current = start
+        for (let j = 0; j < targets.length; j++) current = advance(current, j)
+        if (current === start || after - last.at >= Math.max(p.rise!, p.fall!)) break
+        if (current > start) low = start
+        else high = start
+      }
+    }
+    // Replay the last ramp from its true starting value across time zero.
+    if (before > 0) {
+      for (let j = 0; j < targets.length - 1; j++) current = advance(current, j)
+      targets.unshift({ ...last, at: last.at - score.length })
+    }
+  }
+  const append = (at: number, v: number) => {
+    if (at >= score.length || at < 0) return
+    const value = Math.round(clip(v))
+    if (events.at(-1)?.value !== value) events.push({ cc, value, at })
+  }
+  for (let i = 0; i < targets.length; i++) {
+    const { at, value: target } = targets[i]!
+    const next = targets[i + 1]?.at ?? score.length
     const span = target >= current ? p.rise! : p.fall!
     const duration = Math.min(next - at, span)
     // The value the pass opens with, between two events on either side of it.
     const opens = at < 0 && next > 0
-    const ramp = (x: number) =>
-      current + (target - current) * (p.glide ? Math.log1p(15 * x) / Math.log(16) : x)
+    const ramp = (x: number) => current + (target - current) * fraction(x)
     if (!span) {
       current = target
       append(opens ? 0 : at, current)
@@ -220,6 +284,28 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
     if (at + duration < next) append(at + duration, current)
   }
   return events
+}
+// Keep both ends and the high and low in each successive group. Taking
+// every nth sample can turn a periodic bend into a horizontal line.
+function thin(p: Patch, line: Control[], limit: number) {
+  if (line.length <= limit) return line
+  if (!p.moves && !p.repeats)
+    return Array.from({ length: limit }, (_, j) => line[Math.round((j * (line.length - 1)) / (limit - 1))]!)
+  const groups = Math.floor((limit - 2) / 2)
+  const kept = [line[0]!]
+  for (let j = 0; j < groups; j++) {
+    const from = 1 + Math.floor((j * (line.length - 2)) / groups)
+    const to = 1 + Math.floor(((j + 1) * (line.length - 2)) / groups)
+    let low = from,
+      high = from
+    for (let k = from + 1; k < to; k++) {
+      if (line[k]!.value < line[low]!.value) low = k
+      if (line[k]!.value >= line[high]!.value) high = k
+    }
+    kept.push(line[Math.min(low, high)]!, line[Math.max(low, high)]!)
+  }
+  kept.push(line.at(-1)!)
+  return kept
 }
 function process(p: Patch, score: Score) {
   const most = controlLimit(score)
@@ -245,26 +331,25 @@ function process(p: Patch, score: Score) {
     if (cc < 0 || cc > 119 || stripControllers.includes(cc) || !p['amount' + i] || lines.has(cc)) continue
     const raw = readings(p, input, i)
     if (!raw.length) continue
-    first.set(cc, p[soundRun.key] ? 0 : raw[0]!.at)
+    first.set(cc, wrapsLine(p, score) ? 0 : raw[0]!.at)
     lines.set(cc, mapLine(p, i, input, raw, cc))
   }
   const result = original.filter(c => c.at < (first.get(c.cc) ?? Infinity))
   const notes = score.notes.slice(0, noteLimit(score)).map(n => ({ ...n }))
   const limit = Math.floor((most - result.length) / lines.size)
   if (limit < 2) return { notes, controls: original }
-  for (const line of lines.values()) {
-    if (line.length <= limit) result.push(...line)
-    else for (let j = 0; j < limit; j++) result.push(line[Math.round((j * (line.length - 1)) / (limit - 1))]!)
-  }
+  for (const line of lines.values()) result.push(...thin(p, line, limit))
   return { notes, controls: result.sort((a, b) => a.at - b.at) }
 }
 
+let preview: { key: string; readings: Point[]; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, change, patch: p, tick } = f
   const selected = p.view! + 1
-  const line = readings(p, f, selected)
-    .filter(c => c.at <= tick)
-    .at(-1)
+  const key = JSON.stringify([p, f.length, f.bars, f.first, f.until, f.held, f.notes, f.controls])
+  if (preview?.key !== key)
+    preview = { key, readings: readings(p, f, selected), controls: process(p, f).controls }
+  const line = preview.readings.findLast(c => c.at <= tick)
   const points = Array.from({ length: 128 }, (_, i) => i * 2 + 10 + ',' + (138 - curve(p, i))).join(' ')
   // Lit can replace the listeners on a transport refresh while the same
   // SVG keeps capture. Keep the initiating pointer on that element.
@@ -308,7 +393,7 @@ function face(f: Face) {
     change({ knee: 1, pivot: 1 + clip(p.pivot! + dx * step - 1, 125), lift: clip(p.lift! + dy * step) })
   }
   const latest = new Map<number, number>()
-  for (const c of process(p, f).controls) if (c.at <= tick) latest.set(c.cc, c.value)
+  for (const c of preview.controls) if (c.at <= tick) latest.set(c.cc, c.value)
   // The striped sleeve extends and lifts with the inspected line's input.
   const level = (line?.value ?? 0) / 127
   const sock = (i: number, top: number) => {
@@ -321,6 +406,7 @@ function face(f: Face) {
     const key = prefix + selected,
       d = dials.find(v => v.key === key)!,
       value = p[key]!
+    if (d.shown && !d.shown(p)) return null
     return html`<label>${label}
       ${
         d.choices
@@ -480,7 +566,7 @@ function face(f: Face) {
       </div>
     </div>
     <div class="ws-bottom">
-      <button type="button" aria-pressed=${!!p.linked}
+      <button type="button" ?disabled=${!p.knee} aria-pressed=${!!p.linked}
         @click=${() => change({ linked: 1 - p.linked!, outCurve: p.linked ? -p.inCurve! : p.outCurve! })}>Inverse B</button>
       <b>LINE ${selected} · ${inputs[p['input' + selected]!]}</b>
       <button type="button" @click=${() => change({ inCurve: 0, outCurve: 0, knee: 0 })}>Straighten</button>
@@ -501,7 +587,10 @@ export const device: Device = {
   process,
   face,
   start: { ...alive },
+  wraps: p => !!p.repeats,
   cycle: soundBars,
+  // A released key can still be moving a ramp when the next bar begins.
+  whole: p => !!p.repeats,
   presets: [
     { name: 'Rising gust', patch: { ...alive } },
     { name: 'Steady air', patch: { ...alive, input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },

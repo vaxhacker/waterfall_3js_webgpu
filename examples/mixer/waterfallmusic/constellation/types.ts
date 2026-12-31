@@ -23,6 +23,7 @@ export type Frame = {
   step: number
   time: number
   seconds: number
+  barSteps?: number | undefined
   root: number
 }
 export interface Processor {
@@ -33,6 +34,8 @@ export interface Processor {
   latch?(note: number, velocity: number): void
   update(patch: Patch, root: number, tempo: number): void
   pulse(patch: Patch, frame: Frame): void
+  /** Withdraw queued steps from this time before replaying the edited lookahead. */
+  cancelPulses?(from: number): void
   close(): void
 }
 export interface Module {
@@ -46,6 +49,10 @@ export interface Module {
   /** Modulation outputs. Existing modules keep four sockets. */
   outputs?: 4 | 8 | 10
   midi?: boolean
+  /** The same mode choices govern controls and available mapping destinations. */
+  active?(key: string, patch: Patch): boolean
+  /** Adapt a readout or range without changing the portable dial domain. */
+  panelDial?(dial: Dial, patch: Patch, root: number, sampleRate: number, barSteps?: number): Dial
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
   /** Connect the processor's final signal to output. Effects supply wet signal only. */

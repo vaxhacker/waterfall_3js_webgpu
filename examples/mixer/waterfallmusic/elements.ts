@@ -23,6 +23,7 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { readDevicePatch, deviceDefaults } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { programs } from '@waterfallmusic/sdk/constellation/faces/controls'
@@ -45,6 +46,10 @@ export interface PanelTransport {
   tick?: number
   /** Beats per minute. */
   tempo?: number
+  /** Song bar in sixteenths, tuned root and audio context rate in Hz. */
+  barSteps?: number
+  root?: number
+  sampleRate?: number
   /** The host may report a muted or unavailable signal path. */
   alert?: string
   editor?: boolean
@@ -80,8 +85,13 @@ const panel = directive(
       const spec = devices[id]!
       const slot = rack[id] ?? fresh(id)
       const mod = spec.kind === 'modulator'
-      const patch =
-        mod && slot.channel === 0 && slot.patch.noteSource ? { ...slot.patch, noteSource: 0 } : slot.patch
+      // A serialized slot can omit added fields. Preserve identity for
+      // complete live patches used by the tape recorder's inspection port.
+      const decoded = spec.dials.some(d => d.legacyValue !== undefined && !Object.hasOwn(slot.patch, d.key))
+        ? readDevicePatch(spec, slot.patch)
+        : slot.patch
+      const patch = mod && slot.channel === 0 && decoded.noteSource ? { ...decoded, noteSource: 0 } : decoded
+      const active = (key: string) => spec.active?.(key, patch) ?? true
       this.edit = values => {
         if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
       }
@@ -92,7 +102,7 @@ const panel = directive(
       this.patch = values => this.edit({ patch: withInput({ ...patch, ...values }) })
       const tune = (values: Patch) => this.patch(values)
       const inlet =
-        spec.kind === 'effect' || spec.sense
+        (spec.kind === 'effect' || spec.sense) && active('$input')
           ? html`<label>Input
           ${selectField(
             { label: 'Input strip' },
@@ -113,6 +123,23 @@ const panel = directive(
             wiring.set(target.dial.key, devices[owner]!.title + ' · ' + (i + 1) + (sender.on ? '' : ' · Off'))
         })
       }
+      // A dormant assignment stays selected and can be cleared. Rebuild
+      // the options only when a mode changes which targets are available.
+      const inactive = new Set<string>()
+      if (spec.modulate) {
+        const patches = new Map<Id, Patch>()
+        for (const [name, { id, dial }] of destinations) {
+          const receiver = devices[id]
+          if (!receiver?.active) continue
+          let values = patches.get(id)
+          if (!values) {
+            const stored = rack[id]?.patch
+            values = stored ? readDevicePatch(receiver, stored) : deviceDefaults(receiver)
+            patches.set(id, values)
+          }
+          if (!receiver.active(dial.key, values)) inactive.add(name)
+        }
+      }
       const targets = slot.destinations.map(key => {
         const target = destinations.get(key)
         if (!target) return { name: 'Unassigned', value: 0 }
@@ -124,24 +151,30 @@ const panel = directive(
         ? html`<div class="sockets">
       ${slot.destinations.map((name, i) => {
         const assign = (key: string) => {
-          if (key && (!destinations.has(key) || occupied.has(key))) return
+          if (key && (!destinations.has(key) || occupied.has(key) || inactive.has(key))) return
           const next = slot.destinations.map(v => (v === key ? '' : v))
           next[i] = key
           this.edit({ destinations: next })
         }
         const label = 'Output ' + (i + 1)
         const target = destinations.get(name)
-        const state = target ? (rack[target.id]?.on ? 'Mapped' : 'Destination off') : 'Free'
-        return html`<label>${label} · ${state}
+        const state = inactive.has(name)
+          ? ''
+          : target
+            ? rack[target.id]?.on
+              ? 'Mapped'
+              : 'Destination off'
+            : 'Free'
+        return html`<label>${label}${state ? ` · ${state}` : ''}
           ${selectField(
             { label },
             html`
             <option value="" .selected=${!name}>Unassigned</option>
-            ${guard([name, ...occupied], () =>
+            ${guard([name, ...occupied, '', ...inactive], () =>
               Array.from(
                 destinations,
                 ([key, dest]) =>
-                  html`<option value=${key} ?disabled=${occupied.has(key)} .selected=${name === key}>${dest.name}</option>`,
+                  html`<option value=${key} ?disabled=${occupied.has(key) || inactive.has(key)} .selected=${name === key}>${dest.name}</option>`,
               ),
             )}`,
             assign,
@@ -157,7 +190,18 @@ const panel = directive(
         wiring,
         inlet,
         outlets,
-        dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
+        dials: spec.dials
+          .filter(d => (!mod || d.key !== 'noteSource') && active(d.key))
+          .map(
+            d =>
+              spec.panelDial?.(
+                d,
+                patch,
+                transport.root ?? 330,
+                transport.sampleRate ?? 44100,
+                transport.barSteps,
+              ) ?? d,
+          ),
         on: slot.on,
         change: tune,
         alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
@@ -166,6 +210,8 @@ const panel = directive(
         art: faces[id]!({
           patch,
           targets,
+          running: !!running && slot.on,
+          barSteps: transport.barSteps,
           editor: transport.editor ?? true,
           change: tune,
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,

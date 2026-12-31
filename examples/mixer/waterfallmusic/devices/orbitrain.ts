@@ -48,6 +48,11 @@ const dials: Dial[] = [
   range('accents', 'Accent mask', 0, 255, 73),
 ].map(d => (['spacing', 'pull', 'accents'].includes(d.key) ? { ...d, advanced: true } : d))
 
+for (const d of dials) {
+  if (d.key === 'rateStart' || d.key === 'rateStep') d.shown = p => !!p.rateSpan
+  if (d.key === 'pitchStart' || d.key === 'pitchStep') d.shown = p => !!p.pitchSpan
+  if (d.key === 'strikeStart' || d.key === 'strikeStep') d.shown = p => !!p.strikeSpan
+}
 function resolve(patch: Patch) {
   const p: Patch = {}
   for (const dial of dials) {
@@ -75,10 +80,13 @@ function degree(offset: number, span: number, scale: number[]) {
   return 0
 }
 
-function orbit(p: Patch, i: number) {
+function orbit(p: Patch, i: number, end: number) {
   const speed = 1 + (reflect(p.rateStart!, i * p.rateStep!, 4) * p.rateSpan!) / 400
-  // Even at the slowest extreme the drop keeps moving.
-  const period = Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed))
+  // On a short run the slowest orbit must still cross the line once.
+  const period = Math.min(
+    p.repeats ? end : Infinity,
+    Math.round((ticks * beats[p.orbit!]!) / Math.max(0.125, speed)),
+  )
   const phase = ((i * p.spacing!) % 8) / 8
   const first = Math.round(phase * period)
   const offset = reflect(p.pitchStart!, i * p.pitchStep!, p.pitchSpan!)
@@ -87,30 +95,33 @@ function orbit(p: Patch, i: number) {
   return { period, first, note, velocity }
 }
 
-function plan(p: Patch, length: number) {
+function plan(p: Patch, length: number, first = false, until = length) {
   const end = ticks * length
   const grid = grids[p.grid!]!
   const gate = Math.round((ticks * p.gate!) / 100)
   const pending: Hit[] = []
   const lanes = Array.from({ length: p.drops! }, (_, i) => {
-    const lane = orbit(p, i)
+    const lane = orbit(p, i, end)
     const marks: { raw: number; target: number; velocity: number }[] = []
     // Absolute crossing times reset with every run. The shortest orbit is
     // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits a bar.
-    // A crossing right at the end of a longer run is the first of the next,
-    // unless the drop starts on the line and is heard there already.
-    const seam = patternBars(p) > 1 && lane.first > 0
-    for (let t = lane.first; t < end || (seam && t === end); t += lane.period) {
+    // A drop on the line needs a full orbit before it can strike. A
+    // strike due exactly at the end belongs to the repeating pass.
+    const carry = !!p.repeats
+    const begin = carry && !lane.first ? lane.period : lane.first
+    for (let t = begin; t < end || (carry && t === end); t += lane.period) {
       const next = Math.min(end, Math.ceil(t / grid) * grid)
       const target = t + Math.round(((next - t) * p.pull!) / 100)
       // The loop seam is itself the next grid line on a truncated final beat.
+      if (carry && first && target === end) continue
       const start = target === end ? 0 : target
       const accent = (p.accents! >> (Math.floor(start / ticks) % 8)) & 1
       const velocity = Math.max(1, Math.min(127, lane.velocity + accent * 18))
-      marks.push({ raw: t / ticks, target: target / ticks, velocity })
+      // Store both endpoints relative to the bar of the audible strike.
+      marks.push({ raw: (t + start - target) / ticks, target: start / ticks, velocity })
       pending.push({
         at: start / ticks,
-        length: Math.min(gate, end - start) / ticks,
+        length: Math.min(gate, (carry ? until * ticks : end) - start) / ticks,
         note: lane.note,
         velocity,
       })
@@ -134,6 +145,9 @@ function plan(p: Patch, length: number) {
   return { lanes, notes }
 }
 
+// The orbits are independent of the incoming notes and the playhead.
+let preview: { key: string; plan: ReturnType<typeof plan> } | undefined
+
 export const device: Device = {
   id: 'orbitrain',
   title: 'Orbit Rain',
@@ -144,6 +158,7 @@ export const device: Device = {
   dials,
   start: { repeats: 2 },
   cycle: patternBars,
+  wraps: p => !!p.repeats,
   presets: [
     { name: 'Glass ferry', patch: { repeats: 2 } },
     {
@@ -218,11 +233,13 @@ export const device: Device = {
     },
   ],
   process(patch, score) {
-    return { notes: plan(resolve(patch), score.length).notes }
+    return { notes: plan(resolve(patch), score.length, score.first, score.until).notes }
   },
-  face({ html, svg, patch, length, bars = 1, tempo, tick, change }) {
+  face({ html, svg, patch, length, bars = 1, tempo, tick, change, first, until }) {
     const p = resolve(patch)
-    const { lanes, notes } = plan(p, length)
+    const key = JSON.stringify([p, length, first, until])
+    if (preview?.key !== key) preview = { key, plan: plan(p, length, first, until) }
+    const { lanes, notes } = preview.plan
     const phase = Number.isFinite(tick) && tick >= 0 ? tick % length : 0
     // The lines show the bar that plays.
     const bar = length / bars
@@ -354,7 +371,7 @@ export const device: Device = {
         <div class="orbitCompass">
           <div class="orbitWheel" tabindex="0" role="slider" aria-label="Entry spacing" aria-valuemin="0" aria-valuemax="7"
             aria-valuenow=${p.spacing} aria-valuetext=${p.spacing + ' eighths of an orbit'}
-            style=${'--entry:' + p.spacing! * 45 + 'deg'} title="Turn to set entry spacing"
+            style=${'--entry:' + p.spacing! * 45 + 'deg'}
             @pointerdown=${touch} @pointermove=${move} @pointerup=${release} @lostpointercapture=${release} @keydown=${nudge}>
         <svg class="orbitrain-orbits" viewBox="-110 -110 220 220" role="img" aria-label=${`${lanes.length} drops crossing the gold line. ${notes.length} MIDI notes per loop.`}>
           <circle r="96" fill="none" stroke="#060e21" stroke-width="1.5"/>
@@ -367,7 +384,7 @@ export const device: Device = {
             const angle = (360 * (phase * ticks - lane.first)) / lane.period
             const color = colors[i]!
             const flash = lane.marks.some(m => {
-              const elapsed = phase - (m.target === length ? 0 : m.target)
+              const elapsed = phase - m.target
               return elapsed >= 0 && elapsed < 0.24
             })
             return svg`
@@ -403,12 +420,12 @@ export const device: Device = {
                   `,
                   )}
                   ${lane.marks
-                    .filter(m => m.target >= from && m.raw < from + bar)
+                    .filter(m => m.target >= from && m.target < from + bar)
                     .map(
                       m => svg`
                     <line x1=${position(m.raw)} x2=${position(m.target)} y1="18" y2="8" stroke=${color} stroke-opacity=".78"/>
                     <circle cx=${position(m.raw)} cy="18" r="2.8" fill="#07101e" stroke=${color}/>
-                    <circle cx=${position(m.target === length && bars === 1 ? 0 : m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
+                    <circle cx=${position(m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
                   `,
                     )}
                   <line x1=${position(phase)} x2=${position(phase)} y2="26" stroke="#ffdb8a" stroke-width="1.6"/>

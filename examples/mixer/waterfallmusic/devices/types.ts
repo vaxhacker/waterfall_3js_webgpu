@@ -169,6 +169,9 @@ export interface Device {
    * as long, so every voice, filter and echo carries over. Zero starts each
    * pass from silence. */
   carries?: (patch: Patch) => number
+  /** Read all bars of the song at once, however many it has, without asking for
+   * more. For a process that carries a value from one bar into the next. */
+  whole?: (patch: Patch) => boolean
   /** The process moves something from the end of its run to the start, such as an
    * echo that is due after the loop point. The host then plays the first pass
    * from a score of its own, marked `first`. */

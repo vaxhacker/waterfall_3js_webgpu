@@ -1,16 +1,39 @@
 import { html, svg } from 'lit'
+import { Directive, directive } from 'lit/directive.js'
 import { liftShape, liftWindow } from '@waterfallmusic/sdk/constellation/foreverfalls'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 
-export const face: Draw = ({ patch: p, tick, change, tempo = 120 }) => {
+// Each mounted face integrates the previous rate to the instant of an
+// edit. Holding or reversing the sweep must not rewind its history.
+const sweep = directive(
+  class extends Directive {
+    private previous: number | undefined
+    private speed = 0
+    private turns = 0
+    render(state: Parameters<Draw>[0]) {
+      const { patch: p, tick, tempo = 120, barSteps = 16 } = state
+      const { interval } = liftShape(p)
+      const speed = interval ? (15 * p.rate!) / (tempo * (p.voices ? 10 : 2) * interval) : 0
+      if (this.previous === undefined || state.running === false) this.turns = tick * speed
+      else {
+        const elapsed = tick - this.previous
+        this.turns += this.speed * (elapsed < 0 ? elapsed + barSteps : elapsed)
+      }
+      this.previous = tick
+      this.speed = speed
+      return ramps(state, this.turns)
+    }
+  },
+)
+export const face: Draw = state => html`${sweep(state)}`
+function ramps({ patch: p, change }: Parameters<Draw>[0], turns: number) {
   const count = p.voices ? 10 : 2
   const { interval, dropoff } = liftShape(p)
-  const turns = interval ? (((tick * 15) / tempo) * p.rate!) / (count * interval) : 0
   const direction = !p.rate || !interval ? 'HOLD' : p.rate > 0 ? 'RISE' : 'FALL'
   const color = ['#ffbd68', '#80ecdb']
   return html`<div style="background:#14232a;border:1px solid #556261;border-radius:5px;overflow:hidden">
     <header style="display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 14px;background:#253138;color:#ffcf8f;font:600 12px monospace">
-      <span style="letter-spacing:.2em">${direction}</span><span>${Math.abs(p.rate!)} ST/S</span>
+      <span style="letter-spacing:.2em">${direction}</span><span>${interval ? Math.abs(p.rate!) : 0} ST/S</span>
     </header>
     <svg role="img" aria-label=${`${count} pitch ramps with fading handoffs`} viewBox="0 0 568 174" width="100%" style="display:block">
       <path fill="#101e24" d="M0 166L568 10V174H0Z"/>
@@ -41,8 +64,8 @@ export const face: Draw = ({ patch: p, tick, change, tempo = 120 }) => {
     </svg>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border-top:1px solid #475455">
       ${['Fall', 'Hold', 'Rise'].map(
-        (name, i) => html`<button type="button" style="min-height:40px"
-        aria-pressed=${Math.sign(p.rate!) === i - 1}
+        (name, i) => html`<button type="button" ?disabled=${!interval} style="min-height:40px"
+        aria-pressed=${Math.sign(interval ? p.rate! : 0) === i - 1}
         @click=${() => change({ rate: (i - 1) * (Math.abs(p.rate!) || 3) })}>${name}</button>`,
       )}
     </div>

@@ -2,7 +2,7 @@ import '@waterfallsim/studio/ui/face-picker'
 import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import { devicePanel, panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
 import { generatorApps } from '@waterfallmusic/sdk/generators/panel'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
@@ -326,7 +326,7 @@ export function createWorkstation(
         group: 'Whole song',
         view: () =>
           html`<div @tune=${editRack}>${devicePanel(id, {
-            settings: { ...project.settings, constellation: project.constellation },
+            settings: panelSettings(project),
             editor: true,
             running: transport.playing,
             readTick,

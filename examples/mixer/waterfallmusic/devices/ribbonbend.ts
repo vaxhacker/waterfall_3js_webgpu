@@ -51,6 +51,20 @@ const dials: Dial[] = [
     ]
   }),
 ]
+for (const d of dials) {
+  const axis =
+    axes.find(a => d.key.startsWith(a)) ??
+    (d.key.startsWith('slide') ? 'timbre' : d.key.startsWith('press') ? 'pressure' : undefined)
+  if (!axis || d.key === axis + 'On') continue
+  d.shown = p => {
+    if (!p[axis + 'On']) return false
+    if (d.key === 'pressDefault') return !p.pressSource
+    if (axis === 'timbre' && p.slideMode === 2 && /Rise|Fall/.test(d.key)) return false
+    if (/X$|Y$|Link$|First$|Last$/.test(d.key))
+      return !!p[axis + 'Curve'] && (!d.key.endsWith('Last') || !p[axis + 'Link'])
+    return true
+  }
+}
 function settings(values: Patch) {
   const p: Patch = {}
   for (const { key, value, min, max } of dials) p[key] = clip(Math.round(values[key] ?? value), min, max)
@@ -128,7 +142,9 @@ function process(values: Patch, s: Score) {
     .filter(
       h => h.at >= 0 && h.at < s.length && h.length > 0 && h.note >= 0 && h.note <= 127 && h.velocity > 0,
     )
-    .map(h => touch(p, { ...h, length: Math.min(s.length - h.at, h.length) }, s.tempo))
+    .map(h =>
+      touch(p, { ...h, length: Math.min(((p.gesture && s.until) || s.length) - h.at, h.length) }, s.tempo),
+    )
     .sort((a, b) => a.at - b.at)
   const controls = s.controls.slice(0, 1024)
   for (let start = 0; start < notes.length; ) {
@@ -160,10 +176,16 @@ function process(values: Patch, s: Score) {
   }
   return { notes, controls: controls.sort((a, b) => a.at - b.at) }
 }
+let preview: { key: string; notes: Hit[] } | undefined
 function face(state: Face) {
   const { html, svg, patch, change, tick } = state
   const p = settings(patch)
-  const notes = process(p, state).notes
+  const key = JSON.stringify([p, state.tempo, state.length, state.until, state.held, state.notes])
+  if (preview?.key !== key) {
+    const held = p.gesture ? (state.held?.map(h => touch(p, h, state.tempo)) ?? []) : []
+    preview = { key, notes: [...held, ...process(p, state).notes] }
+  }
+  const notes = preview.notes
   const current = notes.findLast(h => h.at <= tick && h.at + h.length > tick)
   const shared = (p.pressureOn && p.pressOut === 2) || (p.bendOn && p.bendOut) || (p.timbreOn && p.slideOut)
   const normalize = (a: Axis, y: number) => clip(a === 'bend' ? 0.5 + y / 48 : y / 127)
@@ -231,7 +253,7 @@ function face(state: Face) {
           </div>
         </div>
         <div class="rb-base">
-          <button type="button" aria-label=${names[a] + ' S curve'} aria-pressed=${!!curved}
+          <button type="button" ?disabled=${!on} aria-label=${names[a] + ' S curve'} aria-pressed=${!!curved}
            @click=${() => change({ [a + 'Curve']: 1 - curved })}>
             <svg viewBox="0 0 24 16" aria-hidden="true">
               <path d=${curved ? 'M2 14C17 14 7 2 22 2' : 'M2 14L22 2'} fill="none" stroke="currentColor" stroke-width="2.5"/>

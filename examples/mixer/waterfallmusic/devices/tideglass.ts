@@ -45,6 +45,14 @@ const dials: Dial[] = [
     field('depth' + i, 'Depth ' + i, 100, -100, 100, '%'),
   ]),
 ]
+for (const d of dials) {
+  if (d.key === 'feedback') d.shown = p => p.repeat === 2
+  if (d.key === 'interval') d.shown = p => !!(p.repeat || p.align)
+  if (d.key === 'floor' || d.key === 'ceiling') d.shown = p => p.mode === 2
+  if (d.key === 'base') d.shown = p => p.mode !== 2
+  if (d.key.endsWith('Slope')) d.shown = p => !!p[d.key.slice(0, -5)]
+  if (d.key.startsWith('depth')) d.shown = p => !!p['route' + d.key.slice(5)]
+}
 const bend = (x: number, k: number) => Math.max(0, Math.min(1, x)) ** (2 ** (k / 50))
 function contour(p: Patch) {
   const a = p.attack! * p.stretch!,
@@ -80,10 +88,9 @@ function data(p: Patch, score: Score) {
   // A chord with one length is a single envelope at its strongest velocity.
   const chords = new Map<string, { start: number; length: number; hold: number; velocity: number }>()
   for (const h of inputNotes(score)) {
-    let start = aligned(p, h.at)
-    // The next grid line can be the start of the next pass.
-    if (p.wrap && start >= score.length) start -= score.length
-    if (!(start >= 0 && start < score.length)) continue
+    const start = aligned(p, h.at)
+    // Keep the absolute grid date until we know which turns can contribute.
+    if (start < 0 || (start >= score.length && (!p.wrap || score.first))) continue
     const velocity = p.velocity ? h.velocity / 127 : 1
     const id = start + '/' + h.length
     const chord = chords.get(id)
@@ -93,20 +100,26 @@ function data(p: Patch, score: Score) {
   // How long after its strike a note can still be heard, with all its echoes.
   const ring = (h: { length: number; hold: number }) =>
     (p.repeat === 2 ? 8 * interval : p.repeat === 1 && !p.gate ? h.length : 0) + h.hold + env.r
-  // What still sounds from the passes before this one.
-  const earlier = [...chords.values()].flatMap(h =>
-    Array.from({ length: p.wrap ? Math.ceil((h.start + ring(h)) / score.length) - 1 : 0 }, (_, i) => ({
-      ...h,
-      start: h.start - (i + 1) * score.length,
-    })),
-  )
-  const notes = [...chords.values(), ...earlier].sort((a, b) => a.start - b.start)
+  // A long grid can postpone the onset by several passes. In steady
+  // playback count back from that pass, then include any older releases.
+  const carry = p.wrap && !score.first
+  const notes = [...chords.values()]
+    .flatMap(h => {
+      if (!carry) return [h]
+      const due = Math.floor(h.start / score.length)
+      const end = Math.ceil((h.start + ring(h)) / score.length)
+      return Array.from({ length: Math.max(1, end - due) }, (_, age) => ({
+        ...h,
+        start: h.start - (due + age) * score.length,
+      }))
+    })
+    .sort((a, b) => a.start - b.start)
   // Ordered note and stage landmarks survive fractional start times, even between regular samples.
   const marks = new Set<number>()
   const put = (at: number) => {
     if (at >= 0 && at < score.length) marks.add(at)
   }
-  if (p.wrap) put(0)
+  if (carry) put(0)
   for (const h of notes) {
     const count = p.repeat === 1 ? Math.ceil(h.length / interval) : p.repeat === 2 ? 9 : 1
     for (let n = 0; n < count && n < 96; n++) {
@@ -170,7 +183,8 @@ function process(p: Patch, score: Score) {
   const env = data(p, score)
   if (!env.notes.length) return { notes, controls: original }
   // Carried tails own their controllers from the start of the pass.
-  const begin = p.wrap ? 0 : Math.min(...env.notes.map(n => n.start))
+  const carry = p.wrap && !score.first
+  const begin = carry ? 0 : Math.min(...env.notes.map(n => n.start))
   const pass = original.filter(c => !map.has(c.cc) || c.at < begin)
   // Reserve the last controller event of each route for its resting value.
   const limit = Math.floor((most - pass.length) / map.size) - 1
@@ -198,7 +212,7 @@ function process(p: Patch, score: Score) {
   const controls: Control[] = [...pass]
   for (const [cc, gain] of map) {
     const prior = original.filter(e => e.cc === cc).sort((a, b) => a.at - b.at)
-    let current = (p.wrap ? prior.at(-1)?.value : undefined) ?? p.base!,
+    let current = (carry ? prior.at(-1)?.value : undefined) ?? p.base!,
       index = 0,
       last = -1
 
@@ -220,6 +234,7 @@ function process(p: Patch, score: Score) {
   return { notes, controls: controls.sort((a, b) => a.at - b.at).slice(0, most) }
 }
 
+let preview: { key: string; controls: Control[] } | undefined
 function face(f: Face) {
   const { html, svg, patch: p, change, tick } = f
   const { a, d, r, s, read } = contour(p)
@@ -234,7 +249,16 @@ function face(f: Face) {
   const map = routes(p)
   const assigned = new Set(slots.map(i => p['route' + i]! - 1))
   const values = new Map<number, number>()
-  for (const c of process(p, f).controls) if (c.at <= tick) values.set(c.cc, c.value)
+  const key = JSON.stringify([
+    p,
+    f.length,
+    f.bars,
+    f.first,
+    f.controls,
+    f.notes.map(h => [h.at, h.length, h.velocity]),
+  ])
+  if (preview?.key !== key) preview = { key, controls: process(p, f).controls }
+  for (const c of preview.controls) if (c.at <= tick) values.set(c.cc, c.value)
   const latest = inputNotes(f).reduce((most, note) => {
     const at = aligned(p, note.at)
     return at <= tick ? Math.max(at, most) : most
@@ -405,6 +429,7 @@ export const device: Device = {
   dials,
   face,
   process,
+  wraps: p => !!p.wrap,
   start: { wrap: 1 },
   presets: [
     { name: 'Glint', patch: { wrap: 1 } },

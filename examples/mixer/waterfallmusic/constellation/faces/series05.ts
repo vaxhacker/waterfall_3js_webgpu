@@ -185,7 +185,7 @@ export const series: Record<string, Surface> = {
     </style>
     <section class="s05-eddy">
       <div class="s05-eddy-house"><em>${p.name}</em>${p.power}</div>
-      ${p.inlet}${p.notice}
+      ${p.inlet}
       ${p.programs}
       <div class="s05-eddy-flow" role="group" aria-label="Flow">
         <div class="s05-eddy-motion">${p.dials('engine force coupling viscosity', 'dial')}</div>

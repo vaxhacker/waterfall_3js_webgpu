@@ -123,7 +123,6 @@ export const series: Record<string, Surface> = {
       </div>
       <div role="group" aria-label="Input" style="--accent:#ffd78a;--light:#ffedca">
         ${p.inlet}
-        ${p.notice}
         ${p.dials('tone frequency', 'dial')}
       </div>
       ${p.art}

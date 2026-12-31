@@ -83,7 +83,14 @@ export function instrumentSurface(s: SurfaceState) {
   if (!layout) throw RangeError('Missing instrument layout ' + spec.id)
   const dials = new Map(s.dials.filter(d => !d.hidden).map(d => [d.key, d]))
   const make = (d: DeviceDial, mode: Style) =>
-    control(d, patch[d.key]!, v => s.change({ [d.key]: v }), wiring, false, mode)
+    control(
+      d,
+      Math.min(d.max, Math.max(d.min, patch[d.key]!)),
+      v => s.change({ [d.key]: v }),
+      wiring,
+      false,
+      mode,
+    )
   const sources = s.dials.filter(d => !d.hidden && menus.has(d.key))
   const face = layout({
     name: html`<strong class="instrument-name">${spec.title}</strong>`,
