@@ -203,10 +203,18 @@ export class GeneratorPanel extends SequencePanel {
     }
     const muted = !sequence.enabled(track) || !sequence.track(track).velocityScale
     const detail = roll(notes, length, active && transport.playing ? tick : -1)
+    const toggleLayer = () => {
+      const current = sequence.generator(track)
+      if (current.active === model) sequence.setGenerator(track, { ...current, layer: !current.layer })
+    }
     const actions = html`<button ?disabled=${!active} aria-pressed=${active && !!state.layer}
-      @click=${() => sequence.setGenerator(track, { ...state, layer: !state.layer })}>Layer steps</button>
+      @click=${toggleLayer}>Layer steps</button>
       <button @click=${download}>Export .mid</button>`
-    const toggle = () => sequence.setGenerator(track, { ...state, active: active ? null : model })
+    const toggle = () => {
+      const current = sequence.generator(track)
+      if (current.active && current.active !== model && current.active !== state.active) return
+      sequence.setGenerator(track, { ...current, active: current.active === model ? null : model })
+    }
     if (spec.sharedFace) {
       const art = spec.face({
         html,

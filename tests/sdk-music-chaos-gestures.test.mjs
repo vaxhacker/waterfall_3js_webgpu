@@ -206,6 +206,86 @@ test('Barbershop Bay keeps the furthest step touched in a burst when extending a
   }
 })
 
+test('Barbershop Bay edits the current rhythm and keeps an extension before the next paint', async t => {
+  const { project, rack, chain } = await panel(t, 1, 'generator:braided')
+  const face = rack.querySelector('music-generator')
+  const s = project.sequence
+  const state = s.generator(1)
+  Object.assign(state.patches.braided, { page: 0, size1: 1, mask1: 1 })
+  s.setGenerator(1, state)
+  await chain.updateComplete
+  await face.updateComplete
+  const step = n => face.shadowRoot.querySelector(`button[aria-label^="Voice 1 "][aria-label*="step ${n} ·"]`)
+  step(8).click()
+  step(3).click()
+  step(2).click()
+  assert.equal(s.generator(1).patches.braided.mask1, 135)
+  step(3).click()
+  const { size1, mask1 } = s.describe().tracks[0].generator.patches.braided
+  assert.deepEqual([size1, mask1], [8, 131])
+})
+
+test('Forklight Fiesta keeps edits through layer changes, repeated wheel keys and pattern storage', async t => {
+  const { project, rack, chain, window, transport } = await panel(t, 1, 'generator:forklight')
+  const face = rack.querySelector('music-generator')
+  const draw = async () => { await chain.updateComplete; await face.updateComplete }
+  await draw()
+  const state = () => project.sequence.generator(1)
+  const patch = () => state().patches.forklight
+  const button = name => [...face.shadowRoot.querySelectorAll('button')].find(b => b.textContent.trim() === name)
+  const field = name => face.shadowRoot.querySelector(`[aria-label="${name}"]`)
+  const layer = !!state().layer
+  input(field('A Note'), 99)
+  button('Layer steps').click()
+  assert.equal(state().layer, !layer)
+  assert.equal(patch().note0, 99)
+  button('Layer steps').click()
+  assert.equal(state().layer, layer)
+  const wheel = face.shadowRoot.querySelector('button[aria-label^="Wheel A,"]')
+  for (let i = 0; i < 2; i++) wheel.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'ArrowUp' }))
+  assert.equal(patch().note0, 101)
+  for (const [label, key] of [['Mute wheel A', 'on0'], ['Retrigger every event on wheel A', 'roll0']]) {
+    const before = patch()[key]
+    field(label).click()
+    assert.equal(patch()[key], 1 - before)
+    field(label).click()
+    assert.equal(patch()[key], before)
+  }
+
+  button('Global').click()
+  await draw()
+  button('Store pattern').click()
+  await draw()
+  input(field('Transpose'), 12)
+  field('Store in slot 1').click()
+  await draw()
+  button('Store pattern').click()
+  await draw()
+  input(field('Transpose'), -7)
+  field('Store in slot 2').click()
+  // Store disarms immediately. A second click must recall, never overwrite.
+  field('Replace slot 1').click()
+  assert.equal(patch().transpose, 12)
+  await draw()
+  field('Recall slot 2').click()
+  assert.equal(patch().transpose, -7)
+
+  const standalone = Object.assign(window.document.createElement('music-generator'), {
+    model: 'forklight', sequence: project.sequence, transport, track: 1, channel: 1,
+  })
+  window.document.body.append(standalone)
+  await standalone.updateComplete
+  const power = standalone.shadowRoot.querySelector('[aria-label="Generator"]')
+  input(field('Transpose'), 4)
+  power.click()
+  assert.equal(state().active, null)
+  button('Layer steps').click()
+  assert.equal(state().active, null)
+  power.click()
+  assert.equal(state().active, 'forklight')
+  assert.equal(patch().transpose, 4)
+})
+
 test('Forklight Fiesta keeps new events, rotation and both Jam limits when the controls move together', async t => {
   const bank = await customPanel(t, 'forklight')
   for (const wheel of [0, 1, 2, 3]) {
