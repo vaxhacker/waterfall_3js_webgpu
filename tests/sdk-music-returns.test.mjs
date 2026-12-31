@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  MusicDocuments, MusicProject, MusicTransport, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming, mixerBuses,
   spareStrips,
 } from './midi/workstation.mjs'
 
@@ -225,7 +225,9 @@ test('an undone strip removal reconnects live playback too', t => {
 })
 
 test('a full desk says what to do, and a return waits for its strip', t => {
-  const { p, docs } = desk(t, 31)
+  const { p, docs } = desk(t, 1)
+  // An older song can hold all 31 strips.
+  p.restoreTracks({ midi: [], audio: mixerBuses.map(bus => bus.id) })
   const before = docs.save()
   assert.throws(() => p.addReturn(), /Remove an audio track above 16/)
   assert.equal(docs.save(), before)
@@ -235,11 +237,15 @@ test('a full desk says what to do, and a return waits for its strip', t => {
   assert.equal(p.returnChannel('C'), strip)
   assert.equal(p.removedTrack, undefined)
   assert.throws(() => p.addAudioTrack(), /in use/)
-  p.removeReturn('C')
-  assert.equal(p.addAudioTrack(), strip)
-  assert.equal(p.undoRemoveTrack(), false)
-  assert.match(p.undoProblem, /^Return C cannot come back yet\. Audio 31 is in use/)
-  p.removeAudioTrack(strip)
+
+  const small = desk(t, 1).p
+  small.addReturn()
+  assert.equal(small.returnChannel('C'), strip)
+  small.removeReturn('C')
+  small.renameAudio(31, 'Pads')
+  assert.ok(small.tracks.audio.includes(strip))
+  assert.equal(small.undoRemoveTrack(), false)
+  assert.match(small.undoProblem, /^Return C cannot come back yet\. Audio 31 is in use/)
 })
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */

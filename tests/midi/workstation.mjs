@@ -11,7 +11,7 @@ const { outputFiles } = await build({
   stdin: {
     contents: ['controllers', 'documents', 'gates', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'returns', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
-      .concat("export { createMixer, checkedReturns, mixKey } from '@waterfallsim/studio/scene/mixer'")
+      .concat("export { createMixer, checkedReturns, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'")
       .concat("export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'")
       .concat("export { audioNodes } from '@waterfallsim/sdk/audio/nodes'")
       .concat("export { defaults } from '@waterfallsim/studio/scene/settings'")
@@ -25,7 +25,7 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  spareStrips, createMixer, checkedReturns, mixKey, mixTiming, audioNodes, defaults,
+  spareStrips, createMixer, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, catalog, trackDevices, addDevice,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
