@@ -37,9 +37,11 @@ function match(input, output, at, candidates) {
 }
 
 export function identify(channels) {
+  if (!Array.isArray(channels) || channels.length !== 2)
+    throw new RangeError('need exactly two channels')
   const results = markers().map((input, side) => {
     const output = channels[side]
-    if (!output || output.length < 4 * cycle) throw new RangeError('need four bars of stereo audio')
+    if (!Number.isSafeInteger(output?.length) || output.length < 4 * cycle) throw new RangeError('need four bars of stereo audio')
     const reference = match(input, output, boundary - step / 2, { direct: 0, one: -cycle, two: -2 * cycle })
     if (!reference) return null
     const hits = Array.from({ length: 4 }, (_, repeat) => {
@@ -53,7 +55,7 @@ export function identify(channels) {
       })
       return hit && { source: hit.name, frames: hit.offset - base, correlation: hit.score }
     })
-    return { delay: -reference.offset, hits }
+    return { delay: reference.offset === 0 ? 0 : -reference.offset, hits }
   })
   const all = results.flatMap(result => result?.hits ?? [])
   const source = all.length === 8 && all.every(hit => hit && hit.source === all[0].source)

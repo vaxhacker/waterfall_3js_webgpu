@@ -47,6 +47,7 @@ export class SliceClock {
     if (held !== null) integer(held, 1, this.#steps, 'held step')
     integer(repeats, 1, 32, 'repeats')
     if (!Number.isFinite(gate) || gate < 0 || gate > 1) throw RangeError('gate')
+    if (typeof link !== 'boolean' || typeof relock !== 'boolean') throw new RangeError('link mode')
     const linked = held !== null && link
     const offset = linked && !relock ? this.#offset : 0
     const phase = ((position + offset) % length) / length
@@ -69,8 +70,11 @@ export function gateRange(on, off, ramp) {
     throw RangeError('expected positive on/off durations and a nonnegative ramp')
   }
   if (ramp === 0) return { low: 0, high: 1 }
-  const rise = Math.min(1, on / ramp)
-  const fall = Math.min(1, off / ramp)
-  const high = rise / (rise + fall - rise * fall)
-  return { low: high * (1 - fall), high }
+  // Scale before division. Both duty fractions may otherwise underflow to zero.
+  const up = Math.min(on, ramp)
+  const down = Math.min(off, ramp)
+  const scale = Math.max(up, down)
+  const rise = up / scale
+  const high = rise / (rise + (down / scale) * ((ramp - up) / ramp))
+  return { low: high * ((ramp - down) / ramp), high }
 }
