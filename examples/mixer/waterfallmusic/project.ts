@@ -378,7 +378,9 @@ export class MusicProject extends EventTarget {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
     if (n === undefined) throw RangeError('All MIDI channels are in use')
     const matching = audioSlots[n - 1]!
-    this.destinations[n - 1] = this.layout.audio.includes(matching) ? matching : 'off'
+    const ready = this.layout.audio.includes(matching)
+    this.destinations[n - 1] = ready ? matching : 'off'
+    this.unrouted[ready ? 'delete' : 'add'](n)
     this.registerMidi(n)
     this.sequence.selectChannel(n)
     return n
@@ -455,6 +457,7 @@ export class MusicProject extends EventTarget {
     if (!this.layout.midi.includes(n)) throw RangeError('No such MIDI track')
     const label = channelHeading(this, n).replace(/^CH /, 'MIDI ')
     const to = this.audioTo(n)
+    const unrouted = this.unrouted.has(n)
     const receivers = musicInputs.filter(({ id }) => this.channel(id) === n)
     let taken: ReturnType<Px24XXL['takeChannel']>
     let returnSampler: () => void
@@ -474,6 +477,7 @@ export class MusicProject extends EventTarget {
         returnSampler = this.sampler.release(n)
         taken = this.sequence.takeChannel(n)
         this.destinations[n - 1] = 'off'
+        this.unrouted.delete(n)
         this.clearInputUndo()
         this.setTracks({ midi: this.layout.midi.filter(id => id !== n), audio: this.layout.audio })
         this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
@@ -485,6 +489,7 @@ export class MusicProject extends EventTarget {
           this.setTracks({ midi: [...this.layout.midi, n], audio: this.layout.audio })
           this.destinations[n - 1] =
             to === 'source' || to === 'off' || (same(to) && this.layout.audio.includes(to)) ? to : 'off'
+          if (unrouted) this.unrouted.add(n)
           restore()
           for (const back of returns) back()
           returnSampler()
@@ -961,7 +966,7 @@ export class MusicProject extends EventTarget {
     this.replaceSubmix(next, true)
   }
   private previousInput:
-    | { channel: number; to: AudioDestination }
+    | { channel: number; to: AudioDestination; added?: Bus | undefined }
     | { clip: 0 | 1; to: ClipDestination }
     | undefined
   clearInputUndo() {
@@ -974,8 +979,54 @@ export class MusicProject extends EventTarget {
     const previous = this.previousInput
     if (!previous) return
     this.clearInputUndo()
-    if ('channel' in previous) this.routeAudio(previous.channel, previous.to, false)
-    else this.routeClip(previous.clip, previous.to, false)
+    if ('clip' in previous) return this.routeClip(previous.clip, previous.to, false)
+    this.batch(() => {
+      this.routeAudio(previous.channel, previous.to, false)
+      if (previous.added) this.dropBlankStrip(previous.added)
+    })
+  }
+  // New channels that nobody has given or refused an output yet. A song file
+  // does not say, so an opened song keeps every output as it is.
+  private readonly unrouted = new Set<number>()
+  /** Connect a new MIDI channel to the audio channel with its number, or to a
+   * new one when something else plays there, or as the picker decided. undoInput
+   * takes it back. It works once, for the first instrument, and never for an
+   * output somebody chose or turned off. */
+  connectFirstOutput(n: number, to?: Bus | 'new') {
+    if (!this.unrouted.delete(n) || this.audioTo(n) !== 'off') return
+    const own = audioSlots[n - 1]!
+    const { midi, audio } = this.layout
+    const full = audio.length >= audioTrackLimit
+    const taken = this.audioInputs().get(own)?.length || midi.some(other => this.audioTo(other) === own)
+    const free = (to ? to === 'new' : taken) && !full && audioSlots.find(id => !audio.includes(id))
+    const bus = free || (to === 'new' ? undefined : to) || own
+    const added = audio.includes(bus) ? undefined : bus
+    if (added && full) return
+    this.routeAudio(n, bus)
+    this.previousInput = { channel: n, to: 'off', added }
+  }
+  /** Take an added audio channel back, unless somebody has used it since. */
+  private dropBlankStrip(bus: Bus) {
+    const { settings } = this
+    const strip = {
+      ...resetChannels(settings, bus),
+      avenue: withoutAvenue(settings.avenue, bus),
+      [mixKey(bus, 'TapeB')]: -60,
+    }
+    const blank: Partial<Settings> = { ...strip, ...unlinkStrip(settings, strip) }
+    const used =
+      Object.keys(sendsFrom(this.lent, bus)).length ||
+      this.audioName(audioSlots.indexOf(bus) + 1) ||
+      this.audioInputs().get(bus)?.length ||
+      this.paths[bus] ||
+      this.feeds[bus] ||
+      Object.values(this.paths).includes(bus) ||
+      Object.values(this.feeds).some(feed => feed?.bus === bus) ||
+      (Object.keys(blank) as (keyof Settings)[]).some(
+        key => JSON.stringify(blank[key]) !== JSON.stringify(settings[key]),
+      )
+    if (used || !this.layout.audio.includes(bus)) return
+    this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
   }
   private destinations: AudioDestination[] = channelNumbers.map(n => mixerBuses[n - 1]!.id)
   audioTo(n: number) {
@@ -986,6 +1037,7 @@ export class MusicProject extends EventTarget {
     const to = this.audioTo(n)
     checkDestination(id)
     if (id !== 'source' && id !== 'off') this.refuseReturn(id)
+    this.unrouted.delete(n)
     if (remember && id !== 'source' && id !== 'off') this.registerAudio(id)
     if (to === id) return
     this.previousInput = remember ? { channel: n, to } : undefined
@@ -1212,6 +1264,7 @@ export class MusicProject extends EventTarget {
     // Parking or restoring a send synchronously publishes the sequence edit
     // through this same handler. A second project notification would repeat it.
     if (version === this.sequence.performanceVersion) this.dispatchEvent(new Event('change'))
+    for (const n of assigned) this.connectFirstOutput(n)
   }
   /** When the host has staged its own MIDI program edits it can commit the
    * underlying patch without writing back to the active channel. */

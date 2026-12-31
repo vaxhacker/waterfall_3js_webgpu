@@ -33,7 +33,7 @@ const heard = (project, n) => {
 }
 
 test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
-  const { project, strips } = desk(t, 2, audioTrackLimit)
+  const { project, strips } = desk(t, 3, audioTrackLimit)
   const [falls, second] = strips
   project.routeAudio(2, falls)
   addDevice(project, 2, 'wf33')
@@ -45,8 +45,8 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
   // Every strip is in use now, and the one with the same number is muted.
   fill(project, strips)
-  const n = project.addMidiTrack()
-  project.routeAudio(n, 'off')
+  const n = 3
+  assert.equal(project.audioTo(n), 'off')
   project.tune({ ['audioMix' + strips[n - 1] + 'Mute']: 1 })
   addDevice(project, n, 'chain:glassfin')
   assert.ok(heard(project, n))
@@ -55,8 +55,8 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
 test('a strip outside the first 16 never makes a seventeenth audio track', t => {
   const { project } = desk(t, 1)
-  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeAudio(1, id)
-  project.routeAudio(1, 'off')
+  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeStrip(id, 'sends')
+  assert.equal(project.audioTo(1), 'off')
   assert.ok(!project.tracks.audio.includes(mixerBuses[0].id))
   addDevice(project, 1, 'studio:bells')
   assert.equal(project.tracks.audio.length, audioTrackLimit)
