@@ -81,8 +81,8 @@ const tempo = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
 
 test('Shift+Space respects a host popup and blocked controls', t => {
   const tab = page(t)
-  let plays = 0, popup = null, blocked = false
-  const controls = tab.sdk.createMusicControllers({ playOn: () => plays++ }, () => {})
+  let plays = 0, toggles = 0, popup = null, blocked = false
+  const controls = tab.sdk.createMusicControllers({ playOn: () => plays++, togglePlayback: () => toggles++ }, () => {})
   const disconnect = controls.connect({ popup: () => popup, blocked: () => blocked })
   const press = () => hand(tab, tab.window.document.body).key('keydown', ' ', { shiftKey: true })
   try {
@@ -95,6 +95,10 @@ test('Shift+Space respects a host popup and blocked controls', t => {
     blocked = true
     press()
     assert.equal(plays, 1, 'controls are blocked')
+    assert.equal(toggles, 0, 'Shift+Space cannot fall through to Space')
+    blocked = false
+    press()
+    assert.equal(plays, 2, 'the host can resume after unblocking')
   } finally {
     disconnect()
   }
@@ -135,10 +139,11 @@ test('Home, L and S work the transport, and a field keeps its own keys', t => {
     disconnect()
   }
   // A plain mixer has no such keys, and Home still works.
-  const plain = tab.sdk.createMusicControllers({ seek: at => heard.push(at) }, () => {})
+  const plain = tab.sdk.createMusicControllers({ seek: at => heard.push(at), togglePlayback: tell('toggle') }, () => {})
   const off = plain.connect()
   try {
     assert.deepEqual([press('Home'), press('l'), press(' ', { shiftKey: true })], ['0', '', ''])
+    assert.equal(press(' '), 'toggle', 'plain Space still plays')
   } finally {
     off()
   }
