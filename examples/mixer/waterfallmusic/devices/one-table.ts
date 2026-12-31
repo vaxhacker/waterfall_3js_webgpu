@@ -1,5 +1,5 @@
 import { html, svg, nothing } from 'lit'
-import { buildTable, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+import { buildTable, settingsFor, wavePeriod } from '@waterfallmusic/sdk/devices/one-engine'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
@@ -12,8 +12,8 @@ function traces(audio: WaveAudio, p: Patch) {
     const j = Math.min(30, Math.floor(frame)),
       mix = frame - j
     const values = Array.from({ length: 129 }, (_, n) => {
-      const i = j * 256 + ((n * 2) % 256)
-      return table[i]! * (1 - mix) + table[i + 256]! * mix
+      const i = j * wavePeriod + ((n * (wavePeriod / 128)) % wavePeriod)
+      return table[i]! * (1 - mix) + table[i + wavePeriod]! * mix
     })
     const scale = (flat ? 48 : 21) / Math.max(0.001, ...values.map(Math.abs))
     return values.map((v, i) => (i ? 'L' : 'M') + i * 2 + ' ' + (-v * scale).toFixed(2)).join('')

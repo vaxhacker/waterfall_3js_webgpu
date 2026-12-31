@@ -8,9 +8,10 @@ import { inputNotes, type AudioFrame, type Hit, type Patch } from '@waterfallmus
 
 // Sources use a fixed rate and A440. Only playback follows the score's
 // concert pitch, so retuning doesn't change the extracted timbre.
-const N = 256
+export const wavePeriod = 512
+const N = wavePeriod
 const FRAMES = 32
-const BANDS = [64, 32, 16, 8, 4, 2, 1]
+const BANDS = [64, 48, 32, 24, 16, 12, 8, 6, 4, 3, 2, 1]
 const TAU = Math.PI * 2
 const limit = (v: number, a: number, b: number) => Math.max(a, Math.min(v, b))
 const hz = (note: number, concertA = 440) => concertA * 2 ** ((note - 69) / 12)
@@ -77,6 +78,69 @@ function checkChannels(audio: WaveAudio) {
   if (audio.length > 1 && audio[1]?.length !== audio[0].length)
     throw new RangeError('One Wave channels must have equal lengths.')
 }
+// A high transposition can read dozens of source frames per output frame.
+// Filter the recorded attack too. Halving the trimmed recording in stages
+// bounds the final fractional read, even through a large upward bend.
+const radius = 24
+function windowedSinc(x: number, cutoff: number, width: number) {
+  if (x === 0) return cutoff
+  const u = Math.PI * x
+  const window = 0.42 + 0.5 * Math.cos(u / width) + 0.08 * Math.cos((2 * u) / width)
+  return (Math.sin(cutoff * u) * window) / u
+}
+const odd = Float64Array.from({ length: 6 }, (_, i) => windowedSinc(2 * i + 1, 0.5, 12))
+const balance = 0.5 + 2 * odd.reduce((a, b) => a + b, 0)
+const resolution = 512
+const kernel = Float32Array.from({ length: radius * resolution + 2 }, (_, i) =>
+  windowedSinc(i / resolution, 0.945, radius),
+)
+
+function attackLevels(data: Float32Array, lo: number, hi: number) {
+  const levels = [data.subarray(lo, hi)]
+  let src = levels[0]!
+  while (src.length > 24) {
+    const out = new Float32Array(Math.ceil(src.length / 2))
+    for (let i = 0; i < out.length; i++) {
+      const j = 2 * i
+      let sum = 0.5 * src[j]!
+      for (let k = 0; k < odd.length; k++) {
+        const d = 2 * k + 1
+        sum += odd[k]! * (src[Math.max(0, j - d)]! + src[Math.min(src.length - 1, j + d)]!)
+      }
+      out[i] = sum / balance
+    }
+    levels.push(out)
+    src = out
+  }
+  return levels
+}
+
+function attackRead(levels: Float32Array[], x: number, speed: number) {
+  let level = 0
+  while (speed >= 4 && level + 1 < levels.length) {
+    speed *= 0.5
+    x *= 0.5
+    level++
+  }
+  const src = levels[level]!
+  const start = Math.max(0, Math.ceil(x - radius * speed))
+  const end = Math.min(src.length - 1, Math.floor(x + radius * speed))
+  const step = resolution / speed
+  let sum = 0,
+    weight = 0
+  for (let i = start; i <= end; i++) {
+    const t = Math.abs(i - x) * step
+    const j = Math.floor(t)
+    const w = kernel[j]! + (kernel[j + 1]! - kernel[j]!) * (t - j)
+    sum += src[i]! * w
+    weight += w
+  }
+  const filtered = sum / weight
+  if (level || speed >= 2) return filtered
+  const dry = readSample(src, x, 0, src.length - 1, 1)
+  return dry + (filtered - dry) * (speed - 1)
+}
+
 // Snap to a sign change in the first channel within 512 frames. Keep exact
 // document percentages and derive the same audio boundaries in every reader.
 function crossing(data: Float32Array, edge: number, lo: number, hi: number) {
@@ -128,7 +192,7 @@ export function buildTable(audio: WaveAudio, sr: number, s: WaveSettings, _conce
       let a = 0,
         b = 0
       for (let j = 0; j < N; j++) {
-        const u = (k * j) & 255
+        const u = (k * j) & (N - 1)
         a += raw[j]! * cos[u]!
         b += raw[j]! * sin[u]!
       }
@@ -159,7 +223,7 @@ export function buildTable(audio: WaveAudio, sr: number, s: WaveSettings, _conce
         a = mag * Math.cos(phase),
         b = mag * Math.sin(phase)
       for (let j = 0; j < N; j++) {
-        const u = (j * k) & 255
+        const u = (j * k) & (N - 1)
         v[j] = v[j]! + (a * cos[u]! + b * sin[u]!)
       }
       const band = BANDS.indexOf(k)
@@ -185,15 +249,30 @@ function bankFor(audio: WaveAudio, s: WaveSettings) {
   return bank
 }
 
+function smoothRead(t: Float32Array, band: number, f: number, fade: number, phase: number) {
+  const x = wave(t, band, f, phase)
+  return fade > 0 ? x + (wave(t, band + 1, f, phase) - x) * fade : x
+}
+
 function wave(t: Float32Array, band: number, f: number, phase: number) {
   const frame = Math.min(FRAMES - 2, Math.floor(f)),
     mix = f - frame
   const j = Math.floor(phase),
     a = (band * FRAMES + frame) * N
   const b = a + j,
-    c = a + ((j + 1) & 255),
+    c = a + ((j + 1) & (N - 1)),
     x = phase - j
-  return (t[b]! + (t[c]! - t[b]!) * x) * (1 - mix) + (t[b + N]! + (t[c + N]! - t[b + N]!) * x) * mix
+  // Four-point Lagrange interpolation. Wrap inside one source cycle.
+  const prev = a + ((j + N - 1) & (N - 1)),
+    next = a + ((j + 2) & (N - 1))
+  const m = (-x * (x - 1) * (x - 2)) / 6,
+    u = ((x + 1) * (x - 1) * (x - 2)) / 2,
+    v = (-(x + 1) * x * (x - 2)) / 2,
+    w = ((x + 1) * x * (x - 1)) / 6
+  return (
+    (m * t[prev]! + u * t[b]! + v * t[c]! + w * t[next]!) * (1 - mix) +
+    (m * t[prev + N]! + u * t[b + N]! + v * t[c + N]! + w * t[next + N]!) * mix
+  )
 }
 
 // MIDI slide rests at 64. Preserve the endpoints in both directions.
@@ -211,11 +290,22 @@ function expression(hit: Hit, axis: 'bend' | 'pressure' | 'timbre', age: number,
   return axis === 'bend' ? limit(value, -48, 48) : limit(value, 0, 127) / 127
 }
 
-function fmShape(phase: number, shape: number) {
-  if (shape === 1) return 1 - 4 * Math.abs(phase - 0.5)
-  if (shape === 2) return phase * 2 - 1
-  if (shape === 3) return phase < 0.5 ? 1 : -1
-  return Math.sin(TAU * phase)
+// Periodic antiderivatives. The difference over a sample gives the exact
+// mean modulation, including any corner or wrap inside the interval.
+// Sampling just one side of a saw or square can bend the carrier off pitch.
+function fmArea(phase: number, shape: number) {
+  const edge = Math.min(phase, 1 - phase)
+  if (shape === 1) return edge * (2 * phase - 1)
+  if (shape === 2) return phase * (phase - 1)
+  if (shape === 3) return edge
+  return -Math.cos(TAU * phase) / TAU
+}
+
+interface Attack {
+  lo: number
+  hi: number
+  left: Float32Array[]
+  right: Float32Array[]
 }
 
 // A detuned stack starts on the carrier's current phase. Coherent copies
@@ -238,6 +328,9 @@ class Stack {
       this.spread[k] = (side * p.width!) / 100
     }
   }
+  get outer() {
+    return this.ratios[this.ratios.length - 1]!
+  }
   read(table: Float32Array, v: Voice) {
     if (!this.started) {
       this.phases.fill(v.phase)
@@ -246,7 +339,7 @@ class Stack {
     this.left = this.right = 0
     const count = this.phases.length
     for (let k = 0; k < count; k++) {
-      const w = wave(table, v.band, v.frame, this.phases[k]!) / count
+      const w = smoothRead(table, v.band, v.frame, v.fade, this.phases[k]!) / count
       this.left += w * (1 - this.spread[k]!)
       this.right += w * (1 + this.spread[k]!)
       const next = this.phases[k]! + v.inc * this.ratios[k]!
@@ -256,6 +349,7 @@ class Stack {
 }
 
 interface Voice {
+  onset: Attack | undefined
   warp: WarpReader | undefined
   repitch: number
   midi: number
@@ -283,6 +377,7 @@ interface Voice {
   loopEnd: number
   seam: number
   band: number
+  fade: number
   returning: boolean
   stack: Stack | undefined
   outgoing: Stack | undefined
@@ -319,6 +414,7 @@ export class Reader {
   // A pad with an independent random seed can share the host LFO clock.
   // Consumed once, on the next note-on.
   clockFrame: number | undefined
+  private onset: Attack | undefined
   private readonly transitionFrames: number
   private frame = 0
   s!: WaveSettings
@@ -340,6 +436,7 @@ export class Reader {
       this.wheel = 0
       this.pressure = 0
       this.slide = 0
+      this.onset = undefined
       this.audio = m.audio
       this.table = m.bank.table
       this.usable = m.bank.usable
@@ -497,7 +594,14 @@ export class Reader {
       if (loopEnd < len) loopEnd = nearest(loopEnd, loopStart + 2, len)
     }
     const seam = Math.min((this.sourceRate * s.seam) / 1000, (loopEnd - loopStart) * 0.45)
+    // Share one bank per trim. Held notes keep their original boundaries.
+    if (mode === 'wave' && (this.onset?.lo !== lo || this.onset.hi !== hi)) {
+      const left = attackLevels(this.audio[0]!, lo, hi)
+      const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
+      this.onset = { lo, hi, left, right }
+    }
     const voice: Voice = {
+      onset: mode === 'wave' ? this.onset : undefined,
       warp: undefined,
       repitch: 1,
       key,
@@ -513,7 +617,8 @@ export class Reader {
       loopStart,
       loopEnd,
       seam,
-      band: band < 0 ? 6 : band,
+      band: band < 0 ? BANDS.length - 1 : band,
+      fade: 0,
       returning: false,
       stack: mode === 'wave' && p.unison! > 1 && p.detune ? new Stack(p) : undefined,
       outgoing: undefined,
@@ -557,20 +662,26 @@ export class Reader {
     const delta = ((v.keyPitch - v.midi) * p.tracking!) / 100 + v.mod.pitch + bend
     let ratio = delta ? 2 ** (delta / 12) : 1
     // Select the band by peak excursion to avoid switching at audio rate.
-    const highest = pitch * ratio * (p.fm ? 1 + v.mod.fmAmount * 0.01 : 1)
+    const outer = Math.max(v.stack?.outer ?? 1, v.outgoing?.outer ?? 1)
+    const highest = pitch * ratio * outer * (p.fm ? 1 + v.mod.fmAmount * 0.01 : 1)
     if (p.fm) {
       const rate = (p.fmFixed ? p.fmHz! : pitch * ratio * p.fmRatio!) * fine
-      // Linear FM depth is a fraction of the carrier. Keep the recording
-      // moving forward even at the negative peak of a full-depth square.
-      ratio *= Math.max(0.0001, 1 + v.mod.fmAmount * 0.01 * fmShape(v.fmPhase, p.fmShape!))
-      v.fmPhase = (v.fmPhase + Math.min(rate / this.sr, 0.49)) % 1
+      const step = Math.min(rate / this.sr, 0.49)
+      const next = (v.fmPhase + step) % 1
+      const mean = (fmArea(next, p.fmShape!) - fmArea(v.fmPhase, p.fmShape!)) / step
+      // Keep the recording moving at both extremes without a bias at full depth.
+      ratio *= 1 + Math.min(0.9999, v.mod.fmAmount * 0.01) * limit(mean, -1, 1)
+      v.fmPhase = next
     }
     v.speed = speed * ratio * v.repitch
-    const frequency = Math.min(pitch * ratio, this.sr * 0.49)
+    const frequency = Math.min(pitch * ratio, (this.sr * 0.49) / outer)
     v.inc = (N * frequency) / this.sr
     if (v.mode === 'wave') {
-      while (v.band < 6 && BANDS[v.band]! * highest >= 0.45 * this.sr) v.band++
+      while (v.band < BANDS.length - 1 && BANDS[v.band]! * highest >= 0.45 * this.sr) v.band++
       while (v.band > 0 && BANDS[v.band - 1]! * highest < 0.45 * this.sr) v.band--
+      // Fade partials before changing bands at 0.45 times the sample rate.
+      v.fade =
+        v.band + 1 >= BANDS.length ? 0 : Math.max(0, ((BANDS[v.band]! * highest) / this.sr - 0.432) / 0.018)
     }
   }
   render(l: Float32Array, r: Float32Array) {
@@ -599,7 +710,8 @@ export class Reader {
         const slideHit = v.hit?.timbre !== undefined || v.hit?.curves?.timbre?.length ? v.hit : undefined
         // Key, patch, expression and wheel edits land on block boundaries.
         // A plain held key only needs a new stride on the first frame.
-        const changingPitch = p.fm || v.hit?.curves?.bend?.length || (v.glide && v.time < v.glide)
+        const changingPitch =
+          v.outgoing || p.fm || v.hit?.curves?.bend?.length || (v.glide && v.time < v.glide)
         for (let i = 0; i < l.length; i++) {
           if (v.rest <= 0 || (v.mode === 'sample' && v.pos >= v.len)) break
           const released = v.rest < Infinity
@@ -636,8 +748,13 @@ export class Reader {
             const x = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
             const first = v.mode === 'loop' && v.reverse ? v.hi - v.loopEnd : v.lo
             const last = (v.mode === 'loop' && !v.reverse ? v.lo + v.loopEnd : v.hi) - 1
-            a = readSample(left, x, first, last, v.speed)
-            b = right === left ? a : readSample(right, x, first, last, v.speed)
+            if (v.onset && v.speed > 1) {
+              a = attackRead(v.onset.left, x - v.lo, v.speed)
+              b = right === left ? a : attackRead(v.onset.right, x - v.lo, v.speed)
+            } else {
+              a = readSample(left, x, first, last, v.speed)
+              b = right === left ? a : readSample(right, x, first, last, v.speed)
+            }
             if (
               v.tailSeam ||
               (v.mode === 'loop' && !p.pingPong && v.seam > 0 && v.pos >= v.loopEnd - v.seam)
@@ -686,7 +803,7 @@ export class Reader {
                 v.stack.read(this.table, v)
                 wl = v.stack.left
                 wr = v.stack.right
-              } else wl = wr = wave(this.table, v.band, v.frame, v.phase)
+              } else wl = wr = smoothRead(this.table, v.band, v.frame, v.fade, v.phase)
               if (v.outgoing) {
                 v.outgoing.read(this.table, v)
                 const old = v.transition / this.transitionFrames
@@ -786,6 +903,59 @@ function position(reader: Reader, v: Voice | undefined): WavePosition | undefine
   }
 }
 
+function modulatedFM(p: Patch) {
+  if (!p.fm) return false
+  if (p.fmAmount) return true
+  for (let i = 1; i <= 6; i++) {
+    const row = 'route' + i
+    if (p[row + 'Source'] && p[row + 'Target'] === 3 && p[row + 'Depth'] && p.modAmount) return true
+  }
+  return false
+}
+
+// A modulator below Nyquist can still send a sideband above it. For
+// wavetable FM the transport and print have the entire pass, so we can
+// center the low-pass over each output sample without delaying a strike.
+const fmTaps = Float64Array.from({ length: 129 }, (_, i) => windowedSinc(i - 64, 0.455, 64))
+const fmSum = fmTaps.reduce((a, b) => a + b, 0)
+
+function fmPass(reader: Reader, left: Float32Array, right: Float32Array) {
+  const a = new Float32Array(512),
+    b = new Float32Array(512)
+  const l = new Float32Array(256),
+    r = new Float32Array(256)
+  let frame = 0
+  function push(x: number, y: number, u: number, v: number) {
+    const head = (frame * 2) & 255
+    l[head] = x
+    r[head] = y
+    l[head + 1] = u
+    r[head + 1] = v
+    const out = frame++ - 32
+    if (out < 0) return
+    const mid = (head - 64) & 255
+    // Don't ring into a silent interval before a key or after its release.
+    if (!l[mid] && !r[mid] && !l[mid + 1] && !r[mid + 1]) return
+    let sumL = 0,
+      sumR = 0
+    for (let j = 0; j < fmTaps.length; j++) {
+      const k = (head - 128 + j) & 255
+      sumL += l[k]! * fmTaps[j]!
+      sumR += r[k]! * fmTaps[j]!
+    }
+    left[out] = sumL / fmSum
+    right[out] = sumR / fmSum
+  }
+  return (end: number) => {
+    while (frame < end) {
+      const n = Math.min(a.length, 2 * (end - frame))
+      reader.render(a.subarray(0, n), b.subarray(0, n))
+      for (let i = 0; i < n; i += 2) push(a[i]!, b[i]!, a[i + 1]!, b[i + 1]!)
+    }
+    if (end === left.length) for (let j = 0; j < 32; j++) push(0, 0, 0, 0)
+  }
+}
+
 /** Both transport and export supply an entire pass. Score positions already
  * include swing and note transforms. Round each boundary independently,
  * pairing by hit index so overlapping strikes on one pitch release separately. */
@@ -801,8 +971,10 @@ export function renderWave(
   right.fill(0)
   const s = settingsFor(patch, tempo)
   if (!s.level || !notes.length || !audio[0]?.length) return
-  const reader = new Reader(rate, root)
   const bank = s.mode === 'wave' ? bankFor(audio, s) : { table: new Float32Array(0), usable: false }
+  const factor = bank.usable && modulatedFM(s.patch) ? 2 : 1
+  const reader = new Reader(rate * factor, root)
+  const oversampled = factor === 2 ? fmPass(reader, left, right) : undefined
   reader.receive({ type: 'load', audio, bank, s })
   const framesPerStep = (rate * 15) / tempo
   const events: Event[] = []
@@ -821,7 +993,14 @@ export function renderWave(
     const end = Math.max(at + 1, Math.round((hit.at + hit.length) * framesPerStep))
     events.push({
       at,
-      message: { type: 'down', key, midi: hit.note, velocity: hit.velocity, hit, length: end - at },
+      message: {
+        type: 'down',
+        key,
+        midi: hit.note,
+        velocity: hit.velocity,
+        hit,
+        length: (end - at) * factor,
+      },
     })
     if (end < left.length) events.push({ at: end, message: { type: 'up', key } })
   }
@@ -844,9 +1023,10 @@ export function renderWave(
       }
       if (trace && cursor === next) next += Math.max(1, Math.round(trace.stride) || 1)
       const end = Math.min(until, next)
-      reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
-      if (trace?.frames && voice && voice.time - age < end - cursor) {
-        trace.frames.push(cursor + voice.time - age)
+      if (oversampled) oversampled(end)
+      else reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
+      if (trace?.frames && voice && voice.time - age < (end - cursor) * factor) {
+        trace.frames.push(cursor + Math.ceil((voice.time - age) / factor))
         trace.points.push(undefined)
       }
       cursor = end

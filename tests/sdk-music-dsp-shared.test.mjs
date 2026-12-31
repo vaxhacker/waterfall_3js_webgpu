@@ -142,16 +142,26 @@ test('Springs dispersion on opposite sides of a coil transition', t => {
 
 test('One Wave table length, top partial and interpolation image', t => {
   const saw = Float32Array.from({ length: 1024 }, (_, i) => (i - 512) / 512)
-  const { table } = wave.buildTable([saw], 55 * 1024, { root: 33, tune: 0, start: 0, end: 100 })
-  const n = table.length / (32 * 7)
-  const cycle = table.slice(0, n)
+  const s = wave.settingsFor({ root: 33, mode: 2, filter: 0, motion: 0, position: 0,
+    attack: 1, sustain: 100, handoff: 0, snap: 0 })
+  const audio = [saw]
+  const bank = wave.buildTable(audio, 55 * 1024, s)
+  const n = wave.wavePeriod
+  assert.equal(bank.table.length, n * 32 * 12)
+  const cycle = bank.table.slice(0, n)
   let last = 0
   for (let k = 1; k < n / 2; k++) if (magnitude(cycle, k, n) > 1e-6) last = k
-  const x = Float32Array.from({ length: rate }, (_, i) => {
-    const phase = (i * 55 % rate) * n / rate, j = Math.floor(phase)
-    return cycle[j] + (cycle[(j + 1) % n] - cycle[j]) * (phase - j)
-  })
+  assert.equal(last, 64)
+  // Measure the production reader after its sampled attack and handoff.
+  const reader = new wave.Reader(rate, 440, 55 * 1024)
+  reader.receive({ type: 'load', s, audio, bank })
+  reader.receive({ type: 'down', key: 'a', midi: 33, velocity: 110, length: 2 * rate })
+  const x = new Float32Array(rate), right = x.slice()
+  reader.render(x, right)
+  reader.render(x, right)
+  assert.ok(magnitude(x, 55) > 0.01)
   const image = Array.from({ length: last }, (_, i) => magnitude(x, (n - i - 1) * 55))
+  assert.ok(db(Math.hypot(...image) / magnitude(x, 55)) < -60)
   reading(t, 'One Wave length, last partial, Hz, first image band dBc', n, last, last * 55,
     db(Math.hypot(...image) / magnitude(x, 55)))
 })
@@ -193,4 +203,91 @@ test('Strongest folded tones and the 5 kHz spur in the rack models', async t => 
   for (const [family, id, hz] of [['echo', 2, 9000], ['echo', 3, 9000], ['tape', 4, 13000], ['room', 4, 9000]]) {
     reading(t, family + '/' + id + ' dBc', fold(stage(family, id, rate, 1973).process, hz))
   }
+})
+
+test('One Wave rejects a folded attack partial but retains it at a higher session rate', () => {
+  // MIDI 57 to 124 takes a recorded fourth partial from 880 Hz to 42.19 kHz.
+  const f = 440 * 2 ** ((124 - 69) / 12)
+  const audio = [tone(220).map((v, i) => v + .15 * Math.sin(2 * Math.PI * 880 * i / rate))]
+  const s = wave.settingsFor({ root: 57, mode: 2, attack: 1, sustain: 100, filter: 0, handoff: 170 })
+  const bank = wave.buildTable(audio, rate, s)
+  for (const sr of [44100, 48000, 96000]) {
+    const reader = new wave.Reader(sr)
+    reader.receive({ type: 'load', s, audio, bank })
+    reader.receive({ type: 'down', midi: 124, key: 'test', velocity: 127 })
+    const x = new Float32Array(Math.round(sr * .012))
+    reader.render(x, x.slice())
+    const window = x.slice(Math.round(.002 * sr)).map((v, i, a) => v * (1 - Math.cos(2 * Math.PI * i / a.length)))
+    const base = magnitude(window, f, sr)
+    assert.ok(base > .25)
+    const harmonic = magnitude(window, sr === 96000 ? 4 * f : sr - 4 * f, sr)
+    if (sr === 96000) assert.ok(Math.abs(db(harmonic / base) + 6) < .6)
+    else assert.ok(db(harmonic / base) < -65)
+  }
+})
+
+test('a detuned stack stays below Nyquist on an extreme upward bend', () => {
+  const audio = [tone(220)]
+  const s = wave.settingsFor({ root: 57, mode: 2, handoff: 0, filter: 0, sustain: 100,
+    width: 100, unison: 2, detune: 50, bendRange: 48 })
+  const reader = new wave.Reader(rate)
+  reader.receive({ type: 'load', s, audio, bank: wave.buildTable(audio, rate, s) })
+  reader.receive({ type: 'down', midi: 127, key: 'test', velocity: 127 })
+  reader.receive({ type: 'expression', bend: 100, wheel: 0 })
+  const right = new Float32Array(rate / 10)
+  reader.render(right.slice(), right)
+  reader.render(right.slice(), right)
+  assert.ok(magnitude(right, .49 * rate) > .1)
+  const folded = rate - .49 * rate * 2 ** (50 / 1200)
+  assert.ok(magnitude(right, folded) < .01)
+})
+
+test('fast saw and square FM retain the carrier when a cycle spans a fractional number of frames', () => {
+  const audio = [tone(220)]
+  for (const sr of [44100, 48000, 96000]) {
+    for (const fmShape of [0, 1, 2, 3]) {
+      const s = wave.settingsFor({ root: 57, mode: 2, motion: 0, filter: 0, sustain: 100,
+        handoff: 0, fm: 1, fmRatio: 8, fmAmount: 100, fmShape })
+      const reader = new wave.Reader(sr)
+      reader.receive({ type: 'load', s, audio, bank: wave.buildTable(audio, rate, s) })
+      reader.receive({ type: 'down', midi: 93, key: 'test', velocity: 127 })
+      const x = new Float32Array(sr / 5)
+      reader.render(x, x.slice())
+      reader.render(x, x.slice())
+      const carrier = magnitude(x, 1760, sr)
+      assert.ok(carrier > .1, [sr, fmShape, carrier])
+      assert.ok(magnitude(x, 1755, sr) < .001 && magnitude(x, 1765, sr) < .001, [sr, fmShape])
+    }
+  }
+})
+
+test('the FM pass rejects folded sidebands with no event, tail or cursor delay', () => {
+  const audio = [tone(220)]
+  const patch = { root: 57, mode: 2, handoff: 0, attack: 1, release: 10, sustain: 100,
+    motion: 0, filter: 0, level: 100, fm: 1, fmRatio: 2, fmAmount: 100, fmShape: 0 }
+  const start = 73, frames = 12000, n = frames + 900, step = rate / 8
+  const notes = [{ note: 124, velocity: 127, at: start / step, length: frames / step }]
+  function play(values, trace) {
+    const left = new Float32Array(n)
+    wave.renderWave({ ...patch, ...values }, {
+      rate, root: 440, tempo: 120, length: 4, channel: 1, scheduled: true, notes,
+      controls: [], sources: [], left, right: left.slice(),
+    }, audio, trace)
+    assert.ok(left.every(Number.isFinite))
+    return left
+  }
+  const trace = { stride: 83, points: [], frames: [] }
+  const withCursor = play({}, trace)
+  assert.deepEqual(withCursor, play({}))
+  assert.ok(trace.frames.includes(start))
+  assert.ok(trace.frames.includes(start + frames + 480))
+  assert.ok(withCursor.subarray(0, start).every(x => x === 0))
+  assert.ok(Math.abs(withCursor[start]) > 1e-5)
+  assert.ok(withCursor.subarray(start + frames + 480).every(x => x === 0))
+  const window = withCursor.slice(4000, 11000).map((v, i, a) => v * (1 - Math.cos(2 * Math.PI * i / a.length)))
+  const f = 440 * 2 ** ((124 - 69) / 12)
+  const base = magnitude(window, f)
+  assert.ok(base > .05)
+  assert.ok(db(magnitude(window, rate - 3 * f) / base) < -70)
+  assert.deepEqual(play({ fmAmount: 0 }), play({ fm: 0 }))
 })

@@ -174,6 +174,13 @@ The Music sequencer renders a pass at a time. A streaming SDK client can
 keep a single `Reader` from `@waterfallmusic/sdk/devices/one-engine` and send
 a `set` message with `settingsFor(patch, tempo)` to update held voices.
 
+For a wavetable patch with active FM, use `renderWave` to match Music
+playback and export. It renders at twice the session rate and filters back
+to the host clock. Events and display positions still use session frames.
+A streaming `Reader` runs at the rate you supply. It has no lookahead for
+this filter. Setting FM depth to zero with no active depth route keeps the
+single-rate path. Sample and Loop keep their native playback and warp paths.
+
 The MIDI receiver treats Note On with velocity zero as a release. Supply
 the same voice ID on a strike and its release to choose which overlapping
 voice ends. With no IDs, releases close the oldest held strike on that key
