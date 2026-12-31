@@ -422,8 +422,7 @@ article > [role="alert"] {
     gap: 1px;
   }
   .switches button,
-  .number,
-  :is(header, details) button {
+  .number {
     min-height: 32px;
   }
   mixer-channel-name::part(field) {
@@ -694,6 +693,14 @@ main > .empty {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;
+}
+@media (pointer: coarse) {
+  header button,
+  .track-controls button,
+  .bank button,
+  .output button {
+    min-height: 32px;
+  }
 }
 .track-controls .undo-remove {
   font:

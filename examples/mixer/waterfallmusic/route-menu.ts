@@ -255,7 +255,7 @@ export class MusicRouteMenu extends LitElement {
     }
     @media (forced-colors: active) {
       [role='option']:focus, [role='option'][data-active] { outline: 2px solid Highlight; outline-offset: -2px; }
-      .meter { --route-level: Highlight; border-color: CanvasText; background-color: Canvas; }
+      .meter { forced-color-adjust: none; --route-level: Highlight; border-color: CanvasText; background-color: Canvas; }
       [aria-disabled='true'] { color: GrayText; }
     }
   `
