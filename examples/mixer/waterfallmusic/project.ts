@@ -422,9 +422,16 @@ export class MusicProject extends EventTarget {
     const label = this.sequence.channelLabel(n).replace(/^CH /, 'MIDI ')
     const to = this.audioTo(n)
     const receivers = musicInputs.filter(({ id }) => this.channel(id) === n)
+    // An instrument that is switched off still names its channel. The next
+    // track with this number must not find it there.
+    const idle = constellationInstruments
+      .map(([id]) => ({ id, was: this.rack[id] }))
+      .filter(({ was }) => was && !was.on && was.channel === n)
+      .map(({ id, was }) => ({ id, was: was! }))
     const devices = [...this.constellationReceivers(), ...this.constellationTriggers()]
       .filter(slot => slot.channel === n)
       .map(({ id }) => ({ id, was: this.rack[id]! }))
+      .concat(idle)
     let taken: ReturnType<Px24XXL['takeChannel']>
     let rack: Rack
     this.remove(
@@ -436,6 +443,7 @@ export class MusicProject extends EventTarget {
         for (const slot of this.constellationReceivers())
           if (slot.channel === n) this.receiveConstellation(slot.id, 0)
         for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
+        for (const { id, was } of idle) this.setConstellation({ ...this.rack, [id]: { ...was, channel: 0 } })
         rack = this.rack
         taken = this.sequence.takeChannel(n)
         this.destinations[n - 1] = 'off'
