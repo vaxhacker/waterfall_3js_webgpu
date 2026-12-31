@@ -61,7 +61,8 @@ export async function sensorHostChecks(page) {
   assert.equal(await sensor.locator('sensor-screen,picture-sampler,pickup-meter,.connect').count(),0)
   assert.equal(await sensor.getByRole('tab').count(),0)
   assert.equal(await matrix.getByRole('button',{name:/^(Scene|Synesthesia|Water pickup|Contacts)$/}).count(),0)
-  await button(matrix,'Drums & grains').waitFor()
+  // It opens on the mix, which is what the sidechain hears here.
+  await button(matrix,'Drums & grains').click()
   await button(matrix,'Kick').click()
   await button(matrix,'Map Kick').waitFor()
   await button(matrix,'Grain burst').click()
