@@ -194,6 +194,21 @@ button:enabled:hover { border-color: var(--aqua); }
   .channels > mix-strip:first-of-type { margin-inline-start: auto; }
   .empty { flex: 1 0 var(--strip); align-self: stretch; }
 }
+/* The Music host supplies a plate for the unused inputs. The narrow bank
+   flattens this row, so it has no empty grid columns to decorate. */
+@container (width >= 786px) {
+  :host([data-engraved]) .generators { position: relative; }
+  :host([data-engraved]) .generators:not(:has(.empty))::after {
+    content: "";
+    pointer-events: none;
+    position: absolute;
+    inset: 4% 0 4% min(100%, calc(var(--strip) * var(--used)));
+    background: var(--mixer-engraving);
+  }
+}
+@container (width < 1006px) {
+  :host([data-engraved]) .channels[data-many] .generators::after { display: none; }
+}
 /* Four returns stay in place only while four tracks fit beside them. */
 @container (width < 1006px) {
   .channels[data-many] { display: flex; overflow: auto hidden; }
