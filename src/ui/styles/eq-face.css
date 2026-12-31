@@ -144,7 +144,7 @@ section, .dials {
     inset 0 2px 3px #01050790, inset 0 -1px 1px #f6efe51c, 0 1px 1px #ffffeecc, 0 -1px 1px #37383294;
 }
 .band-dials { --ring: var(--eq-ink); --aqua: var(--eq-ink); }
-.band-dials flow-slider {
+.band-dials :is(flow-slider, dial-switch) {
   background: linear-gradient(180deg, color-mix(in srgb, var(--eq-ink) 10%, transparent), transparent);
   box-shadow: inset 0 2px var(--eq-ink);
 }

@@ -6,7 +6,7 @@ import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { deferred } from './deferred.mjs'
 import { ownElements } from './midi/shared-process.mjs'
-import { Device, Sound } from './transport/sound-desk.mjs'
+import { bundle, Device, Sound } from './transport/sound-desk.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
 // The device and offline mixer share an in-memory patch bay.
@@ -633,6 +633,63 @@ test('solo prints and paired stems fold the tail after their own compensated bar
       heard.push(bus)
     })
     assert.deepEqual(heard, buses)
+  }
+})
+
+test('a file fails when an EQ of the song cannot move, also one that a lane opens later', async t => {
+  // It played at rest, up to 17 dB louder than the song, and nobody was told.
+  const before = globalThis.OfflineAudioContext, length = 8192
+  t.after(() => { globalThis.OfflineAudioContext = before })
+  let broken = false
+  const { studio } = await import('./moving-graph.mjs'), nothing = () => {}
+  const moving = await bundle(`
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { renderSong } from '@waterfallmusic/sdk/transport'
+    export { createInsert } from '@waterfallsim/studio/scene/insert'`)
+  // One Master rack takes the place of the whole mixer.
+  globalThis.OfflineAudioContext = function (_, total, hz) {
+    const { ctx, play } = studio(hz, () => [1, 0, 0, 0, 0]), install = ctx.audioWorklet.addModule
+    ctx.audioWorklet.addModule = async url => { if (broken) throw Error('no'); return install(url) }
+    ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: ctx.createGain().gain })
+    ctx.createWaveShaper = () => ctx.createGain()
+    const source = ctx.createGain(), output = ctx.createGain(), rack = moving.createInsert('Master', source, output, undefined, undefined, undefined, true)
+    let reach, advance
+    Object.assign(ctx, {
+      length: total, output, submix: nothing, schedule: nothing, input: () => source, close: () => rack.close(),
+      updateScene: s => rack.updateMaster(s, ['EQ']),
+      suspend: () => new Promise(done => { reach = done }), resume: async () => advance(),
+      async startRendering() {
+        const x = Float32Array.from({ length: total }, (_, i) => .2 * Math.cos(2 * Math.PI * i / 64)), y = new Float32Array(total)
+        for (let i = 0; i < total; i += 1024) {
+          const part = x.subarray(i, i + 1024)
+          y.set(play(source, output, [part, part])[0], i)
+          if (i + 1024 < total) await new Promise(done => { advance = done; reach() })
+        }
+        return { length: total, sampleRate: hz, numberOfChannels: 2, getChannelData: () => y }
+      },
+    })
+    Object.defineProperties(ctx, { ready: { get: () => rack.ready }, timing: { get: () => ({ sources: 0, returns: 0, master: rack.seconds }) } })
+    return Object.setPrototypeOf(ctx, globalThis.OfflineAudioContext.prototype)
+  }
+  for (const later of [false, true]) {
+    const song = new moving.MusicProject()
+    t.after(() => song.close())
+    song.sequence.clock(120, 16)
+    song.tune({ audioLimiterBypass: 1, effectChains: { Master: ['EQ'], TapeA: [], TapeB: [] },
+      audioEqCHz: 750, audioEqCThreshold: -60, audioEqCRange: later ? 0 : -24 })
+    if (later) {
+      // The second step opens the band, 125 ms after the start.
+      const pattern = song.sequence.pattern(1)
+      pattern.on = true
+      Object.assign(pattern.lanes[0], { key: 'audioEqCRange', low: -24, high: 0, glide: 0, muted: false })
+      pattern.lanes[0].values.fill(0)
+      pattern.lanes[0].values[0] = 100
+      song.sequence.setPattern(1, pattern)
+    }
+    broken = false
+    await moving.renderSong(song, length / 48000)
+    broken = true
+    await assert.rejects(moving.renderSong(song, length / 48000), /The EQ could not load/, later ? 'from a lane' : 'from the start')
   }
 })
 

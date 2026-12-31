@@ -24,6 +24,15 @@
       "@waterfallsim/sdk/audio/eq/graph": [
         "./src/sim/eq-graph.ts"
       ],
+      "@waterfallsim/sdk/audio/eq/moving-path": [
+        "./src/sim/moving-path.ts"
+      ],
+      "@waterfallsim/sdk/audio/dynamic-eq": [
+        "./src/audio/dynamic-eq.ts"
+      ],
+      "@waterfallsim/sdk/audio/section-fit": [
+        "./src/audio/section-fit.ts"
+      ],
       "@waterfallsim/sdk/audio/eq/mastering-path": [
         "./src/sim/mastering-path.ts"
       ],
@@ -32,6 +41,12 @@
       ],
       "@waterfallsim/sdk/audio/eq/presets": [
         "./src/sim/eq-presets.ts"
+      ],
+      "@waterfallsim/sdk/audio/eq-collision": [
+        "./src/audio/eq-collision.ts"
+      ],
+      "@waterfallsim/sdk/audio/eq-match": [
+        "./src/audio/eq-match.ts"
       ],
       "@waterfallsim/sdk/audio/fourier": [
         "./src/audio/fourier.ts"
@@ -47,6 +62,9 @@
       ],
       "@waterfallsim/sdk/audio/nodes": [
         "./src/sim/audio-nodes.ts"
+      ],
+      "@waterfallsim/sdk/audio/spectral-eq": [
+        "./src/audio/spectral-eq.ts"
       ],
       "@waterfallsim/sdk/audio/spectrum": [
         "./src/audio/spectrum.ts"

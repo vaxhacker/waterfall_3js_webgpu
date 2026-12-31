@@ -9,7 +9,7 @@ import { cache } from 'lit/directives/cache.js'
 import { repeat } from 'lit/directives/repeat.js'
 import { anySolo, clearSwitches, mixKey, mixerBuses, noSignal, type Bus, type MeterReader } from '@waterfallsim/studio/scene/mixer'
 import { tapeReturns } from '@waterfallsim/studio/scene/tape-design'
-import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { channelIds, isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { controls, presets, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { CameraRig } from '@waterfallsim/studio/scene/camera'
 import type { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -117,6 +117,10 @@ export class SoundMixer extends AudioPanel {
   private stripTitle(id: TrackId) {
     return this.stripInfo(id)?.title ?? this.channelName(id)
   }
+  /** What one channel's EQ can be compared with: the strips of this desk. */
+  private readonly peers = () => ([...channelIds, 'Master'] as const)
+    .filter(id => id === 'Master' || isReturn(id) || !this.audioStrips || this.audioStrips.has(id))
+    .map(id => ({ id, name: this.channelName(id) }))
   declare stripRack?: StripRack
   /** The embedding host owns playback and its controls. */
   declare externalTransport?: boolean
@@ -152,7 +156,7 @@ export class SoundMixer extends AudioPanel {
   declare private restore: MixerUndo | undefined
   private pendingUndo: { base: Settings; patch: Partial<Settings>; levels: MixerUndo['levels'] } | undefined
   private undoVisit: object | undefined
-  private readonly effects = new EffectRack(this, id => this.stripInfo(id))
+  private readonly effects = new EffectRack(this, id => this.stripInfo(id), this.peers)
   declare private short?: boolean
   // Separate reader identities reset the channel meters' peak holds on a flip.
   private readonly bankReaders: Record<Side, MeterReader> = {

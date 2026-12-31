@@ -1,0 +1,11 @@
+/* Controls inside [data-idle] are kept by the song, but nothing plays them as
+   the device is set. They go grey. Their sockets and pins still work, and so
+   do the controls themselves. Works for flow-slider and dial-switch. */
+[data-idle] flow-slider::part(label),
+[data-idle] flow-slider::part(knob),
+[data-idle] flow-slider::part(track),
+[data-idle] flow-slider::part(value),
+[data-idle] dial-switch::part(key) {
+  opacity: .5;
+  filter: grayscale(.8);
+}

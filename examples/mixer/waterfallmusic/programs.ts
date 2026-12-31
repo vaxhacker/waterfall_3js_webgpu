@@ -16,6 +16,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { Action } from '@waterfallsim/studio/ui/action-menu'
 import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets'
+import { settled } from '@waterfallsim/studio/ui/eq-address'
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
@@ -215,7 +216,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
     if (entry.key === avenue.key) return music({ check: avenuePreset })
     const shape = stripShape(id as RackEffect, fields, bus)
     if (id !== 'EQ') return music(shape)
-    return { ...shape, user: sharedBank(eqBank()) }
+    return { ...shape, check: values => settled(shape.check(values)), user: sharedBank(eqBank()) }
   }
   // The sound windows of Studio, which WaterfallSim opens as apps.
   const app = appBank(entry.key)

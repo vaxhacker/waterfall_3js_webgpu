@@ -197,14 +197,15 @@ export function audioNodes(ctx: BaseAudioContext) {
     param.value = value
     targets.set(param, value)
   }
-  function set(param: AudioParam, value: number, transition = 0.035) {
+  /** later: seconds until this value belongs to the sound, behind a node that holds it back. */
+  function set(param: AudioParam, value: number, transition = 0.035, later = 0) {
     // Cache the requested target because param.value may still be partway through its
     // glide on the next UI frame. transition is an exponential time constant in
     // seconds. One time constant closes about 63% of the gap.
     const last = targets.get(param)
     if (last === value) return
     // A rejected glide must leave the previous target intact for the next frame.
-    param.setTargetAtTime(value, start(last), transition)
+    param.setTargetAtTime(value, start(last) + later, transition)
     targets.set(param, value)
   }
   function gain(value: number) {
@@ -313,4 +314,46 @@ export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => voi
       marker.disconnect()
     }
   }
+}
+
+/** Frames in one block of the browser. A render can only stop between two blocks. */
+const renderBlock = 128
+type RenderStop = { frame: number; action: () => void }
+const renderStops = new WeakMap<BaseAudioContext, RenderStop[]>()
+
+/** Rendering a file runs ahead of the page. What the page changes between two stops is
+ * heard late, and an audio worklet made there starts only at the next stop. The host
+ * that stops a render keeps this list of further stops that its devices ask for. */
+export function openRenderStops(ctx: OfflineAudioContext) {
+  const stops: RenderStop[] = []
+  renderStops.set(ctx, stops)
+  const now = () => Math.round(ctx.currentTime * ctx.sampleRate)
+  return {
+    /** The next frame to stop at: the first one that a device asked for, or this one. */
+    before(frame: number) {
+      const soonest = now() + renderBlock
+      return stops.reduce((first, stop) => Math.min(first, Math.max(stop.frame, soonest)), frame)
+    },
+    /** Make the changes that are due. The render has to be stopped here. */
+    run() {
+      const due = stops.filter(stop => stop.frame <= now())
+      // One change can take back another that is due as well.
+      for (const stop of due) if (stops.includes(stop)) stop.action()
+    },
+  }
+}
+
+/** Do this at a stop of the render, at this time or up to a block later. Returns how
+ * to take it back, or nothing when no host stops this context for its devices. */
+export function atRenderStop(ctx: BaseAudioContext, at: number, action: () => void) {
+  const stops = renderStops.get(ctx)
+  if (!stops) return
+  const drop = () => {
+    const i = stops.indexOf(stop)
+    if (i >= 0) stops.splice(i, 1)
+  }
+  // Seconds carry a rounding error. It must not cost another block.
+  const stop = { frame: Math.ceil(at * ctx.sampleRate / renderBlock - 1e-6) * renderBlock, action: () => { drop(); action() } }
+  stops.push(stop)
+  return drop
 }

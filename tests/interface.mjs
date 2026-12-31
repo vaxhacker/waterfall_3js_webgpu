@@ -7,6 +7,7 @@ import { strict as assert } from 'node:assert'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { build } from 'esbuild'
 import { checkTapePanel } from './tape-panel.mjs'
+import { checkEqMovement } from './eq-movement-browser.mjs'
 import { checkEqPanel } from './eq-panel.mjs'
 import { checkProbeHold } from './probe-listen.mjs'
 import { checkColorConsole } from './color-browser.mjs'
@@ -86,7 +87,7 @@ const { outputFiles } = await build({
     import {audioNodes} from './src/sim/audio-nodes'
    import {createMixer,mixerBuses} from './src/sim/mixer'
    import {tapeRack} from './src/sim/tape'
-   import {createEqualizer} from './src/sim/equalizer'
+   import {createEqualizer,eqCurve} from './src/sim/equalizer'
    import {Sidechain} from './src/sim/sidechain'
    import {palette} from './src/sim/settings'
    import './src/ui/scene-macros'
@@ -104,7 +105,7 @@ const { outputFiles } = await build({
    import {PictureCache,ScenePictures} from './src/ui/scene-pictures'
    import {Simulation} from './src/sim/dynamics'
    import {moteLayers} from './src/sim/mote-layers'
-   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
+   window.model={entries:encyclopediaEntries,moteLayers,Simulation,createInsert,deviceControls,vintageUnits,starting,legacyControlKey,channelIds,revealSetting,ringJump,preset,audioNodes,createStudio,createChant,createSequencer,synthPresets,controls,colorTargets,mixerPath,mixerAddress,availableEffects,deviceKeys,instrumentIds,instruments,createVoiceRack,createSteelPan,createDidgeridoo,createSpirit,createTekher,createRainmaker,areaResponse,createMixer,mixerBuses,tapeRack,createEqualizer,eqCurve,Sidechain,palette,createHintReview,controlHint,applyPatch,updateWindowStyle,colorLocation,effects,effectKeys,bands,zones,stops,gradeKeys,equations,topics,editMapping,liveSettings,modulate,presets,defaults,category,PictureCache,ScenePictures}
    import {CameraRig} from './src/sim/camera'
    import {diveAudio,blendDive} from './src/sim/dive-audio'
    import {DyeFlow} from './src/sim/dye-flow'
@@ -656,6 +657,7 @@ const color = bench(async (page, browser) => {
   await checkColorConsole(page)
   await (await import('./color-journeys.mjs')).checkColorTouch(browser, outputFiles[0].text)
   await checkEqPanel(page)
+  await checkEqMovement(page)
 })
 
 let result

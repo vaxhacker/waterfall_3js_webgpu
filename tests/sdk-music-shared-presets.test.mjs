@@ -180,6 +180,24 @@ test('the Equalizer shares "My EQs" with WaterfallSim, both ways', () => {
   assert.equal(storage.items.get(eqs.storageKey), broken)
 })
 
+test('an EQ preset from before bands could move brings none of the last movement along', () => {
+  const eqs = new AppPresetLibrary('mixer', undefined, { id: 'EQ', keys: eqFields })
+  const old = Object.fromEntries(eqFields.filter(key => !/(Range|Threshold|Attack|Release|Spectral)$/.test(key)).map(key => [key, defaults[key]]))
+  eqs.save('Old', { patch: { ...old, audioEqCGain: 5 } })
+  eqs.save('Trim', { patch: { audioEqTrim: -3 } })
+  const d = fake('strip:EQ', { ...dialsOf('EQ'), board: null })
+  d.write({ audioEqCRange: -12, audioEqCSpectral: 1, audioEqCAttack: 2 })
+  // One dial leaves the band alone.
+  d.source().load('user:Trim')
+  assert.deepEqual([d.state.audioEqCRange, d.state.audioEqCSpectral], [-12, 1])
+  d.source().load('user:Old')
+  assert.deepEqual([d.state.audioEqCGain, d.state.audioEqCRange, d.state.audioEqCSpectral, d.state.audioEqCAttack], [5, 0, 0, defaults.audioEqCAttack])
+  assert.deepEqual(now(d), ['Old', false])
+  // A band that moves again is an edit.
+  d.write({ audioEqCRange: -6 })
+  assert.deepEqual(now(d), ['Old', true])
+})
+
 test('every Studio sound keeps using the bank of its WaterfallSim app', () => {
   const sounds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !['puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue'].includes(id))
   assert.ok(sounds.length >= 30, sounds.join(' '))
@@ -200,4 +218,28 @@ test('every Studio sound keeps using the bank of its WaterfallSim app', () => {
     d.source().remove('user:From the track')
     assert.deepEqual([...storage.items.keys()].filter(key => key.startsWith(prefix)), [], id)
   }
+})
+
+test('Compare goes back to Off when the return it listens to is removed', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { project, chain, rack, window } = await panel(t, 1, 'strip:EQ')
+  const eq = rack.querySelector('eq-studio')
+  const compare = async () => {
+    await chain.updateComplete
+    await eq.updateComplete
+    const element = eq.shadowRoot.querySelector('channel-compare')
+    await element.updateComplete
+    return { root: element.shadowRoot, names: [...element.shadowRoot.querySelectorAll('option')].map(option => option.textContent.trim()) }
+  }
+  const id = project.addReturn(), before = await compare(), select = before.root.querySelector('select')
+  select.selectedIndex = before.names.findIndex(name => name.startsWith('Return C'))
+  select.dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.ok((await compare()).root.querySelector('button'), 'Match shows for Return C')
+  project.removeReturn(id)
+  const after = await compare()
+  assert.equal(after.names.some(name => name.startsWith('Return C')), false)
+  assert.equal(after.root.querySelector('button'), null, 'Match left with it')
+  // Another Return C is another channel. Nobody chose it.
+  project.addReturn()
+  assert.equal((await compare()).root.querySelector('button'), null)
 })

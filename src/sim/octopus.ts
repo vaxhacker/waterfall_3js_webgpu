@@ -9,6 +9,7 @@ import { target as patternTarget } from '@waterfallsim/studio/scene/px24'
 import { isPictureLane, pictureTarget } from '@waterfallsim/studio/scene/scene-detectors'
 import { modulationClocks } from '@waterfallsim/studio/scene/setting-options'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { assignedRange } from '@waterfallsim/studio/scene/route-value'
 import { settingScale } from '@waterfallsim/studio/scene/value-scale'
 
 export const octopusLimit = 8
@@ -43,7 +44,13 @@ export function readOctopus(value: unknown): Octopus {
   return { source: input, ...(mix && { mix }), targets: arms }
 }
 
-const position = (s: Settings, key: Parameter) => 100 * settingScale(key).to(s[key])
+// Arms remember where the input stood as a share of its dial. Entries added to
+// a list since then all lie at the far end, or every saved arm would shift.
+function share(key: Parameter, value: number) {
+  const [min, max] = assignedRange(key), scale = settingScale(key)
+  return max === scale.max ? 100 * scale.to(value) : 100 * Math.min(1, Math.max(0, (value - min) / (max - min)))
+}
+const position = (s: Settings, key: Parameter) => share(key, s[key])
 const anchor = (t: MacroTarget, at: number, home: number): MacroTarget => ({
   ...t, at, home, low: at === 0 ? home : t.low, high: at === 100 ? home : t.high,
 })
@@ -121,7 +128,7 @@ export function anchorReset(s: Settings, patch: Partial<Settings>) {
   const { source, targets } = s.octopus
   const value = patch[source]
   if (value === undefined || value === s[source] || targets.every(t => patch[t.key] !== undefined)) return
-  const at = 100 * settingScale(source).to(value)
+  const at = share(source, value)
   patch.octopus = { source, targets: targets.map(t => relativeTo(t, at, patch[t.key] ?? s[t.key])) }
 }
 
@@ -164,11 +171,11 @@ export function playOctopus(
   const at = position(frame, source)
   // The route can change while a hand holds the input. Only the sample
   // itself knows whether it contains a picture and what came before it.
-  const safe = beforePicture !== undefined ? 100 * settingScale(source).to(beforePicture)
+  const safe = beforePicture !== undefined ? share(source, beforePicture)
     : readsPicture(base, source) ? from : at
   // A PX-24 lane can take over the input for its own destinations.
   // Notes, pitches and scores still hear the ordinary input.
-  const pattern = sequenced === undefined ? undefined : 100 * settingScale(source).to(sequenced)
+  const pattern = sequenced === undefined ? undefined : share(source, sequenced)
   for (const target of targets) {
     const value = pattern !== undefined && patternTarget(target.key) ? pattern
       : safe !== at && !pictureTarget(target.key) ? safe : at

@@ -3,8 +3,9 @@ import { snap } from '@waterfallsim/studio/ui/press-drag'
 import { eqFloorDb } from '@waterfallsim/sdk/audio/decibels'
 import { plotFrequencies, plotX as x } from '@waterfallsim/sdk/audio/eq/plot'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { html, LitElement, nothing, type PropertyValues } from 'lit'
-import { eqBandGain, hasGain, hasQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
+import { html, svg, LitElement, nothing, type PropertyValues } from 'lit'
+import type { CollisionRegion } from '@waterfallsim/sdk/audio/eq-collision'
+import { bandID, bands, eqBandGain, hasGain, slopeQ, toneCurve, type EQScope, type TonePoint } from '@waterfallsim/sdk/audio/eq/bands'
 import type { MeterId, SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { formatDb } from '@waterfallsim/studio/ui/level-reading'
@@ -20,14 +21,14 @@ const classicGain = [minGain, maxGain, .1] as const
 const masteringGain = [minGain, maxGain, .04] as const
 export const gainRange = (mastering?: boolean) => mastering ? masteringGain : classicGain
 const classicSpan = 18
-export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain]
+// A moving band goes past the gain dial, to 30 dB.
+const maxSpan = 30
+export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain, maxSpan]
 // 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
 // both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
 export { plotFrequencies }
 const limit = (n: number, low: number, high: number) => Math.max(low, Math.min(high, n))
 const y = (gain: number, span: number) => 50 - limit(gain, -span, span) * (43.2 / span)
-const fixedCut = (p: TonePoint) => (p.type === 'highpass' || p.type === 'lowpass') && p.passes === 1
-const limitedQ = (p: TonePoint) => p.type.endsWith('shelf') || p.passes === 2
 const overtoneLimit = (hz: number) => limit(Math.floor(20000 / hz), 1, 10)
 const huntKey = (key: string) => key === 'Control' || key === 'Meta'
 const fixed = (n: number) => n.toFixed(2)
@@ -62,7 +63,7 @@ function moved(from: number, to: number, [, min, max, step]: Dial) {
 
 /** One editing surface for channels, output and input. The live display
  * updates an independent HiDPI canvas without rerendering the sliders or the curve. */
-class EqPlot extends LitElement {
+export class EqPlot extends LitElement {
   static override properties = {
     scene: { attribute: false },
     lane: { attribute: false },
@@ -80,6 +81,7 @@ class EqPlot extends LitElement {
     sampleRate: { type: Number },
     spectrum: { attribute: false },
     scope: { attribute: false },
+    clashes: { attribute: false },
     pre: { type: Boolean },
     fft: { type: Boolean },
     wave: { type: Boolean },
@@ -87,6 +89,7 @@ class EqPlot extends LitElement {
     frozen: { type: Boolean },
     studio: { type: Boolean, reflect: true },
     mastering: { type: Boolean },
+    scaled: { type: Number }, reach: { type: Number },
     zoomDb: { type: Number },
     frequencyLock: { type: Boolean },
     hunt: { type: Boolean },
@@ -111,6 +114,8 @@ class EqPlot extends LitElement {
   declare spectrum?: SpectrumReader
   declare sampleRate?: number
   declare scope?: EQScope
+  /** Where another channel fights for the same range, if one is compared. */
+  declare clashes?: readonly CollisionRegion[] | undefined
   declare fft?: boolean
   declare wave?: boolean
   declare waterfall?: boolean
@@ -118,6 +123,9 @@ class EqPlot extends LitElement {
   declare frozen?: boolean
   declare studio?: boolean
   declare mastering?: boolean
+  /** The part of each gain that plays, and the furthest that a moving band goes, in dB. */
+  declare scaled?: number
+  declare reach?: number
   declare zoomDb?: number
   declare frequencyLock?: boolean
   declare hunt?: boolean
@@ -183,6 +191,7 @@ class EqPlot extends LitElement {
     this.follow()
   }
   private clear() {
+    this.showMoves(false)
     this.traces?.paint()
     shareSpectrum(this.scope)
   }
@@ -198,12 +207,12 @@ class EqPlot extends LitElement {
     const live = this.studio ? this.scope && (this.fft || this.wave) : this.spectrum && this.bus
     if (!ready || !live || this.frozen) {
       const retain = this.isConnected && live && this.frozen
-      if (this.timer !== undefined) this.stop(!!retain)
+      if (this.timer !== undefined || this.reader) this.stop(!!retain)
       else if (!retain) this.clear()
       return
     }
     if (this.timer === undefined) {
-      this.reader = this.scope?.open(!!this.pre)
+      this.reader ??= this.scope?.open(!!this.pre)
       this.draw()
     }
   }
@@ -217,6 +226,7 @@ class EqPlot extends LitElement {
           wave ? this.right : undefined,
         )
       : this.bus && this.spectrum?.(this.bus, this.bins)
+    this.showMoves()
     if (ok) {
       this.traces ??= new SignalTraces(this.renderRoot.querySelector('canvas')!)
       shareSpectrum(this.scope, fft ? this.bins : undefined)
@@ -229,27 +239,45 @@ class EqPlot extends LitElement {
     } else this.clear()
     this.timer = window.setTimeout(this.draw, this.reduced.matches ? 180 : this.studio ? 32 : 80)
   }
+  /** A bead rides from each point to where a moving band is right now. */
+  private showMoves(running = true) {
+    if (!this.studio) return
+    const lane = this.lane ? 1 : 0
+    for (const [i, { id }] of bands.entries()) {
+      const bead = this.renderRoot.querySelector<HTMLElement>('[data-move="' + i + '"]')
+      if (!bead) continue
+      const move = running ? this.scope?.moves?.get(bandID(lane, id)) : undefined, point = this.points[i]
+      bead.hidden = !move || !point
+      if (move && point) {
+        bead.style.left = x(point.hz) + '%'
+        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], this.span) + '%'
+      }
+    }
+  }
   private position(point: TonePoint) {
     if (hasGain(point.type)) return point.gain
-    if (this.mastering && fixedCut(point)) return 0
-    const q = point.passes === 2 ? limit(point.q, .35, 1.41) : point.q
+    if (!this.canEditQ(point)) return 0
+    const q = this.limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
     return 4.5 * Math.log2(q)
   }
   private get span() {
     // Changing the scale mid-drag moves both the handle and its hit target.
     if (this.pointer) return this.pointer.span
-    if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > classicSpan) ? maxGain : classicSpan
-    if (this.zoomDb) return this.zoomDb
-    let extent = 0
+    if (this.mastering && this.zoomDb) return this.zoomDb
+    let extent = this.reach ?? 0
     for (const p of this.points) extent = Math.max(extent, Math.abs(this.position(p)))
+    if (!this.mastering) return [classicSpan, maxGain].find(step => extent <= step) ?? maxSpan
     for (const response of [this.curve, this.other]) {
       if (!response) continue
       for (const db of response) extent = Math.max(extent, Math.abs(db))
     }
-    return zoomSteps.find(step => step && extent <= step) ?? maxGain
+    return zoomSteps.find(step => step && extent <= step) ?? maxSpan
   }
   private canEditQ(point: TonePoint) {
-    return this.mastering ? !fixedCut(point) : hasQ(point.type)
+    return slopeQ(point.shape ?? 0, !!this.mastering) !== 'fixed'
+  }
+  private limitedQ(point: TonePoint) {
+    return slopeQ(point.shape ?? 0, !!this.mastering) === 'limited'
   }
   private get canHunt() {
     return this.mastering && this.scope && !this.bypass && !this.huntDisabled
@@ -269,7 +297,7 @@ class EqPlot extends LitElement {
   // on the graph while the underlying bell still has a much wider Q range.
   private adjustQ(index: number, point: TonePoint, q: number, hz = point.hz) {
     if (!this.canEditQ(point)) return
-    const narrow = limitedQ(point)
+    const narrow = this.limitedQ(point)
     this.updatePoint(index, hz, point.gain, narrow ? limit(q, .35, 1.41) : q)
   }
   private wheel(event: WheelEvent) {
@@ -283,7 +311,7 @@ class EqPlot extends LitElement {
       const point = this.written(index)
       if (!this.canEditQ(point)) return
       emit(this, 'select-point', index)
-      const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      const start = this.limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
       this.adjustQ(index, point, start + step / 100)
     } else {
       const next = zoomSteps[zoomSteps.indexOf(this.span) - Math.sign(step)]
@@ -385,7 +413,7 @@ class EqPlot extends LitElement {
       return
     }
     if (this.mastering ? event.shiftKey : event.altKey && this.canEditQ(point)) {
-      const q = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      const q = this.limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
       const change = this.mastering ? dx / 18 : dy / 4.5
       const current = this.written(index)
       if (change || current.q !== point.q) this.adjustQ(index, point, q * 2 ** change, current.hz)
@@ -443,7 +471,7 @@ class EqPlot extends LitElement {
         : event.shiftKey ? point.hz + dx : point.hz * 2 ** (dx / 12)
       this.updatePoint(index, hz, point.gain)
     } else if ((event.altKey && this.canEditQ(point)) || !hasGain(point.type)) {
-      const start = limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
+      const start = this.limitedQ(point) ? limit(point.q, .35, 1.41) : point.q
       const fine = (this.dials ?? stripDials)[index]!.q[3]
       const q = event.key === 'Home' ? 1 : start + dy * (event.shiftKey ? fine : .25)
       this.adjustQ(index, point, q)
@@ -480,6 +508,8 @@ class EqPlot extends LitElement {
           ? 'M4 6.8H96M4 28.4H96M4 71.6H96M4 93.2H96'
           : 'M4 21.2H96M4 35.6H96M4 64.4H96M4 78.8H96')}/>
         <path class="zero" d="M4 50H96"/>
+        ${(this.clashes ?? []).map(({ from, to, amount }) => svg`<path class="clash" opacity=${amount.toFixed(2)}
+          d=${'M' + fixed(x(from)) + ' 3V97H' + fixed(x(to)) + 'V3Z'}></path>`)}
         <polygon points=${'4,50 ' + actual + ' 96,50'}/>
         <polyline class="other" points=${this.other ? path(this.other) : ''}/>
         <path class="overtones" d=${guides}/>
@@ -491,6 +521,8 @@ class EqPlot extends LitElement {
         ? 'Locked' : !snapped ? 'Hunt' : harmonic === 1 ? 'Fundamental' : 'Overtone ' + (harmonic - 1)}</span>` : nothing}
       ${this.studio ? html`<span class="db unity" aria-hidden="true">0</span>` : nothing}
       <span class="probe" hidden aria-hidden="true"><span></span></span>
+      ${this.studio ? this.points.map((_, i) => html`<i class="move" data-move=${i} hidden aria-hidden="true"
+        style=${'--band:' + bandColors[i]}></i>`) : nothing}
       ${this.points.map((point, index) => {
         const { label, hz, gain, q, type, active } = point
         const vertical = hasGain(type) ? 'gain' : 'Q'
@@ -498,14 +530,14 @@ class EqPlot extends LitElement {
         const desc = this.hunt
           ? horizontal + ' Shift snaps to overtones. Home returns to the fundamental. Escape ends the hunt.' +
             (hasGain(type) ? ' Up and down adjust gain.' : '')
-          : this.mastering && fixedCut(point) ? horizontal + ' Fixed Q.'
+          : !hasGain(type) && !this.canEditQ(point) ? horizontal + ' Fixed Q.'
           : horizontal + ' Up and down adjust ' + vertical + '. Shift for fine control. Home resets ' + vertical + '.' +
             (hasGain(type) && this.canEditQ(point) ? ' Alt and up or down adjust Q.' : '')
         const text =
           hz +
           ' Hz' +
           (hasGain(type) ? ' · ' + gain.toFixed(this.mastering ? 2 : 1) + ' dB' : '') +
-          (this.canEditQ(point) ? ' · Q ' + (limitedQ(point) ? limit(q, .35, 1.41) : q).toFixed(2) : '')
+          (this.canEditQ(point) ? ' · Q ' + (this.limitedQ(point) ? limit(q, .35, 1.41) : q).toFixed(2) : '')
         return html`<button type="button" data-band=${index}
           style=${'left:' + x(hz) + '%;top:' + y(this.position(point), span) + '%' +
             (this.mastering ? ';--band:' + bandColors[index] : '')}

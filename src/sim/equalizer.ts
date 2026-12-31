@@ -1,5 +1,6 @@
 import { dbAmplitude, eqResponseDb } from '@waterfallsim/sdk/audio/decibels'
-import { masterResponse } from '@waterfallsim/sdk/audio/mastering'
+import { canOversample, masterDelay, masterResponse, type Analog } from '@waterfallsim/sdk/audio/mastering'
+import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 export { createEqualizer, type EQScope } from '@waterfallsim/sdk/audio/eq/graph'
 export { eqRecipes, eqPresets } from '@waterfallsim/sdk/audio/eq/presets'
 
@@ -20,7 +21,29 @@ export const filterChoices = [
   ['High cut · 48 dB/oct', 'lowpass', 4],
   ['Low cut · 24 dB/oct', 'highpass', 2],
   ['High cut · 24 dB/oct', 'lowpass', 2],
+  // The last column counts 12 dB per octave. Append only: songs save the index.
+  ['Low cut · 6 dB/oct', 'highpass', .5],
+  ['High cut · 6 dB/oct', 'lowpass', .5],
+  ['Low cut · 18 dB/oct', 'highpass', 1.5],
+  ['High cut · 18 dB/oct', 'lowpass', 1.5],
+  ['Low cut · 36 dB/oct', 'highpass', 3],
+  ['High cut · 36 dB/oct', 'lowpass', 3],
+  ['Low cut · 72 dB/oct', 'highpass', 6],
+  ['High cut · 72 dB/oct', 'lowpass', 6],
+  ['Low cut · 96 dB/oct', 'highpass', 8],
+  ['High cut · 96 dB/oct', 'lowpass', 8],
+  ['Bell · 24 dB/oct', 'peaking', 2],
+  ['Bell · 48 dB/oct', 'peaking', 4],
+  ['Bell · 96 dB/oct', 'peaking', 8],
+  ['Low shelf · 6 dB/oct', 'lowshelf', .5],
+  ['High shelf · 6 dB/oct', 'highshelf', .5],
+  ['Low shelf · 24 dB/oct', 'lowshelf', 2],
+  ['High shelf · 24 dB/oct', 'highshelf', 2],
+  ['Low shelf · 48 dB/oct', 'lowshelf', 4],
+  ['High shelf · 48 dB/oct', 'highshelf', 4],
 ] as const
+// The first 11 shapes predate the slopes. They keep their Classic filters.
+const firstSlope = 11
 
 export const bands = [
   { id: 'A', name: 'Bass', type: 'lowshelf', hz: 110 },
@@ -40,16 +63,30 @@ export const bandFields = ['Hz', 'Gain', 'Q', 'Type', 'On'] as const
 // aliases. Hundredths represent both Classic tenths and Tideglass 0.04 dB steps.
 // Relative routes keep their original travel in route-value.ts.
 export const eqBandGain = [-24, 24, 0.01, 'dB'] as const
+/** A moving band. Range is how far it goes past its threshold, and 0 keeps
+ * it still. Spectral moves single frequencies in place of the whole band. */
+export const movingFields = ['Range', 'Threshold', 'Attack', 'Release', 'Spectral'] as const
+/** The top step of the Threshold dial follows the level by itself. */
+export const autoThreshold = 0.1
 type BandField = `${'' | 'Side'}${Band['id']}${(typeof bandFields)[number]}`
+export type MovingField = `${'' | 'Side'}${Band['id']}${(typeof movingFields)[number]}`
 export type EQField =
-  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField
-type Key<B extends EQBus> = Exclude<`${B}Eq${EQField}`, 'chainEqEngine' | 'chainEqOversample'>
+  'Mix' | 'Trim' | 'LowCut' | 'HighCut' | 'Scale' | 'Width' | 'Mode' | 'Bypass' | 'Adaptive' | 'Engine' | 'Oversample' | BandField | MovingField
+type Key<B extends EQBus> = Exclude<`${B}Eq${EQField}`, `chainEq${'Engine' | 'Oversample' | MovingField}`>
 export type Tuning<B extends EQBus> = Record<Key<B>, number>
 type Dial = readonly [string, number, number, number, string]
 export const eqKey = <B extends EQBus>(bus: B, field: EQField): Key<B> => `${bus}Eq${field}` as Key<B>
 export const bandID = (lane: EQLane, id: Band['id']) => `${lane ? 'Side' : ''}${id}` as const
 export const hasGain = (type: Filter) => type === 'peaking' || type.endsWith('shelf')
 export const hasQ = (type: Filter) => !type.endsWith('shelf')
+/** How a shape uses its Q dial: not at all, around the flat corner, or freely. */
+export function slopeQ(shape: number, mastering: boolean): 'fixed' | 'limited' | 'full' {
+  const [, type, passes] = filterChoices[shape]!
+  if (hasGain(type)) return type === 'peaking' ? 'full' : passes === 1 && mastering ? 'limited' : 'fixed'
+  if (type === 'notch' || type === 'bandpass' || passes === 4) return 'full'
+  if (passes === 1) return mastering ? 'fixed' : 'full'
+  return passes < 1 ? 'fixed' : 'limited'
+}
 
 function schema<B extends EQBus>(bus: B) {
   const label = bus === 'chain' ? 'Input EQ' : 'Output EQ'
@@ -139,10 +176,23 @@ function schema<B extends EQBus>(bus: B) {
     }
   }
   if (bus === 'audio') {
-    add('Engine', 0, ['EQ engine', 0, 4, 1, ''],
-      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution. Longer filters delay live notes.')
+    add('Engine', 0, ['EQ engine', 0, 9, 1, ''],
+      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution, 5 minimum phase matched to analog curves near the top, 6–8 the same curves in linear phase, 9 natural phase. Longer filters delay live notes.')
     add('Oversample', 0, ['Oversampling', 0, 1, 1, ''],
       'Design TIDEGLASS filters at twice the mix rate. The output device and recording rate stay the same.')
+    for (const lane of [0, 1] as const) for (const { id, name } of bands) {
+      const key = bandID(lane, id), title = (lane ? 'Side / Right · ' : '') + name
+      add(`${key}Range`, 0, [title + ' range', -30, 30, .1, 'dB'],
+        `Move band ${id} by up to this much while its own sound is over the threshold. Zero keeps the band still.`)
+      add(`${key}Threshold`, autoThreshold, [title + ' threshold', -90, autoThreshold, .1, 'dB'],
+        'Set the level where the band starts to move. The top step follows the level by itself.')
+      add(`${key}Attack`, 50, [title + ' attack', 0, 100, 1, '%'],
+        'Set how fast the band moves. 50 suits the band’s frequency, lower is faster.')
+      add(`${key}Release`, 50, [title + ' release', 0, 100, 1, '%'],
+        'Set how fast the band returns. 50 suits the band’s frequency, lower is faster.')
+      add(`${key}Spectral`, 0, [title + ' spectral', 0, 1, 1, ''],
+        'Set to 1 to move only the frequencies that stick out, not the whole band. Delays live notes.')
+    }
   }
   return { defaults, controls, advice }
 }
@@ -153,15 +203,17 @@ export const {
   advice: outputEQAdvice,
 } = schema('audio')
 
-type Section = { type: Filter; hz: number; gain: number; q: number }
-export type TonePoint = Section & { label: string; active?: boolean; passes?: number }
+type Section = { type: Filter; hz: number; gain: number; q: number; analog?: Analog; around?: number }
+export type TonePoint = Section & { label: string; active?: boolean; passes?: number; shape?: number }
 export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
   const value = (field: EQField) => s[eqKey(bus, field)]
   return bands.map(({ id, name }) => {
     const key = bandID(lane, id)
-    const [, type, passes] = filterChoices[Math.round(value(`${key}Type`))]!
+    const shape = Math.round(value(`${key}Type`))
+    const [, type, passes] = filterChoices[shape]!
     return {
       label: name,
+      shape,
       type,
       passes,
       hz: value(`${key}Hz`),
@@ -175,11 +227,70 @@ export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): T
 // Cascade the four pole pairs of an eighth-order Butterworth cut. Move the
 // last pair with Q so the corner gain matches the 12 dB/oct version.
 const poles = [1, 3, 5, 7].map((k) => 0.5 / Math.cos((k * Math.PI) / 16))
-function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean) {
+const flatCorner = (order: number, k: number) => 2 * Math.sin(Math.PI * (2 * k + 1) / (2 * order))
+
+/** Split a slope into first and second-order analog sections. Shelves and
+ * bells share one power curve, (G² + G W²ᴺ) / (1 + G W²ᴺ), which passes half
+ * the gain at the corner for every order N. */
+function slope(type: Filter, passes: number, hz: number, gain: number, q: number): Section[] {
+  // The polynomials hold the whole curve. A Q that shapes nothing must not
+  // look like an edit.
+  const section = (analog: Analog, at = hz): Section => ({
+    type, hz: at, gain, q: 1, analog, ...(at !== hz && { around: hz }),
+  })
+  if (type === 'highpass' || type === 'lowpass') {
+    const order = 2 * passes, pairs = Math.floor(order / 2)
+    const width = Math.min(1.41, Math.max(.35, q))
+    const result: Section[] = Array.from({ length: pairs }, (_, k) =>
+      // The first pair is the sharpest. Q moves it around the flat corner.
+      ({ type, hz, gain: 0, q: (k ? 1 : width) / flatCorner(order, k) }))
+    if (order % 2) result.push(section(type === 'highpass' ? [0, 1, 0, 0, 1, 1] : [0, 0, 1, 0, 1, 1]))
+    return result
+  }
+  const amplitude = 10 ** (gain / 20)
+  if (type !== 'peaking') {
+    const order = 2 * passes, up = amplitude ** (1 / (2 * order)), down = 1 / up
+    const low = type === 'lowshelf'
+    if (order === 1) return [section(low ? [0, 1, up, 0, 1, down] : [0, up, 1, 0, down, 1])]
+    return Array.from({ length: order / 2 }, (_, k) => {
+      const t = flatCorner(order, k)
+      return section(low ? [1, t * up, up * up, 1, t * down, down * down]
+        : [up * up, t * up, 1, down * down, t * down, 1])
+    })
+  }
+  // A bell is the low shelf with W = Q (s + 1/s). Each root pair becomes two,
+  // one on either side of the center.
+  const order = passes, up = amplitude ** (1 / (2 * order))
+  function roots(size: number, t: number) {
+    const x = -size * t / 2, y = size * Math.sqrt(1 - t * t / 4)
+    // s = (r ± √(r² - 4Q²)) / 2Q for the complex root r = x + iy.
+    const re = x * x - y * y - 4 * q * q, im = 2 * x * y, radius = Math.hypot(re, im)
+    const u = Math.sqrt((radius + re) / 2), v = Math.sign(im) * Math.sqrt((radius - re) / 2)
+    return [1, -1].map(sign => {
+      const a = (x + sign * u) / (2 * q), b = (y + sign * v) / (2 * q)
+      return { damping: -2 * a, power: a * a + b * b }
+    }).sort((a, b) => a.power - b.power)
+  }
+  return Array.from({ length: order / 2 }, (_, k) => {
+    const t = flatCorner(order, k)
+    const zeros = roots(up, t), poles = roots(1 / up, t)
+    return poles.map((pole, i) => {
+      // Place each section at its own pole, where the filters are fitted.
+      const zero = zeros[i]!, w = Math.sqrt(pole.power)
+      return section([1, zero.damping / w, zero.power / pole.power, 1, pole.damping / w, 1], hz * w)
+    })
+  }).flat()
+}
+
+function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean, sloped: boolean) {
   const result: Section[] = []
-  for (const { active, type, hz, gain, q, passes } of points) {
+  for (const { active, type, hz, gain, q, passes, shape = 0 } of points) {
     const db = gain * scale
     if (active === false || (hasGain(type) && !db)) continue
+    if (shape >= firstSlope) {
+      result.push(...slope(type, passes!, hz, db, adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q))
+      continue
+    }
     if (passes === 2) {
       // Two second-order sections give a fourth-order Butterworth cut at
       // Q = 1. Scale the second pole pair to vary resonance at the corner.
@@ -191,6 +302,8 @@ function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, 
     } else {
       const width = mastering && type.endsWith('shelf') ? Math.min(1.41, Math.max(.35, q))
         : mastering && (type === 'highpass' || type === 'lowpass') ? Math.SQRT1_2
+        // Classic shelves have one width. Say so when they share a sloped path.
+        : sloped && type.endsWith('shelf') ? Math.SQRT1_2
         : adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q
       result.push({ type, hz, gain: hasGain(type) ? db : 0, q: width })
     }
@@ -208,10 +321,47 @@ function audition({ type, hz, q }: TonePoint): Section {
 
 // The graph and the preview consume the very same sections. The lane gains
 // are applied before decoding. The parallel dry signal always stays stereo.
+/** A band whose gain follows the sound. Its rest is what it does in silence. */
+export interface MovingBand {
+  id: ReturnType<typeof bandID>
+  shape: number
+  type: Filter
+  hz: number
+  q: number
+  gain: number
+  range: number
+  scale: number
+  adaptive: boolean
+  mastering: boolean
+  /** Undefined follows the level. */
+  threshold: number | undefined
+  attack: number
+  release: number
+}
+
+/** What a spectral band moves, and by how much at most. It has the width of
+ * the still band, and stops at the same 30 dB as a band that moves as a whole. */
+export function spectralShape({ shape, type, hz, q, adaptive, mastering, gain, range, scale }: MovingBand) {
+  const pairs = shape >= firstSlope ? filterChoices[shape]![2] : 1
+  const most = Math.max(-30 - gain, Math.min(30 - gain, range)) * scale
+  const width = type !== 'peaking' ? mastering ? q : Math.SQRT1_2 : adaptive ? q * 2 ** (Math.abs(most) / 18) : q
+  return { hz, q: width, pairs, shape: type as 'peaking' | 'lowshelf' | 'highshelf', range: Math.max(-30, Math.min(30, most)) }
+}
+/** The sections of a moving band while its scaled gain is `db`. */
+export function movingSections({ shape, type, hz, q, adaptive, mastering }: MovingBand, db: number) {
+  const point = { label: '', shape, type, passes: filterChoices[shape]![2], hz, q, gain: db }
+  return stages([point], 1, adaptive, mastering, true)
+}
+
 export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
   const value = (key: EQField) => s[eqKey(bus, key)]
-  const engine = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
-  const oversample = engine > 0 && value('Oversample') >= .5
+  const chosen = bus === 'audio' ? Math.round(value('Engine') || 0) : 0
+  const oversample = canOversample(chosen) && value('Oversample') >= .5
+  // Web Audio's own filters have no odd or steep slopes. Classic borrows the
+  // minimum-phase path for them, with every other band's curve unchanged.
+  const sloped = !chosen && ([0, 1] as const).some(i => (!i || value('Mode') >= .5) &&
+    eqPoints(bus, s, i).some(point => point.active && point.shape! >= firstSlope && (point.gain * value('Scale') || !hasGain(point.type))))
+  const engine = sloped ? 1 : chosen
   const mode = Math.round(value('Mode'))
   const mix = value('Bypass') >= 0.5 ? 0 : value('Mix') / 100
   const trim = dbAmplitude(value('Trim'))
@@ -225,29 +375,70 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
     if (value('LowCut') > 0) common.push({ type: 'highpass', hz: value('LowCut'), q, gain: 0 })
     if (value('HighCut') < 20000) common.push({ type: 'lowpass', hz: value('HighCut'), q, gain: 0 })
   }
+  const scale = value('Scale') / 100, adaptive = value('Adaptive') >= .5
+  function movement(point: TonePoint, i: EQLane) {
+    if (bus === 'chain' || !scale || !point.active || !hasGain(point.type)) return
+    const id = bandID(i, bands.find(band => band.name === point.label)!.id)
+    const range = value(`${id}Range`)
+    if (!range) return
+    // Low bands need longer. At the middle of a dial, attack takes one and a
+    // half cycles and release ten.
+    const speed = (field: 'Attack' | 'Release') => 2 ** ((value(`${id}${field}`) - 50) / 25)
+    const threshold = value(`${id}Threshold`)
+    const band: MovingBand = {
+      id, shape: point.shape!, type: point.type, hz: point.hz, q: point.q, gain: point.gain,
+      range, scale, adaptive, mastering: chosen > 0,
+      threshold: threshold > 0 ? undefined : threshold,
+      attack: Math.max(.001, 1.5 / point.hz) * speed('Attack'),
+      release: Math.max(.04, 10 / point.hz) * speed('Release'),
+    }
+    return { band, spectral: value(`${id}Spectral`) >= .5 }
+  }
+  function pick(list: ReturnType<typeof movement>[]) {
+    const wanted = (spectral: boolean) => list.flatMap(item => item?.spectral === spectral ? [item.band] : [])
+    return { moving: wanted(false), spectral: wanted(true) }
+  }
   function lane(i: EQLane) {
     const active = mix && (!i || mode) && (!monitor || monitor.lane === i)
     const points = active ? eqPoints(bus, s, i) : []
     // Filter solo keeps the selected transfer functions in series.
     // Region audition and Hunt instead replace them with listening filters.
     const subset = selected ? points.filter((_, index) => selected.includes(index)) : points
+    const moving = isolate === undefined ? subset.map(point => movement(point, i)) : []
     const filters =
       active && isolate !== undefined
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
-        : stages(subset, value('Scale') / 100, value('Adaptive') >= 0.5, engine > 0)
+        : stages(subset, scale, adaptive, chosen > 0, sloped)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
-    return { filters, level }
+    return { filters, level, ...pick(moving) }
   }
   return {
     engine, oversample, common,
+    // Soloing a band must not change the delay the mixer compensates for.
+    spectral: bus === 'audio' && !!mix && hasSpectral(value),
     mode: mix ? mode : 0,
     lanes: [lane(0), lane(1)] as const,
     dry: monitor ? 0 : 1 - mix,
     wet: monitor ? Math.min(1, trim) : mix * trim,
   }
 }
+/** Spectral bands work on blocks of sound, so the whole EQ waits for them. */
+export function hasSpectral(value: (key: EQField) => number | undefined) {
+  const sides = (value('Mode') ?? 0) >= .5 ? [0, 1] as const : [0] as const
+  return value('Scale') !== 0 && sides.some(lane => bands.some(({ id }) => {
+    const band = bandID(lane, id)
+    return (value(`${band}Spectral`) ?? 0) >= .5 && !!value(`${band}Range`) &&
+      (value(`${band}On`) ?? (id === 'G' || id === 'H' ? 0 : 1)) >= .5 &&
+      hasGain(filterChoices[Math.round(value(`${band}Type`) ?? outputEQDefaults[eqKey('audio', `${band}Type`)])]![1])
+  }))
+}
+/** Frames between the input and the whole output, dry sound included. */
+export function eqDelay(plan: Pick<ReturnType<typeof eqPlan>, 'engine' | 'oversample' | 'spectral' | 'wet'>, rate: number) {
+  return plan.wet ? masterDelay(rate, plan.engine, plan.oversample) + (plan.spectral ? spectralDelay(rate) : 0) : 0
+}
+
 function coefficients(type: Filter, omega: number, gain: number, q: number) {
   const c = Math.cos(omega),
     s = Math.sin(omega)

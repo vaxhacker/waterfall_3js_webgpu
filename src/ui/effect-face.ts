@@ -25,6 +25,7 @@ import { returnStatus } from '@waterfallsim/studio/ui/return-status'
 import { equalizerAddress } from '@waterfallsim/studio/ui/eq-address'
 import '@waterfallsim/studio/ui/vintage-panel'
 import '@waterfallsim/studio/ui/equalizer'
+import type { EQPeer } from '@waterfallsim/studio/ui/equalizer'
 import '@waterfallsim/studio/ui/master-compressor'
 import '@waterfallsim/studio/ui/converter-device'
 import '@waterfallsim/studio/ui/tape'
@@ -59,6 +60,8 @@ export interface EffectFace {
   pins: readonly Field[] | undefined
   folded?: boolean
   stripName?: string | undefined
+  /** The strips that this one's EQ can be compared with. */
+  peers?: readonly EQPeer[] | undefined
   /** A waterfall for AUDIOWARMER, from hosts that ship one. */
   warmFalls?: string | undefined
 }
@@ -67,7 +70,7 @@ export interface EffectFace {
 // authored scene, and a route can mask a genuine edit on this device.
 /** The instrument face of one effect on a strip. The host draws its bar. */
 export function effectFace(track: TrackId, device: RackEffect, view: EffectFace) {
-  const { settings, base, enabled, paused, sampleRate: rate, visit, stripName } = view
+  const { settings, base, enabled, paused, sampleRate: rate, visit, stripName, peers } = view
   if (device === 'EQ+') {
     const s = base ?? settings
     return html`<vintage-panel inline .track=${track} .scene=${visit} .rate=${rate}
@@ -95,7 +98,7 @@ export function effectFace(track: TrackId, device: RackEffect, view: EffectFace)
     track, device, enabled, rate, paused, pins, folded, visit,
     source.routes, source.routeAmounts, source.routeRanges, source.chainLanes,
     source.depthA, source.depthB, source.depthC, source.depthD, source.chainDepth, source.sceneDepth,
-    ...(device === 'EQ' ? [stripName, ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
+    ...(device === 'EQ' ? [stripName, peers?.map(peer => peer.name).join(), ...linkDependencies(base, equalizerAddress('audio', track).members)] : []),
     device === 'Glue' && s.senseFalls,
     (device === 'Reverb' || device === 'SPACEDUB' || device === 'TURBULENCE' || device === 'FUMAR0LE' || device === 'MISTBANK') && s.audioTempo,
     path && !!s.audioLevel,
@@ -109,11 +112,11 @@ export function vintageFace(track: TrackId, device: RackEffect, { settings, base
     .effect=${device} .fx=${(base ?? settings).vintageFX}></vintage-panel>`
 }
 function face(track: TrackId, device: RackEffect, enabled: boolean, pins: EffectFace['pins'],
-  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName, warmFalls }: EffectFace) {
+  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName, peers, warmFalls }: EffectFace) {
   const running = enabled && !paused
   switch (device) {
     case 'EQ':
-      return html`<eq-studio bus="audio" floating .stripName=${stripName} .settings=${s} .authored=${base} .scene=${visit} .track=${track}
+      return html`<eq-studio bus="audio" floating .stripName=${stripName} .peers=${peers} .settings=${s} .authored=${base} .scene=${visit} .track=${track}
       .readAuthored=${readAuthored} .pins=${pins} .sampleRate=${sampleRate} .running=${running}></eq-studio>`
     case 'Glue':
       return html`<master-compressor .track=${track} .base=${base} .settings=${s} .running=${running} .pins=${pins}></master-compressor>`

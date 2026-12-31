@@ -4,6 +4,7 @@ import { createRef, ref } from 'lit/directives/ref.js'
 import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { AppPreset, AppPresetLibrary } from '@waterfallsim/studio/ui/app-presets'
+import { settled } from '@waterfallsim/studio/ui/eq-address'
 import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-files'
 
 // A bank contains named presets. A CSV contains one current device,
@@ -156,7 +157,7 @@ export class InsertLibrary {
     }
     const load = () => {
       const row = this.rows.find(item => item.name === this.selected)
-      if (row) recall(insertPatch(this.fields, 'Master', track, row.patch))
+      if (row) recall(insertPatch(this.fields, 'Master', track, settled(row.patch)))
       this.message = this.confirm = ''
       this.refresh()
     }

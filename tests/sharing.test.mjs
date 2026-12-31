@@ -783,7 +783,10 @@ test('a connection survives every way of saving, also where its number is the de
     for (const [way, got] of Object.entries(opened))
       for (const [map, value] of Object.entries(asked)) assert.deepEqual(got[map], value, `${map} in a ${way}`)
   }
-  await save(keys, false)
+  // Every setting at once, in two scenes, is more than a file may hold.
+  const half = Math.ceil(keys.length / 2)
+  await save(keys.slice(0, half), false)
+  await save(keys.slice(half), false)
   // A link holds fewer connections. Try the settings that are left out while unused.
   // Bound each URL independently of the number of strips while covering every key.
   const linked = equal.filter(key => Object.hasOwn(laterDefaults, key))

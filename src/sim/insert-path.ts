@@ -9,11 +9,11 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, driveSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
-import { insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
 import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
@@ -26,10 +26,11 @@ import { studioInsert } from '@waterfallsim/studio/scene/studio-insert'
 import { colorInsert } from '@waterfallsim/studio/scene/color-insert'
 import { isColor } from '@waterfallsim/studio/scene/color-design'
 import { gateInsert } from '@waterfallsim/studio/scene/gate'
-import { createEqualizer, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { createEqualizer, eqPlan, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { plainScope } from '@waterfallsim/sdk/audio/eq/graph'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
-  deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
+  channelIds, deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
   type Binding, type ReverbKey, type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { delayTimes } from '@waterfallsim/studio/scene/reverb'
@@ -87,6 +88,11 @@ function reader<K extends Port, T extends Record<K, number>>(
     return values
   }
 }
+
+/** What every EQ in the racks of a scene plays. */
+export const rackEQs = (s: InsertFrame) => [...channelIds, 'Master' as const]
+  .filter(id => effectOrder(s, id).includes('EQ'))
+  .map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s)))
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
@@ -501,7 +507,9 @@ export function insertPath(
     if (direct && loaded && loaded !== vintageReady) void loaded.then(route)
     if (eq && readEQ && needsEQ) {
       bypassed = (s[keys.audioEqBypass] ?? 0) >= .5
-      deferred = first || eq.processing || eq.seconds || eq.observed || needsEQ(s) ? undefined : s
+      // The desk already counts on the delay of a flat EQ.
+      const wanted = eq.seconds || eqSeconds(s, keys, ctx.sampleRate)
+      deferred = first || eq.processing || wanted || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
@@ -619,6 +627,7 @@ export function insertPath(
   // A rapid reorder can retire several paths inside one meter timeout.
   // Drop those taps with this path. The source outlives its inserts.
   let releaseTap: ((node: AudioNode) => void) | undefined
+  let plain: ReturnType<typeof plainScope> | undefined
   function tap(stage: InsertStage, release: (node: AudioNode) => void) {
     releaseTap = release
     return taps[stage]
@@ -626,6 +635,7 @@ export function insertPath(
   function close() {
     if (closed) return
     closed = true
+    plain?.close()
     if (releaseTap) for (const node of Object.values(taps)) if (node && node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
@@ -656,6 +666,11 @@ export function insertPath(
     hosted, extensions, extra,
     get order() { return order },
     get eq() { return eq },
+    /** What goes into this rack and what comes out, for a view without an EQ. */
+    get plain() {
+      if (!closed) plain ??= plainScope(source, output)
+      return plain
+    },
     get requestedClock() { return clock + towClock + burnClock + tapeClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined

@@ -12,6 +12,7 @@ import {
   writeEQSetup,
   type OutputEQSettings,
 } from '@waterfallsim/sdk/audio/eq'
+import { eqFailure } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rangeField, selectField, toggleButton } from '@waterfallsim/sdk/controls'
 import { requiredElements } from '@waterfallsim/sdk/dom'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
@@ -525,10 +526,10 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       await play(offset, () => {
         if (session === id) halt()
       })
-    } catch {
+    } catch (cause) {
       if (session === id) {
         halt()
-        error = 'Could not start playback.'
+        error = (cause as Error).message === eqFailure ? eqFailure : 'Could not start playback.'
         draw()
       }
     }

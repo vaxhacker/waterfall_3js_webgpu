@@ -100,7 +100,7 @@
    Nothing about their visibility changes the sound or its saved state. */
 @container device-column (width >= 0px) {
   /* In a mixed bank the selector stays up so the circuit can be engaged. */
-  :host [data-rest]:not(.dial-bank), .rest-dials[data-rest] > flow-slider { display: var(--resting-controls, none); }
+  :host [data-rest]:not(.dial-bank), .rest-dials[data-rest] > :is(flow-slider, [data-idle]) { display: var(--resting-controls, none); }
 }
 
 /* A horizontal strip must not pay for the width of five keys out of its

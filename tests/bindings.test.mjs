@@ -1196,6 +1196,32 @@ test('a public controller host uses one atomic, revision-guarded catalog', () =>
   assert.throws(()=>d.setProgram(1,controllerPresets()[0]))
 })
 
+// Saved knobs and pads counted five engines and eleven shapes. The lists have
+// grown since, and those maps must still land on the same entries.
+test('a knob on the EQ engine or shape keeps the entries it had when it was mapped', () => {
+  const d = new Devices(() => {})
+  const knob = 'midi:1:1:cc20'
+  const play = (key, mode, level, base, dt = .02) => {
+    d.routes = { [knob]: [route('+' + key, { mode, amount: 100, attack: 0, release: 0 })] }
+    d.midi.enqueue(1, [0xb0, 20, level])
+    d.pollMidi()
+    const patch = d.advance(dt, { ...defaults, [key]: base }, new Map())
+    d.midi.enqueue(1, [0xb0, 20, 0])
+    d.pollMidi()
+    d.advance(.02, defaults, new Map())
+    return patch?.[key]
+  }
+  assert.equal(play('audioEqEngine', 'Absolute', 127, 0), 4)
+  assert.equal(play('audioEqEngine', 'Absolute', 64, 0), 2)
+  assert.equal(play('audioEqCType', 'Absolute', 127, 0), 10)
+  assert.equal(play('audioFxFallsEqCType', 'Absolute', 64, 0), 5)
+  // A held pad crosses the old list in three seconds and stops at its end.
+  // From a newer entry it can go on to the last one.
+  assert.equal(play('audioEqEngine', 'Adjust', 127, 0, 1.5), 2)
+  assert.equal(play('audioEqEngine', 'Adjust', 127, 3, 3), 4)
+  assert.equal(play('audioEqEngine', 'Adjust', 127, 7, 3), 9)
+})
+
 test('MIDI channel voice, transport, velocity-zero release and malformed packets', () => {
   const decode=(...bytes)=>midiSamples(3,bytes).map(s=>[s.source,s.level])
   assert.deepEqual(decode(0x9f,60,127),[['midi:3:16:note60',1]])

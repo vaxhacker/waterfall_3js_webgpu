@@ -27,7 +27,14 @@ import {
   type MidiControl,
 } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { devicesOn, laneOf, parseKey, stripOf, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import {
+  devicesOn,
+  laneOf,
+  parseKey,
+  stripOf,
+  stripPlaces,
+  type ChainPlace,
+} from '@waterfallmusic/sdk/chain-place'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
@@ -216,6 +223,7 @@ const views: Record<string, View> = {
     if (!track || !availableEffects(track).includes(effect)) return nothing
     const view = effectView(project, project.audio.enabled, !transport.playing)
     if (track !== 'Master' && !isReturn(track)) view.stripName = project.audioLabel(track)
+    if (effect === 'EQ') view.peers = stripPlaces(project)
     return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()
       project.tune(event.detail)

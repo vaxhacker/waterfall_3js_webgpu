@@ -240,26 +240,38 @@ export async function checkEqPanel(page) {
   await filter.press('Enter')
   const options = eq.getByRole('listbox', { name: 'Band 4 filter' }).getByRole('option')
   const icons = await options.evaluateAll(rows => rows.map(row => row.querySelector('polyline').getAttribute('points')))
-  assert.equal(icons.length, 11)
-  assert.equal(new Set(icons).size, 11)
-  assert.deepEqual((await options.allTextContents()).slice(-2).map(label => label.trim()),
-    ['Low cut · 24 dB/oct', 'High cut · 24 dB/oct'])
+  assert.equal(new Set(icons).size, 7)
+  assert.deepEqual((await options.allTextContents()).map(label => label.trim()),
+    ['Bell', 'Low shelf', 'High shelf', 'Notch', 'Band-pass', 'Low cut', 'High cut'])
   await filter.press('End')
   await filter.press('Escape')
   assert.equal(await read('audioEqSideDType'), 0)
   await filter.press('End')
   await filter.press('Enter')
-  assert.equal(await read('audioEqSideDType'), 10)
-  await press('Undo EQ edit')
+  assert.equal(await read('audioEqSideDType'), 6)
+  // The slope menu runs from gentle to steep, and a new shape keeps the slope.
+  const slope = eq.getByLabel('Band 4 slope')
+  assert.deepEqual((await slope.locator('option').allTextContents()).map(label => parseInt(label)), [6, 12, 18, 24, 36, 48, 72, 96])
+  await slope.selectOption({ label: '48 dB/oct' })
+  assert.equal(await read('audioEqSideDType'), 8)
+  await filter.click()
+  await eq.getByRole('option', { name: 'Low cut', exact: true }).click()
+  assert.equal(await read('audioEqSideDType'), 7)
+  for (let i = 0; i < 3; i++) await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDType'), 0)
   await filter.click()
   await eq.getByRole('option', { name: 'Notch', exact: true }).click()
   assert.equal(await read('audioEqSideDType'), 3)
+  assert.equal(await slope.count(), 0, 'a notch has one slope')
   assert.equal(await slider('Gain').count(), 0)
+  const grey = () => slider('Frequency').evaluate(input => getComputedStyle(input.getRootNode().host.shadowRoot.querySelector('[part~=knob]')).opacity < 1)
+  assert.equal(await grey(), false)
   await eq.getByLabel('Mute band 4').check()
   assert.equal(await read('audioEqSideDOn'), 0)
+  assert.equal(await grey(), true, 'a muted band has grey dials')
   await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDOn'), 1)
+  assert.equal(await grey(), false)
   await press('Undo EQ edit')
   assert.equal(await read('audioEqSideDType'), 0)
   await eq.getByRole('checkbox',{name:/^Solo band /}).check()
@@ -345,7 +357,7 @@ export async function checkEqPanel(page) {
     const overflow = await eq.evaluate((el, w) => {
       el.style.width = w + 'px'
       const nodes = [el, ...el.shadowRoot.querySelectorAll('.row, .bar, header, .strip, .tools, .plot, section, .dials, .band-dials, .reset-scope')]
-      const picker = el.shadowRoot.querySelector('.shape face-picker').shadowRoot.querySelector('button')
+      const picker = el.shadowRoot.querySelector('.shape filter-shape').shadowRoot.querySelector('face-picker').shadowRoot.querySelector('button')
       const shape = picker.getBoundingClientRect()
       const tools = [...el.shadowRoot.querySelector('.tools').children].map(node => node.getBoundingClientRect())
       if (shape.height < 40 || picker.scrollWidth > picker.clientWidth + 1) return ['filter size', shape.width, shape.height]
@@ -358,7 +370,7 @@ export async function checkEqPanel(page) {
       }
       // Leave a visible break between the last socket of one dial and the
       // first of the next. Each group stays inside its own column.
-      for (const dial of el.shadowRoot.querySelectorAll('.dials flow-slider, .band-dials flow-slider')) {
+      for (const dial of el.shadowRoot.querySelectorAll(':is(.dials, .band-dials) :is(flow-slider, dial-switch)')) {
         const bounds = dial.getBoundingClientRect()
         for (const socket of dial.shadowRoot.querySelectorAll('[data-bit]')) {
           const box = socket.getBoundingClientRect()
@@ -367,10 +379,10 @@ export async function checkEqPanel(page) {
         }
       }
       // A socket can cover the next knob without overflowing the entire rack.
-      const adaptive = el.shadowRoot.querySelector('.dials .toggle-row')
+      const adaptive = el.shadowRoot.querySelector('.dials dial-switch')
       const bounds = adaptive.getBoundingClientRect()
-      const sockets = adaptive.querySelector('parameter-routes').shadowRoot.querySelectorAll('button[data-bit]')
-      for (const button of [adaptive.querySelector('.toggle'), ...sockets]) {
+      const sockets = adaptive.shadowRoot.querySelectorAll('button[data-bit]')
+      for (const button of [adaptive.shadowRoot.querySelector('[part=key]'), ...sockets]) {
         const box = button.getBoundingClientRect()
         if (!box.width || box.left < bounds.left - 1 || box.right > bounds.right + 1) return ['Adaptive Q', button.ariaLabel]
       }
@@ -496,7 +508,7 @@ async function checkEQContext(page) {
       panel.settings = { ...panel.settings, audioEqDGain: 8, audioEqDType: 3 }
       await panel.updateComplete
       const afterAutomation = scope().value
-      const filter = panel.shadowRoot.querySelector('.shape face-picker').value
+      const filter = String(panel.shadowRoot.querySelector('.shape filter-shape').value)
       const readout = panel.shadowRoot.querySelector('.readout .info').textContent
       panel.scene = {}
       await panel.updateComplete
@@ -607,6 +619,13 @@ async function checkMasteringEditor(page, eq, { pick, press, preset, read, solo,
   await press('Use minimum phase')
   assert.equal(await read('audioEqEngine'), 1)
   assert.equal(await comparison.count(), 0)
+  await press('Undo EQ edit')
+  assert.equal(await read('audioEqEngine'), 4)
+  // The matched engines go to the matched one without delay, which plays the same curve.
+  await pick('EQ engine', '8')
+  await press('Use minimum phase')
+  assert.equal(await read('audioEqEngine'), 5)
+  await press('Undo EQ edit')
   await press('Undo EQ edit')
   assert.equal(await read('audioEqEngine'), 4)
   await pick('Reset scope', { label: 'All frequencies' })

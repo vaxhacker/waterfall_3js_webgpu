@@ -108,7 +108,7 @@ import type { DrumLane } from '@waterfallsim/studio/scene/break-score'
 import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, towToneBank, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
-import { expansionKeys, insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isSpaceInsert, masteringKeys, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
+import { expansionKeys, insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isMoving, isSpaceInsert, masteringKeys, movingKeys, type MovingKey, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
 import { cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
@@ -191,7 +191,7 @@ function splitAudio<T extends object>(table: T) {
   type New = Extract<keyof T, 'audioTekherLength' | 'audioTekherMemory' | `audio${string}IR${string}`>
   const original = {}, machine = {}, pipe = {}, space = {}, added = {}, recent = {}, hardware = {}
   for (const [key, value] of Object.entries(table)) {
-    if (Object.hasOwn(towToneBank.defaults, key) || expansionKeys.has(key)) continue
+    if (isMoving(key) || Object.hasOwn(towToneBank.defaults, key) || expansionKeys.has(key)) continue
     if (/^audio(?:Mix|Tone|Fx)?NoiseMachine/.test(key)) {
       Reflect.set(machine, key, value)
       continue
@@ -245,8 +245,15 @@ const sensorBank = {
   },
   defaults: { audioHammerStrike, audioMacawStrike, audioDiveInput, audioWaterInput, stoppedVoices: null },
 }
-// The cliff surfaces closed 1.27. Avenue follows them, ahead of any later group.
+// Moving EQ bands, on Master, every strip and both returns. They follow Avenue,
+// the tone controls and the Gate's expander. Future groups follow them.
 const afterCliffs = settingGroups.indexOf(cliffSurfaceSettings) + 1
+const audioTable = { ...audio, ...insertDefaults }, dialTable = { ...dials, ...insertControls }
+const movingBank = {
+  controls: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(dialTable, key)])) as Pick<typeof dialTable, MovingKey>,
+  defaults: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(audioTable, key)])) as Pick<typeof audioTable, MovingKey>,
+}
+// Avenue follows the cliffs, the last group of 1.28.
 const avenueBank = { controls: {}, defaults: { avenue: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
@@ -270,6 +277,7 @@ const storedGroups = [
     controls: Object.fromEntries(Object.entries(insertControls).filter(([key]) => expansionKeys.has(key))),
     defaults: Object.fromEntries(Object.entries(insertDefaults).filter(([key]) => expansionKeys.has(key))),
   },
+  movingBank,
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {

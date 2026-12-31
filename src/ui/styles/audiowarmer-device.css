@@ -102,7 +102,8 @@ face-picker { --desk-face: var(--desk-field-ink); --ui-hover: #fff2cf; }
 face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
 .split { min-width: 0; display: grid; gap: 10px; }
-.bands[data-stored] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
+.band-title[data-idle], .coating[data-idle] :is(h3, span, label) { opacity: .5; }
+.bands[data-idle] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
 .pictures { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
@@ -115,8 +116,8 @@ picture-choice {
   --choice-paper: #fffaf0b8;
   --choice-corner: 6px;
 }
-/* A name, its value and five route keys need 232 px. In less, the name broke into single letters. */
-.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px 18px; }
+/* Two side by side at most. A name, its value and five route keys need 232 px. */
+.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, max(232px, 34%)), 1fr)); gap: 8px 18px; }
 maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
 /* Pebbles with a dark mark, and an arc of water for the value. */
 flow-slider::part(knob) {
@@ -175,8 +176,8 @@ flow-slider::part(wheel)::before { background: none; box-shadow: none; }
 h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
 .window h3 {padding-block-end:8px; color:#fae5be}
 .times {grid-template-columns:repeat(4,minmax(0,1fr));--knob:49px;}
-.band-title {display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 14px;margin-bottom:-5px;}
-.band-title span,.coating span {font:13px/1.3 var(--desk-font);color:#69482c;}
+.band-title {margin-bottom:-5px;}
+.coating span {font:13px/1.3 var(--desk-font);color:#69482c;}
 .bands {grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;align-items:stretch}
 .bands .stones {
   min-width:0;

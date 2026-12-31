@@ -12,6 +12,8 @@ import {
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { chooseSpeaker, speakerReady } from '@waterfallsim/studio/scene/audio-output'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
@@ -30,7 +32,7 @@ import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { openRenderStops, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -1158,6 +1160,10 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
+      // On the very first Play the processors still have to load, for the
+      // settings that a route or lane has at this place in the song.
+      await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
+      if (ticket !== this.ticket) return
       const { sequence } = this.project
       const { reopening } = this
       this.earlier = this.rounds * sequence.seconds
@@ -1178,8 +1184,15 @@ export class MusicTransport extends EventTarget {
           // Stay silent meanwhile. The real window opens once the clock is set.
           audio.playbackWindow(ctx.currentTime + 60)
           await ready
-          // A speaker can change while the rack loads a recording, after resume.
-          if (ticket === this.ticket) await speakerReady(ctx)
+          // While a recording loads, the speaker can change and a dial can open
+          // the first moving band. Each can also happen while the other one waits.
+          do {
+            if (ticket !== this.ticket) return
+            await speakerReady(ctx)
+          } while (
+            ticket === this.ticket &&
+            (await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true))))
+          )
         }
         if (ticket !== this.ticket) return
       } while (wish !== this.wish)
@@ -1731,6 +1744,7 @@ async function render(
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    const stops = openRenderStops(ctx)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     clock.foldTail = wrap
@@ -1780,6 +1794,7 @@ async function render(
       gates?.schedule()
       mix.schedule(now)
       rack?.pump(now)
+      return frame
     }
     try {
       signal?.addEventListener('abort', cancel)
@@ -1823,6 +1838,9 @@ async function render(
       rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       await ready(rack.ready)
+      // An EQ plays at rest until its processor is there. When that fails, a
+      // file that sounds different from the song is worse than none.
+      await readyToMove(ctx, () => rackEQs(first))
       // The taps leave before Main. Read each pair independently since a
       // group downstream of a return has already paid the return latency.
       const timing = mix.timing
@@ -1835,14 +1853,24 @@ async function render(
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
+      // It also stops in between where a device has a change to make. The song itself moves
+      // on only at the boundaries, or its lanes would sound different.
       const drive = async () => {
         let frame = block
-        if (frame >= ctx.length) return
-        let next = ctx.suspend(frame / ctx.sampleRate)
-        while (frame < ctx.length) {
+        let stop = stops.before(frame)
+        if (stop >= ctx.length) return
+        let next = ctx.suspend(stop / ctx.sampleRate)
+        while (stop < ctx.length) {
           await next
           try {
             signal?.throwIfAborted()
+            if (stop < frame) {
+              stops.run()
+              await ready()
+              stop = stops.before(frame)
+              if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
+              continue
+            }
             if (wrap && frame > frames) {
               for (const [pair, meter] of meters.entries()) {
                 if (tails[pair] || frame <= frames + skips[pair]!) continue
@@ -1850,12 +1878,17 @@ async function render(
               }
               if (tails.every(Boolean)) return close()
             }
-            update()
+            const now = update()
+            // The new settings came first, so that nothing old is made here.
+            stops.run()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
+            // A lane can open its first moving band here.
+            await readyToMove(ctx, () => rackEQs(now))
             report(Math.min(frame, frames) / rate)
             frame += block
-            if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
+            stop = stops.before(frame)
+            if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
           } catch (error) {
             close()
             throw error

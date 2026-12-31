@@ -43,7 +43,8 @@ export const placementOptions = {
   hallCut: ['Share banks', 'Fit to banks', 'Replace land'],
   resortReplace: ['Fit to banks', 'Replace land'],
 } as const
-export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max'] as const
+export const eqEngines = ['Classic', 'Minimum phase', 'Linear · STD', 'Linear · High', 'Linear · Max',
+  'Minimum phase · Matched', 'Linear · STD · Matched', 'Linear · High · Matched', 'Linear · Max · Matched', 'Natural phase'] as const
 export const eqOversampling = ['Off', '2×'] as const
 // Show the automation code beside its label in Explorer.
 const numbered = (values: readonly string[]) => values.map((name, i) => i + ' · ' + name)

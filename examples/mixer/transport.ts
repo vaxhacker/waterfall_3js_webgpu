@@ -1,6 +1,12 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
-import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
-import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import {
+  createEqualizer,
+  eqDelay,
+  eqPlan,
+  outputEQDefaults,
+  type OutputEQSettings,
+} from '@waterfallsim/sdk/audio/eq'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
 
@@ -35,6 +41,7 @@ export function createClipDeck({
   let cancelEnd: (() => void) | undefined
   let startTime = 0
   let revision = 0
+  let started = false
   const voices = new Map<Strip, ReturnType<typeof connect>>()
 
   function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
@@ -52,6 +59,7 @@ export function createClipDeck({
     return {
       source,
       seconds: eq.seconds,
+      ready: eq.ready,
       update() {
         const before = eq.seconds
         eq.update(strip.settings)
@@ -146,9 +154,11 @@ export function createClipDeck({
     cancelEnd?.()
     cancelEnd = undefined
     for (const voice of voices.values()) {
-      voice.source.stop()
+      // A source that still waits for its EQ has nothing to stop.
+      if (started) voice.source.stop()
       voice.release()
     }
+    started = false
     voices.clear()
     if (device) {
       void device.close()
@@ -167,15 +177,32 @@ export function createClipDeck({
     try {
       await resume(ctx, () => revision === request)
       if (revision !== request) return
-      for (const strip of strips) {
-        if (!strip.buffer || strip.buffer.duration <= offset) continue
-        voices.set(strip, connect(ctx, strip, strip.buffer))
-      }
+      const heard = () =>
+        strips.flatMap(strip =>
+          strip.buffer && strip.buffer.duration > offset ? [{ strip, buffer: strip.buffer }] : [],
+        )
+      await readyToMove(ctx, () => heard().map(({ strip }) => eqPlan('audio', strip.settings)))
+      if (revision !== request) return
+      for (const { strip, buffer } of heard()) voices.set(strip, connect(ctx, strip, buffer))
       // The cursor follows the audible signal. Start slower processors first
       // and keep them connected until the last sample reaches the output.
+      await Promise.all([...voices.values()].map(track => track.ready))
+      if (revision !== request) return
+      // A clip can be cleared while its processors load.
+      for (const [strip, track] of voices) {
+        if (strip.buffer === track.source.buffer) continue
+        track.release()
+        voices.delete(strip)
+      }
       const tracks = [...voices.values()]
+      if (!tracks.length) {
+        stop()
+        ended()
+        return
+      }
       startTime = ctx.currentTime + 0.05 + Math.max(...tracks.map(track => track.seconds))
       for (const track of tracks) track.source.start(startTime - track.seconds, offset)
+      started = true
       const duration = Math.max(...tracks.map(track => track.source.buffer!.duration))
       cancelEnd = atAudioTime(ctx, startTime + duration - offset, () => {
         if (request !== revision) return
@@ -196,16 +223,14 @@ export function createClipDeck({
     const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
     if (!frames) throw Error('Load an audio file first')
     // OfflineAudioContext needs its final length before the first node exists.
-    const lead = Math.max(
-      ...strips.map(strip => {
-        if (!strip.buffer) return 0
-        const plan = eqPlan('audio', strip.settings)
-        return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
-      }),
-    )
+    const plans = strips.flatMap(strip => (strip.buffer ? [eqPlan('audio', strip.settings)] : []))
+    const lead = Math.max(...plans.map(plan => (plan.wet ? eqDelay(plan, 48000) : 0)))
     const ctx = new OfflineAudioContext(2, frames + lead, 48000)
     const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
     try {
+      await Promise.all(tracks.map(track => track.ready))
+      // Without its movement the file would not be what plays.
+      await readyToMove(ctx, () => plans)
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
       return wave(await ctx.startRendering(), lead)
     } finally {

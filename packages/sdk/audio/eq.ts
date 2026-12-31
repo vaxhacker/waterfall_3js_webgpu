@@ -1,14 +1,17 @@
 // Share the studio's processor and parameter definitions. The host owns the
 // audio context, both connections and the lifetime of each EQ instance.
-import { outputEQControls, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { movingFields, outputEQControls, outputEQDefaults, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 export {
   bands,
+  autoThreshold,
   bandFields,
   bandID,
   createEqualizer,
   eqCurve,
+  eqDelay,
   eqPlan,
+  movingFields,
   eqRecipes,
   inputEQDefaults,
   inputEQControls,
@@ -19,6 +22,7 @@ export {
   eqPoints,
   eqPresets,
   filterChoices,
+  slopeQ,
   hasGain,
   hasQ,
   outputEQAdvice,
@@ -42,6 +46,7 @@ export interface EQSetup {
 }
 
 const keys = Object.keys(outputEQControls) as (keyof OutputEQSettings)[]
+const movingKeys = new Set(keys.filter(key => movingFields.some(field => key.endsWith(field))))
 
 function record(value: unknown): value is object {
   return typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -52,20 +57,23 @@ function field(record: object, key: string): unknown {
   return Object.getOwnPropertyDescriptor(record, key)?.value
 }
 
-function checkedValues(input: unknown, allowClassic = false): OutputEQSettings {
+function checkedValues(input: unknown, allowOlder = false): OutputEQSettings {
   if (!record(input)) throw new TypeError('Expected a complete set of output EQ values')
-  // Original schema 1 files predate TIDEGLASS. Accept only the exact old
-  // field set, never a partially written pair or a new setup missing a band.
-  const classic = allowClassic && !Object.hasOwn(input, 'audioEqEngine') && !Object.hasOwn(input, 'audioEqOversample')
-  if (Reflect.ownKeys(input).length !== keys.length - (classic ? 2 : 0))
+  // Original schema 1 files predate TIDEGLASS, later ones predate bands that
+  // move. Accept only those exact field sets, never a partially written pair
+  // or a new setup missing a band.
+  const still = allowOlder && ![...movingKeys].some(key => Object.hasOwn(input, key))
+  const classic = still && !Object.hasOwn(input, 'audioEqEngine') && !Object.hasOwn(input, 'audioEqOversample')
+  if (Reflect.ownKeys(input).length !== keys.length - (still ? movingKeys.size : 0) - (classic ? 2 : 0))
     throw new TypeError('Expected a complete set of output EQ values')
 
   const values = {} as OutputEQSettings
   for (const key of keys) {
-    const value = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') ? 0 : field(input, key)
+    const older = classic && (key === 'audioEqEngine' || key === 'audioEqOversample') || still && movingKeys.has(key)
+    const value = older ? outputEQDefaults[key] : field(input, key)
     const [, min, max] = outputEQControls[key]
     // Slider steps guide gestures. Only choices and switches require whole codes.
-    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On)$/.test(key)
+    const discrete = /(?:Mode|Bypass|Adaptive|Engine|Oversample|Type|On|Spectral)$/.test(key)
     if (typeof value !== 'number' || !Number.isFinite(value) || value < min || value > max ||
         (discrete && !Number.isInteger(value)))
       throw new TypeError(`Invalid EQ value for ${key}`)

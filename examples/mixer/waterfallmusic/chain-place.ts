@@ -33,6 +33,13 @@ export function placeLabel(project: MusicProject, place: ChainPlace) {
   return isReturn(place) ? trackName(place) : stripHeading(project, place)
 }
 
+/** Every strip with a chain of effects: the audio tracks, the returns and Main. */
+export function stripPlaces(project: MusicProject): { id: TrackId; name: string }[] {
+  const returns = project.returns.map(id => project.returnChannel(id))
+  const ids: TrackId[] = [...project.tracks.audio.filter(id => !returns.includes(id)), ...returns, 'Master']
+  return ids.map(id => ({ id, name: placeLabel(project, id) }))
+}
+
 export const canBypass = (device: TrackDevice) => device.canBypass !== false
 export const canRemove = (device: TrackDevice) => device.canRemove !== false
 export const canMoveTo = (device: TrackDevice, index: number) => device.canMoveTo?.(index) !== false

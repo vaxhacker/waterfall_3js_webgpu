@@ -9,6 +9,7 @@ import '@waterfallsim/studio/ui/mix-strip'
 import { editRack, rackOrder, type InsertEdit } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
+import type { EQPeer } from '@waterfallsim/studio/ui/equalizer'
 import { emit } from '@waterfallsim/studio/ui/events'
 import type { SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import { effectNames } from '@waterfallsim/studio/ui/rack-add'
@@ -32,7 +33,8 @@ export class EffectRack {
   private currentOrder: readonly RackEffect[] = []
   private frame: number | undefined
   private requested: RackEffect | undefined
-  constructor(private readonly host: RackHost, private readonly stripInfo?: (track: TrackId) => AudioStripLabel | undefined) {
+  constructor(private readonly host: RackHost, private readonly stripInfo?: (track: TrackId) => AudioStripLabel | undefined,
+    private readonly peers?: () => readonly EQPeer[]) {
     host.addController({
       hostDisconnected: () => this.cancelFrame(),
       hostConnected: () => { if (this.track) host.requestUpdate() },
@@ -163,7 +165,7 @@ export class EffectRack {
     const { settings, base, pins } = this.host
     return {
       settings, base, pins, enabled, paused, sampleRate, visit: this.visit, readAuthored: this.readAuthored,
-      folded: this.folded.has(track + device), stripName: this.stripInfo?.(track)?.name,
+      folded: this.folded.has(track + device), stripName: this.stripInfo?.(track)?.name, peers: this.peers?.(),
     }
   }
   render(track: TrackId, enabled: boolean, sampleRate?: number, paused = false, reader?: MeterReader) {

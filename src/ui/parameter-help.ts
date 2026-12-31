@@ -7,6 +7,7 @@ import { readPattern } from '@waterfallsim/studio/scene/surge-pattern'
 import { readWords } from '@waterfallsim/studio/scene/scripture-words'
 import { brand } from '@waterfallsim/studio/app/brand'
 import { controls, defaults } from '@waterfallsim/studio/scene/settings'
+import { isMoving } from '@waterfallsim/studio/scene/insert-design'
 import { isChoice, isField, isSwitch, isText, settingEditor, settingLabel } from '@waterfallsim/studio/ui/catalog'
 import type { Field } from '@waterfallsim/studio/ui/fields'
 import { settingLocations } from '@waterfallsim/studio/ui/setting-locations'
@@ -162,10 +163,14 @@ export function displayValue(key: Field, value: unknown) {
   return literalValue(key, value)
 }
 
+/** The top of a moving band's threshold dial follows the sound. */
+export const automatic = (key: string, value: number) => value > 0 && key.endsWith('Threshold') && isMoving(key)
+
 /** Keep the number and its unit where the reader needs to type it, as in WaterfallScript. */
 export function literalValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'
+  if (automatic(key, Number(value))) return 'Auto'
   if (key === 'diveParticles' && value === -1) return 'Follow bubbles'
   if (key === 'routerBank') return readBank(value).filter(Boolean).length + ' / 8 stored'
   if (key === 'lipPlan') return lipName(value)

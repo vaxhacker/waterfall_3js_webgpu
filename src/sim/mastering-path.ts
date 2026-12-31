@@ -1,5 +1,6 @@
 import {
-  doubleRateOutput, doubleRateSection, masterCoefficients, masterKernel, type MasterSection,
+  doubleRateOutput, doubleRateSection, isLinearPhase, masterCorrection, masterKernel, naturalEngine,
+  sectionCoefficients, type MasterSection,
 } from '@waterfallsim/sdk/audio/mastering'
 import { masteringProcessor, masteringSource } from '@waterfallsim/sdk/audio/mastering-worklet'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
@@ -60,13 +61,13 @@ export function masteringLane(
   function native() {
     let even = source
     let odd: AudioNode | undefined
-    for (const section of sections) {
+    for (const [i, section] of sections.entries()) {
       if (!doubled) {
-        const [b0, b1, b2, a0, a1, a2] = masterCoefficients(section, rate)
+        const [b0, b1, b2, a0, a1, a2] = coefficients()[i]!
         even = combine(recursive(even, [b0, b1, b2], [a0, a1, a2]), undefined, scale)
         continue
       }
-      const { even: e, odd: o, feedback: a } = doubleRateSection(section, rate)
+      const { even: e, odd: o, feedback: a } = doubleRateSection(section, rate, engine)
       // Infinitesimal automation can round a bell to exact unity. Web
       // Audio rejects an all-zero feedforward vector, so omit that edge.
       const crossed = o.some(v => v !== 0)
@@ -80,16 +81,16 @@ export function masteringLane(
     return doubled ? decimate(even, odd) : even
   }
 
+  // Natural phase needs the same filters twice. Fit them once.
+  let fitted: ReturnType<typeof sectionCoefficients>[] | undefined
+  const coefficients = () => fitted ??= sections.map(point => sectionCoefficients(point, rate, engine, doubled))
   let processor: AudioWorkletNode | undefined
   function render() {
-    if (engine >= 2) return convolve(source, masterKernel(sections, rate, engine, doubled))
+    if (isLinearPhase(engine)) return convolve(source, masterKernel(sections, rate, engine, doubled))
     if (!sections.length || !installed.has(ctx)) return native()
-    const coefficients = sections.map(point => masterCoefficients(
-      { ...point, hz: Math.min(point.hz, .49 * rate) }, doubled ? 2 * rate : rate,
-    ))
     try {
       processor = new AudioWorkletNode(ctx, masteringProcessor, {
-        processorOptions: { sections: coefficients, doubled },
+        processorOptions: { sections: coefficients(), doubled },
         numberOfOutputs: doubled ? 2 : 1,
         outputChannelCount: doubled ? [channels, channels] : [channels],
         channelCount: channels, channelCountMode: 'explicit',
@@ -100,8 +101,10 @@ export function masteringLane(
     connect(source, processor)
     return doubled ? decimate(processor, processor) : processor
   }
+  // One short filter completes the phase of the whole cascade.
+  const end = render()
   return {
-    end: render(),
+    end: engine === naturalEngine ? convolve(end, masterCorrection(sections, rate, coefficients())) : end,
     update() {},
     close() {
       processor?.port.postMessage('close')

@@ -22,6 +22,7 @@ export async function bundle(contents) {
             builder.onResolve({ filter }, ({ path }) => ({ path, namespace }))
             builder.onLoad({ filter: /.*/, namespace }, () => ({
               contents: code,
+              resolveDir: resolve('examples/mixer'),
             }))
           }
           stub(
@@ -34,8 +35,9 @@ export async function bundle(contents) {
             'eq',
             `
           export const outputEQDefaults = {}
-          export const eqPresets = []
+          export { bandID, bands, eqKey, eqPresets } from '@waterfallsim/sdk/audio/eq/bands'
           export const eqPlan = () => ({})
+          export const eqDelay = () => 0
           export function createEqualizer(ctx) {
             const wire = ctx.createGain()
             return { input: wire, output: wire, seconds: 0, update() {}, disconnect() { wire.disconnect() } }

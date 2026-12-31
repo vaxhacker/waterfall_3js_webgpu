@@ -13,7 +13,7 @@ const { outputFiles } = await build({
       export { combineRoutes, detectorValue } from './src/sim/route-value'
       export { modulate } from './src/sim/modulation'
       export { shifted } from './src/controls/control-frame'
-      export { eqPlan, eqCurve, eqRecipes, outputEQDefaults } from './src/sim/equalizer'
+      export { eqPlan, eqCurve, eqRecipes, filterChoices, hasGain, inputEQDefaults, outputEQDefaults, slopeQ } from './src/sim/equalizer'
       export { writeEQCurve, readEQCurve } from './src/sim/eq-exchange'
       export { channelIds, deviceKeys, eqFields, insertOwners, insertPatch, localPatch } from './src/sim/insert-design'
       export { equalizerAddress } from './src/ui/eq-address'
@@ -80,7 +80,7 @@ test('Tideglass preserves the order of surviving 1.19 settings and controls, inc
   for (const key of mastering) {
     assert.equal(m.defaults[key], 0, key)
     assert.equal(m.laterDefaults[key], 0, key)
-    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 4 : 1, 1], key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 9 : 1, 1], key)
   }
   for (const id of m.channelIds) {
     const book = m.equalizerAddress('audio', id)
@@ -133,6 +133,16 @@ test('relative EQ routes keep their old travel, including both returns and the i
     }
   }
   assert.equal(seen.size, (tracks.length + 1) * 48 + tracks.length)
+  // The two steeper cuts of 1.2x swept eleven shapes. Newer slopes sweep all.
+  for (const key of ['audioEqCType', 'chainEqCType', 'audioFxFallsEqCType']) {
+    for (const base of [9, 10]) for (const delta of [-1, -.5, -.1, .1, 1])
+      assert.equal(m.shifted(key, base, delta), Math.max(0, Math.min(10, Math.round(base + 10 * delta))), key + base + delta)
+    assert.equal(m.shifted(key, 20, -1), 0)
+    assert.equal(m.shifted(key, 20, 1), 29)
+  }
+  assert.equal(m.shifted('audioEqEngine', 2, .5), 4)
+  assert.equal(m.shifted('audioEqEngine', 0, 1), 4)
+  assert.equal(m.shifted('audioEqEngine', 7, 1), 9)
 })
 
 test('a mapped EQ can reach the new stops without rounding a resting morph', () => {
@@ -143,6 +153,14 @@ test('a mapped EQ can reach the new stops without rounding a resting morph', () 
   assert.equal(m.combineRoutes('audioEqBType', 7.5, 0, 0, 0, false), 7.5)
   assert.equal(m.combineRoutes('audioEqBType', 7.5, 10, 1, 0, true), 10)
   assert.equal(m.combineRoutes('chainEqTrim', 0, 0, 0, .1, false), 3)
+  // Two full routes to the last shape of 1.28 add up to a hair over ten. A third
+  // one then turned a 48 dB/oct cut into a notch.
+  const [weight, last] = [.6 + .7, 10 * .6 + 10 * .7]
+  assert.ok(last / weight > 10 && last / weight < 10 + 1e-9)
+  assert.equal(m.combineRoutes('audioEqCType', 0, last, weight, -.25, true), 8)
+  for (const [name, top] of [['audioEqEngine', 4], ['audioWarmModel', 4]])
+    assert.equal(m.combineRoutes(m.deviceKeys('Master')[name], 0, top + 2e-15, 1, -.5, true), top / 2, name)
+  assert.equal(m.combineRoutes('audioEqCType', 0, 12, 1, .25, true), 19, 'a newer shape has the whole list')
 })
 
 test('output recipes cover every engine, and the detector stays independent', () => {
@@ -209,11 +227,14 @@ test('files, patches and share links preserve independent engines, both lanes an
       const live = m.modulate({ ...restored, phaseA }, 0)
       assert.equal(live[side], phaseA ? 24 : -24)
       assert.equal(live[mid], phaseA ? -18 : 18)
+      // The matched engine is newer than relative routes. They keep their stops.
+      const swept = m.modulate({ ...restored, phaseA, audioEqEngine: 2, routes: { audioEqEngine: 1 }, routeAmounts: {}, routeRanges: {} }, 0)
+      assert.equal(swept.audioEqEngine, phaseA ? 0 : 4)
     }
     const book = m.equalizerAddress('audio', 'TapeB')
     assert.deepEqual(book.snapshot(restored).data, recipes['Tideglass · Hollow rock'])
   }
-  for (const [key, bad] of [['audioEqEngine', 5], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
+  for (const [key, bad] of [['audioEqEngine', 10], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
     assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
   }
   for (const outside of [{ min: -24.01 }, { max: 24.01 }]) {
@@ -246,7 +267,7 @@ test('Filter solo applies a subset of the authored curve independently of region
 
 // Routing a complete table through every strip must also work when
 // controls are absent from the factory patch or hidden on the editor.
-test('each strip keeps all 91 authored EQ settings through CSV, without copying routing or other effects', () => {
+test('each strip keeps all 171 authored EQ settings through CSV, without copying routing or other effects', () => {
   const curve = { ...m.outputEQDefaults, audioEqEngine: 3, audioEqMode: 0, audioEqOversample: 1,
     audioEqTrim: -2.05, audioEqWidth: 148, audioEqScale: -83, audioEqAdaptive: 1,
     audioEqLowCut: 31, audioEqHighCut: 17100, audioEqMix: 72, audioEqBypass: 1 }
@@ -257,8 +278,13 @@ test('each strip keeps all 91 authored EQ settings through CSV, without copying 
     curve[band + 'Hz'] = 31 + i * 1200
     curve[band + 'Gain'] = (i - 8) * 1.37
     curve[band + 'Q'] = .05 + i * 1.29
+    curve[band + 'Range'] = i - 7.5
+    curve[band + 'Threshold'] = i % 3 ? -5.5 * i : .1
+    curve[band + 'Attack'] = 6 * i
+    curve[band + 'Release'] = 100 - 6 * i
+    curve[band + 'Spectral'] = i % 2
   }
-  assert.equal(Object.keys(curve).length, 91)
+  assert.equal(Object.keys(curve).length, 171)
   const used = new Set()
   const csv = m.writeEQCurve(curve)
   for (const id of tracks) {
@@ -279,7 +305,7 @@ test('each strip keeps all 91 authored EQ settings through CSV, without copying 
     settings[m.deviceKeys(id).audioEqSideGGain]++
     assert.ok(!snapshot.matches(settings))
   }
-  assert.equal(used.size, tracks.length * 91)
+  assert.equal(used.size, tracks.length * 171)
 })
 
 test('adaptive Q follows scaled gain and stays local to active bells', () => {
@@ -317,5 +343,97 @@ test('every cut slope reaches its designed corner and respects stored Q across s
     assert.ok(Math.abs(knee - expected) < 1e-6, type + ' knee ' + knee)
     assert.ok(Math.abs(measured - target) < 1e-6, type + ' stop ' + measured)
     assert.equal(scene.audioEqCQ, q)
+  }
+})
+
+// Every slope against its power curve on paper. x is the frequency over the corner.
+const slopes = m.filterChoices.map((choice, shape) => ({ shape, label: choice[0], type: choice[1], passes: choice[2] })).slice(11)
+function slopeDb({ type, passes }, x, q, gain) {
+  if (type.endsWith('pass')) return -10 * Math.log10(1 + (type === 'lowpass' ? x : 1 / x) ** (4 * passes))
+  const order = type === 'peaking' ? passes : 2 * passes, G = 10 ** (gain / 20)
+  const w = Math.abs(type === 'peaking' ? q * (x - 1 / x) : type === 'lowshelf' ? x : 1 / x) ** (2 * order)
+  return w === Infinity ? 0 : 10 * Math.log10((G * G + G * w) / (1 + G * w))
+}
+const slopeScene = (engine, { shape }, hz, gain, q) => ({ ...m.outputEQDefaults,
+  audioEqEngine: engine, audioEqCType: shape, audioEqCHz: hz, audioEqCGain: gain, audioEqCQ: q })
+const spread = Array.from({ length: 80 }, (_, i) => 20 * 1000 ** (i / 79))
+
+test('songs save the index of a filter shape, so the first 11 never move', () => {
+  assert.deepEqual(m.filterChoices.slice(0, 11).map(([, type, passes]) => [type, passes]), [
+    ['peaking', 1], ['lowshelf', 1], ['highshelf', 1], ['notch', 1], ['bandpass', 1], ['highpass', 1], ['lowpass', 1],
+    ['highpass', 4], ['lowpass', 4], ['highpass', 2], ['lowpass', 2],
+  ])
+  assert.equal(new Set(m.filterChoices.map(([label]) => label)).size, m.filterChoices.length)
+  assert.equal(m.controls.audioEqCType[2], m.filterChoices.length - 1)
+})
+
+test('every new slope follows its curve on the engines that match analog filters', () => {
+  for (const [engine, limit] of [[5, 1.1], [9, .8]]) for (const choice of slopes) {
+    for (const hz of [60, 1000, 9000]) for (const gain of m.hasGain(choice.type) ? [-18, 9] : [0]) {
+      for (const q of choice.type === 'peaking' ? [Math.SQRT1_2, 3] : [1]) {
+        const curve = m.eqCurve('audio', slopeScene(engine, choice, hz, gain, q), spread, 48000)
+        curve.forEach((v, i) => {
+          const target = slopeDb(choice, spread[i] / hz, q, gain)
+          if (target > -50) assert.ok(Math.abs(v - target) < limit, [engine, choice.label, hz, gain, q, spread[i], v, target].join(' '))
+        })
+      }
+    }
+  }
+})
+
+test('a wide steep bell near the top keeps its shape on the engines that bend the top', () => {
+  // Its parts stand on both sides of the middle. Those above half the rate were
+  // each moved back below it, and the bell was up to 10 dB off.
+  const bend = hz => Math.tan(Math.PI * Math.min(.49 * 48000, hz) / 48000)
+  for (const engine of [0, 1]) for (const choice of slopes.filter(({ type }) => type === 'peaking')) {
+    for (const hz of [8000, 12000, 16000]) for (const q of [.5, 1]) for (const gain of [-12, 6]) {
+      const curve = m.eqCurve('audio', slopeScene(engine, choice, hz, gain, q), spread, 48000)
+      curve.forEach((v, i) => {
+        const target = slopeDb(choice, bend(spread[i]) / bend(hz), q, gain)
+        assert.ok(Math.abs(v - target) < .05, [engine, choice.label, hz, gain, q, spread[i], v, target].join(' '))
+      })
+    }
+  }
+})
+
+test('a sharp steep cut near the top is the boost turned over', () => {
+  const bells = slopes.filter(({ type }) => type === 'peaking')
+  for (const choice of bells) for (const hz of [12000, 16000]) for (const q of [3, 10]) {
+    const [cut, boost] = [-24, 24].map(gain => m.eqCurve('audio', slopeScene(5, choice, hz, gain, q), spread, 48000))
+    for (const [gain, curve] of [[-24, cut], [24, boost]]) curve.forEach((v, i) => {
+      assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, gain)) < 1.5, [choice.label, hz, q, gain, spread[i], v].join(' '))
+    })
+  }
+})
+
+test('Classic borrows the minimum-phase path only while a new slope is playing', () => {
+  const steep = slopes.find(({ label }) => label === 'Low cut · 96 dB/oct')
+  const scene = slopeScene(0, steep, 200, 0, 1)
+  assert.equal(m.eqPlan('audio', scene).engine, 1)
+  assert.equal(m.eqPlan('audio', scene).oversample, false)
+  assert.equal(m.eqPlan('audio', { ...scene, audioEqCOn: 0 }).engine, 0)
+  // The second curve is only stored in stereo mode.
+  const stored = { ...m.outputEQDefaults, audioEqSideCType: steep.shape }
+  assert.equal(m.eqPlan('audio', { ...stored, audioEqMode: 0 }).engine, 0)
+  assert.equal(m.eqPlan('audio', { ...stored, audioEqMode: 1 }).engine, 1)
+  for (let shape = 0; shape < 11; shape++) assert.equal(m.eqPlan('audio', slopeScene(0, { shape }, 200, 6, 1)).engine, 0)
+  assert.equal(m.eqPlan('chain', { ...m.inputEQDefaults, chainEqCType: steep.shape }).engine, 1)
+  // The other bands keep the curve that Classic gave them.
+  const others = { audioEqAType: 1, audioEqAHz: 300, audioEqAGain: 9, audioEqAQ: 1.3, audioEqDType: 0, audioEqDHz: 2500, audioEqDGain: -7, audioEqDQ: 2 }
+  const alone = m.eqCurve('audio', { ...m.outputEQDefaults, ...others }, spread, 48000)
+  const cut = m.eqCurve('audio', scene, spread, 48000), both = m.eqCurve('audio', { ...scene, ...others }, spread, 48000)
+  both.forEach((v, i) => {
+    // The plot stops at -120 dB.
+    if (cut[i] > -90) assert.ok(Math.abs(v - alone[i] - cut[i]) < 1e-6, [spread[i], v, alone[i], cut[i]].join(' '))
+  })
+})
+
+test('new slopes keep whole curves when copied and hide dials that do nothing', () => {
+  for (const choice of slopes) {
+    const scene = slopeScene(9, choice, 700, m.hasGain(choice.type) ? 5 : 0, 1.2)
+    assert.equal(m.readEQCurve(m.writeEQCurve(scene)).audioEqCType, choice.shape, choice.label)
+    if (m.slopeQ(choice.shape, true) !== 'fixed') continue
+    const [narrow, wide] = [.4, 1.4].map(audioEqCQ => m.eqCurve('audio', { ...scene, audioEqEngine: 5, audioEqCQ }, spread, 48000))
+    assert.deepEqual(narrow, wide, choice.label)
   }
 })
