@@ -119,6 +119,16 @@ test('an automatic threshold finds the same resonance at any level and leaves no
   for (const cut of cuts) assert.ok(Math.abs(cut - cuts[0]) < .2, cuts.join(' '))
 })
 
+test('an automatic threshold leaves the soft notes of a chord alone', () => {
+  // The silence between the notes once counted as their neighbor, so soft ones were cut as far as the loud one.
+  const length = 2 * rate, auto = { hz: 20, q: .7, shape: 'highshelf', range: -12, threshold: 'auto', attack: .01, release: .12 }
+  const soft = [700, 850, 1150, 1400], input = add(sine(length, 1000, .25), ...soft.map(hz => sine(length, hz, .016)))
+  const [output] = render(spectralEQ(rate, [auto]), [input])
+  const cut = hz => tone(output, hz, rate, length) - tone(input, hz, rate, length)
+  assert.ok(cut(1000) < -5, cut(1000))
+  for (const hz of soft) assert.ok(cut(hz) > -2.5, hz + ' ' + cut(hz))
+})
+
 test('nothing changes outside the band, and a tone out there does not open it', () => {
   const length = 2 * rate, narrow = { ...bell, q: 4 }
   assert.equal(spectralWeight(narrow, 1000), 0)

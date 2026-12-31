@@ -422,7 +422,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   // It also stops all of them just below half the rate.
   const stills = (of: Plan) => paths.map((_, i): Still => ({ level: of.wet * of.lanes[i]!.level,
     bank: [...of.common, ...of.lanes[i]!.filters].map(section => of.engine ? section :
-      { ...section, hz: Math.min(ctx.sampleRate * .49, section.hz), q: section.type.endsWith('shelf') ? Math.SQRT1_2 : section.q }) }))
+      { ...section, hz: section.analog ? section.hz : Math.min(ctx.sampleRate * .49, section.hz), q: section.type.endsWith('shelf') ? Math.SQRT1_2 : section.q }) }))
   // Only beside moving bands does it matter where a filter is on its way.
   const courses = moving ? stills(plan).map(still => course(still, ctx.sampleRate, plan.engine)) : []
   /** Whether its filters are within a step of this plan by now. Without a delay,

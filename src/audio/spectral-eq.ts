@@ -68,6 +68,10 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
   const octaves = Float64Array.from(total, (_, k) => Math.log2(Math.max(.5, k) * rate / size / 1000))
   // A resonance has to stand this far over its octave. Noise rarely does.
   const margin = 6
+  // Nobody hears a tone this far below a loud one beside it as a level of its
+  // own, or the gap between two tones. Counted in full, the silence between
+  // the notes of a chord would make every note stick out, the soft ones too.
+  const depth = 24
 
   // The bins within half a width of each bin. A Hann window spreads a tone
   // over two bins each way, so that is the least that reads its full level.
@@ -170,9 +174,18 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
       const from = detector.near[k]!, to = detector.far[k]! + 1
       const power = Math.max(sumL[to]! - sumL[from]!, sumR[to]! - sumR[from]!)
       level[k] = 10 * Math.log10(power * scale + 1e-12)
-      sum[k + 1] = sum[k]! + level[k]!
     }
     if (!auto) return
+    let head = 0, tail = 0, next = 0
+    for (let k = 0; k <= half; k++) {
+      // The loudest bin within reach stands at the head of the queue.
+      for (; next <= octave.far[k]!; next++) {
+        while (tail > head && level[queue[tail - 1]!]! <= level[next]!) tail--
+        queue[tail++] = next
+      }
+      while (queue[head]! < octave.near[k]!) head++
+      sum[k + 1] = sum[k]! + Math.max(level[k]!, level[queue[head]!]! - depth)
+    }
     for (let k = 0; k <= half; k++) {
       const from = octave.near[k]!, to = octave.far[k]! + 1
       around[k] = (sum[to]! - sum[from]!) / (to - from) + margin
