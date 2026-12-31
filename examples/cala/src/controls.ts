@@ -17,20 +17,23 @@ export function capturePointer(element: HTMLElement, id: number) {
   }
 }
 
+/** The exact entry with the focus, in whichever window it is. */
+let typing: HTMLInputElement | undefined
+
 type Control = 'speed' | 'glow' | 'grout' | 'shade'
-type Grip = { key: Control; pointer: number; session: Gesture }
+type Grip = { key: Control; pointer: number; thumb: HTMLInputElement; session: Gesture }
 
 /** One native slider or Studio dial. Its exact entry shares the same range and
  * update handler. Never apply a late release to a newly opened design. */
 export class ParameterControl {
   private grip: Grip | undefined
-  private aborted: number | undefined
+  private aborted: Omit<Grip, 'session'> | undefined
   private book: Workshop | undefined
   private timer: number | undefined
   cancel = () => {
     if (!this.grip) return
-    this.aborted = this.grip.pointer
-    const { session } = this.grip
+    const { session, ...held } = this.grip
+    this.aborted = held
     this.grip = undefined
     session.cancel()
   }
@@ -43,43 +46,66 @@ export class ParameterControl {
   }
   private start = (key: Control, e: PointerEvent) => {
     const input = e.composedPath()[0]
-    if (
-      e.button ||
-      !e.isPrimary ||
-      e.ctrlKey ||
-      !(input instanceof HTMLInputElement) ||
-      input.type !== 'range' ||
-      !this.book
-    )
-      return
-    if (this.grip) {
+    if (e.button || e.ctrlKey || !(input instanceof HTMLInputElement) || input.type !== 'range') return
+    // The press takes the focus from a number field, which hands over its entry.
+    // Do that first, so the drag starts from the typed number.
+    if (e.isPrimary !== false && typing?.isConnected) typing.blur()
+    if (!this.book) return
+    if (this.grip || (this.held && this.aborted?.pointer !== e.pointerId)) {
       e.preventDefault()
       return
     }
     clearTimeout(this.timer)
     const session = this.book.beginGesture()
     if (!session) {
-      this.aborted = e.pointerId
+      this.aborted = { key, pointer: e.pointerId, thumb: input }
+      capturePointer(input, e.pointerId)
       e.preventDefault()
       return
     }
     this.aborted = undefined
-    this.grip = { key, pointer: e.pointerId, session }
+    this.grip = { key, pointer: e.pointerId, thumb: input, session }
     if (!capturePointer(input, e.pointerId)) this.cancel()
   }
+  /** A cancelled drag lasts until its own pointer lets go of the thumb. */
+  private get held() {
+    return !!this.aborted?.thumb.hasPointerCapture(this.aborted.pointer)
+  }
+  /** The browser keeps moving a held thumb after a cancel. Put it back on the design. */
+  private restore() {
+    if (this.aborted && this.book) this.aborted.thumb.value = String(this.book.design[this.aborted.key])
+  }
+  private release(e: PointerEvent) {
+    if (this.aborted?.pointer !== e.pointerId) return
+    this.restore()
+    this.aborted = undefined
+  }
   private end = (e: PointerEvent) => {
-    if (this.aborted === e.pointerId) this.aborted = undefined
+    this.release(e)
     if (this.grip?.pointer !== e.pointerId) return
     const { session } = this.grip
     this.grip = undefined
     session.commit()
   }
-  private adjust(key: Control, n: number) {
+  /** A typed value counts whatever the thumb is doing, and ends a drag still under way. */
+  private enter(key: Control, n: number) {
+    if (this.grip?.key === key) this.cancel()
+    this.adjust(key, n, true)
+    this.restore()
+  }
+  private adjust(key: Control, n: number, typed = false) {
     const book = this.book
-    if (!book || this.aborted !== undefined) return
+    if (!book) return
+    if (this.held) {
+      if (!typed) {
+        this.restore()
+        return
+      }
+    } else this.aborted = undefined
     if (this.grip) {
       if (this.grip.key !== key || !this.grip.session.active) {
         this.cancel()
+        this.restore()
         return
       }
       this.grip.session.preview({ [key]: n })
@@ -97,18 +123,24 @@ export class ParameterControl {
     if (this.book && this.book !== book) this.disconnect()
     this.book = book
     const change = (n: number) => this.adjust(key, n)
+    const enter = (n: number) => this.enter(key, n)
     const control = dialOptions(settings, key, book.design[key], change)
     const { label, value, min, max, tip, step, unit } = control
     return html`<div class=${rotary ? 'knob' : 'linear'} data-control=${key}
-      @pointerdown=${(e: PointerEvent) => this.start(key, e)} @pointerup=${this.end}
+      @pointerdown=${{ capture: true, handleEvent: (e: PointerEvent) => this.start(key, e) }} @pointerup=${this.end}
       @pointercancel=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()
       }}
       @lostpointercapture=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()
-        if (e.pointerId === this.aborted) this.aborted = undefined
+        this.release(e)
+      }}
+      @focusin=${(e: FocusEvent) => {
+        const field = e.composedPath()[0]
+        typing = field instanceof HTMLInputElement && field.type === 'number' ? field : undefined
       }}
       @focusout=${() => {
+        typing = undefined
         clearTimeout(this.timer)
         if (!this.grip && !book.previewing) book.commit()
       }}
@@ -116,9 +148,9 @@ export class ParameterControl {
         if (this.grip && e.key === 'Escape') {
           e.preventDefault()
           this.cancel()
-        } else if (!this.grip) this.aborted = undefined
+        }
       })}>
-      ${rotary ? dialField(label, value, min, max, tip, change, step) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, change, true)}`}
+      ${rotary ? dialField(label, value, min, max, tip, change, step, enter) : html`${rangeInput(control)}${numberField(label, value, min, max, tip, enter, true)}`}
       <span class="unit">${unit}</span>
     </div>`
   }
