@@ -135,12 +135,12 @@ export function matchedCoefficients(point: MasterSection, rate: number): Biquad 
   const nyquist = rate / 2, analog = prototype(point)
   const [b, c, d, e, f, g] = analog
   const single = !b && !e
-  const fits: Biquad[] = candidates(type, hz, analog, rate, !!point.analog)
+  const fits: Biquad[] = candidates(type, hz, analog, rate)
   if (!single && b && d && !point.type.endsWith('pass') && type !== 'notch') {
     // A cut is a boost turned over, whose curve is easier to follow. Its
     // corner is where the zero was.
     const w = Math.sqrt(d / b)
-    for (const [b0, b1, b2, , a1, a2] of candidates(type, hz * w, [e * w * w, f * w, g, b * w * w, c * w, d], rate, !!point.analog)) {
+    for (const [b0, b1, b2, , a1, a2] of candidates(type, hz * w, [e * w * w, f * w, g, b * w * w, c * w, d], rate)) {
       if (Math.abs(b2) < b0 && Math.abs(b1) < b0 + b2) fits.push([1 / b0, a1 / b0, a2 / b0, 1, b1 / b0, b2 / b0])
     }
   }
@@ -188,7 +188,7 @@ export function matchedCoefficients(point: MasterSection, rate: number): Biquad 
   return total
 }
 
-function candidates(type: BiquadFilterType, hz: number, analog: Analog, rate: number, steep: boolean) {
+function candidates(type: BiquadFilterType, hz: number, analog: Analog, rate: number) {
   const [b, c, d, e, f, g] = analog
   const nyquist = rate / 2, inside = hz <= .98 * nyquist
   const center = inside ? hz : .98 * nyquist, upper = (center + nyquist) / 2
@@ -294,9 +294,8 @@ function candidates(type: BiquadFilterType, hz: number, analog: Analog, rate: nu
     ring([center, upper])
   } else {
     // Past the top the dip and the center would land on one place, and the fits
-    // that need both would vanish with a jump. In a steep band the dip stops a
-    // little higher. Plain bands keep the filters that songs were saved with.
-    const dip = b && d ? Math.min((steep ? .995 : .98) * nyquist, hz * Math.sqrt(d / b)) : center
+    // that need both would vanish with a jump. So the dip stops a little higher.
+    const dip = b && d ? Math.min(.995 * nyquist, hz * Math.sqrt(d / b)) : center
     if (type === 'peaking' && inside) fit([0, center, half, upper], true)
     fit([0, center, half, upper, quarter])
     fit([0, center, .8 * center, upper, half])
