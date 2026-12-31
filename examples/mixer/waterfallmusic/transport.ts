@@ -1,7 +1,9 @@
 import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
+import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
+import { chooseSpeaker } from '@waterfallsim/studio/scene/audio-output'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
@@ -442,6 +444,16 @@ function startParts(
  * never advances the song. A late resume can't revive a cancelled start. */
 export class MusicTransport extends EventTarget {
   private offset = 0
+  /** Seconds of finished passes before `offset`. Only a song that repeats as a
+   * whole has any, and only after its output was reopened. */
+  private passed = 0
+  /** The pattern pass that opened clean, after Play or a seek. Later passes carry
+   * the tail of the one before, also when the output is reopened. */
+  private opening: number | undefined
+  /** Seconds that the song had played when this output took over. */
+  private get elapsed() {
+    return this.passed + this.offset
+  }
   private start = 0
   private ticket = 0
   private closed = false
@@ -547,7 +559,8 @@ export class MusicTransport extends EventTarget {
     const clock = this.clock!
     if (clock.loop?.jumps) return 0
     const first = lapOrigin(clock, sequence)
-    return Math.max(sequence.lapNumber(clock.start - first), sequence.lapNumber(now - first) - 1)
+    const lap = sequence.lapNumber(now - first)
+    return Math.max(this.opening ?? lap, lap - 1)
   }
   private voices: ReturnType<typeof clips> | undefined
   private span: number
@@ -557,6 +570,37 @@ export class MusicTransport extends EventTarget {
   private readonly clipsChanged = () => {
     if (this.revising) this.takesChanged = true
     else this.recue(this.position)
+  }
+  private output = musicOutput.value
+  private readonly outputChanged = () => {
+    const last = this.output
+    const next = musicOutput.value
+    this.output = next
+    // The buffer and rate of an open output are fixed.
+    const renew = next.buffer !== last.buffer || next.rate !== last.rate
+    if (renew && (this.playing || this.starting)) this.reopen()
+  }
+  private readonly speakerChosen = () => {
+    const { context } = this.project.audio
+    if (context) chooseSpeaker(context, musicOutput.value.speaker?.id)
+  }
+  /** Close the output and open the next one at the same place in the song. A
+   * note delayed past the end of a pass first sounds in a later one, so a song
+   * that repeats as a whole also keeps count of the passes it has finished.
+   * Where only a part repeats, every pass starts over. */
+  private reopen() {
+    const { context } = this.project.audio
+    const { clock, opening } = this
+    let { offset, passed } = this
+    if (this.playing && context && clock) {
+      // One look at the clock for both, or the notes drift from the clips.
+      const place = songTime(clock, { tempo: this.tempo }, Math.max(this.start, context.currentTime))
+      if (!this.repeat && place >= this.activeDuration) return this.stop()
+      offset = this.repeat && !clock.loop?.jumps ? place % this.activeDuration : place
+      passed = place - offset
+    }
+    this.halt(offset, true, { passed, opening })
+    void this.play()
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
@@ -574,6 +618,8 @@ export class MusicTransport extends EventTarget {
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
     this.barLength = project.sequence.length
+    musicOutput.addEventListener('change', this.outputChanged)
+    musicOutput.addEventListener('speaker', this.speakerChosen)
     project.clips.events.addEventListener('preview', this.beforePreview)
     project.clips.events.addEventListener('clips-change', this.clipsChanged)
     project.sequence.addEventListener('change', this.invalidateNotes)
@@ -637,8 +683,11 @@ export class MusicTransport extends EventTarget {
   }
   /** The clock of a song that starts at the cursor. */
   private loopFromHere() {
-    const from = this.offset / sixteenth(this.project.sequence)
-    return this.repeat ? new LoopClock(this.fitted, this.songSteps, from) : undefined
+    if (!this.repeat) return
+    const range = this.fitted
+    // A part that repeats counts from the place in the song.
+    if (range) this.passed = 0
+    return new LoopClock(range, this.songSteps, this.elapsed / sixteenth(this.project.sequence))
   }
   private readonly cutClip = (buffer: AudioBuffer, at: number) =>
     loopTakes({ buffer }, this.clock!, sixteenth(this.project.sequence), at)
@@ -698,7 +747,7 @@ export class MusicTransport extends EventTarget {
   get position() {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.offset
-    const t = this.offset + Math.max(0, ctx.currentTime - this.start)
+    const t = this.elapsed + Math.max(0, ctx.currentTime - this.start)
     const { clock } = this
     // The tempo of the sound, not of an edit that is about to arrive.
     const place = clock ? songTime(clock, { tempo: this.tempo }, clock.origin + t) : t
@@ -771,6 +820,10 @@ export class MusicTransport extends EventTarget {
     this.barLength = sequence.length
     this.repeat = loop
     this.wish = range
+    if (changed) {
+      this.passed = 0
+      this.opening = undefined
+    }
     const ctx = audio.context
     if (!this.playing || !ctx) {
       if (changed) this.offset = loop ? cue % this.duration : Math.min(cue, this.duration)
@@ -784,7 +837,8 @@ export class MusicTransport extends EventTarget {
       this.rack?.close()
       this.voices?.close()
       this.activePatch = project.receiver.staticPatch(project.performance)
-      const parts = this.renderFrom(this.fitted ? 0 : sequence.lapNumber(this.offset))
+      this.opening = sequence.lapNumber(this.offset)
+      const parts = this.renderFrom(this.fitted ? 0 : this.opening)
       this.keepRender(parts)
       const playing = this.stopVoice
       this.scheduleParts(ctx, parts, this.loopFromHere())
@@ -907,7 +961,7 @@ export class MusicTransport extends EventTarget {
       sequence.forgetPlayedBars(true)
       sequence.advanceGenerators(0)
     }
-    const place = songTime({ origin: this.start - this.offset, loop }, sequence, now)
+    const place = songTime({ origin: this.start - this.elapsed, loop }, sequence, now)
     sequence.advanceGenerators(place, true)
     if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
   }
@@ -928,16 +982,13 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       const ctx = audio.context!
       const { sequence } = this.project
-      sequence.forgetPlayedBars()
-      startGenerators(sequence, this.offset)
+      if (this.opening === undefined) {
+        sequence.forgetPlayedBars()
+        startGenerators(sequence, this.offset)
+      } else sequence.advanceGenerators(this.elapsed, true) // Another output, the same performance.
       if (ticket !== this.ticket) return
-      const ready = prepareRack(
-        this.project,
-        ctx,
-        this.offset,
-        () => ticket === this.ticket,
-        this.loopFromHere(),
-      )
+      const soon = this.loopFromHere()
+      const ready = prepareRack(this.project, ctx, this.elapsed, () => ticket === this.ticket, soon)
       if (ready) {
         // Stay silent meanwhile. The real window opens once the clock is set.
         audio.playbackWindow(ctx.currentTime + 60)
@@ -947,7 +998,9 @@ export class MusicTransport extends EventTarget {
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       // The loop may have moved while the notes were made ready.
       const loop = this.loopFromHere()
-      const parts = this.renderFrom(loop?.jumps ? 0 : sequence.lapNumber(this.offset))
+      const lap = sequence.lapNumber(this.elapsed)
+      this.opening = Math.min(this.opening ?? lap, lap)
+      const parts = this.renderFrom(loop?.jumps ? 0 : Math.max(this.opening, lap - 1))
       this.keepRender(parts)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
@@ -971,7 +1024,7 @@ export class MusicTransport extends EventTarget {
   ) {
     const { audio } = this.project
     const { ticket } = this
-    const origin = this.start - this.offset
+    const origin = this.start - this.elapsed
     this.activeDuration = this.duration
     const end = this.repeat ? Infinity : origin + this.activeDuration
     this.clock = { start: this.start, origin, end, loop }
@@ -1010,7 +1063,8 @@ export class MusicTransport extends EventTarget {
   private markStop() {
     if (this.playing) this.stopPoint = this.position / sixteenth(this.project.sequence)
   }
-  private halt(offset: number, paused: boolean) {
+  /** `going` is set when only the output is replaced and the song goes on. */
+  private halt(offset: number, paused: boolean, going?: { passed: number; opening: number | undefined }) {
     this.ticket++
     clearInterval(this.timer)
     clearTimeout(this.pending)
@@ -1022,7 +1076,8 @@ export class MusicTransport extends EventTarget {
     this.stopVoice = undefined
     this.rendered = undefined
     this.pass = undefined
-    this.project.sequence.forgetPlayedBars()
+    // The bars before a new output can still ring.
+    if (!going) this.project.sequence.forgetPlayedBars()
     this.rack?.close()
     this.rack = undefined
     this.gates?.close()
@@ -1032,6 +1087,8 @@ export class MusicTransport extends EventTarget {
     this.project.audio.close()
     this.state = paused ? 'paused' : 'stopped'
     this.offset = offset
+    this.passed = going?.passed ?? 0
+    this.opening = going?.opening
     this.project.update(offset, 0)
     this.notify()
   }
@@ -1057,6 +1114,8 @@ export class MusicTransport extends EventTarget {
     this.closed = true
     this.stop()
     this.midi.disconnect()
+    musicOutput.removeEventListener('change', this.outputChanged)
+    musicOutput.removeEventListener('speaker', this.speakerChosen)
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)

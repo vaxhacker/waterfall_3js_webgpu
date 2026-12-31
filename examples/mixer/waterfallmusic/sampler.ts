@@ -4,10 +4,12 @@ import { toggleButton } from '@waterfallsim/sdk/controls'
 import '@waterfallmusic/sdk/dropdown'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
+import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
 import { midiPan, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { openPreview } from '@waterfallmusic/sdk/output'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -374,7 +376,7 @@ export class MidiSampler extends EventTarget {
     const audio = this.preview(pad)
     this.stopAudition()
     if (!audio) return
-    const context = new AudioContext()
+    const context = openPreview()
     this.auditionContext = context
     try {
       const voice = context.createBufferSource()
@@ -383,10 +385,10 @@ export class MidiSampler extends EventTarget {
       voice.onended = () => {
         if (this.auditionContext === context) this.stopAudition()
       }
-      voice.start()
-      const ready = context.resume()
+      const ready = openOutput(context, () => this.auditionContext === context)
       this.dispatchEvent(new Event('audition'))
       await ready
+      if (this.auditionContext === context) voice.start()
     } catch (error) {
       if (this.auditionContext !== context) return
       this.stopAudition()
