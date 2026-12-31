@@ -151,7 +151,7 @@ async function everyFace() {
     if (key === 'px') {
       const editor = chain.locator('midi-step-editor')
       await button(editor, 'Step 16').click()
-      assert.equal(await editor.locator('.parameters input:visible').count(), 7)
+      assert.equal(await editor.locator('.parameters input:visible').count(), 8)
       assert.ok(await editor.getByLabel('Pitch step 16', { exact: true }).isVisible())
       // One page: the notes, then the patterns, the track and the clock of the lanes.
       const parts = [
@@ -172,7 +172,7 @@ async function everyFace() {
     assert.equal(await count(), inChain, key + ' shows its panel once while it is in a window')
     if (key === 'px') {
       const full = tab.locator('desktop-window[data-guest] midi-step-editor')
-      assert.equal(await full.locator('.parameters input:visible').count(), 16 * 7)
+      assert.equal(await full.locator('.parameters input:visible').count(), 16 * 8)
       assert.equal(await button(full, 'Step 16').getAttribute('aria-pressed'), 'true')
     }
     await tab.evaluate(uid => window.waterfallMusic.windows.open(1, uid), uid)
@@ -215,8 +215,8 @@ async function pxControls() {
     await tab.keyboard.press('End')
     await settle(tab)
     assert.equal(await editor.getByLabel('Vel step 24', { exact: true }).inputValue(), '127')
-    const controls = ['Bar', 'Shift', 'Pitch', 'Time', 'N.Dly', 'Vel', 'Gate %']
-    const values = [2, 1, 7, 2, 23, 89, 44]
+    const controls = ['Bar', 'Shift', 'Pitch', 'Time', 'N.Dly', 'Vel', 'Lift', 'Gate %']
+    const values = [2, 1, 7, 2, 23, 89, 64, 44]
     const labels = editor.locator('.parameters input:visible')
     for (let i = 1; i <= 24; i++) {
       await press(button(editor, 'Step ' + i))
@@ -225,7 +225,7 @@ async function pxControls() {
     }
     for (const [index, name] of controls.entries())
       await edit(editor.getByLabel(name + ' step 24', { exact: true }), values[index])
-    assert.equal(await editor.locator('.parameters .reset:visible').count(), 7)
+    assert.equal(await editor.locator('.parameters .reset:visible').count(), 8)
     assert.ok(await button(editor, 'Rest').isVisible())
     await shot('px-steps-' + (touch ? 'phone' : 'desktop'))
     const notes = editor.locator('article[slot=performance]')
@@ -260,7 +260,7 @@ async function pxControls() {
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
-    assert.equal(await full.locator('.parameters input:visible').count(), 24 * 7)
+    assert.equal(await full.locator('.parameters input:visible').count(), 24 * 8)
     assert.equal(await button(full, 'Step 24').getAttribute('aria-pressed'), 'true')
     for (const [index, name] of controls.entries())
       assert.equal(await full.getByLabel(name + ' step 24', { exact: true }).inputValue(), String(values[index]))

@@ -98,7 +98,7 @@ const styles = [
   }
   .parameters{display:contents}
   /* In the chain, keep the steps and their velocity bars in matching rows.
-     The seven values below them belong to the selected step. */
+     The values below them belong to the selected step. */
   [data-compact] .grid{
     --step-columns:min(var(--steps),var(--capacity,24));
     --lines:round(up,var(--steps) / var(--step-columns),1);
@@ -115,7 +115,8 @@ const styles = [
   [data-compact] .grid .add{grid-row:span 2;padding-inline:2px}
   @container notes (width < 648px){[data-compact] .grid{--capacity:16}}
   @container notes (width < 432px){[data-compact] .grid{--capacity:8}}
-  @container notes (width < 464px){[data-compact] .parameters{grid-template-rows:repeat(4,auto)}}
+  /* Two lines of four values, and the key for the note beside both. */
+  @container notes (width < 464px){[data-compact] .parameters{grid-template-rows:repeat(4,auto)} [data-compact] .grid .add{grid-row:span 4}}
   @media (pointer:coarse){
     [data-compact] .grid .steps button{min-height:44px}
     @container notes (width < 1104px){[data-compact] .grid{--capacity:16}}
