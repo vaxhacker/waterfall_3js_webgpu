@@ -591,7 +591,7 @@ export function insertPath(
   function close() {
     if (closed) return
     closed = true
-    if (releaseTap) for (const node of Object.values(taps)) if (node !== source) releaseTap(node)
+    if (releaseTap) for (const node of Object.values(taps)) if (node && node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
     if (direct) parallelInput?.disconnect(direct)

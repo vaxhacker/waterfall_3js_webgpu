@@ -591,8 +591,8 @@ export async function musicInstruments(page, mobile) {
   assert.equal(await readRoute(),'false')
   await attack.click()
   assert.equal(await readRoute(),'true')
-  await page.locator('#desktop-lfo lfo-rack [data-voice=B][data-selected]').waitFor()
-  await page.getByRole('button',{name:'Close LFO Studio',exact:true}).click()
+  // Connecting keeps the device in front. LFO Studio would hide it.
+  assert.equal(await page.locator('#desktop-lfo').count(),0)
   // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
   await page.getByRole('button',{name:'Disconnect',exact:true}).click()
