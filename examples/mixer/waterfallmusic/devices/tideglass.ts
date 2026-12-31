@@ -98,10 +98,12 @@ function data(p: Patch, score: TimedScore) {
         // Keep the absolute grid date until we know which turns can contribute.
         if (start < 0 || (start >= score.length && !p.wrap)) continue
         const velocity = p.velocity ? h.velocity / 127 : 1
-        const id = start + '/' + h.length
+        // The end of the pass lets every key go. Only the release rings on into the next one.
+        const length = Math.min(h.length, score.length - h.at)
+        const id = start + '/' + length
         const chord = chords.get(id)
         if (chord) chord.velocity = Math.max(chord.velocity, velocity)
-        else chords.set(id, { start, length: h.length, hold: p.gate ? h.length : env.a + env.d, velocity })
+        else chords.set(id, { start, length, hold: p.gate ? length : env.a + env.d, velocity })
       }
       // How long after its strike a note can still be heard, with all its echoes.
       const ring = (h: { length: number; hold: number }) =>

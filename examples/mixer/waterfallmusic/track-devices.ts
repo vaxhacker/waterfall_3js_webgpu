@@ -127,7 +127,7 @@ export interface TrackDevice {
   readonly uid: string
   /** Stable across track moves. Only explicit placements store this in a song. */
   readonly id?: number
-  /** Session address for preset selection when the device can move. */
+  /** Preset selection follows the device even when Undo crosses Open. */
   readonly programKey?: string
   readonly entry: CatalogEntry
   /** Where it is from. The loaded preset is remembered for its current song. */
@@ -846,11 +846,6 @@ const wf33Sound = (project: MusicProject) => {
   const { followsProgram, channel, authoredSound } = project.receiver
   return followsProgram ? programOf(project, channel) : authoredSound
 }
-/** The track WF-33 is on, with the program that was there before it. */
-const found = new WeakMap<
-  MusicProject,
-  { readonly channel: number; readonly track: string; readonly program: number }
->()
 
 /** WF-33 keeps its sound and the track keeps its program. Programs 1–3 are
  * the exception: they pick the sound. Every channel starts at program 0, so
@@ -860,14 +855,13 @@ function placeWf33(project: MusicProject, channel: number, sound = wf33Sound(pro
   project.receive('Wf33', channel)
   const program = programOf(project, channel)
   const { followsProgram } = project.receiver
-  if (followsProgram) found.set(project, { channel, track: project.trackId(channel), program })
-  else found.delete(project)
+  project.wf33Program = followsProgram ? { channel, track: project.trackId(channel), program } : undefined
   if (wf33Sound(project) !== sound && (!program || !followsProgram)) project.tune({ audioWf33Sound: sound })
 }
 function takeWf33(project: MusicProject) {
   const { channel, authoredSound } = project.receiver
-  // It stays, so WF-33 can go again after an Undo brought it back.
-  const before = found.get(project)
+  const before = project.wf33Program
+  project.wf33Program = undefined
   project.receive('Wf33', 0)
   // Only WF-33 writes the same number here and in its own settings.
   if (
@@ -927,7 +921,7 @@ function placedRow(
   const model = idOf(entry)
   return row(track, entry, {
     id,
-    programKey: project.placements.programKey(id),
+    programKey: 'placed#' + id,
     index,
     moveGroup: entry.kind,
     bypassed: !project.constellation[model]?.on,
@@ -1013,7 +1007,7 @@ function identified(project: MusicProject, device: TrackDevice): TrackDevice {
   if (device.id !== undefined) return { ...device, project }
   const { entry, uid, bus, channel } = device
   const address = entry.scope === 'song' ? entry.key : project.trackId(bus ?? channel) + '/' + uid
-  return { ...device, project, id: project.placements.sessionId(address) }
+  return { ...device, project, programKey: address, id: project.placements.sessionId(address) }
 }
 
 /** The effects on an audio strip, a return or the Master, in playing order.

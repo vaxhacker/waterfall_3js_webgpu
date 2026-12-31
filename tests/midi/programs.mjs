@@ -9,7 +9,7 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport', 'history', 'device-removal']
+    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport', 'history']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'",

@@ -217,7 +217,8 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
   port.connect(join, 0, 0)
   starboard.connect(join, 0, 1)
   join.connect(output)
-  let previous: { frame: Frame; patch: Patch; until: number } | undefined
+  // The sweep that sounds and those the host has sent ahead.
+  const sweeps: { frame: Frame; patch: Patch; until: number }[] = []
   let closed = false
 
   // Linear ramps avoid discontinuities on edits, hard edges and reader wraps.
@@ -243,29 +244,48 @@ export function createFerry(context: BaseAudioContext, output: AudioNode): Proce
   return {
     input,
     update(p) {
-      if (closed || previous) return
+      if (closed || sweeps.length) return
       const { left, right } = reading(p, 0)
       port.gain.value = left
       starboard.gain.value = right
     },
-    pulse(p, frame) {
-      if (closed || !(frame.seconds > 0)) return
+    pulse(p, { late = 0, ...played }) {
+      if (closed || !(played.seconds > 0)) return
+      // A sweep starts with its step, also when the ferry comes in later.
+      const frame = { ...played, time: played.time - late }
+      while (sweeps.length > 1 && sweeps[1]!.frame.time <= context.currentTime) sweeps.shift()
+      const previous = sweeps.at(-1)
       let until = frame.time + frame.seconds
       if (previous && previous.frame.step + 1 === frame.step) {
         const last = previous.frame
-        if (Math.abs(previous.until - frame.time) > 1e-6) sweep(previous.patch, last, frame.time)
+        if (Math.abs(previous.until - frame.time) > 1e-6) {
+          sweep(previous.patch, last, frame.time)
+          previous.until = frame.time
+        }
         // The host swings pairs. A long first step shortens the second by
         // exactly the same amount, including the last offbeat in an export.
         const proportion = (frame.time - last.time) / last.seconds
         if (proportion > 0 && proportion < 2) until = frame.time + (2 - proportion) * frame.seconds
       } else {
         const at = Math.max(frame.time, context.currentTime)
-        const { left, right } = reading(p, frame.step)
+        const { left, right } = reading(p, frame.step + (at - frame.time) / frame.seconds)
         port.gain.linearRampToValueAtTime(left, at)
         starboard.gain.linearRampToValueAtTime(right, at)
       }
       sweep(p, frame, until)
-      previous = { patch: p, frame, until }
+      sweeps.push({ patch: p, frame, until })
+    },
+    cancelPulses(from) {
+      while (sweeps.length && sweeps.at(-1)!.frame.time >= from) sweeps.pop()
+      port.gain.cancelScheduledValues(from + 1e-6)
+      starboard.gain.cancelScheduledValues(from + 1e-6)
+      const last = sweeps.at(-1)
+      if (!last || last.until <= from + 1e-6) return
+      // That took the ramp under way as well. Take it as far as this moment.
+      const { patch, frame, until } = last
+      const { left, right } = reading(patch, frame.step + (from - frame.time) / (until - frame.time))
+      port.gain.linearRampToValueAtTime(left, from)
+      starboard.gain.linearRampToValueAtTime(right, from)
     },
     close() {
       if (closed) return

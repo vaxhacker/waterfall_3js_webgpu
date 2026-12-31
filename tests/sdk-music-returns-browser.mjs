@@ -52,9 +52,9 @@ function setup() {
   const parts = pcm => [0, 1].map(ear => pcm.getChannelData(ear))
   const peak = pcm => Math.max(...parts(pcm).map(x => x.reduce((top, v) => Math.max(top, Math.abs(v)), 0)))
   /** Largest sample left after subtracting the renders in `less` and adding those in `more`. */
-  const rest = (a, less, more = [], from = 0) => {
+  const rest = (a, less, more = [], from = 0, to = a.length) => {
     let top = 0
-    for (const ear of [0, 1]) for (let i = from; i < a.length; i++) {
+    for (const ear of [0, 1]) for (let i = from; i < to; i++) {
       let x = a.getChannelData(ear)[i]
       for (const b of less) x -= b.getChannelData(ear)[i]
       for (const b of more) x += b.getChannelData(ear)[i]
@@ -142,8 +142,11 @@ async function exports({ reverb, eq, glue }) {
       }
       const { p } = song(first)
       if (ahead) p.tune({ ['audioFx' + a + 'GlueMix']: 100, ['audioFx' + a + 'GlueLookahead']: 1 })
+      // Glue listens 2 ms ahead (GlueLookahead). At the end of a file it already hears
+      // what comes after the song, which is not the same in B and C before the fader.
+      const end = both[0].length - (name.startsWith('glue') ? .002 * both[0].sampleRate : 0)
       out.twins[name + ' ' + mode] = {
-        apart: rest(both[0], [both[1]]), 'B again': rest(both[0], [both[2]]), 'C again': rest(both[1], [both[3]]),
+        apart: rest(both[0], [both[1]], [], 0, end), 'B again': rest(both[0], [both[2]]), 'C again': rest(both[1], [both[3]]),
         level: rest(both[1], [await render(p)]),
       }
     }

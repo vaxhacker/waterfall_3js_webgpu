@@ -69,7 +69,7 @@ import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
 import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
-import { controlLimit, inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes, noteLimit, songEnd } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
 const patterns: Device[] = [
@@ -265,16 +265,24 @@ export function needsStrikes(id: string, patch?: Patch) {
 }
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
-  const { part } = score
-  const run = part && d.process && d.kind === 'generator' ? barsAtOnce(d, patch, part.cycle) : 1
-  return part && run > 1
-    ? processPart(d, patch, score, part, run)
-    : processSpan(d, patch, score, score.length)
+  const { part, bars = 1 } = score
+  if (!part || !d.process) return processSpan(d, patch, score, score.length)
+  // What wraps goes round in the chosen bars, so for that they are the whole song.
+  const alone = d.kind === 'transform' && d.wraps?.(patch)
+  const run = alone ? 1 : barsAtOnce(d, patch, part.cycle)
+  if (run > 1) return processPart(d, patch, score, part, run)
+  if (d.kind === 'generator') return processSpan(d, patch, score, score.length)
+  // A key that goes on after the file keeps its whole length for the devices to come.
+  const until = songEnd(score, score.length - score.length / bars)
+  const { notes, controls } = processSpan(d, patch, { ...score, until, cut: score.length }, until)
+  return { ...score, notes, controls }
 }
 
-/** Chosen bars repeat on their own, but a generator that plays several bars
+/** Chosen bars repeat on their own, but a device that plays several bars
  * before it repeats is still where it is in the song. Play each run in full,
- * with only the chosen bars before it, and keep what lies in those. */
+ * with only the chosen bars before it, and keep what lies in those. A transform
+ * hears the other bars of the run as well, as they are in the song: a key that is
+ * held into the chosen ones, or an attack after them that ends one. */
 function processPart(
   d: Device,
   patch: Patch,
@@ -282,9 +290,11 @@ function processPart(
   part: NonNullable<Score['part']>,
   run: number,
 ): Score {
-  const { first, held = [], ...rest } = score
+  const { first, held = [], [readStrikes]: read, ...rest } = score
   const bars = score.bars ?? 1
   const bar = score.length / bars
+  // The bars of the first run that lie before the file.
+  const lead = (part.first % part.cycle) % run
   const notes: Hit[] = []
   const controls: Control[] = []
   for (let i = 0; i < bars; ) {
@@ -295,24 +305,44 @@ function processPart(
     const next = Math.min(bars, i + count - before)
     // Where the run begins and the song ends, in sixteenths of the file.
     const start = (i - before) * bar
-    const until = Math.min(score.length, (i + part.cycle - place) * bar) - start
+    const until = (i + part.cycle - place) * bar - start
     // Steps of a triplet do not add up to the bar line exactly.
     const inside = ({ at }: { at: number }) => at >= i * bar - 1e-9 && at < next * bar - 1e-9
     const moved = <T extends { at: number }>(events: readonly T[]) =>
       events.map(e => ({ ...e, at: e.at - start }))
+    // The device counts an age in runs, and the reader in passes of the file. A late
+    // note is due once the file has had that many runs, with the one that it begins in.
+    const passed = i - before + lead
+    const strikes: LapScore[typeof readStrikes] =
+      read &&
+      ((id, notes) =>
+        read(id + '/' + i, notes).map(({ notes, includes }) => ({
+          notes,
+          includes: age => includes(Math.max(0, Math.ceil((age * count - passed) / bars))),
+        })))
+    const from = (place - before) * bar
+    const others = part.song?.[d.id]
+      ?.map(e => ({ ...e, at: e.at - from }))
+      .filter(({ at }) => at > -1e-9 && at < count * bar - 1e-9 && !inside({ at: start + at }))
+    const own = moved(score.notes.filter(inside))
     const played = processSpan(
       d,
       patch,
       {
         ...rest,
         ...(first && !i ? { first } : {}),
+        ...(strikes ? { [readStrikes]: strikes } : {}),
         length: count * bar,
         bars: count,
         until,
-        notes: moved(score.notes.filter(inside)),
-        held: moved(
-          [...held, ...score.notes].filter(e => e.at < i * bar && e.at + e.length > i * bar + 1e-9),
-        ),
+        ...(d.kind === 'transform'
+          ? { notes: [...(others ?? []), ...own].sort((a, b) => a.at - b.at), held: [] }
+          : {
+              notes: own,
+              held: moved(
+                [...held, ...score.notes].filter(e => e.at < i * bar && e.at + e.length > i * bar + 1e-9),
+              ),
+            }),
         controls: moved(score.controls.filter(inside)),
       },
       until,
@@ -353,7 +383,7 @@ function processSpan(
       // A generator that runs past the bar line may also hold its notes over it.
       const over = d.kind === 'transform' || cycleOf(d, patch) > 1
       const until = over ? end - start : slice.length
-      const own: LapScore = { ...slice, until }
+      const own: LapScore = { ...slice, until, ...(score.cut !== undefined && { cut: score.cut - start }) }
       // A device that starts again within the lap counts the ages in its own runs.
       const run = i / span
       if (read)

@@ -15,8 +15,7 @@ const { outputFiles } = await build({
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
-        "export { takeOff } from '@waterfallmusic/sdk/device-removal'",
-        "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { programSource, programsFor, stepProgram, takeOff } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
         "export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'",
@@ -57,6 +56,14 @@ export function exportPlan(project: MusicProject, only?: Bus, trace = false, pri
     song.close()
   }
 }
+/** The plan of the whole mix and those of a set of files. They read the song itself, without a copy. */
+export function stemPlans(project: MusicProject, printed: readonly Bus[]) {
+  const frame = project.frame(0, true, true)
+  return [undefined, ...printed].map(only => {
+    const { alone, routing } = exportRouting(project, only, new Set(printed))
+    return { ...alone, routing, frame }
+  })
+}
 `,
       }))
     },
@@ -67,7 +74,7 @@ export function exportPlan(project: MusicProject, only?: Bus, trace = false, pri
 })
 export const {
   MusicHistory, studioApp, takeOff, savedPatch,
-  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
+  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
@@ -78,7 +85,7 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
-  exportPlan, HistoryTree,
+  exportPlan, stemPlans, mixWait, returnGraph, HistoryTree,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */

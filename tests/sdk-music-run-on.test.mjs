@@ -326,30 +326,140 @@ test('two delays in a row add up', () => {
   )
 })
 
+test('an effect that starts every pass from rest keeps the end of a late sound', () => {
+  const through = { ...base, id: 'test-through', kind: 'effect', render() {} }
+  deviceBank.set(through.id, through)
+  const patches = { 'test-late': { repeats: 1 }, 'test-through': {} }
+  const [alone] = render(songWith(['test-late'], patches))
+  const [part] = render(songWith(['test-late', 'test-through'], patches))
+  // The tone comes after five seconds. The end of the first pass is still silent, and the
+  // end of the one that repeats must not go back to that.
+  const [plain, data] = [alone, part].map(x => played(x, 2, 14))
+  // A sample of this tone is at most 0.0034 from the next one, and the level of a pass ends on one.
+  const apart = data.reduce((most, x, i) => Math.max(most, Math.abs(x - plain[i])), 0)
+  assert.ok(apart < 0.004, 'differs by ' + apart)
+})
+
+/** Play a tone of 110 Hz on the WF-33 through some effects, in passes of so many sixteenths.
+ * With `first` in a file of one bar, counted from 0, out of four. */
+function toneInto(order, patches, tempo, steps, { level = 0.6, first } = {}) {
+  const song = songWith(order, patches)
+  song.sequence.clock(tempo, steps)
+  if (first !== undefined) {
+    song.sequence.setNotes(3, { length: 4 * steps, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+    assert.equal(song.sequence.bars, 4)
+    assert.equal(song.sequence.loopBars(first * steps * 15 / tempo, steps * 15 / tempo), 0)
+  }
+  const { seconds } = song.sequence
+  const buffer = new AudioBuffer({ length: seconds * rate, numberOfChannels: 2, sampleRate: rate })
+  for (const side of [0, 1])
+    buffer.getChannelData(side).forEach((_, i, data) => {
+      data[i] = level * Math.sin((2 * Math.PI * 110 * i) / rate)
+    })
+  const [part] = render(song, [{ channel: 1, source: 'Wf33', buffer }])
+  return { part, seconds }
+}
+/** One grain cloud that stands at its longest delay, without any other motion. */
+const longTap = { repeats: 1, read: 1, hold: 1, count: 1, positionA: 100, smearA: 0, shiftA: 0, waver: 0, width: 0, echo: 0, filter: 0 }
+const slots = (key, value) => Object.fromEntries([1, 2, 3, 4, 5, 6, 7, 8].map(n => [key + n, value]))
+const longTape = {
+  ...{ repeats: 1, read: 1, mode: 2, scene: 1, count: 1, reach: 100, history: 60, mix: 100 },
+  ...{ steady: 0, scatter: 0, pan: 0, echo: 0, filter: 0, ...slots('snap', 0), ...slots('shift', 0) },
+  ...{ ...slots('position', 100), ...slots('spread', 0), ...slots('window', 40), ...slots('jitter', 0) },
+}
+/** The first sound comes when it is due, and no repeat of the last pass dips at its end. */
+function returnsAt(due, { part, seconds }, label) {
+  const start = ((part.prefix ?? 0) + 1) * seconds
+  const data = played(part, seconds, start + 3 * seconds)
+  const first = data.findIndex(x => Math.abs(x) > 0.05) / rate
+  assert.ok(first >= due && first < due + 0.02, label + ': ' + first + ' s')
+  // Ten milliseconds hold a whole turn of the tone.
+  const at = from => top(data.slice(Math.round(from * rate), Math.round((from + 0.01) * rate)))
+  const level = at(start + 0.5 * seconds)
+  for (const round of [0, 1, 2, 3]) {
+    const end = at(start + round * seconds - 0.01)
+    // Before the first repeat a returning echo can still lack its own echoes.
+    if (round) assert.ok(Math.abs(end / level - 1) < 0.05, `${label}: ${end} at the end of round ${round}, ${level} before`)
+    else assert.ok(end > 0.5 * level, label + ' has returned before the repeat')
+  }
+  return level
+}
+
 test('Frost Mill returns a sound after the time that its delay names, however short the bar is', () => {
   // A bar of one sixteenth at 30 BPM lasts half a second, and so does a step of the delay.
-  for (const memory of [12, 32]) {
-    const song = songWith(['frostmill'], {
-      frostmill: {
-        ...{ repeats: 1, read: 1, memory, hold: 1, count: 1, positionA: 100, recycleA: 0, smearA: 0 },
-        ...{ shiftA: 0, waver: 0, width: 0, echo: 0, filter: 0 },
-      },
-    })
-    song.sequence.clock(30, 1)
+  for (const memory of [2, 12, 32])
+    for (const recycleA of [0, 50]) {
+      const tone = toneInto(['frostmill'], { frostmill: { ...longTap, memory, recycleA } }, 30, 1)
+      assert.equal(tone.seconds, 0.5)
+      const level = returnsAt(memory / 2, tone, memory + ' steps, recycle ' + recycleA)
+      // The level of the same renderer when it runs past the delay without a loop. Recycle adds
+      // to it from the second return on, which nobody waits for after more than 8 seconds.
+      if (memory > 2 || !recycleA) assert.ok(Math.abs(level - 0.4403) < 0.001)
+      else assert.ok(level > 0.55)
+    }
+  // Delays of one, two and four bars of two seconds.
+  for (const memory of [16, 32, 64])
+    for (const recycleA of [0, 60, 90])
+      returnsAt(memory / 8, toneInto(['frostmill'], { frostmill: { ...longTap, memory, recycleA } }, 120, 16),
+        memory / 16 + ' bars, recycle ' + recycleA)
+})
+
+test('Still Room returns a sound after four seconds, and no repeat dips', () => {
+  for (const back of [0, 60])
+    for (const [tempo, steps] of [[30, 1], [120, 8], [120, 16]])
+      returnsAt(4, toneInto(['stillroom'], { stillroom: { ...longTape, ...slots('feedback', back) } }, tempo, steps),
+        `${steps} steps at ${tempo} BPM, return ${back}`)
+})
+
+test('a file of one bar holds the return of a sound from four bars before to its end', () => {
+  // A bar lasts one second. The tone repeats in all bars of the song.
+  for (const first of [0, 1, 3])
+    for (const recycleA of [0, 60]) {
+      const { part } = toneInto(['frostmill'], { frostmill: { ...longTap, memory: 64, recycleA } }, 240, 16, { first })
+      const bar = part.buffer.getChannelData(0).slice(-rate)
+      const at = from => top(bar.slice(from * rate, (from + 0.01) * rate))
+      for (const from of [0, 0.95, 0.99]) assert.ok(Math.abs(at(from) / at(0.5) - 1) < 0.05, `bar ${first + 1}, recycle ${recycleA}, ${from} s`)
+    }
+})
+
+test('Drift Bank and Cirrus Bay hold an echo of one bar to the end of every repeat', () => {
+  const echo = { ...{ low: 16, high: 16, mix: 100 }, ...{ lowTime: 16, highTime: 16, echo: 100 }, lowReturn: 0, highReturn: 0 }
+  const level = data => Math.sqrt(data.reduce((sum, x) => sum + x * x, 0) / data.length)
+  for (const id of ['driftbank', 'cirrusbay']) {
+    const keys = new Set(deviceBank.get(id).dials.map(d => d.key))
+    const patch = { repeats: 1, ...(id === 'cirrusbay' && { gate: 2 }), ...Object.fromEntries(Object.entries(echo).filter(([key]) => keys.has(key))) }
+    const [part] = render(songWith([id], { [id]: patch }))
+    const pass = part.buffer.getChannelData(0).slice(-2 * rate)
+    // The grains come and go, but some always sound.
+    assert.ok(level(pass.slice(-0.02 * rate)) > 0.3 * level(pass), id)
+  }
+})
+
+test('a delay waits for all the returns of the one before it', () => {
+  const patches = {
+    frostmill: { ...longTap, memory: 8, recycleA: 90 },
+    stillroom: { ...longTape, ...slots('feedback', 0) },
+  }
+  const into = (order, level) => toneInto(order, patches, 120, 16, { level })
+  // The tape bends loud sounds, so give it a tone as loud as the one that Frost Mill settles on.
+  const settled = returnsAt(1, into(['frostmill']), 'Frost Mill')
+  const due = returnsAt(4, into(['stillroom'], settled), 'Still Room')
+  const both = returnsAt(5, into(['frostmill', 'stillroom']), 'both')
+  assert.ok(Math.abs(both / due - 1) < 0.02, `${both}, and ${due} for a tone of that level`)
+})
+
+test('the echoes of Cellarium are heard in a bar that is shorter than they are', () => {
+  const lanes = (key, value) => Object.fromEntries([0, 1, 2, 3, 4, 5, 6, 7].map(i => [key + i, value]))
+  for (const drums of [0, 1]) {
+    // Every echo comes eight sixteenths late, which is two of these bars. Without the dry drums.
+    const patch = { repeats: 1, drums, mix: 100, feedback: 0, echoDepth: 0, toneDepth: 0, ...lanes('delay', 32), ...lanes('tail', 100), ...lanes('return', 100) }
+    const song = songWith(['cellarium'], { cellarium: patch })
+    song.sequence.clock(120, 4)
     assert.equal(song.sequence.seconds, 0.5)
-    const buffer = new AudioBuffer({ length: rate / 2, numberOfChannels: 2, sampleRate: rate })
-    for (const side of [0, 1])
-      buffer.getChannelData(side).forEach((_, i, data) => {
-        data[i] = 0.6 * Math.sin((2 * Math.PI * 110 * i) / rate)
-      })
-    const [part] = render(song, [{ channel: 1, source: 'Wf33', buffer }])
-    const due = memory / 2
-    const data = played(part, 0.5, due + 2)
-    const first = data.findIndex(x => Math.abs(x) > 0.05) / rate
-    assert.ok(first >= due && first < due + 0.02, memory + ' steps: ' + first + ' s')
-    // The level of the same renderer when it runs past the delay without a loop.
-    for (const at of [0.1, 0.5, 1, 1.5])
-      assert.ok(Math.abs(top(data.slice((due + at) * rate, (due + at + 0.1) * rate)) - 0.4403) < 0.001)
+    const [part] = render(song)
+    const data = played(part, 0.5, 4)
+    assert.ok(top(data.slice(0, rate)) < 0.001, 'nothing before the first echo')
+    for (let bar = 2; bar < 8; bar++) assert.ok(top(data.slice(bar * rate / 2, (bar + 1) * rate / 2)) > 0.05, 'bar ' + (bar + 1))
   }
 })
 

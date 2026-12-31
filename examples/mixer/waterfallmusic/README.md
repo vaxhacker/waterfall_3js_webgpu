@@ -81,7 +81,7 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 - **Start bar** and **Length in bars** cover the whole song at first. A start in the middle sounds as if you pressed Play there. A longer length keeps the song going round, and generators that change with every loop keep changing. A file lasts up to ten minutes.
 - **Render as loop** adds the sound after the last bar, such as a reverb, to the start. The length stays the same and the file repeats without a gap. A sound that never dies away is faded, and the window says so.
 - **Normalize** raises the highest peak of each file to full scale.
-- **Include returns and main effects** plays each track alone through them. Main always includes them.
+- **Include returns and main effects** plays each track alone through them. Main always includes them. Together the files of all tracks hold each sound of the mix once. A track that listens to another one has what it hears in its own file. With a Solo, or a feedback loop through such a track, that sound is in the file of the track it comes from.
 
 If a file clips, lower **Volume** or turn on **Normalize**. 32 bit float files never clip. You can edit the song while it renders without changing the file. The choices stay in this browser. The start and length follow the song each time.
 
@@ -112,7 +112,7 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 ## History and Explorer
 
-Use the two arrows on the bottom toolbar to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
+Use the two arrows in the toolbar at the top to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
 
 **Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
@@ -450,11 +450,11 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                              |
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices              |
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                       |
-| `@waterfallmusic/sdk/device-launcher`, `/device-removal`           | `DeviceLauncher` opens an app or a device by name, and `takeOff` removes a device in one History step                      |
+| `@waterfallmusic/sdk/device-launcher`                              | `DeviceLauncher` opens an app or a device by name                                                                          |
 | `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                      |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
-| `@waterfallmusic/sdk/programs`                                     | Factory and User presets for devices and modulation apps via `programSource`, `stepProgram` and `DevicePrograms`           |
+| `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms` manage presets. `takeOff` removes a device and clears its selections   |
 | `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |
 | `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
 | `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |

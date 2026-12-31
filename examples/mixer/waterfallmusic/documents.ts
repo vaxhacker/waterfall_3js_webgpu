@@ -765,7 +765,7 @@ export class SongFiles extends LitElement {
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
         font:13px/1.4 Arial,sans-serif }
       .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
-      :is(button, music-key) { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+      :is(button, music-key) { display:inline-flex; align-items:center; justify-content:center; min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
       :is(button, music-key):not([disabled]):hover { background:white; color:#12171d }

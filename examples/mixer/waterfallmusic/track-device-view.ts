@@ -148,6 +148,7 @@ const views: Record<string, View> = {
         tick: Math.max(0, now()),
         now,
         titled: true,
+        player: project.clips.events,
         audition:
           !device.bypassed && sequence.channelAudible(device.channel)
             ? { root: project.receiver.tuning, events: project.clips.events }

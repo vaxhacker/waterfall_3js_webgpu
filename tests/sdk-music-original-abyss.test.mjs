@@ -545,8 +545,9 @@ test('The panel follows the pass of its own channel in a longer song', t => {
       Array.from({ length: 16 }, (_, k) => 6 * k),
     ),
   })
-  passes(patch, { channel: 5 })
-  const ui = panel(t, patch, { channel: 5, tick: 4 })
+  const player = new EventTarget()
+  passes(patch, { channel: 5, player })
+  const ui = panel(t, patch, { channel: 5, player, tick: 4 })
   const alone = ui.reading(31)
   const head = ui.find('.ab-motion-head').style.left
   // Another channel makes the song four bars long.
@@ -555,10 +556,15 @@ test('The panel follows the pass of its own channel in a longer song', t => {
   assert.equal(ui.find('.ab-motion-head').style.left, head)
   ui.button('Restart').click()
   assert.equal(ui.state.patch.from, 4)
-  // An export of the whole song on that channel does not change the pass.
-  render({ ...patch }, 8, { channel: 5, bars: 4 })
+  // An export of the whole song on that channel has another player and does not change the pass.
+  const whole = { channel: 5, bars: 4 }
+  render({ ...patch }, 8, { ...whole, player: new EventTarget() })
   ui.paint({ from: 0 })
   assert.equal(ui.reading(31), alone)
+  // The song itself does. With a note in only one bar it plays all four in one pass.
+  render({ ...patch }, 8, { ...whole, player })
+  ui.paint()
+  assert.notEqual(ui.reading(31), alone)
 })
 
 test('A recorded motion is heard in full, at every motion rate and up to 16 bars', t => {

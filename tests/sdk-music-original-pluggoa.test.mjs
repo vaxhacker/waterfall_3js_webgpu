@@ -582,6 +582,7 @@ test('live worklet blocks match offline samples and smooth a change of reader', 
     let Processor
     runInNewContext(source, {
       sampleRate: rate,
+      currentTime: 0,
       AudioWorkletProcessor: class {
         port = {}
       },

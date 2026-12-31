@@ -16,6 +16,7 @@ const music = await bundle(`
   export { copyReels, tapePanel } from '@waterfallmusic/sdk/constellation/threeweirs'
   export { startRack, prepareRack } from '@waterfallmusic/sdk/constellation/scheduler'
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { LoopClock } from '@waterfallmusic/sdk/loop-clock'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
@@ -1698,6 +1699,95 @@ function stripEffect(id, slot) {
   return { ctx, nodes, advance, stage, clock, edit, beat, pulse, envelope }
 }
 
+test('the first strip effect of a playing song comes in on the step that sounds', () => {
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  for (let i = 0; i < 16; i++) patch['cut' + i] = 100 + 50 * i
+  // The song can hear of the new effect before or after the mixer makes its strip.
+  for (const mixer of ['first', 'last']) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    const floodbell = { ...fresh('floodbell'), on: true }
+    song.setConstellation({ floodbell })
+    const { ctx, nodes, advance } = millGraph()
+    const rack = music.startRack(song, ctx, ctx, 0, 0, 2)
+    // 40% into a sixteenth of 125 ms, with the next one on its way.
+    advance(.05)
+    rack.pump(.05)
+    song.setConstellation({ floodbell, millwheel: { ...fresh('millwheel'), on: true, patch } })
+    if (mixer === 'last') rack.pump(.05, true)
+    const before = nodes.length
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    if (mixer === 'first') rack.pump(.05, true)
+    const { frequency } = nodes.slice(before).find(n => n.type === 'lowpass')
+    for (let time = .054; time < .3; time += .008) {
+      advance(time)
+      rack.pump(time)
+      const { index } = music.position(patch, time / .125)
+      assert.equal(frequency.at(time), music.frequency(patch['cut' + index]), 'mixer ' + mixer + ' ' + time.toFixed(3))
+    }
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
+test('Chop House opens and closes at the halves of each step, also with swing and from within a step', () => {
+  // In thirty-seconds, the first half of every sixteenth is open.
+  const patch = { ...fresh('chophouse').patch, smooth: 0, rate: 6, length: 2, g0: 100, g1: 0 }
+  // The song starts so many seconds before the clock, with so much swing in percent.
+  for (const [origin, swing] of [[0, 0], [-.09375, 0], [-.02, 0], [0, 40], [-.2, 40]]) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    song.tune({ audioSwing: swing })
+    song.setConstellation({ chophouse: { ...fresh('chophouse'), on: true, level: 100, patch } })
+    const { ctx, nodes, advance } = millGraph(true)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, 0, origin, 1)
+    const { gain } = nodes.find(n => n.kind === 'Gain' && [...n.outputs].some(to => to.kind === 'StereoPanner'))
+    const starts = Array.from({ length: 8 }, (_, step) => origin + (step + step % 2 * swing / 100) * .125)
+    for (let i = 0; i < 24; i++) {
+      advance(i * .016)
+      rack.pump(ctx.currentTime)
+      const time = ctx.currentTime + .0011
+      const step = starts.findLastIndex(start => start <= time)
+      const open = (time - starts[step]) / (starts[step + 1] - starts[step]) < .5
+      assert.equal(gain.at(time), Number(open), [origin, swing, time.toFixed(4)].join(' '))
+    }
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
+test('Opal Fall moves its alternate taps by the swing of the song', async t => {
+  /** The frames of the first tap of a click, one sixteenth later and with a shifted pitch. */
+  const taps = async swing => {
+    const patch = { ...fresh('opalfall').patch, notes: 1, algorithm: 0, feedback: 0, division: 2 }
+    const slot = { ...fresh('opalfall'), on: true, level: 100, patch }
+    const { ctx } = graph(true)
+    const run = runWorklets(t, ctx)
+    const inserts = new StripProcessors(() => ({ opalfall: slot }))
+    const stage = inserts.order.Master[0].create(ctx.createGain())
+    const clock = inserts.clock(ctx)
+    clock.update({}, 110, 120)
+    stage.update(true)
+    await stage.ready
+    clock.pulse({ step: 0, time: 0, seconds: (1 + swing) * .125, root: 110 }, {}, 0)
+    clock.pulse({ step: 1, time: (1 + swing) * .125, seconds: (1 - swing) * .125, root: 110 }, {}, 0)
+    const input = new Float32Array(128 * 200)
+    input[4800] = 1
+    const heard = run(0, input)
+    stage.close()
+    return [...heard.keys()].filter(i => Math.abs(heard[i]) > .02)
+  }
+  const straight = await taps(0)
+  assert.ok(straight.length)
+  // A quarter of a sixteenth of 125 ms.
+  assert.deepEqual(await taps(.25), straight.map(i => i + .25 * .125 * rate))
+})
+
 test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
   // Continuous plays every step in full. Downpour plays the second one at 3 of 9.
   for (const id of ['millwheel', 'bentreed']) {
@@ -1772,6 +1862,353 @@ test('Millwheel begins a new tempo without steps of the old one', () => {
   clock.refill(.15, [beat(2, .37, .25)])
   assert.deepEqual(steps().filter(time => time >= .12), [...played, .37, .4325, .495, .5575])
   stage.close()
+})
+
+/** Runs the worklet of the next strip effect in `ctx` here, in the blocks and with
+ * the copied messages of a browser. The result plays samples through both sides from
+ * a frame on and gives the left one. `before` comes ahead of each block. The messages
+ * to the processor are kept in `sent`. */
+function runWorklets(t, ctx) {
+  const previous = globalThis.AudioWorkletNode, { origin } = globalThis
+  globalThis.origin = 'null'
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+    if (origin) globalThis.origin = origin
+    else delete globalThis.origin
+  })
+  const processors = new Map(), sent = []
+  let unit, port
+  const environment = {
+    sampleRate: rate, currentTime: 0, currentFrame: 0,
+    AudioWorkletProcessor: class { port = port },
+    registerProcessor(name, processor) { processors.set(name, processor) },
+  }
+  ctx.audioWorklet = {
+    async addModule(url) { runInNewContext(decodeURIComponent(url.slice(url.indexOf(',') + 1)), environment) },
+  }
+  globalThis.AudioWorkletNode = class {
+    constructor(context, name, options) {
+      const inside = { postMessage(data) { outside.onmessage?.({ data: structuredClone(data) }) } }
+      const outside = { close() {}, postMessage(data) {
+        sent.push(data)
+        inside.onmessage?.({ data: structuredClone(data) })
+      } }
+      port = inside
+      unit = new (processors.get(name))(structuredClone(options))
+      Object.assign(this, context.createGain(), { port: outside })
+    }
+  }
+  const run = (from, samples, before) => {
+    const heard = new Float32Array(samples.length)
+    for (let i = 0; i < samples.length; i += 128) {
+      environment.currentFrame = from + i
+      ctx.currentTime = environment.currentTime = (from + i) / rate
+      before?.(ctx.currentTime)
+      const input = samples.slice(i, i + 128), output = [heard.subarray(i, i + 128), new Float32Array(128)]
+      unit.process([[input, input]], [output], {})
+    }
+    return heard
+  }
+  return Object.assign(run, { sent })
+}
+
+/** The effects that get their steps ahead of time, each with settings where the
+ * fifth step of a song sounds unlike the fourth. */
+const stepped = {
+  cavern: { knocks: 1, feedback: 0, strength: 100 },
+  opalfall: { walk: 1, bias: 0, repeat0: 1 },
+  prismist: { travel: 25 },
+  frosthold: {}, mangrove: {}, sluice: {}, spillway: {}, sprayglass: {},
+  threeweirs: { length1: 1 },
+}
+
+test('a strip effect gives back the steps that an edit removes', async t => {
+  for (const [id, patch] of Object.entries(stepped)) {
+    /** The song has its fourth step at 0.02 s and, unless left out, the fifth at 0.09 s. An edit
+     * at 0.05 s can take that one back. */
+    const play = async (second, edited) => {
+      const slot = { ...fresh(id), on: true, level: 100, patch: { ...fresh(id).patch, ...patch } }
+      const { ctx } = graph(true)
+      const run = runWorklets(t, ctx)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      clock.update({}, 110, 120)
+      stage.update(true)
+      await stage.ready
+      const pulse = (step, time) => clock.pulse({ step, time, seconds: .07, root: 110, barSteps: 16 }, {}, ctx.currentTime)
+      pulse(3, .02)
+      if (second) pulse(4, .09)
+      const input = l.slice(0, 128 * 120)
+      const cut = Math.ceil(.05 * rate / 128) * 128
+      const first = run(0, input.slice(0, cut))
+      ctx.currentTime = cut / rate
+      if (edited) clock.refill(ctx.currentTime, [])
+      const rest = run(cut, input.slice(cut))
+      stage.close()
+      return Float32Array.of(...first, ...rest)
+    }
+    const without = await play(false, false)
+    assert.notDeepEqual(await play(true, false), without, id + ' has nothing to give back')
+    assert.deepEqual(await play(true, true), without, id)
+  }
+  // These four write their steps into the automation of their nodes.
+  for (const id of ['chophouse', 'ferry', 'millwheel', 'shoal']) {
+    const play = (second, edited) => {
+      const { nodes, advance, clock, pulse, stage } = stripEffect(id, {})
+      pulse(3, .02, .07)
+      if (second) pulse(4, .09, .07)
+      advance(.05)
+      if (edited) clock.refill(.05, [])
+      const params = nodes.flatMap(n => Object.values(n).filter(value => value instanceof Param))
+      const values = Array.from({ length: 24 }, (_, i) => params.map(param => param.at(.05 + i * .005)))
+      stage.close()
+      return values
+    }
+    const without = play(false, false)
+    assert.notDeepEqual(play(true, false), without, id + ' has nothing to give back')
+    assert.deepEqual(play(true, true), without, id)
+  }
+  // The clock ends within a sweep of the ferry. Both sides stay where they are, up
+  // to the bend of the curve between two points of its ramps.
+  const { nodes, advance, clock, pulse, stage } = stripEffect('ferry', {})
+  pulse(3, .02, .07)
+  advance(.05)
+  const [left, right] = nodes.filter(n => n.gain?.events.some(e => e.ramp)).map(n => n.gain)
+  const place = [left.at(.05), right.at(.05)]
+  assert.notDeepEqual([left.at(.08), right.at(.08)], place)
+  clock.stop()
+  for (const time of [.05, .08, 1])
+    for (const [i, side] of [left, right].entries())
+      assert.ok(Math.abs(side.at(time) - place[i]) < .001, time + ' s')
+  stage.close()
+})
+
+test('every strip effect that is told of a step ahead of time can give it back', async t => {
+  let told = 0
+  for (const id of ids.filter(id => devices[id].kind === 'effect')) {
+    const { ctx, nodes } = graph(true)
+    const { sent } = runWorklets(t, ctx)
+    const unit = devices[id].create(ctx, ctx.createGain())
+    const patch = { ...fresh(id).patch, ...stepped[id] }
+    unit.update(patch, 110, 120)
+    await unit.ready
+    const count = () => sent.length + nodes.reduce((sum, n) => sum + Object.values(n).reduce(
+      (events, value) => events + (value instanceof Param ? value.events.length : 0), 0), 0)
+    const before = count()
+    unit.pulse(patch, { step: 4, time: 1, seconds: .125, root: 110, barSteps: 16 })
+    if (count() > before) {
+      told++
+      assert.ok(unit.cancelPulses, id)
+    }
+    unit.close()
+  }
+  assert.equal(told, 13)
+})
+
+test('Cavern does not play a knock that a loop or a new tempo took out of the song', async t => {
+  // At 120 BPM and from the fourth step, the fifth one with its knock is due at
+  // 0.125 s. At 0.064 s the loop goes to steps two to four, which have none, or
+  // the tempo halves and puts it at 0.186 s.
+  for (const [change, due] of [['loop', Infinity], ['tempo', .186]]) {
+    const song = new music.MusicProject()
+    song.sequence.clock(120, 16)
+    const cavern = { ...fresh('cavern'), on: true, level: 100 }
+    song.setConstellation({ cavern: { ...cavern, patch: { ...cavern.patch, ...stepped.cavern } } })
+    const { ctx } = millGraph()
+    const run = runWorklets(t, ctx)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const loop = new music.LoopClock(undefined, 16, 3)
+    let rack = music.startRack(song, ctx, ctx, 0, -.375, 2, 2, loop)
+    await stage.ready
+    const heard = run(0, new Float32Array(128 * 150), now => {
+      if (now === .064) {
+        if (change === 'loop') loop.change({ start: 1, length: 3 }, (now + .375) / .125)
+        else {
+          song.sequence.clock(60)
+          rack.close()
+          rack = music.startRack(song, ctx, ctx, now, now - 2 * (now + .375), 2)
+        }
+      }
+      rack.pump(now)
+    })
+    // The knock comes through the board 43 ms after its step.
+    const first = heard.findIndex(x => Math.abs(x) > 1e-5) / rate
+    if (due < Infinity) assert.ok(first > due && first < due + .05, change + ' ' + first)
+    else assert.ok(first < 0, change + ' ' + first)
+    rack.close()
+    stage.close()
+    song.close()
+  }
+})
+
+test('a strip effect goes on through a step that is told to it again on the way', async t => {
+  // A swung pair and the next step. The clock starts anew within each half of the
+  // pair and gives the same steps, as after an edit that leaves the song alone. One
+  // hundredth of full level, or of a filter's frequency, is the most that may differ:
+  // Sluice fades into the same audio and Shoal reads its curve at other places.
+  const steps = [[4, 0, .09], [5, .09, .05], [6, .14, .09]]
+  const breaks = [11, 42].map(blocks => blocks * 128 / rate)
+  function restart(clock, now) {
+    clock.stop()
+    clock.update({}, 110, 214)
+    for (const [step, began, seconds] of steps) {
+      const late = Math.max(0, now - began)
+      if (late < seconds) clock.pulse({ step, time: began + late, seconds, late, root: 110, barSteps: 16 }, {}, now)
+    }
+  }
+  for (const [id, patch] of Object.entries(stepped)) {
+    const play = async again => {
+      const slot = { ...fresh(id), on: true, level: 100, patch: { ...fresh(id).patch, ...patch } }
+      const { ctx } = graph(true)
+      const run = runWorklets(t, ctx)
+      const inserts = new StripProcessors(() => ({ [id]: slot }))
+      const stage = inserts.order.Master[0].create(ctx.createGain())
+      const clock = inserts.clock(ctx)
+      restart(clock, 0)
+      stage.update(true)
+      await stage.ready
+      const heard = run(0, l.slice(0, 128 * 80), now => { if (again && breaks.includes(now)) restart(clock, now) })
+      stage.close()
+      return heard
+    }
+    const whole = await play(false), broken = await play(true)
+    const error = whole.reduce((max, x, i) => Math.max(max, Math.abs(x - broken[i])), 0)
+    assert.ok(error < .01, id + ' ' + error)
+  }
+  for (const id of ['chophouse', 'ferry', 'millwheel', 'shoal']) {
+    const play = again => {
+      const { ctx, nodes, advance, clock, stage } = stripEffect(id, {})
+      restart(clock, 0)
+      for (const now of again ? breaks : []) {
+        advance(now)
+        restart(clock, now)
+      }
+      const params = nodes.flatMap(n => Object.values(n).filter(value => value instanceof Param))
+      const values = Array.from({ length: 200 }, (_, i) => params.map(param => param.at(i * .001)))
+      stage.close()
+      return values
+    }
+    const whole = play(false), broken = play(true)
+    const error = Math.max(...whole.flatMap((row, i) => row.map((x, k) => Math.abs(x - broken[i][k]) / Math.max(1, Math.abs(x)))))
+    assert.ok(error < .01, id + ' ' + error)
+  }
+})
+
+test('Wild Rice freezes the first 18 ms of the song that reach it while it is on', async t => {
+  const seconds = .5
+  /** Hear the start of the song from its first frame on. All places are in frames: the
+   * lead of the audio clock, a rest before the first note, and the edits of the device. */
+  const play = async ({ engine = 0, on = true, freeze = 1, lead = 0, sieve = false, rest = 0, edits = {} }) => {
+    const song = new music.MusicProject()
+    // Switched off, Ice Sieve still holds the song back by 1024 frames.
+    const icesieve = { ...fresh('icesieve'), on: false, index: 0 }
+    const state = { on, freeze }
+    const set = edit => {
+      Object.assign(state, edit)
+      const patch = { ...fresh('wildrice').patch, engine, freeze: state.freeze }
+      const wildrice = { ...fresh('wildrice'), level: 100, on: state.on, index: Number(sieve), patch }
+      song.setConstellation(sieve ? { icesieve, wildrice } : { wildrice })
+    }
+    set({})
+    const { ctx } = millGraph(!lead)
+    const run = runWorklets(t, ctx)
+    const stage = song.inserts.order.Master.at(-1).create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, lead / rate, lead / rate, 4)
+    await stage.ready
+    const first = lead + (sieve ? 1024 : 0)
+    const input = new Float32Array(Math.ceil((first + seconds * rate) / 128) * 128)
+    for (let i = first + rest; i < input.length; i++) input[i] = .6 * Math.sin((i - first - rest) * 2 * Math.PI * 110 / rate)
+    // Its input is closed while the device is off.
+    const places = Object.keys(edits).map(Number)
+    places.forEach((from, i) => { if (!edits[from].on) input.fill(0, from, places[i + 1]) })
+    if (!on) input.fill(0, 0, places[0])
+    const heard = run(0, input, now => {
+      const edit = edits[Math.round(now * rate)]
+      if (!edit) return
+      set(edit)
+      rack.pump(now, true)
+      stage.update(true)
+    })
+    stage.close()
+    rack.close()
+    song.close()
+    return heard.slice(first, first + seconds * rate)
+  }
+  const loud = heard => heard.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+  for (const engine of [0, 1]) {
+    // An export starts with the song. Playing has a lead of 55 ms.
+    const exported = await play({ engine })
+    // Delay loops its two seconds, so that these 18 ms are quiet grains in it.
+    assert.ok(loud(exported) > .03, 'engine ' + engine)
+    assert.deepEqual(await play({ engine, lead: 2640 }), exported, 'lead, engine ' + engine)
+    assert.deepEqual(await play({ engine, sieve: true }), exported, 'Ice Sieve, engine ' + engine)
+    assert.deepEqual(await play({ engine, lead: 2640, sieve: true }), exported, 'both, engine ' + engine)
+    // A song that begins with a rest of 100 ms has nothing else to freeze.
+    assert.equal(loud(await play({ engine, lead: 2640, rest: 4800 })), 0, 'rest, engine ' + engine)
+    assert.ok(loud(await play({ engine, lead: 2640, rest: 432 })) > .02, 'short rest, engine ' + engine)
+    // Live grains are the same in the file as well.
+    assert.deepEqual(await play({ engine, freeze: 0, lead: 2640 }), await play({ engine, freeze: 0 }), 'live, engine ' + engine)
+    const edited = async (...args) => (await play(...args)).slice(64 * 128)
+    // Switched on within a note, for the first time or after a while without Freeze.
+    assert.ok(loud(await edited({ engine, on: false, edits: { [64 * 128]: { on: true } } })) > .03, 'on, engine ' + engine)
+    const later = { [32 * 128]: { on: false }, [64 * 128]: { on: true, freeze: 1 } }
+    assert.ok(loud(await edited({ engine, freeze: 0, edits: later })) > .03, 'again, engine ' + engine)
+    // What it froze stays when it goes off and on.
+    const away = { [32 * 128]: { on: false }, [64 * 128]: { on: true } }
+    assert.deepEqual(await edited({ engine, edits: away }), exported.slice(64 * 128), 'kept, engine ' + engine)
+  }
+})
+
+test('Play and an export tell the effects when the song starts and how long the mixer holds it', async t => {
+  const { song, transport, run } = desk(t, music)
+  const clocks = new Set()
+  const { clock } = StripProcessors.prototype
+  t.mock.method(StripProcessors.prototype, 'clock', function (ctx) {
+    const found = clock.call(this, ctx)
+    clocks.add(found)
+    return found
+  })
+  // Ice Sieve takes 1024 frames, and without worklets one block of its script more.
+  const icesieve = { ...fresh('icesieve', song.addAudioTrack()), on: true, index: 0 }
+  song.setConstellation({ icesieve, wildrice: { ...fresh('wildrice', 'Master'), on: true, index: 0 } })
+  const held = 1024 + devices.icesieve.bufferFrames
+  const check = start => {
+    assert.equal(clocks.size, 1)
+    const [{ start: from, wait }] = clocks
+    assert.equal(from, start)
+    assert.equal(Math.round(wait('Master', 0) * rate), held)
+    assert.equal(wait(icesieve.strip, 0), 0)
+    clocks.clear()
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  check(transport.start)
+  // A new tempo goes on with the song that has been heard already.
+  const { start } = transport
+  run(.3)
+  song.sequence.clock(90)
+  for (let i = 0; i < 6; i++) await null
+  assert.ok(transport.start > start)
+  check(start)
+  transport.stop()
+  const g = millGraph(true)
+  globalThis.OfflineAudioContext = class {
+    constructor(_, length) {
+      Object.assign(this, g.ctx, {
+        length, close() {}, submix() {}, updateScene() {}, schedule() {},
+        async suspend(at) { this.currentTime = at },
+        async resume() {},
+        async startRendering() { return new Sound({ length }) },
+      })
+    }
+  }
+  clocks.clear()
+  await music.renderSong(song, .02)
+  check(0)
 })
 
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet

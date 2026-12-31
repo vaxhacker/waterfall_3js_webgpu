@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable,
-  constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, signalPaths, songHistory, stripDevices, undoOf,
+  constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, mixWait, returnGraph, signalPaths, songHistory, stripDevices, undoOf,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -262,6 +262,62 @@ test('compensated grouped strips reach their taps, sends and Main on the same cl
       assert.ok(paths.length)
       assert.deepEqual([...new Set(paths.map(([at]) => at))], [1040], id)
     }
+  }
+})
+
+test('an effect that keeps the start of the song knows when it gets there', t => {
+  // Ice Sieve takes 1024 frames, Bent Reed 16. The mixer lets the strips beside them
+  // wait, and a group, a return and the main strip get their sound that much later.
+  // Glue holds a strip back at its own place. The tape head of Return A takes 12.
+  const places = { beside: 16, 'behind Glue': 1024, group: 1040, return: 1040, main: 1052 }
+  for (const [place, frames] of Object.entries(places)) {
+    const { project } = desk(t)
+    const { ctx, mixer, main } = mixerGraph()
+    const [source, other] = [project.addAudioTrack(), project.addAudioTrack()]
+    ctx.audioWorklet = { async addModule() {} }
+    const mocks = [['icesieve', 1024], ['bentreed', 16]].map(([id, frames]) =>
+      t.mock.method(constellation[id], 'create', (_, out) => {
+        const input = ctx.createDelay()
+        input.delayTime.value = frames / ctx.sampleRate
+        input.connect(out)
+        return { input, update() {}, pulse() {}, close() {} }
+      }))
+    let input, heard
+    mocks.push(t.mock.method(constellation.wildrice, 'create', (_, out) => {
+      input = ctx.createGain()
+      input.connect(out)
+      return { input, update() {}, pulse() {}, close() {}, hear(from) { heard = from } }
+    }))
+    let bus = other
+    if (place === 'return') {
+      const id = project.addReturn()
+      bus = project.returnChannel(id)
+      project.setSend(source, id, 0)
+    }
+    if (place === 'main') bus = 'Master'
+    if (place === 'group') project.replaceSubmix({ [source]: other })
+    if (place === 'behind Glue') addStripDevice(project, bus, 'strip:Glue')
+    addStripDevice(project, source, 'constellation:icesieve')
+    addStripDevice(project, bus, 'constellation:bentreed')
+    addStripDevice(project, bus, 'constellation:wildrice')
+    const frame = { ...project.frame(0, false, true), [mixKey(source, 'Dry')]: 0, [mixKey(other, 'Dry')]: 0 }
+    const routing = [project.submix, project.sendModes, project.stripFeeds, returnGraph(project.returnLanes)]
+    const clock = project.inserts.clock(ctx)
+    clock.wait = (strip, index) => mixWait(frame, routing, strip, index, ctx.sampleRate, true)
+    clock.begin(0)
+    mixer.submix(...routing)
+    mixer.update(frame)
+    const master = ctx.createGain()
+    const insert = createInsert('Master', master, ctx.createGain(), undefined, undefined, undefined, true)
+    insert.updateMaster(frame, [])
+    const from = mixer.inputs[place === 'group' || place === 'return' ? source : other]
+    const paths = place !== 'main' ? signalPaths(from, input) : signalPaths(from, main).flatMap(
+      ([at]) => signalPaths(master, input).map(([then]) => [at + then]))
+    assert.deepEqual([...new Set(paths.map(([at]) => at))], [frames], place)
+    assert.equal(Math.round(heard * ctx.sampleRate), frames, place)
+    insert.close()
+    mixer.close()
+    for (const { mock } of mocks) mock.restore()
   }
 })
 

@@ -1,5 +1,5 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -131,8 +131,8 @@ export const passFrames = (f: AudioFrame) => (f.open && f.starts?.[1]) || f.left
  * the scheduled score (never the audio) so the lamp can use the same clock
  * as that track. Before a render or during editing just follow the score.
  * Face.tick wraps with the song. After the passes that are heard once comes the
- * settled one, never the unheard passes in between. Keep this bookkeeping out
- * of the DSP. */
+ * settled one, never the unheard passes in between. An export has a player of its
+ * own and leaves the lamps alone. Keep this bookkeeping out of the DSP. */
 export function sceneClock() {
   type Run = Pick<Face, 'patch' | 'notes' | 'controls' | 'tempo' | 'length'> & {
     bars: number
@@ -141,18 +141,19 @@ export function sceneClock() {
     once: number
     offset: number
   }
-  const tracks = new Map<number, Run>()
+  const tracks = playerNotes<Run>()
   const clocks = new WeakMap<Face['change'], { run: Run; tick: number; rounds: number }>()
   function record(patch: Patch, f: AudioFrame) {
     if (!f.scheduled) return
     const { channel, notes, controls, tempo, length, bars = 1 } = f
     const steps = Math.round((passFrames(f) * tempo) / (15 * f.rate))
     const once = steps * (f.heard ?? 1)
-    tracks.set(channel, { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps })
+    const run = { patch, notes, controls, tempo, length, bars, steps, once, offset: length - steps }
+    tracks(f.player).set(channel, run)
   }
   function view(state: Face) {
     const { tick, now, change, patch } = state
-    const run = tracks.get(state.channel)
+    const run = tracks(state.player).get(state.channel)
     if (
       !run ||
       run.tempo !== state.tempo ||

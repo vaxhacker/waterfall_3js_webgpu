@@ -18,17 +18,16 @@ import {
   mixerBuses,
   groupTiming,
   mixKey,
-  reachesChannel,
-  stripReaches,
   type Bus,
   type StripFeeds,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { channelSeconds, mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import { effectOrder, hostedOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
-import { deviceKeys, isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
@@ -111,7 +110,8 @@ function routedOutput(source: AudioNode, initial?: GainNode) {
 }
 // Long enough to avoid a click, too short to hear as a fade.
 const declick = 0.002
-/** How long a live edit takes to swap one rendered sound for the next. */
+/** How long a live edit takes to swap one rendered sound for the next, in seconds.
+ * Very dense notes can leave less time than this between two of them. */
 const crossing = 0.006
 function fadeOut(gain: AudioParam, at: number, length = declick) {
   gain.setValueAtTime(1, at)
@@ -279,8 +279,8 @@ type PartRoute = {
   gate: GainNode
   part: RenderedPart
   update(): void
-  /** After an edit it crosses to the sound that takes its place. */
-  close(crossed?: boolean, at?: number): void
+  /** After an edit it fades this many seconds, to the sound that takes its place. */
+  close(fade?: number, at?: number): void
 }
 type PlayingParts = {
   routes: Set<PartRoute>
@@ -313,6 +313,8 @@ function startParts(
   options: {
     running?: PlayingParts | undefined
     change?: number
+    /** Seconds to cross from the running players to these. */
+    cross?: number
     fade?: boolean
     /** Let the desk ring past the stop, for a file that repeats. */
     ring?: boolean
@@ -320,7 +322,7 @@ function startParts(
     settled?: boolean
   } = {},
 ) {
-  const { running, ring, settled, change = ctx.currentTime } = options
+  const { running, ring, settled, change = ctx.currentTime, cross = crossing } = options
   const { song, score, from, last } = parts
   const { loop, end: stop } = clock
   const version = loop?.version ?? 0
@@ -329,9 +331,9 @@ function startParts(
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = (crossed = false, at = ctx.currentTime) => {
+  const release = (fade = 0, at = ctx.currentTime) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close(crossed, at)
+    for (const path of routes) path.close(fade, at)
     routes.clear()
   }
   try {
@@ -362,7 +364,7 @@ function startParts(
       const gate = ctx.createGain()
       if (options.fade || (running && when > start)) {
         gate.gain.setValueAtTime(0, when)
-        gate.gain.linearRampToValueAtTime(1, when + crossing)
+        gate.gain.linearRampToValueAtTime(1, when + cross)
       }
       const loopStart = lapFrame(prefix, score.seconds) / rate + opening
       const sources: AudioBufferSourceNode[] = []
@@ -416,14 +418,14 @@ function startParts(
         gate,
         part,
         update: () => output.move(target()),
-        close(crossed, at = ctx.currentTime) {
+        close(fade = 0, at = ctx.currentTime) {
           const drop = () => {
             output.close()
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
           // An unplayed downbeat must not start under the fade.
-          const end = crossed && at > start ? Math.min(stop, at + crossing) : at
+          const end = at > start ? Math.min(stop, at + fade) : at
           for (const source of sources) source.stop(end)
           if (end <= now) return drop()
           if (end > at) fadeOut(gate.gain, at, end - at)
@@ -804,7 +806,7 @@ export class MusicTransport extends EventTarget {
     const playing = this.stopVoice
     const fade = this.start > clock.start
     this.scheduleParts(ctx, parts, this.loopFrom(this.earlier + this.offset), fade)
-    playing?.(fade, this.start)
+    playing?.(fade ? crossing : 0, this.start)
   }
   get duration() {
     return this.project.sequence.seconds
@@ -982,12 +984,13 @@ export class MusicTransport extends EventTarget {
         const parts = this.renderFrom(this.firstLap(Math.max(ctx.currentTime, clock.start)))
         this.cancelRecall(true)
         const playing = this.stopVoice
-        const at = this.handover(ctx.currentTime + swapLead, parts.attacks)
+        const { at, cross } = this.handover(ctx.currentTime + swapLead, parts.attacks)
         const refresh = startParts(this.project.audio, ctx, parts, clock.start, clock, {
           running: playing,
           change: at,
+          cross,
         })
-        playing?.(true, at)
+        playing?.(cross, at)
         this.stopVoice = refresh
         this.keepRender(parts)
         this.refill(ctx, at)
@@ -995,37 +998,45 @@ export class MusicTransport extends EventTarget {
       (notes ? 1 : 2) * swapLead * 1000,
     )
   }
-  /** The first moment from `now` on at which the players of an edit can take over.
-   * An attack inside the fade would sound in part from both, while MIDI, the gates
-   * and the rack play one of them. So the fade has to fall between two attacks of
-   * the notes that go and of the ones that come. */
-  private handover(now: number, next: Attacks) {
+  /** The first moment from `now` on at which the players of an edit can take over, and
+   * how long they may take. An attack inside the fade would sound in part from both,
+   * while MIDI, the gates and the rack play one of them. So the fade has to fall between
+   * two attacks of the notes that go and of the ones that come. */
+  private handover(now: number, next: Attacks): { at: number; cross: number } {
     const { sequence } = this.project
     const clock = this.clock!
-    if (now <= clock.start) return clock.start
-    // Devices with a rhythm of their own can start a sound on any sixteenth.
-    const step = (when: number) => sequence.stepAt(songTime(clock, sequence, when))
-    const struck = (from: number, to: number) =>
-      [this.attacks, next].some(old => {
-        if (!old) return false
-        for (const { lap, base, from: opens, to: ends } of soundingLaps(clock, old.score, from, to)) {
-          const times = old.laps[Math.max(0, Math.min(lap - old.from, old.laps.length - 1))]!
-          if (times.some(at => at >= opens && at < ends && base + at >= from && base + at <= to)) return true
-        }
-        return false
-      })
+    if (now <= clock.start) return { at: clock.start, cross: crossing }
     // The players of the last edit may still be waiting for their own turn.
-    let at = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
-    // Include the first sample of an attack. Notes can follow each other without a
-    // gap, so take over after four tries, 32 ms, in any case. The rack has booked
-    // its pulses 80 ms ahead, at most two ticks ago, and must not run dry.
-    for (let i = 0; i < 4; i++) {
-      const from = at - 1 / rate
-      const to = at + crossing
-      if (step(from) === step(to) && !struck(from, to)) break
-      at += crossing + declick
+    const first = Math.max(now, (this.stopVoice?.change ?? 0) + crossing)
+    // Notes can follow each other without a gap, so do not look further than four more
+    // tries, 32 ms, in any case. The rack has booked its pulses 80 ms ahead, at most two
+    // ticks ago, and must not run dry.
+    const tries = Array.from({ length: 5 }, (_, i) => first + i * (crossing + declick))
+    const last = tries.at(-1)!
+    // Include the first sample of an attack.
+    const sample = 1 / rate
+    const from = first - sample
+    const to = last + crossing
+    // Devices with a rhythm of their own can start a sound on any sixteenth.
+    const steps = Array.from({ length: sequence.length * sequence.bars }, (_, i) => sequence.stepTime(i))
+    const attacks: number[] = []
+    for (const read of [this.attacks, next, { laps: [steps], from: 0, score: sequence }]) {
+      if (!read) continue
+      for (const { lap, base, from: opens, to: ends } of soundingLaps(clock, read.score, from, to))
+        for (const at of read.laps[Math.max(0, Math.min(lap - read.from, read.laps.length - 1))]!)
+          if (at >= opens && at < ends && base + at >= from && base + at <= to) attacks.push(base + at)
     }
-    return at
+    const free = tries.find(at => !attacks.some(hit => hit >= at - sample && hit <= at + crossing))
+    if (free !== undefined) return { at: free, cross: crossing }
+    // No gap is long enough. Take the widest one, and cross just before the attack at its end.
+    const edges = [first - 2 * sample, ...attacks.sort((a, b) => a - b), to + sample]
+    let best = { at: last, cross: sample }
+    for (const [i, hit] of edges.entries()) {
+      const end = (edges[i + 1] ?? hit) - sample
+      const cross = Math.min(crossing, end - Math.max(first, hit + 2 * sample))
+      if (cross > best.cross) best = { at: Math.min(last, end - cross), cross }
+    }
+    return best
   }
   /** Keep whole bars of the loop range whole when the bar gets another length. */
   private rebar(length: number) {
@@ -1166,6 +1177,10 @@ export class MusicTransport extends EventTarget {
     this.pass = this.passAt(this.start)
     // The device, not the next paint or timer, silences the complete mix.
     audio.playbackWindow(this.start, end)
+    const frame = this.project.frame(this.offset, false, true)
+    const routing = songRouting(this.project)
+    this.project.inserts.clock(ctx).wait = (strip, index) =>
+      mixWait(frame, routing, strip, index, ctx.sampleRate, !!ctx.audioWorklet)
     this.project.update(this.offset, 0, origin)
     if (ticket !== this.ticket) return
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
@@ -1308,9 +1323,20 @@ function snapshot(project: MusicProject) {
   return song
 }
 
+/** All channels that sound gets to from these, themselves included. */
+function spread(starts: Iterable<ChannelId>, next: (id: ChannelId) => readonly ChannelId[]) {
+  const found = new Set(starts)
+  for (const id of found) for (const to of next(id)) found.add(to)
+  return found
+}
+
 /** Close every way to Main but that of one strip and of what is mixed into
  * it. The others keep playing, so whatever follows their level still does.
- * `printed` names all strips of a set that get a file, so each sound is in one of them only. */
+ *
+ * `printed` names all strips of a set that get a file, which add up to the mix.
+ * Every way of a sound to Main is then in one file only. It belongs to the last
+ * strip on it that listens to another one, or else to the strip where the sound
+ * starts. A track without a file belongs to the first group with one. */
 export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bus>) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
@@ -1320,96 +1346,104 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   const lanes = song.returns
   // A send at the bottom stop can still open later in this file. Keep its
   // receiving strip ready for those notes, with its own sources isolated.
-  const moving = new Set<string>()
-  if (Object.values(graph).some(lane => lane.to && lane.to !== 'sends')) {
-    const { routes, macroMap, octopus } = song.settings
-    for (const key of Object.keys(routes)) moving.add(key)
-    for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
-    if (song.sequence.hasAutomation)
-      for (const n of song.tracks.midi) {
-        const pattern = song.sequence.pattern(n)
-        if (pattern.on && song.sequence.enabled(n))
-          for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
-      }
-  }
+  const { routes, macroMap, octopus } = song.settings
+  const moving = new Set<string>(Object.keys(routes))
+  for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+  if (song.sequence.hasAutomation)
+    for (const n of song.tracks.midi) {
+      const pattern = song.sequence.pattern(n)
+      if (pattern.on && song.sequence.enabled(n))
+        for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
+    }
   const sends = (from: Bus | ReturnId) =>
     lanes
       .filter(
         to =>
           song.sendLevel(from, to) > -60 ||
-          (moving.size &&
-            isStudioReturn(to) &&
-            !isReturnId(from) &&
-            moving.has(mixKey(from, studioReturns[to]))),
+          (isStudioReturn(to) && !isReturnId(from) && moving.has(mixKey(from, studioReturns[to]))),
       )
       .map(to => song.returnChannel(to))
-  const next = (id: ChannelId, feeds: StripFeeds = {}) => {
-    const out = directOutputs(id, song.submix, feeds, graph, sends)
-    const lane = lanes.find(to => song.returnChannel(to) === id)
-    return lane ? [...out, ...sends(lane)] : out
+  const strips = mixerBuses.map(({ id }) => id).filter(id => !returnOn(returns, id))
+  const ways = new Map<ChannelId, readonly ChannelId[]>()
+  for (const id of strips) ways.set(id, directOutputs(id, song.submix, {}, graph, sends))
+  for (const lane of lanes) {
+    const id = song.returnChannel(lane)
+    ways.set(id, [...directOutputs(id, song.submix, {}, graph, sends), ...sends(lane)])
   }
-  // Listen to the selected strip's inputs without printing other monitors of its output.
-  const feeds = song.stripFeeds
-  const feedsStrip = (id: ChannelId) => reachesChannel(id, bus, node => next(node, feeds))
-  const others = lanes.filter(id => !feedsStrip(song.returnChannel(id)))
+  const channels = [...ways.keys()]
+  const next = (id: ChannelId) => ways.get(id) ?? []
+  const feeds: { [id in Bus]?: StripFeeds[id] } = { ...song.stripFeeds }
+  const back = (to: ChannelId) =>
+    channels.filter(id => next(id).includes(to) || song.stripFeeds[to as Bus]?.bus === id)
+  /** The strips whose own sound is in this file, all that they play into, and all
+   * that plays into the tap of a listener. The whole mix has to reach that tap. */
+  const waysOf = (file: Bus) => {
+    const own = strips.filter(id => {
+      let at: Submix[Bus] = id
+      while (at && at !== 'sends' && at !== file && !printed?.has(at)) at = song.submix[at]
+      return at === file
+    })
+    // One strip alone also includes what returns and tracks outside its group play into it.
+    if (!printed) return { own, outputs: spread([file], next), inputs: spread([file], back) }
+    const taps = own.flatMap(id => song.stripFeeds[id]?.bus ?? [])
+    return { own, outputs: spread(own, next), inputs: spread(taps, back) }
+  }
+  // Closing a way can change what a Solo leaves open. Behind a feedback loop one
+  // strip can need the whole mix for a tap and the sound of one file for Main.
+  // Then all files of the set keep every way and leave out the sources of the others.
+  // What a listener hears is in the file of the track that it hears.
+  const crossed = ({ outputs, inputs }: ReturnType<typeof waysOf>) => [...inputs].some(id => outputs.has(id))
+  const soloed = () =>
+    channels.some(id => {
+      const key = isReturn(id) ? auxKey(id, 'Solo') : mixKey(id, 'Solo')
+      return song.hasStrip(id) && (song.settings[key] >= 0.5 || moving.has(key))
+    })
+  const { own, outputs, inputs } = waysOf(bus)
+  if (printed && (soloed() || [...printed].some(id => crossed(waysOf(id)))))
+    return { paths, closed, returns, feeds, downstream: strips.filter(id => !own.includes(id)) }
+
   for (const id of lanes) {
-    if (others.includes(id) || reachesChannel(bus, song.returnChannel(id), next)) continue
+    // Nothing plays into the returns outside both, as the sends to them close below.
+    const from = song.returnChannel(id)
+    if (outputs.has(from) || !inputs.has(from)) continue
     // This return is an input. Keep only its branches that go through the strip.
     const target = song.returnOutput(id)
-    if (target === 'main' || (target !== 'sends' && !feedsStrip(target)))
+    if (target === 'main' || (target !== 'sends' && !inputs.has(target)))
       returns = readReturns({ ...returns, [id]: { ...returns[id], to: 'sends' } })
-    for (const to of others)
-      if (song.sendEnabled(id, to)) returns = withSends(returns, id, { [to]: undefined })
-  }
-  /** The strip whose file holds this one: its own, or else the first group with
-   * a file on its way to Main. */
-  const fileOf = (id: Bus) => {
-    let at: Submix[Bus] = id
-    while (at && at !== 'sends' && !printed?.has(at)) at = song.submix[at]
-    return at === 'sends' ? undefined : at
-  }
-  /** Does the file of another strip follow a sound from this channel into the
-   * selected strip? It has closed every strip that it neither holds nor passes through. */
-  const follows = (file: Bus, from: ChannelId) => {
-    const open = (id: ChannelId) =>
-      isReturn(id) || !!returnOn(returns, id) || reachesChannel(file, id, next) || fileOf(id) === file
-    return open(from) && reachesChannel(from, bus, id => next(id).filter(open))
+    for (const to of lanes)
+      if (song.sendEnabled(id, to) && !inputs.has(song.returnChannel(to)))
+        returns = withSends(returns, id, { [to]: undefined })
   }
   const downstream: Bus[] = []
-  for (const { id } of mixerBuses) {
-    // The returns stay open for the strip that plays. Only the sends of the others close.
-    if (returnOn(returns, id)) continue
-    const file = fileOf(id)
-    const taken = file !== undefined && file !== bus
-    if (!taken && stripReaches(song.submix, {}, id, bus)) continue
-    if (reachesChannel(bus, id, next)) {
+  for (const id of strips) {
+    if (own.includes(id)) continue
+    if (outputs.has(id)) {
+      // The strip only passes this file on. What it listens to is in its own file.
       downstream.push(id)
+      delete feeds[id]
       continue
     }
-    // A track alone includes its wet inputs, and a group can feed it through a
-    // return even when the dry output of the group must close. In a set, leave
-    // out what another file already follows through this strip. No file follows
-    // a sound into a strip that listens in, so that way stays open.
-    const needed = (to: ChannelId) => feedsStrip(to) && !(taken && follows(file, to))
     const group = paths[id]
-    if (!group || group === 'sends' || !needed(group)) paths[id] = 'sends'
+    if (!group || group === 'sends' || !inputs.has(group)) paths[id] = 'sends'
     for (const to of lanes) {
-      if (needed(song.returnChannel(to))) continue
+      if (inputs.has(song.returnChannel(to))) continue
       if (isStudioReturn(to)) closed[mixKey(id, studioReturns[to])] = -60
       else returns = withSends(returns, id, { [to]: -60 })
     }
   }
-  return { paths, closed, returns, downstream }
+  return { paths, closed, returns, feeds, downstream }
 }
+
+/** What the mixer plugs together, as its submix takes it. */
+const songRouting = (song: MusicProject) =>
+  [song.submix, song.sendModes, song.stripFeeds, returnGraph(song.returnLanes)] as const
 
 /** Patch a render from its frozen song, including the active monitor taps. */
 function exportRouting(song: MusicProject, only?: Bus, printed?: ReadonlySet<Bus>) {
   const alone = only && onlyStrip(song, only, printed)
   const returns = returnGraph(alone?.returns ?? song.returnLanes)
-  const feeds = { ...song.stripFeeds }
-  // One track alone: what it passes through hears this track only.
-  for (const id of alone?.downstream ?? []) delete feeds[id]
-  const routing = [alone?.paths ?? song.submix, song.sendModes, feeds, returns] as const
+  const paths = alone?.paths ?? song.submix
+  const routing = [paths, song.sendModes, alone?.feeds ?? song.stripFeeds, returns] as const
   return { alone, routing }
 }
 
@@ -1482,15 +1516,49 @@ interface Pass {
   only?: Bus
 }
 
+type Frame = ReturnType<MusicProject['frame']>
+type Routing = ReturnType<typeof songRouting>
+/** The waits of the two stages in front of the main strip, in seconds. The strips of
+ * a group have waits of their own. */
+function stageTiming(frame: Frame, [paths, , feeds, returns]: Routing, hz: number, worklets: boolean) {
+  const base = mixTiming(frame, undefined, hz, worklets, returns)
+  const group = groupTiming(frame, base, hz, worklets, paths, feeds, returns)
+  return { group, stage: group?.timing ?? base }
+}
+
+/** Seconds that the mixer adds to the song ahead of a place in the chain of a strip.
+ * These are the stages in front of the strip and the Studio effects before that place.
+ * The Constellation effects before it are not in here. */
+export function mixWait(
+  frame: Frame,
+  routing: Routing,
+  id: TrackId,
+  index: number,
+  hz: number,
+  worklets: boolean,
+) {
+  const { group, stage } = stageTiming(frame, routing, hz, worklets)
+  const chain = insertOrder(effectOrder(frame, id), hostedOrder(frame, id))
+  const ahead = chain.slice(0, index).filter(effect => typeof effect === 'string')
+  const devices = rackSeconds(frame, deviceKeys(id), ahead, hz, worklets)
+  if (id === 'Master') return stage.sources + stage.returns + devices
+  const returning = isReturn(id) || !!routing[3][id]
+  const before = group ? group.pre(id) : returning ? stage.sources : 0
+  if (!ahead.includes('Glue')) return before + devices
+  // Strips wait for the slowest one beside them. Glue holds what is left of that wait.
+  const whole = returning
+    ? (group?.wait(id) ?? stage.returns)
+    : group
+      ? group.post(id) - group.pre(id)
+      : stage.sources
+  return before + devices + Math.max(0, whole - channelSeconds(frame, id, hz, worklets))
+}
+
 /** OfflineAudioContext needs its size before we can build the graph. Reserve
  * the serial stage delays, then read the actual taps once the worklets open. */
-function renderDelay(
-  frame: ReturnType<MusicProject['frame']>,
-  [paths, , feeds, returns]: ReturnType<typeof exportRouting>['routing'],
-) {
+function renderDelay(frame: Frame, routing: Routing) {
   const worklets = typeof AudioWorkletNode !== 'undefined'
-  const base = mixTiming(frame, undefined, rate, worklets, returns)
-  const stage = groupTiming(frame, base, rate, worklets, paths, feeds, returns)?.timing ?? base
+  const { stage } = stageTiming(frame, routing, rate, worklets)
   const master = rackSeconds(frame, deviceKeys('Master'), effectOrder(frame, 'Master'), rate, worklets)
   const limiter = worklets && frame.audioLimiterBypass < 0.5 ? limiterAhead : 0
   const last = worklets ? avenueSeconds(frame.avenue?.Master?.patch, rate) : 0
@@ -1562,9 +1630,12 @@ async function render(
   ) {
     const { taps, only } = pass
     const { alone, routing } = exportRouting(song, only, printed)
-    const first = song.frame(start, true, true)
-    const reserve = renderDelay(alone ? { ...first, ...alone.closed } : first, routing)
+    const whole = song.frame(start, true, true)
+    const first = alone ? { ...whole, ...alone.closed } : whole
+    const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    song.inserts.clock(ctx).wait = (strip, index) =>
+      mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     // The group must process the track, without adding its own instruments.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()
