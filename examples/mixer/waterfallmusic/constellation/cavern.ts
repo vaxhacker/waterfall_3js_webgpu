@@ -1,4 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
+import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const surfaces = ['Air', 'Oak', 'Bronze', 'Quartz']
@@ -145,18 +146,18 @@ export function circuit(p: Patch, rate: number) {
 }
 
 type Plan = ReturnType<typeof circuit>
-type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number }
+type Event = { plan: Plan; clear: boolean; tap: boolean } | { time: number } | { cancel: number }
 
 /** A single sound field per instance. Keep this kernel self contained so the
  * same sample loop can run in an AudioWorklet, offline, or in a numeric test. */
-export function cavernKernel(rate: number) {
+export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQueue) {
   const line = new Float32Array(Math.ceil(rate * 0.5))
   const contact = new Float32Array(Math.ceil(rate * 0.04))
   const echo = Array.from({ length: 6 }, () => new Float32Array(Math.ceil(rate * 0.019)))
   const cutoff = (hz: number) => 1 - Math.exp((-2 * Math.PI * hz) / rate)
   const filter = new Float64Array(6)
   const delays = new Float64Array(3)
-  const events: number[] = []
+  const knocks = makeQueue<{ time: number }>()
   const smooth = cutoff(8),
     boardTone = cutoff(850),
     split = cutoff(1300),
@@ -195,10 +196,8 @@ export function cavernKernel(rate: number) {
   }
 
   function receive(event: Event) {
-    if ('time' in event) {
-      events.push(event.time)
-      return
-    }
+    if ('cancel' in event) return knocks.cancel(event.cancel)
+    if ('time' in event) return knocks.push(event)
     if (!plan)
       event.plan.rays.forEach((r, i) => {
         delays[i] = r.delay
@@ -256,8 +255,8 @@ export function cavernKernel(rate: number) {
     }
     const { rays, taps, board, feedback, low, high, cone: speaker, mic } = plan
     for (let i = 0; i < left.length; i++) {
-      while (events.length && (events[0]! - time) * rate <= i + 0.5) {
-        events.shift()
+      while (knocks.next && (knocks.next.time - time) * rate <= i + 0.5) {
+        knocks.take()
         knock(false)
       }
       const input = ((l?.[i] ?? 0) + (r?.[i] ?? l?.[i] ?? 0)) * 0.5
@@ -324,7 +323,7 @@ const makeField = ${cavernKernel.toString()}
 registerProcessor('wf-cavern', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.field = makeField(sampleRate)
+    this.field = makeField(sampleRate, ${pulseQueue.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data) this.field.receive(data)
@@ -401,7 +400,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const interval = intervals[p.knocks!]!
-      if (!closed && interval && frame.step % interval === 0 && feeds(p).knock) send({ time: frame.time })
+      // A knock falls on the start of its step. Coming in later, it is over.
+      if (!closed && !frame.late && interval && frame.step % interval === 0 && feeds(p).knock)
+        send({ time: frame.time })
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancel: from })
     },
     close() {
       closed = true

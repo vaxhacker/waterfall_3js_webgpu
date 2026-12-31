@@ -95,9 +95,7 @@ export function phase(p: Patch, lane: number, tick: number, seconds: number) {
 
 /** A free-running lane keeps its position when the host changes tempo. Feed every
  * tick in order. The result is the cycles to add to each lane in Hz mode. */
-export function carry() {
-  let shift = lanes.map(() => 0),
-    last = 0
+export function carry(shift: readonly number[] = lanes.map(() => 0), last = 0) {
   return (p: Patch, tick: number, seconds: number) => {
     if (last && last !== seconds) {
       shift = shift.map((n, i) => n + travel(p, i, tick, last) - travel(p, i, tick, seconds))
@@ -255,7 +253,7 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
 
   // Retain only the scheduler's lookahead so a hand edit replaces already queued targets.
   const queue: (Frame & { shift: readonly number[] })[] = []
-  const follow = carry()
+  let follow = carry()
   let previous: Patch | undefined
   const paint = (p: Patch, time: number, tick: number, seconds: number) => {
     const gains = levels(p, tick, seconds)
@@ -311,11 +309,28 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       paint(point ? shifted(p, point.shift) : p, now, tick, seconds)
       if (!p.freeze) for (const frame of queue) trace(shifted(p, frame.shift), frame, now)
     },
-    pulse(p, frame) {
+    pulse(p, { late = 0, ...frame }) {
       prune()
-      const point = { ...frame, shift: follow(p, frame.step, frame.seconds) }
+      const { time, seconds } = frame
+      const tick = frame.step + late / seconds
+      const point = { ...frame, time: time - late, shift: follow(p, tick, seconds) }
       queue.push(point)
-      if (!p.freeze) trace(shifted(p, point.shift), point, ctx.currentTime)
+      if (p.freeze) return
+      const moved = shifted(p, point.shift)
+      // Come in on the place the step has reached.
+      if (late) paint(moved, time, tick, seconds)
+      trace(moved, point, time)
+    },
+    cancelPulses(from) {
+      while (queue.length && queue.at(-1)!.time >= from) queue.pop()
+      // The lanes go on from the last pulse that is left.
+      const last = queue.at(-1)
+      if (last) follow = carry(last.shift, last.seconds)
+      for (const band of bank) {
+        band.mono.cancelScheduledValues(from)
+        band.side.cancelScheduledValues(from)
+        band.lastMono = band.lastSide = -1
+      }
     },
     close() {
       queue.length = 0
