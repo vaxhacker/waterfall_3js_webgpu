@@ -339,9 +339,9 @@ export async function musicMidiOutputChecks(page) {
   const kinds=new Map(await adder.evaluate(({entries})=>entries.filter(({key})=>key.startsWith('chain:')).map(({key,kind})=>[key.slice(6),kind])))
   const basic=['pitch','range','velocity','length','timing']
   for(const id of basic) assert.equal(kinds.get(id),'midi',id)
-  for(const id of ['pedal','amp','cabinet']) assert.equal(kinds.get(id),'effect',id)
+  for(const id of ['pedal','amp','cabinet','riffle']) assert.equal(kinds.get(id),'effect',id)
   assert.equal(kinds.get('onewave'),'instrument')
-  assert.equal(kinds.size-basic.length,72)
+  assert.equal(kinds.size-basic.length,73)
   const opener=adder.getByRole('button',{name:'Add device'})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await opener.click()
