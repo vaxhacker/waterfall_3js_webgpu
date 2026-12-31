@@ -83,6 +83,19 @@ import {
   type StudioReturnId,
 } from '@waterfallmusic/sdk/returns'
 
+// Offline insert tests and playback must run the same processor variants.
+export const musicProcessing = {
+  gateFromFirstSample: true,
+  limiterCountsMainCut: true,
+  limiterRecoversInGaps: true,
+  extraOversampling: true,
+  differentialCrosstalk: true,
+  bandlimitClock: true,
+  alignTapeAndUndertow: true,
+  warmthFollowsSteps: true,
+  ladderBendsEveryStage: true,
+} as const
+
 const allowed = new Set(Object.keys(defaults))
 /** Studio owns validation for every saved setting. Only the desk's single
  * transport can extend the scene tempo range to 30–300 BPM. */
@@ -1370,15 +1383,7 @@ export class MusicProject extends EventTarget {
     return {
       ...out,
       audioWf33: 0,
-      gateFromFirstSample: true,
-      limiterCountsMainCut: true,
-      limiterRecoversInGaps: true,
-      extraOversampling: true,
-      differentialCrosstalk: true,
-      bandlimitClock: true,
-      alignTapeAndUndertow: true,
-      warmthFollowsSteps: true,
-      ladderBendsEveryStage: true,
+      ...musicProcessing,
       hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
     }

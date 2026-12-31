@@ -19,6 +19,7 @@ import { historyInput } from '@waterfallmusic/sdk/history-input'
 import { explorerApp } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
+import { dspLabApp } from '@waterfallmusic/sdk/dsp-lab'
 import { audioSettingsApp } from '@waterfallmusic/sdk/audio-settings'
 import { musicOutput } from '@waterfallmusic/sdk/output'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -300,6 +301,7 @@ export function createWorkstation(
     }),
     exporter.app,
     audioSettingsApp(musicOutput, audio),
+    dspLabApp(project),
     musicScriptApp(script),
     {
       id: 'midi',

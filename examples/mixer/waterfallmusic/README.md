@@ -39,6 +39,19 @@ Open **Desktop pictures** to choose one of 15 WaterfallSim scenes rendered at 38
 
 The page remembers these preferences in browser storage when available. They stay out of song files. Each embedded desk has its own session preferences. Its host can pass `pictures` as a map from labels to URLs or to `{ src, preview }` pairs. Read `desk.wallpaper.choices` and `desk.wallpaper.current`, or select a picture with `desk.wallpaper.show(name)`.
 
+## Measure audio in DSP Lab
+
+Open **Apps → DSP Lab**. Select **Main inserts** or an audio track’s inserts and press **Measure**. Each test starts with a fresh offline stereo path at 48 kHz. Strip tests use static settings, including hosted inserts, without song automation or clock pulses. **Main limiter (on)** isolates the limiter and enables it for this test only, even when bypassed in the song. It snapshots the strip settings and leaves playback, sends and faders alone. Use **Main mix** for the first 12 seconds of the song with routing and mastering included.
+
+Open **Browse devices** to search by device, folder or tag. Choose an insert to measure it on its own and switch between its factory programs without changing the song. The limiter uses your current settings. For instruments and MIDI devices, put the device in the song first and choose **Main mix**. If a compressor needs an external key, an isolated measurement may pass the dry signal.
+
+- **Stepped tones** shows gain at three levels, repeats the middle level to reveal history, and measures second and third harmonics plus six intermodulation products. Delays and long tails can carry into the following step.
+- **Level steps** measures the halfway points of gain reduction and recovery on 10 and 300 ms bursts. The graph removes the reported processing delay and uses 1 ms windows. A negative attack means gain fell before the hit. Recovery marked ≥900 ms did not reach halfway within the observation window. The impulse test retains the delay.
+- **Stereo impulses** measures all four input and output combinations. The peak time, late energy and difference between two levels help distinguish a fixed response from a changing one. A warning marks energy near the two-second cutoff.
+- **Steady tone** tracks left and right frequency changes on a 1 kHz tone. The 10 ms phase readings wrap at ±50 Hz.
+
+Use **Pin reference**, change the settings or source and measure again. **Spectrum** overlays averaged 8,192-point Hann spectra. **Envelope** overlays RMS traces for equal durations. Meters report sample and estimated true peaks, integrated loudness, stereo RMS, crest, correlation, side energy and the count of samples outside ±1. A dash means there is no reading. Suggested trim aims for equal RMS with 1 dB of true-peak headroom. It never moves a fader. Closing the window clears the readings.
+
 ## First session
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
