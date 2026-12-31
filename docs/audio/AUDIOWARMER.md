@@ -37,6 +37,10 @@ The dashed trace is a 240 Hz test tone. The solid trace shows the color stage at
 - On **Master** the volume of the whole scene comes first. Turning it down makes the sound quieter and keeps it as warm.
 - **Mix** blends in the original. A preset leaves the model, Mix and power as they are.
 
+## Grey dials
+
+A dial that nothing plays is grey. Its value stays in the song and it can still be turned, connected and pinned. **Input low cut**, **Crosstalk** and **Desk noise** wake with a **Console**, the two splits and the dials of each range with **Three bands**, **Grid**, **Cathode** and **Sag** with a **Valve**, and the tape settings with **Studio 15**.
+
 ## Three-band mastering
 
 Start with **Steady current** on a field recording or the Falls strip. Use Mix around 70%. Listen for the splash to stay clear over a deep surge. Switch to **Basin fog** at 37% on a slow drone. For percussion, select **Studio 15**, then **Ember press** to hear the Ferric recording path.

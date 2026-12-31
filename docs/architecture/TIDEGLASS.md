@@ -52,7 +52,7 @@ Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/R
 
 ## Choose a slope
 
-**Shape** and **Slope** are separate. Cuts come in 6, 12, 18, 24, 36, 48, 72 and 96 dB per octave. Bells and shelves have steeper versions too, which keep their gain and width and get a flatter top. A steep band needs an engine that can draw it, so Classic plays it in minimum phase.
+**Shape** and **Slope** are separate. A notch and a band-pass have one slope, so their second menu goes away. Cuts come in 6, 12, 18, 24, 36, 48, 72 and 96 dB per octave. Bells and shelves have steeper versions too, which keep their gain and width and get a flatter top. A steep band needs an engine that can draw it, so Classic plays it in minimum phase.
 
 ## Let a band move
 
@@ -65,7 +65,7 @@ A dot beside the handle shows where the band is right now. Gain and Range togeth
 
 ## Compare two channels
 
-Choose a channel under **Compare**. Red shows where both are strong in the same range, after their EQs. It goes out as you cut one of them. After three seconds of sound on both, **Match** sets the bands to give this channel the tone of the other one. It keeps the kind of phase you chose, leaves loudness alone and stays out of ranges that one of them does not have. One **Undo** takes it back.
+Choose a channel under **Compare**. Red shows where both are strong in the same range, after their EQs. It goes out as you cut one of them. After three seconds of sound on both, **Match** gives this channel the tone of the other one. The curve it finds replaces the whole EQ: all bands, both cuts, the mode, **Gain scale**, **Adaptive Q** and **Mix**. It keeps the kind of phase you chose, leaves loudness alone and stays out of ranges that one of them does not have. One **Undo** takes it back. **Hold** keeps the red and what was heard so far, while you look.
 
 ## Take a curve to another track
 
