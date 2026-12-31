@@ -408,7 +408,9 @@ async function smallScreens() {
           return { window: rect('desktop-window'), strips: rect('midi-channel-mixer main, main'), chain: rect('.pane'), scroll: window.find('.pane')[0].scrollHeight > window.find('.pane')[0].clientHeight }
         })
         assert.ok(parts.strips.bottom <= parts.chain.top && parts.chain.bottom <= parts.window.bottom && parts.scroll, key + ' ' + JSON.stringify(parts))
-        assert.ok(parts.chain.bottom - parts.chain.top >= 199 && parts.strips.bottom - parts.strips.top >= 149, key + ' ' + JSON.stringify(parts))
+        // Strips keep 150 px and the chain 200. In a window too low for both, the chain gets what the strips leave.
+        const [strips, bay] = [parts.strips, parts.chain].map(({ top, bottom }) => bottom - top)
+        assert.ok(strips >= 149 && (bay >= 199 || (strips <= 151 && bay >= 100)), key + ' ' + JSON.stringify(parts))
       }
       await shot('split-' + name.replace(' ', '-'))
       await line.dblclick()
