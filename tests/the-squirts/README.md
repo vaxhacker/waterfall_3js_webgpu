@@ -89,6 +89,30 @@ The plan rotates through 32, 44.1, 48 and 96 kHz and stereo, left, right, mono a
 
 The adapters restore the dry wire for the three processors that emit a difference signal. Echo and the six algorithmic room networks use 56% wet. Each stage owns its history. There is no interstage normalization, final limiter, browser mixer, external room EQ, speaker or sound card in this measurement. A passing run cannot establish perceptual quality, real-time performance or hardware accuracy.
 
+## Find out what a device really does
+
+The probes above show that a response changed. The deep test says what the device does. It sends 72 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words.
+
+```sh
+npm run audio:deep -- --out .cache/deep-devices
+npm run audio:deep -- --out .cache/limiter --only limiter
+```
+
+It covers the 42 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character.
+
+| Signal | What it answers |
+| --- | --- |
+| ladder | gain and harmonics at 16 levels, at 100 Hz, 1 kHz and 6 kHz |
+| pair | how far a bass note moves a treble note |
+| fold | the worst false tone below a loud 5, 9 or 13 kHz note |
+| jump | cut while a tone is loud, how far it dips past that, and the release time |
+| bursts | how much cut is left after 1 to 256 ms of loud sound |
+| spike | how many samples before and after a peak the gain moves |
+| comb | response from 30 Hz to near half the rate |
+| left, quarter, hush | crosstalk, peaks between samples, and noise with nothing playing |
+
+`sounds.mjs` computes every sound, so there are no recordings to load. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
+
 ## Judge blind
 
 ```sh

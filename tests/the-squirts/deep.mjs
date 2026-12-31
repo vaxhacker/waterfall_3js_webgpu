@@ -1,0 +1,97 @@
+// The deep test: exact readings and the whole sound bank through each device.
+//   node tests/the-squirts/deep.mjs --out .cache/deep-devices [--only limiter] [--rate 48000] [--jobs 3]
+import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { parseArgs } from 'node:util'
+import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { hear, read, signals } from './exact.mjs'
+import { findings } from './findings.mjs'
+import { delay, gear, play } from './gear.mjs'
+import { bank, names, render } from './sounds.mjs'
+
+export function examine(device, rate, tones, list = names) {
+  const late = delay(device.make, rate),
+    exact = {},
+    sounds = []
+  for (const [name, x] of Object.entries(tones)) exact[name] = read(name, x, play(device.make(rate), x, late), rate)
+  for (const sound of list) {
+    const x = render(sound, { rate })
+    try {
+      sounds.push({ sound, family: bank[sound].family, ...hear(x, play(device.make(rate), x, late)) })
+    } catch (error) {
+      sounds.push({ sound, family: bank[sound].family, error: error.message })
+    }
+  }
+  return {
+    id: device.id,
+    name: device.name,
+    family: device.family,
+    rate,
+    late,
+    exact,
+    sounds,
+    findings: findings(device, exact, sounds),
+  }
+}
+
+if (!isMainThread && workerData?.squirts) {
+  const { rate } = workerData,
+    devices = new Map((await gear()).map(d => [d.id, d])),
+    tones = signals(rate)
+  parentPort.on('message', id => {
+    if (!id) return parentPort.close()
+    try {
+      parentPort.postMessage(examine(devices.get(id), rate, tones))
+    } catch (error) {
+      parentPort.postMessage({ id, failure: error.message })
+    }
+  })
+  parentPort.postMessage({ ready: true })
+} else if (process.argv[1] === import.meta.filename) {
+  const { values } = parseArgs({
+    options: {
+      out: { type: 'string' },
+      only: { type: 'string', default: '' },
+      rate: { type: 'string', default: '48000' },
+      jobs: { type: 'string', default: '3' },
+    },
+  })
+  const rate = Number(values.rate),
+    jobs = Number(values.jobs)
+  if (!values.out || existsSync(values.out)) throw Error('Give --out a folder that does not exist yet')
+  if (!(rate >= 32000 && rate <= 192000) || !(jobs >= 1)) throw Error('Bad rate or number of jobs')
+  const queue = (await gear()).filter(d => d.id.startsWith(values.only)).map(d => d.id),
+    order = [...queue],
+    done = new Map()
+  if (!queue.length) throw Error(`No device starts with ${values.only}`)
+  await Promise.all(
+    Array.from(
+      { length: Math.min(jobs, queue.length) },
+      () =>
+        new Promise((resolve, reject) => {
+          const worker = new Worker(import.meta.filename, { workerData: { squirts: true, rate } })
+          worker.on('error', reject)
+          worker.on('exit', resolve)
+          worker.on('message', result => {
+            if (result.id) done.set(result.id, result)
+            worker.postMessage(queue.shift() ?? null)
+          })
+        }),
+    ),
+  )
+  const results = order.map(id => done.get(id) ?? { id, failure: 'the worker stopped' })
+  const failed = results.filter(r => r.failure),
+    found = results.flatMap(r => r.findings ?? [])
+  mkdirSync(values.out, { recursive: true })
+  writeFileSync(join(values.out, 'devices.jsonl'), results.map(r => JSON.stringify(r)).join('\n') + '\n')
+  writeFileSync(
+    join(values.out, 'findings.txt'),
+    found.map(f => `${f.id}\t${f.name}\t${f.kind}\t${f.text}`).join('\n') + '\n',
+  )
+  for (const f of found) console.log(`${f.id.padEnd(12)} ${f.name}: ${f.text}`)
+  for (const r of failed) console.error(`${r.id} did not run: ${r.failure}`)
+  console.log(
+    `${results.length - failed.length} devices, ${names.length} sounds each, ${found.length} findings, ${failed.length} failures`,
+  )
+  if (failed.length) process.exitCode = 1
+}

@@ -1,0 +1,125 @@
+// Every device the deep test can reach, behind one call. The rack holds the
+// 42 machines. The master limiter, RIPTIDE and UNDERTOW join them here.
+import { fileURLToPath } from 'node:url'
+import { build } from 'esbuild'
+import { block } from './probes.mjs'
+import { prepare } from './rack.mjs'
+
+async function extras() {
+  const names = [
+    'limiter-design',
+    'limiter-processor',
+    'riptide-design',
+    'riptide-processor',
+    'undertow-design',
+    'undertow-processor',
+  ]
+  const { outputFiles } = await build({
+    stdin: {
+      resolveDir: fileURLToPath(new URL('../../src/sim/', import.meta.url)),
+      contents: names.map(name => `export * from './${name}'`).join('\n'),
+    },
+    bundle: true,
+    minify: true,
+    target: 'es2022',
+    format: 'esm',
+    platform: 'node',
+    write: false,
+  })
+  return import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+}
+
+/** Each entry has an id, a name, a family and make(rate), which returns a
+ * fresh processor with its own history. */
+export async function gear() {
+  const bench = await prepare(),
+    m = await extras(),
+    list = []
+  for (const [family, models] of Object.entries(bench.banks))
+    for (const [i, name] of models.entries()) {
+      list.push({
+        id: `${family}/${i + 1}`,
+        name,
+        family,
+        make: rate => bench.stage(family, i + 1, rate, 1973).process,
+      })
+    }
+  const limiter = (id, name, patch) => {
+    const s = { ...m.limiter.defaults, audioLimiterBypass: 0, ...patch }
+    list.push({
+      id,
+      name,
+      family: 'limiter',
+      settings: s,
+      make: rate => {
+        const { process } = m.limiterKernel(rate, true)
+        return (l, r, outL, outR) => process(s, l, r, outL, outR)
+      },
+    })
+  }
+  // Same drive and ceiling for all four modes, so they can be compared. The
+  // program patches follow with the settings that people actually load.
+  for (const [i, name] of m.limiterOptions.audioLimiterAlgorithm.entries()) {
+    for (const [k, detail] of [
+      [0, ''],
+      [2, ', 4x'],
+    ])
+      limiter(`limiter/${i + 1}${k ? 'x4' : ''}`, name + detail, {
+        audioLimiterAlgorithm: i,
+        audioLimiterOversample: k,
+        audioLimiterGain: 6,
+        audioLimiterCeiling: 0,
+        audioLimiterLink: 100,
+      })
+  }
+  for (const [i, { name, patch }] of m.limiterPresets.entries()) limiter(`program/${i + 1}`, name, patch)
+  for (const [family, presets, make] of [
+    ['riptide', m.riptidePresets, m.makeRiptide],
+    ['undertow', m.undertowPresets, m.makeUndertow],
+  ]) {
+    for (const [i, [name, patch]] of Object.entries(presets).entries()) {
+      const frame = { ...m[family].defaults, ...patch, ...(family === 'riptide' && { audioTempo: 164 }) }
+      list.push({
+        id: `${family}/${i + 1}`,
+        name,
+        family,
+        make: rate => {
+          const { process } = make(rate, frame)
+          return (l, r, outL, outR, at) => process(at / rate, l, r, outL, outR)
+        },
+      })
+    }
+  }
+  return list
+}
+
+export function play(process, x, late = 0) {
+  const n = x.l.length,
+    whole = Math.ceil((n + late) / block) * block
+  const l = new Float32Array(whole),
+    r = new Float32Array(whole),
+    a = new Float32Array(whole),
+    b = new Float32Array(whole)
+  l.set(x.l)
+  r.set(x.r)
+  for (let i = 0; i < whole; i += block) {
+    const j = i + block
+    process(l.subarray(i, j), r.subarray(i, j), a.subarray(i, j), b.subarray(i, j), i)
+  }
+  return { l: a.subarray(late, late + n), r: b.subarray(late, late + n), stop: x.stop }
+}
+
+/** Frames of lookahead, from a quiet click. Zero when no single clear click
+ * comes back, as with noise, echoes and rooms. */
+export function delay(make, rate) {
+  const x = new Float32Array(8192)
+  x[2048] = 0.01
+  const { l } = play(make(rate), { l: x, r: x, stop: 8192 })
+  let at = 0,
+    energy = 0
+  for (let i = 0; i < l.length; i++) {
+    energy += l[i] ** 2
+    if (Math.abs(l[i]) > Math.abs(l[at])) at = i
+  }
+  return at > 2048 && l[at] ** 2 > 0.5 * energy ? at - 2048 : 0
+}

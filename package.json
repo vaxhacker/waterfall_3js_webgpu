@@ -24,6 +24,7 @@
     "test:sdk:browser": "node tests/sdk-consumer.mjs --browser",
     "test": "node tests/parallel.mjs --cpu tests/studio-suites.mjs tests/world-suites.mjs tests/simulation.test.mjs",
     "audio:release": "node tests/the-squirts/release.mjs",
+    "audio:deep": "node tests/the-squirts/deep.mjs",
     "test:audio-layout": "node tests/audio-layout.mjs",
     "test:routing": "node tests/routing-matrix.mjs && node tests/strip-isolation.mjs",
     "test:field-desk": "node tests/field-desk-live.mjs",
