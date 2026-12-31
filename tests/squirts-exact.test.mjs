@@ -653,10 +653,15 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   )
   assert.ok(lazy.silent.some(s => s.stop === 'acid, spin'))
   // Noise in the delay and in the rest of the last block, silence in the stop itself.
-  // Alone it is just as silent, so nothing broke on the way.
+  // Alone it is just as silent, so nothing broke on the way. Every device after the first two plays
+  // the stop alone, after its rest.
+  let count = 0
   const edge = tour(
-    () => (_l, _r, a, b, at) => {
-      for (let i = 0; i < 128; i++) a[i] = b[i] = at + i < 100 || at + i >= stop.n + 100 ? 0.01 : 0
+    () => {
+      const from = count++ >= 2 ? again - track.l.length : 0
+      return (_l, _r, a, b, at) => {
+        for (let i = 0; i < 128; i++) a[i] = b[i] = at + i < from + 100 || at + i >= from + stop.n + 100 ? 0.01 : 0
+      }
     },
     rate,
     { ...track, stops: [{ ...stop, at: 0 }] },
@@ -699,10 +704,26 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
         faint,
       ),
     )
+  // The same for a gate that starts out open and shuts after a second of quiet.
+  // Fresh from the shop it would let the faint sound through.
+  const slowly = sum(
+    tour(
+      () => {
+        let quiet = 0
+        return box(v => {
+          quiet = Math.abs(v) < 0.003 ? quiet + 1 : 0
+          return quiet > rate ? 0 : v
+        })()
+      },
+      rate,
+      faint,
+    ),
+  )
+  assert.ok(slowly.silent.length > 0 && slowly.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.ok(gate.silent.length > 5 && gate.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.deepEqual(lost('undertow', gate.silent), [])
   // A filter may take out a pure 12 kHz tone. Anything else it has to let through.
-  const clear = stop => [{ stop, family: 'test', in: -20, alone: -140 }]
+  const clear = stop => [{ stop, family: 'test', in: -20, out: -140, alone: -140 }]
   assert.deepEqual(
     [lost('undertow', clear('intersample, raw')), lost('vent', clear('intersample, raw'))],
     [['tour-silent'], []],
@@ -710,6 +731,10 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   // Crushed to 4 kHz, the same tone is nearly a constant. A filter passes that.
   assert.deepEqual(lost('vent', clear('intersample, crush')), ['tour-silent'])
   assert.deepEqual(lost('vent', clear('whitenoise, backwards')), ['tour-silent'])
+  // A whisper that an envelope lets through a little better after a rest, and one that
+  // is cut off completely.
+  const whisper = out => [{ stop: 'whisper, sweep', family: 'test', in: -74, out, alone: -81 }]
+  assert.deepEqual([lost('vent', whisper(-103)), lost('vent', whisper(-140))], [[], ['tour-silent']])
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)
   assert.throws(

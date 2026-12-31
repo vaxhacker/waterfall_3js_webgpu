@@ -86,9 +86,10 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
   const quiet = new Float32Array(block),
     a = new Float32Array(block),
     b = new Float32Array(block)
-  const n = Math.floor(stops[0].n / block) * block,
+  const rest = Math.ceil((2.5 * rate) / block) * block,
+    n = Math.floor(stops[0].n / block) * block,
     until = stops.at(-1).at + stops.at(-1).n,
-    again = l.length + Math.ceil((2.5 * rate) / block) * block,
+    again = l.length + rest,
     // Play on until the last frame has come out of the device.
     end = Math.ceil((again + returns * n + late) / block) * block
   // Run one device. `from(i)` says where on the track block i comes from, or -1
@@ -151,20 +152,22 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       dc: tidy(max(abs(dcL), abs(dcR)) / n),
     }
   })
-  // One stop by itself through a fresh device: its peak and its level, in dB.
+  // One stop by itself through a fresh device: its peak and its level, in dB. The
+  // device hears the usual rest first. A gate starts out open and a filter glides to
+  // its place, so a whisper would come through right at the start and never again.
   const solo = ({ at, n: length }) => {
     const unit = make(rate)
     let peak = 1e-9,
       power = 0
-    for (let i = 0; i < length + late; i += block) {
+    for (let i = -rest; i < length + late; i += block) {
       const x = [l, r].map(c => {
         const part = new Float32Array(block)
-        if (i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
+        if (i >= 0 && i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
         return part
       })
       a.fill(0)
       b.fill(0)
-      unit(x[0], x[1], a, b, i)
+      unit(x[0], x[1], a, b, i + rest)
       for (let j = 0; j < block; j++) {
         if (!Number.isFinite(a[j] + b[j])) throw Error('nonfinite sample in a stop by itself')
         // Only the stop itself counts, as on the tour. Not the delay before it and
@@ -224,10 +227,10 @@ export function sum(result) {
     shift,
     loudest: top('peak'),
     offset: top('dc', 1)[0],
-    // Nothing out where something went in. `alone` is the level when the stop plays by
-    // itself. findings.mjs decides which of these are faults.
+    // Below -100 dB where something went in. `alone` is the level when the stop plays
+    // by itself. findings.mjs decides which of these are faults.
     silent: result.stops
       .filter(s => s.silentAlone !== undefined)
-      .map(s => ({ stop: `${s.sound}, ${s.bend}`, family: s.family, in: s.in, alone: s.silentAlone })),
+      .map(s => ({ stop: `${s.sound}, ${s.bend}`, family: s.family, in: s.in, out: s.out, alone: s.silentAlone })),
   }
 }

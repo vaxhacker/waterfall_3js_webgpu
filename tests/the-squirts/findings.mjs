@@ -113,10 +113,11 @@ export function findings(device, exact, sounds, flips, tour) {
     // Sounds go in at -1.9 dB, so this is 8 dB more than the loudest input.
     if (device.family !== 'limiter' && top.peak > 6)
       say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
-    // Silent on the tour and not by itself means that something broke on the way. One
+    // Gone on the tour and 40 dB louder by itself means that something broke on the way.
+    // Less than that can be an envelope that opens for the first sound after a rest. One
     // that is silent both times counts when a clear sound went in.
     const lost = tour.silent.filter(
-      s => s.alone > -90 || (s.in > -60 && !(device.family === 'vent' && tooHigh.test(s.stop))),
+      s => s.alone - s.out > 40 || (s.in > -60 && !(device.family === 'vent' && tooHigh.test(s.stop))),
     )
     if (lost.length)
       say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)
