@@ -114,7 +114,7 @@ export async function channelChainChecks(page) {
   for (const title of ['Transpose','Note range']) {
     await control('button','Add device').click()
     await control('combobox','Search devices').fill(title)
-    await control('option',title).waitFor()
+    await mixer.getByRole('option',{name:title}).waitFor()
     await control('combobox','Search devices').press('Enter')
     await control('region','MIDI channel 1 · '+title).waitFor()
   }

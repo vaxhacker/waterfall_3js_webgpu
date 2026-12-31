@@ -689,7 +689,7 @@ column-splitter {
   :host([data-split]) main {
     flex: none;
     height: var(--strips-height);
-    max-height: max(150px, var(--room) - 370px);
+    max-height: max(150px, var(--room) - 390px);
   }
   :host([data-split]) .bay {
     flex: 1 1 auto;

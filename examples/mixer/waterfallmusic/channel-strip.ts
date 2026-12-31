@@ -44,6 +44,7 @@ export function channelKnob(
  * the same channel as the upright strip in the mixer. */
 export class MusicChannelStrip extends SequencePanel {
   static override properties = {
+    ...SequencePanel.properties,
     project: { attribute: false },
     transport: { attribute: false },
     channel: { type: Number },

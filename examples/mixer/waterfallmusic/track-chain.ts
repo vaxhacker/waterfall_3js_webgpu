@@ -278,9 +278,11 @@ export class MusicTrackChain extends SequencePanel {
     if (row?.isConnected) row.reveal()
   }
   private row(uid: string) {
-    return Array.from(this.renderRoot.querySelectorAll('rack-device')).find(row => row.dataset.uid === uid)
+    return Array.from(this.renderRoot.querySelectorAll<RackDevice>('rack-device')).find(
+      row => row.dataset.uid === uid,
+    )
   }
-  private remove(device: TrackDevice) {
+  private takeOff(device: TrackDevice) {
     const { project, windows, place } = this
     const { uid, entry } = device
     const out = !!windows?.isOut(place, uid)
@@ -363,7 +365,7 @@ export class MusicTrackChain extends SequencePanel {
         else if (alone) this.shut = e.detail
         else this.fold(uid, e.detail)
       }}
-      @remove-device=${() => removable && this.remove(device)}
+      @remove-device=${() => removable && this.takeOff(device)}
       @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}

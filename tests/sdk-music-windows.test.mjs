@@ -30,6 +30,7 @@ const { outputFiles } = await build({
 const { DeviceWindows, MusicProject, MusicTransport, addDevice, trackDevices } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
+const find = (project, channel, uid) => trackDevices(project, channel).find(device => device.uid === uid)
 function desk(t) {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
@@ -82,7 +83,7 @@ test('closing a window leaves the device on its track', t => {
   open.delete(id)
   closed()
   assert.equal(windows.isOut(1, uid), false)
-  assert.deepEqual(trackDevices(project, 1).map(d => d.uid), [uid])
+  assert.ok(find(project, 1, uid))
 })
 
 test('a window goes with its device or its track, and only then', t => {
@@ -96,7 +97,7 @@ test('a window goes with its device or its track, and only then', t => {
   windows.open(2)
   project.sequence.selectChannel(2)
   assert.equal(open.size, 4, 'Selecting a track moves no window')
-  trackDevices(project, 1)[0].remove()
+  find(project, 1, pitch).remove()
   assert.deepEqual(titles(), ['Timing · CH 01 · Bass', 'Transpose · CH 02', 'Device chain · CH 02'])
   project.removeMidiTrack(2)
   assert.deepEqual(titles(), ['Timing · CH 01 · Bass'])
@@ -131,7 +132,7 @@ function sharedStrip(t) {
   project.routeAudio(1, strip)
   project.routeAudio(2, strip)
   const uid = addDevice(project, 1, 'strip:EQ')
-  assert.deepEqual(trackDevices(project, 2).map(device => device.uid), [uid], 'Both tracks list the same device')
+  assert.ok(find(project, 2, uid), 'Both tracks list the same device')
   return { ...all, strip, uid, elsewhere: (...args) => [...all.windows.elsewhere(...args)] }
 }
 

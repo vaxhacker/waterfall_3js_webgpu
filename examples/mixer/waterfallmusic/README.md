@@ -178,7 +178,7 @@ On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** th
 
 Select a strip in MIDI Mixer. Press **Add device** and search for it, or walk the folders. MIDI devices write and change notes, instruments play them, and effects work on the sound above them. A generator that sends only MIDI needs an instrument on the same channel. A device that the track already has cannot be added again. One that plays once for the whole song says which track it is on and moves here.
 
-The chain names what plays its notes and, while the song plays, why a track stays silent. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. A wide chain shows two devices side by side: the signal runs to the right, then down. Double-click a line for the usual size. This browser remembers it, not the song.
+The chain names what plays its notes and, while the song plays, why a track stays silent. **↗** opens a device or the whole chain in a window that stays on its track. Closing the window puts the device back in the chain. Drag the line beside the chain to set its width and the line above it to set its height. A wide chain shows devices side by side: the signal runs to the right, then down. Double-click a line for the usual size. This browser remembers it, not the song.
 
 Try a blank channel with **Pulse Forge**. Press Play and move a divider to change the spacing of its hits. Choose **Audio To** to hear the pattern through another audio strip.
 

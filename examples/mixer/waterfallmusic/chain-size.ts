@@ -45,6 +45,8 @@ export class ChainSize implements ReactiveController {
   }
   hostConnected() {
     this.apply()
+    // A window that comes back measures again.
+    this.host.requestUpdate()
   }
   hostUpdated() {
     // Observing the same part again changes nothing.
@@ -60,7 +62,9 @@ export class ChainSize implements ReactiveController {
     const { value: bay } = this.bay
     if (!strips || !chain || !main || !bay) return
     strips.value = main.offsetHeight
-    strips.max = Math.max(innerHeight, main.offsetHeight)
+    // Once split, CSS keeps room for the chain.
+    const most = parseFloat(getComputedStyle(main).maxHeight) || innerHeight
+    strips.max = Math.max(most, main.offsetHeight)
     chain.max = Math.max(narrowest, bay.clientWidth - chain.offsetWidth)
     chain.value = Math.min(this.size.width ?? Infinity, chain.max)
   }
@@ -87,11 +91,14 @@ export class ChainSize implements ReactiveController {
       this.apply()
     }
     if (this.size.strips === undefined) {
-      // The window stops scrolling now. Keep the line under the pointer.
-      const { top } = line.getBoundingClientRect()
-      put(main.offsetHeight)
-      this.lost = Math.max(0, line.getBoundingClientRect().top - top)
-      main.scrollTop += this.lost
+      // The window stops scrolling now, and CSS can make the strips lower. Keep
+      // the line under the pointer and the strips where they were.
+      const top = (part: HTMLElement) => part.getBoundingClientRect().top
+      const height = main.offsetHeight
+      const before = [top(line), top(main)] as const
+      put(height)
+      this.lost = height - main.offsetHeight + top(line) - before[0]
+      main.scrollTop += Math.max(0, top(main) - before[1])
     }
     put(event.detail - this.lost)
     // CSS keeps room for the chain. Remember what it allowed.

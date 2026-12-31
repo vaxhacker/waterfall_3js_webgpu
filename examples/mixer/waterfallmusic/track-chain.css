@@ -82,9 +82,12 @@ h2 {
   height: 28px;
   padding: 0;
 }
-/* Each device adapts to its own column. */
+/* Each device adapts to its own column. Its case is solid, so the falls only
+   show where no device stands. */
 rack-device {
   display: block;
+  border-radius: 3px;
+  background: #1b1e21;
   container: studio-chain / inline-size;
   --rack-peak-width: auto;
 }

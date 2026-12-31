@@ -41,7 +41,7 @@ const extra = new Map(
     entry('wf33', 'WF-33', 'instrument', 'song'),
     entry('sampler', 'Sampler', 'instrument', 'song'),
     ...Object.entries(constellation).map(([id, d]) => entry('constellation:' + id, d.title, d.kind, 'song')),
-    entry('studio:tide', 'Tide', 'instrument', 'song'),
+    entry('studio:grains', 'Grains', 'instrument', 'song'),
     ...effects.map(id => entry('strip:' + id, effectNames[id] ?? id, 'effect')),
   ]
     .filter(({ key }) => !listed.has(key))
