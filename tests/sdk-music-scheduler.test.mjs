@@ -205,7 +205,7 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.deepEqual(s.tap(6, 'channel').map(n => n.note), [67])
   assert.deepEqual(listeners(song, 4), [])
   const running = play(.055, .055, 1)
-  assert.equal(parts.length, 13)
+  assert.equal(parts.length, 12)
   assert.equal(sends('Synth').length, 0)
   assert.equal(sends('Bells').length, 1)
   for (const part of parts) {
@@ -403,12 +403,13 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     const f = fixture(t)
     const { song, play, taps, closed } = f
     const part = observe(t, f, id)
-    const capture = slot(id)
+    // The mill plays the notes of its track, so its slot names the channel.
+    const capture = slot(id, devices[id].midi ? { channel: 2 } : {})
     capture.patch[id === 'looptavern' ? 'feed' : 'take'] = 1
     assert.ok(devices[id].capture(capture.patch))
     song.routeAudio(2, 'Falls')
     song.setConstellation({ [id]: capture })
-    place(song, id, 2)
+    if (!capture.channel) place(song, id, 2)
     const rack = play(.055, .055, 1)
     assert.equal(taps.length, 0)
     assert.equal(part.units.length, 0)

@@ -657,6 +657,137 @@ for (const id of players) {
   })
 }
 
+// Glacier Mill 77 plays a key as a stream of short grains, which it hands to the
+// graph little by little. So it needs a clock, and tests of its own.
+/** Play hits of [time, note, velocity, duration] for some seconds. `every` is
+ * how often the host calls. `act` runs once at its time. */
+function grind(hits, { seconds = 3, every = .016, patch = {}, act, offline } = {}) {
+  const own = solo('glaciermill', patch, offline)
+  const settings = { ...fresh('glaciermill').patch, ...patch }
+  let sent = 0, acted = false
+  // A grain leaves the graph at its end, so follow it to the output while it is there.
+  const paths = new Map()
+  const trace = () => {
+    for (let n of own.voices) {
+      if (n.kind !== 'BufferSource' || paths.has(n)) continue
+      const gains = [], grain = n
+      for (; n && n.kind !== 'WaveShaper'; [n] = n.outputs) if (n.kind === 'Gain') gains.push(n)
+      // A key that was taken back at once never reached the output.
+      if (!n) continue
+      paths.set(grain, gains)
+      own.shaper = n
+    }
+  }
+  for (let now = 0; now < seconds; now += every) {
+    own.advance(now)
+    own.unit.update(settings, 110, 120)
+    for (; hits[sent]?.[0] < now + .08; sent++) own.press(...hits[sent])
+    trace()
+    if (act && !acted && now >= act[0]) { acted = true; act[1](own, now) }
+  }
+  own.grains = [...paths.keys()]
+  /** The gains between a grain and the shared output. Each key has its own pair. */
+  own.path = n => paths.get(n)
+  own.levelAt = (n, time) => paths.get(n).reduce((x, { gain }) => x * gain.at(time), 1)
+  return own
+}
+const even = { jitter: 0, lfo: 0, stereo: 0, spray: 0, flux: 0, mute: 0, spike: 0, fm: 0, motion: 0 }
+
+test('Glacier Mill plays the pitch, the length and the velocity of a key', () => {
+  for (const [note, hz] of [[45, 110], [57, 220], [64, 220 * 2 ** (7 / 12)]]) {
+    const { grains, path, nodes } = grind([[.1, note, 100, .5]], { patch: even })
+    assert.ok(grains.length > 4)
+    for (const n of grains) rendered([n], hz)
+    const [amp, trim] = path(grains[0])
+    assert.ok(grains.every(n => path(n)[0] === amp), 'one key, one envelope')
+    // 10 ms up, held for .5 s, then 600 ms down.
+    assert.deepEqual([.1, .11, .3, .6, .9, 1.2].map(t => +(amp.gain.at(t) * 508 / 100).toFixed(4)), [0, 1, 1, 1, .5, 0])
+    assert.equal(trim.gain.value, 1)
+    // The first grain is half over at the key, so the note starts at once.
+    assert.equal(grains[0].startTime, .1)
+    assert.equal(grains[1].startTime, .1)
+    assert.ok(grains[0].skip > .05 && !grains[1].skip)
+    assert.ok(grains.every(n => n.startTime < 1.2), 'no grain after the release')
+    assert.ok(!nodes.some(n => n.started && n.kind === 'BufferSource' && n.startTime > .11 && n.startTime < .12))
+  }
+  const top = velocity => {
+    const { grains, path } = grind([[.1, 60, velocity, .3]])
+    return path(grains[0])[0].gain.top
+  }
+  assert.ok(Math.abs(top(127) / top(32) - 127 / 32) < 1e-9)
+})
+
+test('Glacier Mill holds a key for bars and ends it on time', () => {
+  const { grains } = grind([[.1, 57, 100, 9]], { seconds: 12, patch: even })
+  const starts = grains.map(n => n.startTime).slice(1)
+  const hop = starts[1] - starts[0]
+  assert.ok(starts.every((t, i) => !i || Math.abs(t - starts[i - 1] - hop) < 1e-9), 'an even stream')
+  assert.ok(starts.at(-1) < 9.7 && starts.at(-1) > 9.7 - 1.1 * hop)
+})
+
+test('Glacier Mill lets eight keys sound and gives way without a click', () => {
+  const hits = Array.from({ length: 10 }, (_, i) => [.1 + i * .05, 50 + i, 100, 2])
+  const { grains, path } = grind(hits, { seconds: 4 })
+  const trims = [...new Set(grains.map(n => path(n)[1]))]
+  assert.equal(trims.length, 10)
+  // The two oldest keys fade over 5 ms when the ninth and the tenth come.
+  assert.deepEqual(trims.map(({ gain }) => [.2, .499, .51, .56, 1].map(t => +gain.at(t).toFixed(3))),
+    [[1, 1, 0, 0, 0], [1, 1, 1, 0, 0], ...Array(8).fill([1, 1, 1, 1, 1])])
+  // The grains that were waiting already are silent. No new ones follow.
+  assert.ok(grains.filter(n => path(n)[1] === trims[0]).every(n => n.startTime < .56), 'no grain for a silent key')
+})
+
+test('Glacier Mill takes back a queued key and what it pushed out', () => {
+  const chord = Array.from({ length: 8 }, (_, i) => [.02, 48 + i, 100, 1])
+  const plain = grind(chord, { patch: even })
+  const back = grind(chord, { patch: even, act: [.5, (own, now) => {
+    own.press(now + .06, 90)
+    own.unit.recall(now + .01)
+  }] })
+  const shape = ({ grains, levelAt }) => grains.filter(n => n.endTime > .56 || n.startTime < .5)
+    .map(n => [n.startTime, ...[.3, .565, .7, 1].map(t => levelAt(n, t))])
+  assert.deepEqual(shape(back), shape(plain))
+  const { unit, voices, advance } = grind(chord, { seconds: .3 })
+  advance(.3)
+  unit.close()
+  assert.deepEqual(voices.filter(n => n.endTime > .3), [], 'Stop ends every grain')
+})
+
+test('Glacier Mill plays the same in an export as live', () => {
+  const hits = Array.from({ length: 24 }, (_, i) => [i / 8, 40 + (i * 7) % 40, 60 + i, .05 + (i % 5) * .2])
+  // A grain of a key that has given way is silent. How many of those there are
+  // depends on how far ahead the host had asked.
+  const heard = own => own.grains.filter(n => n.startTime < 2.9 && own.path(n)[1].gain.at(n.startTime + .001))
+    .map(n => [n.startTime, n.skip, n.buffer.length, peak(n.buffer)].map(x => +(x ?? 0).toFixed(6)).join())
+  const live = heard(grind(hits, { seconds: 3.2 }))
+  const file = heard(grind(hits, { seconds: 3.2, every: 1024 / rate, offline: true }))
+  assert.ok(live.length > 100)
+  assert.deepEqual(file.sort(), live.sort())
+})
+
+test('Glacier Mill keeps a chord of loud keys below full scale', () => {
+  for (const id of ['Default', ...devices.glaciermill.presets.map(p => p.name)]) {
+    const patch = devices.glaciermill.presets.find(p => p.name === id)?.patch
+    const level = notes => {
+      const { grains, levelAt, shaper } = grind(Array.from({ length: notes }, (_, i) => [.02, 45 + 5 * i, 127, .5]), { seconds: 1.2, patch })
+      const sum = new Float32Array(1.2 * rate)
+      for (const n of grains) {
+        const [data] = n.buffer.planes
+        const from = Math.round(n.startTime * rate), skip = Math.round(n.skip * rate)
+        for (let i = from, level = 0; i < sum.length && i - from + skip < data.length; i++) {
+          if ((i - from) % 32 === 0) level = levelAt(n, i / rate)
+          sum[i] += level * data[i - from + skip]
+        }
+      }
+      const { curve } = shaper, middle = (curve.length - 1) / 2
+      return sum.reduce((max, x) => Math.max(max, Math.abs(curve[Math.round(middle + middle * Math.max(-1, Math.min(1, x)))])), 0)
+    }
+    const one = level(1), chord = level(8)
+    assert.ok(one > .05 && one < .6, id + ' one key ' + one)
+    assert.ok(chord > one && chord < .95, id + ' chord ' + chord)
+  }
+})
+
 test('Music Constellation facets finishes the note under one that is taken back', () => {
   const voice = play => {
     const { ctx, nodes, advance } = graph()
@@ -701,7 +832,7 @@ test('Music Constellation gives every key its own pitch', () => {
 test('Music Constellation lets go of its pattern when a slot starts to follow a channel', () => {
   const silence = { length: 16, channels: new Map() }
   const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 9 }]]]) }
-  for (const id of [...players, 'facets']) {
+  for (const id of [...players, 'facets', 'glaciermill']) {
     const { ctx, nodes, advance } = graph()
     const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
     const rack = createRack(ctx, buses)
@@ -810,6 +941,8 @@ test('Music Constellation chords stay loud and below full scale', () => {
 // What each pattern told its nodes at 28b87a5e85, before any device in this list
 // could follow a channel. Every program for two bars, as weighted sums.
 const before = {
+  // Measured before it could play notes, at 7f38b38b05.
+  glaciermill: [403, 3068.86205, 3247.31753, 1596, 66785.2391, 2915.0125],
   floodbell: [256, 1701.625, 4363.608, 855147.912, 0, 4752.63421],
   ripplewell: [36, 255, 317.895, 127, 28543.0065, 2332.01],
   watershed: [57, 444.25, 561.841104, 213, 45300.2236, 2332.01],
@@ -857,7 +990,7 @@ function pattern(id) {
   return total.map(x => +x.toPrecision(9))
 }
 test('Music Constellation patterns still play what they did before they could follow a channel', () => {
-  for (const id of [...players, 'facets']) {
+  for (const id of [...players, 'facets', 'glaciermill']) {
     pattern(id).forEach((x, i) => {
       assert.ok(Math.abs(x - before[id][i]) <= 1e-6 * Math.abs(before[id][i]), id + ' sum ' + i + ': ' + x + ' for ' + before[id][i])
     })

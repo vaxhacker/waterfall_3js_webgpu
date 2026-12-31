@@ -278,7 +278,7 @@ export const deviceStories: Readonly<Record<string, string>> = {
   sampler:
     'Sixteen drawers, hand-cut, felt-lined, each with one sound asleep in it. The keys open them. Or take out a single drawer and lay it across the whole keyboard, low at one end and high at the other. My thumb is in drawer six, after a busy afternoon. It came up rather well.',
   'constellation:glaciermill':
-    'A correction. Last season’s catalogue called this a flour mill. It grinds ice. Put the hopper where you like and a stream of fine, pitched grains comes out, or press Grab and it will grind the last few seconds of the falls. Until it has enough to work with it plays snow. We regret the pancakes.',
+    'A correction. Last season’s catalogue called this a flour mill. It grinds ice. Put the hopper where you like and a stream of fine, pitched grains comes out, for up to eight keys at once. Or press Grab and it will grind the last few seconds of the falls. Until it has enough to work with it plays snow. We regret the pancakes.',
   'constellation:confluence':
     'Dr. McFitlytwijkldee asked forty-eight recorded plunks to arrange themselves by resemblance, like guests at a wedding. The bright ones found each other at once. Now you can travel from one to the next or drift through as a cloud, and neighbours always sound related. Nobody was seated by the kitchen.',
   'constellation:undertide':

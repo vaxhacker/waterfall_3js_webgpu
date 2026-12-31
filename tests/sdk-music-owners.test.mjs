@@ -19,9 +19,9 @@ function desk(t) {
 
 const patterns = Object.keys(constellation).filter(id => !constellation[id].midi && constellation[id].kind === 'instrument')
 const first = 'constellation:foreverfalls'
-const second = 'constellation:glaciermill'
+const second = 'constellation:cinderpool'
 
-test('13 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
+test('12 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
   const { p, transport, row, docs, song } = desk(t)
   const { sequence: s } = p
   s.clock(139, 12)
@@ -30,7 +30,7 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
   s.setStep(1, 1, { note: 72, velocity: 100 })
   const notes = s.messages()
   const available = addable(1)
-  assert.equal(patterns.length, 13)
+  assert.equal(patterns.length, 12)
   for (const id of patterns) {
     const key = `constellation:${id}`
     const entry = available.find(d => d.key === key)
@@ -45,13 +45,13 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
     assert.deepEqual(s.messages(), notes)
   }
   assert.equal(channelTitle(p, 1), constellation.foreverfalls.title)
-  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 13)
+  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 12)
   assert.equal(s.routing(1).to, 2)
   s.setStep(1, 1, { velocity: 0 })
   assert.equal(silence(p, 1), undefined)
   p.routeAudio(1, 'off')
   assert.equal(silence(p, 1), 'No audio output')
-  assert.equal(song().devices.placed.length, 13)
+  assert.equal(song().devices.placed.length, 12)
   const copy = desk(t)
   copy.docs.load(docs.save())
   assert.equal(copy.docs.save(), docs.save())
@@ -129,7 +129,7 @@ test('an exhausted id counter refuses a new device before powering it up', t => 
   docs.load(JSON.stringify(file))
   const before = docs.save()
   assert.throws(() => addDevice(p, 1, second))
-  assert.ok(!p.constellation.glaciermill)
+  assert.ok(!p.constellation.cinderpool)
   assert.equal(docs.save(), before)
   addDevice(p, 2, first)
   assert.equal(song().devices.placed[0].track, 2)
