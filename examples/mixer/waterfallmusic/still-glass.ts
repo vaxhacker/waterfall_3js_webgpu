@@ -83,6 +83,16 @@ export class StillGlass extends LitElement {
       inset: 0;
       background: var(--glass-tint, linear-gradient(#0a464a99, #04262bc9 44%, #021519eb));
     }
+    /* A plain sheet in the page's own colour. No picture shows behind text there. */
+    @media (forced-colors: active) {
+      :host {
+        background: Canvas;
+      }
+      canvas,
+      :host::after {
+        display: none;
+      }
+    }
   `
 }
 

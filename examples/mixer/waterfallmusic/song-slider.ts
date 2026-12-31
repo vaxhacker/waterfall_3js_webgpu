@@ -318,9 +318,12 @@ export class SongSlider extends LitElement {
         --live: var(--slider-live, #7df3cf);
         display: block;
       }
+      /* The carrier reaches far past the end. Only the cap, a mark and their shadows may show there. */
       .fader {
         position: relative;
         height: 52px;
+        overflow: clip;
+        overflow-clip-margin: 12px;
       }
       .view,
       .view * {
@@ -472,7 +475,9 @@ export class SongSlider extends LitElement {
         .slot {
           outline: 1px solid ButtonText;
         }
-        .tick {
+        .tick,
+        .tick.mid,
+        .tick.bar {
           forced-color-adjust: none;
           background: ButtonText;
         }
