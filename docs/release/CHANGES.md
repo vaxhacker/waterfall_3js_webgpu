@@ -2,6 +2,14 @@
 
 [Play](https://thewaterfall.co/) · [Studio map](../STUDIO-MAP.md) · [Release checklist](STUDIO-CHECKLIST.md)
 
+## 1.29.0 · Devices on tracks and a Piano Roll for WaterfallMusic
+
+- In WaterfallMusic, add a MIDI track and choose Add device. Search for WF-33, then open the Piano Roll to draw a melody. Choose a key to stay in scale or use Chord to draw several notes at once.
+- Build a chain of instruments and effects on the track. Open a device in its own window and keep playing with the mixer closed.
+- In Audio Settings, choose a smaller buffer for a quicker response or a larger one to reduce dropouts. You can also set the sample rate and choose a speaker in browsers that support it.
+- WaterfallMusic uses a new song format. Songs saved in 1.28.0 and earlier cannot open in this version.
+- In Cala, press Escape to cancel a slider drag. Phosphor keeps your pins when you open a second tab. Donut handles morphs that could freeze the page.
+
 ## 1.28.0 · A bigger studio in WaterfallMusic
 
 - Start with an empty mixer in /examples/waterfallmusic/. Use + and − to add and remove tracks. Choose an instrument on a MIDI track, then use Audio To to create an audio track or route to an existing one.
