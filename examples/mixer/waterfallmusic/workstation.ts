@@ -63,7 +63,7 @@ import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
-import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
+import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
@@ -171,12 +171,20 @@ export function createWorkstation(
     },
     togglePlayback: transport.togglePlayback,
     playOn: transport.playOn,
+    toggleLoop() {
+      transport.loop = !transport.loop
+    },
+    toggleMetronome() {
+      const { metronome } = transport
+      metronome.set({ on: !metronome.describe().on })
+    },
+    tapTempo: () => transport.tap(performance.now()),
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
       save((await encode()).blob)
     },
-  } satisfies MusicMixer & PlayOn
+  } satisfies MusicMixer & DeskTransport
   const sampleWF33 = () => {
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)

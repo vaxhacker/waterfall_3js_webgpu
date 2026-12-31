@@ -36,11 +36,11 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 ## Move around the song
 
-The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped.
+The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, L switches the loop and O the metronome.
 
 The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position, the ruler and the metronome count. 3/4 and 6/8 are equally long and sound the same.
 
-While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. The panel behind the key with the two sliders has the start and the length as numbers. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
 
 The metronome goes straight to the loudspeaker and is never in an export or a print. A count-in runs before Play when a track is armed. Press **Tap tempo**, the pointing hand, once for each beat. The tempo changes when the taps are even.
 

@@ -462,12 +462,16 @@ export class MusicToolbar extends ClockPanel {
  .time{color:#a5cbc6}
  .signature{display:flex;align-items:center;gap:4px;margin:0 8px 2px 0;color:#a5cbc6;font-size:19px}
  .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
- .settings label{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
+ .settings :is(label,div){display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
  /* The key of the metronome says it already where it stands right before these. */
  .settings svg{display:var(--settings-icon,block);align-self:center;color:#a5cbc6}
  @media(forced-colors:active){.settings svg{color:CanvasText}}
  /* Two and two on a phone, so that no choice stands alone on a line. */
  @media(max-width:719px){.settings{display:grid;grid-template-columns:auto auto}}
+ .range{--digits-size:20px;--digits-rest:.8}
+ .range svg{display:block}
+ .range place-field{margin-top:5px;color:#f1fffb}
+ @media(max-width:719px){.range{grid-template-columns:auto auto auto;justify-content:start}}
  /* Its text starts 4 px in. Bring that to the edge of the caption, and of the stroke before it. */
  music-dropdown{margin-left:-4px;min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
  music-dropdown:hover{background:#ffffff17}
@@ -634,6 +638,20 @@ export class MusicToolbar extends ClockPanel {
       )}
     </div>`
   }
+  /** The part that repeats, as numbers. It can be set while the loop is off. */
+  private range() {
+    const { transport: t } = this
+    const { length: bar, signature } = t.project.sequence
+    const { start, length } = t.loopRange
+    const song = t.songSteps
+    return html`<div slot="settings" class="settings range">${mark('loop', '', 22)}
+      <div>Start<place-field .label=${'Loop start'} .bar=${bar} .unit=${signature.unit} .song=${song} .value=${start}
+        @place-change=${({ detail }: CustomEvent<number>) =>
+          t.setLoopRange({ start: detail, length: Math.min(length, song - detail) })}></place-field></div>
+      <div>Length<place-field .span=${true} .label=${'Loop length'} .bar=${bar} .unit=${signature.unit} .song=${song - start} .value=${length}
+        @place-change=${({ detail }: CustomEvent<number>) => t.setLoopRange({ start, length: detail })}></place-field></div>
+    </div>`
+  }
   private readonly bounce = async () => {
     this.busy = true
     this.status = ''
@@ -719,6 +737,7 @@ export class MusicToolbar extends ClockPanel {
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
        .step=${0.1} .reset=${standardA} @number-input=${(e: CustomEvent<number>) => project.receiver.tuneA(e.detail)}></drag-number>
      <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .busy=${busy} @click=${this.export}>${mark('export', '', 22)}</soft-key>
+     ${this.range()}
      ${mark('more', 'more-icon')}
    </orb-bar>`
   }

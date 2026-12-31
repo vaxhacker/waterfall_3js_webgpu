@@ -218,8 +218,23 @@ export class SongSlider extends LitElement {
   }
   private readonly nudge = (event: KeyboardEvent, edge: Edge) => {
     const { loop, beats, steps, length } = this
-    if (!loop || event.ctrlKey || event.altKey || event.metaKey) return
+    if (!loop || event.altKey) return
     const one = 1 / steps
+    const { key } = event
+    // The keys of Live. With Ctrl or Cmd the end moves by a sixteenth, or the
+    // loop gets half or twice as long. Up and down move the line by its length.
+    const resize = event.ctrlKey || event.metaKey
+    const by = resize
+      ? { ArrowRight: one, ArrowLeft: -one, ArrowUp: loop.length, ArrowDown: -loop.length / 2 }[key]
+      : edge === 'both'
+        ? { ArrowUp: loop.length, ArrowDown: -loop.length }[key]
+        : undefined
+    if (by !== undefined) {
+      event.preventDefault()
+      event.stopPropagation()
+      return emit(this, 'loop-change', this.reach(resize ? 'end' : edge, loop, by, one))
+    }
+    if (resize) return
     const step = event.shiftKey ? 1 : one
     const moves: Record<string, number> = {
       ArrowRight: step,
@@ -231,11 +246,11 @@ export class SongSlider extends LitElement {
       Home: -length,
       End: length,
     }
-    const by = moves[event.key]
-    if (by === undefined) return
+    const way = moves[key]
+    if (way === undefined) return
     event.preventDefault()
     event.stopPropagation()
-    emit(this, 'loop-change', this.reach(edge, loop, by, one))
+    emit(this, 'loop-change', this.reach(edge, loop, way, one))
   }
 
   protected override willUpdate() {
@@ -248,17 +263,22 @@ export class SongSlider extends LitElement {
     const { length, steps } = this
     const end = loop.start + loop.length
     const share = (beat: number) => (beat / length) * 100 + '%'
-    const mark = (edge: 'start' | 'end', at: number) => {
+    const said = (at: number) => {
       const [bar, beat] = this.place(at)
-      const step = Math.round((at % 1) * steps) + 1
-      return html`<div class=${'mark ' + edge} style=${'left:' + share(at)} role="slider" tabindex="0"
+      return `Bar ${bar + 1}, beat ${beat + 1}, sixteenth ${Math.round((at % 1) * steps) + 1}`
+    }
+    const mark = (
+      edge: 'start' | 'end',
+      at: number,
+    ) => html`<div class=${'mark ' + edge} style=${'left:' + share(at)} role="slider" tabindex="0"
         aria-label=${'Loop ' + edge} aria-valuemin="0" aria-valuemax=${length} aria-valuenow=${at}
-        aria-valuetext=${`Bar ${bar + 1}, beat ${beat + 1}, sixteenth ${step}`}
+        aria-valuetext=${said(at)}
         @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, edge))}
         @pointerdown=${(event: PointerEvent) => this.take(event, edge)}></div>`
-    }
     // Two marks are enough while everything repeats.
-    const line = html`<div class="line" style=${`left:${share(loop.start)};width:${share(loop.length)}`}
+    const line = html`<div class="line" style=${`left:${share(loop.start)};width:${share(loop.length)}`} role="slider" tabindex="0"
+      aria-label="Loop" aria-valuemin="0" aria-valuemax=${length - loop.length} aria-valuenow=${loop.start}
+      aria-valuetext=${said(loop.start)} @keydown=${inputDispatcher.focused((event: KeyboardEvent) => this.nudge(event, 'both'))}
       @pointerdown=${(event: PointerEvent) => this.take(event, 'both')}></div>`
     return html`<div class="loop" @pointermove=${this.drag} @pointerup=${this.drop} @pointercancel=${this.drop}
       @dblclick=${() => emit(this, 'loop-change', { start: 0, length })}>
@@ -459,6 +479,10 @@ export class SongSlider extends LitElement {
         top: 29px;
         height: 10px;
         cursor: grab;
+        outline: none;
+      }
+      .line:focus-visible {
+        --mark: var(--slider-loop-focus, #ffd676);
       }
       .line::before {
         content: '';
@@ -501,7 +525,7 @@ export class SongSlider extends LitElement {
           forced-color-adjust: none;
           --mark: ButtonText;
         }
-        .mark:focus-visible {
+        :is(.mark, .line):focus-visible {
           --mark: Highlight;
         }
         .cap {
