@@ -386,8 +386,8 @@ export class SongSlider extends LitElement {
         cursor: ew-resize;
         touch-action: none;
       }
-      /* The thumb of the browser stays behind while the focus is here. A press on
-         it would count as the start of a drag and leave the song where it is. */
+      /* The unseen handle can still stand where the song was before. A click
+         there would only take hold of it, and the song would not move. */
       input::-webkit-slider-thumb {
         pointer-events: none;
       }

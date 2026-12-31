@@ -34,6 +34,9 @@ export class SoftKey extends LitElement {
     this.label = ''
     this.disabled = this.busy = false
   }
+  override focus(options?: FocusOptions) {
+    this.renderRoot.querySelector('button')?.focus(options)
+  }
   protected override updated() {
     this.renderRoot.querySelector('button')!.popoverTargetElement = this.opens ?? null
   }

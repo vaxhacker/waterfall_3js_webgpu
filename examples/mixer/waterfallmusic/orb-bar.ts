@@ -1,6 +1,6 @@
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { SoftKey } from '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/still-glass'
@@ -40,6 +40,8 @@ export class OrbBar extends LitElement {
   declare private room: Room
   private readonly panel = createRef<HTMLElement>()
   private readonly key = createRef<SoftKey>()
+  /** The panel is on screen. */
+  private open = false
   private readonly size = new ResizeObserver(() => {
     const width = this.clientWidth
     this.room = rooms.find(([, least]) => width >= least)![0]
@@ -49,13 +51,6 @@ export class OrbBar extends LitElement {
   close() {
     this.panel.value?.hidePopover()
   }
-  /** The page gives Escape to the window in front. An open panel is nearer. */
-  private readonly escape = (event: KeyboardEvent) => {
-    if (event.key !== 'Escape' || !this.panel.value?.matches(':popover-open')) return
-    event.preventDefault()
-    event.stopPropagation()
-    this.close()
-  }
   /** The panel lies on top of the page, so it has to be told where the bar is. */
   private readonly place = () => {
     const panel = this.panel.value
@@ -63,6 +58,20 @@ export class OrbBar extends LitElement {
     const { top, right } = this.getBoundingClientRect()
     panel.style.inset = `auto ${innerWidth - right + 10}px ${innerHeight - top + 8}px auto`
     panel.style.maxHeight = `${top - 16}px`
+  }
+  private readonly toggled = (event: ToggleEvent) => {
+    this.open = event.newState === 'open'
+    this.place()
+  }
+  /** Escape closes the open panel. Without this the page would take the key for
+   * itself and close the window in front instead. */
+  private readonly keydown = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this.open) return
+    event.preventDefault()
+    event.stopPropagation()
+    this.panel.value!.hidePopover()
+    // What had the focus may be out of sight now.
+    this.key.value?.focus()
   }
 
   constructor() {
@@ -87,7 +96,8 @@ export class OrbBar extends LitElement {
     const feel = html`<slot name="feel"></slot>`
     const beat = html`<div class="beat"><slot name="beat"></slot></div>`
     const output = html`<slot name="output"></slot>`
-    return html`<section role="toolbar" class=${this.room} aria-label=${this.label} @keydown=${inputDispatcher.focused(this.escape)}>
+    return html`<section role="toolbar" class=${this.room} aria-label=${this.label}
+      @keydown=${inputDispatcher.focused(this.keydown)}>
       <still-glass .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>
@@ -99,7 +109,7 @@ export class OrbBar extends LitElement {
         <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot>${left > 1 ? html`<slot name="level-number"></slot>` : nothing}</div>
         <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
-      <div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>
+      <div class="panel" popover tabindex="-1" ${ref(this.panel)} @beforetoggle=${this.toggled}>
         ${left > 2 ? nothing : beat}
         <slot name="settings"></slot>
         <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
@@ -201,6 +211,7 @@ export class OrbBar extends LitElement {
       padding: 18px 20px;
       border: 0;
       border-radius: 18px;
+      outline: none;
       color: inherit;
       background: #06292e;
       box-shadow:

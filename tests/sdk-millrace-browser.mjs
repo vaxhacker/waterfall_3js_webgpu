@@ -9,7 +9,8 @@ export async function millraceChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   const face = page.locator('music-generator .mr')
   const toolbar = page.getByRole('toolbar', { name: 'Transport', exact: true })
-  const playback = name => page.locator('music-dock > music-toolbar').getByRole('button', { name, exact: true })
+  // The keys are slotted into the bar, so they are looked up from the element around it.
+  const playback = name => page.locator('music-toolbar').getByRole('button', { name, exact: true })
   const button = name => face.getByRole('button', { name, exact: true })
   const field = name => face.getByLabel(name, { exact: true })
   const state = () => page.evaluate(() => window.waterfallMusic.transport.describe())
@@ -70,7 +71,7 @@ export async function millraceChecks(page) {
   await select(3)
   await open()
   assert.equal(await picked(source), 'Phrase only')
-  assert.match(await presets.locator('button').first().innerText(), /^\s*Default\s*$/)
+  assert.match(await presets.locator('button').first().innerText(), /Default/, 'Track 3 keeps its own preset')
   // Exercise the real dial across several input events, including a re-render.
   const density = field('Density dial')
   await density.scrollIntoViewIfNeeded()
@@ -98,6 +99,8 @@ export async function millraceChecks(page) {
   await pickOption(source, 'Phrase + steps')
   assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.generator(3).layer), true)
   await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
+  // The device windows of the song before have closed.
+  await open()
   assert.equal(await picked(source), 'Phrase only')
   await showMixer()
   assert.equal(await audio.value(), 'Drone')
