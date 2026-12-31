@@ -719,6 +719,8 @@ export class MusicDocuments extends EventTarget {
             this.legacyGates = gates
             if (scoreChanged) project.sequence.replaceFrom(sequence)
             else project.sequence.hold([])
+            // The key only helps to draw, so it alone never plans the notes again.
+            if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
             local()
             if (swap !== undefined) this.previous = swap
           },

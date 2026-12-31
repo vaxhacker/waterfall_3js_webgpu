@@ -169,7 +169,7 @@ export function songTitle(
   if (group === 'channels') return named(words(field), part(n))
   if (group === 'audioTo') return named('Audio To', part(n))
   if (group === 'routing')
-    return named(field === 'take' ? 'MIDI take' : field === 'to' ? 'MIDI To' : 'MIDI From', part(n))
+    return named(field === 'take' ? 'Piano Roll' : field === 'to' ? 'MIDI To' : 'MIDI From', part(n))
   if (group === 'submix' || group === 'stripFeeds') {
     const bus = key || Object.keys(song[group] ?? previous[group] ?? {})[0]!
     return named(group === 'submix' ? 'Audio To' : 'Audio From', strip(bus))
@@ -239,6 +239,8 @@ export function songTitle(
       ? 'Concert A'
       : group === 'beatUnit' || group === 'length'
         ? 'Time signature'
-        : words(group!),
+        : group === 'key'
+          ? 'Piano Roll · Key'
+          : words(group!),
   )
 }

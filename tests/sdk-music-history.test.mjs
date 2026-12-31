@@ -71,6 +71,27 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
   }
 })
 
+test('every edit in the piano roll is a step with its name', t => {
+  const { p, s, h, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  const pitches = () => s.written(1).notes.map(hit => hit.note)
+  const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
+  draw(60)
+  const chord = draw(64)
+  assert.deepEqual([h.step(chord).name, h.step(chord).track], ['Piano Roll', 'MIDI 1'])
+  assert.equal(h.step(edit(() => s.setKey({ root: 9, scale: 'Minor' }))).name, 'Piano Roll · Key')
+  assert.ok(h.undo())
+  assert.equal(s.key, undefined)
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60])
+  assert.ok(h.redo())
+  assert.deepEqual(pitches(), [60, 64])
+  edit(() => s.setNotes(1, undefined))
+  assert.deepEqual(pitches(), [])
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
 test('Swap back exchanges the two songs even after undoing Open', t => {
   const { p, h, docs, edit } = desk(t)
   const first = docs.save()
