@@ -191,10 +191,14 @@ export class OrbBar extends LitElement {
       border: 0;
       border-radius: 18px;
       color: inherit;
-      background: #06292ef2;
+      background: #06292e;
       box-shadow:
         0 0 0 1px #cffcee4d,
         0 4px 20px #0007;
+    }
+    /* The keys of the beat stand before the settings and need no second icon. */
+    .beat ~ slot[name='settings'] {
+      --settings-icon: none;
     }
     .panel:popover-open {
       display: flex;

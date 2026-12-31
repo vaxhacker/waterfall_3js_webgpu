@@ -461,11 +461,15 @@ export class MusicToolbar extends ClockPanel {
  .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
- .signature{display:flex;align-items:center;gap:4px;color:#a5cbc6;font-size:19px}
+ .signature{display:flex;align-items:center;gap:4px;margin-right:8px;color:#a5cbc6;font-size:19px}
  .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
  .settings label{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
- .settings svg{align-self:center;color:#a5cbc6}
- music-dropdown{min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
+ /* The key of the metronome says it already where it stands right before these. */
+ .settings svg{display:var(--settings-icon,block);align-self:center;color:#a5cbc6}
+ /* Two and two on a phone, so that no choice stands alone on a line. */
+ @media(max-width:679px){.settings{display:grid;grid-template-columns:auto auto}}
+ /* Its text starts 4 px in. Bring that to the edge of the caption, and of the stroke before it. */
+ music-dropdown{margin-left:-4px;min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
  music-dropdown:hover{background:#ffffff17}
  p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
  `
