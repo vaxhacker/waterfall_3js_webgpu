@@ -364,7 +364,15 @@ async function pxResetScope() {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
     const px = row('px')
     const editor = px.locator('midi-step-editor')
-    await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 16, { note: 71, velocity: 89 }))
+    await tab.evaluate(() => {
+      const { sequence } = window.waterfallMusic
+      sequence.setStep(1, 1, { releaseVelocity: 0 })
+      sequence.setStep(1, 16, { note: 71, velocity: 89, releaseVelocity: 57 })
+    })
+    const lift = () => tab.evaluate(() => {
+      const steps = window.waterfallMusic.sequence.steps(1)
+      return [steps[0].releaseVelocity ?? -1, steps[15].releaseVelocity ?? -1]
+    })
     const read = () => tab.evaluate(() => {
       const steps = window.waterfallMusic.sequence.steps(1)
       return [0, 15].map(i => [steps[i].velocity, steps[i].note])
@@ -373,6 +381,9 @@ async function pxResetScope() {
     await press(button(editor, 'Step 16'))
     const reset = (host, text) => press(host.locator('.parameters').getByText(text, { exact: true }))
     assert.deepEqual(await read(), [[100, 48], [89, 71]])
+    assert.deepEqual(await lift(), [0, 57])
+    await reset(editor, 'Lift')
+    assert.deepEqual(await lift(), [0, -1], 'Lift resets one step and keeps a soft release on the other')
     await reset(editor, 'Vel')
     assert.deepEqual(await read(), [[100, 48], [0, 71]], 'Vel preserves the other notes')
     await reset(editor, 'Pitch')
@@ -380,6 +391,8 @@ async function pxResetScope() {
     await shot('px-reset-' + (touch ? 'phone' : 'desktop'))
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await reset(full, 'Lift')
+    assert.deepEqual(await lift(), [-1, -1], 'the full Lift row returns to device fallback')
     await reset(full, 'Vel')
     await reset(full, 'Pitch')
     assert.deepEqual(await read(), [[0, 60], [0, 60]], 'the full editor retains row reset')
