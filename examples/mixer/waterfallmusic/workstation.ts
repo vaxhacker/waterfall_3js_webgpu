@@ -49,7 +49,8 @@ import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
+import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
+import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
@@ -108,7 +109,7 @@ export function createWorkstation(
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const exporter = exportApp(project, save)
-  const mixer: MusicMixer = {
+  const mixer = {
     ...clips,
     get selectedTrack() {
       return clips.selectedTrack
@@ -126,12 +127,13 @@ export function createWorkstation(
       return clips.tracks.every(strip => !strip.busy)
     },
     togglePlayback: transport.togglePlayback,
+    playOn: transport.playOn,
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
       save((await encode()).blob)
     },
-  }
+  } satisfies MusicMixer & PlayOn
   const sampleWF33 = () => {
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
@@ -373,6 +375,7 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

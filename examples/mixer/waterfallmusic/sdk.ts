@@ -6,6 +6,11 @@ export * from '@waterfallmusic/sdk/returns'
 export * from '@waterfallmusic/sdk/transport'
 export * from '@waterfallmusic/sdk/ui'
 export * from '@waterfallmusic/sdk/monitor'
+export * from '@waterfallmusic/sdk/time-signature'
+export * from '@waterfallmusic/sdk/loop-clock'
+export * from '@waterfallmusic/sdk/metronome'
+export * from '@waterfallmusic/sdk/tap-tempo'
+export * from '@waterfallmusic/sdk/place-field'
 export * from '@waterfallmusic/sdk/editors'
 export type {
   Device,

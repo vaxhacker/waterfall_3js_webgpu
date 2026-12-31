@@ -1,0 +1,238 @@
+// Edits that change the length of the cycle, and recalls inside a longer cycle,
+// while the song plays. The sound must go on, and it must agree with the MIDI.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+`)
+const desk = t => open(t, api)
+const near = (a, b, tolerance, label) =>
+  assert.ok(Math.abs(a - b) <= tolerance, `${label ?? ''} ${a} differs from ${b}`)
+function agree(heard, due, label) {
+  assert.deepEqual(
+    heard.map(([, level]) => Math.round(level)),
+    due.map(([, level]) => level),
+    label,
+  )
+  for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
+}
+const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
+
+test('a one bar song becomes four bars in the second bar, without a gap', async t => {
+  const { s, transport, run, struck, clicks, place, midi } = desk(t)
+  s.clock(120, 16)
+  // Held over the edit, for a quarter of a second.
+  s.setStep(1, 1, { note: 60, velocity: 40, gate: 100, time: 2 })
+  // Due at 2.075 s, just after the edit.
+  s.setStep(1, 16, { note: 65, velocity: 100, gate: 20, delayMs: 200 })
+  await transport.play()
+  const { start, clock } = transport
+  run(start + 2.03)
+  const position = transport.position
+  s.setStep(1, 5, { note: 67, velocity: 70, gate: 20, bar: 4, shift: 2 })
+  assert.equal(s.bars, 4)
+  assert.equal(transport.playing, true)
+  assert.equal(transport.clock, clock, 'the same clock')
+  near(position, 0.03, 1e-6)
+  near(transport.position, 2.03, 1e-6, 'bar 2 of 4 now')
+  assert.equal(transport.duration, 8)
+  run(start + 13)
+  const bars = [0, 1, 2, 3, 4, 5, 6]
+  const due = inOrder([
+    ...bars.map(bar => [bar * 2, 40]),
+    ...bars.map(bar => [bar * 2 + 2.075, 100]),
+    [4.5, 70],
+    [12.5, 70],
+  ]).filter(([at]) => at < 12.9)
+  agree(clicks(12.9), due, 'sound')
+  agree(
+    struck().filter(([at]) => at < 12.9),
+    due,
+    'MIDI',
+  )
+  // The test tone says the place in the cycle: never silent, always on the beat.
+  for (let at = 1.9; at < 2.4; at += 0.0007) near(place(at) % 2, at % 2, 2 / rate, 'place at ' + at)
+  const releases = midi()
+    .filter(({ bytes }) => bytes[0] === 0x80 && bytes[1] === 60)
+    .map(({ at }) => at - start)
+  near(releases[1], 2.25, 1e-3, 'the held note ends when it always did')
+})
+
+test('a cycle that gets shorter keeps the place in the bar', async t => {
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 40, gate: 20 })
+  s.setStep(1, 5, { velocity: 70, gate: 20, bar: 4, shift: 2 })
+  await transport.play()
+  const { start } = transport
+  run(start + 5.1)
+  s.setStep(1, 5, { velocity: 0, bar: 1, shift: 0 })
+  assert.equal(s.bars, 1)
+  near(transport.position, 1.1, 1e-6)
+  run(start + 9)
+  const due = [
+    [0, 40],
+    [2, 40],
+    [4, 40],
+    [4.5, 70],
+    [6, 40],
+    [8, 40],
+  ]
+  agree(clicks(9), due, 'sound')
+  agree(struck(), due, 'MIDI')
+})
+
+test('a recording goes on with a longer cycle', async t => {
+  const { s, song, transport, run, ctx } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 40, gate: 20 })
+  const take = new Sound({ length: 3 * rate })
+  // 0.4 above the place, so that silence and the start are different.
+  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = 0.4 + i / rate
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  await transport.play()
+  const { start, clock } = transport
+  assert.equal(transport.duration, 4)
+  run(start + 5)
+  s.setStep(1, 5, { velocity: 70, gate: 20, bar: 4, shift: 2 })
+  assert.equal(transport.clock, clock)
+  assert.equal(transport.duration, 8)
+  run(start + 18)
+  // A clip strip starts at half its level.
+  const heard = at => ctx.listen('Bells', start + at, start + at + 1 / rate)[0][0] * 2
+  for (const [at, level] of [
+    [1, 1.4],
+    [2.9, 3.3],
+    [3.5, 0],
+    [4.9, 1.3],
+    [5.5, 0],
+    [8.5, 0.9],
+    [12, 0],
+    [17, 1.4],
+  ])
+    near(heard(at), level, 1e-3, 'at ' + at)
+})
+
+test('a chosen range comes back when the cycle grows again', async t => {
+  const { s, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 5, { velocity: 70, bar: 4 })
+  transport.setLoopRange({ start: 32, length: 16 })
+  await transport.play()
+  const { start } = transport
+  run(start + 7)
+  near(transport.position, 5, 1e-6)
+  s.setStep(1, 5, { bar: 1 })
+  assert.deepEqual(transport.loopRange, { start: 0, length: 16 }, 'one bar has no bar 3')
+  assert.deepEqual(transport.chosenRange, { start: 32, length: 16 })
+  near(transport.position, 1, 1e-6)
+  run(start + 8.5)
+  near(transport.position, 0.5, 1e-6)
+  s.setStep(1, 5, { bar: 4 })
+  assert.deepEqual(transport.loopRange, { start: 32, length: 16 })
+  run(start + 16.5)
+  // From 0.5 s in bar 1 to the end of bar 3 takes 5.5 s, then it loops.
+  near(transport.position, 4 + ((16.5 - 8.5 - 5.5) % 2), 1e-6)
+  assert.equal(transport.playing, true)
+  // Whole bars stay whole bars when the bar gets another length.
+  s.setSignature(3, 4)
+  assert.deepEqual(transport.loopRange, { start: 24, length: 12 })
+})
+
+/** One Drop on a four bar cycle: every page starts its bars with another note. */
+function pages(s) {
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const use = extra =>
+    s.setGenerator(1, {
+      active: 'onedrop',
+      patches: { onedrop: { ...patch, ...extra } },
+    })
+  use({})
+  s.setStep(2, 1, { velocity: 1, bar: 4 })
+  assert.equal(s.bars, 4)
+  return use
+}
+
+test('a recall in the middle of a longer cycle keeps the bars that were played', async t => {
+  const { s, song, transport, run, ctx } = desk(t)
+  s.clock(120, 16)
+  const use = pages(s)
+  // A tone that shows which page each bar was rendered with: the lowest note of
+  // the bar, and an echo of it that returns one bar later.
+  t.mock.method(song.receiver, 'render', () => {
+    const sound = new Sound({ length: Math.ceil(s.seconds * rate) })
+    const lowest = Array.from({ length: s.bars }, (_, bar) =>
+      Math.min(
+        ...s
+          .messages()
+          .filter(e => e.bytes[0] === 0x90 && Math.floor(e.seconds / 2 + 1e-9) === bar)
+          .map(e => e.bytes[1]),
+      ),
+    )
+    const [dry, echo] = sound.sides
+    for (let i = 0; i < sound.length; i++) {
+      const bar = Math.floor(i / rate / 2)
+      dry[i] = lowest[bar]
+      echo[i] = lowest[(bar + s.bars - 1) % s.bars]
+    }
+    return sound
+  })
+  await transport.play()
+  assert.equal(transport.error, '')
+  const { start } = transport
+  const heard = at =>
+    ctx.listen(song.destination(1, 'Wf33'), start + at, start + at + 1 / rate).map(side => side[0])
+  run(start + 3)
+  const [old] = heard(2.5)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  run(start + 7.9)
+  const [fresh] = heard(5)
+  assert.notEqual(fresh, old, 'the new page has other notes')
+  // Bar 3 is new. What returns from bar 2 is what bar 2 played, right on the
+  // downbeat and also after the parts have been rendered again.
+  for (const at of [4.001, 4.02, 4.1, 5.9]) assert.deepEqual(heard(at), [fresh, old], 'at ' + at)
+  for (const at of [6.01, 7.8]) assert.deepEqual(heard(at), [fresh, fresh], 'at ' + at)
+  run(start + 13)
+  for (const at of [8.1, 10.1, 12.1]) assert.deepEqual(heard(at), [fresh, fresh], 'at ' + at)
+})
+
+test('a recall inside a loop range turns on the jump, and old bars do not come back', async t => {
+  const { s, song, transport, run, midi } = desk(t)
+  s.clock(120, 16)
+  const use = pages(s)
+  const notes = (from, to) =>
+    midi()
+      .filter(
+        ({ bytes, at }) =>
+          bytes[0] === 0x90 && at >= transport.start + from - 1e-6 && at < transport.start + to - 1e-6,
+      )
+      .map(({ bytes }) => bytes[1])
+  // Bars 2 and 3, from step 24 to 40: the jump is in the middle of a bar.
+  transport.setLoopRange({ start: 24, length: 16 })
+  await transport.play()
+  const { start } = transport
+  // The jump to 24 comes at 5 s. Bar 3 begins at 4 s and again at 6 s.
+  run(start + 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  run(start + 3.9)
+  assert.equal(s.generator(1).patches.onedrop.cue, 2, 'still waiting for bar 3')
+  run(start + 4.9)
+  assert.notEqual(s.generator(1).patches.onedrop.cue, 2)
+  run(start + 9.1)
+  const low = list => Math.min(...list)
+  assert.notEqual(low(notes(3, 4)), low(notes(4, 5)))
+  // The second half of bar 2 is new after the jump as well.
+  assert.equal(low(notes(6, 7)), low(notes(4, 5)))
+  assert.deepEqual(notes(5, 6), notes(7, 8))
+  // Armed after the jump, it turns on the next one, though step 0 is never there.
+  transport.setLoopRange({ start: 24, length: 4 })
+  use({ cue: 3, armed: 11, boundary: 16 })
+  run(start + 11)
+  assert.notEqual(s.generator(1).patches.onedrop.cue, 3)
+  assert.equal(song.sequence.hasPlayedBars(), false)
+})

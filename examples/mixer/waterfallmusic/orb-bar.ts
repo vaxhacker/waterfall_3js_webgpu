@@ -4,13 +4,27 @@ import type { SoftKey } from '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/still-glass'
 
+/** The least width of the bar for each arrangement, in pixels. Each one leaves
+ * the fader of the level at least 60 of them beside the widest numbers. */
+const rooms = [
+  ['wide', 1300],
+  ['medium', 1100],
+  ['narrow', 860],
+  ['small', 680],
+  ['phone', 0],
+] as const
+type Room = (typeof rooms)[number][0]
+
 /** Layout only: a flat sheet of water at the foot of the desk. A round button
  * stands free at the left, a long slider runs over a row of controls. What
  * does not fit moves into a panel, as the same elements.
  * @slot orb The round button. The bar gives it its size in --orb-size.
  * @slot slider The long slider.
- * @slot keys, clock, pace, feel, level, level-icon, level-number The row. `feel` moves into the panel below 860 px.
- * @slot tuning, output Rarely touched. They move into the panel below 1100 px.
+ * @slot keys, clock, pace, level The row. They stay in it at any width.
+ * @slot feel, level-icon, level-number They leave the row below 860 px. `feel` goes to the panel.
+ * @slot beat, output They move into the panel below 1100 px.
+ * @slot tuning Rarely touched. It moves into the panel below 1300 px.
+ * @slot settings Always in the panel.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
  * @cssprop --bar-font The typeface.
@@ -23,12 +37,12 @@ export class OrbBar extends LitElement {
   declare more: string
   /** The address of the picture behind the page. */
   declare picture: string | undefined
-  declare private room: 'wide' | 'medium' | 'small' | 'phone'
+  declare private room: Room
   private readonly panel = createRef<HTMLElement>()
   private readonly key = createRef<SoftKey>()
   private readonly size = new ResizeObserver(() => {
     const width = this.clientWidth
-    this.room = width < 500 ? 'phone' : width < 860 ? 'small' : width < 1100 ? 'medium' : 'wide'
+    this.room = rooms.find(([, least]) => width >= least)![0]
     this.place()
   })
   /** The panel lies on top of the page, so it has to be told where the bar is. */
@@ -37,6 +51,7 @@ export class OrbBar extends LitElement {
     if (!panel) return
     const { top, right } = this.getBoundingClientRect()
     panel.style.inset = `auto ${innerWidth - right + 10}px ${innerHeight - top + 8}px auto`
+    panel.style.maxHeight = `${top - 16}px`
   }
 
   constructor() {
@@ -56,23 +71,32 @@ export class OrbBar extends LitElement {
     if (this.key.value) this.key.value.opens = this.panel.value
   }
   protected override render() {
-    const { room } = this
-    const rare = html`<div class="group"><slot name="tuning"></slot></div><slot name="output"></slot>`
+    // How many arrangements are narrower than this one.
+    const left = rooms.length - 1 - rooms.findIndex(([name]) => name === this.room)
     const feel = html`<slot name="feel"></slot>`
-    const tight = room === 'phone' || room === 'small'
-    return html`<section role="toolbar" class=${room} aria-label=${this.label}>
+    const beat = html`<div class="beat"><slot name="beat"></slot></div>`
+    const output = html`<slot name="output"></slot>`
+    const tuning = html`<div class="group"><slot name="tuning"></slot></div>`
+    return html`<section role="toolbar" class=${this.room} aria-label=${this.label}>
       <still-glass .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>
       <div class="row">
         <div class="keys"><slot name="keys"></slot></div>
+        ${left > 2 ? beat : nothing}
         <slot name="clock"></slot>
-        <div class="push"></div>
-        <div class="group"><slot name="pace"></slot>${tight ? nothing : feel}</div>
-        <div class="level">${tight ? nothing : html`<slot name="level-icon"></slot>`}<slot name="level"></slot>${tight ? nothing : html`<slot name="level-number"></slot>`}</div>
-        ${room === 'wide' ? rare : html`<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key>`}
+        <div class="group pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
+        <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot>${left > 1 ? html`<slot name="level-number"></slot>` : nothing}</div>
+        ${left > 3 ? tuning : nothing}
+        <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
-      ${room === 'wide' ? nothing : html`<div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>${tight ? feel : nothing}${rare}</div>`}
+      <div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>
+        ${left > 2 ? nothing : beat}
+        <slot name="settings"></slot>
+        ${left > 1 ? nothing : feel}
+        ${left > 3 ? nothing : tuning}
+        ${left > 2 ? nothing : output}
+      </div>
     </section>`
   }
   static override styles = css`
@@ -115,14 +139,19 @@ export class OrbBar extends LitElement {
       height: 44px;
       display: flex;
       align-items: center;
-      gap: 28px;
+      /* 18 px at 1300 and all of the 28 from 1460 on. */
+      gap: clamp(18px, 6.25vw - 63px, 28px);
     }
     .keys {
       display: flex;
       margin-right: -4px;
     }
-    .push {
-      flex: 1;
+    .beat {
+      display: flex;
+      align-items: center;
+    }
+    .pace {
+      margin-left: auto;
     }
     .group {
       display: flex;
@@ -149,6 +178,9 @@ export class OrbBar extends LitElement {
     }
     .panel {
       position: fixed;
+      box-sizing: border-box;
+      max-width: calc(100vw - 20px);
+      overflow: auto;
       margin: 0;
       padding: 18px 20px;
       border: 0;
@@ -161,13 +193,11 @@ export class OrbBar extends LitElement {
     }
     .panel:popover-open {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
-      gap: 26px;
+      gap: 14px 26px;
     }
-    .medium .row {
-      gap: 20px;
-    }
-    .medium .level {
+    :is(.medium, .narrow) .level {
       width: 210px;
     }
     .small {
@@ -211,11 +241,9 @@ export class OrbBar extends LitElement {
       bottom: 0;
       gap: 10px;
     }
-    .phone .keys {
+    .phone .keys,
+    .phone .pace {
       margin: 0;
-    }
-    .phone .push {
-      display: none;
     }
     .phone .level {
       flex: 1;

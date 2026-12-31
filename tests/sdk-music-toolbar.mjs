@@ -164,6 +164,121 @@ async function handChecks(page,toolbar,drawer) {
   },before)
 }
 
+/** The place, the signature, the loop and the metronome with a real mouse and
+ * keyboard. The song is left as it was found. */
+async function songChecks(page,toolbar,field,drawer) {
+  const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
+  const position = toolbar.getByRole('spinbutton',{name:'Position',exact:true})
+  const mark = edge => toolbar.getByRole('slider',{name:'Loop '+edge,exact:true})
+  const button = name => toolbar.getByRole('button',{name,exact:true})
+  // The shared drop-down: open it, pick a row, and the bar shows it.
+  const pick = async (name,row) => {
+    await toolbar.getByRole('combobox',{name,exact:true}).click()
+    await toolbar.getByRole('option',{name:row,exact:true}).click()
+  }
+  const drag = async (from,x,y) => {
+    await page.mouse.move(from.x,from.y)
+    await page.mouse.down()
+    await page.mouse.move(from.x+x,from.y+y,{steps:6})
+    await page.mouse.up()
+  }
+  await read(m => {
+    m.transport.stop()
+    m.transport.loop = true
+    m.sequence.clock(120,16)
+    m.transport.seek(0)
+  })
+  // Drag the beat, the second of the three numbers: 16 px down are two beats.
+  await position.fill('1.4.1')
+  await position.press('Enter')
+  await page.evaluate(()=>document.activeElement?.blur?.())
+  const groups = await toolbar.locator('place-field .group').evaluateAll(all => all.map(el => {
+    const r = el.getBoundingClientRect()
+    return {x:r.x+r.width/2,y:r.y+r.height/2}
+  }))
+  assert.equal(groups.length,3)
+  await drag(groups[1],0,16)
+  assert.equal(await read(m => m.transport.place),4)
+  // A click takes one number. Typing replaces it, and arrow keys change it.
+  await page.mouse.click(groups[1].x,groups[1].y)
+  await page.keyboard.type('3')
+  await page.keyboard.press('Enter')
+  assert.equal(await position.inputValue(),'1.3.1')
+  await page.keyboard.press('ArrowUp')
+  await page.keyboard.press('ArrowRight')
+  await page.keyboard.press('ArrowUp')
+  assert.equal(await read(m => m.transport.place),13)
+  // Shift+Space goes on from where playback last stopped, wherever the cursor is.
+  await read(m => { m.transport.stopPoint = 4 })
+  await page.keyboard.press('Shift+Space')
+  await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
+  assert.ok(await read(m => m.transport.place) < 12)
+  await page.keyboard.press('Shift+Space')
+  await page.waitForFunction(()=>!window.waterfallMusic.transport.playing)
+
+  // The lower number offers what fits, and counts without changing the bar.
+  const beats = await field('Beats in a bar')
+  await beats.fill('6')
+  await beats.press('Enter')
+  await pick('Beat length','8')
+  assert.equal(await read(m => m.sequence.length),12)
+  await position.fill('1.6.2')
+  await position.press('Enter')
+  assert.equal(await read(m => m.transport.place),11)
+
+  // Two marks, the line between them, and back to the whole song.
+  const middle = async locator => {
+    const box = await locator.boundingBox()
+    return {x:box.x+box.width/2,y:box.y+box.height/2}
+  }
+  const one = (await middle(mark('end'))).x - (await middle(mark('start'))).x
+  await drag(await middle(mark('start')),one/3,0)
+  await drag(await middle(mark('end')),-one/6,0)
+  assert.deepEqual(await read(m => ({...m.transport.loopRange})),{start:4,length:6})
+  await drag(await middle(toolbar.locator('song-slider .line')),-one/6,0)
+  assert.deepEqual(await read(m => ({...m.transport.loopRange})),{start:2,length:6})
+  await mark('end').press('ArrowRight')
+  assert.deepEqual(await read(m => { const { beatUnit, loopRange } = JSON.parse(m.documents.save()); return { beatUnit, loopRange } }),
+    {beatUnit:8,loopRange:{start:2,length:7}})
+  const start = await middle(mark('start'))
+  await page.mouse.dblclick(start.x,start.y)
+  assert.equal(await read(m => m.transport.chosenRange),undefined)
+  assert.equal(await read(m => m.transport.place),11,'No mark moves the cursor')
+
+  // One switch in the bar, and its choices behind the key. Escape closes no window.
+  const windows = () => read(m => m.desktop.apps.filter(app => m.desktop.isOpen(app.id)).map(app => app.id))
+  const open = await windows()
+  await field('Beats in a bar')
+  await button('Metronome').click()
+  assert.equal(await read(m => m.transport.metronome.describe().on),true)
+  await button('Metronome').click()
+  await drawer(true)
+  await pick('Count-in','2 bars')
+  assert.equal(await read(m => m.transport.metronome.describe().countIn),2)
+  await page.keyboard.press('Escape')
+  await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
+  assert.deepEqual(await windows(),open)
+  // Half a second between two taps is 120.
+  await read(m => m.sequence.clock(90))
+  await field('Beats in a bar')
+  const tap = await middle(button('Tap tempo'))
+  await page.mouse.move(tap.x,tap.y)
+  for (let i=0; i<5; i++) {
+    await page.mouse.down()
+    await page.mouse.up()
+    await page.waitForTimeout(250)
+  }
+  // The beat is an eighth, so four taps a second are 120 quarters a minute.
+  const tempo = await read(m => m.sequence.tempo)
+  assert.ok(tempo > 100 && tempo < 126,'Tapped '+tempo)
+  await read(m => {
+    m.transport.metronome.set({on:false,countIn:0})
+    m.sequence.setSignature(4,4)
+    m.sequence.clock(120,16)
+    m.transport.seek(0)
+  })
+}
+
 export async function toolbarChecks(page) {
   const toolbar = page.locator('music-dock > music-toolbar')
   const input = page.locator('music-input-status')
@@ -175,10 +290,10 @@ export async function toolbarChecks(page) {
   const transport = page.getByRole('toolbar',{name:'Transport'})
   const button = (host,name) => host.getByRole('button',{name,exact:true})
   const value = name => toolbar.getByRole('spinbutton',{name,exact:true})
-  const more = button(toolbar,'Tuning and export'), panelOf = toolbar.locator('orb-bar .panel')
-  // Narrow bars keep tuning and export in a panel. Small ones also keep swing there.
+  const more = button(toolbar,'More'), panelOf = toolbar.locator('orb-bar .panel')
+  // One key opens what the bar has no room for, and the choices of the metronome.
   const drawer = async open => {
-    if (await more.isVisible() && await panelOf.isVisible() !== open) await more.click()
+    if (await panelOf.isVisible() !== open) await more.click()
   }
   // The panel closes by itself when the hand goes anywhere else.
   const field = async name => {
@@ -296,29 +411,34 @@ export async function toolbarChecks(page) {
   await button(toolbar,'Play mix').waitFor()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.position),0)
   assert.equal(await panel.evaluate(view=>view.running),false)
+  await songChecks(page,toolbar,field,drawer)
 
   if (viewport) {
     try {
       await page.evaluate(()=>window.waterfallMusic.project.chain.connect('Water'))
       await disconnect.waitFor()
-      // Swing, tuning and export are out in the open wherever they fit.
-      for (const [width,open,swing,tuning] of [
-        [1440,false,true,true],[1100,false,true,true],[1099,false,true,false],[1024,false,true,false],[1024,true,true,true],[860,false,true,false],
-        [740,false,false,false],[740,true,true,true],[500,false,false,false],[499,false,false,false],[360,false,false,false],[360,true,true,true],[320,false,false,false],[320,true,true,true],
+      // Swing, the beat with export, and tuning are out in the open wherever they fit.
+      for (const [width,open,swing,beat,tuning] of [
+        [1440,false,true,true,true],[1440,true,true,true,true],[1300,false,true,true,true],[1299,false,true,true,false],[1299,true,true,true,true],
+        [1100,false,true,true,false],[1099,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[860,false,true,false,false],
+        [740,false,false,false,false],[740,true,true,true,true],[680,false,false,false,false],[679,false,false,false,false],[500,false,false,false,false],
+        [360,false,false,false,false],[360,true,true,true,true],[320,false,false,false,false],[320,true,true,true,true],
       ]) {
         await page.setViewportSize({width,height:760})
         await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
         const play = await button(toolbar,'Play mix').boundingBox()
-        assert.equal(await more.isVisible(),width < 1100)
+        assert.ok(await more.isVisible())
         await drawer(open)
         if (open) assert.deepEqual(await button(toolbar,'Play mix').boundingBox(),play,'Play stays put beside the panel at ' + width)
         assert.deepEqual([await value('Swing').isVisible(),await value('Root Hz').isVisible(),await value('Concert A').isVisible(),
-          await button(toolbar,'Export WAV').isVisible()],[swing,tuning,tuning,tuning],'Panel ' + open + ' at ' + width)
+          await button(toolbar,'Export WAV').isVisible(),await button(toolbar,'Metronome').isVisible(),await button(toolbar,'Tap tempo').isVisible(),
+          await value('Beats in a bar').isVisible(),await toolbar.locator('.settings').isVisible()],
+          [swing,tuning,tuning,beat,beat,beat,beat,open],'Panel ' + open + ' at ' + width)
         // Everything else is always in reach.
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
-        for (const name of ['Main volume','Song position']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
-        assert.ok(await value('BPM').isVisible() && await toolbar.locator('.place').isVisible())
-        assert.equal((await toolbar.boundingBox()).height,width < 500 ? 140 : 108,'Height of the bar at ' + width)
+        for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
+        assert.ok(await value('BPM').isVisible() && await value('Position').isVisible())
+        assert.equal((await toolbar.boundingBox()).height,width < 680 ? 140 : 108,'Height of the bar at ' + width)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()

@@ -52,6 +52,14 @@ export class SlideDigits extends LitElement {
     if (value.replace(digit, '0') !== this.shape) this.requestUpdate()
     else this.fast.mark()
   }
+  /** The number under this x of the window, counted from 0. */
+  groupAt(x: number) {
+    const all = [...this.renderRoot.querySelectorAll('.group')]
+    return Math.max(
+      0,
+      all.findLastIndex(group => group.getBoundingClientRect().left <= x),
+    )
+  }
   private draw() {
     const digits = this.text.match(digit) ?? []
     const strips = this.renderRoot.querySelectorAll<HTMLElement>('.strip')

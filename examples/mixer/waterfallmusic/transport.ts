@@ -10,6 +10,17 @@ import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
 import { returnGraph, returnOn, withSends } from '@waterfallmusic/sdk/returns'
+import { Metronome } from '@waterfallmusic/sdk/metronome'
+import { loopTakes, playTake } from '@waterfallmusic/sdk/loop-audio'
+import {
+  checkedRange,
+  fittedRange,
+  LoopClock,
+  songTime,
+  type StepRange,
+} from '@waterfallmusic/sdk/loop-clock'
+import { TapTempo } from '@waterfallmusic/sdk/tap-tempo'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -77,6 +88,8 @@ function clips(
   cycle = 0,
   // Where the sound ends when the mixer keeps running after it.
   stop = Infinity,
+  // What to play of a recording while only a part of the song repeats.
+  cut?: Parameters<MusicProject['clips']['patchClips']>[6],
 ) {
   if (song.instruments.legacy) {
     // These strips also carry sources that no note ever stops.
@@ -90,6 +103,7 @@ function clips(
       offset,
       live,
       cycle,
+      cut,
     )
   }
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
@@ -104,10 +118,11 @@ function clips(
   const route = () => {
     for (const index of [0, 1] as const) outputs[index]!.move(target(index))
   }
-  const voices = song.clips.patchClips(ctx, sends, start, offset, live, cycle)
+  const voices = song.clips.patchClips(ctx, sends, start, offset, live, cycle, cut)
   if (live) song.addEventListener('clip-route', route)
   return {
     schedule: voices.schedule,
+    follow: voices.follow,
     close() {
       song.removeEventListener('clip-route', route)
       voices.close()
@@ -250,7 +265,17 @@ type PartRoute = {
   update(): void
   close(): void
 }
-type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean }
+type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean; version: number }
+
+/** How far ahead a new loop range takes over, in seconds. The audio device has to
+ * hear of it before the moment comes. */
+const swapLead = 0.02
+/** A sixteenth of the straight grid, in seconds. */
+const sixteenth = ({ tempo }: { tempo: number }) => 15 / tempo
+/** The start of lap 0 on the audio clock. A loop range that was dropped while
+ * the song played has moved it. */
+const lapOrigin = ({ origin, loop }: MidiClock, score: { tempo: number }) =>
+  loop ? origin + loop.lapsFrom * sixteenth(score) : origin
 
 // A channel edit invalidates the score for all receivers. Keep playing a
 // matching render at its original sample position, including its tail.
@@ -271,13 +296,15 @@ function startParts(
   ctx: BaseAudioContext,
   parts: ReturnType<typeof renderParts>,
   start: number,
-  origin: number,
-  stop: number,
+  clock: MidiClock,
   running?: PlayingParts,
   // Let releases and effects sound past the stop, for a file that repeats.
   ring = false,
 ) {
   const { song, score, from, last } = parts
+  const { loop, end: stop } = clock
+  const version = loop?.version ?? 0
+  const origin = lapOrigin(clock, score)
   const routes = new Set<PartRoute>()
   const route = () => {
     for (const path of routes) path.update()
@@ -296,7 +323,10 @@ function startParts(
     // Include the edit that removes the last active slot.
     const hasRack = Object.values(song.constellation ?? {}).some(slot => slot?.on)
     const previous =
-      running?.last === last && (running.hasRack || hasRack) && (!last || running.from === from)
+      running?.last === last &&
+      running.version === version &&
+      (running.hasRack || hasRack) &&
+      (!last || running.from === from)
         ? [...running.routes]
         : []
     for (const part of parts.voices) {
@@ -312,34 +342,46 @@ function startParts(
         keep.push(match)
         continue
       }
-      const voice = ctx.createBufferSource()
-      voice.buffer = buffer
-      voice.loop = true
-      voice.loopStart = lapFrame(last, score.seconds) / rate + opening
-      voice.loopEnd = voice.loopStart + score.seconds
       const when = Math.max(start, ctx.currentTime)
       const gate = ctx.createGain()
-      if (cut) {
-        const fade = ctx.createGain()
-        fadeOut(fade.gain, stop)
-        voice.connect(fade).connect(gate)
-      } else if (opening && !ring && Number.isFinite(stop)) {
-        // A ringing pass has no quiet end of its own.
-        const fade = ctx.createGain()
-        fade.gain.setValueAtTime(1, Math.max(when, stop - declick))
-        fade.gain.linearRampToValueAtTime(0, stop)
-        voice.connect(fade).connect(gate)
-      } else voice.connect(gate)
+      const loopStart = lapFrame(last, score.seconds) / rate + opening
+      const sources: AudioBufferSourceNode[] = []
+      if (loop?.jumps) {
+        const repeat = { from: loopStart, to: loopStart + score.seconds }
+        for (const take of loopTakes({ buffer, repeat }, clock, sixteenth(score), when)) {
+          const voice = ctx.createBufferSource()
+          sources.push(voice)
+          voice.connect(gate)
+          playTake(voice, take)
+        }
+      } else {
+        const voice = ctx.createBufferSource()
+        sources.push(voice)
+        voice.buffer = buffer
+        voice.loop = true
+        voice.loopStart = loopStart
+        voice.loopEnd = loopStart + score.seconds
+        if (cut) {
+          const fade = ctx.createGain()
+          fadeOut(fade.gain, stop)
+          voice.connect(fade).connect(gate)
+        } else if (opening && !ring && Number.isFinite(stop)) {
+          // A ringing pass has no quiet end of its own.
+          const fade = ctx.createGain()
+          fade.gain.setValueAtTime(1, Math.max(when, stop - declick))
+          fade.gain.linearRampToValueAtTime(0, stop)
+          voice.connect(fade).connect(gate)
+        } else voice.connect(gate)
+        const lap = Math.max(0, score.lapNumber(when - origin) - from)
+        const offset = lap > last ? loopStart : lapFrame(lap, score.seconds) / rate
+        voice.start(when, offset + score.patternTime(when - origin))
+        if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
+      }
       const target = () => {
         const bus = song.destination(channel, id)
         return bus && input(mix, bus)
       }
       const output = routedOutput(gate, target())
-      const lap = Math.max(0, score.lapNumber(when - origin) - from)
-      const offset = lap > last ? voice.loopStart : lapFrame(lap, score.seconds) / rate
-      voice.start(when, offset + score.patternTime(when - origin))
-      const sources = [voice]
-      if (Number.isFinite(stop)) voice.stop(cut ? stop + declick : stop)
       for (const tail of tails) {
         if (tail.source !== id || tail.channel !== channel) continue
         const rest = ctx.createBufferSource()
@@ -373,6 +415,7 @@ function startParts(
       from,
       last,
       hasRack,
+      version,
       muteAt(time?: number) {
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)
@@ -395,6 +438,11 @@ export class MusicTransport extends EventTarget {
   private ticket = 0
   private closed = false
   readonly midi: MidiOutput
+  /** The metronome and the count-in. They belong to the desk, not to the song. */
+  readonly metronome = new Metronome()
+  private readonly taps = new TapTempo()
+  // The bars that are counted before this start of the song.
+  private countIn = 0
   // A file can change the score but never the output grants of this desk.
   // Only a deliberate deletion revokes the grant for a recycled channel.
   private readonly trackRemoved = (event: Event) => {
@@ -425,9 +473,20 @@ export class MusicTransport extends EventTarget {
     this.prepareRecall()
   }
   private stopVoice: ReturnType<typeof startParts> | undefined
-  private upcoming: { at: number; release: ReturnType<typeof startParts> } | undefined
-  private cancelRecall() {
-    if (!this.upcoming) return
+  // The render that is playing, so that moving the loop needs no new one.
+  private rendered: ReturnType<typeof renderParts> | undefined
+  // Parts that take over at a booked moment: a recall on the next bar, or the
+  // same song with another loop range in a few milliseconds.
+  private upcoming:
+    | {
+        at: number
+        parts: ReturnType<typeof renderParts>
+        release: ReturnType<typeof startParts>
+        loop: boolean
+      }
+    | undefined
+  private cancelRecall(loop = false) {
+    if (!this.upcoming || (this.upcoming.loop && !loop)) return
     this.upcoming.release()
     this.upcoming = undefined
     this.stopVoice?.muteAt()
@@ -441,15 +500,51 @@ export class MusicTransport extends EventTarget {
     const { audio, sequence } = this.project
     const ctx = audio.context
     if (!ctx || !this.clock || !this.stopVoice || this.upcoming || this.pending !== undefined) return
-    const { origin, start, end } = this.clock
-    const boundary = sequence.nextBar(Math.max(ctx.currentTime, start) - origin)
-    const at = origin + boundary
-    if (at >= end || at - ctx.currentTime > 0.4) return
-    const parts = sequence.nextLap(() => this.renderFrom(sequence.lapNumber(boundary)))
-    if (!parts) return
-    const release = startParts(audio, ctx, parts, at, origin, end)
-    this.stopVoice.muteAt(at)
-    this.upcoming = { at, release }
+    const { clock } = this
+    const { at, jumps } = this.nextDownbeat(Math.max(ctx.currentTime, clock.start))
+    if (at >= clock.end || at - ctx.currentTime > 0.4) return
+    // Past a jump nothing is left of the pages that this run began with.
+    if (!sequence.recallQueued && !(jumps && sequence.hasPlayedBars())) return
+    const place = songTime(clock, sequence, at)
+    // The bars that this cycle has played keep their page. Their echoes and
+    // tails still sound after the downbeat.
+    const played = jumps ? 0 : sequence.barNumber(place) - 1
+    const lap = clock.loop?.jumps ? 0 : played ? this.firstLap(at) : sequence.lapNumber(place)
+    const parts = sequence.nextLap(() => this.renderFrom(lap), played)
+    if (parts) this.takeOver(parts, at, false)
+  }
+  private takeOver(parts: ReturnType<typeof renderParts>, at: number, loop: boolean) {
+    const { audio } = this.project
+    const release = startParts(audio, audio.context!, parts, at, this.clock!)
+    this.stopVoice?.muteAt(at)
+    this.upcoming = { at, parts, release, loop }
+  }
+  /** The next start of a bar on the audio clock. Where the song jumps a bar
+   * starts too, so a queued recall never waits for a bar that is not reached. */
+  private nextDownbeat(now: number) {
+    const { sequence } = this.project
+    const clock = this.clock!
+    const { origin, loop } = clock
+    if (!loop?.jumps) {
+      const first = lapOrigin(clock, sequence)
+      return { at: first + sequence.nextBar(now - first), jumps: false }
+    }
+    const tick = sixteenth(sequence)
+    const place = songTime(clock, sequence, now)
+    const { shift, to } = loop.stretch(loop.passAt((now - origin) / tick))
+    const jump = origin + (shift + to) * tick
+    const bar = now + sequence.nextBar(place) - place
+    // Both sums can name the same moment, less than a sample apart.
+    return bar < jump - 1e-6 ? { at: bar, jumps: false } : { at: jump, jumps: true }
+  }
+  /** The first lap to render for what sounds from now on. Preserve a ringing
+   * tail, without inventing a previous pass before a seek or a delayed attack. */
+  private firstLap(now: number) {
+    const { sequence } = this.project
+    const clock = this.clock!
+    if (clock.loop?.jumps) return 0
+    const first = lapOrigin(clock, sequence)
+    return Math.max(sequence.lapNumber(clock.start - first), sequence.lapNumber(now - first) - 1)
   }
   private voices: ReturnType<typeof clips> | undefined
   private span: number
@@ -461,12 +556,20 @@ export class MusicTransport extends EventTarget {
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
+  // The loop range somebody asked for, in sixteenths of the song. The song can
+  // be shorter at the moment. Undefined is the whole song, however long it is.
+  private wish: StepRange | undefined
+  private barLength: number
+  private pass: number | undefined
+  /** The sixteenth where playback last stopped. Shift+Space goes on from there. */
+  stopPoint: number | undefined
   error = ''
   constructor(readonly project: MusicProject) {
     super()
     this.midi = new MidiOutput(project.sequence)
     this.tempo = project.sequence.tempo
     this.span = project.sequence.seconds
+    this.barLength = project.sequence.length
     project.clips.events.addEventListener('preview', this.beforePreview)
     project.clips.events.addEventListener('clips-change', this.clipsChanged)
     project.sequence.addEventListener('change', this.invalidateNotes)
@@ -474,6 +577,39 @@ export class MusicTransport extends EventTarget {
     project.sampler.addEventListener('change', this.invalidateNotes)
     project.addEventListener('change', this.edited)
     project.addEventListener('midi-track-removed', this.trackRemoved)
+    this.metronome.addEventListener('change', this.tickOn)
+  }
+  /** Whether a track is armed. The desk records in passes, not from Play, so for
+   * now this is what the count-in and "only while recording" go by. */
+  get armed() {
+    const { sequence, stripFeeds } = this.project
+    // A host can play a smaller project that has no strips.
+    return !!sequence.armedInputs.length || Object.values(stripFeeds ?? {}).some(feed => feed?.armed)
+  }
+  /** Whether the bars before the song are being counted. */
+  get countingIn() {
+    const ctx = this.project.audio.context
+    return this.playing && !!this.countIn && !!ctx && ctx.currentTime < this.start
+  }
+  private readonly tickOn = () => {
+    const ctx = this.project.audio.context
+    if (!this.playing || !ctx || !this.clock) return
+    const { sequence } = this.project
+    const { tempo, length, bars, seconds, signature } = sequence
+    const score = { tempo, length, bars, seconds, unit: signature.unit }
+    this.metronome.schedule(ctx, this.clock, score, this.armed, this.countIn)
+  }
+  /** Tap once for every beat of the signature. The tempo changes when the taps
+   * are even, because it starts the song's clock again. `at` is the time of the
+   * tap in milliseconds, as in event.timeStamp. */
+  tap = (at = performance.now()) => {
+    const { sequence } = this.project
+    const tempo = this.taps.tap(at, beatSteps(sequence.signature.unit) / 4)
+    if (tempo === undefined) return
+    // More taps make it more exact by a little. That is worth no gap in a
+    // running song.
+    const least = this.playing || this.starting ? 2 : 1
+    if (Math.abs(tempo - sequence.tempo) >= least) sequence.clock(tempo)
   }
   get playing() {
     return this.state === 'playing'
@@ -490,6 +626,84 @@ export class MusicTransport extends EventTarget {
     this.repeat = value
     this.recue(t)
   }
+  /** The part of the song that repeats, in sixteenths. The whole song at first. */
+  get loopRange(): StepRange {
+    return this.fitted ?? { start: 0, length: this.songSteps }
+  }
+  /** What was asked for, if it is not the whole song. An edit can shorten the
+   * song below it, and the range comes back when the song grows again. */
+  get chosenRange(): StepRange | undefined {
+    return this.wish
+  }
+  /** Repeat a part of the song, or all of it. Nothing that sounds is cut off, and
+   * the song goes on from where it is. */
+  setLoopRange(range?: StepRange) {
+    let next = range && checkedRange(range)
+    if (next && !next.start && next.length >= this.songSteps) next = undefined
+    if (next?.start === this.wish?.start && next?.length === this.wish?.length) return
+    const before = this.loopRange
+    this.wish = next
+    const { start, length } = this.loopRange
+    if (this.playing && this.repeat && (start !== before.start || length !== before.length)) this.moveLoop()
+    this.notify()
+  }
+  private get fitted() {
+    return fittedRange(this.wish, this.songSteps)
+  }
+  /** The length of the song in sixteenths, and in whole patterns. */
+  get songSteps() {
+    const { length, bars, seconds } = this.project.sequence
+    return length * bars * Math.round(songLength(this.project) / seconds)
+  }
+  /** The clock of a song that starts at the cursor. */
+  private loopFromHere() {
+    const from = this.offset / sixteenth(this.project.sequence)
+    return this.repeat ? new LoopClock(this.fitted, this.songSteps, from) : undefined
+  }
+  private readonly cutClip = (buffer: AudioBuffer, at: number) =>
+    loopTakes({ buffer }, this.clock!, sixteenth(this.project.sequence), at)
+  /** Bring the running clock to the present range and song length. The clock and
+   * the place in the bar stay, so nothing starts again. */
+  private updateClock() {
+    const { audio, sequence } = this.project
+    const { clock } = this
+    const loop = clock?.loop
+    if (!clock || !loop) return
+    const now = audio.context!.currentTime
+    // Bars count from another place now.
+    sequence.forgetPlayedBars()
+    loop.change(this.fitted, (now - clock.origin) / sixteenth(sequence), this.songSteps)
+    this.activeDuration = this.duration
+    this.voices?.follow(
+      Math.max(clock.start, now + swapLead),
+      loop.jumps ? { cut: this.cutClip } : { origin: lapOrigin(clock, sequence), cycle: this.duration },
+    )
+  }
+  private moveLoop() {
+    const { audio, sequence, receiver, performance } = this.project
+    const ctx = audio.context
+    if (!ctx || !this.clock) return
+    this.updateClock()
+    this.cancelRecall(true)
+    // An edit that waits for its new render reads the new range by itself.
+    if (this.pending === undefined) {
+      const patch = receiver.staticPatch(performance)
+      const fresh = patch !== undefined && patch === this.activePatch && this.rendered?.from === 0
+      if (!fresh) this.rendered = this.renderFrom(0)
+      this.activePatch = patch
+      // Read the clock after a render, which can take longer than the lead.
+      this.takeOver(this.rendered!, Math.max(this.clock.start, ctx.currentTime + swapLead), true)
+    }
+    this.midi.schedule(this.clock, ctx.currentTime)
+    this.gates?.schedule()
+    this.rack?.pump(ctx.currentTime, true)
+    this.pass = this.passAt(ctx.currentTime)
+  }
+  private passAt(now: number) {
+    const { clock } = this
+    if (!clock?.loop?.jumps) return
+    return clock.loop.passAt((now - clock.origin) / sixteenth(this.project.sequence))
+  }
   /** Edits can remove the current lap. Keep the beat when cycling, and
    * finish a single take that now ends before its running cursor. */
   private recue(position: number) {
@@ -505,12 +719,32 @@ export class MusicTransport extends EventTarget {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.offset
     const t = this.offset + Math.max(0, ctx.currentTime - this.start)
+    const { clock } = this
+    // The tempo of the sound, not of an edit that is about to arrive.
+    const place = clock ? songTime(clock, { tempo: this.tempo }, clock.origin + t) : t
+    if (clock?.loop?.jumps) return place
     // A tempo or clip edit changes duration before its event is delivered.
     // Capture the cursor against the cycle that is still sounding.
-    return this.repeat ? t % this.activeDuration : Math.min(t, this.activeDuration)
+    return this.repeat ? place % this.activeDuration : Math.min(place, this.activeDuration)
   }
   get step() {
     return this.project.sequence.sixteenth(this.position) + 1
+  }
+  /** The sixteenth of the song at the cursor, counted from 0. It is below 0 while
+   * the bars before the song are counted. */
+  get place() {
+    if (this.countingIn) {
+      const left = this.start - this.project.audio.context!.currentTime
+      return Math.min(-1, Math.floor(-left / sixteenth(this.project.sequence) + 1e-6))
+    }
+    return this.project.sequence.stepAt(this.position)
+  }
+  /** Go to a sixteenth of the song, playing or stopped. Swing can make it sound
+   * later than its place on the straight grid, and the cursor waits there. */
+  cue = (step: number) => {
+    if (!Number.isFinite(step)) throw RangeError('Invalid position')
+    const last = this.songSteps - 1
+    this.seek(this.project.sequence.stepTime(Math.max(0, Math.min(last, Math.round(step)))))
   }
   describe() {
     return {
@@ -533,13 +767,23 @@ export class MusicTransport extends EventTarget {
       if (ctx) this.rack?.pump(ctx.currentTime, true)
       return
     }
-    const tempo = this.project.sequence.tempo
-    if (this.tempo !== tempo || this.span !== this.project.sequence.seconds) {
-      this.span = this.project.sequence.seconds
+    const { sequence } = this.project
+    const { tempo, length } = sequence
+    if (this.tempo !== tempo || this.barLength !== length) {
+      this.span = sequence.seconds
       const cue = (this.position * this.tempo) / tempo
       this.tempo = tempo
+      this.rebar(length)
       this.recue(cue)
       return
+    }
+    if (this.span !== sequence.seconds) {
+      // The song became longer or shorter by whole bars.
+      const cue = this.position
+      this.span = sequence.seconds
+      if (!this.playing || !this.repeat) return this.recue(cue)
+      this.updateClock()
+      this.notify()
     }
     if (!this.playing) return
     // An attack may be due before either the next tick or the buffer refresh.
@@ -557,17 +801,25 @@ export class MusicTransport extends EventTarget {
       const patch = this.project.receiver.staticPatch(this.project.performance)
       if (patch !== undefined && this.activePatch === patch) return
       this.activePatch = patch
-      const { origin, start, end } = this.clock!
-      const { sequence } = this.project
-      const lap = sequence.lapNumber(Math.max(ctx.currentTime, start) - origin)
-      // Preserve a ringing tail across a live edit, without inventing a
-      // previous pass before a seek or before a delayed attack.
-      const from = Math.max(sequence.lapNumber(start - origin), lap - 1)
+      const clock = this.clock!
+      const parts = this.renderFrom(this.firstLap(Math.max(ctx.currentTime, clock.start)))
+      this.cancelRecall(true)
       const playing = this.stopVoice
-      const refresh = startParts(this.project.audio, ctx, this.renderFrom(from), start, origin, end, playing)
+      const refresh = startParts(this.project.audio, ctx, parts, clock.start, clock, playing)
       playing?.()
       this.stopVoice = refresh
+      this.keepRender(parts)
     }, 32)
+  }
+  /** Keep whole bars of the loop range whole when the bar gets another length. */
+  private rebar(length: number) {
+    const was = this.barLength
+    this.barLength = length
+    if (!this.wish || this.wish.start % was || this.wish.length % was) return
+    this.wish = { start: (this.wish.start / was) * length, length: (this.wish.length / was) * length }
+  }
+  private keepRender(parts: ReturnType<typeof renderParts>) {
+    this.rendered = this.project.sequence.hasPlayedBars() ? undefined : parts
   }
   private tick = () => {
     const { audio } = this.project
@@ -588,20 +840,42 @@ export class MusicTransport extends EventTarget {
       this.upcoming = undefined
       this.stopVoice?.()
       this.stopVoice = recall.release
+      this.keepRender(recall.parts)
     }
-    this.project.sequence.advanceGenerators(t)
+    this.turnPages(Math.max(audio.context.currentTime, this.start))
     this.midi.schedule(this.clock!, audio.context.currentTime)
     this.gates?.schedule()
     this.prepareRecall()
     this.rack?.pump(audio.context.currentTime)
     this.voices?.schedule()
+    this.tickOn()
     const now = audio.context.currentTime
     this.project.update(t, Math.max(0, now - this.previous))
     this.previous = now
     this.dispatchEvent(new Event('tick'))
   }
-  async play() {
+  /** Apply the recalls that are due on this bar. */
+  private turnPages(now: number) {
+    const { sequence } = this.project
+    const loop = this.clock?.loop
+    const pass = this.passAt(now)
+    const jumped = pass !== undefined && this.pass !== undefined && pass !== this.pass
+    this.pass = pass
+    if (jumped) {
+      sequence.forgetPlayedBars(true)
+      sequence.advanceGenerators(0)
+    }
+    const place = songTime({ origin: this.start - this.offset, loop }, sequence, now)
+    sequence.advanceGenerators(place, true)
+    if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
+  }
+  /** Start the song. With an armed track the chosen bars are counted first. */
+  play() {
+    return this.begin(this.armed ? this.metronome.describe().countIn : 0)
+  }
+  private async begin(countIn: number) {
     if (this.closed || this.playing || this.starting) return
+    this.countIn = countIn
     this.project.sampler.stopAudition()
     if (this.offset >= this.duration) this.offset = 0
     if (this.project.clips.playbackContext())
@@ -616,9 +890,17 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
-      startGenerators(this.project.sequence, this.offset)
+      const { sequence } = this.project
+      sequence.forgetPlayedBars()
+      startGenerators(sequence, this.offset)
       if (ticket !== this.ticket) return
-      const ready = prepareRack(this.project, ctx, this.offset, () => ticket === this.ticket)
+      const ready = prepareRack(
+        this.project,
+        ctx,
+        this.offset,
+        () => ticket === this.ticket,
+        this.loopFromHere(),
+      )
       if (ready) {
         // Stay silent meanwhile. The real window opens once the clock is set.
         audio.playbackWindow(ctx.currentTime + 60)
@@ -626,20 +908,24 @@ export class MusicTransport extends EventTarget {
       }
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
-      const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
+      // The loop may have moved while the notes were made ready.
+      const loop = this.loopFromHere()
+      const parts = this.renderFrom(loop?.jumps ? 0 : sequence.lapNumber(this.offset))
+      this.keepRender(parts)
       this.previous = ctx.currentTime
-      this.start = this.previous + 0.055
+      this.start = this.previous + 0.055 + countIn * sequence.length * sixteenth(sequence)
       const origin = this.start - this.offset
       this.activeDuration = this.duration
       const end = this.repeat ? Infinity : origin + this.activeDuration
-      this.clock = { start: this.start, origin, end }
+      this.clock = { start: this.start, origin, end, loop }
+      this.pass = this.passAt(this.start)
       // The device, not the next paint or timer, silences the complete mix.
       audio.playbackWindow(this.start, end)
       this.project.update(this.offset, 0, origin)
       if (ticket !== this.ticket) return
-      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end)
-      this.stopVoice = startParts(audio, ctx, parts, this.start, origin, end)
-      this.rack = startRack(this.project, audio, ctx, this.start, origin, end)
+      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
+      this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock)
+      this.rack = startRack(this.project, audio, ctx, this.start, origin, end, end, loop)
       this.voices = clips(
         audio,
         ctx,
@@ -648,9 +934,12 @@ export class MusicTransport extends EventTarget {
         this.offset,
         true,
         this.repeat ? this.duration : 0,
+        undefined,
+        loop?.jumps ? this.cutClip : undefined,
       )
       this.midi.schedule(this.clock, ctx.currentTime)
       this.state = 'playing'
+      this.tickOn()
       this.timer = window.setInterval(this.tick, 16)
       this.notify()
     } catch (error) {
@@ -664,6 +953,16 @@ export class MusicTransport extends EventTarget {
     if (this.playing || this.starting) this.pause()
     else void this.play()
   }
+  /** Go on from where playback last stopped, wherever the cursor is now. While
+   * the song plays it stops, like the other play switch. */
+  playOn = () => {
+    if (this.playing || this.starting) return this.pause()
+    if (this.stopPoint !== undefined) this.seek(this.stopPoint * sixteenth(this.project.sequence))
+    void this.play()
+  }
+  private markStop() {
+    if (this.playing) this.stopPoint = this.position / sixteenth(this.project.sequence)
+  }
   private halt(offset: number, paused: boolean) {
     this.ticket++
     clearInterval(this.timer)
@@ -671,13 +970,17 @@ export class MusicTransport extends EventTarget {
     this.pending = undefined
     this.midi.stop()
     delete this.clock
-    this.cancelRecall()
+    this.cancelRecall(true)
     this.stopVoice?.()
     this.stopVoice = undefined
+    this.rendered = undefined
+    this.pass = undefined
+    this.project.sequence.forgetPlayedBars()
     this.rack?.close()
     this.rack = undefined
     this.gates?.close()
     this.gates = undefined
+    this.metronome.stop()
     this.voices?.close()
     this.voices = undefined
     this.project.audio.close()
@@ -686,8 +989,12 @@ export class MusicTransport extends EventTarget {
     this.project.update(offset, 0)
     this.notify()
   }
-  pause = () => this.halt(this.position, true)
+  pause = () => {
+    this.markStop()
+    this.halt(this.position, true)
+  }
   stop = () => {
+    this.markStop()
     this.project.sampler.stopAudition()
     this.project.clips.events.dispatchEvent(new Event('stop-preview'))
     this.project.clips.stop()
@@ -696,14 +1003,18 @@ export class MusicTransport extends EventTarget {
   seek = (seconds: number) => {
     if (!Number.isFinite(seconds)) throw RangeError('Invalid position')
     const playing = this.playing || this.starting
+    // Moving on in a running song counts nothing. A song that has not begun yet
+    // counts again.
+    const countIn = this.starting || this.countingIn ? this.countIn : 0
     this.halt(Math.max(0, Math.min(this.duration, seconds)), true)
-    if (playing) void this.play()
+    if (playing) void this.begin(countIn)
   }
   close() {
     if (this.closed) return
     this.closed = true
     this.stop()
     this.midi.disconnect()
+    this.metronome.removeEventListener('change', this.tickOn)
     this.project.clips.events.removeEventListener('preview', this.beforePreview)
     this.project.clips.events.removeEventListener('clips-change', this.clipsChanged)
     this.project.sequence.removeEventListener('change', this.invalidateNotes)
@@ -955,7 +1266,7 @@ async function render(
       for (const meter of meters) releases.push(meter.disconnect)
       gates = new MidiGates(song, mix, ctx, origin, 0, seconds)
       releases.push(() => gates!.close())
-      releases.push(startParts(mix, ctx, parts, 0, origin, seconds, undefined, wrap))
+      releases.push(startParts(mix, ctx, parts, 0, { origin, start: 0, end: seconds }, undefined, wrap))
       rack = startRack(song, mix, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       recordings = clips(mix, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)

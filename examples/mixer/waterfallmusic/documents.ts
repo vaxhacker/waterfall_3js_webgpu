@@ -47,6 +47,8 @@ import {
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { readReturns, type LentReturns } from '@waterfallmusic/sdk/returns'
+import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
+import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -99,6 +101,11 @@ type SongVersion =
       returns?: LentReturns
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
+      /** The note that counts as a beat, where the length of the bar alone would
+       * say another one: 8 for 6/8, which is as long as 3/4. */
+      beatUnit?: BeatUnit
+      /** The part of the song that repeats, in sixteenths. Without it all of it. */
+      loopRange?: StepRange
     })
 
 export type MusicSong = SongData & SongVersion
@@ -282,6 +289,8 @@ function readSong(text: string) {
       ...(modern && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
       ...(modern && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
       ...(modern && Object.hasOwn(song, 'returns') ? ['returns'] : []),
+      ...(modern && Object.hasOwn(song, 'beatUnit') ? ['beatUnit'] : []),
+      ...(modern && Object.hasOwn(song, 'loopRange') ? ['loopRange'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -371,6 +380,15 @@ function readSong(text: string) {
   if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || !modern))
     sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
+  if (modern) {
+    if (song.beatUnit !== undefined) {
+      sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
+      if (sequence.chosenBeat !== song.beatUnit)
+        throw TypeError('Expected another beat than the bar implies.')
+    }
+    if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
+      throw TypeError('Unexpected fields in the loop range.')
+  }
   for (const id of buses) {
     const channel = inputChannel(song, id)
     if (channel !== 0 || (!modern && id === 'Wf33')) sequence.channel(channel)
@@ -517,6 +535,7 @@ function summary(
   return {
     tempo: sequence.tempo,
     length: sequence.length,
+    ...(sequence.chosenBeat ? { signature: sequence.signature } : {}),
     loop,
     concertA,
     receiver,
@@ -589,6 +608,8 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
+      ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
+      ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
       ...score(sequence),
@@ -664,6 +685,9 @@ export class MusicDocuments extends EventTarget {
       project.restoreReturns(song.returns)
       project.restoreTracks(tracks)
     })
+    // The transport has heard of the new bars by now, so they do not stretch it.
+    transport.setLoopRange(song.loopRange)
+    transport.stopPoint = undefined
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }
@@ -684,7 +708,7 @@ function meter(label: string, song: Summary) {
   const notes = song.hits.reduce((sum, n) => sum + n, 0)
   const channels = song.hits.filter(n => n > 0).length
   return html`<section aria-label=${label}>
-    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps</span>
+    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps${song.signature ? ' · ' + signatureText(song.signature) : ''}</span>
       <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
     <div class="meter" aria-hidden="true">
       ${song.hits.map(
