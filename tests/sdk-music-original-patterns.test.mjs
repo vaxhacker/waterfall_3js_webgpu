@@ -276,6 +276,31 @@ test('Cellarium moves every drum with its own LFO', () => {
   // The pitch dial moves all eight, and an octave up is another sound.
   assert.notDeepEqual(sound(cellarium, { ...flat, transpose: 12 }).left, sound(cellarium, flat).left)
 })
+test('The rates of Cellarium in bars follow the bar, and its note values do not', () => {
+  const names = cellarium.dials.find(d => d.key === 'toneSpeed').choices
+  const hits = processDevice(cellarium, defaultsFor(cellarium), score(1, [], [])).notes
+  // Sixteen steps, as one bar or as several shorter ones.
+  const play = (bank, name, bars, drums) => {
+    const blank = () => new Float32Array(rate * 2)
+    const [left, right] = [blank(), blank()]
+    const patch = { ...defaultsFor(cellarium), mix: 50, drums, [bank + 'Speed']: names.indexOf(name), [bank + 'Depth']: 100 }
+    const other = bank === 'tone' ? 'echo' : 'tone'
+    cellarium.render({ ...patch, [other + 'Depth']: 0 }, {
+      ...score(bars, [], [], 16 / bars),
+      notes: hits, scheduled: true, open: true, rate, root: 440, sources: [], left, right,
+    })
+    return left
+  }
+  for (const drums of [0, 1])
+    for (const bank of ['tone', 'echo']) {
+      const bar = play(bank, '1 bar', 1, drums)
+      assert.ok(peak(bar) > 0.05)
+      assert.deepEqual(play(bank, '2 bars', 2, drums), bar, bank)
+      assert.deepEqual(play(bank, '4 bars', 4, drums), bar, bank)
+      assert.notDeepEqual(play(bank, '1 bar', 2, drums), bar, bank)
+      assert.deepEqual(play(bank, '1/4', 2, drums), play(bank, '1/4', 1, drums), bank)
+    }
+})
 /** One bar of the linked kit from given hits. Nothing bends or sends but what
  * the patch adds: all drums at 220 Hz, a middle decay and no kick. */
 const kit = (hits, extra, hz = 24000, tempo = 120) => {
@@ -1220,6 +1245,36 @@ test('Inactive controls disappear and keep their settings', () => {
   assert.match(panel(loom, defaultsFor(loom), 0), /aria-label=A · source[^>]+disabled=true/)
 })
 
+test('An Orbit Loom period in bars follows the bar, also in its menu', () => {
+  const d = deviceBank.get('orbitloom')
+  const names = d.dials.find(f => f.key === 'cycle').choices
+  const times = (name, length, extra) =>
+    live('orbitloom', { ...single, repeats: 3, cycle: names.indexOf(name), ...extra }, [], {
+      bars: 8,
+      length: 8 * length,
+    }).notes.map(h => h.at / length)
+  for (const length of [4, 16, 24]) {
+    // Half a turn before the top, and then once a turn.
+    assert.deepEqual(times('4 bars', length, { phase0: -180 }), [2, 6], String(length))
+    assert.deepEqual(times('8 bars', length, { phase0: -180 }), [4], String(length))
+    assert.equal(times('4 beats', length, { phase0: -180 }).length, length / 2, String(length))
+  }
+  // A period that not even 16 bars can hold is not on offer.
+  const blocked = (length, speed) => {
+    const rows = []
+    const html = (strings, ...values) => {
+      if (strings[0] === '<option value=') rows.push({ label: values.at(-1), blocked: values[1] })
+      return { strings, values }
+    }
+    const input = { ...score(4, [], [], length), patch: { ...defaultsFor(d), speed }, tick: -1, now: () => -1 }
+    d.face({ ...input, html, svg: html, change() {} })
+    return rows.filter(row => row.blocked && names.includes(row.label)).map(row => row.label)
+  }
+  assert.deepEqual(blocked(24, 100), [])
+  assert.deepEqual(blocked(4, 100), [])
+  assert.deepEqual(blocked(1, 100), ['6 beats', '8 beats'])
+  assert.deepEqual(blocked(24, 50), ['16 bars'])
+})
 test('Orbit Loom keeps held harmony at the start of a shorter run', () => {
   const p = {
     ...single,

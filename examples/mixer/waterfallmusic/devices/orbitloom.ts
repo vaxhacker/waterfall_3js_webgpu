@@ -14,8 +14,14 @@ const mod = (x: number, n: number) => ((x % n) + n) % n
 const turn = Math.PI * 2
 const roundTime = (t: number) => Math.round(t * 1e9) / 1e9
 const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
-// One turn in sixteenths. The host can hold at most 16 bars.
-const cycles = [4, 6, 8, 12, 16, 24, 32, 64, 128, 256]
+// One turn in sixteenths, and after those in bars of the song. The host can hold
+// at most 16 bars.
+const beatCycles = [4, 6, 8, 12, 16, 24, 32]
+const barCycles = [4, 8, 16]
+/** The sixteenths of one turn, for a choice in the Period menu. */
+const period = (choice: number, bar: number) =>
+  beatCycles[choice] ?? barCycles[choice - beatCycles.length]! * bar
+const barOf = (s: Pick<Score, 'length' | 'bars'>) => s.length / (s.bars ?? 1)
 const ratios = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2, 2]
 // The step a crossing waits for, in sixteenths, in the order of the Quant menu.
 const grids = [0.25, 1 / 3, 0.5, 2 / 3, 1, 4 / 3, 1.5, 2, 3, 4, 6, 8, 8 / 3, 16 / 3, 32 / 3, 16, 64 / 3]
@@ -249,7 +255,7 @@ function distribute(centre: number, spread: number, position: number) {
   const limit = centre < 64 ? 1 : 127
   return value + (Math.abs(centre - 64) / 63) * (limit - value)
 }
-function orbit(p: Patch, i: number, length: number) {
+function orbit(p: Patch, i: number, s: Pick<Score, 'length' | 'bars'>) {
   let force = fold(p.bias! + i * p.rise!, p.range!)
   let interval = fold(p.shift! + i * p.step!, p.span!)
   let speed = 1 + fold(p.wrap! + i * p.tilt!, p.spiral!) / 100
@@ -264,10 +270,10 @@ function orbit(p: Patch, i: number, length: number) {
   }
   const velocity = clamp(Math.round(p.velocity! + force + (p['force' + i] ?? 0)), 1, 127)
   const note = Math.round(p.pitch! + interval + (p['note' + i] ?? 0))
-  const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / cycles[p.cycle!]!
+  const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / period(p.cycle!, barOf(s))
   // A slow ratio or the bottom of a spread must still be able to
   // finish a turn before the run resets. The panel uses this same rate.
-  const rate = Math.max(1 / length, speedPerStep)
+  const rate = Math.max(1 / s.length, speedPerStep)
   const start = mod(p.launch! + i * p.fan! + (p['phase' + i] ?? 0), 360)
   const state = p['spin' + i] ?? 0
   const sign = state === 1 ? -1 : 1
@@ -493,7 +499,7 @@ function view(p: Patch, s: Score) {
   return found
 }
 function schedule(p: Patch, s: Score) {
-  const paths = series(p.objects!).map(i => orbit(p, i, s.length))
+  const paths = series(p.objects!).map(i => orbit(p, i, s))
   const active = paths.filter(path => !path.mute)
   const list = crossings(p, s, active)
   const notes = scoreNotes(p, s, list)
@@ -952,7 +958,7 @@ function face(f: Face) {
   const now = clamp(f.tick, 0, f.length)
   const step = grids[p.grid!]!
   // The strip shows the bar that plays.
-  const bar = f.length / (f.bars ?? 1)
+  const bar = barOf(f)
   const from = Math.min((f.bars ?? 1) - 1, Math.floor(now / bar + 1e-9)) * bar
   const across = (at: number) => (480 * (at - from)) / bar
   const hot = new Set(list.filter(c => c.at <= now && c.at + 0.33 > now).map(c => c.i))
@@ -960,8 +966,8 @@ function face(f: Face) {
     change({ [key]: value })
   }
   function unavailable(key: string, value: number) {
-    // Period names assume 16 sixteenths per bar, up to 16 bars.
-    if (key === 'cycle') return cycles[value]! > (16 * 16 * p.speed!) / 100
+    // The longest run has 16 bars.
+    if (key === 'cycle') return period(value, bar) > (16 * bar * p.speed!) / 100
     if (key.startsWith('track')) return !paths[value - 1] || paths[value - 1]!.mute
     if (key.startsWith('source')) return (value === 7 && active.length < 2) || (value >= 5 && !active.length)
     return false

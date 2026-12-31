@@ -23,7 +23,8 @@ const patterns = [
   'Fixed deal',
 ]
 const steps = [0.25, 0.5, 2 / 3, 1, 4 / 3, 2, 3, 4]
-const beatLengths = [1, 2, 4, 8, 16]
+// In sixteenths. The choice after these is a bar of the song.
+const beatLengths = [1, 2, 4, 8]
 const scales = [
   { name: 'Semitones', degrees: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11] },
   { name: 'Major', degrees: [0, 2, 4, 5, 7, 9, 11] },
@@ -154,7 +155,7 @@ interface Edge {
 }
 function run(p: Patch, score: Score) {
   const step = p.clock ? (p.time! * score.tempo) / 15000 : steps[p.division!]!
-  const beat = beatLengths[p.beats!]!
+  const beat = beatLengths[p.beats!] ?? score.length / (score.bars ?? 1)
   const limit = score.length
   const edges: Edge[] = []
   for (const [id, input] of inputNotes(score).entries()) {

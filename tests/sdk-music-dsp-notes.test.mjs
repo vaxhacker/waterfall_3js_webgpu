@@ -27,6 +27,20 @@ test('Sky Ladder sustains across the bar and releases on time', () => {
   assert.deepEqual(second.map(n => n.at), [16, 17, 18, 19])
 })
 
+test('Sky Ladder restarts on every bar of the song, and on note values', () => {
+  const d = bank.deviceBank.get('skyladder')
+  const choices = d.dials.find(f => f.key === 'beats').choices
+  const held = length => [60, 64, 67].map(note => ({ ...hit(note, 3 * length), at: 0 }))
+  const starts = (name, length) => {
+    const p = { ...defaults(d), division: 3, restart: 2, beats: choices.indexOf(name) }
+    const { notes } = bank.processDevice(d, p, { ...score, bars: 3, length: 3 * length, notes: held(length) })
+    // The order goes up, so a note that is not above the last one starts it again.
+    return notes.map(n => [60, 64, 67].indexOf(n.note)).flatMap((rung, i, all) => (i && rung === (all[i - 1] + 1) % 3 ? [] : [i]))
+  }
+  for (const length of [4, 16, 20]) assert.deepEqual(starts('Bar', length), [0, length, 2 * length])
+  for (const length of [16, 20]) assert.equal(starts('1/4', length).length, (3 * length) / 4)
+})
+
 test('Jungle Gym addresses each of its four bars on the PX clock', t => {
   const d = generators.generators.junglegym
   const p = { ...defaults(d), hit0_0: 41, hit0_16: 42, hit0_32: 43, hit0_48: 44 }
