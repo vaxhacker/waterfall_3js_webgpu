@@ -104,7 +104,7 @@ export async function routeMenuChecks(page) {
   await key('Enter')
   assert.equal(await selected(), 4)
   const reachable = await mixer.locator('.strips > .strip').evaluateAll(strips => strips.map(strip =>
-    [...strip.querySelectorAll('button, input, music-route-menu, mixer-channel-name')].filter(el => el.tabIndex >= 0 && !el.disabled).length))
+    [...strip.querySelectorAll('button, music-key, input, music-route-menu, mixer-channel-name')].filter(el => el.getAttribute('tabindex') !== '-1' && !el.disabled).length))
   assert.deepEqual(reachable, [0, 0, 0, 1], 'Tab must stop once for the whole row')
 
   // Keyboard only: open, find by typing, choose, change the tap, look at a loop.

@@ -178,7 +178,9 @@ export async function stripTouchChecks(page) {
     const text = e => !e.matches('style') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())
     return {
       targets: shown.filter(e => e.matches('button,input')).map(e => {
-        const { width, height } = e.getBoundingClientRect()
+        // The border of a key takes the press too, and lies outside its button.
+        const { host } = e.getRootNode()
+        const { width, height } = (host?.localName === 'music-key' ? host : e).getBoundingClientRect()
         return [e.getAttribute('aria-label') ?? e.textContent.trim(), Math.round(width), Math.round(height), route(e)]
       }),
       small: shown.filter(e => !route(e) && text(e) && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.trim()),

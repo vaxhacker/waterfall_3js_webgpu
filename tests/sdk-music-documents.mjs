@@ -222,7 +222,7 @@ async function filePicker(page, { initial, portable }) {
   await upload(portable)
   await page.waitForFunction(expected => window.waterfallMusic.documents.save() === expected, portable)
   assert.equal(await panel.getByRole('alert').count(), 0)
-  assert.deepEqual((await panel.getByRole('button').allInnerTexts()).filter(Boolean).map(name => name.trim()), ['Save', 'Open', 'Swap back'])
+  assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['Save', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
   await button('Save').click()
   const file = await ready
