@@ -45,6 +45,7 @@ import firelight from './cascade-firelight.webp'
 import ice from './cascade-ice.webp'
 import storm from './cascade-storm.webp'
 import amber from './cascade-amber.webp'
+import falls from './mixer-falls.webp'
 
 const scenes = [dusk, firelight, ice, storm, amber].map((url, i) => `--cascade-${i}:url("${url}")`).join(';')
 
@@ -429,7 +430,7 @@ export class MidiChannelMixer extends SequencePanel {
         </rack-device>`
               },
             )
-          : html`<div class="empty">Empty chain</div>`
+          : html`<div class="empty"><span>Empty chain</span></div>`
       }
     </section>`
   }
@@ -437,8 +438,9 @@ export class MidiChannelMixer extends SequencePanel {
     const bank = this.renderRoot.querySelector('main')!
     const strip = bank.querySelector('.strip')
     if (!strip) return
-    const width = strip.getBoundingClientRect().width + 1
-    const count = Math.round((bank.clientWidth + 1) / width)
+    const gap = parseFloat(getComputedStyle(strip.parentElement!).columnGap)
+    const width = strip.getBoundingClientRect().width + gap
+    const count = Math.round((bank.clientWidth + gap) / width)
     const first = Math.round(bank.scrollLeft / width)
     const last = Math.max(0, this.channels.length - count)
     const start =
@@ -455,7 +457,7 @@ export class MidiChannelMixer extends SequencePanel {
     const n = this.selected
     const project = this.transport?.project
     const attached = project && this.channels.length ? listeners(project, n).join(' + ') : ''
-    return html`<article style=${scenes}>
+    return html`<article style=${scenes + `;--falls:url("${falls}")`}>
       <header><strong>WM<span>16</span></strong>
         <slot name="audition"></slot>
         ${
@@ -508,7 +510,7 @@ export class MidiChannelMixer extends SequencePanel {
               i => i,
               i => this.strip(i),
             )}</div>`
-          : html`<div class="empty">No MIDI tracks · Use + to add a track.</div>`
+          : html`<div class="empty"><span>No MIDI tracks · Use + to add a track.</span></div>`
       }</main>
       ${this.channels.length ? this.rack(n) : nothing}
       ${
