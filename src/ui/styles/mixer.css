@@ -227,6 +227,12 @@ button:enabled:hover { border-color: var(--aqua); }
   align-self: stretch;
   grid-template-rows: var(--strip-touch, 25px) 26px 1fr auto var(--strip-touch, 26px) 14px;
 }
+/* Strips outside the scrolling row leave the same space as its scroll bar.
+   On a narrow console the returns scroll with the others. */
+.console:has(mix-strip[data-io]) > mix-strip { margin-block-end: var(--scroll-bar, 0); }
+@container (width >= 786px) {
+  .console:has(mix-strip[data-io]) .channels > :is(mix-strip, haptic-strip) { margin-block-end: var(--scroll-bar, 0); }
+}
 .audio-routing {
   display: grid;
   gap: 4px;

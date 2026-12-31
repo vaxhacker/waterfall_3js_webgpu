@@ -47,9 +47,8 @@ import {
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
+import { resetChannels, stripReturn, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
-import { anchorReset } from '@waterfallsim/studio/scene/octopus'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
@@ -310,26 +309,6 @@ function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot)
   return { paths: inOrder(next.paths, was.paths), feeds: inOrder(next.feeds, was.feeds) }
 }
 
-/** The settings that give a strip its sound back. Four of them hold an entry
- * for every strip, and the Octopus belongs to the whole desk. */
-function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, bus: Bus) {
-  const keys = Object.keys(blank) as (keyof Settings)[]
-  const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
-  for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue'] as const) {
-    const old = { ...before[key] } as Record<string, unknown>
-    const current = { ...now[key] } as Record<string, unknown>
-    // Keep the order of the saved strips, so an undone removal saves the same file.
-    const ids = [...new Set([...Object.keys(old), ...Object.keys(current)])]
-    const bank = ids.filter(id => (id === bus ? old : current)[id] !== undefined)
-    const kept = Object.fromEntries(bank.map(id => [id, (id === bus ? old : current)[id]]))
-    Object.assign(patch, { [key]: bank.length ? kept : defaults[key] })
-  }
-  delete patch.octopus
-  if (alike(now.octopus, after.octopus)) patch.octopus = before.octopus
-  else anchorReset(now, patch)
-  return patch
-}
-
 export class MusicProject extends EventTarget {
   soundVersion = soundVersion.value
   private layout = readTrackLayout({ midi: [], audio: [] })
@@ -507,11 +486,12 @@ export class MusicProject extends EventTarget {
     const scene = this.receiver.authored
     // An older song can hold more strips than the limit, and gets all of them back.
     const room = Math.max(audioTrackLimit, this.layout.audio.length)
-    const blank = {
+    const strip = {
       ...resetChannels(before, bus),
       avenue: withoutAvenue(before.avenue, bus),
       [mixKey(bus, 'TapeB')]: -60,
     }
+    const blank = { ...strip, ...unlinkStrip(before, strip) }
     let after: Settings
     let cleared: Settings
     this.remove(
