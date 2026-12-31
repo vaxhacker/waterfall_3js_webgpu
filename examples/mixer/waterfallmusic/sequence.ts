@@ -8,9 +8,17 @@ import {
   type MidiTake,
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
+import { songEnd } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
-import { chainCounts, chainCycles, chainWraps, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
+import {
+  chainCycles,
+  chainInputs,
+  chainWraps,
+  isBasic,
+  onSong,
+  processChain,
+} from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
   generate,
@@ -196,6 +204,18 @@ function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number
 const origin = Symbol('lane voice')
 type OwnedHit = Hit & LocalVoice & { [origin]?: number }
 type Voiced = TapNote & LocalVoice & { voice: number }
+/** End a note where the file ends. What bends it keeps its pace, so the rest of that goes too. */
+function cutHit<T extends Hit>(hit: T, end: number): T {
+  if (hit.at + hit.length <= end) return hit
+  const length = end - hit.at
+  const share = length / hit.length
+  const curves: NonNullable<Hit['curves']> = {}
+  for (const axis of ['bend', 'pressure', 'timbre'] as const) {
+    const curve = hit.curves?.[axis]
+    if (curve) curves[axis] = curve.slice(0, Math.ceil(curve.length * share))
+  }
+  return { ...hit, length, ...(hit.curves && { curves }) }
+}
 interface Lane {
   pre: Voiced[]
   post: Voiced[]
@@ -1026,20 +1046,50 @@ export class StepSequence extends EventTarget {
   // from the start of the selection and cross its own end.
   private selection?: { first: number; bars: number; cycle: number }
   // For each channel, the notes from before the selection that are still held where
-  // it starts: on their way into the devices, out of them, and as voices for the
-  // receivers. `song` is what the channel plays in the whole song, after `laps` with
-  // notes of their own. `counted` is for its devices, see Score.part.
+  // it starts, out of its devices. `past` has all its notes from before, in seconds from
+  // there, for the receivers. `inputs` is what comes to each device in the whole song, see
+  // Score.part, and `song` what the channel plays in it, after `laps` with notes of their own.
   private sustained?: {
     laps: number
-    counted: Record<string, number>
-    input: Hit[]
+    inputs: Record<string, readonly Hit[]>
     output: Hit[]
-    voices: (Voiced & { age: number })[]
+    past: Voiced[]
     song: Score | undefined
   }[]
   private sourceBar(bar: number) {
     const cut = this.selection
     return cut ? (cut.first + bar) % cut.cycle : bar
+  }
+  /** The second of the song at this second of the score. The score begins with the song,
+   * but chosen bars begin later, and can run on from the end of the song to its start.
+   * What rings after them, or comes before them, is on one line with them. */
+  songTime(seconds: number) {
+    const cut = this.selection
+    if (!cut) return seconds
+    const bar = (this.length * 15) / this.tempo
+    // A nanosecond before the end is still in the last bar.
+    const within = Math.max(0, Math.min(seconds, this.seconds - 1e-9))
+    const place = (cut.first % cut.cycle) + Math.floor(within / bar + 1e-9)
+    const rounds = Math.floor(place / cut.cycle)
+    return ((cut.first % cut.cycle) - rounds * cut.cycle) * bar + seconds
+  }
+  /** The clock that the devices work on, see onSong. */
+  private get clockOfSong() {
+    const { bars, tempo, selection } = this
+    return { bars, tempo, length: bars * this.length, ...(selection && { part: selection }) }
+  }
+  /** Chosen bars can end before a note does. A device can still shorten it, so the plan
+   * keeps all of it, and this cuts it for everyone who plays or shows it. */
+  private heard<T extends TapNote>(notes: T[]): T[] {
+    if (!this.selection) return notes
+    const { seconds } = this
+    return notes.map(hit => (hit.end > seconds ? { ...hit, end: seconds } : hit))
+  }
+  private heardScore(score: Score): Score {
+    if (!this.selection || !score.part) return score
+    // Only the devices of the chain need the notes of the other bars.
+    const { song: _, ...part } = score.part
+    return { ...score, part, notes: score.notes.map(hit => cutHit(hit, score.length)) }
   }
   /** On the export copy only. Return the start in seconds on the new
    * clock. An SDK cut partway through a bar keeps the original score. */
@@ -1073,24 +1123,25 @@ export class StepSequence extends EventTarget {
     const still = (notes: readonly Hit[] = []) =>
       notes
         .filter(hit => hit.at < from - 1e-9 && hit.at + hit.length > from + 1e-9)
-        .map(hit => ({ ...hit, at: hit.at - from, length: Math.min(hit.length, from + most - hit.at) }))
+        .map(hit => cutHit({ ...hit, at: hit.at - from }, most))
     return channelNumbers.map(n => {
       const input = this.merged(n, plan)
       const { notes, score } = this.processed(n, plan)
       const release = releases(notes)
-      const voices = notes.flatMap((hit, i) => {
-        const age = from * tick - hit.start
+      const past = notes.flatMap((hit, i) => {
+        const start = hit.start - from * tick
         const end = Math.min(most * tick, release(hit) - from * tick)
         // A number below zero belongs to no voice of the chosen bars.
-        return age > 1e-9 && end > 1e-9 ? [{ ...hit, voice: -1 - i, start: 0, end, age }] : []
+        return start < -1e-9 ? [{ ...hit, voice: -1 - i, start, end }] : []
       })
       const whole = this.scoreInput(n, input)
+      // A device can make new notes from these. They are voices of their own.
+      const own = whole.notes.map(({ [origin]: _, ...hit }: OwnedHit) => hit)
       return {
-        counted: chainCounts(this.chains[n - 1]!, whole, bar),
+        inputs: chainInputs(this.chains[n - 1]!, { ...whole, notes: own }),
         laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
-        input: still(whole.notes),
         output: still(score?.notes),
-        voices,
+        past,
         song: score,
       }
     })
@@ -1251,6 +1302,7 @@ export class StepSequence extends EventTarget {
     this.held.clear()
     this.pages = undefined
     delete this.selection
+    delete this.sustained
     this.played = undefined
     this.changed()
   }
@@ -1572,14 +1624,14 @@ export class StepSequence extends EventTarget {
         const sounds = Math.floor((due + 1e-9) / barTime) - late * bars
         const from = this.sourceBar(sounds)
         const turn = sounds + Math.min(cycle - from, patternBars - (from % patternBars))
-        const last = turn < bars ? turn * barTime : seconds
+        const last = turn < bars || this.selection ? turn * barTime : seconds
         hits.push({
           voice: bar * 1024 + i * voiceCount * 2 + j,
           late,
           step,
           note: step.note + baseNote - 60,
           start,
-          end: Math.min(seconds, last, end),
+          end: Math.min(last, end),
         })
       }
     }
@@ -1623,7 +1675,7 @@ export class StepSequence extends EventTarget {
             const at = from + offset
             if (at < first || at >= last || this.lap * turns + from / take.length < late) continue
             const start = moved + at
-            const end = moved + Math.min(last, at + length)
+            const end = moved + Math.min(cycle * this.length, at + length)
             const voice = voiceAddress(used, i, start, note)
             add(voice, note, velocity, this.swung(start) * tick, this.swung(end) * tick)
           }
@@ -1683,8 +1735,9 @@ export class StepSequence extends EventTarget {
     if (saved) return saved
     const i = address(track)
     const pre = this.prepared(i, plan)
+    const change = onSong(this.clockOfSong, seconds => hit => applyMidiEffects(this.racks[i]!, hit, seconds))
     const post = pre.flatMap(source => {
-      const hit = applyMidiEffects(this.racks[i]!, source, this.seconds)
+      const hit = change(source)
       return hit ? [{ ...source, ...hit }] : []
     })
     const lane: Lane = { pre, post }
@@ -1840,9 +1893,8 @@ export class StepSequence extends EventTarget {
           first: this.selection.first % this.selection.cycle,
           cycle: this.selection.cycle,
           laps: this.sustained![n - 1]!.laps,
-          counted: this.sustained![n - 1]!.counted,
+          song: this.sustained![n - 1]!.inputs,
         },
-        held: this.sustained![n - 1]!.input,
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
       ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
@@ -1860,6 +1912,7 @@ export class StepSequence extends EventTarget {
       score = processChain(chain, this.scoreInput(n, input))
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       const tick = 15 / this.tempo
+      const clock = this.clockOfSong
       const assigned = new Set<number>()
       score.notes.forEach((hit: OwnedHit) => {
         // A passthrough keeps its source owner, even when another contributor
@@ -1871,13 +1924,13 @@ export class StepSequence extends EventTarget {
             : voiceAddress(assigned, channelNumbers.length + index, hit.at, hit.note)
         assigned.add(voice)
         const start = hit.at * tick,
-          end = Math.min(this.seconds, (hit.at + hit.length) * tick)
+          end = Math.min(songEnd(clock, hit.at) * tick, (hit.at + hit.length) * tick)
         if (end > start)
           notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice, ...localVoice(hit) })
       })
     } else {
       // Work in seconds, one hit at a time, to retain exact retrigger ties.
-      const process = midiProcessor(chain, this.seconds)
+      const process = onSong(this.clockOfSong, seconds => midiProcessor(chain, seconds))
       for (const hit of input) {
         const out = process(hit)
         if (out) notes.push({ ...out, voice: hit.voice, ...localVoice(hit) })
@@ -1918,12 +1971,17 @@ export class StepSequence extends EventTarget {
   /** Notes from before the chosen bars, as they leave a channel. Never a source of
    * another channel, whose own ones have been read already. */
   private voicesHeld(n: number) {
-    return (!this.parts[address(n)]!.mute && this.sustained?.[n - 1]?.voices) || []
+    return this.past(n).flatMap(hit => (hit.end > 1e-9 ? [{ ...hit, start: 0, age: -hit.start }] : []))
+  }
+  /** What a channel plays in the song before the chosen bars. In seconds from their start,
+   * so every note begins below zero, and one that ends above it is still down there. */
+  past(n: number): readonly Voiced[] {
+    return (!this.parts[address(n)]!.mute && this.sustained?.[n - 1]?.past) || []
   }
   tap(source: number, stage: TapStage): (TapNote & LocalVoice)[] {
     if (stage === 'channel' && !this.channelAudible(source)) return []
     const held = stage === 'channel' ? this.voicesHeld(source) : []
-    return [...held, ...this.readTap(source, stage, this.plan())]
+    return [...held, ...this.heard(this.readTap(source, stage, this.plan()))]
       .map(hit => ({
         start: hit.start,
         end: hit.end,
@@ -1943,7 +2001,9 @@ export class StepSequence extends EventTarget {
       plan = this.plan()
     const score = before === undefined ? this.processed(n, plan).score : undefined
     return structuredClone(
-      score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan)), before),
+      this.heardScore(
+        score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan)), before),
+      ),
     )
   }
   /** Encode only at the wire boundary. Shared sources, local receivers and
@@ -1964,8 +2024,8 @@ export class StepSequence extends EventTarget {
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
       const notes: (Voiced & { age?: number })[] = output
-        ? [...this.voicesHeld(n), ...output.notes]
-        : this.merged(n, plan)
+        ? [...this.voicesHeld(n), ...this.heard(output.notes)]
+        : this.heard(this.merged(n, plan))
       const release = releases(notes)
       for (const hit of notes) {
         const { start, note, velocity, voice: sourceVoice, age } = hit
@@ -1983,7 +2043,7 @@ export class StepSequence extends EventTarget {
         )
       }
       if (output?.score) {
-        expression(output.score, channel, tick, events)
+        expression(this.heardScore(output.score), channel, tick, events)
         for (const c of output.score.controls)
           events.push({ seconds: c.at * tick, automation: true, bytes: [status, c.cc, c.value] })
       }

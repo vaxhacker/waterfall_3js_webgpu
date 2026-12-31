@@ -352,6 +352,23 @@ export class Wf33Receiver extends EventTarget {
     })
     let last = frame(s)
     const synth = wf33Kernel(rate, wf33Shape, wf33Rows(), last, tableNames.map(wf33Table), wf33Way, wf33Blend)
+    // Chosen bars come out of the song, so play it up to them, unheard. The path and the chorus
+    // stand still in a rest, and are only then where Play has them. A key that is down goes on,
+    // and what ended before rings along with it. When no key is down, the end of the file rings
+    // into its start instead. The notes from before have no level then, or that would be twice.
+    const down = notes.some(hit => hit.age)
+    const lead = score.songTime(0)
+    const skip = Math.round(lead * rate)
+    const struck: Note[] = [
+      ...score.past(this.input).map(({ start, end, note, velocity }) => ({
+        start: lead + start,
+        note,
+        velocity: down ? velocity : 0,
+        duration: end - start,
+      })),
+      ...notes.flatMap(hit => (hit.age ? [] : [{ ...hit, start: lead + hit.start }])),
+    ].sort((a, b) => a.start - b.start)
+    const ears = [new Float32Array(block), new Float32Array(block)] as const
     synth.time(0, 1 / (16 * last.bars * sixteenth))
     const left = buffer.getChannelData(0),
       right = buffer.getChannelData(1)
@@ -373,40 +390,47 @@ export class Wf33Receiver extends EventTarget {
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
-    for (let i = 0; i < length; i += block) {
+    let place = 0
+    // Blocks count from the start of the song, as they do in Play.
+    for (let i = 0; i < skip + length; i += block) {
+      const time = score.songTime(i / rate - lead)
+      // Chosen bars can go on from the end of the song to its start.
+      if (time < place) synth.time(0, 1 / (16 * last.bars * sixteenth))
+      place = time
       if (routed && i % stride === 0) {
         // Use only the preceding block of the dry recording. A 44.1 kHz
         // sidechain and a 48 kHz oscillator share time, never frame indices.
-        if (analysis && a && b && i > 0) {
-          const start = Math.round((i - stride) * rateRatio),
-            end = Math.round(i * rateRatio)
+        if (analysis && a && b && i >= skip + stride) {
+          const start = Math.round((i - skip - stride) * rateRatio),
+            end = Math.round((i - skip) * rateRatio)
           const read = (ear: Float32Array) => {
             if (end <= ear.length) return ear.subarray(start, end)
             const padded = new Float32Array(end - start)
             padded.set(ear.subarray(start, end))
             return padded
           }
-          analysis.readPCM(s, read(a), read(b), i / rate, stride / rate, detector, bands)
+          analysis.readPCM(s, read(a), read(b), (i - skip) / rate, stride / rate, detector, bands)
         }
-        const live = modulate(s, i / rate, sc)
-        score.automate?.(live, i / rate, sc, s)
+        const live = modulate(s, time, sc)
+        score.automate?.(live, time, sc, s)
         respectSourcePower(s, live)
         const current = frame(live)
         synth.update(current, current.sound !== last.sound)
         if (current.bars !== last.bars)
-          synth.time(i / (rate * 16 * current.bars * sixteenth), 1 / (16 * current.bars * sixteenth))
+          synth.time(time / (16 * current.bars * sixteenth), 1 / (16 * current.bars * sixteenth))
         last = current
         level = live.audioWf33 / 100
       }
-      while (next < notes.length && Math.round((notes[next]!.start * rate) / block) * block <= i) {
-        const hit = notes[next++]!
+      while (next < struck.length && Math.round((struck[next]!.start * rate) / block) * block <= i) {
+        const hit = struck[next++]!
         synth.notes([[hit.note - 69, hit.velocity / 127, hit.duration / sixteenth]], sixteenth)
       }
-      synth.process(left.subarray(i, i + block), right.subarray(i, i + block))
-      for (let j = i; j < i + block; j++) {
+      synth.process(...ears)
+      for (let k = Math.max(0, skip - i); k < block && i + k < skip + length; k++) {
+        const j = i + k - skip
         const fade = Math.min(1, (length - 1 - j) / 480)
-        const l = left[j]! * level * gain * fade
-        const r = right[j]! * level * gain * fade
+        const l = ears[0][k]! * level * gain * fade
+        const r = ears[1][k]! * level * gain * fade
         left[j] = l * placed.left[0] + r * placed.right[0]
         right[j] = l * placed.left[1] + r * placed.right[1]
       }

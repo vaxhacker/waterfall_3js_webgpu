@@ -87,6 +87,9 @@ export interface Score {
   /** How far a note may sound, when a device reads some bars out of a longer
    * score. In sixteenths from the start of this score, which is over if omitted. */
   until?: number
+  /** Where a file of chosen bars ends, when `until` lies past that: a key keeps its whole
+   * length on the way through the devices. In sixteenths from the start of this score. */
+  cut?: number
   /** Notes from before these bars that still sound. `at` is negative. */
   held?: readonly Hit[]
   /** Controllers that the device took over from the track in the bars before these. */
@@ -94,9 +97,18 @@ export interface Score {
   /** A file repeats just these bars of a song. `first` is the place of the first
    * one in the song, from 0, and `cycle` the number of bars that the song has. A
    * run of several passes can begin before the song does. `laps` is how often the song
-   * plays before the notes of this channel repeat. `counted` has the notes that a device
-   * which counts over several bars has had by then, since it last began again. */
-  part?: { first: number; cycle: number; laps?: number; counted?: Readonly<Record<string, number>> }
+   * plays before the notes of this channel repeat. `song` has the notes that
+   * reach each device in the whole song. Their `at` counts from the start of the song. */
+  part?: { first: number; cycle: number; laps?: number; song?: Readonly<Record<string, readonly Hit[]>> }
+}
+/** Where the song ends for a note at `at`, in sixteenths from the start of this score. Bars
+ * chosen for a file can end before that, or go on past it from the start of the song. */
+export function songEnd({ part, length, bars = 1 }: Pick<Score, 'part' | 'length' | 'bars'>, at: number) {
+  if (!part) return length
+  const bar = length / bars
+  // A rounding error before a bar line still counts as that line.
+  const place = part.first + Math.floor(at / bar + 1e-9)
+  return (place - (place % part.cycle) + part.cycle - part.first) * bar
 }
 /** A device handles 512 notes and 1024 controls a bar. A longer cycle gets the
  * same room in every bar, so its last bars never go silent. */

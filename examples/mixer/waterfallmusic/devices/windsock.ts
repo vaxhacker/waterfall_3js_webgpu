@@ -157,8 +157,14 @@ function readings(p: Patch, score: Score, line: number): Point[] {
     const song = (part?.cycle ?? Infinity) * bar
     return 16 * Math.floor(place / song) + Math.floor((place % song) / period)
   }
+  // The notes of this run that came before the chosen bars count too.
   let run = runAt(0),
-    origin = p.repeats ? -(part?.counted?.windsock ?? 0) : 0
+    origin = 0
+  if (p.repeats && part) {
+    const from = part.first * bar
+    const begun = from - (from % period)
+    origin = -(part.song?.windsock ?? []).filter(h => h.at >= begun - 1e-9 && h.at < from - 1e-9).length
+  }
   const cents = (bend: number) => 63.5 * (1 + bend / p.bendRange!)
   return score.notes
     .slice(0, noteLimit(score))
@@ -202,8 +208,9 @@ function readings(p: Patch, score: Score, line: number): Point[] {
     })
 }
 // An internal slice has no preceding CC history. Let the actual writer
-// stand until a source arrives instead of replaying this slice into itself.
-const wrapsLine = (p: Patch, s: Score) => !!p.repeats && !s.first && s.until === undefined
+// stand until a source arrives instead of replaying this slice into itself. A file of
+// chosen bars is no slice. It repeats, so its own end comes before it.
+const wrapsLine = (p: Patch, s: Score) => !!p.repeats && !s.first && (s.until === undefined || !!s.part)
 // Sample interrupted ramps from the current value. A chord consumes all its strikes,
 // then leaves the final strike in control of the destination. A line that runs on
 // starts where the pass ends, because that is what came before it.
