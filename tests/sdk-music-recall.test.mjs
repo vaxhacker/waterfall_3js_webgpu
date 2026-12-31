@@ -441,3 +441,40 @@ test('PUREMOODS and BEAT DEVIL are gone from the desk, and an old song that used
   for (const key of ['audioMood', 'audioBeatDevil'])
     assert.throws(() => controls.set('@studio.' + key, 1))
 })
+
+test('opening the same older song twice keeps the previous one for Swap back', t => {
+  const file = desk(t)
+  file.project.addAudioTrack()
+  file.project.addMidiTrack()
+  file.project.receive('Wf33', 1)
+  const arm = key => ({ key, low: 0, high: 1, at: 50, home: 0, curve: 1 })
+  const macros = Array.from({ length: 8 }, (_, i) => ({ label: 'Macro ' + i, targets: i ? [] : [arm('audioMood'), arm('audioMixFallsPan')] }))
+  // Each of these holds something this desk leaves out or fills in.
+  const older = {
+    'a route to a removed effect': { settings: { routes: { audioMood: 1, audioMixFallsPan: 1 } } },
+    'a removed effect that is on': { settings: { audioMood: 1 } },
+    'an Octopus arm on a removed effect': { settings: { octopus: { source: 'octopusInput', targets: [arm('audioMood')] } } },
+    'a removed effect as the Octopus input': { settings: { octopus: { source: 'audioBeatDevil', targets: [arm('audioMixFallsPan')] } } },
+    'a macro on a removed effect': { settings: { macroMap: macros } },
+    'a track missing from the layout': { trackLayout: { midi: [], audio: [] } },
+    'no layout': { trackLayout: undefined },
+  }
+  for (const [name, change] of Object.entries(older)) {
+    const docs = desk(t)
+    docs.project.addMidiTrack()
+    docs.project.sequence.setStep(1, 1, { note: 61, velocity: 99 })
+    const mine = docs.save()
+    const song = JSON.parse(file.save())
+    const text = JSON.stringify({ ...song, ...change, settings: { ...song.settings, ...change.settings } })
+    docs.load(text)
+    const opened = docs.save()
+    assert.notEqual(opened, text, name)
+    docs.load(text)
+    docs.load(opened)
+    assert.equal(docs.save(), opened, name)
+    docs.revert()
+    assert.equal(docs.save(), mine, name)
+    docs.revert()
+    assert.equal(docs.save(), opened, name)
+  }
+})

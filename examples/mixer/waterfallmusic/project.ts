@@ -47,6 +47,7 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers, type TakenChannel } from '@waterfallmusic/sdk/sequence'
 
 const allowed = new Set(Object.keys(defaults))
@@ -212,6 +213,22 @@ export class AudioRoutingChange extends Event {
 const constellationInstruments = Object.entries(constellationDevices).filter(
   ([, device]) => device.kind === 'instrument' && device.midi,
 )
+
+/** The channels an instrument listens to. Each one is a track, whatever a song's layout says. */
+export function instrumentChannels(inputs: Iterable<number>, chains: Iterable<MidiChain>, rack: Rack) {
+  const assigned = new Set(inputs)
+  for (const [index, chain] of [...chains].entries())
+    if (
+      chain.order.some(id => {
+        const d = deviceBank.get(id)
+        return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
+      })
+    )
+      assigned.add(index + 1)
+  for (const [id] of constellationInstruments) if (rack[id]?.on) assigned.add(rack[id].channel ?? 0)
+  assigned.delete(0)
+  return assigned
+}
 
 export interface MusicTracks {
   readonly midi: readonly number[]
@@ -942,19 +959,12 @@ export class MusicProject extends EventTarget {
     this.cached = undefined
     this.pendingChange = this.depth > 0
     if (this.pendingChange) return
-    const assigned = new Set([this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()])
-    for (const n of channelNumbers) {
-      const chain = this.sequence.chain(n)
-      if (
-        chain.order.some(id => {
-          const d = deviceBank.get(id)
-          return d?.render && d.kind !== 'effect' && !chain.bypassed.includes(id)
-        })
-      )
-        assigned.add(n)
-    }
-    for (const { channel } of this.constellationReceivers()) if (channel) assigned.add(channel)
-    for (const n of assigned) if (n) this.registerMidi(n)
+    const assigned = instrumentChannels(
+      [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
+      channelNumbers.map(n => this.sequence.chain(n)),
+      this.rack,
+    )
+    for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
     this.sequence.setInstrumentChannels(assigned)
     // Parking or restoring a send synchronously publishes the sequence edit
