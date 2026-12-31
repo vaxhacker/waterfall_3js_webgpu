@@ -603,6 +603,7 @@ export function startRack(
     retireReaders(needed)
   }
 
+  song.inserts.clock(ctx).begin(start)
   try {
     pump(ctx.currentTime)
   } catch (error) {

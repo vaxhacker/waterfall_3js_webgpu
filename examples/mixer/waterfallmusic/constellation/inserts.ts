@@ -12,6 +12,8 @@ type Patches = Partial<Record<string, Patch>>
 type Beat = { frame: Frame; patches: Patches }
 type Listener = {
   update(): void
+  /** The song has a start now. */
+  begin(): void
   pulse(beat: Beat): void
   /** An edit changed the pulses that are still to come. */
   refill(now: number, beats: readonly Beat[]): void
@@ -28,6 +30,18 @@ export class InsertClock {
   root = 0
   tempo = 0
   beats: Beat[] = []
+  /** When the song started on this audio clock, in seconds. */
+  start: number | undefined
+  /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
+   * effects of this rack there are not in it. */
+  wait: (strip: TrackId, index: number) => number = () => 0
+
+  /** A later rack, with a new tempo, goes on with the same song. */
+  begin(start: number) {
+    if (this.start !== undefined) return
+    this.start = start
+    for (const unit of this.listeners) unit.begin()
+  }
 
   update(patches: Patches, root: number, tempo: number) {
     this.patches = patches
@@ -107,6 +121,15 @@ export class StripProcessors {
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),
             this.song,
+            () => {
+              const { strip, index = 0 } = current() ?? slot
+              const ahead = (this.order[strip!] ?? []).filter(effect => effect.index < index)
+              const taken = ahead.reduce(
+                (n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet),
+                0,
+              )
+              return taken / ctx.sampleRate + this.clock(ctx).wait(strip!, index)
+            },
             this.monitor,
           )
         },
@@ -126,6 +149,8 @@ function mount(
   frames: number,
   clock: InsertClock,
   song: () => object,
+  /** Seconds that the sound of the song takes to get here. */
+  delayed: () => number,
   monitor?: Monitor,
 ): HostedProcessor {
   const ctx = output.context
@@ -185,6 +210,17 @@ function mount(
     set(wet.gain, mix, start)
     amount = mix
   }
+  // When the song reached the effect, as it was last told, in seconds. It is told
+  // once each time it goes on.
+  let heard: number | undefined
+  function listen() {
+    if (!unit.hear) return
+    const { start } = clock
+    const away = !feeding || start === undefined
+    if (heard !== undefined && away === (heard === Infinity)) return
+    heard = away ? Infinity : Math.max(ctx.currentTime, start + delayed())
+    unit.hear(heard)
+  }
   function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
     unit.stream?.(song(), slot.patch)
     unit.update(patch, root, tempo)
@@ -220,6 +256,7 @@ function mount(
       tune(slot, clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
       waitForUnit()
     },
+    begin: listen,
     pulse(beat) {
       const slot = read()
       if (!slot?.on || closed) return
@@ -271,6 +308,7 @@ function mount(
       }
     }
     blend()
+    listen()
     waitForUnit()
   }
   function waitForUnit() {
