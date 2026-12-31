@@ -406,11 +406,9 @@ function fakeContext() {
       apply: () => node(),
       construct: () => node(),
     })
-  return class {
-    constructor(channels, length, sampleRate) {
-      const own = { length, sampleRate, currentTime: 0, startRendering: () => Promise.reject(Error('The render starts here')) }
-      return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
-    }
+  return function (_channels, length, sampleRate) {
+    const own = { length, sampleRate, currentTime: 0, startRendering: () => Promise.reject(Error('The render starts here')) }
+    return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
   }
 }
 

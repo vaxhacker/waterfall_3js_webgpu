@@ -579,7 +579,8 @@ export class MusicDocuments extends EventTarget {
             samplerChannel,
           }
     if (file.version !== 3 || !song.trackLayout) song.trackLayout = everyTrack
-    const tracks = (song.trackLayout = withPlayers(song))
+    const tracks = withPlayers(song)
+    song.trackLayout = tracks
     const current = this.snapshot()
     if (same(current, song)) return
     const previous = JSON.stringify(current)
