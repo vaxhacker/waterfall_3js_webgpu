@@ -43,11 +43,23 @@ import {
   type Submix,
   busAudible,
   mixerBuses,
+  mixerOwners,
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
-import { isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { resetChannels, stripReturn, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
+import {
+  insertOwners,
+  isReturn,
+  type ChannelId,
+  type TrackId,
+} from '@waterfallsim/studio/scene/insert-design'
+import { analog } from '@waterfallsim/studio/scene/analog-design'
+import {
+  channelDefaults,
+  resetChannels,
+  stripReturn,
+  unlinkStrip,
+} from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -57,6 +69,7 @@ import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { StepSequence, channelName, channelNumbers, type TakenChannel } from '@waterfallmusic/sdk/sequence'
 import {
   checkedSend,
+  isReturnId,
   isStudioReturn,
   openReturns,
   plainReturns,
@@ -107,6 +120,7 @@ export class Px24XXL extends StepSequence {
     private readonly readSwing: () => number = () => 0,
     private readonly onTrackUse?: (n: number) => void,
     private readonly onDesk?: (n: number) => boolean,
+    private readonly missingDial?: (key: Parameter) => boolean,
   ) {
     super()
   }
@@ -161,6 +175,7 @@ export class Px24XXL extends StepSequence {
     this.track(track)
     const pattern = readPattern(program)
     if (!pattern) throw TypeError('Expected a PX-24 pattern')
+    for (const lane of pattern.lanes) if (this.missingDial?.(lane.key)) lane.muted = true
     this.useTrack(track)
     this.patterns[track - 1] = pattern
     this.changed()
@@ -263,6 +278,17 @@ export interface MusicTracks {
 }
 
 const audioSlots = mixerBuses.map(b => b.id)
+// These dials have addresses even when their return is gone. Include the
+// incoming sends, which also belong to the strips they leave.
+function returnDials(id: StudioReturnId): Partial<Settings> {
+  const channel = studioReturns[id]
+  const dials = channelDefaults(channel)
+  for (const bus of audioSlots) dials[mixKey(bus, channel)] = -60
+  return dials
+}
+const dialsA = returnDials('A')
+const dialsB = returnDials('B')
+const neither = { ...dialsA, ...dialsB }
 /** The most audio tracks in a song. The other addresses are room for returns C and D. */
 export const audioTrackLimit = 16
 /** Every address open at once, to install the parts of a checked song in any order. */
@@ -293,6 +319,17 @@ export function readTrackLayout(value: unknown): MusicTracks {
 }
 
 type Slot = number | TrackId | ReturnId
+/** A saved writer can come back only to the same dial. Check both owners
+ * of a send, including when it was the MIDI track with the writer that left. */
+function sameDial(same: (slot: Slot) => boolean) {
+  return (key: string) => {
+    const owner = mixerOwners.get(key) ?? insertOwners.get(key)?.id ?? analog.owners.get(key)
+    if (owner && !same(owner)) return false
+    if (Object.hasOwn(dialsA, key)) return same('A')
+    if (Object.hasOwn(dialsB, key)) return same('B')
+    return true
+  }
+}
 interface RemovedTrack {
   slot: Slot
   label: string
@@ -415,9 +452,9 @@ export class MusicProject extends EventTarget {
     tracks: MusicTracks,
     names: readonly string[] | undefined,
     outputs: readonly AudioDestination[],
-    clips: [ClipDestination, ClipDestination],
+    clips: [AudioDestination, AudioDestination],
     paths: Submix,
-    modes: SendModes,
+    modes: StudioModes,
     feeds: StripFeeds,
     lanes: ReturnLanes,
     state: ReturnType<MusicProject['editState']>,
@@ -584,7 +621,11 @@ export class MusicProject extends EventTarget {
         this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
       },
       same => {
-        const restore = this.sequence.prepareChannel(taken, same)
+        const keep = sameDial(same)
+        // History can restore this removal again on another branch.
+        const pattern = structuredClone(taken.pattern)
+        for (const lane of pattern.lanes) if (!keep(lane.key)) lane.muted = true
+        const restore = this.sequence.prepareChannel({ ...taken, pattern }, same)
         // An external MIDI port stays disarmed. Only a person arms hardware.
         return () => {
           this.setTracks({ midi: [...this.layout.midi, n], audio: this.layout.audio })
@@ -619,7 +660,7 @@ export class MusicProject extends EventTarget {
     const blank = { ...strip, ...unlinkStrip(before, strip) }
     let after: Settings
     let cleared: Settings
-    let unmute = () => {}
+    let unmute: (keep: (key: string) => boolean) => void
     this.remove(
       bus,
       stripHeading(this, bus),
@@ -670,20 +711,13 @@ export class MusicProject extends EventTarget {
             if (same(id)) this.adopt(withSends(this.lanes, bus, { [id]: sends[id] }))
           for (const id of played)
             if (same(id) && this.returnOutput(id) === 'main') this.adopt(this.rerouted(id, bus))
-          const closed = (['A', 'B'] as const).filter(id => !same(id))
+          const keep = sameDial(same)
           this.repatch()
           this.renameAudio(index, name)
           // With no edit since, return to the scene itself.
-          if (!closed.length && alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
-          else
-            this.tune(
-              {
-                ...stripReturn(this.settings, before, after, blank, bus),
-                ...Object.fromEntries(closed.map(id => [mixKey(bus, studioReturns[id]), -60])),
-              },
-              { keepClock: true },
-            )
-          unmute()
+          if (same('A') && same('B') && alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
+          else this.tune(stripReturn(this.settings, before, after, blank, bus, keep), { keepClock: true })
+          unmute(keep)
           this.announceRoutes('clip-route', 'audio-route', 'gate-change')
         }
       },
@@ -765,6 +799,11 @@ export class MusicProject extends EventTarget {
   // What the settings of the scene have no room for: C and D as a whole, and the
   // names, outputs and own sends of all four.
   private lanes: ReturnLanes = plainReturns
+  /** Most songs have both returns. Only consult their dial lists when one is missing. */
+  private get missingDials() {
+    if (this.lanes.A === null) return this.lanes.B === null ? neither : dialsA
+    return this.lanes.B === null ? dialsB : undefined
+  }
   get returns(): readonly ReturnId[] {
     return openReturns(this.lanes)
   }
@@ -830,10 +869,10 @@ export class MusicProject extends EventTarget {
     }
     return { ...strip, ...unlinkStrip(this.settings, strip) }
   }
-  /** Mute the PX-24 lanes that move one of these settings. The strip they belong
-   * to is going, and the next one in its place has the same names. Returns the
-   * way back, which leaves a lane alone that was edited since. */
+  /** Let go of held controls and mute PX lanes when either end leaves.
+   * Undo can restore a lane, but a hold lasts only for this performance. */
   private muteLanes(patch: Partial<Settings>) {
+    this.releaseHolds(patch)
     const { sequence } = this
     const aimed = this.layout.midi.flatMap(n =>
       sequence
@@ -842,8 +881,9 @@ export class MusicProject extends EventTarget {
           !muted && Object.hasOwn(patch, key) ? [{ n, i, key, owner: this.trackId(n) }] : [],
         ),
     )
-    const mute = (muted: boolean) => {
+    const mute = (muted: boolean, keep?: (key: string) => boolean) => {
       for (const { n, i, key, owner } of aimed) {
+        if (keep && !keep(key)) continue
         const pattern = this.trackId(n) === owner && this.layout.midi.includes(n) && sequence.pattern(n)
         const lane = pattern && pattern.lanes[i]
         if (!lane || lane.key !== key || lane.muted === muted) continue
@@ -852,7 +892,7 @@ export class MusicProject extends EventTarget {
       }
     }
     mute(true)
-    return () => mute(false)
+    return (keep: (key: string) => boolean) => mute(false, keep)
   }
   private holds(patch: Partial<Settings>) {
     return (Object.keys(patch) as (keyof Settings)[]).every(key => alike(this.settings[key], patch[key]))
@@ -910,7 +950,7 @@ export class MusicProject extends EventTarget {
     const here = (other: ReturnId) => other === id || (same(other) && this.returns.includes(other))
     const track = (bus: Bus) => same(bus) && this.layout.audio.includes(bus)
     const sends = Object.entries(was?.sends ?? {}).filter(([from]) =>
-      returnIds.some(other => other === from) ? here(from as ReturnId) : track(from as Bus),
+      isReturnId(from) ? here(from) : track(from as Bus),
     )
     const { [id]: _, ...rest } = this.lanes
     const { to: __, ...lane } = was ?? {}
@@ -944,17 +984,16 @@ export class MusicProject extends EventTarget {
     const mode = this.modes[channel]
     const { lanes } = this
     const before = this.settings
-    const sends = audioSlots.map(bus => ({ bus, key: mixKey(bus, channel) }))
-    const blank = this.clean(channel, Object.fromEntries(sends.map(({ key }) => [key, -60])))
+    const blank = this.clean(channel, id === 'A' ? dialsA : dialsB)
     let after: Settings
-    let unmute = () => {}
+    let unmute: (keep: (key: string) => boolean) => void
     this.remove(
       id,
       this.returnLabel(id),
       () => {
         const without = this.withoutReturn(id)
-        this.replaceSubmix(this.paths, false, { ...this.modes, [channel]: 'post' }, this.feeds, without)
         this.settle(blank)
+        this.replaceSubmix(this.paths, false, { ...this.modes, [channel]: 'post' }, this.feeds, without)
         unmute = this.muteLanes(blank)
         after = this.settings
         this.tracksChanged()
@@ -965,11 +1004,9 @@ export class MusicProject extends EventTarget {
         if (this.modes[channel] === 'post') this.modes = readStudioModes({ ...this.modes, [channel]: mode })
         if (this.lastPaths?.modes[channel] === 'post')
           this.lastPaths.modes = readStudioModes({ ...this.lastPaths.modes, [channel]: mode })
-        const patch = stripReturn(this.settings, before, after, blank, channel)
-        for (const { bus, key } of sends)
-          if (!same(bus) || this.settings[key] !== after[key]) delete patch[key]
-        this.settle(patch)
-        unmute()
+        const keep = sameDial(same)
+        this.settle(stripReturn(this.settings, before, after, blank, channel, keep))
+        unmute(keep)
         this.rejoinOutput(id, lanes, same)
         this.returnsChanged()
       },
@@ -983,7 +1020,7 @@ export class MusicProject extends EventTarget {
     const before = this.settings
     const blank = this.clean(strip)
     let after: Settings
-    let unmute = () => {}
+    let unmute: (keep: (key: string) => boolean) => void
     this.remove(
       id,
       this.returnLabel(id),
@@ -1001,28 +1038,26 @@ export class MusicProject extends EventTarget {
         return () => {
           this.rejoin(id, lanes, same)
           this.renameAudio(index, name)
-          this.settle(stripReturn(this.settings, before, after, blank, strip))
-          unmute()
+          const keep = sameDial(same)
+          this.settle(stripReturn(this.settings, before, after, blank, strip, keep))
+          unmute(keep)
           this.rejoinOutput(id, lanes, same)
           this.returnsChanged()
         }
       },
     )
   }
-  private isReturnId(from: Bus | ReturnId): from is ReturnId {
-    return returnIds.some(id => id === from)
-  }
   /** What a strip or a return sends to a return, in dB. */
   sendLevel(from: Bus | ReturnId, to: ReturnId) {
     this.hasReturn(to)
-    return isStudioReturn(to) && !this.isReturnId(from)
+    return isStudioReturn(to) && !isReturnId(from)
       ? this.settings[mixKey(from, studioReturns[to])]
       : (this.lanes[to]?.sends?.[from] ?? -60)
   }
   setSend(from: Bus | ReturnId, to: ReturnId, db: number) {
     this.hasReturn(to)
     const level = checkedSend(db, from)
-    if (this.isReturnId(from)) {
+    if (isReturnId(from)) {
       this.hasReturn(from)
       if (this.sendEnabled(from, to) && this.sendLevel(from, to) === level) return
     } else {
@@ -1035,10 +1070,10 @@ export class MusicProject extends EventTarget {
     this.repatch()
     this.routingChanged()
   }
-  /** False when this return already plays into the strip. The sends of returns
-   * may always close a loop. They pass a limiter and a delay. */
+  /** False when this return already plays into the strip. If a return send
+   * closes a loop, the mixer can put a limiter and a delay on that send. */
   canSend(from: Bus | ReturnId, to: ReturnId) {
-    return this.isReturnId(from) || !this.reaches(this.returnChannel(to), from)
+    return isReturnId(from) || !this.reaches(this.returnChannel(to), from)
   }
   /** The send of a return to itself or to another one is off until somebody wants it. */
   sendEnabled(from: ReturnId, to: ReturnId) {
@@ -1100,7 +1135,14 @@ export class MusicProject extends EventTarget {
   }
   /** Install the returns of a checked song. Without any it has plain A and B. */
   restoreReturns(lanes: ReturnLanes = plainReturns) {
-    this.lanes = readReturns(lanes)
+    const next = readReturns(lanes)
+    for (const id of ['A', 'B'] as const) {
+      if (next[id] !== null) continue
+      const blank = this.clean(studioReturns[id], id === 'A' ? dialsA : dialsB)
+      this.settle(blank)
+      this.muteLanes(blank)
+    }
+    this.lanes = next
     this.returnsChanged()
   }
 
@@ -1439,13 +1481,19 @@ export class MusicProject extends EventTarget {
     return inputs
   }
   routedStrips(): Bus[] {
-    return [...new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])]
+    const routed = new Set([...this.audioInputs().keys(), ...(Object.keys(this.paths) as Bus[])])
+    for (const id of this.returns) {
+      const to = this.returnOutput(id)
+      if (to !== 'main' && to !== 'sends') routed.add(to)
+    }
+    return [...routed]
   }
   readonly instruments = new InstrumentInputs()
   readonly sequence = new Px24XXL(
     () => this.settings.audioSwing,
     n => this.registerMidi(n),
     n => this.layout.midi.includes(n),
+    key => !!this.missingDials && Object.hasOwn(this.missingDials, key),
   )
   readonly sampler = new MidiSampler(0)
   readonly receiver = new Wf33Receiver(this.sequence, 0)
@@ -1479,10 +1527,16 @@ export class MusicProject extends EventTarget {
   get live() {
     return this.audio.enabled && this.liveFrame ? this.liveFrame : this.settings
   }
+  private releaseHolds(dials: Partial<Settings>) {
+    for (const key of Object.keys(this.offsets) as Parameter[])
+      if (Object.hasOwn(dials, key)) delete this.offsets[key]
+  }
   hold(offsets: Partial<Record<Parameter, number>>) {
     if (!Object.keys(offsets).length && !Object.keys(this.offsets).length) return
     musicPatch(offsets)
     this.offsets = { ...offsets }
+    const missing = this.missingDials
+    if (missing) this.releaseHolds(missing)
     this.changed()
   }
   constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
@@ -1490,6 +1544,8 @@ export class MusicProject extends EventTarget {
     // Music plays its own sounds only, whichever deck the host passes in.
     this.clips.refuseFiles()
     this.audio.patchSources = this.instruments.patch
+    // Play must use the same Post taps as export before the first routing edit.
+    this.repatch()
     const { audioSwing, audioResponse } = songStart
     const clean = { ...this.receiver.settings, audioSwing, audioResponse }
     // Start with an empty score, including on standalone hosts that have no water scene.
@@ -1562,6 +1618,13 @@ export class MusicProject extends EventTarget {
    * underlying patch without writing back to the active channel. */
   tune(patch: Partial<Settings>, { updateProgram = true, keepClock = false } = {}) {
     patch = musicPatch(patch)
+    const missing = this.missingDials
+    if (missing) {
+      // A mapped dial can still be turned after its return has gone.
+      for (const key of Object.keys(patch) as (keyof Settings)[])
+        if (Object.hasOwn(missing, key)) delete patch[key]
+      if (!Object.keys(patch).length) return
+    }
     const tempo = patch.audioTempo
     // A bypass mask needs a materialized patch. An ordinary drag can use
     // the existing view or read through the receiver's private frame.
@@ -1575,6 +1638,16 @@ export class MusicProject extends EventTarget {
     // The Studio edit frame owns every derived change too (including
     // linked tape decks and macros). Keep the main fader out of song time.
     const edited = patchView(s, patch)
+    if (
+      missing &&
+      (patch.routes ||
+        patch.routeAmounts ||
+        patch.routeRanges ||
+        patch.chainLanes ||
+        patch.macroMap ||
+        patch.octopus)
+    )
+      Object.assign(edited, unlinkStrip(edited, missing))
     const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)
     const timing = next.audioSwing !== s.audioSwing
     this.batch(() => {

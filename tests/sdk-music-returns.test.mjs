@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, createMusicControllers, defaults, mixKey, mixTiming,
   loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, spareStrips, stripState,
 } from './midi/workstation.mjs'
@@ -15,7 +15,7 @@ function desk(t, audio = 3) {
   })
   const docs = new MusicDocuments(project, transport)
   const strips = Array.from({ length: audio }, () => project.addAudioTrack())
-  return { p: project, docs, strips, song: () => JSON.parse(docs.save()) }
+  return { p: project, transport, docs, strips, song: () => JSON.parse(docs.save()) }
 }
 /** Every strip on the desk but this one and those that returns borrow. */
 const others = (p, bus) => {
@@ -338,6 +338,89 @@ test('a removed A or B stays away after a reload', t => {
   assert.deepEqual(p.returns, ['A', 'B'])
 })
 
+for (const id of ['A', 'B']) test('a missing ' + id + ' ignores holds, mapped dials and automation', t => {
+  const { p, transport, strips: [bus], song } = desk(t)
+  const channel = p.returnChannel(id)
+  const key = mixKey(bus, channel), solo = 'audio' + channel + 'Solo'
+  const controls = createMusicControllers(transport, () => {}, p.sequence, p)
+  const { mixer, tape, main, seen } = graph()
+  t.after(() => mixer.close())
+  const hear = (s = p.frame(0, true, true)) => {
+    mixer.submix(...patched(p))
+    mixer.update(s)
+    const out = mixer.inputs[bus]
+    return [gainTo(out, tape[id.toLowerCase()].input), gainTo(out, main), seen.at(-1)[id === 'A' ? 0 : 1]]
+  }
+  p.setSend(bus, id, -9)
+  p.hold({ [key]: -3 })
+  p.removeReturn(id)
+  assert.deepEqual(hear(), [0, 1, false], 'the controller is still held')
+  assert.deepEqual(hear({ ...p.settings, [key]: -3, [solo]: 1 }), [0, 1, false], 'the graph refuses a stale frame')
+  assert.equal(p.frame(0)[key], -60)
+  assert.ok(p.undoRemoveTrack())
+  assert.equal(p.sendLevel(bus, id), -9)
+  p.removeReturn(id)
+  controls.set('@studio.' + key, -6)
+  controls.set('@studio.' + solo, 1)
+  p.connect(key, 1, true)
+  p.hold({ [key]: 0 })
+  const n = p.addMidiTrack()
+  const pattern = p.sequence.pattern(n)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key, low: -20, high: 0, muted: false })
+  pattern.lanes[0].values.fill(100)
+  p.sequence.setPattern(n, pattern)
+  p.sequence.setStep(n, 1, { velocity: 100 })
+  assert.equal(p.frame(0, true, true)[key], -60)
+  assert.deepEqual(hear(), [0, 1, false])
+  assert.equal(p.settings[key], -60)
+  assert.equal(p.settings[solo], 0)
+  assert.equal(p.settings.routes[key], undefined)
+  const file = song()
+  assert.equal(file.returns[id], null)
+  assert.equal(file.settings[solo] ?? 0, 0)
+  const other = desk(t, 0)
+  other.docs.load(JSON.stringify(file))
+  for (const desk of [p, other.p]) {
+    assert.equal(desk.addReturn(), id)
+    assert.deepEqual([desk.settings[key], desk.frame(0)[key], desk.settings[solo]], [-60, -60, 0])
+  }
+})
+
+test('a held send lets go when its sending track leaves', t => {
+  const { p, strips: [bus] } = desk(t)
+  const key = mixKey(bus, 'TapeA')
+  p.hold({ [key]: -6 })
+  assert.equal(p.frame(0)[key], -6)
+  p.removeAudioTrack(bus)
+  assert.equal(p.addAudioTrack(), bus)
+  assert.equal(p.frame(0)[key], -60)
+})
+
+test('Play uses Post even before the first routing edit, and Undo brings back Pre', t => {
+  const { p, strips: [bus] } = desk(t)
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  p.tune({ [mixKey(bus, 'Dry')]: -60 })
+  for (const id of p.returns) {
+    const listen = () => {
+      if (patched(p)) mixer.submix(...patched(p))
+      mixer.update(p.settings)
+      return gainTo(mixer.inputs[bus], tape[id.toLowerCase()].input)
+    }
+    p.setSend(bus, id, 0)
+    assert.equal(listen(), 0, 'new song')
+    p.setReturnMode(id, 'pre')
+    p.removeReturn(id)
+    assert.ok(p.undoRemoveTrack())
+    assert.equal(listen(), 1, 'Undo restores Pre')
+    p.removeReturn(id)
+    p.addReturn()
+    p.setSend(bus, id, 0)
+    assert.equal(listen(), 0, 'new return')
+  }
+})
+
 test('plus stops at four and minus at none', t => {
   const { p } = desk(t)
   assert.equal(p.canAddReturn, true)
@@ -418,6 +501,20 @@ test('a return plays into Main, a track or nothing, and never back into itself',
     'into a return': { ...good.returns, B: { to: good.returns.C.strip } },
     'spelled out': { ...good.returns, B: { to: 'main' } },
   })) assert.throws(() => docs.load(JSON.stringify({ ...good, returns })), undefined, name)
+})
+
+test('a strip fed only by a return joins the routed tracks once', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.receive('Wf33', 1)
+  p.routeAudio(1, a)
+  p.setSend(a, 'B', -3)
+  p.setSend('B', 'A', -4)
+  p.routeReturn('A', b)
+  p.routeReturn('B', b)
+  assert.deepEqual(p.routedStrips(), [a, b])
+  p.routeReturn('A', 'main')
+  p.routeReturn('B', 'sends')
+  assert.deepEqual(p.routedStrips(), [a])
 })
 
 test('a track exported alone keeps what a return plays into it', t => {
@@ -653,6 +750,52 @@ test('a return says why it is silent', t => {
   assert.equal(stripState(p, a, p.settings), '')
 })
 
+test('a muted track still feeds Pre unless another track is soloed', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.receive('Wf33', 1)
+  p.routeAudio(1, a)
+  p.setSend(a, 'A', 0)
+  p.setReturnMode('A', 'pre')
+  p.tune({ [mixKey(a, 'Mute')]: 1, [mixKey(a, 'Dry')]: -60 })
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  const read = () => {
+    mixer.submix(...patched(p))
+    mixer.update(p.settings)
+    return [gainTo(mixer.inputs[a], tape.a.input), returnState(p, 'A', p.settings)]
+  }
+  assert.deepEqual(read(), [1, 'Wet only'])
+  p.tune({ [mixKey(b, 'Solo')]: 1 })
+  assert.deepEqual(read(), [0, 'No open sends'])
+  p.tune({ [mixKey(b, 'Solo')]: 0, [mixKey(a, 'Mute')]: 0 })
+  p.setReturnMode('A', 'post')
+  assert.deepEqual(read(), [0, 'No open sends'])
+  p.tune({ [mixKey(a, 'Dry')]: 0 })
+  assert.deepEqual(read(), [1, 'Wet only'])
+})
+
+test('Pre on a receiving strip follows the soloed input through a return', t => {
+  const { p, strips: [a, b, other] } = desk(t)
+  p.receive('Wf33', 1)
+  p.routeAudio(1, a)
+  p.setSend(a, 'A', 0)
+  p.routeReturn('A', b)
+  p.setSend(b, 'B', 0)
+  p.setReturnMode('B', 'pre')
+  p.tune({ [mixKey(b, 'Mute')]: 1, [mixKey(a, 'Solo')]: 1 })
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  tape.a.input.connect(tape.a.post)
+  mixer.submix(...patched(p))
+  const read = () => {
+    mixer.update(p.settings)
+    return [gainTo(mixer.inputs[a], tape.b.input), returnState(p, 'B', p.settings)]
+  }
+  assert.deepEqual(read(), [1, 'Wet only'])
+  p.tune({ [mixKey(a, 'Solo')]: 0, [mixKey(other, 'Solo')]: 1 })
+  assert.deepEqual(read(), [0, 'No open sends'])
+})
+
 test('what goes back into a return never exceeds the ceiling', () => {
   for (const x of [0, 0.001, 0.1, loopKnee]) assert.equal(loopLimit(x), x, 'Quiet sound passes unchanged')
   let last = 0
@@ -785,6 +928,47 @@ test('a return plays into a strip, and a solo keeps that way open', () => {
   mixer.close()
 })
 
+test('solo hears a return through a track and a group without their own voices or monitors', t => {
+  const { p, strips: [a, b, group, mic, other] } = desk(t, 5)
+  p.setSend(a, 'A', 0)
+  p.routeReturn('A', b)
+  p.routeStrip(b, group)
+  p.routeStrip(other, group)
+  p.listenTo(b, mic, 'pre', 'in')
+  const { mixer, main, tape } = graph()
+  t.after(() => mixer.close())
+  mixer.submix(...patched(p))
+  // The rack here has a unity effect. In 10 ms at 48 kHz these five tones
+  // each complete a whole number of cycles, so they can be measured separately.
+  tape.a.input.connect(tape.a.post)
+  const notes = [a, b, group, mic, other].map((bus, i) => ({
+    bus, tone: Float64Array.from({ length: 480 }, (_, j) => Math.sin(2 * Math.PI * (i + 2) * j / 480)),
+  }))
+  const hear = edits => {
+    mixer.update({ ...p.settings, ...edits })
+    tape.a.output.gain.value = edits.audioTapeAMute ? 0 : 1
+    const mix = new Float64Array(480)
+    for (const { bus, tone } of notes) {
+      const level = transfer(mixer.inputs[bus], main)
+      tone.forEach((x, i) => { mix[i] += x * level })
+    }
+    return notes.flatMap(({ bus, tone }) => {
+      const level = tone.reduce((sum, x, i) => sum + x * mix[i], 0) / 240
+      return Math.abs(level) > 1e-8 ? [bus] : []
+    })
+  }
+  assert.deepEqual(hear({}), [a, b, group, mic, other])
+  assert.deepEqual(hear({ audioTapeASolo: 1 }), [a])
+  assert.deepEqual(hear({ audioTapeASolo: 1, audioTapeAMute: 1 }), [])
+  assert.deepEqual(hear({ [mixKey(a, 'Solo')]: 1 }), [a])
+  assert.equal(gainTo(tape.a.output, main), 1, 'solo in place keeps the wet path')
+  assert.deepEqual(hear({}), [a, b, group, mic, other])
+  // The same microphone can be the input we actually asked to hear.
+  p.listenTo(a, mic, 'pre', 'in')
+  mixer.submix(...patched(p))
+  assert.deepEqual(hear({ [mixKey(a, 'Solo')]: 1 }), [a, mic])
+})
+
 test('automation cannot open a send that would feed back', () => {
   const { mixer, main, a, tape } = graph()
   const s = { ...defaults, [mixKey('Falls', 'TapeA')]: -6, [mixKey('Drone', 'TapeA')]: -6 }
@@ -834,7 +1018,7 @@ test('closing a send lets the next one play in the other direction', () => {
   mixer.close()
 })
 
-test('a return feeds itself and others through the limiter', () => {
+test('a return feeds itself through the limiter and other returns directly', () => {
   const { mixer, main, a, b, tape, seen } = graph()
   const [c] = spareStrips
   const s = { ...defaults, audioTapeALevel: -6 }
@@ -843,8 +1027,8 @@ test('a return feeds itself and others through the limiter', () => {
   const loops = { TapeA: { levels: { TapeA: -3 } }, TapeB: { levels: { TapeA: -9 } }, [c]: { mode: 'pre', levels: { TapeA: -12 } } }
   mixer.submix({}, { TapeA: 'post', TapeB: 'legacy' }, {}, loops)
   mixer.update(s)
-  // Every way in passes the limiter, which works at a quarter of the level.
-  const into = (from, target) => gainTo(from, target) * 4
+  // The limiter works at a quarter of the level. Only A leads back to itself.
+  const into = (from, target) => gainTo(from, target) * (target === a ? 4 : 1)
   near(into(tape.a.post, a), amp(-9), 'A to A after its level')
   near(into(tape.a.post, b), amp(-9), 'A to B before its level')
   near(into(tape.a.post, mixer.inputs[c]), amp(-12), 'A to C before its pan')
@@ -864,6 +1048,65 @@ test('a return feeds itself and others through the limiter', () => {
   near(gainTo(tape.a.post, a), 0, 'All links gone')
   gainTo(tape.a.post, main)
   mixer.close()
+})
+
+// Add every path. For a limiter, read its small-signal gain at the centre of the curve.
+function transfer(node, end) {
+  if (node === end) return 1
+  const mid = node.curve ? (node.curve.length - 1) / 2 : 0
+  const slope = node.curve ? (node.curve[mid + 1] - node.curve[mid]) * mid : 1
+  return (node.gain?.value ?? 1) * slope * [...node.targets].reduce((sum, to) => sum + transfer(to, end), 0)
+}
+
+test('two full feedback mixes decay and a one-way send passes unity without a limiter', t => {
+  const { p, strips: [bus] } = desk(t)
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  p.setSend(bus, 'A', 0)
+  p.tune({ audioTapeALevel: 0, audioTapeBLevel: 0 })
+  for (const id of p.returns) {
+    p.setReturnMode(id, 'post')
+    for (const to of p.returns) p.setSend(id, to, 0)
+  }
+  const play = () => {
+    mixer.submix(...patched(p))
+    mixer.update(p.settings)
+  }
+  play()
+  for (const to of [tape.a, tape.b]) {
+    const sum = transfer(tape.a.post, to.input) + transfer(tape.b.post, to.input)
+    assert.ok(sum > 0 && sum < 1, 'two coherent returns feed back ' + sum + ' times the last pass')
+  }
+  // A still feeds itself, but B no longer feeds back into A. A → B is in series.
+  p.enableSend('B', 'A', false)
+  play()
+  assert.equal(gainTo(tape.a.post, tape.b.input), 1)
+  p.enableSend('B', 'A')
+  play()
+  assert.equal(gainTo(tape.a.post, tape.b.input), 1, 'enabled at −60 is still shut')
+  p.setSend('B', 'A', -6)
+  play()
+  assert.ok(gainTo(tape.a.post, tape.b.input) < 1, 'the loop is protected again')
+})
+
+test('a track send can close and reopen a circle during playback', t => {
+  const { p, strips: [source, group] } = desk(t)
+  const { mixer, tape } = graph()
+  t.after(() => mixer.close())
+  p.tune({ audioTapeBLevel: 0 })
+  p.setSend(source, 'B', 0)
+  p.setSend('B', 'A', 0)
+  p.routeReturn('A', group)
+  mixer.submix(...patched(p))
+  // An automated send changes without a routing edit.
+  const send = db => {
+    mixer.update({ ...p.settings, [mixKey(group, 'TapeB')]: db })
+    return gainTo(tape.b.post, tape.a.input)
+  }
+  assert.equal(send(-60), 1)
+  const feedback = send(0)
+  assert.ok(feedback > 0 && feedback < 1)
+  assert.equal(send(-60), 1)
 })
 
 test('a lent strip can turn into a group and back without a loop', () => {

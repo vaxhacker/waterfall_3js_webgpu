@@ -20,6 +20,7 @@ import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
 import {
+  isReturnId,
   isStudioReturn,
   readReturns,
   returnGraph,
@@ -1255,15 +1256,38 @@ function snapshot(project: MusicProject) {
 
 /** Close every way to Main but that of one strip and of what is mixed into
  * it. The others keep playing, so whatever follows their level still does. */
-export function onlyStrip(song: MusicProject, bus: Bus) {
+export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bus>) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
   let returns = song.returnLanes
   // The cycle check omits delayed sends between returns. A stem needs those paths too.
   const graph = returnGraph(returns)
   const lanes = song.returns
+  // A send at the bottom stop can still open later in this file. Keep its
+  // receiving strip ready for those notes, with its own sources isolated.
+  const moving = new Set<string>()
+  if (Object.values(graph).some(lane => lane.to && lane.to !== 'sends')) {
+    const { routes, macroMap, octopus } = song.settings
+    for (const key of Object.keys(routes)) moving.add(key)
+    for (const { targets } of [...macroMap, octopus]) for (const { key } of targets) moving.add(key)
+    if (song.sequence.hasAutomation)
+      for (const n of song.tracks.midi) {
+        const pattern = song.sequence.pattern(n)
+        if (pattern.on && song.sequence.enabled(n))
+          for (const lane of pattern.lanes) if (!lane.muted) moving.add(lane.key)
+      }
+  }
   const sends = (from: Bus | ReturnId) =>
-    lanes.filter(to => song.sendLevel(from, to) > -60).map(to => song.returnChannel(to))
+    lanes
+      .filter(
+        to =>
+          song.sendLevel(from, to) > -60 ||
+          (moving.size &&
+            isStudioReturn(to) &&
+            !isReturnId(from) &&
+            moving.has(mixKey(from, studioReturns[to]))),
+      )
+      .map(to => song.returnChannel(to))
   const next = (id: ChannelId, feeds: StripFeeds = {}) => {
     const out = directOutputs(id, song.submix, feeds, graph, sends)
     const lane = lanes.find(to => song.returnChannel(to) === id)
@@ -1294,7 +1318,9 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
     // A group can feed this strip through a return even when its dry output must close.
     const group = paths[id]
     if (!group || group === 'sends' || !feedsStrip(group)) paths[id] = 'sends'
-    for (const to of others) {
+    // A single receiving track includes its wet inputs. In a set of stems
+    // each sender's file already follows its sends through this track.
+    for (const to of printed?.has(id) ? lanes : others) {
       if (isStudioReturn(to)) closed[mixKey(id, studioReturns[to])] = -60
       else returns = withSends(returns, id, { [to]: -60 })
     }
@@ -1398,6 +1424,8 @@ async function render(
   // add a frame. Calls without options keep the length they always had.
   const frames = Math.ceil(seconds * rate - (options ? 1e-6 : 0))
   const song = snapshot(project)
+  const printed =
+    passes.length > 1 ? new Set(passes.flatMap(pass => (pass.only ? [pass.only] : []))) : undefined
   const { sequence } = song
   startGenerators(sequence, start, seconds)
   // Only a render that names its span repeats a recording along with the song.
@@ -1419,7 +1447,7 @@ async function render(
     const sure = wrap ? tailSeconds(parts.tails) : 0
     const length = frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 15) * rate) : 0)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
-    const alone = only && onlyStrip(song, only)
+    const alone = only && onlyStrip(song, only, printed)
     // The group must process the track, without adding its own instruments or clips.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     const feeds = { ...song.activeStripFeeds() }

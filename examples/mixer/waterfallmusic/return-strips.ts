@@ -2,7 +2,15 @@ import { html, nothing } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { mixKey, type Bus, type ReturnOutput } from '@waterfallsim/studio/scene/mixer'
+import {
+  followReturns,
+  mixKey,
+  noReturns,
+  sending,
+  soloPath,
+  type Bus,
+  type ReturnOutput,
+} from '@waterfallsim/studio/scene/mixer'
 import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { returnSendTop } from '@waterfallsim/studio/scene/return-loop'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -15,7 +23,9 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
+  isReturnId,
   isStudioReturn,
+  returnGraph,
   returnIds,
   studioReturns,
   type ReturnId,
@@ -27,7 +37,6 @@ import '@waterfallmusic/sdk/route-menu'
 // Returns A to D in the mixer. The shared console draws them. This file says
 // what is on them: names, sends, outputs, and why one is silent.
 
-const isLetter = (from: Bus | ReturnId): from is ReturnId => returnIds.some(id => id === from)
 /** What A and B are called on a send until they get a name. They always start with these effects. */
 const usual: Partial<Record<ReturnId, string>> = { A: 'Echo', B: 'Reverb' }
 
@@ -38,7 +47,7 @@ export function sendsOf(project: MusicProject, from: Bus | ReturnId): StripSend[
     const name = project.returnName(id) || usual[id]
     const about = { id, label, caption: name ? id + ' ' + name : id }
     const set = (db: number) => project.setSend(from, id, Number(db.toFixed(1)))
-    if (isLetter(from)) {
+    if (isReturnId(from)) {
       const off = !project.sendEnabled(from, id)
       const enable = () => project.enableSend(from, id)
       return { ...about, max: returnSendTop, value: project.sendLevel(from, id), off, enable, set }
@@ -68,7 +77,7 @@ function closeSends(
       for (const { from, to, db, owners: was } of open) {
         const here =
           project.returns.includes(to) &&
-          (isLetter(from)
+          (isReturnId(from)
             ? project.returns.includes(from) && project.sendEnabled(from, to)
             : project.tracks.audio.includes(from))
         const same = here && owners(project, from, to) === was
@@ -111,15 +120,26 @@ export function returnState(project: MusicProject, id: ReturnId, s: Settings) {
   if (s[level] <= -60) return 'Level off'
   if (!soloed(project, id, s) && project.returns.some(other => soloed(project, other, s))) return 'Other solo'
   if (!studio && !rackOrder(s, channel).length && !s.avenue?.[channel]) return 'No effects'
-  const pre = project.returnMode(id) === 'pre'
-  const db = (bus: Bus) => (studio ? s[mixKey(bus, studioReturns[id])] : project.sendLevel(bus, id))
-  const open = project.tracks.audio.filter(
-    bus => db(bus) > -60 && (project.audible(bus, s) || (pre && project.audible(bus, s, false))),
-  )
-  const fed = project.returns.some(from => from !== id && project.sendLevel(from, id) > -60)
-  if (!open.length && !fed) return 'No open sends'
+  const { audio } = project.tracks
+  const solo = audio.some(bus => s[mixKey(bus, 'Solo')] >= 0.5)
+  const selected = solo ? [...soloPath(s, project.submix).heard] : audio
+  const graph = returnGraph(project.returnLanes)
+  // An open dial can have no instrument behind it. Follow the paths once
+  // from all selected strips and once from just those with an input.
+  const fed = (strips: readonly Bus[]) => {
+    if (graph === noReturns) return strips.some(bus => sending(s, project.sendModes, graph, bus, channel))
+    return followReturns(
+      s,
+      project.sendModes,
+      graph,
+      project.submix,
+      new Set(strips),
+      (from, to) => !graph[to]?.to || graph[to]?.to === 'sends' || !project.reaches(to, from),
+    ).has(channel)
+  }
+  if (!fed(selected)) return 'No open sends'
   const inputs = project.audioInputSources()
-  return fed || open.some(bus => inputs.get(bus)?.length) ? 'Wet only' : 'No input'
+  return fed(selected.filter(bus => inputs.has(bus))) ? 'Wet only' : 'No input'
 }
 
 /** Pre or Post for everything that is sent here, and where the return plays. */

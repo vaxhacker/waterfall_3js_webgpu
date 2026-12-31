@@ -6,6 +6,7 @@ import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { deferred } from './deferred.mjs'
 import { ownElements } from './midi/shared-process.mjs'
+import { Device, Sound } from './transport/sound-desk.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
 // The device and offline mixer share an in-memory patch bay.
@@ -15,7 +16,7 @@ const { outputFiles } = await build({
     contents: `
       export { addDevice, studioApp, trackDevices } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
-      export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+      export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -37,7 +38,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -143,6 +144,64 @@ test('All individual tracks includes a strip fed only by a return', async t => {
   const file = await render()
   assert.equal(passes.length, 2)
   assert.equal(file.name, 'waterfallmusic-tracks.zip')
+})
+
+test('mixed files include each instrument once when a return plays through another track', async t => {
+  const { song } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  for (const bus of [a, b]) {
+    const n = song.addMidiTrack()
+    song.sequence.editChain(n, { add: 'rainweir' })
+    song.sequence.setStep(n, 1, { note: 48 + 7 * n, velocity: 100 })
+    song.routeAudio(n, bus)
+  }
+  song.setSend(a, 'A', -6)
+  song.routeReturn('A', b)
+  song.setSend(b, 'B', -3)
+  song.setSend('A', 'B', -3)
+  const previous = globalThis.AudioBuffer
+  globalThis.AudioBuffer = Sound
+  t.after(() => {
+    if (previous) globalThis.AudioBuffer = previous
+    else delete globalThis.AudioBuffer
+  })
+  // Read the notes at the mixer inputs and the two ways the first note can reach B.
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(_, length) { super(); this.length = length }
+    submix(paths, _, feeds, returns) { this.paths = paths; this.returns = returns }
+    updateScene(frame) { this.frame = frame }
+    schedule() {}
+    async startRendering() {
+      const sounds = bus => this.listen(bus, 0, .02)[0].some(x => x)
+      const sent = sounds(a) && this.frame.audioMixFallsTapeA > -60
+      return {
+        first: sounds(a) && !this.paths[a],
+        second: sounds(b) && !this.paths[b],
+        through: sent && this.returns.TapeA?.to === b && !this.paths[b],
+        across: sent && this.returns.TapeB?.levels.TapeA === -3,
+      }
+    }
+  }
+  const mix = async strips => {
+    const files = []
+    await renderStrips(song, strips, .02, { mixed: true }, (_, sound) => files.push(sound))
+    return files
+  }
+  const separate = [
+    { first: true, second: false, through: true, across: true },
+    { first: false, second: true, through: false, across: false },
+  ]
+  assert.deepEqual(await mix([a, b]), separate)
+  // A single export of the receiving track includes everything mixed into it.
+  assert.deepEqual(await mix([b]), [{ first: false, second: true, through: true, across: false }])
+  // PX can open a send which looks closed when planning the export.
+  song.setSend(a, 'A', -60)
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: 'audioMixFallsTapeA', low: -20, high: 0, muted: false })
+  pattern.lanes[0].values.fill(100)
+  song.sequence.setPattern(1, pattern)
+  assert.deepEqual(await mix([a, b]), separate)
 })
 
 test('cancelling the archive stops reading the remaining WAV files', async t => {

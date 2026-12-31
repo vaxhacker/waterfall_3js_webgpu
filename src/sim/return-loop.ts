@@ -23,14 +23,14 @@ export function loopLimit(x: number) {
 }
 const curve = () => Float32Array.from({ length: points }, (_, i) => loopLimit(((2 * i) / (points - 1) - 1) * range))
 
-/** Everything that returns send to one return passes through here, so a return
- * can feed itself and the others.
+/** Only sends that lead back to their source pass through here. A series of
+ * effects without feedback needs neither this delay nor any gain correction.
  *
  * Web Audio plays a loop only when it holds a delay of at least one render block.
  * That is 128 samples, or 2.7 ms at 48 kHz. Asking for no delay gives exactly
  * that block inside a loop, and nothing extra from one return to the next.
  *
- * All the sends share one limiter. What comes back therefore stays below the
+ * All feedback into one return shares a limiter. What comes back stays below the
  * ceiling, however many returns feed this one and whatever their effects add. */
 export function returnLoop(nodes: ReturnType<typeof audioNodes>, target: AudioNode) {
   const { ctx, gain, filter } = nodes
@@ -47,6 +47,15 @@ export function returnLoop(nodes: ReturnType<typeof audioNodes>, target: AudioNo
   input.connect(low).connect(limit).connect(delay).connect(target)
   return {
     input,
+    /** Add the linear gains, since copies of the same sound can line up.
+     * Leave 10% per pass for decay at unity faders. A louder effect still
+     * meets the ceiling. The shaper multiplies its input by `range`. */
+    balance(sum: number) {
+      const scale = Math.min(1, 0.9 / sum) / range
+      if (!ctx.currentTime) nodes.initialize(input.gain, scale)
+      // Take the same 9 ms as a fader move to avoid a step on a live edit.
+      else nodes.set(input.gain, scale, 0.009)
+    },
     close() {
       input.disconnect()
       low.disconnect()
