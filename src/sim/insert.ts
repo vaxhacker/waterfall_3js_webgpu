@@ -229,7 +229,8 @@ export function createInsert(
   // The filters and the compensating tap must change together.
   // A separate path keeps the old pair playing while the new pair fills.
   function changesDelay(path: Path, order: Order, s: InsertFrame, clock: number) {
-    return path.requestedClock !== clock ||
+    // Both add up the same waits, in another order. That can differ in the last digit.
+    return Math.abs(path.requestedClock - clock) > 1e-9 ||
       (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
   }
   function change(order: Order, handoff: Handoff, s: InsertFrame, clock: number, wait?: number) {

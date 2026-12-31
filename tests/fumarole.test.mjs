@@ -517,3 +517,35 @@ test('a short hit rings as long wherever it falls in the block', () => {
   })
   assert.ok(Math.max(...tails) - Math.min(...tails) < 6, tails.join(', '))
 })
+
+test('a note that ladder sings fades once after the music and never comes back', () => {
+  // The last trace of the note once grew from -87 dB to -26 dB again in the open filter.
+  for (const hz of [160, 1000, 4000, 9000]) for (const faint of [0, 1e-6]) {
+    const sound = Float32Array.from({ length: 120000 }, (_, i) => (i < 24000 ? .3 : faint) * Math.sin(2 * Math.PI * hz * i / 48000))
+    const [out] = play(m.makeVents(48000, { ...ladder, audioVentHzA: hz }), sound)
+    let lowest = Infinity
+    for (let at = 25600; at + 1920 <= out.length - out.length % 128; at += 1920) {
+      const level = dB(loudest(out.subarray(at, at + 1920)))
+      assert.ok(level < Math.max(lowest + 3, -70), `${hz} Hz comes back to ${level} dB from ${lowest} dB`)
+      lowest = Math.min(lowest, level)
+    }
+    assert.ok(lowest < -70, `${hz} Hz still sounds at ${lowest} dB`)
+  }
+})
+
+test('a hit rings as long when its source ends and takes the input away', () => {
+  const [silent, gone] = [false, true].map(ends => {
+    const dsp = m.makeVents(48000, { ...ladder, audioVentHzA: 9000 }), l = new Float32Array(128), r = l.slice()
+    let level = 0
+    // 4 ms that stop with the last sample of a block.
+    for (let block = 0; block < 180; block++) {
+      const x = Float32Array.from(l, (_, i) => block === 99 || block === 98 && i >= 64 ? .1 * Math.cos(2 * Math.PI * 9000 * i / 48000) : 0)
+      const input = ends && block > 99 ? undefined : x
+      dsp.process(block * 128 / 48000, input, input, l, r)
+      if (block >= 175) level = Math.max(level, loudest(l))
+    }
+    return dB(level)
+  })
+  assert.ok(silent > -60, silent + ' dB')
+  assert.ok(Math.abs(silent - gone) < 1, `${silent} dB against ${gone} dB`)
+})

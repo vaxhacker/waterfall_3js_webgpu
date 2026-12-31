@@ -624,6 +624,43 @@ test('a strip takes the wait of its Drive off its own delay and keeps the workle
   }
 })
 
+test('a strip with several waits keeps its worklets on an edit, whatever the order of the sum', async () => {
+  const previous = globalThis.AudioWorkletNode
+  try {
+    // Three waits added in two orders can differ in the last digit.
+    for (const rate of [44100, 48000, 96000]) {
+      const { ctx, node, param } = graph(rate)
+      ctx.audioWorklet = { async addModule() {} }
+      const made = {}
+      globalThis.AudioWorkletNode = class extends workletStub(node, param) {
+        constructor(_ctx, name) {
+          super()
+          made[name] = (made[name] ?? 0) + 1
+        }
+      }
+      const rack = createInsert('Drone', node(), ctx.destination)
+      const frame = drive => ({ ...localPatch('Drone', { audioBurnBypass: 0, audioBurnMix: 100, audioBurnDrive: drive,
+        audioTowBypass: 0, audioTowMix: 100, audioTapeBypass: 0, audioTapeMix: 100 }), alignTapeAndUndertow: true,
+        extraOversampling: true, effectChains: { Drone: ['Tape', 'UNDERTOW', 'Drive'] } })
+      rack.update(frame(6), 512 / rate)
+      await rack.ready
+      const first = { ...made }
+      assert.deepEqual(Object.keys(first).sort(), ['cascade-strip-Drive', 'cascade-tape', 'cascade-undertow'])
+      ctx.currentTime = 1
+      for (let i = 0; i < 6; i++) {
+        rack.update(frame(6 + i), 512 / rate)
+        await rack.ready
+        ctx.currentTime += .02
+      }
+      assert.deepEqual(made, first, `${rate} Hz`)
+      rack.close()
+    }
+  } finally {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+  }
+})
+
 test('UNDERTOW aligns the resampling filters only where the host asks, on active strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {

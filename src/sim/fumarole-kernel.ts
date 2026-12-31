@@ -160,6 +160,9 @@ export function ventKernel(
       const tail = breath.tail > 1e-4 && breath.tail > 4 * peak
       if (loose > breath.rings) breath.rings = loose
       else breath.rings += tail ? (loose - breath.rings) * doze : (1 - breath.rings) * handEase
+      // Then nothing sings any more. With breath left, the last trace of the note would
+      // grow back to full level in the open filter.
+      if (!tail && !heard) breath.sings = 0
     }
     if (hits.envelope < .0003) {
       hits.follow -= hits.follow * fall
@@ -355,6 +358,10 @@ export function ventKernel(
             lasts++
           }
         }
+      } else {
+        // A source that ends takes its input away. The last peak still counts as long.
+        lasts = Math.min(breath.hold, some)
+        breath.hold -= lasts
       }
       breath.tail *= raiseWas
       hear(peak * raiseWas, lasts)
