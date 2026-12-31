@@ -1269,7 +1269,11 @@ export class MusicProject extends EventTarget {
     this.sequence.setInstrumentChannels(assigned)
     // Parking or restoring a send synchronously publishes the sequence edit
     // through this same handler. A second project notification would repeat it.
-    if (version === this.sequence.performanceVersion) this.dispatchEvent(new Event('change'))
+    if (version === this.sequence.performanceVersion) {
+      // A playing device takes the edit during 'change'. History first keeps what it held.
+      this.dispatchEvent(new Event('before-change'))
+      this.dispatchEvent(new Event('change'))
+    }
     if (!this.retracing) for (const n of assigned) this.connectFirstOutput(n)
   }
   /** When the host has staged its own MIDI program edits it can commit the

@@ -375,15 +375,25 @@ export function readHopper(patch: Patch) {
 }
 
 // A destination can be shared by two songs or replaced on the next Play.
-// Keep a single immutable grab per song, including the length it requested.
-const parked = new WeakMap<object, { take: number; seconds: number; ice: Ice }>()
+// Keep a single grab per song, including the length it requested. It is there
+// from the request on, and its sound follows once and never changes.
+export type Grab = { readonly take: number; readonly seconds: number; ice?: Ice }
+const parked = new WeakMap<object, Grab>()
 
 /** The export has a separate project and audio graph. Freeze its source along
  * with the song, before the next Grab can replace it. */
 export function copyGrab(from: object, to: object) {
   const grab = parked.get(from)
-  if (grab) parked.set(to, grab)
+  if (grab?.ice) parked.set(to, grab)
 }
+
+/** History keeps the grab of each step. A song file has only its number. */
+export const rememberGrab = (song: object) => parked.get(song)
+export function restoreGrab(song: object, grab: Grab | undefined) {
+  if (grab) parked.set(song, grab)
+}
+const answers = (grab: Grab | undefined, p: Patch): grab is Grab =>
+  !!grab && !!p.take && !p.kept && grab.take === p.take && grab.seconds === p.seconds
 
 type Recording = { key: number; ice?: Ice; loading?: Promise<void> }
 const recordings = new WeakMap<object, Recording>()
@@ -467,6 +477,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   /** Seconds of a sixteenth without its swing. */
   let sixteenth = 0.125
 
+  // The grab that this player plays or waits for.
+  let held: Grab | undefined
   let panel: Patch | undefined
   const inspect = () => view
   function show(patch?: Patch) {
@@ -483,8 +495,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     const previous = frozen
     pending = wait = 0
     loading = frozen = view = undefined
-    if (saved && p.take && !p.kept && saved.take === p.take && saved.seconds === p.seconds) {
-      frozen = saved.ice
+    held = answers(saved, p) ? saved : undefined
+    if (held?.ice) {
+      frozen = held.ice
       view = reading(frozen, true)
       return
     }
@@ -510,6 +523,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       return
     }
     pending = p.seconds!
+    held ??= { take: p.take, seconds: pending }
+    parked.set(song, held)
     // A grab that has only just armed the input waits for a complete first pass.
     if (!current?.take || current.kept || history.available() < 0.05) wait = frame + pending * ctx.sampleRate
   }
@@ -531,13 +546,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     // A different length asks for different audio, even if the small
     // request counter has come back to the same number.
     const resized = p.take && !p.kept && current?.seconds !== p.seconds
-    if (resized || current?.take !== p.take || current?.kept !== p.kept) select(p, frame)
+    // Undo can bring back another grab with the same number.
+    const grab = parked.get(owner ?? input)
+    const returned = answers(grab, p) && grab !== held
+    if (resized || returned || current?.take !== p.take || current?.kept !== p.kept) select(p, frame)
     current = p
-    if (pending && frame >= wait) {
-      frozen = history.grab(pending)
+    // During a change of graph the other player of this song may have it already.
+    if (pending && (held!.ice || frame >= wait)) {
+      frozen = held!.ice ?? history.grab(pending)
       if (frozen) {
         view = reading(frozen, true)
-        parked.set(owner ?? input, { take: p.take!, seconds: pending, ice: frozen })
+        held!.ice = frozen
         pending = 0
       } else wait = frame + ctx.sampleRate / 2
     }

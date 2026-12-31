@@ -228,7 +228,8 @@ export function threeWeirs(rate: number, makeQueue: typeof pulseQueue = pulseQue
     }
     function restore(take: Take) {
       recorded = 0
-      locked = true
+      // An empty take erases the reel. An armed one then records, as at the start.
+      locked = !!take.left.length
       if (freeFrames) free = freeStep = 0
       clipRate = take.rate
       count = Math.min(take.left.length, take.right.length, rate * 20)
@@ -566,18 +567,56 @@ export function tapePanel(patch: Patch): Panel | undefined {
 }
 
 /** A take that a reel holds, and the setting of Record at which it does: 0, or that
- * of an armed reel when a tape set came in. Any other setting records a new one. */
-type Held = { take: Take; record: number }
+ * of an armed reel when a tape set came in. Any other setting records a new one.
+ * History has put a returned take here, and the running reel does not have it yet. */
+type Held = { take: Take; record: number; returned?: boolean }
 // Pause, Stop and power off close the processor, and an export has one of its own.
 // Keep what the reels of a song hold for the next one, with the tape set it was on.
-type Shelf = { slot: number; reels: (Held | undefined)[] }
+export type Shelf = { slot: number; reels: (Held | undefined)[] }
 const shelves = new WeakMap<object, Shelf>()
+const copied = (shelf: Shelf): Shelf => ({ ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
 
 /** An export has a separate project and audio graph. Give it the reels as they are
  * now. Nobody writes to a take, so both songs can use the same samples. */
 export function copyReels(from: object, to: object) {
   const shelf = shelves.get(from)
-  if (shelf) shelves.set(to, { ...shelf, reels: shelf.reels.map(held => held && { ...held }) })
+  if (shelf) shelves.set(to, copied(shelf))
+}
+
+/** History keeps the reels of each step. A song file has only the tape set. */
+export function rememberReels(song: object) {
+  const shelf = shelves.get(song)
+  return shelf && copied(shelf)
+}
+const erased: Take = { left: new Float32Array(), right: new Float32Array(), rate: 48000 }
+/** A reel that already holds its take keeps turning. One that was empty then loses
+ * what a tape set brought in since, and keeps what it recorded itself. */
+export function restoreReels(song: object, then: Shelf = { slot: 0, reels: [] }) {
+  const now = shelves.get(song)
+  if (!now && !then.reels.length) return
+  shelves.set(song, {
+    slot: then.slot,
+    reels: reels.map((_, i) => {
+      const held = then.reels[i],
+        current = now?.reels[i]
+      if (held) {
+        const same = held.take === current?.take && held.record === current.record
+        return same ? current : { ...held, returned: true }
+      }
+      return current && now?.slot !== then.slot ? { take: erased, record: 0, returned: true } : current
+    }),
+  })
+}
+
+/** Every Stop reads the reels out again. The same sound stays the same take. */
+function sameTake(a: Take, b: Take) {
+  const same = (x: Float32Array, y: Float32Array) => {
+    if (x.length !== y.length) return false
+    // Up to a million frames, so without a call for each of them.
+    for (let i = 0; i < x.length; i++) if (x[i] !== y[i]) return false
+    return true
+  }
+  return a.rate === b.rate && same(a.left, b.left) && same(a.right, b.right)
 }
 
 export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
@@ -608,8 +647,32 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   function keep(i: number, take: Take) {
     if (offline || !take.left.length) return
     const shelf = shelves.get(owner) ?? { slot: tapeSet, reels: [] }
-    shelf.reels[i] = { take, record: locks[i]! }
+    const old = shelf.reels[i]?.take
+    shelf.reels[i] = { take: old && sameTake(old, take) ? old : take, record: locks[i]! }
     shelves.set(owner, shelf)
+  }
+  /** What the reels get from the shelf. An armed reel starts over, a held one goes
+   * on looping its take. */
+  function handOver(p: Patch, shelf: Shelf | undefined, onlyReturned: boolean) {
+    return reels.map((_, i) => {
+      const held = shelf?.reels[i]
+      if (!held || (onlyReturned && !held.returned)) return null
+      held.returned = false
+      if (!held.take.left.length) {
+        delete shelf!.reels[i]
+        locks[i] = 0
+        return onlyReturned ? held.take : null
+      }
+      if (record(p, i) && record(p, i) !== held.record) {
+        // It recorded at that step. Only a set that came in since can stop that.
+        const free = onlyReturned && locks[i] ? erased : null
+        locks[i] = 0
+        return free
+      }
+      locks[i] = record(p, i)
+      const take = convertTake(held.take, ctx.sampleRate)
+      return passing ? blank(take) : take
+    })
   }
   let previous = '',
     status = ''
@@ -789,8 +852,17 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       const shelf = shelves.get(owner)
       if (last) {
         if (last.slot !== p.slot) belongTo(p.slot!)
+        const returned = handOver(p, shelf, true)
+        if (returned.some(Boolean)) {
+          // A set that is still on its way would replace them.
+          generation++
+          busy = false
+          replace = 0
+          status = ''
+          send({ type: 'restore', takes: returned })
+        }
         reels.forEach((_, i) => {
-          if (record(p, i) === record(last, i)) return
+          if (returned[i] || record(p, i) === record(last, i)) return
           locks[i] = 0
           const held = shelf?.reels[i]
           if (held) held.record = 0
@@ -799,14 +871,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
         })
         return
       }
-      // An armed reel starts over. A held one goes on looping its take.
-      const takes = reels.map((_, i) => {
-        const held = shelf?.reels[i]
-        if (!held || (record(p, i) && record(p, i) !== held.record)) return null
-        locks[i] = record(p, i)
-        const take = convertTake(held.take, ctx.sampleRate)
-        return passing ? blank(take) : take
-      })
+      const takes = handOver(p, shelf, false)
       const holds = takes.some(Boolean)
       if (holds) send({ type: 'restore', takes })
       // What the reels hold can be newer than their set. Another number asks for its own.

@@ -10,6 +10,8 @@ import { changed, difference, together, type Change, type Direction } from '@wat
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { devices } from '@waterfallmusic/sdk/constellation/bank'
+import { rememberGrab, restoreGrab } from '@waterfallmusic/sdk/constellation/glaciermill'
+import { rememberReels, restoreReels } from '@waterfallmusic/sdk/constellation/threeweirs'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
 
 /** Parts of the session that need to travel with a song edit, but must
@@ -24,6 +26,20 @@ function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   }
 }
 type Local = ReturnType<typeof localState>
+
+/** What devices recorded from the playing song. It can arrive long after the edit
+ * that asked for it, so each step keeps what was there when the song left it. */
+const recorded = (song: object) => ({ grab: rememberGrab(song), reels: rememberReels(song) })
+type Recorded = ReturnType<typeof recorded>
+/** The samples of these, each once however many steps share them. */
+function recordedBytes(steps: Iterable<Recorded>) {
+  const sounds = new Set<{ left: Float32Array; right: Float32Array }>()
+  for (const { grab, reels } of steps) {
+    if (grab?.ice) sounds.add(grab.ice)
+    for (const held of reels?.reels ?? []) if (held) sounds.add(held.take)
+  }
+  return [...sounds].reduce((sum, { left, right }) => sum + left.byteLength + right.byteLength, 0)
+}
 type LocalChange = { before: Local; after: Local }
 
 export interface SongStep extends HistoryStep {
@@ -141,6 +157,9 @@ export class MusicHistory extends EventTarget {
   private readonly steps = new HistoryTree<Entry>()
   private readonly scope = new AbortController()
   private readonly samples = new Map<object, number>()
+  private readonly recordings = new Map<number, Recorded>()
+  // Taken at the first change of a step, before a device can act on it.
+  private leaving: Recorded | undefined
   private seen: MusicSong
   private local: Local
   private serial = 0
@@ -172,6 +191,7 @@ export class MusicHistory extends EventTarget {
         { once: true },
       )
     }
+    project.addEventListener('before-change', this.beforeChange, { signal })
     watch(project, 'change', 'tracks', 'audio-name')
     watch(project.sequence, 'channel-name', 'pattern-edit', 'generator-patch')
     project.sequence.addEventListener('generator-advance', this.beforeAdvance, { signal })
@@ -190,12 +210,16 @@ export class MusicHistory extends EventTarget {
   }
 
   private readonly beforeOpen = () => this.look()
+  private readonly beforeChange = () => {
+    if (!this.applying && !this.advancing) this.leaving ??= recorded(this.local.state.scene)
+  }
   private readonly opened = () => this.look(true)
   close() {
     this.scope.abort()
     this.bytes = 0
     this.steps.clear()
     this.samples.clear()
+    this.recordings.clear()
   }
   get size() {
     return this.steps.size
@@ -242,6 +266,7 @@ export class MusicHistory extends EventTarget {
   private readonly queue = () => {
     if (this.applying || this.advancing || this.queued) return
     this.queued = true
+    this.beforeChange()
     if (!this.held)
       queueMicrotask(() => {
         if (this.queued && !this.held) this.look()
@@ -310,6 +335,8 @@ export class MusicHistory extends EventTarget {
   look(opened = false) {
     if (this.applying || this.advancing || this.scope.signal.aborted) return false
     this.queued = false
+    const sounds = this.leaving ?? recorded(this.local.state.scene)
+    this.leaving = undefined
     const program = this.program
     this.program = undefined
     const song = this.documents.historySong()
@@ -351,6 +378,7 @@ export class MusicHistory extends EventTarget {
     }
     if (program && !opened) words.name = program
     const id = ++this.serial
+    this.leave(sounds)
     this.keep({
       id,
       parent: this.line.at,
@@ -415,12 +443,18 @@ export class MusicHistory extends EventTarget {
       programs = step.local[side].programs
       if (step.local.before !== step.local.after) local = step.local[side]
     }
+    // Leaving this step can push the oldest ones out.
+    const sounds = this.recordings.get(id)
     let apply: () => boolean
     try {
       for (const at of from) cross(at, 'before')
       for (const at of to.reverse()) cross(at, 'after')
       apply = this.documents.prepareRevision(song, local.state, crossedOpen, () => {
         restorePrograms(local.state.scene, programs)
+        if (sounds) {
+          restoreGrab(local.state.scene, sounds.grab)
+          restoreReels(local.state.scene, sounds.reels)
+        }
         if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
@@ -430,6 +464,7 @@ export class MusicHistory extends EventTarget {
       return false
     }
     this.applying = true
+    this.leave(recorded(this.local.state.scene))
     try {
       if (!apply()) return false
       for (const step of updates.values()) this.replace(step)
@@ -444,6 +479,17 @@ export class MusicHistory extends EventTarget {
     return true
   }
 
+  /** Long tapes have an allowance of their own. Without one they would push out steps. */
+  private leave(sounds: Recorded) {
+    const { recordings, line } = this
+    recordings.delete(line.at)
+    recordings.set(line.at, sounds)
+    for (const at of recordings.keys()) if (at && !this.steps.has(at)) recordings.delete(at)
+    for (const at of recordings.keys()) {
+      if (at === line.at || recordedBytes(recordings.values()) <= this.limit) break
+      recordings.delete(at)
+    }
+  }
   private account(step: Entry, count: 1 | -1) {
     this.bytes += count * step.bytes
     const include = (source: object, bytes: number) => {
