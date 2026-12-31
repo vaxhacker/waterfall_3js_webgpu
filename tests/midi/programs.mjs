@@ -16,7 +16,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  MusicProject, catalog, trackDevices, addDevice, programSource, stepProgram, forgetPrograms, DevicePrograms,
+  MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 export const prefix = 'waterfallmusic.presets.v1.'
@@ -69,6 +69,8 @@ export const sweep = (part, parts) => test('every device on a track starts on De
     }
     const initial = d.read()
     const list = d.source().list()
+    // The picker lists them before the device is on the track.
+    assert.deepEqual(programsFor(1, key), list, title + ' in the picker')
     assert.equal(list[0].name, 'Default', title)
     assert.equal(new Set(list.map(p => p.id)).size, list.length, title + ' repeats a program')
     // One device can be in the list several times, each with another model to start on.

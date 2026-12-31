@@ -1,45 +1,39 @@
-import {
-  trackControls,
-  channelArm,
-  type ChannelRename,
-  type MonitorMode,
-} from '@waterfallsim/studio/ui/channel-controls'
+import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { ChainSize } from '@waterfallmusic/sdk/chain-size'
+import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
+import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
+import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
+import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
+import { audioLabel, channelRouting, midiInput, routingStyles } from '@waterfallmusic/sdk/midi-routing'
+import { SequencePanel } from '@waterfallmusic/sdk/panel'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import {
+  channelNumbers,
+  type MidiDial,
+  type MidiFeed,
+  midiDials,
+  midiFields,
+} from '@waterfallmusic/sdk/sequence'
+import { StripFocus } from '@waterfallmusic/sdk/strip-focus'
+import { takeEditor } from '@waterfallmusic/sdk/take-editor'
+import { undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
+import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
+import {
+  type ChannelRename,
+  channelArm,
+  type MonitorMode,
+  trackControls,
+} from '@waterfallsim/studio/ui/channel-controls'
+import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { html, nothing, type PropertyValues } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { ref } from 'lit/directives/ref.js'
 import { repeat } from 'lit/directives/repeat.js'
-import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import {
-  audioLabel,
-  channelRouting,
-  listeners,
-  midiInput,
-  routingStyles,
-} from '@waterfallmusic/sdk/midi-routing'
-import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title'
-import { StripFocus } from '@waterfallmusic/sdk/strip-focus'
-import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
-import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
-import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
-import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
-import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
-import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
-import { undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
-import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
-import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { ChainSize } from '@waterfallmusic/sdk/chain-size'
-import { takeEditor } from '@waterfallmusic/sdk/take-editor'
-import {
-  channelNumbers,
-  midiDials,
-  midiFields,
-  type MidiDial,
-  type MidiFeed,
-} from '@waterfallmusic/sdk/sequence'
 import styles from './midi-mixer.css'
 import falls from './mixer-falls.webp'
 
@@ -289,7 +283,13 @@ export class MidiChannelMixer extends SequencePanel {
   protected override render() {
     const n = this.selected
     const project = this.transport?.project
-    const attached = project && this.channels.length ? listeners(project, n).join(' + ') : ''
+    // A bypassed instrument keeps its place and its strip.
+    const attached =
+      project && this.channels.length
+        ? players(project, n)
+            .map(({ title }) => title)
+            .join(' + ')
+        : ''
     // WaterfallMusic keeps its transport on the desktop. The transport slot
     // is for SDK hosts that place their own in the mixer.
     return html`<article style=${`--falls:url("${falls}")`}>

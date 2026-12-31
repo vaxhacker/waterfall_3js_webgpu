@@ -45,7 +45,7 @@ import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import { DevicePrograms, forgetPrograms } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, forgetPrograms, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
@@ -422,6 +422,7 @@ export class MusicTrackChain extends SequencePanel {
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
       .present=${present} .elsewhere=${bus ? undefined : this.away}
       .preview=${(key: string) => previewDevice(project, transport, place, key, context)}
+      .programs=${(key: string) => programsFor(place, key)}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {
         event.stopPropagation()
         void this.add(event.detail)

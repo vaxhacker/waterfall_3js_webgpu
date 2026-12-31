@@ -58,7 +58,7 @@ test('a rack without windowed keeps the markup and events WaterfallSim has alway
   assert.equal(markup(other.row), fixed)
 })
 
-const device = { windowed: true, heading: 'Timing', number: 1, offset: 0, length: 2, folded: false }
+const device = { windowed: true, heading: 'Timing', number: 1, offset: 0, length: 2, folded: false, brokenOut: false }
 const programs = [{ id: 'factory:Default', name: 'Default', bank: 'Factory' }, { id: 'user:Late', name: 'Late', bank: 'User' }]
 
 test('a windowed device folds with −, removes with × and has one control for each job', async t => {
@@ -83,6 +83,12 @@ test('a windowed device folds with −, removes with × and has one control for 
   Object.assign(row, { folded: true, power: false, brokenOut: true })
   await row.updateComplete
   assert.equal(row.hasAttribute('broken-out'), true)
+  assert.equal(row.renderRoot.querySelectorAll('.window .out').length, 1)
+  row.brokenOut = undefined
+  await row.updateComplete
+  assert.equal(row.renderRoot.querySelectorAll('.window .out').length, 0, 'A window has no button to open itself')
+  row.brokenOut = true
+  await row.updateComplete
   assert.equal(row.shadowRoot.querySelector('#face').hidden, true)
   assert.equal(find('Expand Timing').getAttribute('aria-expanded'), 'false')
   assert.equal(find('Timing power').getAttribute('aria-pressed'), 'false')
