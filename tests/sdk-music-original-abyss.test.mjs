@@ -1,7 +1,7 @@
-// Abyssal Engine against the instrument it is based on. Older songs keep their
-// sound to the last bit. The new sources, delays, combs and tape are checked by
-// numbers, and a drone runs over the loop point without a gap or a click. The
-// panel is drawn in jsdom, to compare what it shows with what sounds.
+// Abyssal Engine against the instrument it is based on. The sources, delays,
+// combs and tape are checked by numbers, and a drone runs over the loop point
+// without a gap or a click. The panel is drawn in jsdom, to compare what it
+// shows with what sounds.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
@@ -9,6 +9,7 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
+import { still } from './music-devices/abyssal-still.mjs'
 
 const { outputFiles } = await build({
   stdin: {
@@ -85,7 +86,7 @@ function passes(patch, { length = 16, ...more } = {}) {
 
 /** One steady voice or none at all, with every effect at rest. */
 function plain(patch) {
-  const p = { mode: 0, key: 69, octA: 0, octB: 0, blend: 0, echo: 0, tapeRoute: 0, chordRoute: 0, speed: 1 }
+  const p = { ...still, mode: 0, key: 69, octA: 0, octB: 0, echo: 0, tapeRoute: 0, chordRoute: 0, speed: 1 }
   for (let i = 0; i < lanes; i++) {
     p['len' + i] = 0
     if (i < 32) p['v' + i] = 0
@@ -142,96 +143,18 @@ function burst(hz) {
 /** Only the tape plays, once, at the speed of the recording. */
 const tape = patch => plain({ v16: 100, rev: 0, tape: 0, key: 60, v31: 80, ...patch })
 
-// V8's power function rounds some pitches differently in Node 24. Match the whole
-// buffer from the same runtime, with no tolerance on samples.
-const reference = (node20, node24) => (Number.parseInt(process.versions.node, 10) >= 24 ? node24 : node20)
 const hash = ({ left, right }) => createHash('sha256').update(left).update(right).digest('hex')
-const routes = { tapeRoute: 3, chordRoute: 2, a0: 1, b1: 1, a4: 1, b5: 1, v21: 90, v24: 60, v28: 80 }
-
-// Whole stereo buffers, recorded on Node 20, 22 and 24 with the code of
-// 9988cde201, which had none of the new settings.
 const notes = [
   { at: 0, length: 6, note: 45, velocity: 100 },
   { at: 4, length: 8, note: 57, velocity: 70 },
   { at: 10.5, length: 2, note: 50, velocity: 120 },
 ]
-const older = [
-  ['a drone', {}, {}, '455384d375644c3da2a985fc49ab0a55100c1e59aa78f77c3a96b76bfecdc924'],
-  [
-    'the same drone under the ring',
-    { blend: 4, v26: 60, v27: 80, chord: 4 },
-    {},
-    'd2030d878fe6d6a83542b37203ca934187f2f5532304a8eb80e0fe96e43cb105',
-  ],
-  [
-    'keys, tape and echo',
-    { mode: 1, blend: 2, echo: 3, returnGain: 60, v16: 90, v30: 70, len20: 24 },
-    { notes },
-    '865fb0eb01c83ffa2847a9c4ecf28d73ac0365d835e2791b8c26ab6d2a0eb0ff',
-  ],
-  [
-    'every route at 44.1 kHz',
-    routes,
-    { rate: 44100 },
-    '9c4f123f6aa0cf9dc00b7ae007fb5e70341f65dd501ae6a34eed488e5794ca45',
-  ],
-  [
-    'the same at 90 BPM',
-    routes,
-    { rate: 44100, tempo: 90 },
-    reference(
-      '7ef2b972c79406d88a4e512b115cee3c4aac2802503ce6be5c313c842fbdb3e3',
-      '34781b4f47a555b909d005aaaefb262999b64159b84d86c7007f1fa74a6688c4',
-    ),
-  ],
-]
-test('An older song sounds the same to the last bit', () => {
-  for (const [name, patch, more, wanted] of older) {
-    const bar = render(patch, 240 / (more.tempo ?? 120), more)
-    assert.equal(bar.left.length, (240 * bar.rate) / bar.tempo)
-    assert.equal(hash(bar), wanted, name)
-  }
-  assert.equal(device.cycle?.(defaults) ?? 1, 1)
-  assert.equal(device.carries?.(defaults) ?? 0, 0)
-})
-
-test('A saved 1.28 song opens, sounds and saves as it was', async t => {
-  const { MusicDocuments, MusicProject, MusicTransport } = await import('./midi/workstation.mjs')
-  const project = new MusicProject()
-  const transport = new MusicTransport(project)
-  t.after(() => {
-    transport.close()
-    project.close()
-  })
-  const docs = new MusicDocuments(project, transport)
-  project.sequence.editChain(1, { add: 'abyssal' })
-  const song = JSON.parse(docs.save())
-  const chain = song.chains.find(c => c?.order.includes('abyssal'))
-  // Such a song names the dials of its time and no others.
-  const patch = Object.fromEntries(device.dials.filter(d => !d.added).map(d => [d.key, d.value]))
-  Object.assign(patch, { mode: 1, blend: 2, echo: 3, returnGain: 60, v16: 90, v30: 70, len20: 24 })
-  chain.patches.abyssal = patch
-  docs.load(JSON.stringify(song))
-  const opened = project.sequence.chain(1).patches.abyssal
-  assert.equal(hash(render(opened, 2, { notes })), older[2][3])
-  const saved = JSON.parse(docs.save())
-  assert.deepEqual(saved.chains, song.chains)
-  // A new device names everything, so its file differs.
-  project.sequence.editChain(1, { configure: 'abyssal', patch: { spin: 1 } })
-  assert.deepEqual(JSON.parse(docs.save()).chains.find(c => c?.order.includes('abyssal')).patches.abyssal, {
-    ...patch,
-    spin: 1,
-  })
-})
-
-test('A song leaves out what is new, and a new device and every program name it', () => {
-  const added = device.dials.filter(d => d.added).map(d => d.key)
-  for (const key of ['repeats', 'oscA', 'hissB', 's7', 'spin', 'stage', 'room', 'tapeIn', 'v39', 'h0_6'])
-    assert.ok(added.includes(key), key)
-  for (const key of ['v31', 'len31', 'g31_15', 'chord', 'blend', 'key']) assert.ok(!added.includes(key), key)
+test('A new device plays recordings against oscillators, and every program names every setting', () => {
+  assert.ok(defaults.oscB && !defaults.oscA)
+  assert.equal(device.cycle(defaults), 4, 'four bars')
+  // A program that left one out would get the value of the opening program.
   for (const { name, patch } of device.presets)
-    for (const key of added) assert.ok(key in patch, name + ' ' + key)
-  assert.ok(device.start.oscB && !device.start.oscA, 'recordings against oscillators')
+    for (const { key } of device.dials) assert.ok(key in patch, name + ' ' + key)
   // A file writes numbers. The packed curves have to survive that.
   for (const d of device.dials) assert.ok(Number.isSafeInteger(d.max), d.key)
 })
@@ -269,7 +192,7 @@ test('A bar shorter than the two delays still repeats their sound, on both sides
   for (const patch of [voice, moving])
     assert.ok(device.settles({ ...defaults, ...patch }, { tempo: 300 }) >= 1.005)
   assert.ok(device.settles({ ...defaults, ...voice, spin: 0 }, { tempo: 300 }) < 0.4, 'a pan needs no wait')
-  for (const patch of [voice, moving, { ...device.start, v24: 100, v25: 100 }])
+  for (const patch of [voice, moving, { v24: 100, v25: 100 }])
     for (const length of [16, 8, 4, 1]) {
       const { repeat } = passes(patch, { tempo: 300, length })
       const where = length + ' steps'
@@ -303,16 +226,16 @@ test('Ring modulation and drive leave no DC, and the bass stays', () => {
   const loud = { ...ring, spin: 1, v24: 0, v25: 0, v36: 0, v37: 0 }
   const pulse = plain({ v0: 100, oscA: 1, w0: 2, v14: 100, v30: 100, v31: 100, key: 45, repeats: 1 })
   // The last guard bends the pulse a little again, by 1% of full scale at most.
-  for (const [patch, most, old] of [
-    [ring, 1e-4, 0.37],
-    [loud, 1e-4, 0.8],
-    [pulse, 0.01, 0.02],
+  for (const [patch, most] of [
+    [ring, 1e-4],
+    [loud, 1e-4],
+    [pulse, 0.01],
   ])
     for (const rate of [44100, 48000, 96000]) {
       const { repeat } = passes(patch, { rate })
       for (const x of [repeat.left, repeat.right]) {
         const mean = x.reduce((sum, v) => sum + v, 0) / x.length
-        assert.ok(Math.abs(mean) < most, `${mean} at ${rate}, was ${old}`)
+        assert.ok(Math.abs(mean) < most, `${mean} at ${rate}`)
         assert.ok(rms(x) > 0.1)
       }
     }
@@ -330,7 +253,14 @@ test('Six combs ring as long as the reference says', () => {
   ]) {
     const { left } = render(tape({ key: 48, chord: 18, v26: 100, v27: ring }), 2, { sources: burst(130.8) })
     const level = at => db(rms(left, at * rate, (at + 0.1) * rate))
-    near((-60 * (to - from)) / (level(to) - level(from)) / wanted, 1, 0.12, 'Ring ' + ring)
+    // The combs beat against each other, so take the slope of a line through a
+    // level every 50 ms instead of two of them.
+    const times = Array.from({ length: Math.round((to - from) * 20) + 1 }, (_, k) => from + k / 20)
+    const middle = (from + to) / 2
+    const slope =
+      times.reduce((sum, at) => sum + (at - middle) * level(at), 0) /
+      times.reduce((sum, at) => sum + (at - middle) ** 2, 0)
+    near(-60 / slope / wanted, 1, 0.12, 'Ring ' + ring)
   }
 })
 
@@ -374,7 +304,7 @@ test('A tape that stands still from the start makes no sound at all', () => {
   ])
     for (const rate of [44100, 48000, 96000]) {
       const { left, right } = render(tape(glass), 1, { sources, rate })
-      assert.ok(largest(left) < 1e-5 && largest(right) < 1e-5, `${largest(left)} at ${rate}`) // was 0.044
+      assert.ok(largest(left) < 1e-5 && largest(right) < 1e-5, `${largest(left)} at ${rate}`)
       assert.ok(largest(render(tape({ ...glass, v39: 100 }), 1, { sources, rate }).left) > 0.01)
     }
 })
@@ -491,8 +421,7 @@ function panel(t, patch, score = {}) {
 }
 
 test('The opening, the repeat, one closed pass and the panel move together', t => {
-  // Three bars of a fader, high at first. It was heard for one bar, and the
-  // opening read it a bar early.
+  // Three bars of a fader, high at first.
   const patch = plain({
     v0: 60,
     oscA: 1,
@@ -584,31 +513,31 @@ test('A recorded motion is heard in full, at every motion rate and up to 16 bars
 })
 
 test('A loop that is still cut shows the length that plays', t => {
-  // An older song starts over in every bar. That is how it sounds, so it stays.
-  const old = panel(t, plain({ v0: 60, repeats: 0, lane: 31, ...motion(31, 64, [0, 50, 100]) }), { tick: 3 })
-  assert.equal(device.cycle(old.state.patch), 1)
+  // Restart starts over in every bar, so of four bars only the first is heard.
+  const short = panel(t, plain({ v0: 60, repeats: 0, lane: 31, ...motion(31, 64, [0, 50, 100]) }), { tick: 3 })
+  assert.equal(device.cycle(short.state.patch), 1)
   const text = ui => ui.find('.ab-strip-lane[data-lane="31"] .ab-strip-display span').textContent
-  assert.equal(text(old), '16 of 64')
-  const [cut] = old.find('.ab-motion-grid').querySelectorAll('.ab-motion-cut')
+  assert.equal(text(short), '16 of 64')
+  const [cut] = short.find('.ab-motion-grid').querySelectorAll('.ab-motion-cut')
   near(Number.parseFloat(cut.style.width), 75, 0.01, 'three quarters are not heard')
   // 32 bars at half rate, of which 16 can repeat.
-  old.paint({ repeats: 1, speed: 0, len31: 64, more31: 192 }, { length: 256, bars: 16 })
-  assert.equal(text(old), '128 of 256')
-  const menu = old.find('select[data-setting="len31"]')
+  short.paint({ repeats: 1, speed: 0, len31: 64, more31: 192 }, { length: 256, bars: 16 })
+  assert.equal(text(short), '128 of 256')
+  const menu = short.find('select[data-setting="len31"]')
   assert.equal(menu.value, '256')
-  old.paint({ speed: 1 })
+  short.paint({ speed: 1 })
   assert.equal(menu.value, '256')
-  assert.equal(text(old), 'Loop · 256')
-  assert.equal(old.find('.ab-motion-cut'), null)
+  assert.equal(text(short), 'Loop · 256')
+  assert.equal(short.find('.ab-motion-cut'), null)
   // Runs too short for the loop would all play the same, so they are not listed.
   const runs = () =>
-    [...old.find('select[data-setting="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
+    [...short.find('select[data-setting="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
   assert.deepEqual(runs(), ['Restart', '16 bars'])
-  old.paint({ len31: 20, more31: 0 })
+  short.paint({ len31: 20, more31: 0 })
   assert.deepEqual(runs(), ['Restart', '2 bars', '4 bars', '8 bars', '16 bars'])
-  assert.equal(old.find('select[data-setting="repeats"]').value, '2')
-  old.paint({ len31: 0 })
-  assert.equal(old.find('select[data-setting="repeats"]').value, '1')
+  assert.equal(short.find('select[data-setting="repeats"]').value, '2')
+  short.paint({ len31: 0 })
+  assert.equal(short.find('select[data-setting="repeats"]').value, '1')
 })
 
 test('A paused loop comes back at its length, whichever way', t => {
@@ -633,7 +562,6 @@ test('A paused loop comes back at its length, whichever way', t => {
     keyboard: ui => ui.key(ui.find('.ab-motion-node'), 'ArrowUp'),
     reverse: ui => ui.button('Reverse').click(),
   }
-  // An older song did not keep the length. Its fader loops over a bar again.
   for (const [length, more] of [
     [64, 192],
     [24, 0],
@@ -653,6 +581,7 @@ test('A paused loop comes back at its length, whichever way', t => {
         assert.equal(menu(ui).value, shown, how + ', then ' + by)
         assert.deepEqual([ui.state.patch.len31, ui.state.patch.more31], [length, more])
       }
+  // A fader that never had a loop gets one bar.
   for (const resume of Object.values(resumes)) {
     const ui = panel(t, plain({ lane: 31 }))
     resume(ui)
@@ -741,7 +670,7 @@ test('A control that does nothing in the chosen mode is out of reach and keeps i
 test('The silent settings change no sample', () => {
   const dials = silentKeys.map(key => device.dials.find(d => d.key === key))
   assert.ok(dials.length && dials.every(Boolean))
-  for (const patch of [{}, device.start, device.presets[3].patch, { ...device.start, mode: 1 }])
+  for (const patch of [{}, plain({ v0: 60 }), device.presets[3].patch, { mode: 1 }])
     for (const repeats of [0, 1]) {
       const play = more => {
         const { first, repeat } = passes({ ...patch, repeats, ...more }, { rate: 12000, tempo: 300, notes })
@@ -754,7 +683,7 @@ test('The silent settings change no sample', () => {
     }
 })
 
-test('Every loop of the older programs comes round before the pass ends', () => {
+test('Every loop of the programs for recordings comes round before the pass ends', () => {
   let loops = 0
   let cut = 0
   for (const { patch } of device.presets.slice(0, 12)) {
@@ -772,7 +701,7 @@ test('Every loop of the older programs comes round before the pass ends', () => 
 })
 
 test('Every point of every loop in the programs is reached', t => {
-  const ui = panel(t, device.start, { tick: 0 })
+  const ui = panel(t, {}, { tick: 0 })
   for (const { name, patch } of device.presets) {
     const bars = device.cycle({ ...defaults, ...patch })
     for (let i = 0; i < lanes; i++) {
@@ -847,7 +776,7 @@ function loop(patch) {
 }
 
 test('A drone runs on over the loop point without a gap or a click', () => {
-  for (const patch of [device.start, { ...device.presets[0].patch, repeats: 1 }]) {
+  for (const patch of [defaults, { ...device.presets[0].patch, repeats: 1 }]) {
     // The fault itself: each restart falls to nothing over 6 ms and comes back.
     for (const dip of loop({ ...patch, repeats: 0 }).dips) assert.ok(dip < -15, 'restart ' + dip)
     const { size, sides, dips } = loop(patch)

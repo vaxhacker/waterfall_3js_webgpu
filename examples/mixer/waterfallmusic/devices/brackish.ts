@@ -1,4 +1,4 @@
-import { noteLimit, soundBars, soundRun, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const count = 8
@@ -10,8 +10,8 @@ const reeds = ['Reed', 'Foam', 'Glass']
 function percent(key: string, label: string, value: number): Dial {
   return { key, label, value, min: 0, max: 100, step: 1, unit: '%', advanced: /^(air|tube)\d/.test(key) }
 }
-function choice(key: string, label: string, choices: string[]): Dial {
-  return { key, label, value: 0, min: 0, max: choices.length - 1, step: 1, choices }
+function choice(key: string, label: string, choices: string[], value = 0): Dial {
+  return { key, label, value, min: 0, max: choices.length - 1, step: 1, choices }
 }
 function bank(key: string, row: number[]): Patch {
   return Object.fromEntries(row.map((value, index) => [key + (index + 1), value]))
@@ -19,9 +19,9 @@ function bank(key: string, row: number[]): Patch {
 
 const dials: Dial[] = [
   choice('source', 'Exciter', reeds),
-  choice('sustain', 'Air supply', ['Keys', 'Continuous']),
-  { ...choice('strike', 'Strike', ['All tubes', 'New notes']), added: true },
-  soundRun,
+  choice('sustain', 'Air supply', ['Keys', 'Continuous'], 1),
+  choice('strike', 'Strike', ['All tubes', 'New notes'], 1),
+  { ...soundRun, value: 1 },
   percent('spread', 'Harmonic spread', 48),
   percent('reach', 'Tube length', 35),
   percent('tone', 'Brightness', 55),
@@ -152,9 +152,9 @@ function render(p: Patch, f: AudioFrame) {
         c.period = Math.max(2, Math.min(size - 2, (rate / hz) * c.distance))
         if (!c.travel) c.travel = c.period
         // A chord change can move a tube to another held note. Glide to
-        // its period, but start the 18 ms grain only on that note's attack.
-        // A patch without the choice goes by its version.
-        if (!(p.strike ?? p.soundVersion) || gate?.at === t) c.excite = 1
+        // its period. With New notes the 18 ms grain starts only on that
+        // note's attack.
+        if (!p.strike || gate?.at === t) c.excite = 1
       }
     }
     if (changed || !(t % 32)) {
@@ -454,30 +454,26 @@ function face({ html, svg, patch: p, change, tick }: Face) {
     </section>`
 }
 
-const playing = { strike: 1, repeats: 1 }
-
 export const device: Device = {
   id: 'brackish',
   title: 'Brackish',
   kind: 'instrument',
   continuous: p => !!p.sustain,
-  start: { ...playing, sustain: 1 },
   cycle: soundBars,
   // Three air release time constants, long enough for the old bore to settle.
   carries: p => (p.repeats ? 0.036 : 0),
   accent: '#a5f5ae',
   surface: '#182c20',
   help: 'Drag across the glass to paint pressure for eight tubes. Bore sets each tube’s length. Continuous keeps air moving between notes.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     {
       name: 'Salt reed',
-      patch: { ...playing, source: 0, sustain: 1, returnGain: 69, reach: 35, spread: 48 },
+      patch: { source: 0, sustain: 1, returnGain: 69, reach: 35, spread: 48 },
     },
     {
       name: 'Tidal flats',
       patch: {
-        ...playing,
         source: 1,
         sustain: 1,
         current: 93,
@@ -494,8 +490,8 @@ export const device: Device = {
     {
       name: 'Glass skiff',
       patch: {
-        ...playing,
         source: 2,
+        sustain: 0,
         tone: 74,
         current: 16,
         spread: 80,
@@ -510,8 +506,8 @@ export const device: Device = {
     {
       name: 'Inlet',
       patch: {
-        ...playing,
         source: 0,
+        sustain: 0,
         tone: 19,
         current: 84,
         spread: 10,

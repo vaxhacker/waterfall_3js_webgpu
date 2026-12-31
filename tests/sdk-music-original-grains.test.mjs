@@ -1,13 +1,12 @@
 // The four grain devices, Drift Bank, Cirrus Bay, Still Room and Frost Mill,
-// against the originals they are modelled on. Songs made before the change must
-// keep their sound to the last bit. New devices must be in tune and on the beat,
-// move through their scenes and play on across the loop without a click.
+// against the originals they are modelled on. They must be in tune and on the
+// beat, move through their scenes and play on across the loop without a click.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
-import { deviceBank, MusicDocuments, MusicProject, MusicTransport, sdkAlias } from './midi/workstation.mjs'
+import { deviceBank, sdkAlias } from './midi/workstation.mjs'
 
 // The host's own way of rendering a device that plays on, and the pieces that
 // the four devices share.
@@ -145,112 +144,10 @@ const bend = (x, from = 2) => {
   return most
 }
 
-// Settings as older versions saved them, without any newer key, and the hash of
-// what the code before this change made of them.
 const chord = [
   { at: 0, length: 6, note: 60, velocity: 100 },
   { at: 5, length: 9, note: 52, velocity: 80 },
 ]
-const songs = {
-  driftbank: [
-    [{}, '85fb439538a87579'],
-    [{ trigger: 0, count: 5, density1: 90, mix: 60, sweep: 2 }, 'f0f72a708c10adc5'],
-  ],
-  cirrusbay: [
-    [{}, '2e3f6e8efd7d4625'],
-    [{ source: 19, route: 1, gate: 1, density: 300, echo: 50, tide: 80 }, '357ec048f157dbef'],
-  ],
-  stillroom: [
-    [{}, 'b65d9d7b8ac27897'],
-    [
-      { snap1: 1, snap2: 1, reverse2: 1, feedback1: 60, freeze: 1, latch: 9, keyPitch: 1, split: 45 },
-      '23f8061c5b012ba9',
-    ],
-  ],
-  frostmill: [
-    [{}, '66e59c76fe490df7'],
-    [{ count: 8, sweep: 28, orbit: 70, focus: 59, recycleA: 60, keys: 1 }, '02204a1b65304593'],
-  ],
-}
-for (const id of ids)
-  test(device(id).title + ' in an older song sounds as before', () => {
-    const d = device(id)
-    for (const [saved, before] of songs[id]) {
-      const patch = patchFor(d, saved)
-      assert.equal(hash(play(d, patch, { notes: chord })), before, JSON.stringify(saved))
-      assert.equal(d.carries(patch), 0)
-      assert.equal(d.cycle(patch), 1)
-    }
-  })
-
-// Released dial names and order from the old device descriptors. These must
-// survive both the chain and the song codec, including the Latch menu index.
-test('unchanged 1.28 grain patches round-trip without an added key or changed samples', t => {
-  const old = {
-    driftbank: [
-      'source path division count scene hold trigger track keySelect octave rise fall width spray seed envelope attack decay sustain release mix low lowReturn high highReturn split resonance sweep period',
-      'start size span gain density transpose shift jitter glide fade',
-      '12345678',
-    ],
-    cirrusbay: [
-      'source route count focus split keyboard gate transpose glide density scatter width seed rise fall attack decay sustain release echo lowTime highTime lowReturn highReturn cross resonance tide period',
-      'start size stay pitch dust gain',
-      'ABCDEFGH',
-    ],
-    stillroom: [
-      'mix scene mode count division holdAt freeze latch history attack decay scatter pan move period seed filter highpass lowpass resonance echo lowSteps highSteps lowReturn highReturn splitHz splitRes sweep cycle pulse pulseCycle keyFreeze keyScene split keyPitch keyGate',
-      'position size dwell level shift transpose jitter feedback smear glide slew snap reverse',
-      '12345678',
-    ],
-    frostmill: [
-      'freeze capture memory count hold density scatter sweep transpose waver width glide rise fall seed filter lowCut highCut resonance echo bassTime airTime bassTail airTail split focus orbit pedal keys keyBase',
-      'position grain dwell shift gain recycle',
-      'ABCDEFGH',
-    ],
-  }
-  function desk() {
-    const project = new MusicProject(),
-      transport = new MusicTransport(project)
-    t.after(() => {
-      transport.close()
-      project.close()
-    })
-    return { sequence: project.sequence, docs: new MusicDocuments(project, transport) }
-  }
-  const a = desk(),
-    b = desk()
-  for (const [i, id] of ids.entries()) {
-    const d = device(id),
-      [shared, local, suffix] = old[id]
-    const keys = [...shared.split(' '), ...[...suffix].flatMap(k => local.split(' ').map(field => field + k))]
-    assert.deepEqual(
-      d.dials.filter(f => !f.added && f.key !== 'soundVersion').map(f => f.key),
-      keys,
-      id,
-    )
-    const patch = patchFor(d, songs[id][1][0])
-    a.sequence.setChain(i + 1, { ...a.sequence.chain(i + 1), order: [id], patches: { [id]: patch } })
-    const written = Object.keys(JSON.parse(a.docs.save()).chains[i].patches[id])
-    assert.deepEqual(
-      written.filter(key => key !== 'soundVersion'),
-      keys,
-    )
-  }
-  const saved = a.docs.save()
-  b.docs.load(saved)
-  assert.equal(b.docs.save(), saved)
-  for (const [i, id] of ids.entries()) {
-    const patch = b.sequence.chain(i + 1).patches[id]
-    assert.equal(hash(play(device(id), patch, { notes: chord })), songs[id][1][1])
-    b.sequence.editChain(i + 1, { configure: id, patch: startFor(device(id)) })
-  }
-  const edited = b.docs.save()
-  a.docs.load(edited)
-  assert.equal(a.docs.save(), edited)
-  for (const [i, id] of ids.entries())
-    assert.deepEqual(a.sequence.chain(i + 1).patches[id], startFor(device(id)))
-})
-
 test('a new grain device starts on its first program, and every program is in range', () => {
   for (const d of grains) {
     assert.deepEqual(startFor(d), patchFor(d, d.presets[0].patch), d.id)
@@ -264,11 +161,10 @@ test('a new grain device starts on its first program, and every program is in ra
           `${d.id} ${name} ${key} ${value}`,
         )
       }
-    // Picking any program gives the new engine.
+    // Every program glides with Travel and plays on across the loop.
     for (const { name, patch } of d.presets) {
-      assert.ok(patch.travel === 1 && patch[soundRun.key] > 0, d.id + ' ' + name)
-      for (const dial of d.dials.filter(x => x.added))
-        assert.ok(Object.hasOwn(patch, dial.key), [d.id, name, dial.key].join(' '))
+      const full = patchFor(d, patch)
+      assert.ok(full.travel === 1 && full[soundRun.key] > 0, d.id + ' ' + name)
     }
   }
 })
@@ -412,6 +308,12 @@ const room = {
   pan: 0,
 }
 const mill = {
+  read: 0,
+  memory: 8,
+  snap: 0,
+  travel: 0,
+  repeats: 0,
+  smearA: 0,
   hold: 1,
   positionA: 50,
   grainA: 20,

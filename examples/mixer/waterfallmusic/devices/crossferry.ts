@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -223,7 +222,7 @@ function render(p: Patch, f: AudioFrame) {
       if (slot && !src) continue
       // A forward shell rings until its next strike, independently of the other lane.
       let release = max
-      if (!src && p.soundVersion) {
+      if (!src) {
         // The last strike of a roll can start near the end of this step.
         const until = Math.min(f.length, step + 1 + (p.ring! * f.rate) / (1000 * frames))
         for (let next = step + 1; next < until; next++) {
@@ -253,7 +252,7 @@ function render(p: Patch, f: AudioFrame) {
                     : turn === 3
                       ? 0.3 + 0.7 * roll(n(p, 'seed') + step, part)
                       : 1
-            const stop = p.soundVersion && turn !== 1 && part === repeats - 1 ? release : end
+            const stop = turn !== 1 && part === repeats - 1 ? release : end
             strike(p, f, lane, step, start, stop, gain * accent, turn, shape, part)
           }
         }
@@ -676,7 +675,7 @@ export const device: Device = {
   accent: '#ffbf56',
   surface: '#192629',
   help: 'Two drum shells or numbered rack pads meet at the end of each crossing. Amber bands mark fill steps. Natural slices keep their pitch. Store captures one route and its fill. Hold previews it. Recall keeps it. Program changes reset both memories.',
-  dials: [...dials, soundVersion],
+  dials,
   render,
   face,
   presets: [

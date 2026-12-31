@@ -5,24 +5,13 @@ import { hit, modules, render, rms } from './music-dsp.mjs'
 const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape' })
 const sources = Array.from({ length: 16 }, (_, i) => tape.recording(i + 1))
 for (const id of ['breakdeck', 'cirrusbay', 'driftbank', 'ionbath']) {
-  test(id + ' loop ends at zero on both channels', t => {
+  test(id + ' loop ends at zero on both channels', () => {
     const d = bank.deviceBank.get(id)
-    function last(soundVersion) {
-      let max = 0
-      // A 1.28 song first. The programs of today end their own notes at the loop.
-      for (const patch of [{}, ...d.presets.map(preset => preset.patch)]) {
-        const f = render(d, { ...patch, ...soundVersion }, {
-          length: 16, sources, notes: [hit(60, 16)], loop: true,
-        })
-        max = Math.max(max, Math.abs(f.left.at(-1)), Math.abs(f.right.at(-1)))
-      }
-      return max
+    for (const { name, patch } of [{ name: 'defaults', patch: {} }, ...d.presets]) {
+      const f = render(d, patch, { length: 16, sources, notes: [hit(60, 16)], loop: true })
+      assert.ok(rms(f.left) > 0.001, name + ' is heard')
+      for (const side of [f.left, f.right]) assert.equal(Math.abs(side.at(-1)), 0, name)
     }
-    const before = last({ soundVersion: 0 })
-    const after = last({})
-    t.diagnostic(`${id} endpoint ${before} ${after}`)
-    assert.ok(before > 1e-5)
-    assert.equal(after, 0)
   })
 }
 test('Spectra Veil carries a held key and its hall into the repeating pass', t => {

@@ -51,6 +51,16 @@ const banks: Record<Bank, Field[]> = {
     ['return', 'Level', 0, 100, [14, 59, 42, 52, 35, 61, 79, 76], '%'],
   ],
 }
+/** The drums of a new device, where they differ from the middle values above,
+ * which New kit varies. Eight free-running pairs, with short metal hits above
+ * the two lower drums. */
+const drumkit: Record<string, number[]> = {
+  pitch: [32, 54, 86, 91, 40, 62, 73, 79],
+  kick: [68, 34, 6, 17, 50, 25, 15, 40],
+  fm: [6, 46, 94, 83, 14, 33, 31, 72],
+  ring: [2, 40, 88, 100, 6, 40, 22, 69],
+  decay: [328, 222, 76, 234, 338, 158, 327, 100],
+}
 
 function read(p: Patch, key: string): Grid {
   const size = p[key + 'Size']!
@@ -113,17 +123,6 @@ const designs = [
 const initial = (grid: Grid) => ({ ...store(grid, 'seed'), ...store(grid, 'live') })
 const defaults = initial(designs[0]!)
 const dials: Dial[] = []
-// Newer than the first songs with this device. They open without these keys.
-const newer = new Set([
-  'drums',
-  'edge',
-  'strike',
-  'toneSpeed',
-  'toneSpread',
-  'echoSpeed',
-  'echoSpread',
-  'transpose',
-])
 function field(
   key: string,
   label: string,
@@ -137,7 +136,6 @@ function field(
   dials.push({
     ...{ key, label, min, max, value, step: 1, unit, advanced },
     ...(choices ? { choices } : {}),
-    ...(newer.has(key) ? { added: true } : {}),
   })
 }
 function menu(key: string, label: string, choices: string[], value = 0) {
@@ -151,20 +149,22 @@ for (const key of ['seed', 'live']) {
 }
 menu('copy', 'Copy seed', ['Manual', 'Start', 'Loop'], 2)
 menu('step', 'Step', steps, 3)
-field('length', 'Cycle', 1, 128, 16, 'steps')
+field('length', 'Cycle', 1, 128, 32, 'steps')
 field('offset', 'Step offset', 0, 127, 0, 'steps')
-dials.push({ ...soundRun, advanced: true, added: true })
+// The drawing grows on over two bars.
+dials.push({ ...soundRun, value: 2, advanced: true })
 // Manual hold stores only an age. The longest run is 16 bars of 24 sixteenths
 // in steps of 1/64 T, so 2304 steps, and the offset comes on top.
 field('heldAge', 'Held generation', 0, 2431, 0)
-menu('edge', 'Edge', ['Open', 'Joined'])
-// In percent of a voice per column or row. 800% would be a full turn.
-field('wrapX', 'Wrap X', 0, 797, 48, '%')
-field('wrapY', 'Wrap Y', 0, 797, 27, '%')
+menu('edge', 'Edge', ['Open', 'Joined'], 1)
+// In percent of a voice per column or row. 800% would be a full turn, so the
+// colours turn about four voices per cell.
+field('wrapX', 'Wrap X', 0, 797, 397, '%')
+field('wrapY', 'Wrap Y', 0, 797, 422, '%')
 field('rotate', 'Voice offset', 0, 7, 0)
-menu('strike', 'Hits', ['Chance', 'New cells'])
-menu('drums', 'Drums', ['Kit', 'Linked'])
-field('sens', 'Sensitivity', 0, 100, 45, '%')
+menu('strike', 'Hits', ['Chance', 'New cells'], 1)
+menu('drums', 'Drums', ['Kit', 'Linked'], 1)
+field('sens', 'Sensitivity', 0, 100, 100, '%')
 field('boardDice', 'Drawing seed', 1, 65535, 373)
 field('soundDice', 'Kit seed', 1, 65535, 2457)
 switcher('run', 'Run', 1)
@@ -177,7 +177,7 @@ for (const key of ['tone', 'echo'] as const) {
     banks[key].map(f => f[1]),
     key === 'tone' ? 5 : 2,
   )
-  menu(key + 'Speed', label + ' rate', speeds)
+  menu(key + 'Speed', label + ' rate', speeds, key === 'tone' ? 5 : 4)
   field(key + 'Rate', label + ' period', 1, 64, key === 'tone' ? 8 : 13, 'steps')
   field(key + 'Depth', label + ' depth', 0, 100, key === 'tone' ? 13 : 22, '%')
   field(key + 'Phase', label + ' phase', 0, 359, key === 'tone' ? 0 : 90, '°')
@@ -186,19 +186,21 @@ for (const key of ['tone', 'echo'] as const) {
   for (const i of lanes) switcher(key + 'Mute' + i, label + ' ' + (i + 1) + ' mute')
   for (const [name, title, min, max, values, unit] of banks[key]) {
     switcher(name + 'Mod', label + ' ' + title + ' modulation', Number(name === 'fm' || name === 'filter'))
-    for (const i of lanes) field(name + i, label + ' ' + (i + 1) + ' ' + title, min, max, values[i]!, unit)
+    const start = drumkit[name] ?? values
+    for (const i of lanes) field(name + i, label + ' ' + (i + 1) + ' ' + title, min, max, start[i]!, unit)
   }
 }
 field('transpose', 'Pitch', -24, 24, 0, 'st', false)
 field('pitchSpan', 'Pitch motion', -200, 200, 100, '%', false)
 field('fmScale', 'FM scale', 0, 200, 100, '%', false)
-field('decayScale', 'Decay scale', 10, 200, 100, '%', false)
-field('drive', 'Drive', 0, 100, 22, '%', false)
+field('decayScale', 'Decay scale', 10, 200, 102, '%', false)
+field('drive', 'Drive', 0, 100, 24, '%', false)
 field('feedback', 'Feedback', 0, 95, 58, '%', false)
 field('cutoff', 'Filter offset', -100, 100, 0, '%', false)
 field('release', 'Tail offset', -100, 100, 0, '%', false)
-field('mix', 'Wet mix', 0, 100, 27, '%', false)
-field('level', 'Output', 0, 100, 71, '%', false)
+// Dry, which leaves headroom for the full two-bar board on the audio thread.
+field('mix', 'Wet mix', 0, 100, 0, '%', false)
+field('level', 'Output', 0, 100, 100, '%', false)
 
 // A drawing keeps its stored coordinates when switching kits. In Linked
 // the same strokes set a fraction of a range or a clock division. Only the
@@ -1293,56 +1295,6 @@ function face(state: Face) {
   </section>`
 }
 
-/** What the programs share: births make the hits on a board without a rim, the
- * colours turn four voices per cell, and the drawing grows on over two bars. */
-const alive: Patch = {
-  strike: 1,
-  sens: 100,
-  edge: 1,
-  wrapX: 397,
-  wrapY: 422,
-  length: 32,
-  repeats: 2,
-  toneSpeed: 5,
-  echoSpeed: 4,
-  toneSpread: 45,
-  echoSpread: 45,
-  transpose: 0,
-  drums: 0,
-}
-// Eight free-running pairs, with short metal hits above the two lower drums.
-// A dry start leaves headroom for the full two-bar board on the audio thread.
-const opening: Patch = {
-  ...alive,
-  drums: 1,
-  mix: 0,
-  level: 100,
-  drive: 24,
-  decayScale: 102,
-  pitch0: 32,
-  pitch1: 54,
-  pitch2: 86,
-  pitch3: 91,
-  pitch4: 40,
-  pitch5: 62,
-  pitch6: 73,
-  pitch7: 79,
-  kick0: 68,
-  kick1: 34,
-  kick4: 50,
-  fm0: 6,
-  fm1: 46,
-  fm4: 14,
-  fm6: 31,
-  ring1: 40,
-  ring6: 22,
-  ring7: 69,
-  decay0: 328,
-  decay1: 222,
-  decay2: 76,
-  decay6: 327,
-}
-
 export const device: Device = {
   id: 'cellarium',
   title: 'Cellarium',
@@ -1352,13 +1304,13 @@ export const device: Device = {
   surface: '#15263d',
   dials,
   presets: [
-    { name: 'Ice current', patch: { ...opening } },
+    { name: 'Ice current', patch: {} },
     {
       name: 'Tin switches',
       patch: {
         ...initial(designs[1]!),
         ...kit(2861),
-        ...alive,
+        drums: 0,
         length: 24,
         step: 5,
         sens: 90,
@@ -1380,9 +1332,11 @@ export const device: Device = {
       patch: {
         ...initial(designs[2]!),
         ...kit(9328),
-        ...alive,
+        drums: 0,
         step: 2,
         copy: 1,
+        level: 71,
+        drive: 22,
         mix: 57,
         decayScale: 158,
         feedback: 83,
@@ -1401,11 +1355,13 @@ export const device: Device = {
       patch: {
         ...initial(designs[3]!),
         ...kit(8767),
-        ...alive,
+        drums: 0,
         length: 12,
         sens: 90,
         wrapX: 217,
         wrapY: 346,
+        level: 71,
+        decayScale: 100,
         drive: 64,
         mix: 32,
         cutoff: -19,
@@ -1424,8 +1380,6 @@ export const device: Device = {
       patch: {
         ...initial(designs[3]!),
         ...kit(5119),
-        ...alive,
-        drums: 1,
         sens: 90,
         wrapX: 248,
         wrapY: 511,
@@ -1445,7 +1399,6 @@ export const device: Device = {
       },
     },
   ],
-  start: { ...opening },
   cycle: soundBars,
   carries: p => (p[soundRun.key] ? 0.05 : 0),
   process,

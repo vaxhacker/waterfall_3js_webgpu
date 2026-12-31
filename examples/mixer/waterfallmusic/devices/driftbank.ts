@@ -1,5 +1,5 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
-import { endLoop, noteLimit, soundBars, soundRun, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -241,8 +241,7 @@ const menu = (key: string, label: string, choices: string[], value: number, adva
   ...field(key, label, 0, choices.length - 1, value, '', advanced),
   choices,
 })
-/** A dial that older songs do not hold. They play on at its value, which leaves
- * their sound as it was. */
+/** Only Still Room still imports this. It goes with the last import. */
 export const added = (dial: Dial): Dial => ({ ...dial, added: true })
 
 /** Both the generic parameter list and a device's own controls use this
@@ -264,11 +263,12 @@ const fields = [
   field('glide', 'Glide', 0, 100, 24, '%', true),
   field('fade', 'Level fade', 0, 100, 16, '%', true),
   // Up to a sixteenth, longer or shorter, on both the length and the spacing
-  // of each grain. Older songs have even grains.
-  added(field('smear', 'Smear', 0, 100, 0, '%', true)),
+  // of each grain. 13 % is 16 ms at 120 BPM, the middle of the original's own
+  // programs.
+  field('smear', 'Smear', 0, 100, 13, '%', true),
   // The same law as Glide in Travel, for Transpose alone. The original almost
   // always leaves it at 0, so that the key jumps while the rest moves.
-  added(field('bend', 'Pitch glide', 0, 100, 0, '%', true)),
+  field('bend', 'Pitch glide', 0, 100, 0, '%', true),
 ]
 type View = {
   start: number
@@ -284,15 +284,17 @@ type View = {
   smear: number
   bend: number
 }
+// One row for each scene, in the order of the fields. Density 70 % overlaps four
+// grains, as the original always does.
 const initial = [
-  [2, 152, 4, 100, 64, 0, 0, 0.07, 0, 16],
-  [26, 93, 2, 90, 45, 0, 0.03, 0.19, 42, 20],
-  [49, 65, 1, 80, 33, 12, 0, 0.3, 12, 25],
-  [64, 238, 3, 116, 74, 0, -0.07, 0.11, 28, 42],
-  [13, 120, 2, 86, 42, 0, 0.04, 0.13, 12, 21],
-  [71, 185, 1, 120, 59, 0, 0.03, 0.07, 27, 16],
-  [34, 62, 1, 98, 37, 12, 0, 0.1, 51, 40],
-  [86, 215, 2, 106, 70, 0, -0.04, 0.12, 40, 32],
+  [2, 152, 4, 100, 70, 0, 0, 0.07, 0, 16],
+  [26, 93, 2, 90, 70, 0, 0.03, 0.19, 50, 20],
+  [49, 65, 1, 80, 70, 12, 0, 0.3, 30, 25],
+  [64, 238, 3, 116, 70, 0, -0.07, 0.11, 60, 42],
+  [13, 120, 2, 86, 70, 0, 0.04, 0.13, 50, 21],
+  [71, 185, 1, 120, 70, 0, 0.03, 0.07, 50, 16],
+  [34, 62, 1, 98, 70, 12, 0, 0.1, 50, 40],
+  [86, 215, 2, 106, 70, 0, -0.04, 0.12, 60, 32],
 ]
 const groups = [
   { label: 'Scene', keys: fields.map(d => d.key) },
@@ -325,11 +327,12 @@ const dials = [
   field('scene', 'Edit scene', 1, 8, 1, '', true),
   menu('hold', 'Hold', ['Run', 'Hold', 'Morph'], 0, true),
   // The place of Morph. 2.5 is halfway between the second and third scene.
-  added(field('morph', 'Morph', 1, 8, 1, '', true, 0.1)),
-  // Blend moves straight from scene to scene and is what older songs know.
-  added(menu('travel', 'Glide style', ['Blend', 'Travel'], 0, true)),
-  added(menu('intune', 'Sound pitch', ['As recorded', 'In tune'], 0, true)),
-  menu('trigger', 'Play', ['Drone', 'Notes'], 1, true),
+  field('morph', 'Morph', 1, 8, 1, '', true, 0.1),
+  // Blend moves straight from scene to scene. Travel glides the number of the
+  // scene, so the cloud passes the scenes in between.
+  menu('travel', 'Glide style', ['Blend', 'Travel'], 1, true),
+  menu('intune', 'Sound pitch', ['As recorded', 'In tune'], 1, true),
+  menu('trigger', 'Play', ['Drone', 'Notes'], 0, true),
   menu('track', 'Pitch', ['Fixed', 'Keyboard'], 1),
   menu('keySelect', 'Scene keys', ['Off', 'White keys'], 0),
   field('octave', 'First key octave', -1, 8, 3),
@@ -343,21 +346,22 @@ const dials = [
   field('decay', 'Decay', 1, 3000, 330, 'ms'),
   field('sustain', 'Sustain', 0, 100, 78, '%'),
   field('release', 'Release', 1, 3600, 470, 'ms'),
-  field('mix', 'Echo mix', 0, 100, 23, '%'),
+  // The echo sits where most of the original's programs have it.
+  field('mix', 'Echo mix', 0, 100, 65, '%'),
   field('low', 'Low steps', 1, 16, 6, '× 1/16'),
-  field('lowReturn', 'Low feedback', 0, 100, 38, '%'),
+  field('lowReturn', 'Low feedback', 0, 100, 62, '%'),
   field('high', 'High steps', 1, 16, 3, '× 1/16'),
-  field('highReturn', 'High feedback', 0, 100, 47, '%'),
-  field('split', 'Crossover', 65, 12500, 880, 'Hz'),
-  field('resonance', 'Resonance', 0, 100, 21, '%'),
-  field('sweep', 'Filter sweep', 0, 4, 0.8, 'oct', false, 0.01),
-  field('period', 'Sweep steps', 0.5, 64, 24, '× 1/16', false, 0.5),
+  field('highReturn', 'High feedback', 0, 100, 62, '%'),
+  field('split', 'Crossover', 65, 12500, 2600, 'Hz'),
+  field('resonance', 'Resonance', 0, 100, 60, '%'),
+  field('sweep', 'Filter sweep', 0, 4, 3, 'oct', false, 0.01),
+  field('period', 'Sweep steps', 0.5, 64, 32, '× 1/16', false, 0.5),
   // Resonant hands the two echoes the filter's own low and high output, which
   // peak at the crossover. Flat takes the low part from the sound instead.
-  added(menu('crossing', 'Split', ['Flat', 'Resonant'], 0)),
-  added(field('swell', 'Resonance sweep', 0, 50, 0, '%')),
-  added(field('swellTime', 'Resonance steps', 0.5, 64, 32, '× 1/16', false, 0.5)),
-  soundRun,
+  menu('crossing', 'Split', ['Flat', 'Resonant'], 1),
+  field('swell', 'Resonance sweep', 0, 50, 20, '%'),
+  field('swellTime', 'Resonance steps', 0.5, 64, 32, '× 1/16', false, 0.5),
+  { ...soundRun, value: 3 },
   ...slots.flatMap(n =>
     fields.map((dial, index) => ({
       ...dial,
@@ -392,45 +396,15 @@ function cloud(views: Partial<View>[]) {
   })
   return patch
 }
-// What the original does and older songs do not: tuned sounds, a scene number
-// that glides, irregular grains, a resonant split and a sound that runs on.
-// The presets' glides are those of Blend put into seconds: 95 % of the way in
-// the same time.
-const today: Patch = {
-  morph: 1,
-  intune: 1,
-  travel: 1,
-  crossing: 1,
-  swell: 20,
-  swellTime: 32,
-  [soundRun.key]: 3,
-  ...cloud(slots.map(() => ({ bend: 0 }))),
-}
-// Smear 13 % is 16 ms at 120 BPM, the middle of the original's own programs.
-const loose = cloud(slots.map(() => ({ smear: 13 })))
-// A new device. Density 70 % overlaps four grains, as the original always does.
-// The echo sits where most of its programs have it.
-const start: Patch = {
-  ...today,
-  trigger: 0,
-  mix: 65,
-  lowReturn: 62,
-  highReturn: 62,
-  split: 2600,
-  resonance: 60,
-  sweep: 3,
-  period: 32,
-  ...loose,
-  ...cloud([0, 50, 30, 60, 50, 50, 50, 60].map(glide => ({ glide, density: 70 }))),
-}
+// A preset lists what differs from the dials. Its glides cover 95 % of the way
+// to the next scene in the time that a glide of Blend would take.
 const presets: Device['presets'] = [
-  { name: 'Glass inlet', patch: start },
+  { name: 'Glass inlet', patch: {} },
   {
     name: 'Reed current',
     patch: {
-      ...today,
-      ...loose,
       source: 1,
+      trigger: 1,
       path: 2,
       count: 4,
       division: 1,
@@ -438,25 +412,31 @@ const presets: Device['presets'] = [
       attack: 132,
       release: 990,
       low: 8,
+      lowReturn: 38,
       high: 5,
+      highReturn: 47,
       mix: 33,
       split: 1250,
+      resonance: 21,
       period: 13,
       sweep: 1.9,
       ...cloud([
         { start: 50, size: 311, density: 82, span: 3 },
-        { start: 4, size: 190, glide: 64, span: 2 },
-        { start: 63, size: 226, transpose: 0, glide: 52, shift: -0.06, span: 1 },
-        { start: 85, size: 336, transpose: -12, glide: 65, span: 2 },
+        { start: 4, size: 190, density: 45, glide: 64, span: 2 },
+        { start: 63, size: 226, density: 33, transpose: 0, glide: 52, shift: -0.06, span: 1 },
+        { start: 85, size: 336, density: 74, transpose: -12, glide: 65, span: 2 },
+        { density: 42, glide: 12 },
+        { density: 59, glide: 27 },
+        { density: 37, glide: 51 },
+        { glide: 40 },
       ]),
     },
   },
   {
     name: 'Kiln fragments',
     patch: {
-      ...today,
-      ...loose,
       source: 2,
+      trigger: 1,
       path: 3,
       count: 6,
       division: 5,
@@ -474,22 +454,26 @@ const presets: Device['presets'] = [
       lowReturn: 55,
       highReturn: 29,
       split: 510,
+      resonance: 21,
+      sweep: 0.8,
+      period: 24,
       ...cloud([
         { start: 0, size: 51, span: 2, density: 7 },
         { start: 20, size: 37, span: 1, density: 20, glide: 0 },
-        { start: 40, size: 94, span: 3, transpose: -12, glide: 0 },
+        { start: 40, size: 94, span: 3, density: 33, transpose: -12, glide: 0 },
         { start: 80, size: 24, span: 1, gain: 80, density: 12, glide: 0 },
-        { start: 60, size: 75, span: 1, gain: 110, glide: 0 },
+        { start: 60, size: 75, span: 1, gain: 110, density: 42, glide: 0 },
         { start: 43, size: 38, span: 2, jitter: 3, density: 28, glide: 0 },
+        { density: 37, glide: 51 },
+        { glide: 40 },
       ]),
     },
   },
   {
     name: 'Cobalt filament',
     patch: {
-      ...today,
-      ...loose,
       source: 3,
+      trigger: 1,
       path: 1,
       count: 5,
       division: 3,
@@ -499,26 +483,28 @@ const presets: Device['presets'] = [
       release: 160,
       fall: 49,
       mix: 14,
+      lowReturn: 38,
+      highReturn: 47,
       split: 390,
       resonance: 68,
       sweep: 2.25,
       period: 8,
       ...cloud([
-        { start: 25, size: 194, span: 2, transpose: -12 },
+        { start: 25, size: 194, span: 2, density: 64, transpose: -12 },
         { start: 65, size: 150, density: 68, transpose: -12, glide: 45 },
-        { start: 81, size: 69, span: 1, transpose: 0, glide: 19 },
-        { start: 28, size: 81, shift: 0.05, span: 1, glide: 31 },
+        { start: 81, size: 69, span: 1, density: 33, transpose: 0, glide: 19 },
+        { start: 28, size: 81, shift: 0.05, span: 1, density: 74, glide: 31 },
         { start: 0, size: 105, density: 60, span: 2, transpose: -12, glide: 28 },
+        { density: 59, glide: 27 },
+        { density: 37, glide: 51 },
+        { glide: 40 },
       ]),
     },
   },
   {
     name: 'Suspended rain',
     patch: {
-      ...today,
-      ...loose,
       source: 4,
-      trigger: 0,
       count: 5,
       division: 4,
       spray: 55,
@@ -529,16 +515,20 @@ const presets: Device['presets'] = [
       release: 1450,
       mix: 39,
       split: 1940,
+      resonance: 21,
       sweep: 1.2,
       period: 19,
       highReturn: 62,
       lowReturn: 54,
       ...cloud([
         { start: 5, size: 331, span: 6, density: 80, jitter: 0.34 },
-        { start: 36, size: 315, span: 5, glide: 63 },
-        { start: 82, size: 219, span: 4, jitter: 1.4, glide: 55 },
-        { start: 52, size: 248, span: 6, glide: 66 },
-        { start: 9, size: 371, span: 3, transpose: -12, glide: 49 },
+        { start: 36, size: 315, span: 5, density: 45, glide: 63 },
+        { start: 82, size: 219, span: 4, jitter: 1.4, density: 33, glide: 55 },
+        { start: 52, size: 248, span: 6, density: 74, glide: 66 },
+        { start: 9, size: 371, span: 3, density: 42, transpose: -12, glide: 49 },
+        { density: 59, glide: 27 },
+        { density: 37, glide: 51 },
+        { glide: 40 },
       ]),
     },
   },
@@ -710,7 +700,7 @@ function voice(
   let keyPitch = p.track && !select ? h.note - 60 : 0
   let cursor = 0
   const end = source.left.length - 1
-  const tune = (p.intune ?? p.soundVersion) ? (flat[source.id] ?? 0) : 0
+  const tune = p.intune ? (flat[source.id] ?? 0) : 0
   const step = ((source.rate / f.rate) * f.root) / 440
   // The host joins this end to the next pass. Nothing may fade out for it.
   const uncut = f.open && start + duration === f.left.length
@@ -796,7 +786,7 @@ function output(p: Patch, f: AudioFrame) {
   const angular = tau / (p.period! * unit)
   const swell = tau / (p.swellTime! * unit)
   // An echo that hardly dies away would grow without end. Above full scale it
-  // bends towards 6 dB more. Older settings never meet this.
+  // bends towards 6 dB more. A Flat split with less feedback stays straight.
   const held = resonant || Math.max(p.lowReturn!, p.highReturn!) > 91
   const soften = (x: number) => (Math.abs(x) <= 1 ? x : Math.sign(x) * (2 - 1 / Math.abs(x)))
   for (const samples of [f.left, f.right]) {
@@ -864,18 +854,7 @@ function render(p: Patch, f: AudioFrame) {
     voice(p, f, source, path, cycles, hit, p.trigger ? [] : notes, stop, left, right, draw)
   }
   output(p, f)
-  if (
-    p.repeats ||
-    p.travel ||
-    p.crossing ||
-    p.hold === 2 ||
-    p.intune ||
-    p.swell ||
-    (p.hold ? [p.scene!] : scenes.order).some(n => p['smear' + n]) ||
-    (p.keySelect && notes.some(h => p['smear' + keyed(p, h.note)]))
-  )
-    releaseEnd(f)
-  else endLoop(p, f)
+  releaseEnd(f)
 }
 
 // Stereo peak envelope for the source strip. Only the immutable local reels are cached.
@@ -1249,13 +1228,12 @@ export const device: Device = {
   accent: '#83f2d7',
   surface: '#113137',
   continuous: p => !p.trigger,
-  start,
   cycle: soundBars,
   // Long enough for a cloud, whose grains are never the same twice, to change
   // over unheard. It ends on the downbeat, so no note is struck twice.
   carries: p => (p[soundRun.key] ? 0.2 : 0),
   settles,
-  dials: [...dials, soundVersion],
+  dials,
   presets,
   render,
   face,

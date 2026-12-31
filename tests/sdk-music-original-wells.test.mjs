@@ -63,40 +63,6 @@ const stereoHash = ({ left, right }) => createHash('sha256').update(left).update
 // the complete buffer from the same runtime, with no tolerance on samples.
 const reference = (node20, node24) => (Number.parseInt(process.versions.node, 10) >= 24 ? node24 : node20)
 
-// Recorded at 9988cde201 and checked against 1.28 (5ab303ba10) on Node 20, 22 and 24.
-function legacy(d, patch, expected) {
-  const notes = [a, b, { at: 10, note: 66, length: 3, velocity: 80 }]
-  assert.equal(stereoHash(render(d, patch, notes)), expected)
-  assert.equal(d.carries(patchFor(d, patch)), 0)
-}
-
-test('Brackish restores all three exciters in older songs bit for bit', () => {
-  legacy(
-    brackish,
-    {},
-    reference(
-      '5b0ec5143ac1dd9c38668188f93e11e28cd0b4eb061976bfe87d88c357a60a73',
-      '73befa8a14604f144e1e4ede38da6e7b3a037e3c26bc817fa825925051860b1b',
-    ),
-  )
-  legacy(
-    brackish,
-    { source: 1, sustain: 1 },
-    reference(
-      '09da3115826f47831e3484dc6bc8178235c7f559c5da8faaa3447fb84037e1e2',
-      'f10cf25544b2de24dfcd4b0c4433367ab7e8573ae5f248199af604af53cd3c42',
-    ),
-  )
-  legacy(
-    brackish,
-    { source: 2 },
-    reference(
-      '0ad87a677552232b8174b8f50e0a3ba92b14452f50139c3956161c7da818f003',
-      'a43f56a8f30e96cb62ffe73fcc9a5c454b53f98340c05d9fdd161fb15d2d1c69',
-    ),
-  )
-})
-
 // RMS of the second difference over the first 10 ms after the key change at 1 s.
 function treble(x) {
   let sum = 0
@@ -105,10 +71,9 @@ function treble(x) {
 }
 
 test('Brackish strikes new notes only, including a second onset at the same pitch', () => {
-  const strike = startFor(brackish).strike
-  assert.equal(strike, 1)
-  for (const { patch } of brackish.presets) assert.equal(patch.strike, strike)
-  const play = (notes, patch) => render(brackish, { strike, ...patch }, notes).left
+  for (const patch of [{}, ...brackish.presets.map(p => p.patch)])
+    assert.equal(patchFor(brackish, patch).strike, 1)
+  const play = (notes, patch) => render(brackish, { sustain: 0, ...patch }, notes).left
   const release = play([a, b])
   assert.ok(Math.abs(treble(play([a, b], { strike: 0 })) - 0.1934) < 0.0001)
   assert.ok(Math.abs(treble(release) - 0.0347) < 0.0001)
@@ -146,7 +111,7 @@ function checkRun(d) {
     [0, 1, 2, 3, 4, 5].map(run => d.cycle({ repeats: run })),
     [1, 1, 2, 4, 8, 16],
   )
-  for (const program of d.presets) assert.ok(program.patch.repeats > 0)
+  for (const program of d.presets) assert.ok(patchFor(d, program.patch).repeats > 0)
   song.setChain(1, { ...song.chain(1), patches: { [d.id]: {} } })
   assert.deepEqual(song.chain(1).patches[d.id], patchFor(d, {}))
   assert.equal(song.bars, 1)
@@ -194,7 +159,7 @@ const well = deviceBank.get('phasewell')
 const run = patch => render(well, patch).left
 const rms = x => Math.sqrt(x.reduce((sum, v) => sum + v * v, 0) / x.length)
 
-test('the original three Phase Well circuits keep their numbers and stereo output', () => {
+test('Phase Well names its six circuits', () => {
   assert.deepEqual(well.dials.find(d => d.key === 'engine').choices, [
     'Loop',
     'Intake',
@@ -203,16 +168,6 @@ test('the original three Phase Well circuits keep their numbers and stereo outpu
     'Morph',
     'Sum',
   ])
-  legacy(well, {}, 'eb110b19eef6c88d17199c5e9586922eb968f9b655f374ca9f7fe40d3eb4590a')
-  legacy(well, { engine: 1 }, 'b5cc479917198561476514d7f2e707b05e61b44189c76ccd9ecf11a4db344b9e')
-  legacy(
-    well,
-    { engine: 2 },
-    reference(
-      'c7556b051cc09fb9f2ee14b08da36411b84aab8a808651e42e6303e2212d9e6f',
-      '64912e762a934d3a46f9a375984aba9b02da2031796fd951d182e65eb687f9f6',
-    ),
-  )
 })
 
 const solo = {

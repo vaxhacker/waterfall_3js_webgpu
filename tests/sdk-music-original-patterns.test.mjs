@@ -1,5 +1,4 @@
 // Pattern makers and MIDI devices that follow the devices they are based on.
-// Each keeps its old result for a saved song, and does the new thing when added.
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
@@ -43,35 +42,12 @@ const {
   grain,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
-/** What a dial could hold before it grew, by device. Older songs stay inside. */
-const was = {
-  cellarium: { step: 5, length: 64, offset: 63, heldAge: 126, wrapX: 100, wrapY: 100 },
-  orbitloom: { objects: 12, cycle: 6, grid: 11, curve: 2, scale: 13, span: 36 },
-  rockecho: { repeats: 12, expression: 1 },
-}
 /** A repeatable number from 0 to 1 for one dial of one patch. */
 function draw(key, seed) {
   const bytes = createHash('sha256')
     .update(key + '/' + seed)
     .digest()
   return bytes.readUInt32LE(0) / 2 ** 32
-}
-/** A patch as an older song stores it. It has no key for a setting that was
- * added later. One without that mark is drawn too, and breaks the digests. */
-function older(d, seed) {
-  const patch = {}
-  for (const { key, min, max, step, added } of d.dials) {
-    if (added) continue
-    const pitch = d.id === 'orbitloom' && key === 'pitch'
-    const tone = d.id === 'cellarium' && /^pitch\d$/.test(key)
-    const floor = pitch ? 24 : tone ? 22 : min
-    const top = pitch ? 96 : tone ? 106 : (was[d.id]?.[key] ?? max)
-    if (seed)
-      patch[key] = Number(
-        (floor + Math.floor(draw(key, seed) * ((top - floor) / step + 1)) * step).toFixed(6),
-      )
-  }
-  return patchFor(d, patch)
 }
 const digest = value => createHash('sha256').update(value).digest('hex').slice(0, 16)
 /** The last bits of a sine differ between engines. Twelve digits do not. */
@@ -114,30 +90,6 @@ const score = (bars = 1, notes = phrase, controls = automation, length = 16) => 
     controls.map(c => ({ ...c, at: c.at + bar * length })),
   ).flat(),
 })
-/** The digest of 24 older songs, played for one bar and for two. */
-function before(id, controls, fixed = {}) {
-  const d = deviceBank.get(id)
-  const all = Array.from({ length: 24 }, (_, seed) => {
-    const patch = { ...older(d, seed), ...fixed }
-    return [1, 2].map(bars => {
-      const { notes, controls: cc } = processDevice(d, patch, score(bars, phrase, controls))
-      return [notes, cc]
-    })
-  })
-  return digest(rounded(all))
-}
-
-/** Digests of the code before any of this, commit 9988cde201. */
-const golden = {
-  cellarium: 'bdd53d8609dc91fc',
-  orbitloom: 'd62370799943e662',
-  orbitrain: '24927249710bce33',
-  rockecho: '0e988a3d5c1a52be',
-  ribbonbend: '7915bc5ee2ce31e1',
-  foamcurve: 'e75cedc17d4bebaf',
-  windsock: '1067d4d2221b1041',
-  tideglass: '4799447511fe39e4',
-}
 const rate = 12000
 /** One pass of a device that makes sound, rendered the way the host does it. */
 function sound(d, patch, hz = rate, tempo = 120) {
@@ -180,36 +132,19 @@ const five = cells(31, [
   ' '.repeat(14) + 'xxx',
   ' '.repeat(14) + 'x',
 ])
-const born = { strike: 1, edge: 1, sens: 100, offset: 0 }
+const born = { strike: 1, edge: 1, sens: 100, offset: 0, length: 16, repeats: 0 }
 
-test('Cellarium in a saved song keeps its rhythm and its sound', () => {
-  assert.equal(before('cellarium', undefined, { run: 1, mute: 0 }), golden.cellarium)
-  const hash = createHash('sha256'),
-    raw = createHash('sha256')
-  for (let seed = 0; seed < 4; seed++) {
-    const patch = { ...older(cellarium, seed), run: 1, mute: 0, level: 80 }
-    assert.equal(cellarium.cycle(patch), 1)
-    assert.equal(cellarium.carries(patch), 0)
-    const { left, right } = sound(cellarium, patch)
-    for (const side of [left, right]) {
-      hash.update(Array.from(side, x => Math.round(x * 1e5)).join())
-      raw.update(Buffer.from(side.buffer))
-    }
-  }
-  assert.equal(raw.digest('hex'), '30c59f93aed7eecf4c046c610746c848bf7c8d386034c91bc68d225bb329e23a')
-  assert.equal(hash.digest('hex').slice(0, 16), 'b3b10a88a8845420')
-})
 test('Cellarium strikes where cells are born, as the original does', () => {
   // Five cells on a joined board of 31, 16 steps, sensitivity 0 on
   // the original's scale: 20 hits at either pair of wraps after rounding to the nearest lane.
-  assert.equal(count(rhythm({ ...born, ...five })), 20)
+  assert.equal(count(rhythm({ ...born, ...five, wrapX: 48, wrapY: 27 })), 20)
   assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422 })), 20)
   // -3 on that scale asks for three more births and leaves 2.
   assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422, sens: 70 })), 2)
   // A square of four never changes, so nothing is born. Chance still plays it.
   const still = cells(9, ['', '', ' xx', ' xx'])
   assert.equal(count(rhythm({ ...born, ...still })), 0)
-  assert.ok(count(rhythm(still)) > 0)
+  assert.ok(count(rhythm({ ...born, ...still, strike: 0 })) > 0)
 })
 test('Cellarium plays the drawing and not the dice', () => {
   // Overlap of the hits of two unlike drawings, 1 when they are the same.
@@ -382,7 +317,7 @@ test('Cellarium drums bend each other, and an echo opens on its own hit', () => 
   )
   assert.equal(echo.level(0, 0.24), 0)
   assert.ok(echo.level(0.26, 0.4) > 0.01, String(echo.level(0.26, 0.4)))
-  // The kit of a saved song sends each drum only to its own echo.
+  // Kit sends each drum only to its own echo.
   assert.equal(
     kit(
       [
@@ -432,11 +367,6 @@ const turns = hit => {
   return ups / (hit.length * 0.125)
 }
 
-test('Rock Echo, Ribbon Bend and Foam Curve in a saved song do what they did', () => {
-  assert.equal(before('rockecho'), golden.rockecho)
-  assert.equal(before('ribbonbend'), golden.ribbonbend)
-  assert.equal(before('foamcurve', []), golden.foamcurve)
-})
 test('Rock Echo carries echoes over the loop and lets them fade out', () => {
   const key = [{ at: 12, length: 1, note: 60, velocity: 100 }]
   const patch = { steps: 4, pitch: 0, repeats: 3, strength: 100, feedback: 25 }
@@ -485,8 +415,8 @@ test('Foam Curve takes over the controller it drives', () => {
   const key = [{ at: 1, length: 4, note: 60, velocity: 100 }]
   const early = [{ at: 0.5, cc: 74, value: 33 }]
   const values = extra => one('foamcurve', extra, key, { controls: [...early, ...lane, ...other] }).controls
-  assert.equal(values({}).filter(c => c.cc === 74 && c.value === 5).length, 3)
-  const own = values({ takeover: 1 })
+  assert.equal(values({ takeover: 0 }).filter(c => c.cc === 74 && c.value === 5).length, 3)
+  const own = values({})
   assert.equal(own.filter(c => c.cc === 74 && c.value === 5).length, 0)
   // Events before the first strike and other controllers pass.
   assert.deepEqual(own.filter(c => c.cc === 74)[0], early[0])
@@ -543,12 +473,6 @@ function panel(d, patch, tick, bars = d.cycle?.(patch) ?? 1, notes = []) {
   return text.join('')
 }
 
-test('Orbit Loom and Orbit Rain in a saved song play what they played', () => {
-  assert.equal(before('orbitloom'), golden.orbitloom)
-  assert.equal(before('orbitrain'), golden.orbitrain)
-  for (const id of ['orbitloom', 'orbitrain'])
-    assert.equal(deviceBank.get(id).cycle(defaultsFor(deviceBank.get(id))), 1)
-})
 test('Orbit Loom plays the notes of the original over four bars', () => {
   // Five objects in E blues, two turns a bar, full Depth on 1/16, Spiral 50%.
   // Worked out with a script of the original's own rule.
@@ -757,10 +681,6 @@ const settled = (id, patch, notes) => {
   return at => held(controls, patch.cc, 160 + at)
 }
 
-test('Windsock and Tide Glass in a saved song send what they sent', () => {
-  assert.equal(before('windsock'), golden.windsock)
-  assert.equal(before('tideglass'), golden.tideglass)
-})
 test('Windsock follows pressure, bend and slide while a key is down', () => {
   const straight = { inCurve: 0, outCurve: 0, linked: 0 }
   // Pressure swells from 0 to 127 over the bar. The note itself stores a 40.
@@ -837,73 +757,24 @@ test('Tide Glass carries a release and its echoes over the loop', () => {
   assert.equal(one('tideglass', late, key).controls.length, 0)
   assert.equal(held(one('tideglass', { ...late, wrap: 1 }, key).controls, 20, 0), 127)
 })
-// Ordered key sets from the 1.28 descriptors, independent of the added flags.
-const keys128 = {
-  cellarium: 'c6b6b647e808b4fe',
-  orbitloom: 'ef7f5b8299e214df',
-  orbitrain: '14a49869402a42cb',
-  rockecho: 'ba1de24251f2df8a',
-  ribbonbend: '6bd5b3ec4bc68302',
-  foamcurve: '7208bab7933db9da',
-  windsock: 'fe2719581d7ed229',
-  tideglass: '06c5c3c68bce880c',
-}
-test('Every new setting is marked, named by every factory, and absent from an older song', () => {
-  const since = {
-    cellarium: 'drums edge strike toneSpeed toneSpread echoSpeed echoSpread transpose repeats',
-    orbitloom: 'repeats ladder fit unison allSpiral allTilt allWrap allStep allShift allRise allBias',
-    orbitrain: 'repeats',
-    rockecho: 'wrap',
-    ribbonbend: 'gesture',
-    foamcurve: 'takeover',
-    windsock: 'moves repeats',
-    tideglass: 'wrap',
-  }
-  for (const [id, fields] of Object.entries(since)) {
-    const d = deviceBank.get(id)
-    assert.equal(
-      digest(JSON.stringify(d.dials.filter(f => !f.added && f.key !== 'soundVersion').map(f => f.key))),
-      keys128[id],
-      id,
-    )
-    assert.deepEqual(
-      d.dials
-        .filter(f => f.added === true)
-        .map(f => f.key)
-        .sort(),
-      fields.split(' ').sort(),
-      id,
-    )
-    for (const { patch, name } of [{ patch: d.start, name: 'start' }, ...d.presets])
-      for (const key of fields.split(' ')) assert.ok(Number.isFinite(patch[key]), [id, name, key].join(' '))
-  }
-})
-test('The document codec preserves old and new device files byte for byte', () => {
+test('The document codec preserves device files byte for byte', () => {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
   const docs = new MusicDocuments(project, transport)
   try {
-    const ids = Object.keys(keys128)
+    const ids = 'cellarium orbitloom orbitrain rockecho ribbonbend foamcurve windsock tideglass'.split(' ')
+    const last = d => patchFor(d, d.presets.at(-1).patch)
     for (const [i, add] of ids.entries()) project.sequence.editChain(i + 1, { add })
     const fresh = docs.save()
-    const doc = JSON.parse(fresh)
-    for (const [i, id] of ids.entries()) {
-      const d = deviceBank.get(id)
-      const patch = older(d, 0)
-      doc.chains[i].patches[id] = Object.fromEntries(
-        d.dials.filter(f => !f.added).map(f => [f.key, patch[f.key]]),
-      )
-    }
-    const old = JSON.stringify(doc)
-    for (const file of [old, fresh, old]) {
+    for (const [i, id] of ids.entries())
+      project.sequence.editChain(i + 1, { configure: id, patch: last(deviceBank.get(id)) })
+    const edited = docs.save()
+    for (const file of [fresh, edited, fresh]) {
       docs.load(file)
       assert.equal(docs.save(), file)
       for (const [i, id] of ids.entries()) {
         const d = deviceBank.get(id)
-        assert.deepEqual(
-          project.sequence.chain(i + 1).patches[id],
-          file === old ? defaultsFor(d) : startFor(d),
-        )
+        assert.deepEqual(project.sequence.chain(i + 1).patches[id], file === edited ? last(d) : startFor(d))
       }
     }
   } finally {
@@ -1450,7 +1321,7 @@ test('Moving the playhead reuses a panel result until the patch or input changes
     redraw(2, 78, patch)
     assert.ok(reads > once, id)
     const twice = reads
-    redraw(3, 78, defaultsFor(d))
+    redraw(3, 78, patchFor(d, d.presets.at(-1).patch))
     assert.ok(reads > twice, id)
   }
 })
