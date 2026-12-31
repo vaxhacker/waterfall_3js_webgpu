@@ -53,6 +53,8 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean
+  /** The transistor ladder of FUMAR0LE bends in every stage and sings at full Peak. */
+  ladderBendsEveryStage?: boolean
   effectChains?: EffectChains
   avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
   /** A host offering Avenue as a return effect can feed it even with the rack empty. */
@@ -336,7 +338,7 @@ export function insertPath(
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
   const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, extraOversampling: false }, keys)
-  const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
+  const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1, ladderBendsEveryStage: false }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, followSteps: false }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, fromFirstSample: false }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
@@ -492,6 +494,7 @@ export function insertPath(
       const before = vent.ready, frame = readVent(s)
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
+      frame.ladderBendsEveryStage = !!s.ladderBendsEveryStage
       vent.update(frame, open)
       if (direct && !before && vent.ready) void vent.ready.then(route)
     }

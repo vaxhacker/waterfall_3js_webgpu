@@ -12,7 +12,12 @@ import type { halfBand } from '@waterfallsim/studio/scene/half-band'
  * `loudness` is how loud the sound arrives beside a volume of 55, 1 when it is
  * not said. On Master the volume comes first. Turning it down must turn down a
  * filter that sounds by itself too, and leave the warmth of a peak as it is. */
-export type VentMessage = VentFrame & { beatStep: number; beatTime: number; beatSeconds: number; loudness?: number }
+export type VentMessage = VentFrame & {
+  beatStep: number; beatTime: number; beatSeconds: number; loudness?: number
+  /** The transistor ladder bends in every stage and sings at full Peak. See
+   * filterCircuit. The kernel reads it once, from its first frame. */
+  ladderBendsEveryStage?: boolean
+}
 
 /** Lengths of the sweep in sixteenth notes, by position in the list of the dial. */
 type Lengths = readonly number[]
@@ -40,7 +45,8 @@ export function ventKernel(
   const sound = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const clean = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const second = new Float64Array(times * span), whole = new Float64Array(times * span)
-  const voices = Array.from({ length: 4 }, () => circuit(fast))
+  const singing = !!initial.ladderBendsEveryStage
+  const voices = Array.from({ length: 4 }, () => circuit(fast, singing))
   const transition = new Float64Array(times * span)
   const held = Array.from({ length: 8 }, () => ({ one: 0, two: 0, last: 0 }))
   const parts = [empty(), empty()] as const
@@ -212,7 +218,10 @@ export function ventKernel(
     const side = 2 * ear + vent, voice = voices[side]!
     const id = Math.round(s.audioVentMachine ?? 0)
     const kind = Math.round(vent ? s.audioVentShapeB : s.audioVentShapeA)
-    const peak = (vent ? s.audioVentPeakB : s.audioVentPeakA) / 100
+    const dial = (vent ? s.audioVentPeakB : s.audioVentPeakA) / 100
+    // A ladder that sings by itself runs out of breath once the music stops.
+    // At .92 its loop is at 3.8, and it sings from 4 on.
+    const peak = singing && id === 3 ? Math.min(dial, .92 + .08 * hits.awake) : dial
     // Peak also travels through the Z-Plane bank. A two-octave excursion
     // in either direction can scan halfway to the other end of that bank.
     const morph = Math.min(1, Math.max(0, peak + .25 * moved[side]!))

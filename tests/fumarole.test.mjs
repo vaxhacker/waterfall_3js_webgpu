@@ -8,7 +8,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents: [
-      'fumarole-design', 'fumarole-processor', 'half-band', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
+      '../audio/filter-circuit', 'fumarole-design', 'fumarole-processor', 'half-band', 'insert-design', 'effect-chains', 'rack-edit', 'settings', 'config',
       'modulation', 'camera', 'dynamics', 'share', 'dials', 'score-beat',
     ].map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -270,8 +270,8 @@ test('fast routing, full resonance and hot input stay bounded across the six cir
   const random = seeded(), noise = Float32Array.from({ length: 128 }, () => random() * 8)
   const zero = new Float32Array(128), left = zero.slice(), right = zero.slice()
   for (const rate of [32000, 44100, 96000]) {
-    for (let audioVentMachine = 1; audioVentMachine <= 6; audioVentMachine++) {
-      const s = { ...still, audioVentMachine, audioVentShapeA: 2, audioVentShapeB: 3, audioVentHzA: 20,
+    for (const [audioVentMachine, ladderBendsEveryStage] of [[1], [2], [3], [3, true], [4], [5], [6]]) {
+      const s = { ...still, audioVentMachine, ladderBendsEveryStage, audioVentShapeA: 2, audioVentShapeB: 3, audioVentHzA: 20,
         audioVentHzB: 20000, audioVentPeakA: 100, audioVentPeakB: 100, audioVentDrive: 24,
         audioVentSweep: 4, audioVentLength: 8, audioVentWave: 3, audioVentFollow: -5, audioVentSpread: 3 }
       const dsp = m.makeVents(rate, s)
@@ -290,13 +290,85 @@ test('both ladders keep the notch tuned when resonance changes the loop gain', (
   // passing the bass. Unequal diode pole spacing needs different weights.
   const rate = 96000, pulse = new Float32Array(8192)
   pulse[0] = .0001
-  for (const audioVentMachine of [3, 4]) {
+  for (const [audioVentMachine, ladderBendsEveryStage] of [[3], [3, true], [4]]) {
     for (const audioVentPeakA of [0, 60]) {
-      const dsp = m.makeVents(rate, { ...still, audioVentMachine, audioVentShapeA: 7, audioVentHzA: 1000,
+      const dsp = m.makeVents(rate, { ...still, audioVentMachine, ladderBendsEveryStage, audioVentShapeA: 7, audioVentHzA: 1000,
         audioVentPeakA, audioVentShapeB: 0, audioVentMix: 100 })
       const [y] = play(dsp, pulse, rate)
       assert.ok(level(y, 80, rate) > .9 * pulse[0])
       assert.ok(level(y, 1000, rate) < .01 * pulse[0])
     }
   }
+})
+
+/** The ladder circuit itself: five exact tanh, solved in steps of 1/768000 s. */
+function ladderReference(x, rate, hz, k) {
+  const w = 2 * Math.PI * hz, over = 8, h = 1 / (rate * over), out = new Float64Array(x.length)
+  let y = [0, 0, 0, 0], a = 0
+  const flow = (y, u) => {
+    const t = [u - k * y[3], ...y].map(Math.tanh)
+    return y.map((_, i) => w * (t[i] - t[i + 1]))
+  }
+  const ahead = (d, by) => y.map((v, i) => v + by * d[i])
+  for (let n = 0; n < x.length; n++) {
+    const step = (x[n] - a) / over
+    for (let i = 0; i < over; i++, a += step) {
+      const one = flow(y, a), two = flow(ahead(one, h / 2), a + step / 2)
+      const three = flow(ahead(two, h / 2), a + step / 2), four = flow(ahead(three, h), a + step)
+      y = y.map((v, j) => v + h / 6 * (one[j] + 2 * two[j] + 2 * three[j] + four[j]))
+    }
+    a = x[n]
+    out[n] = y[3]
+  }
+  return out
+}
+
+test('the ladder that bends in every stage follows the circuit from quiet to loud', () => {
+  const rate = 96000, hz = 1000, g = Math.tan(Math.PI * hz / rate), dial = .75
+  // The loop gain and the make-up gain that belong to this Peak.
+  const k = 3.94 * dial + .36 * dial ** 8, makeup = 1 + .75 * k
+  const tone = (amp, f) => Float64Array.from({ length: rate * .08 }, (_, n) => amp * Math.sin(2 * Math.PI * f * n / rate))
+  const strength = (y, f) => level(y.subarray(-4800), f, rate) / 2400
+  const ladder = x => {
+    const c = m.filterCircuit(rate, true)
+    c.prepare(3, 2, dial, 0)
+    return Float64Array.from(x, v => c.tick(v / makeup, 0, g, dial, 0))
+  }
+  const db = ratio => 20 * Math.log10(ratio)
+  for (const amp of [.02, .3, 1, 3]) {
+    for (const f of [200, 700, 900]) {
+      const x = tone(amp, f)
+      const off = db(strength(ladder(x), f) / strength(ladderReference(x, rate, hz, k), f))
+      assert.ok(Math.abs(off) < .3, `${f} Hz at ${amp}: ${off} dB`)
+    }
+  }
+  for (const amp of [.3, 1, 3]) {
+    const x = tone(amp, 200), third = y => db(strength(y, 600) / strength(y, 200))
+    const off = third(ladder(x)) - third(ladderReference(x, rate, hz, k))
+    assert.ok(Math.abs(off) < 2.2, `third harmonic at ${amp}: ${off} dB`)
+  }
+})
+
+test('the shapes of that ladder keep a steady level out, however hard it bends', () => {
+  for (const shape of [3, 4, 5, 6]) {
+    const c = m.filterCircuit(96000, true)
+    c.prepare(3, shape, .5, 0)
+    let y = 0
+    for (let n = 0; n < 96000; n++) y = c.tick(2, 0, .03, .5, 0)
+    assert.ok(Math.abs(y) < 1e-6, `shape ${shape}: ${y}`)
+  }
+})
+
+test('at full Peak that ladder sings its own note, and dies away once the sound stops', () => {
+  const random = seeded(), rate = 48000, sound = new Float32Array(rate * 8 - rate * 8 % 128)
+  // One hit, then so little that only the filter itself can be heard, then nothing.
+  for (let i = 0; i < rate * 2; i++) sound[i] = (i < 480 ? .2 : .0006) * random()
+  const s = { ...still, audioVentMachine: 3, audioVentShapeA: 2, audioVentHzA: 1000, audioVentPeakA: 100, audioVentShapeB: 0 }
+  const [now] = play(m.makeVents(rate, s), sound), [sings] = play(m.makeVents(rate, { ...s, ladderBendsEveryStage: true }), sound)
+  const during = y => loudest(y.subarray(rate * 1.5, rate * 2))
+  assert.ok(during(sings) > .08 && during(sings) < .3, `it sings at ${during(sings)}`)
+  assert.ok(during(now) < .05, `the other one only rings, at ${during(now)}`)
+  const held = sings.subarray(rate, rate * 2)
+  assert.ok(level(held, 985, rate) > 5 * level(held, 900, rate), 'the note belongs to the dial')
+  assert.ok(loudest(sings.subarray(rate * 7)) < 1e-5, 'silent five seconds after the sound')
 })
