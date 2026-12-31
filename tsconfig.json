@@ -33,6 +33,9 @@
       "@waterfallsim/sdk/audio/eq/presets": [
         "./src/sim/eq-presets.ts"
       ],
+      "@waterfallsim/sdk/audio/eq-collision": [
+        "./src/audio/eq-collision.ts"
+      ],
       "@waterfallsim/sdk/audio/eq-match": [
         "./src/audio/eq-match.ts"
       ],

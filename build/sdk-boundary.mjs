@@ -17,6 +17,7 @@ const entries = {
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],
   'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/eq-match': ['src/audio/eq-match.ts', ...sdk('audio/decibels'), ...sdk('audio/mastering')],
+  'audio/eq-collision': ['src/audio/eq-collision.ts', ...sdk('audio/decibels')],
   'audio/stereo-stats': ['src/audio/stereo-stats.ts'],
   'audio/spectrum': ['src/audio/spectrum.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/fourier': ['src/audio/fourier.ts'],

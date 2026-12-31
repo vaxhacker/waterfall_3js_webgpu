@@ -50,6 +50,7 @@ the individual part share one implementation. For example, importing
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
 | `audio/eq-match` | Average a playing channel, compare two averages and fit EQ bands |
+| `audio/eq-collision` | Regions where two playing channels hide each other |
 | `presets` | Named snapshots, JSON storage and change notifications |
 | `search` | Studio catalog search, diacritic folding and exact hashtag matches |
 | `dom` | Single module |
