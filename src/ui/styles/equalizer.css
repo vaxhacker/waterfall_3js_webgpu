@@ -219,6 +219,7 @@ parameter-routes::part(sockets) { gap: 2px; }
   .listen, .history { grid-column: 2; grid-row: 3; }
   .listen { width: 100%; justify-items: center; }
   .history .row { justify-content: center; }
+  .case { padding: 10px 8px 14px; }
   header[data-bare] { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
   [data-bare] .mode { grid-area: 1 / 2; }
   [data-bare] .history { grid-area: 1 / 3; }
