@@ -83,8 +83,8 @@ test('all 224 pads play, each from a recording of its own', () => {
     assert.ok(Math.abs(left.at(-1)) < 0.02, id + ' ends in silence')
   }
   // The recordings ship inside the page, so a much larger set needs a decision.
-  const bytes = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
-  assert.ok(bytes < 8_000_000, bytes + ' bytes of PCM')
+  const samples = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
+  assert.ok(samples < 8_000_000, samples + ' bytes once unpacked')
   assert.ok(!sounds(play([hit(35), hit(52)])))
 })
 

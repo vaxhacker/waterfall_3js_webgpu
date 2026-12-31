@@ -1,7 +1,7 @@
 import { protectStereo } from '@waterfallmusic/sdk/devices/one-engine'
 import { PadVoice, padDials, padSettings, padsFor, response } from '@waterfallmusic/sdk/devices/pad-voice'
-import { padPcm } from '@waterfallmusic/sdk/devices/pad-recordings'
-import { decode, recording } from '@waterfallmusic/sdk/devices/tape'
+import { padTakes } from '@waterfallmusic/sdk/devices/pad-recordings'
+import { recording, unpack } from '@waterfallmusic/sdk/devices/tape'
 import {
   inputNotes,
   type AudioFrame,
@@ -16,7 +16,7 @@ import {
 // DRUMWELT's own, by its place in pad-recordings.ts. Songs store the kit by its
 // place here, so new kits go at the end.
 const hits: Source[] = []
-const hit = (index: number) => (hits[index] ??= decode('hit-' + index, padPcm[index]!))
+const hit = (index: number) => (hits[index] ??= unpack('hit-' + index, padTakes[index]!))
 type Slot = [name: string, from: (take: number) => Source, take: number, settings?: Patch]
 const kits: { name: string; slots: Slot[] }[] = [
   // Drumnibus, with six takes from the rack.

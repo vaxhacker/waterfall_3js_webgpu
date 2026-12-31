@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
+import { build } from 'esbuild'
 
 const [, , folder] = process.argv
 if (!folder) throw Error('Provide the folder of Legowelt sample packs')
@@ -107,6 +108,49 @@ function read(file) {
   return new Float32Array(raw.buffer.slice(raw.byteOffset, raw.byteOffset + raw.length))
 }
 
+// Lossless packing. devices/tape.ts describes the format and reads it.
+function squeeze(samples) {
+  const bytes = []
+  let last = 0, used = 0
+  const bits = (value, count) => {
+    for (let i = count - 1; i >= 0; i--) {
+      last = last * 2 + (Math.floor(value / 2 ** i) & 1)
+      if (++used === 8) { bytes.push(last); last = used = 0 }
+    }
+  }
+  bits(samples.length, 32)
+  const x = i => samples[i] ?? 0 // Before the start is silence.
+  const guesses = [() => 0, i => x(i - 1), i => 2 * x(i - 1) - x(i - 2), i => 3 * x(i - 1) - 3 * x(i - 2) + x(i - 3)]
+  for (let i = 0; i < samples.length; i += 256) {
+    const block = Array.from({ length: Math.min(256, samples.length - i) }, (_, n) => i + n)
+    let best
+    for (const [order, guess] of guesses.entries()) {
+      const codes = block.map(n => { const step = samples[n] - guess(n); return step < 0 ? -2 * step - 1 : 2 * step })
+      for (let low = 0; low < 16; low++) {
+        const size = codes.reduce((sum, code) => sum + (code >> low < 24 ? (code >> low) + 1 + low : 44), 0)
+        if (!best || size < best.size) best = { size, order, low, codes }
+      }
+    }
+    bits(best.order, 2)
+    bits(best.low, 4)
+    for (const code of best.codes) {
+      const high = code >> best.low
+      if (high < 24) { bits(2 ** (high + 1) - 2, high + 1); bits(code & (2 ** best.low - 1), best.low) }
+      else { bits(2 ** 24 - 1, 24); bits(code, 20) }
+    }
+  }
+  while (used) bits(0, 1)
+  return Buffer.from(bytes).toString('base64')
+}
+
+// The device's own reader, so the check below tests what people will hear.
+const reader = await build({
+  stdin: { contents: "export { unpack } from './examples/mixer/waterfallmusic/devices/tape.ts'", resolveDir: '.' },
+  alias: { '@waterfallmusic/sdk': './examples/mixer/waterfallmusic' },
+  bundle: true, write: false, format: 'esm',
+})
+const { unpack } = await import('data:text/javascript;base64,' + Buffer.from(reader.outputFiles[0].contents).toString('base64'))
+
 const lines = []
 let bytes = 0
 for (const [pack, list] of packs)
@@ -125,22 +169,26 @@ for (const [pack, list] of packs)
     // A finished tail needs 20 ms to close silently. One cut at the limit is
     // still ringing, so it fades over 400 ms instead.
     const fade = Math.min(rate * (end < last ? 0.4 : 0.02), size / 4)
-    const data = Buffer.alloc(size * 2)
+    const data = new Int16Array(size)
     for (let n = 0; n < size; n++) {
       const shape = Math.min(1, n / 16, (size - 1 - n) / fade)
-      data.writeInt16LE(Math.round(((audio[start + n] - mean) / top) * peak * shape * 32767), n * 2)
+      data[n] = Math.round(((audio[start + n] - mean) / top) * peak * shape * 32767)
     }
-    bytes += data.length
-    lines.push(`  // ${lines.length / 2} · ${name}`, `  '${data.toString('base64')}',`)
+    const packed = squeeze(data)
+    const back = unpack(name, packed).left
+    if (back.length !== size || data.some((x, n) => x / 32768 !== back[n])) throw Error('Packing changed ' + name)
+    bytes += packed.length
+    lines.push(`  // ${lines.length / 2} · ${name}`, `  '${packed}',`)
   }
 writeFileSync(
   'examples/mixer/waterfallmusic/devices/pad-recordings.ts',
   `// DRUMWELT's recordings, edited from Legowelt's free sample packs.
 // https://www.legowelt.org/samples/
-// Made by build/legowelt-pads.mjs. Mono 32 kHz signed 16-bit little-endian PCM.
-export const padPcm = [
+// Made by build/legowelt-pads.mjs. Mono 32 kHz 16-bit, packed without loss.
+// unpack in tape.ts reads them.
+export const padTakes = [
 ${lines.join('\n')}
 ]
 `,
 )
-console.log(lines.length / 2, 'takes,', bytes, 'bytes of PCM')
+console.log(lines.length / 2, 'takes,', bytes, 'bytes')
