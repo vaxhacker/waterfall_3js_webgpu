@@ -306,17 +306,27 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 }
 
 function makeReader(ctx: BaseAudioContext) {
-  // Retain at most a forward and a reverse pass per path. Edits invalidate by value,
+  // Retain at most a forward and a reverse pass per path and pitch. Edits invalidate by value,
   // so unrelated controls, focus changes and transport redraws need no new audio.
-  const cache = new Map<number, { key: string; buffer: AudioBuffer }>()
-  function read(p: Patch, n: number, points: Point[], motion: Launch, seconds: number, root: number) {
+  const cache = new Map<string, { key: string; buffer: AudioBuffer }>()
+  // Eight paths in both directions, and as many more for a melody. A pass is a few seconds long.
+  const most = 32
+  function read(
+    p: Patch,
+    n: number,
+    points: Point[],
+    motion: Launch,
+    seconds: number,
+    root: number,
+    by: number,
+  ) {
     const { rate, signal, root: recorded } = preparedSample(p.sourceCard!)
     const length = Math.max(1, Math.round(seconds * rate))
-    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100
+    const shift = p.transpose! + p['pitch' + n]! + p['fine' + n]! / 100 + by
     const pitch = clamp(samplePitch(recorded, root) * 2 ** (shift / 12), 1 / 8, 8)
     const mode = p['mode' + n]!,
       width = p['grain' + n]!
-    const slot = 2 * n + Number(motion.reverse)
+    const slot = [n, motion.reverse, by].join('/')
     const key = [
       p.sourceCard,
       p.soundVersion,
@@ -335,7 +345,9 @@ function makeReader(ctx: BaseAudioContext) {
     const scan = (t: number) => location(points, motion, t).x
     if (mode) vocode(signal, out, scan, pitch, !!p.soundVersion)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
+    cache.delete(slot)
     cache.set(slot, { key, buffer })
+    if (cache.size > most) cache.delete(cache.keys().next().value!)
     return buffer
   }
   return { read, clear: () => cache.clear() }
@@ -359,7 +371,8 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     tempo = 120
   let card: number | undefined, last: Patch | undefined
 
-  function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean) {
+  /** `by` semitones away from the pitch of the path. */
+  function play(p: Patch, n: number, f: Frame, ordinal: number, velocity: number, keyed: boolean, by = 0) {
     if (closed || !audible(p, n) || velocity <= 0) return
     const points = readTrail(p, n)
     const motion = launch(p, n, ordinal)
@@ -370,7 +383,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const limit = p['limit' + n]!
     for (let i = 0; i <= current.length - limit; i++) current[i]!.retire(time)
     const src = ctx.createBufferSource()
-    src.buffer = reader.read(p, n, points, motion, duration, f.root)
+    src.buffer = reader.read(p, n, points, motion, duration, f.root, by)
     const low = ctx.createBiquadFilter(),
       high = ctx.createBiquadFilter()
     low.type = 'highpass'
@@ -436,10 +449,14 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
    * The standard rack also drives the same entry point from the key on the panel. */
   function noteOn(p: Patch, key: number, velocity: number, f: Frame) {
     if (closed || !Number.isInteger(key) || !Number.isFinite(velocity) || velocity <= 0) return
-    for (const n of trails) {
-      if (p['key' + n] !== key || !audible(p, n)) continue
+    const heard = trails.filter(n => audible(p, n))
+    let struck = heard.filter(n => p['key' + n] === key)
+    // A key without a path of its own plays the first path at the pitch of that key, so that a
+    // melody sounds. 1.28 kept silent, and its songs still do.
+    if (!struck.length && p.soundVersion) struck = heard.slice(0, 1)
+    for (const n of struck) {
       const index = strikes[n - 1]!
-      play(p, n, f, index, velocity, true)
+      play(p, n, f, index, velocity, true, key - p['key' + n]!)
       strikes[n - 1] = index + 1
     }
   }
