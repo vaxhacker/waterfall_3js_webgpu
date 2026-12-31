@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, TrackLevels, audioTrackLimit,
-  catalog, generators, channelHeading, channelTitle, players, renderDevices, stripHeading, stripTitle,
+  catalog, channelHeading, channelTitle, players, renderDevices, stripHeading, stripTitle,
 } from './midi/workstation.mjs'
 
 const synth = catalog().find(row => row.kind === 'instrument').key.slice('chain:'.length)
@@ -276,81 +276,6 @@ test('linking a specific rack reader to session pads is reversible and invalidat
   s.editChain(1,{remove:'overtonemill'})
   assert.equal(s.chain(1).samplerPads,undefined)
   assert.throws(()=>s.editChain(1,{sampler:'overtonemill',linked:true}))
-})
-
-test('printing post-device notes produces a muted editable roll without duplicating the source', t => {
-  const p=desk(t), s=p.sequence
-  s.clock(120,16)
-  s.setStep(1,3,{note:60,velocity:98,time:2,gate:100})
-  s.editChain(1,{add:'pitch'})
-  s.editChain(1,{set:{semitones:7}})
-  const original=s.tap(1,'channel')
-  const [n]=p.printMidi(1)
-  assert.equal(s.track(n).mute,true)
-  assert.deepEqual(s.tap(n,'channel'),[])
-  assert.deepEqual(s.written(n).notes.map(h=>h.note),[67])
-  s.setTrack(n,{mute:false})
-  assert.deepEqual(s.tap(n,'channel'),original)
-  assert.deepEqual(s.tap(1,'channel'),original)
-  s.setNotes(n,{length:16,notes:[]})
-  assert.deepEqual(s.tap(1,'channel'),original)
-  s.editChain(2,{add:'orbitrain'})
-  const generated=s.tap(2,'channel')
-  assert(generated.length>0)
-  const [copy]=p.printMidi(2)
-  assert.equal(s.written(copy).notes.length,generated.length)
-  const before=p.tracks.midi.length
-  assert.throws(()=>p.printMidi(3),/No notes/)
-  assert.equal(p.tracks.midi.length,before)
-})
-
-test('print parts keeps voices separate and a full desk rejects the entire operation', t => {
-  for(const id of ['braided','forklight','fourfalls','pebblegrid','roadbook']){
-    const p=desk(t,1), s=p.sequence
-    s.setGenerator(1,{active:id,patches:{}})
-    const before=s.generator(1)
-    const added=p.printMidi(1,1)
-    const expected=generators[id].parts(before.patches[id],s.length).filter(line=>line.length)
-    assert.equal(added.length,expected.length,id)
-    assert.deepEqual(added.map(n=>s.written(n).notes.length),expected.map(line=>line.length),id)
-    assert.ok(added.length>1)
-    assert.ok(added.every(n=>s.track(n).mute))
-    assert.ok(added.some(n=>s.written(n).notes.length))
-    assert.deepEqual(s.generator(1),before)
-  }
-  const p=desk(t,15)
-  p.sequence.setGenerator(1,{active:'braided',patches:{}})
-  assert.throws(()=>p.printMidi(1,1),/free MIDI tracks/)
-  assert.equal(p.tracks.midi.length,15)
-  const [only]=p.printMidi(1,1,2)
-  assert.equal(only,16)
-  assert.ok(p.sequence.written(only).notes.length)
-})
-
-test('print, edit and reopen keep the key-up value and independent note curves',t=>{
-  const p=desk(t,2),s=p.sequence
-  s.clock(120,16)
-  const key={at:1,length:3,note:60,velocity:108,releaseVelocity:27,curves:{bend:[0,1.5,-1],pressure:[20,80]}}
-  s.setNotes(1,{length:16,notes:[structuredClone(key)]})
-  const [copy]=p.printMidi(1)
-  const notes=s.written(copy).notes
-  assert.throws(()=>{notes[0].curves.bend[1]=5},TypeError)
-  s.setNotes(copy,{length:16,notes:[{...notes[0],note:63}]})
-  s.setTrack(copy,{mute:false})
-  const doc=documents(t,p)
-  doc.load(doc.save())
-  assert.deepEqual(s.written(copy).notes,[{...key,note:63}])
-  const midi=s.messages().filter(e=>(e.bytes[0]&15)===copy-1)
-  assert.deepEqual(midi.find(e=>e.bytes[0]>>4===8).bytes,[128+copy-1,63,27])
-  assert.ok(midi.some(e=>e.bytes[0]>>4===14 && e.bytes[2]!==64))
-  assert.ok(midi.some(e=>e.bytes[0]>>4===13 && e.bytes[1]===20))
-  s.editChain(copy,{add:'reedgate'})
-  s.editChain(copy,{configure:'reedgate',patch:{trigger:1,balance:100,decay:0}})
-  assert.equal(s.tap(copy,'channel')[0].velocity,27)
-  for(const change of [{releaseVelocity:128},{releaseVelocity:-1},{curves:{pressure:[129]}},{curves:{bend:[NaN]}},{curves:{other:[1]}}]){
-    assert.throws(()=>s.setNotes(1,{length:16,notes:[{...key,...change}]}))
-  }
-  assert.deepEqual(s.written(1).notes,[key])
 })
 
 test('earlier songs gain only the new dials and never restore a held mute',t=>{

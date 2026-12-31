@@ -1,5 +1,4 @@
 import { html, svg } from 'lit'
-import { parentLibrary } from '@waterfallmusic/sdk/constellation/faces/spawning'
 import { guard } from 'lit/directives/guard.js'
 import { keyed } from 'lit/directives/keyed.js'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -11,7 +10,6 @@ import {
   pinned,
   seedPool,
   stepAt,
-  toneKeys,
   undoBrood,
 } from '@waterfallmusic/sdk/constellation/darwin'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -161,7 +159,6 @@ export const face: Draw = state => {
       </div>
       ${full ? html`<span>Eight parents pinned. Unpin one to add another.</span>` : null}
       ${p.rows === 4 ? html`<span>Breeding replaces the oldest generation.</span>` : null}
-      ${parentLibrary(p, change, selected, toneKeys)}
       <div class="darwin-detail">
         <div class="darwin-glass">
           <b>${label(selected)}</b>

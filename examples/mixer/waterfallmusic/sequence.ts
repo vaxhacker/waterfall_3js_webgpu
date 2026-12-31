@@ -896,24 +896,6 @@ export class StepSequence extends EventTarget {
     // Undoing the swing can end just short of the step it started from.
     return bar * this.length + Math.min(this.length - 1, Math.floor(this.generatorPosition(seconds) + 1e-6))
   }
-  /** Print one complete channel pass. Strip the swing from both edges so the
-   * new roll can follow clock edits without applying the old swing twice. */
-  printed(channel: number): WrittenNotes {
-    const length = this.length * this.bars
-    const step = 15 / this.tempo
-    const take = this.channelAudible(channel)
-      ? [...this.voicesHeld(channel), ...this.heard(this.readTap(channel, 'channel', this.plan()))]
-      : []
-    const notes = take.flatMap(({ start, end, note, velocity, gesture }) => {
-      const at = this.unswung(start / step)
-      const duration = Math.min(length, this.unswung(end / step)) - at
-      return duration > 0 ? [{ at, length: duration, note, velocity, ...rollGesture(gesture) }] : []
-    })
-    return frozen(
-      length,
-      notes.sort((a, b) => a.at - b.at),
-    )
-  }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
   // Extra sends are parallel to the primary send. All sends participate in

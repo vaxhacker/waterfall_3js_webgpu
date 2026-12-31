@@ -576,36 +576,6 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   assert.equal(patch.free, 7)
 })
 
-test('Saved parent controls preserve a named candidate and recall it to the selected cell', t => {
-  const { api, roots, window } = fixture(t)
-  for (const [i, id] of ['spawning', 'darwin'].entries()) {
-    const root = roots[i]
-    let rack = { [id]: api.fresh(id) }
-    const draw = () => api.render(api.devicePanel(rack, id, next => {
-      rack = api.readRack(next)
-      draw()
-    }), root)
-    draw()
-    const group = root.querySelector('[aria-label="Saved parents"]')
-    const button = title => [...group.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(title))
-    const input = group.querySelector('input[type=text]')
-    assert.equal(button('Recall').disabled, true)
-    input.value = 'Red Reef'
-    input.dispatchEvent(new window.Event('change', { bubbles: true }))
-    button('Save 1').click()
-    assert.equal(button('Recall').disabled, false)
-    assert.equal(input.value, 'Red Reef')
-    const { patch } = rack[id]
-    const key = 'cell' + patch.selected
-    const saved = patch[key]
-    patch[key] = saved === 0 ? 1 : 0
-    draw()
-    button('Recall').click()
-    assert.equal(rack[id].patch[key], saved)
-    assert.equal(!!button('Load tone'), id === 'darwin')
-  }
-})
-
 test('Cascade Eight shows a supplied MIDI attack and drum receivers identify pad mode', t => {
   const { api, roots: [root] } = fixture(t)
   for (const id of ['cascade8', 'rainradarbox', 'junglegymbox']) {

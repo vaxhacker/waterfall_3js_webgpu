@@ -56,8 +56,6 @@ import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, songStart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain } from '@waterfallmusic/sdk/midi-effects'
-import { generatorParts } from '@waterfallmusic/sdk/generators/bank'
-import { mostNotes } from '@waterfallmusic/sdk/routing'
 import { StepSequence, channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 import {
   canReach,
@@ -465,45 +463,6 @@ export class MusicProject extends EventTarget {
       this.retracing = false
     }
     return true
-  }
-  /** Print a played channel, or the independent parts before a generator's
-   * output selector. Copies start muted. Neither mode edits the source. */
-  printMidi(channel: number, partsOfTrack?: number, partNumber?: number) {
-    const s = this.sequence
-    const parts =
-      partsOfTrack === undefined
-        ? [{ ...s.printed(channel), number: 1 }]
-        : generatorParts(s.generator(partsOfTrack), s.length)
-            ?.map((line, index) => ({
-              number: index + 1,
-              length: s.length,
-              notes: line.map(({ at, length, note, velocity }) => ({ at, length, note, velocity })),
-            }))
-            .filter(p => p.notes.length && (partNumber === undefined || p.number === partNumber))
-    if (!parts?.some(p => p.notes.length)) throw RangeError('No notes to print')
-    if (this.layout.midi.length + parts.length > channelNumbers.length)
-      throw RangeError('Print needs ' + parts.length + ' free MIDI tracks')
-    // Validate every roll before adding even the first track.
-    if (parts.some(part => part.notes.length > mostNotes))
-      throw RangeError('Too many notes for one piano roll')
-    const check = new StepSequence()
-    check.clock(s.tempo, s.length)
-    for (const part of parts) check.setNotes(1, part)
-    const created: number[] = []
-    this.batch(() => {
-      for (const part of parts) {
-        const n = this.addMidiTrack()
-        s.setTrack(n, { mute: true })
-        s.setNotes(n, part)
-        s.renameChannel(
-          n,
-          partsOfTrack === undefined ? 'Print ' + channel : 'Part ' + part.number + ' of ' + partsOfTrack,
-        )
-        created.push(n)
-      }
-      s.selectChannel(created[0]!)
-    })
-    return created
   }
   addMidiTrack() {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))

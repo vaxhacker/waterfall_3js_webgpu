@@ -2664,65 +2664,6 @@ test('Bloomtap unison keeps short delays and shifted Rapids reels smooth their s
   }
 })
 
-for (const id of ['spawning', 'darwin']) {
-  test(id + ' retains named parents across generations and reads songs from before the library', () => {
-    const lib = music.spawning, model = music[id]
-    const tone = model.toneKeys ?? []
-    const slot = fresh(id), p = slot.patch
-    for (const d of devices[id].dials) if (d.extension) delete p[d.key]
-    const old = music.readRack({ [id]: slot })[id]
-    assert.deepEqual(old, fresh(id))
-    const family = old.patch, target = family['cell' + family.selected]
-    Object.assign(family, { archiveSlot: 7 }, lib.nameParent(7, 'Sky 🌊 08'))
-    Object.assign(family, lib.saveParent(family, tone))
-    for (let i = 0; i < 12; i++) Object.assign(family, model.breed(family))
-    const saved = music.readRack(JSON.parse(JSON.stringify({ [id]: old })))[id].patch
-    assert.equal(lib.parentName(saved, 7), 'Sky 🌊 08')
-    const pins = model.pinned(saved)
-    saved.selected = 0
-    if (id === 'darwin') {
-      saved.decay = 91
-      const restored = lib.recallSound(saved, tone)
-      assert.equal(restored.decay, family.decay)
-      assert.deepEqual(Object.keys(restored), tone)
-    }
-    Object.assign(saved, lib.recallParent(saved))
-    assert.equal(saved.cell0, target)
-    assert.deepEqual(model.pinned(saved), pins)
-    for (let child = 0; child < 32; child++) for (let lane = 0; lane < 4; lane++) {
-      const parent = model.origin(saved, child, lane)
-      if (parent !== -1) assert.equal(model.gene(saved, child, lane), model.gene(saved, parent, lane))
-    }
-    assert.equal(lib.occupied(saved, 0), false)
-    Object.assign(saved, { archiveSlot: 0, selected: 0, cell0: 0 })
-    Object.assign(saved, lib.saveParent(saved, tone))
-    assert.equal(lib.occupied(saved), true)
-    assert.equal(lib.recallParent(saved).cell0, 0)
-  })
-}
-
-test('Weighted crosses favor pinned traits and preserve weights through rollover, captures respect reversed ranges', () => {
-  const lib = music.spawning
-  for (const id of ['spawning', 'darwin']) {
-    const p = { ...fresh(id).patch, pins0: 3, pins1: 0, pins2: 0, pins3: 0, rows: 1, mutation: 0, weight0: 8 }
-    const changes = music[id].breed(p)
-    let a = 0
-    for (let i = 8; i < 16; i++) for (let lane = 0; lane < 4; lane++)
-      a += Number(lib.origin(changes, i, lane) === 0)
-    assert.ok(a > 20, id)
-    Object.assign(p, { rows: 4, weight9: 6 })
-    assert.equal(music[id].breed(p).weight1, 6)
-  }
-  const p = { ...fresh('spawning').patch, selected: 0, lo0: 80, hi0: 20, lo1: 60, hi1: 60 }
-  const captured = { ...p, ...lib.collect(p, [.35, .9, undefined, .5]) }
-  assert.equal(lib.gene(captured, 0, 0), .75)
-  assert.equal(lib.gene(captured, 0, 1), lib.gene(p, 0, 1))
-  assert.equal(lib.gene(captured, 0, 2), lib.gene(p, 0, 2))
-  assert.equal(lib.level(captured, 0, 0), .35)
-  Object.assign(p, { mode: 1, period: 4 })
-  assert.equal(lib.position(p, 12, 12).a, lib.pinned(p)[1])
-})
-
 test('Ripple Well renders bend, pressure and slide into the prepared strike independently', () => {
   const slot = keySlot('ripplewell')
   function sound(gesture) {

@@ -3,10 +3,8 @@ import { addPitchedSample, held, heldNames } from '@waterfallmusic/sdk/constella
 import {
   breed as cross,
   gene,
-  libraryDials,
   origin,
   pinned,
-  replaceCandidate,
   seedPool as sow,
   undoBrood as drop,
 } from '@waterfallmusic/sdk/constellation/spawning'
@@ -47,10 +45,9 @@ function fish(id: number, read: (lane: number) => Trait): Patch {
 
 export function editGene(p: Patch, lane: number, value: number): Patch {
   const id = selected(p)
-  const next = fish(id, i =>
+  return fish(id, i =>
     i === lane ? { value, parent: -1 } : { value: gene(p, id, i), parent: origin(p, id, i) },
   )
-  return replaceCandidate(p, next['cell' + id]!, next['from' + id]!)
 }
 
 // Sweep and blend are modulation modes specific to Spawning Pool. The
@@ -207,9 +204,6 @@ const dials: Dial[] = [
     hidden(`from${i}`, `Ancestry ${i + 1}`, 33 ** 4 - 1),
   ]).flat(),
 ]
-
-export const toneKeys = ['sourceA', 'sourceB', 'blend', 'partials', 'spread', 'vowel', 'decay']
-dials.push(...libraryDials(dials.filter(d => toneKeys.includes(d.key))))
 
 function family(settings: Patch, centers: number[]): Patch {
   const p: Patch = { ...Object.fromEntries(dials.map(d => [d.key, d.value])), ...settings }

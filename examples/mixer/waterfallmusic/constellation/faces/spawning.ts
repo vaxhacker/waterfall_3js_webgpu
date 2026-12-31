@@ -1,24 +1,15 @@
 import { html, svg } from 'lit'
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import {
   breed,
-  collect,
   gene,
   level,
-  library,
-  nameParent,
-  occupied,
-  parentName,
-  recallParent,
-  recallSound,
-  saveParent,
   origin,
   pinned,
   position,
   seedPool,
   undoBrood,
 } from '@waterfallmusic/sdk/constellation/spawning'
-import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 
 const pigments = ['#efd692', '#a6e1be', '#cfacdf', '#88cce3']
 const slots = [0, 1, 2, 3]
@@ -40,58 +31,6 @@ function blossom(values: number[], color: string) {
       d=${`M${coords.map(([x, y]) => `${x!.toFixed(1)},${y!.toFixed(1)}`).join('L')}Z`}/>
     ${slots.map(i => svg`<circle cx="18" cy=${13 - values[i]! * 9} fill=${pigments[i]} r="1.45" transform=${`rotate(${90 * i} 18 18)`}/>`)}
     <circle cx="18" cy="18" r="1.65" fill=${color}/>`
-}
-
-export function parentLibrary(
-  p: Face['patch'],
-  change: Face['change'],
-  selected: number,
-  sound?: readonly string[],
-) {
-  const slot = p.archiveSlot!
-  const full = occupied(p)
-  const name = parentName(p, slot)
-  return html`<div role="group" aria-label="Saved parents" style="${panel};gap:6px;min-width:0">
-    <label style="flex:1 1 135px;min-width:0">Saved parents
-      ${choiceMenu(
-        html,
-        {
-          label: 'Parent slot',
-          choices: library.map(
-            i => i + 1 + ' · ' + (parentName(p, i) || (occupied(p, i) ? 'Stored' : 'Empty')),
-          ),
-        },
-        slot,
-        archiveSlot => change({ archiveSlot }),
-      )}
-    </label>
-    <label style="display:grid;gap:3px;flex:1 1 110px;min-width:0">Name
-      <input type="text" maxlength="12" .value=${name} placeholder=${'Parent ' + (slot + 1)}
-        style="box-sizing:border-box;width:100%;min-width:0;min-height:34px;padding:4px;font:inherit"
-        @change=${(event: Event) => change(nameParent(slot, (event.currentTarget as HTMLInputElement).value))}>
-    </label>
-    <label style="display:grid;gap:3px;flex:1 1 116px;min-width:0"
-      title="A pinned parent with weight 2 is twice as likely to pass on a trait as one with weight 1">
-      ${label(selected)} weight · ${p['weight' + selected]}×
-      <input type="range" aria-label="Selected parent weight" min="1" max="8"
-        style="width:100%;min-height:34px;margin:0" .value=${String(p['weight' + selected])}
-        @input=${(e: Event) => change({ ['weight' + selected]: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
-    </label>
-    <div style=${panel}>
-      <button type="button" style=${button(false)} @click=${() => change(saveParent(p, sound))}>
-        ${full ? 'Overwrite' : 'Save'} ${slot + 1} from ${label(selected)}
-      </button>
-      <button type="button" style=${button(false)} ?disabled=${!full}
-        @click=${() => change(recallParent(p))}>Recall to ${label(selected)}</button>
-      ${
-        sound
-          ? html`<button type="button" style=${button(false)} ?disabled=${!full}
-        title="Apply the saved sound without changing genes or pins"
-        @click=${() => change(recallSound(p, sound))}>Load tone</button>`
-          : null
-      }
-    </div>
-  </div>`
 }
 
 export const face: Draw = ({ patch: p, targets, tick, change, barSteps }) => {
@@ -164,19 +103,7 @@ export const face: Draw = ({ patch: p, targets, tick, change, barSteps }) => {
         <button type="button" style=${button(false)} ?disabled=${p.rows === 1}
           @click=${() => change(undoBrood(p))}>Drop row</button>
         <button type="button" style=${button(false)} @click=${() => change(seedPool(p, centers))}>New pool</button>
-        <button type="button" style=${button(false)} ?disabled=${!targets.some(t => t.name !== 'Unassigned')}
-          title="Copy assigned dials into this candidate, within the output ranges"
-          @click=${() =>
-            change(
-              collect(
-                p,
-                targets.map(t => (t.name === 'Unassigned' ? undefined : t.value)),
-              ),
-            )}>
-          Capture dials to ${label(selected)}
-        </button>
       </div>
-      ${parentLibrary(p, change, selected)}
       <div style="color:#aebbc6;line-height:1.5">
         Gen ${p.generation} · ${parents.length ? parents.map(label).join(' · ') : 'No pinned parents'}
         ${p.rows === 4 ? ' · Breeding replaces the oldest row.' : ''}
