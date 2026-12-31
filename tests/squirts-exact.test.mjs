@@ -564,6 +564,30 @@ test('a packed take is heard from its first sample to its last', { skip: silent 
   }
 })
 
+test('a silent recording cannot count as a tested sound', { skip: silent }, () => {
+  const empty = { name: 'take/blank', take: () => ({ left: new Float32Array(2400), rate }) }
+  assert.throws(() => excerpt(empty, { rate }), /take\/blank.*silent/)
+})
+
+test('a nonfinite sample outside the loudest excerpt still fails a recording', () => {
+  const left = new Float32Array(3 * rate)
+  left[80] = 0.5
+  left[2 * rate] = Number.NaN
+  assert.throws(() => excerpt({ name: 'take/bad', take: () => ({ left, rate }) }, { rate }), /take\/bad.*nonfinite/)
+})
+
+test('a packed take uses just its own frames of a shared buffer', { skip: silent }, () => {
+  const frames = new Float32Array(2420)
+  frames[0] = 1
+  frames[20 + 80] = 0.5
+  const take = () => ({ left: frames.subarray(20), rate })
+  // An extra 20 frames slip through the one millisecond tolerance on the decoded length.
+  const x = excerpt({ name: 'take/view', take }, { rate, seconds: 0.05, tail: 0 })
+  assert.equal(x.stop, 2400)
+  assert.equal(x.l[0], 0)
+  close(x.l[80], 0.8, 1e-6, 'the impulse in the selected take')
+})
+
 test('the shipped recordings are all found', () => {
   const list = recordings()
   assert.equal(new Set(list.map(r => r.name)).size, list.length)
@@ -584,6 +608,14 @@ test('the shipped recordings are all found', () => {
     music: 2,
   }))
     assert.ok(list.filter(r => r.family === family).length >= count, family)
+})
+
+test('a tour needs a measurable raw input for every sound', () => {
+  // The only nonzero sample disappears in the opening fade.
+  const l = new Float32Array(rate)
+  l[0] = 1
+  const sound = { name: 'missing', family: 'drum', x: { l, r: l, stop: rate } }
+  assert.throws(() => layout([sound], rate), /missing.*raw/)
 })
 
 test('the tour names the right sound, leaves a wire alone and catches a device that sticks or dies', () => {

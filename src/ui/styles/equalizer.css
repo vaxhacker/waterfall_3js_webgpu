@@ -383,6 +383,17 @@ parameter-routes::part(sockets) { gap: 2px; }
 
 /* The titlebar already names the instrument. The enamel badge, channel
    mode, history and engine share the lip above the glass. */
+/* The shared device layout below places the controls under the plot.
+   Allow a taller plot in a wide Music chain or its detached window. */
+@container music-device (width > 635px) {
+  section:not([data-mastering]) {
+    --music-plot: clamp(205px, 32cqi, 342px);
+    --eq-height: var(--music-plot);
+  }
+  section.expanded:not([data-mastering]) {
+    --eq-height: max(calc(var(--music-plot) + 48px), clamp(260px, 37vh, 410px));
+  }
+}
 @container device-column (width >= 0px) {
   .case:has(header[data-bare]) {
     display: flex;
@@ -456,6 +467,13 @@ parameter-routes::part(sockets) { gap: 2px; }
   .global:has(> :nth-child(7)) { --bank-size: 7; }
   .processor { grid-template-columns: auto minmax(0, 1fr); }
   .processor label { display: block; }
+}
+@container music-device (560px <= width < 830px) {
+  .selected:has(.band-dials > :nth-child(5)) {
+    grid-template-columns: minmax(96px, 1fr) minmax(150px, 2fr) minmax(92px, 1fr);
+  }
+  .selected:has(.band-dials > :nth-child(5)) .active { grid-column: 3; }
+  .band-dials:has(> :nth-child(5)) { grid-area: 2 / 1 / auto / -1; }
 }
 @container device-column (width < 560px) {
   .processing { flex-basis: 100%; margin-inline: 0; }

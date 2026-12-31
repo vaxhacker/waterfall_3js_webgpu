@@ -241,6 +241,7 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
    across both sides, so the dial need only match the tone controls. */
 @container device-column (width >= 0px) {
   .chassis { --gap: 8px; --aqua: #07546a; grid-template-columns: minmax(0, 1fr); }
+  .falls { height: clamp(80px, 16cqi, 138px); object-position: 50% 52%; }
   .ground { grid-template: 'head head' auto 'pool side' auto / minmax(0, 38fr) minmax(0, 62fr); gap: 10px; }
   .ground header { align-items: center; }
   strong { font-size: 18px; }
@@ -255,7 +256,14 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
   .side face-picker::part(trigger) { min-height: max(32px, var(--face-key)); font-size: 14px; }
   .side .stones, .side .way { grid-column: 1 / -1; }
   .side .stones { --knob: 51px; }
-  .side .way { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px 16px; }
+  .side .way {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 5px 16px;
+    padding-top: 6px;
+    border-top: 1px solid var(--edge);
+    --desk-field: inset 0 0 0 4px #63493130;
+  }
+  .way > * { min-width: 0; }
   .way flow-slider::part(label) { font-size: 12px; }
   .response { grid-template-columns: minmax(302px, 1fr) minmax(0, 1.1fr); }
   .window { grid-template-columns: minmax(0, 1fr) minmax(136px, 1.12fr); gap: 6px; padding: 9px; }
@@ -271,8 +279,11 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
   .coating > div:first-child, .coating maker-mark { grid-column: 1 / -1; }
 }
 @container device-column (width >= 900px) {
+  .chassis { --gap: 12px; }
   .bands { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .side { align-self: center; }
+  .side .stones { --knob: 64px; }
+  .times, .bands .stones { --knob: 54px; }
   .side .way { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 @container device-column (width < 685px) {
@@ -289,15 +300,26 @@ h3 {font:700 14px/1.3 var(--desk-font);margin:0;}
   .side .stones { grid-area: tone; }
   .side .way { grid-area: ways; }
 }
-@container device-column (width < 530px) {
+@container device-column (388px <= width < 530px) {
+  .ground {
+    grid-template: 'head head' auto 'pool console' 1fr 'pool model' 1fr 'tone tone' auto 'ways ways' auto /
+      minmax(0, 51fr) minmax(0, 49fr);
+  }
+  .pool { --size-of-pool: min(44cqi, 212px); }
+  .side > :is(.device-choice, .circuit) { align-self: center; }
+}
+@container device-column (width < 388px) {
   .side { display: grid; }
   .ground { grid-template: 'head' 'pool' 'side' / minmax(0, 1fr); }
   .side > :is(.device-choice, .circuit) { grid-area: auto; }
   .side .stones, .side .way { grid-area: auto / 1 / auto / -1; }
-  .side .way { grid-template-columns: minmax(0, 1fr); }
-  .pool { --size-of-pool: min(220px, 78cqi); }
+  .side .way { column-gap: 12px; }
+  .pool { --size-of-pool: min(190px, 72cqi); }
 }
 @container device-column (width < 365px) {
-  .window { grid-template-columns: minmax(0, 1fr); }
+  .window { grid-template-columns: minmax(0, 1fr) minmax(136px, 1.12fr); }
   .coating { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@container device-column (width < 304px) {
+  .window, .side .way { grid-template-columns: minmax(0, 1fr); }
 }

@@ -646,10 +646,38 @@ interface Event {
   message: Extract<ReaderMessage, { type: 'down' | 'up' | 'expression' }>
 }
 
+/** Read the newest sounding key at a display boundary. The waveform spans
+ * the whole recording. The warp graph follows the trim in playback order,
+ * including the return leg of a ping-pong loop. */
+export interface WavePosition {
+  index: number
+  waveform: number
+  source: number
+}
+
+function position(reader: Reader): WavePosition | undefined {
+  const v = reader.voices.findLast(v => v.rest > 0 && (v.mode !== 'sample' || v.pos < v.len))
+  if (!v) return
+  // After the handoff only the oscillator plays. It has no recording cursor.
+  if (v.mode === 'wave' && (v.time >= v.hold + v.xfade || v.pos >= v.len * 0.98)) return
+  const pos = v.mode === 'loop' ? Math.min(v.pos, v.loopEnd - 1) : v.pos
+  const absolute = limit(v.reverse ? v.hi - 1 - pos : v.lo + pos, v.lo, v.hi - 1)
+  return {
+    index: Number(v.key),
+    waveform: (100 * absolute) / reader.audio![0]!.length,
+    source: (100 * pos) / v.len,
+  }
+}
+
 /** Both transport and export supply an entire pass. Score positions already
  * include swing and note transforms. Round each boundary independently,
  * pairing by hit index so overlapping strikes on one pitch release separately. */
-export function renderWave(patch: Patch, frame: AudioFrame, audio: WaveAudio): void {
+export function renderWave(
+  patch: Patch,
+  frame: AudioFrame,
+  audio: WaveAudio,
+  trace?: { stride: number; points: (WavePosition | undefined)[] },
+): void {
   const { left, right, rate, root, tempo } = frame
   const notes = inputNotes(frame)
   left.fill(0)
@@ -683,12 +711,25 @@ export function renderWave(patch: Patch, frame: AudioFrame, audio: WaveAudio): v
   // Release keys before new strikes that fall on the same output frame.
   events.sort((a, b) => a.at - b.at || Number(a.message.type === 'down') - Number(b.message.type === 'down'))
   let cursor = 0
-  for (const { at, message } of events) {
-    if (at > cursor) reader.render(left.subarray(cursor, at), right.subarray(cursor, at))
-    reader.receive(message)
-    cursor = at
+  // Sample between render blocks, after all events on the same frame. Keep
+  // display work out of the per-sample loop and out of standalone renders.
+  let next = trace ? 0 : Infinity
+  const advance = (until: number) => {
+    while (cursor < until) {
+      if (trace && cursor === next) {
+        trace.points.push(position(reader))
+        next += Math.max(1, Math.round(trace.stride) || 1)
+      }
+      const end = Math.min(until, next)
+      reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
+      cursor = end
+    }
   }
-  reader.render(left.subarray(cursor), right.subarray(cursor))
+  for (const { at, message } of events) {
+    advance(at)
+    reader.receive(message)
+  }
+  advance(left.length)
   mix(left, right, s)
   protectStereo(left, right)
 }

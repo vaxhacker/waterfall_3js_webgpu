@@ -103,6 +103,7 @@ function timeTrace(p: Patch, peaks: Float32Array | undefined, anchor: number, ta
       <path d=${mesh} stroke="#95c7ed" opacity=".36" stroke-width=".7"/>
       <path d=${`M${anchor * 3.84} 17L${target * 3.84} 63`} stroke="#fbfcff" stroke-width="1.6" vector-effect="non-scaling-stroke"/>
     </svg>
+    <i class="wt-head"></i>
   </div>`
 }
 
@@ -112,14 +113,20 @@ export function timeControls(
   length: number,
   change: (p: Patch) => void,
   peaks?: Float32Array,
+  tempo?: number,
 ): TemplateResult {
   const mode = p.warp ?? 0
   const beats = p.warpBeats ?? 4
   const source = ((length / toneRate) * ((p.end ?? 100) - (p.start ?? 0))) / 100
   const sync = mode === 2 || mode === 3
   const granular = mode === 1 || mode === 2 || mode === 4
-  const output = mode === 4 ? (source * (p.warpRatio ?? 100)) / 100 : sync ? beats : source
-  const duration = (v: number) => (sync ? Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats') : time(v))
+  const clock = tempo && tempo > 0 && Number.isFinite(tempo) ? tempo : 0
+  const fit = clock && source > 0 ? snap(2 ** Math.round(Math.log2((source * clock) / 60))) : 0
+  const syncedLength = clock ? (beats * 60) / clock : beats
+  const output = mode === 4 ? (source * (p.warpRatio ?? 100)) / 100 : sync ? syncedLength : source
+  const offset = mode === 3 && fit ? 12 * Math.log2(source / output) : 0
+  const beatLabel = (v: number) => Number(v.toFixed(4)) + (v === 1 ? ' beat' : ' beats')
+  const duration = sync && !clock ? beatLabel : time
   const anchor = p.warpAnchor ?? 50,
     target = p.warpTarget ?? 50
   const mapped = (x: number) => (granular ? mapTime(x, anchor, target) : x)
@@ -169,17 +176,21 @@ export function timeControls(
     const rounded = snap(v)
     if (rounded !== beats) change({ warpBeats: rounded })
   }
-  const edit = () => {
-    const title = 'Length in quarter-note beats, adjustable in 1/16 beat steps'
-    return html`<label class="wt-entry" title=${title}>Beats
-      <input type="number" aria-label="Warp beats" aria-description=${title}
-        inputmode="decimal" required .value=${String(beats)} min=${minBeats}
-        max=${maxBeats} step=${minBeats}
+  // Source BPM is another way to enter the trim's beat count. It never writes a tempo.
+  const edit = (rate = false) => {
+    const display = (v: number) => (rate ? Number(((60 * v) / source).toFixed(2)) : v)
+    const title = rate
+      ? 'Set the beat count from the original recording speed, rounded to the nearest 1/16 beat'
+      : 'Length in quarter-note beats, adjustable in 1/16 beat steps'
+    return html`<label class="wt-entry" title=${title}>${rate ? 'Source BPM' : 'Beats'}
+      <input type="number" aria-label=${rate ? 'Source BPM' : 'Warp beats'} aria-description=${title}
+        inputmode="decimal" required .value=${String(display(beats))} min=${display(minBeats)}
+        max=${display(maxBeats)} step=${rate ? 'any' : minBeats}
         @change=${(e: Event) => {
           const field = e.currentTarget as HTMLInputElement
           const v = field.valueAsNumber
-          const count = v > 0 && Number.isFinite(v) ? snap(v) : beats
-          field.value = String(count)
+          const count = v > 0 && Number.isFinite(v) ? snap(rate ? (v * source) / 60 : v) : beats
+          field.value = String(display(count))
           setLength(count)
         }}
         @keydown=${(e: KeyboardEvent) => {
@@ -187,7 +198,7 @@ export function timeControls(
           e.preventDefault()
           e.stopPropagation()
           const field = e.currentTarget as HTMLInputElement
-          if (e.key === 'Escape') field.value = String(beats)
+          if (e.key === 'Escape') field.value = String(display(beats))
           field.blur()
         }}>
     </label>`
@@ -229,8 +240,17 @@ export function timeControls(
       <div class="wt-status" title="Trimmed tone and nominal playback time at the root note">
         <span>Trim <b>${time(source)}</b></span>
         <span>${mode === 3 ? 'Nominal' : 'Out'} <b>${mode ? duration(output) : 'Key speed'}</b></span>
+        ${mode === 3 && fit ? html`<span>Shift <b>${offset > 0 ? '+' : ''}${offset.toFixed(1)} st</b></span>` : nothing}
         ${mode && p.mode === 1 ? html`<span title="Approximate return time, before zero-crossing snap and key speed">Repeat ≈ <b>${duration(repeat)}</b></span>` : nothing}
+        ${clock ? html`<span><b>${Number(clock.toFixed(2))}</b> BPM</span>` : nothing}
       </div>
+      ${
+        fit
+          ? html`<button type="button" class="wt-fit" aria-label="Fit to tempo"
+        title=${`Fit the trim to ${beatLabel(fit)} at the project tempo`}
+        @click=${() => change({ warp: mode === 3 ? 3 : 2, warpBeats: fit })}>Fit <span>${beatLabel(fit)}</span></button>`
+          : nothing
+      }
       ${
         mode === 4
           ? html`<div class="wt-length wt-percent">
@@ -245,7 +265,7 @@ export function timeControls(
 
       ${
         sync
-          ? html`<div class="wt-sync">
+          ? html`<div class="wt-sync" ?data-fit=${!!fit}>
         <div class="wt-length">
           ${edit()}
           <button type="button" aria-label="Halve beats" title="Halve beats" ?disabled=${beats <= minBeats}
@@ -263,6 +283,7 @@ export function timeControls(
           divisions.indexOf(beats),
           i => setLength(divisions[i]!),
         )}
+        ${fit ? edit(true) : nothing}
       </div>`
           : nothing
       }
@@ -336,6 +357,7 @@ export const timeStyles = css`
  .wt-status b,.wt-point b,.wt-grain b{color:var(--wt-amber);font:600 11px/1.2 var(--ow-mono)}
  .wt-status span:first-child b,.wt-status span:last-child b{color:var(--wt-sky)}
  .wt-sync{flex:1 1 455px;display:grid;grid-template-columns:minmax(174px,1fr) minmax(112px,.65fr);align-items:center;gap:5px}
+ .wt-sync[data-fit]{grid-template-columns:minmax(174px,1fr) minmax(112px,.7fr) minmax(150px,.9fr)}
  .wt-length{gap:3px}
  .wt-entry{flex:1}
  .ow-controls .ow-time .wt-length button{min-width:32px;font-size:13px}
@@ -373,6 +395,11 @@ export const timeStyles = css`
    linear-gradient(90deg,#5b768e77 1px,transparent 1px) 0 0 / 25% 100%,
    linear-gradient(#143144,#07131f 46%,#07131f 55%,#302a21)}
  .wt-trace svg{position:absolute;inset:0;width:100%;height:100%;min-height:0;opacity:.88}
+ [data-playing] .wt-head:before,[data-playing] .wt-head:after{
+  content:'';position:absolute;pointer-events:none;top:0;left:var(--wt-source);height:42%;width:2px;
+  transform:translateX(-1px);background:#fff;box-shadow:0 0 5px #aff,0 0 11px 2px #83fbff
+ }
+ [data-playing] .wt-head:after{top:auto;bottom:0;left:var(--wt-output);box-shadow:0 0 5px #ffb,0 0 12px 2px #ffbb5a}
  .ow-time input[type=range]{
   position:relative;appearance:none;color:var(--pin,var(--wt-amber));width:100%;height:20px;
   padding:0;margin:0;min-width:0;background:linear-gradient(#7a8c9f,#304052) center/100% 2px no-repeat;
@@ -398,7 +425,7 @@ export const timeStyles = css`
   .wt-mode{flex:1}
   .ow-controls .ow-time .wt-mode :is(select, music-dropdown){flex:auto}
   .wt-status{order:1;flex-basis:100%}
-  .wt-sync{order:2;grid-template-columns:minmax(0,1fr)}
+  .wt-sync,.wt-sync[data-fit]{order:2;grid-template-columns:minmax(0,1fr)}
   .wt-length{grid-column:1/-1}
   .ow-controls .ow-time .wt-length button{min-width:38px}
   .wt-options label{display:grid;gap:2px}
@@ -407,6 +434,7 @@ export const timeStyles = css`
   .wt-shape[data-style="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container wave (width < 370px){
+  .wt-fit span{display:none}
   .wt-row{gap:4px}
   .wt-shape{gap:7px;grid-template-columns:repeat(auto-fit,minmax(80px,1fr))}
   .wt-shape[data-style="4"]{grid-template-columns:repeat(2,minmax(0,1fr))}

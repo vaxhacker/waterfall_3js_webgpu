@@ -112,9 +112,9 @@ p[role='status'] { margin: 0; padding: 5px 12px; border-radius: 5px; background:
 @media (forced-colors: active) { :host { forced-color-adjust: none; } }
 
 @container device-column (width >= 0px) {
-  .off { gap: 4px; }
-  .power { height: 44px; font-size: 16px; }
-  p[role='status'] { font-size: 12px; }
+  .off { gap: 4px; width: max-content; max-width: calc(100% - 24px); }
+  .power { height: 44px; padding-inline: 16px; gap: 8px; font-size: 16px; white-space: nowrap; }
+  p[role='status'] { font-size: 12px; white-space: normal; text-align: center; }
   @media (pointer: coarse) {
     .on { height: 44px; }
   }

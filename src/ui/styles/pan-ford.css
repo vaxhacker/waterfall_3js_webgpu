@@ -190,6 +190,9 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
 }
 @media (forced-colors: active) { article { forced-color-adjust: none; } }
 
+.rack { container: device-column / inline-size; --face-key: 24px; }
+@media (pointer: coarse) { .rack { --face-key: 44px; } }
+
 /* The route switch shares the nameplate. Keep three rows for the engraving
    and leave room in the glass for the note ruler below the power key. */
 @container device-column (width >= 0px) {
@@ -201,7 +204,8 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
     --bank-size: 4;
     grid-area: auto;
     align-items: center;
-    padding: 4px 4px 6px;
+    align-content: start;
+    padding: 6px 6px 9px;
     border: none;
     border-top: 1px solid #0a1418a8;
   }
@@ -237,12 +241,22 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .echo .cell:is([data-cell=audioPanFordSync], [data-cell=audioPanFordTime], .pulse) { flex-basis: 50%; }
   .echo beat-strip { max-width: 290px; }
 }
-@container device-column (width >= 880px) {
+/* Eight dials fit across a mixer column. Keep the clock and the output
+   switches on their own lines until both groups have room for all four dials. */
+@container device-column (width >= 640px) {
   .groups { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .groups section:is(.notes, .echo, .output) { grid-column: 1 / -1; }
   .groups section.movement { border-left: 1px solid #0a1418a8; }
 }
-@container device-column (width < 686px) {
+@container device-column (width >= 840px) {
+  .groups section:is(.echo, .output) { grid-column: auto; }
+  .groups section.output { border-left: 1px solid #0a1418a8; }
+  .groups section { --bank-gap: 7px; padding: 9px 10px 12px; }
+  .groups setting-face { width: 56px; height: 56px; }
+  .groups .read span, .groups h3 { font-size: 13px; }
+  .groups precise-value { --value-size: 14px; }
+}
+@container device-column (width < 664px) {
   article { grid-template-rows: 52px 276px auto; }
 }
 @container device-column (width < 560px) {
@@ -253,4 +267,17 @@ key-rack::part(lit)::before { content: ''; position: absolute; inset: 3px 8px au
   .groups section { --bank-size: 2; }
   .echo .cell:is([data-cell=audioPanFordSync], [data-cell=audioPanFordTime], .pulse) { flex-basis: 100%; }
   .groups .key { font-size: 12px; }
+}
+
+/* For a touch keyboard and a dial to fit together on a phone, put the
+   value beside the dial. Keep the two rows of three notes aligned above. */
+@container device-column (290px <= width < 425px) {
+  .groups section:not(.notes) .cell:has(setting-face) { flex-direction: row; gap: 6px; }
+  .groups section:not(.notes) .cell:has(setting-face) .read {
+    width: min(80px, 100% - 52px);
+    justify-items: start;
+    text-align: left;
+  }
+  .groups section:not(.notes) precise-value { --value-align: left; }
+  .groups section:not(.notes) .read span { line-height: 1.2; }
 }
