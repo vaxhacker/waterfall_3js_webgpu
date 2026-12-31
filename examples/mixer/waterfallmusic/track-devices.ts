@@ -1,5 +1,6 @@
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
+import { tagged } from '@waterfallmusic/sdk/device-tags'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
 
@@ -95,7 +96,7 @@ const chainEntries: readonly CatalogEntry[] = [
     scope: 'track' as const,
   })),
 ]
-const entries = new Map(chainEntries.map(entry => [entry.key, entry]))
+const entries = new Map(tagged(chainEntries).map(entry => [entry.key, entry]))
 
 /** Every device that can go on a track, in picker order. */
 export function catalog(): readonly CatalogEntry[] {

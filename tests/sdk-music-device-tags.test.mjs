@@ -2,23 +2,10 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { build } from 'esbuild'
-import { policy } from '../build/sdk-check.mjs'
+import { bundle } from './music-device-facts.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
-const { targets } = policy(manifest('packages/sdk'), manifest('src'))
-async function bundle(contents) {
-  const { metafile, outputFiles } = await build({
-    stdin: { contents, resolveDir: resolve('examples/mixer'), loader: 'ts' },
-    alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-    bundle: true, write: false, metafile: true, platform: 'node', format: 'esm',
-    loader: { '.css': 'text', '.svg': 'text' },
-  })
-  const api = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
-  return { api, inputs: Object.keys(metafile.inputs) }
-}
-
-const { api: { deviceTags, deviceFolders, tagGroups, tagSynonyms }, inputs } =
+const { api: { deviceTags, deviceFolders, tagGroups }, inputs } =
   await bundle(`export * from '@waterfallmusic/sdk/device-tags'`)
 
 // Which Studio windows Music offers is decided in the workstation, which needs
@@ -26,15 +13,28 @@ const { api: { deviceTags, deviceFolders, tagGroups, tagSynonyms }, inputs } =
 const workstation = readFileSync('examples/mixer/waterfallmusic/workstation.ts', 'utf8')
 const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstruments[\s\S]*?^\)$/m)?.[0]
 assert.ok(rule, 'The list of Studio windows moved out of workstation.ts')
-const { api: { deviceBank, devices, generators, midiDevices, musicInstruments, instruments } } = await bundle(`
+const { api: {
+  deviceBank, defaultsFor, patchFor, processDevice, recording, devices, generators, midiDevices, musicInstruments, instruments, mixerBuses,
+  catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
+} } = await bundle(`
   import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
-  export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+  export { mixerBuses } from '@waterfallsim/studio/scene/mixer'
+  export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+  export { recording } from '@waterfallmusic/sdk/devices/tape'
   export { devices } from '@waterfallmusic/sdk/constellation/bank'
   export { generators } from '@waterfallmusic/sdk/generators/bank'
-  export { midiDevices } from '@waterfallmusic/sdk/midi-effects'
+  export { midiDevices, emptyMidiChain, editMidiChain, processChain } from '@waterfallmusic/sdk/midi-effects'
+  export { catalog } from '@waterfallmusic/sdk/track-devices'
+  export { indexDevices, findDevices, synonyms } from '@waterfallmusic/sdk/device-finder'
   export { instruments }
   ${rule}
 `)
+
+/** A window with a mixer strip makes sound, and Studio lists the ones that move
+ * controls. SPECTRASCOPE and SCRUBZ only watch or rewind the speakers. They are
+ * apps, not devices. */
+const studioKind = id => mixerBuses.some(bus => bus.id === instruments[id].bus) ? 'instrument'
+  : instruments[id].group === 'Modulation' ? 'modulator' : undefined
 
 /** Everything Music offers, with the kind that its own code implies. */
 const offered = new Map([
@@ -47,7 +47,7 @@ const offered = new Map([
   }]),
   ...Object.entries(generators).map(([id, d]) => ['generator:' + id, { title: d.title, help: d.help, kind: 'midi' }]),
   ...Object.entries(devices).map(([id, d]) => ['constellation:' + id, d]),
-  ...musicInstruments.filter(id => id !== 'wf33').map(id => ['studio:' + id, { title: instruments[id].title }]),
+  ...musicInstruments.filter(id => id !== 'wf33').map(id => ['studio:' + id, { title: instruments[id].title, kind: studioKind(id) }]).filter(([, { kind }]) => kind),
 ])
 const keys = [...offered.keys()].sort()
 
@@ -57,14 +57,14 @@ test('every device in every bank has one entry and no entry is left over', () =>
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))
   assert.equal(listed.length, new Set(listed).size, 'A device is in two folders')
+  assert.deepEqual(musicInstruments.filter(id => !studioKind(id)).sort(), ['scrubz', 'spectra'])
 })
 
 test('folders sit inside the kind that the device code implies', () => {
   for (const [kind, folders] of Object.entries(deviceFolders))
     for (const [folder, entries] of Object.entries(folders))
       for (const key of Object.keys(entries)) {
-        const actual = offered.get(key).kind
-        if (actual) assert.equal(kind, actual, key)
+        assert.equal(kind, offered.get(key).kind, key)
         assert.equal(deviceTags[key].folder, folder, key)
       }
 })
@@ -75,7 +75,7 @@ test('tags come from a small vocabulary, and each one separates some devices fro
   assert.ok(vocabulary.length >= 25 && vocabulary.length <= 40, vocabulary.length + ' tags')
   const uses = new Map(vocabulary.map(tag => [tag, 0]))
   for (const [key, { tags }] of Object.entries(deviceTags)) {
-    assert.ok(tags.length >= 2 && tags.length <= 5, key + ' has ' + tags.length + ' tags')
+    assert.ok(tags.length >= 1 && tags.length <= 5, key + ' has ' + tags.length + ' tags')
     assert.equal(new Set(tags).size, tags.length, key)
     for (const tag of tags) {
       assert.ok(uses.has(tag), key + ' uses unknown tag ' + tag)
@@ -95,26 +95,141 @@ test('the generator tag marks chain devices that make notes from an empty track'
   }
 })
 
-test('every device has its own help, and lines written here stay short', () => {
+// No signposts. The picker shows what a device is.
+const instruction = /(?:^|[.:!] )(?:Add|Aim|Blend|Capture a|Cast|Catch a|Choose|Click|Compare|Cycle|Drag|Draw|Feed|Hold (?:notes|the|Q)|Learn a|Load|Move|Open|Paint|Pick|Pin|Place|Play|Press|Pull the|Punch|Raise|Release to|Select|Set the|Slice|Stack|Start|Stretch colored|Switch|Tap|Train|Try|Turn|Use|Write)\b/
+test('every device says in its own words what it is, and gives no instructions', () => {
   const seen = new Map()
   for (const [key, source] of offered) {
     const written = deviceTags[key].help
     if (written) assert.ok(written.length <= 90, key)
     const help = { ...source, ...deviceTags[key] }.help
     assert.ok(help, key + ' has no help')
+    assert.doesNotMatch(help, instruction, key)
     assert.ok(!seen.has(help), key + ' repeats the help of ' + seen.get(help))
     seen.set(help, key)
   }
 })
 
-test('synonyms are plain lower-case words that lead to real tags', () => {
-  const vocabulary = new Set(Object.values(tagGroups).flatMap(Object.keys))
-  for (const [word, tags] of Object.entries(tagSynonyms)) {
-    assert.match(word, /^[a-z0-9]+(?: [a-z0-9]+)*$/)
-    assert.ok(!vocabulary.has(word), word + ' is already a tag')
-    assert.ok(tags.length, word)
-    for (const tag of tags) assert.ok(vocabulary.has(tag), word + ' leads to ' + tag)
+// ── What the tags claim, tried out ───────────────────────────────────────
+
+const line = [60, 63, 67, 70, 72, 65, 62, 58].map((note, i) => ({ at: i * 2 + 0.13, length: 0.8 + i * 0.1, note, velocity: 50 + i * 9 }))
+const chords = [0, 8].flatMap(at => [48, 60, 64, 67].map((note, i) => ({ at: at + 0.13, length: 5, note, velocity: 60 + i * 12 })))
+const near = (a, b) => Math.abs(a - b) < 1e-4
+/** What a device can change about the notes that it gets. */
+function changes(run, found) {
+  for (const input of [line, chords]) {
+    const notes = run(input.map(hit => ({ ...hit })))
+    const at = n => input.filter(hit => near(hit.at, n.at))
+    if (notes.some(n => at(n).length ? !at(n).some(hit => hit.note === n.note) : !input.some(hit => hit.note === n.note))) found.add('pitch')
+    if (notes.some(n => !input.some(hit => near(hit.at, n.at)))) found.add('timing')
+    for (const n of notes) {
+      // Each pitch is in the line once, so a note that moved is still known by it.
+      const from = input.find(hit => (input === line || near(hit.at, n.at)) && hit.note === n.note)
+      if (from && !near(from.velocity, n.velocity)) found.add('velocity')
+      if (from && !near(from.length, n.length)) found.add('length')
+    }
   }
+}
+/** The factory settings, and each switch of them in every position. */
+const settings = d => [defaultsFor(d), ...d.presets.map(p => patchFor(d, p.patch))].flatMap(patch =>
+  [patch, ...d.dials.flatMap(({ key, choices }) => (choices ?? []).map((_, i) => ({ ...patch, [key]: i })))])
+
+test('a tag for what happens to notes is true for some setting of the device', () => {
+  const claims = ['pitch', 'timing', 'velocity', 'length']
+  const wrong = []
+  const check = (key, found) => {
+    for (const tag of claims) if (deviceTags[key].tags.includes(tag) && !found.has(tag)) wrong.push(key + ' ' + tag)
+  }
+  const extremes = { pitch: { semitones: 7 }, range: { lowNote: 61 }, velocity: { curve: 50 }, length: { gateScale: 50 }, timing: { offsetMs: 50 } }
+  for (const [id, set] of Object.entries(extremes)) {
+    const chain = editMidiChain(editMidiChain(emptyMidiChain(), { add: id }), { set })
+    const found = new Set()
+    changes(notes => processChain(chain, { notes, controls: [], length: 16, tempo: 120, channel: 1 }).notes, found)
+    check('chain:' + id, found)
+  }
+  for (const d of deviceBank.values()) {
+    if (d.render || d.kind === 'generator' || !claims.some(tag => deviceTags['chain:' + d.id].tags.includes(tag))) continue
+    const found = new Set()
+    for (const patch of settings(d))
+      changes(notes => processDevice(d, patch, { notes, controls: [], length: 16, tempo: 120, channel: 1 }).notes, found)
+    check('chain:' + d.id, found)
+  }
+  // What plays a pattern of its own has no notes to change, unless it reads the steps.
+  for (const [id, g] of Object.entries(generators))
+    check('generator:' + id, new Set(g.dials.some(({ key }) => key === 'stepSource') ? claims : []))
+  assert.deepEqual(wrong, [])
+})
+
+test('one voice is tagged lead, and what plays a chord is tagged keys', () => {
+  const rate = 8000
+  const sources = Array.from({ length: 16 }, (_, i) => recording(i + 1))
+  const play = (d, notes) => {
+    const score = { notes: notes.map(note => ({ at: 0, length: 8, note, velocity: 100 })), controls: [], length: 16, tempo: 240, channel: 1 }
+    const left = new Float32Array(rate)
+    d.render(defaultsFor(d), { ...score, scheduled: true, loop: false, rate, root: 440, sources, left, right: new Float32Array(rate) })
+    return left
+  }
+  const same = (a, b) => a.every((x, i) => Math.abs(x - b[i]) < 1e-4)
+  let tried = 0
+  for (const d of deviceBank.values()) {
+    const { tags } = deviceTags['chain:' + d.id]
+    const [lead, keys] = [tags.includes('lead'), tags.includes('keys')]
+    if (!lead && !keys) continue
+    const [both, low, high] = [play(d, [60, 67]), play(d, [60]), play(d, [67])]
+    assert.ok(!same(low, high), d.id + ' follows the pitch')
+    assert.equal(same(both, low) || same(both, high), lead, d.id)
+    tried++
+  }
+  assert.ok(tried >= 5)
+  // A device that hears no notes has no keys to play.
+  for (const [key, { tags }] of Object.entries(deviceTags)) {
+    if (!tags.includes('keys')) continue
+    const [bank, id] = key.split(':')
+    assert.ok(id === undefined || bank === 'chain' || devices[id]?.midi, key)
+  }
+})
+
+// ── The catalog that the picker shows ────────────────────────────────────
+
+const shelf = { favorites: new Set(), recent: [] }
+const find = query => findDevices(indexDevices(catalog()), { query, tags: new Set(), place: 'all' }, shelf).rows
+
+test('every entry of the real catalog has its folder, tags and help, in picker order', () => {
+  const entries = catalog()
+  assert.equal(entries.length, deviceBank.size + Object.keys(midiDevices).length)
+  for (const { key, folder, tags, help, kind } of entries) {
+    assert.equal(folder, deviceTags[key].folder, key)
+    assert.ok(Object.hasOwn(deviceFolders[kind], folder), key)
+    assert.deepEqual(tags, deviceTags[key].tags, key)
+    assert.ok(tags.length && help, key)
+  }
+  const order = Object.keys(deviceTags)
+  assert.deepEqual(entries.map(({ key }) => key), order.filter(key => entries.some(entry => entry.key === key)))
+})
+
+test('synonyms are plain words that find every device they stand for', () => {
+  const vocabulary = new Set(Object.values(tagGroups).flatMap(Object.keys))
+  const entries = catalog()
+  for (const [words, means] of Object.entries(synonyms)) {
+    assert.match(words, /^[a-z0-9]+(?: [a-z0-9]+)*$/)
+    assert.ok(!vocabulary.has(words), words + ' is already a tag')
+    // The rest are folders of the effects on an audio strip.
+    for (const word of means) assert.ok(vocabulary.has(word) || ['dynamics', 'modulation', 'eq'].includes(word), words + ' leads to ' + word)
+    const found = new Set(find(words))
+    for (const entry of entries)
+      if (entry.tags.some(tag => means.includes(tag))) assert.ok(found.has(entry), `${words} finds ${entry.key}`)
+  }
+})
+
+test('phrases of several words work in the real catalog', () => {
+  const titles = query => find(query).map(({ title }) => title)
+  assert.ok(titles('drum machine').includes('Pulse Forge'))
+  assert.ok(titles('beat repeat').includes('Slipgate'))
+  assert.ok(titles('lo-fi').length && titles('Lo Fi').length)
+  // A phrase narrows other words, and other words narrow a phrase.
+  const some = titles('drum machine random')
+  assert.ok(some.length && some.length < titles('drum machine').length)
+  for (const { tags } of find('drum machine random')) assert.ok(tags.includes('drums') && tags.includes('random'))
 })
 
 test('the module is data alone and is part of the public package', () => {

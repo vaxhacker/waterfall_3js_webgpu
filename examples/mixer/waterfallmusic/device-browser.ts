@@ -6,21 +6,29 @@ import {
   type PropertyValues,
   type TemplateResult,
 } from 'lit'
-import { live } from 'lit/directives/live.js'
-import { repeat } from 'lit/directives/repeat.js'
 import { focusedKey } from '@waterfallsim/sdk/input'
 import { emit } from '@waterfallsim/studio/ui/events'
+import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
+import type { SearchField } from '@waterfallsim/studio/ui/search-field'
 import type { TreeNode, TreeView } from '@waterfallsim/studio/ui/tree-view'
-import '@waterfallsim/studio/ui/app-preview'
+import '@waterfallsim/studio/ui/search-field'
+import '@waterfallsim/studio/ui/tag-chips'
 import '@waterfallsim/studio/ui/tree-view'
+import '@waterfallmusic/sdk/device-card'
+import { factIcon } from '@waterfallmusic/sdk/device-fact-icons'
+import { factsOf, type FactSource } from '@waterfallmusic/sdk/device-facts'
+import type { DeviceFit, DeviceFitting } from '@waterfallmusic/sdk/device-fit'
 import {
   DeviceShelf,
   findDevices,
   folderPlace,
   indexDevices,
   kindNames,
-  wayOut,
+  presetFinder,
+  tagList,
+  tagName,
+  type PresetFinder,
   type DeviceLook,
   type FoundDevices,
   type IndexedDevice,
@@ -34,7 +42,8 @@ export interface DeviceChoice {
   /** Load this preset too. */
   readonly program?: string
 }
-export type DevicePreview = (key: string) => TemplateResult | typeof nothing
+/** Draws the face of a device, with one of its presets if it can. */
+export type DevicePreview = (key: string, program?: string) => TemplateResult | typeof nothing
 export type DevicePrograms = (key: string) => readonly Program[]
 
 const sameItems = (a: Iterable<unknown> = [], b: Iterable<unknown> = []) => {
@@ -57,14 +66,21 @@ const inputs: PropertyDeclarations = {
     hasChanged: (a?: Map<string, string>, b?: Map<string, string>) =>
       changed(a?.keys(), b?.keys()) || changed(a?.values(), b?.values()),
   },
+  fit: { attribute: false },
+  facts: { attribute: false, hasChanged: appeared },
 }
 
 const shelf = new DeviceShelf()
 /** Long enough to pass over a row with the arrow keys and not draw it. */
 const settle = 90
+const kindIds = Object.keys(kindNames) as DeviceKind[]
+/** A device under Favorites or Recent is in its own folder as well. */
+const keyOf = (id: string) => id.slice(id.indexOf('|') + 1)
+const everything: DeviceLook = { query: '', tags: new Set(), place: 'all' }
 
-/** Finds a device for a track. It knows nothing about the song: the owner
- * supplies the catalog and does the adding.
+/** Finds a device for a track. It puts the parts together: a search field, tags,
+ * a tree and the card of one device. It knows nothing about the song: the
+ * owner supplies the catalog and does the adding.
  *
  * @fires add-device {@link DeviceChoice}
  * @fires dismiss It does not bubble, so a window around it stays open.
@@ -78,46 +94,66 @@ export class MusicDeviceBrowser extends LitElement {
     step: { state: true },
     expanded: { state: true },
     shown: { state: true },
+    said: { state: true },
   }
-  static override styles = [styles]
+  static override styles = [...foundation, styles]
   /** Every device, from `catalog()`. */
   declare entries: readonly CatalogEntry[]
   /** The kinds that fit here, such as effects on an audio strip. All when absent. */
   declare kinds?: readonly DeviceKind[]
   /** The name of the track that gets the device. */
   declare target: string
-  /** A silent picture of a device. It is asked for the highlighted row only. */
+  /** A silent picture of a device. It is asked for the selected one only. */
   declare preview?: DevicePreview
   declare programs?: DevicePrograms
   /** Keys that are on this track already and cannot be added again. */
   declare present: ReadonlySet<string>
   /** Where a device with one copy for the whole song is now, by key. */
   declare elsewhere?: ReadonlyMap<string, string>
+  /** What would not work on this track now, from `trackFit()`. Without it only
+   * `present` greys a device out. */
+  declare fit?: DeviceFitting
+  /** What devices need and give. The measured table when absent. */
+  declare facts?: FactSource
   declare private look: DeviceLook
-  /** The highlighted row. */
+  /** The selected row: a device key, after `favorites|` or `recent|` there. */
   declare private active: string
   declare private program: string | undefined
-  /** A narrow picker shows one step at a time. A wide one shows all three. */
-  declare private step: 'places' | 'results' | 'device'
+  /** A narrow picker shows the tree or one device. A wide one shows both. */
+  declare private step: 'tree' | 'device'
+  /** Open branches while nothing is asked. A search opens what it finds. */
   declare private expanded: ReadonlySet<string>
   declare private shown:
     | { key: string; draw?: () => TemplateResult; programs: readonly Program[] }
     | undefined
+  /** Read out when the arrows move through the tree from the search box. */
+  declare private said: string
   private devices: readonly IndexedDevice[] = []
-  private found: FoundDevices = { rows: [], counts: new Map(), tags: new Map(), near: false }
-  private tagNames: readonly string[] = []
-  private tagStop = ''
+  private found: FoundDevices = {
+    rows: [],
+    counts: new Map(),
+    tags: new Map(),
+    near: false,
+    presets: new Map(),
+  }
+  private presets: PresetFinder | undefined
+  /** How many presets each device has, once its bank was read. */
+  private sizes: ReadonlyMap<string, number> = new Map()
+  private nodes: readonly TreeNode[] = []
+  private tags = tagList([])
+  private closed = new Set<string>()
   private aim = ''
   private drawing = 0
+  private reading = 0
 
   constructor() {
     super()
     this.entries = []
-    this.target = this.active = ''
+    this.target = this.active = this.said = ''
     this.present = new Set()
-    this.look = { query: '', tags: new Set(), place: 'all' }
-    this.step = 'places'
-    this.expanded = new Set(Object.keys(kindNames))
+    this.look = everything
+    this.step = 'tree'
+    this.expanded = new Set(kindIds)
     // Keys pressed here belong to the picker. The song has shortcuts of its
     // own, and none may play, stop or change it from a letter typed in here.
     this.addEventListener('keydown', event => {
@@ -135,11 +171,15 @@ export class MusicDeviceBrowser extends LitElement {
   }
   override disconnectedCallback() {
     window.clearTimeout(this.drawing)
+    window.clearTimeout(this.reading)
     super.disconnectedCallback()
   }
 
   private get search() {
-    return this.renderRoot.querySelector<HTMLInputElement>('input')
+    return this.renderRoot.querySelector<SearchField>('search-field')
+  }
+  private get tree() {
+    return this.renderRoot.querySelector<TreeView>('tree-view')
   }
   /** Ready to type. A touch screen would cover the devices with its keyboard. */
   override focus(options?: FocusOptions) {
@@ -151,356 +191,422 @@ export class MusicDeviceBrowser extends LitElement {
     this.dispatchEvent(new Event('dismiss'))
   }
 
+  /** Something is asked, so the tree holds the answers and nothing else. */
+  private get asking() {
+    return !!this.look.query.trim() || this.look.tags.size > 0
+  }
+  private get open(): ReadonlySet<string> {
+    if (!this.asking) return this.expanded
+    return new Set(this.nodes.map(({ id }) => id).filter(id => !this.closed.has(id)))
+  }
   protected override willUpdate(changes: PropertyValues) {
     if (changes.has('entries') || changes.has('kinds')) {
       const { kinds } = this
       const entries = kinds ? this.entries.filter(({ kind }) => kinds.includes(kind)) : this.entries
       this.devices = indexDevices(entries)
-      const uses = new Map<string, number>()
-      for (const { tags } of entries) for (const tag of tags) uses.set(tag, (uses.get(tag) ?? 0) + 1)
-      this.tagNames = [...uses.keys()].sort((a, b) => uses.get(b)! - uses.get(a)! || a.localeCompare(b))
+      this.presets = undefined
+      this.readBanks()
+      this.tags = tagList(entries)
     }
     const asked = changes.has('look')
-    const { place } = this.look
-    if ((place === 'favorites' || place === 'recent') && !this.listed(place).length)
-      this.look = { ...this.look, place: 'all' }
-    this.found = findDevices(this.devices, this.look, shelf)
+    if (asked) this.closed.clear()
+    this.found = findDevices(this.devices, this.look, shelf, this.presets)
+    this.nodes = this.branches()
     const { rows } = this.found
-    // A search starts from its best answer and a folder from the first device
-    // that can be added. Otherwise stay on the row.
-    if (asked || !rows.some(row => row.key === this.active)) {
-      const free = this.look.query.trim() ? undefined : rows.find(row => !this.present.has(row.key))
+    // Start from the best answer, or from the first device that can be added.
+    // Otherwise stay on the row.
+    if (asked || !this.walk().includes(this.active)) {
+      const free = this.asking ? undefined : rows.find(row => !this.blocked(row.key))
       this.active = (free ?? rows[0])?.key ?? ''
+      if (this.active) this.unfold(this.active)
     }
-    if (this.active !== this.aim) this.settleOn(this.active)
+    // Other words can lead to the same device by another preset, or by its name.
+    const other = asked && this.found.presets.get(keyOf(this.active))?.id !== this.program
+    if (this.active !== this.aim || other) this.settleOn(this.active)
   }
-  private settleOn(key: string) {
-    this.aim = key
-    this.program = undefined
-    // The row and its text answer at once. The picture waits for a pause.
-    window.clearTimeout(this.drawing)
-    this.drawing = window.setTimeout(() => {
-      if (!key || !this.isConnected) {
-        this.shown = undefined
+  /** Presets can be searched too. Some banks take a moment, so read them a few
+   * at a time and leave the window free to answer in between. */
+  private readBanks() {
+    window.clearTimeout(this.reading)
+    const keys = this.devices.map(({ entry }) => entry.key)
+    const banks = new Map<string, readonly Program[]>()
+    const some = () => {
+      const { programs } = this
+      if (!programs) return
+      const until = performance.now() + 8
+      while (banks.size < keys.length && performance.now() < until) {
+        const key = keys[banks.size]!
+        banks.set(key, programs(key))
+      }
+      if (banks.size < keys.length) {
+        this.reading = window.setTimeout(some, 16)
         return
       }
-      const face = this.preview?.(key)
-      this.shown = {
-        key,
-        programs: this.programs?.(key) ?? [],
-        ...(face && face !== nothing ? { draw: () => face } : {}),
-      }
-    }, settle)
+      this.presets = presetFinder(banks)
+      this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
+      this.requestUpdate()
+    }
+    // The first picture comes before that.
+    this.reading = window.setTimeout(some, 2 * settle)
+  }
+  private settleOn(id: string) {
+    this.aim = id
+    const key = keyOf(id)
+    this.program = this.found.presets.get(key)?.id
+    // The row and its text answer at once. The picture waits for a pause.
+    window.clearTimeout(this.drawing)
+    this.drawing = window.setTimeout(() => this.draw(key), settle)
+  }
+  private draw(key: string) {
+    if (!key || !this.isConnected) {
+      this.shown = undefined
+      return
+    }
+    const face = this.preview?.(key, this.program)
+    this.shown = {
+      key,
+      programs: this.programs?.(key) ?? [],
+      ...(face && face !== nothing ? { draw: () => face } : {}),
+    }
+  }
+  /** A second press goes back to the plain device. */
+  private choose(program: string) {
+    this.program = program === this.program ? undefined : program
+    this.draw(keyOf(this.active))
   }
   protected override updated(changes: PropertyValues) {
-    if (changes.has('active')) this.reveal()
+    if (changes.has('active') && this.active) void this.tree?.showNode(this.active)
     if (changes.has('step') && changes.get('step')) this.follow()
-  }
-  private reveal() {
-    const list = this.renderRoot.querySelector<HTMLElement>('[role=listbox]')
-    const row = list?.querySelector<HTMLElement>('[aria-selected=true]')
-    if (!list || !row) return
-    const item = row.getBoundingClientRect()
-    const box = list.getBoundingClientRect()
-    if (item.top < box.top) list.scrollTop += item.top - box.top
-    else if (item.bottom > box.bottom) list.scrollTop += item.bottom - box.bottom
+    if (changes.has('active'))
+      this.renderRoot.querySelector('.details')?.scrollTo?.({ top: 0, behavior: 'instant' })
   }
   /** A narrow picker hides the step before. Take the focus along. */
   private follow() {
     const { activeElement } = this.shadowRoot!
     if (!activeElement || activeElement.getClientRects().length) return
-    if (this.step === 'places') this.renderRoot.querySelector<TreeView>('tree-view')?.focus()
-    else if (this.step === 'results') this.toResults()
-    else this.renderRoot.querySelector<HTMLElement>('.add')?.focus()
-  }
-  private toResults() {
-    this.renderRoot.querySelector<HTMLElement>('[role=listbox], .out')?.focus({ preventScroll: true })
+    if (this.step === 'tree') this.tree?.focus()
+    else this.renderRoot.querySelector<HTMLElement>('.back')?.focus()
   }
 
   private listed(place: 'favorites' | 'recent') {
-    const keys = place === 'favorites' ? shelf.favorites : new Set(shelf.recent)
-    return this.devices.filter(({ entry }) => keys.has(entry.key))
+    const keys = place === 'favorites' ? [...shelf.favorites] : shelf.recent
+    return keys.flatMap(key => this.devices.find(({ entry }) => entry.key === key)?.entry ?? [])
   }
   private ask(look: Partial<DeviceLook>) {
     this.look = { ...this.look, ...look }
-    this.step = 'results'
+    this.step = 'tree'
   }
-  private pick(key: string) {
-    this.active = key
+  private pick(id: string) {
+    this.active = id
     this.step = 'device'
   }
-  private add(key = this.active) {
-    if (!key || this.present.has(key)) return
-    const program = key === this.active ? this.program : undefined
+  /** The preset that a device would be added with. */
+  private programOf(key: string): Program | undefined {
+    const { shown } = this
+    const chosen = key === keyOf(this.active) && shown?.key === key
+    return chosen ? shown.programs.find(({ id }) => id === this.program) : this.found.presets.get(key)
+  }
+  private factsHere(key: string) {
+    return (this.facts ?? factsOf)(key, this.programOf(key))
+  }
+  private reach(key: string): DeviceFit | undefined {
+    if (this.present.has(key)) return { state: 'blocked', reason: 'On this track' }
+    return this.fit?.(key, this.programOf(key))
+  }
+  private blocked(key: string) {
+    return this.reach(key)?.state === 'blocked'
+  }
+  private add(id = this.active) {
+    const key = keyOf(id)
+    if (!key || this.blocked(key)) return
+    const program = id === this.active ? this.program : undefined
     shelf.use(key)
     emit<DeviceChoice>(this, 'add-device', { key, ...(program ? { program } : {}) })
   }
 
-  /** The same keys work from the search box and from the results. */
-  private readonly browse = focusedKey((event: KeyboardEvent) => {
-    if (event.ctrlKey || event.metaKey || event.altKey) return
-    const { rows } = this.found
-    const { key } = event
-    const list = event.currentTarget !== this.search
-    const at = rows.findIndex(row => row.key === this.active)
-    const go = (to: number) => {
-      const row = rows[Math.max(0, Math.min(rows.length - 1, to))]
-      if (row) this.active = row.key
-    }
-    if (key === 'ArrowDown') go(at + 1)
-    else if (key === 'ArrowUp') go(at - 1)
-    else if (key === 'PageDown') go(at + 10)
-    else if (key === 'PageUp') go(at - 10)
-    else if (list && key === 'Home') go(0)
-    else if (list && key === 'End') go(rows.length - 1)
-    else if (list && key === 'ArrowLeft') {
-      this.step = 'places'
-      void this.updateComplete.then(() => this.renderRoot.querySelector<TreeView>('tree-view')?.focus())
-    } else if (key === 'Enter') {
-      // The press that opened the picker can still be held down.
-      if (event.repeat) return event.preventDefault()
-      if (rows.length) this.add()
-      else this.look = this.out()?.look ?? this.look
-    } else {
-      // The letter itself lands in the search box.
-      if (list && key.length === 1 && key !== ' ') this.search?.focus()
-      return
-    }
-    event.preventDefault()
-  })
-  private readonly alongTags = focusedKey((event: KeyboardEvent) => {
-    const keys = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.tags button:enabled')]
-    const at = keys.indexOf(event.target as HTMLButtonElement)
-    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key]
-    if (to === undefined) return
-    event.preventDefault()
-    const next = keys[(to + keys.length) % keys.length]
-    this.tagStop = next?.value ?? ''
-    next?.focus()
-    this.requestUpdate()
-  })
+  // ── The tree ──────────────────────────────────────────────────────────
 
-  private placeName() {
-    const { place } = this.look
-    if (place === 'all') return 'All devices'
-    if (place === 'favorites') return 'Favorites'
-    if (place === 'recent') return 'Recent'
-    const slash = place.indexOf('/')
-    return slash < 0 ? kindNames[place as DeviceKind] : place.slice(slash + 1)
-  }
-  private nodes(): TreeNode[] {
-    const { counts } = this.found
-    const kinds = (Object.keys(kindNames) as DeviceKind[]).filter(kind =>
-      this.devices.some(({ entry }) => entry.kind === kind),
-    )
-    const node = (id: string, label: string, children?: TreeNode[]): TreeNode => ({
-      id,
-      label,
-      count: counts.get(id),
-      children,
+  private branches(): readonly TreeNode[] {
+    const { rows } = this.found
+    const leaf = (entry: CatalogEntry, before = ''): TreeNode => {
+      const { state, reason } = this.reach(entry.key) ?? {}
+      return {
+        id: before + entry.key,
+        label: entry.title,
+        count: this.sizes.get(entry.key) || undefined,
+        dim: state === 'blocked' ? 'off' : state === 'idle' ? 'soft' : undefined,
+        tip: reason,
+      }
+    }
+    const branch = (
+      id: string,
+      label: string,
+      children: TreeNode[],
+      count = children.length,
+      note?: string,
+    ) => ({ id, label, children, count, note }) satisfies TreeNode
+    const kinds = kindIds.filter(kind => this.devices.some(({ entry }) => entry.kind === kind))
+    const folders = (among: readonly CatalogEntry[], note = false) => {
+      const places = new Map<string, CatalogEntry[]>()
+      for (const entry of among) {
+        const id = folderPlace(entry)
+        places.set(id, [...(places.get(id) ?? []), entry])
+      }
+      return [...places].map(([id, inside]) => {
+        const { folder, kind } = inside[0]!
+        const kindName = note && kindNames[kind] !== folder ? kindNames[kind] : undefined
+        return branch(
+          id,
+          folder,
+          inside.map(entry => leaf(entry)),
+          inside.length,
+          kindName,
+        )
+      })
+    }
+    // The folder of the best answer comes first.
+    if (this.asking) return folders(rows, kinds.length > 1)
+    const kept = (['favorites', 'recent'] as const).flatMap(place => {
+      const list = this.listed(place)
+      const name = place === 'favorites' ? 'Favorites' : 'Recent'
+      return list.length
+        ? [
+            branch(
+              place,
+              name,
+              list.map(entry => leaf(entry, place + '|')),
+            ),
+          ]
+        : []
     })
+    if (kinds.length === 1) return [...kept, ...folders(rows)]
     return [
-      node('all', 'All devices'),
-      ...(this.listed('favorites').length ? [node('favorites', 'Favorites')] : []),
-      ...(this.listed('recent').length ? [node('recent', 'Recent')] : []),
-      ...kinds.flatMap(kind => {
-        const inKind = this.devices.filter(({ entry }) => entry.kind === kind)
-        const folders = new Map(inKind.map(({ entry }) => [folderPlace(entry), entry.folder]))
-        const children = [...folders].map(([id, name]) => node(id, name))
-        // One folder would only repeat its kind, and one kind only All devices.
-        if (kinds.length === 1) return children
-        return [node(kind, kindNames[kind], children.length > 1 ? children : undefined)]
+      ...kept,
+      ...kinds.map(kind => {
+        const inside = rows.filter(entry => entry.kind === kind)
+        const children = folders(inside)
+        // One folder would only repeat its kind.
+        return branch(
+          kind,
+          kindNames[kind],
+          children.length > 1 ? children : [...(children[0]?.children ?? [])],
+          inside.length,
+        )
       }),
     ]
   }
-
-  private tags() {
-    const { tags } = this.look
-    if (!this.tagNames.length) return nothing
-    const useful = (tag: string) => tags.has(tag) || !!this.found.tags.get(tag)
-    const stop = useful(this.tagStop) ? this.tagStop : this.tagNames.find(useful)
-    return html`<div class="tags" role="toolbar" aria-label="Tags" @keydown=${this.alongTags}>${this.tagNames.map(
-      tag => html`<button type="button" value=${tag} aria-pressed=${tags.has(tag)} ?disabled=${!useful(tag)}
-        tabindex=${tag === stop ? 0 : -1} @click=${() => {
-          const next = new Set(tags)
-          if (!next.delete(tag)) next.add(tag)
-          this.tagStop = tag
-          this.ask({ tags: next })
-        }}>${tag}</button>`,
-    )}</div>`
+  /** The devices in open branches from top to bottom, for the arrow keys. */
+  private walk(nodes = this.nodes): string[] {
+    return nodes.flatMap(({ id, children }) => (children ? this.walk(children) : [id]))
   }
-  private out() {
-    return wayOut(this.devices, this.look, shelf)
-  }
-  private results() {
-    const { rows } = this.found
-    if (!rows.length) {
-      const out = this.out()
-      return html`<div class="none"><p>No devices match.</p>${
-        out
-          ? html`<button type="button" class="out" @click=${() => {
-              this.look = out.look
-              void this.updateComplete.then(() => this.toResults())
-            }}>${out.label}</button>`
-          : nothing
-      }</div>`
+  private trail(id: string, nodes = this.nodes): readonly string[] {
+    for (const node of nodes) {
+      if (node.children?.some(child => child.id === id)) return [node.id]
+      const rest = node.children ? this.trail(id, node.children) : []
+      if (rest.length) return [node.id, ...rest]
     }
-    const inFolder = this.look.place.includes('/')
-    return html`<div class="rows" role="listbox" id="rows" aria-label=${this.placeName()} tabindex="0"
-      aria-activedescendant=${this.rowId() ?? nothing} @keydown=${this.browse}
-      @click=${(event: Event) => {
-        const key = this.rowKey(event)
-        if (key) this.pick(key)
-      }}
-      @dblclick=${(event: Event) => this.add(this.rowKey(event))}>${repeat(
-        rows,
-        ({ key }) => key,
-        ({ key, title, folder, help }, i) => html`<div role="option" id=${'row-' + i} data-key=${key}
-          aria-selected=${key === this.active} aria-description=${key === this.active && help ? help : nothing}>
-          <span>${title}</span>
-          ${this.present.has(key) ? html`<small>On this track</small>` : inFolder ? nothing : html`<small>${folder}</small>`}
-          ${shelf.favorites.has(key) ? html`<i role="img" aria-label="Favorite">${icon('star', 12)}</i>` : nothing}
-        </div>`,
-      )}</div>`
+    return []
   }
-  private rowKey(event: Event) {
-    return (event.target as Element).closest<HTMLElement>('[data-key]')?.dataset.key
+  private unfold(id: string) {
+    const above = this.trail(id)
+    if (this.asking) for (const branch of above) this.closed.delete(branch)
+    else if (above.some(branch => !this.expanded.has(branch)))
+      this.expanded = new Set([...this.expanded, ...above])
   }
-  private rowId() {
-    const at = this.found.rows.findIndex(row => row.key === this.active)
-    return at < 0 ? undefined : 'row-' + at
+  private turn(id: string, open: boolean) {
+    if (this.asking) {
+      if (open) this.closed.delete(id)
+      else this.closed.add(id)
+      this.requestUpdate()
+      return
+    }
+    const next = new Set(this.expanded)
+    if (open) next.add(id)
+    else next.delete(id)
+    this.expanded = next
+  }
+  private branch(id: string, nodes = this.nodes): TreeNode | undefined {
+    for (const node of nodes) {
+      const found = node.id === id ? node : node.children && this.branch(id, node.children)
+      if (found) return found
+    }
+    return undefined
+  }
+  private readonly rowIcon = ({ id, children }: TreeNode) => {
+    if (id === 'favorites') return icon('star', 14)
+    if (id === 'recent') return icon('clock', 14)
+    if (children) return nothing
+    if (this.blocked(keyOf(id))) return factIcon('blocked', 15)
+    const fact = this.factsHere(keyOf(id))?.[0]
+    return fact ? factIcon(fact, 15) : html`<svg width="15" height="15" aria-hidden="true"></svg>`
+  }
+  /** Read after the name, along with the reason why a row is grey. */
+  private readonly rowEnd = ({ id, children }: TreeNode) => {
+    if (children) return undefined
+    const key = keyOf(id)
+    const preset = this.found.presets.get(key)
+    if (preset) return html`<small class="preset">${preset.name}</small>`
+    const from = this.elsewhere?.get(key)
+    if (from && !this.present.has(key)) return html`<small>${from}</small>`
+    const facts = this.factsHere(key)
+    return facts && !this.reach(key)
+      ? html`<music-device-facts silent .facts=${facts.slice(0, 1)}></music-device-facts>`
+      : undefined
   }
 
-  private device(entry: CatalogEntry) {
-    const { key, title, help, kind, folder, tags, scope } = entry
-    const here = this.present.has(key)
-    const from = scope === 'song' ? this.elsewhere?.get(key) : undefined
-    const starred = shelf.favorites.has(key)
+  /** Move through the devices from the search box. */
+  private readonly browse = focusedKey((event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const rows = this.walk()
+    const by = { ArrowDown: 1, ArrowUp: -1, PageDown: 10, PageUp: -10 }[event.key]
+    if (by) {
+      const id = rows[Math.max(0, Math.min(rows.length - 1, rows.indexOf(this.active) + by))]
+      if (id) {
+        this.active = id
+        this.unfold(id)
+        const node = this.branch(id)
+        const { reason } = this.reach(keyOf(id)) ?? {}
+        this.said = [node?.label, reason].filter(Boolean).join(', ')
+      }
+    } else if (event.key === 'Enter') {
+      // The press that opened the picker can still be held down.
+      if (!event.repeat) this.add()
+    } else return
+    event.preventDefault()
+  })
+  /** The row under the pointer or the focus. */
+  private rowOf(event: Event) {
+    const row = event
+      .composedPath()
+      .find((el): el is HTMLElement => el instanceof HTMLElement && el.getAttribute('role') === 'treeitem')
+    const id = row?.dataset.id
+    return id && !this.branch(id)?.children ? id : undefined
+  }
+  /** The tree moves its own focus. Enter adds, as it does in the search box. */
+  private readonly inTree = (event: KeyboardEvent) => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return
+    const id = this.rowOf(event)
+    if (event.key === 'Enter' && id) {
+      event.preventDefault()
+      event.stopPropagation()
+      if (!event.repeat && id === this.active) this.add()
+      else if (!event.repeat) this.active = id
+    } else if (event.key.length === 1 && /[\p{L}\p{N}]/u.test(event.key)) {
+      // The letter itself lands in the search box.
+      event.stopPropagation()
+      this.search?.focus()
+    }
+  }
+  // ── The parts ─────────────────────────────────────────────────────────
+
+  private library() {
+    if (this.nodes.length)
+      return html`<tree-view id="devices" picks label="Devices" .nodes=${this.nodes} .expanded=${this.open} .selected=${this.active}
+        .symbol=${this.rowIcon} .detail=${this.rowEnd}
+        @keydown=${{ handleEvent: this.inTree, capture: true }}
+        @focus-node=${(event: CustomEvent<string>) => {
+          event.stopPropagation()
+          if (!this.branch(event.detail)?.children) this.active = event.detail
+        }}
+        @dblclick=${(event: Event) => {
+          const id = this.rowOf(event)
+          if (id) this.add(id)
+        }}
+        @toggle-node=${(event: CustomEvent<{ id: string; open: boolean }>) => {
+          event.stopPropagation()
+          this.turn(event.detail.id, event.detail.open)
+        }}
+        @choose-node=${(event: CustomEvent<string>) => {
+          event.stopPropagation()
+          const id = event.detail
+          if (this.branch(id)?.children) this.turn(id, !this.open.has(id))
+          else this.pick(id)
+        }}></tree-view>`
+    return html`<p class="none">No devices match.</p>`
+  }
+
+  private card(entry: CatalogEntry) {
+    const { key } = entry
     const shown = this.shown?.key === key ? this.shown : undefined
-    const programs = shown?.programs ?? []
-    const bank = (name: Program['bank']) => {
-      const list = programs.filter(program => program.bank === name)
-      return list.length
-        ? html`<optgroup label=${name}>${list.map(
-            ({ id, name }) =>
-              html`<option value=${id} .selected=${live(id === this.program)}>${name}</option>`,
-          )}</optgroup>`
-        : nothing
-    }
-    return html`<div class="about">
-        <header><h3>${title}</h3>
-          <button type="button" class="star" aria-pressed=${starred} aria-label=${'Favorite ' + title} title="Favorite"
-            @click=${() => {
-              shelf.star(key, !starred)
-              this.requestUpdate()
-            }}>${icon('star', 16)}</button></header>
-        <small>${[kindNames[kind], folder].filter((name, i, all) => all.indexOf(name) === i).join(' · ')}${
-          tags.length ? html` <span>${tags.join(', ')}</span>` : nothing
-        }</small>
-        ${help ? html`<p>${help}</p>` : nothing}
-        ${
-          scope === 'song' && !here
-            ? html`<p class="moves">${
-                from
-                  ? `In use on ${from}. Adding it moves it here.`
-                  : 'One copy for the whole song. If another track has it, adding it moves it here.'
-              }</p>`
-            : nothing
-        }
-        ${
-          // Until the picture is ready its place is empty, so nothing jumps.
-          !shown || shown.draw
-            ? html`<div class="face">${
-                shown?.draw
-                  ? html`<app-preview passive aria-hidden="true" .app=${key} .preview=${shown.draw}></app-preview>`
-                  : nothing
-              }</div>`
-            : nothing
-        }
-      </div>
-      <footer>
-        ${
-          programs.length && !here
-            ? html`<label>Preset <select @change=${(event: Event) => {
-                this.program = (event.currentTarget as HTMLSelectElement).value || undefined
-              }}><option value="" .selected=${live(!this.program)}>Default</option>${bank('Factory')}${bank('User')}</select></label>`
-            : nothing
-        }
-        <button type="button" class="add" ?disabled=${here} @click=${() => this.add()}>${
-          here ? 'Already on this track' : `${from ? 'Move' : 'Add'} to ${this.target || 'this track'}`
-        }</button>
-      </footer>`
+    return html`<music-device-card class="details" role="region" aria-label="Selected device" .entry=${entry} .facts=${this.facts}
+      .programs=${shown?.programs} .program=${this.program} .face=${shown?.draw} .loading=${!shown} .query=${this.look.query}
+      .starred=${shelf.favorites.has(key)}
+      @star-device=${(event: CustomEvent<boolean>) => {
+        event.stopPropagation()
+        shelf.star(key, event.detail)
+        this.requestUpdate()
+      }}
+      @choose-program=${(event: CustomEvent<string>) => {
+        event.stopPropagation()
+        this.choose(event.detail)
+      }}></music-device-card>`
   }
 
   protected override render() {
-    const { rows, near } = this.found
-    const { query, tags, place } = this.look
-    const entry = rows.find(row => row.key === this.active)
-    const count = [
-      rows.length === 1 ? '1 device' : rows.length + ' devices',
-      ...(place === 'all' ? [] : ['in ' + this.placeName()]),
-      ...(near ? ['with a close name'] : []),
-    ].join(' ')
-    const back = this.step === 'device' ? this.placeName() : 'Folders'
+    const { rows } = this.found
+    const { query, tags } = this.look
+    const entry = rows.find(row => row.key === keyOf(this.active))
+    const count = rows.length === 1 ? '1 device' : rows.length + ' devices'
+    const fit = entry && this.reach(entry.key)
+    const blocked = fit?.state === 'blocked'
+    const moves = entry?.scope === 'song' && this.elsewhere?.has(entry.key)
+    const programs = entry && this.shown?.key === entry.key ? this.shown.programs : []
+    const preset = programs.find(({ id }) => id === this.program)
     return html`<section class="case" tabindex="-1" data-no-tips data-step=${this.step}>
-      <header class="title"><h2>Add a device <span>${this.target}</span></h2>
-        <button type="button" class="close" aria-label="Close" @click=${this.dismiss}>${icon('close', 15)}</button></header>
-      <label class="search">${icon('search', 15)}<input type="search" role="combobox" placeholder="Search" aria-label="Search devices"
-        autocomplete="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-autocomplete="list" aria-expanded=${rows.length > 0}
-        aria-controls="rows" aria-activedescendant=${this.rowId() ?? nothing} .value=${query} @keydown=${this.browse}
-        @input=${(event: Event) => this.ask({ query: (event.currentTarget as HTMLInputElement).value })}></label>
-      <div class="status">
+      <header class="title"><h2>Add a device</h2><span>${this.target}</span>
+        <button type="button" class="close" aria-label="Close" @click=${this.dismiss}>${icon('close', 16)}</button></header>
+      <div class="search"><search-field label="Search devices" placeholder=${this.programs ? 'Device, preset or tag' : 'Device or tag'}
+          popup="tree" bare ?expanded=${rows.length > 0} .value=${query} @keydown=${this.browse}
+          @search-change=${(event: CustomEvent<string>) => {
+            event.stopPropagation()
+            this.ask({ query: event.detail })
+          }}></search-field>
+        <button type="button" class="clear" ?disabled=${!this.asking} @click=${() => {
+          this.look = everything
+          this.step = 'tree'
+          this.focus()
+        }}>Clear</button></div>
+      <tag-chips label="Tags" .tags=${this.tags.tags} .few=${this.tags.few} .chosen=${tags} .counts=${this.found.tags} .named=${tagName}
+        @pick-tag=${(event: CustomEvent<string>) => {
+          event.stopPropagation()
+          const next = new Set(tags)
+          if (!next.delete(event.detail)) next.add(event.detail)
+          this.ask({ tags: next })
+        }}></tag-chips>
+      <div class="columns">
+        <div class="library">${this.library()}</div>
+        ${entry ? this.card(entry) : html`<div class="details"></div>`}
+      </div>
+      <footer>
         <button type="button" class="back" @click=${() => {
-          this.step = this.step === 'device' ? 'results' : 'places'
-        }}>${icon('left', 13)}${back}</button>
-        <span role="status">${count}</span>
-        ${
-          query || tags.size || place !== 'all'
-            ? html`<button type="button" class="clear" @click=${() => {
-                this.look = { query: '', tags: new Set(), place: 'all' }
-                this.step = 'places'
-                this.focus()
-              }}>Clear</button>`
-            : nothing
-        }
-      </div>
-      ${this.tags()}
-      <div class="panes">
-        <div class="places"><tree-view picks label="Device folders" .nodes=${this.nodes()} .expanded=${this.expanded} .selected=${place}
-          .symbol=${symbol}
-          @toggle-node=${(event: CustomEvent<{ id: string; open: boolean }>) => {
-            event.stopPropagation()
-            const next = new Set(this.expanded)
-            if (event.detail.open) next.add(event.detail.id)
-            else next.delete(event.detail.id)
-            this.expanded = next
-          }}
-          @choose-node=${(event: CustomEvent<string>) => {
-            event.stopPropagation()
-            this.ask({ place: event.detail })
-            void this.updateComplete.then(() => this.toResults())
-          }}></tree-view></div>
-        <div class="results">${this.results()}</div>
-        <div class="device" role="region" aria-label="Selected device">${entry ? this.device(entry) : nothing}</div>
-      </div>
+          this.step = 'tree'
+        }}>${icon('left', 14)}Devices</button>
+        <span role="status" class="count">${count}</span>
+        <span class="said" aria-live="polite">${this.said}</span>
+        <button type="button" class="add" ?disabled=${!entry || blocked} title=${blocked ? fit.reason : nothing} @click=${() => this.add()}>${
+          entry
+            ? html`${blocked ? factIcon('blocked', 15) : icon(moves ? 'onward' : 'plus', 15)}<span>${moves ? 'Move' : 'Add'} ${entry.title} to ${this.target || 'this track'}${
+                preset ? html` <small>with ${preset.name}</small>` : nothing
+              }</span>`
+            : 'Add'
+        }</button>
+      </footer>
     </section>`
   }
 }
-const symbol = ({ id }: TreeNode) =>
-  id === 'favorites' ? icon('star', 13) : id === 'recent' ? icon('clock', 13) : nothing
 customElements.define('music-device-browser', MusicDeviceBrowser)
 
-/** A key that opens the picker above everything else: beside the key when
- * there is room, and as a sheet over a phone. The transport stays in view.
+/** A key that opens the picker as a window in the middle of the page.
  *
  * `<music-add-device .entries=${catalog()} .target=${name} .present=${keys}
+ *   .fit=${trackFit(project, channel)}
  *   @add-device=${(e: CustomEvent<DeviceChoice>) => …}></music-add-device>`
  *
  * @fires add-device {@link DeviceChoice}, after the picker has closed
  */
 export class MusicAddDevice extends LitElement {
   static override properties = { ...inputs, label: {}, open: { state: true } }
-  static override styles = [styles]
+  static override styles = [...foundation, styles]
   declare entries: readonly CatalogEntry[]
   declare kinds?: readonly DeviceKind[]
   declare target: string
@@ -508,6 +614,8 @@ export class MusicAddDevice extends LitElement {
   declare programs?: DevicePrograms
   declare present: ReadonlySet<string>
   declare elsewhere?: ReadonlyMap<string, string>
+  declare fit?: DeviceFitting
+  declare facts?: FactSource
   /** What the key says. */
   declare label: string
   declare private open: boolean
@@ -529,7 +637,10 @@ export class MusicAddDevice extends LitElement {
     return this.renderRoot.querySelector<HTMLButtonElement>('.opener')!
   }
   private get panel() {
-    return this.renderRoot.querySelector<HTMLElement>('#picker')!
+    return this.renderRoot.querySelector('dialog')!
+  }
+  private get browser() {
+    return this.renderRoot.querySelector<MusicDeviceBrowser>('music-device-browser')
   }
   override focus(options?: FocusOptions) {
     this.key.focus(options)
@@ -542,27 +653,16 @@ export class MusicAddDevice extends LitElement {
     const { signal } = this.watching
     await this.updateComplete
     if (signal.aborted) return
-    this.panel.showPopover()
-    this.place()
-    window.addEventListener('resize', this.place, { signal })
+    this.panel.showModal()
+    this.uncover()
     // An on-screen keyboard only changes the visual viewport.
-    window.visualViewport?.addEventListener('resize', this.place, { signal })
-    // Tab past either end leaves the picker behind.
-    this.addEventListener(
-      'focusout',
-      ({ relatedTarget }) => {
-        if (relatedTarget && relatedTarget !== this) this.panel.hidePopover()
-      },
-      { signal },
-    )
+    window.visualViewport?.addEventListener('resize', this.uncover, { signal })
     await this.browser?.updateComplete
     if (!signal.aborted) this.browser?.focus({ preventScroll: true })
   }
-  private get browser() {
-    return this.renderRoot.querySelector<MusicDeviceBrowser>('music-device-browser')
-  }
   private close() {
-    if (this.open) this.panel.hidePopover()
+    if (this.panel.open) this.panel.close()
+    this.closed()
     this.key.focus({ preventScroll: true })
   }
   private closed() {
@@ -570,42 +670,26 @@ export class MusicAddDevice extends LitElement {
     this.watching = undefined
     this.open = false
   }
-  /** Under the key if it fits there, over it if not, and always in view. */
-  private readonly place = () => {
-    const { panel } = this
+  private readonly uncover = () => {
     const view = window.visualViewport
     const covered = view ? Math.max(0, window.innerHeight - view.height - view.offsetTop) : 0
-    panel.style.setProperty('--covered', covered + 'px')
-    const key = this.key.getBoundingClientRect()
-    const { offsetWidth: width, offsetHeight: height } = panel
-    const gap = 6
-    // The style sheet leaves room for the transport under the tallest picker.
-    const floor = gap + parseFloat(getComputedStyle(panel).maxHeight)
-    const under = key.bottom + gap
-    const over = key.top - gap - height
-    const top = under + height <= floor ? under : over >= gap ? over : floor - height
-    panel.style.setProperty('--x', Math.max(12, Math.min(key.left, window.innerWidth - width - 12)) + 'px')
-    panel.style.setProperty('--y', Math.max(gap, top) + 'px')
+    this.panel.style.setProperty('--covered', covered + 'px')
   }
 
   protected override render() {
-    return html`<button type="button" class="opener" part="key" popovertarget="picker" aria-haspopup="dialog" aria-expanded=${this.open}
+    return html`<button type="button" class="opener" part="key" aria-haspopup="dialog" aria-expanded=${this.open}
+        @click=${() => void this.show()}>${icon('plus', 14)}${this.label}</button>
+      <dialog id="picker" aria-label=${'Add a device to ' + (this.target || 'this track')} @close=${() => this.closed()}
         @click=${(event: Event) => {
-          // The native target keeps a second press from opening it again.
-          event.preventDefault()
-          if (this.open) this.close()
-          else void this.show()
-        }}>${icon('plus', 13)}${this.label}</button>
-      <div id="picker" popover="auto" role="dialog" aria-label=${'Add a device to ' + (this.target || 'this track')}
-        @beforetoggle=${(event: ToggleEvent) => {
-          if (event.newState === 'closed') this.closed()
+          // Only the shade around the window is the dialog itself.
+          if (event.target === event.currentTarget) this.close()
         }}>${
           this.open
             ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
-              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere}
+              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing
-        }</div>`
+        }</dialog>`
   }
 }
 customElements.define('music-add-device', MusicAddDevice)
