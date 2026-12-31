@@ -9,7 +9,7 @@ import { createRack, type Pulse } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
-import { stripReaches, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 
 type Source = Slot['source']
 type Reader = { node: GainNode; close(): void }
@@ -240,7 +240,7 @@ export function startRack(
     const active: Rack = {}
     const needed = new Set<string>()
     const feeds = song.activeStripFeeds()
-    const reaches = (from: Bus, to: Bus) => stripReaches(song.submix, feeds, from, to)
+    const reaches = (from: Bus, to: Bus) => song.reaches(from, to, feeds)
     // A wet return can also feed Falls through a strip group or monitor.
     // Check every armed capture's actual output, regardless of slot order.
     const captures = new Set<Bus>()

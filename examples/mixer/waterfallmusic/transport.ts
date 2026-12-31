@@ -667,12 +667,12 @@ export async function renderSong(
   const { sequence, receiver } = song
   const data = project.describe()
   song.constellation = structuredClone(project.constellation)
-  song.restoreReturns(project.lentReturns)
+  song.restoreReturns(project.returnLanes)
   // The clip deck stays on the live project. Freeze its monitor choices
   // once for both the mixer and the rack's feedback checks.
   const feeds = project.activeStripFeeds()
   song.replaceSubmix(data.submix, false, data.sendModes, feeds)
-  mix.submix(data.submix, data.sendModes, feeds, returnGraph(project.lentReturns))
+  mix.submix(data.submix, data.sendModes, feeds, returnGraph(project.returnLanes))
   sequence.replaceFrom(project.sequence)
   // Samples stay in the live bank. Its input still consumes the MIDI send
   // in the snapshot, just as any other instrument on that strip does.

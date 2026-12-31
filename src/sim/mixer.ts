@@ -9,7 +9,8 @@ import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { InsertStage } from '@waterfallsim/studio/scene/insert-path'
 import { isOutputStage, type OutputStage } from '@waterfallsim/studio/scene/master-output'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
-import type {ChannelId} from '@waterfallsim/studio/scene/insert-design'
+import { isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import { returnLoop, returnSendTop } from '@waterfallsim/studio/scene/return-loop'
 import { toneFields, toneInitial, toneKeys, type ToneField, channelBands } from '@waterfallsim/studio/scene/strip-eq'
 import { auxKey, tape as tapeDesign, type TapeDesign, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 
@@ -88,30 +89,83 @@ export function checkedStripFeeds(value: StripFeeds, paths: Submix): StripFeeds 
   return Object.freeze(result)
 }
 
+/** Where a return plays when it does not play into Main. */
+export type ReturnOutput = Bus | 'sends'
+export type ReturnSends = Readonly<{
+  /** Which tap the sends of a lent strip read. A and B have theirs in SendModes. */
+  mode?: 'pre' | 'post'
+  /** Send levels in dB by sender. A lent strip lists strips and returns. A and B
+   * list returns only, because the levels of their strips are settings. */
+  levels: Readonly<Partial<Record<ChannelId, number>>>
+  to?: ReturnOutput
+}>
 /** A host can lend a spare strip to one more return. The strip keeps its own
  * inserts, pan and level, hears nothing but these sends and joins the mix
- * beside A and B. The simulator lends none. */
-export type ReturnSends = Readonly<{ mode: 'pre' | 'post'; levels: Readonly<Partial<Record<Bus, number>>> }>
-export type StripReturns = Readonly<Partial<Record<Bus, ReturnSends>>>
+ * beside A and B. A return of either kind can also play into a strip, and
+ * send to itself and to the others. The simulator does none of this. */
+export type StripReturns = Readonly<Partial<Record<ChannelId, ReturnSends>>>
 export const noReturns: StripReturns = Object.freeze({})
-/** A return only receives sends, so no chain of returns and routes can feed back. */
+const isStrip = (id: string): id is Bus => mixerBuses.some(bus => bus.id === id)
+
+/** Follow direct connections from one channel. A send from a return is not one of
+ * them: it passes a limiter and a delay, so it may close a loop. */
+export function reachesChannel(start: ChannelId, target: ChannelId, next: (id: ChannelId) => readonly ChannelId[]) {
+  const stack = [start]
+  const seen = new Set<ChannelId>()
+  while (stack.length) {
+    const id = stack.pop()!
+    if (id === target) return true
+    if (seen.has(id)) continue
+    seen.add(id)
+    stack.push(...next(id))
+  }
+  return false
+}
+/** The channels that a strip or a return plays into directly. `sends` names the
+ * returns that a strip feeds, for whoever knows the settings of A and B. */
+export function directOutputs(
+  id: ChannelId, paths: Submix, feeds: StripFeeds, returns: StripReturns, sends: (id: Bus) => readonly ChannelId[],
+): ChannelId[] {
+  const to = isReturn(id) || returns[id] ? returns[id]?.to : paths[id]
+  const out: ChannelId[] = to && to !== 'sends' ? [to] : []
+  if (isReturn(id) || returns[id]) return out
+  for (const strip of Object.keys(feeds) as Bus[]) if (feeds[strip]!.bus === id) out.push(strip)
+  return [...out, ...sends(id)]
+}
+
 export function checkedReturns(value: StripReturns, paths: Submix, feeds: StripFeeds): StripReturns {
   if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid returns')
-  const ids = Object.keys(value) as Bus[]
+  const ids = Object.keys(value) as ChannelId[]
   if (!ids.length) return noReturns
-  const known = (id: string) => mixerBuses.some(bus => bus.id === id)
-  const result: Partial<Record<Bus, ReturnSends>> = {}
+  const lent = (id: string) => isStrip(id) && Object.hasOwn(value, id)
+  const result: Partial<Record<ChannelId, ReturnSends>> = {}
   for (const id of ids) {
     const lane = value[id]
-    if (!known(id) || !lane || typeof lane !== 'object' || (lane.mode !== 'pre' && lane.mode !== 'post') ||
+    const own = isReturn(id)
+    if (!(own || isStrip(id)) || !lane || typeof lane !== 'object' ||
+        (own ? lane.mode !== undefined : lane.mode !== 'pre' && lane.mode !== 'post') ||
         !lane.levels || typeof lane.levels !== 'object') throw TypeError('Invalid return')
-    if (paths[id] || feeds[id] || Object.values(paths).includes(id) || Object.values(feeds).some(feed => feed.bus === id))
+    if (!own && (paths[id] || feeds[id] || Object.values(paths).includes(id) || Object.values(feeds).some(feed => feed.bus === id)))
       throw RangeError('A return strip only receives sends')
     for (const [from, db] of Object.entries(lane.levels)) {
-      if (!known(from) || Object.hasOwn(value, from)) throw RangeError('Only audio strips can send to a return')
-      if (typeof db !== 'number' || !(db >= -60 && db <= 6)) throw RangeError('Send level must be -60 to 6 dB')
+      const back = isReturn(from as ChannelId) || lent(from)
+      if (!back && (own || !isStrip(from))) throw RangeError('Only audio strips and returns can send to a return')
+      const top = back ? returnSendTop : 6
+      if (typeof db !== 'number' || !(db >= -60 && db <= top)) throw RangeError(`Send level must be -60 to ${top} dB`)
     }
-    result[id] = Object.freeze({ mode: lane.mode, levels: Object.freeze({ ...lane.levels }) })
+    const { mode, to } = lane
+    if (to !== undefined && to !== 'sends' && (!isStrip(to) || lent(to)))
+      throw RangeError('A return plays into Main, an audio strip or its sends')
+    result[id] = Object.freeze({
+      ...(mode ? { mode } : {}), levels: Object.freeze({ ...lane.levels }), ...(to === undefined ? {} : { to }),
+    })
+  }
+  // The strips' sends to A and B are settings, so the mixer watches those as it runs.
+  const open = (from: Bus) => ids.filter(id => (result[id]!.levels[from] ?? -60) > -60)
+  const next = (id: ChannelId) => directOutputs(id, paths, feeds, result, open)
+  for (const id of ids) {
+    const to = result[id]!.to
+    if (to && to !== 'sends' && reachesChannel(to, id, next)) throw RangeError('Audio routing cycle')
   }
   return Object.freeze(result)
 }
@@ -407,11 +461,61 @@ export function createMixer(
 
   // Align the dry mix to the return inserts with one shared delay.
   const drySum = gain(1)
-  const dryTime = delayBank(drySum)
+  // A soloed return can play through a strip while the rest of the dry mix is
+  // shut. That strip then reaches Main by a gate of its own, beside the shut sum.
+  const mainSum = stripOutputs ? gain(1) : drySum
+  if (stripOutputs) drySum.connect(mainSum)
+  const dryTime = delayBank(mainSum)
   dryTime.output.connect(direct)
   let timing: MixTiming = immediate
   let modes = legacySends
   let returns = noReturns
+  /** One send. Its taps belong to the channel it leaves. `pre` sits before pan. */
+  type Tap = { id: ChannelId; pre: AudioNode | undefined; balance: AudioNode; fader: (s: MixerSettings) => number }
+  type Send = ReturnType<typeof sendFrom>
+  // A silent send consumes no nodes until it first opens.
+  function sendFrom(
+    { id, pre, balance, fader }: Tap, to: ChannelId, mode: () => SendMode | undefined,
+    read: (s: MixerSettings) => number, input?: AudioNode,
+  ) {
+    let level: GainNode | undefined
+    let wire: AudioNode | undefined
+    const update = (s: MixerSettings, open: boolean, selected: boolean) => {
+      const which = mode()
+      const db = read(s)
+      const active = (which === 'pre' ? selected : open) && db > -60
+      if (active && input && !level) {
+        // Automation can open a send that the host itself would refuse. It stays shut.
+        if (closesLoop(id, to)) return false
+        level = gain(0)
+        level.connect(input)
+      }
+      if (level) {
+        const source = which === 'pre' ? pre! : balance
+        if (wire !== source) {
+          wire?.disconnect(level)
+          source.connect(level)
+          wire = source
+        }
+        // A return solo closes the direct output. Its post-fader send
+        // must keep following the fader while that output is closed.
+        const scale = which === 'post' ? busGain(fader(s)) : 1
+        const next = active ? busGain(db) * scale : 0
+        // An export starts with every effect loaded. Its first echo is not faded in.
+        if (!ctx.currentTime && (isReturn(id) || returns[id])) nodes.initialize(level.gain, next)
+        else adjust(level.gain, next)
+      }
+      return active
+    }
+    return Object.assign(update, {
+      wired: () => !!level,
+      close() {
+        if (level) wire?.disconnect(level)
+        level?.disconnect()
+        level = wire = undefined
+      },
+    })
+  }
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
     // The previous master upmixed mono voices to both ears at full level.
@@ -434,44 +538,15 @@ export function createMixer(
     const dry = gain(1)
     balance.connect(dry).connect(drySum)
     taps[id] = dry
-    // A silent auxiliary consumes no per-strip nodes until its first send.
-    function auxiliary(mode: () => SendMode | undefined, read: (s: MixerSettings) => number, input?: AudioNode) {
-      const fader = mixKey(id, 'Dry')
-      let level: GainNode | undefined
-      let wire: AudioNode | undefined
-      const update = (s: MixerSettings, open: boolean, selected: boolean) => {
-        const which = mode()
-        const db = read(s)
-        const active = (which === 'pre' ? selected : open) && db > -60
-        if (active && input && !level) {
-          level = gain(0)
-          level.connect(input)
-        }
-        if (level) {
-          const source = which === 'pre' ? post! : balance
-          if (wire !== source) {
-            wire?.disconnect(level)
-            source.connect(level)
-            wire = source
-          }
-          // A return solo closes the direct output. Its post-fader send
-          // must keep following the fader while that output is closed.
-          const scale = which === 'post' ? busGain(s[fader]) : 1
-          adjust(level.gain, active ? busGain(db) * scale : 0)
-        }
-        return active
-      }
-      return Object.assign(update, { close() {
-        if (level) wire?.disconnect(level)
-        level?.disconnect()
-      } })
-    }
+    const fader = mixKey(id, 'Dry')
+    const auxiliary = (to: ChannelId, mode: () => SendMode | undefined, read: (s: MixerSettings) => number, input?: AudioNode) =>
+      sendFrom({ id, pre: post, balance, fader: s => s[fader] }, to, mode, read, input)
     const toA = mixKey(id, 'TapeA'), toB = mixKey(id, 'TapeB')
     return {
-      a: auxiliary(() => modes.TapeA, s => s[toA], tape?.a.input),
-      b: auxiliary(() => modes.TapeB, s => s[toB], sendB),
-      sends: new Map<Bus, ReturnType<typeof auxiliary>>(),
-      sendTo: (to: Bus) => auxiliary(() => returns[to]?.mode, () => returns[to]?.levels[id] ?? -60, inputs[to]),
+      a: auxiliary('TapeA', () => modes.TapeA, s => s[toA], tape?.a.input),
+      b: auxiliary('TapeB', () => modes.TapeB, s => s[toB], sendB),
+      sends: new Map<Bus, Send>(),
+      sendTo: (to: Bus) => auxiliary(to, () => returns[to]?.mode, () => returns[to]?.levels[id] ?? -60, inputs[to]),
       id,
       insert,
       post,
@@ -515,6 +590,9 @@ export function createMixer(
       if (modes.TapeA === 'post') strip.a(s, strip.sendOpen, false)
       if (modes.TapeB === 'post') strip.b(s, strip.sendOpen, false)
       for (const [to, send] of strip.sends) if (returns[to]?.mode === 'post') send(s, strip.sendOpen, false)
+      // A lent strip sends on to other returns at its own fader.
+      const lane = lanes.get(strip.id)
+      if (lane) for (const [to, send] of lane.sends) if (modeOf(to) === 'post') send(s, lane.open, lane.selected)
     }
     latest = s
   }
@@ -535,6 +613,132 @@ export function createMixer(
   }
   let feeds: StripFeeds = {}
   const readers = new Map<Bus, () => void>()
+  const modeOf = (id: ChannelId) => isReturn(id) ? modes[id] : returns[id]?.mode
+  /** Would a direct send from this strip come back to it? Return sends never do,
+   * because they go through a limiter and a delay. */
+  function closesLoop(from: ChannelId, to: ChannelId) {
+    if (isReturn(from) || returns[from]) return false
+    if (!Object.values(returns).some(lane => lane.to)) return false
+    const wired = (id: Bus): ChannelId[] => {
+      const { a, b, sends } = strips.find(strip => strip.id === id)!
+      return [
+        ...(a.wired() ? ['TapeA' as const] : []), ...(b.wired() ? ['TapeB' as const] : []),
+        ...[...sends].flatMap(([to, send]) => send.wired() ? to : []),
+      ]
+    }
+    return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, wired))
+  }
+  /** A return as a sender: what it feeds, and whether those sends are open. */
+  type Lane = Tap & { sends: Map<ChannelId, Send>; open: boolean; selected: boolean }
+  const lanes = new Map<ChannelId, Lane>()
+  /** One limiter and delay for everything that returns send to one return. */
+  const loops = new Map<ChannelId, ReturnType<typeof returnLoop>>()
+  function laneOf(id: ChannelId) {
+    let lane = lanes.get(id)
+    if (lane) return lane
+    let tap: Tap
+    if (isReturn(id)) {
+      const unit = id === 'TapeA' ? tape?.a : tape?.b
+      if (!unit) return
+      const level = auxKey(id, 'Level')
+      tap = { id, pre: unit.post, balance: unit.balance, fader: s => (s as Partial<TapeDesign>)[level] ?? tapeDesign.defaults[level] }
+    } else {
+      const strip = strips.find(strip => strip.id === id)!
+      tap = { id, pre: strip.post, balance: strip.balance, fader: s => s[strip.dryKey] }
+    }
+    lane = { ...tap, sends: new Map(), open: false, selected: false }
+    lanes.set(id, lane)
+    return lane
+  }
+  function loopTo(id: ChannelId) {
+    const target = isReturn(id) ? (id === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[id]
+    if (!target) return
+    let loop = loops.get(id)
+    if (!loop) loops.set(id, loop = returnLoop(nodes, target))
+    return loop.input
+  }
+  /** Connect the sends that returns have now and drop the ones that went. */
+  function linkReturns() {
+    for (const [from, lane] of lanes) for (const [to, send] of lane.sends) {
+      if (returns[to]?.levels[from] !== undefined && (isReturn(from) || returns[from])) continue
+      send.close()
+      lane.sends.delete(to)
+    }
+    for (const to of Object.keys(returns) as ChannelId[]) {
+      for (const from of Object.keys(returns[to]!.levels) as ChannelId[]) {
+        if (!isReturn(from) && !returns[from]) continue
+        const lane = laneOf(from)
+        const input = lane && !lane.sends.has(to) ? loopTo(to) : undefined
+        if (input) lane!.sends.set(to, sendFrom(lane!, to, () => modeOf(to), () => returns[to]?.levels[from] ?? -60, input))
+      }
+    }
+    for (const [to, loop] of loops) {
+      if ([...lanes.values()].some(({ sends }) => sends.has(to))) continue
+      loop.close()
+      loops.delete(to)
+    }
+  }
+  /** Where a return plays. Nothing at all when it has its sends only. */
+  const playsInto = (lane?: ReturnSends) =>
+    !lane?.to ? direct : lane.to === 'sends' ? undefined : inputs[lane.to]
+  function moveReturn(id: ChannelId, from: AudioNode | undefined, to: AudioNode | undefined) {
+    const output = isReturn(id) ? (id === 'TapeA' ? tape?.a : tape?.b)?.output : strips.find(strip => strip.id === id)!.output
+    if (from === to) return
+    if (from) output?.disconnect(from)
+    if (to) output?.connect(to)
+  }
+  /** The strips from a return's output down to Main. */
+  function laneToMain(id: ChannelId) {
+    const path: Bus[] = []
+    let node = returns[id]?.to
+    while (node && node !== 'sends') {
+      path.push(node)
+      node = paths[node]
+    }
+    return path
+  }
+  /** The way to Main for a strip that a soloed return plays through. */
+  const gates = new Map<Bus, GainNode>()
+  function linkGates() {
+    const ends = new Set((Object.keys(returns) as ChannelId[]).flatMap(id => laneToMain(id).slice(-1)).filter(id => !paths[id]))
+    for (const [id, gate] of gates) {
+      if (ends.has(id)) continue
+      strips.find(strip => strip.id === id)!.output.disconnect(gate)
+      gate.disconnect()
+      gates.delete(id)
+    }
+    for (const id of ends) {
+      if (gates.has(id)) continue
+      const gate = gain(0)
+      strips.find(strip => strip.id === id)!.output.connect(gate).connect(mainSum)
+      gates.set(id, gate)
+    }
+  }
+  const muted = (s: MixerFrame, id: ChannelId) => isReturn(id)
+    ? ((s as Partial<TapeDesign>)[auxKey(id, 'Mute')] ?? 0) >= 0.5 : s[mixKey(id, 'Mute')] >= 0.5
+  /** Is this send open, for a channel that is not silenced by a solo? */
+  const sending = (s: MixerFrame, from: ChannelId, to: ChannelId) => {
+    const level = isReturn(to) && !isReturn(from) && !returns[from] ? s[mixKey(from, to)] : returns[to]?.levels[from] ?? -60
+    return level > -60 && (modeOf(to) === 'pre' || !muted(s, from))
+  }
+  const feedsReturns = (s: MixerFrame, id: ChannelId) => [...lanes.get(id)?.sends.keys() ?? []].some(to => sending(s, id, to))
+  /** Add the returns that hear these ones. A set hands out what joins it on the way. */
+  function spread(s: MixerFrame, fed: Set<ChannelId>) {
+    for (const id of fed) for (const to of lanes.get(id)?.sends.keys() ?? []) if (sending(s, id, to)) fed.add(to)
+  }
+  /** A solo leaves the returns audible, so a strip that one of them plays through stays open too. */
+  function keepLanes(s: MixerFrame, kept: Set<Bus>) {
+    const all = mixerBuses.map(({ id }) => id).filter(id => !returns[id])
+    for (let size = -1; size !== kept.size;) {
+      size = kept.size
+      const fed = new Set<ChannelId>()
+      for (const to of ['TapeA', 'TapeB', ...Object.keys(returns)] as ChannelId[])
+        if (all.some(id => kept.has(id) && sending(s, id, to))) fed.add(to)
+      spread(s, fed)
+      for (const id of fed) for (const strip of laneToMain(id)) kept.add(strip)
+    }
+    return kept
+  }
   // The path to Main that a lent strip gets back.
   const homes = new Map<Bus, AudioNode>()
   function lend(next: StripReturns) {
@@ -566,6 +770,11 @@ export function createMixer(
       send.close()
       sends.delete(to)
     }
+    // Bring each return whose output changes back to Main first.
+    const played = returns
+    const rerouted = (Object.keys({ ...played, ...nextReturns }) as ChannelId[])
+      .filter(id => played[id]?.to !== nextReturns[id]?.to)
+    for (const id of rerouted) moveReturn(id, playsInto(played[id]), direct)
     for (const { id } of moved) {
       readers.get(id)?.()
       readers.delete(id)
@@ -573,6 +782,14 @@ export function createMixer(
     for (const { id, output, main } of changed) {
       const previous = destination(paths[id], main)
       if (previous) output.disconnect(previous)
+    }
+    feeds = nextFeeds
+    paths = next
+    returns = nextReturns
+    // An open send can now lead back to its own strip. Cut it before anything connects.
+    for (const { id, a, b, sends } of strips) {
+      for (const [to, send] of [['TapeA', a], ['TapeB', b], ...sends] as const)
+        if (send.wired() && closesLoop(id, to)) send.close()
     }
     for (const { id, output, main } of changed) {
       const target = destination(next[id], main)
@@ -582,10 +799,10 @@ export function createMixer(
       const feed = nextFeeds[id]
       if (feed) readers.set(id, connectTap(feed.bus, feed.stage, inputs[id])!)
     }
-    feeds = nextFeeds
-    paths = next
     lend(nextReturns)
-    returns = nextReturns
+    for (const id of rerouted) moveReturn(id, direct, playsInto(nextReturns[id]))
+    linkReturns()
+    linkGates()
     routed = Object.keys(next).length > 0
     refresh()
   }
@@ -618,15 +835,23 @@ export function createMixer(
     const soloed = (id: Bus) => s[mixKey(id, 'Solo')] >= 0.5
     // A soloed return is no reason to silence the strips that feed it.
     const solo = returns === noReturns ? anySolo(s) : strips.some(({ id }) => !returns[id] && soloed(id))
-    const audible = routed && (only || solo) ? soloPath(s) : undefined
+    // Returns that play through strips join the solo decisions. Others need none of this.
+    const through = returns !== noReturns && Object.values(returns).some(lane => lane.to && lane.to !== 'sends')
+    let audible = (routed || through) && (only || solo) ? soloPath(s) : undefined
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
     const returnsOnly = !only && (!!tape?.solo(deck) || strips.some(({ id }) => returns[id] && soloed(id)))
     // A soloed return still needs audio flowing through submixes and
     // post-fader sends. Silence only the dry path to the main output.
     if (stripOutputs) adjust(drySum.gain, returnsOnly ? 0 : 1)
-    let sentA = false,
-      sentB = false
-    const fed = new Set<Bus>()
+    /** Strips that soloed returns play through. */
+    const carrying = new Set<Bus>()
+    if (through && returnsOnly) for (const id of Object.keys(returns) as ChannelId[]) {
+      const on = isReturn(id) ? deck[auxKey(id, 'Solo')] >= 0.5 : soloed(id)
+      if (on) for (const strip of laneToMain(id)) carrying.add(strip)
+    }
+    if (audible && through) audible = keepLanes(s, new Set([...audible, ...carrying]))
+    for (const [id, gate] of gates) adjust(gate.gain, carrying.has(id) ? 1 : 0)
+    const fed = new Set<ChannelId>()
     for (const strip of strips) {
       if (returns[strip.id]) continue
       const selected = audible ? audible.has(strip.id) :
@@ -641,28 +866,46 @@ export function createMixer(
         strip.preSend ||= returns[to]!.mode === 'pre'
       }
       strip.insert.update(s, timing.sources, open || strip.preSend || strip.postReaders > 0, false, area)
-      if (a) sentA = true
-      if (b) sentB = true
+      if (a) fed.add('TapeA')
+      if (b) fed.add('TapeB')
       strip.sendOpen = open
       strip.dryOpen = open && (!returnsOnly || (stripOutputs && (strip.main === drySum || !!paths[strip.id])))
+      // Only the soloed return passes through its strip, not the strips that share it.
+      if (carrying.size && !carrying.has(strip.id) && carrying.has(paths[strip.id] as Bus)) strip.dryOpen = false
       adjust(strip.dry, strip.dryOpen ? busGain(s[strip.dryKey]) : 0)
       adjust(strip.pan, s[strip.panKey] / 100)
     }
-    tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
+    if (lanes.size) spread(s, fed)
+    tape?.update(deck, fed.has('TapeA'), fed.has('TapeB'), returnsOnly, timing.returns, area,
+      feedsReturns(s, 'TapeA'), feedsReturns(s, 'TapeB'))
     for (const strip of strips) {
       if (!returns[strip.id]) continue
       strip.a(s, false, false)
       strip.b(s, false, false)
       strip.sendOpen = strip.preSend = false
       const open = fed.has(strip.id) && s[mixKey(strip.id, 'Mute')] < 0.5 && (!returnsOnly || soloed(strip.id))
-      strip.insert.update(s, timing.returns, open || strip.postReaders > 0, false, area)
+      const running = open || (fed.has(strip.id) && feedsReturns(s, strip.id))
+      strip.insert.update(s, timing.returns, running || strip.postReaders > 0, false, area)
       // Like A and B, a return without an active effect adds no dry copy.
-      strip.dryOpen = open && (strip.insert.processing || !!strip.insert.avenue?.processing)
+      const works = strip.insert.processing || !!strip.insert.avenue?.processing
+      strip.dryOpen = open && works
       const level = strip.dryOpen ? busGain(s[strip.dryKey]) : 0
       // An export loads its effects before the first sample. Keep that attack whole.
       if (!ctx.currentTime) nodes.initialize(strip.dry, level)
       else adjust(strip.dry, level)
       adjust(strip.pan, s[strip.panKey] / 100)
+      const lane = lanes.get(strip.id)
+      if (lane) {
+        lane.selected = running && works
+        lane.open = lane.selected && !muted(s, strip.id)
+      }
+    }
+    for (const [id, lane] of lanes) {
+      if (isReturn(id)) {
+        lane.selected = fed.has(id)
+        lane.open = lane.selected && !muted(s, id)
+      }
+      for (const send of lane.sends.values()) send(s, lane.open, lane.selected)
     }
     first = false
   }
@@ -692,7 +935,7 @@ export function createMixer(
       attached = false
       source.disconnect(node)
       if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen && !strip.preSend)
-        strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, returns[id] ? strip.dryOpen : false, false, listener)
+        strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, strip.dryOpen || !!lanes.get(id)?.selected, false, listener)
     }
   }
   return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
@@ -724,6 +967,8 @@ export function createMixer(
       readers.clear()
       meters.clear()
       for(const strip of strips)strip.insert.close()
+      for (const loop of loops.values()) loop.close()
+      loops.clear()
       dryTime.close()
     },
   }

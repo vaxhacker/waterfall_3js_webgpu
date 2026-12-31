@@ -21,6 +21,7 @@ const { outputFiles } = await build({
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
         "export { busAudible, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { loopCeiling, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
         "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
         "export { avenueDefaults } from '@waterfallsim/studio/scene/avenue'",
         "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
@@ -40,7 +41,7 @@ const { outputFiles } = await build({
 })
 export const {
   addable, addTo, canBypass, canRemove, isSource, programSource, stepProgram, forgetPrograms, instruments, mixKey,
-  spareStrips, createMixer, checkedReturns, mixTiming, audioNodes, avenueDefaults, defaults,
+  loopCeiling, loopKnee, loopLimit, returnSendTop, spareStrips, createMixer, checkedReturns, mixTiming, audioNodes, avenueDefaults, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
