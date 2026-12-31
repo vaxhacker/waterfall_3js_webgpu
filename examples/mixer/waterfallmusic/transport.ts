@@ -1297,6 +1297,9 @@ async function render(
             return
           }
           update()
+          // SCRIPTURE and APOLLO ask for their next recording while the song runs.
+          // Playback has seconds to load it. Here those seconds pass at once.
+          await mix.ready
           report(Math.min(frame, frames) / rate)
           frame += block
           if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)

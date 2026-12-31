@@ -1,5 +1,6 @@
 // Renders real songs in Chrome and compares the exported files with playback.
 // node tests/sdk-music-export-browser.mjs [folder for screenshots]
+// CHECKS=recordings runs only the parts with that word in their name.
 import assert from 'node:assert/strict'
 import { picked, pickOption } from './music-dropdown.mjs'
 import { execFileSync } from 'node:child_process'
@@ -25,8 +26,9 @@ const { outputFiles } = await build({
       import { MusicProject } from '@waterfallmusic/sdk/project'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { fresh } from '@waterfallmusic/sdk/constellation/bank'
+      import { addDevice } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, addDevice, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -36,8 +38,13 @@ const { outputFiles } = await build({
 })
 const script = outputFiles.find(file => file.path.endsWith('.js')).contents
 const html = (await mixerPage('waterfallmusic', 'data:,')).replace(/<script[^>]*src="[^"]+"[^>]*>/, '<script defer src="main.js">')
-const server = createServer((request, response) => {
+const server = createServer(async (request, response) => {
   const path = request.url.split('?')[0]
+  // The site shares its recordings with the page.
+  if (/^\/audio\/[a-z]+\/[\w-]+\.mp3$/.test(path)) {
+    const recording = await readFile(resolve('public' + path)).catch(() => {})
+    return response.writeHead(recording ? 200 : 404, { 'content-type': 'audio/mpeg' }).end(recording)
+  }
   const found = path === '/' ? ['text/html', html] : path === '/main.js' ? ['text/javascript', script] : undefined
   response.writeHead(found ? 200 : 404, { 'content-type': found?.[0] ?? 'text/plain' }).end(found?.[1])
 })
@@ -52,6 +59,7 @@ const errors = []
 const failed = []
 /** Run every part, so that one run shows all that is wrong. */
 async function check(name, run) {
+  if (!name.includes(process.env.CHECKS ?? '')) return
   const began = Date.now()
   try {
     await run()
@@ -166,6 +174,36 @@ try {
       return result
     })
     for (const [frames, expected, channels] of lengths) assert.deepEqual([frames, channels], [expected, 2])
+  })
+
+  await check('waits for recordings that load along the way', async () => {
+    for (const device of ['studio:scripture', 'studio:apollo']) {
+      const [slow, seconds] = await page.evaluate(async device => {
+        const { left, peak, seeded } = test
+        const p = new kit.MusicProject()
+        p.sequence.clock(120, 16)
+        p.addMidiTrack()
+        kit.addDevice(p, 1, device)
+        const { decodeAudioData } = BaseAudioContext.prototype
+        // Far slower than the render, which makes half a minute of sound in a few seconds.
+        BaseAudioContext.prototype.decodeAudioData = async function (bytes) {
+          const buffer = await decodeAudioData.call(this, bytes)
+          await new Promise(done => setTimeout(done, 700))
+          return buffer
+        }
+        const began = performance.now()
+        try {
+          const sound = left(await seeded(() => kit.renderSong(p, 32)))
+          // The loudest sample in every four seconds.
+          const parts = Array.from({ length: 8 }, (_, i) => peak(sound.subarray(i * 4 * test.rate, (i + 1) * 4 * test.rate)))
+          return [parts.map(level => +level.toFixed(4)), (performance.now() - began) / 1000]
+        } finally {
+          BaseAudioContext.prototype.decodeAudioData = decodeAudioData
+        }
+      }, device)
+      console.log('  ', device, seconds.toFixed(1) + ' s', slow.join(' '))
+      assert.ok(slow.filter(level => level > 0.002).length >= 6, device + ' falls silent: ' + slow)
+    }
   })
 
   await check('a start in the middle sounds like Play there', async () => {
