@@ -23,7 +23,7 @@ export interface ExportChoices {
 const usual: ExportChoices = { bits: 16, normalize: false, loop: false }
 const depths: readonly WaveBits[] = [16, 24, 32]
 // Avoid amplifying near-silence when normalizing the mix.
-const silence = 1e-5
+const normalizationFloor = 1e-5
 
 const midiName = (label: string) =>
   label
@@ -79,9 +79,8 @@ export async function exportAudio(
     ...(progress && { progress }),
   })
   signal?.throwIfAborted()
-  const peak = peakLevel(buffer)
-  const silent = peak < silence
-  const { blob, clipped } = wave(buffer, 0, { bits, full: normalize && !silent ? peak : 1 })
+  const peak = normalize ? peakLevel(buffer) : 0
+  const { blob, clipped, silent } = wave(buffer, 0, { bits, full: peak >= normalizationFloor ? peak : 1 })
   return { name: 'waterfallmusic.wav', blob, silent, clipped }
 }
 

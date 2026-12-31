@@ -27,6 +27,7 @@ export function peakLevel(buffer: AudioBuffer) {
 export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }: WaveOptions = {}) {
   if (full === 0) full = 1
   let clipped = false
+  let silent = true
   const float = bits === 32
   const frame = bits / 4
   const bytes = (buffer.length - lead) * frame
@@ -59,10 +60,13 @@ export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }:
     let offset = head + (frame / 2) * channel
     for (const sample of input) {
       const value = Number.isFinite(sample) ? sample / full : 0
-      if (float) view.setFloat32(offset, value, true)
-      else {
+      if (float) {
+        view.setFloat32(offset, value, true)
+        if (silent && Math.fround(value) !== 0) silent = false
+      } else {
         if (value > 1 || value < -1) clipped = true
         const level = Math.max(-top, Math.min(top - 1, Math.round(value * top)))
+        if (level !== 0) silent = false
         if (bits === 16) view.setInt16(offset, level, true)
         else {
           view.setUint16(offset, level & 0xffff, true)
@@ -72,5 +76,5 @@ export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }:
       offset += frame
     }
   }
-  return { blob: new Blob([view], { type: 'audio/wav' }), clipped }
+  return { blob: new Blob([view], { type: 'audio/wav' }), clipped, silent }
 }

@@ -136,7 +136,7 @@ function desk(t) {
   return { song, transport, ctx }
 }
 
-function twoStems(t) {
+function twoStems(t, level = .25) {
   const { song } = desk(t)
   const a = song.addAudioTrack(), b = song.addAudioTrack()
   addDevice(song, song.addMidiTrack(), 'constellation:foreverfalls')
@@ -147,7 +147,7 @@ function twoStems(t) {
   globalThis.OfflineAudioContext = class extends Clock {
     submix(paths) { passes.push(paths) }
     async startRendering() {
-      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.25) }
+      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(level) }
     }
   }
   return { song, passes }
@@ -160,6 +160,23 @@ test('Stale strip and range choices still produce one WAV for the requested bars
   assert.equal(passes.length, 1)
   assert.equal(file.name, 'waterfallmusic.wav')
   assert.equal(file.blob.type, 'audio/wav')
+  assert.equal(file.silent, false)
+})
+
+test('silence describes the saved samples at the chosen bit depth', async t => {
+  const { song } = twoStems(t, .000012)
+  for (const [bits, normalize, silent] of [[16, false, true], [16, true, false], [24, false, false], [32, false, false]]) {
+    const file = await exportAudio(song, { bits, normalize, loop: false }, 1)
+    const samples = new Uint8Array(await file.blob.arrayBuffer(), bits === 32 ? 58 : 44)
+    assert.equal(samples.every(x => !x), silent)
+    assert.equal(file.silent, silent)
+  }
+})
+
+test('a representable quiet sample stays quiet when below the normalization floor', async t => {
+  const { song } = twoStems(t, .000001)
+  const file = await exportAudio(song, { bits: 32, normalize: true, loop: false }, 1)
+  assert.equal(new DataView(await file.blob.arrayBuffer()).getFloat32(58, true), Math.fround(.000001))
   assert.equal(file.silent, false)
 })
 
