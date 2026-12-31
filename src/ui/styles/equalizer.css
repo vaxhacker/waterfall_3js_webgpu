@@ -114,6 +114,9 @@ eq-plot { flex: 1; }
 .bar .field { gap: 6px; }
 .bar .active { grid-area: 1 / 2; }
 .active label { min-height: 32px; justify-content: center; }
+.shape-choice { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
+.shape-choice face-picker { flex: 1 1 112px; min-width: 0; }
+.shape-choice select { flex: 0 1 92px; width: auto; }
 .shape face-picker::part(trigger) {
   padding: 3px 5px;
   gap: 4px;

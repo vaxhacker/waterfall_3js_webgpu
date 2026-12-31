@@ -85,6 +85,17 @@ const filters = filterChoices.map(([label, type], index) => {
   </svg>`
   return { id: String(index), label, thumbnail: icon, diagram: icon }
 })
+// Songs save one number for a shape and its slope, in the order they were added.
+// The panel shows them as two choices, with the slopes from gentle to steep.
+const shapes = filterChoices.map(([label, , pairs], index) => ({ index, kind: label.split(' · ')[0]!, slope: 12 * pairs }))
+const kinds = [...new Set(shapes.map(({ kind }) => kind))]
+const slopes = new Map(kinds.map(kind => [kind, shapes.filter(shape => shape.kind === kind).sort((a, b) => a.slope - b.slope)]))
+/** Another kind of filter with the slope that is set, or the closest one it has. */
+function nearestShape(kind: string, slope: number) {
+  const distance = (shape: typeof shapes[number]) => Math.abs(Math.log2(shape.slope / slope))
+  return slopes.get(kind)!.reduce((best, shape) => distance(shape) < distance(best) ? shape : best).index
+}
+const filterKinds = shapes.map(({ slope }) => kinds.map(kind => ({ ...filters[nearestShape(kind, slope)]!, label: kind })))
 
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
@@ -835,6 +846,11 @@ export class Equalizer extends SettingsPanel {
     </div>`
   }
 
+  private chooseShape(shape: number) {
+    const field = `${bandID(this.lane, bands[this.selected]!.id)}Type` as const
+    if (this.mastering) this.tune(this.bandPatch(this.selected, { [this.book.at(field)]: shape }, true))
+    else this.change(field, shape)
+  }
   /** The rest appears once the band has somewhere to go. */
   private movement(id: ReturnType<typeof bandID>) {
     const { at } = this.book
@@ -969,6 +985,7 @@ export class Equalizer extends SettingsPanel {
                 ? 'Traces held · Audio continues'
                 : (this.pre ? 'Before EQ' : 'After EQ') + ' · ' + this.view.sampleRate / 1000 + ' kHz'
     const index = this.selected + 1
+    const steps = slopes.get(shapes[shape]!.kind)!
     const vertical = gain ? 'Gain' : 'Q'
     const field = at(`${id}${vertical}`)
     const qOptions: DialOptions = {
@@ -1003,12 +1020,16 @@ export class Equalizer extends SettingsPanel {
             </label>
             <div class="field shape">
               <span>Filter</span>
-              <face-picker frames .setting=${at(`${id}Type`)} .label=${'Band ' + index + ' filter'}
-                .options=${filters} .value=${String(shape)}
-                hint="Choose a bell, shelf, notch, band-pass or a gentle or steep cut."
-                @choose=${(event: CustomEvent<string>) => this.mastering
-                  ? this.tune(this.bandPatch(this.selected, { [at(`${id}Type`)]: Number(event.detail) }, true))
-                  : this.change(`${id}Type`, Number(event.detail))}></face-picker>
+              <div class="shape-choice">
+                <face-picker frames .setting=${at(`${id}Type`)} .label=${'Band ' + index + ' filter'}
+                  .options=${filterKinds[shape]!} .value=${String(shape)}
+                  hint="Choose a bell, shelf, notch, band-pass or cut."
+                  @choose=${(event: CustomEvent<string>) => this.chooseShape(Number(event.detail))}></face-picker>
+                ${indexedSelect({
+                  label: 'Band ' + index + ' slope', hint: 'How steep the filter falls.', disabled: steps.length < 2,
+                }, steps.map(({ slope }) => slope + ' dB/oct'), steps.findIndex(step => step.index === shape),
+                i => this.chooseShape(steps[i]!.index))}
+              </div>
               ${this.routing(at(`${id}Type`),'Band '+index+' shape')}
             </div>
             <div class="field active">
