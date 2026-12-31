@@ -534,6 +534,14 @@ const templates = new Script(lit.outputFiles[0].text + '\nlit')
 function panel(t, initial, channel = 12) {
   const dom = new JSDOM('<main></main>', { runScripts: 'outside-only' })
   t.after(() => dom.window.close())
+  // These tests press the native buttons of a host without Music's own keys.
+  // Another file in this process can leave Lit's server registry behind, with
+  // music-key in it, and the face would draw that. Hide it until the test ends.
+  const registry = Object.getOwnPropertyDescriptor(globalThis, 'customElements')
+  if (registry) {
+    delete globalThis.customElements
+    t.after(() => Object.defineProperty(globalThis, 'customElements', registry))
+  }
   const { html, svg, render } = templates.runInContext(dom.getInternalVMContext())
   const root = dom.window.document.querySelector('main')
   const state = {
