@@ -54,16 +54,23 @@ function grid(columns: number) {
   return hit
 }
 
-// The strongest level that shares a band with each column, tilted.
+// The strongest sound that shares a band with each column: how loud it is
+// there, tilted, and how loud it is at its own place.
 function heard(bins: ArrayLike<number>, { lift, reach }: Grid) {
   const levels = Float64Array.from(lift, (_, i) => bins[i]! > 0 ? (Math.min(1, bins[i]!) - 1) * spectrumDepth : -Infinity)
-  return levels.map((_, i) => {
+  const own = new Float64Array(levels.length)
+  const here = levels.map((_, i) => {
     let top = -Infinity
     const loss = reach[i]!
-    for (let j = 0; j < loss.length; j++)
-      top = Math.max(top, (levels[i - j] ?? -Infinity) + loss[j]!, (levels[i + j] ?? -Infinity) + loss[j]!)
+    for (let j = 0; j < loss.length; j++) {
+      const level = Math.max(levels[i - j] ?? -Infinity, levels[i + j] ?? -Infinity)
+      if (level + loss[j]! <= top) continue
+      top = level + loss[j]!
+      own[i] = level
+    }
     return top + lift[i]!
   })
+  return { here, own }
 }
 
 /** Show where two channels are strong at the same time in the same band.
@@ -81,14 +88,17 @@ export function collisions(
   const regions: CollisionRegion[] = []
   if (!columns) return { amount, regions, slow, open }
   if (theirs.length === columns) {
-    const shared = grid(columns), a = heard(mine, shared), b = heard(theirs, shared)
+    const shared = grid(columns), first = heard(mine, shared), second = heard(theirs, shared)
+    const a = first.here, b = second.here
     let top = -Infinity
     for (let i = 0; i < columns; i++) top = Math.max(top, a[i]!, b[i]!)
     const floor = Math.max(quiet, top - under)
     for (let i = 0; i < columns; i++) {
       const weaker = Math.min(a[i]!, b[i]!)
       if (weaker <= floor) continue
-      amount[i] = Math.min(1, (weaker - floor) / full) * Math.max(0, 1 - Math.abs(a[i]! - b[i]!) / apart)
+      // Compare the two sounds themselves. The loss on the way to this column
+      // is steep, so a step to one side would look like a level difference.
+      amount[i] = Math.min(1, (weaker - floor) / full) * Math.max(0, 1 - Math.abs(first.own[i]! - second.own[i]!) / apart)
     }
   }
   const last = previous?.amount.length === columns ? previous : undefined
