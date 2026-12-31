@@ -278,7 +278,10 @@ for (const bound of ["min", "max"]) {
 }
 // Change every dial independently under a fixture in which it participates.
 for (const d of device.dials) {
-	const region = d.key.match(/^(?:start|size|pitch|gain|dust)([A-H])$/);
+	// Several bars in one score are the host's business. A single render of
+	// one bar is the same for every choice.
+	if (d.label === "Repeats") continue;
+	const region = d.key.match(/^(?:start|size|pitch|gain|dust|smear)([A-H])$/);
 	const tune = { source: 2 };
 	const input = { notes: [hit(60, 4)], length: 8 };
 	if (region)
@@ -292,6 +295,10 @@ for (const d of device.dials) {
 		});
 	if (d.key === "count") Object.assign(tune, { count: 1 });
 	if (d.key === "focus") Object.assign(tune, { route: 2 });
+	if (d.key === "morph") Object.assign(tune, { route: 4 });
+	if (d.key === "bend") Object.assign(tune, { travel: 1, pitchB: 7 });
+	if (d.key === "intune") Object.assign(tune, { source: 19 });
+	if (d.key === "swellTime") Object.assign(tune, { swell: 50 });
 	if (d.key === "lowReturn" || d.key === "highReturn")
 		Object.assign(tune, { lowTime: 1, highTime: 2 });
 	if (d.key === "split") Object.assign(tune, { route: 3, split: 48 });
@@ -395,6 +402,6 @@ for(const choice of [17,18,19]){
   assert.match(stringify(renderFace(preset.patch)),/cb-pin/)
 }
 const focusFields=view.values.find(values=>Array.isArray(values) && values[0]?.strings?.join('').includes('type="range"'))
-assert.equal(focusFields.length,4)
+assert.equal(focusFields.length,5)
 focusFields[0].values.find(v=>typeof v==='function')({currentTarget:{valueAsNumber:10}})
 assert.deepEqual(edited,{stayB:10})
