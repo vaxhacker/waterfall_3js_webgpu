@@ -13,6 +13,7 @@ import {
   generators,
   generateForTrack,
   generatorInput,
+  phraseLength,
   type GeneratorState,
 } from '@waterfallmusic/sdk/generators/bank'
 import type { Hit as GeneratorHit } from '@waterfallmusic/sdk/generators/types'
@@ -414,7 +415,7 @@ export class StepSequence extends EventTarget {
   // bar on edits and share a single realization for free-running sources.
   private generatorBars(track: number, state: GeneratorState) {
     const fromTrack = state.active && state.patches[state.active]?.stepSource
-    const length = fromTrack ? this.bars : 1
+    const length = fromTrack || phraseLength(state) ? this.bars : 1
     return Array.from({ length }, (_, bar) => generateForTrack(this, track, state, bar, this.lap * this.bars))
   }
   setGenerator(track: number, state: GeneratorState) {
@@ -504,10 +505,12 @@ export class StepSequence extends EventTarget {
   // One list of sources per bar of a bounce, counted from its start.
   private pages: GeneratorState[][] | undefined
   /** Lay out the pages that Play would turn to, for a score that is about to
-   * be rendered without a running transport. It opens on the page in view. */
-  turnAhead(seconds: number) {
-    const bars = Math.ceil((seconds * this.tempo) / (this.length * 15) - 1e-9)
-    const pages = [this.sources]
+   * be rendered without a running transport. It opens on the page in view,
+   * which stays until the first bar line after `start`. */
+  turnAhead(seconds: number, start = 0) {
+    const barAt = (time: number) => (time * this.tempo) / (this.length * 15)
+    const bars = Math.ceil(barAt(start + seconds) - 1e-9)
+    const pages = Array.from({ length: 1 + Math.floor(barAt(start) + 1e-9) }, () => this.sources)
     while (pages.length < bars) {
       const current = pages.at(-1)!
       const next = current.map(state => {
@@ -518,7 +521,7 @@ export class StepSequence extends EventTarget {
       if (next.every((state, i) => state === current[i])) break
       pages.push(next)
     }
-    this.pages = pages.length > 1 ? pages : undefined
+    this.pages = pages.at(-1) === this.sources ? undefined : pages
     this.changed()
   }
   /** What the generators play once their queued pages have turned. */
@@ -603,6 +606,11 @@ export class StepSequence extends EventTarget {
    * of the cycle first sounds in a later lap, so the laps before it lack it.
    * The last entry repeats from then on. Most songs have just that one. */
   laps<T>(read: () => T, from = 0, to = Infinity): T[] {
+    return Array.from(this.eachLap(read, from, to), ({ lap }) => lap)
+  }
+  /** The same laps one at a time, for a reader that pauses between them.
+   * `left` counts the ones after it. */
+  *eachLap<T>(read: () => T, from = 0, to = Infinity): Generator<{ lap: T; left: number }> {
     integer(from, 0, Number.MAX_SAFE_INTEGER)
     if (to !== Infinity) integer(to, 0, Number.MAX_SAFE_INTEGER)
     const late = this.delayedLaps()
@@ -612,18 +620,19 @@ export class StepSequence extends EventTarget {
     const split = divided === undefined || divided < from ? -1 : divided
     const steady = Math.max(paged, split + 1, ...late)
     const last = Math.max(from, Math.min(to, steady))
-    const previous = this.lap
-    const result: T[] = []
-    try {
-      for (let lap = from; lap <= last; lap++) {
+    let current: { lap: T } | undefined
+    for (let lap = from; lap <= last; lap++) {
+      if (!current || lap <= paged || late.has(lap) || lap === split || lap === split + 1) {
+        const previous = this.lap
         this.lap = lap >= steady ? Infinity : lap
-        const changes = lap <= paged || late.has(lap) || lap === split || lap === split + 1
-        result.push(lap === from || changes ? read() : result.at(-1)!)
+        try {
+          current = { lap: read() }
+        } finally {
+          this.lap = previous
+        }
       }
-    } finally {
-      this.lap = previous
+      yield { ...current, left: last - lap }
     }
-    return result
   }
   /** The lap that sounds at this moment, for a view that reads it with laps().
    * Laps with the same number hold the same notes, so a long performance ends
@@ -853,7 +862,12 @@ export class StepSequence extends EventTarget {
     return this.span
   }
   get bars() {
-    return this.passes
+    // Fit the whole generator phrase when it can share the bounded PX cycle.
+    const source = this.sources.find(phraseLength)
+    if (!source) return this.passes
+    const steps = phraseLength(source)
+    const bars = (this.passes * steps) / gcd(this.passes * this.span, steps)
+    return bars <= 16 ? bars : this.passes
   }
   /** How the bar is counted. Without a choice its length decides: 16 is 4/4. */
   get signature(): TimeSignature {
@@ -877,7 +891,7 @@ export class StepSequence extends EventTarget {
     this.dispatchEvent(new Event('signature'))
   }
   get seconds() {
-    return (this.span * this.passes * 15) / this.bpm
+    return (this.span * this.bars * 15) / this.bpm
   }
   /** The pattern editor and generators repeat each bar. Audio and MIDI
    * repeat after every active step condition has come back into phase. */

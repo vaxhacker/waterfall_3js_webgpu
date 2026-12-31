@@ -197,7 +197,7 @@ export const device: Module = {
   title: 'Lucky Spill',
   accent: '#ffc15e',
   kind: 'modulator',
-  help: 'Draw the value of each roll or how often each value occurs. Rise and Fall smooth all four outputs.',
+  help: 'A curve sets each value or its chance. Rise and Fall smooth all four outputs.',
   dials,
   modulate,
   presets: [

@@ -245,16 +245,19 @@ export class MusicChannelStrip extends SequencePanel {
         }
       }
       @media (pointer: coarse) {
+        section,
+        .knob,
+        .levels {
+          font-size: 12px;
+        }
         .switches button {
           width: 44px;
-          min-height: 36px;
+          min-height: 44px;
         }
         .volume input,
-        .knob {
-          height: 40px;
-        }
+        .knob,
         mixer-channel-name::part(field) {
-          height: 36px;
+          height: 44px;
         }
       }
       @media (forced-colors: active) {

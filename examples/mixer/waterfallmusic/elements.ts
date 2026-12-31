@@ -12,7 +12,7 @@ import { html, type TemplateResult } from 'lit'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { selectField } from '@waterfallsim/sdk/controls'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import {
   destinations,
   devices,
@@ -53,6 +53,10 @@ export interface PanelTransport {
   /** The host may report a muted or unavailable signal path. */
   alert?: string
   editor?: boolean
+  /** A titlebar around the panel shows the power and the presets. */
+  titled?: boolean
+  /** Supply another object for another song. The panel then forgets its undo. */
+  scene?: object | undefined
 }
 
 /** Render in a dedicated shadow root with deviceStyles. Supply the returned
@@ -79,7 +83,11 @@ const panel = directive(
   class extends AsyncDirective {
     private edit!: (values: Partial<Slot>) => void
     private patch!: (values: Patch) => void
+    /** The settings before the last program. */
     private previous: Patch | undefined
+    private scene: object | undefined
+    /** Both sides of the last edit here. Anything else came from outside. */
+    private known: readonly Patch[] = []
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
       const spec = devices[id]!
@@ -92,7 +100,13 @@ const panel = directive(
         : slot.patch
       const patch = mod && slot.channel === 0 && decoded.noteSource ? { ...decoded, noteSource: 0 } : decoded
       const active = (key: string) => spec.active?.(key, patch) ?? true
+      // Another song can put its own device into this face.
+      const same = (known: Patch) =>
+        spec.dials.every(({ key }) => key === 'noteSource' || known[key] === patch[key])
+      if (transport.scene !== this.scene || !this.known.some(same)) this.previous = undefined
+      this.scene = transport.scene
       this.edit = values => {
+        if (values.patch) this.known = [patch, values.patch]
         if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
       }
       // Input assignment belongs to the host. Neither a program nor a
@@ -104,10 +118,12 @@ const panel = directive(
       const inlet =
         (spec.kind === 'effect' || spec.sense) && active('$input')
           ? html`<label>Input
-          ${selectField(
+          ${rowMenu(
+            html,
             { label: 'Input strip' },
-            sources.map(s => html`<option .selected=${s === slot.source}>${s}</option>`),
-            (_, index) => this.edit({ source: sources[index]! }),
+            sources.map(id => ({ id, label: id })),
+            slot.source,
+            id => this.edit({ source: sources.find(source => source === id)! }),
           )}</label>`
           : null
 
@@ -166,18 +182,21 @@ const panel = directive(
               : 'Destination off'
             : 'Free'
         return html`<label>${label}${state ? ` · ${state}` : ''}
-          ${selectField(
-            { label },
-            html`
-            <option value="" .selected=${!name}>Unassigned</option>
-            ${guard([name, ...occupied, '', ...inactive], () =>
-              Array.from(
-                destinations,
-                ([key, dest]) =>
-                  html`<option value=${key} ?disabled=${occupied.has(key) || inactive.has(key)} .selected=${name === key}>${dest.name}</option>`,
-              ),
-            )}`,
-            assign,
+          ${guard([...slot.destinations, ...occupied, '', ...inactive], () =>
+            rowMenu(
+              html,
+              { label },
+              [
+                { id: '', label: 'Unassigned' },
+                ...Array.from(destinations, ([id, { name }]) => ({
+                  id,
+                  label: name,
+                  blocked: occupied.has(id) || inactive.has(id),
+                })),
+              ],
+              name,
+              assign,
+            ),
           )}</label>`
       })}
     </div>`
@@ -206,6 +225,7 @@ const panel = directive(
         change: tune,
         alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),
+        titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
         art: faces[id]!({
           patch,

@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
@@ -39,7 +40,7 @@ for (const d of dials) {
   if (['pressure', 'timbre', 'bend'].includes(d.key)) d.shown = p => !!p.expression
 }
 function settings(p: Patch) {
-  const out: Patch = {}
+  const out: Patch = { soundVersion: p.soundVersion ?? 0 }
   for (const f of dials) out[f.key] = Math.min(f.max, Math.max(f.min, Math.round(p[f.key] ?? f.value)))
   return out
 }
@@ -70,8 +71,10 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      // 'Carry' reads the first 128 points only, which slows a fast wobble down.
-      out.curves[axis] = (p.expression === 2 ? curve : curve.slice(0, 128)).map(follow)
+      // In older songs 'Carry' reads the first 128 points only, which slows a
+      // fast wobble down.
+      const all = p.expression === 2 || p.soundVersion
+      out.curves[axis] = (all ? curve : curve.slice(0, 128)).map(follow)
     }
   }
   return out
@@ -442,7 +445,7 @@ export const device: Device = {
   surface: '#382924',
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
-  dials,
+  dials: [...dials, soundVersion],
   wraps: p => !!p.wrap,
   start: { wrap: 1, expression: 2, feedback: 46 },
   presets: [

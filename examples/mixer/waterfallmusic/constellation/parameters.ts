@@ -138,29 +138,30 @@ export function deviceProgram(spec: DeviceDefinition, index: number): DevicePatc
 // headlessly without importing the audio engine or the private recordings.
 declare const WATERFALL_KIT_NAMES: string[]
 const kitNames: string[] = typeof WATERFALL_KIT_NAMES === 'undefined' ? [] : WATERFALL_KIT_NAMES
-export function kitDials(original: string): DeviceDial[] {
-  return kitNames.length
+export function kitDials(original: string, names = kitNames): DeviceDial[] {
+  return names.length
     ? [
         {
           key: 'voiceKit',
           sourceMenu: true,
           label: 'Drum kit',
           min: 0,
-          max: kitNames.length,
+          max: names.length,
           value: 1,
           step: 1,
-          choices: [original, ...kitNames],
+          choices: [original, ...names],
           legacyValue: 0,
         },
       ]
     : []
 }
 /** Bind each factory groove to a local kit without changing the supplied patches. */
-export function kitPrograms<T extends { name: string; patch: Record<string, number> }>(programs: T[]) {
+export function kitPrograms<T extends { name: string; patch: Record<string, number> }>(
+  programs: T[],
+  names = kitNames,
+) {
   return programs.map((program, i) =>
-    kitNames.length
-      ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % kitNames.length) } }
-      : program,
+    names.length ? { ...program, patch: { ...program.patch, voiceKit: 1 + (i % names.length) } } : program,
   )
 }
 

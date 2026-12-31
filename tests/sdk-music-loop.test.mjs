@@ -2,11 +2,11 @@
 // MIDI bytes that leave the desk.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
+import { bundle, desk as open, Device, rate, Sound } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderSong, songLength } from '@waterfallmusic/sdk/transport'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -31,18 +31,17 @@ function agree(heard, due, label) {
 }
 
 test('a place counts bars, beats of the signature and sixteenths', () => {
-  const { placeAt, readPlace, lengthAt, impliedSignature, readSignature, mostBeats } = api
+  const { placeAt, readPlace, impliedSignature, mostBeats } = api
   const common = { length: 16, unit: 4 }
   assert.deepEqual(placeAt(0, common), [1, 1, 1])
   assert.deepEqual(placeAt(37, common), [3, 2, 2])
   assert.deepEqual(placeAt(-32, common), [-2, 1, 1])
   assert.deepEqual(placeAt(-1, common), [-1, 4, 4])
   assert.deepEqual(placeAt(13, { length: 14, unit: 8 }), [1, 7, 2])
-  assert.deepEqual(lengthAt(20, common), [1, 1, 0])
   assert.equal(readPlace('3.2.2', common), 37)
   assert.equal(readPlace('3', common), 32)
   assert.equal(readPlace('1.7', common), 24, 'beat 7 runs on into the next bar')
-  assert.equal(readPlace('1 1 0', common, true), 20)
+  assert.equal(readPlace('2 2 1', common), 20)
   for (const wrong of ['', 'a', '1.2.3.4', '-1', '1..2'])
     assert.equal(readPlace(wrong, common), undefined, wrong)
   for (let step = 0; step < 96; step++)
@@ -64,10 +63,6 @@ test('a place counts bars, beats of the signature and sixteenths', () => {
     20: '5/4',
     24: '6/4',
   })
-  assert.deepEqual(readSignature('7/8'), { beats: 7, unit: 8 })
-  assert.deepEqual(readSignature(' 6 8 '), { beats: 6, unit: 8 })
-  assert.equal(readSignature('9/4'), undefined, 'does not fit in 24 steps')
-  assert.equal(readSignature('4/5'), undefined)
   assert.deepEqual([2, 4, 8, 16].map(mostBeats), [3, 6, 12, 24])
 })
 
@@ -510,4 +505,73 @@ test('strip gates open and close with the loop', async t => {
     [39, 100],
   ])
   gates.close()
+})
+
+test('an export is the same whatever loops, ticks and plays on the desk', async t => {
+  const { s, song, transport, run } = desk(t)
+  // The mixer is plain wires here and reads no faders. Working them out for every
+  // block of the export would take most of the time.
+  t.mock.method(api.MusicProject.prototype, 'frame', () => ({}))
+  /** What an offline device was told to play: its length in frames, and for each
+   * player its times, its cut and the first frames of its clicks. */
+  const files = []
+  class Offline extends Device {
+    constructor(channels, length) {
+      super()
+      this.length = length
+      // The mixer is plain wires here, so Main is the loudspeaker.
+      this.output = this.destination
+      files.push(this)
+    }
+    createChannelSplitter() {
+      return this.node()
+    }
+    createAnalyser() {
+      return this.node({ fftSize: 2048, getFloatTimeDomainData: samples => samples.fill(0) })
+    }
+    schedule() {}
+    async suspend(at) {
+      this.currentTime = at
+    }
+    async startRendering() {
+      return new Sound({ length: this.length })
+    }
+  }
+  const attacks = ({ sides: [clicks] }) => clicks.reduce((all, level, i) => (level && !clicks[i - 1] ? [...all, [i, level]] : all), [])
+  const read = async () => {
+    files.length = 0
+    globalThis.OfflineAudioContext = Offline
+    const length = api.songLength(song)
+    // The whole song as a loop, and two bars from its middle.
+    await api.renderSong(song, length, undefined, { wrap: true })
+    await api.renderSong(song, 1.6, undefined, { start: 0.8 })
+    return files.map(ctx => [
+      ctx.length,
+      ctx.players.map(({ begin, end, offset, loop, loopStart, loopEnd, buffer }) => [
+        begin, end, offset, loop, loopStart, loopEnd, buffer.length, attacks(buffer),
+      ]),
+    ])
+  }
+  // The fastest tempo keeps the renders short: a bar lasts 0.8 s.
+  s.clock(300, 16)
+  s.setStep(1, 5, { velocity: 90 })
+  transport.setLoopRange({ start: 4, length: 6 })
+  transport.metronome.set({ on: true, countIn: 1 })
+  await transport.play()
+  run(transport.start + 1.2)
+  // The song grows to four bars while a part of its first one repeats.
+  s.setStep(1, 9, { velocity: 70, bar: 4 })
+  run(transport.start + 2)
+  assert.ok(transport.playing && transport.position < 0.51)
+  const busy = await read()
+  assert.ok(transport.playing, 'The song plays on')
+  transport.stop()
+  transport.setLoopRange()
+  transport.metronome.set({ on: false })
+  transport.loop = false
+  const idle = await read()
+  assert.deepEqual(busy, idle)
+  // A loop is rendered with 60 s of room for what still rings after its end.
+  assert.deepEqual(busy.map(([length]) => length / rate), [4 * 0.8 + 60, 1.6], 'All four bars')
+  for (const [, players] of busy) assert.ok(players.some(player => player.at(-1).length), 'It has notes')
 })

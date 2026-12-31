@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { intervals, scatter, spans, taps, tapTime } from '@waterfallmusic/sdk/constellation/bloomtap'
@@ -114,10 +115,17 @@ export const face: Draw = state => {
             <button type="button" style=${`background:${p[tap] ? colors[i] : '#302d33'};color:${p[tap] ? '#1c1619' : '#c2bbc0'};padding:0;min-height:36px;font-weight:700`}
               aria-label=${`Tap ${i + 1}`} aria-pressed=${Boolean(p[tap])}
               @click=${() => change({ [tap]: 1 - p[tap]! })}>${i + 1}</button>
-            <select aria-label=${`Tap ${i + 1} semitones`} style="width:100%;min-width:0;padding:2px;min-height:36px;background:#24282f;color:#ffdec5;border:1px solid #63504c;border-radius:5px;font-size:12px"
-              @change=${(event: Event) => change({ [shift]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-              ${intervals.map((n, j) => html`<option value=${j} .selected=${p[shift] === j}>${n > 0 ? '+' : ''}${n}</option>`)}
-            </select>
+            ${choiceMenu(
+              html,
+              {
+                label: `Tap ${i + 1} semitones`,
+                style:
+                  'width:100%;min-width:0;padding:2px;min-height:36px;background:#24282f;color:#ffdec5;border:1px solid #63504c;border-radius:5px;font-size:12px',
+                choices: intervals.map(n => (n > 0 ? '+' : '') + n),
+              },
+              p[shift]!,
+              n => change({ [shift]: n }),
+            )}
           </div>`
         })}
       </div>`,

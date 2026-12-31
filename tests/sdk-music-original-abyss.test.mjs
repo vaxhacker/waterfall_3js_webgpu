@@ -460,25 +460,25 @@ test('A loop that is still cut shows the length that plays', t => {
   // 32 bars at half rate, of which 16 can repeat.
   old.paint({ repeats: 1, speed: 0, len31: 64, more31: 192 }, { length: 256, bars: 16 })
   assert.equal(text(old), '128 of 256')
-  const menu = old.find('select[data-key="len31"]')
+  const menu = old.find('select[data-setting="len31"]')
   assert.equal(menu.value, '256')
   old.paint({ speed: 1 })
   assert.equal(menu.value, '256')
   assert.equal(text(old), 'Loop · 256')
   assert.equal(old.find('.ab-motion-cut'), null)
   // Runs too short for the loop would all play the same, so they are not listed.
-  const runs = () => [...old.find('select[data-key="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
+  const runs = () => [...old.find('select[data-setting="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
   assert.deepEqual(runs(), ['Restart', '16 bars'])
   old.paint({ len31: 20, more31: 0 })
   assert.deepEqual(runs(), ['Restart', '2 bars', '4 bars', '8 bars', '16 bars'])
-  assert.equal(old.find('select[data-key="repeats"]').value, '2')
+  assert.equal(old.find('select[data-setting="repeats"]').value, '2')
   old.paint({ len31: 0 })
-  assert.equal(old.find('select[data-key="repeats"]').value, '1')
+  assert.equal(old.find('select[data-setting="repeats"]').value, '1')
 })
 
 test('A paused loop comes back at its length, whichever way', t => {
   const grid = ui => ui.find('.ab-motion-grid')
-  const menu = ui => ui.find('select[data-key="len31"]')
+  const menu = ui => ui.find('select[data-setting="len31"]')
   const pauses = {
     button: ui => ui.button('Loop').click(),
     menu: ui => ui.pick(menu(ui), '0'),
@@ -569,9 +569,9 @@ test('A control that does nothing in the chosen mode is out of reach and keeps i
   assert.ok(has('Echo feedback') && !has('Filter from low-pass to high-pass'))
   ui.paint({ fmix: 40 })
   assert.ok(has('Filter from low-pass to high-pass'))
-  assert.ok(!ui.find('select[data-key="key"]').disabled)
+  assert.ok(!ui.find('select[data-setting="key"]').disabled)
   ui.paint({ mode: 1 })
-  assert.ok(ui.find('select[data-key="key"]').disabled)
+  assert.ok(ui.find('select[data-setting="key"]').disabled)
   const key = { ...both, mode: 1, lift: 5 }
   const late = [{ at: 2, length: 4, note: 52, velocity: 90 }]
   assert.equal(hash(render({ ...key, key: 30 }, 1, { notes: late })), hash(render({ ...key, key: 77 }, 1, { notes: late })))

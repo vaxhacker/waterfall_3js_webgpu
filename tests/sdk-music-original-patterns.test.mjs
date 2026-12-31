@@ -336,7 +336,8 @@ test('A fast wobble keeps its speed in Ribbon Bend and in the echoes', () => {
   const short = [{ ...note[0], length: 8 }]
   near(turns(short[0]), 64)
   const echo = extra => one('rockecho', { dry: 0, steps: 1, repeats: 1, pitch: 0, bend: 100, ...extra }, short).notes[0]
-  near(turns(echo({ width: 100 })), 16)
+  near(turns(echo({ width: 100, soundVersion: 0 })), 16)
+  near(turns(echo({ width: 100 })), 64)
   // At 74% length the echo wobbled 1.35 times as fast as its note.
   for (const width of [50, 74, 100]) near(turns(echo({ expression: 2, width })), 64)
 })
@@ -540,7 +541,7 @@ test('Every new setting is marked, named by every factory, and absent from an ol
   }
   for (const [id, fields] of Object.entries(since)) {
     const d = deviceBank.get(id)
-    assert.equal(digest(JSON.stringify(d.dials.filter(f => !f.added).map(f => f.key))), keys128[id], id)
+    assert.equal(digest(JSON.stringify(d.dials.filter(f => !f.added && f.key !== 'soundVersion').map(f => f.key))), keys128[id], id)
     assert.deepEqual(d.dials.filter(f => f.added === true).map(f => f.key).sort(), fields.split(' ').sort(), id)
     for (const { patch, name } of [{ patch: d.start, name: 'start' }, ...d.presets])
       for (const key of fields.split(' ')) assert.ok(Number.isFinite(patch[key]), [id, name, key].join(' '))
@@ -736,7 +737,7 @@ test('Inactive controls disappear and keep their settings', () => {
   const foam = deviceBank.get('foamcurve')
   assert.doesNotMatch(panel(foam, { ...startFor(foam), loop: 1 }, 0), /Loop overrides|Hold at point/)
   const loom = deviceBank.get('orbitloom')
-  assert.match(panel(loom, startFor(loom), 0), /disabled=true[^>]+aria-label=A · source/)
+  assert.match(panel(loom, startFor(loom), 0), /aria-label=A · source[^>]+disabled=true/)
 })
 
 test('Orbit Loom keeps held harmony at the start of a shorter run', () => {
@@ -836,8 +837,10 @@ test('Cellarium strikes generation 16 before the copy and rounds 3.97 to lane 4'
 })
 test('Cellarium reserves room for the final bars of an overloaded board', () => {
   let seed = 25
-  const rows = Object.fromEntries(Array.from({ length: 31 }, (_, i) =>
-    ['seed' + i, (seed = Math.imul(1664525, seed) + 1013904223) & 2147483647]))
+  const rows = Object.fromEntries(Array.from({ length: 31 }, (_, i) => {
+    seed = Math.imul(1664525, seed) + 1013904223
+    return ['seed' + i, seed & 2147483647]
+  }))
   const { notes } = live('cellarium', { ...rows, seedSize: 31, step: 13, copy: 2, length: 8, repeats: 5 }, [], { bars: 16, length: 384 })
   const counts = Array.from({ length: 16 }, (_, i) => notes.filter(h => Math.floor(h.at / 24) === i).length)
   assert.deepEqual(counts, Array(16).fill(512))

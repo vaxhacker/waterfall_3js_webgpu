@@ -1,0 +1,815 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { musicDesk } from './midi/desk-page.mjs'
+
+/** What a person sees and presses, by window. */
+async function desk(t, tracks = 1, options) {
+  const all = musicDesk(t, options)
+  const { desk: music, api, window } = all
+  const { project, sequence, windows, desktop, shell } = music
+  for (let i = 0; i < tracks; i++) project.addMidiTrack()
+  const settle = async () => {
+    for (let i = 0; i < 4; i++) await new Promise(done => setTimeout(done))
+    await shell.updateComplete
+  }
+  const deep = (selector, root = shell) => [
+    ...(root.shadowRoot ? deep(selector, root.shadowRoot) : []),
+    ...[...root.children].flatMap(el => [...(el.matches(selector) ? [el] : []), ...deep(selector, el)]),
+  ]
+  const guests = () => deep('desktop-window[data-guest]')
+  const button = (root, name) => {
+    const found = deep('button', root).find(b => (b.getAttribute('aria-label') ?? b.textContent).trim() === name)
+    assert.ok(found, 'No button named ' + name)
+    return found
+  }
+  const click = async (root, name) => {
+    button(root, name).click()
+    await settle()
+  }
+  const uids = () => deep('desktop-window[data-guest] music-track-chain').map(chain => chain.only ?? chain.bus ?? chain.channel)
+  return { ...all, music, api, window, project, sequence, windows, desktop, shell, settle, deep, guests, button, click, uids }
+}
+const hits = (sequence, lane, slot) => sequence.steps(lane, slot).filter(step => step.velocity).length
+
+test('the presets in the PX titlebar work on the pattern that is edited', async t => {
+  const { sequence, windows, guests, deep, click, settle } = await desk(t)
+  sequence.setStep(1, 1, { note: 60, velocity: 100 }, 1)
+  sequence.setStep(1, 3, { note: 64, velocity: 90 }, 2)
+  void windows.open(1, '1:px')
+  await settle()
+  const [view] = guests()
+  const bar = () => deep('program-bar', view)[0]
+  await click(view, 'Follow')
+  await click(view, 'Pattern 2')
+  assert.equal(sequence.playingSlot(1), 1)
+  bar().dispatchEvent(new (view.ownerDocument.defaultView.CustomEvent)('choose', { detail: 'factory:Default' }))
+  await settle()
+  assert.equal(hits(sequence, 1, 1), 1, 'The pattern that plays stays as it is')
+  assert.equal(hits(sequence, 1, 2), 0, 'The edited pattern got the preset')
+})
+
+test('the PX editor of a window names its own track', async t => {
+  const { sequence, windows, guests, deep, settle } = await desk(t, 2)
+  sequence.renameChannel(1, 'Bass')
+  sequence.renameChannel(2, 'Lead')
+  sequence.selectChannel(2)
+  void windows.open(1, '1:px')
+  await settle()
+  assert.match(deep('px24-studio', guests()[0])[0].subtitle, /Bass/)
+})
+
+test('a window closes when its device goes with the last note of a pattern that does not play', async t => {
+  const { sequence, windows, api, project, uids, settle } = await desk(t)
+  sequence.setStep(1, 1, { note: 60, velocity: 100 }, 2)
+  sequence.setGenerator(1, { active: 'millrace', patches: {} })
+  assert.ok(api.trackDevices(project, 1).some(({ uid }) => uid === '1:px'))
+  void windows.open(1, '1:px')
+  await settle()
+  assert.deepEqual(uids(), ['1:px'])
+  sequence.setStep(1, 1, { velocity: 0 }, 2)
+  await settle()
+  assert.ok(!api.trackDevices(project, 1).some(({ uid }) => uid === '1:px'))
+  assert.deepEqual(uids(), [])
+})
+
+/** The listeners that wait for a change of the tracks now. */
+function watchTracks(project) {
+  const live = new Set()
+  const { addEventListener, removeEventListener } = project
+  project.addEventListener = function (type, fn, options) {
+    const one = { type, fn, signal: options?.signal }
+    if (type === 'tracks' && !options?.signal?.aborted) live.add(one)
+    return addEventListener.call(this, type, fn, options)
+  }
+  project.removeEventListener = function (type, fn, options) {
+    for (const one of live) if (one.type === type && one.fn === fn) live.delete(one)
+    return removeEventListener.call(this, type, fn, options)
+  }
+  return () => [...live].filter(({ signal }) => !signal?.aborted).length
+}
+
+test('taking devices off again and again leaves one record and one listener', async t => {
+  const { project, api, desktop, deep, click, settle } = await desk(t)
+  api.addDevice(project, 1, 'chain:pitch')
+  api.addDevice(project, 1, 'chain:timing')
+  await desktop.open('midi')
+  await settle()
+  const listening = watchTracks(project)
+  const [mixer] = deep('midi-channel-mixer')
+  for (let i = 0; i < 4; i++) {
+    await click(mixer, 'Remove Transpose')
+    await click(mixer, 'Remove Timing')
+    assert.equal(listening(), 1)
+    await click(mixer, 'Undo remove Timing')
+    assert.equal(listening(), 0)
+    api.addDevice(project, 1, 'chain:pitch')
+    await settle()
+  }
+})
+
+test('undo opens the window of a strip effect again on its own strip', async t => {
+  const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
+  const [first, second] = [project.addAudioTrack(), project.addAudioTrack()]
+  project.routeAudio(1, first)
+  const uid = api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  void windows.open(1, uid)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  await click(mixer, 'Remove Equalizer')
+  assert.deepEqual(uids(), [])
+  project.routeAudio(1, second)
+  await settle()
+  await click(mixer, 'Undo remove Equalizer')
+  assert.deepEqual(uids(), [uid])
+  assert.deepEqual(errors, [])
+})
+
+test('all four returns have a chain, and its windows close with the return', async t => {
+  const { project, windows, api, settle, uids, errors } = await desk(t)
+  project.addReturn()
+  project.addReturn()
+  assert.deepEqual(plain(project.returns), ['A', 'B', 'C', 'D'])
+  for (const id of plain(project.returns)) {
+    const place = project.returnChannel(id)
+    const uid = api.addTo(project, place, 'strip:EQ')
+    void windows.open(place, uid)
+    void windows.open(place)
+    await settle()
+    assert.deepEqual(uids(), [uid, place], id)
+    assert.equal(api.placeLabel(project, place), project.returnLabel(id))
+    project.removeReturn(id)
+    await settle()
+    assert.deepEqual(uids(), [], id)
+  }
+  assert.deepEqual(errors, [])
+})
+
+test('undo opens nothing when the strip of the effect is gone', async t => {
+  const { project, windows, api, desktop, deep, click, settle, uids, errors } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  const uid = api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  void windows.open(1, uid)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  await click(mixer, 'Remove Equalizer')
+  project.removeAudioTrack(strip)
+  await settle()
+  assert.ok(!deep('button', mixer).some(b => b.textContent === 'Undo remove Equalizer'))
+  assert.deepEqual(uids(), [])
+  assert.deepEqual(errors, [])
+})
+
+test('undo stays on offer while other tracks go and while the song has no room for the device', async t => {
+  const { project, sequence, api, desktop, deep, click, settle } = await desk(t, 3)
+  // Bar 5 fits a song without a longer part. Four bars of 24 steps on track 2 leave no room for it.
+  sequence.setStep(1, 1, { velocity: 100, bar: 5 })
+  api.addDevice(project, 1, 'generator:rill')
+  api.addDevice(project, 1, 'px')
+  await desktop.open('midi')
+  sequence.selectChannel(1)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  const reason = () => deep('.reason', mixer)[0].textContent.trim()
+  await click(mixer, 'Remove PX-24XXL')
+  sequence.setStep(2, 1, { velocity: 90, bar: 4 })
+  await click(mixer, 'Undo remove PX-24XXL')
+  assert.match(reason(), /16 bars/)
+  project.removeMidiTrack(2)
+  await settle()
+  await click(mixer, 'Undo remove PX-24XXL')
+  assert.equal(reason(), '')
+  assert.equal(sequence.steps(1)[0].bar, 5)
+  assert.ok(!deep('button', mixer).some(b => b.textContent.trim() === 'Undo remove PX-24XXL'), 'Only track 2 can still come back')
+})
+
+// ── One way in by name ───────────────────────────────────────────────────
+
+const command = ({ music }) => (id, args = {}) => music.script.commands.find(({ name }) => name === id).run(args)
+const picker = ({ deep }) => {
+  const [browser] = deep('music-device-browser')
+  return browser && { at: browser.at, chosen: browser.shadowRoot.querySelector('tree-view')?.selected }
+}
+/** Values from the page have its own Array and Object. */
+const plain = value => JSON.parse(JSON.stringify(value))
+/** What a song would store, and where it is. */
+const song = ({ music }) => JSON.stringify(music.documents.snapshot())
+
+test('a name opens the device on the selected track, then the only one there is', async t => {
+  const all = await desk(t, 3)
+  const { music: { launcher }, api, project, sequence, desktop, settle, uids } = all
+  api.addDevice(project, 2, 'wf33')
+  api.addDevice(project, 1, 'generator:millrace')
+  api.addDevice(project, 3, 'generator:millrace')
+  sequence.selectChannel(1)
+  await launcher.open('generate-millrace')
+  assert.deepEqual(uids(), ['1:generator:millrace'])
+  await launcher.open('wf33')
+  assert.deepEqual(uids(), ['1:generator:millrace', '2:wf33'], 'Track 2 has the only one')
+  assert.equal(sequence.selectedChannel, 1, 'The selection stays')
+  assert.equal(launcher.active, 'wf33')
+  sequence.selectChannel(3)
+  assert.ok(launcher.isOpen('generate-millrace'), 'The window this name opened')
+  launcher.close('generate-millrace')
+  launcher.close('wf33')
+  await settle()
+  assert.deepEqual(uids(), [])
+  assert.ok(!desktop.apps.some(({ id }) => api.deviceNames.has(id)), 'No device has a second window')
+})
+
+test('for a device on no track the picker opens at it and the song stays as it is', async t => {
+  const all = await desk(t)
+  const { music: { launcher }, desktop, settle, uids } = all
+  const before = song(all)
+  await launcher.open('wf33')
+  await settle()
+  assert.deepEqual(picker(all), { at: 'wf33', chosen: 'wf33' })
+  assert.equal(desktop.active, 'midi')
+  assert.equal(launcher.isOpen('wf33'), false)
+  await launcher.open('generate-catchwater')
+  await settle()
+  assert.equal(picker(all).chosen, 'generator:catchwater')
+  assert.equal(song(all), before)
+  launcher.close('generate-catchwater')
+  await settle()
+  assert.equal(picker(all), undefined)
+  assert.ok(desktop.isOpen('midi'))
+  await launcher.open('midi-effects')
+  await settle()
+  assert.equal(picker(all).at, 'midi')
+  assert.deepEqual(uids(), [])
+})
+
+test('the picker shows the row of the device it opens at', async t => {
+  const all = await desk(t)
+  const { music: { launcher }, window, settle } = all
+  // A row of a closed dialog has no size, so scrolling to it then does nothing.
+  const shown = []
+  window.Element.prototype.scrollIntoView = function () {
+    if (this.getRootNode().host?.closest('.case')?.getRootNode().host?.closest('dialog')?.open)
+      shown.push(this.closest('[role=treeitem]')?.dataset.id)
+  }
+  await launcher.open('agate')
+  await settle()
+  assert.equal(picker(all).chosen, 'studio:agate')
+  assert.ok(shown.includes('studio:agate'))
+})
+
+test('the picker waits when several other tracks have the device', async t => {
+  const all = await desk(t, 3)
+  const { music: { launcher }, api, project, sequence, settle, uids } = all
+  api.addDevice(project, 1, 'generator:millrace')
+  api.addDevice(project, 2, 'generator:millrace')
+  sequence.selectChannel(3)
+  const before = song(all)
+  await launcher.open('generate-millrace')
+  await settle()
+  assert.deepEqual(uids(), [])
+  assert.equal(picker(all).chosen, 'generator:millrace')
+  assert.equal(song(all), before)
+})
+
+test('without a track a name leaves you in the MIDI Mixer', async t => {
+  const { music: { launcher }, desktop, settle } = await desk(t, 0)
+  await launcher.open('steps')
+  await settle()
+  assert.equal(desktop.active, 'midi')
+})
+
+test('mapped keys, set_app, list_apps and openInstrument keep working', async t => {
+  const all = await desk(t)
+  const { music, api, project, settle, uids } = all
+  const run = command(all)
+  api.addDevice(project, 1, 'studio:agate')
+  music.controls.invoke('@open.steps')
+  await settle()
+  assert.deepEqual(uids(), ['1:px'])
+  const row = async id => (await run('list_apps')).find(app => app.id === id)
+  assert.deepEqual(plain(await row('steps')), { id: 'steps', title: 'PX-24XXL', open: true, active: true })
+  assert.deepEqual(plain(await run('set_app', { id: 'steps', open: false })), { id: 'steps', open: false })
+  assert.deepEqual(uids(), [])
+  assert.deepEqual(plain(await run('set_app', { id: 'agate', open: true })), { id: 'agate', open: true })
+  assert.deepEqual(uids(), ['1:studio:agate'])
+  assert.deepEqual(plain(await run('set_app', { id: 'generate-millrace', open: true })), { id: 'generate-millrace', open: false })
+  await assert.rejects(run('set_app', { id: 'bogus', open: true }), /Unknown music app/)
+  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sampler', 'midi-effects', 'documents'])
+    assert.ok(await row(id), id)
+  const ids = (await run('list_apps')).map(({ id }) => id)
+  assert.equal(new Set(ids).size, ids.length)
+  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [66, 32])
+  await music.openInstrument('px24')
+  assert.deepEqual(uids(), ['1:studio:agate', '1:px'])
+})
+
+test('a setting of a device opens in the window on its track', async t => {
+  const { music, api, project, settle, uids, deep, errors } = await desk(t)
+  api.addDevice(project, 1, 'studio:agate')
+  await music.openInstrument({ app: 'agate', field: 'audioAgateLevel' })
+  await settle()
+  assert.deepEqual(uids(), ['1:studio:agate'])
+  assert.equal(deep('instrument-view').length, 1)
+  assert.deepEqual(errors, [])
+})
+
+test('a desk can start with a device', async t => {
+  const { settle, uids } = await desk(t, 0, ({ MusicProject }) => {
+    const project = new MusicProject()
+    project.addMidiTrack()
+    return { project, initialApp: 'steps' }
+  })
+  await settle()
+  assert.deepEqual(uids(), ['1:px'])
+})
+test('a desk refuses to start with a name nobody knows', t => {
+  assert.throws(() => musicDesk(t, () => ({ initialApp: 'bogus' })), /Unknown desktop app/)
+})
+
+// ── The old MIDI Effects rack ────────────────────────────────────────────
+
+test('the old MIDI Effects rack is a device at the start of the chain while a song uses it', async t => {
+  const all = await desk(t)
+  const { music: { launcher }, api, project, sequence, desktop, settle, deep, click, uids } = all
+  const keys = () => plain(api.trackDevices(project, 1).map(({ entry }) => entry.key))
+  api.addDevice(project, 1, 'chain:glassfin')
+  assert.deepEqual(keys(), ['px', 'chain:glassfin'], 'A neutral rack takes no place')
+  assert.ok(!api.catalog().some(({ key }) => key === 'midi-effects'), 'Nobody can add one')
+  sequence.setEffects(1, { curve: 40, gateScale: 60 })
+  assert.deepEqual(keys(), ['px', 'midi-effects', 'chain:glassfin'])
+  await desktop.open('midi')
+  await launcher.open('midi-effects')
+  await settle()
+  assert.deepEqual(uids(), ['1:midi-effects'])
+  const [view] = deep('midi-effects-panel')
+  assert.equal(deep('midi-effects-panel').length, 1)
+  assert.ok(!deep('button', view).length, 'The bar around it has the name and the bypass')
+  // Both back to the middle, as a dial does on its way through it.
+  sequence.setEffects(1, { curve: 0, gateScale: 100 })
+  await settle()
+  assert.deepEqual(uids(), ['1:midi-effects'])
+  sequence.setEffects(1, { curve: -20 })
+  const [mixer] = deep('midi-channel-mixer')
+  await click(mixer, 'MIDI Effects power')
+  assert.equal(sequence.effects(1).bypass, true)
+  await click(mixer, 'Remove MIDI Effects')
+  assert.deepEqual(keys(), ['px', 'chain:glassfin'])
+  assert.deepEqual(uids(), [])
+  assert.deepEqual(plain(sequence.effects(1)), { bypass: false, lowNote: 0, highNote: 127, curve: 0, gateScale: 100, offsetMs: 0 })
+  await click(mixer, 'Undo remove MIDI Effects')
+  assert.deepEqual([sequence.effects(1).curve, sequence.effects(1).bypass], [-20, true])
+  assert.deepEqual(uids(), ['1:midi-effects'])
+})
+
+test('a rack of an older song belongs to the pattern it changes', async t => {
+  const { api, project, sequence, settle } = await desk(t, 2)
+  sequence.setStep(2, 1, { note: 60, velocity: 100 })
+  sequence.setTrack(2, { channel: 1 })
+  sequence.setEffects(2, { lowNote: 40 })
+  await settle()
+  const rows = api.trackDevices(project, 1).map(({ uid }) => uid)
+  assert.deepEqual(plain(rows), ['1:px', '1:px@2', '1:midi-effects@2'])
+})
+
+// ── Where notes and sound go ─────────────────────────────────────────────
+
+test('a take opens on the track that plays it', async t => {
+  const { sequence, desktop, settle, deep, click } = await desk(t, 2)
+  sequence.setStep(2, 1, { note: 60, velocity: 100 })
+  sequence.printTrack(2)
+  sequence.activateTake(2, true)
+  sequence.setTrack(2, { channel: 1 })
+  sequence.selectChannel(1)
+  await desktop.open('midi')
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  assert.equal(mixer.channel, 1)
+  await click(mixer, 'Show Take 02, the note source')
+  assert.equal(mixer.channel, 2)
+  assert.ok(mixer.shadowRoot.querySelector('.takes').open)
+})
+
+test('a second pattern on a track opens itself and not the first one', async t => {
+  const { sequence, windows, settle, deep, click, uids } = await desk(t, 2)
+  for (const lane of [1, 2]) sequence.setStep(lane, 1, { note: 60, velocity: 100 })
+  sequence.setTrack(2, { channel: 1 })
+  void windows.open(1, '1:px')
+  void windows.open(1, '1:px@2')
+  void windows.open(1)
+  await settle()
+  const chain = deep('music-track-chain').find(({ only, windowed }) => windowed && only === undefined)
+  await click(chain, 'Show PX 02, the note source')
+  assert.equal(windows.idOf(1, '1:px@2'), 'chain-1-px-2')
+  assert.equal(deep('desktop-window[front]')[0].id, 'desktop-chain-1-px-2')
+  assert.deepEqual(uids(), ['1:px', '1:px@2', 1])
+})
+
+test('the header of the MIDI Mixer says every name once', async t => {
+  const { project, api, sequence, desktop, settle, deep } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  await desktop.open('midi')
+  const [mixer] = deep('midi-channel-mixer')
+  const says = async () => {
+    await settle()
+    return deep('.receivers', mixer)[0].textContent.replace(/\s+/g, ' ').trim()
+  }
+  assert.equal(await says(), 'CH 01 · WF-33 → Audio FX')
+  assert.equal(deep('.receivers button', mixer)[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
+  sequence.renameChannel(1, 'Bass')
+  assert.equal(await says(), 'CH 01 · Bass WF-33 → Audio FX', 'The strip is named after the channel')
+  project.renameAudio(api.mixerBuses.findIndex(({ id }) => id === strip) + 1, 'Drums')
+  assert.equal(await says(), 'CH 01 · Bass WF-33 → Drums · Audio FX')
+})
+
+test('Audio FX shows the strip in the chain and opens no other app', async t => {
+  const { project, api, desktop, windows, settle, deep, click } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  const shown = []
+  mixer.ownerDocument.defaultView.Element.prototype.scrollIntoView = function () { shown.push(this) }
+  const press = () => {
+    deep('.receivers button', mixer)[0].click()
+    return settle()
+  }
+  await press()
+  assert.equal(desktop.active, 'midi')
+  assert.ok(!desktop.isOpen('mixer'))
+  assert.ok(shown.at(-1).matches('.divider'))
+  // The chain is in its own window, so that one comes to the front.
+  await click(mixer, 'Open the device chain in its own window')
+  await press()
+  assert.equal(desktop.active, windows.idOf(1))
+  assert.equal(shown.at(-1).getRootNode().host.windowed, true)
+  // A host with a mixer of its own still gets the event of 1.28.
+  mixer.addEventListener('open-audio-strip', event => event.preventDefault())
+  shown.length = 0
+  await press()
+  assert.deepEqual(shown, [])
+})
+
+// ── Audio Mixer ──────────────────────────────────────────────────────────
+
+test('Audio Mixer uses the same chain, picker, titlebar and windows', async t => {
+  const { music, project, api, desktop, windows, settle, deep, click, uids } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  const uid = api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const [chain] = deep('music-track-chain', mixer)
+  assert.equal(chain.bus, strip)
+  assert.equal(deep('music-add-device', mixer).length, 1)
+  assert.deepEqual(deep('rack-add', mixer), [])
+  assert.deepEqual(deep('.channel-heading', mixer), [])
+  assert.deepEqual(deep('eq-studio').length, 1)
+  assert.ok(deep('rack-device', mixer).every(row => row.windowed))
+  await click(mixer, 'Open Equalizer in its own window')
+  assert.deepEqual(uids(), [uid])
+  assert.equal(deep('eq-studio').length, 1)
+  windows.close()
+  await settle()
+  assert.equal(deep('eq-studio', mixer).length, 1)
+  await click(mixer, 'Remove Equalizer')
+  assert.deepEqual(deep('eq-studio'), [])
+})
+
+test('a mixer setting shows in the chain, and offers its effect when that is missing', async t => {
+  const all = await desk(t)
+  const { music, project, api, windows, settle, deep, errors } = all
+  const strip = project.addAudioTrack()
+  const field = [...api.insertOwners].find(([, { id, device }]) => id === strip && device === 'EQ')[0]
+  const before = song(all)
+  await music.openMixer(field)
+  await settle()
+  assert.equal(picker(all).chosen, 'strip:EQ')
+  assert.equal(song(all), before)
+  deep('music-add-device', deep('sound-mixer')[0])[0].close()
+  const uid = api.addTo(project, strip, 'strip:EQ')
+  await settle()
+  const seen = []
+  const { prototype } = deep('eq-studio')[0].constructor
+  const { selectBand } = prototype
+  prototype.selectBand = function (key) { seen.push([key, this.getRootNode().host.only]); return selectBand.call(this, key) }
+  await music.openMixer(field)
+  void windows.open(strip, uid)
+  await settle()
+  await music.openMixer(field)
+  await settle()
+  assert.deepEqual(seen, [[field, undefined], [field, uid]], 'In the mixer, then in the window that has it')
+  assert.deepEqual(errors, [])
+})
+
+test('an effect is open once, also with both mixers on the desk', async t => {
+  const { project, api, desktop, settle, deep, button, click } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'strip:EQ')
+  await desktop.open('midi')
+  await settle()
+  const [midi] = deep('midi-channel-mixer')
+  assert.equal(deep('eq-studio', midi).length, 1)
+  await desktop.open('mixer')
+  await settle()
+  assert.equal(deep('eq-studio', midi).length, 0)
+  assert.equal(deep('eq-studio', deep('sound-mixer')[0]).length, 1)
+  assert.ok(deep('.state .out', midi).some(el => el.textContent === 'Open in Audio Mixer'))
+  await desktop.open('midi')
+  await click(midi, 'Show the Equalizer window')
+  assert.equal(desktop.active, 'mixer')
+  desktop.close('mixer')
+  await settle()
+  assert.equal(deep('eq-studio', midi).length, 1)
+  assert.ok(button(midi, 'Open Equalizer in its own window'))
+})
+
+test('the fixed devices of the returns and Master have the same bar and stay', async t => {
+  const { desktop, settle, deep } = await desk(t)
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  for (const [track, names] of [['TapeA', ['Echo']], ['TapeB', ['Reverb']], ['Master', ['Stereoizer', 'Limiter']]]) {
+    await mixer.selectSource(track)
+    await settle()
+    const rows = deep('rack-device', mixer).filter(row => names.includes(row.heading))
+    assert.deepEqual(rows.map(row => [row.heading, row.windowed, row.removable]), names.map(name => [name, true, false]))
+    assert.ok(!rows.some(row => row.shadowRoot.querySelector('[aria-label^=Remove]')))
+  }
+})
+
+test('+ and − in the Audio Mixer work the returns, and hiding them changes nothing', async t => {
+  const all = await desk(t)
+  const { project, desktop, settle, deep, button, click, errors } = all
+  project.addAudioTrack()
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const letters = () => deep('mix-strip[data-return]', mixer).map(el => el.dataset.return).join('')
+  assert.equal(letters(), 'AB')
+  await click(mixer, 'Add return')
+  await click(mixer, 'Add return')
+  assert.equal(letters(), 'ABCD')
+  assert.ok(button(mixer, 'Add return').disabled)
+  const full = song(all)
+  await click(mixer, 'Show returns')
+  assert.equal(letters(), '')
+  assert.equal(song(all), full)
+  await click(mixer, 'Show returns')
+  // The last added one is selected and goes first.
+  await click(mixer, 'Remove return')
+  assert.equal(letters(), 'ABC')
+  await click(mixer, 'Undo remove Return D')
+  assert.equal(letters(), 'ABCD')
+  assert.equal(song(all), full)
+  assert.deepEqual(errors, [])
+})
+
+test('one Undo brings a reset strip back with its sends to every return', async t => {
+  const all = await desk(t)
+  const { project, desktop, settle, deep, click, errors } = all
+  const strip = project.addAudioTrack()
+  project.addReturn()
+  project.setSend(strip, 'A', -6)
+  project.setSend(strip, 'C', -9)
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const undo = () => deep('button', mixer).filter(b => b.textContent.trim() === 'Undo change').length
+  const levels = () => ['A', 'C'].map(id => project.sendLevel(strip, id))
+  await mixer.selectSource(strip)
+  await settle()
+  const before = song(all)
+  const name = project.audioLabel(strip)
+  await click(mixer, 'Reset ' + name + ' strip')
+  assert.deepEqual(levels(), [-60, -60])
+  assert.equal(undo(), 1)
+  await click(mixer, 'Undo change')
+  assert.equal(song(all), before)
+  assert.equal(undo(), 0)
+  // With nothing but the send to C there are no settings to bring back.
+  project.setSend(strip, 'A', -60)
+  await settle()
+  await click(mixer, 'Reset ' + name + ' strip')
+  assert.deepEqual([levels(), undo()], [[-60, -60], 1])
+  await click(mixer, 'Undo change')
+  assert.deepEqual([levels(), undo()], [[-60, -9], 0])
+  assert.deepEqual(errors, [])
+})
+
+test('Undo change goes back through cleared sends and a reset, and never reaches a new return', async t => {
+  const { project, desktop, settle, deep, click, errors } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.addReturn()
+  for (const id of ['A', 'C']) project.setSend(strip, id, -6)
+  project.setSend('C', 'A', -12)
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const undo = () => deep('button', mixer).filter(b => b.textContent.trim() === 'Undo change').length
+  const levels = () => [project.sendLevel(strip, 'A'), project.sendLevel(strip, 'C'), project.sendLevel('C', 'A')]
+  await mixer.selectSource(project.returnChannel('C'))
+  await settle()
+  await click(mixer, 'Reset Return C strip')
+  assert.deepEqual(levels(), [-6, -6, -60], 'A return sends on to others, and that is its own')
+  await click(mixer, 'Clear sends to Return C')
+  assert.deepEqual(levels(), [-6, -60, -60])
+  await mixer.selectSource('TapeA')
+  await settle()
+  await click(mixer, 'Clear sends to Return A')
+  assert.deepEqual(levels(), [-60, -60, -60])
+  for (const back of [[-6, -60, -60], [-6, -6, -60], [-6, -6, -12]]) {
+    await click(mixer, 'Undo change')
+    assert.deepEqual(levels(), back)
+  }
+  assert.equal(undo(), 0)
+  await mixer.selectSource(project.returnChannel('C'))
+  await settle()
+  await click(mixer, 'Clear sends to Return C')
+  assert.equal(undo(), 1)
+  project.removeReturn('C')
+  await settle()
+  assert.equal(undo(), 0)
+  project.addReturn()
+  await settle()
+  assert.equal(undo(), 0, 'A new Return C got the undo of the old one')
+  assert.deepEqual(errors, [])
+})
+
+test('without a rack of the host the shared mixer keeps its own', async t => {
+  const { window, project, api, desktop, settle, deep } = await desk(t)
+  const strip = project.addAudioTrack()
+  api.addTo(project, strip, 'strip:EQ')
+  await desktop.open('mixer')
+  await settle()
+  const [hosted] = deep('sound-mixer')
+  const plain = window.document.createElement('sound-mixer')
+  for (const key of hosted.constructor.elementProperties.keys())
+    if (typeof key === 'string' && !['stripRack', 'track'].includes(key) && hosted[key] !== undefined) plain[key] = hosted[key]
+  window.document.body.append(plain)
+  await plain.selectSource(strip)
+  await settle()
+  assert.equal(deep('music-track-chain', plain).length, 0)
+  assert.equal(deep('.channel-heading', plain).length, 1)
+  assert.equal(deep('rack-add', plain).length, 1)
+  assert.deepEqual(deep('rack-device', plain).map(row => [row.dataset.device, !!row.windowed]), [['EQ', false]])
+  await plain.selectSource('Master')
+  await settle()
+  const fixed = deep('rack-device', plain).filter(row => ['Stereoizer', 'Limiter'].includes(row.heading))
+  assert.deepEqual(fixed.map(row => [!!row.windowed, row.removable, typeof row.number]), [[false, undefined, 'number'], [false, undefined, 'number']])
+  plain.remove()
+})
+
+test('an empty mixer has one button over its water, and it adds the first track', async t => {
+  const { deep, desktop, project, settle } = await desk(t, 0)
+  for (const [app, kind] of [['midi', 'midi'], ['mixer', 'audio']]) {
+    void desktop.open(app)
+    await settle()
+    const [button, more] = deep('.empty .first')
+    assert.equal(button.textContent.trim(), '+ ' + (kind === 'midi' ? 'MIDI' : 'audio') + ' track')
+    assert.equal(more, undefined)
+    button.click()
+    await settle()
+    assert.equal(project.tracks[kind].length, 1)
+    assert.equal(deep('.empty .first').length, 0)
+  }
+})
+
+test('Export follows a new song even when it has the same strip number', async t => {
+  const { project, desktop, music, deep, window, settle } = await desk(t)
+  project.addAudioTrack()
+  const before = music.documents.save()
+  project.renameAudio(1, 'Lead')
+  await desktop.open('export')
+  await settle()
+  const [panel] = deep('music-export')
+  const track = () => deep('music-dropdown', panel)[0]
+  const length = () => deep('input[type=number]', panel)[1]
+  const whole = length().value
+  deep('.field', track())[0].click()
+  await settle()
+  deep('[role=option]', track())[2].click()
+  length().value = '17'
+  length().dispatchEvent(new window.Event('change'))
+  await settle()
+  assert.equal(track().value, project.tracks.audio[0])
+  assert.equal(length().value, '17')
+  music.documents.load(before)
+  await settle()
+  assert.deepEqual([track().value, length().value], ['main', whole])
+})
+
+test('Export forgets a removed strip even if its number is immediately reused', async t => {
+  const { project, desktop, deep, settle } = await desk(t)
+  const bus = project.addAudioTrack()
+  await desktop.open('export')
+  await settle()
+  const [track] = deep('music-dropdown', deep('music-export')[0])
+  deep('.field', track)[0].click()
+  await settle()
+  deep('[role=option]', track)[2].click()
+  await settle()
+  assert.equal(track.value, bus)
+  project.removeAudioTrack(bus)
+  assert.equal(project.addAudioTrack(), bus)
+  await settle()
+  assert.equal(track.value, 'main')
+})
+
+test('a song load retires the previous song’s device windows and folds', async t => {
+  const { project, music, api, windows, desktop, settle, uids, deep, window } = await desk(t)
+  api.addDevice(project, 1, 'chain:pitch')
+  const before = music.documents.save()
+  project.sequence.renameChannel(1, 'Lead')
+  await desktop.open('midi')
+  await windows.open(1, '1:px')
+  await settle()
+  const row = () => deep('rack-device[data-device=pitch]')[0]
+  row().dispatchEvent(new window.CustomEvent('fold-device', { detail: true }))
+  await settle()
+  assert.ok(row().folded)
+  music.documents.load(before)
+  await settle()
+  assert.deepEqual([uids(), row().folded], [[], false])
+})
+
+test('a draft name on the chain stays with the track where it was typed', async t => {
+  const { sequence, desktop, deep, settle } = await desk(t, 2)
+  await desktop.open('midi')
+  await settle()
+  const input = () => deep('input', deep('music-channel-strip')[0])[0]
+  input().focus()
+  input().value = 'Old draft'
+  sequence.selectChannel(1)
+  await settle()
+  input().blur()
+  assert.equal(sequence.channelName(1), '')
+  assert.equal(input().value, 'MIDI 1')
+})
+
+test('the picker can restore written PX steps replaced by a generator', async t => {
+  const { project, api, desktop, deep, settle, sequence } = await desk(t)
+  sequence.setStep(1, 1, { velocity: 100 })
+  api.addDevice(project, 1, 'generator:rill')
+  assert.ok(api.devicesOn(project, 1).find(d => d.uid === '1:px').bypassed)
+  await desktop.open('midi')
+  await settle()
+  await deep('music-add-device')[0].show('px')
+  await settle()
+  // The picker's own key. The face it shows can have one of that name too.
+  const add = deep('music-device-browser')[0].shadowRoot.querySelector('.add')
+  assert.equal(add.disabled, false)
+  add.click()
+  await settle()
+  assert.equal(sequence.generator(1).layer, true)
+})
+
+test('a replaced track has its own strip, chain and picker', async t => {
+  const { project, music, desktop, deep, settle } = await desk(t)
+  const bus = project.addAudioTrack()
+  const before = music.documents.save()
+  project.sequence.renameChannel(1, 'Keys')
+  await desktop.open('midi')
+  await desktop.open('mixer')
+  await settle()
+  const names = () => deep('mixer-channel-name').map(el => el.shadowRoot.querySelector('input'))
+  assert.ok(names().length >= 3)
+  const old = names()
+  await music.launcher.open('wf33')
+  assert.equal(deep('music-device-browser').length, 1)
+  music.documents.load(before)
+  await settle()
+  assert.equal(deep('music-device-browser').length, 0)
+  assert.ok(old.every(input => !input.isConnected))
+  // Returns A and B are still the same ones when only the tracks go.
+  const ofReturn = input => !!input.getRootNode().host.getRootNode().host?.dataset.return
+  const next = names()
+  assert.equal(next.filter(ofReturn).length, 2)
+  project.removeMidiTrack(1)
+  project.removeAudioTrack(bus)
+  project.addMidiTrack()
+  project.addAudioTrack()
+  await settle()
+  assert.ok(next.every(input => input.isConnected === ofReturn(input)))
+})
+
+test('a queued redraw cannot subscribe a detached mixer or Export window', async t => {
+  const { music, window, project } = await desk(t)
+  const count = watchTracks(project)
+  for (const tag of ['music-export', 'midi-channel-mixer']) {
+    const panel = Object.assign(window.document.createElement(tag), {
+      project, sequence: project.sequence, transport: music.transport, output: music.transport.midi,
+    })
+    window.document.body.append(panel)
+    panel.remove()
+    await panel.updateComplete
+    assert.equal(count(), 0, tag)
+  }
+})

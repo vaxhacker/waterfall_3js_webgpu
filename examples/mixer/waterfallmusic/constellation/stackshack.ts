@@ -1,5 +1,5 @@
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
-import { preparedSample, sampleDial, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
+import { padCard, preparedSample, sampleDial, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const layers = [0, 1, 2, 3] as const
@@ -10,7 +10,6 @@ const rate = 32000
 const frames = (ms: number) => Math.round((ms * rate) / 1000)
 const clamp = (x: number, lo: number, hi: number) => Math.min(hi, Math.max(lo, x))
 const ratio = (st: number) => 2 ** (st / 12)
-const drum = (index: number, fallback: number) => (index + 8 < sampleNames.length ? index + 8 : fallback)
 
 function field(
   key: string,
@@ -54,7 +53,7 @@ export const rows = [
   'Flip L',
   'Flip R',
 ]
-const initialCards = [drum(0, 0), drum(17, 1), drum(35, 3), drum(4, 5)]
+const initialCards = [padCard(0), padCard(17), padCard(35), padCard(4)]
 export const layerDials: Dial[][] = layers.map(i => {
   const name = 'Layer ' + (i + 1) + ' '
   return [
@@ -102,7 +101,7 @@ function program(name: string, pattern: string, sources: number[], values: Patch
 
 const presets = [
   program('Short order', rhythm, initialCards, {}),
-  program('Tin roof', '2001002010200100', [drum(19, 2), drum(6, 5), drum(36, 4), drum(14, 6)], {
+  program('Tin roof', '2001002010200100', [padCard(19), padCard(6), padCard(36), padCard(14)], {
     speed0: 138,
     pitch0: 4,
     pitch1: -5,
@@ -122,7 +121,7 @@ const presets = [
     gate: 110,
     release: 64,
   }),
-  program('Night ferry', '2000001020000100', [drum(40, 3), drum(41, 0), drum(11, 7), drum(21, 2)], {
+  program('Night ferry', '2000001020000100', [padCard(40), padCard(41), padCard(11), padCard(21)], {
     stretch0: 1,
     speed0: 68,
     pitch0: -6,
@@ -144,7 +143,7 @@ const presets = [
     release: 310,
     sustain: 80,
   }),
-  program('Double scoop', '2000200020002000', [drum(12, 0), drum(29, 1), drum(34, 6), drum(18, 7)], {
+  program('Double scoop', '2000200020002000', [padCard(12), padCard(29), padCard(34), padCard(18)], {
     speed0: 87,
     cutoff0: 61,
     delay1: 18,

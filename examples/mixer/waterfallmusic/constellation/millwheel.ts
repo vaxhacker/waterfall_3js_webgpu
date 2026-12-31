@@ -1,4 +1,5 @@
 import { effectInput, fadePair, stereoDial } from '@waterfallmusic/sdk/constellation/bentreed'
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
@@ -258,6 +259,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function prune(now: number) {
     while (queued.length > 1 && queued[1]!.time <= now) queued.shift()
   }
+  // Only for songs from before soundVersion.
   let even: Frame | undefined
   let skew = 0
   return {
@@ -287,12 +289,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const { time, step, seconds } = frame
-      // Pulses arrive swung, in pairs with one duration. Infer the short
-      // half from this pair and use its complement for the next long half.
+      // Every pulse brings its own swung length. Older songs swing it a second
+      // time, from the distance between the two pulses of a pair.
       if (step % 2 === 0) even = frame
       else if (even && even.step + 1 === step)
         skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = p.division === barDivision ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
+      const span =
+        p.soundVersion || p.division === barDivision ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
       const now = ctx.currentTime
       prune(now)
       for (const { index, offset } of steps(p, step, frame.barSteps)) {
@@ -349,6 +352,7 @@ export const device: Module = {
   help: 'Draw cutoff and resonance across the two tracks. Tap a number between them to set the last step. The wheel follows the host clock.',
   presets,
   dials: [
+    soundVersion,
     { ...dial('mode', 'Filter', 0, 1), choices: ['Low pass', 'Band pass'], hidden: true },
     { ...dial('length', 'Steps', 1, 16), hidden: true },
     { ...dial('division', 'Step time', 0, divisions.length - 1), choices: divisions.map(d => d[0]) },

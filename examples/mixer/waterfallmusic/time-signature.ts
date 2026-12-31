@@ -35,17 +35,6 @@ export function checkedSignature(beats: number, unit: number): TimeSignature {
   return { beats, unit: known }
 }
 
-/** Read 7/8, 7,8, 7.8 or 7 8, as Live does. */
-export function readSignature(text: string): TimeSignature | undefined {
-  const match = /^\s*(\d{1,2})(?:\s*[/,.]\s*|\s+)(\d{1,2})\s*$/.exec(text)
-  if (!match) return
-  try {
-    return checkedSignature(Number(match[1]), Number(match[2]))
-  } catch {
-    return
-  }
-}
-
 /** One bar: its sixteenths, and the note that counts as a beat. */
 export interface Measure {
   readonly length: number
@@ -63,22 +52,16 @@ export function placeAt(step: number, { length, unit }: Measure): SongPlace {
   const beat = beatSteps(unit)
   return [bar < 0 ? bar : bar + 1, Math.floor(rest / beat) + 1, (rest % beat) + 1]
 }
-/** How long a stretch of sixteenths is. One bar is 1.0.0. */
-export function lengthAt(steps: number, { length, unit }: Measure): SongPlace {
-  const beat = beatSteps(unit)
-  const rest = steps % length
-  return [Math.floor(steps / length), Math.floor(rest / beat), rest % beat]
-}
 
 /** What one unit of each field is worth in sixteenths. */
 export const placeStrides = ({ length, unit }: Measure): SongPlace => [length, beatSteps(unit), 1]
 
-/** Read a typed place such as 3, 3.2 or 3.2.1. A length counts from 0, so 1 is
- * one whole bar. A value that runs over, such as beat 7 of 4, carries on into
- * the next bar. The caller keeps the result inside the song. */
-export function readPlace(text: string, measure: Measure, isLength = false): number | undefined {
+/** Read a typed place such as 3, 3.2 or 3.2.1. A value that runs over, such as
+ * beat 7 of 4, carries on into the next bar. The caller keeps the result inside
+ * the song. */
+export function readPlace(text: string, measure: Measure): number | undefined {
   const parts = text.trim().split(/\s*[.,:]\s*|\s+/)
   if (!parts.length || parts.length > 3 || !parts.every(part => /^\d{1,4}$/.test(part))) return
   const strides = placeStrides(measure)
-  return parts.reduce((sum, part, i) => sum + Math.max(0, Number(part) - (isLength ? 0 : 1)) * strides[i]!, 0)
+  return parts.reduce((sum, part, i) => sum + Math.max(0, Number(part) - 1) * strides[i]!, 0)
 }

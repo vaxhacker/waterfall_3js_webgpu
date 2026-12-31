@@ -322,8 +322,7 @@ export function effectPrograms(effect: RackEffect): readonly EffectProgram[] {
   }))
 }
 
-/** How an effect starts on a clean strip. */
-export function freshEffect(effect: RackEffect): Values {
-  const track = channelIds[0]!
+/** How an effect starts on a clean strip. The Equalizer has other bands on Master. */
+export function freshEffect(effect: RackEffect, track: TrackId = channelIds[0]!): Values {
   return readEffect({ ...defaults, ...addEffect(defaults, track, effect) }, track, effect)
 }

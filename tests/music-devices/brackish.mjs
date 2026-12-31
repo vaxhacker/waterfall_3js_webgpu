@@ -81,6 +81,7 @@ const keyed = Object.fromEntries(
 );
 assert.equal(peak(trial({ ...keyed, sustain: 1 }, [])), 0);
 for (const x of d.dials) {
+	if (x.hidden) continue;
 	// The host repeats a device. One render on its own cannot show that.
 	if (x.key === "repeats") continue;
 	// A second key joins the first, which it may or may not strike again.

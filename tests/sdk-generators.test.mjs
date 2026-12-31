@@ -37,7 +37,7 @@ const loadPlayback = () => (playback ??= api(
   "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
-const { deviceBank, defaultsFor, startFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
+const { deviceBank, startFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
@@ -71,7 +71,8 @@ for (const [id, spec] of Object.entries(generators)) {
         assert.deepEqual(generate(state, length), hits)
         if (length === 24 && !Object.keys(patch).length) assert.ok(hits.length)
         const wire = s.messages().filter(e => e.voice !== undefined)
-        assert.equal(wire.length, hits.length * 2)
+        const bars = Array.from({ length: s.bars }, (_, bar) => generate(state, length, undefined, bar))
+        assert.equal(wire.length, bars.flat().length * 2)
         const open = new Set()
         for (const { seconds, voice, bytes } of wire) {
           assert.ok(seconds >= 0 && seconds <= s.seconds + 1e-9)
@@ -99,8 +100,8 @@ test('Music rack programs round trip on their own strips and reject invalid edit
     const empty = sequence.chain(1)
     assert.deepEqual(empty.order, [], id)
     sequence.editChain(4, { add: id })
-    const defaults = defaultsFor(spec)
-    assert.deepEqual(sequence.chain(4).patches[id], startFor(spec), id)
+    const defaults = startFor(spec)
+    assert.deepEqual(sequence.chain(4).patches[id], defaults, id)
     for (const { name, patch } of spec.presets) {
       sequence.editChain(4, { configure: id, patch: { ...defaults, ...patch } })
       const before = sequence.chain(4)
@@ -482,7 +483,7 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       }
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
-        sequence, update: quiet, gateRouting: () => new Map(), destination: (_, source) => source,
+        sequence, update: quiet, placements: { placed: [] }, gateRouting: () => new Map(), destination: (_, source) => source,
         instruments: { source: node => node }, clipTo: () => 'off',
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
         clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, patchClips: () => ({ close: quiet, schedule: quiet }) },

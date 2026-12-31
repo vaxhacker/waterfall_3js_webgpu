@@ -91,7 +91,7 @@ export const series: Record<string, Surface> = {
         </svg>
         <span>${p.name}</span>
       </div>
-      ${p.inlet}
+      ${p.inlet}${p.notice}
       ${p.programs}
       <div class="s12pier-chart" role="group" aria-label="Flight range">${p.dials('scale quantize length')}</div>
       ${p.art}
@@ -137,6 +137,7 @@ export const series: Record<string, Surface> = {
       <div class="s12reed-source"><div>${p.inlet}</div>${p.power}</div>
       ${p.dials('stereo')}
       <div class="s12reed-stops" role="group" aria-label="Drive, output and return">
+      ${p.notice}
         <div>${p.dials('drive', 'dial')}</div>
         <div>${p.dials('output', 'dial')}</div>
         <div>${p.dials('$level', 'dial')}</div>

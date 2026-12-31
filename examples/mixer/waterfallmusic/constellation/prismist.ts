@@ -144,8 +144,10 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
   ) {
     if (!size) return
     for (let i = 0; i < a.length; i++) {
-      left[hop + cursor] = l?.[i] ?? 0
-      right[hop + cursor] = r?.[i] ?? l?.[i] ?? 0
+      const x = l?.[i] ?? 0,
+        y = r?.[i] ?? x
+      left[hop + cursor] = Number.isFinite(x) ? x : 0
+      right[hop + cursor] = Number.isFinite(y) ? y : 0
       a[i] = outL[cursor]!
       b[i] = outR[cursor]!
       if (++cursor === hop) {

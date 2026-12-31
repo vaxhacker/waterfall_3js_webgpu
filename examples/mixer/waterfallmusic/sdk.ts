@@ -11,8 +11,6 @@ export * from '@waterfallmusic/sdk/loop-clock'
 export * from '@waterfallmusic/sdk/metronome'
 export * from '@waterfallmusic/sdk/tap-tempo'
 export * from '@waterfallmusic/sdk/place-field'
-export * from '@waterfallmusic/sdk/transport-fields'
-export * from '@waterfallmusic/sdk/metronome-menu'
 export * from '@waterfallmusic/sdk/editors'
 export type {
   Device,

@@ -87,8 +87,6 @@ export const series: Record<string, Surface> = {
       background:linear-gradient(#19665d,#103f3e 34%,#113c3b 78%,#195852)">
       <style>
         .s10c-sweep:has(.cluster){display:grid;gap:5px;padding:5px 0;border-block:1px dashed #ffc771}
-        .s10c:has([data-key=engine] option[value="1"]:checked) .channel:has([data-key=window],[data-key=speed],[data-key=scan],[data-key=pitch],[data-key=scatter],[data-key=rate]),
-        .s10c:has([data-key=engine] option[value="0"]:checked) .channel:has([data-key=delayWindow],[data-key=spacing],[data-key=delayPitch],[data-key=jitter],[data-key=waveRate]),
         .s10c:has([data-rice-static]) .s10c-sweep,
         .s10c:has([data-rice-full]) .channel:has([data-key=amount]) {display:none}
         .s10c-bank{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
@@ -115,6 +113,7 @@ export const series: Record<string, Surface> = {
         ${p.power}
       </div>
       ${p.inlet}
+      ${p.notice}
       <div class="s10c-bank" role="group" aria-label="Capture">
         ${p.dials('engine window delayWindow freeze', 'slide')}
         ${p.dials('speed scan spacing', 'dial')}

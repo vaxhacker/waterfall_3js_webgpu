@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
@@ -1176,7 +1177,7 @@ function face(f: Face) {
     .pwDeck .pwHeader { display:flex; gap:11px; flex-wrap:wrap; align-items:center; padding-bottom:12px }
     .pwDeck .pwMode { flex:1 1 275px; display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:4px }
     .pwDeck .pwRun { display:grid; gap:3px; align-items:center; grid-template-columns:auto minmax(84px,1fr) }
-    .pwDeck .pwRun select {
+    .pwDeck .pwRun :is(select, music-dropdown) {
       min-width:0; min-height:35px; font:inherit; color:inherit; padding:4px; background:#fff9e8;
       border:1px solid #877959; border-radius:5px;
     }
@@ -1323,10 +1324,7 @@ function face(f: Face) {
         <button type="button" class="pwMute" aria-pressed=${String(!!p.mute)} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
       </div>
       <label class="pwRun">${soundRun.label}
-        <select aria-label="Phase Well Repeats"
-          @change=${(e: Event) => change({ repeats: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${soundRun.choices!.map((name, i) => html`<option value=${i} .selected=${p.repeats === i}>${name}</option>`)}
-        </select>
+        ${choiceMenu(html, { ...soundRun, label: 'Phase Well Repeats' }, p.repeats!, repeats => change({ repeats }))}
       </label>
     </div>
     <div class="pwMain">${scope(f)}${editor(f)}</div>

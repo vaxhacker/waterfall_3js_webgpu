@@ -1,4 +1,4 @@
-import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { noteLimit, soundBars, soundRun, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
 const count = 8
@@ -153,7 +153,8 @@ function render(p: Patch, f: AudioFrame) {
         if (!c.travel) c.travel = c.period
         // A chord change can move a tube to another held note. Glide to
         // its period, but start the 18 ms grain only on that note's attack.
-        if (!p.strike || gate?.at === t) c.excite = 1
+        // A patch without the choice goes by its version.
+        if (!(p.strike ?? p.soundVersion) || gate?.at === t) c.excite = 1
       }
     }
     if (changed || !(t % 32)) {
@@ -467,7 +468,7 @@ export const device: Device = {
   accent: '#a5f5ae',
   surface: '#182c20',
   help: 'Drag across the glass to paint pressure for eight tubes. Bore sets each tube’s length. Continuous keeps air moving between notes.',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
     {
       name: 'Salt reed',

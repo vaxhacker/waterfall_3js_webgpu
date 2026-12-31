@@ -133,9 +133,10 @@ try {
   const timing = bar(tab, 'Timing')
   assert.deepEqual(await titles(tab), ['Timing', 'Orbit Loom', 'Cirrus Bay'])
   assert.equal(await label(timing), 'Default')
+  const factory = await tab.evaluate(() => window.desk.shadowRoot.querySelector('rack-device').programs.map(({ name }) => name))
 
-  // Save from the bar. Letters and a space belong to the name.
-  await tab.evaluate(() => window.desk.devices[0].settings.write({ offsetMs: 12 }))
+  // Save from the bar. Letters and a space belong to the name. No factory preset has 13 ms.
+  await tab.evaluate(() => window.desk.devices[0].settings.write({ offsetMs: 13 }))
   await settle(tab)
   assert.equal(await label(timing), 'Default edited')
   const choose = async (row, item) => {
@@ -159,20 +160,21 @@ try {
     await row.page().keyboard.press('Escape')
     return rows
   }
-  await other.waitForFunction(() => window.desk.shadowRoot.querySelector('rack-device').programs.length === 2)
-  assert.deepEqual(await list(bar(other, 'Timing')), ['Default', 'Late 12 s'])
+  await other.waitForFunction(n => window.desk.shadowRoot.querySelector('rack-device').programs.length === n, factory.length + 1)
+  assert.deepEqual(await list(bar(other, 'Timing')), [...factory, 'Late 12 s'])
   assert.equal(await offset(other), 0)
-  await button(bar(other, 'Timing'), 'Next preset of Timing').click()
-  assert.equal(await offset(other), 12)
+  // Back from the first one is the last one.
+  await button(bar(other, 'Timing'), 'Previous preset of Timing').click()
+  assert.equal(await offset(other), 13)
   await choose(bar(other, 'Timing'), 'Rename “Late 12 s”…')
   await other.keyboard.type('Later')
   await other.keyboard.press('Enter')
-  await tab.waitForFunction(() => window.desk.shadowRoot.querySelector('rack-device').programs[1].name === 'Later')
+  await tab.waitForFunction(() => window.desk.shadowRoot.querySelector('rack-device').programs.at(-1).name === 'Later')
   assert.equal(await label(timing), 'Later')
   await choose(bar(other, 'Timing'), 'Delete “Later”')
-  await tab.waitForFunction(() => window.desk.shadowRoot.querySelector('rack-device').programs.length === 1)
+  await tab.waitForFunction(n => window.desk.shadowRoot.querySelector('rack-device').programs.length === n, factory.length)
   assert.equal(await label(timing), 'Custom')
-  assert.equal(await offset(tab), 12)
+  assert.equal(await offset(tab), 13)
 
   // < and > go around the whole Factory bank. The name opens all of it.
   const orbit = bar(tab, 'Orbit Loom')
@@ -211,15 +213,25 @@ try {
   const grip = timing.getByRole('slider', { name: 'Position of Timing' })
   await grip.press('ArrowDown')
   assert.deepEqual(await titles(tab), ['Orbit Loom', 'Timing', 'Cirrus Bay'])
+  // The moved device takes the focus back in the next frame.
+  await settle(tab)
   assert.equal(await tab.evaluate(() => window.desk.shadowRoot.activeElement?.heading), 'Timing')
   await tab.evaluate(() => { for (const d of window.desk.devices) window.desk.mark(window.desk.folded, d.uid, true) })
   await settle(tab)
-  const from = await grip.boundingBox(), to = await bar(tab, 'Cirrus Bay').boundingBox()
-  await tab.mouse.move(from.x + 5, from.y + 5)
-  await tab.mouse.down()
-  await tab.mouse.move(to.x + 40, to.y + 8, { steps: 6 })
-  await tab.mouse.up()
-  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Cirrus Bay', 'Timing'])
+  const dragTo = async name => {
+    const from = await grip.boundingBox(), to = await bar(tab, name).boundingBox()
+    await tab.mouse.move(from.x + 5, from.y + 5)
+    await tab.mouse.down()
+    await tab.mouse.move(to.x + 40, to.y + 8, { steps: 6 })
+    await tab.mouse.up()
+    await settle(tab)
+    return to
+  }
+  // Timing changes notes, so it stays ahead of the instrument that plays them.
+  const to = await dragTo('Cirrus Bay')
+  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Timing', 'Cirrus Bay'])
+  await dragTo('Orbit Loom')
+  assert.deepEqual(await titles(tab), ['Timing', 'Orbit Loom', 'Cirrus Bay'])
   // Pressing on the presets must not pick the device up.
   const name = await orbit.locator('program-bar .display').boundingBox()
   await tab.mouse.move(name.x + 20, name.y + 8)
@@ -227,12 +239,12 @@ try {
   await tab.mouse.move(to.x + 40, to.y + 60, { steps: 6 })
   await tab.mouse.up()
   await tab.keyboard.press('Escape')
-  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Cirrus Bay', 'Timing'])
+  assert.deepEqual(await titles(tab), ['Timing', 'Orbit Loom', 'Cirrus Bay'])
 
   // The next × slides under the pointer. A double-click still removes one device.
   await button(orbit, 'Remove Orbit Loom').dblclick()
   await settle(tab)
-  assert.deepEqual(await titles(tab), ['Cirrus Bay', 'Timing'])
+  assert.deepEqual(await titles(tab), ['Timing', 'Cirrus Bay'])
 
   // Everything in a bar is reached with Tab alone.
   await bar(tab, 'Cirrus Bay').getByRole('slider', { name: 'Position of Cirrus Bay' }).focus()

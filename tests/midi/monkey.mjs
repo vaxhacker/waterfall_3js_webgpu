@@ -1,6 +1,8 @@
+import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual as equal } from 'node:util'
+import { brotliDecompressSync } from 'node:zlib'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, devicesOn,
+  MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
   forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram,
 } from './workstation.mjs'
 
@@ -9,6 +11,24 @@ const number = bus => buses.indexOf(bus) + 1
 const midi = place => typeof place === 'number'
 const owner = d => d.bus ?? d.channel
 const slots = p => [...p.tracks.midi, ...p.tracks.audio]
+const letters = ['A', 'B', 'C', 'D']
+const channels = Array.from({ length: 16 }, (_, i) => i + 1)
+const sends = { A: 'TapeA', B: 'TapeB' }
+/** The strips that returns C and D borrow. */
+const lent = p => Object.values(p.returnLanes).flatMap(lane => lane?.strip ?? [])
+/** Everything that has a device chain. */
+const places = p => [...slots(p), ...p.returns.map(id => p.returnChannel(id)), 'Master']
+
+// Songs written by 1.27.0 and 1.28.0 themselves: levels and sends, an old desk with every
+// strip open, chains, Constellation racks, layers and takes. The rest are close to these.
+const older = JSON.parse(brotliDecompressSync(
+  readFileSync(new URL('../music-compatibility/baseline.json.br', import.meta.url)),
+)).songs.filter(({ name }) => [
+  'WF-33 sound 1', 'instruments Didgeridoo to Brin', 'strip effects and sends 1', 'random 2',
+  'chain devices 3', 'basic note devices and bypassed devices', 'Constellation instruments 1, turned',
+  'Constellation effects 2', 'strips 17 to 31, named, with groups and sends',
+  'muted, soloed, layered and named tracks', 'a small desk with three tracks', 'gated instruments on shared strips',
+].includes(name))
 const modes = ['in', 'off', 'auto']
 const names = ['Kick', 'Bass', 'Drums / room', 'Lead 2', 'Écho', '']
 const choices = addable(1)
@@ -27,8 +47,12 @@ function random(seed) {
 }
 
 function rack(p) {
-  const views = slots(p).flatMap(place => devicesOn(p, place))
+  const desk = places(p)
+  const views = desk.flatMap(place => devicesOn(p, place))
   const rows = views.filter(d => !d.bus || !d.channel)
+  // In an old song a track can play into a strip that is not on the desk. Only the track shows it.
+  for (const d of views)
+    if (d.bus && d.channel && !desk.includes(d.bus) && !rows.some(row => row.uid === d.uid)) rows.push(d)
   for (const d of views) {
     if (d.bus && d.channel && !rows.some(row => row.bus === d.bus && row.uid === d.uid))
       throw Error('Orphan insert ' + d.uid)
@@ -93,8 +117,58 @@ function opening(seed, roll) {
       const next = pick(circuits.filter(d => d.key !== first)).key
       return [['midi'], ['audio'], ['add', buses[0], first], ['add', 1, next]]
     }
+    case 4:
+    case 5: {
+      const same = choices.filter(d => {
+        if (seed % 12 === 5) return d.kind === 'modulator' && d.key.startsWith('studio:')
+        if (!d.key.startsWith('constellation:')) return false
+        // The ones that hear notes stand apart from those with a pattern of their own.
+        const heard = constellation[d.key.slice(14)].midi
+        return seed % 6 === 4 ? d.tags.includes('generator') && !heard : d.kind === 'modulator' && d.key !== 'constellation:cascade8'
+      })
+      const a = pick(same).key, b = pick(same.filter(d => d.key !== a)).key
+      const uid = n + ':' + a
+      return [
+        ['midi'], ['midi'], ['add', other, a], ['add', n, a], ['add', n, b], ['move', n, uid, 1],
+        ['bypass', n, uid], ['remove', n, uid], ['undoDevice', n, uid], ['reopen'],
+        ['removeTrack', n], ['undoTrack', n], ['add', other, a],
+      ]
+    }
     default: return []
   }
+}
+
+/** Every fourth seed starts with four returns, another one with an old song. */
+function start(seed, roll) {
+  const pick = list => list[roll(list.length)]
+  const [a, b] = buses
+  if (seed % 4 === 1) {
+    const id = pick(letters), strip = sends[id] ?? `return ${id}`
+    const key = pick(addable('TapeA')).key
+    return [
+      ['audio'], ['audio'], ['return'], ['return'], ['sendLevel', a, 'C', -roll(60)], ['sendLevel', b, id, 6 - roll(60)],
+      ['sendMode', id, pick(['pre', 'post'])], ['rename', 'return C', pick(names)], ['add', strip, key],
+      ['removeReturn', id], ['undoTrack', id], ['strip', a, b], ['removeTrack', b], ['undoTrack', b],
+      ['removeReturn', 'C'], ['audio'], ['undoTrack', 'C'], ['return'], ['export', a], ['reopen'],
+    ]
+  }
+  if (seed % 4 === 3) {
+    const { text } = older[(seed >> 2) % older.length]
+    // A 1.27 file has no layout: every track is there.
+    const { trackLayout } = JSON.parse(text)
+    const audio = trackLayout?.audio ?? buses
+    const n = pick(trackLayout?.midi ?? channels), bus = pick(audio.slice(0, 16))
+    // A return has to wait for a strip on a full desk, and that strip for the return.
+    const last = audio.length > 28 ? audio.at(-1) : undefined
+    return [
+      ['midi'], ['open', (seed >> 2) % older.length], ['export'], ['audioTo', n, bus], ['export', bus],
+      ...(last ? [['return'], ['removeTrack', last]] : []), ['return'], ['sendLevel', bus, 'C', -6],
+      ...(last ? [['audio'], ['removeReturn', 'C'], ['undoTrack', 'C']] : []),
+      ['removeTrack', n], ['undoTrack', n], ['removeTrack', bus], ['undoTrack', bus],
+      ['swap'], ['swap'], ['reopen'],
+    ]
+  }
+  return opening(seed, roll)
 }
 
 // Record addresses and values, never random array indices that would change during reduction.
@@ -108,11 +182,32 @@ function choose(state, roll) {
   const to = pick(audio.filter(id => id !== bus))
   const slot = n && pick([s.playingSlot(n), 0, 1, 2, 3, 16])
   const armed = () => !!roll(2)
-  const action = [() => ['midi'], () => ['audio']]
+  const action = [() => ['midi'], () => ['audio'], () => ['open', roll(older.length)]]
+  const { returns } = p
+  if (returns.length < 4) action.push(() => ['return'])
+  if (returns.length) {
+    const id = pick(returns), channel = p.returnChannel(id)
+    action.push(
+      () => ['removeReturn', id],
+      () => ['sendMode', id, pick(['pre', 'post'])],
+      () => ['add', channel, pick(addable(channel)).key],
+    )
+    if (!sends[id]) action.push(() => ['rename', channel, pick(names)])
+    if (bus) action.push(
+      () => ['sendLevel', bus, id, pick([6, 0, -60, -roll(60)])],
+      () => ['sendLevel', bus, id, -roll(60)],
+    )
+  }
+  action.push(() => ['add', 'Master', pick(addable('Master')).key], () => ['export', pick([undefined, bus])])
   if (channels.length < 2) action.push(() => ['midi'], () => ['midi'])
   if (audio.length < 2) action.push(() => ['audio'])
   if (p.removedTrack) action.push(() => ['undoTrack', state.removed.at(-1)], () => ['undoTrack', state.removed.at(-1)])
   if (state.undo) action.push(() => ['undoDevice', ...state.undo.address])
+  if (p.canUndoInput) action.push(() => ['undoInput'], () => ['undoInput'])
+  if (p.canUndoSubmix) action.push(() => ['undoStrip'], () => ['undoStrip'])
+  action.push(() => ['clock', undefined, 30 + roll(271), 1 + roll(24)])
+  // An older song keeps its recordings where they always came out.
+  if (!p.instruments.legacy) action.push(() => ['clip', undefined, roll(2), pick([...audio, 'off'])])
   if (state.docs.canRevert) action.push(() => ['swap'], () => ['swap'], () => ['swap'])
   if (slots(p).length) action.push(
     () => ['rename', pick(slots(p)), pick(names)],
@@ -130,6 +225,7 @@ function choose(state, roll) {
       write, write, write, add, add, add, add, add,
       () => ['clear', n, slot], () => ['launch', n, slot], () => ['copy', n, s.playingSlot(n), slot],
       () => ['audioTo', n, pick([...audio, 'off'])],
+      () => ['delay', n, roll(128)],
       () => ['part', n, pick(['mute', 'solo']), armed()],
       () => ['part', n, pick(['volume', 'pan', 'expression', 'program']), roll(128)],
       () => ['print', n, pick(route.feed?.armed ? ['input', 'pre', 'post'] : ['pre', 'post'])],
@@ -202,8 +298,16 @@ function otherSong(p) {
   addTo(p, n, 'chain:pitch')
 }
 
+/** An action names a borrowed strip by its return. */
+function resolved(p, at) {
+  const letter = typeof at === 'string' && /^return (.)$/.exec(at)?.[1]
+  if (!letter) return at
+  return p.returns.includes(letter) ? p.returnChannel(letter) : undefined
+}
+
 function remove(p, place) {
   if (midi(place)) p.removeMidiTrack(place)
+  else if (letters.includes(place)) p.removeReturn(place)
   else p.removeAudioTrack(place)
 }
 
@@ -221,6 +325,12 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'midi': return p.addMidiTrack()
     case 'audio': return p.addAudioTrack()
     case 'rename': return midi(at) ? s.renameChannel(at, key) : p.renameAudio(number(at), key)
+    case 'return': return p.addReturn()
+    case 'sendLevel': return p.setSend(at, key, value)
+    case 'sendMode': return p.setReturnMode(at, key)
+    // What an export would play. It must not touch the song.
+    case 'export': return exportPlan(p, at)
+    case 'removeReturn':
     case 'removeTrack':
       remove(p, at)
       state.removed.push(at)
@@ -230,6 +340,11 @@ function edit(state, [op, at, key, value, ...rest]) {
       state.removed.pop()
       return
     case 'audioTo': return p.routeAudio(at, key)
+    case 'clip': return p.routeClip(key, value)
+    case 'undoInput': return p.undoInput()
+    case 'undoStrip': return p.undoSubmix()
+    case 'clock': return s.clock(key, value)
+    case 'delay': return s.setTrackDelay(at, key)
     case 'strip': return p.routeStrip(at, key)
     case 'listen': return p.listenTo(at, key, value, ...rest)
     case 'mix': return p.tune({ [mixKey(at, key)]: value })
@@ -251,7 +366,7 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'add': return addTo(p, at, key)
     case 'remove':
       state.undo = { address: [at, key], restore: d.remove() }
-      forgetPrograms(key)
+      forgetPrograms(d)
       return
     case 'undoDevice':
       state.undo.restore()
@@ -262,17 +377,19 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'step': return stepProgram(programSource(d), value)
     case 'save': return programSource(d).save(value)
     case 'preset': return programSource(d).load(value)
+    case 'open':
     case 'load':
     case 'swap':
     case 'reopen': {
-      const target = op === 'load' ? state.other : op === 'swap' ? state.previous : saved
+      // An old song is saved in today's form.
+      if (op === 'open') state.mirror.load(older[at].text)
+      const target = op === 'open' ? state.mirror.save() : op === 'load' ? state.other : op === 'swap' ? state.previous : saved
       if (op === 'reopen') docs.load(state.empty)
       if (op === 'swap') docs.revert()
-      else docs.load(target)
+      else docs.load(op === 'open' ? older[at].text : target)
       state.want = target
       if (op !== 'reopen' && saved === target) return
       state.previous = op === 'reopen' ? state.empty : saved
-      forgetPrograms()
       state.removed = []
       return
     }
@@ -281,7 +398,7 @@ function edit(state, [op, at, key, value, ...rest]) {
 }
 
 // Count a shared insert on the audio strip. Every MIDI view of it must point there.
-function inventory(p, rows, song, exceptions) {
+function inventory(p, rows, song) {
   const owners = new Map(), singles = new Set()
   for (const d of rows) {
     const { uid, entry } = d
@@ -298,36 +415,53 @@ function inventory(p, rows, song, exceptions) {
   }
   for (const [i, { channel, steps, bank, generator, pattern }] of song.tracks.entries()) {
     const n = i + 1
-    const present = p.tracks.midi.includes(n)
+    // The first of the tracks that play on a channel shows PX even when it is empty.
+    const main = p.sequence.sourceOn(channel)
+    const own = song.tracks[main - 1]?.channel === channel ? main : song.tracks.findIndex(t => t.channel === channel) + 1
+    const present = p.tracks.midi.includes(channel) && own === n
     const written = list => list.some(cell => cell.velocity)
     const used = pattern.on || written(steps) || bank?.other.some(slot => written(slot.steps))
     const active = generator?.active
-    if (used || (present && channel === n && (!active || generator.layer || generator.patches[active]?.stepSource)))
+    if (used || (present && (!active || generator.layer || generator.patches[active]?.stepSource)))
       need(channel, 'px', n)
     if (active) need(channel, 'generator:' + active, n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
+  }
+  const placed = new Map(), loose = new Set()
+  if (!!song.devices !== (song.version === 4)) throw Error('Unexpected device format')
+  for (const { id, key, track } of song.devices?.placed ?? []) {
+    if (placed.has(key) || id >= song.devices.next || rows.find(d => d.id === id)?.entry.key !== key)
+      throw Error('Wrong device identity for ' + key)
+    placed.set(key, track)
+    need(track, key)
   }
   need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
   for (const { key, kind } of choices) {
     const [bank, id] = key.split(':')
-    if (bank === 'studio') need(song.inputs[instruments[id].bus], key)
+    if (bank === 'studio' && kind !== 'modulator') need(song.inputs[instruments[id].bus], key)
     if (bank === 'constellation') {
       const slot = song.constellation?.[id]
-      if (slot?.on && !slot.channel) {
-        if (!knownUnassigned(kind, slot)) throw Error('Playing without an owner ' + key)
-        exceptions.add(8)
-      }
+      if (slot && 'owner' in slot) throw Error('Duplicate ownership ' + key)
+      if (slot?.on && !slot.channel && !placed.has(key)) loose.add(key)
       need(slot?.channel, key)
     }
   }
   for (const [bus, order] of Object.entries(song.settings.effectChains ?? {}))
     for (const id of order) wanted.add('strip:' + bus + ':' + id)
+  // Avenue has a bank of its own, behind the other effects of a strip.
+  for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
   for (const uid of wanted) {
     const [place, bus] = uid.split(':')
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)
   }
-  for (const uid of owners.keys()) if (!wanted.has(uid)) throw Error('Unexpected device ' + uid)
+  for (const [uid, place] of owners) {
+    // Master, the returns and old strips show the effects they always had until the first edit.
+    // The old MIDI Effects rack stays on a track until its dials are neutral and the tracks change.
+    const wired = uid.startsWith('strip:') ? !song.settings.effectChains?.[place] : uid.includes(':midi-effects')
+    if (!wanted.has(uid) && !wired) throw Error('Unexpected device ' + uid)
+  }
+  return loose
 }
 
 // Follow even parked sends and unarmed monitors, independently of the song reader.
@@ -370,13 +504,20 @@ function sounds(rows) {
   }))
 }
 
-const mix = (song, bus) =>
-  ['Dry', 'Pan', 'Mute', 'Solo', 'TapeA', 'TapeB'].map(field => song.settings[mixKey(bus, field)])
+const mix = (song, bus, fields) => [
+  ...fields.map(field => song.settings[mixKey(bus, field)]),
+  // Only the open sends. An untouched return is not in the file.
+  ...Object.entries(song.returns ?? {}).filter(([, lane]) => lane && bus in lane.sends).map(([id, lane]) => [id, lane.sends[bus]]),
+]
 function untouched(before, after, [op, at, key], device, oldSounds, newSounds) {
-  if (['load', 'swap', 'reopen'].includes(op)) return
+  if (['open', 'load', 'swap', 'reopen'].includes(op)) return
+  // A return takes the sends of every strip along, and brings them back.
+  const returning = op === 'return' || op === 'removeReturn' || letters.includes(at)
+  const fields = ['Dry', 'Pan', 'Mute', 'Solo', ...(returning ? [] : ['TapeA', 'TapeB'])]
+  const own = returning ? song => ({ ...song, returns: undefined }) : song => song
   const lane = device && isSource(device) ? laneOf(device) : at
   const moved = op === 'add' && device?.entry.scope === 'song' ? key : undefined
-  const strip = op === 'add' && key.startsWith('strip:') && midi(at) ? after.audioTo[at - 1] : at
+  const strip = op === 'add' && key.startsWith('strip:') && midi(at) ? device?.bus ?? at : at
   for (const place of [...before.trackLayout.midi, ...before.trackLayout.audio]) {
     if (place === lane || place === strip) continue
     const i = place - 1
@@ -385,9 +526,12 @@ function untouched(before, after, [op, at, key], device, oldSounds, newSounds) {
       const { channel, layers, ...track } = song.tracks[i]
       return [track, song.channels[i], song.chains[i], song.routing[i].take]
     }
-    const devices = list => list.filter(d => d.place === place && d.key !== moved)
+    // A track that played on the removed one plays on its own channel again, with its note rack.
+    const lanes = song => song.tracks.flatMap((t, i) => t.channel === place ? [i] : [])
+    const same = equal(lanes(before), lanes(after))
+    const devices = list => list.filter(d => d.place === place && d.key !== moved && (same || d.key !== 'midi-effects'))
     if (!equal(devices(oldSounds), devices(newSounds))) throw Error('Other devices changed on ' + place)
-    if (midi(place) ? !equal(part(before), part(after)) : !equal(mix(before, place), mix(after, place)))
+    if (midi(place) ? !equal(part(before), part(after)) : !equal(mix(own(before), place, fields), mix(own(after), place, fields)))
       throw Error('Other notes or mix changed on ' + place)
   }
 }
@@ -405,52 +549,16 @@ function identical(was, now, message) {
   if (was !== now) throw Error(message + difference(JSON.parse(was), JSON.parse(now)))
 }
 
-// Temporary exceptions from music-tracks-1230-CODEX-REVIEW. Remove as fixes land.
-// #3,6,10,11,13–15,17–20 need old songs, views, audio or other APIs. No skips for them.
-// #9 still concerns assignment and moves. Removal undo is checked in full.
-const knownUnassigned = (kind, slot) => kind === 'modulator' && slot.channel === 0 && slot.patch.noteSource === 0 // #8
-function knownRemoval(before, at) {
-  return midi(at) && before.tracks.some((t, i) => i !== at - 1 && t.channel === at)
-}
-function knownEdit(before, after, [op, at, key], error, loop) {
-  if (loop && op === 'removeTrack' && knownRemoval(before, at)) return 1
-  if (op === 'add' && error?.message === '16/16 audio tracks are in use' && before.audioTo[at - 1] === 'off' &&
-      choices.some(d => d.key === key && d.kind === 'instrument') && !equal(before, after)) return 4
-  if (op === 'undoDevice' && key.includes(':px') && error?.message.startsWith('Choose Bar values')) return 7
-  if (op === 'undoTrack' && !midi(at) && after.trackLayout.audio.length === 17) return 12
-  if (op === 'add' && key === 'px' && error?.message === "Cannot read properties of undefined (reading 'uid')" &&
-      before.tracks[at - 1].channel !== at) return 16
-}
-// Compare the rest of the song even on a known undo.
-function checkUndo(saved, back, at, uid, exceptions) {
-  if (saved === back) return
-  const a = JSON.parse(saved), b = JSON.parse(back)
-  if (!uid && midi(at)) {
-    if (!a.samplerChannel && b.samplerChannel === at) {
-      b.samplerChannel = 0
-      exceptions.add(5)
-    }
-    if (knownRemoval(a, at)) {
-      const route = a.routing[at - 1]
-      const { feed, ...rest } = route
-      if (feed && equal(rest, b.routing[at - 1])) {
-        b.routing[at - 1] = route
-        exceptions.add(2)
-      }
-    }
-  }
-  identical(saved, JSON.stringify(b), 'Undo changed')
-}
-
 const refusals = [
-  /^(All MIDI channels are in use|16\/16 audio tracks are in use)$/,
+  /^(All MIDI channels are in use|\d+\/16 audio tracks are in use|All returns are in use)$/,
+  /^Remove an audio track above 16 to make room for a return$/, / (plays Return [CD]|is in use\.)$/,
   /^((MIDI|Audio) routing cycle|Strip already receives this output)/,
   /^(No notes at this tap|More than 512 notes)/,
   /^(.* cannot come back yet\. )?Choose Bar values/,
   / is already on this (track|audio strip)/, /^EQ\+ is already on Audio /, /^The steps of this track play on /,
 ]
 
-function probe(docs, saved, [at, uid], exceptions) {
+function probe(docs, saved, [at, uid]) {
   const p = docs.project
   if (uid) {
     const d = devicesOn(p, at).find(row => row.uid === uid)
@@ -460,17 +568,44 @@ function probe(docs, saved, [at, uid], exceptions) {
     back()
   } else {
     remove(p, at)
-    if (cycle(p)) {
-      if (knownRemoval(JSON.parse(saved), at)) return exceptions.add(1)
-      throw Error('Routing cycle after removal')
-    }
+    if (cycle(p)) throw Error('Routing cycle after removal')
     if (!p.undoRemoveTrack()) throw Error('Immediate undo refused ' + p.undoProblem)
   }
-  checkUndo(saved, docs.save(), at, uid, exceptions)
+  identical(saved, docs.save(), 'Undo changed')
+}
+
+/** An export plays the song as it is, with every track open. */
+function samePlan(p, { song, paths, closed, returns }, only) {
+  const now = p.describe()
+  for (const key of ['audioTo', 'clipOutputs', 'legacySources', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
+    if (!equal(song[key], now[key])) throw Error('Export has another ' + key + difference(now[key], song[key]))
+  if (!equal(song.stripFeeds, p.activeStripFeeds())) throw Error('Export has other strip feeds')
+  if (!equal(song.settings, now.settings)) throw Error('Export has other settings' + difference(now.settings, song.settings))
+  for (const n of p.tracks.midi)
+    if (!equal(song.sequence.tracks[n - 1], now.sequence.tracks[n - 1])) throw Error('Export has other notes on ' + n)
+  if (!only) return
+  // One strip alone: no other way to Main is open, and it keeps its own.
+  if (paths[only] !== now.submix[only]) throw Error('Export closed ' + only)
+  for (const bus of buses) {
+    const heard = !paths[bus] || paths[bus] === 'main'
+    const joined = (from, to) => {
+      const seen = new Set()
+      for (let at = from; buses.includes(at) && !seen.has(at); at = now.submix[at]) {
+        if (at === to) return true
+        seen.add(at)
+      }
+      return false
+    }
+    if (joined(bus, only) || joined(only, bus) || lent(p).includes(bus)) continue
+    // A send to a return that is not on the desk goes nowhere.
+    const open = p.returns.includes('A') && closed[mixKey(bus, 'TapeA')] !== -60
+    if (heard || open || Object.values(returns).some(lane => lane?.sends[bus] !== undefined))
+      throw Error('Export lets ' + bus + ' through beside ' + only)
+  }
 }
 
 function check(state, action, roll, replay) {
-  const { p, docs, mirror, saved, rows, exceptions } = state
+  const { p, docs, mirror, saved, rows } = state
   const [op, at, key, value] = action
   const oldSounds = sounds(rows)
   const history = () => [p.removedTrack, docs.canRevert, p.canUndoInput, p.canUndoSubmix, p.sequence.canUndoRouting]
@@ -487,33 +622,31 @@ function check(state, action, roll, replay) {
   const now = docs.save()
   const song = JSON.parse(now)
   const loop = cycle(p)
-  const known = knownEdit(before, song, action, error, loop)
-  if (known) {
-    // Discard the damaged state and keep hunting in the same seed.
-    exceptions.add(known)
-    docs.load(state.empty)
-    docs.load(saved)
-    state.previous = state.empty
-    state.previousRemoval = undefined
-    state.removed = []
-    state.rows = rack(p)
-    forgetPrograms()
-    return
-  }
   if (error) {
     identical(saved, now, 'Refusal changed')
     if (!equal(previous, history())) throw Error('Refusal changed history')
     if (!refusals.some(pattern => pattern.test(error.message))) throw error
   }
   if (state.want !== undefined) identical(state.want, now, 'Wrong song')
+  // An older song keeps the strips it has, and gets no more.
+  if (state.want !== undefined) state.most = Math.max(16, p.tracks.audio.length)
   if (p.tracks.midi.length > 16) throw Error('Too many MIDI tracks')
-  if (p.tracks.audio.length > 16) throw Error('Too many audio tracks')
+  if (p.tracks.audio.length > state.most) throw Error('Too many audio tracks')
+  if (p.returns.length > 4) throw Error('Too many returns')
+  if (op === 'export') {
+    identical(saved, now, 'Export changed the song')
+    samePlan(p, result, at)
+  }
   if (loop) throw Error('Routing cycle')
   p.sequence.messages()
   p.sequence.messages('input')
   for (const n of p.tracks.midi) p.sequence.score(n)
   const next = rack(p)
-  inventory(p, next, song, exceptions)
+  // Only an old song has devices that play without a track. No edit makes one.
+  const loose = inventory(p, next, song)
+  for (const uid of loose)
+    if (state.want === undefined && !state.loose.has(uid)) throw Error('Playing without an owner ' + uid)
+  state.loose = loose
   const device = next.find(d => d.uid === (op === 'add' ? result : key))
   const original = rows.find(d => d.uid === key)
   if (!error) {
@@ -532,10 +665,13 @@ function check(state, action, roll, replay) {
   untouched(before, song, action, original ?? device, oldSounds, newSounds)
   if (error && !equal(oldSounds, newSounds)) throw Error('Refusal changed device settings')
   const last = state.previousRemoval
-  if (last && last.undo === op) checkUndo(last.saved, now, at, key, exceptions)
-  const undo = op === 'remove' ? 'undoDevice' : op === 'removeTrack' ? 'undoTrack' : undefined
+  if (last && last.undo === op) identical(last.saved, now, 'Undo changed')
+  const undo = op === 'remove' ? 'undoDevice' : ['removeTrack', 'removeReturn'].includes(op) ? 'undoTrack'
+    : saved === now ? undefined
+      : ['audioTo', 'clip'].includes(op) ? 'undoInput' : ['strip', 'listen'].includes(op) ? 'undoStrip' : undefined
   state.previousRemoval = !error && undo ? { saved, undo } : undefined
-  state.removed = state.removed.filter(place => !slots(p).includes(place))
+  const taken = [...slots(p), ...p.returns, ...lent(p)]
+  state.removed = state.removed.filter(place => !taken.includes(place))
   state.saved = now
   state.rows = next
   if (replay === false) return
@@ -544,9 +680,15 @@ function check(state, action, roll, replay) {
   mirror.transport.loop = !song.loop
   mirror.load(now)
   identical(now, mirror.save(), 'Reopened song changed')
-  const targets = [...slots(p).map(place => [place]), ...next.filter(canRemove).map(d => [owner(d), d.uid])]
+  // An untouched return leaves nothing in the file, so the copy can have fewer.
+  const copies = mirror.project
+  const targets = [
+    ...[...slots(p), ...copies.returns].map(place => [place]),
+    ...next.filter(canRemove).flatMap(d => places(copies).includes(owner(d)) ? [[owner(d), d.uid]]
+      : d.bus && d.channel ? [[d.channel, d.uid]] : []),
+  ]
   state.probe = replay ?? targets[roll(targets.length)]
-  if (state.probe) probe(mirror, now, state.probe, exceptions)
+  if (state.probe) probe(mirror, now, state.probe)
 }
 
 // Do not let a shortened replay create a missing track via a low-level setter.
@@ -554,13 +696,23 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   if (op === 'undoTrack') return p.removedTrack && removed.at(-1) === at
   if (op === 'undoDevice') return equal(undo?.address, [at, key])
   if (op === 'swap') return docs.canRevert
-  const places = slots(p)
-  if (at !== undefined && !places.includes(at)) return false
+  if (op === 'undoInput') return p.canUndoInput
+  if (op === 'undoStrip') return p.canUndoSubmix
+  if (op === 'clip') return !p.instruments.legacy && (value === 'off' || p.tracks.audio.includes(value))
+  if (op === 'open') return true
+  if (op === 'removeReturn' || op === 'sendMode') return p.returns.includes(at)
+  const tracks = slots(p)
+  const chain = ['add', 'remove', 'move', 'bypass', 'step', 'save', 'preset'].includes(op)
+  const named = op === 'rename' && lent(p).includes(at)
+  // A strip that is not on the desk is there as long as a track shows its effects.
+  const shown = chain && op !== 'add' && rows.some(d => owner(d) === at)
+  if (at !== undefined && !named && !shown && !(chain ? places(p) : tracks).includes(at)) return false
+  if (op === 'sendLevel') return p.returns.includes(key)
   if (['primary', 'send', 'audioTo', 'strip', 'listen'].includes(op))
-    return !key || places.includes(key) || ['off', 'main', 'sends'].includes(key)
-  if (op === 'monitor') return !key || places.includes(key.source)
+    return !key || tracks.includes(key) || ['off', 'main', 'sends'].includes(key)
+  if (op === 'monitor') return !key || tracks.includes(key.source)
   if (op === 'layerSteps') return !!p.sequence.generator(at).active
-  if (op === 'layers') return key.every(n => places.includes(n))
+  if (op === 'layers') return key.every(n => tracks.includes(n))
   if (op === 'take' || op === 'clearTake') return !!p.sequence.routing(at).take
   if (op === 'print' && key === 'input') return p.sequence.routing(at).feed?.armed
   if (['remove', 'move', 'bypass', 'step', 'save', 'preset'].includes(op)) {
@@ -578,31 +730,29 @@ function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
   otherSong(mirror.project)
-  const exceptions = new Set()
-  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], exceptions }
+  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
   p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = []
-  const first = opening(seed, roll)
+  const first = start(seed, roll)
   const storage = new Map()
   const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   Object.defineProperty(globalThis, 'localStorage', {
     configurable: true,
     value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
   })
-  forgetPrograms()
   try {
     for (let i = 0; i < count; i++) {
       state.probe = undefined
       const action = replay ? replay[i] : first[i] ?? choose(state, roll)
+      if (action.length > 1) action[1] = resolved(p, action[1])
       if (replay && !possible(state, action)) return { actions }
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
     }
-    return { actions, exceptions }
+    return { actions }
   } catch (error) {
     return { actions, error, target: state.probe }
   } finally {
-    forgetPrograms()
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
     close(mirror)

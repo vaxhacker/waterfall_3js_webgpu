@@ -112,6 +112,7 @@ export const series: Record<string, Surface> = {
         @container (max-width:340px) { .s11-mill .cluster:has(.sender) {grid-template-columns:minmax(0,1fr)} }
       </style>
       <div class="s11-foundry">${p.power}${p.name}</div>
+      ${p.notice}
       <div class="s11-feed">${p.inlet}${p.brand}</div>
       <div class="s11-gear" role="group" aria-label="Step timing">
         ${p.dials('division stereo')}${p.dials('glide', 'dial')}

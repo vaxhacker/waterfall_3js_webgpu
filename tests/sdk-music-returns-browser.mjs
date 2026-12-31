@@ -84,7 +84,7 @@ const glue = [['Glue'], { GlueMix: 100, GlueLookahead: 2, GlueThreshold: -40, Gl
 
 async function exports({ reverb, eq, glue }) {
   const { song, load, peak, rest, spot, render } = window.desk
-  const { mixKey, renderTap } = window
+  const { mixKey, renderSong, renderStrips, renderTap } = window
   const out = {}
   const { p, strips: [a, b] } = song()
   const dry = await render(p)
@@ -103,6 +103,21 @@ async function exports({ reverb, eq, glue }) {
   p.undoRemoveTrack()
   out.undone = rest(await render(p), [wet])
   out.stem = peak(await renderTap(p, { bus: p.returnChannel('C'), stage: 'mixer' }))
+
+  // The Export window can play each track alone through the returns. Behind C
+  // those files have to add up to the song. 24 dB lower, as for four returns below.
+  {
+    const { p, strips } = song()
+    p.addReturn()
+    p.tune(Object.fromEntries(strips.map(bus => [mixKey(bus, 'Dry'), -36])))
+    load(p, 'C', ...eq)
+    for (const bus of strips) p.setSend(bus, 'C', -3)
+    const alone = []
+    const { seconds } = p.sequence
+    await renderStrips(p, strips, seconds, { mixed: true }, (_, buffer) => alone.push(buffer))
+    const whole = await renderSong(p, seconds, undefined, {})
+    out.alone = { files: alone.length, peak: Math.min(...alone.map(peak)), rest: rest(whole, alone) }
+  }
 
   // C with the settings of B has to sound like B, also when effects look ahead.
   out.twins = {}
@@ -361,11 +376,11 @@ const browser = await launchChrome({ ...quiet, args: [...(quiet.args ?? []), '--
 try {
   const page = await soundPage(browser, await bundle(`
     import { MusicProject } from '@waterfallmusic/sdk/project'
-    import { MusicTransport, renderSong, renderTap } from '@waterfallmusic/sdk/transport'
+    import { MusicTransport, renderSong, renderStrips, renderTap } from '@waterfallmusic/sdk/transport'
     import { mixKey } from '@waterfallsim/studio/scene/mixer'
     import { returnLoop } from '@waterfallsim/studio/scene/return-loop'
     import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-    Object.assign(window, { MusicProject, MusicTransport, renderSong, renderTap, mixKey, returnLoop, audioNodes })`))
+    Object.assign(window, { MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
   await page.evaluate(setup)
   const [click, across] = await page.evaluate(lap)
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
@@ -407,6 +422,8 @@ try {
   assert.ok(out.wet > .001 && out.stem > .001, 'return C is silent')
   assert.equal(out.removed, 0)
   assert.equal(out.undone, 0)
+  assert.equal(out.alone.files, 2)
+  assert.ok(out.alone.peak > .0002 && out.alone.rest < out.alone.peak * .01, 'tracks exported alone lose return C')
   for (const [name, twin] of Object.entries(out.twins)) {
     assert.ok(twin.level > .0002, name + ' is silent')
     if (!name.startsWith('reverb')) assert.equal(twin.apart, 0, name + ': C differs from B')

@@ -173,7 +173,7 @@ export const rackStyles = css`
   letter-spacing: 0.04em;
   color: var(--light);
 }
-.unit > .identity select,
+.unit > .identity :is(select, music-dropdown),
 .unit .deviceControls output {
   color: var(--light);
   background:
@@ -187,7 +187,7 @@ export const rackStyles = css`
     0 1px #ffffff30;
   text-shadow: 0 0 6px color-mix(in srgb, var(--light) 38%, transparent);
 }
-.unit > .identity select {
+.unit > .identity :is(select, music-dropdown) {
   grid-column: 1 / -1;
   min-height: 34px;
   min-width: 0;
@@ -218,7 +218,7 @@ export const rackStyles = css`
   box-shadow: inset 0 2px 3px #000a;
   transform: translateY(1px);
 }
-.unit > .identity :is(button, select):hover {
+.unit > .identity :is(button, select, music-dropdown):hover {
   border-color: var(--light);
 }
 .unit > .art {
@@ -241,7 +241,7 @@ export const rackStyles = css`
     grid-template-columns: auto auto minmax(0, 1fr);
     gap: 6px;
   }
-  .unit > .identity select {
+  .unit > .identity :is(select, music-dropdown) {
     grid-column: 3;
   }
   .unit > .identity button {
@@ -262,7 +262,7 @@ export const rackStyles = css`
     grid-template-columns: 1fr auto;
     gap: 3px;
   }
-  .unit > .identity select {
+  .unit > .identity :is(select, music-dropdown) {
     grid-column: 1 / -1;
   }
   .unit > .identity button {
@@ -319,7 +319,7 @@ export const rackStyles = css`
   padding: 2px 5px;
 }
 .unit .deviceControls input,
-.unit .deviceControls select {
+.unit .deviceControls :is(select, music-dropdown) {
   margin: 0;
   width: 100%;
   min-width: 0;
@@ -372,7 +372,7 @@ export const rackStyles = css`
   background: var(--light);
   box-shadow: 0 0 5px var(--light);
 }
-.unit .deviceControls select {
+.unit .deviceControls :is(select, music-dropdown) {
   cursor: pointer;
   position: absolute;
   inset: 0;
@@ -537,13 +537,17 @@ export const rackStyles = css`
   .unit .deviceControls .dial {
     grid-template-columns: minmax(0, 1fr);
   }
-  .unit .deviceControls select,
+  .unit .deviceControls :is(select, music-dropdown),
   .unit .deviceControls .dial input,
   .unit .deviceControls .rail input {
     appearance: auto;
     opacity: 1;
     position: static;
     height: 34px;
+  }
+  /* Its field lies over it. */
+  .unit .deviceControls music-dropdown {
+    position: relative;
   }
 }
 .face[data-off] .unit {

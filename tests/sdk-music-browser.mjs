@@ -1,4 +1,5 @@
-import { fillTracks } from './sdk-music-tracks.mjs'
+import { pickOption } from './music-dropdown.mjs'
+import { fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHostedTransport(page) {
@@ -13,6 +14,10 @@ export async function checkHostedTransport(page) {
 
 // Regression coverage for public hosts which do not use the sample toolbar.
 export async function musicSessionChecks(page) {
+  // Sensor Studio sits on a track. A mapped control opens it there.
+  await page.evaluate(()=>{window.waterfallMusic.project.addMidiTrack()})
+  await openDevice(page,'sensor')
+  await page.evaluate(()=>window.waterfallMusic.launcher.close('sensor'))
   const state=await page.evaluate(async()=>{
     const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
     // Hosts can cancel in the synchronous starting notification, before
@@ -44,7 +49,7 @@ export async function musicSessionChecks(page) {
     const controlled=controls.read('@studio.audioWf33X')
     const original=project.describe()
     await window.waterfallMusic.openInput({picture:null})
-    const picture=window.waterfallMusic.desktop.active
+    const picture=window.waterfallMusic.launcher.active
     await window.waterfallMusic.openInput({target:'audioWf33X'})
     return {rejection,minimum,atEnd,before,after,stopped,updated,controlled,picture,
       unchanged:JSON.stringify(original)===JSON.stringify(project.describe())}
@@ -58,7 +63,7 @@ export async function musicSessionChecks(page) {
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     await h.openInput('chainDepth')
-    h.desktop.close('sensor')
+    h.launcher.close('sensor')
   })
   await page.locator('#desktop-input side-chain').waitFor()
   await page.evaluate(async()=>{
@@ -164,11 +169,11 @@ async function printPanelChecks(page) {
 
 async function musicScriptChecks(page) {
   const result = await page.evaluate(async () => {
-    const { script, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const { script, launcher, project, sequence, transport, controls, receiver } = window.waterfallMusic
     const run = code => script.run(code)
     const read = () => JSON.stringify([project.describe(), transport.describe()])
     const catalog=controls.describe()
-    for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
+    for(const {id} of launcher.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
     run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
@@ -369,13 +374,13 @@ export async function musicMidiOutputChecks(page) {
   for(const id of basic) assert.equal(kinds.get(id),'midi',id)
   for(const id of ['pedal','amp','cabinet']) assert.equal(kinds.get(id),'effect',id)
   assert.equal(kinds.get('onewave'),'instrument')
-  assert.equal(kinds.size-basic.length,71)
+  assert.equal(kinds.size-basic.length,72)
   const opener=adder.getByRole('button',{name:'Add device'})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await opener.click()
   const search=adder.getByRole('combobox',{name:'Search devices'})
   await search.fill('Pulse Forge')
-  await adder.getByRole('option',{name:/Pulse Forge/}).waitFor()
+  await adder.getByRole('treeitem',{name:'Pulse Forge',exact:true}).waitFor()
   await adder.locator('app-preview .unit').waitFor()
   await search.press('Escape')
   await search.waitFor({state:'detached'})
@@ -385,7 +390,7 @@ export async function musicMidiOutputChecks(page) {
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
   await button('Connect MIDI output').click()
   const port=panel.getByLabel('MIDI output port')
-  await port.selectOption('1')
+  await pickOption(port,1)
   const arm=button('Send MIDI channel 16')
   await arm.waitFor()
   assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])

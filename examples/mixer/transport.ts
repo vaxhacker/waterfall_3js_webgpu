@@ -3,7 +3,6 @@ import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { type LoopTake, playTake } from '@waterfallmusic/sdk/loop-audio'
 
 export { wave }
 
@@ -16,14 +15,36 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
+/** One player to start. Times are absolute, offsets are seconds in the buffer. */
+export interface LoopTake {
+  readonly buffer: AudioBuffer
+  readonly at: number
+  readonly offset: number
+  readonly loop?: { readonly from: number; readonly to: number }
+  readonly until?: number
+}
+/** Start one of them. The caller connects it and closes it. */
+export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
+  source.buffer = take.buffer
+  if (take.loop) {
+    source.loop = true
+    source.loopStart = take.loop.from
+    source.loopEnd = take.loop.to
+  }
+  source.start(take.at, take.offset)
+  if (take.until !== undefined) source.stop(take.until)
+}
+
 // How long one clip player takes to hand over to the next, in seconds.
 const joinSeconds = 0.005
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
 /** Independent playback, EQ and buffers for one project. */
-export function createClipDeck({ allowFileImport = true } = {}) {
+export function createClipDeck({
+  allowFileImport = true,
+  strips = [newStrip(), newStrip()] as readonly [Strip, Strip],
+} = {}) {
   let filesAllowed = allowFileImport
   const events = new EventTarget()
-  const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
   function playbackContext() {
     return device
@@ -234,6 +255,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return strips[track].printed ? undefined : strips[track].buffer
   }
 
+  /** The clips and their channel settings as they are now. Another deck can
+   * play them without following later edits here. */
+  function takes(): readonly [Strip, Strip] {
+    return [{ ...strips[0] }, { ...strips[1] }]
+  }
+
   function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
     const strip = strips[track]
     strip.load++
@@ -337,6 +364,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     refuseFiles,
     loadBuffer,
     clipBuffer,
+    takes,
     clearClip,
     elapsed,
     stop,

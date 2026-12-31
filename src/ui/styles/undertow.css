@@ -180,6 +180,8 @@ flow-slider::part(wheel)::after {background: linear-gradient(#a90b0d,#bf2425) ce
 .front [hidden] { display: none; }
 header { display: var(--rack-context, block); }
 header parameter-routes, .front parameter-routes, .front .pin, .front flow-slider::part(sockets) { display: none; }
+/* No sources here, so nothing to name under a titlebar either. */
+header device-strip::part(bypass) { display: none !important; }
 .map { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 32px; min-width: 92px; }
 .stamp, h3, .memory small, .front flow-slider { text-shadow: 0 0 4px #fff, 0 0 2px #fff; }
 .plate { grid-template-columns: 1fr minmax(206px,30%) 1fr; }

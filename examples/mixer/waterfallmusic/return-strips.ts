@@ -11,10 +11,11 @@ import { trackControls } from '@waterfallsim/studio/ui/channel-controls'
 import type { PatchedStrip } from '@waterfallsim/studio/ui/mixer'
 import type { StripSend } from '@waterfallsim/studio/ui/mix-strip'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { isStudioReturn, returnIds, studioReturns, type ReturnId } from '@waterfallmusic/sdk/returns'
-import type { RouteChoice, RouteRow } from '@waterfallmusic/sdk/route-menu'
+import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 
 // Returns A to D in the mixer. The shared console draws them. This file says
@@ -117,7 +118,7 @@ function returnRouting(project: MusicProject) {
   const controls = (id: ReturnId) => {
     const here = 'Return ' + id
     const current = project.returnOutput(id)
-    const rows = (): RouteRow[] => [
+    const rows = (): DropRow[] => [
       { id: 'main', label: 'Main', level: audioLevel(project, 'Master') },
       { id: 'sends', label: 'Sends Only' },
       ...audioRows(project).map(row => ({
@@ -154,7 +155,7 @@ function returnActions(project: MusicProject, id: ReturnId) {
   </div>`
 }
 
-/** The returns for \`sound-mixer\`, by the channel that carries their effects. */
+/** The returns for `sound-mixer`, by the channel that carries their effects. */
 export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> {
   const routing = returnRouting(project)
   return new Map(
@@ -177,6 +178,11 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
         io: () => routing(id),
         routing: () => returnActions(project, id),
         dryStart: true,
+        reset: () =>
+          closeSends(
+            project,
+            project.returns.map(to => [id, to] as const),
+          ),
         ...(open ? { clearSends: () => closeSends(project, all) ?? (() => {}) } : {}),
       }
       return [project.returnChannel(id), strip] as const

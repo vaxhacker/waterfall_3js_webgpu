@@ -18,8 +18,44 @@ export interface Dial {
   /** Newer than 1.28. A song leaves it out at `value`, which means the sound of
    * before. So older songs open, and stay as they are when saved again. */
   added?: true
+  hidden?: boolean
   /** Values the panel never offers. A saved one reads as the minimum, Off. */
   reserved?: readonly number[]
+}
+/** New patches opt in. Older songs restore the missing field through legacyValue. */
+export const soundVersion = {
+  key: 'soundVersion',
+  label: 'Sound version',
+  min: 0,
+  max: 1,
+  step: 1,
+  value: 1,
+  legacyValue: 0,
+  hidden: true,
+}
+/** Upgrade only version fields. The song reader still checks every authored dial. */
+export function restoreVersions(
+  state: { patches?: Partial<Record<string, Patch>> },
+  active: readonly string[],
+  lookup: (id: string) => { dials: readonly Dial[] } | undefined,
+) {
+  for (const id of new Set([...active, ...Object.keys(state.patches ?? {})])) {
+    const model = lookup(id)
+    if (!model?.dials.includes(soundVersion)) continue
+    if (!Object.hasOwn(state, 'patches')) state.patches = {}
+    const patches = state.patches!
+    if (!Object.hasOwn(patches, id)) {
+      patches[id] = Object.fromEntries(model.dials.map(d => [d.key, d.value]))
+      patches[id]!.soundVersion = soundVersion.legacyValue
+    } else if (!Object.hasOwn(patches[id]!, soundVersion.key))
+      patches[id]!.soundVersion = soundVersion.legacyValue
+  }
+}
+export function inputLevel(samples?: Float32Array) {
+  if (!samples?.length) return 0
+  let power = 0
+  for (const x of samples) if (Number.isFinite(x)) power += x * x
+  return Math.sqrt(power / samples.length)
 }
 /** Volume, pan and expression belong to the channel strip. No device may drive them. */
 export const stripControllers: readonly number[] = [7, 10, 11]
@@ -132,6 +168,20 @@ export interface AudioFrame extends Score {
   opening?: Stereo
   sources: readonly Source[]
 }
+/** A restarting instrument has no tail buffer. Ease only the end of a looping
+ * pass. The host joins the end of an open one. */
+export function endLoop(p: Patch, frame: AudioFrame) {
+  if (!frame.loop || frame.open || !p.soundVersion) return
+  const count = Math.min(frame.left.length, Math.round(frame.rate * 0.002))
+  for (let i = 0; i < count; i++) {
+    const u = i / count
+    const gain = u * u * (3 - 2 * u)
+    for (const side of [frame.left, frame.right]) {
+      const j = side.length - 1 - i
+      side[j] = side[j]! * gain
+    }
+  }
+}
 export interface Face extends Score {
   illustratedDial?: typeof illustratedDial
   html: typeof html
@@ -143,6 +193,8 @@ export interface Face extends Score {
   /** Sample transport position at gesture time. Stopped is -1. */
   now?: () => number
   tick: number
+  /** The titlebar around it shows the power and the presets. */
+  titled?: boolean | undefined
 }
 export interface Device {
   id: string
@@ -188,6 +240,6 @@ export interface Device {
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */
-  rings?: boolean
+  rings?: boolean | ((patch: Patch) => boolean)
   face: (state: Face) => TemplateResult
 }

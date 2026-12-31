@@ -56,7 +56,7 @@ export const series: Record<string, Surface> = {
         </div>
         ${p.power}
       </div>
-      ${p.inlet}
+      ${p.inlet}${p.notice}
       ${p.art}
       <style>
         .s07-resort > [data-style="dial"] {--accent:#c5acff;--light:#ebdafa;--hull:#29253d}

@@ -1,4 +1,4 @@
-import { byDevice, stripShelves } from '@waterfallmusic/sdk/device-tags'
+import { tagged } from '@waterfallmusic/sdk/device-tags'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { CatalogEntry, DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import {
@@ -13,21 +13,24 @@ import {
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 /** Studio keeps this last processor outside the movable rack, even on Master. */
-export const avenue: CatalogEntry = {
+export const avenue = tagged<CatalogEntry>({
   key: 'strip:Avenue',
   title: 'Waterfall Avenue',
-  help: 'Shape the stereo mix with tape EQ, four tone bands, a limiter and filters.',
+  help: '',
   kind: 'effect',
-  ...byDevice(stripShelves).get('Avenue')!,
+  folder: 'Dynamics',
+  tags: [],
   scope: 'track',
-}
+})
 
 const sound = ({ power: _, ...patch }: AvenuePatch) => patch
 const initial = sound(avenueDefaults())
-const factory = [
-  { name: 'Default', patch: initial },
-  ...avenuePrograms.map(name => ({ name, patch: sound(avenueProgram(name)) })),
-]
+const factory = Object.freeze(
+  [
+    { name: 'Default', patch: initial },
+    ...avenuePrograms.map(name => ({ name, patch: sound(avenueProgram(name)) })),
+  ].map(({ name, patch }) => Object.freeze({ name, patch: Object.freeze(patch) })),
+)
 
 /** Presets travel between strips. Neither the name nor the switch travels with them. */
 export function avenuePreset(values: DevicePatch) {
@@ -87,9 +90,11 @@ export function avenueRow(
       const before = project.settings.avenue
       const unit = before?.[bus]
       const strip = project.trackId(bus)
+      // An older song can play into a strip that is not on the desk.
+      const there = project.hasStrip(bus)
       if (unit) project.tune({ avenue: withoutAvenue(before, bus) }, { keepClock: true })
       return () => {
-        if (!unit || current() || !project.hasChannel(bus)) return
+        if (!unit || current() || project.hasStrip(bus) !== there) return
         // A later strip can have taken this place.
         if (project.trackId(bus) !== strip) return
         const bank = project.settings.avenue

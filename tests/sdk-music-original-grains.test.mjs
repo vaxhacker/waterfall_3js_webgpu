@@ -124,10 +124,11 @@ test('unchanged 1.28 grain patches round-trip without an added key or changed sa
   for (const [i, id] of ids.entries()) {
     const d = device(id), [shared, local, suffix] = old[id]
     const keys = [...shared.split(' '), ...[...suffix].flatMap(k => local.split(' ').map(field => field + k))]
-    assert.deepEqual(d.dials.filter(f => !f.added).map(f => f.key), keys, id)
+    assert.deepEqual(d.dials.filter(f => !f.added && f.key !== 'soundVersion').map(f => f.key), keys, id)
     const patch = patchFor(d, songs[id][1][0])
     a.sequence.setChain(i + 1, { ...a.sequence.chain(i + 1), order: [id], patches: { [id]: patch } })
-    assert.deepEqual(Object.keys(JSON.parse(a.docs.save()).chains[i].patches[id]), keys)
+    const written = Object.keys(JSON.parse(a.docs.save()).chains[i].patches[id])
+    assert.deepEqual(written.filter(key => key !== 'soundVersion'), keys)
   }
   const saved = a.docs.save()
   b.docs.load(saved)
@@ -577,7 +578,8 @@ const tag = (strings, ...values) => ({ strings, values })
 function text(t) {
   if (Array.isArray(t)) return t.map(text).join('')
   if (t?.strings) return t.strings.map((s, i) => s + text(t.values[i])).join('')
-  return typeof t === 'function' ? '' : t ?? ''
+  // A symbol is Lit's `nothing`.
+  return typeof t === 'function' || typeof t === 'symbol' ? '' : t ?? ''
 }
 function face(d, p, tick, options = {}) {
   const changes = [], clicks = []

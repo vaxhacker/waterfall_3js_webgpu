@@ -95,7 +95,7 @@ function otters(patch, input, sr = rate) {
 }
 
 test('Otter Space keeps the old clock and closes both one-pass fades at the read boundary', t => {
-  const old = recall(t, fourotters.device, { bend: 0 }, { bend: 2 })
+  const old = recall(t, fourotters.device, { bend: 0, soundVersion: 0 }, { bend: 2 })
   assert.equal(hash(...otters(old, tone())), '194d9c2c2dadb875292c39b0636b1bf6aa156afda054b257c987c3b0e62fab9a')
   const sr = 44100
   const input = tone(85536, 440, sr)

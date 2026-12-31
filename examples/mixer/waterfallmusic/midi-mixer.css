@@ -75,7 +75,7 @@ header strong span {
 }
 ::slotted(button),
 button,
-select {
+music-dropdown {
   cursor: pointer;
   font:
     600 12px system-ui,
@@ -101,7 +101,7 @@ mixer-channel-monitor {
 }
 ::slotted(button:hover),
 button:hover,
-select:hover {
+music-dropdown:hover {
   border-color: var(--lit);
 }
 button[aria-pressed="true"] {
@@ -110,7 +110,6 @@ button[aria-pressed="true"] {
 }
 ::slotted(button:focus-visible),
 button:focus-visible,
-select:focus-visible,
 input:focus-visible,
 .knob:focus-within i {
   outline: 2px solid #ffd791;
@@ -125,10 +124,19 @@ main {
   box-shadow: inset 0 0 18px #000c;
   background: #17302f var(--falls) 62% 24% / cover;
 }
+/* It only names the row. The row itself fits the height of main. */
+[role="grid"] {
+  display: contents;
+}
 .strips {
   display: grid;
   --visible: 16;
   --gap: 3px;
+  --fader: clamp(82px, 12vh, 122px);
+  --fader-least: 62px;
+  /* What a strip can do without: its dials and a part of its fader. */
+  --spare: calc(104px + var(--fader) - var(--fader-least));
+  grid-template-rows: minmax(0, 1fr);
   grid-auto-flow: column;
   grid-auto-columns: calc((100% + var(--gap)) / var(--visible) - var(--gap));
   gap: var(--gap);
@@ -171,9 +179,8 @@ main {
 .strip {
   scroll-snap-align: start;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 6px;
+  display: flex;
+  flex-direction: column;
   padding: 5px 4px;
   --panel: var(--case);
   /* The fader window paints the case around itself, so the falls show through it. */
@@ -184,6 +191,9 @@ main {
 .strip[data-selected] {
   --panel: #4a5157;
   border-color: var(--lit);
+}
+.strip > * {
+  flex: none;
 }
 .number {
   justify-content: space-between;
@@ -210,6 +220,34 @@ mixer-channel-name::part(field) {
 .number[aria-pressed="true"] {
   color: var(--lcd);
   background: var(--lcd-ink);
+}
+/* A dial without room goes to the next column, which nobody sees. */
+.strip > .knobs {
+  display: flex;
+  flex-flow: column wrap;
+  flex: 0 1000 auto;
+  gap: 4px;
+  min-height: 0;
+  overflow: hidden;
+}
+.dials {
+  display: contents;
+}
+.strip .knob {
+  flex: none;
+  width: 100%;
+}
+/* Shared rules remove focus outlines, and focus alone selects no strip. The
+ * number lights up, and other keys get an underscore cursor. */
+.number:focus-visible {
+  color: var(--lcd-ink);
+  background: #ffe195;
+}
+.strip :is(.switches button, .plays):focus-visible {
+  box-shadow: inset 0 -4px var(--lcd-ink);
+}
+.fader input:focus-visible {
+  background-image: linear-gradient(#ffe195, #ffe195);
 }
 .knob {
   display: flex;
@@ -277,7 +315,11 @@ mixer-channel-name::part(field) {
     0 0 0 100vmax var(--panel);
   border-radius: 5px;
   padding: 6px 1px 5px;
-  height: clamp(100px, 15vh, 141px);
+  height: var(--fader);
+  min-height: var(--fader-least);
+}
+.strip > .fader {
+  flex: 0 1 auto;
 }
 .fader label,
 .meter {
@@ -359,6 +401,14 @@ mixer-channel-name::part(field) {
 .switches {
   gap: 3px;
 }
+/* Mute and Solo stay in reach when a low window makes the strips scroll. */
+.strip > .switches {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px var(--panel);
+}
 .switches button {
   flex: 1;
   padding: 6px;
@@ -388,26 +438,14 @@ article > [role="alert"] {
   padding: 6px;
   color: #ffbdac;
 }
-/* Menus open as the same pale LCD, with the cursor in reverse video. */
 .strip {
   gap: 4px;
   container-type: inline-size;
-  --route-font: monospace;
-  --route-field: var(--lcd);
-  --route-ink: var(--lcd-ink);
-  --route-line: #15181a;
-  --route-menu: var(--lcd);
-  --route-menu-ink: var(--lcd-ink);
-  --route-cursor: var(--lcd-ink);
-  --route-cursor-ink: var(--lcd);
 }
 /* One strip's tap must not push its knobs out of line with the others. */
 .strips:has([data-tap]) .midi-from {
-  min-height: 68px;
+  min-height: 64px;
   align-content: start;
-}
-.fader {
-  height: clamp(82px, 12vh, 122px);
 }
 @media (pointer: coarse) {
   /* Mute, Solo and Arm stay wide enough for a finger in every strip. */
@@ -417,15 +455,67 @@ article > [role="alert"] {
   .switches {
     gap: 1px;
   }
-  .switches button,
+  .switches button {
+    min-height: 44px;
+  }
   .number {
     min-height: 32px;
   }
   mixer-channel-name::part(field) {
     height: 32px;
+    font-size: 12px;
   }
   .strips:has([data-tap]) .midi-from {
     min-height: 80px;
+  }
+  .strip {
+    --monitor-label: 12px;
+  }
+  /* The dials share one row, which goes when it has no room. That makes up for
+   * the taller keys, so a phone shows as much of a strip as before. */
+  .strips {
+    --spare: calc(60px + var(--fader) - var(--fader-least));
+  }
+  .strip > .knobs {
+    gap: 0;
+  }
+  .strip > .knobs::before {
+    content: "";
+  }
+  .dials {
+    display: flex;
+    flex: none;
+    width: 100%;
+    height: 60px;
+  }
+  .strip .knob {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: start;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    font-size: 12px;
+  }
+  .strip .knob b {
+    margin-top: 1px;
+  }
+  .number small,
+  .switches button,
+  .meter b,
+  .meter span,
+  .strip .plays {
+    font-size: 12px;
+  }
+  .fader input {
+    width: 44px;
+  }
+  .fader input::-webkit-slider-thumb {
+    width: 40px;
+  }
+  .fader input::-moz-range-thumb {
+    width: 40px;
   }
 }
 /* Nothing is installed here yet, so the falls fill the space. */
@@ -436,8 +526,10 @@ article > [role="alert"] {
   padding: 10px;
   border-radius: 4px;
 }
-.empty > span {
-  padding: 7px 12px;
+.empty > .first {
+  min-height: 44px;
+  padding: 8px 22px;
+  font: bold 15px / 1.3 monospace;
   color: var(--lcd-ink);
   background: var(--lcd);
   border: 1px solid #15181a;
@@ -544,7 +636,7 @@ main > .empty {
   margin-top: 9px;
 }
 .output button,
-.output select {
+.output music-dropdown {
   max-width: 100%;
   min-height: 28px;
   padding: 4px 8px;
@@ -559,7 +651,7 @@ main > .empty {
     bold 11px Arial,
     sans-serif;
 }
-.output select {
+.output music-dropdown {
   color: var(--ink);
   color-scheme: light;
   background: var(--lit);
@@ -612,11 +704,30 @@ main > .empty {
   min-height: 30px;
 }
 @media (pointer: coarse) {
-  header button,
-  .track-controls button,
-  .bank button,
-  .output button {
+  header button {
     min-height: 32px;
+  }
+  .track-controls button,
+  .bank button {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+  .takes button,
+  .output button,
+  .output select {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  /* A wide window shares its height with the chain, so these stay low there. */
+  @container (width < 600px) {
+    .number,
+    .track-controls button,
+    .bank button {
+      min-height: 44px;
+    }
+    .takes summary {
+      padding-block: 13px;
+    }
   }
 }
 .track-controls .undo-remove {
@@ -662,6 +773,11 @@ main > .empty {
 .pane {
   flex: 0 1 var(--chain-width, 100%);
   min-width: 0;
+  border-radius: 6px;
+  background: #26292d;
+}
+.pane > :not(music-track-chain) {
+  margin-inline: 8px;
 }
 column-splitter {
   flex: none;
@@ -681,27 +797,69 @@ column-splitter {
   }
 }
 @container (width >= 600px) {
-  :host([data-split]) article {
-    --room: calc(min(var(--own-height, 100dvh), var(--window-height, 100dvh)) - 46px);
+  /* In a window the strips and the chain share its height, and each scrolls by
+   * itself. On a page there is no limit until somebody drags the line. */
+  :host([data-split]) {
+    --page: 100dvh;
+  }
+  article {
+    --most: var(--window-height, var(--page));
+    --room: calc(min(var(--own-height, var(--most)), var(--most)) - 46px);
     display: flex;
     flex-direction: column;
     min-height: min(var(--own-height, 0px), var(--room));
     max-height: max(400px, var(--room));
   }
-  :host([data-split]) main {
+  article > * {
     flex: none;
-    height: var(--strips-height);
-    max-height: max(150px, var(--room) - 390px);
+  }
+  main {
+    display: flex;
+    flex-direction: column;
+    flex: 0 1 var(--strips-height, auto);
+    min-height: 150px;
+  }
+  /* Short strips drop their dials, which the chain has too. Then the faders
+   * get shorter, and then the strips scroll. */
+  .strips {
+    min-height: calc-size(max-content, size - var(--spare));
+  }
+  /* The height of a device that can be used. The strips with their header show
+   * every key in 330 px, so the chain takes what is above that. */
+  .bay {
+    --device: min(300px, max(var(--room) * 0.45, var(--room) - 330px));
+    flex: 1 1000 auto;
+    min-height: var(--device);
+  }
+  /* A chain that needs less takes less, where the browser can work that out. */
+  @supports (min-height: calc-size(max-content, size)) {
+    .bay {
+      min-height: calc-size(max-content, min(size, var(--device)));
+    }
   }
   :host([data-split]) .bay {
-    flex: 1 1 auto;
     min-height: 200px;
   }
-  :host([data-split]) .pane {
+  .pane {
     overflow: auto;
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: #658592 #0f1a1f;
+  }
+}
+/* On a short screen the rows move together, so Mute and Solo stay in sight. */
+@media (height < 940px) {
+  @container (width >= 600px) {
+    article {
+      padding-block: 6px 8px;
+    }
+    header {
+      padding-bottom: 5px;
+    }
+    .strip {
+      gap: 2px;
+      padding-block: 3px;
+    }
   }
 }
 /* A finger holds more than the line shows. Keep that clear of the keys. */

@@ -1,4 +1,5 @@
-import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { endLoop, noteLimit, soundBars, soundRun, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import {
   added,
   between,
@@ -325,7 +326,7 @@ function render(p: Patch, frame: AudioFrame) {
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
   const pitchRatio = (source.rate / rate) * (root / 440)
-  const tune = p.intune ? (flat[source.id] ?? 0) : 0
+  const tune = (p.intune ?? p.soundVersion) ? (flat[source.id] ?? 0) : 0
   // Latch holds to the end of each pass, including any unheard passes.
   const pass = p.gate === 1 ? passFrames(frame) : length
   const shortest = Math.max(2, Math.round(2 * ms))
@@ -417,10 +418,11 @@ function render(p: Patch, frame: AudioFrame) {
         (p.route === 3 && notes.some(h => walk.cursor(h.at, h.note).current.smear)))
   )
     releaseEnd(frame)
+  else endLoop(p, frame)
 }
 
 function settings(input: Patch): Patch {
-  const patch: Patch = {}
+  const patch: Patch = { soundVersion: input.soundVersion ?? 0 }
   for (const d of dials) {
     const x = input[d.key]
     patch[d.key] =
@@ -474,7 +476,7 @@ export const device: Device = {
   help: 'Choose a built-in pad or a sustained voice. Drag across the map to move the selected pin and up to lengthen grains.',
   surface: '#2a2641',
   accent: '#ffbb85',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
     { name: 'Sea lace', patch: start },
     {
@@ -654,9 +656,9 @@ export const device: Device = {
     }
     const pick = (key: string, options: string[], offset = 0) => html`<label>
       ${dials.find(d => d.key === key)!.label}
-      <select aria-label=${'Cirrus Bay ' + key} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((name, i) => html`<option .selected=${p[key] === i + offset} value=${i + offset}>${name}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: 'Cirrus Bay ' + key, choices: options, min: offset }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
     const slider = (key: string) => {
       const d = dials.find(item => item.key === key)!
@@ -687,7 +689,7 @@ export const device: Device = {
         }
         .cirrusbay-face .cb-pick{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
         .cirrusbay-face .cb-pick label{min-width:0;text-transform:uppercase;letter-spacing:.12em;font-size:10px}
-        .cirrusbay-face select{display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
+        .cirrusbay-face :is(select, music-dropdown){--drop-focus:#fff;display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
           background:#322647;border-radius:8px 3px;border:1px solid #1e1630;
           box-shadow:inset 0 2px 3px #120c23,0 1px #fff}
         .cirrusbay-face .cb-line{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}

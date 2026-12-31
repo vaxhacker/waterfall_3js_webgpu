@@ -278,6 +278,7 @@ for (const bound of ["min", "max"]) {
 }
 // Change every dial independently under a fixture in which it participates.
 for (const d of device.dials) {
+	if (d.hidden) continue;
 	// Several bars in one score are the host's business. A single render of
 	// one bar is the same for every choice.
 	if (d.label === "Repeats") continue;

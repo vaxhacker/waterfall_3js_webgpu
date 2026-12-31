@@ -200,6 +200,13 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
     output.textContent = text
     output.hidden = !text
   }
+  // A program or an undo can change the inspected step while it keeps its focus.
+  const refresh = (row?: Element) => {
+    if (!row || row.parentElement?.querySelector('output')?.hidden !== false) return
+    // Only the step that was focused last can take the Tab key.
+    const i = [...row.children].findIndex(cell => (cell as HTMLElement).tabIndex === 0)
+    inspect(row as HTMLElement, read(i, p[lane + i]!))
+  }
   const focus = (i: number, cell: HTMLElement) => {
     const row = cell.parentElement!
     for (const child of row.children) (child as HTMLElement).tabIndex = child === cell ? 0 : -1
@@ -303,7 +310,7 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
         </g>`
       })}
     </svg>
-    <div role="group" aria-label=${label + ' pattern'} @pointerdown=${start}
+    <div role="group" aria-label=${label + ' pattern'} ${ref(refresh)} @pointerdown=${start}
       style="position:absolute;inset:28px 0 0;touch-action:none;display:grid;grid-template-columns:repeat(16,1fr);cursor:crosshair">
       ${slots.map(
         i => html`<span role="slider" tabindex=${i ? -1 : 0} aria-orientation="vertical"

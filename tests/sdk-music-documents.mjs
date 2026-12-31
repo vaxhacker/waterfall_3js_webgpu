@@ -56,6 +56,8 @@ async function roundTrip(page) {
     const old=JSON.parse(portable)
     old.version=1
     old.samplerChannel=10
+    // Version 1 had none of these.
+    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
     delete old.routing
     delete old.legacySources
     delete old.clipOutputs
@@ -205,6 +207,7 @@ async function invalidFiles(page, song) {
     const legacy = JSON.parse(text)
     legacy.version = 1
     legacy.samplerChannel = 10
+    for (const key of ['sendModes', 'returns', 'submix', 'stripFeeds']) delete legacy[key]
     delete legacy.routing
     delete legacy.clipOutputs
     delete legacy.legacySources

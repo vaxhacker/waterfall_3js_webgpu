@@ -1,6 +1,14 @@
+import { picked, pickOption } from './music-dropdown.mjs'
 import { play, routeMenu } from './sdk-music-routes.mjs'
-import { fillTracks } from './sdk-music-tracks.mjs'
+import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
+
+// Presets are chosen in the device's titlebar, the same one for every device.
+async function preset(mixer, id, name) {
+  const bar = mixer.locator('rack-device[data-device="' + id + '"] face-picker').first()
+  await bar.locator('button').first().click()
+  await bar.getByRole('option', { name, exact: true }).click()
+}
 
 // Exercise the actual packaged editors, including the non-MIDI effects and
 // modulators. Opening or closing a face must not create a patch or start audio.
@@ -11,10 +19,11 @@ export async function musicPanelChecks(page) {
   await illustratedRigChecks(page)
   await triggerChecks(page)
   const baseline = await page.evaluate(async () => {
-    const { desktop, project, transport } = window.waterfallMusic
+    const { desktop, launcher, project, transport } = window.waterfallMusic
     desktop.close('midi')
     return {
-      ids: desktop.apps.map(app => app.id).filter(id => id.startsWith('constellation-')),
+      song: window.waterfallMusic.documents.save(),
+      ids: launcher.apps.map(app => app.id).filter(id => id.startsWith('constellation-')),
       rack: JSON.stringify(project.constellation),
       playing: transport.playing,
       context: !!project.audio.context,
@@ -25,15 +34,18 @@ export async function musicPanelChecks(page) {
   assert.equal(baseline.playing || baseline.context, false)
   for (const app of baseline.ids) {
     const id = app.slice('constellation-'.length)
-    await page.evaluate(id => window.waterfallMusic.desktop.open(id), app)
-    const panel = page.locator('[data-instrument="' + id + '"]')
+    await openDevice(page, app)
+    await page.evaluate(() => window.waterfallMusic.desktop.close('midi'))
+    const panel = page.locator('desktop-window [data-instrument="' + id + '"]')
     await panel.waitFor({ state: 'visible' })
     const { width, height } = await panel.boundingBox()
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 1, app)
-    await page.evaluate(id => window.waterfallMusic.desktop.close(id), app)
+    await closeDevice(page, app)
     await panel.waitFor({ state: 'detached' })
+    // A device that went on a track to be seen comes off again.
+    await page.evaluate(song => window.waterfallMusic.documents.load(song), baseline.song)
   }
   const result = await page.evaluate(() => {
     const { project, transport } = window.waterfallMusic
@@ -42,7 +54,7 @@ export async function musicPanelChecks(page) {
   assert.deepEqual(result, [baseline.rack, false, false])
 }
 
-// The generic rack owns programs and reset. The Lit panel must never add a
+// The titlebar owns the programs. The Lit panel must never add a
 // second parameter bank or route its own MIDI, even after a strip change.
 export async function wavePanelChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
@@ -54,12 +66,14 @@ export async function wavePanelChecks(page) {
   const tone = face.locator('music-one-wave').getByLabel('Tone', {exact:true})
   const patch = n => page.evaluate(n => window.waterfallMusic.sequence.chain(n).patches.onewave, n)
   await choose(3)
-  await face.getByLabel('One Wave program', {exact:true}).selectOption('2')
+  await preset(mixer, 'onewave', 'Tine drop')
   await tone.waitFor()
-  assert.equal(await tone.inputValue(), '6')
+  assert.equal(await picked(tone), 'Tine')
+  assert.equal((await patch(3)).tone, 6)
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
   assert.equal(await face.getByLabel(/MIDI (From|To|channel)|Receive channel/).count(), 0)
-  assert.equal(await face.getByRole('button', {name:'Reset', exact:true}).count(), 1)
+  assert.equal(await face.getByLabel('One Wave program', {exact:true}).count(), 0)
+  assert.equal(await face.getByRole('button', {name:'Reset', exact:true}).count(), 0)
   assert.equal(await face.locator('music-one-wave').evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1), true)
   const filter = face.locator('music-one-wave face-picker[data-setting=filterType]')
   const button = filter.getByRole('combobox', {name:'Filter type', exact:true})
@@ -86,11 +100,11 @@ export async function wavePanelChecks(page) {
   assert.equal(await band.locator('svg').count(), 1)
   await band.click()
   assert.deepEqual(await patch(3), {...beforeFilter, filterType:2})
-  await tone.selectOption('3')
+  await pickOption(tone, 3)
   const saved = await patch(3)
   assert.equal(saved.tone, 3)
   await choose(4)
-  await face.getByRole('button', {name:'Reset', exact:true}).click()
+  await preset(mixer, 'onewave', 'Default')
   assert.equal((await patch(4)).tone, 0)
   assert.deepEqual(await patch(3), saved)
   await page.evaluate(() => {
@@ -123,40 +137,41 @@ async function abyssalChecks(page) {
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
   await play(page, 3, 'device:abyssal')
   const face = mixer.locator('[data-model="abyssal"]')
-  const select = face.getByLabel('Abyssal Engine program', {exact:true})
-  await select.selectOption('1')
+  const shown = mixer.locator('rack-device[data-device="abyssal"] face-picker').first().locator('button').first()
+  await preset(mixer, 'abyssal', 'Blue Descent')
   await face.locator('.ab-strip-lane:not([data-picked]) button').first().click()
-  assert.equal(await select.inputValue(), '1')
+  // Looking at another lane is not an edit.
+  assert.equal((await shown.innerText()).trim(), 'Blue Descent')
   assert.equal(await face.locator('.ab-strip-lane').count(), 8)
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
   const fader = face.locator('.ab-strip-lane[data-picked] input[type=range]').first()
   const previous = Number(await fader.inputValue())
   await fader.press(previous < 100 ? 'ArrowUp' : 'ArrowDown')
   assert.notEqual(Number(await fader.inputValue()), previous)
-  assert.equal(await select.inputValue(), '0')
+  assert.match(await shown.innerText(), /edited/)
   await page.evaluate(() => window.waterfallMusic.sequence.editChain(3, {remove:'abyssal'}))
 }
 
 async function illustratedRigChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
-  for (const [id, name] of [['pedal','Pedal'], ['amp','Amp'], ['cabinet','Cabinet']]) {
+  for (const id of ['pedal', 'amp', 'cabinet']) {
     await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {add:id}), id)
-    const face = mixer.locator('[data-model="' + id + '"]')
-    const box = face.getByRole('combobox', {name:name + ' preset', exact:true})
+    // The titlebar has the presets, so the face under it shows none.
+    const bar = mixer.locator('rack-device[data-device="' + id + '"] face-picker').first()
+    const box = bar.locator('button').first()
     const snapshot = () => page.evaluate(() => window.waterfallMusic.sequence.chain(3))
     await box.waitFor()
     const before = await snapshot()
     await box.click()
-    const choices = face.getByRole('option')
+    const choices = bar.getByRole('option')
     await choices.first().waitFor()
-    assert.ok(await choices.first().locator('svg').count(), name)
     await box.press('Escape')
     assert.deepEqual(await snapshot(), before)
     await box.click()
-    await choices.nth(1).click()
+    await choices.last().click()
     assert.equal(await box.getAttribute('aria-expanded'), 'false')
-    assert.notDeepEqual(await snapshot(), before)
+    assert.notDeepEqual(await snapshot(), before, id)
     await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {remove:id}), id)
   }
 }

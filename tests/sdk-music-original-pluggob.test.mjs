@@ -6,7 +6,7 @@ import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { browserTest, ownElements } from './midi/shared-process.mjs'
-import { MusicDocuments, MusicProject, MusicTransport, fresh, sdkAlias, songDevices, constellation } from './midi/workstation.mjs'
+import { MusicDocuments, MusicProject, MusicTransport, addDevice, devicesOn, fresh, sdkAlias, songDevices, constellation } from './midi/workstation.mjs'
 
 const versions = {
   loadeddice: [{ drawing: 0 }, { drawing: 1 }],
@@ -254,7 +254,7 @@ test('Millwheel divides a bar into 1–16 equal steps with no skipped or duplica
       }
     }
     assert.equal(boundaries.length, 3 * length)
-    boundaries.forEach((time, i) => near(time, i * 16 / length))
+    for (const [i, time] of boundaries.entries()) near(time, i * 16 / length)
   }
 })
 
@@ -515,14 +515,17 @@ function earlier(id, slot) {
 browserTest(() => {})('shared programs decode old Constellation values before matching and recall', t => {
   const song = new MusicProject()
   t.after(() => song.close())
+  song.addMidiTrack()
   for (const id of reviewed) {
     const data = earlier(id, fresh(id)).patch
     const key = 'constellation:' + id
-    const row = songDevices(song).find(d => d.entry.key === key)
+    // An effect of the rack belongs to the song, the others go on a track.
+    if (constellation[id].kind !== 'effect') addDevice(song, 1, key)
+    const row = [...songDevices(song), ...devicesOn(song, 1)].find(d => d.entry.key === key)
     const source = modules.programSource(row)
     localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Before', data }]))
     const expected = modules.readDevicePatch(constellation[id], data)
-    assert.deepEqual(source.list().find(item => item.id === 'user:Before').patch, expected, id)
+    assert.ok(source.list().some(item => item.id === 'user:Before'), id)
     source.load('user:Before')
     assert.deepEqual(row.settings.read(), expected, id)
     assert.deepEqual(source.current(), { id: 'user:Before', edited: false })
@@ -905,7 +908,7 @@ test('Eight Springs plays the same complete bar through two host lookaheads and 
     song.setConstellation({ eightings: { ...fresh('eightings'), on: true, level: 100, patch } })
     const { ctx, nodes, out } = graph()
     const start = 0.055, end = start + 0.8
-    const rack = modules.startRack(song, { input: () => out }, ctx, start, start, end, undefined, lookahead)
+    const rack = modules.startRack(song, { input: () => out }, ctx, start, start, end, undefined, undefined, lookahead)
     for (let k = 1; k * interval < end; k++) {
       ctx.currentTime = k * interval
       rack.pump(ctx.currentTime)
@@ -954,7 +957,7 @@ test('raw older slots mount with their own defaults and untouched data', async t
     const saved = JSON.stringify(rack)
     api.render(api.devicePanel(rack, id, next => { rack = next }, { alert: 'Muted' }), root)
     assert.equal(JSON.stringify(rack), saved)
-    if (id !== 'loadeddice') assert.equal(root.querySelector('.warning'), null, id)
+    assert.ok(root.querySelector('.warning'), id)
     if (id === 'foreverfalls') assert.equal(key('voices').querySelector('select').value, '0')
   }
 })

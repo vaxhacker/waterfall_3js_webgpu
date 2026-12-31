@@ -97,7 +97,7 @@ export const series: Record<string, Surface> = {
         ${p.name}
       </div>
       <div style="padding:7px 4px">${p.programs}</div>
-      ${p.inlet}
+      ${p.inlet}${p.notice}
       <div style="display:flex;align-items:center;gap:5px 9px;flex-wrap:wrap;padding:5px 3px 7px">
         <div style="flex:1 1 176px;min-width:0">${p.dials('clock')}</div>
         ${p.power}

@@ -55,7 +55,14 @@ test('a one bar song becomes four bars in the second bar, without a gap', async 
     'MIDI',
   )
   // The test tone says the place in the cycle: never silent, always on the beat.
-  for (let at = 1.9; at < 2.4; at += 0.0007) near(place(at) % 2, at % 2, 2 / rate, 'place at ' + at)
+  // The render follows the edit after 32 ms and crosses to the new one in 6 ms.
+  // Bar 2 of 4 reads two seconds later there than the only bar did.
+  const swap = 2.03 + 0.032
+  for (let at = 1.9; at < 2.4; at += 0.0007) {
+    const crossed = Math.max(0, Math.min(1, (at - swap) / 0.006))
+    near(place(at), (at % 2) + 2 * (at < 2 ? 0 : crossed), 0.01, 'place at ' + at)
+    if (crossed === 0 || crossed === 1) near(place(at) % 2, at % 2, 2 / rate, 'place at ' + at)
+  }
   const releases = midi()
     .filter(({ bytes }) => bytes[0] === 0x80 && bytes[1] === 60)
     .map(({ at }) => at - start)

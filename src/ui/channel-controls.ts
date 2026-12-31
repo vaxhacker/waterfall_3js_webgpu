@@ -31,6 +31,10 @@ export function removalUndo(undo?: RemovalUndo) {
     ${undo?.problem ? html`<span class="undo-problem" role="alert">${undo.problem}</span>` : null}`
 }
 
+/** What an empty mixer shows over its water: the one thing to do there. */
+export const firstTrack = (kind: 'audio' | 'MIDI', add: () => void) =>
+  html`<div class="empty"><button type="button" class="first" @click=${add}>+ ${kind} track</button></div>`
+
 /** Preserve the draft during meter and transport updates. Commit on blur or Enter. */
 export class MixerChannelName extends LitElement {
   static override properties = {
@@ -72,6 +76,9 @@ export class MixerChannelName extends LitElement {
     input:hover { border-color: var(--lit, #7ce6cd); }
     input:focus-visible { outline: 2px solid var(--accent, #ffd791); outline-offset: 1px; }
   `
+  override focus(options?: FocusOptions) {
+    this.renderRoot.querySelector('input')?.focus(options)
+  }
   private start(event: Event) {
     if (!this.fallback) return
     this.editing = this.shown
@@ -118,7 +125,7 @@ export class MixerChannelMonitor extends LitElement {
   declare disabled: boolean
   declare armed?: boolean
   static override styles = css`
-    :host { display: block; min-width: 0; font: 600 10px/1.2 system-ui, sans-serif; }
+    :host { display: block; min-width: 0; font: 600 var(--monitor-label, 10px)/1.2 system-ui, sans-serif; }
     .modes { display: flex; gap: 1px; margin-top: 2px; }
     button {
       flex: 1;

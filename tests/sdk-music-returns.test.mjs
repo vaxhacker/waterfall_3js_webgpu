@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
-  avenueDefaults, loopCeiling, loopKnee, loopLimit, mixerBuses, resetSends, returnSendTop, returnState, returnStrips,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, spareStrips, stripState,
 } from './midi/workstation.mjs'
 
@@ -17,6 +17,12 @@ function desk(t, audio = 3) {
   const strips = Array.from({ length: audio }, () => project.addAudioTrack())
   return { p: project, docs, strips, song: () => JSON.parse(docs.save()) }
 }
+/** Every strip on the desk but this one and those that returns borrow. */
+const others = (p, bus) => {
+  const lent = p.returns.map(id => p.returnChannel(id))
+  return mixerBuses.map(({ id }) => id).filter(id => id !== bus && !lent.includes(id))
+}
+
 /** What live playback would patch. Export reads the project instead. */
 const patched = p => p.audio.routing
 
@@ -32,6 +38,22 @@ test('returns come in order up to four, and the lowest free letter comes back fi
   assert.throws(() => p.setSend('Falls', 'A', -6), /No such return/)
   assert.deepEqual([p.addReturn(), p.addReturn()], ['A', 'C'])
   assert.equal(p.removedTrack, undefined, 'A new return replaces the removed one')
+})
+
+test('a new return is not taken for the one before it, and one that comes back is', t => {
+  const { p } = desk(t)
+  p.addReturn()
+  for (const id of p.returns) {
+    const strip = p.returnChannel(id)
+    const before = p.trackId(strip)
+    p.removeReturn(id)
+    p.undoRemoveTrack()
+    assert.equal(p.trackId(p.returnChannel(id)), before, id + ' came back')
+    p.removeReturn(id)
+    p.addReturn()
+    assert.equal(p.returnChannel(id), strip)
+    assert.notEqual(p.trackId(strip), before, 'an undo for a device of the old ' + id + ' does not reach the new one')
+  }
 })
 
 test('a song with A and B saves the same bytes after C and D were there', t => {
@@ -88,9 +110,18 @@ test('a damaged file never opens and leaves the song alone', t => {
   const { p, docs, strips: [a, b] } = desk(t)
   p.addReturn()
   p.setSend(a, 'C', -6)
+  refusesDamage(p, docs, a, b, 3)
+  // A device that has a track of its own makes the file a version 4.
+  p.addMidiTrack()
+  addDevice(p, 1, 'constellation:foreverfalls')
+  refusesDamage(p, docs, a, b, 4)
+})
+
+function refusesDamage(p, docs, a, b, version) {
   const before = docs.save()
   const strip = p.returnChannel('C')
   const good = JSON.parse(before)
+  assert.equal(good.version, version)
   const lane = good.returns.C
   const bad = {
     empty: { returns: {} },
@@ -120,7 +151,7 @@ test('a damaged file never opens and leaves the song alone', t => {
     assert.equal(docs.save(), before, name)
   }
   assert.doesNotThrow(() => docs.load(before))
-})
+}
 
 test('nothing can be routed into or out of a lent strip', t => {
   const { p, strips: [a, b] } = desk(t)
@@ -226,9 +257,9 @@ test('an undone strip removal reconnects live playback too', t => {
 })
 
 test('a full desk says what to do, and a return waits for its strip', t => {
-  const { p, docs } = desk(t, 0)
-  // An older song holds a strip for every address.
-  p.restoreTracks({ midi: [], audio: mixerBuses.map(({ id }) => id) })
+  const { p, docs } = desk(t, 1)
+  // An older song can hold all 31 strips.
+  p.restoreTracks({ midi: [], audio: mixerBuses.map(bus => bus.id) })
   const before = docs.save()
   assert.throws(() => p.addReturn(), /Remove an audio track above 16/)
   assert.equal(docs.save(), before)
@@ -238,29 +269,15 @@ test('a full desk says what to do, and a return waits for its strip', t => {
   assert.equal(p.returnChannel('C'), strip)
   assert.equal(p.removedTrack, undefined)
   assert.throws(() => p.addAudioTrack(), /in use/)
-  // A smaller song can route a track to that very strip after the return is gone.
+
   const small = desk(t, 1).p
   small.addReturn()
+  assert.equal(small.returnChannel('C'), strip)
   small.removeReturn('C')
-  small.routeAudio(1, strip)
+  small.renameAudio(31, 'Pads')
+  assert.ok(small.tracks.audio.includes(strip))
   assert.equal(small.undoRemoveTrack(), false)
   assert.match(small.undoProblem, /^Return C cannot come back yet\. Audio 31 is in use/)
-  assert.deepEqual(small.returns, ['A', 'B'])
-})
-
-test('Waterfall Avenue on a return leaves with it and comes back', t => {
-  const { p, docs, strips: [a] } = desk(t)
-  p.addReturn()
-  for (const id of ['A', 'C']) {
-    p.setSend(a, id, -6)
-    const channel = p.returnChannel(id)
-    p.tune({ avenue: { ...p.settings.avenue, [channel]: { name: channel, patch: { ...avenueDefaults(), power: 1 } } } })
-    const before = docs.save()
-    p.removeReturn(id)
-    assert.equal(p.settings.avenue?.[channel], undefined, 'Return ' + id)
-    p.undoRemoveTrack()
-    assert.equal(docs.save(), before)
-  }
 })
 
 test('all four returns take a name, also A and B', t => {
@@ -391,6 +408,25 @@ test('a return plays into Main, a track or nothing, and never back into itself',
     'into a return': { ...good.returns, B: { to: good.returns.C.strip } },
     'spelled out': { ...good.returns, B: { to: 'main' } },
   })) assert.throws(() => docs.load(JSON.stringify({ ...good, returns })), undefined, name)
+})
+
+test('a track exported alone keeps what a return plays into it', t => {
+  const { p, strips: [a, b, c] } = desk(t)
+  p.addReturn()
+  p.addReturn()
+  for (const [from, to, db] of [[a, 'A', -3], [a, 'C', -6], [c, 'C', -9], [c, 'D', -12], [b, 'B', -3]]) p.setSend(from, to, db)
+  p.routeReturn('C', b)
+  const sends = ({ returns }) => Object.fromEntries(['C', 'D'].map(id => [id, returns[id].sends]))
+  // Track b holds return C, so the tracks that feed C still do. All else of theirs is shut.
+  const held = onlyStrip(p, b)
+  assert.deepEqual(held.paths, Object.fromEntries(others(p, b).map(id => [id, 'sends'])))
+  assert.deepEqual(sends(held), { C: { [a]: -6, [c]: -9 }, D: {} })
+  for (const id of [a, c]) assert.deepEqual([held.closed[mixKey(id, 'TapeA')], held.closed[mixKey(id, 'TapeB')]], [-60, -60])
+  // Track a sounds in b too, by way of C. Track c keeps out of both.
+  const alone = onlyStrip(p, a)
+  assert.deepEqual([alone.paths[a], alone.paths[b], alone.paths[c]], [undefined, undefined, 'sends'])
+  assert.deepEqual(sends(alone), { C: { [a]: -6 }, D: {} })
+  assert.equal(p.sendLevel(c, 'C'), -9, 'The song keeps its sends')
 })
 
 test('undo of a route waits until it can no longer feed back', t => {

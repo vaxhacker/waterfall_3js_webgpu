@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
-  catalog, deviceApp, devicesOn, stripDevices, trackDevices,
+  catalog, deviceNames, devicesOn, stripDevices, trackDevices,
   programSource, programsFor,
   test,
 } from './midi/programs.mjs'
@@ -21,7 +21,7 @@ test('Avenue is one effect in the picker, fixed after the movable rack on every 
   const { project, row } = desk(t)
   const found = catalog().filter(d => d.title === 'Waterfall Avenue')
   assert.deepEqual(found.map(d => [d.key, d.kind]), [[key, 'effect']])
-  assert.equal(deviceApp(key), 'avenue')
+  assert.equal(deviceNames.get('avenue').at, key)
   assert.ok(found[0].tags.includes('mastering'))
   const one = project.addMidiTrack()
   const uid = addDevice(project, one, key)
@@ -51,6 +51,27 @@ test('Avenue is one effect in the picker, fixed after the movable rack on every 
     assert.equal(chain()[0].uid, drive.uid)
     assert.equal(chain().at(-1).uid, fixed.uid)
     assert.ok(!project.settings.effectChains[place].includes('Avenue'))
+  }
+})
+
+test('undo puts Avenue back on the same return, never on a closed or replacement return', t => {
+  const { project, row, docs } = desk(t)
+  project.addReturn()
+  project.addReturn()
+  for (const id of project.returns.toReversed()) {
+    const bus = project.returnChannel(id)
+    addStripDevice(project, bus, key)
+    const before = docs.save()
+    const back = row(bus).remove()
+    back()
+    assert.ok(docs.save() === before, id + ' lost Avenue')
+    const again = row(bus).remove()
+    project.removeReturn(id)
+    again()
+    assert.equal(project.settings.avenue?.[bus], undefined)
+    project.addReturn()
+    again()
+    assert.equal(row(bus), undefined)
   }
 })
 

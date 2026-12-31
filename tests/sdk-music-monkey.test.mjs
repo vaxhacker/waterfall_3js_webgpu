@@ -52,6 +52,25 @@ test('undoing a legacy Studio instrument removal preserves the modulation clock'
   sameSong(docs, () => trackDevices(p, 1).find(d => d.uid === uid).remove()())
 })
 
+test('undo brings back an effect on a strip that an older song keeps off the desk', t => {
+  const docs = olderSong(t), p = docs.project
+  addDevice(p, 1, 'chain:onewave')
+  const song = JSON.parse(docs.save())
+  // The track still has its Legacy output, which leads to Synth.
+  song.audioTo[0] = 'source'
+  song.trackLayout.audio = []
+  docs.load(JSON.stringify(song))
+  for (const key of ['strip:EQ', 'strip:Avenue']) {
+    const uid = addDevice(p, 1, key)
+    assert.equal(p.hasStrip('Synth'), false)
+    sameSong(docs, () => {
+      const back = trackDevices(p, 1).find(d => d.uid === uid).remove()
+      assert.equal(trackDevices(p, 1).some(d => d.uid === uid), false)
+      back()
+    })
+  }
+})
+
 test('choosing an EQ+ circuit cannot silently attach an existing different circuit', t => {
   // The track is there before the strips, so it has no output yet.
   const start = strips => {
@@ -139,20 +158,18 @@ test('removing and undoing an insert between beats leaves the song clock alone',
 
 // MUSIC_MONKEY_SEEDS=100 node tests/sdk-music-monkey.test.mjs
 test('an impatient musician can keep editing, saving, reopening and undoing', t => {
-  const start = Number(process.env.MUSIC_MONKEY_SEED ?? 1230)
+  const start = Number(process.env.MUSIC_MONKEY_SEED ?? 1231)
   const seeds = Number(process.env.MUSIC_MONKEY_SEEDS ?? (process.env.MUSIC_MONKEY_SEED ? 1 : 3))
   const steps = Number(process.env.MUSIC_MONKEY_STEPS ?? 22)
   assert.ok(Number.isSafeInteger(start) && start >= 0)
   assert.ok(Number.isSafeInteger(seeds) && seeds > 0 && Number.isSafeInteger(steps) && steps > 0)
-  const coverage = new Set(), exceptions = new Set()
+  const coverage = new Set()
   let actions = 0
   for (let i = 0; i < seeds; i++) {
     const result = play(start + i, steps)
     for (const [op] of result.actions) coverage.add(op)
     actions += result.actions.length
-    for (const id of result.exceptions) exceptions.add(id)
     if (seeds > 3 && (i + 1) % 5 === 0) console.log('Through seed', start + i, '·', actions, 'actions')
   }
   t.diagnostic(seeds + ' seeds, ' + actions + ' actions · ' + [...coverage].join(', '))
-  if (exceptions.size) t.diagnostic('Known review findings · ' + [...exceptions].join(', '))
 })

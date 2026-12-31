@@ -479,7 +479,7 @@ const glide = {
   renders: 0,
 }
 deviceBank.set(glide.id, glide)
-const partsOf = (song, lap = 0) => renderParts(song, song, true, lap).voices
+const partsOf = (song, lap = 0) => renderParts(song, true, lap).voices
 
 test('a sound that runs on plays through all laps in one go', () => {
   const song = songWith(['test-glide'], { 'test-glide': { repeats: 1 } })

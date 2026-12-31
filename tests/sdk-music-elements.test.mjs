@@ -157,6 +157,22 @@ test('changing instruments disconnects the old editor and retains host MIDI assi
   api.render(api.nothing, a)
 })
 
+test('under a titlebar every illustrated face keeps its artwork and leaves out the power and the programs', t => {
+  const { api, roots: [a, b] } = fixture(t)
+  const count = (root, selector) => root.querySelectorAll(selector).length
+  for (const id of api.ids) {
+    const draw = (root, transport) => api.render(api.devicePanel({}, id, () => assert.fail('unexpected edit'), transport), root)
+    draw(a)
+    draw(b, { titled: true })
+    assert.equal(count(a, '.power'), 1, id)
+    assert.ok(count(a, '.patches button') > 1, id)
+    assert.equal(count(b, '.power, .patches'), 0, id)
+    assert.equal(count(b, '.in-titlebar[hidden]'), 2, id + ' draws them in the wrong place')
+    for (const kept of ['.instrument-name', '.scope', 'input', 'select'])
+      assert.equal(count(b, kept), count(a, kept), id + ' ' + kept)
+  }
+})
+
 test('program undo stays in its editor and restores the previous patch without changing the host route', t => {
   const { api, roots: [a, b] } = fixture(t)
   const slot = api.fresh('trailglass')
@@ -178,6 +194,82 @@ test('program undo stays in its editor and restores the previous patch without c
   assert.equal(rack.trailglass.channel, 6)
   assert.deepEqual(rack.trailglass.patch, slot.patch)
   assert.equal(undo(a), undefined)
+})
+
+test('a face forgets its program undo when it shows another song', t => {
+  const { api, roots: [a] } = fixture(t)
+  const song = transpose => {
+    const slot = api.fresh('darwin')
+    return { darwin: { ...slot, patch: { ...slot.patch, transpose } } }
+  }
+  let rack = song(5), scene = {}
+  const draw = () => api.render(api.devicePanel(rack, 'darwin', next => { rack = next; draw() }, { scene }), a)
+  const button = name => [...a.querySelectorAll('.patches button')].find(b => b.textContent === name)
+  draw()
+  button('Reset').click()
+  // Playing, or a new input channel, is still the same song.
+  rack = { darwin: { ...rack.darwin, channel: 6 } }
+  draw()
+  button('Undo program').click()
+  assert.equal(rack.darwin.patch.transpose, 5)
+  button('Reset').click()
+  assert.ok(button('Undo program'))
+  // A host that does not say so still shows another patch.
+  rack = song(-9)
+  draw()
+  assert.equal(button('Undo program'), undefined)
+  // The next song can have the same settings.
+  rack = song(5)
+  draw()
+  button('Reset').click()
+  rack = structuredClone(rack)
+  scene = {}
+  draw()
+  assert.equal(button('Undo program'), undefined)
+})
+
+test('Millwheel Meltdown shows the value that a program brings to the selected step', t => {
+  const { api, roots: [a] } = fixture(t)
+  let rack = { millwheel: api.fresh('millwheel') }
+  const draw = () => api.render(api.devicePanel(rack, 'millwheel', next => { rack = next; draw() }), a)
+  draw()
+  const cell = a.querySelector('[aria-label="Cutoff step 1"]')
+  const shown = () => a.querySelector('.scope output:not([hidden])')?.textContent
+  cell.focus()
+  assert.equal(shown(), '01 · ' + cell.getAttribute('aria-valuetext'))
+  const before = shown()
+  // A key or a controller can recall a program while the step keeps its focus.
+  const program = [...a.querySelectorAll('.patches button')].find(b => b.textContent.trim() === 'Brass whistle')
+  program.click()
+  assert.notEqual(shown(), before)
+  assert.equal(shown(), '01 · ' + cell.getAttribute('aria-valuetext'))
+  cell.blur()
+  draw()
+  assert.equal(shown(), undefined)
+})
+
+test('Forever Falls keeps its place in the picture when its speed changes', t => {
+  const { api, roots: [a] } = fixture(t)
+  let rack = { foreverfalls: { ...api.fresh('foreverfalls'), on: true } }
+  let tick = 0, running = true
+  const draw = () => api.render(
+    api.devicePanel(rack, 'foreverfalls', next => { rack = next; draw() }, { running, tick, tempo: 120 }), a)
+  const place = () => Number(a.querySelector('.scope svg g[transform]').getAttribute('transform').match(/[\d.]+/)[0])
+  const press = name => [...a.querySelectorAll('.scope button')].find(b => b.textContent === name).click()
+  const at = next => { tick = next; draw(); return place() }
+  const start = at(0)
+  press('Rise')
+  const moved = at(10)
+  assert.ok(moved > start)
+  press('Hold')
+  assert.equal(place(), moved)
+  assert.equal(at(30), moved)
+  press('Fall')
+  assert.equal(place(), moved)
+  assert.ok(at(31) < moved)
+  // Stop goes back to the beginning, like the sound.
+  running = false
+  assert.equal(at(0), start)
 })
 
 test('routed dials identify their sender and drop the label when disconnected', t => {

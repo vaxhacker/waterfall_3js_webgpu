@@ -1,5 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/dropdown'
 import { LitElement, css, html, type PropertyValues } from 'lit'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { guard } from 'lit/directives/guard.js'
 import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
@@ -8,9 +10,9 @@ import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
-import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioLevel, audioRows, listeners } from '@waterfallmusic/sdk/midi-routing'
-import type { RouteChoice, RouteRow } from '@waterfallmusic/sdk/route-menu'
+import { players, stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import type { RouteChoice } from '@waterfallmusic/sdk/route-menu'
 import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -32,8 +34,8 @@ export function audioStripRouting(project: MusicProject) {
     const current = project.submix[bus] ?? 'main'
     const own = source ? (source === true ? 'Track' : source) : 'No Input'
     const strips = () => audioRows(project).filter(row => row.id !== bus)
-    const from = (): RouteRow[] => [
-      { id: '', label: own, detail: source ? 'plays into this strip' : undefined },
+    const from = (): DropRow[] => [
+      { id: '', label: own },
       ...strips().map(row => ({
         ...row,
         blocked:
@@ -45,14 +47,15 @@ export function audioStripRouting(project: MusicProject) {
                 ? 'Makes a loop · this strip feeds it'
                 : undefined,
         level: audioLevel(project, row.id, probes.post),
-        points: stages.map((id, i) => ({
-          id,
-          label: taps[i]!,
-          level: audioLevel(project, row.id, probes[id]),
-        })),
       })),
     ]
-    const to = (): RouteRow[] => [
+    const points = (): DropRow[] =>
+      stages.map((id, i) => ({
+        id,
+        label: taps[i]!,
+        level: feed && audioLevel(project, feed.bus, probes[id]),
+      }))
+    const to = (): DropRow[] => [
       { id: 'main', label: 'Main', level: audioLevel(project, 'Master') },
       { id: 'sends', label: 'Sends Only' },
       ...strips().map(row => ({
@@ -76,8 +79,8 @@ export function audioStripRouting(project: MusicProject) {
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
       <music-route-menu class="source" ?data-tap=${!!feed} caption="Audio From" .label=${here + ' Audio From'} .rows=${from}
         .value=${feed?.bus ?? ''} .text=${feed ? titles.get(feed.bus)! : own}
-        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined} usual="post"
-        .pointLabel=${here + ' tap'} .point=${feed?.stage} .pointText=${feed && taps[stages.indexOf(feed.stage)]}
+        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined}
+        .points=${points} .pointLabel=${here + ' tap'} .point=${feed?.stage}
         @route-choose=${listen}></music-route-menu>
       <mixer-channel-monitor .label=${here} .mode=${feed ? (feed.monitor ?? 'in') : 'off'} ?disabled=${!feed}
         .armed=${feed ? !!feed.armed : undefined}
@@ -104,7 +107,7 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
     ${project.tracks.midi
       .filter(n => project.audioTo(n) === bus)
       .map(n => {
-        const devices = listeners(project, n)
+        const devices = players(project, n).flatMap(d => (d.bypassed ? [] : [d.title]))
         return devices.length
           ? disconnect(
               project.sequence.channelLabel(n).replace(/^CH /, 'MIDI ') + ' · ' + devices.join(' + '),
@@ -157,7 +160,6 @@ export class MusicAudioPrint extends LitElement {
       :host { display:block; container-type:inline-size; min-width:0; color-scheme:dark }
       section { padding:10px 12px; color:#e1edf1; background:linear-gradient(155deg,#263741,#121d24);
         font:600 12px/1.4 system-ui,sans-serif; border-top:1px solid #53636c }
-      p { color:#bfd1da; margin:6px 0 12px; font-weight:400; overflow-wrap:anywhere }
       footer button { width:auto; background:#16262d; color:#e8f5f7; border-color:#536c78 }
       button:disabled { opacity:.55 }
       header,footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
@@ -167,20 +169,21 @@ export class MusicAudioPrint extends LitElement {
       fieldset { margin:0; border:0; padding:0; display:grid; min-width:0; align-items:end; gap:8px;
         grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1.1fr) auto }
       label { display:grid; gap:3px; min-width:0; color:#bed1dc }
-      select,button,output { width:100%; min-width:0; min-height:36px; padding:6px 8px;
+      music-dropdown { font:inherit; cursor:pointer; --drop-focus:#ffdb96 }
+      music-dropdown,button,output { width:100%; min-width:0; min-height:36px; padding:6px 8px;
         color:#e8f5f7; border:1px solid #536c78; background:#0e181f; border-radius:5px }
       output { display:flex; align-items:center; color:#bfd0d8 }
       button { background:#84e4c8; color:#0d2925; font-weight:750; border-color:#92f8dc; padding-inline:14px }
       button:enabled:hover { background:#adf8df; color:#132422 }
-      select:focus-visible,button:focus-visible { outline:2px solid #ffdb96; outline-offset:2px }
+      button:focus-visible { outline:2px solid #ffdb96; outline-offset:2px }
       fieldset:disabled { opacity:.72 }
       footer { margin-top:7px; font-weight:400; color:#bfd1da; overflow-wrap:anywhere }
       footer[data-error] { color:#ffd198 }
       @container (max-width:630px) {
         fieldset { grid-template-columns:repeat(2,minmax(0,1fr)) }
-        select,button,output { min-height:42px }
+        music-dropdown,button,output { min-height:42px }
       }
-      @media (forced-colors:active) { select,button,output { border-color:ButtonText } }
+      @media (forced-colors:active) { music-dropdown,button,output { border-color:ButtonText } }
       @container (max-width:285px) { fieldset { grid-template-columns:minmax(0,1fr) } }
     `,
   ]
@@ -337,9 +340,9 @@ export class MusicAudioPrint extends LitElement {
     return html`<fieldset ?disabled=${!!this.job}>
         ${([0, 1] as const).map(
           slot =>
-            html`<label>Clip ${slot + 1} output ${indexedSelect(
-              { label: 'Clip ' + (slot + 1) + ' output' },
-              [...sources.slice(1), 'No Output'],
+            html`<label>Clip ${slot + 1} output ${choiceMenu(
+              html,
+              { label: 'Clip ' + (slot + 1) + ' output', choices: [...sources.slice(1), 'No Output'] },
               [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
               i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
             )}</label>`,
@@ -359,13 +362,13 @@ export class MusicAudioPrint extends LitElement {
       ${this.clipControls()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
-        <label>Audio From ${indexedSelect({ label: 'Audio From' }, sources, selected, n => {
+        <label>Audio From ${choiceMenu(html, { label: 'Audio From', choices: sources }, selected, n => {
           this.source = ids[n - 1]
           this.refresh()
         })}</label>
         <label>Tap ${
           this.source
-            ? indexedSelect({ label: 'Audio tap' }, taps, this.stage, n => {
+            ? choiceMenu(html, { label: 'Audio tap', choices: taps }, this.stage, n => {
                 this.stage = n
                 this.refresh()
               })
@@ -373,10 +376,15 @@ export class MusicAudioPrint extends LitElement {
         }</label>
         <label>Print to ${
           this.clips
-            ? indexedSelect({ label: 'Print to' }, ['Track 1', 'Track 2', 'WAV file'], this.target, n => {
-                this.target = n
-                this.refresh()
-              })
+            ? choiceMenu(
+                html,
+                { label: 'Print to', choices: ['Track 1', 'Track 2', 'WAV file'] },
+                this.target,
+                n => {
+                  this.target = n
+                  this.refresh()
+                },
+              )
             : html`<output>WAV file</output>`
         }</label>
         <button type="button" aria-label=${file ? 'Export pattern WAV' : 'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : file ? 'Export pattern WAV' : 'Print pattern'}</button>

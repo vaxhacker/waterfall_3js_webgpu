@@ -47,7 +47,8 @@ async function open(width, height, touch = false) {
   const tab = await context.newPage()
   tab.setDefaultTimeout(15000)
   tab.on('pageerror', error => errors.push(error.stack))
-  await tab.goto(url)
+  // Loading the whole bundle is no part of the check, and a busy machine is slow at it.
+  await tab.goto(url, { timeout: 60000 })
   await tab.waitForFunction(() => window.waterfallMusic)
   await tab.evaluate(() => {
     const { project, sequence, desktop } = window.waterfallMusic
@@ -81,14 +82,22 @@ const button = (host, name) => host.getByRole('button', { name, exact: true })
 
 async function emptyChain() {
   const { tab, chain, add, shot } = await open(1440, 960)
-  assert.equal(await chain.locator('.empty').count(), 0, 'PX has notes, so the chain is not empty')
+  assert.equal(await chain.locator('.empty').count(), 0)
   await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
-  await chain.locator('.empty').waitFor()
+  await chain.locator('rack-device[data-uid="2:px"]').waitFor()
+  assert.equal(await chain.locator('.empty').count(), 0, 'A track without notes shows where to write them')
   assert.equal(await chain.locator('music-add-device').count(), 1, 'One way to add a device')
   await shot('empty')
   await add('wf33')
-  await chain.locator('.empty').waitFor({ state: 'detached' })
   assert.equal(await chain.locator('rack-device[data-uid="2:wf33"]').count(), 1)
+  // An audio strip has nothing in it until somebody adds an effect.
+  await tab.evaluate(() => window.waterfallMusic.windows.open('Birds'))
+  const strip = tab.locator('desktop-window[data-guest] music-track-chain')
+  await strip.locator('.empty').waitFor()
+  assert.equal(await strip.locator('music-add-device').count(), 1, 'One way to add an effect')
+  await tab.evaluate(() => window.find('desktop-window[data-guest] music-track-chain, music-track-chain[windowed]')[0].add({ key: 'strip:EQ' }))
+  await strip.locator('.empty').waitFor({ state: 'detached' })
+  await tab.evaluate(() => window.waterfallMusic.desktop.close(window.waterfallMusic.windows.idOf('Birds')))
   assert.equal(await chain.locator('music-add-device').count(), 1)
   // Without tracks there is no chain, and Undo brings both back.
   await tab.evaluate(() => { const { project } = window.waterfallMusic; for (const n of [...project.tracks.midi]) project.removeMidiTrack(n) })
@@ -219,7 +228,7 @@ async function removeAndUndo() {
   await button(mixer, 'Undo remove Reverb').click()
   await settle(tab)
   assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
-  assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
+  assert.deepEqual(await guests(), ['Reverb · Audio 1'], 'Undo brings the window back')
   assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
 
   // One that does not fit says why. It stays on offer, also when another track makes room for it.
@@ -300,7 +309,7 @@ async function audioSide() {
     project.routeAudio(3, project.tracks.audio[1])
   })
   await add('strip:Glue', 'strip:EQ')
-  assert.match(await chain.locator('.divider').innerText(), /Audio 02/)
+  assert.match(await chain.locator('.divider').innerText(), /Audio 2/)
   assert.match(await row('EQ').innerText(), /Also changes MIDI 03/)
   const order = await chain.locator(':is(rack-device, .divider)').evaluateAll(all => all.map(el => el.dataset.device ?? 'audio'))
   assert.deepEqual(order, ['px', 'audio', 'Glue', 'EQ'])
@@ -377,9 +386,9 @@ async function smallScreens() {
       // A finger reaches each line from 16 px on either side.
       const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
         line.scrollIntoView({ block: 'center' })
-        const { left, top, width, height } = line.getBoundingClientRect()
+        const { left, top, bottom, width, height } = line.getBoundingClientRect()
         // The chain line can start above the window. Test it where it shows.
-        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
+        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : (Math.max(top, 0) + Math.min(bottom, innerHeight)) / 2]
         const hits = [-16, 16].map(by => {
           const at = line.rows ? [x, y + by] : [x + by, y]
           return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
@@ -399,7 +408,9 @@ async function smallScreens() {
           return { window: rect('desktop-window'), strips: rect('midi-channel-mixer main, main'), chain: rect('.pane'), scroll: window.find('.pane')[0].scrollHeight > window.find('.pane')[0].clientHeight }
         })
         assert.ok(parts.strips.bottom <= parts.chain.top && parts.chain.bottom <= parts.window.bottom && parts.scroll, key + ' ' + JSON.stringify(parts))
-        assert.ok(parts.chain.bottom - parts.chain.top >= 199 && parts.strips.bottom - parts.strips.top >= 149, key + ' ' + JSON.stringify(parts))
+        // Strips keep 150 px and the chain 200. In a window too low for both, the chain gets what the strips leave.
+        const [strips, bay] = [parts.strips, parts.chain].map(({ top, bottom }) => bottom - top)
+        assert.ok(strips >= 149 && (bay >= 199 || (strips <= 151 && bay >= 100)), key + ' ' + JSON.stringify(parts))
       }
       await shot('split-' + name.replace(' ', '-'))
       await line.dblclick()
@@ -415,6 +426,59 @@ async function smallScreens() {
       assert.ok(left >= box.desk.left && right <= box.desk.right + 1 && top >= box.desk.top && bottom <= box.dock.top + 1, name + ' ' + JSON.stringify(box))
     await tab.context().close()
   }
+}
+
+/** A device can be used at once, and the strips above it as well. */
+async function roomForDevice() {
+  for (const [width, height] of [[1440, 900], [1440, 960], [1920, 1080]]) {
+    const at = width + 'x' + height
+    const { tab, mixer, chain, add, shot } = await open(width, height)
+    await add('chain:timing', 'chain:glassfin', 'strip:EQ')
+    await settle(tab)
+    const seen = await tab.evaluate(() => {
+      const [mixer] = window.find('midi-channel-mixer')
+      const root = mixer.shadowRoot
+      const frame = root.querySelector('article').getBoundingClientRect()
+      const main = root.querySelector('main').getBoundingClientRect()
+      const bay = root.querySelector('.bay').getBoundingClientRect()
+      const floor = Math.min(frame.bottom, innerHeight)
+      const keys = [...root.querySelector('.strip').querySelectorAll('button, input')].map(key => {
+        const { top, bottom, height } = key.getBoundingClientRect()
+        return { name: key.getAttribute('aria-label'), height, hidden: height > 0 && (top < main.top - 1 || bottom > main.bottom + 1) }
+      })
+      return { chain: Math.min(bay.bottom, floor) - bay.top, main: main.height, hidden: keys.filter(key => key.hidden).map(key => key.name) }
+    })
+    assert.ok(seen.chain >= 299, at + ' leaves ' + Math.round(seen.chain) + ' px for the chain')
+    assert.deepEqual(seen.hidden, [], at + ' shows every key of a strip')
+    await shot('room-' + at)
+    // A height that somebody chose stays.
+    if (at === '1440x900') {
+      const line = mixer.getByRole('separator', { name: 'Height of the channel strips' })
+      const strips = () => mixer.locator('main').evaluate(el => Math.round(el.getBoundingClientRect().height))
+      for (let i = 0; i < 4; i++) await line.press('ArrowDown')
+      const chosen = await strips()
+      assert.ok(chosen > seen.main, 'The strips can take more')
+      await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
+      await chain.waitFor()
+      await settle(tab)
+      assert.equal(await strips(), chosen)
+    }
+    await tab.context().close()
+  }
+  // A small laptop: the strips scroll, and Mute and Solo stay on top of them.
+  const { tab, add, shot } = await open(1280, 720)
+  await add('chain:glassfin', 'strip:EQ')
+  await settle(tab)
+  const reach = await tab.evaluate(() => {
+    const [mixer] = window.find('midi-channel-mixer')
+    return [...mixer.shadowRoot.querySelectorAll('.strip .switches button')].slice(0, 2).map(key => {
+      const { left, top, width, height } = key.getBoundingClientRect()
+      return key.contains(mixer.shadowRoot.elementFromPoint(left + width / 2, top + height - 3))
+    })
+  })
+  assert.deepEqual(reach, [true, true], '1280x720 hides Mute or Solo')
+  await shot('room-1280x720')
+  await tab.context().close()
 }
 
 /** Both lines around the chain, by pointer and by key, while a song plays. */
@@ -535,7 +599,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

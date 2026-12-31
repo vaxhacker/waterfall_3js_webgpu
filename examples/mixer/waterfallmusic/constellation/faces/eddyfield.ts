@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -138,10 +139,17 @@ function plate(state: Face, field: Current, position: number) {
       <button type="button" style=${key} @click=${() => change(retime(p, tick, {}, true))}>Restart</button>
       <button type="button" ?disabled=${!!p.hold} aria-pressed=${!!p.sync} title="Sample at each division" style=${litKey(p.sync!)}
         @click=${() => toggle('sync')}>Sync</button>
-      <select aria-label="Division" ?disabled=${!!p.hold} style=${key + 'color-scheme:light;padding:2px'}
-        @change=${(e: Event) => change(retime(p, tick, { division: (e.currentTarget as HTMLSelectElement).selectedIndex }))}>
-        ${divisions.map((name, i) => html`<option .selected=${p.division === i}>${name}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Division',
+          style: key + 'color-scheme:light;padding:2px',
+          choices: divisions,
+          disabled: !!p.hold,
+        },
+        p.division!,
+        division => change(retime(p, tick, { division })),
+      )}
     </div>
   </div>`
 }
@@ -181,11 +189,17 @@ function output(state: Face, field: Current, i: number) {
     accent-color:${ink};color:${ink};font:bold 14px monospace;min-width:0`}>
     <div style="display:grid;grid-template-columns:22px 46px minmax(0,1fr);align-items:center;gap:5px">
       <span style=${`background:${ink};color:#fffbe1;border-radius:50%;text-align:center;line-height:22px`}>${i + 1}</span>
-      <select aria-label=${name + ' current'} style=${`background:#fffcf0;border:1px solid ${ink};padding:0 4px;
-        text-align:center;color:${ink};font:bold 16px Georgia,serif`}
-        @change=${(e: Event) => change({ [mode]: (e.currentTarget as HTMLSelectElement).selectedIndex })}>
-        ${modes.map((letter, j) => html`<option .selected=${p[mode] === j}>${letter}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: name + ' current',
+          style: `background:#fffcf0;border:1px solid ${ink};padding:0 4px;
+        text-align:center;color:${ink};font:bold 16px Georgia,serif`,
+          choices: modes,
+        },
+        p[mode]!,
+        n => change({ [mode]: n }),
+      )}
       <div style="display:grid;grid-template-columns:minmax(0,1fr) 37px;align-items:center;gap:2px 5px">
         ${
           target && target !== 'Unassigned'

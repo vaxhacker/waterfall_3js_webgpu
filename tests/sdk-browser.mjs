@@ -1,5 +1,6 @@
 import { play, plays, routeMenu, routeMenuChecks } from './sdk-music-routes.mjs'
-import { fillTracks } from './sdk-music-tracks.mjs'
+import { stripKeyChecks, stripTouchChecks } from './sdk-music-strips.mjs'
+import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
 import { mapAutomationChecks } from './sdk-map-automation.mjs'
@@ -12,6 +13,7 @@ import { routingChecks } from './sdk-routing-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
+import { mixerScrollBarChecks } from './sdk-music-mixer-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -528,7 +530,7 @@ export async function musicInstruments(page, mobile) {
     await page.screenshot({path:resolve(process.env.SDK_PICTURES,mobile?'hardware-phone.png':'hardware.png')})
   await play(page,16,'Wf33')
   await button('Close MIDI Mixer').click()
-  await page.evaluate(()=>window.waterfallMusic.desktop.open('steps'))
+  await openDevice(page,'steps')
   await page.locator('px24-studio .matrix').waitFor({state:'attached'})
   await page.locator('px24-studio').getByText('CH 16 · WF-33',{exact:true}).waitFor()
   assert.equal(await page.locator('music-toolbar').count(),1)
@@ -562,23 +564,23 @@ export async function musicInstruments(page, mobile) {
     await button('Close MIDI Monitor').click()
   }
   assert.ok(await page.evaluate(()=>window.waterfallMusic.mixer.tracks.every(track=>!track.loaded)))
-  await button('Close PX-24XXL').click()
+  await button('Close PX-24XXL · CH 16 · WF-33').click()
   await page.evaluate(()=>window.waterfallMusic.controls.invoke('@open.wf33'))
   await page.locator('wf33-studio article').waitFor()
-  const instrument = page.locator('#desktop-wf33')
+  const instrument = deviceWindow(page)
   assert.equal(await instrument.getByRole('button', { name: /Open Mixer/ }).count(), 0)
   // Native editors may be embedded in a host with different navigation.
   // Only a launcher event can switch windows on this desktop.
   const stayed = await instrument.evaluate(async node => {
     const desk = window.waterfallMusic
     const before = JSON.stringify(desk.project.describe())
-    const opened = () => desk.desktop.apps.filter(a => desk.desktop.isOpen(a.id)).map(a => a.id)
+    const opened = () => desk.launcher.apps.filter(a => desk.launcher.isOpen(a.id)).map(a => a.id)
     const ids = opened()
     for (const [name, detail] of [['open-mixer', null], ['open-instrument', 'lfo'], ['open-input', null]]) {
       node.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }))
       await desk.shell.updateComplete
     }
-    return { ids, final: opened(), active: desk.desktop.active, same: before === JSON.stringify(desk.project.describe()) }
+    return { ids, final: opened(), active: desk.launcher.active, same: before === JSON.stringify(desk.project.describe()) }
   })
   assert.deepEqual(stayed.final, stayed.ids)
   assert.equal(stayed.active, 'wf33')
@@ -651,8 +653,8 @@ export async function channelTwoChecks(page,mobile) {
   const mixer=page.locator('midi-channel-mixer')
   const px=page.locator('midi-step-editor')
   const desk=page.locator('music-toolbar')
-  const open=id=>page.evaluate(id=>window.waterfallMusic.desktop.open(id),id)
-  const close=id=>page.evaluate(id=>window.waterfallMusic.desktop.close(id),id)
+  const open=id=>page.evaluate(id=>window.waterfallMusic.launcher.open(id),id)
+  const close=id=>page.evaluate(id=>window.waterfallMusic.launcher.close(id),id)
   const select=async n=>{
     const channel=mixer.getByRole('button',{name:'Select MIDI channel '+n,exact:true})
     if(mobile)await channel.tap()
@@ -689,8 +691,9 @@ export async function channelTwoChecks(page,mobile) {
   assert.equal(await routeMenu(mixer,'MIDI channel 2 MIDI To').count(),0)
   assert.equal(await routeMenu(mixer,'MIDI channel 2 Audio To').value(),'Field')
   assert.equal(await plays(mixer,2),'WF-33')
+  // The window stays with its track.
   await select(1)
-  await px.getByText('CH 01 · PX-24XXL',{exact:true}).waitFor({state:'attached'})
+  await deviceWindow(page).locator('midi-step-editor').getByText('CH 02 · Keys',{exact:true}).waitFor({state:'attached'})
   await select(2)
   await close('midi')
   await page.evaluate(()=>{
@@ -717,7 +720,7 @@ export async function channelTwoChecks(page,mobile) {
 export async function checkXXL(page, mobile) {
   await fillTracks(page)
   await play(page,1,'Wf33')
-  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
+  await openDevice(page,'steps')
   const face = page.locator('midi-step-editor')
   const notes = face.locator('article[slot="performance"]')
   const button = name => notes.getByRole('button', { name, exact:true })
@@ -758,6 +761,8 @@ export async function checkXXL(page, mobile) {
   assert.equal(await field('Pitch step 2').inputValue(),'7')
   await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
   await page.getByRole('button',{name:'Select MIDI channel 16',exact:true}).click()
+  await closeDevice(page,'steps')
+  await openDevice(page,'steps')
   await page.evaluate(()=>window.waterfallMusic.desktop.close('midi'))
   await face.getByText('MIDI 16',{exact:true}).waitFor()
   await tap('Pattern 16')
@@ -816,7 +821,7 @@ export async function checkXXL(page, mobile) {
 
 async function checkMusicMapping(page) {
   await fillTracks(page)
-  await page.evaluate(() => window.waterfallMusic.desktop.open('steps'))
+  await openDevice(page,'steps')
   const face = page.locator('px24-studio')
   await face.locator('step-values').first().waitFor()
   assert.equal(await face.locator('step-values:not([dials])').count(), 3)
@@ -930,8 +935,8 @@ async function checkMusicMapping(page) {
 
 async function studioMusic(page) {
   const { apps, count, channels }=await page.evaluate(()=>{
-    const {desktop,project}=window.waterfallMusic
-    return {apps:desktop.apps.map(a=>a.id),count:project.describe().inputs.length,channels:project.sequence.describe().channels.length}
+    const {launcher,project}=window.waterfallMusic
+    return {apps:launcher.apps.map(a=>a.id),count:project.describe().inputs.length,channels:project.sequence.describe().channels.length}
   })
   assert.equal(channels,16)
   assert.ok(count>=31)
@@ -1188,6 +1193,7 @@ export async function checkStudioBrowser(folder) {
   })
   try {
     await checkHostedMusic(browser,folder)
+    await mixerScrollBarChecks(pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href)
     await studioAutomationChecks(browser, resolve(folder,'local'))
     const page = await browser.newPage({ offline: true })
     const errors = []
@@ -1284,6 +1290,8 @@ export async function checkStudioBrowser(folder) {
       await open('waterfallmusic')
       await stripRoutingChecks(page)
       await open('waterfallmusic')
+      await stripKeyChecks(page)
+      await open('waterfallmusic')
       await routeMenuChecks(page)
       await open('waterfallmusic')
       await musicAppearanceChecks(page)
@@ -1348,6 +1356,10 @@ export async function checkStudioBrowser(folder) {
         const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
         await demoPage.goto(music)
         await channelTwoChecks(demoPage, mobile)
+        if (mobile) {
+          await demoPage.goto(music)
+          await stripTouchChecks(demoPage)
+        }
         await demoPage.goto(music)
         await checkXXL(demoPage, mobile)
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)

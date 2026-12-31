@@ -1,21 +1,102 @@
-import '@waterfallsim/studio/ui/stereo-meter'
-import '@waterfallmusic/sdk/transport-fields'
-import '@waterfallmusic/sdk/metronome-menu'
-import { html, svg, css, LitElement } from 'lit'
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { numberField } from '@waterfallsim/studio/ui/number-field'
-import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
+import '@waterfallmusic/sdk/dropdown'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
+import { lowestA, highestA, standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import { deckLoudness } from '@waterfallsim/studio/scene/deck-level'
+import { defaults } from '@waterfallsim/studio/scene/settings'
+import { peakDb, sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { download } from '@waterfallmusic/sdk/wave'
-import { beatSteps } from '@waterfallmusic/sdk/time-signature'
-import { ClockPanel } from '@waterfallmusic/sdk/clock-display'
+import {
+  countIns,
+  divisions,
+  fitsBar,
+  heardRhythm,
+  type MetronomeSettings,
+  metronomeSounds,
+} from '@waterfallmusic/sdk/metronome'
+import { mark } from '@waterfallmusic/sdk/pen-marks'
+import type { PlaceField } from '@waterfallmusic/sdk/place-field'
+import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
+import type { SongSlider, BeatRange } from '@waterfallmusic/sdk/song-slider'
+import type { StreamFader } from '@waterfallmusic/sdk/stream-fader'
+import { beatSteps, beatUnits, mostBeats } from '@waterfallmusic/sdk/time-signature'
+import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
+import '@waterfallmusic/sdk/drag-number'
+import '@waterfallmusic/sdk/orb-bar'
+import '@waterfallmusic/sdk/place-field'
+import '@waterfallmusic/sdk/slide-digits'
+import '@waterfallmusic/sdk/soft-key'
+import '@waterfallmusic/sdk/song-slider'
+import '@waterfallmusic/sdk/stream-fader'
+import '@waterfallmusic/sdk/water-orb'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
-export { bindTransportDisplay } from '@waterfallmusic/sdk/clock-display'
+/** Share the host clock across windows. Rebuild templates on transport or
+ * project changes. Ticks only repaint a cursor or meter on the mounted view. */
+export function bindTransportDisplay(
+  host: ReactiveControllerHost & HTMLElement & { transport: MusicTransport },
+  paint: () => void,
+  observeOutput = false,
+) {
+  let clock: MusicTransport | undefined
+  const refresh = () => host.requestUpdate()
+  const bind = (next: MusicTransport | undefined) => {
+    if (clock === next) return
+    clock?.removeEventListener('tick', paint)
+    clock?.removeEventListener('change', refresh)
+    clock?.metronome?.removeEventListener('change', refresh)
+    if (observeOutput) clock?.midi.removeEventListener('change', refresh)
+    clock?.project.removeEventListener('change', refresh)
+    clock?.project.removeEventListener('audio-name', refresh)
+    clock?.project.sequence.removeEventListener('signature', refresh)
+    clock?.project.sequence.removeEventListener('channel-name', refresh)
+    clock?.project.chain.removeEventListener('request', refresh)
+    clock = next
+    clock?.addEventListener('tick', paint)
+    clock?.addEventListener('change', refresh)
+    // A host's own clock from before 1.29 has no metronome.
+    clock?.metronome?.addEventListener('change', refresh)
+    if (observeOutput) clock?.midi.addEventListener('change', refresh)
+    clock?.project.addEventListener('change', refresh)
+    clock?.project.addEventListener('audio-name', refresh)
+    clock?.project.sequence.addEventListener('signature', refresh)
+    clock?.project.sequence.addEventListener('channel-name', refresh)
+    clock?.project.chain.addEventListener('request', refresh)
+  }
+  host.addController({
+    hostConnected() {
+      bind(host.transport)
+      // A detached window may have missed play, pause or a project replacement.
+      refresh()
+    },
+    hostUpdate() {
+      if (host.isConnected) bind(host.transport)
+    },
+    hostUpdated() {
+      if (clock) paint()
+    },
+    hostDisconnected() {
+      bind(undefined)
+    },
+  })
+}
+
+abstract class ClockPanel extends LitElement {
+  static override properties = { transport: { attribute: false } }
+  declare transport: MusicTransport
+  protected abstract paint(): void
+  constructor(observeOutput = false) {
+    super()
+    bindTransportDisplay(this, () => this.paint(), observeOutput)
+  }
+}
 
 const stages: TapStage[] = ['channel', 'pre', 'post', 'channel-pre']
 const stageNames = ['After Channel FX', 'Pre Track FX', 'After Track FX', 'Pre Channel FX']
@@ -35,16 +116,17 @@ export class MidiMonitor extends ClockPanel {
  .file{margin-top:12px}
  strong{letter-spacing:.12em;color:#ffcf92}
  svg{display:block;width:100%;background:#091216;border:1px solid #5e757533;margin:10px 0;border-radius:4px}
- select,button{background:#25343c;padding:5px 8px;color:white;border:1px solid #62757a;border-radius:5px;min-height:36px;font:600 13px system-ui;max-width:100%}
+ music-dropdown,button{background:#25343c;padding:5px 8px;color:white;border:1px solid #62757a;border-radius:5px;min-height:36px;font:600 13px system-ui;max-width:100%}
  button:disabled{color:#a2b3bd}
  button:enabled:hover{background:#305054}
- :is(button,select):focus-visible{outline:2px solid #ffcf92;outline-offset:2px}
+ music-dropdown{cursor:pointer;--drop-focus:#ffcf92}
+ button:focus-visible{outline:2px solid #ffcf92;outline-offset:2px}
  text{font:10px monospace;fill:#afc9ca}
  output{color:#a3ffcb}
  @container(max-width:480px){
    header{display:grid;grid-template-columns:1fr 1.12fr;gap:6px}
    header span{grid-column:1/-1}
-   select{min-width:0;width:100%;padding:4px}
+   music-dropdown{min-width:0;width:100%;padding:4px}
  }
  @container(max-width:290px){header{grid-template-columns:1fr}}
  `,
@@ -198,22 +280,26 @@ export class MidiMonitor extends ClockPanel {
     const hi = Math.min(127, notes.reduce((high, n) => Math.max(high, n.note), 72) + 1)
     const attached = ch ? listeners(project, ch) : []
     const to = ch ? s.routing(ch).to : undefined
-    const divisions = s.bars > 1 ? s.bars : s.length
+    const lines = s.bars > 1 ? s.bars : s.length
     // The first sixteenth of each beat stands out, or every fourth bar.
     const strong = s.bars > 1 ? 4 : beatSteps(s.signature.unit)
     const h = 300 / (hi - lo + 1)
     const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
     return html`<header>
-    <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
-      { label: channelView ? 'Monitor channel' : 'Monitor track' },
-      channelView
-        ? [
-            'All channels',
-            ...[...channelTitles(project)]
-              .sort(([a], [b]) => a - b)
-              .map(([n, title]) => channelHeading(project, n, title)),
-          ]
-        : channelNumbers.map(n => 'PX ' + n),
+    <label>${channelView ? 'Channel' : 'Track'}${choiceMenu(
+      html,
+      {
+        label: channelView ? 'Monitor channel' : 'Monitor track',
+        min: channelView ? 0 : 1,
+        choices: channelView
+          ? [
+              'All channels',
+              ...[...channelTitles(project)]
+                .sort(([a], [b]) => a - b)
+                .map(([n, title]) => channelHeading(project, n, title)),
+            ]
+          : channelNumbers.map(n => 'PX ' + n),
+      },
       channelView ? this.channel : this.track,
       n => {
         if (channelView) this.channel = n
@@ -221,9 +307,8 @@ export class MidiMonitor extends ClockPanel {
         this.fileError = ''
         this.requestUpdate()
       },
-      channelView ? 0 : 1,
     )}</label>
-    <label>Tap${indexedSelect({ label: 'Monitor tap' }, stageNames, stage, n => this.selectStage(stages[n]!))}</label>
+    <label>Tap${choiceMenu(html, { label: 'Monitor tap', choices: stageNames }, stage, n => this.selectStage(stages[n]!))}</label>
     <span><strong>PLANNED</strong> ${notes.length} ${notes.length === 1 ? 'note' : 'notes'} · ${s.tempo} BPM</span></header>
     <div class="trace">
       <b>${detail}</b>
@@ -247,9 +332,9 @@ export class MidiMonitor extends ClockPanel {
     ${pitch % 12 === 0 ? svg`<text x="9" y=${i * h + 9}>C${pitch / 12 - 1}</text>` : null}`,
     )}
     ${Array.from(
-      { length: divisions },
+      { length: lines },
       (_, i) =>
-        svg`<line x1=${48 + (i * 720) / divisions} x2=${48 + (i * 720) / divisions} y1="0" y2="302" stroke=${i % strong ? '#ffffff12' : '#ffffff55'}/><text y="318" x=${50 + (i * 720) / divisions}>${s.bars > 1 ? 'Bar ' : ''}${i + 1}</text>`,
+        svg`<line x1=${48 + (i * 720) / lines} x2=${48 + (i * 720) / lines} y1="0" y2="302" stroke=${i % strong ? '#ffffff12' : '#ffffff55'}/><text y="318" x=${50 + (i * 720) / lines}>${s.bars > 1 ? 'Bar ' : ''}${i + 1}</text>`,
     )}
     ${notes.map(
       n => svg`<rect data-note=${'CH ' + n.ch + ' · ' + n.note + ' · vel ' + n.velocity} data-start=${n.start} data-end=${n.start + n.duration}
@@ -273,16 +358,16 @@ customElements.define('midi-note-monitor', MidiMonitor)
  * can also place the toolbar in its own layout without this element. */
 class MusicDock extends LitElement {
   static override styles = css`
- :host{position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);width:min(1240px,calc(100% - 24px));z-index:10;display:grid;gap:5px;pointer-events:none}
+ :host{position:fixed;inset:auto 0 env(safe-area-inset-bottom,0px);z-index:10;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;pointer-events:none}
  ::slotted(*){pointer-events:auto;min-width:0}
  ::slotted(music-input-status){justify-self:center}
- @media (max-width:600px){:host{bottom:max(6px,env(safe-area-inset-bottom));width:calc(100% - 12px)}}
  `
-  // The bar wraps on a phone and an input notice can appear above it.
+  // The bar is taller on a phone and an input notice can appear above it.
   // Reserve the measured height so windows never slide underneath.
   private readonly size = new ResizeObserver(() => {
-    // Windows already leave 10 px below the bar. A phone's home bar needs more.
-    const inset = Math.max(0, (parseFloat(getComputedStyle(this).bottom) || 0) - 10)
+    // Windows and menus already leave 10 px at the foot of the desk, and the
+    // bar stands in them. A phone's home bar needs more.
+    const inset = (parseFloat(getComputedStyle(this).bottom) || 0) - 10
     this.dispatchEvent(
       new CustomEvent('dock-height', { detail: this.offsetHeight + inset, bubbles: true, composed: true }),
     )
@@ -361,87 +446,190 @@ class MusicInputStatus extends ClockPanel {
 }
 customElements.define('music-input-status', MusicInputStatus)
 
+/** The quietest sound that the volume and the orb still show, in dB below full scale. */
+const quietest = -48
+/** How much of its range the light loses in one second, so a short hit stays visible. */
+const fall = 1.6
+
+/** The transport of the song, along the bottom of the desk. It only connects:
+ * the elements in it know nothing of a song, and the transport nothing of them. */
 export class MusicToolbar extends ClockPanel {
-  static override styles = [
-    ...foundation,
-    css`
- :host{display:block;min-width:0;container-type:inline-size}
- section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek volume volume" "fields fields fields fields export";grid-template-columns:auto auto minmax(0,1fr) minmax(0,90px) auto}
- .keys,.fields,label{display:flex;align-items:center;gap:5px}
- .pair{display:flex;align-items:center;gap:5px;color:#dbf2ef;font:600 12px system-ui}
- .keys{grid-area:keys}
- .fields{grid-area:fields;gap:6px 10px;flex-wrap:wrap;justify-content:space-between}
- .now{grid-area:read;display:flex;align-items:center;gap:6px}
- .now music-position{--field-size:15px;--field-ink:#aaffdc;--field-paper:#06252a;--field-line:#83ebcb44}
- button,input{font:600 13px system-ui;color:#c4dfdd}
- button{background:#06171ad9;border:1px solid #b9eee34c;min-width:40px;height:40px;padding-inline:10px}
- button:hover{background:#183d40;color:white}
- button[aria-pressed=true],button.play{background:#92ebc4;color:#052421}
- button:focus-visible{background:#ffe195;color:#06171a}
- input[type=number]:focus-visible{background:#153a3c;color:white}
- label{color:#dbf2ef;font:600 12px system-ui;white-space:nowrap}
- input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
- input[type=number][min="400"]{width:78px}
- input[type=range]{accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
- .way{grid-area:seek;position:relative;min-width:0}
- /* The middle of the slider's knob stops half a knob, 8 px, before either end. */
- .way i{position:absolute;bottom:3px;left:calc(8px + (100% - 16px)*var(--from));width:calc((100% - 16px)*var(--part));height:3px;border-radius:2px;background:#ffd784;pointer-events:none}
- .volume{grid-area:volume;display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:0 7px;align-items:center;text-align:left}
- .volume input[type=range]{height:24px}
- .volume b{font:600 12px monospace;text-align:right}
- .volume stereo-meter{grid-column:2;min-width:0;pointer-events:none}
- output{font:600 13px monospace;color:#aaffdc;min-width:7ch;text-align:right;white-space:nowrap}
- .export{grid-area:export}
- .more{grid-area:more;display:none}
- p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
- @container(max-width:850px){
-   .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
-   .fields :is(music-tap,music-metronome){display:flex}
-   /* Two numbers side by side need two columns to stay readable at 320 px. */
-   .fields :is(music-signature,.pair){grid-column:span 2}
-   section{grid-template-areas:"keys read volume" "seek seek export" "fields fields fields";grid-template-columns:auto auto minmax(0,1fr)}
-   .fields label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
-   input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
- }
- @container(max-width:540px){
-   /* A phone needs its height for the music. Show transport and volume until asked for more. */
-   section{grid-template-areas:"keys read more" "volume volume volume" "seek seek export" "fields fields fields";grid-template-columns:minmax(0,1fr) auto auto;gap:4px 6px;padding:5px}
-   section:not([data-more]) :is(.way,.fields,.export){display:none}
-   .more{display:block;padding-inline:8px}
-   .keys{gap:3px}
-   .keys button{width:38px;min-width:38px;padding-inline:3px}
-   .fields{gap:4px}
-   label{font-size:11px}
-   /* Bars and beats are enough here. The seconds return with the full bar. */
-   output{display:none}
-   input[type=number]{appearance:textfield}
-   input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
- }
- @container(max-width:330px){
-   .keys button{width:32px;min-width:32px}
-   .now music-position{--field-size:12px}
-   label{font-size:10px}
-   input[type=number]{padding-inline:1px;font-size:12px}
-   .export{padding-inline:3px;font-size:12px}
-   .more{min-width:36px;padding-inline:4px;font-size:12px}
- }
- `,
-  ]
-  private busy = false
-  private status = ''
-  private more = false
+  static override properties = { ...ClockPanel.properties, picture: {} }
+  static override styles = css`
+ :host{display:block;font:500 14px/1.3 Inter,'Segoe UI',Arial,sans-serif;color:#f1fffb;--bar-foot:env(safe-area-inset-bottom,0px)}
+ .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
+ .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
+ .time{color:#a5cbc6}
+ .signature{display:flex;align-items:center;gap:4px;margin-left:8px;color:#a5cbc6;font-size:19px}
+ .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
+ .settings label{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
+ .settings svg{align-self:center;color:#a5cbc6}
+ music-dropdown{min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
+ music-dropdown:hover{background:#ffffff17}
+ p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
+ `
+  /** The address of the picture on the desk. The glass and the orb show it. */
+  declare picture: string | undefined
   declare save: (blob: Blob) => void
   declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
-  protected paint() {
-    const t = this.transport
-    const cursor = this.renderRoot.querySelector<HTMLInputElement>('.seek')
-    // A focused slider still follows playback after a keyboard seek. Only a
-    // live drag owns its position until the native change event arrives.
-    if (cursor && !cursor.matches(':active')) cursor.value = String(t.position)
-    const seconds = this.renderRoot.querySelector('output')
-    if (seconds) seconds.textContent = t.position.toFixed(2) + 's'
+  /** Opens the host's export window. Without one, the button saves the whole song. */
+  declare openExport?: () => void
+  private busy = false
+  private status = ''
+  /** Where the hand holds the song, in beats. The song itself plays on until it lets go. */
+  private scrubbed: number | undefined
+  private levels: [number, number] = [0, 0]
+  private lit = 0
+
+  constructor() {
+    super()
+    // The light has its own, slower clock. It also moves while a sound is
+    // tried out with the song stopped, and falls to dark before it rests.
+    new VisibleMeter(
+      this,
+      33,
+      () => this.alive,
+      () => this.shine(performance.now()),
+      undefined,
+      sampleTogether,
+    )
   }
-  private async bounce() {
+  private get alive() {
+    const { transport: t } = this
+    return t.playing || t.project.audio.enabled || this.levels.some(level => level > 0)
+  }
+  /** The sixteenths in one beat of the signature. */
+  private get beat() {
+    return beatSteps(this.transport.project.sequence.signature.unit)
+  }
+  /** Beats in one second. The transport counts seconds and the slider beats. The
+   * tempo counts quarters, which are four sixteenths. */
+  private get rate() {
+    return ((this.transport.project.sequence.tempo / 60) * 4) / this.beat
+  }
+  private inner<T extends Element>(name: string) {
+    return this.renderRoot.querySelector<T>(name)!
+  }
+  /** Runs on every tick. The cap and the digits slide. Nothing is laid out again. */
+  protected paint() {
+    const { transport: t, rate, beat, scrubbed } = this
+    const slider = this.inner<SongSlider>('song-slider')
+    if (!slider) return
+    slider.position = t.position * rate
+    // While a hand moves the cap or a mark, read out where it would land.
+    const seconds = scrubbed === undefined ? t.position : scrubbed / rate
+    this.inner<PlaceField>('place-field').value =
+      scrubbed === undefined ? t.place : Math.floor(scrubbed * beat + 1e-6)
+    // Beat 9 at 50 BPM is at 10.799999999999999 seconds, which should read 10.8.
+    const tenths = Math.floor(seconds * 10 + 1e-6)
+    this.inner<SlideDigits>('.time').value =
+      `${Math.floor(tenths / 600)}:${((tenths % 600) / 10).toFixed(1).padStart(4, '0')}`
+  }
+  /** Light the orb and the groove of the volume from the sound itself. */
+  private shine(now: number) {
+    const { transport: t } = this
+    const { audio, settings } = t.project
+    const peaks = audio.enabled ? audio.meterLevels('Master') : undefined
+    // The output is measured after the volume. Take the volume out of the
+    // loudness and scale the length by it, so that full scale ends at the handle.
+    const gain = deckLoudness(settings) / deckLoudness(defaults)
+    const down = Math.min(1, ((now - this.lit) / 1000) * fall)
+    this.lit = now
+    const side = (i: 0 | 1) => {
+      const loud = Math.max(0, 1 - peakDb((peaks?.[i] ?? 0) / gain) / quietest)
+      return Math.max((loud * settings.audioLevel) / 100, this.levels[i] - down, 0)
+    }
+    this.levels = [side(0), side(1)]
+    const orb = this.inner<WaterOrb>('water-orb')
+    orb.level = this.inner<StreamFader>('stream-fader').levels = this.levels
+    if (t.playing) orb.pulse = (t.position * this.rate) % 1
+    // Dark and silent: update once more, which stops this clock.
+    if (!this.alive) this.requestUpdate()
+  }
+  private readonly scrub = (event: CustomEvent<number>) => {
+    this.scrubbed = event.detail
+    this.paint()
+  }
+  private readonly seek = (event: CustomEvent<number>) => {
+    this.scrubbed = undefined
+    this.transport.seek(event.detail / this.rate)
+  }
+  private readonly loopTo = ({ detail: { start, length } }: CustomEvent<BeatRange>) => {
+    this.scrubbed = undefined
+    this.transport.setLoopRange({ start: start * this.beat, length: length * this.beat })
+    this.paint()
+  }
+  /** A stopped song follows the hand. A running one jumps when it lets go,
+   * because every jump starts it again. */
+  private readonly follow = (event: CustomEvent<number>) => {
+    const { transport: t } = this
+    if (!t.playing && !t.starting) t.cue(event.detail)
+  }
+  /** The time of the finger, not of the click that comes with its release. */
+  private readonly tapped = (event: PointerEvent) => {
+    if (!event.button) this.transport.tap(event.timeStamp)
+  }
+  /** A key or a screen reader sends a click alone. */
+  private readonly clicked = (event: MouseEvent) => {
+    if (!event.detail) this.transport.tap(event.timeStamp)
+  }
+  private setting<K extends keyof MetronomeSettings>(
+    name: K,
+    [caption, label]: readonly [string, string],
+    rows: readonly (DropRow & { value: MetronomeSettings[K] })[],
+    chosen: MetronomeSettings[K],
+  ) {
+    const { metronome } = this.transport
+    const now = rows.find(({ value }) => value === chosen)!
+    return html`<label>${caption}${rowMenu(html, { label }, rows, now.id, id => {
+      metronome.set({ [name]: rows.find(row => row.id === id)!.value })
+    })}</label>`
+  }
+  /** What is chosen once: how the metronome counts and sounds. */
+  private settings() {
+    const { metronome, project } = this.transport
+    const { length, signature } = project.sequence
+    const measure = { length, unit: signature.unit }
+    const { countIn, rhythm, sound, onlyRecording } = metronome.describe()
+    return html`<div slot="settings" class="settings">${mark('metronome', '', 22)}
+      ${this.setting(
+        'countIn',
+        ['Count-in', 'Count-in'],
+        countIns.map(value => ({
+          id: String(value),
+          label: value ? value + (value === 1 ? ' bar' : ' bars') : 'None',
+          value,
+        })),
+        countIn,
+      )}
+      ${this.setting(
+        'rhythm',
+        ['Rhythm', 'Metronome rhythm'],
+        [
+          { id: 'auto', label: 'Auto', value: 'auto' },
+          ...divisions.map(value => ({ id: value, label: value, value, blocked: !fitsBar(value, measure) })),
+        ],
+        // A choice that this bar has no room for waits for one that has.
+        heardRhythm(rhythm, measure),
+      )}
+      ${this.setting(
+        'sound',
+        ['Sound', 'Metronome sound'],
+        metronomeSounds.map(value => ({ id: value, label: value, value })),
+        sound,
+      )}
+      ${this.setting(
+        'onlyRecording',
+        ['Plays', 'Metronome plays'],
+        [
+          { id: 'always', label: 'Always', value: false },
+          { id: 'recording', label: 'While recording', value: true },
+        ],
+        onlyRecording,
+      )}
+    </div>`
+  }
+  private readonly bounce = async () => {
     this.busy = true
     this.status = ''
     this.requestUpdate()
@@ -457,63 +645,69 @@ export class MusicToolbar extends ClockPanel {
     }
   }
   protected override render() {
-    const t = this.transport,
-      s = t.project.sequence
-    const playing = t.playing || t.starting
-    const { audio } = t.project
-    const level = t.project.settings.audioLevel
-    const range = t.loopRange
+    const { transport: t, picture, busy } = this
+    const { project } = t
+    const { sequence: s, settings } = project
+    const { beat } = this
+    const { beats, unit } = s.signature
+    const { start, length } = t.loopRange
+    const running = t.playing || t.starting
+    // Division leaves 16.000000000000004 bars, which would draw a seventeenth.
+    const bars = Number(((t.duration / s.seconds) * s.bars).toFixed(6))
+    const volume = Math.round(settings.audioLevel)
+    const setVolume = (e: CustomEvent<number>) => project.tune({ audioLevel: e.detail })
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
-   <section role="toolbar" aria-label="Transport" ?data-more=${this.more}>
-   <div class="keys">
-     <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}>│◀</button>
-     <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}>${playing ? 'Ⅱ' : '▶'}</button>
-     <button aria-label="Stop mix" title="Stop and rewind · S" @click=${t.stop}>■</button>
-     <button aria-label="Loop" aria-pressed=${t.loop} title="Loop project" @click=${() => {
+   <orb-bar .label=${'Transport'} .more=${'More'} .picture=${picture}>
+     <water-orb slot="orb" .on=${running} .label=${running ? 'Pause mix' : 'Play mix'} .picture=${picture}
+       @orb-toggle=${t.togglePlayback}>${mark('play', 'off')}${mark('pause', 'on')}</water-orb>
+     <song-slider slot="slider" .label=${'Song position'} .bars=${bars} .beats=${beats} .steps=${beat}
+       .loop=${t.loop ? { start: start / beat, length: length / beat } : undefined}
+       @scrub=${this.scrub} @seek=${this.seek} @loop-change=${this.loopTo}></song-slider>
+     <soft-key slot="keys" .label=${'Rewind'} @click=${() => t.seek(0)}>${mark('rewind')}</soft-key>
+     <soft-key slot="keys" .label=${'Stop mix'} @click=${t.stop}>${mark('stop')}</soft-key>
+     <soft-key slot="keys" .label=${'Loop'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
-     }}>↻</button>
-   </div>
-   <div class="now"><music-position .transport=${t}></music-position><output aria-label="Elapsed seconds" aria-live="off"></output></div>
-   <button class="more" aria-label=${'Position, tempo, tuning and export. ' + s.tempo + ' BPM'} aria-expanded=${this.more}
-     title="Position, tempo, tuning and export" @click=${() => {
-       this.more = !this.more
-       this.requestUpdate()
-     }}>♩${s.tempo} ${this.more ? '▾' : '▴'}</button>
-   <label class="volume" title="Main volume. The same level as Master in Audio Mixer.">Volume
-     <input type="range" aria-label="Main volume" min="0" max="100" step="1" .value=${String(Math.round(level))}
-       @input=${(e: Event) => t.project.tune({ audioLevel: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
-     <b>${Math.round(level)}%</b>
-     <stereo-meter compact label="Main output" .bus=${'Master'} .reader=${audio.enabled ? audio.meterLevels : undefined}></stereo-meter>
-   </label>
-   <div class="way"><input class="seek" type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
-     e: Event,
-   ) => {
-     const v = e.currentTarget as HTMLInputElement
-     t.seek(v.valueAsNumber)
-   }}>${
-     t.chosenRange
-       ? html`<i aria-hidden="true" style=${`--from:${range.start / t.songSteps};--part:${range.length / t.songSteps}`}></i>`
-       : null
-   }</div>
-   <div class="fields">
-     ${numberField('BPM', s.tempo, 30, 300, 'Song tempo in beats per minute', n => s.clock(n), true)}
-     <music-tap .transport=${t}></music-tap>
-     <music-signature .transport=${t}></music-signature>
-     <music-metronome .transport=${t}></music-metronome>
-     ${numberField('Swing', t.project.settings.audioSwing, 0, 50, 'Sixteenth-note swing in percent', n => t.project.tune({ audioSwing: n }), true)}
-     ${numberField('Root Hz', t.project.settings.audioRoot, 55, 330, 'Root frequency in hertz', n => t.project.tune({ audioRoot: n }), true)}
-     ${numberField(
-       'Concert A',
-       t.project.receiver.tuning,
-       lowestA,
-       highestA,
-       'Reference pitch for A4 in hertz',
-       hz => t.project.receiver.tuneA(hz),
-     )}
-     <div class="pair">Loop <music-loop-range .transport=${t}></music-loop-range></div>
-   </div>
-   <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
-   </section>`
+     }}>${mark('loop')}</soft-key>
+     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
+       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
+     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
+     <div slot="beat" class="signature">
+       <drag-number .label=${'Beats in a bar'} .caption=${''} .value=${beats} .min=${1} .max=${mostBeats(unit)} .reset=${4}
+         @number-change=${(e: CustomEvent<number>) => s.setSignature(e.detail, unit)}></drag-number>
+       <span aria-hidden="true">/</span>
+       ${rowMenu(
+         html,
+         { label: 'Beat length' },
+         beatUnits.map(value => ({
+           id: String(value),
+           label: String(value),
+           blocked: beats > mostBeats(value),
+         })),
+         String(unit),
+         id => s.setSignature(beats, beatUnits.find(value => String(value) === id)!),
+       )}
+     </div>
+     ${this.settings()}
+     <div slot="clock" class="clock">
+       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
+         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
+       <slide-digits class="time" .label=${'Time'}></slide-digits>
+     </div>
+     <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
+       @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
+     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
+       @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
+     ${mark('speaker', 'level-icon', 22)}
+     <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
+     <drag-number slot="level-number" .label=${'Main volume'} .caption=${''} .unit=${'%'} .value=${volume}
+       .reset=${defaults.audioLevel} @number-input=${setVolume}></drag-number>
+     <drag-number slot="tuning" .label=${'Root Hz'} .caption=${'Root'} .unit=${'Hz'} .value=${settings.audioRoot} .min=${55} .max=${330}
+       .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
+     <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
+       .step=${0.1} .reset=${standardA} @number-input=${(e: CustomEvent<number>) => project.receiver.tuneA(e.detail)}></drag-number>
+     <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .disabled=${busy} @click=${this.openExport ?? this.bounce}>${mark('export', '', 22)}</soft-key>
+     ${mark('more', 'more-icon')}
+   </orb-bar>`
   }
 }
 customElements.define('music-toolbar', MusicToolbar)

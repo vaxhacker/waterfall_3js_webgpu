@@ -348,7 +348,7 @@ function renderChannel(
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
-  const placed = midiPan(part.pan)
+  const placed = midiPan(part.pan, song.soundVersion)
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
   const length = Math.ceil(rate * seconds)
   // Every lap starts on a whole frame, the same one as in playback.
@@ -359,7 +359,11 @@ function renderChannel(
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-  const rings = flows || processors.some(id => (cyclic && deviceBank.get(id)!.rings) || seamOf(id))
+  const ringsOn = (id: string) => {
+    const { rings } = deviceBank.get(id)!
+    return cyclic && (typeof rings === 'function' ? rings(patchOf(chain, id)) : !!rings)
+  }
+  const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
   // One pass for each lap, and then the one that repeats.
   const signal = (source: Bus) => {
@@ -422,7 +426,7 @@ function renderChannel(
           runOn(d, params, passes, seam)
           continue
         }
-        passes.forEach((pass, n) => d.render!(params, { ...(frames[n] ?? frame), ...pass }))
+        for (const [n, pass] of passes.entries()) d.render!(params, { ...(frames[n] ?? frame), ...pass })
         if (!cyclic) continue
         if (passes.length === 1) join(passes[0]!)
         else if (ringing.has(source)) for (const pass of passes.slice(1)) join(passes[0]!, pass)
@@ -431,7 +435,7 @@ function renderChannel(
       }
       continue
     }
-    const both = seam > 0 || (cyclic && !!d.rings)
+    const both = seam > 0 || ringsOn(id)
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
     const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
@@ -448,7 +452,7 @@ function renderChannel(
         runOn(d, params, passes, seam)
       } else {
         const played = frames.map((lap, i) => {
-          if (i && scores[i] === scores[i - 1]) return
+          if (i && scores[i] === scores[i - 1]) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
           d.render!(params, { ...lap, ...pass, ...(opening && { opening }) })

@@ -6,7 +6,7 @@ async function activationChecks(page) {
   const events = await page.evaluate(async () => {
     const desk = window.waterfallMusic.desktop
     const calls = []
-    const stale = desk.open('steps', () => { calls.push('superseded') })
+    const stale = desk.open('notes', () => { calls.push('superseded') })
     const first = desk.open('midi', current => { calls.push(['visible', current()]) })
     await Promise.all([first, stale])
     let earlier
@@ -88,7 +88,9 @@ async function moveEmbeddedWindow(page, desk) {
   await panel.evaluate(element => element.restorePosition(.5, .5))
   const restored = await panel.boundingBox()
   near(restored.x, narrow.x + (narrow.width - restored.width) / 2, 'Restore horizontal position')
-  near(restored.y, narrow.y + (floor + 8 - narrow.y - restored.height) / 2, 'Restore vertical position')
+  // A narrow desk has a taller transport.
+  const lower = (await desk.locator('music-dock').boundingBox()).y
+  near(restored.y, narrow.y + (lower - narrow.y - restored.height) / 2, 'Restore vertical position')
   await resize(room.width)
   await handle.press('Home')
   const home = await panel.boundingBox()
@@ -102,7 +104,8 @@ export async function hostChecks(page) {
   await activationChecks(page)
   const rig = await page.evaluateHandle(async () => {
     const original = window.waterfallMusic
-    await original.desktop.open('steps')
+    original.project.addMidiTrack()
+    await original.launcher.open('steps')
     const tray = document.createElement('div')
     tray.style.cssText = 'position:fixed;inset:8px;display:flex;gap:16px;z-index:99;align-items:center'
     const outside = document.createElement('button')
@@ -130,7 +133,8 @@ export async function hostChecks(page) {
   const button = (root, name) => root.getByRole('button', { name, exact: true })
   try {
     const startup = await page.evaluate(({ original, a, b, outside }) => {
-      const apps = a.desktop.apps.map(app => app.id)
+      const apps = a.launcher.apps.map(app => app.id)
+      const windows = a.desktop.apps.map(app => app.id)
       const local = host => host.shell.getRootNode()
       const rejected = options => {
         const blank = document.createElement('div')
@@ -144,7 +148,7 @@ export async function hostChecks(page) {
       return {
         ownership: rejected({ page:true }) && rejected({ project:a.project }),
         focus: document.activeElement === outside,
-        page: window.waterfallMusic === original && original.desktop.active === 'steps',
+        page: window.waterfallMusic === original && original.launcher.active === 'steps',
         idle: [a, b].every(h => !h.desktop.active && !h.transport.playing && !h.project.audio.enabled),
         separate: a.project !== b.project && a.mixer.deck !== b.mixer.deck && a.controls.devices !== b.controls.devices,
         privateDeck: [a,b].every(h => h.mixer.deck === h.project.clips &&
@@ -153,6 +157,8 @@ export async function hostChecks(page) {
         apps: new Set(apps).size === apps.length &&
           ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
           !['clips','eq','history'].some(id => apps.includes(id)),
+        once: !['steps','wf33','sampler','agate','midi-effects'].some(id => windows.includes(id)) &&
+          !windows.some(id => id.startsWith('generate-')),
         constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,
         generators: apps.filter(id => id.startsWith('generate-')).length === 32,
       }
@@ -208,11 +214,11 @@ export async function hostChecks(page) {
     await button(left, 'Close MIDI Mixer').focus()
     await page.keyboard.press('Escape')
     assert.deepEqual(await page.evaluate(({a,b,original}) =>
-      [a.desktop.active, b.desktop.active, original.desktop.active], rig), ['notes','documents','steps'])
+      [a.desktop.active, b.desktop.active, original.launcher.active], rig), ['notes','documents','steps'])
 
     await page.evaluate(({outside}) => outside.focus(), rig)
     await page.keyboard.press('Escape')
-    assert.ok(await page.evaluate(({original,b}) => !original.desktop.isOpen('steps') && b.desktop.isOpen('documents'), rig))
+    assert.ok(await page.evaluate(({original,b}) => !original.launcher.isOpen('steps') && b.desktop.isOpen('documents'), rig))
 
     const printed = await page.evaluate(async ({a,b,original}) => {
       a.mixer.tracks[0].print('Local print', new AudioBuffer({numberOfChannels: 1, sampleRate: 48000, length: 2400}))

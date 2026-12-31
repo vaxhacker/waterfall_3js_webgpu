@@ -32,8 +32,26 @@ const heard = (project, n) => {
   return project.tracks.audio.includes(bus) && busAudible(project.settings, bus) && !!project.audioInputs().get(bus)
 }
 
+test('the undo of the pads never takes the Sampler off its track', t => {
+  const { project } = desk(t, 2)
+  const { sampler } = project
+  addDevice(project, 1, 'sampler')
+  assert.equal(sampler.canUndo, false, 'A new Sampler has nothing to undo')
+  sampler.route({ baseNote: 40 })
+  const undo = on(project, 1, 'sampler').remove()
+  assert.equal(sampler.routing.channel, 0)
+  undo()
+  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
+  on(project, 1, 'sampler').remove()
+  addDevice(project, 2, 'sampler')
+  sampler.undo()
+  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 36, keyPad: 0 }, 'The base note goes back, the Sampler stays')
+  sampler.redo()
+  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 40, keyPad: 0 })
+})
+
 test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
-  const { project, strips } = desk(t, 2, audioTrackLimit)
+  const { project, strips } = desk(t, 3, audioTrackLimit)
   const [falls, second] = strips
   project.routeAudio(2, falls)
   addDevice(project, 2, 'wf33')
@@ -45,8 +63,8 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
   // Every strip is in use now, and the one with the same number is muted.
   fill(project, strips)
-  const n = project.addMidiTrack()
-  project.routeAudio(n, 'off')
+  const n = 3
+  assert.equal(project.audioTo(n), 'off')
   project.tune({ ['audioMix' + strips[n - 1] + 'Mute']: 1 })
   addDevice(project, n, 'chain:glassfin')
   assert.ok(heard(project, n))
@@ -55,8 +73,8 @@ test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
 
 test('a strip outside the first 16 never makes a seventeenth audio track', t => {
   const { project } = desk(t, 1)
-  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeAudio(1, id)
-  project.routeAudio(1, 'off')
+  for (const { id } of mixerBuses.slice(1, 1 + audioTrackLimit)) project.routeStrip(id, 'sends')
+  assert.equal(project.audioTo(1), 'off')
   assert.ok(!project.tracks.audio.includes(mixerBuses[0].id))
   addDevice(project, 1, 'studio:bells')
   assert.equal(project.tracks.audio.length, audioTrackLimit)
@@ -319,8 +337,8 @@ test('no drag leaves an effect without a sound to work on', t => {
 })
 
 test('a bypassed instrument keeps its name and its strip, whichever bank it is from', t => {
-  for (const [id, { midi, kind, title }] of Object.entries(constellation)) {
-    if (!midi || kind !== 'instrument') continue
+  for (const [id, { kind, title }] of Object.entries(constellation)) {
+    if (kind !== 'instrument') continue
     const { project, s } = desk(t, 2)
     addDevice(project, 1, 'constellation:' + id)
     const bus = project.audioTo(1)

@@ -5,12 +5,18 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
-import { createRack, type Pulse } from '@waterfallmusic/sdk/constellation/host'
+import {
+  createRack,
+  horizon,
+  prepareNotes,
+  type Allowance,
+  type Pulse,
+} from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
-import { type LoopClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
+import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
 
 type Source = Slot['source']
 type Reader = { node: GainNode; close(): void }
@@ -29,10 +35,12 @@ function gridFor(score: Score): NoteGrid {
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
   const swell = new Map<number, number>()
+  const down = new Map<number, { hit: Attack; start: number }>()
   for (const {
     bytes: [status, key, value],
     seconds,
     automation,
+    voice,
   } of score.messages()) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
@@ -48,8 +56,14 @@ function gridFor(score: Score): NoteGrid {
       if (!velocity) continue
       const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
       const row = channels.get(channel) ?? []
-      row.push({ at, note: key, velocity, struck: value * (swelling ?? 127) })
+      const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
+      row.push(hit)
       channels.set(channel, row)
+      if (voice !== undefined) down.set(voice, { hit, start: seconds })
+    } else if (status >> 4 === 8 && voice !== undefined) {
+      const held = down.get(voice)
+      if (held) held.hit.duration = seconds - held.start
+      down.delete(voice)
     }
   }
   return { length: score.length * score.bars, channels, pan }
@@ -81,6 +95,112 @@ export function readScore(score: Score, seconds: number, heard: number) {
   }
 }
 
+/** When each pulse of a performance falls and which step of the song it plays.
+ * The pulses count on from the start of the performance. After a jump of the
+ * loop they read the song from the new place on. */
+function clockOf(song: MusicProject, timing: PerformanceClock) {
+  const { origin, loop } = timing
+  const score = song.sequence
+  const tick = 15 / score.tempo
+  const swing = song.settings.audioSwing / 100
+  const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+  const length = score.length * score.bars
+  const read = (count: number) => {
+    if (loop) return loop.read(count, length)
+    const lap = Math.floor(count / length)
+    return { step: count, lap, id: lap }
+  }
+  const due = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
+  return {
+    root,
+    due,
+    pulse(count: number, notes: ReturnType<typeof readScore> | undefined) {
+      const { step, lap, id } = read(count)
+      const time = due(count)
+      const seconds = due(count + 1) - time
+      return { step, count, time, seconds, barSteps: score.length, root, notes: notes?.lap(lap, id) }
+    },
+    /** The step of the song at this time, with its fraction, and its pulse. */
+    at(now: number) {
+      const place = Math.max(0, songTime(timing, score, now))
+      const position =
+        score.lapNumber(place) * length +
+        (score.barNumber(place) - 1) * score.length +
+        score.generatorPosition(place)
+      if (!loop || loop.straight) return { position, beat: Math.floor(position) }
+      if (!loop.jumps) return { position, beat: Math.floor(position) + loop.lapsFrom }
+      const { from, shift } = loop.stretch(loop.passAt((now - origin) / tick))
+      // A swung step has not begun yet on the straight edge of the loop.
+      const inside = Math.max(position, from)
+      return { position: inside, beat: Math.floor(inside) + shift }
+    },
+  }
+}
+
+/** Before placement, hybrid instruments could only write within the shared
+ * rack. Keep old songs from acquiring new MIDI dial changes. */
+function unplaced(id: string, slot: Slot, rack: Rack): Slot {
+  const device = devices[id]!
+  if (device.kind !== 'instrument' || !device.modulate || slot.channel) return slot
+  const reached = slot.destinations.map(name => {
+    const target = destinations.get(name)
+    return target && rack[target.id]?.channel ? '' : name
+  })
+  return { ...slot, destinations: reached }
+}
+
+/** One piece of slow work may always start. Another one may until `ms` are over. */
+function allow(ms: number): Allowance {
+  const until = performance.now() + ms
+  let used = false
+  return {
+    take() {
+      if (used && performance.now() >= until) return false
+      used = true
+      return true
+    },
+  }
+}
+// Edits can come faster than ticks. They leave slow work to the next one.
+const later: Allowance = { take: () => false }
+
+/** Some devices render each note, and a chord can take longer than the lookahead.
+ * Render what the song plays first before its clock starts, in short turns and
+ * for about a second at most. Nothing is returned when nothing has to wait. */
+export function prepareRack(
+  song: MusicProject,
+  ctx: BaseAudioContext,
+  offset: number,
+  going: () => boolean,
+  loop?: LoopClock,
+) {
+  const score = song.sequence
+  const all: Rack = song.constellation ?? {}
+  const rack: Rack = {}
+  for (const [id, slot] of Object.entries(all))
+    if (slot?.on && (!slot.channel || score.channelAudible(slot.channel)))
+      rack[id] = song.placements.channel(id) ? slot : unplaced(id, slot, all)
+  if (!Object.entries(rack).some(([id, slot]) => slot?.channel && devices[id]!.prepare)) return
+  const timing = { origin: 0, loop }
+  const { at, pulse } = clockOf(song, timing)
+  const notes = readScore(score, offset, soundingLap(timing, score, offset).id)
+  let next = at(offset).beat
+  const end = next + horizon
+  /** Whether everything is ready. */
+  const work = () => {
+    const allowance = allow(12)
+    for (; next < end; next++)
+      if (!prepareNotes(ctx, rack, new Map(), pulse(next, notes), allowance)) return false
+    return true
+  }
+  const until = performance.now() + 1000
+  if (work()) return
+  return (async () => {
+    do await new Promise(resolve => setTimeout(resolve))
+    while (going() && performance.now() < until && !work())
+  })()
+}
+
 /** The transport drives this object from its existing audio tick or offline
  * suspension boundaries. It owns neither a timer nor a second transport. */
 export function startRack(
@@ -90,6 +210,8 @@ export function startRack(
   start: number,
   origin: number,
   stop: number,
+  // How long an effect may ring. A render for a loop keeps it past `stop`.
+  ring = stop,
   loop?: LoopClock,
   lookahead = 0.08,
 ) {
@@ -99,8 +221,10 @@ export function startRack(
   // One host shares modulation and sensing across all its output groups.
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
   const outputs = new Map<number | 'Grains', Output>()
+  const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
   let lastRoot: number | undefined
+  let placements = song.placements.placed
   let next = 0
   let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
@@ -141,7 +265,7 @@ export function startRack(
   function windowGain(node: GainNode) {
     const now = ctx.currentTime
     const begin = Math.max(start, now)
-    const end = Math.min(mute, stop)
+    const end = Math.min(mute, ring)
     node.gain.cancelScheduledValues(now)
     node.gain.setValueAtTime(0, now)
     if (begin >= end) return
@@ -155,6 +279,8 @@ export function startRack(
     if (!output) {
       const gate = ctx.createGain()
       windowGain(gate)
+      // An instrument may hold a note forever. Let go of it when the song ends.
+      if (ring > stop && channel !== 'Grains') gate.gain.setTargetAtTime(0, stop, 0.5)
       // Mute the track as a whole, including tails of removed receivers.
       // The transport window on the next gain must still end sample-exactly.
       const port = channel && channel !== 'Grains' ? ctx.createGain() : gate
@@ -205,6 +331,7 @@ export function startRack(
         pan: (pan - 64) / (pan < 64 ? 64 : 63),
       }
     },
+    ownerOf,
   )
 
   function route() {
@@ -249,14 +376,21 @@ export function startRack(
    * within the current step. Keep the calls that still match. */
   function pump(now: number, edited = false) {
     if (closed) return
-    if (now >= stop) return close()
+    if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !outputs.size) return
+    // An export has no clock to keep and renders every note where it falls.
+    if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
     loopVersion = loop?.version ?? 0
-    edited ||= moved || rack !== previous || (notes !== undefined && notes.version !== score.scheduleVersion)
+    edited ||=
+      moved ||
+      rack !== previous ||
+      placements !== song.placements.placed ||
+      (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
     const feeds = song.activeStripFeeds()
@@ -267,7 +401,7 @@ export function startRack(
     const blocked = new Set<string>()
     for (const [id, slot] of slots) {
       if (!slot?.on || !devices[id]?.capture?.(slot.patch)) continue
-      const bus = destination(outputChannel(id, slot))
+      const bus = destination(outputChannel(id, slot, ownerOf(id)))
       if (bus && reaches(bus, 'Falls')) blocked.add(id)
       else {
         if (bus) captures.add(bus)
@@ -290,15 +424,7 @@ export function startRack(
         if (!score.channelAudible(slot.channel)) continue
         needsNotes = true
       }
-      // Before placement, hybrid instruments could only write within the
-      // shared rack. Keep old songs from acquiring new MIDI dial changes.
-      if (device.kind === 'instrument' && device.modulate && !slot.owner) {
-        const outputs = slot.destinations.map(name => {
-          const target = destinations.get(name)
-          return target && rack[target.id]?.channel ? '' : name
-        })
-        active[id] = { ...slot, destinations: outputs }
-      } else active[id] = slot
+      active[id] = ownerOf(id) ? slot : unplaced(id, slot, rack)
       playing ||= device.kind !== 'modulator'
     }
     if (!playing) {
@@ -310,62 +436,37 @@ export function startRack(
       return
     }
     const clock = Math.max(now, start)
-    const elapsed = Math.max(0, clock - origin)
     const sounding = soundingLap(timing, score, clock)
     if (!needsNotes) notes = undefined
     else if (moved || notes?.version !== score.scheduleVersion)
       notes = readScore(score, Math.max(0, songTime(timing, score, clock)), sounding.id)
-    const length = score.length * score.bars
-    const read = (count: number) => {
-      if (loop) return loop.read(count, length)
-      const lap = Math.floor(count / length)
-      return { step: count, lap, id: lap }
-    }
-    // The rack counts the steps of the performance. After a jump it reads the
-    // steps of the song from the new place on.
-    const place = Math.max(0, songTime(timing, score, clock))
-    let position =
-      score.lapNumber(place) * length +
-      (score.barNumber(place) - 1) * score.length +
-      score.generatorPosition(place)
-    let beat = Math.floor(position)
-    if (loop && !loop.straight) {
-      const { from, shift } = loop.stretch(loop.passAt((elapsed * score.tempo) / 15))
-      // A swung step has not begun yet on the straight edge of the loop.
-      if (loop.jumps) position = Math.max(position, from)
-      beat = Math.floor(position) + (loop.jumps ? shift : loop.lapsFrom)
-    }
-    const root = song.live.audioRoot * (song.receiver.tuning / standardA)
+    const { root, due, at, pulse: pulseAt } = clockOf(song, timing)
     edited ||= root !== lastRoot
     lastRoot = root
-    const tick = 15 / score.tempo
-    const swing = song.settings.audioSwing / 100
-    const due = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
-    const grid = needsNotes ? notes?.lap(sounding.lap, sounding.id) : undefined
+    const { position, beat } = at(clock)
+    const grid = notes?.lap(sounding.lap, sounding.id)
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + lookahead)
-    const pulse = (count: number): Pulse & { count: number } => {
-      const { step, lap, id } = read(count)
-      return {
-        step,
-        count,
-        time: due(count),
-        seconds: due(count + 1) - due(count),
-        barSteps: score.length,
-        root,
-        notes: needsNotes ? notes?.lap(lap, id) : undefined,
-        from: Math.max(due(count), clock),
-        to: end,
-      }
+    const pulse = (count: number): Pulse => {
+      const played = pulseAt(count, notes)
+      return { ...played, from: Math.max(played.time, clock), to: end }
     }
     host.update(active, position, root, score.tempo, grid)
     route()
+    // Nothing was missed before the first pulse.
+    const missed = next || Infinity
     if (edited && next) {
       const pulses: Pulse[] = []
       next = beat
       for (; due(next) < sent - 1e-9; next++) pulses.push(pulse(next))
       host.refill(clock, pulses)
     }
+    // A chord can pass while the page is busy, often with rendering it. For up
+    // to half a second it still plays, on the devices that render their notes.
+    const since = clock - 0.5
+    for (let step = missed; step <= beat; step++)
+      if (due(step) > since) host.recover({ ...pulse(step), from: due(step) }, clock)
+    host.resume()
     // Skip missed steps after a suspended tab, never sending a pulse twice.
     next = Math.max(next, beat)
     for (; due(next) < until - 1e-9; next++) {
@@ -373,6 +474,7 @@ export function startRack(
       host.pulse(step, time, seconds, root, rest)
     }
     sent = Math.max(sent, until)
+    host.prepare(next, pulse, edited)
     retireReaders(needed)
   }
 

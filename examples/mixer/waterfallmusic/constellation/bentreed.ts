@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const center = 32
@@ -129,7 +130,8 @@ export function effectInput(context: BaseAudioContext, destination: AudioNode) {
   const width = fadePair(context, mono, stereo)
   return {
     input,
-    update: (p: Patch) => width(p.stereo ?? 0),
+    // A patch without the choice goes by its version.
+    update: (p: Patch) => width(p.stereo ?? p.soundVersion ?? 0),
     close() {
       input.disconnect()
       mono.disconnect()
@@ -139,6 +141,7 @@ export function effectInput(context: BaseAudioContext, destination: AudioNode) {
 }
 
 const dials: Dial[] = [
+  soundVersion,
   { ...stereoDial },
   {
     key: 'output',
@@ -203,7 +206,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     update(patch) {
       channels.update(patch)
       const now = context.currentTime
-      const nextLevel = patch.output ?? 0.48
+      const nextLevel = patch.output ?? (patch.soundVersion ? 1 : 0.48)
       // Untouched mono songs retain their original signal path.
       const protect = !!patch.stereo || nextLevel !== 0.48
       if (guarded !== protect) {

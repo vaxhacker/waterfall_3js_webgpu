@@ -654,7 +654,10 @@ export function createMixer(
     const target = isReturn(id) ? (id === 'TapeA' ? tape?.a : tape?.b)?.input : inputs[id]
     if (!target) return
     let loop = loops.get(id)
-    if (!loop) loops.set(id, loop = returnLoop(nodes, target))
+    if (!loop) {
+      loop = returnLoop(nodes, target)
+      loops.set(id, loop)
+    }
     return loop.input
   }
   /** Connect the sends that returns have now and drop the ones that went. */
@@ -887,7 +890,7 @@ export function createMixer(
       const running = open || (fed.has(strip.id) && feedsReturns(s, strip.id))
       strip.insert.update(s, timing.returns, running || strip.postReaders > 0, false, area)
       // Like A and B, a return without an active effect adds no dry copy.
-      const works = strip.insert.processing || !!strip.insert.avenue?.processing
+      const works = strip.insert.processing
       strip.dryOpen = open && works
       const level = strip.dryOpen ? busGain(s[strip.dryKey]) : 0
       // An export loads its effects before the first sample. Keep that attack whole.

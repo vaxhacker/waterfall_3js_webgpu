@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -37,7 +38,7 @@ function plot(nodes: ReturnType<typeof curve>, smooth: number, samples: number) 
 
 const names = ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B']
 const noteLabels = Array.from({ length: 128 }, (_, n) => n + ' · ' + names[n % 12] + (Math.floor(n / 12) - 1))
-const value = (e: Event) => Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value)
+const value = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 
 function triggerStrip({ patch: p, change, sockets }: Face) {
   const source = p.noteSource ?? 0
@@ -49,11 +50,17 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
       ${
         source
           ? html`<label style="display:grid;gap:3px;min-width:0">Trigger note
-        <select aria-label="Trigger note" style="width:100%;min-height:36px"
-          @change=${(e: Event) => change({ noteFilter: value(e) })}>
-          <option value="-1" .selected=${note < 0}>Any note</option>
-          ${noteLabels.map((label, i) => html`<option value=${i} .selected=${i === note}>${label}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: 'Trigger note',
+            style: 'width:100%;min-height:36px',
+            min: -1,
+            choices: ['Any note', ...noteLabels],
+          },
+          note,
+          noteFilter => change({ noteFilter }),
+        )}
       </label>`
           : null
       }

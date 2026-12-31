@@ -1,4 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { chordGuard, voicePool, type Voice as Held } from '@waterfallmusic/sdk/constellation/voices'
 
 export const springs = [1, 2, 3, 4, 5, 6, 7, 8] as const
 const intervals = [1, 2, 3, 4, 6, 8, 16, 32, 64, 128]
@@ -102,8 +103,12 @@ type Point = { time: number; value: number }
 
 // Envelope knots in audio clock seconds. A short gate can release partway
 // through either ramp. It never forces an attack to finish early.
-export function envelope(p: Patch, time: number, seconds: number): Point[] {
-  const hold = (period(p) * seconds * p.gate!) / 100
+export function envelope(
+  p: Patch,
+  time: number,
+  seconds: number,
+  hold = (period(p) * seconds * p.gate!) / 100,
+): Point[] {
   const attack = p.attack! / 1000
   const decay = p.decay! / 1000
   const tail = p.release! / 1000
@@ -150,7 +155,9 @@ export function amplitude(points: Point[], time: number) {
   return 0
 }
 
-function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1) {
+/** Eight sines behind one contour. The pattern owns a set, and so does each
+ * note of a channel. */
+function pipes(ctx: BaseAudioContext, output: AudioNode, start = 0) {
   const contour = ctx.createGain()
   contour.gain.value = 0
   contour.connect(output)
@@ -160,14 +167,46 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
     const pan = ctx.createStereoPanner()
     level.gain.value = 0
     tone.connect(level).connect(pan).connect(contour)
-    if (at === undefined) tone.start()
-    else tone.start(at)
+    tone.start(start)
     return { n, tone, level, pan, last: undefined as ReturnType<typeof tuning> | undefined }
   })
+  return {
+    bank,
+    amp: contour.gain,
+    tune(p: Patch, root: number) {
+      const now = ctx.currentTime
+      for (const voice of bank) {
+        const { last, tone, level, pan } = voice
+        const next = tuning(p, voice.n, root, ctx.sampleRate)
+        if (!last) {
+          tone.frequency.value = next.frequency
+          pan.pan.value = next.pan
+          level.gain.value = next.gain
+        } else {
+          if (next.frequency !== last.frequency) tone.frequency.setTargetAtTime(next.frequency, now, 0.008)
+          if (next.pan !== last.pan) pan.pan.setTargetAtTime(next.pan, now, 0.008)
+          if (next.gain !== last.gain) level.gain.setTargetAtTime(next.gain, now, 0.008)
+        }
+        voice.last = next
+      }
+    },
+    close() {
+      contour.disconnect()
+      for (const { tone, level, pan } of bank) {
+        tone.stop()
+        tone.disconnect()
+        level.disconnect()
+        pan.disconnect()
+      }
+    },
+  }
+}
+
+function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1) {
+  const { bank, amp, tune, close } = pipes(ctx, output, at)
   // The shared engine keeps its free-running phase and retriggers this
   // contour. Polyphonic oscillators instead live for exactly one envelope.
   const scheduled: { time: number; points: Point[] }[] = []
-  const amp = contour.gain
   let stop = Infinity
   let stolen = false
   const end = () => scheduled.at(-1)?.points.at(-1)?.time ?? -Infinity
@@ -184,26 +223,8 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
     amp.linearRampToValueAtTime(0, time)
   }
 
-  function update(p: Patch, root: number) {
-    const now = ctx.currentTime
-    for (const voice of bank) {
-      const { last, tone, level, pan } = voice
-      const next = tuning(p, voice.n, root * interval, ctx.sampleRate)
-      if (!last) {
-        tone.frequency.value = next.frequency
-        pan.pan.value = next.pan
-        level.gain.value = next.gain
-      } else {
-        if (next.frequency !== last.frequency) tone.frequency.setTargetAtTime(next.frequency, now, 0.008)
-        if (next.pan !== last.pan) pan.pan.setTargetAtTime(next.pan, now, 0.008)
-        if (next.gain !== last.gain) level.gain.setTargetAtTime(next.gain, now, 0.008)
-      }
-      voice.last = next
-    }
-  }
-
   return {
-    update,
+    update: (p: Patch, root: number) => tune(p, root * interval),
     get start() {
       return at ?? -Infinity
     },
@@ -248,15 +269,7 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
           if (point.time >= cut) amp.linearRampToValueAtTime(point.value, point.time)
       }
     },
-    close() {
-      contour.disconnect()
-      for (const { tone, level, pan } of bank) {
-        tone.stop(ctx.currentTime)
-        tone.disconnect()
-        level.disconnect()
-        pan.disconnect()
-      }
-    },
+    close,
   }
 }
 
@@ -281,19 +294,36 @@ function protectedSum(ctx: BaseAudioContext, output: AudioNode) {
   }
 }
 
+/** Preserve the ramp already in flight, then damp it over 3 ms. This works
+ * with offline lookahead too, without reading AudioParam.value. */
+function damp(amp: AudioParam, points: Point[], cut: number, end: number, level = 1) {
+  amp.cancelScheduledValues(cut)
+  amp.linearRampToValueAtTime(amplitude(points, cut) * level, cut)
+  amp.linearRampToValueAtTime(0, end)
+}
+
+const polyphony = 8
+
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let mix: ReturnType<typeof protectedSum> | undefined
   type Voice = ReturnType<typeof springVoice>
   let shared: Voice | undefined
   const voices = new Set<Voice>()
   let reference: number | undefined
+  // The notes of a channel. The pattern rests while there are any.
+  type Note = Held & { tune(p: Patch, root: number): void }
+  const held = voicePool<Note>(ctx, polyphony, 0.003)
+  const guard = chordGuard(ctx, output)
+  let closed = false
   function release(voice: Voice) {
     voice.close()
     voices.delete(voice)
   }
   return {
     update(p, root) {
+      if (closed) return
       reference = root
+      for (const note of held.voices) note.tune(p, root)
       for (const voice of voices) {
         if (voice.end <= ctx.currentTime) release(voice)
         else if (voice.start <= ctx.currentTime && p.poly) voice.update(p, root)
@@ -311,8 +341,55 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         shared = undefined
       }
     },
+    /** Note 45 is the shared root. The key sets how long the note is held. */
+    trigger(p, { time, seconds, root }, note, velocity, duration) {
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      const start = Math.max(time, ctx.currentTime)
+      held.room(start)
+      const interval = 2 ** ((note - 45) / 12)
+      const level = velocity / 508
+      const points = envelope(p, start, seconds, duration)
+      const end = points.at(-1)!.time
+      const { amp, bank, tune, close } = pipes(ctx, guard.input(), start)
+      const stop = (when: number) => {
+        for (const { tone } of bank) tone.stop(when)
+      }
+      const draw = (from: number) => {
+        for (const { time, value } of points)
+          if (time > from) amp.linearRampToValueAtTime(value * level, time)
+        stop(end)
+      }
+      let changed = 0
+      const voice = held.add({
+        at: start,
+        end,
+        tune: (p, root) => tune(p, root * interval),
+        yield(when) {
+          changed = when
+          damp(amp, points, when, when + 0.003, level)
+          // A note that has not begun stays silent.
+          stop(when > start ? when + 0.003 : start)
+        },
+        resume() {
+          amp.cancelScheduledValues(changed)
+          amp.linearRampToValueAtTime(amplitude(points, changed) * level, changed)
+          draw(changed)
+        },
+        close() {
+          bank[0]!.tone.onended = null
+          close()
+        },
+      })
+      voice.tune(p, root)
+      amp.setValueAtTime(0, start)
+      draw(start)
+      bank[0]!.tone.onended = close
+    },
+    recall: held.recall,
     pulse(p, { time, seconds, step, root }) {
-      if (step % period(p)) return
+      if (closed || step % period(p)) return
       if (!p.poly) {
         if (!shared) {
           shared = springVoice(ctx, output)
@@ -338,6 +415,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     close() {
+      if (closed) return
+      closed = true
+      held.close()
+      guard.close()
       shared?.close()
       for (const voice of voices) release(voice)
       mix?.close()
@@ -351,6 +432,8 @@ export const device: Module = {
   active: (key, p) => !(p.solo && p.selected !== 2 && (key === 'wheel' || key === 'depth')),
   title: 'Eight Springs Resort',
   kind: 'instrument',
+  midi: true,
+  sustains: true,
   accent: '#ffb275',
   help: 'Drag a drawbar to mix its sine tone. Tap a number to tune, pan or solo that partial. Velocity shapes the envelope. The mod wheel moves partial 2.',
   dials,

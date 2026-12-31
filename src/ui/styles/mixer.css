@@ -174,6 +174,7 @@ button:enabled:hover { border-color: var(--aqua); }
   background: var(--mixer-bay-label, #25231fdb);
 }
 .empty strong { font-size: 15px; color: #fff2db; }
+.empty .first { min-height: 44px; padding: 8px 22px; font: bold 15px/1.3 Arial, sans-serif; }
 @container (width >= 340px) { .console { --count: 3; } }
 @container (width >= 456px) { .console { --count: 4; } }
 @container (width >= 566px) { .console { --count: 5; } }
@@ -246,6 +247,15 @@ button:enabled:hover { border-color: var(--aqua); }
   grid-template-rows: var(--strip-touch, 26px) 24px 1fr minmax(calc(20px + var(--strip-touch, 26px)), auto) auto var(--strip-touch, 26px) 14px;
 }
 .console mix-strip[data-return] .audio-routing { align-content: start; }
+/* Strips outside the scrolling row leave the same space as its scroll bar.
+   On a narrow console the returns scroll with the others. */
+.console:has(mix-strip[data-io]) > mix-strip { margin-block-end: var(--scroll-bar, 0); }
+@container (width >= 786px) {
+  .console:has(mix-strip[data-io]) .channels:not([data-many]) > :is(mix-strip, haptic-strip) { margin-block-end: var(--scroll-bar, 0); }
+}
+@container (width >= 1006px) {
+  .console:has(mix-strip[data-io]) .channels > :is(mix-strip, haptic-strip) { margin-block-end: var(--scroll-bar, 0); }
+}
 .audio-routing {
   display: grid;
   gap: 4px;

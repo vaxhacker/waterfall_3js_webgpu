@@ -1,23 +1,37 @@
 import { html } from 'lit'
+import { createRef, ref, type Ref } from 'lit/directives/ref.js'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import type { Desktop } from '@waterfallsim/studio/ui/desktop'
+import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import '@waterfallmusic/sdk/track-chain'
 import { devicesOn, placeExists, placeLabel, stripOf, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 interface View {
-  readonly place: ChainPlace
+  place: ChainPlace
+  owner: string
+  readonly deviceId?: number
   /** Undefined for a whole chain. */
-  readonly uid: string | undefined
+  uid: string | undefined
+  readonly chain: Ref<MusicTrackChain>
 }
 /** The window that draws a device in place of the chain. */
 export interface DeviceWindow {
   readonly id: string
   /** The chain in that window, when it is not a window for this device alone. */
   readonly chain?: ChainPlace
+  /** The name of the app, when the chain is a part of its window. */
+  readonly app?: string
 }
+/** An app that draws the chain of an audio strip inside its own window. */
+export interface ChainApp {
+  readonly id: string
+  readonly title: string
+}
+/** What to do once a window is up, with the chain that fills it. */
+export type ChainReady = (chain: MusicTrackChain, current: () => boolean) => unknown
 
 /** The devices and chains that are open in windows of their own. A window
  * stays on its track, whichever track the mixer selects. An effect stays on its
@@ -27,47 +41,78 @@ export interface DeviceWindow {
  * @fires change when a window opens or closes */
 export class DeviceWindows extends EventTarget {
   private readonly views = new Map<string, View>()
+  private readonly apps = new Map<string, { readonly app: ChainApp; readonly place: ChainPlace }>()
   private readonly stop = new AbortController()
 
   constructor(
-    private readonly shell: { readonly desktop: Desktop; launch(id: string): Promise<void> },
+    private readonly shell: {
+      readonly desktop: Desktop
+      launch(id: string, ready?: DesktopReady): Promise<void>
+    },
     private readonly transport: MusicTransport,
     private readonly context: DeviceContext = {},
     private readonly input?: MidiInputs,
   ) {
     super()
     const { signal } = this.stop
-    for (const event of ['change', 'tracks'])
-      transport.project.addEventListener(event, this.prune, { signal })
+    const { project } = transport
+    for (const event of ['change', 'tracks']) project.addEventListener(event, this.prune, { signal })
+    // Edits that change nothing you hear can still take PX off a track.
+    for (const event of ['pattern-edit', 'generator-patch'])
+      project.sequence.addEventListener(event, this.prune, { signal })
   }
 
   private id(place: ChainPlace, uid = '') {
     const key = uid.replace(/^\d+:/, '').replace(`strip:${place}:`, 'strip:').replaceAll('+', ' plus')
     return ['chain', place, ...(key.match(/[a-z0-9]+/gi) ?? [])].join('-').toLowerCase()
   }
-  private device({ place, uid }: View) {
+  private device({ place, uid }: Pick<View, 'place' | 'uid'>) {
     return devicesOn(this.transport.project, place).find(device => device.uid === uid)
   }
   private readonly prune = () => {
-    for (const [id, view] of [...this.views])
+    const { project } = this.transport
+    for (const [id, view] of [...this.views]) {
+      if (view.owner !== project.trackId(view.place)) {
+        this.shell.desktop.close(id)
+        continue
+      }
+      if (view.deviceId !== undefined) {
+        const row = project.placements.placed.find(d => d.id === view.deviceId)
+        if (!row || !view.uid?.endsWith(':' + row.key)) {
+          this.shell.desktop.close(id)
+          continue
+        }
+        if (row.track !== view.place) {
+          view.place = row.track
+          view.owner = project.trackId(row.track)
+          view.uid = row.track + ':' + row.key
+          this.dispatchEvent(new Event('change'))
+        }
+      }
       if (!placeExists(this.transport.project, view.place) || (view.uid !== undefined && !this.device(view)))
         this.shell.desktop.close(id)
+    }
   }
 
-  /** A uid is one device in the song. A chain goes by its place. */
-  private find(place: ChainPlace, uid?: string) {
+  /** The window of a device, or without one of the whole chain. A uid is one
+   * device in the song. A chain goes by its place. */
+  idOf(place: ChainPlace, uid?: string) {
     for (const [id, view] of this.views)
       if (view.uid === uid && (uid !== undefined || view.place === place)) return id
     return undefined
   }
+  /** The devices that have a window, by catalog key. */
+  get keys() {
+    return [...this.views.values()].flatMap(({ uid }) => uid?.replace(/^\d+:/, '') ?? [])
+  }
   /** Is this device, or without one the whole chain, in a window? */
   isOut(place: ChainPlace, uid?: string) {
-    return this.find(place, uid) !== undefined
+    return this.idOf(place, uid) !== undefined
   }
   /** The devices of a chain that another window draws, by uid, so that no
    * editor is ever on screen twice. A device window comes first. Two chains
-   * can hold the same effect: a window goes before the mixer, and the window
-   * that opened first goes before the next. */
+   * can hold the same effect: a window goes before a mixer, and the window that
+   * opened first goes before the next. Audio Mixer goes before MIDI Mixer. */
   elsewhere(place: ChainPlace, windowed: boolean): ReadonlyMap<string, DeviceWindow> {
     const out = new Map<string, DeviceWindow>()
     const views = [...this.views]
@@ -81,18 +126,36 @@ export class DeviceWindows extends EventTarget {
       for (const device of devicesOn(this.transport.project, view.place))
         if (stripOf(device) && !out.has(device.uid)) out.set(device.uid, { id, chain: view.place })
     }
+    if (!windowed)
+      for (const [id, { app, place: chain }] of this.apps)
+        if (chain !== place)
+          for (const { uid } of devicesOn(this.transport.project, chain))
+            if (!out.has(uid)) out.set(uid, { id, chain, app: app.title })
     return out
   }
+  /** An app draws the chain of a strip in its window from now on, or without a
+   * place no more. A track that plays into the strip then points there. */
+  hosted(app: ChainApp, place?: ChainPlace) {
+    if (this.apps.get(app.id)?.place === place) return
+    if (place === undefined) this.apps.delete(app.id)
+    else this.apps.set(app.id, { app, place })
+    this.dispatchEvent(new Event('change'))
+  }
   /** Bring a window to the front. */
-  focus(id: string) {
-    return this.shell.launch(id)
+  focus(id: string, ready?: ChainReady) {
+    const { chain } = this.views.get(id) ?? {}
+    if (!ready || !chain) return this.shell.launch(id)
+    return this.shell.launch(id, async current => {
+      await chain.value?.updateComplete
+      if (chain.value && current()) await ready(chain.value, current)
+    })
   }
 
   /** Open a device, or without one the whole chain. A second call brings the
    * same window to the front. */
-  open(from: ChainPlace, uid?: string) {
-    const open = this.find(from, uid)
-    if (open !== undefined) return this.focus(open)
+  open(from: ChainPlace, uid?: string, ready?: ChainReady) {
+    const open = this.idOf(from, uid)
+    if (open !== undefined) return this.focus(open, ready)
     const { project } = this.transport
     const device = this.device({ place: from, uid })
     if (!placeExists(project, from)) throw RangeError('No such track')
@@ -101,19 +164,27 @@ export class DeviceWindows extends EventTarget {
     const id = this.id(place, uid)
     const entry = device?.entry
     const name = entry?.title ?? 'Device chain'
-    const [channel, bus] = typeof place === 'number' ? [place, undefined] : [undefined, place]
-    this.views.set(id, { place, uid })
+    const chain = createRef<MusicTrackChain>()
+    const view: View = {
+      place,
+      owner: project.trackId(place),
+      uid,
+      chain,
+      ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}),
+    }
+    this.views.set(id, view)
     this.shell.desktop.present({
       id,
       get title() {
-        return name + ' · ' + placeLabel(project, place)
+        return name + ' · ' + placeLabel(project, view.place)
       },
       icon: 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
-      view: () => html`<music-track-chain windowed .project=${project} .transport=${this.transport}
-          .channel=${channel} .bus=${bus} .only=${uid} .windows=${this} .context=${this.context} .input=${this.input}
+      // Read the place on every draw: a device keeps its window when it moves.
+      view: () => html`<music-track-chain ${ref(chain)} windowed .project=${project} .transport=${this.transport}
+          .channel=${typeof view.place === 'number' ? view.place : undefined} .bus=${typeof view.place === 'string' ? view.place : undefined} .only=${view.uid} .windows=${this} .context=${this.context} .input=${this.input}
           @open-note-source=${this.reveal}></music-track-chain>`,
       closed: () => {
         this.views.delete(id)
@@ -121,7 +192,7 @@ export class DeviceWindows extends EventTarget {
       },
     })
     this.dispatchEvent(new Event('change'))
-    return this.focus(id)
+    return this.focus(id, ready)
   }
   /** The chain of the track that plays into this one gets a window as well. */
   private readonly reveal = (event: CustomEvent<NoteSource>) => {

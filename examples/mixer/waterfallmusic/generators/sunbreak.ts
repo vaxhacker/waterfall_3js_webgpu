@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const layers = [0, 1, 2, 3]
@@ -792,10 +793,13 @@ function controls(state: Face, ed: Editor) {
     save: (n: number) => void,
     disabled: number[] = [],
   ) => html`<label style=${labelStyle}>${label}
-      <select aria-label=${label} style=${selectorStyle}
-        @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
-        ${choices.map((name, i) => html`<option value=${i} .selected=${value === i} ?disabled=${disabled.includes(i)}>${name}</option>`)}
-      </select></label>`
+      ${rowMenu(
+        html,
+        { label, style: selectorStyle },
+        choices.map((name, i) => ({ id: String(i), label: name, blocked: disabled.includes(i) })),
+        String(value),
+        id => save(Number(id)),
+      )}</label>`
   const numeric = (label: string, min: number, max: number, n: number, save: (value: number) => void) =>
     html`<label style=${labelStyle}>${label}
       <input type="number" min=${min} max=${max} step="1" aria-label=${label} .value=${String(n)}
@@ -969,8 +973,7 @@ function face(state: Face) {
       line: 0,
       pattern: Number(chains[p['chain' + i]!]![0] === 'B'),
     })
-  const modeSelect = (e: Event) => {
-    const next = Number((e.currentTarget as HTMLSelectElement).value)
+  const modeSelect = (next: number) => {
     const values: Patch = { ['mode' + layer]: next }
     if (next >= 5) {
       const source = layers.find(i => i !== layer && p['on' + i] && p['mode' + i]! < (next === 5 ? 5 : 6))
@@ -992,19 +995,30 @@ function face(state: Face) {
     <div style=${row}>
       <button type="button" style=${toggleStyle(playing, gold)} aria-pressed=${playing}
         @click=${() => change(transaction(p, { ['on' + layer]: Number(!playing) }))}>${playing ? 'Mute' : 'Enable'} ${layer + 1}</button>
-      <select aria-label="Layer type" style=${selectorStyle + ';flex:2 1 99px'} @change=${modeSelect}>
-        ${modes.map((m, i) => html`<option value=${i} .selected=${i === mode}>${m}</option>`)}
-      </select>
-      <select aria-label="Edit pattern" style=${selectorStyle + ';flex:1 1 68px'}
-        @change=${(e: Event) => change({ pattern: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${['A', 'B'].map((letter, i) => html`<option value=${i} .selected=${i === pattern}>Edit ${letter}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        { label: 'Layer type', style: selectorStyle + ';flex:2 1 99px', choices: modes },
+        mode,
+        modeSelect,
+      )}
+      ${choiceMenu(
+        html,
+        { label: 'Edit pattern', style: selectorStyle + ';flex:1 1 68px', choices: ['Edit A', 'Edit B'] },
+        pattern!,
+        n => change({ pattern: n }),
+      )}
       ${
         mode === 1
-          ? html`<select aria-label="Edit voice" style=${selectorStyle + ';flex:1 1 80px'}
-        @change=${(e: Event) => change({ line: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${layers.slice(0, p['lines' + layer]!).map(i => html`<option value=${i} .selected=${line === i}>Voice ${i + 1}</option>`)}
-      </select>`
+          ? choiceMenu(
+              html,
+              {
+                label: 'Edit voice',
+                style: selectorStyle + ';flex:1 1 80px',
+                choices: layers.slice(0, p['lines' + layer]!).map(i => 'Voice ' + (i + 1)),
+              },
+              line,
+              n => change({ line: n }),
+            )
           : null
       }
     </div>

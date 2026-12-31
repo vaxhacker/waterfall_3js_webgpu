@@ -8,6 +8,7 @@ import {
   addDevice,
   addStripDevice,
   stripDevices,
+  stripThere,
   trackDevices,
   type CatalogEntry,
   type TrackDevice,
@@ -18,8 +19,7 @@ import {
 export type ChainPlace = number | TrackId
 
 export function placeExists(project: MusicProject, place: ChainPlace) {
-  if (typeof place === 'number') return project.tracks.midi.includes(place)
-  return project.hasChannel(place)
+  return typeof place === 'number' ? project.tracks.midi.includes(place) : stripThere(project, place)
 }
 
 export function placeLabel(project: MusicProject, place: ChainPlace) {
@@ -58,17 +58,6 @@ export function addTo(project: MusicProject, place: ChainPlace, key: string) {
 export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
-}
-/** The window that a device had before it could go on a track. Songs, scripts and
- * the public commands still know it by this name. */
-export function deviceApp(key: string) {
-  if (key === avenue.key) return 'avenue'
-  const { bank, id } = parseKey(key)
-  if (bank === 'px') return 'steps'
-  if (bank === 'chain') return 'midi-effects'
-  if (bank === 'generator') return 'generate-' + id
-  if (bank === 'constellation') return 'constellation-' + id
-  return bank === 'studio' ? id : bank
 }
 /** Steps or a generator: what writes the notes of a PX track. */
 export function isSource({ entry }: TrackDevice) {

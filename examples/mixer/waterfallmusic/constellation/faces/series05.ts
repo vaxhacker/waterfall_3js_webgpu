@@ -168,8 +168,6 @@ export const series: Record<string, Surface> = {
         --hull:#55291f; --accent:#ffbb7a; background:#301715; padding:6px;
         border-radius:16px 16px 5px 5px; box-shadow:inset 0 2px 4px #1d0d0b
       }
-      .s05-eddy:has([data-key=engine] option[value="1"]:checked) .channel:has([data-key=coupling],[data-key=viscosity]),
-      .s05-eddy:has([data-key=engine] option[value="0"]:checked) .channel:has([data-key=force]) {display:none}
       .s05-eddy-routes {
         --hull:#153732; --accent:#85e5c7; --seam:#69978b; --light:#d3fff2;
         display:grid; grid-template-columns:minmax(0,1fr); gap:7px;
@@ -185,7 +183,7 @@ export const series: Record<string, Surface> = {
     </style>
     <section class="s05-eddy">
       <div class="s05-eddy-house"><em>${p.name}</em>${p.power}</div>
-      ${p.inlet}
+      ${p.inlet}${p.notice}
       ${p.programs}
       <div class="s05-eddy-flow" role="group" aria-label="Flow">
         <div class="s05-eddy-motion">${p.dials('engine force coupling viscosity', 'dial')}</div>

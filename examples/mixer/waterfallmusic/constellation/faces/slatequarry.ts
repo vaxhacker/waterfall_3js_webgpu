@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -38,10 +39,7 @@ function button(active: boolean, color: string) {
 }
 
 function pick(label: string, choices: string[], value: number, edit: (v: number) => void) {
-  return html`<select aria-label=${label} style=${selector}
-    @change=${(e: Event) => edit(Number((e.currentTarget as HTMLSelectElement).value))}>
-    ${choices.map((name, i) => html`<option value=${i} .selected=${value === i}>${name}</option>`)}
-  </select>`
+  return choiceMenu(html, { label, style: selector, choices }, value, edit)
 }
 
 function list(label: string, choices: string[], value: number, edit: (v: number) => void) {

@@ -103,6 +103,7 @@ export const series: Record<string, Surface> = {
         ${p.brand}
         ${p.power}
       </div>
+      ${p.notice}
       ${p.programs}
       ${p.inlet}
       ${p.dials('span')}

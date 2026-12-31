@@ -9,12 +9,15 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs', 'chain-place', 'documents', 'transport']
+    contents: ['project', 'track-devices', 'programs', 'chain-place', 'device-launcher', 'documents', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'",
         "export * as padVoice from '@waterfallmusic/sdk/devices/pad-voice'",
         "export { padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'",
+        "export * as prepared from '@waterfallmusic/sdk/constellation/legowelt'",
+        "export * as breaks from '@waterfallmusic/sdk/devices/breaks'",
+        "export { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'",
         "export { renderDevices } from '@waterfallmusic/sdk/devices/audio'",
         "export { avenueKernel } from '@waterfallsim/studio/scene/avenue-kernel'",
         "export { createInsert } from '@waterfallsim/studio/scene/insert'",
@@ -25,7 +28,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  deviceBank, patchFor, padVoice, padSound, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceApp, devicesOn, stripDevices,
+  deviceBank, patchFor, padVoice, padSound, prepared, breaks, constellation, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceNames, devicesOn, stripDevices,
   MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -33,7 +36,6 @@ export const prefix = 'waterfallmusic.presets.v1.'
 export { memory, useStorage } from './shared-process.mjs'
 export let storage
 export const test = browserTest(fresh => {
-  forgetPrograms()
   storage = fresh
 })
 
@@ -77,7 +79,7 @@ export const sweep = (part, parts) => test('every device on a track starts on De
       assert.deepEqual(d.source().current(), { id, edited: false }, title + ' · ' + name)
       programs++
     }
-    forgetPrograms(d.find().uid)
+    forgetPrograms(d.find())
     // Whatever was loaded before, Default goes all the way back. It may leave a mixer level alone.
     const { factory } = d.find().settings
     const start = factory.find(({ name }) => name === 'Default')?.patch ?? initial

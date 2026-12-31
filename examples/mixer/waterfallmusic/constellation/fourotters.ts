@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -53,6 +54,7 @@ const dials: Dial[] = [
     added: true,
     choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'],
   },
+  soundVersion,
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
   dial('fade', 'Linear fade', 0, 1, 0.01),
   dial('repeat', 'Repeat chance', 0, 1, 0.01),
@@ -93,6 +95,7 @@ export function flight(p: Patch) {
     lanes,
     bend: p.bend ?? 0,
     size: p.grain!,
+    smooth: !!p.soundVersion,
     fade: p.fade!,
     repeat: p.repeat!,
     dropout: p.dropout!,
@@ -313,12 +316,24 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           // Average interpolated substeps at higher speeds to tame aliasing.
           const taps = Math.max(1, Math.ceil(Math.abs(rate)))
           const hop = rate / taps
+          const seam = p.smooth ? Math.min(length / 2, sampleRate * 0.0015) : 0
           y = 0
           for (let k = 0; k < taps; k++) {
             const index = Math.floor(r.head)
             const x = ring[(r.origin + index) & mask]!
             const z = ring[(r.origin + (index + 1 === length ? 0 : index + 1)) & mask]!
-            y += x + (z - x) * (r.head - index)
+            const part = r.head - index
+            let value = x + (z - x) * part
+            // Fade into the history immediately preceding the grain, in either direction.
+            if (r.head > length - seam) {
+              const before = r.origin + index - length
+              const at = before < 0 ? r.origin : before
+              const prior = ring[at & mask]!
+              const next = prior + (ring[(at + 1) & mask]! - prior) * part
+              const u = (length - r.head) / seam
+              value = next + (value - next) * u * u * (3 - 2 * u)
+            }
+            y += value
             r.head += hop
             if (r.head >= length) r.head -= length
             else if (r.head < 0) r.head += length

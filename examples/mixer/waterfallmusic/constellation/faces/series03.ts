@@ -190,10 +190,6 @@ export const series: Record<string, Surface> = {
     </section>`,
 
   foreverfalls: p => html`
-    <style>
-      .s03-falls:has([data-key=voices] option[value="1"]:checked) .channel:has([data-key=interval],[data-key=dropoff]),
-      .s03-falls:has([data-key=voices] option[value="0"]:checked) .channel:has([data-key=toneInterval],[data-key=toneDropoff]) {display:none}
-    </style>
     <section class="s03-falls" style="--hull:#1a3037;--accent:#80ecdb;--light:#e5fffb;--seam:#476d71;
       --letter:Georgia,serif;--legend:600 13px var(--letter);display:grid;grid-template-columns:minmax(0,1fr);gap:8px;
       background:linear-gradient(155deg,#25363b,#101e24 45%,#132c32);color:var(--light)">
@@ -207,6 +203,7 @@ export const series: Record<string, Surface> = {
         <div style="flex:1 1 152px;min-width:0">${p.dials('toneCard voices pitch')}</div>
         ${p.brand}
       </div>
+      ${p.notice}
       ${p.art}
       <div style="--accent:#ffbd68;--light:#ffe8c6;--hull:#2c3030;--seam:#886c45;
           padding:5px 0 0;background:linear-gradient(135deg,#ffbd68 25%,transparent 26%) 0 0/14px 8px repeat-x">

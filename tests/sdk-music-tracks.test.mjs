@@ -204,7 +204,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30 + effects.length + 15)
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 3 + 30 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -219,7 +219,7 @@ test('every device that fits a track goes there, is heard, comes off without a t
     if (kind === 'instrument') {
       assert.ok(project.tracks.audio.includes(project.audioTo(n)), key)
       assert.ok(project.audioInputs().get(project.audioTo(n))?.length, key + ' feeds its strip')
-      assert.equal(project.canUndoInput, false)
+      assert.equal(project.canUndoInput, true)
     }
     const audio = project.tracks.audio
     const before = docs.save()
@@ -320,8 +320,8 @@ test('songDevices names everything that cannot live on a track, and why', t => {
   const n = project.addMidiTrack()
   const off = catalog().filter(row => row.offTrack)
   const count = kind => off.filter(row => row.key.startsWith('constellation:') && row.kind === kind).length
-  assert.deepEqual([count('instrument'), count('effect'), count('modulator')], [24, 19, 17])
-  assert.equal(off.length, 24 + 19 + 17 + 3)
+  assert.deepEqual([count('instrument'), count('effect'), count('modulator')], [0, 19, 0])
+  assert.equal(off.length, 19)
   const rows = songDevices(project)
   assert.deepEqual(rows.map(d => d.entry.key).sort(), off.map(row => row.key).sort())
   for (const { entry, reason, on, settings, setOn } of rows) {
@@ -463,6 +463,10 @@ function everything(project) {
     }
   })
   project.setConstellation(rack)
+  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, 2, 'studio:' + id)
+  Object.entries(constellation).forEach(([id, { midi, kind }], i) => {
+    if (!midi && kind !== 'effect') addDevice(project, (i % 16) + 1, 'constellation:' + id)
+  })
   mixerBuses.slice(0, 5).forEach(({ id }, i) => {
     for (const [at, effect] of effects.entries()) if (at % 5 === i) addStripDevice(project, id, 'strip:' + effect)
   })
@@ -536,12 +540,13 @@ test('effects have one plain folder per type', () => {
   assert.deepEqual(folders.sort(), [
     'Delay', 'Distortion', 'Dynamics', 'EQ', 'Filter', 'Grains and slices', 'Modulation', 'Reverb',
   ])
-  const find = tag => addableDevices('strip').filter(e => e.tags.includes(tag)).map(e => e.title)
-  for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
-  assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
+  const find = word => addableDevices('strip').filter(({ tags, words = [] }) => [...tags, ...words].includes(word))
+  for (const word of ['chorus', 'flanger', 'modulation']) assert.ok(find(word).length, word)
+  assert.equal(find('vintage').filter(e => e.folder === 'EQ').length, 16, 'EQ+ and its 15 circuits')
   // Every other word for a type leads somewhere in the picker.
-  const devices = indexDevices(addableDevices('strip'))
+  const [strip, track] = ['strip', 'track'].map(place => indexDevices(addableDevices(place)))
   for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
+    const devices = query in synonyms ? track : strip
     const look = { query, tags: new Set(), place: 'all' }
     const { rows, near } = findDevices(devices, look, { favorites: new Set(), recent: [] })
     assert.ok(rows.length && !near, query)
@@ -578,7 +583,8 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
   }
   // What people know the circuits by finds the effect that holds them.
   const holds = (id, ...tags) => {
-    for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag)
+    const { tags: mine, words } = entry('strip:' + id)
+    for (const tag of tags) assert.ok([...mine, ...words].includes(tag), tag)
   }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')
@@ -754,7 +760,8 @@ test('a rack from an older song stays as it is until somebody edits it', t => {
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
-  const song = id => songDevices(project).find(d => d.entry.key === 'studio:' + id).settings
+  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, n, 'studio:' + id)
+  const song = id => on(project, n, 'studio:' + id).settings
   const lfo = song('lfo').read()
   assert.equal(typeof lfo.shapeA, 'string')
   assert.equal(typeof lfo.loopA, 'boolean')
@@ -786,4 +793,185 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
     'scrubz', // Rewinds the speakers. No sound of its own.
     'spectra', // Only looks at the sound.
   ].sort())
+})
+
+// Audio 01 to 16, and one of the strips that only older songs use.
+const blank = new MusicProject()
+const slots = Array.from({ length: 16 }, (_, i) => blank.audioTo(i + 1))
+const older = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
+  .find(id => id && !slots.includes(id))
+blank.close()
+/** A project with new MIDI channels and no audio channel. */
+function empty(t, channels = 1) {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  for (let i = 0; i < channels; i++) project.addMidiTrack()
+  return project
+}
+const outputs = (p, n = 1) => [p.audioTo(n), [...p.tracks.audio]]
+
+test('the first instrument on a new channel connects it to its own audio channel, in one undo step', t => {
+  const p = empty(t, 2)
+  // MIDI tools, pattern makers and effects make no sound of their own.
+  for (const key of ['chain:pitch', 'chain:orbitloom', 'chain:cabinet']) addDevice(p, 2, key)
+  assert.deepEqual(outputs(p, 2), ['off', []])
+  let events = 0
+  p.addEventListener('tracks', () => events++)
+  addDevice(p, 2, 'chain:glassfin')
+  assert.deepEqual(outputs(p, 2), [slots[1], [slots[1]]], 'MIDI 02 belongs to Audio 02')
+  assert.equal(events, 1)
+  assert.equal(p.destination(2, 'Synth'), slots[1])
+  p.undoInput()
+  assert.deepEqual(outputs(p, 2), ['off', []])
+  assert.equal(p.canUndoInput, false)
+  assert.ok(p.sequence.chain(2).order.includes('glassfin'), 'Undo takes the connection, not the device')
+  addDevice(p, 2, 'chain:driftbank')
+  assert.deepEqual(outputs(p, 2), ['off', []], 'The next instrument ignored the undo')
+})
+
+test('every kind of instrument connects a new channel, from every menu', t => {
+  for (const [name, attach] of Object.entries({
+    picker: p => addDevice(p, 1, 'chain:glassfin'),
+    'strip menu': p => p.sequence.editChain(1, { add: 'glassfin' }),
+    'WF-33': p => p.receive('Wf33', 1),
+    Sampler: p => p.sampler.route({ channel: 1 }),
+    Constellation: p => p.receiveConstellation('tinharp', 1),
+    Studio: p => p.receive('Bells', 1),
+  })) {
+    const p = empty(t)
+    p.sequence.setStep(1, 1, { note: 60, velocity: 90 })
+    assert.deepEqual(outputs(p), ['off', []], name + ': notes alone need no output')
+    attach(p)
+    assert.deepEqual(outputs(p), [slots[0], [slots[0]]], name)
+    p.undoInput()
+    assert.deepEqual(outputs(p), ['off', []], name)
+    // Later edits leave the refusal alone.
+    p.sequence.setStep(1, 2, { note: 60, velocity: 90 })
+    p.addAudioTrack()
+    assert.equal(p.audioTo(1), 'off', name)
+  }
+})
+
+test('an audio channel that is already there is used, and undo keeps it', t => {
+  const p = empty(t, 2)
+  p.addAudioTrack()
+  p.addAudioTrack()
+  assert.equal(p.audioTo(2), 'off')
+  addDevice(p, 2, 'chain:glassfin')
+  assert.deepEqual(outputs(p, 2), [slots[1], slots.slice(0, 2)])
+  p.undoInput()
+  assert.deepEqual(outputs(p, 2), ['off', slots.slice(0, 2)])
+})
+
+test('a new channel gets an audio channel of its own when another one plays into the matching one', t => {
+  const p = empty(t, 2)
+  p.routeAudio(2, slots[0])
+  p.sequence.editChain(1, { add: 'glassfin' })
+  assert.deepEqual(outputs(p), [slots[1], slots.slice(0, 2)])
+  assert.equal(p.audioTo(2), slots[0])
+  p.undoInput()
+  assert.deepEqual(outputs(p), ['off', slots.slice(0, 1)])
+})
+
+test('undo keeps an added audio channel that somebody has used since', t => {
+  for (const use of [
+    p => p.tune({ ['audioMix' + slots[0] + 'Dry']: -6 }),
+    p => p.renameAudio(1, 'Bells'),
+    p => p.routeStrip(p.addAudioTrack(), slots[0]),
+    p => addDevice(p, 1, 'strip:Reverb'),
+    p => p.setSend(slots[0], 'A', -6),
+    p => p.setSend(slots[0], p.addReturn(), -6),
+    p => p.routeReturn('A', slots[0]),
+  ]) {
+    const p = empty(t)
+    addDevice(p, 1, 'chain:glassfin')
+    use(p)
+    p.undoInput()
+    assert.equal(p.audioTo(1), 'off')
+    assert.ok(p.tracks.audio.includes(slots[0]), String(use))
+  }
+})
+
+test('an output that somebody chose or turned off stays as it is', t => {
+  const add = p => { addDevice(p, 1, 'chain:glassfin'); return outputs(p) }
+  const off = empty(t)
+  // It was off already, but now somebody has said so.
+  off.routeAudio(1, 'off')
+  assert.deepEqual(add(off), ['off', []])
+  const chosen = empty(t)
+  chosen.routeAudio(1, slots[4])
+  assert.deepEqual(add(chosen), [slots[4], [slots[4]]])
+  const closed = empty(t)
+  addDevice(closed, 1, 'chain:driftbank')
+  closed.routeAudio(1, 'off')
+  assert.deepEqual(add(closed), ['off', [slots[0]]])
+  const removed = empty(t)
+  addDevice(removed, 1, 'chain:driftbank')
+  removed.removeAudioTrack(slots[0])
+  assert.deepEqual(add(removed), ['off', []])
+  // A removed channel comes back as it was, new or decided.
+  const refused = empty(t)
+  refused.routeAudio(1, 'off')
+  refused.removeMidiTrack(1)
+  refused.undoRemoveTrack()
+  assert.deepEqual(add(refused), ['off', []])
+  const back = empty(t)
+  back.removeMidiTrack(1)
+  back.undoRemoveTrack()
+  assert.deepEqual(add(back), [slots[0], [slots[0]]])
+})
+
+test('an opened song connects only what never had an instrument', t => {
+  const p = empty(t, 2)
+  addDevice(p, 2, 'chain:driftbank')
+  p.routeAudio(2, 'off')
+  const transport = new MusicTransport(p)
+  t.after(() => transport.close())
+  const docs = new MusicDocuments(p, transport)
+  const saved = docs.save()
+  p.sequence.setStep(1, 1, { note: 60, velocity: 90 })
+  docs.load(saved)
+  assert.equal(docs.save(), saved)
+  // Channel 2 has an instrument, so somebody turned its output off.
+  addDevice(p, 2, 'chain:glassfin')
+  assert.equal(p.audioTo(2), 'off')
+  // Channel 1 is as new as before it was saved.
+  addDevice(p, 1, 'chain:glassfin')
+  assert.equal(p.audioTo(1), slots[0])
+  const n = p.addMidiTrack()
+  addDevice(p, n, 'chain:glassfin')
+  assert.equal(p.audioTo(n), slots[n - 1])
+})
+
+test('no song grows past 16 audio channels by itself', t => {
+  const p = empty(t)
+  // An older song can hold others in place of the matching one.
+  for (const id of [...slots.slice(1), older]) p.routeStrip(id, 'sends')
+  assert.equal(p.tracks.audio.length, 16)
+  p.sequence.editChain(1, { add: 'glassfin' })
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.tracks.audio.length, 16)
+  // Making room is no reason to connect something later.
+  p.removeAudioTrack(older)
+  assert.equal(p.audioTo(1), 'off')
+  assert.equal(p.tracks.audio.length, 15)
+})
+
+test('with all 16 audio channels in use, a new instrument shares one instead of staying silent', t => {
+  for (const [attach, to] of [
+    [p => p.sequence.editChain(1, { add: 'glassfin' }), bus => bus === slots[0]],
+    // The picker looks for one that nothing else plays on.
+    [p => addDevice(p, 1, 'chain:glassfin'), bus => bus !== slots[0] && slots.includes(bus)],
+  ]) {
+    const p = empty(t, 2)
+    for (const id of slots) p.routeStrip(id, 'sends')
+    p.routeAudio(2, slots[0])
+    attach(p)
+    assert.ok(to(p.audioTo(1)), p.audioTo(1))
+    assert.equal(p.tracks.audio.length, 16)
+    p.undoInput()
+    assert.equal(p.audioTo(1), 'off')
+    assert.equal(p.audioTo(2), slots[0])
+    assert.equal(p.tracks.audio.length, 16, 'Undo leaves the shared audio channel')
+  }
 })

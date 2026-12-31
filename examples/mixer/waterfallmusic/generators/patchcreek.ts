@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const indices = (count: number) => Array.from({ length: count }, (_, i) => i)
@@ -634,21 +635,22 @@ export function face(state: Face) {
       style="${brass}background:${selected ? color : navy};color:${selected ? navy : ivory}">${label}</button>`
   const input = (key: string, label: string, options?: string[], title = label) => {
     const { min, max } = dials.find(d => d.key === key)!
-    const update = (e: Event) => {
-      const el = e.currentTarget as HTMLInputElement
-      const next = el.value ? clip(Math.round(Number(el.value)), min, max) : p[key]!
-      el.value = String(next)
+    const write = (next: number) => {
       const edits: Patch = { [key]: next }
       if (key === 'row' || key === 'unit') edits.cable = 0
       if (key === `scale${p.output}` && next === 7 && p[key] !== 7) edits[`previous${p.output}`] = p[key]!
       change(edits)
     }
+    const update = (e: Event) => {
+      const el = e.currentTarget as HTMLInputElement
+      const next = el.value ? clip(Math.round(Number(el.value)), min, max) : p[key]!
+      el.value = String(next)
+      write(next)
+    }
     return html`<label style=${legend}>${label}
       ${
         options
-          ? html`<select aria-label=${title} @change=${update} style=${field}>
-          ${options.map((name, j) => html`<option value=${j} .selected=${p[key] === j}>${name}</option>`)}
-        </select>`
+          ? choiceMenu(html, { label: title, style: field, choices: options }, p[key]!, write)
           : html`<input type="number" step="1" min=${min} max=${max} aria-label=${title} style="${field}appearance:textfield"
           .value=${String(p[key])} @change=${update}/>`
       }
