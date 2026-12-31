@@ -898,6 +898,8 @@ async function checkMusicMapping(page) {
   const prompt = page.locator('.sc-mapping')
   const lane = n => page.evaluate(n => window.waterfallMusic.sequence.pattern(n).lanes[0], n)
   const original = await lane(1)
+  // Opening a song closed the window of the last one.
+  await openDevice(page,'steps')
   // Mapping exposes both dormant lanes without starting them.
   const lanes = face.locator('.matrix')
   assert.ok(await lanes.isHidden())

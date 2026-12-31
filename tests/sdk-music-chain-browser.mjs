@@ -205,7 +205,8 @@ async function windowsWhilePlaying() {
   assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Glassfin · CH 01 · Bass'])
   assert.equal(await tab.evaluate(() => window.find('eq-studio').length), 1, 'The chain is in its window only')
   await shot('chain-window')
-  await button(mixer, 'Show window').click()
+  // The chain's window can lie over this key as well.
+  await button(mixer, 'Show window').press('Enter')
   await tab.evaluate(() => { for (const el of window.find('desktop-window[data-guest]')) window.waterfallMusic.desktop.close(el.id.replace('desktop-', '')) })
   await settle(tab)
   assert.deepEqual(await guests(), [])

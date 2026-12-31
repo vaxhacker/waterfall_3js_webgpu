@@ -1302,6 +1302,17 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
   return { paths, closed, returns, downstream }
 }
 
+/** Patch a render from its frozen song, including the active monitor taps. */
+function exportRouting(song: MusicProject, only?: Bus) {
+  const alone = only && onlyStrip(song, only)
+  const returns = returnGraph(alone?.returns ?? song.returnLanes)
+  const feeds = { ...song.activeStripFeeds() }
+  // One track alone: what it passes through hears this track only.
+  for (const id of alone?.downstream ?? []) delete feeds[id]
+  const routing = [alone?.paths ?? song.submix, song.sendModes, feeds, returns] as const
+  return { alone, routing }
+}
+
 const block = 1024
 /** Seconds until the last audible moment of tails that are rendered already. */
 export function tailSeconds(tails: readonly { buffer: AudioBuffer }[]) {
@@ -1419,14 +1430,10 @@ async function render(
     const sure = wrap ? tailSeconds(parts.tails) : 0
     const length = frames + (wrap ? Math.ceil(Math.max(longestTail, sure + 15) * rate) : 0)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
-    const alone = only && onlyStrip(song, only)
+    const { alone, routing } = exportRouting(song, only)
     // The group must process the track, without adding its own instruments or clips.
     const isolated: Partial<Record<Bus, GainNode>> = {}
-    const feeds = { ...song.activeStripFeeds() }
-    for (const id of alone?.downstream ?? []) {
-      isolated[id] = ctx.createGain()
-      delete feeds[id]
-    }
+    for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()
     const mix = new SoundMixer(ctx, undefined, undefined, undefined, undefined, undefined, inputs =>
       song.instruments.patch({ ...inputs, ...isolated }),
     )
@@ -1434,8 +1441,7 @@ async function render(
       input: (id: Bus) => isolated[id] ?? mix.input(id),
       tap: mix.tap?.bind(mix),
     }
-    const returns = returnGraph(alone?.returns ?? song.returnLanes)
-    mix.submix(alone?.paths ?? song.submix, song.sendModes, feeds, returns)
+    mix.submix(...routing)
     const origin = 0 - start
     const releases: (() => void)[] = []
     // Only the current read needs waking. Closing the mixer then releases its recordings.

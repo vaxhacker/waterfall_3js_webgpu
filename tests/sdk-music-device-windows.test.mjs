@@ -736,6 +736,25 @@ test('what follows the first open device stands in the second column', async t =
   assert.equal(open(), before + 1)
 })
 
+test('the second column stays while another track needs it, so the strips hold still', async t => {
+  const { project, sequence, api, desktop, settle, deep } = await desk(t, 2)
+  api.addDevice(project, 1, 'wf33')
+  await desktop.open('midi')
+  await settle()
+  const [chain] = deep('music-track-chain', deep('midi-channel-mixer')[0])
+  chain.apart = true
+  await settle()
+  assert.ok(chain.hasAttribute('beside'))
+  sequence.selectChannel(2)
+  await settle()
+  assert.equal(deep('rack-device', chain).filter(el => el.slot === 'side').length, 0)
+  assert.ok(chain.hasAttribute('beside'), 'Selecting an empty track moved every strip')
+  sequence.selectChannel(2)
+  project.removeMidiTrack(1)
+  await settle()
+  assert.ok(!chain.hasAttribute('beside'), 'Nothing needs the column any more')
+})
+
 test('faces start with the connected modulation keys only', async t => {
   const { project, api, desktop, settle, deep } = await desk(t)
   const strip = project.addAudioTrack()

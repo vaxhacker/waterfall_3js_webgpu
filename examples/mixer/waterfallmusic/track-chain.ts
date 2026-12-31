@@ -194,8 +194,11 @@ export class MusicTrackChain extends SequencePanel {
     super.disconnectedCallback()
   }
   private split = false
+  /** The chain of another track needs the second column. It stays then, so the
+   * strips hold still under the pointer that selects a track. */
+  private reserved = false
   protected override updated() {
-    this.toggleAttribute('beside', this.split && !!this.apart)
+    this.toggleAttribute('beside', (this.split || this.reserved) && !!this.apart)
     if (this.app && this.isConnected) this.windows?.hosted(this.app, this.place)
   }
   protected override willUpdate(changed: PropertyValues<this>) {
@@ -211,15 +214,21 @@ export class MusicTrackChain extends SequencePanel {
     const { project, channel, transport } = this
     if (this.bus || !placeExists(project, channel)) return
     this.sources = noteSources(project, channel)
+    const others = project.tracks.midi
+      .filter(n => n !== channel)
+      .map(n => [n, devicesOn(project, n)] as const)
     this.away = new Map(
-      project.tracks.midi
-        .filter(n => n !== channel)
-        .flatMap(n =>
-          devicesOn(project, n)
-            .filter(device => device.entry.scope === 'song')
-            .map(device => [device.entry.key, channelHeading(project, n)] as const),
-        ),
+      others.flatMap(([n, devices]) =>
+        devices
+          .filter(device => device.entry.scope === 'song')
+          .map(device => [device.entry.key, channelHeading(project, n)] as const),
+      ),
     )
+    this.reserved = others.some(([n, devices]) => {
+      const out = this.windows?.elsewhere(n, this.windowed)
+      const open = devices.findIndex(device => !out?.has(device.uid) && !this.isFolded(device))
+      return open >= 0 && open < devices.length - 1
+    })
     const { connected, armed } = transport.midi.describe()
     this.reason = transport.playing
       ? (silence(project, channel, connected && armed.includes(channel)) ?? '')
@@ -412,7 +421,10 @@ export class MusicTrackChain extends SequencePanel {
 
   /** A device shows its bar only, here or because a window has the rest. */
   private barOnly(device: TrackDevice) {
-    return this.out.has(device.uid) || viewsOf(this.project).folded.has(viewKey(device))
+    return this.out.has(device.uid) || this.isFolded(device)
+  }
+  private isFolded(device: TrackDevice) {
+    return viewsOf(this.project).folded.has(viewKey(device))
   }
   /** The bar and face of one device. `group` is the part of the chain it can move in. */
   private device(

@@ -27,6 +27,7 @@ const { outputFiles } = await build({
         "export { loopCeiling, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
         "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
         "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
+        "export { HistoryTree } from '@waterfallsim/sdk/history/tree'",
         "export { defaults } from '@waterfallsim/studio/scene/settings'",
         "export { findDevices, indexDevices, presetFinder, synonyms } from '@waterfallmusic/sdk/device-finder'",
         "export { deviceStories } from '@waterfallmusic/sdk/device-stories'",
@@ -46,10 +47,11 @@ const { outputFiles } = await build({
       onLoad({ filter: /waterfallmusic[\\/]transport\.ts$/ }, ({ path }) => ({
         loader: 'ts',
         contents: readFileSync(path, 'utf8') + `
-export function exportPlan(project: MusicProject, only?: Bus) {
+export function exportPlan(project: MusicProject, only?: Bus, trace = false) {
   const song = snapshot(project)
   try {
-    return { song: song.describe(), ...(only && onlyStrip(song, only)) }
+    const { alone, routing } = exportRouting(song, only)
+    return { song: song.describe(), ...alone, routing, ...(trace && { frame: song.frame(0, true, true) }) }
   } finally {
     song.close()
   }
@@ -75,5 +77,61 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
-  exportPlan,
+  exportPlan, HistoryTree,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+/** A graph with enough Web Audio to follow a signal from a strip to Main. */
+export function mixerGraph(stripOutputs = true) {
+  let gains = 0
+  const param = () => {
+    const set = function (x) { this.value = x }
+    return { value: 1, cancelScheduledValues() {}, setTargetAtTime: set, setValueAtTime: set, linearRampToValueAtTime: set }
+  }
+  const node = extra => ({
+    context: ctx, targets: new Set(), ...extra,
+    connect(to) { this.targets.add(to); return to },
+    disconnect(to) { if (!to) this.targets.clear(); else if (!this.targets.delete(to)) throw Error('Missing mixer connection') },
+  })
+  const ctx = {
+    state: 'running', currentTime: 0, sampleRate: 48000,
+    createGain() { gains++; return node({ gain: param() }) },
+    createStereoPanner: () => node({ pan: param() }),
+    createDelay: () => node({ delayTime: param() }),
+    createBiquadFilter: () => node({ frequency: param(), Q: param() }),
+    createWaveShaper: () => node({}),
+    createConstantSource: () => node({ offset: param(), start() {}, stop() {} }),
+  }
+  ctx.destination = node()
+  const seen = []
+  // The rack itself needs a browser. These keep its order: effects, pan, level.
+  const aux = () => {
+    const post = node({}), balance = node({}), output = node({ gain: param() })
+    post.connect(balance).connect(output).connect(main)
+    return { input: node(), post, balance, output, insert: { align() {} } }
+  }
+  const main = node()
+  const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }
+  const mixer = createMixer(audioNodes(ctx), main, tape.b.input, ctx.destination, tape, undefined, stripOutputs)
+  return { ctx, mixer, main, a: tape.a.input, b: tape.b.input, seen, tape, initialGains: gains }
+}
+// Measure at the output of the tap, including its own fader. Store whole
+// sample frames to catch roundoff between stages.
+export function signalPaths(from, to) {
+  const paths = []
+  const seen = new Set()
+  function follow(node, frames, gain) {
+    if (seen.has(node)) throw Error('Feedback in a direct audio route')
+    gain *= node.gain?.value ?? 1
+    if (!gain) return
+    frames += Math.round((node.delayTime?.value ?? 0) * node.context.sampleRate)
+    if (node === to) {
+      paths.push([frames, gain])
+      return
+    }
+    seen.add(node)
+    for (const next of node.targets) follow(next, frames, gain)
+    seen.delete(node)
+  }
+  follow(from, 0, 1)
+  return paths.sort(([i, x], [j, y]) => i - j || x - y)
+}

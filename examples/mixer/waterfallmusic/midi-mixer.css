@@ -777,6 +777,16 @@ article {
     min-height: max(400px, var(--room));
     padding-inline-end: calc(8px + var(--side-width));
   }
+  /* The falls show wherever the second column has no device. */
+  article:has(music-track-chain[beside])::before {
+    content: "";
+    position: absolute;
+    inset-block: var(--side-inset);
+    inset-inline-end: var(--side-inset);
+    width: var(--side-width);
+    border-radius: 6px;
+    background: #17302f var(--falls) 62% 40% / cover;
+  }
   /* What is left of the mixer decides how many strips it shows. */
   article:has(music-track-chain[beside]) > :is(header, main) {
     container-type: inline-size;
