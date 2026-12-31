@@ -237,7 +237,7 @@ test("steady tone tracks phase changes per ear without inventing data for silenc
 
 // Load the actual serialized Avenue worklet. Follow the active connections
 // through the dry and wet gains so a deck-only Master fails this test.
-async function measureAvenue(window, factory) {
+async function checkStripWorklets(window, factory, select) {
 	const { runInNewContext } = await import("node:vm");
 	const types = new Map();
 	const port = () => ({ postMessage() {}, close() {} });
@@ -358,12 +358,33 @@ async function measureAvenue(window, factory) {
 		Number.isFinite(gain) && Math.abs(gain) > 0.1,
 		"Cobalt must change the returned level",
 	);
+	// A dry fallback would give a valid-looking response for a failed insert.
+	let failAtStart = true;
+	let stopped = false;
 	window.AudioWorkletNode = class {
-		constructor() {
-			throw Error("No worklet");
+		constructor(ctx) {
+			if (failAtStart) throw Error("No worklet");
+			Object.assign(this, wire(ctx, {
+				port: port(),
+				parameters: { get: () => param(0) },
+			}));
+			ctx.startRendering = async () => {
+				this.onprocessorerror();
+				stopped = true;
+				return ctx.source.buffer;
+			};
 		}
 	};
 	await assert.rejects(read(), /Avenue did not start/);
+	for (const effect of ["Converter", "Glue", "Tape"]) {
+		const insert = await select(effect);
+		for (failAtStart of [true, false]) {
+			stopped = false;
+			const run = insert.path(new window.AbortController().signal);
+			await assert.rejects(run(signal), new RegExp(effect + " failed"));
+			assert.equal(stopped, !failAtStart, effect);
+		}
+	}
 }
 
 test("the desktop lab compares offline probes without touching the project or starting playback", async (t) => {
@@ -419,7 +440,11 @@ test("the desktop lab compares offline probes without touching the project or st
 		root.querySelectorAll("music-dropdown")[2].value,
 		"Cobalt lacquer",
 	);
-	await measureAvenue(window, host.factory);
+	await checkStripWorklets(window, host.factory, async (effect) => {
+		await pick("strip:" + effect);
+		assert.equal(host.factory.key, "strip:" + effect);
+		return host.factory;
+	});
 	assert.equal(desk.documents.save(), before);
 	const inserts = new Set(api.addableDevices("strip").map(entry => entry.key));
 	assert.ok(inserts.has("constellation:millwheel"));

@@ -206,9 +206,19 @@ function snapshot(
         spaces?.forRate(ctx),
         id === 'Master',
       )
-      function checkAvenue() {
+      function checkEffects() {
         if (frame.avenue?.[id]?.patch.power && !rack.avenue?.processing)
           throw Error('Avenue did not start. Check AudioWorklet support and try again.')
+        // A live rack can fall back to dry audio. Measuring that fallback
+        // would give a valid-looking response for a processor that failed.
+        for (const [name, meter] of [
+          ['Converter', rack.converter],
+          ['Glue', rack.glue],
+          ['Tape', rack.tape],
+        ] as const) {
+          if (meter?.state === 'unavailable')
+            throw Error(`${name} failed. Check AudioWorklet support and try again.`)
+        }
       }
       try {
         rack.update(frame)
@@ -216,14 +226,14 @@ function snapshot(
         cancel.throwIfAborted()
         spaces?.check()
         checkInsertWorklets(rack)
-        checkAvenue()
+        checkEffects()
         if (rack.glue?.state === 'waiting') warn?.('No external key. Glue passes dry audio.')
         source.start()
         const result = await ctx.startRendering()
         cancel.throwIfAborted()
         spaces?.check()
         checkInsertWorklets(rack)
-        checkAvenue()
+        checkEffects()
         return { ...stereo(result), latencyFrames: Math.round(rack.seconds * rate) }
       } finally {
         rack.close()
