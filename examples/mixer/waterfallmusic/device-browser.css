@@ -81,9 +81,13 @@ button:disabled {
 
 dialog {
   --room: 12px;
+  /* What is taken at the foot of the page: the transport bar, which stays in
+     sight, or an on-screen keyboard. The desk measures the bar. */
+  --foot: max(var(--window-floor, 0px), var(--covered, 0px));
+  inset: 0 0 var(--foot);
   width: min(1140px, 100vw - 2 * var(--room));
   max-width: none;
-  height: min(780px, 100dvh - 2 * var(--room) - var(--covered, 0px));
+  height: min(780px, 100dvh - 2 * var(--room) - var(--foot));
   max-height: none;
   margin: auto;
   padding: 0;
@@ -286,6 +290,8 @@ footer {
 @media (max-width: 640px), (max-height: 480px) {
   dialog {
     --room: 6px;
+    /* A phone needs the room of the bar as well. */
+    --foot: var(--covered, 0px);
     border-radius: 9px;
   }
 }

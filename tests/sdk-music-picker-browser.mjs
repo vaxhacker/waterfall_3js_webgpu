@@ -96,6 +96,11 @@ async function open(width, height, touch = false, more = {}) {
         }).map(el => el.className || el.localName)
       })
       assert.deepEqual(out, [], name)
+      // The transport bar stays in sight, except on a phone.
+      const { width, height } = tab.viewportSize()
+      const [bottom, bar] = await tab.evaluate(() => ['dialog[open]', 'music-dock'].map(name => window.find(name)[0]?.getBoundingClientRect())
+        .map((box, i) => i ? box.top : box?.bottom))
+      if (bottom && width > 640 && height > 480) assert.ok(bottom <= bar - 11, `${name}: the picker ends at ${bottom} and the bar starts at ${bar}`)
       if (folder) await tab.screenshot({ path: resolve(folder, `icons-${name}-${tab.viewportSize().width}.png`) })
     },
   }
@@ -283,6 +288,11 @@ async function pictures() {
   console.log(`One device: ${report.middle.toFixed(0)} ms, the slowest ${report.worst.toFixed(0)} ms`)
   assert.equal(await tab.evaluate(() => window.waterfallMusic.documents.save()), before, 'the song is the same')
   assert.ok(await picker.isVisible())
+  for (const [width, height] of [[1440, 900], [1024, 600]]) {
+    await tab.setViewportSize({ width, height })
+    await show('agate')
+    await shot('size-' + height)
+  }
 }
 
 /** The first device of an empty track, from here or from somewhere else. */
