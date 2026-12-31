@@ -235,11 +235,18 @@ export class MusicDeviceBrowser extends LitElement {
     if (this.active !== this.aim || other) this.settleOn(this.active)
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
-   * at a time and leave the window free to answer in between. */
+   * at a time and leave the window free to answer in between. The rows show how
+   * many presets they have as soon as that is known. */
   private readBanks() {
     window.clearTimeout(this.reading)
     const keys = this.devices.map(({ entry }) => entry.key)
     const banks = new Map<string, readonly Program[]>()
+    let shown = performance.now()
+    const count = () => {
+      this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
+      this.requestUpdate()
+      shown = performance.now()
+    }
     const some = () => {
       const { programs } = this
       if (!programs) return
@@ -249,12 +256,13 @@ export class MusicDeviceBrowser extends LitElement {
         banks.set(key, programs(key))
       }
       if (banks.size < keys.length) {
+        // Drawing the rows for every bank would take longer than reading them.
+        if (performance.now() - shown > 300) count()
         this.reading = window.setTimeout(some, 16)
         return
       }
       this.presets = presetFinder(banks)
-      this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
-      this.requestUpdate()
+      count()
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
