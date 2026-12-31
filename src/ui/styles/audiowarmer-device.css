@@ -90,9 +90,8 @@ face-picker { --desk-face: var(--desk-field-ink); --ui-hover: #fff2cf; }
 face-picker::part(trigger) { min-height: 40px; font: 700 16px/1.2 var(--desk-font); }
 .stones { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; --knob: 58px; }
 .split { min-width: 0; display: grid; gap: 10px; }
-/* The song keeps these, but nothing plays them now. */
-.coating[data-stored] > :not(maker-mark) { opacity: .55; }
-.bands[data-stored] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
+.band-title[data-idle], .coating[data-idle] :is(h3, span, label) { opacity: .5; }
+.bands[data-idle] .stones { --ring: #695f51; border-top-style: dashed; border-color: #695f51; background: #d6d2bf; }
 .pictures { display: grid; gap: 5px; border-block: 1px solid var(--edge); padding-block: 9px; }
 picture-choice {
   --columns: 2;
@@ -105,7 +104,8 @@ picture-choice {
   --choice-paper: #fffaf0b8;
   --choice-corner: 6px;
 }
-.way { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px 18px; }
+/* Two side by side, as long as the longest name fits beside its value. */
+.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(max(190px, 34%), 1fr)); gap: 8px 18px; }
 maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
 /* Pebbles with a dark mark, and an arc of water for the value. */
 flow-slider::part(knob) {

@@ -67,7 +67,8 @@ polygon { fill: currentColor; opacity: .1; }
   position: absolute;
   left: 4%;
   pointer-events: none;
-  text-shadow: 0 1px 2px #061316;
+  /* Readable where a curve runs through it. */
+  text-shadow: 0 0 2px #061316, 0 0 3px #061316, 0 0 5px #061316;
 }
 .top { top: 21.2%; transform: translateY(-115%); }
 .bottom { top: 78.8%; transform: translateY(15%); }

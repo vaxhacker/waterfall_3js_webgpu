@@ -1,4 +1,4 @@
-import { html, LitElement, type PropertyDeclarations } from 'lit'
+import { html, LitElement, nothing, type PropertyDeclarations } from 'lit'
 import { eqCurve, filterChoices, hasGain, outputEQDefaults } from '@waterfallsim/sdk/audio/eq/bands'
 import { indexedSelect } from '@waterfallsim/sdk/controls/select'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -42,8 +42,8 @@ const choices = shapes.map(({ slope }) => kinds.map(kind => {
   return { id: String(index), label: kind, thumbnail: pictures[index]!, diagram: pictures[index]! }
 }))
 
-/** What a filter does and how steep it is, as two menus side by side. The
- * slope rests while the shape has only one. Another shape keeps the slope, or
+/** What a filter does and how steep it is, as two menus side by side. A shape
+ * with a single slope has only the first. Another shape keeps the slope, or
  * takes the nearest it has.
  *
  * `value` is the place in `filterChoices`, which is also what songs save.
@@ -70,7 +70,7 @@ export class FilterShape extends LitElement {
           event.stopPropagation()
           this.choose(Number(event.detail))
         }}></face-picker>
-      ${indexedSelect({ label: label + ' slope', hint: 'How steep the filter falls.', disabled: steps.length < 2 },
+      ${steps.length < 2 ? nothing : indexedSelect({ label: label + ' slope', hint: 'How steep the filter falls.' },
         steps.map(({ slope }) => slope + ' dB/oct'), steps.findIndex(({ index }) => index === value),
         i => this.choose(steps[i]!.index))}`
   }

@@ -183,6 +183,16 @@ export async function checkEqMovement(page) {
   await eq.locator('eq-plot path.clash').first().waitFor({ state: 'attached' })
   await page.waitForFunction(() => window.moveCheck.panel.shadowRoot.querySelector('channel-compare').ready, undefined, { timeout: 15000 })
   await eq.screenshot({ path: '.cache/eq-compare.png' })
+  // Hold keeps the picture, and what it knows about both channels.
+  const hold = eq.getByLabel('Hold traces', { exact: true }), clash = () => eq.locator('eq-plot path.clash').evaluateAll(paths => paths.map(path => path.getAttribute('d')).join())
+  await hold.check()
+  await page.waitForTimeout(200)
+  const held = await clash()
+  await page.waitForTimeout(600)
+  assert.ok(held)
+  assert.equal(await clash(), held, 'the clash stays')
+  assert.equal(await match.isDisabled(), false)
+  await hold.uncheck()
   await match.click()
   const error = await page.evaluate(() => {
     const { panel, reference } = window.moveCheck

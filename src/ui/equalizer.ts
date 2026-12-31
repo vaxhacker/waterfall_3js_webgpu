@@ -29,7 +29,7 @@ import {
   type Tuning,
 } from '@waterfallsim/sdk/audio/eq/bands'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
-import { canOversample, isLinearPhase } from '@waterfallsim/sdk/audio/mastering'
+import { canOversample, isLinearPhase, matchedEngine } from '@waterfallsim/sdk/audio/mastering'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -49,6 +49,7 @@ import { bandColors, gainRange, plotFrequencies, zoomSteps, type EqPlot, type Po
 import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
+import idle from './styles/idle-dials.css'
 
 const resetFields: readonly string[] = ['Hz', 'Gain', 'Q', 'Type']
 const modeHelp = [
@@ -67,6 +68,9 @@ function filterDetails(shape: number, mastering: boolean) {
     fixedQ: width === 'fixed' && (mastering || !type.endsWith('shelf')),
   }
 }
+
+/** The engine that plays the same curves as this linear one, right away. */
+const withoutDelay = (engine: number) => engine > matchedEngine ? matchedEngine : 1
 
 // Preserve the same plot inputs across unrelated camera, meter and LFO
 // updates. A modulation frame can be reused with new values.
@@ -92,7 +96,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   // wet. A requested +24 dB on one dial need not mean +24 dB at the output.
   // The eight extra minimum-phase samples avoid designing another FIR.
   const minimum = isLinearPhase(engine) && !monitor && !dormant
-    ? eqCurve(bus, { ...data, audioEqEngine: 1 }, points.map(p => p.hz), rate, lane)
+    ? eqCurve(bus, { ...data, audioEqEngine: withoutDelay(engine) }, points.map(p => p.hz), rate, lane)
     : undefined
   return {
     points,
@@ -166,7 +170,7 @@ export class Equalizer extends SettingsPanel {
   declare private frequencyLock: boolean
   declare private snapOvertones: boolean
   declare private expanded: boolean
-  static override styles = [...super.styles, faceStyle, eqStyle]
+  static override styles = [...super.styles, faceStyle, eqStyle, idle]
   private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate(), {
     read: readEQCurve,
     write: patch => writeEQCurve({ ...outputEQDefaults, ...patch }),
@@ -988,7 +992,7 @@ export class Equalizer extends SettingsPanel {
               ${this.routing(at(`${id}On`),'Band '+index+' enabled')}
             </div>
           </div>
-          <div class="band-dials" role="group" aria-label=${this.laneName + ' band ' + index} @tune=${this.editDial}>
+          <div class="band-dials" ?data-idle=${dormant || s[at(`${id}On`)] < .5} role="group" aria-label=${this.laneName + ' band ' + index} @tune=${this.editDial}>
             <strong>${this.laneName} · Band ${index}</strong>
             ${this.dial(at(`${id}Hz`), 'Frequency',
               { kilohertz: this.mastering, exactOnDoubleClick: this.mastering })}
@@ -1007,7 +1011,7 @@ export class Equalizer extends SettingsPanel {
         <span>At ${comparison.hz} Hz · ${engines[comparison.engine]} ${comparison.linear.toFixed(2)} dB
           · Minimum ${comparison.direct.toFixed(2)} dB</span>
         <button type="button" aria-description="Change phase for the entire EQ, including both curves. Undo restores the previous engine."
-          @click=${() => { this.stop(); this.change('Engine', 1) }}>Use minimum phase</button>
+          @click=${() => { this.stop(); this.change('Engine', withoutDelay(comparison.engine)) }}>Use minimum phase</button>
       </div>` : nothing}
       <div class="readout">
         <small role="status" class=${this.monitor || this.bypass ? 'monitoring' : ''}>${status}</small>
@@ -1016,7 +1020,6 @@ export class Equalizer extends SettingsPanel {
           ${playing.gain ? '· ' + s[at(`${id}Gain`)].toFixed(2) + ' dB' : ''}
           ${playing.q ? '· Q ' + (playing.limitedQ ? effectiveQ : s[at(`${id}Q`)]).toFixed(2) : ''}
           · Out ${s[at('Trim')].toFixed(1)} dB</small>` : nothing}
-        <small>${this.mastering ? 'Ctrl-drag to hunt · Shift for Q or overtones · Alt locks Hz · Try 6k8' : 'Shift for fine edits · Alt-drag for Q'}</small>
       </div>
       <div class="dials">
         <div class="global">

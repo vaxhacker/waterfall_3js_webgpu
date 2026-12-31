@@ -9,7 +9,7 @@ const plates = {
   Triode: ['#583747', '#ffb570', 'Single-ended valve', 'Even harmonics and slow bias recovery'],
   'Line Iron': ['#274c56', '#9de2d4', 'Line transformer', 'Bass saturates before the treble'],
   Germanium: ['#533a30', '#f79967', 'Opposed diodes', 'A firm knee and a rounded top end'],
-  'Original HD': ['#24505f', '#9fdcf5', 'Soft saturation, less folding', 'The Original curve with cleaner highs'],
+  'Original HD': ['#24505f', '#9fdcf5', 'Soft saturation, clean highs', 'The Original curve with cleaner highs'],
 } as const
 
 function drawing(name: WarmModel) {

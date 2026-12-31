@@ -20,7 +20,7 @@ type Session = { mine: EQScope; theirs: EQScope; read: ReturnType<typeof compare
  * `peers` are the channels to pick from and `own` is the one being edited,
  * which is left out. `scope` is the live equalizer of this channel and
  * `scopeOf` finds the one of a peer. A new `own` or `scene` ends a comparison.
- * `paused` holds the picture, `disabled` greys out Match. `rate` (in Hz) and
+ * `paused` holds what is there, `disabled` greys out Match. `rate` (in Hz) and
  * `engine` go to the fit. The look comes from the --desk-*, --ui-* and --aqua
  * colors around it, and --field-width for the menu.
  *
@@ -54,7 +54,7 @@ export class ChannelCompare<T extends string = string> extends LitElement {
     this.ready = false
     // 80 ms is as often as the picture needs it. The clash is drawn elsewhere
     // on the panel, so follow the panel into and out of view, not this row.
-    new VisibleMeter(this, 80, () => !!this.peer && !this.paused, this.listen, this.end, undefined, () => {
+    new VisibleMeter(this, 80, () => !!this.peer, this.listen, this.end, undefined, () => {
       const root = this.getRootNode()
       return root instanceof ShadowRoot ? root.host as HTMLElement : this
     })
@@ -83,6 +83,11 @@ export class ChannelCompare<T extends string = string> extends LitElement {
     if (this.session && (this.session.mine !== mine || this.session.theirs !== theirs)) this.end()
     if (!mine || !theirs) return
     const now = performance.now()
+    if (this.paused) {
+      // The picture and the balance so far stay. This time does not count.
+      if (this.session) this.session.at = now
+      return
+    }
     this.session ??= { mine, theirs, read: compareEQ(mine, theirs), at: now }
     const { read, at } = this.session
     this.session.at = now
@@ -110,7 +115,7 @@ export class ChannelCompare<T extends string = string> extends LitElement {
           })}
       </label>
       ${this.peer ? html`<button type="button" ?disabled=${!this.ready || this.disabled}
-        aria-description="Set the bands to give this channel the tone of the other one."
+        aria-description="Replace this EQ with one that gives the channel the tone of the other one."
         @click=${this.match}>Match</button>` : nothing}`
   }
 }
