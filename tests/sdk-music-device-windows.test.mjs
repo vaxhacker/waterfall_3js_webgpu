@@ -142,6 +142,29 @@ test('undo opens nothing when the strip of the effect is gone', async t => {
   assert.deepEqual(errors, [])
 })
 
+test('undo stays on offer while other tracks go and while the song has no room for the device', async t => {
+  const { project, sequence, api, desktop, deep, click, settle } = await desk(t, 3)
+  // Bar 5 fits a song without a longer part. Four bars of 24 steps on track 2 leave no room for it.
+  sequence.setStep(1, 1, { velocity: 100, bar: 5 })
+  api.addDevice(project, 1, 'generator:rill')
+  api.addDevice(project, 1, 'px')
+  await desktop.open('midi')
+  sequence.selectChannel(1)
+  await settle()
+  const [mixer] = deep('midi-channel-mixer')
+  const reason = () => deep('.reason', mixer)[0].textContent.trim()
+  await click(mixer, 'Remove PX-24XXL')
+  sequence.setStep(2, 1, { velocity: 90, bar: 4 })
+  await click(mixer, 'Undo remove PX-24XXL')
+  assert.match(reason(), /16 bars/)
+  project.removeMidiTrack(2)
+  await settle()
+  await click(mixer, 'Undo remove PX-24XXL')
+  assert.equal(reason(), '')
+  assert.equal(sequence.steps(1)[0].bar, 5)
+  assert.ok(!deep('button', mixer).some(b => b.textContent.trim() === 'Undo remove PX-24XXL'), 'Only track 2 can still come back')
+})
+
 // ── One way in by name ───────────────────────────────────────────────────
 
 const command = ({ music }) => (id, args = {}) => music.script.commands.find(({ name }) => name === id).run(args)
