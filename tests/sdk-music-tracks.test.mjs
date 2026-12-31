@@ -920,8 +920,10 @@ test('an output that somebody chose or turned off stays as it is', t => {
   assert.deepEqual(add(back), [slots[0], [slots[0]]])
 })
 
-test('an opened song keeps every output as it was saved', t => {
-  const p = empty(t)
+test('an opened song connects only what never had an instrument', t => {
+  const p = empty(t, 2)
+  addDevice(p, 2, 'chain:driftbank')
+  p.routeAudio(2, 'off')
   const transport = new MusicTransport(p)
   t.after(() => transport.close())
   const docs = new MusicDocuments(p, transport)
@@ -929,12 +931,15 @@ test('an opened song keeps every output as it was saved', t => {
   p.sequence.setStep(1, 1, { note: 60, velocity: 90 })
   docs.load(saved)
   assert.equal(docs.save(), saved)
+  // Channel 2 has an instrument, so somebody turned its output off.
+  addDevice(p, 2, 'chain:glassfin')
+  assert.equal(p.audioTo(2), 'off')
+  // Channel 1 is as new as before it was saved.
   addDevice(p, 1, 'chain:glassfin')
-  assert.deepEqual(outputs(p), ['off', []])
-  // A channel that is added to it is new.
+  assert.equal(p.audioTo(1), slots[0])
   const n = p.addMidiTrack()
   addDevice(p, n, 'chain:glassfin')
-  assert.deepEqual(outputs(p, n), [slots[1], [slots[1]]])
+  assert.equal(p.audioTo(n), slots[n - 1])
 })
 
 test('no song grows past 16 audio channels by itself', t => {

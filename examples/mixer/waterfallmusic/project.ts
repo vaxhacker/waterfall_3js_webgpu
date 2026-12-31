@@ -366,6 +366,11 @@ export class MusicProject extends EventTarget {
     this.opened++
     this.removed = []
     this.undoIssue = undefined
+    // A file does not say who turned an output off. Without an instrument
+    // nobody has needed one yet, so the first one still connects it.
+    const playing = this.withInstrument()
+    this.unrouted.clear()
+    for (const n of tracks.midi) if (this.audioTo(n) === 'off' && !playing.has(n)) this.unrouted.add(n)
     this.setTracks(tracks)
   }
   private setTracks(tracks: MusicTracks) {
@@ -985,8 +990,7 @@ export class MusicProject extends EventTarget {
       if (previous.added) this.dropBlankStrip(previous.added)
     })
   }
-  // New channels that nobody has given or refused an output yet. A song file
-  // does not say, so an opened song keeps every output as it is.
+  // Channels that nobody has given or refused an output yet.
   private readonly unrouted = new Set<number>()
   /** Connect a new MIDI channel to the audio channel with its number, or to a
    * new one when something else plays there, or as the picker decided. undoInput
@@ -1249,15 +1253,19 @@ export class MusicProject extends EventTarget {
     if (this.depth) this.pendingChange = true
     else this.dispatchEvent(new AudioRoutingChange())
   }
-  private changed = () => {
-    this.cached = undefined
-    this.pendingChange = this.depth > 0
-    if (this.pendingChange) return
-    const assigned = instrumentChannels(
+  /** The MIDI channels that have an instrument. */
+  private withInstrument() {
+    return instrumentChannels(
       [this.receiver.channel, this.sampler.routing.channel, ...this.inputs.values()],
       channelNumbers.map(n => this.sequence.chain(n)),
       this.rack,
     )
+  }
+  private changed = () => {
+    this.cached = undefined
+    this.pendingChange = this.depth > 0
+    if (this.pendingChange) return
+    const assigned = this.withInstrument()
     for (const n of assigned) this.registerMidi(n)
     const version = this.sequence.performanceVersion
     this.sequence.setInstrumentChannels(assigned)

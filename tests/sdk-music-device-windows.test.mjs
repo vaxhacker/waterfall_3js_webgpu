@@ -665,7 +665,8 @@ test('the picker can restore written PX steps replaced by a generator', async t 
   await settle()
   await deep('music-add-device')[0].show('px')
   await settle()
-  const [add] = deep('.add', deep('music-device-browser')[0])
+  // The picker's own key. The face it shows can have one of that name too.
+  const add = deep('music-device-browser')[0].shadowRoot.querySelector('.add')
   assert.equal(add.disabled, false)
   add.click()
   await settle()
