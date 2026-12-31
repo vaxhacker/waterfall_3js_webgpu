@@ -81,15 +81,16 @@ const mono = [
   '',
   'Average left and right before processing the wet signal. Off keeps the two sides independent.',
 ] as const
-const trim = (value: number) => [
-  value,
-  'Trim',
-  -36,
-  12,
-  0.1,
-  'dB',
-  'Match the processed level without changing the amount of distortion.',
-] as const
+const trim = (value: number) =>
+  [
+    value,
+    'Trim',
+    -36,
+    12,
+    0.1,
+    'dB',
+    'Match the processed level without changing the amount of distortion.',
+  ] as const
 const pedal = {
   audioPedalValve: [
     0,
