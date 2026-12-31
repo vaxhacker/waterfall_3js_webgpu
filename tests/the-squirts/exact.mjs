@@ -86,31 +86,64 @@ const phases = [1, 2, 3].map(q =>
 )
 // The most that a filter can raise its loudest sample: all taps pulling one way.
 const reach = max(...phases.map(taps => taps.reduce((sum, v) => sum + abs(v), 0)))
+// The same with 64 taps at every sixteenth, under a Blackman window. Up to 0.45 of
+// the rate these are right to 0.01 dB. The short filters are off by up to 1 dB there,
+// and a quarter of a sample is too coarse for a tone that high.
+const fine = Array.from({ length: 15 }, (_, q) => {
+  const taps = Array.from({ length: 64 }, (_, i) => {
+      const d = i - 31 - (q + 1) / 16
+      return (
+        (Math.sin(Math.PI * d) / (Math.PI * d)) *
+        (0.42 + 0.5 * Math.cos((Math.PI * d) / 32.5) + 0.08 * Math.cos((2 * Math.PI * d) / 32.5))
+      )
+    }),
+    sum = taps.reduce((a, b) => a + b)
+  return taps.map(v => v / sum)
+})
 /** The loudest point of the curve through the samples. Never below the loudest
- * sample itself. The first and last 12 frames count as samples only, since the
- * curve there depends on sound that was cut off. */
+ * sample itself. The short filters only find the places worth a look, within 3 dB
+ * of the loudest. The long ones measure there. The first and last 32 frames count as
+ * samples only, since the curve there depends on sound that was cut off. */
 export function truePeak({ l, r }) {
   let top = 0
   for (const x of [l, r]) for (const v of x) top = max(top, abs(v))
+  // The loudest place so far by the short filters, and all that came close to it.
+  let guess = top
+  const places = []
   for (const x of [l, r])
     for (let from = 0; from + 24 <= x.length; from += 64) {
       const to = min(from + 64, x.length - 23)
       let near = 0
       for (let i = from; i < to + 23; i++) near = max(near, abs(x[i]))
-      // Safe to skip: even the worst case in this stretch stays below the peak.
-      if (near * reach <= top) continue
-      for (let i = from; i < to; i++)
+      // Safe to skip: even the worst case in this stretch stays 3 dB below.
+      if (near * reach <= guess * 0.7) continue
+      for (let i = from; i < to; i++) {
+        let here = max(abs(x[i + 11]), abs(x[i + 12]))
         for (const taps of phases) {
           let y = 0
           for (let k = 0; k < 24; k++) y += taps[k] * x[i + k]
-          top = max(top, abs(y))
+          here = max(here, abs(y))
         }
+        guess = max(guess, here)
+        if (here > guess * 0.7) places.push({ x, i, here })
+      }
     }
+  for (const { x, i, here } of places) {
+    // The long filters begin 20 frames earlier to stand around the same place.
+    if (here < guess * 0.7 || i < 20 || i + 44 > x.length) continue
+    for (const taps of fine) {
+      let y = 0
+      for (let k = 0; k < 64; k++) y += taps[k] * x[i - 20 + k]
+      top = max(top, abs(y))
+    }
+  }
   return top
 }
 
-// FFT length for every spectrum. 2.9 Hz per bin at 48 kHz.
-const size = 16384
+// FFT length for every spectrum: 16384 at 44.1 and 48 kHz, longer at higher rates.
+// That keeps a bin near 2.9 Hz, narrow enough to tell a note from what is 60 Hz
+// beside it.
+const length = rate => 16384 * 2 ** round(Math.log2(rate / 48000))
 // Input levels in dBFS, half a second each. Closer together near the top, where
 // devices start to bend.
 export const ladder = [-60, -50, -40, -34, -28, -24, -20, -17, -14, -12, -10, -8, -6, -4, -2, 0]
@@ -120,7 +153,7 @@ const foldTones = [5000, 9000, 13000]
 export const burstLengths = [1, 4, 16, 64, 256]
 /** Test tones sit exactly on FFT bins, so nothing leaks between readings. */
 export function signals(rate) {
-  const bin = rate / size,
+  const bin = rate / length(rate),
     on = hz => round(hz / bin) * bin
   const tone = hz => {
     const w = turn * on(hz)
@@ -196,7 +229,8 @@ const readers = {
   // step, so slower devices have mostly settled. At 44.1 kHz it starts a little
   // sooner, to end before the next step. Harmonics are against the note.
   ladder(_x, y, rate, hz) {
-    const k = round((hz * size) / rate),
+    const size = length(rate),
+      k = round((hz * size) / rate),
       m = mid(y),
       wait = min(0.13, 0.5 - size / rate)
     return ladder.map((input, i) => {
@@ -208,7 +242,8 @@ const readers = {
   // Sidebands at one, two and three times 60 Hz around the 7 kHz note, taking the
   // louder side of each.
   pair(_x, y, rate) {
-    const s = spectrum(mid(y), round(0.4 * rate), size),
+    const size = length(rate),
+      s = spectrum(mid(y), round(0.4 * rate), size),
       a = round((60 * size) / rate),
       c = round((7000 * size) / rate),
       top = db(near(s, c))
@@ -218,7 +253,8 @@ const readers = {
   // Within 175 Hz of one it is wobble, as from a chorus or a tape. Levels are
   // against the tone that went in, since a filter may remove the tone itself.
   fold(_x, y, rate, hz) {
-    const s = spectrum(mid(y), round(0.4 * rate), size),
+    const size = length(rate),
+      s = spectrum(mid(y), round(0.4 * rate), size),
       k = round((hz * size) / rate),
       clear = round((175 * size) / rate)
     let worst = 0,
@@ -295,7 +331,8 @@ const readers = {
   },
   // Response against the input at each partial, as [Hz, dB].
   comb(x, y, rate) {
-    const p = spectrum(mid(x), rate, size),
+    const size = length(rate),
+      p = spectrum(mid(x), rate, size),
       q = spectrum(mid(y), rate, size),
       rows = []
     let last = 0

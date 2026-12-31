@@ -99,16 +99,62 @@ test('every note gets a fresh device, and one bad sample anywhere is caught', ()
       ),
     /nonfinite sample at frame 1$/,
   )
-  // Played on after the end, for a device with a delay of its own.
-  assert.throws(
-    () =>
-      play(
-        box((v, i) => (i >= 1000 ? Number.NaN : v))(),
-        { l: new Float32Array(896), r: new Float32Array(896), stop: 896 },
-        200,
-      ),
-    /frame 8/,
-  )
+  // Played on after the end, for a device with a delay of its own. The sound has 896
+  // frames and the delay 200, so the last one that anybody keeps is 1095. The block
+  // goes on to 1151, and a bad sample there counts as well.
+  for (const bad of [0, 199, 1095, 1151])
+    assert.throws(
+      () =>
+        play(
+          box((v, i) => (i === bad ? Number.NaN : v))(),
+          { l: new Float32Array(896), r: new Float32Array(896), stop: 896 },
+          200,
+        ),
+      new RegExp(`frame ${bad - 200}$|frame ${bad}$`),
+      `frame ${bad}`,
+    )
+  // Whatever a device throws, it shows up as a failure of that sound.
+  for (const thrown of [new Error(''), '', undefined]) {
+    const { sounds } = examine(
+      {
+        id: 'box/1',
+        name: 'Box',
+        family: 'echo',
+        // Quiet while its delay is measured, which happens at a level of its own.
+        make: () => (l, r, a, b) => {
+          if (l[0] === 0.125) throw thrown
+          a.set(l)
+          b.set(r)
+        },
+      },
+      rate,
+      {
+        tones: {},
+        sounds: [
+          {
+            name: 'odd',
+            family: 'test',
+            x: { l: new Float32Array(128).fill(0.125), r: new Float32Array(128), stop: 128 },
+          },
+        ],
+      },
+    )
+    assert.match(sounds[0].error, /./)
+  }
+})
+
+test('a wire reads as a wire at every rate', () => {
+  // At 192 kHz a bin of a short spectrum is so wide that a note hides what is beside it.
+  for (const hz of [44100, 96000, 192000]) {
+    const at = signals(hz),
+      look = name => read(name, at[name], at[name], hz)
+    assert.ok(
+      look('pair').sidebands.every(v => v < -100),
+      `pair at ${hz}`,
+    )
+    assert.ok(look('fold13000').worst < -100, `fold at ${hz}`)
+    for (const { gain } of look('ladder1000')) close(gain, 0, 0.01, `ladder at ${hz}`)
+  }
 })
 
 test('the comb reads a one-pole filter to within 0.05 dB', () => {
@@ -193,12 +239,17 @@ test('peaks between samples are found', () => {
     l[spot] = 0.5
     assert.equal(truePeak({ l, r: l }), 0.5)
   }
+  // High notes, where samples land far from the peaks and short filters read wrong.
+  for (const hz of [12000, 17000, 19200, 20500, 21600]) {
+    const l = Float32Array.from({ length: 4800 }, (_, i) => 0.7 * Math.sin((2 * Math.PI * hz * i) / rate + 0.3))
+    close(20 * Math.log10(truePeak({ l, r: l }) / 0.7), 0, 0.02, `true peak at ${hz} Hz`)
+  }
   // The curve rises to 0.75 between two samples of 0.38, above a lone sample of 0.5.
   const compare = (x, what) => {
     const samples = 20 * Math.log10(x.reduce((p, v) => Math.max(p, Math.abs(v)), 0)),
       best = 20 * Math.log10(reference(64)(x)),
       found = 20 * Math.log10(truePeak({ l: x, r: x }))
-    assert.ok(found >= samples && found > best - 0.35 && found < best + 0.1, `${what}: ${found}, reference ${best}`)
+    assert.ok(found >= samples && Math.abs(found - best) < 0.05, `${what}: ${found}, reference ${best}`)
     return found - samples
   }
   const l = new Float32Array(400)
@@ -206,8 +257,8 @@ test('peaks between samples are found', () => {
   l.set([0.1, -0.15, 0.3, -0.38, 0.38, 0.38, -0.38, 0.3, -0.15, 0.1], 200)
   assert.ok(compare(l, 'hidden peak') > 3)
   // Noise that jumps between loud and quiet. Averaging three neighbours takes out
-  // the notes just below half the rate, where 24 taps read too low. Silent at both
-  // ends, since the reference leaves out the first and last 32 frames.
+  // the notes just below half the rate, where no short filter is right. Silent at
+  // both ends, since the reference leaves out the first and last 32 frames.
   const rng = random(1973)
   for (let k = 0; k < 30; k++) {
     const x = Float32Array.from({ length: 400 }, (_, i) =>
@@ -427,7 +478,7 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   // `gain` sees the frame it is on.
   const gained = gain => box((v, i) => v * gain(i))
   const wire = sum(tour(box(), rate, track))
-  assert.deepEqual([wire.comeback, wire.settled], [0, 0])
+  assert.deepEqual([wire.comeback, wire.settled, wire.gone], [0, 0, 0])
   assert.ok(Object.values(wire.shift).every(v => Math.abs(v) < 0.001))
   assert.deepEqual(findings(device, {}, [], undefined, wire), [])
   // Four times louder during one stop only. That stop has to be the loudest.
@@ -484,7 +535,61 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     findings({ ...device, family }, {}, [], undefined, { ...wire, comeback, settled }).map(f => f.kind)
   assert.deepEqual([off('warm', 2.5, 0.1), off('glue', 2.5, 0.1), off('tape', 2.5, 0.1)], [[], [], ['tour-stuck']])
   assert.deepEqual([off('warm', 2.5, -2.5), off('tape', 0.1, 0.6)], [['tour-stuck'], ['tour-stuck']])
+  // Memory explains a few dB, not a whole sound that is missing.
+  assert.deepEqual([off('warm', -9, 0), off('glue', 3.2, 0)], [['tour-stuck'], ['tour-stuck']])
   assert.deepEqual(off('warm', null, null), ['silent'])
+  // Mute for some of the eight returns, and right again at the end. Each return is as
+  // long as the first stop, in whole blocks, after 2.5 seconds of rest.
+  const turn = Math.floor(track.stops[0].n / 128) * 128,
+    again = track.l.length + Math.ceil((2.5 * rate) / 128) * 128
+  for (const [from, to] of [
+    [0, 1],
+    [3, 5],
+  ]) {
+    // Only the device that hears the tour breaks. It is the first one made.
+    let made = 0
+    const mute = sum(
+      tour(
+        () => {
+          const broken = made++ === 0
+          return box((v, i) => (broken && i >= again + from * turn && i < again + to * turn ? 0 : v))()
+        },
+        rate,
+        track,
+      ),
+    )
+    assert.deepEqual([mute.gone, mute.settled], [to - from, 0])
+    for (const family of ['warm', 'tape'])
+      assert.deepEqual(
+        findings({ ...device, family }, {}, [], undefined, mute).map(f => f.kind),
+        ['tour-silent'],
+      )
+  }
+  // A device that skips its work leaves the block before it in the buffers. That is
+  // silence, not sound.
+  const lazy = sum(
+    tour(
+      () => (l, r, a, b, at) => {
+        if (at >= stop.at && at < stop.at + stop.n) return
+        a.set(l)
+        b.set(r)
+      },
+      rate,
+      track,
+    ),
+  )
+  assert.ok(lazy.silent.some(s => s.stop === 'acid, spin'))
+  // Noise in the delay and in the rest of the last block, silence in the stop itself.
+  // Alone it is just as silent, so nothing broke on the way.
+  const edge = tour(
+    () => (_l, _r, a, b, at) => {
+      for (let i = 0; i < 128; i++) a[i] = b[i] = at + i < 100 || at + i >= stop.n + 100 ? 0.01 : 0
+    },
+    rate,
+    { ...track, stops: [{ ...stop, at: 0 }] },
+    100,
+  )
+  assert.ok(edge.stops[0].silentAlone < -130, `${edge.stops[0].silentAlone}`)
   // One stop drops out for a device that has been running. By itself it plays.
   const holed = sum(
     tour(
@@ -523,8 +628,10 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     )
   assert.ok(gate.silent.length > 5 && gate.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.deepEqual(lost('undertow', gate.silent), [])
-  const clear = [{ stop: 'bell, raw', in: -20, alone: -140 }]
-  assert.deepEqual([lost('undertow', clear), lost('vent', clear)], [['tour-silent'], []])
+  // A filter may take out a test tone. A bell it has to let through.
+  const clear = family => [{ stop: 'bell, raw', family, in: -20, alone: -140 }]
+  assert.deepEqual([lost('undertow', clear('test')), lost('vent', clear('test'))], [['tour-silent'], []])
+  assert.deepEqual(lost('vent', clear('tone')), ['tour-silent'])
   // A bad sample hides in the rest after the tour. It still has to be found.
   const last = track.stops.at(-1)
   assert.throws(

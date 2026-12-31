@@ -97,6 +97,9 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
     for (let i = 0; i < end; i += block) {
       const at = from(i),
         [x, y] = at < 0 ? [quiet, quiet] : [l.subarray(at, at + block), r.subarray(at, at + block)]
+      // A device that leaves a block out must not get the last one counted again.
+      a.fill(0)
+      b.fill(0)
       unit(x, y, a, b, i)
       for (let j = 0; j < block; j++) visit(i + j - late, a[j], b[j])
     }
@@ -159,9 +162,14 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
         if (i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
         return part
       })
+      a.fill(0)
+      b.fill(0)
       unit(x[0], x[1], a, b, i)
       for (let j = 0; j < block; j++) {
         if (!Number.isFinite(a[j] + b[j])) throw Error('nonfinite sample in a stop by itself')
+        // Only the stop itself counts, as on the tour. Not the delay before it and
+        // not the rest of the last block.
+        if (i + j < late || i + j >= late + length) continue
         peak = max(peak, abs(a[j]), abs(b[j]))
         power += a[j] ** 2 + b[j] ** 2
       }
@@ -177,7 +185,9 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
   for (const [i, row] of read.entries()) if (row.gain !== null && row.out < -100) row.silentAlone = solo(stops[i]).out
   // Null when the device plays nothing there even without a tour.
   const back = i => (calm[i] / (2 * n) < 1e-12 ? null : tidy(level(after[i] / (2 * n)) - level(calm[i] / (2 * n))))
-  return { stops: read, comeback: back(0), settled: back(returns - 1) }
+  // How many returns have nothing to hear, though they do without a tour.
+  const gone = after.filter((power, i) => power / (2 * n) < 1e-10 && calm[i] / (2 * n) >= 1e-10).length
+  return { stops: read, comeback: back(0), settled: back(returns - 1), gone }
 }
 
 /** The few numbers worth keeping per device: each bend's usual change in gain
@@ -203,6 +213,7 @@ export function sum(result) {
   return {
     comeback: result.comeback,
     settled: result.settled,
+    gone: result.gone,
     shift,
     loudest: top('peak'),
     offset: top('dc', 1)[0],
@@ -210,6 +221,6 @@ export function sum(result) {
     // itself. findings.mjs decides which of these are faults.
     silent: result.stops
       .filter(s => s.silentAlone !== undefined)
-      .map(s => ({ stop: `${s.sound}, ${s.bend}`, in: s.in, alone: s.silentAlone })),
+      .map(s => ({ stop: `${s.sound}, ${s.bend}`, family: s.family, in: s.in, alone: s.silentAlone })),
   }
 }

@@ -51,6 +51,8 @@ function switching(rate, every) {
   }
 }
 
+// Never empty, whatever a device throws. An empty message would look like no error.
+const told = error => String(error?.message || error || 'an error without a message')
 export function examine(device, rate, { tones, sounds: heard, patterns, track }) {
   const late = delay(device.make, rate),
     exact = {},
@@ -60,14 +62,14 @@ export function examine(device, rate, { tones, sounds: heard, patterns, track })
     try {
       sounds.push({ sound, family, ...hear(x, play(device.make(rate), x, late)) })
     } catch (error) {
-      sounds.push({ sound, family, error: error.message })
+      sounds.push({ sound, family, error: told(error) })
     }
   }
   let flips, tour, stops
   try {
     if (patterns) flips = flip(x => play(device.make(rate), x, late), patterns)
   } catch (error) {
-    flips = { error: error.message }
+    flips = { error: told(error) }
   }
   try {
     if (track) {
@@ -76,7 +78,7 @@ export function examine(device, rate, { tones, sounds: heard, patterns, track })
       tour = sum(result)
     }
   } catch (error) {
-    tour = { error: error.message }
+    tour = { error: told(error) }
   }
   return {
     id: device.id,
@@ -103,7 +105,7 @@ if (!isMainThread && workerData?.squirts) {
     try {
       parentPort.postMessage(examine(devices.get(id), rate, stimuli))
     } catch (error) {
-      parentPort.postMessage({ id, failure: error.message })
+      parentPort.postMessage({ id, failure: told(error) })
     }
   })
   parentPort.postMessage({ ready: true })
