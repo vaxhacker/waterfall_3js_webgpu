@@ -69,7 +69,7 @@ export function takeOff(
   const track = project.trackId(place)
   const restore = device.remove()
   const programs = forgetPrograms(device)
-  // A legacy strip may only be visible through the MIDI track that plays it.
+  // A strip without a track of its own only shows through the MIDI track that plays it.
   const back = () => devicesOn(project, there ? place : channel).some(device => device.uid === uid)
   offerRemoval(project, {
     title: entry.title,

@@ -7,6 +7,7 @@ import {
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import { readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
+import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
@@ -87,6 +88,8 @@ export interface MusicSong {
   constellation?: Rack
   /** Devices that have a track of their own. */
   devices?: DeviceList
+  /** The song-wide modulation apps that are switched off. */
+  appsOff?: StudioModulator[]
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
   clipOutputs: [AudioDestination, AudioDestination]
@@ -127,6 +130,7 @@ const optional = [
   'stripFeeds',
   'constellation',
   'devices',
+  'appsOff',
   'returns',
   'beatUnit',
   'loopRange',
@@ -301,6 +305,10 @@ function readSong(text: string, revision = false) {
   }
   if (song.devices !== undefined)
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
+  if (song.appsOff !== undefined) {
+    const known = studioModulators.filter(id => song.appsOff!.includes(id))
+    if (!known.length || !same(known, song.appsOff)) throw TypeError('Invalid list of switched-off apps.')
+  }
   if (
     !Array.isArray(song.clipOutputs) ||
     song.clipOutputs.length !== 2 ||
@@ -490,7 +498,7 @@ export class MusicDocuments extends EventTarget {
   private readonly rows = new WeakMap<object, ScoreRow>()
   private written: { version: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
-    const { sequence, receiver, constellation, placements, submix, stripFeeds } = this.project
+    const { sequence, receiver, constellation, placements, appsOff, submix, stripFeeds } = this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
@@ -516,6 +524,7 @@ export class MusicDocuments extends EventTarget {
       sendModes: this.project.sendModes,
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
+      ...(appsOff.length ? { appsOff: [...appsOff] } : {}),
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
@@ -583,6 +592,7 @@ export class MusicDocuments extends EventTarget {
               project.setConstellation(song.constellation ?? {})
               project.placements.restore(song.devices, true)
             }
+            if (!same(current.appsOff, song.appsOff)) project.switchOff(song.appsOff ?? [])
             if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
             if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
             for (const bus of buses) {
@@ -624,6 +634,7 @@ export class MusicDocuments extends EventTarget {
       for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
+      project.switchOff(song.appsOff ?? [])
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {

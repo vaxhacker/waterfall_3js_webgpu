@@ -2,18 +2,15 @@
 import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { emptyMix, mixSource, type MixLane, type SignalMix } from '@waterfallsim/studio/scene/signal-mix'
-import type { Placement } from '@waterfallmusic/sdk/owners'
 
 export const studioModulators = ['lfo', 'sensor', 'octopus'] as const
 export type StudioModulator = (typeof studioModulators)[number]
 export const studioKey = (id: string) => `studio:${id}`
-const keys = new Set(studioModulators.map(studioKey))
-export const studioModulator = (key: string) => keys.has(key)
 
 // Bits 0–3 select A–D. Bit 4 selects the detector.
 const lfos = 15
 const sensor = 16
-const inputs = (key: string) => (key === 'studio:lfo' ? lfos : key === 'studio:sensor' ? sensor : 0)
+const inputs: Record<StudioModulator, number> = { lfo: lfos, sensor, octopus: 0 }
 const inputOf = (lane: MixLane) => (lane === 'Manual' ? 0 : typeof lane === 'number' ? sensor : lfos)
 
 // Sens0R already has a Studio bank. The other two have only a default.
@@ -54,16 +51,12 @@ function restMix(mix: SignalMix, mask: number): SignalMix {
   return { ...mix, sources, solo: silent ? -1 : mix.solo }
 }
 
-/** Only the graph given to a player changes. Editors and files see the
- * authored connections, including the amounts of resting routes. */
-export function performancePatch(base: Settings, placed: readonly Placement[]): Settings {
-  let mask = 0
-  let octopus = base.octopus
-  for (const row of placed) {
-    if (!row.off) continue
-    mask |= inputs(row.key)
-    if (row.key === 'studio:octopus') octopus = emptyOctopus
-  }
+/** The settings without the apps that are switched off. Only the graph given
+ * to a player changes. Editors and files see the authored connections,
+ * including the amounts of resting routes. */
+export function performancePatch(base: Settings, off: readonly StudioModulator[]): Settings {
+  const mask = off.reduce((bits, id) => bits | inputs[id], 0)
+  let octopus = off.includes('octopus') ? emptyOctopus : base.octopus
   if (!mask && octopus === base.octopus) return base
   if (mask && octopus.mix) octopus = { ...octopus, mix: restMix(octopus.mix, mask) }
   return { ...base, routes: mask ? without(base.routes, mask) : base.routes, octopus }

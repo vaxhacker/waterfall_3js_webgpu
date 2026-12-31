@@ -594,7 +594,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
 }
 
 /** A window has a preset bank and a power switch, with no channel or chain.
- * Keep the old bank key so presets saved from the device remain available. */
+ * Its key names the bank that its own presets are saved in. */
 export function studioApp(project: MusicProject, id: StudioModulator) {
   const key = studioKey(id)
   return {
@@ -603,9 +603,10 @@ export function studioApp(project: MusicProject, id: StudioModulator) {
     project,
     settings: studioSettings(project, id),
     get bypassed() {
-      return project.placements.resting.some(row => row.key === key)
+      return project.appsOff.includes(id)
     },
-    setBypassed: (off: boolean) => project.placements.bypass(key, off),
+    setBypassed: (off: boolean) =>
+      project.switchOff(off ? [...project.appsOff, id] : project.appsOff.filter(app => app !== id)),
   }
 }
 

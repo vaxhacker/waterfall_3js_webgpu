@@ -349,14 +349,6 @@ The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles not
 
 ## Use from another application
 
-### Upgrading from 1.28
-
-- Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` now lists only independent windows.
-- For decoded rack samples, replace `pcm[i]` from `@waterfallmusic/sdk/devices/recordings` with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz. The new `rackTakes` strings use a packed format.
-- In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` in place of `reelNames`. Use `held(i)` to find the corresponding source after the eight synthesized voices.
-- `@waterfallmusic/sdk/take-editor` is gone with the panel it drew. Songs keep their takes and play them. `StepSequence` still reads, prints and clears them.
-- See [What a song keeps](#what-a-song-keeps) before saving over a 1.28 file.
-
 ### Hosting a desk
 
 Choose the smallest part your application needs.
