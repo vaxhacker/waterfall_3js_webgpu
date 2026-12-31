@@ -20,7 +20,7 @@ const { api } = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { renderDevices } from '@waterfallmusic/sdk/devices/audio'
   export { deviceFit, trackFit, trackSignal } from '@waterfallmusic/sdk/device-fit'
-  export { addDevice, catalog } from '@waterfallmusic/sdk/track-devices'
+  export { addDevice, catalog, trackDevices } from '@waterfallmusic/sdk/track-devices'
 `)
 
 test('the facts of every device and factory preset match a new measurement', () => {
@@ -173,6 +173,16 @@ test('the rest of the catalog follows what the track and its strip carry', t => 
     assert.ok(facts.factsOf(key)?.length, key)
     if (offTrack) assert.deepEqual({ ...now(key) }, { state: 'blocked', reason: offTrack }, key)
   }
+  // A modulator needs no notes, and an instrument with its own pattern feeds the strip.
+  for (const key of ['constellation:headwater', 'studio:lfo', 'constellation:slatequarry']) {
+    assert.equal(now(key), undefined, key)
+    api.addDevice(project, 1, key)
+    assert.equal(now(key).reason, 'On this track')
+  }
+  assert.equal(now('strip:Reverb'), undefined, 'the strip carries the pattern')
+  assert.equal(now('chain:pedal').state, 'idle', 'which skips the effects of the chain')
+  for (const device of api.trackDevices(project, 1)) if (device.entry.key !== 'px') device.remove()
+  assert.equal(now('strip:Reverb').state, 'idle')
   steps(project)
   for (const key of ['studio:bells', 'constellation:cascade8', 'wf33']) assert.equal(now(key), undefined, key)
   assert.equal(now('strip:Reverb').state, 'idle')

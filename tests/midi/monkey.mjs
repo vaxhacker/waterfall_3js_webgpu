@@ -93,6 +93,21 @@ function opening(seed, roll) {
       const next = pick(circuits.filter(d => d.key !== first)).key
       return [['midi'], ['audio'], ['add', buses[0], first], ['add', 1, next]]
     }
+    case 4:
+    case 5: {
+      const same = choices.filter(d => {
+        if (seed % 12 === 5) return d.kind === 'modulator' && d.key.startsWith('studio:')
+        if (!d.key.startsWith('constellation:')) return false
+        return seed % 6 === 4 ? d.tags.includes('generator') : d.kind === 'modulator' && d.key !== 'constellation:cascade8'
+      })
+      const a = pick(same).key, b = pick(same.filter(d => d.key !== a)).key
+      const uid = n + ':' + a
+      return [
+        ['midi'], ['midi'], ['add', other, a], ['add', n, a], ['add', n, b], ['move', n, uid, 1],
+        ['bypass', n, uid], ['remove', n, uid], ['undoDevice', n, uid], ['reopen'],
+        ['removeTrack', n], ['undoTrack', n], ['add', other, a],
+      ]
+    }
     default: return []
   }
 }
@@ -307,14 +322,23 @@ function inventory(p, rows, song, exceptions) {
     if (active) need(channel, 'generator:' + active, n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
   }
+  const placed = new Map()
+  if (!!song.devices !== (song.version === 4)) throw Error('Unexpected device format')
+  for (const { id, key, track } of song.devices?.placed ?? []) {
+    if (placed.has(key) || id >= song.devices.next || rows.find(d => d.id === id)?.entry.key !== key)
+      throw Error('Wrong device identity for ' + key)
+    placed.set(key, track)
+    need(track, key)
+  }
   need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
   for (const { key, kind } of choices) {
     const [bank, id] = key.split(':')
-    if (bank === 'studio') need(song.inputs[instruments[id].bus], key)
+    if (bank === 'studio' && kind !== 'modulator') need(song.inputs[instruments[id].bus], key)
     if (bank === 'constellation') {
       const slot = song.constellation?.[id]
-      if (slot?.on && !slot.channel) {
+      if (slot && 'owner' in slot) throw Error('Duplicate ownership ' + key)
+      if (slot?.on && !slot.channel && !placed.has(key)) {
         if (!knownUnassigned(kind, slot)) throw Error('Playing without an owner ' + key)
         exceptions.add(8)
       }

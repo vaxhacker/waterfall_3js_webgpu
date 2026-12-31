@@ -23,12 +23,14 @@ export function mount(id: Id) {
     static override styles = deviceStyles
     static override properties = {
       editor: { attribute: false },
+      titled: { attribute: false },
       settings: { attribute: false },
       output: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
     }
     declare editor?: boolean
+    declare titled?: boolean
     declare settings: MusicSettings
     declare output?: Output | undefined
     declare running?: boolean
@@ -68,6 +70,7 @@ export function mount(id: Id) {
           tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
           tempo: this.settings.audioTempo,
           editor: this.editor ?? true,
+          titled: !!this.titled,
           alert,
         },
       )
@@ -84,11 +87,12 @@ export function devicePanel(
     settings: MusicSettings
     output?: Output | undefined
     editor?: boolean
+    titled?: boolean
     running?: boolean
     readTick?: () => number | undefined
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick}></${tag}>`
+    .titled=${!!options.titled} .running=${!!options.running} .readTick=${options.readTick}></${tag}>`
 }

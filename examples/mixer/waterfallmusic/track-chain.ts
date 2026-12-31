@@ -358,7 +358,7 @@ export class MusicTrackChain extends SequencePanel {
     const presets = this.presets.view(device)
     return html`<rack-device role="region" ?data-wide=${deviceWidth(key) > 1000} data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
-      .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined).length}
+      .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined && d.moveGroup === device.moveGroup).length}
       .folded=${folded} .windowed=${true} .power=${canBypass(device) ? !bypassed : undefined} .removable=${removable}
       .program=${presets?.program} .programs=${presets?.programs} .programActions=${presets?.actions}
       .brokenOut=${alone || !this.windows ? undefined : out}

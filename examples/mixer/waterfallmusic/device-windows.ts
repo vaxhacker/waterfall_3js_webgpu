@@ -8,9 +8,10 @@ import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-devic
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
 interface View {
-  readonly place: ChainPlace
+  place: ChainPlace
+  readonly deviceId?: number
   /** Undefined for a whole chain. */
-  readonly uid: string | undefined
+  uid: string | undefined
 }
 /** The window that draws a device in place of the chain. */
 export interface DeviceWindow {
@@ -49,9 +50,23 @@ export class DeviceWindows extends EventTarget {
     return devicesOn(this.transport.project, place).find(device => device.uid === uid)
   }
   private readonly prune = () => {
-    for (const [id, view] of [...this.views])
+    const { project } = this.transport
+    for (const [id, view] of [...this.views]) {
+      if (view.deviceId !== undefined) {
+        const row = project.placements.placed.find(d => d.id === view.deviceId)
+        if (!row || !view.uid?.endsWith(':' + row.key)) {
+          this.shell.desktop.close(id)
+          continue
+        }
+        if (row.track !== view.place) {
+          view.place = row.track
+          view.uid = row.track + ':' + row.key
+          this.dispatchEvent(new Event('change'))
+        }
+      }
       if (!placeExists(this.transport.project, view.place) || (view.uid !== undefined && !this.device(view)))
         this.shell.desktop.close(id)
+    }
   }
 
   /** A uid is one device in the song. A chain goes by its place. */
@@ -101,19 +116,19 @@ export class DeviceWindows extends EventTarget {
     const id = this.id(place, uid)
     const entry = device?.entry
     const name = entry?.title ?? 'Device chain'
-    const [channel, bus] = typeof place === 'number' ? [place, undefined] : [undefined, place]
-    this.views.set(id, { place, uid })
+    const view: View = { place, uid, ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}) }
+    this.views.set(id, view)
     this.shell.desktop.present({
       id,
       get title() {
-        return name + ' · ' + placeLabel(project, place)
+        return name + ' · ' + placeLabel(project, view.place)
       },
       icon: 'sliders',
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
       view: () => html`<music-track-chain windowed .project=${project} .transport=${this.transport}
-          .channel=${channel} .bus=${bus} .only=${uid} .windows=${this} .context=${this.context} .input=${this.input}
+          .channel=${typeof view.place === 'number' ? view.place : undefined} .bus=${typeof view.place === 'string' ? view.place : undefined} .only=${view.uid} .windows=${this} .context=${this.context} .input=${this.input}
           @open-note-source=${this.reveal}></music-track-chain>`,
       closed: () => {
         this.views.delete(id)

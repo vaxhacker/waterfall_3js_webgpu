@@ -224,7 +224,7 @@ async function removeAndUndo() {
   await button(mixer, 'Undo remove Reverb').click()
   await settle(tab)
   assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
-  assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
+  assert.deepEqual(await guests(), ['Reverb · Audio 1'], 'Undo brings the window back')
   assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
 
   // One that does not fit says why. It stays on offer, also when another track makes room for it.
@@ -305,7 +305,7 @@ async function audioSide() {
     project.routeAudio(3, project.tracks.audio[1])
   })
   await add('strip:Glue', 'strip:EQ')
-  assert.match(await chain.locator('.divider').innerText(), /Audio 02/)
+  assert.match(await chain.locator('.divider').innerText(), /Audio 2/)
   assert.match(await row('EQ').innerText(), /Also changes MIDI 03/)
   const order = await chain.locator(':is(rack-device, .divider)').evaluateAll(all => all.map(el => el.dataset.device ?? 'audio'))
   assert.deepEqual(order, ['px', 'audio', 'Glue', 'EQ'])

@@ -234,7 +234,9 @@ export function forgetPrograms(uid?: string) {
  * tab shares. Reading never throws. An edit that cannot be kept throws an Error
  * with a message to show. */
 export function programSource(device: TrackDevice): ProgramSource | undefined {
-  const { uid, entry, settings } = device
+  const { entry, settings } = device
+  // A placement can move while its selected program is still being edited.
+  const uid = device.programKey ?? device.uid
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape

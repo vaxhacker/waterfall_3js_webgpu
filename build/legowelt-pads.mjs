@@ -1,15 +1,15 @@
-// Prepares DRUMWELT's drum hits, and the held notes the Constellation instruments
-// play, from Legowelt's free sample packs.
-// node build/legowelt-pads.mjs <folder that holds one directory per pack>
+// Prepares DRUMWELT's drum hits, the held notes the Constellation instruments
+// play and Break Deck's drum breaks, from Legowelt's free sample packs.
+// node build/legowelt-pads.mjs <folder that holds one directory per pack> [more such folders]
 // Only needed to make devices/pad-recordings.ts again. Needs FFmpeg with soxr.
 // The packs are at https://www.legowelt.org/samples/ and are not in this repo.
 import { execFileSync } from 'node:child_process'
-import { readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, readdirSync, writeFileSync } from 'node:fs'
 import { basename, join } from 'node:path'
 import { build } from 'esbuild'
 
-const [, , folder] = process.argv
-if (!folder) throw Error('Provide the folder of Legowelt sample packs')
+const folders = process.argv.slice(2)
+if (!folders.length) throw Error('Provide the folder of Legowelt sample packs')
 
 // One line per take: the original file name without .wav. The kits in
 // legowelt-pads.ts find a take by its place in the whole list, so only add
@@ -111,14 +111,40 @@ const held = [
 ]
 const longestHeld = 2.4 * rate
 
+// Drum breaks, in the order of breakNames in devices/breaks.ts: the beats the
+// PSS-795 plays by itself. Seconds are the length of one bar, found by lining
+// each recording up with itself one bar later.
+const breaks = [
+  ['PSS795-BEAT80s', 1.6947],
+  ['PSS795-BEATCoolJackSwing', 2.6187],
+  ['PSS795-BEATElectro', 2.1014],
+  ['PSS795-BEATElectroFunk', 1.9598],
+  ['PSS795-BEATHammerPants', 2.1183],
+  ['PSS795-BEATHouse', 1.9934],
+  ['PSS795-BEATIsland', 2.288],
+  ['PSS795-BEATPowerNRG', 1.9833],
+  ['PSS795-BEATbreakhop', 3.4243],
+  ['PSS795-BEATfunky', 1.9975],
+  ['PSS795-BEATfunkyRabbit', 2.4266],
+  ['PSS795-BEATmore80s', 2.0934],
+  ['PSS795-BEATnasty', 2.0196],
+  ['PSS795-BEATrain', 1.8295],
+  ['PSS795-BEATrapHop', 1.9836],
+  ['PSS795-BEATsoca', 1.9919],
+]
+// The rate Break Deck builds its own drum reels at.
+const breakRate = 24000
+
 const indexes = new Map()
 function find(pack, name) {
-  if (!indexes.has(pack)) indexes.set(pack, readdirSync(join(folder, pack), { recursive: true }))
+  if (!indexes.has(pack))
+    indexes.set(pack, folders.map(folder => join(folder, pack)).filter(existsSync)
+      .flatMap(path => readdirSync(path, { recursive: true }).map(file => join(path, file))))
   const found = indexes.get(pack).filter(path => basename(path) === name + '.wav')
   if (found.length !== 1) throw Error(`${found.length} files called ${pack}/${name}`)
-  return join(folder, pack, found[0])
+  return found[0]
 }
-function read(file) {
+function read(file, rate = 32000) {
   const raw = execFileSync('ffmpeg', [
     '-nostdin', '-v', 'error', '-i', file,
     '-af', `aresample=${rate}:resampler=soxr:precision=28`, '-ac', '1', '-f', 'f32le', '-',
@@ -197,6 +223,25 @@ const prepare = (takes, longest) => takes.map(([pack, name], place) => {
     bytes += packed.length
     return `  // ${place} · ${name}\n  '${packed}',`
   }).join('\n')
+// Cuts one bar, from the first stroke. Kept to 13 bits: the noise that adds is
+// 78 dB down, under a drum loop from a lo-fi keyboard, and it saves a third.
+const cut = breaks.map(([name, seconds], place) => {
+  const audio = read(find('yamaha-pss795', name), breakRate)
+  const start = Math.max(0, audio.findIndex(x => Math.abs(x) > 0.02) - breakRate / 1000)
+  const size = Math.round(seconds * breakRate)
+  const bar = audio.subarray(start, start + size)
+  if (bar.length !== size) throw Error(name + ' is shorter than a bar')
+  const top = bar.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
+  // 3 ms at the end, so the bar meets its own first stroke without a click.
+  const fade = 0.003 * breakRate
+  const data = Int16Array.from(bar, (x, n) => Math.round((x / top) * peak * Math.min(1, n / 16, (size - 1 - n) / fade) * 4095))
+  const packed = squeeze(data)
+  const back = unpack(name, packed).left
+  if (back.length !== size || data.some((x, n) => x / 32768 !== back[n])) throw Error('Packing changed ' + name)
+  bytes += packed.length
+  return `  // ${place} · ${name}\n  '${packed}',`
+}).join('\n')
+
 writeFileSync(
   'examples/mixer/waterfallmusic/devices/pad-recordings.ts',
   `// DRUMWELT's recordings, edited from Legowelt's free sample packs.
@@ -212,6 +257,11 @@ ${prepare(hits, longest)}
 export const heldTakes = [
 ${prepare(held, longestHeld)}
 ]
+
+// One-bar drum breaks, mono 24 kHz 13-bit. devices/breaks.ts names and reads them.
+export const breakTakes = [
+${cut}
+]
 `,
 )
-console.log(hits.length + held.length, 'takes,', bytes, 'bytes')
+console.log(hits.length + held.length + breaks.length, 'takes,', bytes, 'bytes')
