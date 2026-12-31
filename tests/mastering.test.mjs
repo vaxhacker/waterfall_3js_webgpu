@@ -370,3 +370,24 @@ test('natural phase restores the analog level and phase with 32 frames of delay'
   assert.ok(level < .1, level + ' dB')
   assert.ok(turn < .6, turn + ' degrees')
 })
+
+test('turning Frequency near the top of a steep bell never jumps', () => {
+  // The fits that place the dip used to vanish above the last corner: 2 dB from one step of the dial.
+  const response = (terms, hz, host) => {
+    const s = Math.sin(Math.PI * hz / host) ** 2
+    const power = (x, y, z) => (x + y + z) ** 2 - 4 * s * (x * y + 4 * x * z + y * z) + 16 * s * s * x * z
+    return 10 * Math.log10(power(terms[0], terms[1], terms[2]) / power(1, terms[4], terms[5]))
+  }
+  const shape = filterChoices.findIndex(([name]) => name === 'Bell · 96 dB/oct')
+  for (const [q, gain, from] of [[3, 24, 19100], [1, 9, 13980]]) {
+    let last
+    for (let hz = from; hz < from + 130; hz++) {
+      const plan = eqPlan('audio', { ...outputEQDefaults, audioEqEngine: 5, audioEqCType: shape, audioEqCHz: hz, audioEqCQ: q, audioEqCGain: gain })
+      const now = [12000, 18664, 19300, 19845].map(at =>
+        plan.lanes[0].filters.reduce((sum, point) => sum + response(matchedCoefficients(point, 44100), at, 44100), 0))
+      for (const [i, level] of now.entries()) if (last)
+        assert.ok(Math.abs(level - last[i]) < .8, `${hz} Hz, Q ${q}: ${last[i].toFixed(2)} to ${level.toFixed(2)} dB`)
+      last = now
+    }
+  }
+})

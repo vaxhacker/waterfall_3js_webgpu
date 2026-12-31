@@ -98,7 +98,7 @@ function clips(
   const voices = deck.patchClips(ctx, sends, start, offset, live, cycle)
   if (live) song.addEventListener('clip-route', route)
   return {
-    schedule: voices.schedule,
+    schedule: voices.schedule, ready: voices.ready,
     close() {
       song.removeEventListener('clip-route', route)
       voices.close()
@@ -640,7 +640,7 @@ export async function renderSong(
       seconds,
     )
     release = clips(mix, ctx, song, project.clips, 0, 0, false)
-    await mix.ready
+    await Promise.all([mix.ready, release.ready])
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.
     const drive = async () => {

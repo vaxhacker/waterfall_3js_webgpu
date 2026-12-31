@@ -87,6 +87,7 @@ export class EqPlot extends LitElement {
     frozen: { type: Boolean },
     studio: { type: Boolean, reflect: true },
     mastering: { type: Boolean },
+    scaled: { type: Number }, reach: { type: Number },
     zoomDb: { type: Number },
     frequencyLock: { type: Boolean },
     hunt: { type: Boolean },
@@ -120,6 +121,9 @@ export class EqPlot extends LitElement {
   declare frozen?: boolean
   declare studio?: boolean
   declare mastering?: boolean
+  /** The part of each gain that plays, and the furthest that a moving band goes, in dB. */
+  declare scaled?: number
+  declare reach?: number
   declare zoomDb?: number
   declare frequencyLock?: boolean
   declare hunt?: boolean
@@ -201,12 +205,12 @@ export class EqPlot extends LitElement {
     const live = this.studio ? this.scope && (this.fft || this.wave) : this.spectrum && this.bus
     if (!ready || !live || this.frozen) {
       const retain = this.isConnected && live && this.frozen
-      if (this.timer !== undefined) this.stop(!!retain)
+      if (this.timer !== undefined || this.reader) this.stop(!!retain)
       else if (!retain) this.clear()
       return
     }
     if (this.timer === undefined) {
-      this.reader = this.scope?.open(!!this.pre)
+      this.reader ??= this.scope?.open(!!this.pre)
       this.draw()
     }
   }
@@ -244,7 +248,7 @@ export class EqPlot extends LitElement {
       bead.hidden = !move || !point
       if (move && point) {
         bead.style.left = x(point.hz) + '%'
-        bead.style.top = y(point.gain + move[0], this.span) + '%'
+        bead.style.top = y(point.gain * (this.scaled ?? 1) + move[0], this.span) + '%'
       }
     }
   }
@@ -259,7 +263,7 @@ export class EqPlot extends LitElement {
     if (this.pointer) return this.pointer.span
     if (!this.mastering) return this.points.some(point => Math.abs(this.position(point)) > classicSpan) ? maxGain : classicSpan
     if (this.zoomDb) return this.zoomDb
-    let extent = 0
+    let extent = this.reach ?? 0
     for (const p of this.points) extent = Math.max(extent, Math.abs(this.position(p)))
     for (const response of [this.curve, this.other]) {
       if (!response) continue

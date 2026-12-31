@@ -295,3 +295,31 @@ test('the minified worklet matches the processor, takes new bands and closes', (
   node.port.onmessage({ data: [bell] })
   assert.equal(node.process([[]], [[new Float32Array(128)]]), false)
 })
+
+test('a steeper band has the weights of its own slope', () => {
+  // Half a bell's gain sits at the same two places for every slope. Outside them a steeper one falls faster.
+  for (const shape of ['peaking', 'lowshelf', 'highshelf']) {
+    const at = (pairs, hz) => spectralWeight({ shape, hz: 1000, q: shape === 'peaking' ? 1 : Math.SQRT1_2, pairs }, hz)
+    const corner = shape === 'peaking' ? 1000 * (.5 + Math.sqrt(1.25)) : 1000
+    for (const pairs of [1, 2, 4, 8]) assert.ok(Math.abs(at(pairs, corner) - .48 / .98) < .01, `${shape} ${pairs} ${at(pairs, corner)}`)
+    const outside = shape === 'highshelf' ? 500 : shape === 'lowshelf' ? 2000 : 2500
+    assert.ok(at(2, outside) < at(1, outside) / 2 && at(8, outside) === 0, shape)
+  }
+})
+
+test('a bell narrower than the transform still moves at its center', () => {
+  // 35 Hz at Q 20 is 1.8 Hz wide. One bin is 11.7 Hz, or 23.4 Hz at the doubled size.
+  for (const hz of [35, 41, 47, 180]) {
+    const x = sine(rate * 2, hz, .25), dsp = spectralEQ(rate, [{ ...bell, hz, q: 20, range: -12, threshold: -60 }])
+    const [y] = render(dsp, [x, x]), moved = tone(y, hz, rate, 2 * rate - delay) - tone(x, hz, rate, 2 * rate - delay)
+    assert.ok(moved < -5 && moved > -12.2, `${hz} Hz moved ${moved.toFixed(2)} dB`)
+  }
+})
+
+test('readings give the largest move of every band', () => {
+  const x = sine(rate, 3000, .25), dsp = spectralEQ(rate, [bell, { ...bell, hz: 200 }])
+  render(dsp, [x, x])
+  const [loud, still] = dsp.read()
+  assert.ok(loud[0] < -10 && loud[0] >= -24 && Math.abs(loud[1] - db(.25)) < 3 && loud[2] === -40, String(loud))
+  assert.equal(Math.abs(still[0]), 0)
+})

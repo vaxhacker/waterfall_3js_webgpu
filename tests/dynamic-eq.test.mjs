@@ -6,14 +6,14 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export * from './src/audio/dynamic-eq'
-    export { masterCoefficients, movingCoefficients } from './src/audio/mastering'
+    export { masterCoefficients, movingCoefficients, sectionCoefficients } from './src/audio/mastering'
     export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './src/sim/equalizer'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
 })
 const {
   autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, dynamicTable, eqDelay, eqPlan, filterChoices,
-  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionTerms,
+  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionCoefficients, sectionTerms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -29,7 +29,7 @@ function setup(patch) {
   const lane = bands => bands.map(band => ({
     ...band,
     table: dynamicTable(gain => movingSections(band, gain).map(p => movingCoefficients(p, rate, plan.engine, plan.oversample))),
-    trigger: masterCoefficients({ type: 'bandpass', hz: band.hz, q: band.q, gain: 0 }, rate),
+    trigger: sectionTerms(masterCoefficients({ type: 'bandpass', hz: band.hz, q: band.q, gain: 0 }, rate)),
   }))
   return { mode: plan.mode, lanes: [lane(plan.lanes[0].moving), lane(plan.lanes[1].moving)] }
 }
@@ -251,4 +251,54 @@ test('the worklet runs from its own source and reports only while watched', () =
   assert.equal(sent.length, 1)
   node.port.onmessage({ data: 'close' })
   assert.equal(node.process([[]], [y]), false)
+})
+
+test('settings that arrive before the first sound leave no trace of the old ones', () => {
+  // Moving far away and back in one step also covers the blend between two curves.
+  const early = dynamicKernel(rate, setup({ audioEqCThreshold: 0, audioEqCGain: 18, audioEqCHz: 300 }))
+  const wanted = setup({ audioEqCThreshold: 0, audioEqCGain: -6, audioEqCHz: 4000 })
+  early.update(wanted)
+  const x = Float32Array.from({ length: 2048 }, (_, i) => i % 500 ? 0 : .1)
+  assert.deepEqual(render(early, [x, x]), render(dynamicKernel(rate, wanted), [x, x]))
+})
+
+test('dragging the frequency of a sharp band never reads louder than the sound', () => {
+  // An old filter's energy in a new one read as +25 dBFS and slammed the band shut.
+  for (const [from, to] of [[{ audioEqCHz: 1000, audioEqCQ: 20 }, { audioEqCHz: 9000, audioEqCQ: .3 }],
+    [{ audioEqCHz: 60, audioEqCQ: 20 }, { audioEqCHz: 6000, audioEqCQ: 1 }], [{ audioEqCHz: 9000, audioEqCQ: .3 }, { audioEqCHz: 60, audioEqCQ: 20 }]]) {
+    const kernel = dynamicKernel(rate, setup({ ...from, audioEqCThreshold: -30 }))
+    const x = sine(1, from.audioEqCHz, () => .5)
+    render(kernel, [x.subarray(0, rate / 2), x.subarray(0, rate / 2)])
+    kernel.update(setup({ ...to, audioEqCThreshold: -30 }))
+    let loudest = -300
+    for (let i = rate / 2; i < rate; i += 128) {
+      render(kernel, [x.subarray(i, i + 128), x.subarray(i, i + 128)])
+      loudest = Math.max(loudest, kernel.read()[0][1])
+    }
+    assert.ok(loudest < db(.5) + 3, JSON.stringify([from, to]) + ' reads ' + loudest.toFixed(1) + ' dBFS')
+  }
+})
+
+test('a sharp low band does not learn from its own ringing', () => {
+  // 20 Hz at Q 20 rings for seconds after the sound has stopped.
+  const kernel = dynamicKernel(rate, setup({ audioEqCHz: 20, audioEqCQ: 20, audioEqCThreshold: autoThreshold }))
+  const tone = sine(3, 20, () => .1)
+  render(kernel, [tone, tone])
+  const learned = kernel.read()[0][2]
+  // Something quiet and far away keeps the band awake.
+  const rest = sine(1.5, 3000, () => 1e-4)
+  render(kernel, [rest, rest])
+  assert.ok(Math.abs(kernel.read()[0][2] - learned) < .5, learned + ' became ' + kernel.read()[0][2])
+})
+
+test('Range does not change how a band sounds at rest, at any slope', () => {
+  const curve = (sections, engine, hz) => sections.reduce((sum, p) => sum + biquad(sectionCoefficients(p, rate, engine), hz), 0)
+  for (const label of ['Bell · 24 dB/oct', 'Bell · 96 dB/oct', 'High shelf · 48 dB/oct', 'Low shelf · 6 dB/oct']) for (const engine of [1, 5]) {
+    const at = { audioEqEngine: engine, audioEqCType: shapeOf(label), audioEqCHz: 15000, audioEqCGain: 12 }
+    const still = eqPlan('audio', scene({ ...at, audioEqCRange: 0 })), kernel = dynamicKernel(rate, setup({ ...at, audioEqCThreshold: 0, audioEqCRange: -.1 }))
+    for (const hz of [3000, 10000, 14000]) {
+      const x = sine(.3, hz, () => .01), [y] = render(kernel, [x, x])
+      close(level(y, hz, .2, .05) - db(.01), curve(still.lanes[0].filters, engine, hz), .05, `${label} engine ${engine} ${hz} Hz`)
+    }
+  }
 })

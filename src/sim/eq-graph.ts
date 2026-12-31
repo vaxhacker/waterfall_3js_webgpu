@@ -65,9 +65,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   // A mastering lane combines the two common cuts and its eight bands
   // before windowing. Cascading separate long kernels would add their delays.
   function source() {
-    if (moving) return moving.output.connect(track(gain(1)))
-    const late = eqDelay(plan, ctx.sampleRate) - masterDelay(ctx.sampleRate, plan.engine, plan.oversample)
     // Spectral bands that are soloed away still hold their place in time.
+    const late = eqDelay(plan, ctx.sampleRate) - masterDelay(ctx.sampleRate, plan.engine, plan.oversample) - (moving?.frames ?? 0)
+    if (moving) return moving.output.connect(track(late > 0 ? holding(late) : gain(1)))
     return late > 0 ? entry.connect(track(holding(late))) : entry
   }
   function track<T extends AudioNode>(node: T) {
@@ -230,7 +230,54 @@ export interface EQScope {
    * threshold. Filled while a view is open. */
   readonly moves: ReadonlyMap<string, readonly [number, number, number]>
 }
-const still: EQScope['moves'] = new Map()
+export const still: EQScope['moves'] = new Map()
+
+/** Everything that watches one signal before and after a stage. */
+function views(input: AudioNode, output: AudioNode, changed = () => {}) {
+  const readers = new Set<{ close(): void }>()
+  let closed = false
+  return {
+    get size() { return readers.size },
+    tap(pre: boolean) {
+      const source = pre ? input : output
+      const node = source.context.createGain()
+      const tap = { node, close() {
+        if (!readers.delete(tap)) return
+        changed()
+        source.disconnect(node)
+        node.disconnect()
+      } }
+      if (!closed) {
+        source.connect(node)
+        readers.add(tap)
+        changed()
+      }
+      return tap
+    },
+    open(pre: boolean) {
+      const reader = plotReader(pre ? input : output, () => {
+        readers.delete(reader)
+        changed()
+      })
+      if (closed) reader.close()
+      else {
+        readers.add(reader)
+        changed()
+      }
+      return reader
+    },
+    close() {
+      closed = true
+      for (const reader of readers) reader.close()
+    },
+  }
+}
+
+/** The view of a channel without an EQ, so that others can compare with it. */
+export function plainScope(input: AudioNode, output: AudioNode): EQScope & { close(): void } {
+  const { tap, open, close } = views(input, output)
+  return { sampleRate: input.context.sampleRate, moves: still, tap, open, close, monitor() {} }
+}
 
 // Own the entire wet branch. The permanent, unity dry wire is the only
 // signal path when flat or bypassed. An input instance feeds detection only.
@@ -264,13 +311,12 @@ export function createEqualizer<B extends EQBus>(
     const key = movingKey(plan)
     const moving = [...movers.keys()].find(item => item.key === key) ?? movingPath(input, plan)
     movers.set(moving, (movers.get(moving) ?? 0) + 1)
-    moving.watch(readers.size > 0)
+    moving.watch(view.size > 0)
     return wetPath(input, output, plan, moving)
   }
-  const readers = new Set<{ close(): void }>()
-  function watch() {
-    for (const moving of movers.keys()) moving.watch(readers.size > 0)
-  }
+  const view = views(input, output, () => {
+    for (const moving of movers.keys()) moving.watch(view.size > 0)
+  })
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
   const retiring: { at: number; path: ReturnType<typeof wetPath> }[] = []
@@ -431,34 +477,7 @@ export function createEqualizer<B extends EQBus>(
   const scope: EQScope = {
     sampleRate: ctx.sampleRate,
     get moves() { return active?.moving?.readings ?? still },
-    tap(pre) {
-      const source = pre ? input : output
-      const node = ctx.createGain()
-      const tap = { node, close() {
-        if (!readers.delete(tap)) return
-        watch()
-        source.disconnect(node)
-        node.disconnect()
-      } }
-      if (!closed) {
-        source.connect(node)
-        readers.add(tap)
-        watch()
-      }
-      return tap
-    },
-    open(pre) {
-      const reader = plotReader(pre ? input : output, () => {
-        readers.delete(reader)
-        watch()
-      })
-      if (closed) reader.close()
-      else {
-        readers.add(reader)
-        watch()
-      }
-      return reader
-    },
+    tap: view.tap, open: view.open,
     monitor(next) {
       if (closed || solo === next) return
       solo = next
@@ -473,7 +492,7 @@ export function createEqualizer<B extends EQBus>(
     closed = true
     release?.()
     pending?.()
-    for (const reader of readers) reader.close()
+    view.close()
     for (const { path } of retiring) discard(path)
     retiring.length = 0
     if (active) discard(active)
@@ -484,6 +503,6 @@ export function createEqualizer<B extends EQBus>(
     get ready() { return ready },
     get seconds() { return seconds },
     get processing() { return processing },
-    get observed() { return !!(solo || readers.size) },
+    get observed() { return !!(solo || view.size) },
   }
 }

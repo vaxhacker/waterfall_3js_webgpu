@@ -6,13 +6,16 @@ import { studio } from './moving-graph.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createEqualizer } from './src/sim/eq-graph'
-    export { autoThreshold, eqCurve, eqDelay, eqPlan, outputEQDefaults } from './src/sim/equalizer'
+    export { autoThreshold, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
+    export { followEQ } from './src/sim/insert'
+    export { plainScope } from './src/sim/eq-graph'
     export { dynamicProcessor } from './src/audio/dynamic-eq'
     export { spectralProcessor } from './src/audio/spectral-eq'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { autoThreshold, createEqualizer, dynamicProcessor, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralProcessor } =
+const { autoThreshold, createEqualizer, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
+  spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
@@ -170,5 +173,69 @@ test('a spectral band takes down a tone that sticks out and holds its place in t
   const wait = eq.seconds
   eq.scope.monitor({ lane: 0, filters: [5] })
   assert.equal(eq.seconds, wait)
+  eq.disconnect()
+})
+
+test('soloing filters keeps the delay of a spectral band, also behind a moving one', async () => {
+  const settings = { ...base, ...moving, audioEqEngine: 5, audioEqEGain: 1, audioEqERange: -6, audioEqESpectral: 1, audioEqEThreshold: 0 }
+  const { eq, hear } = await opened(settings)
+  const click = new Float32Array(rate / 4)
+  click[256] = .5
+  const place = () => hear([click, click])[0].reduce((at, v, i, all) => Math.abs(v) > Math.abs(all[at]) ? i : at, 0)
+  const together = place()
+  assert.equal(together - 256, Math.round(eq.seconds * rate))
+  // Band C moves as a whole. The spectral band E is not in this solo.
+  eq.scope.monitor({ lane: 0, filters: [2] })
+  await eq.ready
+  hear([click, click])
+  assert.equal(place(), together)
+  assert.equal(together - 256, Math.round(eq.seconds * rate))
+  eq.disconnect()
+})
+
+test('a spectral band stops at the same 30 dB as any other, before Scale', () => {
+  const band = patch => spectralShape(eqPlan('audio', { ...base, audioEqEngine: 5, audioEqCSpectral: 1, ...patch }).lanes[0].spectral[0])
+  assert.equal(band({ audioEqCGain: 24, audioEqCRange: 30 }).range, 6)
+  assert.equal(band({ audioEqCGain: 24, audioEqCRange: 30, audioEqScale: 50 }).range, 3)
+  assert.equal(band({ audioEqCGain: -24, audioEqCRange: -30 }).range, -6)
+  assert.equal(band({ audioEqCGain: 6, audioEqCRange: -12, audioEqScale: 50 }).range, -6)
+  assert.equal(band({ audioEqCRange: -9, audioEqCGain: 0, audioEqCQ: 2, audioEqAdaptive: 1 }).q, 2 * 2 ** .5)
+})
+
+test('spectral bands show their movement as well', async () => {
+  const { eq, hear } = await opened({ ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50, audioEqCSpectral: 1 })
+  const view = eq.scope.open(true), x = sine(.6, .2, 1000)
+  hear([x, x])
+  const [moved] = eq.scope.moves.get('C')
+  assert.ok(moved < -6 && moved >= -12, 'moved ' + moved)
+  view.close()
+  assert.equal(eq.scope.moves.size, 0)
+  eq.disconnect()
+})
+
+test('the mixer view shows movement and follows an EQ that comes and goes', async () => {
+  // The panel never sees an equalizer itself, only this view of the rack.
+  const { ctx, eq, hear, play } = await opened({ ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 })
+  const input = ctx.createGain(), output = ctx.createGain()
+  input.connect(output)
+  const plain = plainScope(input, output)
+  let now
+  const scope = followEQ(ctx, () => now, () => {})
+  assert.equal(scope.moves.size, 0, 'nothing is playing yet')
+  const view = scope.open(false), bins = new Float32Array(512), x = sine(.3, .2, 1000)
+  assert.equal(view.read(bins), false)
+  now = eq.scope
+  scope.refresh()
+  hear([x, x])
+  assert.equal(view.read(bins), true)
+  assert.ok(scope.moves.get('C')[0] < -8)
+  // Without an EQ in its rack a channel can still be compared with.
+  now = plain
+  scope.refresh()
+  play(input, output, [x, x])
+  assert.equal(view.read(bins), true)
+  assert.equal(scope.moves.size, 0)
+  view.close()
+  plain.close()
   eq.disconnect()
 })

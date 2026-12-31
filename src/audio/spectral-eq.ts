@@ -19,6 +19,8 @@ export type SpectralBand = {
   release: number
   /** dB per octave added to the detector around 1 kHz. Ignored by an 'auto' threshold. */
   tilt?: number
+  /** How steep it is, in steps of 12 dB per octave. The default is 1. */
+  pairs?: number
   /** Octaves moved together around a loud frequency, up to 1. The default is
    * 1/12. It is never less than four transform bins, 94 Hz at 48 kHz. */
   width?: number
@@ -32,11 +34,11 @@ export function spectralDelay(rate: number) {
 
 /** How much of the range applies at a frequency, 0 to 1. A bell or shelf
  * keeps the corner, half-way points and slope that the EQ gives the same
- * Q. The last 2% is taken off so that a band has an outside, where nothing changes. */
-export function spectralWeight({ shape, hz, q }: Pick<SpectralBand, 'shape' | 'hz' | 'q'>, at: number) {
+ * Q. A shelf of another steepness has one width. The last 2% is taken off so that a band has an outside, where nothing changes. */
+export function spectralWeight({ shape, hz, q, pairs = 1 }: Pick<SpectralBand, 'shape' | 'hz' | 'q' | 'pairs'>, at: number) {
   const u = at / hz
-  const slope = 8 * Math.min(1.41, Math.max(.35, q)) ** 2
-  const distance = shape === 'peaking' ? (q * (u - 1 / u)) ** 2 : (shape === 'lowshelf' ? u : 1 / u) ** slope
+  const slope = pairs === 1 ? 8 * Math.min(1.41, Math.max(.35, q)) ** 2 : 4 * pairs
+  const distance = shape === 'peaking' ? (q * (u - 1 / u)) ** (2 * pairs) : (shape === 'lowshelf' ? u : 1 / u) ** slope
   return Math.max(0, (1 / (1 + distance) - .02) / .98)
 }
 
@@ -80,7 +82,7 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
 
   function slot() {
     return {
-      hz: 0, q: 0, shape: 'peaking' as SpectralBand['shape'],
+      hz: 0, q: 0, pairs: 1, shape: 'peaking' as SpectralBand['shape'],
       weight: new Float64Array(half + 1),
       // Each bin's place between no move and the full range, after attack and release.
       share: new Float64Array(half + 1),
@@ -94,8 +96,8 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
   let active = false, auto = false
 
   function tune(unit: Slot, band: SpectralBand) {
-    const { hz, q, shape, range, threshold, attack, release, tilt = 0, width = 1 / 12 } = band
-    const numbers = [hz, q, range, attack, release, tilt, width, threshold === 'auto' ? 0 : threshold]
+    const { hz, q, shape, range, threshold, attack, release, tilt = 0, width = 1 / 12, pairs = 1 } = band
+    const numbers = [hz, q, pairs, range, attack, release, tilt, width, threshold === 'auto' ? 0 : threshold]
     unit.range = numbers.every(Number.isFinite) ? Math.min(30, Math.max(-30, range)) : 0
     if (!unit.range) {
       unit.share.fill(0)
@@ -111,15 +113,18 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
       unit.width = width
       unit.spread = reach(Math.min(1, Math.max(0, width)))
     }
-    if (unit.hz === hz && unit.q === q && unit.shape === shape) return
+    if (unit.hz === hz && unit.q === q && unit.shape === shape && unit.pairs === pairs) return
     unit.hz = hz
     unit.q = q
     unit.shape = shape
-    const curve = { shape, hz: Math.max(1, hz), q: Math.max(.05, q) }
+    unit.pairs = pairs
+    const curve = { shape, hz: Math.max(1, hz), q: Math.max(.05, q), pairs }
     unit.from = half + 1
     unit.to = -1
     for (let k = 0; k <= half; k++) {
-      const weight = tool.spectralWeight(curve, k * rate / size)
+      // A bell can be narrower than the bins. Its center still has to move.
+      const at = shape === 'peaking' ? Math.min(k + 1.5, Math.max(k - 1.5, hz * size / rate)) : k
+      const weight = tool.spectralWeight(curve, at * rate / size)
       unit.weight[k] = weight
       if (!weight) unit.share[k] = 0
       else {
@@ -316,15 +321,32 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     }
   }
 
+  /** For each band the largest move right now in dB, with the level and the threshold there. */
+  function read() {
+    return slots.map(({ from, to, range, share, weight, tilt, threshold, open }) => {
+      let place = from, most = 0
+      if (open) for (let k = from; k <= to; k++) {
+        const move = share[k]! * weight[k]!
+        if (move > most) {
+          most = move
+          place = k
+        }
+      }
+      const relative = Number.isNaN(threshold)
+      return [range * most, level[place]! + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold] as [number, number, number]
+    })
+  }
+
   update(initial)
-  return { update, process }
+  return { update, process, read }
 }
 
 /** The processor itself, for tests, offline work and pages without audio modules. */
 export const spectralEQ = (rate: number, bands: readonly SpectralBand[]) => kernel(rate, bands, tools)
 
 /** Create the node with processorOptions { bands }. Post a new list of bands
- * at any time, or 'close' when the node is disconnected. */
+ * at any time, true or false to start and stop its readings, or 'close' when
+ * the node is disconnected. */
 export function spectralSource() {
   const parts = Object.entries(tools).map(([name, part]) => `${name}: ${part.toString()}`)
   return `
@@ -334,14 +356,21 @@ export function spectralSource() {
     constructor({processorOptions}) {
       super()
       this.eq = kernel(sampleRate, processorOptions.bands, tools)
+      this.watched = false
+      this.due = 0
       this.port.onmessage = ({data}) => {
         if (data === 'close') this.eq = undefined
+        else if (typeof data === 'boolean') this.watched = data
         else this.eq?.update(data)
       }
     }
     process(inputs, outputs) {
       if (!this.eq) return false
       this.eq.process(inputs[0], outputs[0])
+      if (this.watched && currentTime >= this.due) {
+        this.due = currentTime + .04
+        this.port.postMessage(this.eq.read())
+      }
       return true
     }
   })`

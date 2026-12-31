@@ -1,8 +1,8 @@
-import { dynamicProcessor, dynamicSource, dynamicTable, type DynamicBand, type DynamicReading, type DynamicSetup } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { masterCoefficients, movingCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { spectralProcessor, spectralSource, type SpectralBand } from '@waterfallsim/sdk/audio/spectral-eq'
-import { movingSections, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
+import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } from '@waterfallsim/sdk/audio/spectral-eq'
+import { movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 const installs = { whole: audioModule(dynamicSource), spectral: audioModule(spectralSource) }
@@ -30,7 +30,7 @@ export function movingKey(plan: Plan) {
 
 function trigger({ type, hz, q }: MovingBand, rate: number) {
   const shape = type === 'peaking' ? 'bandpass' : type === 'lowshelf' ? 'lowpass' : 'highpass'
-  return masterCoefficients({ type: shape, hz, q: type === 'peaking' ? q : Math.SQRT1_2, gain: 0 }, rate)
+  return sectionTerms(masterCoefficients({ type: shape, hz, q: type === 'peaking' ? q : Math.SQRT1_2, gain: 0 }, rate))
 }
 
 /** The bands that move, ahead of every still filter. One path outlives any
@@ -55,8 +55,8 @@ export function movingPath(input: AudioNode, plan: Plan) {
     })
     return { mode: next.mode, lanes: [lane(next.lanes[0].moving), lane(next.lanes[1].moving)] }
   }
-  const single = (bands: readonly MovingBand[]) => bands.map(({ type, hz, q, range, scale, threshold, attack, release }): SpectralBand => ({
-    hz, q, shape: type as SpectralBand['shape'], range: Math.max(-30, Math.min(30, range * scale)), threshold: threshold ?? 'auto', attack, release,
+  const single = (bands: readonly MovingBand[]) => bands.map((band): SpectralBand => ({
+    ...spectralShape(band), threshold: band.threshold ?? 'auto', attack: band.attack, release: band.release,
   }))
 
   const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
@@ -64,6 +64,7 @@ export function movingPath(input: AudioNode, plan: Plan) {
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
   const nodes: AudioNode[] = [processor]
+  const readings = new Map<string, DynamicReading>()
   const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
   let output: AudioNode = processor
   if (plan.lanes.some(lane => lane.spectral.length)) {
@@ -72,6 +73,10 @@ export function movingPath(input: AudioNode, plan: Plan) {
         processorOptions: { bands: single(plan.lanes[lane].spectral) },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
+      const names = plan.lanes[lane].spectral.map(band => band.id)
+      node.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => {
+        names.forEach((id, i) => { if (data[i]) readings.set(id, data[i]) })
+      }
       spectral.push({ node, lane })
       nodes.push(node)
       return node
@@ -90,14 +95,13 @@ export function movingPath(input: AudioNode, plan: Plan) {
   }
   input.connect(processor)
 
-  const readings = new Map<string, DynamicReading>()
   const ids = plan.lanes.flatMap(lane => lane.moving.map(band => band.id))
   processor.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => {
     data.forEach((reading, i) => { readings.set(ids[i]!, reading) })
   }
   let watched = false, sent = JSON.stringify(plan.lanes.map(lane => [lane.moving, lane.spectral]))
   return {
-    key: movingKey(plan), output, readings,
+    key: movingKey(plan), output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
     update(next: Plan) {
       const state = JSON.stringify(next.lanes.map(lane => [lane.moving, lane.spectral]))
       if (state === sent) return
@@ -108,7 +112,7 @@ export function movingPath(input: AudioNode, plan: Plan) {
     watch(on: boolean) {
       if (on === watched) return
       watched = on
-      processor.port.postMessage(on)
+      for (const { port } of [processor, ...spectral.map(item => item.node)]) port.postMessage(on)
       if (!on) readings.clear()
     },
     close() {

@@ -6,6 +6,7 @@ import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { still } from '@waterfallsim/sdk/audio/eq/graph'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { insertPath, type InsertFrame, type InsertStage } from '@waterfallsim/studio/scene/insert-path'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
@@ -22,6 +23,7 @@ export function followEQ(
   const readers = new Set<() => void>()
   return {
     sampleRate: ctx.sampleRate, monitor,
+    get moves() { return select()?.moves ?? still },
     refresh() {
       if (readers.size) for (const attach of readers) attach()
     },
@@ -189,7 +191,10 @@ export function createInsert(
     }
     return active
   }
-  const scope = followEQ(ctx, () => expand(true)?.eq?.scope, (next) => {
+  const scope = followEQ(ctx, () => {
+    const path = expand(true)
+    return path?.eq?.scope ?? path?.plain
+  }, (next) => {
     if (next === solo) return
     solo = next
     expand(true)?.eq?.scope.monitor(next)

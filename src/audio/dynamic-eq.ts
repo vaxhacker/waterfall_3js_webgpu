@@ -3,6 +3,7 @@
  * filter design is prepared here first and sent as a table. */
 type Biquad = readonly [number, number, number, number, number, number]
 type Three<T> = readonly [T, T, T]
+type Terms = readonly [number, number, number, number, number]
 
 export const dynamicProcessor = 'cascade-dynamic-eq'
 /** Gain steps in a table. The filter interpolates between them. */
@@ -17,8 +18,8 @@ export interface DynamicTable {
 export interface DynamicBand {
   /** Leave it out of an update to keep the last one. */
   table: DynamicTable | undefined
-  /** What the band listens to, with a peak of one. */
-  trigger: Biquad
+  /** What the band listens to, with a peak of one, from sectionTerms. */
+  trigger: Terms
   hz: number
   /** The resting gain and how far it can move, before the scale. */
   gain: number
@@ -42,11 +43,11 @@ export type DynamicReading = Three<number>
 /** Rewrite a biquad for the trapezoidal section of filter-circuit.ts. Put
  * z⁻¹ = (1 - s) / (1 + s) into it, then scale s until the pole sits at one.
  * The state can then follow a moving gain, where a biquad's would click. */
-export function sectionTerms([b0, b1, b2, a0, a1, a2]: Biquad) {
+export function sectionTerms([b0, b1, b2, a0, a1, a2]: Biquad): Terms {
   const h = a0 - a1 + a2, m = 2 * (a0 - a2), l = a0 + a1 + a2
   if (!(h > 0 && m > 0 && l > 0)) throw RangeError('Unstable section')
   const root = Math.sqrt(h * l), direct = (b0 - b1 + b2) / h
-  return [Math.sqrt(l / h), m / root, direct, (2 * (b0 - b2) - direct * m) / root, (b0 + b1 + b2) / l - direct] as const
+  return [Math.sqrt(l / h), m / root, direct, (2 * (b0 - b2) - direct * m) / root, (b0 + b1 + b2) / l - direct]
 }
 
 /** `design` returns one band's sections at a gain in dB, never at 0. */
@@ -95,11 +96,13 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     let gain = band.gain * band.scale, scale = band.scale
     let power = 0, baseline = -300, seed = 0, threshold = -300, level = -300
     let up = 0, down = 0, rise = 0, fall = 0
+    let loud = 0, fade = 0
     let rms = 0, attack = 0, release = 0, seedFrames = 0, span = 0
     function configure() {
       rms = coefficient(Math.max(.002, 1 / band.hz))
       attack = coefficient(band.attack)
       release = coefficient(band.release)
+      fade = Math.exp(-band.hz / (2 * rate))
       seedFrames = Math.ceil(rate * Math.max(.01, 2 / band.hz))
       span = Math.max(-30 - band.gain, Math.min(30 - band.gain, band.range))
     }
@@ -107,7 +110,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
 
     function tune(db: number) {
       if (db === tuned && !blend) return
-      tuned = db
+      // The last frame of a blend still holds a trace of the old curve.
+      tuned = blend ? NaN : db
       const { rows } = table
       const u = (db + 30) * steps
       const index = Math.min(2 * half - 1, Math.floor(u))
@@ -136,10 +140,14 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     }
 
     function trigger(x: number, j: number) {
-      const [b0, b1, b2, , a1, a2] = band.trigger
-      const y = b0 * x + memory[j]!
-      memory[j] = b1 * x - a1 * y + memory[j + 1]!
-      memory[j + 1] = b2 * x - a2 * y
+      // The same section as the bands, or a dragged frequency would leave the
+      // energy of the old filter ringing in the new one.
+      const [g, k, direct, middle, bottom] = band.trigger
+      const a = memory[j]!, b = memory[j + 1]!
+      const mid = (a + g * (x - b)) / (1 + g * (g + k)), low = b + g * mid
+      memory[j] = 2 * mid - a
+      memory[j + 1] = 2 * low - b
+      const y = direct * x + middle * mid + bottom * low
       const next = memory[j + 2]! + rms * (y * y - memory[j + 2]!)
       memory[j + 2] = next > 1e-30 ? next : 0
       return memory[j + 2]!
@@ -151,7 +159,10 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
       // A full-scale sine has a mean square of one half.
       level = 10 * Math.log10(Math.max(1e-30, 2 * power))
       const audible = level > -90
-      if (audible) {
+      // A narrow band rings on after its sound has ended. That is not a new level
+      // to learn, and it shows as a band louder than everything it hears.
+      loud = Math.max(Math.abs(left), Math.abs(right), loud * fade)
+      if (audible && loud * loud >= power) {
         if (seed < seedFrames) {
           baseline = Math.max(level, baseline)
           seed++
@@ -174,6 +185,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
       return rise - fall
     }
 
+    // A new curve blends from this one, also before the first sound.
+    tune(Math.max(-30, Math.min(30, gain)))
+
     return {
       fits: (next: DynamicBand) => !next.table || next.table.sections === sections,
       set(next: DynamicBand) {
@@ -182,6 +196,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
           from.set(terms)
           blend = blendFrames
         }
+        // A wider band hears more of what the narrow one had stored up.
+        const width = band.trigger[3] / next.trigger[3]
+        if (width < 1) for (let j = 0; j < memory.length; j++) if (j % 3 < 2) memory[j] = memory[j]! * width
         band = next
         configure()
       },
@@ -194,7 +211,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
       rest() {
         state.fill(0)
         memory.fill(0)
-        power = up = down = rise = fall = 0
+        power = up = down = rise = fall = loud = blend = 0
+        tuned = NaN
         level = -300
         scale = band.scale
         gain = band.gain * scale
@@ -237,7 +255,11 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     update(next: DynamicSetup) {
       if (next.mode !== setup.mode || next.lanes.some((bands, i) => bands.length !== lanes[i]!.length ||
         bands.some((band, k) => !lanes[i]![k]!.fits(band)))) throw RangeError('Different moving bands')
-      for (const [i, bands] of next.lanes.entries()) for (const [k, band] of bands.entries()) lanes[i]![k]!.set(band)
+      for (const [i, bands] of next.lanes.entries()) for (const [k, band] of bands.entries()) {
+        lanes[i]![k]!.set(band)
+        // Nothing sounds, so there is no old curve to blend from.
+        if (!awake) lanes[i]![k]!.rest()
+      }
     },
     read: () => every.map(band => band.read()),
     process(input: readonly Float32Array[] | undefined, output: readonly Float32Array[]) {

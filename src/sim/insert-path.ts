@@ -27,6 +27,7 @@ import { colorInsert } from '@waterfallsim/studio/scene/color-insert'
 import { isColor } from '@waterfallsim/studio/scene/color-design'
 import { gateInsert } from '@waterfallsim/studio/scene/gate'
 import { createEqualizer, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
+import { plainScope } from '@waterfallsim/sdk/audio/eq/graph'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
   deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
@@ -519,6 +520,7 @@ export function insertPath(
   // A rapid reorder can retire several paths inside one meter timeout.
   // Drop those taps with this path. The source outlives its inserts.
   let releaseTap: ((node: AudioNode) => void) | undefined
+  let plain: ReturnType<typeof plainScope> | undefined
   function tap(stage: InsertStage, release: (node: AudioNode) => void) {
     releaseTap = release
     return taps[stage]
@@ -526,6 +528,7 @@ export function insertPath(
   function close() {
     if (closed) return
     closed = true
+    plain?.close()
     if (releaseTap) for (const node of Object.values(taps)) if (node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
@@ -554,6 +557,11 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
+    /** What goes into this rack and what comes out, for a view without an EQ. */
+    get plain() {
+      if (!closed) plain ??= plainScope(source, output)
+      return plain
+    },
     get requestedClock() { return clock },
     get stageWait() { return stageWait },
     holdAlignment() {

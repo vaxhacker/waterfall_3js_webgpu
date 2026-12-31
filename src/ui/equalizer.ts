@@ -25,6 +25,7 @@ import {
   type EQLane,
   type EQScope,
   type EQSolo,
+  type TonePoint,
 } from '@waterfallsim/sdk/audio/eq/bands'
 import { compareEQ } from '@waterfallsim/studio/scene/eq-compare'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
@@ -334,7 +335,9 @@ export class Equalizer extends SettingsPanel {
     if (plot) plot.clashes = clashes
   }
   private compare = () => {
-    const mine = this.view, theirs = this.peer && eqScope(this.port.current, this.peer)
+    // A channel can leave the desk while it is being compared.
+    const listed = this.peers?.some(({ id }) => id === this.peer)
+    const mine = this.view, theirs = listed ? eqScope(this.port.current, this.peer!) : undefined
     if (this.comparison && (this.comparison.mine !== mine || this.comparison.theirs !== theirs)) this.endComparison()
     if (!mine || !theirs) return
     const now = performance.now()
@@ -348,7 +351,8 @@ export class Equalizer extends SettingsPanel {
     }
   }
   private match() {
-    if (!this.comparison?.ready) return
+    this.compare()
+    if (!this.comparison?.ready || this.bypass) return
     const patch: Patch = {}
     const { at, bounded } = this.book
     const tuning = this.comparison.session.match(this.rate, this.base[at('Engine')])
@@ -872,7 +876,7 @@ export class Equalizer extends SettingsPanel {
           this.peer = peers[i - 1]?.id
         })}
     </label>
-    ${this.peer ? html`<button type="button" ?disabled=${!this.comparison?.ready}
+    ${this.peer ? html`<button type="button" ?disabled=${!this.comparison?.ready || this.bypass}
       aria-description="Set the bands to give this channel the tone of the other one."
       @click=${() => this.match()}>Match</button>` : nothing}`
   }
@@ -926,6 +930,15 @@ export class Equalizer extends SettingsPanel {
     return this.plot
   }
 
+  /** Auto zoom has to hold a moving band at both ends of its way. */
+  private reach(points: readonly TonePoint[]) {
+    if (this.bus !== 'audio') return 0
+    const { at } = this.book, scale = this.settings[at('Scale')] / 100
+    return Math.max(0, ...points.map(({ active, gain, type }, i) => {
+      const range = this.settings[at(`${bandID(this.lane, bands[i]!.id)}Range`)]
+      return active && range && hasGain(type) ? Math.min(30, Math.abs(gain + range)) * scale : 0
+    }))
+  }
   private response(plot: ReturnType<typeof preview>) {
     const { points, frequencies, curve, other } = plot
     return html`<div class="plot">
@@ -938,7 +951,7 @@ export class Equalizer extends SettingsPanel {
         .fft=${!this.octave && this.display !== 'off' && this.display !== 'wave'}
         .waterfall=${this.display === 'waterfall'}
         .bypass=${this.bypass} .label=${this.name}
-        .mastering=${this.mastering} .zoomDb=${this.zoomDb}
+        .mastering=${this.mastering} .zoomDb=${this.zoomDb} .scaled=${this.settings[this.book.at('Scale')] / 100} .reach=${this.reach(points)}
         .huntDisabled=${!this.view || this.bypass || !!(this.lane && !this.playingMode)}
         @zoom-eq=${(e: CustomEvent<number>) => { this.zoomDb = e.detail }}
         .frequencyLock=${this.mastering && this.frequencyLock} .hunt=${!!this.monitor?.hunt}

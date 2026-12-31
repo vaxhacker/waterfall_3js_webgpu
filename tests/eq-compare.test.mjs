@@ -63,6 +63,9 @@ test('Match gives a channel the tone of the other one', () => {
   listen(session, 2)
   assert.equal(session.ready, true)
   const patch = session.match(rate, 0)
+  // Two of the eight bands are off by default. A fitted one has to play.
+  for (const id of 'ABCDEFGH') if (patch[`audioEq${id}Gain`]) assert.equal(patch[`audioEq${id}On`], 1, id)
+  assert.ok(!('audioEqBypass' in patch), 'a bypassed EQ stays bypassed')
   for (const [key, value] of Object.entries(patch)) {
     const [, min, max] = outputEQControls[key]
     assert.ok(value >= min && value <= max, key + ' ' + value)
@@ -94,4 +97,44 @@ test('red shows where both channels are strong after their EQs, and only there',
   // The first channel's own cut settles it.
   const cut = compareEQ(scope(bump(300), bump(300).map(db => db - 30)).scope, scope(bump(300)).scope)
   assert.deepEqual(listen(cut, 4), [])
+})
+
+test('a complex tone uses all eight bands, and all of them play', () => {
+  const bumps = [[60, 6], [140, -7], [320, 6], [700, -6], [1500, 7], [3200, -7], [6500, 6], [12000, -6]]
+  const change = hz.map(f => bumps.reduce((sum, [at, gain]) => sum + gain * Math.exp(-8 * Math.log2(f / at) ** 2), 0))
+  const session = compareEQ(scope(pink).scope, scope(add(pink, change)).scope)
+  listen(session, 4)
+  const patch = session.match(rate, 0), used = [...'ABCDEFGH'].filter(id => patch[`audioEq${id}Gain`])
+  assert.equal(used.length, 8)
+  const played = eqCurve('audio', { ...outputEQDefaults, ...patch }, hz, rate, 0)
+  const offset = played.reduce((sum, db, i) => sum + db - change[i], 0) / hz.length
+  const worst = Math.max(...hz.map((f, i) => f > 40 && f < 14000 ? Math.abs(played[i] - change[i] - offset) : 0))
+  assert.ok(worst < 2, 'the worst difference is ' + worst.toFixed(2) + ' dB')
+  session.close()
+})
+
+test('two sounds that never share a range cannot be matched', () => {
+  const only = (from, to) => hz.map(f => f > from && f < to ? -30 : -200)
+  const session = compareEQ(scope(only(30, 200)).scope, scope(only(2000, 9000)).scope)
+  listen(session, 6)
+  assert.equal(session.ready, false)
+  session.close()
+})
+
+test('red goes out when a channel stops playing', () => {
+  const bump = hz.map(f => -90 + 66 * Math.exp(-2 * Math.log2(f / 300) ** 2)), theirs = scope(bump)
+  let playing = true
+  const open = theirs.scope.open
+  theirs.scope.open = pre => {
+    const reader = open(pre)
+    return { read: bins => playing && reader.read(bins), close: reader.close }
+  }
+  const session = compareEQ(scope(bump).scope, theirs.scope)
+  assert.equal(listen(session, 4).length, 1)
+  playing = false
+  assert.equal(session.read(.1).length, 1, 'one missed frame is no reason to flicker')
+  assert.deepEqual(listen(session, 1), [])
+  // What it heard before still counts, for a Match after Stop.
+  assert.equal(session.ready, true)
+  session.close()
 })

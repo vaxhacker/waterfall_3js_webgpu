@@ -137,14 +137,14 @@ function smooth(levels: SpectrumLevels, width: number) {
   })
 }
 
-// A level is real when it stands clear of the bottom of the analyser and is
-// not too far under the strongest band. Compare in equal parts of an octave,
+// A level counts when it stands clear of the bottom of the analyser and is
+// not too far under the strongest band. A boost would only raise noise there. Compare in equal parts of an octave,
 // where the usual fall of music towards the top is 3 dB per octave less.
 function presence(levels: Float64Array) {
   const tilted = levels.map((db, i) => db + 10 * Math.log10(2) * gridOctave(i))
   const top = Math.max(...tilted)
   return levels.map((db, i) => db === -Infinity ? 0
-    : clamp((db + 90) / 10, 0, 1) * clamp((tilted[i]! - top + 72) / 12, 0, 1))
+    : clamp((db + 88) / 10, 0, 1) * clamp((tilted[i]! - top + 60) / 12, 0, 1))
 }
 
 /** The change in dB that gives the source the balance of the reference.
@@ -211,10 +211,10 @@ function fitting(curve: Curve, rate: number) {
     const hz = curve.hz[i]!, db = curve.db[i]!
     if (!(hz >= 20 && hz <= 20000 && hz < .49 * rate) || !Number.isFinite(db)) continue
     // The curve is zero where nothing was heard. Keep the bands close to
-    // that as well, with less weight than the parts that had sound.
+    // that as well, with a little less weight than the parts that had sound.
     const known = curve.weight ? clamp(curve.weight[i]! || 0, 0, 1) : 1
     const edge = hz < 40 || hz > 16000 ? .5 : 1
-    rows.push({ s: Math.sin(Math.PI * hz / rate) ** 2, db: clamp(db, -24, 24), weight: edge * (.2 + .8 * known) })
+    rows.push({ s: Math.sin(Math.PI * hz / rate) ** 2, db: clamp(db, -24, 24), weight: edge * (.7 + .3 * known) })
   }
   const total = rows.reduce((sum, { weight }) => sum + weight, 0)
   const target = Float64Array.from(rows, ({ db }) => db)
@@ -288,7 +288,7 @@ export function fitBands(curve: Curve, { rate = 48000, bands: most = 8, toleranc
   const enough = ({ rms, peak }: { rms: number; peak: number }) => rms <= tolerance && peak <= 3 * tolerance
   const largest = target.reduce((peak, db) => Math.max(peak, Math.abs(db)), 0)
   // Two bands could otherwise fight each other with huge opposite gains.
-  const cap = Math.min(24, 1.5 * largest + 1)
+  const cap = Math.min(24, 1.1 * largest + 1)
   const top = Math.min(20000, .49 * rate)
   function bounded({ type, hz, gain, q }: MatchBand): MatchBand {
     const shelf = type !== 'peaking'

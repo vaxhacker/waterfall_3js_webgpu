@@ -1,6 +1,7 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
 import { createEqualizer, eqDelay, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
+import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 import { wave } from '@waterfallmusic/sdk/wave'
 
 export { wave }
@@ -27,6 +28,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
   let cancelEnd: (() => void) | undefined
   let startTime = 0
   let revision = 0
+  let started = false
   const voices = new Map<Strip, ReturnType<typeof connect>>()
   const hosted = new Map<Strip, ReturnType<typeof connect>>()
 
@@ -51,7 +53,11 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       source,
       input: eq.input,
       get seconds() { return eq.seconds },
-      // A moving band changes the delay once its processor has loaded.
+      // Spectral bands are new, so nothing else makes up for their delay.
+      get late() {
+        const plan = eqPlan('audio', strip.settings)
+        return plan.wet && plan.spectral ? spectralDelay(ctx.sampleRate) / ctx.sampleRate : 0
+      },
       ready: eq.ready,
       update() {
         const before = eq.seconds
@@ -97,6 +103,10 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
         const start = origin + lap * cycle
         const time = Math.max(when, start, ctx.currentTime)
+        // Start a late strip early. A bounce has no time before its first bar,
+        // so there the strips keep together instead.
+        const late = Math.max(...ports.map(({ voice }) => voice.late))
+        const early = Math.min(late, time - ctx.currentTime)
         for (const { voice, buffer } of ports) {
           if (time - start >= buffer.duration) continue
           const source = lap === 0 ? voice.source : ctx.createBufferSource()
@@ -109,7 +119,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
             pending.delete(source)
             source.disconnect()
           }
-          source.start(time, Math.max(0, time - start))
+          source.start(time - early + late - voice.late, Math.max(0, time - start))
         }
         lap++
       }
@@ -117,6 +127,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     schedule()
     return {
       schedule,
+      ready: Promise.all(ports.map(({ voice }) => voice.ready)).then(() => {}),
       close() {
         for (const node of pending) {
           node.onended = null
@@ -210,9 +221,11 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     cancelEnd?.()
     cancelEnd = undefined
     for (const voice of voices.values()) {
-      voice.source.stop()
+      // A source that still waits for its EQ has nothing to stop.
+      if (started) voice.source.stop()
       voice.release()
     }
+    started = false
     voices.clear()
     if (device) {
       void device.close()
@@ -242,6 +255,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       if (revision !== request) return
       startTime = ctx.currentTime + 0.05 + Math.max(...tracks.map(track => track.seconds))
       for (const track of tracks) track.source.start(startTime - track.seconds, offset)
+      started = true
       const duration = Math.max(...tracks.map(track => track.source.buffer!.duration))
       cancelEnd = atAudioTime(ctx, startTime + duration - offset, () => {
         if (request !== revision) return

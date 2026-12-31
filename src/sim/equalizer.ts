@@ -339,6 +339,14 @@ export interface MovingBand {
   release: number
 }
 
+/** What a spectral band moves, and by how much at most. It has the width of
+ * the still band, and stops at the same 30 dB as a band that moves as a whole. */
+export function spectralShape({ shape, type, hz, q, adaptive, mastering, gain, range, scale }: MovingBand) {
+  const pairs = shape >= firstSlope ? filterChoices[shape]![2] : 1
+  const most = Math.max(-30 - gain, Math.min(30 - gain, range)) * scale
+  const width = type !== 'peaking' ? mastering ? q : Math.SQRT1_2 : adaptive ? q * 2 ** (Math.abs(most) / 18) : q
+  return { hz, q: width, pairs, shape: type as 'peaking' | 'lowshelf' | 'highshelf', range: Math.max(-30, Math.min(30, most)) }
+}
 /** The sections of a moving band while its scaled gain is `db`. */
 export function movingSections({ shape, type, hz, q, adaptive, mastering }: MovingBand, db: number) {
   const point = { label: '', shape, type, passes: filterChoices[shape]![2], hz, q, gain: db }

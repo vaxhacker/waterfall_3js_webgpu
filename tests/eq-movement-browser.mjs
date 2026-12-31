@@ -104,7 +104,7 @@ export async function checkEqMovement(page) {
   const [high, low] = await swing()
   assert.ok(low - high > 5 && low > 52, 'the bead moves down in the loud half: ' + high + ' to ' + low)
   await eq.screenshot({ path: '.cache/eq-moving.png' })
-  const spectral = eq.getByRole('switch', { name: 'Spectral', exact: true })
+  const spectral = eq.getByRole('button', { name: 'Spectral', exact: true })
   await spectral.click()
   assert.equal(await read('DSpectral'), 1)
   await page.waitForTimeout(500)
