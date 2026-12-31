@@ -62,8 +62,9 @@ export async function gear() {
       },
     })
   }
-  // Same drive and ceiling for all four modes, so they can be compared. The
-  // program patches follow with the settings that people actually load.
+  // Same drive and ceiling for all four modes, so they can be compared. The dial
+  // for the ceiling ends at -3.5. The program patches follow, with the settings
+  // that people actually load.
   for (const [i, name] of m.limiterOptions.audioLimiterAlgorithm.entries()) {
     for (const [k, detail] of [
       [0, ''],
@@ -73,7 +74,7 @@ export async function gear() {
         audioLimiterAlgorithm: i,
         audioLimiterOversample: k,
         audioLimiterGain: 6,
-        audioLimiterCeiling: 0,
+        audioLimiterCeiling: -3.5,
         audioLimiterLink: 100,
       })
   }
@@ -100,7 +101,8 @@ export async function gear() {
 
 // Run a signal through a processor in blocks, as the browser does. With `late`,
 // play that many frames longer and cut them off the front. Output then lines up
-// with the input. The input is copied, so many devices can share it.
+// with the input. The input is copied, so many devices can share it. One bad
+// sample anywhere stops the run, also in the part that gets cut off.
 export function play(process, x, late = 0) {
   const n = x.l.length,
     whole = Math.ceil((n + late) / block) * block
@@ -113,6 +115,7 @@ export function play(process, x, late = 0) {
   for (let i = 0; i < whole; i += block) {
     const j = i + block
     process(l.subarray(i, j), r.subarray(i, j), a.subarray(i, j), b.subarray(i, j), i)
+    for (let k = i; k < j; k++) if (!Number.isFinite(a[k] + b[k])) throw Error(`nonfinite sample at frame ${k - late}`)
   }
   return { l: a.subarray(late, late + n), r: b.subarray(late, late + n), stop: x.stop }
 }

@@ -74,11 +74,14 @@ export function layout(sounds, rate, { raw = 0.8, bent = 0.3 } = {}) {
   return { l, r, stops }
 }
 
+// How often the first sound plays again after the tour. The first time shows what
+// the device still remembers, the last time whether it has let go.
+const returns = 8
 /** Play the whole tour through a fresh device, then rest and play the first
- * sound again. A second fresh device hears the first sound, silence for as
- * long as the tour takes, and the first sound again. Both run equally long, so
- * a slow wobble is in the same place and only the tour can make them differ.
- * `late` is the device's own delay in frames. */
+ * sound again, eight times in a row. A second fresh device hears the first
+ * sound, silence for as long as the tour takes, and then the same. Both run
+ * equally long, so a slow wobble is in the same place and only the tour can make
+ * them differ. `late` is the device's own delay in frames. */
 export function ride(make, rate, { l, r, stops }, late = 0) {
   const quiet = new Float32Array(block),
     a = new Float32Array(block),
@@ -87,7 +90,7 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
     until = stops.at(-1).at + stops.at(-1).n,
     again = l.length + Math.ceil((2.5 * rate) / block) * block,
     // Play on until the last frame has come out of the device.
-    end = Math.ceil((again + n + late) / block) * block
+    end = Math.ceil((again + returns * n + late) / block) * block
   // Run one device. `from(i)` says where on the track block i comes from, or -1
   // for silence. `visit` gets every output frame, counted on the input's clock.
   const run = (unit, from, visit) => {
@@ -98,11 +101,15 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       for (let j = 0; j < block; j++) visit(i + j - late, a[j], b[j])
     }
   }
-  const returning = i => (i >= again && i < again + n ? i - again : -1)
-  const rows = stops.map(() => ({ power: 0, peak: 0, dc: 0 }))
-  let k = 0,
-    after = 0,
-    calm = 0
+  const returning = i => (i >= again && i < again + returns * n ? (i - again) % n : -1)
+  const rows = stops.map(() => ({ power: 0, peak: 0, dcL: 0, dcR: 0 }))
+  // Power of each return, after the tour and after silence.
+  const after = Array(returns).fill(0),
+    calm = Array(returns).fill(0)
+  const count = (sums, frame, p, q) => {
+    if (frame >= again && frame < again + returns * n) sums[Math.floor((frame - again) / n)] += p * p + q * q
+  }
+  let k = 0
   run(
     make(rate),
     i => (i < l.length ? i : returning(i)),
@@ -114,9 +121,10 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       if (frame >= 0 && frame < until) {
         const row = rows[k]
         row.power += p * p + q * q
-        row.dc += p + q
+        row.dcL += p
+        row.dcR += q
         row.peak = max(row.peak, abs(p), abs(q))
-      } else if (frame >= again && frame < again + n) after += p * p + q * q
+      } else count(after, frame, p, q)
     },
   )
   run(
@@ -124,10 +132,10 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
     i => (i < n ? i : returning(i)),
     (frame, p, q) => {
       if (!Number.isFinite(p + q)) throw Error('nonfinite sample in the quiet run')
-      if (frame >= again && frame < again + n) calm += p * p + q * q
+      count(calm, frame, p, q)
     },
   )
-  const read = rows.map(({ power, peak, dc }, i) => {
+  const read = rows.map(({ power, peak, dcL, dcR }, i) => {
     const { sound, family, bend: kind, n, in: input } = stops[i]
     return {
       sound,
@@ -137,27 +145,39 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       gain: input > 1e-9 ? tidy(level(power / (2 * n)) - level(input)) : null,
       out: tidy(level(power / (2 * n))),
       peak: tidy(20 * log10(max(peak, 1e-9))),
-      dc: tidy(abs(dc) / (2 * n)),
+      dc: tidy(max(abs(dcL), abs(dcR)) / n),
     }
   })
+  // One stop by itself through a fresh device: its peak and its level, in dB.
+  const solo = ({ at, n: length }) => {
+    const unit = make(rate)
+    let peak = 1e-9,
+      power = 0
+    for (let i = 0; i < length + late; i += block) {
+      const x = [l, r].map(c => {
+        const part = new Float32Array(block)
+        if (i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
+        return part
+      })
+      unit(x[0], x[1], a, b, i)
+      for (let j = 0; j < block; j++) {
+        if (!Number.isFinite(a[j] + b[j])) throw Error('nonfinite sample in a stop by itself')
+        peak = max(peak, abs(a[j]), abs(b[j]))
+        power += a[j] ** 2 + b[j] ** 2
+      }
+    }
+    return { peak: tidy(20 * log10(peak)), out: tidy(level(power / (2 * length))) }
+  }
   // An echo or a long reverb can push the next stop over the top. Play the
   // loudest stop once more by itself, so a reader can tell the two apart.
-  const top = read.reduce((most, row, i) => (row.peak > read[most].peak ? i : most), 0),
-    { at, n: length } = stops[top],
-    unit = make(rate)
-  let alone = 1e-9
-  for (let i = 0; i < length + late; i += block) {
-    const x = [l, r].map(c => {
-      const part = new Float32Array(block)
-      if (i < length) part.set(c.subarray(at + i, at + Math.min(length, i + block)))
-      return part
-    })
-    unit(x[0], x[1], a, b, i)
-    for (let j = 0; j < block; j++) alone = max(alone, abs(a[j]), abs(b[j]))
-  }
-  read[top].alone = tidy(20 * log10(alone))
-  // No comeback when the device plays nothing there at all.
-  return { stops: read, comeback: calm / (2 * n) < 1e-12 ? null : tidy(level(after / (2 * n)) - level(calm / (2 * n))) }
+  const top = read.reduce((most, row, i) => (row.peak > read[most].peak ? i : most), 0)
+  read[top].alone = solo(stops[top]).peak
+  // The same for every stop with nothing to hear. A gate or a filter may close on
+  // it, and then does so again. A device that broke on the way plays it now.
+  for (const [i, row] of read.entries()) if (row.gain !== null && row.out < -100) row.silentAlone = solo(stops[i]).out
+  // Null when the device plays nothing there even without a tour.
+  const back = i => (calm[i] / (2 * n) < 1e-12 ? null : tidy(level(after[i] / (2 * n)) - level(calm[i] / (2 * n))))
+  return { stops: read, comeback: back(0), settled: back(returns - 1) }
 }
 
 /** The few numbers worth keeping per device: each bend's usual change in gain
@@ -182,13 +202,14 @@ export function sum(result) {
   const top = (key, count = 3) => [...result.stops].sort((p, q) => q[key] - p[key]).slice(0, count)
   return {
     comeback: result.comeback,
+    settled: result.settled,
     shift,
     loudest: top('peak'),
     offset: top('dc', 1)[0],
-    // Nothing out where something clear went in. A gate may close on a whisper, and
-    // a low filter may remove a pure 12 kHz test tone, so neither of those counts.
+    // Nothing out where something went in. `alone` is the level when the stop plays by
+    // itself. findings.mjs decides which of these are faults.
     silent: result.stops
-      .filter(s => s.in > -60 && s.family !== 'test' && s.out < -100)
-      .map(s => `${s.sound}, ${s.bend}`),
+      .filter(s => s.silentAlone !== undefined)
+      .map(s => ({ stop: `${s.sound}, ${s.bend}`, in: s.in, alone: s.silentAlone })),
   }
 }

@@ -84,21 +84,27 @@ const phases = [1, 2, 3].map(q =>
     return (Math.sin(Math.PI * d) / (Math.PI * d)) * (0.5 + 0.5 * Math.cos((Math.PI * d) / 12.5))
   }),
 )
-/** The loudest point of the curve between the samples. */
+// The most that a filter can raise its loudest sample: all taps pulling one way.
+const reach = max(...phases.map(taps => taps.reduce((sum, v) => sum + abs(v), 0)))
+/** The loudest point of the curve through the samples. Never below the loudest
+ * sample itself. The first and last 12 frames count as samples only, since the
+ * curve there depends on sound that was cut off. */
 export function truePeak({ l, r }) {
   let top = 0
+  for (const x of [l, r]) for (const v of x) top = max(top, abs(v))
   for (const x of [l, r])
-    for (let i = 12; i < x.length - 13; i++) {
-      const here = abs(x[i])
-      top = max(top, here)
-      // A sample this far below the peak cannot have a new peak beside it. Skipping
-      // those makes this many times faster.
-      if (here < top * 0.4) continue
-      for (const taps of phases) {
-        let y = 0
-        for (let k = 0; k < 24; k++) y += taps[k] * x[i - 11 + k]
-        top = max(top, abs(y))
-      }
+    for (let from = 0; from + 24 <= x.length; from += 64) {
+      const to = min(from + 64, x.length - 23)
+      let near = 0
+      for (let i = from; i < to + 23; i++) near = max(near, abs(x[i]))
+      // Safe to skip: even the worst case in this stretch stays below the peak.
+      if (near * reach <= top) continue
+      for (let i = from; i < to; i++)
+        for (const taps of phases) {
+          let y = 0
+          for (let k = 0; k < 24; k++) y += taps[k] * x[i + k]
+          top = max(top, abs(y))
+        }
     }
   return top
 }
@@ -187,12 +193,14 @@ export function signals(rate) {
 
 const readers = {
   // Gain and harmonics 2 to 5 at each level. Each reading starts 0.13 s into its
-  // step, so slower devices have mostly settled. Harmonics are against the note.
+  // step, so slower devices have mostly settled. At 44.1 kHz it starts a little
+  // sooner, to end before the next step. Harmonics are against the note.
   ladder(_x, y, rate, hz) {
     const k = round((hz * size) / rate),
-      m = mid(y)
+      m = mid(y),
+      wait = min(0.13, 0.5 - size / rate)
     return ladder.map((input, i) => {
-      const s = spectrum(m, round((i * 0.5 + 0.13) * rate), size),
+      const s = spectrum(m, floor((i * 0.5 + wait) * rate), size),
         h = [1, 2, 3, 4, 5].map(j => (k * j < s.length - 5 ? db(near(s, k * j)) : null))
       return { input, gain: tidy(h[0] - input), harmonics: h.slice(1).map(v => (v === null ? null : tidy(v - h[0]))) }
     })
@@ -237,6 +245,12 @@ const readers = {
       held = mean(steps(1.9, 1.98)),
       start = steps(1.004, 1.12),
       back = steps(2.006, 3.9)
+    // The gain through the hit and after it, for drawing: every 4 ms at first, where
+    // things move fast, then every 20 ms. Times are in ms from the start of the hit.
+    const times = [
+      ...Array.from({ length: 60 }, (_, i) => 4 * i - 40),
+      ...Array.from({ length: 90 }, (_, i) => 200 + 20 * i),
+    ]
     const target = held + (quiet - held) * 0.63,
       recovered = back.findIndex(v => (quiet > held ? v >= target : v <= target))
     return {
@@ -245,6 +259,7 @@ const readers = {
       over: tidy(max(...start) - held),
       dip: tidy(held - min(...start)),
       releaseMs: abs(quiet - held) < 0.5 || recovered < 0 ? null : recovered + 6,
+      curve: times.map(ms => [ms, tidy(gain(1 + ms / 1000))]),
     }
   },
   // Cut left 10 ms after bursts of rising length: how a slow stage builds up.
@@ -324,9 +339,10 @@ export function hear(x, y) {
     sideIn = 0,
     sideOut = 0,
     peak = 0,
-    dcIn = 0,
-    dcOut = 0,
     tail = 0
+  // Offsets for left and right apart. Opposite ones would cancel in one sum.
+  const dcIn = [0, 0],
+    dcOut = [0, 0]
   const n = y.l.length
   for (let i = 0; i < n; i++) {
     const a = x.l[i],
@@ -340,11 +356,14 @@ export function hear(x, y) {
     sideIn += (a - b) ** 2 / 2
     sideOut += (c - d) ** 2 / 2
     peak = max(peak, abs(c), abs(d))
-    dcIn += a + b
-    dcOut += c + d
+    dcIn[0] += a
+    dcIn[1] += b
+    dcOut[0] += c
+    dcOut[1] += d
     if (i >= x.stop) tail += c * c + d * d
   }
   return {
+    in: tidy(level(xx / (2 * n))),
     gain: tidy(level(yy / n) - level(xx / n)),
     peak: tidy(db(peak)),
     between: tidy(db(truePeak(y))),
@@ -354,7 +373,7 @@ export function hear(x, y) {
     // Only the offset that the device added. Turning a sound up also turns up an
     // offset it already had, so allow for that. A device that makes the sound
     // quieter may still pass the offset whole, so never scale it down.
-    dc: tidy(max(0, abs(dcOut) - abs(dcIn) * max(1, sqrt(xx ? yy / xx : 1))) / (2 * n)),
+    dc: tidy(max(0, ...dcOut.map((v, k) => abs(v) - abs(dcIn[k]) * max(1, sqrt(xx ? yy / xx : 1)))) / n),
     tail: tidy(level(tail / max(1, 2 * (n - x.stop)))),
   }
 }

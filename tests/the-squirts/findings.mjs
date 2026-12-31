@@ -3,10 +3,10 @@
 // How far below its settled gain a device may dip after a hit. Automatic
 // level matching settles slowly by design, so it gets more room.
 const dips = { limiter: 2, glue: 6, warm: 6 }
-// How many dB off a sound may come back after other sounds and a rest. Level
-// matching in these two remembers what it heard last, and a short rest does not
-// clear it. GLUE with matching off comes back within 0.03 dB.
-const returns = { glue: 3, warm: 3 }
+// Level matching in these two remembers what it heard last, and a short rest does
+// not clear it. So they may be off when a sound returns after the tour, but like
+// everything else they have to be right again after a few seconds of it.
+const matching = new Set(['glue', 'warm'])
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
@@ -18,17 +18,27 @@ export function findings(device, exact, sounds, flips, tour) {
   if (jump?.dip > dips[device.family]) {
     say('dip', jump.dip, `cuts ${jump.dip.toFixed(1)} dB too far after a loud hit before it settles`)
   }
+  const heard = sounds.filter(s => !s.error)
   if (device.family === 'limiter' && quarter) {
+    // The ceiling holds for the test tone and for every sound we have.
     const ceiling = device.settings.audioLimiterCeiling,
-      over = quarter.between - ceiling
-    if (quarter.sample > ceiling + 0.02)
+      all = [{ sound: 'a 12 kHz tone', peak: quarter.sample, between: quarter.between }, ...heard],
+      most = key => all.reduce((a, b) => (b[key] > a[key] ? b : a)),
+      top = most('peak'),
+      curve = most('between')
+    if (top.peak > ceiling + 0.02)
       say(
         'ceiling',
-        quarter.sample - ceiling,
-        `lets samples ${(quarter.sample - ceiling).toFixed(2)} dB over the ceiling`,
+        top.peak - ceiling,
+        `lets samples ${(top.peak - ceiling).toFixed(2)} dB over the ceiling on ${top.sound}`,
       )
-    if (device.settings.audioLimiterOversample && over > 0.1)
-      say('between', over, `lets peaks between samples ${over.toFixed(2)} dB over the ceiling`)
+    // Only oversampling promises anything about the curve between the samples.
+    if (device.settings.audioLimiterOversample && curve.between > ceiling + 0.1)
+      say(
+        'between',
+        curve.between - ceiling,
+        `lets peaks between samples ${(curve.between - ceiling).toFixed(2)} dB over the ceiling on ${curve.sound}`,
+      )
     const loud = exact.ladder100?.at(-1),
       third = loud?.harmonics[1]
     if (third > -60) say('bass', third, `adds a third harmonic at ${third.toFixed(0)} dB to a loud 100 Hz tone`)
@@ -46,8 +56,8 @@ export function findings(device, exact, sounds, flips, tour) {
   if (left && Math.abs(left.left - left.right) < 0.01 && left.left > -90)
     say('mono', 0, 'sends a left-only sound to both sides equally')
   // What the whole sound bank showed.
-  const heard = sounds.filter(s => !s.error),
-    dead = heard.filter(s => s.peak < -90)
+  // A gate may close on a whisper at -63 dB. Anything clearer has to come through.
+  const dead = heard.filter(s => s.in > -60 && s.peak < -90)
   const folded = heard.filter(s => s.sideIn > 0.05 && s.sideOut < 1e-9)
   if (dead.length) say('silent', dead.length, `goes silent on ${dead.map(s => s.sound).join(', ')}`)
   if (folded.length && !out.some(f => f.kind === 'mono'))
@@ -63,7 +73,9 @@ export function findings(device, exact, sounds, flips, tour) {
   else if (flips) {
     const { comeback, peak } = flips,
       ceiling = device.settings?.audioLimiterCeiling
-    if (Math.abs(comeback) > (returns[device.family] ?? 0.5))
+    // Null means that the beat never came back, not even after silence.
+    if (comeback === null) say('silent', 99, 'plays nothing when a beat returns after silence')
+    else if (Math.abs(comeback) > 0.5)
       say(
         'stuck',
         Math.abs(comeback),
@@ -97,18 +109,24 @@ export function findings(device, exact, sounds, flips, tour) {
     // Sounds go in at -1.9 dB, so this is 8 dB more than the loudest input.
     if (device.family !== 'limiter' && top.peak > 6)
       say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
-    if (tour.silent.length)
-      say(
-        'tour-silent',
-        tour.silent.length,
-        `goes silent ${tour.silent.length} times on the tour, first on ${tour.silent[0]}`,
-      )
-    if (Math.abs(tour.comeback) > (returns[device.family] ?? 0.5))
+    // Silent on the tour and not by itself means that something broke on the way. One
+    // that is silent both times counts when a clear sound went in. A filter may do
+    // that to a high tone, so those need the first kind of proof.
+    const lost = tour.silent.filter(s => s.alone > -90 || (s.in > -60 && device.family !== 'vent'))
+    if (lost.length)
+      say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)
+    const { comeback, settled } = tour,
+      off = v => `${Math.abs(v).toFixed(1)} dB ${v > 0 ? 'louder' : 'quieter'}`
+    if (comeback === null || settled === null)
+      say('silent', 99, 'plays nothing when the first sound returns after silence')
+    else if (Math.abs(settled) > 0.5)
       say(
         'tour-stuck',
-        Math.abs(tour.comeback),
-        `plays ${Math.abs(tour.comeback).toFixed(1)} dB ${tour.comeback > 0 ? 'louder' : 'quieter'} 2.5 seconds after the tour than after a rest`,
+        Math.abs(settled),
+        `still plays ${off(settled)} after the tour, once the same sound has run for five seconds`,
       )
+    else if (Math.abs(comeback) > 0.5 && !matching.has(device.family))
+      say('tour-stuck', Math.abs(comeback), `plays ${off(comeback)} 2.5 seconds after the tour than after a rest`)
   }
   for (const s of sounds.filter(s => s.error)) say('failed', 99, `fails on ${s.sound}: ${s.error}`)
   return out

@@ -4,6 +4,7 @@
 // --tones only the exact readings.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
 import { bendNames } from './bends.mjs'
@@ -12,6 +13,9 @@ import { findings } from './findings.mjs'
 import { flip, flipping, pairing } from './flips.mjs'
 import { delay, gear, play } from './gear.mjs'
 import { everySound, layout, ride, sum } from './tour.mjs'
+
+// This file by name. `import.meta.filename` needs Node 20.11, we support 20.0.
+const self = fileURLToPath(import.meta.url)
 
 // Sounds are made once, in memory that every worker reads.
 const share = x => {
@@ -103,7 +107,7 @@ if (!isMainThread && workerData?.squirts) {
     }
   })
   parentPort.postMessage({ ready: true })
-} else if (process.argv[1] === import.meta.filename) {
+} else if (process.argv[1] === self) {
   const { values } = parseArgs({
     options: {
       out: { type: 'string' },
@@ -118,7 +122,8 @@ if (!isMainThread && workerData?.squirts) {
   const rate = Number(values.rate),
     jobs = Number(values.jobs)
   if (!values.out || existsSync(values.out)) throw Error('Give --out a folder that does not exist yet')
-  if (!(rate >= 32000 && rate <= 192000) || !(jobs >= 1)) throw Error('Bad rate or number of jobs')
+  // Below 44.1 kHz a spectrum takes longer than one step of the level ladder.
+  if (!(rate >= 44100 && rate <= 192000) || !(jobs >= 1)) throw Error('Bad rate or number of jobs')
   const queue = (await gear()).filter(d => d.id.startsWith(values.only)).map(d => d.id),
     order = [...queue],
     done = new Map()
@@ -131,7 +136,7 @@ if (!isMainThread && workerData?.squirts) {
       { length: Math.min(jobs, queue.length) },
       () =>
         new Promise((resolve, reject) => {
-          const worker = new Worker(import.meta.filename, { workerData: shared })
+          const worker = new Worker(self, { workerData: shared })
           worker.on('error', reject)
           worker.on('exit', resolve)
           worker.on('message', result => {
@@ -148,7 +153,9 @@ if (!isMainThread && workerData?.squirts) {
   // A device without a result took its worker down. Say so instead of dropping it.
   const results = order.map(id => done.get(id) ?? { id, failure: 'the worker stopped' })
   const failed = results.filter(r => r.failure),
-    found = results.flatMap(r => r.findings ?? [])
+    found = results.flatMap(r => r.findings ?? []),
+    // A sound, the flipping or the tour can also fail and leave the rest intact.
+    broken = found.filter(f => f.kind === 'failed')
   mkdirSync(values.out, { recursive: true })
   // One row per device and sound, one column per bend: the gain in dB.
   if (shared.stimuli.track) {
@@ -169,7 +176,7 @@ if (!isMainThread && workerData?.squirts) {
   for (const f of found) console.log(`${f.id.padEnd(12)} ${f.name}: ${f.text}`)
   for (const r of failed) console.error(`${r.id} did not run: ${r.failure}`)
   console.log(
-    `${results.length - failed.length} devices, ${[values.flips && 'flips only', values.tour && 'tour only', values.tones && 'tones only'].filter(Boolean).join(' and ') || `${shared.stimuli.sounds.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
+    `${results.length - failed.length} devices, ${[values.flips && 'flips only', values.tour && 'tour only', values.tones && 'tones only'].filter(Boolean).join(' and ') || `${shared.stimuli.sounds.length} sounds each`}, ${found.length} findings, ${failed.length + broken.length} failures`,
   )
-  if (failed.length) process.exitCode = 1
+  if (failed.length || broken.length) process.exitCode = 1
 }

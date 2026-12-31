@@ -98,14 +98,20 @@ npm run audio:deep -- --out .cache/deep-devices
 npm run audio:deep -- --out .cache/limiter --only limiter
 ```
 
-It covers the 42 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character.
+It covers the 42 machines, the four master limiter modes at one drive and ceiling, the limiter programs, RIPTIDE and UNDERTOW. `devices.jsonl` has one line of readings per device. `findings.txt` has the faults. A finding is a reason to look and listen. Noise, folding and offset can be part of a machine's character. The run ends with an error when a device crashes or makes a sample that is not a number.
+
+```sh
+node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
+```
+
+This turns a full run into a page: every device and sound at a glance, then nine charts per device and its family side by side. It holds numbers only, no recordings. Add a device to the address to open on it, as in `results.html#warm/1`.
 
 | Signal | What it answers |
 | --- | --- |
 | ladder | gain and harmonics at 16 levels, at 100 Hz, 1 kHz and 6 kHz |
 | pair | how far a bass note moves a treble note |
 | fold | the worst false tone below a loud 5, 9 or 13 kHz note |
-| jump | cut while a tone is loud, how far it dips past that, and the release time |
+| jump | cut while a tone is loud, how far it dips past that, the release time, and the gain over time |
 | bursts | how much cut is left after 1 to 256 ms of loud sound |
 | spike | how many samples before and after a peak the gain moves |
 | comb | response from 30 Hz to near half the rate |
@@ -135,7 +141,7 @@ node tests/the-squirts/listen-tour.mjs .cache/tour.html
 node tests/the-squirts/listen-tour.mjs .cache/tour-warm.html --through warm/1
 ```
 
-The first command measures. `tour.tsv` has the gain for every device, sound and bend. A device must stay finite, and the opening sound must come back at the level it has after silence. GLUE and AUDIOWARMER get 3 dB of room there, because their level matching remembers the last sound through a rest. The exact number is `comeback` in `devices.jsonl`. The other two write a page to listen to, dry or through one device. Press any cell to play from there. The page contains the recordings, so keep it out of the repository.
+The first command measures. `tour.tsv` has the gain for every device, sound and bend. A device must stay finite, and the opening sound must come back at the level it has after silence. It plays eight times in a row: `comeback` in `devices.jsonl` is the first time, `settled` the last, about five seconds later. GLUE and AUDIOWARMER may be off at first, because their level matching remembers the last sound through a rest. At the end nobody may be. A stop that falls silent is played again by itself. If it sounds then, something broke on the way. The other two write a page to listen to, dry or through one device. Press any cell to play from there. The page contains the recordings, so keep it out of the repository.
 
 `recordings.mjs` finds the recordings by folder, so new ones join by themselves. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
 
