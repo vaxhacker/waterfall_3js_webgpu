@@ -454,19 +454,19 @@ for (const [id, tail] of Object.entries(holders)) {
   })
 }
 
-test('Music Constellation eightings lets go of its oldest note when a ninth arrives', () => {
+test('Music Constellation eightings lets go of its oldest note when a seventeenth arrives', () => {
   const { ctx, nodes } = graph()
   const unit = devices.eightings.create(ctx, ctx.createGain())
   const before = nodes.length
   const press = (time, note) => unit.trigger(fresh('eightings').patch, { step: 0, time, seconds: .1, root: 110 }, note, 100, 4)
-  for (let i = 0; i < 8; i++) press(0, 40 + i)
+  for (let i = 0; i < 16; i++) press(0, 40 + i)
   press(1, 60)
   press(1, 62)
   const voices = nodes.slice(before).filter(n => n.kind === 'Oscillator').filter((_, i) => i % 8 === 0)
-  assert.deepEqual(voices.map(n => sounding(n, 1.1) > 0), [false, false, ...Array(8).fill(true)])
+  assert.deepEqual(voices.map(n => sounding(n, 1.1) > 0), [false, false, ...Array(16).fill(true)])
   assert.equal(voices[0].frequency.value, 110 * 2 ** (-5 / 12))
   unit.update(fresh('eightings').patch, 220, 150)
-  assert.ok(Math.abs(voices[9].frequency.value - 220 * 2 ** (17 / 12)) < 1e-9, 'a held note follows the root')
+  assert.ok(Math.abs(voices[17].frequency.value - 220 * 2 ** (17 / 12)) < 1e-9, 'a held note follows the root')
   unit.close()
 })
 
@@ -607,7 +607,7 @@ function solo(id, patch, offline) {
 }
 const players = Object.keys(followers)
 // How many notes each device lets sound at once.
-const polyphony = { floodbell: 8, eightings: 8, foldwater: 16, mouthriver: 16 }
+const polyphony = { floodbell: 8, eightings: 16, foldwater: 16, mouthriver: 16 }
 
 for (const id of players) {
   const limit = polyphony[id] ?? 64

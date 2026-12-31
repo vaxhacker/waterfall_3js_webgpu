@@ -229,7 +229,8 @@ const longestWait = 8
 function ownScore(score: Score, steps: number, chain: MidiChain): Score {
   const { bars = 1, notes, controls } = score
   let own = steps
-  for (const want of chainCycles(chain).sort((a, b) => a - b)) while (own % want && own < bars) own += steps
+  for (const want of chainCycles(chain, score.length / bars).sort((a, b) => a - b))
+    while (own % want && own < bars) own += steps
   if (own >= bars || bars % own) return score
   const length = (score.length / bars) * own
   const repeats = <T extends { at: number }>(events: readonly T[]) => {
@@ -441,6 +442,8 @@ function renderChannel(
     loop: cyclic,
     rate,
     root: song.receiver.tuning,
+    // The panel has this same identity. An export uses a separate project.
+    player: song.clips?.events,
     sources: rackSounds!,
   }))
   const frame = frames.at(-1)!

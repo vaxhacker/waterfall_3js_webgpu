@@ -116,6 +116,8 @@ export interface Stereo {
   right: Float32Array
 }
 export interface AudioFrame extends Score {
+  /** The same player as the panel. A bounce has a deck of its own. */
+  player?: EventTarget
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
   /** The transport will repeat this score. */
@@ -184,7 +186,7 @@ export interface Device {
   /** Bars until the device repeats itself. The song's cycle grows to hold them,
    * up to 16 bars. Its process or render then sees all of them in one score,
    * where one bar lasts score.length / score.bars. One bar if omitted. */
-  cycle?: (patch: Patch) => number
+  cycle?: (patch: Patch, steps?: number) => number
   /** Seconds of crossfade at the loop point, for a device that runs on from one
    * pass into the next. The host renders two passes in one go, as a score twice
    * as long, so every voice, filter and echo carries over. Zero starts each

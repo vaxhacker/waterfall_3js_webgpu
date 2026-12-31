@@ -145,7 +145,9 @@ function ring(
     return { carrier, modulator, depth }
   })
 
+  let until = end
   function stop(time: number) {
+    until = time
     for (const { carrier, modulator } of pairs) {
       carrier.stop(time)
       modulator.stop(time)
@@ -156,7 +158,9 @@ function ring(
   pairs[0]!.carrier.onended = () => gate.disconnect()
   return {
     at: start,
-    end,
+    get end() {
+      return until
+    },
     tune(patch: Patch, now: number) {
       // A ringing bell retains the root of its strike across bar changes.
       // Changing the number of pairs applies to the next strike. Keep
@@ -196,7 +200,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   // The pattern does not pass this guard.
   const guard = chordGuard(ctx, bus)
   const pool = voicePool<ReturnType<typeof ring>>(ctx, polyphony)
-  let sounding: ReturnType<typeof ring>[] = []
   let last: Patch | undefined
   let previous: Patch | undefined
   let closed = false
@@ -205,8 +208,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   function strike(p: Patch, root: number, when: number, level: number, out: AudioNode = bus) {
     const time = Math.max(ctx.currentTime, when)
     pool.room(time)
-    sounding = pool.playing(time)
-    sounding.push(pool.add(ring(ctx, out, p, root, time, level)))
+    pool.add(ring(ctx, out, p, root, time, level))
   }
 
   return {
@@ -226,7 +228,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const now = ctx.currentTime
       if (!previous || tuning.some(key => p[key] !== previous![key])) {
-        for (const note of sounding) if (note.end > now) note.tune(p, now)
+        // A queued strike leaves the older bell ringing until the cut.
+        // Withdrawing it restores the bell's full decay.
+        for (const note of pool.voices) if (note.end > now) note.tune(p, now)
         previous = { ...p }
       }
       // Only a press raises the counter and leaves the panel alone. A program,
@@ -246,7 +250,6 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       bus.disconnect()
       guard.close()
       pool.close()
-      sounding.length = 0
     },
   }
 }

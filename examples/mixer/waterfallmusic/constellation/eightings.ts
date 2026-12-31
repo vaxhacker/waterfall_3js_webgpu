@@ -1,5 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { chordGuard, voicePool, type Voice as Held } from '@waterfallmusic/sdk/constellation/voices'
+import { chordGuard } from '@waterfallmusic/sdk/constellation/voices'
 
 export const springs = [1, 2, 3, 4, 5, 6, 7, 8] as const
 const intervals = [1, 2, 3, 4, 6, 8, 16, 32, 64, 128]
@@ -197,13 +197,17 @@ function pipes(ctx: BaseAudioContext, output: AudioNode, start = 0) {
   }
 }
 
-function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1) {
+// Seconds to silence the previous attack without a step in the waveform.
+const damping = 0.003
+
+function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, interval = 1, velocity?: number) {
   const { bank, amp, tune, close } = pipes(ctx, output, at)
+  const keyed = velocity !== undefined
   // The shared engine keeps its free-running phase and retriggers this
   // contour. Polyphonic oscillators instead live for exactly one envelope.
   const scheduled: { time: number; points: Point[] }[] = []
   let stop = Infinity
-  let stolen = false
+  let stolen: number | undefined
   const end = () => scheduled.at(-1)?.points.at(-1)?.time ?? -Infinity
   function finish(time: number) {
     stop = time
@@ -212,13 +216,16 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
   function fade(time: number) {
     const last = scheduled.at(-1)
     if (!last) return
-    const cut = Math.max(time - 0.003, ctx.currentTime)
+    const cut = Math.max(time - damping, ctx.currentTime)
     amp.cancelScheduledValues(cut)
     amp.linearRampToValueAtTime(amplitude(last.points, cut), cut)
     amp.linearRampToValueAtTime(0, time)
   }
 
   return {
+    keyed,
+    // The outgoing key may still be fading, but its place is already taken.
+    ringing: (time: number) => stolen === undefined && stop > time + (keyed ? damping : 0),
     update: (p: Patch, root: number) => tune(p, root * interval),
     get start() {
       return at ?? -Infinity
@@ -226,20 +233,25 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
     get end() {
       return stop
     },
-    strike(p: Patch, time: number, seconds: number) {
+    strike(p: Patch, time: number, seconds: number, duration?: number) {
       // A strike damps the one before it over 3 ms.
-      if (end() > time - 0.003) fade(time)
+      if (end() > time - damping) fade(time)
       else amp.setValueAtTime(0, time)
-      const points = envelope(p, time, seconds)
+      const points = envelope(p, time, seconds, duration)
+      // Channel notes enter the chord guard at a quarter of their velocity.
+      if (velocity !== undefined) for (const point of points) point.value *= velocity / 508
       scheduled.push({ time, points })
       while (scheduled[1] && scheduled[1].time < ctx.currentTime) scheduled.shift()
       for (const point of points.slice(1)) amp.linearRampToValueAtTime(point.value, point.time)
       if (at !== undefined) finish(end())
     },
     retire(time: number, steal = false) {
-      stolen = steal
-      fade(time)
-      finish(time)
+      stolen = steal ? time : undefined
+      // A pattern fades into the next pulse. A key can arrive without
+      // warning, so give it 3 ms after the strike unless both start together.
+      const until = keyed && at !== undefined && time > at ? time + damping : time
+      fade(until)
+      finish(until)
     },
     // An edited strike may also have stolen a tail. Restore its remaining
     // knots and its original stop time before scheduling the replacement.
@@ -250,13 +262,13 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
         rewind = first.time
         scheduled.splice(scheduled.indexOf(first))
       }
-      if (stolen && stop >= from - 1e-9) {
-        stolen = false
+      if (stolen !== undefined && stolen >= from - 1e-9) {
+        stolen = undefined
         rewind = stop
         finish(end())
       }
       if (rewind === Infinity) return
-      const cut = Math.max(ctx.currentTime, rewind - 0.003)
+      const cut = Math.max(ctx.currentTime, rewind - damping)
       amp.cancelScheduledValues(cut)
       const points = scheduled.at(-1)?.points
       if (points) {
@@ -264,7 +276,13 @@ function springVoice(ctx: BaseAudioContext, output: AudioNode, at?: number, inte
           if (point.time >= cut) amp.linearRampToValueAtTime(point.value, point.time)
       }
     },
-    close,
+    ended(fn: () => void) {
+      bank[0]!.tone.onended = fn
+    },
+    close() {
+      bank[0]!.tone.onended = null
+      close()
+    },
   }
 }
 
@@ -289,15 +307,7 @@ function protectedSum(ctx: BaseAudioContext, output: AudioNode) {
   }
 }
 
-/** Preserve the ramp already in flight, then damp it over 3 ms. This works
- * with offline lookahead too, without reading AudioParam.value. */
-function damp(amp: AudioParam, points: Point[], cut: number, end: number, level = 1) {
-  amp.cancelScheduledValues(cut)
-  amp.linearRampToValueAtTime(amplitude(points, cut) * level, cut)
-  amp.linearRampToValueAtTime(0, end)
-}
-
-const polyphony = 8
+const polyphony = 16
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let mix: ReturnType<typeof protectedSum> | undefined
@@ -305,33 +315,55 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let shared: Voice | undefined
   const voices = new Set<Voice>()
   let reference: number | undefined
-  // The notes of a channel. The pattern rests while there are any.
-  type Note = Held & { tune(p: Patch, root: number): void }
-  const held = voicePool<Note>(ctx, polyphony, 0.003)
+  // Only the pattern needs a free-running bank in Shared.
+  let pattern = false
   const guard = chordGuard(ctx, output)
   let closed = false
   function release(voice: Voice) {
     voice.close()
     voices.delete(voice)
   }
+  // Keys and pattern strikes share the same limit.
+  function room(time: number, poly: boolean) {
+    const ringing = [...voices].filter(voice => voice.ringing(time))
+    const keep = poly ? polyphony - 1 : 0
+    for (let i = 0; i < ringing.length - keep; i++) ringing[i]!.retire(time, true)
+  }
+  function recall(from: number) {
+    for (const voice of voices) {
+      if (voice.start >= from - 1e-9) release(voice)
+      else voice.cancel(from)
+    }
+  }
   return {
     update(p, root) {
       if (closed) return
       reference = root
-      for (const note of held.voices) note.tune(p, root)
+      let held: Voice | undefined
       for (const voice of voices) {
         if (voice.end <= ctx.currentTime) release(voice)
-        else if (voice.start <= ctx.currentTime && p.poly) voice.update(p, root)
+        else if (voice.keyed || (voice.start <= ctx.currentTime && p.poly)) voice.update(p, root)
+        // Selecting Shared in a chord leaves the last key. Ignore notes
+        // the scheduler has queued and those already fading out.
+        if (
+          !p.poly &&
+          voice.keyed &&
+          voice.start <= ctx.currentTime &&
+          voice.end > ctx.currentTime + damping
+        ) {
+          held?.retire(ctx.currentTime)
+          held = voice
+        }
       }
-      if (!p.poly) {
+      if (!p.poly && pattern) {
         if (!shared) {
           for (const voice of voices)
-            if (voice.end > ctx.currentTime + 0.003) voice.retire(ctx.currentTime + 0.003)
+            if (voice.end > ctx.currentTime + damping) voice.retire(ctx.currentTime + damping)
           shared = springVoice(ctx, output)
         }
         shared.update(p, root)
       } else if (shared) {
-        shared.retire(ctx.currentTime + 0.003)
+        shared.retire(ctx.currentTime + damping)
         voices.add(shared)
         shared = undefined
       }
@@ -342,49 +374,18 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (!Number.isInteger(note) || note < 0 || note > 127) return
       if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
       const start = Math.max(time, ctx.currentTime)
-      held.room(start)
+      room(start, !!p.poly)
       const interval = 2 ** ((note - 45) / 12)
-      const level = velocity / 508
-      const points = envelope(p, start, seconds, duration)
-      const end = points.at(-1)!.time
-      const { amp, bank, tune, close } = pipes(ctx, guard.input(), start)
-      const stop = (when: number) => {
-        for (const { tone } of bank) tone.stop(when)
-      }
-      const draw = (from: number) => {
-        for (const { time, value } of points)
-          if (time > from) amp.linearRampToValueAtTime(value * level, time)
-        stop(end)
-      }
-      let changed = 0
-      const voice = held.add({
-        at: start,
-        end,
-        tune: (p, root) => tune(p, root * interval),
-        yield(when) {
-          changed = when
-          damp(amp, points, when, when + 0.003, level)
-          // A note that has not begun stays silent.
-          stop(when > start ? when + 0.003 : start)
-        },
-        resume() {
-          amp.cancelScheduledValues(changed)
-          amp.linearRampToValueAtTime(amplitude(points, changed) * level, changed)
-          draw(changed)
-        },
-        close() {
-          bank[0]!.tone.onended = null
-          close()
-        },
-      })
-      voice.tune(p, root)
-      amp.setValueAtTime(0, start)
-      draw(start)
-      bank[0]!.tone.onended = close
+      const voice = springVoice(ctx, guard.input(), start, interval, velocity)
+      voice.update(p, root)
+      voice.strike(p, start, seconds, duration)
+      voices.add(voice)
+      voice.ended(() => release(voice))
     },
-    recall: held.recall,
+    recall,
     pulse(p, { time, seconds, step, root }) {
       if (closed || step % period(p)) return
+      pattern = true
       if (!p.poly) {
         if (!shared) {
           shared = springVoice(ctx, output)
@@ -393,8 +394,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         shared.strike(p, time, seconds)
         return
       }
-      const ringing = [...voices].filter(voice => voice.end > time)
-      if (ringing.length >= 16) ringing[0]?.retire(time, true)
+      room(time, !!p.poly)
       mix ??= protectedSum(ctx, output)
       const base = reference || root
       const voice = springVoice(ctx, mix.sum, time, base ? root / base : 1)
@@ -404,15 +404,11 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     cancelPulses(from) {
       shared?.cancel(from)
-      for (const voice of voices) {
-        if (voice.start >= from - 1e-9) release(voice)
-        else voice.cancel(from)
-      }
+      recall(from)
     },
     close() {
       if (closed) return
       closed = true
-      held.close()
       guard.close()
       shared?.close()
       for (const voice of voices) release(voice)
