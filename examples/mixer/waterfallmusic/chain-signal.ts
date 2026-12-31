@@ -90,7 +90,7 @@ function playsItself(project: MusicProject, n: number) {
  * that other tracks play into would show their sound here, so it does not count. */
 export function ownSound(project: MusicProject, n: number) {
   const bus = project.audioTo(n)
-  if (bus === 'off' || bus === 'source' || !playsItself(project, n)) return
+  if (bus === 'off' || !playsItself(project, n)) return
   return project.tracks.midi.some(other => other !== n && project.audioTo(other) === bus) ? undefined : bus
 }
 
@@ -122,7 +122,7 @@ export function silence(project: MusicProject, n: number, external = false): str
   if (!part.expression) return 'Expression is at zero'
   const bus = project.audioTo(n)
   if (bus === 'off') return 'No audio output'
-  if (bus !== 'source' && !project.audible(bus)) return stripHeading(project, bus) + ' is muted or soloed out'
+  if (!project.audible(bus)) return stripHeading(project, bus) + ' is muted or soloed out'
 }
 
 /** A point to read notes at: what a PX track plays, or what leaves a device,

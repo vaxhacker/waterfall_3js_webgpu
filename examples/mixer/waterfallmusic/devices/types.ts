@@ -15,9 +15,6 @@ export interface Dial {
   /** Leave the control out while the patch does not use it, such as a grain
    * length in a mode that sets its own. Its value stays. Always shown if omitted. */
   shown?: (patch: Patch) => boolean
-  /** Newer than 1.28. A song leaves it out at `value`, which means the sound of
-   * before. So older songs open, and stay as they are when saved again. */
-  added?: true
   hidden?: boolean
   /** Values the panel never offers. A saved one reads as the minimum, Off. */
   reserved?: readonly number[]
@@ -32,24 +29,6 @@ export const soundVersion = {
   value: 1,
   legacyValue: 0,
   hidden: true,
-}
-/** Upgrade only version fields. The song reader still checks every authored dial. */
-export function restoreVersions(
-  state: { patches?: Partial<Record<string, Patch>> },
-  active: readonly string[],
-  lookup: (id: string) => { dials: readonly Dial[] } | undefined,
-) {
-  for (const id of new Set([...active, ...Object.keys(state.patches ?? {})])) {
-    const model = lookup(id)
-    if (!model?.dials.includes(soundVersion)) continue
-    if (!Object.hasOwn(state, 'patches')) state.patches = {}
-    const patches = state.patches!
-    if (!Object.hasOwn(patches, id)) {
-      patches[id] = Object.fromEntries(model.dials.map(d => [d.key, d.value]))
-      patches[id]!.soundVersion = soundVersion.legacyValue
-    } else if (!Object.hasOwn(patches[id]!, soundVersion.key))
-      patches[id]!.soundVersion = soundVersion.legacyValue
-  }
 }
 export function inputLevel(samples?: Float32Array) {
   if (!samples?.length) return 0
@@ -66,19 +45,18 @@ export function openValue({ reserved = [] }: Dial, value: number, from: number) 
   return value
 }
 /** How many bars a pattern plays before it repeats. The same dial on every
- * device that can run past a bar. Older songs have none and repeat each bar. */
+ * device that can run past a bar. */
 export const patternRun: Dial = {
   key: 'repeats',
   label: 'Repeats',
-  added: true,
   min: 0,
   max: 4,
   step: 1,
   value: 0,
   choices: ['Every bar', '2 bars', '4 bars', '8 bars', '16 bars'],
 }
-/** The same for a device that makes or treats sound. Older songs start it from
- * silence on every pass. The other choices carry its sound across the loop. */
+/** The same for a device that makes or treats sound. Restart begins every pass
+ * from silence. The other choices carry its sound across the loop. */
 export const soundRun: Dial = {
   ...patternRun,
   max: 5,
@@ -170,8 +148,8 @@ export interface AudioFrame extends Score {
 }
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
  * pass. The host joins the end of an open one. */
-export function endLoop(p: Patch, frame: AudioFrame) {
-  if (!frame.loop || frame.open || !p.soundVersion) return
+export function endLoop(_patch: Patch, frame: AudioFrame) {
+  if (!frame.loop || frame.open) return
   const count = Math.min(frame.left.length, Math.round(frame.rate * 0.002))
   for (let i = 0; i < count; i++) {
     const u = i / count
@@ -211,8 +189,7 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
-  /** What a newly added device differs in from the dial defaults. The defaults
-   * stay as they are, because older songs may leave them out. */
+  /** The sound a newly added device opens with, where it differs from its dials at rest. */
   start?: Patch
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */

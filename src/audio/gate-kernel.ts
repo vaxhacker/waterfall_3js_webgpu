@@ -5,7 +5,9 @@
  * no delay. Nothing here makes an object while it plays.
  */
 interface GateFrame {
-  soundVersion?: number
+  /** Take the opening gain from the first sample alone. Otherwise the loudest
+   * sample of the first block decides, and that depends on the block size. */
+  fromFirstSample?: boolean
   audioGateThreshold: number // dB
   audioGateFloor: number // dB, with −80 for silence
   audioGateAttack: number // ms
@@ -68,8 +70,7 @@ export function gateKernel(rate: number, initial: GateFrame) {
   }
   function scan(ear: Float32Array | undefined) {
     if (!ear) return
-    // New songs start from the first sample. The callback size is not lookahead.
-    const count = initial.soundVersion ? Math.min(1, ear.length) : ear.length
+    const count = initial.fromFirstSample ? Math.min(1, ear.length) : ear.length
     for (let i = 0; i < count; i++) {
       const sample = ear[i]!
       level = Math.max(level, cut ? listen(sample, 0) : Math.abs(sample))

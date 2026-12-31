@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -51,56 +50,39 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 /** Independent source taps keep a gate upstream of the destination's
  * inserts. Two senders can share a destination without gating one another. */
 export class InstrumentInputs {
-  // Only pre-v3 songs implicitly connected every native WaterfallSim source.
-  // Keep their graph on load. New projects connect sources via MIDI gates.
-  legacy = false
   private paths = new WeakMap<
     GainNode,
-    { source: GainNode; destination: GainNode | undefined; pan?: StereoPannerNode }
+    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
   >()
+  /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
-    const sources = { ...strips, genericStrips: !this.legacy }
-    const tap = (key: GainNode, destination: GainNode) => {
-      const source = destination.context.createGain()
-      if (this.legacy) source.connect(destination)
-      this.paths.set(key, { source, destination })
-      return source
+    const sources = { ...strips, genericStrips: true }
+    for (const id of Object.keys(strips) as Bus[]) {
+      const source = strips[id].context.createGain()
+      this.paths.set(strips[id], { source })
+      sources[id] = source
     }
-    for (const id of Object.keys(strips) as Bus[]) sources[id] = tap(strips[id], strips[id])
     return sources
   }
-  /** Clip playback shares its native source gate. Signals routed to the same
-   * audio destination by another channel bypass that gate. */
-  source(strip: GainNode) {
-    const path = this.paths.get(strip)
-    if (!path) throw Error('Missing clip input')
-    return path.source
-  }
-  /** In a new song a mono instrument fills both ears before its pan, like every
-   * other instrument. In 1.28 it was 3 dB quieter, or 6 dB on one side, and a
-   * song with sound version 0 keeps that. */
-  connect(
-    strip: GainNode,
-    destination: GainNode | undefined,
-    pan?: number,
-    version: number = soundVersion.value,
-  ) {
+  /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
+   * where 64 is the center. Without a destination it is disconnected. */
+  connect(strip: GainNode, destination?: GainNode, pan = 64) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
+    if (path.destination !== destination) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
-      path.destination = destination
-      if (destination && pan !== undefined) {
+      delete path.destination
+      if (destination) {
+        path.destination = destination
         path.pan = strip.context.createStereoPanner()
+        // A mono instrument fills both ears before its pan, like every other one.
+        path.pan.channelCountMode = 'explicit'
         path.source.connect(path.pan).connect(destination)
-      } else if (destination && this.legacy) path.source.connect(destination)
+      }
     }
-    if (path.pan && pan !== undefined) {
-      path.pan.channelCountMode = version ? 'explicit' : 'clamped-max'
-      path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
-    }
+    if (path.pan) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
   }
 }
@@ -155,8 +137,7 @@ export class MidiGates {
       const routes = this.project.gateRouting()
       for (const bus of this.routed) {
         if (routes.has(bus)) continue
-        const strip = this.mixer.input(bus)!
-        this.project.instruments.connect(strip, strip)
+        this.project.instruments.connect(this.mixer.input(bus)!)
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
@@ -166,11 +147,11 @@ export class MidiGates {
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(id)
-        const bus = this.project.destination(ch, id)
+        const bus = this.project.destination(ch)
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)
-        const gain = this.project.instruments.connect(strip, destination, pan, this.project.soundVersion)
+        const gain = this.project.instruments.connect(strip, destination, pan)
         const edges = cache.get(ch) ?? {
           current: laps.map(messages => gateEnvelope(ch, messages)),
           next: upcoming?.map(messages => gateEnvelope(ch, messages)),
@@ -219,7 +200,7 @@ export class MidiGates {
     this.release()
     for (const bus of this.routed) {
       const strip = this.mixer.input(bus)
-      if (strip) this.project.instruments.connect(strip, strip)
+      if (strip) this.project.instruments.connect(strip)
     }
     this.routed.clear()
   }

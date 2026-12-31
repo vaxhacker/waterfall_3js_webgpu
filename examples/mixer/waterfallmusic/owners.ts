@@ -17,27 +17,10 @@ export interface DeviceList {
 
 export const rackKey = (id: string) => `constellation:${id}`
 
-// These sat on a track as pattern instruments before they had a channel. A song
-// from then still opens with its patterns. No new one is placed this way.
-const formerPatterns = new Set([
-  'floodbell',
-  'eightings',
-  'foldwater',
-  'facets',
-  'mouthriver',
-  'confluence',
-  'ripplewell',
-  'watershed',
-  'rainradarbox',
-  'junglegymbox',
-  'notemotelbox',
-  'glaciermill',
-])
-
 // Only devices without an existing channel field need a saved identity.
 const models = new Map(
   Object.entries(devices)
-    .filter(([id]) => ownerRole(id) || formerPatterns.has(id))
+    .filter(([id]) => ownerRole(id))
     .map(([id, { kind }]) => [rackKey(id), { id, kind }]),
 )
 
@@ -63,7 +46,7 @@ const placeable = (rack: Rack, id: string) => !!rack[id] && !rack[id].channel
 
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 
-/** Validate against the file's actual layout, before any legacy track repair. */
+/** Every row has to name a track of this song and a device that is in its rack. */
 export function readDevices(value: unknown, tracks: readonly number[], rack: Rack): DeviceList {
   if (!record(value, ['next', 'placed'])) throw TypeError('Invalid device list.')
   const { next, placed } = value
@@ -162,7 +145,7 @@ export class DeviceOwners {
   }
 
   /** Replacing the entire rack can remove a patch along with its device, or
-   * give a former pattern instrument a channel. */
+   * give it a channel of its own. */
   retain(rack: Rack) {
     const keep = this.placed.filter(({ key }) => {
       const model = models.get(key)

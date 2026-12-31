@@ -384,7 +384,7 @@ export class MidiChannelMixer extends SequencePanel {
           <span title=${this.heading(n)}>${this.heading(n)}</span>
           ${attached === title ? nothing : html`<b title=${attached}>${attached || 'No instrument'}</b>`}
           <i class=${attached ? nothing : 'idle'} aria-hidden="true">→</i>
-          <button type="button" class=${attached ? nothing : 'idle'} ?disabled=${!attached || project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
+          <button type="button" class=${attached ? nothing : 'idle'} ?disabled=${!attached || project.audioTo(n) === 'off'}
             title=${output + ' · Audio FX'} aria-label=${output + ' · Audio FX'}
             @click=${() => this.showEffects(project.audioTo(n))}>
             ${strip}Audio FX

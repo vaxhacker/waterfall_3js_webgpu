@@ -59,7 +59,6 @@ import { banksFor } from '@waterfallsim/studio/ui/app-banks'
 import { appInfo } from '@waterfallsim/studio/ui/app-info'
 import {
   instrumentIds,
-  instrumentOn,
   instruments,
   type InstrumentId,
   type InstrumentSpec,
@@ -374,7 +373,7 @@ export function addableDevices(place: 'track' | 'strip'): readonly CatalogEntry[
 // ── Settings ────────────────────────────────────────────────────────────
 
 /** The numbers of a patch that belong to this device. A preset never reaches
- * past it, so a clock or a route in an old one is left out. */
+ * past it, so a clock or a route in it is left out. */
 function own(patch: Readonly<Record<string, unknown>>, keys: readonly string[]): Patch {
   const mine: Patch = {}
   for (const key of keys) {
@@ -472,8 +471,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
   const device = deviceBank.get(id)!
   return settingsOf(
     entry,
-    // An older song can leave settings out. Those are the ones of the dials.
-    () => ({ ...defaultsFor(device), ...sequence.chain(channel).patches?.[id] }),
+    () => sequence.chain(channel).patches?.[id] ?? defaultsFor(device),
     patch => sequence.editChain(channel, { configure: id, patch }),
     () => startFor(device),
     // A guitar program leaves out the mix and the stereo routing, so they stay as they are.
@@ -637,8 +635,8 @@ function undoable(project: MusicProject, tracks: readonly number[], edit: () => 
 }
 
 /** The tracks whose steps play on this channel. The first one is the source
- * that its editors open, so a new PX or generator goes there as well. In an
- * older song or from a script, a track can play its steps on another channel. */
+ * that its editors open, so a new PX or generator goes there as well. A script
+ * can make a track play its steps on another channel. */
 function lanes({ sequence }: MusicProject, channel: number) {
   const main = sequence.sourceOn(channel)
   return channelNumbers
@@ -668,8 +666,8 @@ export function sourceDevice(project: MusicProject, lane: number, generator = fa
  * One rule decides if PX-24XXL is there, and the song needs no new field for
  * it: PX is on the track unless a generator plays in its place and PX holds
  * nothing. Somebody who adds PX beside a generator sets the generator to
- * `layer`, which every 1.28 song can store. Steps that a generator replaced
- * stay in the song, so PX then shows as bypassed.
+ * `layer`. Steps that a generator replaced stay in the song, so PX then shows
+ * as bypassed.
  * A take or a monitored input can speak over both. That belongs to the track. */
 function pxState({ sequence }: MusicProject, lane: number) {
   const state = sequence.generator(lane)
@@ -886,7 +884,7 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
     return needed.every(effect => works.includes(effect)) ? next : undefined
   }
   return order.map((id, index) => {
-    // Each guitar device has a switch of its own too. Older songs may have used it.
+    // Each guitar device has a switch of its own too. A program or a script may use it.
     const power = guitarPower(id)
     const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
     return row(channel, entries.get(chainKey(id))!, {
@@ -1071,22 +1069,13 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 export const stripThere = (project: MusicProject, bus: TrackId) => project.hasStrip(bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
-/** The strips a track plays into. Only a song from before Audio To has more
- * than one: there, each instrument has a strip of its own. */
-function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
-  const to = project.audioTo(channel)
-  if (to === 'off') return []
-  if (to !== 'source') return [to]
-  const inputs = project.audioInputSources()
-  return mixerBuses
-    .map(({ id }) => id)
-    .filter(id => inputs.get(id)?.some(source => source.channel === channel))
-}
-
 /** The other tracks whose sound passes through this strip, straight or by way
  * of another one. */
 function sharing(project: MusicProject, channel: number, bus: Bus) {
-  const reaches = (n: number) => stripsOf(project, n).some(id => project.reaches(id, bus))
+  const reaches = (n: number) => {
+    const to = project.destination(n)
+    return !!to && project.reaches(to, bus)
+  }
   return project.tracks.midi.filter(n => n !== channel && reaches(n))
 }
 
@@ -1119,7 +1108,7 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       remove() {
         const { patch, back } = removeEffect(project.settings, bus, effect)
         const strip = project.trackId(bus)
-        // An older song can play into a strip that is not on the desk.
+        // A script can play into a strip that is not on the desk.
         const there = stripThere(project, bus)
         project.tune(patch, { keepClock: true })
         return () => {
@@ -1157,7 +1146,7 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The old MIDI Effects rack works between 1 and 2, in the songs that use it. */
+ * The MIDI Effects rack works between 1 and 2, in the songs that use it. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
   const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
@@ -1165,6 +1154,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     ...(generator ? [generatorRow(project, channel, lane, idOf(generator))] : []),
     ...noteRackRows(project, channel, lane),
   ])
+  const strip = project.destination(channel)
   const chain = chainRows(project, channel)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
   const joined = [
@@ -1175,8 +1165,8 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
   const placed = (kind: 'instrument' | 'modulator') =>
     project.placements.on(channel, kind).map((d, i, peers) => placedRow(project, d, i, peers))
   const studio = studioIds.flatMap(id => {
-    const strip = stripOf(id)
-    return strip && project.channel(strip.id) === channel ? [studioRow(project, channel, id)] : []
+    const own = stripOf(id)
+    return own && project.channel(own.id) === channel ? [studioRow(project, channel, id)] : []
   })
   return [
     ...sources,
@@ -1184,9 +1174,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     ...rack.filter(({ entry }) => entry.kind === 'instrument'),
     ...placed('instrument'),
     ...studio,
-    ...stripsOf(project, channel).flatMap(bus =>
-      stripRows(project, bus, channel, sharing(project, channel, bus)),
-    ),
+    ...(strip ? stripRows(project, strip, channel, sharing(project, channel, strip)) : []),
     ...rack.filter(({ entry }) => entry.kind === 'modulator'),
     ...placed('modulator'),
   ].map(d => identified(project, d))
@@ -1226,7 +1214,7 @@ function findOutput(
 }
 /** The mix itself stays as it is. */
 function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
-  if (stripsOf(project, channel).length) return
+  if (project.destination(channel)) return
   project.routeAudio(channel, to === 'new' ? project.addAudioTrack() : to)
   project.clearInputUndo()
 }
@@ -1313,7 +1301,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   if (entry.offTrack) throw RangeError(`${entry.title} cannot go on a track. ${entry.offTrack}`)
   if (isEffect(entry)) {
     // Try it first. A refused effect must not leave a new route behind.
-    const [strip] = stripsOf(project, channel)
+    const strip = project.destination(channel)
     if (strip) return installEffect(project, strip, entry)
     const [effect, circuit] = idOf(entry).split(':') as [RackEffect, string?]
     const output = findOutput(project, channel, circuit)
@@ -1325,7 +1313,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     let uid = ''
     project.batch(() => {
       giveOutput(project, channel, output)
-      const bus = stripsOf(project, channel)[0]!
+      const bus = project.destination(channel)!
       // An unused strip can still hold this effect from before.
       const there = stripRows(project, bus).find(row => row.entry.key === stripKey(effect))
       uid = there?.uid ?? installEffect(project, bus, entry)
@@ -1379,22 +1367,5 @@ export function songDevices(project: MusicProject): readonly SongDevice[] {
       settings: studioSettings(project, id),
     }
   })
-  // Songs from before the gates let every Studio sound play by itself.
-  const legacy = mixerBuses.flatMap(strip => {
-    const id = instrumentOn(strip.id)
-    const free = project.instruments.legacy && strip.id !== 'Wf33' && !project.channel(strip.id)
-    if (!id || !free || !sourceOn(project.settings, strip)) return []
-    const entry = entries.get(studioKey(id))!
-    return [
-      {
-        uid: entry.key,
-        entry,
-        reason: 'This older song plays it without a track.',
-        on: true,
-        settings: studioSettings(project, id),
-        setOn: (on: boolean) => project.tune(sourcePower(project.settings, strip, on, project)),
-      },
-    ]
-  })
-  return [...rack, ...modulators, ...legacy]
+  return [...rack, ...modulators]
 }

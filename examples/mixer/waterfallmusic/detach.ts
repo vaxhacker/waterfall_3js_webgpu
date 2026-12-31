@@ -1,7 +1,4 @@
-import { sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
-import type { Settings } from '@waterfallsim/studio/scene/settings'
-import type { Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { devices, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { detachRoutes, studioModulator } from '@waterfallmusic/sdk/studio-routes'
 import type { Placement } from '@waterfallmusic/sdk/owners'
@@ -61,7 +58,7 @@ export function detachConstellation(project: MusicProject, id: string): () => vo
     }
     set({
       ...slot,
-      // An older song can leave the channel out.
+      // A slot can be without a channel, which is not the same as channel zero.
       ...(was.channel !== undefined && { channel: was.channel }),
       on: now.on === gone.on ? was.on : now.on,
       patch,
@@ -69,34 +66,11 @@ export function detachConstellation(project: MusicProject, id: string): () => vo
   }
 }
 
-/** A song from before the gates lets a Studio sound without a track play by
- * itself. There it is switched off as well. */
+/** A Studio sound without a track is silent. Its settings stay as they are. */
 export function detachStudio(project: MusicProject, bus: Bus): () => void {
   const channel = project.channel(bus)
-  const strip: Strip = mixerBuses.find(({ id }) => id === bus)!
-  const before = project.settings
-  const free = project.instruments.legacy && bus !== 'Wf33' && sourceOn(before, strip)
   project.receive(bus, 0)
-  const off = free ? sourcePower(before, strip, false, project) : {}
-  if (free) project.tune(off, { keepClock: true })
-  const gone = project.settings
   return () => {
-    if (project.channel(bus)) return
-    project.receive(bus, channel)
-    if (free) {
-      const keys = Object.keys(off) as (keyof Settings)[]
-      project.tune(returning(before, gone, project.settings, keys), { keepClock: true })
-    }
+    if (!project.channel(bus)) project.receive(bus, channel)
   }
-}
-function returning(before: Settings, gone: Settings, now: Settings, keys: readonly (keyof Settings)[]) {
-  const same = keys.filter(key => key !== 'stoppedVoices' && now[key] === gone[key])
-  const patch: Partial<Settings> = Object.fromEntries(same.map(key => [key, before[key]]))
-  if (keys.includes('stoppedVoices')) {
-    // Every Studio sound shares this list. Take out the one that returns.
-    const added = gone.stoppedVoices?.filter(key => !before.stoppedVoices?.includes(key))
-    const rest = now.stoppedVoices?.filter(key => !added?.includes(key))
-    patch.stoppedVoices = rest?.length ? rest : null
-  }
-  return patch
 }

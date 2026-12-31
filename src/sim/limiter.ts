@@ -1,7 +1,9 @@
 import { limiterReadings } from '@waterfallsim/studio/audio/peak-limiter'
 import { audioModule, sceneFailure } from '@waterfallsim/sdk/audio/module'
 import { limiter, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
-import { limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter } from '@waterfallsim/studio/scene/limiter-processor'
+import {
+  limiterAhead, limiterKeys, limiterName, limiterSource, type LimiterMeter, type LimiterOptions,
+} from '@waterfallsim/studio/scene/limiter-processor'
 
 type Reading = LimiterMeter & { state: 'loading' | 'active' | 'unavailable' }
 
@@ -26,8 +28,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
   const failure = sceneFailure(ctx)
   let node: AudioWorkletNode | undefined
   let opening: Promise<void> | undefined
-  let frame: (LimiterDesign & { soundVersion?: number }) | undefined
-  let version = 0
+  let frame: (LimiterDesign & LimiterOptions) | undefined
   let active = false, closed = false, through = false, release = 0
 
   function detach() {
@@ -56,10 +57,6 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
   function apply(initial: boolean) {
     if (!node || !frame) return
     const now = ctx.currentTime
-    if (version !== (frame.soundVersion ?? 0)) {
-      version = frame.soundVersion ?? 0
-      node.port.postMessage(version)
-    }
     for (const key of limiterKeys) {
       const value = frame[key] ?? limiter.defaults[key]
       if (!initial && previous[key] === value) continue
@@ -73,11 +70,13 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
     try {
       await install(ctx)
       if (closed || !active || ctx.state === 'closed') return
-      version = frame?.soundVersion ?? 0
       node = new AudioWorkletNode(ctx, limiterName, {
         numberOfInputs: 1, numberOfOutputs: 1, outputChannelCount: [2],
         channelCountMode: 'explicit', channelCount: 2,
-        processorOptions: { immediate: ctx.currentTime === 0, soundVersion: version },
+        // A host makes this choice once, before the limiter is first switched on.
+        processorOptions: {
+          immediate: ctx.currentTime === 0, limiterCountsMainCut: !!frame?.limiterCountsMainCut,
+        },
       })
       node.onprocessorerror = fail
       node.port.onmessage = (e: MessageEvent<LimiterMeter>) => {
@@ -97,7 +96,7 @@ export function masterLimiter(source: AudioNode, destination: AudioNode) {
       opening = undefined
     }
   }
-  function update(s: LimiterDesign & { soundVersion?: number }) {
+  function update(s: LimiterDesign & LimiterOptions) {
     if (closed) return
     frame = s
     const on = s.audioLimiterBypass < 0.5

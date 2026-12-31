@@ -95,12 +95,8 @@ const panel = directive(
       const spec = devices[id]!
       const slot = rack[id] ?? fresh(id)
       const mod = spec.kind === 'modulator'
-      // A serialized slot can omit added fields. Preserve identity for
-      // complete live patches used by the tape recorder's inspection port.
-      const decoded = spec.dials.some(d => d.legacyValue !== undefined && !Object.hasOwn(slot.patch, d.key))
-        ? readDevicePatch(spec, slot.patch)
-        : slot.patch
-      const patch = mod && slot.channel === 0 && decoded.noteSource ? { ...decoded, noteSource: 0 } : decoded
+      const patch =
+        mod && slot.channel === 0 && slot.patch.noteSource ? { ...slot.patch, noteSource: 0 } : slot.patch
       const active = (key: string) => spec.active?.(key, patch) ?? true
       // Another song can put its own device into this face.
       const same = (known: Patch) =>

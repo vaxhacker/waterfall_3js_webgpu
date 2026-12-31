@@ -6,8 +6,7 @@ import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { addableDevices, type TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
-/** The window a device had before it could go on a track. Mapped keys, scripts,
- * MCP clients and hosts still ask for it by this name. */
+/** The name by which mapped keys, scripts, MCP clients and hosts open a device. */
 function windowName(key: string) {
   if (key === avenue.key) return 'avenue'
   const { bank, id } = parseKey(key)
@@ -15,7 +14,7 @@ function windowName(key: string) {
   if (bank === 'generator') return 'generate-' + id
   if (bank === 'constellation') return 'constellation-' + id
   if (bank === 'studio') return id
-  // The note tools are the parts of the old MIDI Effects rack.
+  // The note tools share one name, which opens the picker at all of them.
   if (bank === 'chain') return isBasic(id) ? 'midi-effects' : undefined
   return bank === 'strip' ? undefined : bank
 }

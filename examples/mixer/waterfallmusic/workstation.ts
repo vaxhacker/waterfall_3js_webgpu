@@ -148,12 +148,7 @@ export function createWorkstation(
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    const take = receiver.render(
-      project.clips.clipBuffer(1),
-      project.performance,
-      false,
-      project.soundVersion,
-    )
+    const take = receiver.render(project.clips.clipBuffer(1), project.performance)
     if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
       throw Error('WF-33 is silent. Check its mute and level.')
     return take
@@ -297,7 +292,7 @@ export function createWorkstation(
                 title: titles.get(id),
                 io: () => io(id, own ? own.label + (more.length ? ' +' + more.length : '') : false),
                 routing: () => audioStripActions(project, id),
-                dryStart: !project.instruments.legacy,
+                dryStart: true,
                 input: sources.map(source => source.title).join(' + '),
                 summary,
                 sends: sendsOf(project, id),

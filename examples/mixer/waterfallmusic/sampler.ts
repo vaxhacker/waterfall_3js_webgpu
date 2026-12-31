@@ -374,7 +374,6 @@ export class MidiSampler extends EventTarget {
     { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
-    version?: number,
   ) {
     const bank = this.history.value
     if (!volume || (!expression && !expressionChanges)) return
@@ -412,13 +411,10 @@ export class MidiSampler extends EventTarget {
     if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     // Pan afterwards, so moving a loud pad to one side never distorts it.
-    // Older songs were turned down first, so overlapping pads clipped less.
     if (output) {
       const sides = [output.getChannelData(0), output.getChannelData(1)] as const
-      const place = () => pan !== 64 && placeStereo(...sides, midiPan(pan, version))
-      if (version === 0) place()
       for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      if (version !== 0) place()
+      if (pan !== 64) placeStereo(...sides, midiPan(pan))
     }
     return output
   }

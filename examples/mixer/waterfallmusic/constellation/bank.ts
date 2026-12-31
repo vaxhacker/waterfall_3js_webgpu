@@ -255,18 +255,14 @@ function valid(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
-// Older patches have four sockets. Preserve their order and leave any new
-// outputs disconnected. The editor assigns each target to one output at most.
+// One name for each socket, empty while it is open. The editor assigns each
+// target to one output at most.
 function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
   const count = spec.outputs ?? 4
-  if (
-    !Array.isArray(value) ||
-    (value.length !== count && value.length !== 4) ||
-    Reflect.ownKeys(value).length !== value.length + 1
-  )
+  if (!Array.isArray(value) || value.length !== count || Reflect.ownKeys(value).length !== count + 1)
     throw TypeError('Invalid outputs for ' + spec.id)
   const result = Array<string>(count).fill('')
-  for (let i = 0; i < value.length; i++) {
+  for (let i = 0; i < count; i++) {
     const name: unknown = Object.getOwnPropertyDescriptor(value, i)?.value
     if (name === '') continue
     if (!spec.modulate || typeof name !== 'string' || !destinations.has(name) || occupied.has(name))
@@ -275,21 +271,6 @@ function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
     result[i] = name
   }
   return result
-}
-
-/** A rack as a song holds it, without newer controls that keep the older sound. readRack restores them. */
-export function storedRack(rack: Rack): Rack {
-  return Object.fromEntries(
-    Object.entries(rack).map(([id, slot]) => {
-      const old = new Set(
-        devices[id]!.dials.filter(d => d.added && slot.patch[d.key] === d.legacyValue).map(d => d.key),
-      )
-      return [
-        id,
-        { ...slot, patch: Object.fromEntries(Object.entries(slot.patch).filter(([key]) => !old.has(key))) },
-      ]
-    }),
-  )
 }
 
 export function readRack(value: unknown): Rack | null {
