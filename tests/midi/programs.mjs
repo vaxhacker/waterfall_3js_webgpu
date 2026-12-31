@@ -9,13 +9,23 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs'].map(name => "export * from '@waterfallmusic/sdk/" + name + "'").join('\n'),
+    contents: ['project', 'track-devices', 'programs', 'chain-place', 'documents', 'transport']
+      .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
+      .concat(
+        "export { deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'",
+        "export * as padVoice from '@waterfallmusic/sdk/devices/pad-voice'",
+        "export { padSound } from '@waterfallmusic/sdk/devices/legowelt-pads'",
+        "export { renderDevices } from '@waterfallmusic/sdk/devices/audio'",
+        "export { avenueKernel } from '@waterfallsim/studio/scene/avenue-kernel'",
+        "export { createInsert } from '@waterfallsim/studio/scene/insert'",
+      ).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements, footer: { js: '//# sourceURL=music-programs.js' }, loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
+  deviceBank, patchFor, padVoice, padSound, renderDevices, MusicDocuments, MusicTransport, addStripDevice, addable, avenueKernel, canMoveTo, createInsert, deviceApp, devicesOn, stripDevices,
   MusicProject, catalog, trackDevices, addDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 

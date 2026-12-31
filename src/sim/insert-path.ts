@@ -43,7 +43,13 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains; avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & {
+  effectChains?: EffectChains
+  avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
+  /** A host offering Avenue as a return effect can feed it even with the rack empty. */
+  feedAvenue?: boolean
+}
+type FinalInsert = { readonly processing: boolean; readonly ready: Promise<void> | undefined }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -329,6 +335,8 @@ export function insertPath(
   const allowGlue = compressor && hostEnabled(id, 'Glue')
   let first = true
   let parallel = false
+  let last: FinalInsert | undefined
+  let pendingLast: Promise<void> | undefined
   let closed = false
   let glueOn = false, tapeOn = false, reverbOn = false
   let cancelRelease: (() => void) | undefined
@@ -359,6 +367,7 @@ export function insertPath(
   }
 
   function processing() {
+    if (last?.processing) return true
     return boards.some(b => b.unit.processing) || colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
@@ -377,7 +386,7 @@ export function insertPath(
     if (direct) {
       const value = +(parallel && processing())
       // Preserve the original short fade on a parallel Glue-only return.
-      if (first || (ctx.currentTime === 0 && tapeOn)) initialize(direct.gain, value)
+      if (first || (ctx.currentTime === 0 && (tapeOn || last))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
     if (bypass) {
@@ -404,9 +413,16 @@ export function insertPath(
   /** `loudness` is what the volume in front of Master does to its sound, beside a volume of 55. */
   function update(
     s: InsertFrame, wait: number | undefined, open: boolean, feed: boolean, area?: AreaResponse, loudness = 1,
+    finalInsert?: FinalInsert,
   ) {
     let release = false
     parallel = feed
+    last = finalInsert
+    // Offline rendering can start without another frame after the worklet loads.
+    if (last?.ready !== pendingLast) {
+      pendingLast = last?.ready
+      void pendingLast?.then(route)
+    }
     for (const b of boards) b.update(s, open, stepped(loudness))
     if (sampler && readConverter) {
       const wasOn = !!sampler.meter
