@@ -83,10 +83,13 @@ import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 import { audioPlate } from '@waterfallmusic/sdk/mixer-plate'
 
-// A perforated grille under the strips and the maker's plate over unused inputs.
+// The engraving fills the free inputs. Width follows the strip count without measuring the DOM.
 const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar device-column;
   ${audioPlate};
-  --mixer-bay:var(--grille);
+  --mixer-bay:var(--enamel);
+  --mixer-engraving:var(--falls) center 24% / 92% 57% no-repeat,
+    var(--maker) center 87% / min(89%,360px) 20% no-repeat,
+    var(--flow) center / 100% 100% no-repeat;
   --mixer-bay-label:var(--first-track),var(--enamel)`
 
 // Music shows what plays on a strip, what moves a setting, and the picture of the sound.
@@ -353,7 +356,7 @@ export function createWorkstation(
           const id = project.addAudioTrack()
           void sound.value?.selectSource(id)
         }
-        return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
+        return html`<sound-mixer data-engraved style=${bay + ';--used:' + strips.size} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
         .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? id + '/' + project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
