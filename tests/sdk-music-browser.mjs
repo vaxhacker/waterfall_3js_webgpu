@@ -358,7 +358,6 @@ export async function musicMidiOutputChecks(page) {
   await search.waitFor({state:'detached'})
   assert.equal(await opener.getAttribute('aria-expanded'),'false')
   assert.equal(await page.evaluate(()=>window.waterfallMusic.documents.save()),saved)
-  const button=name=>panel.getByRole('button',{name,exact:true})
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
   // The menu names no hardware until it may ask the browser. One port is taken at once.
   const to=routeMenu(panel,'MIDI channel 16 MIDI To')

@@ -39,7 +39,14 @@ import {
   type TrackRouting,
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { readReturns, returnGraph, returnIds, type ReturnLanes } from '@waterfallmusic/sdk/returns'
+import {
+  openReturns,
+  readReturns,
+  returnChannelOf,
+  returnGraph,
+  returnIds,
+  type ReturnLanes,
+} from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -206,6 +213,13 @@ function checkedSongReturns(song: MusicSong) {
 function checkOwners(song: MusicSong) {
   const { midi } = song.trackLayout
   const rack = song.constellation ?? {}
+  const lanes = song.returns ?? {}
+  const strips = new Set([
+    'Master',
+    ...song.trackLayout.audio,
+    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)),
+  ])
+  const positions = new Map<string, Set<number>>()
   const channels = instrumentChannels(
     [...buses.map(id => song.inputs[id]), song.samplerChannel],
     song.chains,
@@ -214,11 +228,30 @@ function checkOwners(song: MusicSong) {
   for (const channel of channels) if (!midi.includes(channel)) throw TypeError('Missing instrument track.')
   for (const [id, slot] of Object.entries(rack)) {
     const spec = devices[id]!
-    if (!slot?.on || spec.kind === 'effect') continue
+    if (slot?.strip) {
+      const { strip, index } = slot
+      const used = positions.get(strip) ?? new Set<number>()
+      // Audio To → Instrument keeps a dedicated, explicitly saved rack
+      // even when its strip does not have a separate track on the desk.
+      const dedicated = song.settings.effectChains?.[strip] && mixerBuses.some(b => b.id === strip)
+      if ((!strips.has(strip) && !dedicated) || index === undefined || used.has(index))
+        throw TypeError('Invalid position for ' + spec.title)
+      used.add(index)
+      positions.set(strip, used)
+      continue
+    }
+    if (!slot?.on) continue
     const assigned = spec.midi
       ? slot.channel && (spec.kind === 'instrument' || slot.patch.noteSource)
       : song.devices?.placed.some(row => row.key === rackKey(id))
     if (!assigned) throw TypeError('Missing track for ' + spec.title)
+  }
+  for (const slot of Object.values(rack)) {
+    if (!slot?.strip) continue
+    const { strip } = slot
+    const native =
+      (song.settings.effectChains?.[strip]?.length ?? 0) + Number(!!song.settings.vintageEQ?.[strip])
+    if (slot.index! >= native + positions.get(strip)!.size) throw TypeError('Invalid effect position.')
   }
 }
 

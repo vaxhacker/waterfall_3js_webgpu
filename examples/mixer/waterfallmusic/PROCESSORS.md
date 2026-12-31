@@ -127,12 +127,25 @@ to either factory creates independent state. For a single stereo phrase,
 `renderGuitarEffect(stage, patch, { rate, left, right })` starts from rest.
 The stages are `Pedal`, `Amp` and `Cabinet`.
 
-Hosts with Web Audio can also call `createRack(context, strips)` with a node
-for each name in `rackSources` plus `Grains`. Call
-`update(rack, tick, rootHz, tempo, grid)` on the returned host, then
+Hosts with Web Audio can call `createRack(context, strips)` with a node
+for each name in `rackSources`. Unassigned instruments feed Synth.
+For strip effects, create a `StripProcessors` with a function that reads
+the current rack. Supply its `order` as `hostedChains` on the mixer frame
+and its `clock(context)` as the sixth argument to `createRack`. The mixer
+connects the inserts in order and waits for their modules before export.
+
+`frames(rate, worklets)` reports fixed latency in sample frames. Ice Sieve Fizz
+and Prismist add one analysis window. Bent Reed Saloon adds 16 frames
+for its two half-band filters. A host without AudioWorklet also pays
+one callback buffer for each buffered processor, 1024 frames for Prismist
+and Frosthold and 512 for the others. Native Web Audio effects have no
+callback buffer. Delay taps, reverb and captured grains keep their timing.
+`SoundMixer.tapSeconds(bus, stage)` gives the time to a strip tap. Use the
+sum of `sources`, `returns` and `master` from `SoundMixer.timing` for Main.
+
+Call `update(rack, tick, rootHz, tempo, grid)` on the returned host, then
 `pulse(step, timeSeconds, 15 / tempo, rootHz)` on each scheduled step.
-Instruments feed Synth and wet effects return through Grains. Call `stop()`
-to release the rack when the host finishes.
+Call `stop()` to release the rack when the host finishes.
 
 ## One Wave
 

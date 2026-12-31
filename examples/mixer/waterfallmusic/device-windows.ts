@@ -5,7 +5,14 @@ import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import '@waterfallmusic/sdk/track-chain'
-import { devicesOn, placeExists, placeLabel, stripOf, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import {
+  devicesOn,
+  effectPlace,
+  placeExists,
+  placeLabel,
+  stripOf,
+  type ChainPlace,
+} from '@waterfallmusic/sdk/chain-place'
 import { rememberRemoval } from '@waterfallmusic/sdk/device-removal'
 import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -86,6 +93,12 @@ export class DeviceWindows extends EventTarget {
     for (const [id, view] of [...this.views]) {
       // A history jump can cross a file open or move a device off a track
       // that disappears. Follow its surviving address before pruning.
+      const moved = view.uid && effectPlace(project, view.uid)
+      if (moved && moved !== view.place) {
+        view.place = moved
+        view.owner = project.trackId(moved)
+        this.dispatchEvent(new Event('change'))
+      }
       if (project.revisiting) view.owner = project.trackId(view.place)
       if (view.owner !== project.trackId(view.place)) {
         this.shell.desktop.close(id)
@@ -175,7 +188,8 @@ export class DeviceWindows extends EventTarget {
     const device = this.device({ place: from, uid })
     if (!placeExists(project, from)) throw RangeError('No such track')
     if (uid !== undefined && !device) throw RangeError('No such device on this track')
-    const place = (device && stripOf(device)) ?? from
+    const strip = device && stripOf(device)
+    const place = strip && placeExists(project, strip) ? strip : from
     const id = this.id(place, uid)
     const entry = device?.entry
     const name = entry?.title ?? 'Device chain'

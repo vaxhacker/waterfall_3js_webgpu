@@ -7,6 +7,7 @@ import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import type { Removal } from '@waterfallmusic/sdk/device-removal'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
+import { stripPlace } from '@waterfallmusic/sdk/chain-place'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
 
 /** Parts of the session that need to travel with a song edit, but must
@@ -195,7 +196,9 @@ export class MusicHistory extends EventTarget {
       takes || next.pads !== before.pads || !sameFields(before.state, next.state)
         ? { before, after: next }
         : undefined
-    const words = songTitle(this.seen, song, change, opened, pads, print)
+    const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
+      stripPlace(this.documents.project, bus),
+    )
     if (!change && mix >= 0) {
       const { current } = next.mixes[mix]!
       const old = before.mixes[mix]!.current

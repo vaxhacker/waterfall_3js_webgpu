@@ -1,3 +1,4 @@
+import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const center = 32
@@ -100,6 +101,93 @@ const dials: Dial[] = [
   })),
 ]
 
+/** Bend at twice the host rate. Two symmetric 33-tap half-band filters
+ * cost 16 host frames together. Filter just the change from a straight
+ * stroke so unity nulls all the way to Nyquist. Also runs in a worklet. */
+export function reedKernel(rate: number) {
+  const taps = Float64Array.from({ length: 16 }, (_, i) => {
+    const d = 2 * i - 15
+    const angle = (Math.PI * d) / 16
+    const window = 0.42 + 0.5 * Math.cos(angle) + 0.08 * Math.cos(2 * angle)
+    return (2 * window * Math.sin((Math.PI * d) / 2)) / (Math.PI * d)
+  })
+  const sum = taps.reduce((a, b) => a + b)
+  for (let i = 0; i < taps.length; i++) taps[i] = taps[i]! / sum
+  const ramp = Math.max(1, Math.round(rate * 0.008)) // 8 ms for a new stroke
+  let current: Float32Array | undefined
+  let target: Float32Array | undefined
+  let left = 0
+  function set(values: Float32Array) {
+    if (!current) current = values.slice()
+    else if (target && left)
+      for (let i = 0; i < current.length; i++)
+        current[i] = target[i]! + (current[i]! - target[i]!) * (left / ramp)
+    target = values
+    left = ramp
+  }
+  function difference(x: number, mix: number) {
+    if (!current || !target) return 0
+    const position = 32 * (1 + Math.max(-1, Math.min(1, x)))
+    const i = Math.min(63, Math.floor(position))
+    const a = current[i]! + (target[i]! - current[i]!) * mix
+    const b = current[i + 1]! + (target[i + 1]! - current[i + 1]!) * mix
+    return a + (position - i) * (b - a) - x
+  }
+  function channel() {
+    const input = new Float64Array(32)
+    const odd = new Float64Array(32)
+    let head = 0
+    return (x: number, mix: number) => {
+      input[head] = x
+      // The odd sample is centred 7.5 frames back, the even one 8.
+      let half = 0
+      for (let i = 0; i < 16; i++) half += taps[i]! * input[(head - i) & 31]!
+      odd[head] = difference(half, mix)
+      const base = input[(head - 16) & 31]!
+      let change = difference(base, mix)
+      for (let i = 0; i < 16; i++) change += taps[i]! * odd[(head - i - 1) & 31]!
+      head = (head + 1) & 31
+      return base + 0.5 * change
+    }
+  }
+  const a = channel(),
+    b = channel()
+  function process(
+    l: Float32Array | undefined,
+    r: Float32Array | undefined,
+    x: Float32Array,
+    y: Float32Array,
+  ) {
+    for (let i = 0; i < x.length; i++) {
+      const mix = 1 - left / ramp
+      const sample = l?.[i] ?? 0
+      x[i] = a(sample, mix)
+      y[i] = b(r?.[i] ?? sample, mix)
+      if (left && !--left) current = target
+    }
+  }
+  return { set, process }
+}
+
+export const reedSource = () => `
+  const make = ${reedKernel.toString()}
+  registerProcessor('wf-bentreed', class extends AudioWorkletProcessor {
+    constructor() {
+      super()
+      this.unit = make(sampleRate)
+      this.port.onmessage = ({ data }) => {
+        if (data) this.unit.set(data)
+        else this.unit = null
+      }
+    }
+    process(ins, outs) {
+      if (!this.unit) return false
+      this.unit.process(ins[0][0], ins[0][1], outs[0][0], outs[0][1])
+      return true
+    }
+  })`
+const install = audioModule(reedSource)
+
 function create(context: BaseAudioContext, output: AudioNode): Processor {
   const input = context.createGain()
   input.channelCount = 2
@@ -110,22 +198,33 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   blockDC.Q.value = -3
   blockDC.connect(output)
 
-  function branch() {
-    const shaper = context.createWaveShaper()
-    shaper.oversample = '2x'
-    const mix = context.createGain()
-    mix.gain.value = 0
-    input.connect(shaper).connect(mix).connect(blockDC)
-    return { shaper, mix }
-  }
-
-  let live = branch()
-  let idle = branch()
+  let node: AudioWorkletNode | ScriptProcessorNode | undefined
+  let send: ((curve: Float32Array) => void) | undefined
   let previous: Float32Array | undefined
   let drive = -1
-  let ready = 0
+  let closed = false
+  let ready: Promise<void> | undefined
+  if (context.audioWorklet) {
+    ready = install(context).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(context, 'wf-bentreed', { outputChannelCount: [2] })
+      send = curve => live.port.postMessage(curve)
+      if (previous) send(previous)
+      input.connect(live).connect(blockDC)
+      node = live
+    })
+  } else {
+    const kernel = reedKernel(context.sampleRate)
+    const buffered = context.createScriptProcessor(512, 2, 2)
+    buffered.onaudioprocess = ({ inputBuffer: x, outputBuffer: y }) =>
+      kernel.process(x.getChannelData(0), x.getChannelData(1), y.getChannelData(0), y.getChannelData(1))
+    send = kernel.set
+    input.connect(buffered).connect(blockDC)
+    node = buffered
+  }
   return {
     input,
+    ready,
     update(patch) {
       const now = context.currentTime
       if (drive !== patch.drive) {
@@ -135,29 +234,20 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
         else input.gain.value = gain
       }
 
-      // The rack supplies the latest patch every frame. Coalesce faster drawings
-      // until the old branch is silent so no audible table changes in place.
-      if (now < ready) return
-      const old = previous
-      if (old && editable.every(i => old[i] === outputAt(patch, i))) return
-      const next = table(patch)
-      previous = next
-      if (!old) {
-        live.shaper.curve = next
-        live.mix.gain.value = 1
-        return
-      }
-      idle.shaper.curve = next
-      ready = now + 0.008
-      live.mix.gain.setValueAtTime(1, now).linearRampToValueAtTime(0, ready)
-      idle.mix.gain.setValueAtTime(0, now).linearRampToValueAtTime(1, ready)
-      const swap = live
-      live = idle
-      idle = swap
+      if (previous && editable.every(i => previous![i] === outputAt(patch, i))) return
+      previous = table(patch)
+      send?.(previous)
     },
     pulse() {},
     close() {
-      for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC]) node.disconnect()
+      closed = true
+      input.disconnect()
+      blockDC.disconnect()
+      if (node && 'port' in node) {
+        node.port.postMessage(null)
+        node.port.close()
+      } else if (node) node.onaudioprocess = null
+      node?.disconnect()
     },
   }
 }
@@ -166,6 +256,8 @@ export const device: Module = {
   id: 'bentreed',
   title: 'Bent Reed Saloon',
   kind: 'effect',
+  latency: () => 16,
+  bufferFrames: 512,
   accent: '#ffcb81',
   help: 'The drawn curve maps input level to output level. Zero stays silent. Drive pushes the signal into the bends.',
   dials,

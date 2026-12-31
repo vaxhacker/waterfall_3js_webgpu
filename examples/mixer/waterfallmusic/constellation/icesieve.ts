@@ -380,23 +380,23 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     post = dsp.update
     node = script
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
-          outputChannelCount: [2],
-          processorOptions: plan,
-        })
-        input.connect(worklet)
-        worklet.connect(output)
-        post = next => worklet.port.postMessage(next)
-        node = worklet
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const worklet = new AudioWorkletNode(ctx, 'wf-icesieve', {
+        outputChannelCount: [2],
+        processorOptions: plan,
       })
-      .catch(fallback)
+      input.connect(worklet)
+      worklet.connect(output)
+      post = next => worklet.port.postMessage(next)
+      node = worklet
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || dials.every(d => p[d.key] === current[d.key])) return
       current = { ...p }
@@ -424,6 +424,8 @@ export const device: Module = {
   id: 'icesieve',
   title: 'Ice Sieve Fizz',
   kind: 'effect',
+  bufferFrames: 512,
+  latency: p => windows[p.size!]!,
   accent: '#86eeff',
   dials,
   create,

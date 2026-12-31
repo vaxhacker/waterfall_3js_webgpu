@@ -5,12 +5,9 @@ import {
   trackDevices,
 } from './midi/workstation.mjs'
 
-test('Apps keeps a device only while it cannot go on a track', () => {
-  const rest = catalog().filter(({ offTrack }) => offTrack)
-  assert.ok(rest.length)
-  for (const { key } of rest)
-    for (const app of [key.replace(':', '-'), key.split(':').at(-1)])
-      assert.ok(!deviceNames.has(app), app + ' has to stay in Apps')
+test('the launcher finds all Constellation devices on tracks and leaves tools in Apps', () => {
+  for (const { key } of catalog().filter(({ key }) => key.startsWith('constellation:')))
+    assert.ok(deviceNames.has(key.replace(':', '-')), key)
   for (const app of ['midi', 'mixer', 'bindings', 'interface', 'wallpaper'])
     assert.ok(!deviceNames.has(app), app + ' is a tool')
   for (const app of ['steps', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])

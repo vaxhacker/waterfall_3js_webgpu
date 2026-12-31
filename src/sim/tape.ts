@@ -5,12 +5,12 @@ import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acou
 import { returnStage, type ReturnFrame, type SpaceLibrary } from '@waterfallsim/studio/scene/return-stage'
 import { auxKey, type TapeDesign, type TapeId, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import { tapeStage } from '@waterfallsim/studio/scene/tape-stage'
-import { effectOrder, type EffectChains } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, type EffectChains, type HostedChains } from '@waterfallsim/studio/scene/effect-chains'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 export { tapeStage, type TapeReading } from '@waterfallsim/studio/scene/tape-stage'
 
-type RackFrame = ReturnFrame & { effectChains?: EffectChains }
+type RackFrame = ReturnFrame & { effectChains?: EffectChains; hostedChains?: HostedChains }
 
 export function tapeRack(
   nodes: ReturnType<typeof audioNodes>,
@@ -71,15 +71,15 @@ export function tapeRack(
     a,
     b,
     solo: (s: TapeDesign) => s.audioTapeASolo >= 0.5 || s.audioTapeBSolo >= 0.5,
-    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait = 0, area?: AreaResponse,
+    update(s: RackFrame, sentA: boolean, sentB: boolean, exclusive: boolean, wait: number | readonly [number, number] = 0, area?: AreaResponse,
       feedingA = false, feedingB = false) {
       if (idle !== undefined) {
         idle()
         idle = undefined
       }
       master?.update(s, s.audioTapeBypass < 0.5 && effectOrder(s, 'Master').includes('Tape') ? s.audioTapeMix : 0)
-      a.update(s, sentA, exclusive, wait, area, feedingA)
-      b.update(s, sentB, exclusive, wait, area, feedingB)
+      a.update(s, sentA, exclusive, typeof wait === 'number' ? wait : wait[0], area, feedingA)
+      b.update(s, sentB, exclusive, typeof wait === 'number' ? wait : wait[1], area, feedingB)
       first = false
     },
     read: (id: TapeId) => id === 'Tape' ? master?.meter : (id === 'TapeA' ? a : b).insert.tape,

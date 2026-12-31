@@ -50,12 +50,8 @@ test('a device has the same presets before and after it is added', t => {
   const { api, project, song } = page(t)
   const before = song()
   let presets = 0
-  for (const { key, offTrack } of api.catalog()) {
+  for (const { key } of api.catalog()) {
     const shown = brief(api.programsFor(1, key))
-    if (offTrack) {
-      assert.deepEqual(shown, [], key)
-      continue
-    }
     assert.ok(shown.length, key)
     assert.equal(new Set(shown.map(([id]) => id)).size, shown.length, key)
     // The search of the picker reads this list for every device at once.
@@ -66,7 +62,7 @@ test('a device has the same presets before and after it is added', t => {
   assert.ok(presets > 1300, String(presets))
   const some = [
     ...['driftbank', 'legowelt', 'pulseforge', 'orbitloom', 'pedal', 'range'].map(id => 'chain:' + id),
-    'generator:rill', 'strip:Reverb', 'strip:EQ+', 'strip:Avenue', 'constellation:cascade8', 'studio:bells', 'wf33',
+    'generator:rill', 'strip:Reverb', 'strip:EQ+', 'strip:Avenue', 'constellation:cascade8', 'constellation:bentreed', 'studio:bells', 'wf33',
   ]
   for (const key of some) {
     const uid = api.addDevice(project, 1, key)
