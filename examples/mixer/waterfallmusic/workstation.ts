@@ -400,9 +400,9 @@ export function createWorkstation(
   )
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A device that is on no track yet still has its own window.
-  listen<NoteSource>('open-note-source', ({ channel, key }) => {
+  listen<NoteSource>('open-note-source', ({ channel, key, uid }) => {
     if (channel) sequence.selectChannel(channel)
-    const playing = channel && devicesOn(project, channel).find(({ entry }) => entry.key === key)
+    const playing = channel && devicesOn(project, channel).find(device => device.uid === uid)
     void (playing ? windows.open(channel, playing.uid) : launch(key ? deviceApp(key) : 'midi'))
   })
   // Instrument triggers may retrigger a live voice, never start the song.

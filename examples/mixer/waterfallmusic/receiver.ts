@@ -163,6 +163,11 @@ export class Wf33Receiver extends EventTarget {
   get authored() {
     return structuredClone(this.patch)
   }
+  /** Programs 0–3 of its channel pick one of its four sounds. Any other one
+   * belongs to something else on the channel and stays as it is. */
+  get followsProgram() {
+    return !!this.input && this.sequence.channel(this.input, false).program < wf33Sounds.length
+  }
   get settings() {
     const pc = this.input ? this.sequence.channel(this.input).program : this.patch.audioWf33Sound
     return {
@@ -206,7 +211,7 @@ export class Wf33Receiver extends EventTarget {
         throw RangeError(id)
       values[key] = value
     }
-    if (this.input && values.audioWf33Sound !== undefined)
+    if (this.followsProgram && values.audioWf33Sound !== undefined)
       this.sequence.setChannel(this.input, { program: Math.round(values.audioWf33Sound) })
     this.patch = { ...this.patch, ...values }
     this.changed()
