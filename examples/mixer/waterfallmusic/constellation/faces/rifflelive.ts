@@ -1,4 +1,5 @@
 import { html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { registerSliceScope } from '@waterfallmusic/sdk/slice-scope'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
@@ -304,7 +305,11 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
        <svg viewBox="0 0 16 16" width="13" height="13" aria-hidden="true"><path fill="currentColor" d=${arrows[v]!.path}/></svg>
       </button>`,
           )}</div>`
-        : html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change(/(Min|Max)$/.test(k) ? resizeLane(readPatch(), i, k, v) : { [k]: v })))}</div>`
+        : // A finger can hold a slider while the lane changes. New sliders end that drag.
+          keyed(
+            slot + '-' + i,
+            html`<div class="rf-options">${laneTools[id]!.map(k => control(fields.get(k)!, p[k]!, v => change(/(Min|Max)$/.test(k) ? resizeLane(readPatch(), i, k, v) : { [k]: v })))}</div>`,
+          )
     }
     <div class="rf-dice">
      <button type="button" class="rf-roll" @click=${() => roll()}><svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><rect x="1" y="1" width="14" height="14" rx="3" fill="none" stroke="currentColor"/><path d="M4 4h.01M8 8h.01M12 12h.01" stroke="currentColor" stroke-linecap="round" stroke-width="2.6"/></svg>Roll</button>
