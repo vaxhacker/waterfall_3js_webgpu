@@ -14,14 +14,14 @@ const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
-      export { devices as rackDevices, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
+      export { devices as rackDevices, fresh, readRack, storedRack } from '@waterfallmusic/sdk/constellation/bank'
       export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text' },
 })
-const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn, rackDevices, fresh, readRack, grain } = await import(
+const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn, rackDevices, fresh, readRack, storedRack, grain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -529,6 +529,10 @@ test('Glacier Mill makes longer grains and leaves a saved song alone', () => {
       if (key !== 'size') slot.patch[key] = min + Math.floor(draw(key, seed) * (max - min + 1))
     return readRack(JSON.parse(JSON.stringify({ glaciermill: slot }))).glaciermill.patch
   }
+  // Saved again it is the same file. A new device keeps its length.
+  const kept = patch => storedRack({ glaciermill: { ...fresh('glaciermill'), patch } }).glaciermill.patch
+  assert.ok(!('size' in kept(open(0))))
+  assert.equal(kept(fresh('glaciermill').patch).size, 2)
   const grains = Array.from({ length: 64 }, (_, seed) => grain(open(seed), seed * 1.7, seed))
   assert.equal(open(0).size, 1)
   assert.equal(digest(rounded(grains)), '94c9c93db31a838b')

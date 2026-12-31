@@ -506,7 +506,7 @@ export const device: Module = {
     panel('kept', 'Local take', 2 ** 52),
     dial('spray', 'Spray', 0, 50, '%'),
     dial('rate', 'Grains', 4, 64, '/s'),
-    { ...dial('size', 'Grain length', 1, 4, '×'), step: 0.25, legacyValue: 1 },
+    { ...dial('size', 'Grain length', 1, 4, '×'), step: 0.25, legacyValue: 1, added: true },
     dial('scan', 'Scan per beat', -50, 50, '%'),
     dial('curve', 'Scan curve', -95, 95, '%'),
     dial('velocity', 'Velocity', 1, 127),
