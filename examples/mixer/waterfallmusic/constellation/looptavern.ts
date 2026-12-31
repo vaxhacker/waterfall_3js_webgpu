@@ -1,5 +1,11 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { breakCard, held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  breakCard,
+  held,
+  loopCard,
+  preparedSample,
+  sampleDial,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 const dials: Dial[] = [
@@ -434,6 +440,49 @@ export const device: Module = {
         wear: 78,
         drive: 66,
         blend: 40,
+      },
+    },
+    {
+      name: 'Border radio',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(1),
+        span: 100,
+        head: 1.5,
+        feedback: 38,
+        wow: 26,
+        wear: 64,
+        drive: 30,
+        blend: 28,
+      },
+    },
+    {
+      name: 'Rental tape',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 60,
+        wow: 45,
+        wear: 85,
+        drive: 58,
+        blend: 45,
+      },
+    },
+    {
+      name: 'Regatta morning',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(7),
+        span: 100,
+        head: 2,
+        feedback: 30,
+        wow: 6,
+        wear: 14,
+        drive: 18,
+        blend: 24,
       },
     },
   ],

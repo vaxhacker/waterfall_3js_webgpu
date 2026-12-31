@@ -455,10 +455,12 @@ export class StepSequence extends EventTarget {
   // One list of sources per bar of a bounce, counted from its start.
   private pages: GeneratorState[][] | undefined
   /** Lay out the pages that Play would turn to, for a score that is about to
-   * be rendered without a running transport. It opens on the page in view. */
-  turnAhead(seconds: number) {
-    const bars = Math.ceil((seconds * this.tempo) / (this.length * 15) - 1e-9)
-    const pages = [this.sources]
+   * be rendered without a running transport. It opens on the page in view,
+   * which stays until the first bar line after `start`. */
+  turnAhead(seconds: number, start = 0) {
+    const barAt = (time: number) => (time * this.tempo) / (this.length * 15)
+    const bars = Math.ceil(barAt(start + seconds) - 1e-9)
+    const pages = Array.from({ length: 1 + Math.floor(barAt(start) + 1e-9) }, () => this.sources)
     while (pages.length < bars) {
       const current = pages.at(-1)!
       const next = current.map(state => {
@@ -469,7 +471,7 @@ export class StepSequence extends EventTarget {
       if (next.every((state, i) => state === current[i])) break
       pages.push(next)
     }
-    this.pages = pages.length > 1 ? pages : undefined
+    this.pages = pages.at(-1) === this.sources ? undefined : pages
     this.changed()
   }
   private beforeRecall: { bars: number; sources: GeneratorState[] } | undefined
@@ -540,23 +542,30 @@ export class StepSequence extends EventTarget {
    * of the cycle first sounds in a later lap, so the laps before it lack it.
    * The last entry repeats from then on. Most songs have just that one. */
   laps<T>(read: () => T, from = 0, to = Infinity): T[] {
+    return Array.from(this.eachLap(read, from, to), ({ lap }) => lap)
+  }
+  /** The same laps one at a time, for a reader that pauses between them.
+   * `left` counts the ones after it. */
+  *eachLap<T>(read: () => T, from = 0, to = Infinity): Generator<{ lap: T; left: number }> {
     integer(from, 0, Number.MAX_SAFE_INTEGER)
     if (to !== Infinity) integer(to, 0, Number.MAX_SAFE_INTEGER)
     const late = this.delayedLaps()
     const paged = this.lastPage
     const steady = Math.max(paged, ...late)
     const last = Math.max(from, Math.min(to, steady))
-    const previous = this.lap
-    const result: T[] = []
-    try {
-      for (let lap = from; lap <= last; lap++) {
+    let current: { lap: T } | undefined
+    for (let lap = from; lap <= last; lap++) {
+      if (!current || lap <= paged || late.has(lap)) {
+        const previous = this.lap
         this.lap = lap >= steady ? Infinity : lap
-        result.push(lap === from || lap <= paged || late.has(lap) ? read() : result.at(-1)!)
+        try {
+          current = { lap: read() }
+        } finally {
+          this.lap = previous
+        }
       }
-    } finally {
-      this.lap = previous
+      yield { ...current, left: last - lap }
     }
-    return result
   }
   /** The lap with the last page of a bounce. It repeats from then on. */
   private get lastPage() {

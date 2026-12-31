@@ -449,12 +449,13 @@ export const device: Device = {
   title: 'Brackish',
   kind: 'instrument',
   continuous: p => !!p.sustain,
+  start: { sustain: 1 },
   accent: '#a5f5ae',
   surface: '#182c20',
   help: 'Drag across the glass to paint pressure for eight tubes. Bore sets each tube’s length. Continuous keeps air moving between notes.',
   dials: [...dials, soundVersion],
   presets: [
-    { name: 'Salt reed', patch: { source: 0, returnGain: 69, reach: 35, spread: 48 } },
+    { name: 'Salt reed', patch: { source: 0, sustain: 1, returnGain: 69, reach: 35, spread: 48 } },
     {
       name: 'Tidal flats',
       patch: {

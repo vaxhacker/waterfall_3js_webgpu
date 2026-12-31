@@ -1,5 +1,11 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { breakCard, held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  breakCard,
+  held,
+  loopCard,
+  preparedSample,
+  sampleDial,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const lanes = ['player', 'slice', 'stretchStep', 'pitchStep', 'gate', 'ratchet'] as const
 export type Lane = (typeof lanes)[number]
@@ -184,6 +190,45 @@ const presets: Module['presets'] = [
         pitchStep: [0, 0, 0, -5, 0, 0, 0, 7],
         gate: [100, 80, 100, 55],
         ratchet: [1, 1, 1, 2, 1, 1, 1, 4],
+      }),
+    },
+  },
+  // Repeating sequences, cut the same way.
+  {
+    name: 'Arcade on the pier',
+    patch: {
+      ...defaults,
+      slices: 16,
+      card0: loopCard(0),
+      card1: loopCard(3),
+      card2: loopCard(9),
+      card3: loopCard(10),
+      ...sequence({
+        player: [1],
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        stretchStep: [100],
+        pitchStep: [0],
+        gate: [100],
+        ratchet: [1],
+      }),
+    },
+  },
+  {
+    name: 'Radio from the next boat',
+    patch: {
+      ...defaults,
+      slices: 16,
+      card0: loopCard(2),
+      card1: loopCard(5),
+      card2: loopCard(4),
+      card3: loopCard(11),
+      ...sequence({
+        player: [1, 1, 1, 1, 2, 2, 1, 1, 3, 3, 1, 1, 4, 4, 2, 2],
+        slice: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16],
+        stretchStep: [100],
+        pitchStep: [0, 0, 0, 0, 0, 0, 0, 12],
+        gate: [100, 74],
+        ratchet: [1, 1, 1, 1, 1, 1, 1, 2],
       }),
     },
   },

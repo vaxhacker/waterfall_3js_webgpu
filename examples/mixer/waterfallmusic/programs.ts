@@ -19,7 +19,7 @@ import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
-import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
@@ -180,7 +180,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape
     if (model) {
       const power = guitarPower(id)
       return music({
-        defaults: defaultsFor(model),
+        defaults: startFor(model),
         skip: power ?? model.viewKey,
         check(values) {
           const full = patchFor(model, values as Patch)

@@ -24,9 +24,11 @@ const studies = [
   'felis-drink', 'felis-plates', 'felis-studio', 'felis-study/profiles', 'felis-study/run', 'felis-study/audit',
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
+  'sdk-music-compatibility', // Songs from released versions against a checkout, with a mix in muted Chrome.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
+  'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',
