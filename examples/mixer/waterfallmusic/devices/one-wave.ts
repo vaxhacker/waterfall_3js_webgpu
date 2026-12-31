@@ -20,6 +20,7 @@ const traces = playerNotes<{
   length: number
   notes: readonly Hit[]
   stride: number
+  frames: number[]
   framesPerStep: number
   points: (WavePosition | undefined)[]
 }>()
@@ -35,6 +36,7 @@ function record(patch: Patch, frame: AudioFrame) {
     notes: inputNotes(frame),
     framesPerStep: (rate * 15) / tempo,
     stride: Math.max(1, Math.round(rate / 50)),
+    frames: [],
     points: [],
   }
   traces(player).set(channel, trace)
@@ -50,7 +52,16 @@ function playhead(face: Face) {
   if (!run || run.tempo !== tempo || run.root !== audition.root || face.length % run.length) return
   // The track can repeat sooner than the song. Seek directly in its own pass.
   const frame = Math.round((tick % run.length) * run.framesPerStep)
-  const at = run.points[Math.floor(frame / run.stride)]
+  // In addition to the regular samples, the trace contains note edges.
+  // A seek can go backwards or cross the end of the pass.
+  let lo = 0,
+    hi = run.frames.length
+  while (lo < hi) {
+    const mid = (lo + hi) >>> 1
+    if (run.frames[mid]! <= frame) lo = mid + 1
+    else hi = mid
+  }
+  const at = run.points[lo - 1]
   if (!at || waveDials.some(({ key, value }) => (patch[key] ?? value) !== (run.patch[key] ?? value))) return
   const hit = inputNotes(face)[at.index]
   if (!hit || JSON.stringify(hit) !== JSON.stringify(run.notes[at.index])) return

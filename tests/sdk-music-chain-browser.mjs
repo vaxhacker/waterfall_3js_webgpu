@@ -135,6 +135,7 @@ async function everyFace() {
   const faces = {
     'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
     'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
+    'studio:panford': 'pan-ford-studio', 'strip:Glue': 'master-compressor', 'strip:AUDIOWARMER': 'audiowarmer-device',
     'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',
   }
   for (const [key, face] of Object.entries(faces)) {
@@ -265,6 +266,98 @@ async function pxControls() {
   }
 }
 
+async function pxStroke() {
+  const { tab, row } = await open(1440, 960)
+  const editor = row('px').locator('midi-step-editor')
+  const bar = n => editor.getByRole('slider', { name: 'Velocity step ' + n, exact: true })
+  await bar(1).scrollIntoViewIfNeeded()
+  const a = await bar(1).boundingBox(), b = await bar(4).boundingBox()
+  const y = a.y + a.height / 2
+  const move = box => tab.mouse.move(box.x + box.width / 2, y)
+  await move(a)
+  await tab.mouse.down()
+  await tab.evaluate(() => window.waterfallMusic.sequence.launch(1, 2))
+  await settle(tab)
+  await move(b)
+  await tab.mouse.up()
+  await settle(tab)
+  const read = () => tab.evaluate(() => window.waterfallMusic.sequence.steps(1).map(s => s.velocity))
+  assert.ok((await read()).every(v => !v), 'launch cancels a held velocity stroke')
+  await move(a)
+  await tab.mouse.down()
+  await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 13, { velocity: 92 }))
+  await settle(tab)
+  await move(b)
+  await tab.mouse.up()
+  await settle(tab)
+  assert.equal((await read())[12], 92, 'a stroke preserves unrelated edits')
+  assert.equal(await button(editor, 'Step 4').getAttribute('aria-pressed'), 'true')
+  assert.ok(await button(editor, 'Reset Vel for step 4').isVisible())
+  const last = (await read())[3]
+  await tab.keyboard.press('ArrowUp')
+  await settle(tab)
+  assert.ok((await read())[3] > last, 'keyboard continues on the last painted step')
+  await tab.context().close()
+}
+
+async function pxTouch() {
+  const { tab, row } = await open(360, 844, true)
+  const editor = row('px').locator('midi-step-editor')
+  const slider = n => editor.getByRole('slider', { name: 'Velocity step ' + n, exact: true })
+  await slider(2).scrollIntoViewIfNeeded()
+  const a = await slider(2).boundingBox(), b = await slider(4).boundingBox()
+  const y = a.y + a.height / 2
+  const cdp = await tab.context().newCDPSession(tab)
+  const touch = (type, box, delta = 0) => cdp.send('Input.dispatchTouchEvent', {
+    type, touchPoints: box ? [{ x: box.x + box.width / 2 + delta, y }] : [],
+  })
+  await touch('touchStart', a)
+  await touch('touchMove', a, 1)
+  await touch('touchEnd')
+  await settle(tab)
+  assert.equal(await button(editor, 'Step 2').getAttribute('aria-pressed'), 'true')
+  assert.equal(await slider(2).getAttribute('aria-valuenow'), '0', 'a small movement still selects')
+  await touch('touchStart', a)
+  await touch('touchMove', b)
+  await touch('touchEnd')
+  await settle(tab)
+  assert.equal(await button(editor, 'Step 4').getAttribute('aria-pressed'), 'true')
+  assert.ok(Number(await slider(4).getAttribute('aria-valuenow')) > 0, 'touch paints across steps')
+  await tab.context().close()
+}
+
+async function pxLaneWindow() {
+  for (const touch of [false, true]) {
+    const { tab, row } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
+    const px = row('px')
+    const editor = px.locator('midi-step-editor')
+    const press = async key => { if (touch) await key.tap(); else await key.click() }
+    const page = name => press(button(editor.locator('.pages'), name))
+    const read = () => tab.evaluate(() => window.waterfallMusic.project.sequence.pattern(1).lanes)
+    await page('Lanes')
+    await press(button(editor, 'Enable automation lanes'))
+    await press(button(editor, 'Edit lane B'))
+    await press(button(editor.locator('.commands'), 'Copy'))
+    const lanes = await read()
+    await press(editor.locator('preset-strip button[aria-label$=" preset"]').last())
+    await press(button(editor, 'Edit lane B'))
+    await page('Patterns')
+    assert.equal(await button(editor, 'Rotate right').count(), 1, 'only note rotation is visible')
+    assert.equal(await editor.locator('.matrix:visible').count(), 0)
+    await press(button(px, 'Open PX-24XXL in its own window'))
+    const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await full.waitFor()
+    assert.equal(await button(full, 'Edit lane B').getAttribute('aria-pressed'), 'true')
+    await press(button(full, 'Restore pattern'))
+    assert.deepEqual(await read(), lanes)
+    await press(button(full, 'Edit lane A'))
+    await press(button(full.locator('.commands'), 'Clear'))
+    await press(button(full.locator('.commands'), 'Paste'))
+    assert.deepEqual((await read())[0].values, lanes[1].values)
+    await tab.context().close()
+  }
+}
+
 async function pxResetScope() {
   for (const touch of [false, true]) {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
@@ -300,25 +393,77 @@ async function oneWaveCursor() {
   await wave.locator('[data-mode="0"]').click()
   await button(wave, 'Fit to tempo').click()
   assert.equal(await wave.getByLabel('Source BPM', { exact: true }).inputValue(), '120')
-  await tab.evaluate(() => window.waterfallMusic.transport.play())
-  const positions = await wave.evaluate(async face => {
-    const values = new Set()
-    const started = performance.now()
-    while (values.size < 3 && performance.now() - started < 5000) {
-      await new Promise(done => requestAnimationFrame(done))
-      const pane = face.shadowRoot.querySelector('[data-playing]')
-      if (!pane) continue
-      for (const key of ['--ow-head', '--wt-source', '--wt-output'])
-        if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
-      values.add(pane.style.getPropertyValue('--ow-head'))
-    }
-    return values.size
-  })
-  assert.ok(positions >= 3, 'the playhead follows the running transport after Fit to tempo')
-  await tab.evaluate(() => window.waterfallMusic.transport.stop())
-  await wave.locator('[data-playing]').waitFor({ state: 'detached' })
-  assert.ok(await wave.isVisible())
+  const play = async () => {
+    await tab.evaluate(() => window.waterfallMusic.transport.play())
+    const positions = await wave.evaluate(async face => {
+      const values = new Set()
+      const started = performance.now()
+      while (values.size < 3 && performance.now() - started < 5000) {
+        await new Promise(done => requestAnimationFrame(done))
+        const pane = face.shadowRoot.querySelector('[data-playing]')
+        if (!pane) continue
+        for (const key of ['--ow-head', '--wt-source', '--wt-output'])
+          if (!Number.isFinite(parseFloat(pane.style.getPropertyValue(key)))) throw Error(key)
+        values.add(pane.style.getPropertyValue('--ow-head'))
+      }
+      return values.size
+    })
+    assert.ok(positions >= 3, 'the playhead follows the running transport after Fit to tempo')
+    await tab.evaluate(() => window.waterfallMusic.transport.stop())
+    await wave.locator('[data-playing]').waitFor({ state: 'detached' })
+    assert.ok(await wave.isVisible())
+  }
+  await play()
+  await add('chain:pitch')
+  const expand = button(row('onewave'), 'Expand One Wave')
+  if (await expand.isVisible()) await expand.click()
+  for (const [order, bypassed, note] of [
+    [['onewave', 'pitch'], [], 60],
+    [['pitch', 'onewave'], [], 60],
+    [['onewave', 'pitch'], ['pitch'], 48],
+  ]) {
+    const key = await tab.evaluate(({ order, bypassed }) => {
+      const { sequence } = window.waterfallMusic
+      const chain = sequence.chain(1)
+      chain.values.semitones = 12
+      sequence.setChain(1, { ...chain, order, bypassed })
+      return sequence.score(1).notes[0].note
+    }, { order, bypassed })
+    assert.equal(key, note)
+    await settle(tab)
+    await play()
+  }
   await tab.context().close()
+}
+
+async function musicEQWidth() {
+  for (const width of [768, 1440]) {
+    const { tab, row, add } = await open(width, 768)
+    await add('strip:EQ')
+    const check = async host => {
+      const eq = host.locator('eq-studio')
+      await eq.locator('eq-plot').first().waitFor()
+      await settle(tab)
+      const box = selector => eq.locator(selector).first().boundingBox()
+      const plot = await box('eq-plot')
+      const panel = await box('section:has(.analyzer)')
+      const edit = await box('.selected:has(.band-dials)')
+      assert.ok(plot.width >= panel.width - 26 && edit.y >= plot.y + plot.height - 1,
+        'the band controls stay below the full Music EQ graph at ' + width)
+      assert.ok(edit.x >= panel.x && edit.x + edit.width <= panel.x + panel.width + 1)
+      const expand = button(eq, 'Expand EQ graph')
+      if (await expand.isVisible()) {
+        await expand.click()
+        await settle(tab)
+        assert.ok((await box('eq-plot')).height > plot.height, 'Expand makes the Music plot taller')
+        await button(eq, 'Compact EQ graph').click()
+      }
+    }
+    await check(row('EQ'))
+    await button(row('EQ'), 'Open Equalizer in its own window').click()
+    await check(tab.locator('desktop-window[data-guest] rack-device'))
+    await tab.context().close()
+  }
 }
 
 async function phoneStepWindow() {
@@ -810,7 +955,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxResetScope, oneWaveCursor, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

@@ -787,7 +787,7 @@ export class MusicTransport extends EventTarget {
     const offset = this.repeat ? position % duration : Math.min(position, duration)
     // While the output is replaced a song can get shorter than the place it had
     // reached. It goes on in its next round, as it does while it plays.
-    if (this.repeat && this.resuming && !this.playing) rounds += Math.floor(position / duration)
+    if (this.repeat && this.reopening && !this.playing) rounds += Math.floor(position / duration)
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return this.moveTo(offset, rounds)
     this.retime(ctx, offset, rounds, oldTempo)

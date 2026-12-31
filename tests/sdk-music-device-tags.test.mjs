@@ -224,7 +224,7 @@ test('other words find a device and are no filter', () => {
   assert.equal(first('1176'), 'Glue compressor')
   assert.equal(first('RE-201'), 'SPACEDUB')
   assert.equal(first('bitcrusher'), 'Bitcrusher')
-  assert.equal(first('ohmicide'), 'UNDERTOW')
+  assert.equal(first('multiband gate'), 'UNDERTOW')
   assert.deepEqual(find('euclidean').slice(0, 2).map(({ key }) => key).sort(), ['chain:jetsteps', 'chain:millwheel'])
 })
 
@@ -246,8 +246,7 @@ test('phrases of several words work in the real catalog', () => {
   assert.ok(titles('drum machine').includes('Pulse Forge'))
   assert.ok(titles('beat repeat').includes('Slipgate'))
   assert.ok(titles('lo-fi').length && titles('Lo Fi').length)
-  // People ask for a sound by the machine that made it famous.
-  assert.ok(titles('303').includes('Acid Rain') && titles('dx7 bells').includes('Glassfin') && titles('909').includes('Pulse Forge'))
+  assert.ok(titles('303').includes('Acid Rain') && titles('fm bells').includes('Glassfin') && titles('909').includes('Pulse Forge'))
   // A phrase narrows other words, and other words narrow a phrase.
   const some = titles('drum machine random')
   assert.ok(some.length && some.length < titles('drum machine').length)

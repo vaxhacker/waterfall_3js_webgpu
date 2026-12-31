@@ -151,7 +151,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
 }
 /** The same for the words that only presets are tagged with. */
 export const presetSynonyms: Readonly<Record<string, readonly string[]>> = {
-  dx7: ['fm'],
+  'frequency modulation': ['fm'],
   gritty: ['dirty'],
   hihat: ['hats'],
   lofi: ['crush'],

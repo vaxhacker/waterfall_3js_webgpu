@@ -8,6 +8,7 @@ import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { tableDisplay } from '@waterfallmusic/sdk/devices/one-table'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
+import { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -99,6 +100,13 @@ export function waveControls(
   const end = patch.end!
   const loop = patch.mode === 1
   const hold = patch.mode === 2
+  // The markers retain the stored trim. The time map measures the region
+  // the player reads, including Snap on a short or reversed sample.
+  let timing = patch
+  if (!hold && patch.snap && audio?.[0]?.length) {
+    const [lo, hi] = region(audio[0], settingsFor(patch, tempo))
+    timing = { ...patch, start: (100 * lo) / audio[0].length, end: (100 * hi) / audio[0].length }
+  }
   const backwards = Boolean(patch.reverse)
   const x = (relative: number) => start + ((end - start) * (backwards ? 100 - relative : relative)) / 100
   const a = x(patch.linkStart ? 0 : patch.loopStart!)
@@ -210,7 +218,7 @@ export function waveControls(
         ${toggle('retrigger', 'Retrigger', 'Replace a previous strike of the same note')}
       </div>
     </div>
-    ${hold ? nothing : timeControls(patch, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined, tempo)}
+    ${hold ? nothing : timeControls(timing, audio?.[0]?.length ?? 0, onChange, audio ? waveform(audio, 0).values : undefined, tempo)}
     ${
       loop
         ? html`<div class="ow-switches ow-repeat">

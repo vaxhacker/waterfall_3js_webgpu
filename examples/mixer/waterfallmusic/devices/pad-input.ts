@@ -60,16 +60,21 @@ export class PadInput {
     const late = this.opening
     const id = this.held.get(key)?.id ?? String(++this.strikes)
     this.held.set(key, { id, late })
+    // A strike below the threshold of its pad is none.
+    let heard = false
     const play = () => {
       this.fresh.add(id)
-      player.down(face.patch, face.tempo, id, { note, velocity, at: 0, length: 1 }, 1, light)
+      player.down(face.patch, face.tempo, id, { note, velocity, at: 0, length: 1 }, 1, (pad, slice) => {
+        heard = true
+        light(pad, slice)
+      })
     }
     if (late) {
       this.waiting.add({ id, at: performance.now(), strike: true, play })
       return
     }
-    for (const old of this.waiting) if (old.strike) this.waiting.delete(old)
     play()
+    if (heard) for (const old of this.waiting) if (old.strike) this.waiting.delete(old)
     this.fill()
   }
 

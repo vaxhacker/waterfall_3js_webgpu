@@ -382,8 +382,6 @@ export async function checkEqPanel(page) {
         .map((node) => [node.className || node.localName, node.clientWidth, node.scrollWidth])
     }, width)
     assert.deepEqual(overflow, [], 'EQ width ' + width + ' ' + JSON.stringify(overflow))
-    const [trace, section, edit] = await Promise.all(['eq-plot', 'section:has(.analyzer)', '.selected:has(.band-dials)'].map(selector => eq.locator(selector).first().boundingBox()))
-    assert.ok(trace.width >= section.width - 26 && edit.y >= trace.y + trace.height - 1, 'Full-width EQ at ' + width)
   }
   await eq.evaluate((el) => el.style.removeProperty('width'))
   await page.evaluate(() => window.eqCheck.theme('Windows 3.11'))

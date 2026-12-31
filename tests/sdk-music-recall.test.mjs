@@ -50,6 +50,25 @@ test('reopening the same file preserves position, holds and the only Swap back c
   assert.equal(docs.save(), edited)
 })
 
+test('jumping past Open and Swap back in History keeps the other song available', t => {
+  const docs = desk(t)
+  const { project } = docs
+  const history = songHistory(t, docs)
+  const first = project.scene
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const second = project.scene
+  assert.notEqual(second, first)
+  docs.revert()
+  assert.equal(project.scene, first)
+  assert.ok(history.go(0))
+  assert.equal(project.scene, first)
+  docs.revert()
+  assert.equal(project.scene, second)
+  assert.equal(project.sequence.tempo, 107)
+  docs.revert()
+  assert.equal(project.scene, first)
+})
+
 test('an inactive default generator keeps Layer steps across desks', t => {
   const docs = desk(t)
   const { sequence } = docs.project

@@ -192,6 +192,22 @@ test('loop and wavetable sustain beyond the sample trim, and warp follows host t
   }
 })
 
+test('a short One Wave strike between cursor samples has its own start and stop', () => {
+  const player = new EventTarget()
+  const patch = { ...sample, start: 0, end: 1, snap: 0, warp: 4, warpRatio: 25 }
+  const run = { notes: [{ ...hit, at: 0.04 }] }
+  const heard = play(patch, { ...run, player })
+  assert.deepEqual(heard, play(patch, run))
+  assert.ok(active(heard[0].subarray(300, 700)))
+  const head = ms => oneWave.face({
+    patch, tempo: 120, notes: run.notes, length: 4, player, channel: 1, now: () => ms / 125,
+    audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+  })
+  assert.equal(head(4), undefined)
+  assert.equal(head(10)?.index, 0)
+  assert.equal(head(17), undefined)
+})
+
 test('One Wave display tracks reflected loops and leaves every output frame unchanged', () => {
   const player = new EventTarget()
   const base = { ...sample, mode: 1, end: 10, loopStart: 10, loopEnd: 50, pingPong: 1, seam: 0 }

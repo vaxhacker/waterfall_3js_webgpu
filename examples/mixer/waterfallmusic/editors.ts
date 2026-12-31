@@ -1,5 +1,6 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import '@waterfallmusic/sdk/dropdown'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
@@ -12,7 +13,7 @@ import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { editedPattern, heldPattern, holdPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
-import { channelNumbers, patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
+import { patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
 import '@waterfallsim/studio/ui/px24-studio'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -174,7 +175,6 @@ export class MidiSteps extends SequencePanel {
   private get source() {
     return this.track ?? this.sequence.sourceOn(this.channel ?? this.sequence.selectedChannel)
   }
-  private readonly visits = channelNumbers.map(() => ({}))
   private warning = ''
   private edit(action: () => void) {
     this.warning = ''
@@ -277,7 +277,7 @@ export class MidiSteps extends SequencePanel {
     const compact = this.closest<HTMLElement & { brokenOut?: boolean }>('rack-device')?.brokenOut === false
     const pages = ['Steps', 'Patterns', 'Track', 'Lanes']
     const add = html`<button class="add" title=${'Step ' + i + ' · MIDI note ' + (selected.note + pattern.baseNote - 60 + route.transpose)} @click=${() => set(i, { velocity: selected.velocity ? 0 : 100 })}>${selected.velocity ? 'Rest' : 'Add note'}</button>`
-    return html`<px24-studio data-page=${compact ? cursor.page : nothing} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
+    return html`<px24-studio data-page=${compact ? cursor.page : nothing} model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${cursor} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
    e: CustomEvent<Partial<Settings>>,
@@ -333,9 +333,12 @@ export class MidiSteps extends SequencePanel {
  ${generator.active && !generator.layer ? html`<b>Generator active</b>` : null}
  <section class="velocity" aria-label="Step velocity and selection" style=${'--steps:' + song.length}>
  <div class="grid" ?data-pair=${song.length > 8 && song.length <= 16}><strong>VEL</strong>
- <step-values wrap label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
+ ${keyed(
+   cursor.owner + '/' + t + '/' + slot + '/' + song.length,
+   html`<step-values wrap label="Velocity" .length=${song.length} .values=${values} .selected=${i - 1}
  @step-select=${(e: CustomEvent<number>) => focus(e.detail)}
  @step-edit=${(e: CustomEvent<StepEdit>) => {
+   focus(e.detail.index)
    write(
      pattern.steps.map((s, j) =>
        j < song.length && e.detail.values[j] !== values[j]
@@ -343,7 +346,8 @@ export class MidiSteps extends SequencePanel {
          : s,
      ),
    )
- }}></step-values>
+ }}></step-values>`,
+ )}
  <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} ?data-second=${j >= 8} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
  <div class="parameters">
  ${rows.map(([label, key, min, max, initial, tip]) => {
