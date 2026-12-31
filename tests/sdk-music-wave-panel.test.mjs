@@ -16,7 +16,8 @@ const { outputFiles, metafile } = await build({
     resolveDir: consumer ?? resolve('examples/mixer'),
     contents: `export { OneWavePanel, registerOneWave } from '@waterfallmusic/sdk/elements'
       export { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
-      export { waveTones } from '@waterfallmusic/sdk/devices/one-tones'
+      export { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
+      export { waveTones, toneAudio, toneRate } from '@waterfallmusic/sdk/devices/one-tones'
       export { html, nothing, render } from 'lit'`,
   },
   alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -195,6 +196,22 @@ test('One Wave fits the trim to the host clock without saving or changing tempo'
   assert.equal(root.querySelector(fit), null)
   assert.match(status(), /Nominal 2 beats/)
   dispose()
+})
+
+test('Source BPM measures snapped samples without moving the trim handles', async t => {
+  const { api, mount } = fixture(t)
+  for (const reverse of [0, 1]) {
+    const patch = { ...api.oneWave.presets[1].patch, start: 12.3, end: 13.3, reverse, snap: 1, warp: 3, warpBeats: 0.25 }
+    const audio = api.toneAudio(patch.tone)[0]
+    const [a, b] = api.region(audio, api.settingsFor(patch))
+    assert.notEqual(b - a, audio.length / 100, 'Snap moved a boundary')
+    const { panel, find, edits, dispose } = await mount('main', patch, 120)
+    const bpm = Number(find('[aria-label="Source BPM"]').value)
+    assert.ok(Math.abs(bpm - 15 * api.toneRate / (b - a)) < .006, String(bpm))
+    assert.deepEqual([panel.patch.start, panel.patch.end], [12.3, 13.3])
+    assert.equal(edits.length, 0)
+    dispose()
+  }
 })
 
 test('One Wave follows the latest sounding note in the rendered pass, including reverse and warp', async t => {

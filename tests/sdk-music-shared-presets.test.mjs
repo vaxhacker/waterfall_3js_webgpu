@@ -69,7 +69,7 @@ function dialsOf(effect) {
   const fields = [...insertOwners.values()].filter(owner => owner.id === 'Falls' && owner.device === effect).map(owner => owner.key)
   return Object.fromEntries(fields.map(field => [field, bindingDefault(strip[field])]))
 }
-const board = { id: 'pultec', on: true, values: { boost: 4, air: null }, label: 'Bright', stages: [1, { trim: -2 }] }
+const board = { id: 'tone-board', on: true, values: { boost: 4, air: null }, label: 'Bright', stages: [1, { trim: -2 }] }
 
 test('every effect of an audio strip has the same presets, also when it holds more than numbers', () => {
   const effects = availableEffects('Falls')

@@ -148,7 +148,9 @@ const views: Record<string, View> = {
       transport.playing ? (sequence.patternTime(transport.position) * sequence.tempo) / 15 : -1
     return rackPanel(
       model,
-      sequence.score(device.channel, id),
+      // One Wave draws the notes actually rendered after MIDI processing,
+      // including Transpose added after the instrument in the stored order.
+      sequence.score(device.channel, id === 'onewave' ? undefined : id),
       device.settings.read() as Patch,
       editor(project, device),
       {

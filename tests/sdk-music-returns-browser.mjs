@@ -142,9 +142,10 @@ async function exports({ reverb, eq, glue }) {
       }
       const { p } = song(first)
       if (ahead) p.tune({ ['audioFx' + a + 'GlueMix']: 100, ['audioFx' + a + 'GlueLookahead']: 1 })
-      // Glue listens 2 ms ahead (GlueLookahead). At the end of a file it already hears
+      // GlueLookahead is an index. At the end of a file the detector already hears
       // what comes after the song, which is not the same in B and C before the fader.
-      const end = both[0].length - (name.startsWith('glue') ? .002 * both[0].sampleRate : 0)
+      const aheadFrames = Math.round(window.aheadSeconds(chain[1].GlueLookahead) * both[0].sampleRate)
+      const end = both[0].length - aheadFrames
       out.twins[name + ' ' + mode] = {
         apart: rest(both[0], [both[1]], [], 0, end), 'B again': rest(both[0], [both[2]]), 'C again': rest(both[1], [both[3]]),
         level: rest(both[1], [await render(p)]),
@@ -165,8 +166,11 @@ async function exports({ reverb, eq, glue }) {
   const stem = id => renderTap(four.p, { bus: four.p.returnChannel(id), stage: 'mixer' })
   for (const [size, lower] of [['loud', 0], ['low', 24]]) {
     four.p.tune(Object.fromEntries(four.strips.map(bus => [mixKey(bus, 'Dry'), -12 - lower])))
-    // The send to C is post and falls with the faders already.
-    for (const id of four.p.returns) load(four.p, id, ...eq, { A: -10 - lower, B: -14 - lower, C: -8, D: -12 - lower }[id])
+    // Lower each path once. Post-fader sends already follow the dry faders.
+    for (const id of four.p.returns) {
+      const level = { A: -10, B: -14, C: -8, D: -12 }[id]
+      load(four.p, id, ...eq, level - (four.p.returnMode(id) === 'pre' ? lower : 0))
+    }
     const of = async ids => { send(ids); return render(four.p) }
     const none = await of(''), single = [], stems = []
     for (const id of 'ABCD') {
@@ -219,6 +223,10 @@ async function live({ eq, glue, ids }) {
   // The first passes fill the reverb tails. Compare a later one.
   await new Promise(done => setTimeout(done, lap * 5000))
   const { sampleRate } = ctx
+  // The export removes the graph delay. Compare it to the same frame at
+  // the live output, before the operating system and hardware buffers.
+  const { sources, returns, master } = p.audio.timing
+  const delay = Math.round((sources + returns + master) * sampleRate)
   const late = ctx.playbackStats?.underrunEvents ?? 0
   transport.stop()
   const seconds = lap * 4
@@ -227,7 +235,7 @@ async function live({ eq, glue, ids }) {
   const zero = Math.round(origin * sampleRate)
   const heard = [0, 1].map(() => new Float32Array(to - from).fill(NaN))
   for (const { at, pcm } of blocks) for (let i = 0; i < pcm[0].length; i++) {
-    const k = at + i - zero - from
+    const k = at + i - zero - delay - from
     if (k >= 0 && k < to - from) for (const ear of [0, 1]) heard[ear][k] = (pcm[ear] ?? pcm[0])[i]
   }
   let error = 0, power = 0, missing = 0, top = 0, at = 0
@@ -241,7 +249,7 @@ async function live({ eq, glue, ids }) {
     }
   })
   p.close()
-  return { sampleRate, offset: origin * sampleRate - zero, late, missing, top, at: at / 48000, db: 10 * Math.log10(error / power) }
+  return { sampleRate, delay, offset: origin * sampleRate - zero, late, missing, top, at: at / sampleRate, db: 10 * Math.log10(error / power) }
 }
 
 /** One click through the limited way back, on its own. Gives the time of one lap and its levels. */
@@ -394,10 +402,11 @@ try {
     import { MusicDocuments } from '@waterfallmusic/sdk/documents'
     import { MusicProject } from '@waterfallmusic/sdk/project'
     import { MusicTransport, renderSong, renderStrips, renderTap } from '@waterfallmusic/sdk/transport'
+    import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
     import { mixKey } from '@waterfallsim/studio/scene/mixer'
     import { returnLoop } from '@waterfallsim/studio/scene/return-loop'
     import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-    Object.assign(window, { MusicHistory, MusicDocuments, MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
+    Object.assign(window, { aheadSeconds, MusicHistory, MusicDocuments, MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
   await page.evaluate(setup)
   const [click, across] = await page.evaluate(lap)
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
@@ -432,8 +441,9 @@ try {
   console.log(JSON.stringify(out, null, 1))
   const played = {}
   for (const ids of ['', 'AB', 'ABCD', '']) {
-    played[ids] = await page.evaluate(live, { eq, glue, ids: [...ids] })
-    console.log('live', ids || 'without returns', JSON.stringify(played[ids]))
+    const take = await page.evaluate(live, { eq, glue, ids: [...ids] })
+    played[ids || (played.dry ? 'dry again' : 'dry')] = take
+    console.log('live', ids || 'without returns', JSON.stringify(take))
   }
   assert.ok(out.peak > .005 && out.peak < .2, 'the song plays below the limiter')
   assert.equal(out.repeat, 0)
@@ -449,7 +459,8 @@ try {
   }
   for (const four of [out['four loud'], out['four low']]) {
     assert.deepEqual(four.stems, [0, 0], 'C or D changes when the other returns play')
-    for (const level of four.single) assert.ok(level > four.dry * .01, 'a return is silent')
+    for (const [i, level] of four.single.entries())
+      assert.ok(level > four.dry * .01, 'return ' + 'ABCD'[i] + ' is silent (' + level + ', dry ' + four.dry + ')')
   }
   const { all, single } = out['four low']
   assert.ok(all[0] < Math.min(...single) * .01, 'four returns do not add up')
