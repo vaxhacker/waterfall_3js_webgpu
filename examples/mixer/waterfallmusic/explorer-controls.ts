@@ -14,12 +14,19 @@ import type { Field } from '@waterfallsim/studio/ui/fields'
 import '@waterfallsim/studio/ui/channel-controls'
 import '@waterfallsim/studio/ui/setting-row'
 import { canBypass, laneOf, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { devices, levelDial } from '@waterfallmusic/sdk/constellation/bank'
 import type { DeviceDial } from '@waterfallmusic/sdk/constellation/parameters'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
+import { padEdit, padTargets, sampleBounds, waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
+import { cuts, padSettings } from '@waterfallmusic/sdk/devices/pad-voice'
+import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 import { control } from '@waterfallmusic/sdk/generators/controls'
 import { midiControls, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
+import { programSource } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { sendsOf } from '@waterfallmusic/sdk/return-strips'
 import { midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
@@ -239,6 +246,78 @@ function effectControls(project: MusicProject, device: TrackDevice, patch: Devic
   })
 }
 
+function sampleMenu(
+  { key, label }: DeviceDial,
+  value: number,
+  rows: DropRow[],
+  choose: (id: string) => void,
+  placeholder?: string,
+): SongControl {
+  return {
+    key,
+    label,
+    view: () =>
+      html`<label><span>${label}</span>${rowMenu(html, { label, placeholder }, rows, String(value), choose)}</label>`,
+  }
+}
+
+function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch: Patch, drum: boolean) {
+  const write = (edit: Patch) => device.settings!.write(edit)
+  const voices = drum ? Array.from({ length: 16 }, (_, i) => padSettings(patch, i)) : [normalizeWave(patch)]
+  const controls: SongControl[] = []
+  for (const d of dials) {
+    if (d.hidden || d.actionOnly) continue
+    const { key } = d
+    const value = patch[key]!
+    if (drum && key === 'preset') {
+      // A kit includes the note assignments, levels and choke groups. Even
+      // the current set of recordings may have different pad settings.
+      const rows = d.choices!.map((label, i) => ({ id: String(i), label, reselect: true }))
+      const load = (id: string) => {
+        const source = programSource(device)!
+        const kit = source.list().find(p => p.bank === 'Factory' && p.name === rows[Number(id)]!.label)
+        if (kit) source.load(kit.id)
+      }
+      controls.push(sampleMenu(d, value, rows, load))
+      continue
+    }
+    const dot = key.indexOf('.')
+    const field = key.slice(dot + 1)
+    // Score bends already use semitones. Only standalone, normalized wheel
+    // input uses this range, so retain the value without presenting a dial.
+    if (field === 'bendRange') continue
+    const slot = dot < 0 ? 0 : Number(key.slice(1, dot))
+    const p = voices[slot]!
+    if (['start', 'end', 'loopStart', 'loopEnd', 'tone', 'chop', 'slice'].includes(field)) {
+      const current = field === 'loopStart' && p.linkStart ? 0 : p[field]!
+      controls.push(
+        dial({ ...d, ...sampleBounds(p, field, d) }, current, next => {
+          const fixed = field === 'slice' && p.pick
+          if (next === current && !fixed) return
+          write(
+            drum ? padEdit(p, slot, { [field]: next, ...(fixed && { pick: 0 }) }) : waveEdit(p, field, next),
+          )
+        }),
+      )
+    } else if (drum && /^cut\d+$/.test(field)) {
+      const i = Number(field.slice(3))
+      if (i >= p.chop!) continue
+      const marks = cuts(p)
+      const min = Number((marks[i - 1]! + 1).toFixed(2))
+      const max = Number((marks[i + 1]! - 1).toFixed(2))
+      controls.push(dial({ ...d, min, max }, Number(marks[i]!.toFixed(2)), v => write({ [key]: v })))
+    } else if (drum && /^route\d+Target$/.test(field)) {
+      // Pads never enter wavetable mode. Keep an existing assignment visible
+      // until edited, without offering it as a new destination.
+      const set = (id: string) => write({ [key]: Number(id) })
+      controls.push(sampleMenu(d, value, padTargets, set, 'Wave position unavailable'))
+    } else if (!drum || !['unison', 'detune', 'width'].includes(field)) {
+      controls.push(dial(d, value, v => write({ [key]: v })))
+    }
+  }
+  return controls
+}
+
 export function deviceControls(project: MusicProject, device: TrackDevice): SongControl[] {
   const controls = canBypass(device)
     ? [toggle('power', 'Power', !device.bypassed, on => device.setBypassed(!on))]
@@ -277,6 +356,8 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
     return controls
   }
   const spec = bank === 'constellation' ? devices[id] : bank === 'chain' ? deviceBank.get(id) : undefined
+  if (bank === 'chain' && spec && (id === 'onewave' || id === 'legowelt'))
+    return [...controls, ...sampleControls(device, spec.dials, patch as Patch, id === 'legowelt')]
   if (bank === 'constellation') {
     const slot = project.constellation[id]
     if (slot)

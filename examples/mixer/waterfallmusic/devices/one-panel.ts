@@ -5,6 +5,7 @@ import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-contro
 import type { WavePosition } from '@waterfallmusic/sdk/devices/one-engine'
 import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
 import { mapTime } from '@waterfallmusic/sdk/devices/one-time'
+import { waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
 import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import { toneAudio, waveTones } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
@@ -52,8 +53,7 @@ export class OneWavePanel extends LitElement {
       if (this.isConnected && this.patch === input) this.change?.(values)
     }
     const choose = (index: number) => {
-      const source = waveTones[index]
-      if (source && index !== tone) edit({ tone: index, root: source.root, tune: 0 })
+      if (waveTones[index] && index !== tone) edit(waveEdit(patch, 'tone', index))
     }
     const head = this.playhead
     const cursor = head

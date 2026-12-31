@@ -161,6 +161,9 @@ export interface AudioFrame extends Score {
   player?: EventTarget
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
+  /** When successive laps differ, play this score after the opening instead
+   * of repeating the first. Both scores have the same length. */
+  following?: Score
   /** The transport will repeat this score. */
   loop?: boolean
   /** The host joins the ends of this buffer. Leave them uncut, without a fade. */
@@ -287,5 +290,8 @@ export interface Device {
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
+  /** Keep a ringing player's strike order for the entire song. Give it the
+   * actual next lap in frame.following so new attacks can choke old ones. */
+  followsLaps?: boolean
   face: (state: Face) => TemplateResult
 }

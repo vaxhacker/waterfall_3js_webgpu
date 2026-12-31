@@ -1,8 +1,17 @@
-import { hitNames, legoweltHit } from '@waterfallmusic/sdk/constellation/legowelt'
+import { kitNames, legoweltHit, padCard, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 export const frames = 2048
-export const waves = ['Pluck', 'Ripple', 'Swell', 'Imprint', ...hitNames]
+// Preserve the saved waveform indices. Tuned kits have their own sounds in
+// these three positions, so the menu names the recording it actually reads.
+const hitSlots = kitNames.flatMap((_, kit) => [0, 1, 4].map(pad => kit * 16 + pad))
+export const waves = [
+  'Pluck',
+  'Ripple',
+  'Swell',
+  'Imprint',
+  ...hitSlots.map(slot => sampleNames[padCard(slot)]!),
+]
 export const periods = [
   '1/16',
   '1/8',
@@ -73,7 +82,7 @@ const cards: Patch[] = []
 export function source(p: Patch, index: number) {
   if (p.wave! >= 4) {
     const card = p.wave! - 4
-    const slot = Math.floor(card / 3) * 16 + [0, 1, 4][card % 3]!
+    const slot = hitSlots[card]!
     p = cards[card] ??= imprint(legoweltHit(slot).signal)
   }
   if (p.wave === 3 && p.stored) {

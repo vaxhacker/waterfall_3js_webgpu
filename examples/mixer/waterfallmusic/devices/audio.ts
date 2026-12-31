@@ -535,7 +535,13 @@ export function renderDevices(
       for (let index = parts.length - 1; index >= 0; index--)
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
-    if (lap && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id))))
+    if (
+      lap &&
+      processors.some(id => {
+        const d = deviceBank.get(id)!
+        return (!score.part && d.followsLaps) || d.carries?.(patchOf(chain, id))
+      })
+    )
       lap.takes.set(channel, take)
     else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap))
   }
@@ -601,13 +607,15 @@ function renderChannel(
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = takes.length > 1
   const whole = takes.at(-1)!.score
-  const own = fed || several ? whole : ownScore(whole, sequence.stepBars, chain)
+  // Identical bars can advance to different drum slices.
+  const complete = fed || several || processors.some(id => deviceBank.get(id)!.followsLaps)
+  const own = complete ? whole : ownScore(whole, sequence.stepBars, chain)
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
   // One that runs on plays laps with notes of their own in one go with the whole song.
   const late = cut?.laps && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id)))
-  const all = cut && !fed && !late && sequence.songScore(channel)
-  const cycle = (all && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
+  const all = cut && sequence.songScore(channel)
+  const cycle = (all && !complete && !late && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
   // Two of them can have the same notes and still sound unlike each other in Play.
   const score = cut && cycle && (own.bars ?? 1) % cycle ? whole : own
   const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
@@ -771,14 +779,17 @@ function renderChannel(
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
         runOn(d, params, passes, seam)
       } else {
+        const follow = both && !frame.part && d.followsLaps
         const played = frames.map((lap, i) => {
-          if (i && scores[i] === scores[i - 1]) return undefined
+          const next = follow && scores[i + 1]
+          if (i && scores[i] === scores[i - 1] && (!next || next === scores[i])) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
           renderPass(d, params, {
             ...lap,
             sources: bank?.sources ?? lap.sources,
             ...pass,
+            ...(next && next !== scores[i] && { following: next }),
             ...(opening && { opening }),
           })
           // Only a device that rings carries its tail past the seam. Others stop there.
@@ -786,7 +797,7 @@ function renderChannel(
           return { pass, opening }
         })
         for (let i = 1; i < played.length; i++) played[i] ??= played[i - 1]
-        passes = played.map((lap, i) => tailed(lap!, played[i - 1]))
+        passes = played.map((lap, i) => (follow && i ? played[i - 1]!.pass : tailed(lap!, played[i - 1])))
         if (several || both) passes.push(played.at(-1)!.pass)
       }
       const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)

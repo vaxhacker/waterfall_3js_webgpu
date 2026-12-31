@@ -186,6 +186,7 @@ export type PadStart = {
   root: number
   hit?: Hit
   frames?: number
+  clockFrame?: number
 }
 // The full sampler enforces a 1% minimum trim. A chop can be much
 // shorter, so pass exact boundaries after normalizing the other controls.
@@ -220,9 +221,11 @@ export class PadVoice {
       s: padPlayback(a.voice, args.tempo),
       bank: { table: new Float32Array(), usable: false },
     })
-    // Vary sample-and-hold and the random source with the strike, not repaint time.
+    // With a fixed seed the random source follows the strike count.
     const warm = new Float32Array((args.turn * 31 + args.patch.seed!) % 257)
     r.render(warm, warm)
+    // Free LFOs follow the host phase, independently of the per-strike noise seed.
+    r.clockFrame = args.clockFrame ?? 0
     r.receive({
       type: 'down',
       key: 'pad',
@@ -232,13 +235,21 @@ export class PadVoice {
     })
   }
   get active() {
-    return this.reader.voices.length > 0
+    // A held value can outlast the reader by a few frames. Finish that hold
+    // even if an unrelated event splits the block right after the release.
+    return this.reader.voices.length > 0 || (this.remaining > 0 && !!(this.heldLeft || this.heldRight))
+  }
+  get released() {
+    return this.reader.voices[0]?.rest !== Infinity
   }
   up() {
     this.reader.receive({ type: 'up', key: 'pad' })
   }
   wheel(value: number) {
     this.reader.receive({ type: 'expression', wheel: value, bend: 0 })
+  }
+  slide(value: number) {
+    this.reader.receive({ type: 'slide', value })
   }
   render(l: Float32Array, r: Float32Array) {
     this.reader.render(l, r)

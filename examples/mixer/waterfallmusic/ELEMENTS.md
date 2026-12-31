@@ -233,6 +233,10 @@ root.append(editor);
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
 
+Choosing a tone updates its root note and clears fine calibration in the same
+edit. Loading a saved patch keeps its tuning. Score bends use semitones.
+The stored `bendRange` applies only to normalized pitch input on the Reader.
+
 Set `editor.tempo` to the current project BPM to show **Fit to tempo** and
 synced times in seconds. In Sample and Loop modes, **Source BPM** converts
 the speed of a recording into the trim’s beat count. It changes only

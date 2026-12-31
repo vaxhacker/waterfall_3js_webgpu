@@ -145,7 +145,10 @@ export function timeControls(
     </label>`
   }
   const ratio = p.warpRatio ?? 100
-  const stretch = (n: number) => change({ warpRatio: Math.max(25, Math.min(800, n)) })
+  const stretch = (n: number) => {
+    const warpRatio = Math.max(25, Math.min(800, Math.round(n * 10) / 10))
+    if (warpRatio !== ratio) change({ warpRatio })
+  }
   const shape = () => {
     if (style === 3)
       return html`

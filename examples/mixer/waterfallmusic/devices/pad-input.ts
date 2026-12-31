@@ -6,6 +6,9 @@ import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 // The length of a rendered block, in seconds. A strike or release waits for the
 // next one to begin.
 const blockLength = 0.016
+// A missing speaker can leave resume() pending indefinitely.
+const startupTimeout = 5000
+const queueLimit = 128
 
 // A dry audition, like Sampler preview. Keep two short blocks queued so a
 // release or a new hat can cut a sounding note without starting the desk.
@@ -23,6 +26,10 @@ export class PadInput {
   // long as it was. Whatever is struck after that, or on the system default, is
   // heard at once and takes the place of the strikes that still wait.
   private opening = false
+  private deadline?: number
+  private readonly stateChanged = () => {
+    if (this.context?.state === 'closed') this.stop()
+  }
   private readonly waiting = new Set<{ id: string; at: number; strike: boolean; play: () => void }>()
   // How far that replay is, on the same clock.
   private replayed = 0
@@ -36,9 +43,17 @@ export class PadInput {
   down(face: Face, note: number, velocity: number, key: string, light: (pad: number, slice: number) => void) {
     if (!face.audition || typeof AudioContext === 'undefined') return
     if (!this.context) {
-      const ctx = openPreview({ latencyHint: 'interactive' })
+      let ctx: AudioContext
+      try {
+        ctx = openPreview({ latencyHint: 'interactive' })
+      } catch {
+        return
+      }
       const active = () => this.context === ctx
       this.context = ctx
+      ctx.addEventListener('error', this.stop)
+      ctx.addEventListener('statechange', this.stateChanged)
+      this.deadline = window.setTimeout(this.stop, startupTimeout)
       this.events = face.audition.events
       this.events.addEventListener('stop-preview', this.stop)
       this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns)
@@ -46,7 +61,10 @@ export class PadInput {
       this.opening = !!musicOutput.value.speaker
       void openOutput(ctx, active)
         .then(() => {
-          if (!this.opening || !active()) return
+          if (!active()) return
+          window.clearTimeout(this.deadline)
+          delete this.deadline
+          if (!this.opening) return
           this.opening = false
           const [first] = this.waiting
           this.replayed = first!.at
@@ -55,7 +73,10 @@ export class PadInput {
         .catch(() => {
           if (active()) this.stop()
         })
+      if (!active()) return
     }
+    // Bound pending gestures while allowing every accepted key its release.
+    if (this.deadline !== undefined && this.waiting.size >= queueLimit) return
     const player = this.player!
     const late = this.opening
     const id = this.held.get(key)?.id ?? String(++this.strikes)
@@ -134,7 +155,14 @@ export class PadInput {
   }
   private close() {
     this.events?.removeEventListener('stop-preview', this.stop)
-    void this.context?.close()
+    window.clearTimeout(this.deadline)
+    delete this.deadline
+    const ctx = this.context
+    if (ctx) {
+      ctx.removeEventListener('error', this.stop)
+      ctx.removeEventListener('statechange', this.stateChanged)
+      if (ctx.state !== 'closed') void ctx.close().catch(() => {})
+    }
     this.queued = 0
     this.opening = false
     this.waiting.clear()

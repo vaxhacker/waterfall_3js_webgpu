@@ -53,13 +53,13 @@ export const faceStyles = css`
  .ow-controls .perspective{font:600 11px var(--mono);min-height:20px;padding:1px 7px;flex:0 0 auto;min-width:36px;margin-left:5px}
  .ow-regions,.ow-pitch{display:grid;align-items:center;gap:0 15px}
  .ow-regions[data-split]{grid-template-columns:minmax(0,3fr) minmax(0,4fr)}
- .ow-pitch[data-unison]{grid-template-columns:minmax(0,6fr) minmax(0,3fr)}
+ .ow-pitch[data-unison]{grid-template-columns:minmax(0,5fr) minmax(0,3fr)}
  .ow-tuning,.ow-regions .ow-row,.ow-unison,.ow-tabs{gap:4px 14px;padding:5px 0}
  .ow-tuning,.ow-unison{border-top:0}
  .ow-pitch{border-top:1px solid #506074;--ow-fill:#8dd5ff}
  .ow-pitch label:not(.ow-slider){display:grid;gap:0;font-size:11px}
  .ow-pitch :is(select, music-dropdown){font-size:11px;padding:1px 3px;min-height:24px}
- .ow-tuning{--ow-fill:#92cafa;grid-template-columns:.7fr 1.1fr 1fr 1fr .7fr 1fr}
+ .ow-tuning{--ow-fill:#92cafa;grid-template-columns:.7fr .7fr 1.1fr 1fr 1fr}
  .ow-controls .ow-slider{font-size:12px;line-height:15px;color:#e5edf5;font-weight:550}
  .ow-controls .ow-slider b{font-size:11px}
  .ow-controls .ow-slider input[type=range]{height:20px;background:linear-gradient(90deg,currentColor var(--progress),#121b24 var(--progress)) center/100% 4px no-repeat}
@@ -105,13 +105,14 @@ export const faceStyles = css`
  }
  @container wave (width<805px){
    .ow-tone,.ow-pitch[data-unison]{grid-template-columns:minmax(0,1fr)}
-   .ow-tuning{grid-template-columns:repeat(3,minmax(0,1fr))}
+   .ow-tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+   .ow-tuning label:last-child{grid-column:1/-1}
    .ow-tabs{grid-template-columns:repeat(4,minmax(0,1fr))}.ow-tabs .ow-modes{grid-column:1/-1}
    .ow-env-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
  }
  @container wave (width<600px){
    .ow-scopes{flex-direction:column}
-   .ow-row:not(.ow-behavior),.ow-tabs,.ow-tuning{grid-template-columns:repeat(2,minmax(0,1fr))}
+   .ow-row:not(.ow-behavior),.ow-tabs{grid-template-columns:repeat(2,minmax(0,1fr))}
    .ow-unison{grid-template-columns:.85fr 1fr 1fr}
    .ow-dials{grid-template-columns:repeat(3,minmax(0,1fr));row-gap:7px}
    .ow-behavior .ow-slider,.ow-unison .ow-slider{grid-template-columns:minmax(0,1fr);text-align:center}

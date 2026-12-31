@@ -6,11 +6,26 @@ import { modulationPanel, modulationStyles } from '@waterfallmusic/sdk/devices/o
 import { css, html, nothing, type TemplateResult } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import { tableDisplay } from '@waterfallmusic/sdk/devices/one-table'
+import { sampleBounds, waveEdit } from '@waterfallmusic/sdk/devices/sample-edits'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveDials, type WaveAudio } from '@waterfallmusic/sdk/devices/one-model'
 import { region, settingsFor } from '@waterfallmusic/sdk/devices/one-engine'
 import { toneRate } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+
+// A partial wheel step is in the dial's units. Lit can reuse an input
+// across fields, including Hz and ratios, so check the field as well.
+const wheels = new WeakMap<RotaryDrag, { input: HTMLInputElement; key: string; dial: RotaryDrag }>()
+function turn(rotary: RotaryDrag, event: WheelEvent, key: string) {
+  const input = event.currentTarget as HTMLInputElement
+  const scale = [key, input.min, input.max, input.step].join('/')
+  let state = wheels.get(rotary)
+  if (state?.input !== input || state.key !== scale) {
+    state = { input, key: scale, dial: new RotaryDrag() }
+    wheels.set(rotary, state)
+  }
+  state.dial.wheel(event)
+}
 
 const filterNames = ['Low-pass', 'High-pass', 'Band-pass', 'Notch']
 const slopes = ['12 dB', '24 dB']
@@ -54,7 +69,7 @@ function unitFor(key: string) {
   if (key === 'fmFine') return 'ct'
   if (key === 'fmRatio') return '×'
   if (key === 'drive') return 'dB'
-  if (key === 'transpose' || key === 'bendRange') return 'st'
+  if (key === 'transpose') return 'st'
   if (key === 'cutoff' || key === 'fmHz') return 'Hz'
   if (['tune', 'fine', 'detune'].includes(key)) return 'ct'
   return ['res', 'root', 'pan'].includes(key) ? '' : '%'
@@ -98,6 +113,7 @@ export function waveControls(
     )
   const start = patch.start!
   const end = patch.end!
+  const zoomed = scope.zoom > 1
   const loop = patch.mode === 1
   const hold = patch.mode === 2
   // The markers retain the stored trim. The time map measures the region
@@ -109,24 +125,18 @@ export function waveControls(
   }
   const backwards = Boolean(patch.reverse)
   const x = (relative: number) => start + ((end - start) * (backwards ? 100 - relative : relative)) / 100
-  const a = x(patch.linkStart ? 0 : patch.loopStart!)
+  const loopStart = patch.linkStart ? 0 : patch.loopStart!
+  const a = x(loopStart)
   const b = x(patch.loopEnd!)
   const seconds = (audio?.[0]?.length ?? 0) / toneRate
-  const bounds = (key: string) => {
-    let { min, max } = fields.get(key)!
-    if (key === 'start') max = +(end - 1).toFixed(1)
-    if (key === 'end') min = +(start + 1).toFixed(1)
-    if (key === 'loopStart') max = patch.loopEnd! - 2
-    if (key === 'loopEnd') min = patch.loopStart! + 2
-    return { min, max }
-  }
+  const bounds = (key: string) => sampleBounds(patch, key, fields.get(key)!)
   const change = (key: string, value: number) => {
     const d = fields.get(key)!
     const { min, max } = bounds(key)
     const snapped = d.min + Math.round((value - d.min) / d.step) * d.step
     const next = Math.max(min, Math.min(max, +snapped.toFixed(4)))
-    if (!Number.isFinite(next) || next === patch[key]) return
-    onChange(key === 'loopStart' ? { loopStart: next, linkStart: 0 } : { [key]: next })
+    if (!Number.isFinite(next) || next === (key === 'loopStart' ? loopStart : patch[key])) return
+    onChange(waveEdit(patch, key, next))
   }
   const slider = (key: string, label: string, tip = label) => {
     const d = fields.get(key)!
@@ -153,7 +163,7 @@ export function waveControls(
         @pointermove=${(e: PointerEvent) => rotary.move(e)}
         @pointercancel=${(e: PointerEvent) => rotary.end(e)}
         @lostpointercapture=${(e: PointerEvent) => rotary.end(e)}
-        @wheel=${(e: WheelEvent) => rotary.wheel(e)}
+        @wheel=${(e: WheelEvent) => turn(rotary, e, key)}
         @dblclick=${() => change(key, d.value)}
         @input=${(e: Event) => change(key, (e.currentTarget as HTMLInputElement).valueAsNumber)}>
       <b>${formatted}</b>
@@ -181,6 +191,12 @@ export function waveControls(
     if (e.type === 'pointerdown') {
       if (e.button !== 0) return
       const target = (e.target as Element).closest<HTMLElement>('[data-handle]')
+      // A touchscreen can implicitly capture a swipe, even over bare waveform.
+      // At time zoom the plot scrolls and only an explicit handle edits audio.
+      if (zoomed && e.pointerType === 'touch' && !target) {
+        delete plot.dataset.drag
+        return
+      }
       const nearest = loop
         ? Math.abs(percent - a) <= Math.abs(percent - b)
           ? 'loopStart'
@@ -236,8 +252,9 @@ export function waveControls(
           ${display('height', 'Level zoom', ['1× level', '2× level', '4× level', '8× level'])}</div>
           ${audio ? html`<span>${duration(seconds)}</span>` : nothing}
         </div>
-        <div class="ow-viewport">
-        <div id="wave" style=${'width:' + scope.zoom * 100 + '%'} class="ow-wave" data-wave role="img" aria-label=${'Waveform from ' + start + '% to ' + end + '%'}
+        <div class="ow-viewport" tabindex=${zoomed ? 0 : nothing}
+          role=${zoomed ? 'region' : nothing} aria-label=${zoomed ? 'Scroll horizontally to explore the waveform' : nothing}>
+        <div id="wave" style=${'width:' + scope.zoom * 100 + '%'} class="ow-wave" data-wave ?data-zoomed=${zoomed} role="img" aria-label=${'Waveform from ' + start + '% to ' + end + '%'}
           @pointerdown=${drag} @pointermove=${drag} @pointerup=${drag}>
           ${
             audio
@@ -293,8 +310,8 @@ export function waveControls(
     <div class="ow-pitch" ?data-unison=${hold}>
     <div class="ow-tuning">
       <label>Octave${choice('octave', 'Octave', ['−3', '−2', '−1', '0', '+1', '+2', '+3'])}</label>
-      ${slider('transpose', 'Transpose')}${slider('fine', 'Fine tune', 'Detune the source and held pitch in cents')}${slider('bendRange', 'Bend range', 'Note bend in semitones in each direction')}
       <label>Voices${choice('voices', 'Voices', ['Mono', '2', '3', '4', '5', '6', '7', '8'])}</label>
+      ${slider('transpose', 'Transpose')}${slider('fine', 'Fine tune', 'Detune the source and held pitch in cents')}
       ${slider('glide', 'Glide')}
     </div>
     ${
@@ -434,11 +451,13 @@ export const waveStyles = css`
     user-select: none;
   }
   .ow-viewport {overflow-x:auto; scrollbar-width:thin;scrollbar-color:#557774 var(--ow-ink)}
+  .ow-viewport:focus-visible {outline:2px solid var(--ow-gold);outline-offset:1px}
   .ow-zoom { display:flex;gap:5px;margin-left:auto;margin-right:6px }
   .ow-controls .ow-display {font:600 10px/1.3 var(--ow-mono);border:0;background:#153639;padding:0 3px;min-height:21px;color:#bbe6dc}
   .ow-screen .ow-caption {align-items:center;min-height:28px;flex-wrap:wrap}
   @container wave (max-width:480px){.ow-zoom{order:3;flex:1 0 100%;margin:0 0 4px}.ow-zoom :is(select, music-dropdown){flex:1}}
   .ow-wave { touch-action: none; cursor: ew-resize }
+  .ow-wave[data-zoomed] { touch-action: auto }
   .ow-head { display:none }
   [data-playing] .ow-head {
     display:block;position:absolute;pointer-events:none;inset-block:0;left:var(--ow-head);width:2px;
@@ -450,6 +469,7 @@ export const waveStyles = css`
   .ow-dim { background: #041517c9 }
   .ow-loop { background: #f9c95523; border-block: 1px solid #ffc65e8a }
   .ow-marker {
+    touch-action: none;
     width: 18px;
     margin-left: -9px;
     color: var(--ow-gold);
@@ -525,7 +545,7 @@ export const waveStyles = css`
   .ow-slider input:hover { filter: brightness(1.15) }
   .ow-tuning, .ow-tabs, .ow-tone {
     display:grid; align-items:center; gap:5px 14px; --ow-fill:var(--ow-gold);
-    grid-template-columns:minmax(68px,.65fr) 1.15fr 1fr 1.1fr minmax(68px,.65fr) 1fr;
+    grid-template-columns:repeat(2,minmax(68px,.65fr)) 1.15fr 1fr 1fr;
     padding:6px 0; border-top:1px solid var(--ow-line)
   }
   .ow-fixed{align-self:center;text-align:center;color:var(--ow-gold)}
@@ -561,7 +581,6 @@ export const waveStyles = css`
   @container wave (max-width: 728px) {
     .ow-tuning, .ow-tabs { grid-template-columns:repeat(2,minmax(0,1fr)) }
     .ow-tabs .ow-modes {grid-column:1/-1}
-    .ow-tuning label:nth-child(5) {grid-column:2;grid-row:1}
   }
   @container wave (max-width: 394px) {
     .ow-tone section {padding:5px 5px 0}

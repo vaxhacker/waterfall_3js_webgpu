@@ -252,6 +252,8 @@ Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourt
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 
+In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
+
 Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
 
 The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **FM bass**.

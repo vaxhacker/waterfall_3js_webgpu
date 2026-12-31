@@ -9,6 +9,8 @@ import {
   type Hit,
   type Patch,
   type Source,
+  type Score,
+  type Stereo,
 } from '@waterfallmusic/sdk/devices/types'
 
 // Fourteen kits, 224 pads and 224 different recordings by Legowelt. `recording`
@@ -335,30 +337,60 @@ export function padSound(preset: number, pad: number) {
   const [, from, take] = kits[preset]!.slots[pad]!
   return from(take)
 }
-type Playing = { pad: number; key: string; group: number; voice: PadVoice }
+type Playing = {
+  pad: number
+  key: string
+  group: number
+  voice: PadVoice
+  started: boolean
+  fade: number
+}
 
 // Pad presses and score notes use the same allocation, velocity and choke
 // rules. The key pairs a release with its strike even after a note remap.
 export class PadPlayer {
   private active: Playing[] = []
+  private fading: Playing[] = []
+  private readonly fadeFrames: number
+  private clockFrame = 0
   private wheel = 0
+  private slide = 64
   private a = new Float32Array(512)
   private b = new Float32Array(512)
   constructor(
     private rate: number,
     private root: number,
     private turns = new Uint32Array(16),
-  ) {}
-  get sounding() {
-    return this.active.length > 0
+  ) {
+    this.fadeFrames = Math.max(1, Math.round(rate * 0.002))
   }
+  get sounding() {
+    return !!(this.active.length || this.fading.length)
+  }
+  // Keep sounding voices across laps. Controllers, LFO clock and slice order
+  // start again so the next lap can repeat at the same place.
   startPass() {
     this.turns.fill(0)
+    this.clockFrame = 0
     this.setWheel(0)
+    this.setSlide(64)
+  }
+  private retire(index: number) {
+    const old = this.active.splice(index, 1)[0]!
+    // A simultaneous hit that lost its choke group has never been heard.
+    if (!old.started) return
+    old.fade = this.fadeFrames
+    this.fading.push(old)
+    // Bound the extra work to one full kit at maximum polyphony.
+    if (this.fading.length > 16 * 8) this.fading.shift()
   }
   setWheel(value: number) {
     this.wheel = value
     for (const { voice } of this.active) voice.wheel(value)
+  }
+  setSlide(value: number) {
+    this.slide = value
+    for (const { voice } of this.active) voice.slide(value)
   }
   down(
     patch: Patch,
@@ -372,22 +404,32 @@ export class PadPlayer {
       const p = padSettings(patch, pad)
       if (!response(p, hit.velocity)) continue
       const group = p.group!
-      if (group) this.active = this.active.filter(v => v.group !== group)
+      if (group)
+        for (let i = this.active.length - 1; i >= 0; i--) if (this.active[i]!.group === group) this.retire(i)
+      // A pad's limit may have been lowered while earlier strikes were held.
       const same = this.active.filter(v => v.pad === pad)
-      if (same.length >= p.voices!) this.active.splice(this.active.indexOf(same[0]!), 1)
+      while (same.length >= Math.max(1, p.voices!)) {
+        const oldest = Math.max(
+          0,
+          same.findIndex(v => v.voice.released),
+        )
+        this.retire(this.active.indexOf(same.splice(oldest, 1)[0]!))
+      }
       const voice = new PadVoice(this.rate, {
         sound: padSound(patch.preset!, pad),
         patch: p,
         note: hit.note,
         velocity: hit.velocity,
         turn: this.turns[pad]!++,
+        clockFrame: this.clockFrame,
         tempo,
         root: this.root,
         hit,
         frames,
       })
       voice.wheel(this.wheel)
-      this.active.push({ pad, key, group, voice })
+      voice.slide(this.slide)
+      this.active.push({ pad, key, group, voice, started: false, fade: Infinity })
       light?.(pad, voice.slice)
     }
   }
@@ -395,18 +437,29 @@ export class PadPlayer {
     for (const v of this.active) if (v.key === key) v.voice.up()
   }
   render(left: Float32Array, right: Float32Array, from = 0, to = left.length) {
-    for (let i = from; i < to && this.active.length; i += this.a.length) {
+    this.clockFrame += to - from
+    for (let i = from; i < to && this.sounding; i += this.a.length) {
       const size = Math.min(this.a.length, to - i)
       const a = this.a.subarray(0, size),
         b = this.b.subarray(0, size)
-      for (const { voice } of this.active) {
-        voice.render(a, b)
-        for (let j = 0; j < size; j++) {
-          left[i + j] = left[i + j]! + a[j]!
-          right[i + j] = right[i + j]! + b[j]!
+      const playing = this.fading.length ? this.active.concat(this.fading) : this.active
+      for (const v of playing) {
+        const count = Math.min(size, v.fade)
+        if (count < size) v.voice.render(a.subarray(0, count), b.subarray(0, count))
+        else v.voice.render(a, b)
+        v.started = true
+        // Cut after the filter and lo-fi stage so the last held sample fades too.
+        for (let j = 0; j < count; j++) {
+          const gain = v.fade === Infinity ? 1 : (v.fade - j) / this.fadeFrames
+          const l = a[j]! * gain,
+            r = b[j]! * gain
+          left[i + j] = left[i + j]! + l
+          right[i + j] = right[i + j]! + r
         }
+        v.fade -= count
       }
       this.active = this.active.filter(v => v.voice.active)
+      if (this.fading.length) this.fading = this.fading.filter(v => v.fade && v.voice.active)
     }
     protectStereo(left.subarray(from, to), right.subarray(from, to))
   }
@@ -414,47 +467,49 @@ export class PadPlayer {
 
 function renderPads(patch: Patch, frame: AudioFrame) {
   const { rate, tempo, left, opening } = frame
-  const player = new PadPlayer(rate, frame.root)
   const steps = (rate * 15) / tempo
-  const events: { at: number; fire: () => void }[] = []
-  const notes = inputNotes(frame)
-  // A second pass carries long samples and gates through the wrap. Use
-  // absolute release frames, so the next hat can still choke a late tail.
-  for (let lap = 0; lap <= Number(!!opening); lap++) {
-    const offset = lap * left.length
-    events.push({ at: offset, fire: () => player.startPass() })
-    for (const cc of frame.controls)
-      if (cc.cc === 1)
-        events.push({
-          at: offset + Math.round(cc.at * steps),
-          fire: () => player.setWheel((cc.value * 100) / 127),
-        })
-    for (const [index, hit] of notes.entries()) {
-      const at = offset + Math.round(hit.at * steps)
-      const frames = Math.max(1, offset + Math.round((hit.at + hit.length) * steps) - at)
-      const key = lap + '/' + index
-      events.push({ at, fire: () => player.down(patch, tempo, key, hit, frames) })
-      events.push({ at: at + frames, fire: () => player.up(key) })
-    }
-  }
-  events.sort((a, b) => a.at - b.at)
-  let index = 0,
-    offset = 0
-  for (const out of opening ? [opening, frame] : [frame]) {
+  const player = new PadPlayer(rate, frame.root)
+  const releases: { at: number; key: string }[] = []
+  function play(out: Stereo, score: Score, repeat = false) {
+    const events: { at: number; fire: () => void }[] = []
     out.left.fill(0)
     out.right.fill(0)
+    if (repeat) {
+      player.startPass()
+      for (const { at, key } of releases) events.push({ at, fire: () => player.up(key) })
+    }
+    for (const cc of score.controls) {
+      if (cc.cc !== 1 && cc.cc !== 74) continue
+      const at = Math.round(cc.at * steps)
+      if (at < 0 || at >= left.length) continue
+      if (cc.cc === 74) events.push({ at, fire: () => player.setSlide(cc.value) })
+      else events.push({ at, fire: () => player.setWheel((cc.value * 100) / 127) })
+    }
+    for (const [index, hit] of inputNotes(score).entries()) {
+      const at = Math.round(hit.at * steps)
+      if (at < 0 || at >= left.length) continue
+      const frames = Math.max(1, Math.round((hit.at + hit.length) * steps) - at)
+      const key = (repeat ? '1/' : '0/') + index
+      events.push({ at, fire: () => player.down(patch, tempo, key, hit, frames) })
+      const end = at + frames
+      if (end < left.length) events.push({ at: end, fire: () => player.up(key) })
+      else if (!repeat) releases.push({ at: end - left.length, key })
+    }
+    events.sort((a, b) => a.at - b.at)
     let cursor = 0
-    while (index < events.length && events[index]!.at < offset + left.length) {
-      const event = events[index++]!
-      const at = Math.max(0, event.at - offset)
-      if (cursor < at) player.render(out.left, out.right, cursor, at)
+    for (const event of events) {
+      if (event.at >= left.length) break
+      if (cursor < event.at) player.render(out.left, out.right, cursor, event.at)
       event.fire()
-      cursor = at
+      cursor = event.at
     }
     player.render(out.left, out.right, cursor)
-    offset += left.length
   }
   if (opening) {
+    play(opening, frame)
+    play(frame, frame.following ?? frame, true)
+  } else play(frame, frame)
+  if (opening && !frame.following) {
     // Both passes join the same first sample. Fade out only the residual
     // from the preceding lap when a slow or stretched hit outlasts two.
     const edge = Math.min(left.length, Math.max(1, Math.round(rate * 0.004)))
@@ -471,6 +526,7 @@ function renderPads(patch: Patch, frame: AudioFrame) {
 
 export const pads: Device = {
   id: 'legowelt',
+  followsLaps: true,
   title: 'DRUMWELT',
   kind: 'instrument',
   panelOnly: true,

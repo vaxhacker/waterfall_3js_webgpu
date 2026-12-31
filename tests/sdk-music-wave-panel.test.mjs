@@ -79,6 +79,23 @@ function fixture(t) {
   return { api, mount, window, listeners }
 }
 
+// jsdom has neither layout nor pointer capture. Give the plot a fixed width so
+// one pixel moves a marker by 1% and emulate implicit touch capture on contact.
+function touchPlot(window, plot) {
+  let capture
+  plot.getBoundingClientRect = () => ({ left: 0, width: 100 })
+  plot.setPointerCapture = id => { capture = id }
+  plot.hasPointerCapture = id => capture === id
+  return (type, x, target = plot) => {
+    if (type === 'pointerdown') capture = 1
+    const event = new window.MouseEvent(type, { bubbles: true, clientX: x, cancelable: true })
+    Object.assign(event, { pointerType: 'touch', pointerId: 1, isPrimary: true })
+    target.dispatchEvent(event)
+    if (type === 'pointerup') capture = undefined
+    return event.defaultPrevented
+  }
+}
+
 test('One Wave loads through its public subpath with explicit registration and isolated editors', async t => {
   for (const path of Object.keys(metafile.inputs)) {
     if (consumer && path !== '<stdin>') assert.ok(path.startsWith('node_modules/'), path)
@@ -166,6 +183,132 @@ test('Warp, sample loop, envelopes and modulation edit only numeric voice parame
     assert.ok(Number.isFinite(value), key)
   }
   view.dispose()
+})
+
+test('One Wave accumulates fine wheel motion only on the same dial and scale', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, dispose } = await mount('main', {
+    ...api.oneWave.presets[1].patch, cutoff: 2100, res: 0.71, fmFixed: 0, fmRatio: 2, fmHz: 440,
+  })
+  const wheel = async (name, deltaY) => {
+    const input = find(`[aria-label="${name}"]`)
+    input.focus()
+    input.dispatchEvent(new window.WheelEvent('wheel', { deltaY, cancelable: true }))
+    await panel.updateComplete
+  }
+  await wheel('Cutoff', -100)
+  assert.equal(panel.patch.cutoff, 2490)
+  await wheel('Resonance', -100)
+  assert.equal(panel.patch.res, 0.86)
+  await wheel('Cutoff', -1)
+  await wheel('Cutoff', -1)
+  assert.equal(panel.patch.cutoff, 2490)
+  await wheel('Cutoff', -1)
+  assert.equal(panel.patch.cutoff, 2500)
+  // Lit can reuse this input while changing its units.
+  await set('FM tuning', 1)
+  await wheel('Frequency', -1)
+  assert.equal(panel.patch.fmHz, 441)
+  await set('FM tuning', 0)
+  await wheel('Ratio', -1)
+  assert.equal(panel.patch.fmRatio, 2)
+  dispose()
+})
+
+test('Link start anchors the loop at the trim until its marker actually moves', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, click, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 1, start: 0, end: 100, reverse: 0,
+    loopStart: 98, loopEnd: 100, linkStart: 0,
+  })
+  await click('[data-setting="linkStart"]')
+  const linked = find('[data-handle="loopStart"]')
+  assert.equal(linked.style.left, '0%')
+  assert.equal(find('[aria-label="Loop end"]').min, '2')
+  await set('Loop end', 5)
+  assert.deepEqual(edits.at(-1), { loopEnd: 5, loopStart: 3 })
+  await click('[data-setting="reverse"]')
+  assert.equal(linked.style.left, '100%')
+  const touch = touchPlot(window, find('[data-wave]'))
+  const before = edits.length
+  touch('pointerdown', 100, linked)
+  touch('pointerup', 100)
+  await panel.updateComplete
+  assert.equal(edits.length, before)
+  assert.equal(panel.patch.linkStart, 1)
+  touch('pointerdown', 100, linked)
+  touch('pointermove', 97)
+  await panel.updateComplete
+  touch('pointerup', 97)
+  assert.deepEqual(edits.slice(before), [{ loopStart: 3, linkStart: 0 }])
+  assert.equal(find('[aria-label="Loop end"]').min, '5')
+  assert.equal(find('[aria-label="Loop start"]').valueAsNumber, 3)
+  dispose()
+})
+
+test('Expanding an old crossed trim or loop keeps its displayed start', async t => {
+  const { api, mount } = fixture(t)
+  const { panel, find, set, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 1, start: 80, end: 20, loopStart: 90, loopEnd: 12, linkStart: 0,
+  })
+  assert.equal(find('[aria-label="Start"]').valueAsNumber, 19)
+  assert.equal(find('[aria-label="Loop start"]').valueAsNumber, 10)
+  await set('End', 100)
+  await set('Loop end', 100)
+  assert.equal(panel.patch.start, 19)
+  assert.equal(panel.patch.loopStart, 10)
+  dispose()
+})
+
+test('Zoomed touch swipes can scroll the waveform without moving a trim handle', async t => {
+  const { api, mount, window } = fixture(t)
+  const { panel, find, set, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[0].patch, mode: 0, start: 0, end: 100,
+  })
+  await set('Time zoom', 3)
+  const plot = find('[data-wave][data-zoomed]')
+  assert.equal(plot.style.width, '800%')
+  assert.equal(find('.ow-viewport').tabIndex, 0)
+  const touch = touchPlot(window, plot)
+  assert.equal(touch('pointerdown', 0, find('[data-handle="start"]')), true)
+  touch('pointermove', 5)
+  await panel.updateComplete
+  touch('pointerup', 5)
+  assert.equal(touch('pointerdown', 10), false)
+  assert.equal(touch('pointermove', 2), false)
+  touch('pointerup', 2)
+  await panel.updateComplete
+  assert.deepEqual(edits, [{ start: 5 }])
+  dispose()
+})
+
+test('Stretch buttons commit the same tenth of a percent the panel displays', async t => {
+  const { api, mount } = fixture(t)
+  const { panel, find, click, set, edits, dispose } = await mount('main', {
+    ...api.oneWave.presets[1].patch, mode: 0, warp: 4,
+  })
+  await set('Stretch', 100.1)
+  await click('[aria-label="Halve stretch"]')
+  assert.deepEqual(edits.at(-1), { warpRatio: 50.1 })
+  assert.equal(find('[data-field="warpRatio"] b').textContent, '50.1%')
+  assert.equal(panel.patch.warpRatio, 50.1)
+  await set('Stretch', 30)
+  await click('[aria-label="Halve stretch"]')
+  assert.equal(panel.patch.warpRatio, 25)
+  await set('Stretch', 750)
+  await click('[aria-label="Double stretch"]')
+  assert.equal(panel.patch.warpRatio, 800)
+  dispose()
+})
+
+test('the panel preserves the stored bend range without offering an ineffective dial', async t => {
+  const { api, mount } = fixture(t)
+  const patch = { ...api.oneWave.presets[1].patch, mode: 0, bendRange: 48 }
+  const { root, panel, set, dispose } = await mount('main', patch)
+  assert.equal(root.querySelector('[aria-label="Bend range"]'), null)
+  await set('Transpose', 2)
+  assert.equal(panel.patch.bendRange, 48)
+  dispose()
 })
 
 test('One Wave fits the trim to the host clock without saving or changing tempo', async t => {
