@@ -93,6 +93,8 @@ Choose **MIDI To** on an empty strip to send its processed notes to a second cha
 
 For example, send MIDI 01 to MIDI 02 and assign WF-33 to MIDI 02. Solo either strip to hear this route. An unrelated source stays silent when only MIDI 01 is soloed. A matching direct send and monitored Post FX feed deliver each note once. For a separate layer, use **MIDI From** on a third strip and choose the original channel or the PX track. A route that would make a loop stays in the menu with its path and cannot be chosen.
 
+On a keyboard, Tab stops at the row of strips once. Left, Right, Home and End move between strips and Enter selects one. Down goes into a strip’s controls. Up and Escape come back out.
+
 ## Listen to a track or a channel
 
 In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel, then select **Pre FX** or **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are listed at the bottom, with × to remove them. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
@@ -345,6 +347,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                                  |
 | `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                                              |
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                                        |
+| `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                                            |
 | `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                                     |
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices                              |
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                                       |

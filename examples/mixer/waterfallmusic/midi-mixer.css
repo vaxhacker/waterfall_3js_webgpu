@@ -227,9 +227,24 @@ mixer-channel-name::part(field) {
   min-height: 0;
   overflow: hidden;
 }
+.dials {
+  display: contents;
+}
 .strip .knob {
   flex: none;
   width: 100%;
+}
+/* Shared rules remove focus outlines, and focus alone selects no strip. The
+ * number lights up, and other keys get an underscore cursor. */
+.number:focus-visible {
+  color: var(--lcd-ink);
+  background: #ffe195;
+}
+.strip :is(.switches button, .plays):focus-visible {
+  box-shadow: inset 0 -4px var(--lcd-ink);
+}
+.fader input:focus-visible {
+  background-image: linear-gradient(#ffe195, #ffe195);
 }
 .knob {
   display: flex;
@@ -438,15 +453,67 @@ article > [role="alert"] {
   .switches {
     gap: 1px;
   }
-  .switches button,
+  .switches button {
+    min-height: 44px;
+  }
   .number {
     min-height: 32px;
   }
   mixer-channel-name::part(field) {
     height: 32px;
+    font-size: 12px;
   }
   .strips:has([data-tap]) .midi-from {
     min-height: 80px;
+  }
+  .strip {
+    --monitor-label: 12px;
+  }
+  /* The dials share one row, which goes when it has no room. That makes up for
+   * the taller keys, so a phone shows as much of a strip as before. */
+  .strips {
+    --spare: calc(60px + var(--fader) - var(--fader-least));
+  }
+  .strip > .knobs {
+    gap: 0;
+  }
+  .strip > .knobs::before {
+    content: "";
+  }
+  .dials {
+    display: flex;
+    flex: none;
+    width: 100%;
+    height: 60px;
+  }
+  .strip .knob {
+    flex: 1 1 0;
+    flex-direction: column;
+    justify-content: start;
+    gap: 3px;
+    width: auto;
+    min-width: 0;
+    height: auto;
+    font-size: 12px;
+  }
+  .strip .knob b {
+    margin-top: 1px;
+  }
+  .number small,
+  .switches button,
+  .meter b,
+  .meter span,
+  .strip .plays {
+    font-size: 12px;
+  }
+  .fader input {
+    width: 44px;
+  }
+  .fader input::-webkit-slider-thumb {
+    width: 40px;
+  }
+  .fader input::-moz-range-thumb {
+    width: 40px;
   }
 }
 /* Nothing is installed here yet, so the falls fill the space. */
@@ -633,11 +700,30 @@ main > .empty {
   min-height: 30px;
 }
 @media (pointer: coarse) {
-  header button,
-  .track-controls button,
-  .bank button,
-  .output button {
+  header button {
     min-height: 32px;
+  }
+  .track-controls button,
+  .bank button {
+    min-width: 44px;
+    padding-inline: 6px;
+  }
+  .takes button,
+  .output button,
+  .output select {
+    min-height: 44px;
+    font-size: 12px;
+  }
+  /* A wide window shares its height with the chain, so these stay low there. */
+  @container (width < 600px) {
+    .number,
+    .track-controls button,
+    .bank button {
+      min-height: 44px;
+    }
+    .takes summary {
+      padding-block: 13px;
+    }
   }
 }
 .track-controls .undo-remove {

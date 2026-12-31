@@ -1,4 +1,5 @@
 import { play, plays, routeMenu, routeMenuChecks } from './sdk-music-routes.mjs'
+import { stripKeyChecks, stripTouchChecks } from './sdk-music-strips.mjs'
 import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import { musicPanelChecks } from './sdk-music-panels.mjs'
 import {coreAutomationChecks,studioAutomationChecks} from './sdk-automation-browser.mjs'
@@ -1287,6 +1288,8 @@ export async function checkStudioBrowser(folder) {
       await open('waterfallmusic')
       await stripRoutingChecks(page)
       await open('waterfallmusic')
+      await stripKeyChecks(page)
+      await open('waterfallmusic')
       await routeMenuChecks(page)
       await open('waterfallmusic')
       await musicAppearanceChecks(page)
@@ -1351,6 +1354,10 @@ export async function checkStudioBrowser(folder) {
         const music = pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href
         await demoPage.goto(music)
         await channelTwoChecks(demoPage, mobile)
+        if (mobile) {
+          await demoPage.goto(music)
+          await stripTouchChecks(demoPage)
+        }
         await demoPage.goto(music)
         await checkXXL(demoPage, mobile)
         await demoPage.goto(pathToFileURL(resolve(folder, 'local', 'cala.html')).href)
