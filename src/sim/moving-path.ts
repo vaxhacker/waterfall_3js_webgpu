@@ -43,16 +43,7 @@ export function bandTable(band: MovingBand, { engine, oversample }: Pick<Plan, '
     if (!sections) banks.set(db, sections = movingSections(band, db))
     return sections
   }
-  let miss = 0
-  const make = (follow: boolean) => dynamicTable(bank(1).length, (k, gains) => {
-    const result = movingTerms(gains.map(db => bank(db)[k]!), rate, follow ? engine : 0, follow && oversample)
-    miss = Math.max(miss, result.miss)
-    return result.terms
-  }, low, high)
-  const table = make(true)
-  // Among many thousand extreme bands a section missed by 3 dB at most. Should
-  // one ever do worse, the warped filter is always sound, if narrower on top.
-  return miss > 6 ? make(false) : table
+  return dynamicTable(bank(1).length, (k, gains) => movingTerms(gains.map(db => bank(db)[k]!), rate, engine, oversample), low, high)
 }
 
 // Finished tables for every EQ on the page, the last one used at the end. The

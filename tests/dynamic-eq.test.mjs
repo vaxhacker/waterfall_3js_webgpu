@@ -481,6 +481,8 @@ test('every table follows its engine, at its gains and between them', () => {
     [48000, { shape: sharp, hz: 20000, q: 12, engine: 5, doubled: true }],
     [44100, { shape: sharp, hz: 19709, q: 20, engine: 1, doubled: true }],
     [44100, { shape: sharp, hz: 17881, q: 3, engine: 5, doubled: true, adaptive: true }],
+    // Between two fits a decibel apart, one section stood 5 dB too low.
+    [44100, { shape: sharp, hz: 20000, q: 10, engine: 5 }],
     [32000, { shape: shapeOf('Bell · 48 dB/oct'), hz: 16019, q: 10, engine: 1, doubled: true, adaptive: true }],
     ...Array.from({ length: 80 }, () => {
       const fs = pick([32000, 44100, 48000, 96000])
@@ -502,11 +504,37 @@ test('every table follows its engine, at its gains and between them', () => {
         const total = list => Array.from({ length: sections }, (_, k) => played(list.subarray(5 * k, 5 * k + 5), f, fs)).reduce((x, y) => x + y)
         const wanted = gain => gain ? movingSections(shape, gain).reduce((sum, p) => sum + real(sectionCoefficients(p, fs, engine, doubled), f, doubled ? 2 * fs : fs), 0) : 0
         const gain = i / 4 - 30, text = [fs, JSON.stringify(form), engine, doubled, gain, f].join(' ')
-        // Eight sharp sections right under the top lean on each other.
-        const most = f < 12000 && fs > 40000 ? 1 : 3
+        // At 32 kHz the top is within hearing, and one section cannot follow all of it.
+        const most = fs > 40000 ? 1 : 2
         close(total(row(i)), wanted(gain), most, text)
         close(total(middle), (wanted(gain) + wanted(gain + .25)) / 2, most, 'between, ' + text)
       }
+    }
+  }
+})
+
+test('a table keeps to its engine right under the top of a low rate', () => {
+  // A wireless headset in a call runs at 16 kHz, and a 20 kHz dial then stands at 7840 Hz.
+  const fs = 16000, hz = 7840, steep = shapeOf('Bell · 24 dB/oct')
+  const real = ([b0, b1, b2, a0, a1, a2], f, over) => {
+    const s = Math.sin(Math.PI * f / fs / over) ** 2, power = (x, y, z) => (x + y + z) ** 2 - 4 * s * (x * y + 4 * x * z + y * z) + 16 * s * s * x * z
+    return db(power(b0, b1, b2) / power(a0, a1, a2)) / 2
+  }
+  for (const [form, doubled, most] of [
+    // The first two once stood 25 and 7.5 dB too high at some gains, the third 10 dB at 7980 Hz, and the shelf 1.8 dB at 100 and 3500 Hz.
+    [{ shape: steep, q: 10, adaptive: true }, false, .3], [{ shape: steep, q: 20 }, false, .3],
+    [{ shape: shapeOf('Bell · 96 dB/oct'), q: 19, adaptive: true }, true, 2], [{ shape: shapeOf('Low shelf'), q: 1.1 }, true, .6],
+  ]) {
+    const shape = { hz, adaptive: false, ...form, type: filterChoices[form.shape][1], mastering: true }, { rows, sections } = bandTable(shape, { engine: 5, oversample: doubled }, fs)
+    for (let i = 0; i <= 240; i++) if (i !== 120) for (const f of [30, 100, 1000, 3500, 7000, 7600, 7760, hz, 7930, 7980]) {
+      const gain = i / 4 - 30, x = Math.tan(Math.PI * f / fs) ** 2
+      let played = 0
+      for (let k = 5 * sections * i; k < 5 * sections * (i + 1); k += 5) {
+        const [p, w, z, d, top] = rows.subarray(k, k + 5)
+        played += db(top * top * ((z * z - x) ** 2 + z * z * d * d * x) / ((p * p - x) ** 2 + p * p * w * w * x)) / 2
+      }
+      const wanted = movingSections(shape, gain).reduce((sum, p) => sum + real(sectionCoefficients(p, fs, 5, doubled), f, doubled ? 2 : 1), 0)
+      close(played, wanted, most, [JSON.stringify(form), doubled, gain, f].join(' '))
     }
   }
 })
@@ -521,6 +549,10 @@ test('a gain has the same filter whatever the Range is', () => {
       for (let i = 4 * (low + 30); i <= 4 * (high + 30); i++) for (let k = i * stride; k < (i + 1) * stride; k++) assert.ok(Math.abs(some.rows[k] / all.rows[k] - 1) < 1e-3, [engine, low, high, i].join(' '))
     }
   }
+  // One bad gain past -27 dB once turned the whole band into another kind of filter.
+  const top = { shape: shapeOf('Bell · 24 dB/oct'), type: 'peaking', hz: 7840, q: 10, adaptive: true, mastering: true }
+  const [some, all] = [-27, -30].map(low => bandTable(top, { engine: 5, oversample: false }, 16000, low, 0))
+  for (let i = 12; i <= 120; i++) for (let k = i * 10; k < i * 10 + 10; k++) assert.ok(Math.abs(some.rows[k] / all.rows[k] - 1) < 1e-3, 'at 16 kHz, row ' + i)
 })
 
 test('a small turn of a dial does not click while a band is far out', () => {
