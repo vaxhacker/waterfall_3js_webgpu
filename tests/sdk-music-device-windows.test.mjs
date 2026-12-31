@@ -787,7 +787,7 @@ test('mapped keys, set_app, list_apps and openInstrument keep working', async t 
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
-  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [66, 32])
+  assert.deepEqual(['constellation-', 'generate-'].map(bank => ids.filter(id => id.startsWith(bank)).length), [67, 32])
   await music.openInstrument('px24')
   assert.deepEqual(uids(), ['1:studio:agate', '1:px'])
 })

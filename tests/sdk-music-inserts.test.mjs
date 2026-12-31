@@ -1,5 +1,17 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './music-devices/riffle-live.mjs'
+import './music-devices/riffle-live-audio.mjs'
+import './music-devices/riffle-live-browser.mjs'
+import './music-devices/riffle-live-panel.mjs'
+import './music-devices/riffle-live-pattern.mjs'
+import './music-devices/riffle-live-tone.mjs'
+import './music-devices/riffle-check-clock.mjs'
+import './music-devices/riffle-check-gain.mjs'
+import './music-devices/riffle-check-limits.mjs'
+import './music-devices/riffle-check-markers.mjs'
+import './music-devices/riffle-check-state.mjs'
+import './music-devices/riffle-check-stereo.mjs'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable,
   constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, mixWait, returnGraph, signalPaths, songHistory, stripDevices, undoOf,
@@ -59,7 +71,7 @@ test('the strip and return banks wait for spectral processing, including on bypa
   assert.deepEqual(frames(), [4096, 1036])
 })
 
-test('all nineteen travel with their strip, interleave with native effects and keep their controls', t => {
+test('all twenty travel with their strip, interleave with native effects and keep their controls', t => {
   const { project, docs } = desk(t)
   const track = project.addMidiTrack()
   addDevice(project, track, 'wf33')
@@ -67,7 +79,7 @@ test('all nineteen travel with their strip, interleave with native effects and k
   project.addReturn()
   const places = [track, bus, 'TapeA', project.returnChannel('C'), 'Master']
   const effects = Object.values(constellation).filter(spec => spec.kind === 'effect')
-  assert.equal(effects.length, 19)
+  assert.equal(effects.length, 20)
   for (const spec of effects) {
     const key = 'constellation:' + spec.id
     for (const place of places) {

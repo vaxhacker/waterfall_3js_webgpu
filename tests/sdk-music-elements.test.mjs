@@ -57,7 +57,7 @@ test('public Lit entry leaves the desktop, custom element registry and document 
   }
   const { api, window, listeners } = fixture(t)
   assert.ok(api.ids.includes('foreverfalls'))
-  for (const tag of ['music-guitar', 'music-one-wave', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
+  for (const tag of ['music-guitar', 'music-one-wave', 'music-step-lane', 'music-step-rules', 'music-slice-scope', ...api.ids.flatMap(id => [id + '-studio', 'music-' + id + '-studio'])])
     assert.equal(window.customElements.get(tag), undefined, tag)
   assert.equal(window.document.body.innerHTML, '<main></main><aside></aside>')
   assert.equal(window.document.head.childElementCount, 0)
@@ -412,6 +412,51 @@ test('the public range control speaks a formatted value and still emits numeric 
   assert.equal(b.querySelector('input').value, '3')
 })
 
+test('Riffle commits a stroke once, follows the host clock and cancels a stale edit', async t => {
+  const { api, roots: [root], window } = fixture(t)
+  const effect = api.deviceBank.get('riffle')
+  const score = { length: 32, bars: 2, tempo: 137, channel: 1, notes: [], controls: [] }
+  let patch = api.defaultsFor(effect), tick = -1, edits = 0
+  const draw = () => api.render(api.rackPanel(effect, score, patch, (values, expected) => {
+    assert.deepEqual(expected, patch)
+    patch = api.patchFor(effect, { ...patch, ...values })
+    edits++
+    draw()
+  }, { tick, now: () => tick }), root)
+  draw()
+  const lane = root.querySelector('music-step-lane')
+  await lane.updateComplete
+  const grid = lane.shadowRoot.querySelector('[role=group]')
+  grid.getBoundingClientRect = () => ({ left: 0, bottom: 80, width: 80, height: 80 })
+  grid.setPointerCapture = () => {}
+  const paint = (type, x, y) => grid.dispatchEvent(Object.assign(new window.MouseEvent(type,
+    { clientX: x, clientY: y, bubbles: true, cancelable: true }), { pointerId: 7, isPrimary: true }))
+  paint('pointerdown', 1, 1)
+  tick = 22
+  draw()
+  await lane.updateComplete
+  assert.equal(lane.position, 3)
+  assert.equal(edits, 0)
+  paint('pointerup', 79, 79)
+  await lane.updateComplete
+  assert.equal(edits, 1)
+  assert.deepEqual([...lane.values], [8, 7, 6, 5, 4, 3, 2, 1])
+  paint('pointerdown', 1, 79)
+  paint('pointercancel', 1, 79)
+  paint('pointerup', 1, 79)
+  paint('pointerdown', 1, 79)
+  patch = api.patchFor(effect, { ...patch, slot: 2 })
+  draw()
+  await lane.updateComplete
+  paint('pointerup', 1, 79)
+  assert.equal(edits, 1)
+  grid.firstElementChild.focus()
+  grid.firstElementChild.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Home', bubbles: true }))
+  await lane.updateComplete
+  assert.equal(lane.values[0], 1)
+  assert.equal(edits, 2)
+})
+
 test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
   const { api, roots: [a, b], window, listeners } = fixture(t)
   const instrument = api.deviceBank.get('abyssal')
@@ -574,4 +619,60 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   patch = { ...patch, mode: 0 }
   assert.deepEqual(labels(), ['Test Mode', 'Test Free time'])
   assert.equal(patch.free, 7)
+})
+
+test('the Riffle insert edits the host rack through reusable Lit controls, without a file or transport', async t => {
+  const { api, roots: [root], window } = fixture(t)
+  const id = 'rifflelive'
+  let rack = { [id]: { ...api.fresh(id), on:true } }
+  const draw = () => api.render(api.devicePanel(rack,id,next=>{ rack=next; draw() },{ titled:true }),root)
+  draw()
+  const panel = root.querySelector('.rf')
+  const press = name => {
+    const b=Array.from(panel.querySelectorAll('button')).find(el=>(el.getAttribute('aria-label')??el.textContent.trim())===name)
+    assert.ok(b,name)
+    b.click()
+  }
+  assert.equal(panel.querySelector('input[type=file],audio,video'),null)
+  assert.equal(panel.querySelector('.rf-status').textContent,'Press Play to capture')
+  assert.ok(panel.querySelector('music-slice-scope'))
+  assert.equal(rack[id].level,100)
+  const lane=panel.querySelector('music-step-lane')
+  await lane.updateComplete
+  assert.equal(lane.matrix,true)
+  assert.equal(lane.values.length,8)
+  press('Step 1 Forward')
+  press('Step 1 Reverse')
+  assert.ok(panel.querySelector('[aria-label="Step 1 Mute"]'))
+  press('32 steps')
+  press('Shift')
+  press('Rules')
+  const rules=panel.querySelector('music-step-rules')
+  await rules.updateComplete
+  assert.equal(rules.masks.length,32)
+  rules.shadowRoot.querySelector('button').click()
+  assert.equal(rack[id].patch.rule7x0,2**(rules.rows-1))
+  await rules.updateComplete
+  const surface = rules.shadowRoot.querySelector('[role=group]')
+  surface.getBoundingClientRect = () => ({ left: 0, bottom: 10 * rules.rows, width: 320, height: 10 * rules.rows })
+  surface.setPointerCapture = () => {}
+  const stroke = (type, col, row) => surface.dispatchEvent(Object.assign(new window.MouseEvent(type,
+    { clientX: 10 * col + 5, clientY: 10 * (rules.rows - row) - 5, bubbles: true, cancelable: true }),
+  { pointerId: 3, isPrimary: true }))
+  stroke('pointerdown', 1, 0)
+  stroke('pointerup', 8, 7)
+  for (let i = 0; i < 8; i++) assert.equal(rack[id].patch['rule7x' + (i + 1)], 1 << i)
+  press('Rules')
+  press('Roll')
+  press('Hold')
+  press('Freeze')
+  press('Copy')
+  press('Pattern 10')
+  press('Paste')
+  assert.equal(rack[id].patch.steps,32)
+  assert.equal(rack[id].patch.lock,1)
+  assert.equal(rack[id].patch.freeze,1)
+  assert.equal(rack[id].patch.shiftOn,1)
+  for (const name of ['music-step-rules','music-step-lane','music-slice-scope'])
+    assert.ok(window.customElements.get(name))
 })

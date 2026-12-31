@@ -38,6 +38,7 @@ export function mount(id: Id) {
   class Studio extends LitElement {
     static override styles = deviceStyles
     static override properties = {
+      readContext: { attribute: false },
       editor: { attribute: false },
       settings: { attribute: false },
       output: { attribute: false },
@@ -46,6 +47,7 @@ export function mount(id: Id) {
       readTick: { attribute: false },
       titled: { type: Boolean },
     }
+    declare readContext?: () => BaseAudioContext | undefined
     declare editor?: boolean
     declare settings: MusicSettings
     declare output?: Output | undefined
@@ -74,6 +76,7 @@ export function mount(id: Id) {
           emit(this, 'tune', { constellation })
         },
         {
+          context: this.readContext?.(),
           running: !!this.running,
           tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
           tempo: this.settings.audioTempo,
@@ -98,6 +101,7 @@ export function devicePanel(
     settings: MusicSettings
     output?: Output | undefined
     editor?: boolean
+    readContext?: () => BaseAudioContext | undefined
     running?: boolean
     readTick?: () => number | undefined
     /** The titlebar around it shows the power and the presets. */
@@ -108,6 +112,7 @@ export function devicePanel(
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
+    .readContext=${options.readContext}
     .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled}
     .stripName=${options.stripName}></${tag}>`
 }

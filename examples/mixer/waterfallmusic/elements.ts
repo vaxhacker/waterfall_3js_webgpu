@@ -42,6 +42,7 @@ export { guitarFace } from '@waterfallmusic/sdk/guitar/face'
 export type { RigEffect } from '@waterfallmusic/sdk/guitar/design'
 
 export interface PanelTransport {
+  context?: BaseAudioContext | null | undefined
   running?: boolean
   /** Position in sixteenth notes, including the fractional part. */
   tick?: number
@@ -222,6 +223,7 @@ const panel = directive(
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
         art: faces[id]!({
           patch,
+          context: transport.context,
           targets,
           running: !!running && slot.on,
           barSteps: transport.barSteps,

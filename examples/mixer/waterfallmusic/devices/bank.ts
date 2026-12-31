@@ -61,6 +61,7 @@ import { device as rainweir } from '@waterfallmusic/sdk/devices/rainweir'
 import { device as mossgrid } from '@waterfallmusic/sdk/devices/mossgrid'
 import { device as soundings } from '@waterfallmusic/sdk/devices/soundings'
 import { device as frostmill } from '@waterfallmusic/sdk/devices/frostmill'
+import { device as riffle } from '@waterfallmusic/sdk/devices/riffle'
 import { device as stairwell } from '@waterfallmusic/sdk/devices/stairwell'
 import { device as cleave } from '@waterfallmusic/sdk/devices/cleave'
 import { device as jetsteps } from '@waterfallmusic/sdk/devices/jetsteps'
@@ -139,6 +140,7 @@ const installed: Device[] = [
   mossgrid,
   soundings,
   frostmill,
+  riffle,
   stairwell,
   cleave,
   jetsteps,
