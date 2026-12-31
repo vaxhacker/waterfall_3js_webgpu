@@ -438,7 +438,9 @@ export function createInsert(
     },
     get hasEQ() { return !!latestFlat || !!active?.eq },
     get pendingGlue() { return active?.compressor?.ready },
-    get processing() { return active?.processing() ?? false },
+    // A strip lent to a return can have just the fixed console, even on a
+    // flat wire. Its dry fallback during loading or bypass is not an effect.
+    get processing() { return !!avenue?.processing || !!active?.processing() },
     get glue() { return active?.compressor?.meter },
     get tape() { return active?.deck?.meter },
     get tapeStage() { return expand(true)?.deck },

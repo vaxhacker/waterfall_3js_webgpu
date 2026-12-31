@@ -147,10 +147,7 @@ test('Avenue survives save, reopen and track undo, and its offline frame drives 
   assert.equal(JSON.parse(docs.save()).settings.avenue, undefined)
 })
 
-// With the echo/room bypassed and no movable effects, a return has to open
-// its direct send for Avenue only once the worklet can process the sound.
-test('Avenue can be the only effect on a return without leaking a bypassed send', async t => {
-  const { project, row } = desk(t)
+function workletNode(t) {
   const ctx = { currentTime: 0, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } }
   const param = () => {
     const set = v => (p.value = v)
@@ -169,6 +166,36 @@ test('Avenue can be the only effect on a return without leaking a bypassed send'
   const old = globalThis.AudioWorkletNode
   globalThis.AudioWorkletNode = Node
   t.after(() => { globalThis.AudioWorkletNode = old })
+  return Node
+}
+
+for (const letter of ['C', 'D']) test('Avenue alone opens return ' + letter, async t => {
+  const { project, row } = desk(t)
+  const Node = workletNode(t)
+  project.addReturn()
+  project.addReturn()
+  const id = project.returnChannel(letter)
+  addStripDevice(project, id, key)
+  row(id).settings.write({ InputOn: 1, Ltrim: -6 })
+  const insert = createInsert(id, new Node(), new Node())
+  t.after(() => insert.close())
+  for (let i = 0; i < 2; i++) {
+    insert.update(project.frame(0, true, true), 0, true, false)
+    if (!i) assert.equal(insert.processing, false, 'waiting for the worklet adds no dry copy')
+    await insert.ready
+    assert.equal(insert.avenue.processing, true)
+  }
+  assert.equal(insert.processing, true, 'the mixer can open the return level')
+  row(id).setBypassed(true)
+  insert.update(project.frame(0, true, true), 0, true, false)
+  assert.equal(insert.processing, false, 'bypass closes the return again')
+})
+
+// With the echo/room bypassed and no movable effects, a return has to open
+// its direct send for Avenue only once the worklet can process the sound.
+test('Avenue can be the only effect on a return without leaking a bypassed send', async t => {
+  const { project, row } = desk(t)
+  const Node = workletNode(t)
   const send = new Node()
   const insert = createInsert('TapeB', new Node(), new Node(), undefined, send)
   t.after(() => insert.close())

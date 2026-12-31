@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, checkedMixRouting, checkedReturns, mixerGraph as graph, defaults, mixKey, mixTiming,
   loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
-  sendsOf, spareStrips, stripState,
+  sendsOf, signalPaths, spareStrips, stripState,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -667,39 +667,6 @@ test('what goes back into a return never exceeds the ceiling', () => {
   assert.equal(returnSendTop, 0)
 })
 
-/** A graph with enough Web Audio to follow a signal from a strip to Main. */
-function graph() {
-  const param = () => {
-    const set = function (x) { this.value = x }
-    return { value: 1, cancelScheduledValues() {}, setTargetAtTime: set, setValueAtTime: set, linearRampToValueAtTime: set }
-  }
-  const node = extra => ({
-    context: ctx, targets: new Set(), ...extra,
-    connect(to) { this.targets.add(to); return to },
-    disconnect(to) { if (to) this.targets.delete(to); else this.targets.clear() },
-  })
-  const ctx = {
-    state: 'running', currentTime: 0, sampleRate: 48000,
-    createGain: () => node({ gain: param() }),
-    createStereoPanner: () => node({ pan: param() }),
-    createDelay: () => node({ delayTime: param() }),
-    createBiquadFilter: () => node({ frequency: param(), Q: param() }),
-    createWaveShaper: () => node({}),
-    createConstantSource: () => node({ offset: param(), start() {}, stop() {} }),
-  }
-  ctx.destination = node()
-  const seen = []
-  // The rack itself needs a browser. These keep its order: effects, pan, level.
-  const aux = () => {
-    const post = node({}), balance = node({}), output = node({ gain: param() })
-    post.connect(balance).connect(output).connect(main)
-    return { input: node(), post, balance, output, insert: { align() {} } }
-  }
-  const main = node()
-  const tape = { a: aux(), b: aux(), solo: s => s.audioTapeASolo || s.audioTapeBSolo, update: (_, ...sent) => seen.push(sent) }
-  const mixer = createMixer(audioNodes(ctx), main, tape.b.input, ctx.destination, tape, undefined, true)
-  return { mixer, main, a: tape.a.input, b: tape.b.input, seen, tape }
-}
 /** Loudest path from one node to another, as a gain. */
 function gainTo(from, to, seen = []) {
   if (from === to) return 1
@@ -892,4 +859,175 @@ test('effects on a lent strip delay the returns, not the strips', () => {
   const as = lent => mixTiming(s, undefined, 48000, true, lent)
   assert.ok(as().sources > 0 && as().returns === 0)
   assert.deepEqual(as({ [c]: {} }), { sources: 0, returns: as().sources })
+})
+
+test('a simulator mixer keeps its original input, fader and shared dry path', t => {
+  const { initialGains, mixer } = graph(false)
+  t.after(() => mixer.close())
+  // Two per strip plus the shared dry sum and the output of its delay.
+  assert.equal(initialGains, 2 * mixerBuses.length + 2)
+  mixer.update(defaults)
+  for (const { id } of mixerBuses) assert.equal(mixer.insert(id).tap('Source', () => {}), mixer.inputs[id])
+})
+
+for (const tap of [false, true]) test('solo A through a strip excludes its ' + (tap ? 'monitored input' : 'local signal'), t => {
+  const { mixer, main, tape } = graph()
+  t.after(() => mixer.close())
+  const s = { ...defaults, [mixKey('Drone', 'Dry')]: 0, audioTapeASolo: 1 }
+  for (const { id } of mixerBuses) for (const to of ['TapeA', 'TapeB']) s[mixKey(id, to)] = -60
+  s[mixKey('Falls', 'TapeA')] = -6
+  const feeds = tap ? { Drone: { bus: 'Field', stage: 'post' } } : {}
+  mixer.submix({}, undefined, feeds, { TapeA: { levels: {}, to: 'Drone' } })
+  mixer.update(s)
+  near(gainTo(tape.a.post, main), 1, 'return path')
+  near(gainTo(mixer.inputs[tap ? 'Field' : 'Drone'], main), 0, 'dry signal')
+})
+
+for (const id of ['TapeB', 'Field']) test('routing A through a flat strip preserves timing with Glue on ' + id, t => {
+  const { mixer, main, tape } = graph()
+  t.after(() => mixer.close())
+  const plan = mixTiming({ ['audioFx' + id + 'GlueMix']: 100, ['audioFx' + id + 'GlueBypass']: 0, ['audioFx' + id + 'GlueLookahead']: 2 })
+  assert.equal(plan.sources + plan.returns, .01)
+  const s = { ...defaults, [mixKey('Falls', 'TapeA')]: -6, [mixKey('Drone', 'Dry')]: 0 }
+  function delays(node, seconds = 0) {
+    if (node === main) return [seconds]
+    if (node.gain?.value === 0) return []
+    return [...node.targets].flatMap(next => delays(next, seconds + (node.delayTime?.value ?? 0)))
+  }
+  mixer.update(s, plan)
+  const before = delays(tape.a.output)
+  assert.deepEqual(before, [0])
+  mixer.submix({}, undefined, {}, { TapeA: { levels: {}, to: 'Drone' } })
+  mixer.update(s, plan)
+  assert.deepEqual(delays(tape.a.output), before)
+})
+
+// Give each source exactly one way through the routing under test.
+function quietSends() {
+  const s = { ...defaults }
+  for (const { id } of mixerBuses) for (const to of ['TapeA', 'TapeB']) s[mixKey(id, to)] = -60
+  s[mixKey('Falls', 'TapeA')] = 0
+  return s
+}
+
+test('solo A follows its group through two strips, excluding other inputs at both joins', t => {
+  const { mixer, main, tape, ctx } = graph()
+  t.after(() => mixer.close())
+  const s = quietSends()
+  const pre = ctx.createGain(), post = ctx.createGain()
+  t.after(mixer.connectTap('Drone', 'pre', pre))
+  t.after(mixer.connectTap('Drone', 'post', post))
+  const returns = { TapeA: { levels: {}, to: 'Drone' } }
+  mixer.submix({ Drone: 'Field', Bells: 'Field' }, undefined, { Drone: { bus: 'Birds', stage: 'post' } }, returns)
+  mixer.update(s)
+  for (const tap of [pre, post, mixer.scopeTap('Drone'), main]) {
+    for (const from of [tape.a.output, mixer.inputs.Drone, mixer.inputs.Birds])
+      assert.deepEqual(signalPaths(from, tap), from === mixer.inputs.Birds && tap === main ? [[0, 1], [0, 1]] : [[0, 1]])
+  }
+  mixer.update({ ...s, audioTapeASolo: 1 })
+  for (const tap of [pre, post, mixer.scopeTap('Drone'), main]) {
+    assert.deepEqual(signalPaths(tape.a.output, tap), [[0, 1]])
+    for (const id of ['Drone', 'Birds', 'Field', 'Bells']) assert.deepEqual(signalPaths(mixer.inputs[id], tap), [], id)
+  }
+  mixer.update({ ...s, audioTapeASolo: 1, audioMixFieldMute: 1 })
+  assert.deepEqual(signalPaths(tape.a.output, main), [])
+  mixer.submix({})
+  mixer.update(s)
+  assert.deepEqual(signalPaths(mixer.inputs.Drone, pre), [[0, 1]], 'the original tap follows the strip home')
+  assert.deepEqual(signalPaths(tape.a.output, pre), [])
+})
+
+test('solo A through Drone plus solo B keeps Drone and its monitor in B alone', t => {
+  const { mixer, main, tape, b } = graph()
+  t.after(() => mixer.close())
+  const s = { ...quietSends(), audioTapeASolo: 1, audioTapeBSolo: 1, audioMixDroneTapeB: -3, audioMixDroneDry: -6 }
+  const returns = { TapeA: { levels: {}, to: 'Drone' } }
+  const plan = { sources: .01, returns: .001 }
+  for (const stage of ['post', 'pre', 'mixer']) {
+    const mode = stage === 'pre' ? 'pre' : 'post'
+    mixer.submix({}, { TapeA: 'post', TapeB: mode }, { Drone: { bus: 'Field', stage } }, returns)
+    mixer.update(s, plan)
+    for (const id of ['Drone', 'Field']) {
+      const from = mixer.inputs[id]
+      assert.deepEqual(signalPaths(from, main), [], id)
+      const paths = signalPaths(from, b)
+      assert.deepEqual(paths.map(([frames]) => frames), [480], id + ' waits for the source bank once')
+      near(paths[0][1], amp(mode === 'pre' ? -3 : -9), stage)
+    }
+    near(gainTo(tape.a.output, main), amp(-6), 'A keeps the fader')
+    mixer.updateDry({ ...s, audioMixDroneDry: -12 })
+    near(gainTo(mixer.inputs.Drone, b), amp(mode === 'pre' ? -3 : -15), 'automation')
+    mixer.update({ ...s, audioMixDroneMute: 1 }, plan)
+    near(gainTo(mixer.inputs.Drone, b), mode === 'pre' ? amp(-3) : 0, 'mute')
+    mixer.update({ ...s, audioTapeASolo: 0 }, plan)
+    assert.equal(signalPaths(mixer.inputs.Drone, b).length, 1, 'no duplicate after releasing A')
+  }
+  mixer.submix({})
+  mixer.update({ ...s, audioTapeASolo: 0, audioTapeBSolo: 0 }, plan)
+  assert.equal(signalPaths(mixer.inputs.Drone, main).length, 1)
+})
+
+test('the receiving rack adds only its own 1 ms to a return, keeping dry sound on time', t => {
+  const { mixer, main, tape, ctx } = graph()
+  t.after(() => mixer.close())
+  // Enable worklet timing. Glue's program delay is a native Web Audio line.
+  ctx.audioWorklet = { async addModule() {} }
+  const s = { ...quietSends(), audioFxDroneGlueMix: 100, audioFxDroneGlueLookahead: 1,
+    audioFxFieldGlueMix: 100, audioFxFieldGlueLookahead: 2, audioFxTapeBGlueMix: 100, audioFxTapeBGlueLookahead: 2 }
+  mixer.submix({ Drone: 'Birds' }, undefined, {}, { TapeA: { levels: {}, to: 'Drone' } })
+  mixer.update(s)
+  assert.deepEqual(mixer.timing, { sources: .01, returns: .01 })
+  // A cannot traverse a look-ahead device early. Leave this path 48 frames
+  // late instead of moving every other channel, or shortening its detector lead.
+  assert.deepEqual(signalPaths(tape.a.output, main), [[48, 1]])
+  for (const id of ['Drone', 'Birds', 'Bells']) assert.deepEqual(signalPaths(mixer.inputs[id], main), [[960, 1]], id)
+  mixer.update({ ...s, audioFxDroneGlueBypass: 1 })
+  assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
+  assert.deepEqual(signalPaths(mixer.inputs.Drone, main), [[960, 1]])
+  mixer.update({ ...s, audioFxDroneGlueBypass: 1, audioTapeASolo: 1 })
+  assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
+  assert.deepEqual(signalPaths(mixer.inputs.Drone, main), [])
+})
+
+test('a further send takes the aligned sum at the strip, leaving the second return in series', t => {
+  const { mixer, main, tape, b, ctx } = graph()
+  t.after(() => mixer.close())
+  const s = { ...quietSends(), audioMixDroneTapeB: 0, audioMixDroneDry: -6 }
+  const post = ctx.createGain()
+  t.after(mixer.connectTap('Drone', 'post', post))
+  // At 48 kHz A arrives after 480 source frames and 48 return frames.
+  // Sending this sum through B costs B's wait again. Don't move the
+  // whole mix or split the signal seen by the strip's processors.
+  const plan = { sources: .01, returns: .001 }
+  for (const mode of ['pre', 'post']) {
+    mixer.submix({}, { TapeA: 'post', TapeB: mode }, {}, { TapeA: { levels: {}, to: 'Drone' } })
+    mixer.update(s, plan)
+    for (const [from, frames] of [[mixer.inputs.Drone, 528], [tape.a.output, 0]]) {
+      assert.deepEqual(signalPaths(from, post), [[frames, 1]])
+      assert.deepEqual(signalPaths(from, mixer.scopeTap('Drone')), [[frames, amp(-6)]])
+      assert.deepEqual(signalPaths(from, main), [[frames, amp(-6)]])
+      assert.deepEqual(signalPaths(from, b), [[frames, mode === 'pre' ? 1 : amp(-6)]])
+    }
+  }
+})
+
+test('pre, post and mixer feeds across a return route spend each wait once, even when realigned', t => {
+  const { mixer, main, tape, ctx } = graph()
+  t.after(() => mixer.close())
+  ctx.sampleRate = 22050
+  const returns = { TapeA: { levels: {}, to: 'Drone' } }
+  const s = quietSends()
+  for (const stage of ['pre', 'post', 'mixer']) {
+    const feeds = { Drone: { bus: 'Field', stage }, Birds: { bus: 'Drone', stage } }
+    mixer.submix({ Field: 'sends', Drone: 'sends', Birds: 'Bells', Choir: 'Bells' }, undefined, feeds, returns)
+    mixer.update(s, { sources: .01, returns: .001 })
+    for (const [plan, frames] of [[null, 243], [{ sources: .01, returns: .01 }, 442], [{ sources: 0, returns: 0 }, 0]]) {
+      if (plan) mixer.align(plan)
+      for (const id of ['Field', 'Drone', 'Birds', 'Bells', 'Choir', 'Falls'])
+        assert.deepEqual(signalPaths(mixer.inputs[id], main), [[frames, 1]], stage + ' ' + id)
+      assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
+    }
+    mixer.submix({})
+    assert.deepEqual(signalPaths(tape.a.output, main), [[0, 1]])
+  }
 })

@@ -35,7 +35,7 @@ import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@water
 
 // Presets need a stable bank and settings. A standalone app has no track.
 type ProgramOwner = Pick<TrackDevice, 'uid' | 'id' | 'programKey' | 'project' | 'bus' | 'settings'> & {
-  readonly entry: Pick<TrackDevice['entry'], 'key'>
+  readonly entry: Pick<TrackDevice['entry'], 'key' | 'title'>
 }
 
 const nameLimit = 60

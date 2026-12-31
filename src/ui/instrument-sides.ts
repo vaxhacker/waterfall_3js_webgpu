@@ -1,6 +1,6 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import styles from './styles/instrument-sides.css'
-import { RouteView } from './used-routes'
+import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 
 /** A desk that hides unused modulation rows still shows all of them on the
  * routing side, because nobody opens that for another reason.
