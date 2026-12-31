@@ -10,6 +10,7 @@ const { outputFiles } = await build({
 const bundle = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 const {
   measureWalk, measurePath, walkTurn, turnAlong, unwrapAlong, directionAlong, readBetween, storedPair,
+  readBackCount, readBackPlain, findZeros, nextPow2,
   pathBetween, pathBetweenOn, positionsAlong, loopRound, smallCircle, takeOut, shelve, newTermId, pinName,
   dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
@@ -768,6 +769,22 @@ test('surface paths reject an invalid resolution before allocating points', () =
   const long = Array(65538).fill({ ...s.probe, pair: { x: 1, y: 0 } })
   assert.throws(() => walkTurn(sh, [], long), RangeError)
   assert.throws(() => unwrapAlong(() => long[0].pair, long), RangeError)
+})
+
+test('Donut rejects oversized spectra and pit searches before sampling', () => {
+  const s = opening(), sh = sceneShape(s)
+  const never = () => assert.fail('read the field before checking the grid')
+  for (const n of [0, 1.5, 65537, Infinity]) {
+    assert.throws(() => readBackCount(sh, s.terms, -8, 8, n), RangeError)
+    assert.throws(() => readBackPlain({ ...sh, fieldAt: never }, s.terms, 0, -8, 8, n), RangeError)
+    assert.throws(() => findZeros(never, 0, 1, n), RangeError)
+  }
+  // A modest sample request can also expand past the limit to fit the bars.
+  assert.throws(() => readBackCount(sh, s.terms, -16384, 8), RangeError)
+  assert.throws(() => readBackPlain(sh, s.terms, 0, -8, 16384), RangeError)
+  assert.equal(readBackCount(sh, s.terms, -8, 8, 65536), 65536)
+  assert.equal(nextPow2(2 ** 30 + 1), 2 ** 31)
+  assert.throws(() => nextPow2(Infinity), RangeError)
 })
 
 test('refining many shallow dips cannot consume unlimited field reads', () => {
