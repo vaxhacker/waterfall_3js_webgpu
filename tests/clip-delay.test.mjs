@@ -127,6 +127,23 @@ test('without its processor a strip does not play as if nothing were wrong', asy
   clips.stop()
 })
 
+test('a file without its processor fails, and does not leave the movement out', async t => {
+  const before = globalThis.OfflineAudioContext
+  t.after(() => { globalThis.OfflineAudioContext = before })
+  for (const missing of [ctx => { ctx.audioWorklet.addModule = async () => { throw Error('no') } }, ctx => { ctx.audioWorklet = undefined }]) {
+    let rendered = 0
+    globalThis.OfflineAudioContext = function () {
+      const { ctx } = desk()
+      ctx.destination = ctx.createGain()
+      ctx.startRendering = async () => { rendered++ }
+      missing(ctx)
+      return ctx
+    }
+    await assert.rejects(deck().mixdown(), /The EQ could not load/)
+    assert.equal(rendered, 0)
+  }
+})
+
 test('a dial that turns while a strip loads is loaded too', async t => {
   const { ctx, load } = open(t), clips = deck(), install = ctx.audioWorklet.addModule, go = []
   load()

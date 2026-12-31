@@ -64,7 +64,9 @@ export class ChannelCompare<T extends string = string> extends LitElement {
     super.disconnectedCallback()
   }
   protected override willUpdate(changed: PropertyValues) {
-    if (!this.hasUpdated || !(changed.has('own') || changed.has('scene'))) return
+    // A return can leave the desk while it is compared, and another one take its place.
+    const gone = !!this.peer && !this.others.some(({ id }) => id === this.peer)
+    if (!this.hasUpdated || !(gone || changed.has('own') || changed.has('scene'))) return
     this.peer = undefined
     this.end()
   }

@@ -223,17 +223,14 @@ export function createClipDeck({
     const frames = Math.max(...strips.map(strip => strip.buffer?.length ?? 0))
     if (!frames) throw Error('Load an audio file first')
     // OfflineAudioContext needs its final length before the first node exists.
-    const lead = Math.max(
-      ...strips.map(strip => {
-        if (!strip.buffer) return 0
-        const plan = eqPlan('audio', strip.settings)
-        return plan.wet ? eqDelay(plan, 48000) : 0
-      }),
-    )
+    const plans = strips.flatMap(strip => (strip.buffer ? [eqPlan('audio', strip.settings)] : []))
+    const lead = Math.max(...plans.map(plan => (plan.wet ? eqDelay(plan, 48000) : 0)))
     const ctx = new OfflineAudioContext(2, frames + lead, 48000)
     const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
     try {
       await Promise.all(tracks.map(track => track.ready))
+      // Without its movement the file would not be what plays.
+      await readyToMove(ctx, () => plans)
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
       return wave(await ctx.startRendering(), lead)
     } finally {

@@ -1141,6 +1141,9 @@ export class MusicTransport extends EventTarget {
         // Stay silent meanwhile. The real window opens once the clock is set.
         audio.playbackWindow(ctx.currentTime + 60)
         await ready
+        // A dial can open the first moving band meanwhile.
+        if (ticket !== this.ticket) return
+        await readyToMove(ctx, () => rackEQs(this.project.frame(this.offset, false, true)))
       }
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
@@ -1687,6 +1690,7 @@ async function render(
       gates?.schedule()
       mix.schedule(now)
       rack?.pump(now)
+      return frame
     }
     try {
       signal?.addEventListener('abort', cancel)
@@ -1730,6 +1734,9 @@ async function render(
       rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
       await ready(rack.ready)
+      // An EQ plays at rest until its processor is there. When that fails, a
+      // file that sounds different from the song is worse than none.
+      await readyToMove(ctx, () => rackEQs(first))
       // The taps leave before Main. Read each pair independently since a
       // group downstream of a return has already paid the return latency.
       const timing = mix.timing
@@ -1757,9 +1764,11 @@ async function render(
               }
               if (tails.every(Boolean)) return close()
             }
-            update()
+            const now = update()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
+            // A lane can open its first moving band here.
+            await readyToMove(ctx, () => rackEQs(now))
             report(Math.min(frame, frames) / rate)
             frame += block
             if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)

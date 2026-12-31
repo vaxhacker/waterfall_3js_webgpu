@@ -219,3 +219,27 @@ test('every Studio sound keeps using the bank of its WaterfallSim app', () => {
     assert.deepEqual([...storage.items.keys()].filter(key => key.startsWith(prefix)), [], id)
   }
 })
+
+test('Compare goes back to Off when the return it listens to is removed', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { project, chain, rack, window } = await panel(t, 1, 'strip:EQ')
+  const eq = rack.querySelector('eq-studio')
+  const compare = async () => {
+    await chain.updateComplete
+    await eq.updateComplete
+    const element = eq.shadowRoot.querySelector('channel-compare')
+    await element.updateComplete
+    return { root: element.shadowRoot, names: [...element.shadowRoot.querySelectorAll('option')].map(option => option.textContent.trim()) }
+  }
+  const id = project.addReturn(), before = await compare(), select = before.root.querySelector('select')
+  select.selectedIndex = before.names.findIndex(name => name.startsWith('Return C'))
+  select.dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.ok((await compare()).root.querySelector('button'), 'Match shows for Return C')
+  project.removeReturn(id)
+  const after = await compare()
+  assert.equal(after.names.some(name => name.startsWith('Return C')), false)
+  assert.equal(after.root.querySelector('button'), null, 'Match left with it')
+  // Another Return C is another channel. Nobody chose it.
+  project.addReturn()
+  assert.equal((await compare()).root.querySelector('button'), null)
+})
