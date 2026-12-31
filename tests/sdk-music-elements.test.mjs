@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { openMenu, popovers } from './music-dropdown.mjs'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
@@ -11,24 +12,26 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const consumer = process.env.WATERFALL_MUSIC_CONSUMER
 const musicDir = consumer ? resolve(consumer, 'node_modules/@waterfallmusic/sdk') : resolve('examples/mixer')
-const { outputFiles, metafile } = await build({
+const bundle = contents => build({
   absWorkingDir: consumer ?? process.cwd(),
-  stdin: {
-    resolveDir: consumer ?? musicDir,
-    contents: `export * from '@waterfallmusic/sdk/elements'
-      export { deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
-      export { rangeInput } from '@waterfallsim/sdk/controls'
-      export { adoptStyles, nothing, render } from 'lit'`,
-  },
+  stdin: { resolveDir: consumer ?? musicDir, contents },
   alias: consumer ? {} : Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   platform: 'browser', format: 'iife', globalName: 'controls', bundle: true, write: false, metafile: true,
 })
+const { outputFiles, metafile } = await bundle(`export * from '@waterfallmusic/sdk/elements'
+  export { deviceBank, defaultsFor, patchFor } from '@waterfallmusic/sdk/devices/bank'
+  export { rangeInput } from '@waterfallsim/sdk/controls'
+  export { adoptStyles, nothing, render } from 'lit'`)
 
 // Run Lit in the DOM's own realm. Other Node suites keep their usual globals.
-function fixture(t) {
+function fixture(t, code = outputFiles[0].text) {
   const dom = new JSDOM('<!doctype html><main></main><aside></aside>', { runScripts: 'outside-only' })
   const { window } = dom
   t.after(() => window.close())
+  // JSDOM leaves these out. Songs copy their settings and meters watch the page.
+  window.structuredClone = structuredClone
+  window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
   const { document } = window
   const listeners = []
   for (const host of [window, document]) {
@@ -38,7 +41,7 @@ function fixture(t) {
       add(type, ...args)
     }
   }
-  const api = new Script(outputFiles[0].text + '\ncontrols').runInContext(dom.getInternalVMContext())
+  const api = new Script(code + '\ncontrols').runInContext(dom.getInternalVMContext())
   const roots = [...document.body.children].map(host => host.attachShadow({ mode: 'open' }))
   return { api, roots, window, listeners }
 }
@@ -122,6 +125,116 @@ test('empty rack input selection and guitar patch edits stay in their own roots'
   api.render(api.nothing, a)
   api.render(api.nothing, b)
   assert.deepEqual(listeners, [])
+})
+
+test('a host can name the strips in the Input menu without changing what a choice saves', t => {
+  const { api, roots: [a, b], window } = fixture(t)
+  let rack = {}
+  const change = next => { rack = next }
+  api.render(api.devicePanel(rack, 'millwheel', change, { stripName: id => 'Audio · ' + id }), a)
+  api.render(api.devicePanel(rack, 'millwheel', change), b)
+  const [named, plain] = [a, b].map(root => root.querySelector('select[aria-label="Input strip"]'))
+  const names = select => [...select.options].map(option => option.textContent)
+  assert.ok(names(plain).includes('Drums'))
+  assert.deepEqual(names(named), names(plain).map(id => 'Audio · ' + id))
+  assert.equal(named.selectedOptions[0].textContent, 'Audio · Wf33')
+  named.selectedIndex = names(plain).indexOf('Drums')
+  named.dispatchEvent(new window.Event('change', { bubbles: true }))
+  assert.equal(api.readRack(rack).millwheel.source, 'Drums')
+})
+
+test('an instrument warns about the strip it plays on, by the name in the Audio Mixer', async t => {
+  const { outputFiles: [code] } = await bundle(`export { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
+    export { deviceStrips, stripTitle } from '@waterfallmusic/sdk/channel-title'
+    export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { mixKey } from '@waterfallsim/studio/scene/mixer'
+    export { render } from 'lit'`)
+  const { api, roots: [a] } = fixture(t, code.text)
+  const { mixKey } = api
+  let id = 'trailglass'
+  const project = new api.MusicProject()
+  t.after(() => project.close())
+  const alert = async () => {
+    const { constellation } = project
+    api.render(api.devicePanel(id, { settings: { ...project.settings, constellation }, ...api.deviceStrips(project, id) }), a)
+    const panel = a.firstElementChild
+    await panel.updateComplete
+    return panel.shadowRoot.querySelector('[role=status]')?.textContent.trim() ?? ''
+  }
+  const mute = (bus, on = 1) => project.tune({ [mixKey(bus, 'Mute')]: on })
+  project.renameAudio(1, 'Lead')
+  project.setConstellation({ [id]: { ...api.fresh(id), on: true, channel: 2 } })
+  project.routeAudio(2, 'Falls')
+  const { title } = project.constellationReceivers().find(slot => slot.id === id)
+  assert.ok(project.audioInputSources().get('Falls').some(source => source.label === title), 'The sound goes to this strip')
+  assert.deepEqual({ ...api.deviceStrips(project, id).output }, { bus: 'Falls', title: 'Lead' })
+  assert.equal(await alert(), '')
+  mute('Synth')
+  assert.equal(await alert(), '', 'Another strip does not matter')
+  mute('Falls')
+  assert.equal(await alert(), 'Lead muted or soloed out')
+  mute('Falls', 0)
+  project.routeAudio(2, 'off')
+  assert.equal(await alert(), '', 'The track says that it has no output')
+  // Without a MIDI channel it plays on its own strip.
+  project.setConstellation({ [id]: { ...project.constellation[id], channel: 0 } })
+  assert.equal(await alert(), api.stripTitle(project, 'Synth') + ' muted or soloed out')
+  // One that plays its own pattern follows the track it is placed on.
+  id = Object.keys(api.devices).find(id => api.devices[id].kind === 'instrument' && !api.devices[id].midi)
+  project.routeAudio(2, 'Falls')
+  project.placements.place('constellation:' + id, 2, () =>
+    project.setConstellation({ ...project.constellation, [id]: { ...api.fresh(id), on: true } }))
+  assert.equal(api.deviceStrips(project, id).output.bus, 'Falls')
+  assert.equal(await alert(), '')
+  mute('Falls')
+  assert.equal(await alert(), 'Lead muted or soloed out')
+})
+
+test('the chain editor and the picker preview use the strip names and the right output', async t => {
+  const { outputFiles: [code] } = await bundle(`export { deviceView, previewDevice } from '@waterfallmusic/sdk/track-device-view'
+    export { trackDevices } from '@waterfallmusic/sdk/track-devices'
+    export { stripTitle } from '@waterfallmusic/sdk/channel-title'
+    export { fresh } from '@waterfallmusic/sdk/constellation/bank'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { mixKey } from '@waterfallsim/studio/scene/mixer'
+    export { render } from 'lit'`)
+  const { api, roots, window } = fixture(t, code.text)
+  popovers(window)
+  const project = new api.MusicProject()
+  const transport = new api.MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  project.renameAudio(1, 'Lead')
+  project.setConstellation({
+    trailglass: { ...api.fresh('trailglass'), on: true, channel: 2 },
+    millwheel: { ...api.fresh('millwheel'), on: true },
+  })
+  project.routeAudio(2, 'Falls')
+  project.tune({ [api.mixKey('Synth', 'Mute')]: 1 })
+  const instrument = api.trackDevices(project, 2).find(({ entry }) => entry.key === 'constellation:trailglass')
+  const draw = async view => {
+    api.render(view, roots[0])
+    const panel = roots[0].querySelector('music-trailglass-studio, music-millwheel-studio')
+    await panel.updateComplete
+    return panel.shadowRoot
+  }
+  const views = {
+    chain: () => api.deviceView(project, transport, instrument),
+    preview: () => api.previewDevice(project, transport, 2, instrument.entry.key),
+  }
+  const warning = async view => (await draw(view())).querySelector('[role=status]')?.textContent.trim() ?? ''
+  for (const [name, view] of Object.entries(views)) {
+    assert.equal(await warning(view), '', name + ' ignores a strip it does not play on')
+    project.tune({ [api.mixKey('Falls', 'Mute')]: 1 })
+    assert.equal(await warning(view), 'Lead muted or soloed out', name)
+    project.tune({ [api.mixKey('Falls', 'Mute')]: 0 })
+  }
+  const preview = await draw(api.previewDevice(project, transport, 2, 'constellation:millwheel'))
+  const input = [...preview.querySelectorAll('music-dropdown')].find(menu => menu.label === 'Input strip')
+  const rows = (await openMenu(input)).map(row => row.textContent.trim())
+  assert.deepEqual(rows, ['Falls', 'Synth', 'Wf33', 'Drums', 'Field', 'Drone', 'Bells'].map(bus => api.stripTitle(project, bus)))
+  assert.equal(rows[0], 'Lead')
 })
 
 test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {

@@ -8,7 +8,7 @@ import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
-import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
+import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -151,14 +151,14 @@ const views: Record<string, View> = {
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
   'midi-effects': (_, { project, device }) =>
     html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
-  constellation: (id, { project, transport, device }) =>
+  constellation: (id, { project, transport }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
-      output: deviceOutput(project, device.channel),
+      ...deviceStrips(project, id as Id),
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
@@ -247,6 +247,7 @@ export function previewDevice(
     return html`${constellationPanel(id as Id, {
       titled: true,
       settings: { ...project.settings, constellation: project.constellation },
+      ...deviceStrips(project, id as Id),
     })}`
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}

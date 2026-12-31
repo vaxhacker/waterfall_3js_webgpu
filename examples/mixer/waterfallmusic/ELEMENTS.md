@@ -263,6 +263,8 @@ device. In a separate host, supply the MIDI channel in the slot. Set
 Cascade Eight MIDI trigger by setting its channel and `patch.noteSource`
 to 1. The editor preserves that routing, including on program recall and undo.
 The optional `alert` string lets a mixer describe a muted signal path.
+Return your mixer's name for a strip from `stripName(id)` to show it in the
+Input menu. The menu shows the strip IDs by default.
 
 ## Drop-downs
 

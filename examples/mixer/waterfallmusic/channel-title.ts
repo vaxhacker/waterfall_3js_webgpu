@@ -1,5 +1,5 @@
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
-import { devices } from '@waterfallmusic/sdk/constellation/bank'
+import { devices, outputChannel, type Id } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
@@ -113,6 +113,18 @@ export const stripTitle = (project: MusicProject, bus: Bus) => stripTitles(proje
 export function deviceOutput(project: MusicProject, n: number) {
   const bus = project.destination(n, 'Synth')
   return bus ? { bus, title: stripTitle(project, bus) } : null
+}
+/** What every editor of a Constellation device says about the strips: their
+ * names, and the one that an instrument plays into. */
+export function deviceStrips(project: MusicProject, id: Id) {
+  const slot = project.constellation[id]
+  const channel = slot ? outputChannel(id, slot, project.placements.channel(id)) : 0
+  let titles: ReadonlyMap<Bus, string> | undefined
+  return {
+    // Without a track an instrument plays into a strip of its own.
+    output: channel ? deviceOutput(project, channel) : undefined,
+    stripName: (bus: Bus) => (titles ??= stripTitles(project)).get(bus)!,
+  }
 }
 
 // A title such as MIDI 2 already says which channel it is.

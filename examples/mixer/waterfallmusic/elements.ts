@@ -47,6 +47,8 @@ export interface PanelTransport {
   tempo?: number
   /** The host may report a muted or unavailable signal path. */
   alert?: string
+  /** The name of a mixer strip in the Input menu. Defaults to its ID. */
+  stripName?: (id: Slot['source']) => string
   editor?: boolean
   /** A titlebar around the panel shows the power and the presets. */
   titled?: boolean
@@ -105,13 +107,14 @@ const panel = directive(
         mod && 'noteSource' in patch ? { ...values, noteSource: patch.noteSource! } : values
       this.patch = values => this.edit({ patch: withInput({ ...patch, ...values }) })
       const tune = (values: Patch) => this.patch(values)
+      const { stripName = String } = transport
       const inlet =
         spec.kind === 'effect' || spec.sense
           ? html`<label>Input
           ${rowMenu(
             html,
             { label: 'Input strip' },
-            sources.map(id => ({ id, label: id })),
+            sources.map(id => ({ id, label: stripName(id) })),
             slot.source,
             id => this.edit({ source: sources.find(source => source === id)! }),
           )}</label>`

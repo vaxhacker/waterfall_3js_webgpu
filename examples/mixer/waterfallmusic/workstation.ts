@@ -46,7 +46,7 @@ import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
-import { stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
@@ -365,6 +365,7 @@ export function createWorkstation(
               running: transport.playing,
               readTick,
               scene: project.scene,
+              ...deviceStrips(project, id),
             })}</div>`,
         }
       }),
