@@ -154,6 +154,8 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
+/** The settings of a device that somebody just added or reset. */
+export const startFor = (d: Device): Patch => ({ ...defaultsFor(d), ...d.start })
 // Cache dial definitions for large patches with hundreds of gesture points.
 const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {

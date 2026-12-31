@@ -6,7 +6,7 @@ import {
 } from '@waterfallsim/studio/ui/channel-controls'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { devicePanel } from '@waterfallmusic/sdk/devices/panel'
-import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, defaultsFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import { html, svg, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
@@ -71,7 +71,7 @@ const previewDevice = (id: string, channel: number, tempo: number, length: numbe
     </section>`
   }
   if (!d) return nothing
-  const patch = defaultsFor(d)
+  const patch = startFor(d)
   const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
   return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
     <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
