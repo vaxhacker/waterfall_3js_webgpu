@@ -17,8 +17,9 @@ const { outputFiles } = await build({
     },
   }],
   bundle: true, write: false, platform: 'node', format: 'esm',
+  footer: { js: '//# sourceURL=music-rack-codec.js' },
 })
-const { devices, fresh, ids, latestAttack, readRack, routed } =
+const { devices, fresh, ids, latestAttack, readRack, routed, ownerRole, withOwner, outputChannel } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 test('every Constellation program restores all its dials in a separate silent slot', () => {
@@ -40,6 +41,43 @@ test('every Constellation program restores all its dials in a separate silent sl
       assert.deepEqual(routed(copy, 0), {})
     }
   }
+})
+
+test('owner placement round trips separately from MIDI, with no field on older slots', () => {
+  const counts = { autonomous: 0, modulator: 0 }
+  for (const id of ids) {
+    const spec = devices[id]
+    const slot = fresh(id)
+    const original = readRack({ [id]: slot })
+    assert.ok(!Object.hasOwn(original[id], 'owner'))
+    const role = spec.kind === 'modulator' ? 'modulator'
+      : spec.kind === 'instrument' && !spec.midi ? 'autonomous' : undefined
+    if (!role) {
+      assert.throws(() => readRack({ [id]: { ...slot, owner: 1 } }), TypeError)
+      continue
+    }
+    if (!spec.midi) counts[role]++
+    for (const owner of [1, 16]) {
+      const owned = readRack({ [id]: { ...slot, owner } })
+      assert.deepEqual(owned[id], { ...slot, owner })
+      assert.equal(ownerRole(id), role)
+      assert.deepEqual(withOwner(id, slot, owner), owned[id])
+      assert.equal(outputChannel(id, owned[id]), role === 'autonomous' ? owner : 0)
+      const clear = readRack({ [id]: withOwner(id, owned[id], undefined) })
+      assert.equal(JSON.stringify(clear), JSON.stringify(original))
+      assert.equal(owned[id].owner, owner)
+    }
+    for (const owner of [0, -1, 1.5, 17, '1', NaN, null, undefined])
+      assert.throws(() => readRack({ [id]: { ...slot, owner } }), TypeError)
+    if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, owner: 5, channel: 5 } }))
+  }
+  assert.deepEqual(counts, { autonomous: 24, modulator: 17 })
+  assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }), 6)
+  assert.throws(() => withOwner('foreverfalls', fresh('foreverfalls'), 0))
+  assert.throws(() => withOwner('opalfall', fresh('opalfall'), 4))
+  const cascade = { ...fresh('cascade8'), channel: 12 }
+  cascade.patch.noteSource = 1
+  assert.deepEqual(readRack({ cascade8: withOwner('cascade8', cascade, 7) }).cascade8, { ...cascade, owner: 7 })
 })
 
 test('old control fields and four-output saves upgrade without resetting edits or adding connections', () => {
