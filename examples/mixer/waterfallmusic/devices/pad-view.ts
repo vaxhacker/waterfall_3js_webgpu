@@ -196,7 +196,9 @@ class LegoweltDrum extends LitElement {
     return html`<div class="rubber">${rows.map(i => {
       const n = padNote(this.face.patch, i),
         name = padLabel(this.kit, i)
-      const pressed = this.face.notes.some(h => h.note === n && h.at <= time && h.at + 0.65 > time)
+      const pressed = this.face.notes.some(
+        h => h.at <= time && h.at + 0.65 > time && padsFor(this.face.patch, h.note).includes(i),
+      )
       const key = 'k' + i
       return html`<button type="button" style=${'--cap:' + colors[i >> 2]} aria-label=${name + ', note ' + n} data-pad=${i} data-note=${n}
         aria-pressed=${String(i === this.pad)} ?data-hit=${pressed}
