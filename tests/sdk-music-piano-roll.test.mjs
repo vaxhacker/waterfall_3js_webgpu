@@ -181,7 +181,7 @@ test('drawing on one track leaves the pattern of another alone', () => {
 test('the order of the tracks does not change how long the song is', () => {
   const bars = lengths => {
     const s = new StepSequence()
-    lengths.forEach((length, i) => s.setNotes(i + 1, { length: length * 16, notes: [n(0, 60)] }))
+    for (const [i, length] of lengths.entries()) s.setNotes(i + 1, { length: length * 16, notes: [n(0, 60)] })
     return s.bars
   }
   for (const lengths of [[3, 4, 7], [2, 5, 7], [3, 4], [16, 3]]) {
