@@ -21,7 +21,7 @@ const { autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProc
 
 const rate = 48000
 // Filters of the Web Audio specification, written out from its text.
-const biquad = (type, hz, gain, q) => {
+const coefficients = rate => (type, hz, gain, q) => {
   const w = 2 * Math.PI * hz / rate, c = Math.cos(w), s = Math.sin(w), A = 10 ** (gain / 40)
   const resonance = type === 'highpass' || type === 'lowpass' ? 10 ** (q / 20) : q
   const alpha = s / (2 * resonance), shelf = 2 * Math.sqrt(A) * s / Math.SQRT2
@@ -37,6 +37,7 @@ const biquad = (type, hz, gain, q) => {
   }[type]
   return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
 }
+const biquad = coefficients(rate)
 
 const db = x => 20 * Math.log10(x)
 const sine = (seconds, amplitude, ...tones) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) =>
@@ -549,14 +550,21 @@ test('a filter of Classic that is still on its way never meets a movement that b
     // Half as much of either would be close enough.
     ['two cuts that move together', { audioEqHighCut: 8000, audioEqCType: 6, audioEqCHz: 8000 },
       [[{ audioEqHighCut: 6400, audioEqCHz: 6400 }, 768]], true],
+    // The browser stops at 7.84 kHz and turns towards that, not towards 10 kHz.
+    ['a bell that stops at the top of a low rate', { audioEqCHz: 5000, audioEqCQ: 2, audioEqCGain: -18, audioEqDHz: 7840 }, [[{ audioEqCHz: 10000 }, 256]], true, false, 16000],
+    // Where they begin and where they stop they do the same. Halfway neither cuts at 1 kHz.
+    ['two bells that change places', { audioEqCQ: 3, audioEqCGain: -12, audioEqEHz: 3000, audioEqEQ: 3, audioEqEGain: -12 },
+      [[{ audioEqCHz: 3000, audioEqEHz: 1000 }, 768]], true, true],
+    ['two bells that change places in two steps', { audioEqCQ: 3, audioEqCGain: -10, audioEqEHz: 3000, audioEqEQ: 3, audioEqEGain: -10 },
+      [[{ audioEqCHz: 3000, audioEqEHz: 1000, audioEqCGain: -14, audioEqEGain: -14 }, 2304], [{ audioEqCGain: -12, audioEqEGain: -12 }, 768]], true, true],
   ]
   const own = Object.getOwnPropertyDescriptor(globalThis, 'AudioParam')
   t.after(() => { if (own) Object.defineProperty(globalThis, 'AudioParam', own); else delete globalThis.AudioParam })
-  for (const [label, from, steps, path, ahead] of cases) {
+  for (const [label, from, steps, path, ahead, hz = rate] of cases) {
     if (ahead) globalThis.AudioParam = class {}
     else delete globalThis.AudioParam
     const start = { ...outputEQDefaults, audioEqCHz: 1000, audioEqDHz: 1000, audioEqDRange: 24, audioEqDThreshold: 0, ...from }
-    const desk = studio(rate, biquad), make = desk.ctx.createBiquadFilter, x = sine(.256, .1, 1000)
+    const desk = studio(hz, coefficients(hz)), make = desk.ctx.createBiquadFilter, x = sine(.256, .1, 1000)
     if (ahead) delete desk.ctx.startRendering
     let made = 0, now = start
     desk.ctx.createBiquadFilter = () => { made++; return make() }
@@ -624,29 +632,71 @@ test('a movement never meets the filters that a path on its way out still has', 
   }
 })
 
-test('a steep bell that moves takes no one else\'s bands along', async () => {
-  // Its sections keep their width elsewhere. The new path shared the bands of the
-  // old one, and D played with a bell of 24 dB per octave that was still there.
-  const x = sine(.32, .2, 1000), piece = x.subarray(0, 768), peak = sound => Math.max(...sound.map(Math.abs))
-  const settings = {
-    ...outputEQDefaults, audioEqEngine: 1, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
-    audioEqCType: 21, audioEqCHz: 930, audioEqCQ: 12, audioEqCGain: -18, audioEqDHz: 1000, audioEqDRange: 24, audioEqDThreshold: 0, audioEqDAttack: 0,
+test('a filter that turns takes no one else\'s bands along', async () => {
+  // The new path shared the bands of the old one, and D opened while the old
+  // filter was still there.
+  const cases = [
+    // Its sections keep their width elsewhere, so 24 dB per octave were taken for a small step.
+    ['a steep bell that moves', 48000, 1000, { audioEqEngine: 1, audioEqCType: 21, audioEqCHz: 930, audioEqCQ: 12, audioEqCGain: -18 }, { audioEqCHz: 1000 }],
+    // They stand beside its middle, where nobody looked.
+    ['a steep bell that gets deeper', 48000, 15000, { audioEqEngine: 1, audioEqAdaptive: 1, audioEqCType: 21, audioEqCHz: 15000, audioEqCQ: 12, audioEqCGain: -8 }, { audioEqCGain: -18 }],
+    // 16 kHz is above this rate, and the matched curve still plays the part of it below.
+    ['a matched bell from above the top', 16000, 7500, { audioEqEngine: 5, audioEqCHz: 16000, audioEqCQ: 2, audioEqCGain: -18 }, { audioEqCHz: 8000 }],
+  ]
+  for (const [label, rate, hz, from, turn] of cases) {
+    const x = Float32Array.from({ length: .32 * rate }, (_, n) => .2 * Math.sin(2 * Math.PI * hz * n / rate)), piece = x.subarray(0, .016 * rate)
+    const peak = sound => Math.max(...sound.map(Math.abs))
+    const settings = {
+      ...outputEQDefaults, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+      audioEqDHz: hz, audioEqDRange: 20, audioEqDThreshold: 0, audioEqDAttack: 0, ...from,
+    }
+    const turned = { ...settings, ...turn }, desk = studio(rate, coefficients(rate))
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    designMoving(eqPlan('audio', settings), rate)
+    const eq = createEqualizer(desk.ctx, 'audio'), hear = sound => desk.play(eq.input, eq.output, [sound, sound])[0]
+    eq.update(settings)
+    await eq.ready
+    hear(x)
+    const before = peak(hear(x).slice(-.05 * rate)), out = []
+    eq.update(turned)
+    for (let i = 0; i < 8; i++) out.push(peak(hear(piece)))
+    eq.update({ ...turned, audioEqDThreshold: -90 })
+    for (let i = 0; i < 32; i++) out.push(peak(hear(piece)))
+    const over = db(Math.max(...out) / Math.max(before, out.at(-1)))
+    assert.ok(over < 1, label + ': ' + over + ' dB')
+    eq.disconnect()
   }
-  const turned = { ...settings, audioEqCHz: 1000 }, desk = studio(rate, biquad)
+})
+
+test('an edit that was taken back during a change of path never plays', async t => {
+  // A boost was still being designed. It came 34 ms after Undo and stayed for
+  // almost half a second, because the Undo turned another band as well.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 5, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+    audioEqCType: 23, audioEqCHz: 1100, audioEqCQ: 1.13, audioEqCRange: -18, audioEqCThreshold: -50,
+    audioEqEType: 23, audioEqEHz: 5100, audioEqEQ: 1.13, audioEqERange: -18, audioEqEThreshold: -50, audioEqFGain: 1,
+  }
+  // Every look at the clock takes twenty milliseconds, so one band fills a turn.
+  let clock = performance.now()
+  t.mock.method(performance, 'now', () => clock += 20)
+  const desk = studio(rate, biquad)
   delete desk.ctx.startRendering
   desk.ctx.currentTime = 1
   designMoving(eqPlan('audio', settings), rate)
-  const eq = createEqualizer(desk.ctx, 'audio'), hear = sound => desk.play(eq.input, eq.output, [sound, sound])[0]
+  const eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
   await eq.ready
-  hear(x)
-  const before = peak(hear(x).slice(-2400)), out = []
+  const quiet = new Float32Array(.4 * rate)
+  desk.play(eq.input, eq.output, [quiet, quiet])
+  const turned = { ...settings, audioEqFGain: 1.5 }, boost = { ...turned, audioEqCRange: 12, audioEqERange: 12 }
   eq.update(turned)
-  for (let i = 0; i < 8; i++) out.push(peak(hear(piece)))
-  eq.update({ ...turned, audioEqDThreshold: -90 })
-  for (let i = 0; i < 32; i++) out.push(peak(hear(piece)))
-  const over = db(Math.max(...out) / Math.max(before, out.at(-1)))
-  assert.ok(over < 1, over + ' dB')
+  eq.update(boost)
+  assert.equal(designMoving(eqPlan('audio', boost), rate, 0), false)
+  eq.update(settings)
+  await new Promise(resolve => setTimeout(resolve, 300))
+  const ranges = desk.created.filter(node => node.name === dynamicProcessor).flatMap(node => node.sent).filter(data => data.lanes).map(data => data.lanes[0][C].range)
+  assert.ok(!ranges.includes(12), ranges.join())
   eq.disconnect()
 })
 

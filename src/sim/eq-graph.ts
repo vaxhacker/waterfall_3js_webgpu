@@ -1,4 +1,4 @@
-import { isLinearPhase, masterCoefficients, masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { isLinearPhase, masterCoefficients, masterDelay, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
@@ -29,12 +29,14 @@ const silence = 1e-4
 
 /** How much louder or quieter one bank plays than another, in dB, wherever that
  * is most. Filters that are the same in both do not count. */
-function apart(a: Bank, b: Bank, rate: number) {
+function apart(a: Bank, b: Bank, rate: number, engine: number) {
   if (a.length !== b.length || a.some(({ type }, i) => type !== b[i]!.type)) return Infinity
   const turned = a.flatMap((section, i) => sameSection(section, b[i]!) ? [] : [[section, b[i]!] as const])
-  const banks = ([0, 1] as const).map(side => turned.map(pair => masterCoefficients(pair[side], rate)))
+  const banks = ([0, 1] as const).map(side => turned.map(pair => sectionCoefficients(pair[side], rate, engine)))
   let most = 0
-  for (const hz of turned.length ? [...spread, ...turned.flat().flatMap(({ hz }) => beside.map(x => x * hz))] : []) {
+  // The parts of a steep band stand beside its middle, where all of them together do most.
+  const middles = new Set(turned.flat().flatMap(({ hz, around = hz }) => [hz, around]))
+  for (const hz of turned.length ? [...spread, ...Array.from(middles).flatMap(hz => beside.map(x => x * hz))] : []) {
     const s = Math.sin(Math.PI * Math.min(.49, hz / rate)) ** 2
     const square = (x: number, y: number, z: number) => (x + y + z) ** 2 - 4 * s * (x * y + y * z + 4 * x * z) + 16 * s * s * x * z
     const [one, two] = banks.map(bank => bank.reduce((power, [b0, b1, b2, a0, a1, a2]) => power * square(b0, b1, b2) / square(a0, a1, a2), 1))
@@ -48,38 +50,63 @@ const step = 3
 
 /** The time constant of the filters of Classic. */
 const glide = .018
+/** What is left of a glide at the moments when it is looked at on its way. Two
+ * bells that change places are both in the middle at one half. */
+const onTheWay = [.9, .75, .6, .5, .4, .25, .1]
+/** Between two settings of the same filters, with this part of the way left. */
+function between(from: Bank, to: Bank, left: number): Bank {
+  // The last ten thousandth, 80 dB below the change, counts as arrived.
+  if (left < 1e-4) return to
+  return to.map((end, i) => {
+    const { hz, q, gain } = from[i]!
+    // The resonance of a cut glides in dB.
+    const width = end.type === 'highpass' || end.type === 'lowpass' ? end.q * (q / end.q) ** left : end.q + (q - end.q) * left
+    return { ...end, hz: end.hz + (hz - end.hz) * left, q: width, gain: end.gain + (gain - end.gain) * left }
+  })
+}
+
 /** Where filters are on their way, worked out as the browser does. A glide that
  * was asked for can begin later. */
-function course(first: Bank, rate: number) {
+function course(first: Bank, rate: number, engine: number) {
   let at = first, goal = first, since = 0
   const ahead: { bank: Bank; start: number }[] = []
-  function go(time: number) {
-    const left = Math.exp((since - time) / glide)
-    at = goal.map((to, i) => {
-      const { hz, q, gain } = at[i]!
-      // The resonance of a cut glides in dB.
-      const width = to.type === 'highpass' || to.type === 'lowpass' ? to.q * (q / to.q) ** left : to.q + (q - to.q) * left
-      return { ...to, hz: to.hz + (hz - to.hz) * left, q: width, gain: to.gain + (gain - to.gain) * left }
-    })
-    since = time
-  }
+  const left = (seconds: number) => Math.exp(-seconds / glide)
   function run(now: number) {
     while (ahead.length && ahead[0]!.start <= now) {
       const { bank, start } = ahead.shift()!
-      go(start)
+      at = between(at, goal, left(start - since))
       goal = bank
+      since = start
     }
-    go(now)
+    at = between(at, goal, left(now - since))
+    since = now
   }
   return {
     aim(bank: Bank, now: number, start: number) {
       run(now)
       ahead.push({ bank, start })
     },
-    /** Whether they play these settings, or nearly, from now on. */
-    near(bank: Bank, now: number) {
+    /** Whether they play these settings, or nearly, from now on. All that they
+     * pass counts, up to a new glide that starts after so many seconds. */
+    near(bank: Bank, now: number, lead: number) {
       run(now)
-      return [at, goal, ...ahead.map(({ bank }) => bank)].every(place => apart(place, bank, rate) <= step)
+      const close = (place: Bank) => apart(place, bank, rate, engine) <= step
+      let from = at
+      if (!close(from)) return false
+      // The mastering engines do not glide.
+      if (engine) return true
+      const legs = [{ bank: goal, start: now }, ...ahead]
+      for (const [i, { bank: end, start }] of legs.entries()) {
+        const time = (legs[i + 1]?.start ?? Infinity) - start, last = left(time)
+        // Without the change they go all the way.
+        if (from !== end && !onTheWay.every(rest => rest <= last || close(between(from, end, rest)))) return false
+        if (time < Infinity) from = between(from, end, last)
+        else if (!close(end)) return false
+        else from = between(from, end, left(Math.max(0, now + lead - start)))
+        if (!close(from)) return false
+      }
+      // With it they turn here.
+      return onTheWay.every(rest => close(between(from, bank, rest)))
     },
   }
 }
@@ -227,13 +254,14 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   } else paths[0]!.fader.connect(wet)
 
   // All that one lane goes through. A shelf of Web Audio has one width, whatever its Q says.
-  const banks = (of: Plan) => paths.map((_, i) => [...of.common, ...of.lanes[i]!.filters].map(section =>
-    of.engine || !section.type.endsWith('shelf') ? section : { ...section, q: Math.SQRT1_2 }))
+  // It also stops all of them just below half the rate.
+  const banks = (of: Plan) => paths.map((_, i) => [...of.common, ...of.lanes[i]!.filters].map(section => of.engine ? section :
+    { ...section, hz: Math.min(ctx.sampleRate * .49, section.hz), q: section.type.endsWith('shelf') ? Math.SQRT1_2 : section.q }))
   // Only beside moving bands does it matter where a filter is on its way.
-  const courses = moving ? banks(plan).map(bank => course(bank, ctx.sampleRate)) : []
+  const courses = moving ? banks(plan).map(bank => course(bank, ctx.sampleRate, plan.engine)) : []
   /** Whether its filters are within a step of this plan by now. */
   const near = (next: Plan) => next.mode === plan.mode &&
-    courses.every((filters, i) => filters.near(banks(next)[i]!, ctx.currentTime))
+    courses.every((filters, i) => filters.near(banks(next)[i]!, ctx.currentTime, lead))
   return {
     near,
     matches(next: Plan) {
@@ -505,7 +533,10 @@ export function createEqualizer<B extends EQBus>(
   /** Movement alone needs no new path. A step of a pattern would be over before
    * a filter in the bass has built up. */
   function forward(plan: Plan) {
-    if (active?.moving && fits(plan) && (!live || drafted(plan))) active.update(plan, false)
+    // What was being designed belongs to settings that are gone. It would play
+    // until the new path is there, even if it has been taken back.
+    if (!fits(plan)) discardDraft()
+    else if (active?.moving && (!live || drafted(plan))) active.update(plan, false)
   }
   /** What plays next makes an older plan pointless. It must not come back later. */
   function discardDraft() {
