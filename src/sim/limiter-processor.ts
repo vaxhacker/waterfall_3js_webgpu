@@ -69,7 +69,6 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     private readonly settings = {} as Frame
     private readonly dsp: ReturnType<typeof make>
     private active = true
-    private readonly silence = new Float32Array(128)
     private elapsed = 0
     constructor({ processorOptions }: Options) {
       super()
@@ -83,13 +82,13 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
       params: Record<keyof LimiterDesign, Float32Array>,
     ) {
       if (!this.active) return false
-      const l = input[0]?.[0]
-      // No input means silence. Keep going, or the last 1.5 ms would wait in
-      // the delay and play when the sound returns.
-      const silence = this.silence
+      // An unplugged input must still drain exactly this block of lookahead.
+      // The kernel reads both inputs before writing either output at each frame.
+      const [left, right] = output[0]
+      const l = input[0]?.[0] ?? left.fill(0)
       for (const { name, defaultValue } of descriptors) this.settings[name] = params[name][0] ?? defaultValue
-      this.dsp.process(this.settings, l ?? silence, input[0]?.[1] ?? l ?? silence, output[0][0], output[0][1])
-      this.elapsed += output[0][0].length
+      this.dsp.process(this.settings, l, input[0]?.[1] ?? l, left, right)
+      this.elapsed += left.length
       if (this.elapsed >= sampleRate / 24) {
         this.elapsed = 0
         this.port.postMessage(this.dsp.meter)

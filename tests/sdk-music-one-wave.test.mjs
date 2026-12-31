@@ -647,3 +647,60 @@ test('dropping a detuned stack near Nyquist sounds the same across render block 
     assert.deepEqual(output(31), output(1024))
   }
 })
+
+test('rapid unison edits finish the current fade and keep only the last change', () => {
+  const patch = { ...heldWave, root: 57, position: 0, unison: 5, detune: 50, width: 100 }
+  const s = settingsFor(patch)
+  const audio = [Float32Array.from({ length: 48000 }, (_, i) => .65 * Math.sin(2 * Math.PI * 220 * i / 48000))]
+  const bank = buildTable(audio, 48000, s)
+  for (const rate of [44100, 48000, 96000]) {
+    const fade = Math.round(rate * .004)
+    const playEdits = (rapid, last) => {
+      const reader = new Reader(rate)
+      reader.receive({ type: 'load', s, audio, bank })
+      reader.receive({ type: 'down', key: 'held', midi: 57, velocity: 127 })
+      const warm = new Float32Array(Math.floor(.23 * rate))
+      reader.render(warm, warm.slice())
+      const set = unison => reader.receive({ type: 'set', s: settingsFor({ ...patch, unison }) })
+      const left = new Float32Array(3 * fade), right = left.slice()
+      const part = (a, b) => reader.render(left.subarray(a, b), right.subarray(a, b))
+      set(2)
+      if (rapid) {
+        part(0, 31)
+        set(3)
+        part(31, 62)
+        set(last)
+        part(62, left.length)
+      } else {
+        part(0, fade)
+        set(last)
+        part(fade, left.length)
+      }
+      assert.ok(active(left) && active(right))
+      return [left, right]
+    }
+    for (const last of [1, 4]) assert.deepEqual(playEdits(true, last), playEdits(false, last))
+  }
+})
+
+test('a pitched stereo attack matches separate mono reads of each channel', () => {
+  const audio = [181, 307].map(hz => Float32Array.from({ length: 32000 },
+    (_, i) => .5 * Math.sin(2 * Math.PI * hz * i / 48000)))
+  const bank = buildTable(toneAudio(0), 48000, settingsFor(heldWave))
+  for (const reverse of [0, 1]) {
+    const s = settingsFor({ ...heldWave, root: 48, snap: 0, start: 10, end: 90, handoff: 170, reverse })
+    for (const midi of [55, 76]) {
+      const play = channels => {
+        const reader = new Reader(48000)
+        reader.receive({ type: 'load', s, audio: channels, bank })
+        reader.receive({ type: 'down', key: 'held', midi, velocity: 127 })
+        const left = new Float32Array(1024), right = left.slice()
+        reader.render(left, right)
+        return [left, right]
+      }
+      const pair = play(audio)
+      assert.ok(pair.every(active))
+      for (const i of [0, 1]) assert.deepEqual(pair[i], play([audio[i]])[i])
+    }
+  }
+})

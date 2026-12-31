@@ -115,7 +115,14 @@ function attackLevels(data: Float32Array, lo: number, hi: number) {
   return levels
 }
 
-function attackRead(levels: Float32Array[], x: number, speed: number) {
+function attackWeight(t: number) {
+  // The table position is nonnegative and bounded by radius * resolution.
+  const j = t | 0
+  return kernel[j]! + (kernel[j + 1]! - kernel[j]!) * (t - j)
+}
+
+function attackRead(attack: Attack, x: number, speed: number) {
+  const levels = attack.left
   let level = 0
   while (speed >= 4 && level + 1 < levels.length) {
     speed *= 0.5
@@ -123,22 +130,37 @@ function attackRead(levels: Float32Array[], x: number, speed: number) {
     level++
   }
   const src = levels[level]!
+  const right = attack.right[level]!
   const start = Math.max(0, Math.ceil(x - radius * speed))
   const end = Math.min(src.length - 1, Math.floor(x + radius * speed))
   const step = resolution / speed
   let sum = 0,
+    other = 0,
     weight = 0
-  for (let i = start; i <= end; i++) {
-    const t = Math.abs(i - x) * step
-    const j = Math.floor(t)
-    const w = kernel[j]! + (kernel[j + 1]! - kernel[j]!) * (t - j)
-    sum += src[i]! * w
-    weight += w
+  if (right === src) {
+    for (let i = start; i <= end; i++) {
+      const w = attackWeight(Math.abs(i - x) * step)
+      sum += src[i]! * w
+      weight += w
+    }
+    other = sum
+  } else {
+    // Both channels have the same trim, position and stride.
+    for (let i = start; i <= end; i++) {
+      const w = attackWeight(Math.abs(i - x) * step)
+      sum += src[i]! * w
+      other += right[i]! * w
+      weight += w
+    }
   }
-  const filtered = sum / weight
-  if (level || speed >= 2) return filtered
-  const dry = readSample(src, x, 0, src.length - 1, 1)
-  return dry + (filtered - dry) * (speed - 1)
+  attack.a = sum / weight
+  attack.b = other / weight
+  if (!level && speed < 2) {
+    const a = readSample(src, x, 0, src.length - 1, 1)
+    const b = right === src ? a : readSample(right, x, 0, src.length - 1, 1)
+    attack.a = a + (attack.a - a) * (speed - 1)
+    attack.b = b + (attack.b - b) * (speed - 1)
+  }
 }
 
 // Snap to a sign change in the first channel within 512 frames. Keep exact
@@ -302,6 +324,8 @@ function fmArea(phase: number, shape: number) {
 }
 
 interface Attack {
+  a: number
+  b: number
   lo: number
   hi: number
   left: Float32Array[]
@@ -381,6 +405,8 @@ interface Voice {
   returning: boolean
   stack: Stack | undefined
   outgoing: Stack | undefined
+  // A queued solo is null. Undefined means no edit is waiting.
+  queued: Stack | null | undefined
   transition: number
   tailSeam: number
   pos: number
@@ -463,16 +489,11 @@ export class Reader {
           v.mode === 'wave' &&
           (prior.unison !== next.unison || prior.detune !== next.detune || prior.width !== next.width)
         ) {
-          const previous = v.stack
-          v.stack = next.unison! > 1 && next.detune ? new Stack(next) : undefined
-          if (previous?.started && v.stack && previous.phases.length === v.stack.phases.length) {
-            v.stack.phases.set(previous.phases)
-            v.stack.started = true
-          }
-          if (previous?.started) {
-            v.outgoing = previous
-            v.transition = this.transitionFrames
-          }
+          const stack = next.unison! > 1 && next.detune ? new Stack(next) : undefined
+          // Replacing an audible stack mid-fade would jump straight to the
+          // incoming wave. Keep only the latest edit until that fade ends.
+          if (v.outgoing) v.queued = stack ?? null
+          else this.switchStack(v, stack)
         }
         v.attack = Math.max(1, this.s.attack * 0.001 * this.sr)
         v.decay = Math.max(1, this.s.decay * 0.001 * this.sr)
@@ -498,6 +519,17 @@ export class Reader {
           }
           this.fade(v, this.s.release * 0.001)
         }
+  }
+  private switchStack(v: Voice, stack: Stack | undefined) {
+    const previous = v.stack
+    v.stack = stack
+    if (!previous?.started) return
+    if (stack && previous.phases.length === stack.phases.length) {
+      stack.phases.set(previous.phases)
+      stack.started = true
+    }
+    v.outgoing = previous
+    v.transition = this.transitionFrames
   }
   fade(v: Voice, seconds: number) {
     const frames = Math.max(1, Math.floor(this.sr * seconds))
@@ -598,7 +630,7 @@ export class Reader {
     if (mode === 'wave' && (this.onset?.lo !== lo || this.onset.hi !== hi)) {
       const left = attackLevels(this.audio[0]!, lo, hi)
       const right = this.audio[1] ? attackLevels(this.audio[1], lo, hi) : left
-      this.onset = { lo, hi, left, right }
+      this.onset = { lo, hi, left, right, a: 0, b: 0 }
     }
     const voice: Voice = {
       onset: mode === 'wave' ? this.onset : undefined,
@@ -622,6 +654,7 @@ export class Reader {
       returning: false,
       stack: mode === 'wave' && p.unison! > 1 && p.detune ? new Stack(p) : undefined,
       outgoing: undefined,
+      queued: undefined,
       transition: 0,
       tailSeam: 0,
       pos: 0,
@@ -749,8 +782,9 @@ export class Reader {
             const first = v.mode === 'loop' && v.reverse ? v.hi - v.loopEnd : v.lo
             const last = (v.mode === 'loop' && !v.reverse ? v.lo + v.loopEnd : v.hi) - 1
             if (v.onset && v.speed > 1) {
-              a = attackRead(v.onset.left, x - v.lo, v.speed)
-              b = right === left ? a : attackRead(v.onset.right, x - v.lo, v.speed)
+              attackRead(v.onset, x - v.lo, v.speed)
+              a = v.onset.a
+              b = v.onset.b
             } else {
               a = readSample(left, x, first, last, v.speed)
               b = right === left ? a : readSample(right, x, first, last, v.speed)
@@ -809,7 +843,13 @@ export class Reader {
                 const old = v.transition / this.transitionFrames
                 wl += (v.outgoing.left - wl) * old
                 wr += (v.outgoing.right - wr) * old
-                if (!--v.transition) v.outgoing = undefined
+                if (!--v.transition) {
+                  v.outgoing = undefined
+                  if (v.queued !== undefined) {
+                    this.switchStack(v, v.queued ?? undefined)
+                    v.queued = undefined
+                  }
+                }
               }
               const dry = blend >= 1 ? 0 : Math.cos(blend * Math.PI * 0.5),
                 wet = blend >= 1 ? 1 : Math.sin(blend * Math.PI * 0.5)
