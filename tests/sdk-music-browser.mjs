@@ -308,15 +308,22 @@ export async function musicTimingChecks(page) {
     s.clock(300,4)
     p.routeClip(0,'Field')
     p.receive('Field',2)
+    const first=async()=>{
+      const {blob}=await encode()
+      return Math.floor(new Int16Array(await blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)/2)
+    }
+    // The mix waits for its slowest device, so ask the desk itself when the clip starts.
+    const open=await first()
     s.setStep(2,2,{velocity:127,gate:1})
     // Clip routes join their destination after the instrument gate.
-    const direct=await encode()
-    const firstDirect=new Int16Array(await direct.blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
+    const gated=await first()
     t.stop()
-    return {curves,firstDirect}
+    return {curves,open,gated}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
-  assert.equal(Math.floor(proof.firstDirect/2),80,'Instrument gate muted an independent clip')
+  // The first impulse is at frame 80 and the second at 2405.
+  assert.ok(proof.open>=80 && proof.open<2405,'The clip starts at '+proof.open)
+  assert.equal(proof.gated,proof.open,'Instrument gate muted an independent clip')
   console.log('Passed running tempo, loop, Mix input continuity and independent clip routing tests')
 }
 
