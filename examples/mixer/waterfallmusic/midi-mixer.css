@@ -793,10 +793,11 @@ article {
   article:has(music-track-chain[beside]) > :is(header, main) {
     container-type: inline-size;
   }
-  /* One line of keys, so the strips keep the height for their faders. */
-  article:has(music-track-chain[beside]) .legend {
-    display: none;
-  }
+}
+/* One line of keys, so the strips keep the height for their faders. The header is
+   a container of its own then, so the width above cannot be asked here. */
+article:has(music-track-chain[beside]) .legend {
+  display: none;
 }
 .bay {
   display: flex;

@@ -1,7 +1,10 @@
 import { html, LitElement, nothing, type TemplateResult } from 'lit'
 import styles from './styles/instrument-sides.css'
+import { RouteView } from './used-routes'
 
-/** Switching faces is local view state. Leave the instrument mounted so
+/** A desk that hides unused modulation rows still shows all of them on the
+ * routing side, because nobody opens that for another reason.
+ * Switching faces is local view state. Leave the instrument mounted so
  * holding a note, switching pages or following a live meter keeps working. */
 export class InstrumentSides extends LitElement {
   static override styles = styles
@@ -14,6 +17,7 @@ export class InstrumentSides extends LitElement {
   declare open: boolean
   declare hasPins: boolean
   declare rows: () => TemplateResult[]
+  private readonly routeView = new RouteView(this)
 
   protected override render() {
     return html`<header>
@@ -25,7 +29,8 @@ export class InstrumentSides extends LitElement {
       </button>
     </header>
     <div ?hidden=${this.open}><slot></slot></div>
-    <section id="connections" aria-label="Routing" ?hidden=${!this.open}>
+    <section id="connections" aria-label="Routing" ?hidden=${!this.open}
+      style=${this.routeView.starts ? '--unused-routes:flex' : nothing}>
       ${this.open ? this.rows() : nothing}
     </section>`
   }

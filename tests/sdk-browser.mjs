@@ -687,7 +687,7 @@ export async function channelTwoChecks(page,mobile) {
   const expected=[[[144,42],[145,60]],[[144,42],[145,67]],2,false,[]]
   assert.deepEqual(await read(),expected)
   await open('midi')
-  assert.equal(await mixer.getByRole('button',{name:'Routing',exact:true}).count(),0)
+  assert.equal(await mixer.locator('.strips').getByRole('button',{name:'Routing',exact:true}).count(),0)
   assert.equal(await routeMenu(mixer,'MIDI channel 2 MIDI To').count(),0)
   assert.equal(await routeMenu(mixer,'MIDI channel 2 Audio To').value(),'Field')
   assert.equal(await plays(mixer,2),'WF-33')
@@ -903,7 +903,11 @@ async function checkMusicMapping(page) {
   assert.equal((await lane(16)).key, original.key)
   assert.deepEqual(await read(), before)
   await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
-  await face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ }).click()
+  // Unconnected keys stay away until somebody asks for them.
+  const unused = face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ })
+  assert.equal(await unused.count(), 0)
+  await page.getByRole('button', { name: /^Modulation · PX-24XXL/ }).click()
+  await unused.click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
   const mask = () => page.evaluate(() => window.waterfallMusic.project.settings.routes.audioMixWf33Dry ?? 0)
