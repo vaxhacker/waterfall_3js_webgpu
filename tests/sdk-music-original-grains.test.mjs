@@ -96,11 +96,11 @@ function play(
   return frame
 }
 /** Renders the first pass and the one that repeats, joined as the host does. At
- * some tempos the first is a frame shorter. */
+ * some tempos the first is a frame shorter. `again` counts more passes that are heard before it. */
 function playOn(
   d,
   patch,
-  { rate = low, input, notes = [], tempo = 120, steps = 16, laterInput = input, scheduled = false } = {},
+  { rate = low, input, notes = [], tempo = 120, steps = 16, laterInput = input, scheduled = false, again = 0 } = {},
 ) {
   const bars = d.cycle(patch),
     frames = (steps * 15 * rate * bars) / tempo
@@ -126,8 +126,9 @@ function playOn(
     left: signal(later, laterInput),
     right: signal(later, laterInput),
   }
-  const first = { left: signal(early), right: signal(early) }
-  renderOn(d, patch, frame, first, d.carries(patch))
+  const pass = () => ({ left: signal(early), right: signal(early) })
+  const first = pass()
+  renderOn(d, patch, frame, first, d.carries(patch), [], Array.from({ length: again }, pass))
   return { first, frame }
 }
 const hash = ({ left, right }) =>
@@ -1033,6 +1034,12 @@ for (const d of grains) {
     const change = () => {}
     const next = tick => face(d, patch, tick, { length: 64, bars: 4, change }).current
     assert.deepEqual([0, 63, 1, -1, 1].map(next), [1, 3, 3, 1, 1], 'wrap, stop and restart')
+    // While a long delay fills, the second round is one of its own.
+    playOn(d, patch, { scheduled: true, again: 1 })
+    assert.deepEqual([0, 17, 33, 49].map(read), [1, 2, 3, 3])
+    const alone = () => {}
+    const round = tick => face(d, patch, tick, { length: 16, bars: 1, change: alone }).current
+    assert.deepEqual([1, 15, 1, 15, 1, 15, 1].map(round), [1, 1, 2, 2, 3, 3, 3])
     play(d, patch, { scheduled: true, bars: 4 })
     assert.deepEqual([0, 17, 33, 49].map(read), [1, 2, 3, 1])
   })

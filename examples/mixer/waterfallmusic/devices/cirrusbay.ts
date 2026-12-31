@@ -275,11 +275,12 @@ function reflections(p: Patch, frame: AudioFrame, step: number) {
 }
 
 const display = sceneClock()
-function settles(p: Patch, { tempo }: Score) {
+/** The echoes with all their returns, or the first one of each. */
+function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo
   return Math.max(
-    tail(step * p.lowTime!, p.lowReturn!, p.echo!),
-    tail(step * p.highTime!, p.highReturn!, p.echo!),
+    tail(step * p.lowTime!, all ? p.lowReturn! : 0, p.echo!),
+    tail(step * p.highTime!, all ? p.highReturn! : 0, p.echo!),
   )
 }
 
@@ -578,7 +579,8 @@ export const device: Device = {
   ],
   continuous: p => p.gate === 2,
   cycle: soundBars,
-  settles,
+  settles: (p, s) => wait(p, s, true),
+  due: (p, s) => wait(p, s, false),
   // Long enough for a cloud, whose grains are never the same twice, to change
   // over unheard. It ends on the downbeat, so no note is struck twice.
   carries: p => (p[soundRun.key] ? 0.2 : 0),

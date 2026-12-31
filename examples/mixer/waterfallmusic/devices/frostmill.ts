@@ -171,12 +171,17 @@ function activeRegions(p: Patch) {
 }
 
 const display = sceneClock()
-function settles(p: Patch, { tempo }: Score) {
+/** The longest delay and the echo after it, with all their returns or just the
+ * first ones. */
+function wait(p: Patch, { tempo, length }: Score, all: boolean) {
   const step = 15 / tempo
   const echo = Math.max(
-    tail(p.bassTime! * step, p.bassTail!, p.echo!),
-    tail(p.airTime! * step, p.airTail!, p.echo!),
+    tail(p.bassTime! * step, all ? p.bassTail! : 0, p.echo!),
+    tail(p.airTime! * step, all ? p.airTail! : 0, p.echo!),
   )
+  // A Share of the history sounds from the start, as it is taken from what has
+  // been recorded by then. A capture sounds as soon as it is complete.
+  const start = !p.read ? 0 : p.freeze ? step * length * p.capture! * 0.01 : Infinity
   const memory = step * p.memory!
   const longest = activeRegions(p).map(letter => {
     const position = p['position' + letter]!
@@ -187,7 +192,7 @@ function settles(p: Patch, { tempo }: Score) {
     const stand = p.read ? (longestStand * p.steady!) / 100 : 0
     if (!delay && !stand) return 0
     const lookback = Math.min(memory, delay + (memory * p.scatter!) / 100) + stand
-    return tail(lookback, p.freeze ? 0 : p['recycle' + letter]!)
+    return all ? tail(lookback, p.freeze ? 0 : p['recycle' + letter]!) : Math.min(start, lookback)
   })
   return Math.max(...longest) + echo
 }
@@ -630,7 +635,8 @@ export const device: Device = {
     },
   ],
   cycle: soundBars,
-  settles,
+  settles: (p, s) => wait(p, s, true),
+  due: (p, s) => wait(p, s, false),
   // The same input runs through both passes, so only the grains and the echoes
   // still differ at the end. It ends on the downbeat, before the next attack.
   carries: p => (p[soundRun.key] ? 0.1 : 0),

@@ -1,4 +1,4 @@
-import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { belowFullScale, midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -12,9 +12,10 @@ export interface RenderedPart {
   channel: number
   source: Bus
   buffer: AudioBuffer
-  /** Laps with different notes before this part's score starts repeating. */
+  /** Laps that play once before the opening: with notes of their own, or while
+   * the first return of a long delay is still to come. */
   prefix?: number
-  /** Seconds of the last score played once before its sound repeats too. */
+  /** Seconds of the last lap that plays once before its sound repeats too. */
   opening?: number
 }
 const rate = 48000
@@ -171,7 +172,8 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
  * finds its input in both, an instrument finds them silent. A device that needs
  * longer than a pass to settle plays some more between the two. Nobody hears
  * those. The first pass then leads into the settled sound. `earlier` are laps
- * with other notes that play before all of these, and are heard. */
+ * with other notes that play before all of these, and are heard. So are the
+ * passes in `again`, which have the same notes and come right before `first`. */
 export function renderOn(
   d: Device,
   patch: Patch,
@@ -179,6 +181,7 @@ export function renderOn(
   first: Stereo,
   seam: number,
   earlier: readonly AudioFrame[] = [],
+  again: readonly Stereo[] = [],
 ) {
   const { bars = 1 } = frame
   // Playback moves on after the frames of the first pass, a whole number that
@@ -186,11 +189,12 @@ export function renderOn(
   const size = first.left.length
   const wait = d.settles?.(patch, frame) ?? 0
   const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
-  const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)))
+  const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)) - again.length)
   // The unheard passes sound like the ones that repeat, on whole frames.
   const unheard = { left: frame.left.subarray(0, size), right: frame.right.subarray(0, size) }
   const plan = [
     ...earlier.map(lap => ({ score: lap as Score, sound: lap as Stereo })),
+    ...again.map(sound => ({ score: frame as Score, sound })),
     ...Array.from({ length: passes }, (_, n) => ({ score: frame as Score, sound: n ? unheard : first })),
     { score: frame as Score, sound: frame as Stereo },
   ]
@@ -211,6 +215,7 @@ export function renderOn(
     ...run,
     open: true,
     starts: starts.slice(0, -1),
+    heard: earlier.length + again.length + 1,
     length: start * perFrame + frame.length,
     bars: bars * plan.length,
     notes: each(score => score.notes),
@@ -273,32 +278,34 @@ const near = (a: unknown, b: unknown) =>
     ? Math.abs(a - b) < 1e-6
     : a === b || JSON.stringify(a) === JSON.stringify(b)
 
-/** Lay out a channel that repeats sooner over the whole cycle. The first round
- * can have an opening of its own. All later ones are the pass that repeats.
- * Without a loop the cycle sounds once, from the opening to a short fade. */
-function tile(buffer: AudioBuffer, lead: number, own: number, rounds: number, loop: boolean) {
-  const starts = Array.from({ length: rounds + 1 }, (_, i) => Math.round(i * own * rate))
-  const whole = Math.ceil(rounds * own * rate)
-  const opening = lead && loop ? starts[rounds]! : 0
-  const long = new AudioBuffer({ length: opening + whole, numberOfChannels: 2, sampleRate: rate })
+/** Lay out a channel that repeats sooner over the whole cycle. `starts` are the
+ * first frames of its passes. All but the last are heard once, and that one
+ * fills the rest of the cycle and repeats. Returns the first frames of the
+ * cycles in the same way. Without a loop there is just one, up to a short fade. */
+function tile(buffer: AudioBuffer, starts: readonly number[], own: number, rounds: number, loop: boolean) {
+  const once = starts.length - 1
+  const cycles = loop ? Math.ceil(once / rounds) : 0
+  const frame = (pass: number) => Math.round(pass * own * rate)
+  const last = frame(cycles * rounds)
+  const length = last + Math.ceil(rounds * own * rate)
+  const long = new AudioBuffer({ length, numberOfChannels: 2, sampleRate: rate })
   for (const side of [0, 1]) {
     const from = buffer.getChannelData(side)
     const to = long.getChannelData(side)
-    const lay = (at: number, first: boolean) => {
-      for (let i = 0; i < rounds; i++) {
-        const source = first && !i ? from.subarray(0, lead) : from.subarray(lead)
-        const start = at + starts[i]!
-        const end = at + (i + 1 < rounds ? starts[i + 1]! : at ? whole : opening || whole)
-        to.set(source.subarray(0, end - start), start)
-        // Rounding can leave one frame open. The pass that repeats begins there.
-        for (let k = start + source.length; k < end; k++) to[k] = from[lead]!
-      }
+    for (let i = 0; i < (cycles + 1) * rounds; i++) {
+      // The cycle that repeats counts its frames from its own start.
+      const place = (pass: number) =>
+        i < cycles * rounds ? frame(pass) : last + frame(pass - cycles * rounds)
+      const start = place(i)
+      const end = i + 1 < (cycles + 1) * rounds ? place(i + 1) : length
+      const source = from.subarray(starts[Math.min(i, once)], i < once ? starts[i + 1] : undefined)
+      to.set(source.subarray(0, end - start), start)
+      // Rounding can leave one frame open. The pass that repeats begins there.
+      for (let k = start + source.length; k < end; k++) to[k] = from[starts[once]!]!
     }
-    if (lead) lay(0, true)
-    if (loop || !lead) lay(opening, false)
   }
   if (!loop) fadeOut({ left: long.getChannelData(0), right: long.getChannelData(1) })
-  return { buffer: long, lead: opening }
+  return { buffer: long, starts: Array.from({ length: cycles + 1 }, (_, i) => frame(i * rounds)) }
 }
 /** End a sound that nothing follows, over 8 ms. Turned down and never bent to
  * zero, so it gets no louder on the way. */
@@ -444,23 +451,47 @@ function renderChannel(
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
   const placed = midiPan(part.pan)
+  const moved = part.pan !== 64
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
   const length = Math.ceil(rate * seconds)
-  // Every lap starts on a whole frame, the same one as in playback.
-  const starts = Array.from({ length: takes.length + 1 }, (_, i) => Math.round(i * seconds * rate))
   // A channel that repeats within the cycle runs on there in an export too.
   const cyclic = loop || rounds > 1
+  const frames = scores.map(notes => ({
+    ...notes,
+    scheduled: true,
+    loop: cyclic,
+    rate,
+    root: song.receiver.tuning,
+    // The panel has this same identity. An export uses a separate project.
+    player: song.clips?.events,
+    sources: rackSounds!,
+  }))
+  const frame = frames.at(-1)!
   const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id)) ?? 0) : 0)
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-  const ringsOn = (id: string) => {
-    const { rings } = deviceBank.get(id)!
-    return cyclic && (typeof rings === 'function' ? rings(patchOf(chain, id)) : !!rings)
-  }
+  const ringsOn = (id: string) => cyclic && !!deviceBank.get(id)!.rings
   const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
+  /** Seconds until all delays of one device have returned once. */
+  const due = (id: string) => {
+    const d = deviceBank.get(id)!
+    return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), frame) ?? 0) : 0
+  }
+  /** The passes with the last notes that are heard before one can repeat. */
+  const heardIn = (wait: number) => Math.max(1, Math.ceil(wait / seconds - 1e-6))
+  // Every effect waits for what the devices before it still hold back.
+  // Instruments do not hear each other.
+  const wait = processors.reduce(
+    (sum, id) => (deviceBank.get(id)!.kind === 'effect' ? sum + due(id) : Math.max(sum, due(id))),
+    0,
+  )
+  // The laps with notes of their own, and then the first passes of the last one.
+  const once = takes.length - 1 + heardIn(wait)
+  // Every lap starts on a whole frame, the same one as in playback.
+  const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
-  // One pass for each lap, and then the one that repeats.
+  // One pass for each lap that is heard once, and then the one that repeats.
   const signal = (source: Bus) => {
     let output = signals.get(source)
     if (!output) {
@@ -470,7 +501,7 @@ function renderChannel(
         left: buffer.getChannelData(0).subarray(from, to),
         right: buffer.getChannelData(1).subarray(from, to),
       })
-      const passes = lead ? takes.map((_, i) => span(starts[i]!, starts[i + 1]!)) : []
+      const passes = lead ? starts.slice(1).map((end, i) => span(starts[i]!, end)) : []
       passes.push(span(lead, lead + length))
       output = { buffer, passes, lead }
       signals.set(source, output)
@@ -496,22 +527,13 @@ function renderChannel(
   if (flows)
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
-  const frames = scores.map(notes => ({
-    ...notes,
-    scheduled: true,
-    loop: cyclic,
-    rate,
-    root: song.receiver.tuning,
-    // The panel has this same identity. An export uses a separate project.
-    player: song.clips?.events,
-    sources: rackSounds!,
-  }))
-  const frame = frames.at(-1)!
   /** Render one device on, through its passes and into the one that repeats. */
   const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number) => {
-    const first = takes.length - 1
-    const earlier = frames.slice(0, first).map((lap, i) => ({ ...lap, ...passes[i]! }))
-    renderOn(d, params, { ...frame, ...passes[first + 1]! }, passes[first]!, seam, earlier)
+    const own = takes.length - 1
+    const first = passes.length - 2
+    const earlier = frames.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
+    const again = passes.slice(own, first)
+    renderOn(d, params, { ...frame, ...passes[first + 1]! }, passes[first]!, seam, earlier, again)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
@@ -552,7 +574,9 @@ function renderChannel(
       })
       let passes: Stereo[]
       if (seam) {
-        passes = [...takes.map((_, i) => blank(starts[i + 1]! - starts[i]!)), blank(length)]
+        // Only its own delays count here, or an edit to an effect would render it again.
+        const own = starts.slice(0, takes.length - 1 + heardIn(due(id)))
+        passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
         runOn(d, params, passes, seam)
       } else {
         const played = frames.map((lap, i) => {
@@ -573,26 +597,30 @@ function renderChannel(
       remember(cache, slot, dry)
     }
     for (const [n, { left, right }] of signal('Synth').passes.entries()) {
-      const input = dry.passes[n] ?? dry.passes[0]!
+      const input = dry.passes[Math.min(n, dry.passes.length - 1)]!
       for (let i = 0; i < left.length; i++) {
         const l = input.left[i]! * gain
         const r = input.right[i]! * gain
-        left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
-        right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
+        const toLeft = l * placed.left[0] + r * placed.right[0]
+        const toRight = l * placed.left[1] + r * placed.right[1]
+        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
+        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
       }
     }
   }
   return Array.from(signals, ([source, signal]) => {
-    const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds, loop) : signal
+    const own = signal.lead ? starts : [0]
+    const { buffer, starts: laps } =
+      rounds > 1 ? tile(signal.buffer, own, seconds, rounds, loop) : { buffer: signal.buffer, starts: own }
     if (!buffer.getChannelData(0).every(Number.isFinite) || !buffer.getChannelData(1).every(Number.isFinite))
       throw RangeError('Invalid samples on MIDI channel ' + channel)
-    // The opening follows the laps with different notes.
-    const opening = several ? lead - starts.at(-2)! : lead
+    // The opening is the last lap before the one that repeats.
+    const opening = laps.length > 1 ? laps.at(-1)! - laps.at(-2)! : 0
     return {
       channel,
       source,
       buffer,
-      ...(several && { prefix: takes.length - 1 }),
+      ...(laps.length > 2 && { prefix: laps.length - 2 }),
       ...(opening ? { opening: opening / rate } : {}),
     }
   })

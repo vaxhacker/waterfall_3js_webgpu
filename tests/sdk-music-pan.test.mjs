@@ -107,6 +107,30 @@ test('WF-33 and rendered instruments follow the same law', t => {
   }
 })
 
+test('a loud instrument stays below full scale when both its sides reach one speaker', t => {
+  memoryAudio(t)
+  const devices = new StepSequence()
+  devices.clock(300, 24)
+  devices.setStep(1, 1, { note: 60, velocity: 127 })
+  devices.editChain(1, { add: 'phasewell' })
+  const song = { sequence: devices, receiver: { tuning: 440 } }
+  const at = pan => {
+    devices.setChannel(1, { volume: 127, expression: 127, pan })
+    return renderDevices(song, song, []).find(part => part.source === 'Synth').buffer.data.map(side => side.slice())
+  }
+  const center = at(64)
+  assert.ok(peak(center[0]) + peak(center[1]) > 1.3, 'Both sides together are over full scale')
+  for (const pan of [0, 100, 127]) {
+    const out = at(pan)
+    assert.ok(Math.max(...out.map(peak)) < 1, pan + ' reaches ' + Math.max(...out.map(peak)))
+    for (let i = 0; i < center[0].length; i++) {
+      const wanted = strip([center[0][i], center[1][i]], position(pan))
+      // Only what comes near full scale is rounded off.
+      if (Math.max(...wanted.map(Math.abs)) <= 0.94) near([out[0][i], out[1][i]], wanted, 'pan ' + pan)
+    }
+  }
+})
+
 test('two channels on one strip keep their own places, through a save as well', t => {
   memoryAudio(t)
   const project = new MusicProject()

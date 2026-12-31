@@ -313,13 +313,17 @@ function activeScenes(p: Patch) {
 }
 
 const panelClock = sceneClock()
-function settles(p: Patch, { tempo }: Score) {
+/** The longest delay and the echo after it, with all their returns or just the
+ * first ones. A Share of the history sounds from the start, as it is taken from
+ * what has been recorded by then. */
+function wait(p: Patch, { tempo }: Score, all: boolean) {
   const step = 15 / tempo
   if (!p.mix) return 0
   const echo = Math.max(
-    tail(p.lowSteps! * step, p.lowReturn!, p.echo!),
-    tail(p.highSteps! * step, p.highReturn!, p.echo!),
+    tail(p.lowSteps! * step, all ? p.lowReturn! : 0, p.echo!),
+    tail(p.highSteps! * step, all ? p.highReturn! : 0, p.echo!),
   )
+  if (!all && !p.read) return echo
   const limit = Math.min(p.history!, p.freeze ? p.latch! * step : Infinity)
   const stand = ((farthest * p.steady!) / 100) * (2 - p.reach! / 100)
   const ramp = Math.abs(p.move!) / 200
@@ -335,7 +339,7 @@ function settles(p: Patch, { tempo }: Score) {
     // never round above twice its value.
     const rounded = p.read ? Math.min(back * 2, back + grid / 2) : back + grid / 2
     const delay = Math.min(limit, rounded + (p.read ? stand : 0) + (size * p.scatter!) / 100)
-    return tail(delay, p.freeze ? 0 : p['feedback' + n]!, p.mix!)
+    return tail(delay, p.freeze || !all ? 0 : p['feedback' + n]!, p.mix!)
   })
   return Math.max(...longest) + echo
 }
@@ -1226,7 +1230,8 @@ export const device: Device = {
     },
   ],
   cycle: soundBars,
-  settles,
+  settles: (p, s) => wait(p, s, true),
+  due: (p, s) => wait(p, s, false),
   // The same input runs through both passes, so only the grains and the echoes
   // still differ at the end. It ends on the downbeat, before the next attack.
   carries: p => (p[soundRun.key] ? 0.1 : 0),

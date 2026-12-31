@@ -17,8 +17,10 @@ const steps = [
   ...['1/4', '1/8', '1/16 ·', '1/16', '1/16 T', '1/32'],
   ...['1/1', '1/1 T', '1/2', '1/2 T', '1/4 T', '1/8 T', '1/32 T', '1/64 T'],
 ]
-// Turns of an LFO in a bar of 16 sixteenths. The first choice counts steps instead.
+// Turns of an LFO in a bar of the song for the choices named in bars, and in 16
+// sixteenths for the note values after them. The first choice counts steps instead.
 const turns = [0, 1 / 16, 1 / 8, 1 / 4, 1 / 2, 1, 2, 3, 4, 6, 8, 12, 16]
+const noteValue = 6
 const speeds = [
   ...['Steps', '16 bars', '8 bars', '4 bars', '2 bars', '1 bar'],
   ...['1/2', '1/2 T', '1/4', '1/4 T', '1/8', '1/8 T', '1/16'],
@@ -386,13 +388,15 @@ function process(p: Patch, score: Score) {
   return { notes: notes.filter(hit => kept.has(hit)) }
 }
 
-/** The LFO of one drum at a step, from -1 to 1 times its depth. At a rate in
- * bars it is a triangle, and the spread moves each drum on from the one before. */
-function wave(p: Patch, key: Bank, step: number, i: number) {
-  const speed = turns[p[key + 'Speed']!]!
+/** The LFO of one drum at a step, from -1 to 1 times its depth. With a rate
+ * other than Steps it is a triangle, and the spread moves each drum on from the
+ * one before. `score` tells how long a bar is. */
+function wave(p: Patch, key: Bank, step: number, i: number, score: Pick<Score, 'length' | 'bars'>) {
+  const choice = p[key + 'Speed']!
+  const speed = turns[choice]!
   if (!speed)
     return (Math.sin(tau * (step / p[key + 'Rate']! + p[key + 'Phase']! / 360)) * p[key + 'Depth']!) / 100
-  const bars = (step * pulses[p.step!]!) / 16
+  const bars = (step * pulses[p.step!]!) / (choice < noteValue ? score.length / (score.bars ?? 1) : 16)
   // The first drum already stands eight spreads on, as in the original.
   const turn = speed * bars + (p[key + 'Phase']! + (8 + i) * p[key + 'Spread']!) / 360 + 0.25
   return ((1 - 4 * Math.abs(turn - Math.floor(turn) - 0.5)) * p[key + 'Depth']!) / 100
@@ -409,7 +413,7 @@ function setting(p: Patch, i: number, field: Field, motion: number) {
 // The bend and modulator fall away faster than the carrier. A short, high
 // passed noise burst at the head of the strike gives the ring a harder edge.
 function excite(p: Patch, f: AudioFrame, i: number, hit: Hit, dry: Float32Array) {
-  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!, i)
+  const motion = wave(p, 'tone', hit.at / pulses[p.step!]!, i, f)
   const value = (n: number) => setting(p, i, banks.tone[n]!, motion)
   const rate = f.rate
   const duration = (0.001 * value(4) * p.decayScale!) / 100
@@ -466,7 +470,7 @@ function send(p: Patch, f: AudioFrame, i: number, dry: Float32Array, wet: Float3
   const step = tick * pulses[p.step!]!
   const line = new Float32Array(Math.ceil(tick * 8 + f.rate * 0.12) + 5)
   const params = (sample: number) => {
-    const motion = wave(p, 'echo', sample / step, i)
+    const motion = wave(p, 'echo', sample / step, i, f)
     const value = (n: number) => setting(p, i, banks.echo[n]!, motion)
     const size = (value(1) * f.rate) / 1000
     const speed = (1 - 2 ** (value(0) / 12)) / size
@@ -526,14 +530,14 @@ const constant = (db: number, rate: number) => 0.001 * rate * 10 ** (db / 20)
 /** Follows a gate in a third of a millisecond, so that a strike does not click. */
 const attack = (rate: number) => 1 - Math.exp(-1 / (0.00033 * rate))
 /** The drawn values of a bank with its LFO, read from the patch once. */
-function drawn(p: Patch, key: Bank) {
+function drawn(p: Patch, key: Bank, f: AudioFrame) {
   const fields = banks[key]
   const still = fields.map(([name]) => lanes.map(i => p[name + i]!))
   const moving = fields.map(([name]) => !!p[name + 'Mod'])
   return {
     moves: !!p[key + 'Depth'] && moving.some(Boolean),
     at(step: number, i: number) {
-      const motion = moving.some(Boolean) ? wave(p, key, step, i) : 0
+      const motion = moving.some(Boolean) ? wave(p, key, step, i, f) : 0
       return (n: number) => (moving[n] ? setting(p, i, fields[n]!, motion) : still[n]![i]!)
     },
   }
@@ -575,7 +579,7 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
   const drive = 10 ** ((p.drive! * 0.36) / 20)
   const held = Math.min(4, drive)
   const makeup = Math.min(1, 1 / (held - (held * held) / 8))
-  const tones = drawn(p, 'tone')
+  const tones = drawn(p, 'tone', f)
   // Unlike phases at the start, or both sides would play the same.
   const phase = list(16).map((_, c) => (c * 0.618034) % 1)
   const [band, first, second] = [list(16), list(16), list(16)]
@@ -680,7 +684,7 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
   const tick = (rate * 15) / f.tempo
   const step = tick * pulses[p.step!]!
   const edge = attack(rate)
-  const sends = drawn(p, 'echo')
+  const sends = drawn(p, 'echo', f)
   // The longest echo and the longest grain fit on the tape.
   const size = Math.ceil(tick * 9) + 5
   const tape = Array.from({ length: 16 }, () => new Float32Array(size))

@@ -276,6 +276,31 @@ test('Cellarium moves every drum with its own LFO', () => {
   // The pitch dial moves all eight, and an octave up is another sound.
   assert.notDeepEqual(sound(cellarium, { ...flat, transpose: 12 }).left, sound(cellarium, flat).left)
 })
+test('The rates of Cellarium in bars follow the bar, and its note values do not', () => {
+  const names = cellarium.dials.find(d => d.key === 'toneSpeed').choices
+  const hits = processDevice(cellarium, defaultsFor(cellarium), score(1, [], [])).notes
+  // Sixteen steps, as one bar or as several shorter ones.
+  const play = (bank, name, bars, drums) => {
+    const blank = () => new Float32Array(rate * 2)
+    const [left, right] = [blank(), blank()]
+    const patch = { ...defaultsFor(cellarium), mix: 50, drums, [bank + 'Speed']: names.indexOf(name), [bank + 'Depth']: 100 }
+    const other = bank === 'tone' ? 'echo' : 'tone'
+    cellarium.render({ ...patch, [other + 'Depth']: 0 }, {
+      ...score(bars, [], [], 16 / bars),
+      notes: hits, scheduled: true, open: true, rate, root: 440, sources: [], left, right,
+    })
+    return left
+  }
+  for (const drums of [0, 1])
+    for (const bank of ['tone', 'echo']) {
+      const bar = play(bank, '1 bar', 1, drums)
+      assert.ok(peak(bar) > 0.05)
+      assert.deepEqual(play(bank, '2 bars', 2, drums), bar, bank)
+      assert.deepEqual(play(bank, '4 bars', 4, drums), bar, bank)
+      assert.notDeepEqual(play(bank, '1 bar', 2, drums), bar, bank)
+      assert.deepEqual(play(bank, '1/4', 2, drums), play(bank, '1/4', 1, drums), bank)
+    }
+})
 /** One bar of the linked kit from given hits. Nothing bends or sends but what
  * the patch adds: all drums at 220 Hz, a middle decay and no kick. */
 const kit = (hits, extra, hz = 24000, tempo = 120) => {
@@ -1099,6 +1124,24 @@ for (const id of ['ribbonbend', 'foamcurve', 'windsock']) {
     }
   })
 }
+test('Foam Curve keeps its controller in the bars after a strike', () => {
+  const track = [
+    { at: 1, cc: 74, value: 122 },
+    { at: 15, cc: 74, value: 123 },
+    { at: 25, cc: 74, value: 124 },
+    { at: 26, cc: 3, value: 9 },
+    { at: 47, cc: 74, value: 125 },
+  ]
+  // The only strike is in the second of four bars.
+  const run = (extra, more = []) =>
+    live('foamcurve', extra, [hit(14, 2)], { bars: 4, length: 48, controls: [...more, ...track] }).controls
+  const left = controls => track.filter(c => controls.some(o => o.at === c.at && o.value === c.value)).map(c => c.at)
+  assert.deepEqual(left(run({ takeover: 1 })), [1, 26])
+  assert.deepEqual(left(run({ takeover: 0 })), track.map(c => c.at))
+  // It owns nothing after a strike that it had no room to answer.
+  const crowd = Array.from({ length: 1024 }, (_, i) => ({ at: 12 + i / 1024, cc: 5, value: i % 2 }))
+  assert.deepEqual(left(run({ takeover: 1 }, crowd)).filter(at => at >= 24), [25, 26, 47])
+})
 test('Foam Curve leaves the only writer alone when two sends have just one slot', () => {
   const controls = Array.from({ length: 1024 }, (_, i) => ({
     at: (i + 1) / 128,
@@ -1220,6 +1263,99 @@ test('Inactive controls disappear and keep their settings', () => {
   assert.match(panel(loom, defaultsFor(loom), 0), /aria-label=A · source[^>]+disabled=true/)
 })
 
+test('An Orbit Loom period in bars follows the bar, also in its menu', () => {
+  const d = deviceBank.get('orbitloom')
+  const names = d.dials.find(f => f.key === 'cycle').choices
+  const times = (name, length, extra) =>
+    live('orbitloom', { ...single, repeats: 3, cycle: names.indexOf(name), ...extra }, [], {
+      bars: 8,
+      length: 8 * length,
+    }).notes.map(h => h.at / length)
+  for (const length of [4, 16, 24]) {
+    // Half a turn before the top, and then once a turn.
+    assert.deepEqual(times('4 bars', length, { phase0: -180 }), [2, 6], String(length))
+    assert.deepEqual(times('8 bars', length, { phase0: -180 }), [4], String(length))
+    assert.equal(times('4 beats', length, { phase0: -180 }).length, length / 2, String(length))
+  }
+  // A period that not even 16 bars can hold is not on offer.
+  const blocked = (length, speed) => {
+    const rows = []
+    const html = (strings, ...values) => {
+      if (strings[0] === '<option value=') rows.push({ label: values.at(-1), blocked: values[1] })
+      return { strings, values }
+    }
+    const input = { ...score(4, [], [], length), patch: { ...defaultsFor(d), speed }, tick: -1, now: () => -1 }
+    d.face({ ...input, html, svg: html, change() {} })
+    return rows.filter(row => row.blocked && names.includes(row.label)).map(row => row.label)
+  }
+  assert.deepEqual(blocked(24, 100), [])
+  assert.deepEqual(blocked(4, 100), [])
+  assert.deepEqual(blocked(1, 100), ['6 beats', '8 beats'])
+  assert.deepEqual(blocked(24, 50), ['16 bars'])
+})
+test('An overfull Orbit Loom stays even from the start of each bar to its end', () => {
+  // 128 objects that all cross the top twice in a sixteenth, with four tones each.
+  const crowd = {
+    objects: 128, ladder: 1, cycle: 0, speed: 200, grid: 0, depth: 0, phase0: 0, fan: 0, allSpiral: 100,
+    allTilt: 0, allWrap: -79.4, launch: 0, curve: 0, target0: 4, source0: 2, target1: 0, chord: 3,
+  }
+  /** How many notes start in each quarter of each bar. */
+  const quarters = (notes, bars, length) =>
+    Array.from({ length: bars * 4 }, (_, i) =>
+      notes.filter(h => Math.floor((h.at * 4) / length + 1e-9) === i).length)
+  for (const [repeats, bars, length] of [[4, 16, 24], [0, 1, 16], [0, 2, 24]]) {
+    const { notes, controls } = live('orbitloom', { ...crowd, repeats }, [], { bars, length: bars * length })
+    assert.equal(notes.length, 512 * bars)
+    for (const count of quarters(notes, bars, length)) assert.ok(Math.abs(count - 128) <= 32, String(count))
+    // The controllers that follow the crossings go on as long.
+    assert.ok(controls.at(-1).at > bars * length - 1, String(controls.at(-1).at))
+  }
+  // With room for all the first tones, only the others get fewer.
+  const some = { ...crowd, objects: 32, speed: 100, allSpiral: 50, allWrap: 0, fan: 11, strum: 40, fade: 0, span: 63 }
+  const alone = live('orbitloom', { ...some, chord: 0 }).notes
+  const full = live('orbitloom', some).notes
+  assert.ok(alone.length > 128 && alone.length < 512, String(alone.length))
+  assert.equal(full.length, 512)
+  const places = new Set(full.map(h => h.at + '/' + h.lane))
+  for (const h of alone) assert.ok(places.has(h.at + '/' + h.lane), String(h.at))
+  const share = quarters(full, 1, 16)
+  assert.ok(Math.max(...share) - Math.min(...share) <= 32, share.join())
+  // Objects that share a key leave nothing to drop.
+  const [shared, own] = [128, 1].map(objects =>
+    live('orbitloom', { ...crowd, objects, unison: 1, chord: 0, span: 0 }, [], { bars: 2 }).notes.map(h => h.at))
+  assert.ok(own.length > 60)
+  assert.deepEqual(shared, own)
+})
+test('Orbit Loom plays a note that waits for a grid line when that line has come', () => {
+  // One object goes round in a beat and waits for the next whole note, step 16.
+  const patch = {
+    ...single, cycle: 0, speed: 100, repeats: 0, grid: 15, depth: 100, phase0: 0,
+    launch: 0, curve: 0, target0: 0, target1: 0,
+  }
+  /** The steps from the start of the song on which the first notes are heard. */
+  const opening = (steps, extra = {}, bars = 1) => {
+    const s = new StepSequence()
+    s.clock(300, steps)
+    s.editChain(1, { add: 'orbitloom' })
+    s.editChain(1, { configure: 'orbitloom', patch: patchFor(deviceBank.get('orbitloom'), { ...patch, ...extra }) })
+    // Another track can have a longer pattern than the run of this one.
+    if (bars > 1) {
+      s.setStep(2, 1, { note: 60, velocity: 100, bar: bars })
+      assert.equal(s.seconds, (steps * bars) / 20)
+    }
+    const starts = () => s.messages().filter(e => e.bytes[0] === 144).map(e => e.seconds)
+    return s
+      .laps(starts)
+      .flatMap((lap, i) => lap.map(at => Math.round((i * s.seconds + at) * 20 * 1e6) / 1e6))
+      .sort((a, b) => a - b)
+  }
+  for (const steps of [1, 3, 4, 5, 16, 24]) assert.equal(opening(steps)[0], 16, steps + ' steps')
+  for (const bars of [2, 3, 4]) assert.equal(opening(4, {}, bars)[0], 16, bars + ' bars')
+  // The other tones of a chord come later still, among the first ones of the next bars.
+  assert.deepEqual(opening(4, { chord: 3, strum: 75 }).slice(0, 10), [16, 20, 20, 24, 24, 24, 28, 28, 28, 28])
+  // A turn that ends with the bar sounds at the start of the next one.
+  assert.equal(opening(4, { depth: 0 })[0], 4)
+})
 test('Orbit Loom keeps held harmony at the start of a shorter run', () => {
   const p = {
     ...single,

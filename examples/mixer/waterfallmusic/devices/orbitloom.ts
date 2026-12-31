@@ -1,12 +1,7 @@
 import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import {
-  controlLimit,
-  inputNotes,
-  noteLimit,
-  patternBars,
-  patternRun,
-} from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, noteLimit, patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
 
 const series = (n: number) => Array.from({ length: n }, (_, i) => i)
 const clamp = (x: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, x))
@@ -14,8 +9,15 @@ const mod = (x: number, n: number) => ((x % n) + n) % n
 const turn = Math.PI * 2
 const roundTime = (t: number) => Math.round(t * 1e9) / 1e9
 const names = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B']
-// One turn in sixteenths. The host can hold at most 16 bars.
-const cycles = [4, 6, 8, 12, 16, 24, 32, 64, 128, 256]
+// One turn in sixteenths, and after those in bars of the song. The host can hold
+// at most 16 bars.
+const beatCycles = [4, 6, 8, 12, 16, 24, 32]
+const barCycles = [4, 8, 16]
+/** The sixteenths of one turn, for a choice in the Period menu. */
+const period = (choice: number, bar: number) =>
+  beatCycles[choice] ?? barCycles[choice - beatCycles.length]! * bar
+const barOf = (s: Pick<Score, 'length' | 'bars'>) => s.length / (s.bars ?? 1)
+const barAt = (s: Score, at: number) => Math.min((s.bars ?? 1) - 1, Math.floor(at / barOf(s)))
 const ratios = [1 / 4, 1 / 3, 1 / 2, 2 / 3, 3 / 4, 1, 5 / 4, 4 / 3, 3 / 2, 2]
 // The step a crossing waits for, in sixteenths, in the order of the Quant menu.
 const grids = [0.25, 1 / 3, 0.5, 2 / 3, 1, 4 / 3, 1.5, 2, 3, 4, 6, 8, 8 / 3, 16 / 3, 32 / 3, 16, 64 / 3]
@@ -249,7 +251,7 @@ function distribute(centre: number, spread: number, position: number) {
   const limit = centre < 64 ? 1 : 127
   return value + (Math.abs(centre - 64) / 63) * (limit - value)
 }
-function orbit(p: Patch, i: number, length: number) {
+function orbit(p: Patch, i: number, s: Pick<Score, 'length' | 'bars'>) {
   let force = fold(p.bias! + i * p.rise!, p.range!)
   let interval = fold(p.shift! + i * p.step!, p.span!)
   let speed = 1 + fold(p.wrap! + i * p.tilt!, p.spiral!) / 100
@@ -264,10 +266,10 @@ function orbit(p: Patch, i: number, length: number) {
   }
   const velocity = clamp(Math.round(p.velocity! + force + (p['force' + i] ?? 0)), 1, 127)
   const note = Math.round(p.pitch! + interval + (p['note' + i] ?? 0))
-  const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / cycles[p.cycle!]!
+  const speedPerStep = (p.speed! * 0.01 * ratios[p['gear' + i] ?? 5]! * speed) / period(p.cycle!, barOf(s))
   // A slow ratio or the bottom of a spread must still be able to
   // finish a turn before the run resets. The panel uses this same rate.
-  const rate = Math.max(1 / length, speedPerStep)
+  const rate = Math.max(1 / s.length, speedPerStep)
   const start = mod(p.launch! + i * p.fan! + (p['phase' + i] ?? 0), 360)
   const state = p['spin' + i] ?? 0
   const sign = state === 1 ? -1 : 1
@@ -292,7 +294,8 @@ function degrees(p: Patch) {
   if (p.scale === custom) return series(12).filter(pc => p.mask! & (1 << pc))
   return scales[p.scale!]!
 }
-function harmony(p: Patch, s: Score, at: number) {
+type Harmony = { tonic: number; steps: number[] }
+function harmony(p: Patch, s: Score, at: number): Harmony {
   const held = p.follow!
     ? [...(s.held ?? []), ...s.notes]
         .filter(n => n.at <= at && n.at + n.length > at)
@@ -306,8 +309,7 @@ function harmony(p: Patch, s: Score, at: number) {
       : degrees(p)
   return { tonic, steps }
 }
-function pitches(p: Patch, s: Score, at: number, base: number, lap: number) {
-  const { tonic, steps } = harmony(p, s, at)
+function pitches(p: Patch, { tonic, steps }: Harmony, base: number, lap: number) {
   const n = steps.length
   if (!n) return []
   const stepNote = (step: number) => tonic + 12 * Math.floor(step / n) + steps[mod(step, n)]!
@@ -339,7 +341,36 @@ function pitches(p: Patch, s: Score, at: number, base: number, lap: number) {
   }
   return p.strum! < 0 ? notes.reverse() : notes
 }
+/** Reads the chord of one crossing after another, in the order of time. The held
+ * keys change only where one goes down or up, and in between a chord depends on
+ * little, so thousands of crossings share a few. */
+function chordReader(p: Patch, s: Score) {
+  const keys = p.follow ? [...(s.held ?? []), ...s.notes] : []
+  const edges = [...new Set(keys.flatMap(n => [n.at, n.at + n.length]))].sort((a, b) => a - b)
+  // Turns until every Play mode is back at its first tone, for chords of up to four.
+  const cycle = 12
+  let next = 0
+  let held = harmony(p, s, -Infinity)
+  let known = new Map<number, number[]>()
+  return (at: number, base: number, lap: number) => {
+    if (edges[next]! <= at) {
+      while (edges[next]! <= at) next++
+      held = harmony(p, s, at)
+      known = new Map()
+    }
+    const key = base * cycle + (lap % cycle)
+    const chord = known.get(key) ?? pitches(p, held, base, lap % cycle)
+    known.set(key, chord)
+    return chord
+  }
+}
 
+/** Where a time lies in its pass, and how many passes later that is. */
+function landing(time: number, length: number) {
+  const due = roundTime(time)
+  const age = Math.floor(due / length)
+  return { at: age ? roundTime(due - age * length) : due, age }
+}
 /** `raw` is the crossing itself, `due` the grid line or the place before it that
  * it was pulled to, and `at` the same place inside the pass. */
 type Crossing = {
@@ -349,10 +380,13 @@ type Crossing = {
   due: number
   at: number
   velocity: number
-  chord: number[]
+  /** The pitch before it is fitted to the scale. */
+  base: number
+  chord: readonly number[]
 }
+const noTones: readonly number[] = []
 /** Every time an active path passes the top mark. A note that falls on the end of
- * the pass opens the next one, so the first pass of a song leaves it out. */
+ * the pass opens the next one, and one that waits longer comes in a later pass. */
 function crossings(p: Patch, s: Score, active: Path[]) {
   const grid = grids[p.grid!]!
   const amount = p.depth! * 0.01
@@ -376,65 +410,110 @@ function crossings(p: Patch, s: Score, active: Path[]) {
         wait = late < 1 ? Math.min(left, (late * (grid - left)) / (1 - late)) : left
       }
       const due = roundTime(raw + wait)
-      if (due >= s.length && s.first) continue
-      const at = due >= s.length ? roundTime(due % s.length) : due
+      const { at } = landing(due, s.length)
       const carrier = active[mod(position + lap * p.stride!, active.length)]!
       const base = carrier.note + fold(p.drift! * lap, 12)
-      const chord = pitches(p, s, at, base, lap)
-      if (!chord.length) continue
       const velocity = clamp(carrier.velocity + (Math.abs(at % 4) < 1e-8 ? p.accent! : 0), 1, 127)
-      list.push({ i: path.i, lap, raw, due, at, velocity, chord })
+      list.push({ i: path.i, lap, raw, due, at, velocity, base, chord: noTones })
     }
   }
-  return list.sort((a, b) => a.at - b.at || a.raw - b.raw || a.i - b.i)
+  list.sort((a, b) => a.at - b.at || a.raw - b.raw || a.i - b.i)
+  const chordOf = chordReader(p, s)
+  for (const c of list) c.chord = chordOf(c.at, c.base, c.lap)
+  return list.filter(c => c.chord.length)
 }
-function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
-  const grid = grids[p.grid!]!
-  const duration = grid * p.length! * 0.01
-  const stroke = (Math.abs(p.strum!) * grid) / 100
-  const pending: Hit[] = []
-  // A pass of one bar holds as many notes as the host takes. A longer one is held to
-  // that number in every bar, further down, once the attacks are in order.
-  const most = (s.bars ?? 1) > 1 ? Infinity : noteLimit(s)
+/** When one tone of a chord is due. Strum spreads them over a part of a grid step. */
+const toneAt = (p: Patch, c: Crossing, part: number) =>
+  c.due + (Math.abs(p.strum!) * grids[p.grid!]! * part) / 100 / Math.max(1, c.chord.length - 1)
+/** So many of a list, taken evenly from its start to its end. */
+const spread = <T>(list: T[], room: number) =>
+  list.length <= room ? list : series(room).map(i => list[Math.floor((i * list.length) / room)]!)
+type Tone = Hit & { lane: number }
+/** The notes of these crossings, with the crossings that they come from. `late`
+ * has the ages of the notes that this pass is too early for. A pass has room for
+ * as many notes as the host takes. When there are more, each bar gets the same
+ * room, and what stays is spread over the bar. */
+function scoreNotes(p: Patch, s: Score, list: Crossing[], late: readonly number[]) {
+  const all = voiced(p, s, list, late, Infinity)
+  if (all) return all
+  const room = noteLimit({})
+  const bars = series(s.bars ?? 1).map((): Crossing[] => [])
+  for (const c of list) bars[barAt(s, c.at)]!.push(c)
+  // Objects can share a key. Four for each place are enough to choose from, where
+  // the densest patches have twelve and take several times as long.
+  const some = bars.flatMap(crossed => spread(crossed, 4 * room))
+  return voiced(p, s, some, late, room)!
+}
+function voiced(p: Patch, s: Score, list: Crossing[], late: readonly number[], room: number) {
+  const duration = grids[p.grid!]! * p.length! * 0.01
+  const most = noteLimit(s)
+  const left = series(s.bars ?? 1).map(() => room)
+  // Each object owns its own note-offs. The MIDI scheduler gives even
+  // simultaneous voices distinct handles. A DIN port sees one pair per
+  // voice on the same channel and pitch, without those internal handles.
+  const keyOf = (h: Tone) => (p.unison ? h.note : h.lane * 128 + h.note)
+  // Both by the key and the number of the moment at which it goes down.
+  const moments = new Map<number, number>()
+  const sounding = new Map<number, Tone>()
+  let crossed = list
   // Give each crossing one attack before allocating extra harmony voices.
-  for (let part = 0; part < 4 && pending.length < most; part++) {
-    for (const c of list) {
+  for (let part = 0; part < 4; part++) {
+    const fresh = left.map((): { id: number; tone: Tone }[] => [])
+    const heads = new Map<Crossing, Tone>()
+    for (const c of crossed) {
       if (part >= c.chord.length) continue
-      let at = roundTime(c.at + (stroke * part) / Math.max(1, c.chord.length - 1))
-      if (at >= s.length && s.first) continue
-      if (at >= s.length) at = roundTime(at % s.length)
-      const velocity = clamp(c.velocity - part * p.fade!, 1, 127)
-      pending.push({
+      const { at, age } = landing(toneAt(p, c, part), s.length)
+      if (late.includes(age)) continue
+      const tone: Tone = {
         at,
         note: c.chord[part]!,
-        velocity,
+        velocity: clamp(c.velocity - part * p.fade!, 1, 127),
         length: Math.min(duration, (s.until || s.length) - at),
         lane: c.i,
-      })
-      if (pending.length === most) break
-    }
-  }
-  const notes: Hit[] = []
-  const last = new Map<number, Hit>()
-  for (const h of pending.sort((a, b) => a.at - b.at || a.lane! - b.lane!)) {
-    // Each object owns its own note-offs. The MIDI scheduler gives even
-    // simultaneous voices distinct handles. A DIN port sees one pair per
-    // voice on the same channel and pitch, without those internal handles.
-    const key = p.unison ? h.note : h.lane! * 128 + h.note
-    const old = last.get(key)
-    if (old && old.at === h.at) {
-      if (h.velocity > old.velocity) {
-        old.velocity = h.velocity
-        old.lane = h.lane!
       }
-      old.length = Math.max(old.length, h.length)
-      continue
+      if (!moments.has(at)) moments.set(at, moments.size)
+      // There are 128 objects and 128 notes.
+      const id = moments.get(at)! * 128 * 128 + keyOf(tone)
+      const old = sounding.get(id)
+      if (!part) heads.set(c, old ?? tone)
+      if (old) {
+        // The loudest one plays, and of equals the first object.
+        if (tone.velocity > old.velocity || (tone.velocity === old.velocity && tone.lane < old.lane)) {
+          old.velocity = tone.velocity
+          old.lane = tone.lane
+        }
+        continue
+      }
+      sounding.set(id, tone)
+      if (sounding.size > most && room === Infinity) return undefined
+      fresh[barAt(s, at)]!.push({ id, tone })
     }
-    if (old && old.at + old.length > h.at) old.length = h.at - old.at
-    last.set(key, h)
-    notes.push(h)
+    if (room === Infinity) continue
+    for (const [i, all] of fresh.entries()) {
+      const kept = new Set(
+        spread(
+          all.sort((a, b) => a.tone.at - b.tone.at),
+          left[i]!,
+        ),
+      )
+      left[i]! -= kept.size
+      for (const one of all) if (!kept.has(one)) sounding.delete(one.id)
+    }
+    // An object that has lost its first tone gets no others either.
+    if (!part) {
+      const stay = new Set(sounding.values())
+      crossed = list.filter(c => stay.has(heads.get(c)!))
+    }
   }
-  return [...inputNotes({ ...s, notes })]
+  const notes = [...sounding.values()]
+  notes.sort((a, b) => a.at - b.at || a.lane - b.lane)
+  const last = new Map<number, Hit>()
+  for (const h of notes) {
+    const old = last.get(keyOf(h))
+    if (old && old.at + old.length > h.at) old.length = h.at - old.at
+    last.set(keyOf(h), h)
+  }
+  return { notes, list: crossed }
 }
 function controls(p: Patch, s: Score, { paths, active, list, leads }: ReturnType<typeof schedule>) {
   // Incoming values own their ticks. A then B can each fill any unclaimed CC tick.
@@ -482,21 +561,39 @@ function controls(p: Patch, s: Score, { paths, active, list, leads }: ReturnType
 }
 /** The panel asks on every frame, and four bars of many paths take a while.
  * Keep the last few answers, by all that a crossing depends on. */
+const turned = new Map<string, ReturnType<typeof turns>>()
 const drawn = new Map<string, ReturnType<typeof schedule>>()
-function view(p: Patch, s: Score) {
-  const held = p.follow ? [...(s.held ?? []), ...s.notes].map(n => [n.at, n.length, n.note]) : []
-  const key = [s.length, s.bars, s.until, s.first, ...dials.map(d => p[d.key]), ...held.flat()].join()
-  const found = drawn.get(key) ?? schedule(p, s)
-  drawn.delete(key)
-  drawn.set(key, found)
-  if (drawn.size > 4) drawn.delete(drawn.keys().next().value!)
+function remembered<T>(answers: Map<string, T>, key: string, make: () => T) {
+  const found = answers.get(key) ?? make()
+  answers.delete(key)
+  answers.set(key, found)
+  if (answers.size > 4) answers.delete(answers.keys().next().value!)
   return found
 }
-function schedule(p: Patch, s: Score) {
-  const paths = series(p.objects!).map(i => orbit(p, i, s.length))
+function view(p: Patch, s: TimedScore) {
+  const held = p.follow ? [...(s.held ?? []), ...s.notes].map(n => [n.at, n.length, n.note]) : []
+  const key = [s.length, s.bars, s.until, ...dials.map(d => p[d.key]), ...held.flat()].join()
+  const all = remembered(turned, key, () => turns(p, s))
+  // Without a count of the passes, a score is the first one or any later one.
+  const strikes = s.strikes ?? [{ includes: (age: number) => !age || !s.first }]
+  const late = all.ages.filter(age => !strikes.some(({ includes }) => includes(age)))
+  return remembered(drawn, key + '/' + late, () => schedule(p, s, all, late))
+}
+function turns(p: Patch, s: Score) {
+  const paths = series(p.objects!).map(i => orbit(p, i, s))
   const active = paths.filter(path => !path.mute)
-  const list = crossings(p, s, active)
-  const notes = scoreNotes(p, s, list)
+  const all = crossings(p, s, active)
+  const ages = new Set<number>()
+  for (const c of all) {
+    // When even the last tone is in time, so are the others.
+    if (toneAt(p, c, c.chord.length - 1) < s.length - 1) ages.add(0)
+    else for (const part of c.chord.keys()) ages.add(landing(toneAt(p, c, part), s.length).age)
+  }
+  return { paths, active, all, ages: [...ages] }
+}
+function schedule(p: Patch, s: Score, { paths, active, all }: ReturnType<typeof turns>, late: number[]) {
+  const due = late.length ? all.filter(c => !late.includes(landing(c.due, s.length).age)) : all
+  const { notes, list } = scoreNotes(p, s, due, late)
   // A CC can carry only one value per onset. Follow the strongest retained
   // note for both sends and the display, keeping attack order on equal velocity.
   const leads: Hit[] = []
@@ -952,7 +1049,7 @@ function face(f: Face) {
   const now = clamp(f.tick, 0, f.length)
   const step = grids[p.grid!]!
   // The strip shows the bar that plays.
-  const bar = f.length / (f.bars ?? 1)
+  const bar = barOf(f)
   const from = Math.min((f.bars ?? 1) - 1, Math.floor(now / bar + 1e-9)) * bar
   const across = (at: number) => (480 * (at - from)) / bar
   const hot = new Set(list.filter(c => c.at <= now && c.at + 0.33 > now).map(c => c.i))
@@ -960,8 +1057,8 @@ function face(f: Face) {
     change({ [key]: value })
   }
   function unavailable(key: string, value: number) {
-    // Period names assume 16 sixteenths per bar, up to 16 bars.
-    if (key === 'cycle') return cycles[value]! > (16 * 16 * p.speed!) / 100
+    // The longest run has 16 bars.
+    if (key === 'cycle') return period(value, bar) > (16 * bar * p.speed!) / 100
     if (key.startsWith('track')) return !paths[value - 1] || paths[value - 1]!.mute
     if (key.startsWith('source')) return (value === 7 && active.length < 2) || (value >= 5 && !active.length)
     return false
@@ -1254,7 +1351,7 @@ function face(f: Face) {
             ${paths.slice(0, tuned).map(path => {
               const i = path.i
               const spin = p['spin' + i]!
-              const shown = pitches(p, f, now, path.note, 0)[0]
+              const shown = pitches(p, harmony(p, f, now), path.note, 0)[0]
               const name = 'Path ' + (i + 1) + ' · ' + ['Direct', 'Reverse', 'Mute'][spin]
               return html`<div class="ol-tracks">
                 <code class=${hot.has(i) ? 'ol-active' : ''}>${i + 1}</code>

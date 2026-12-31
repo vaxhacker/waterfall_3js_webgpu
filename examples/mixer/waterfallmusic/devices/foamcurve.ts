@@ -136,15 +136,17 @@ function process(values: Patch, s: Score) {
   const held = p.takeover && s.held ? attacks([...s.held].sort((a, b) => a.at - b.at)).slice(-1) : []
   const onsets = [...held, ...attacks(notes)]
   // From the first strike on the curve owns its controllers, or two writers
-  // would pull them back and forth.
-  const taken = p.takeover && onsets[0] ? onsets[0].at : Infinity
+  // would pull them back and forth. That goes on in bars without a strike.
+  const struck = p.takeover && onsets[0] ? onsets[0].at : Infinity
   const original = s.controls.slice(0, 1024)
-  const controls = original.filter(c => c.at < taken || !sends.has(c.cc))
+  const given = original.filter(c => !s.taken?.has(c.cc))
+  const controls = given.filter(c => c.at < struck || !sends.has(c.cc))
   const nodes = points(p)
   const budget = Math.floor((1024 - controls.length) / Math.max(1, sends.size))
   // Controller replacement is atomic. With no space for a sample per
   // destination the track keeps its original writers.
-  if (!onsets.length || !sends.size || !budget) return { notes, controls: original }
+  if (!onsets.length || !sends.size) return { notes, controls: given }
+  if (!budget) return { notes, controls: original }
   const period = span(p, s.tempo)
   const tail = p.echo! ? 3 : 0
   const half = p.mode === 1 ? 0 : 0.5
@@ -211,8 +213,12 @@ function process(values: Patch, s: Score) {
       remaining--
     }
   }
-  if (p.takeover && !last.size) return { notes, controls: original }
-  return { notes, controls: controls.sort((a, b) => a.at - b.at) }
+  if (p.takeover && !last.size) return { notes, controls: given }
+  return {
+    notes,
+    controls: controls.sort((a, b) => a.at - b.at),
+    ...(p.takeover && { taken: sends.keys() }),
+  }
 }
 let preview: { key: string; events: ReturnType<typeof process> } | undefined
 function face(state: Face) {
