@@ -76,7 +76,7 @@ export class AudioFader extends LitElement {
   protected override render() {
     const mode = this.mode, value = this.hand.value ?? this.saved ?? this.value
     const [name, min, max, step, unit] = controls[this.key]
-    const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : this.channelName ? this.channelName + ' ' + (mode === 'Dry' && (this.wet || this.returnId) ? 'Level' : mode) : name
+    const label = this.destination === 'stream' ? 'Stream volume' : this.destination === 'speakers' ? 'Speaker volume' : this.channelName ? this.channelName + ' ' + (this.master ? 'volume' : mode === 'Dry' && (this.wet || this.returnId) ? 'Level' : mode) : name
     const reset = () => this.tune(defaults[this.key])
     // Between drags the thumb can show the saved setting while automation moves
     // the signal. A stored mute can therefore read “Off · Live -18.0 dB”.

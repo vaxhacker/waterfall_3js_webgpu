@@ -102,7 +102,8 @@ function opening(seed, roll) {
     }
     case 2: {
       const [a, b, c] = buses
-      const key = pick(inserts.filter(d => !d.key.startsWith('strip:EQ'))).key
+      // Avenue always sits last on its strip, so it has no other place to go.
+      const key = pick(inserts.filter(d => !d.key.startsWith('strip:EQ') && d.key !== 'strip:Avenue')).key
       const uid = 'strip:' + a + ':' + key.slice(6)
       return [
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
@@ -451,8 +452,11 @@ function inventory(p, rows, song) {
     for (const id of order) wanted.add('strip:' + bus + ':' + id)
   // Avenue has a bank of its own, behind the other effects of a strip.
   for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
+  const desk = places(p)
   for (const uid of wanted) {
     const [place, bus] = uid.split(':')
+    // An old song can leave effects on a strip that is not on the desk and that no track plays into.
+    if (place === 'strip' && !desk.includes(bus) && !p.tracks.midi.some(n => p.audioTo(n) === bus)) continue
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)
   }
   for (const [uid, place] of owners) {

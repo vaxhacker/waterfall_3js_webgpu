@@ -276,6 +276,7 @@ export async function samplerChecks(page) {
   assert.deepEqual(edited.pads[15], {
     ...loaded.pads[15], start: 10, end: 230, level: 80, root: 69, cents: -700, gate: true, reverse: true,
   })
+  await pad(16).click()
   await button('Clear').click()
   assert.equal((await state()).pads[15], null)
   await button('Undo').click()

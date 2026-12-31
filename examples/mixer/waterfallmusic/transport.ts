@@ -730,7 +730,7 @@ export class MusicTransport extends EventTarget {
     )
   }
   private moveLoop() {
-    const { audio, sequence, receiver, performance } = this.project
+    const { audio, receiver, performance } = this.project
     const ctx = audio.context
     if (!ctx || !this.clock) return
     this.updateClock()

@@ -96,6 +96,8 @@ async function roundTrip(page) {
   assert.equal(await save(page), result.initial)
   assert.deepEqual(result.preview, {
     tempo: 300, length: 5, loop: false, concertA: 432.5, receiver: 16, hits: Array(16).fill(1),
+    // A new desk sends after the fader.
+    audio: { paths: 0, TapeA: 'post', TapeB: 'post' },
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [

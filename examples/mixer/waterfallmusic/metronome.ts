@@ -6,7 +6,7 @@
 // late timer never moves a tick.
 
 import { type PerformanceClock, soundingLaps } from '@waterfallmusic/sdk/loop-clock'
-import { type BeatUnit, beatSteps, type Measure } from '@waterfallmusic/sdk/time-signature'
+import { beatSteps, type Measure } from '@waterfallmusic/sdk/time-signature'
 
 /** The bars that can be counted before the song starts. */
 export const countIns = [0, 1, 2, 4] as const

@@ -14,6 +14,7 @@ import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { mainName } from '@waterfallmusic/sdk/chain-place'
 import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
@@ -308,7 +309,7 @@ export function createWorkstation(
           void sound.value?.selectSource(id)
         }
         return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
-        .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
+        .mainName=${mainName} .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
         .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? project.trackId(id) : undefined)}
         .trackActions=${(track: TrackId) => {
           const bus = project.tracks.audio.find(id => id === track)

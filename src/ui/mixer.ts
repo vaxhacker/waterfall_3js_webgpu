@@ -123,8 +123,10 @@ export class SoundMixer extends AudioPanel {
   private get fed() {
     return this.audioStrips && [...this.audioStrips].flatMap(([id, info]) => info.input ? id : [])
   }
+  /** Another word for Master, on a desk that has one. */
+  declare mainName?: string | undefined
   private channelName(id: TrackId) {
-    return this.stripInfo(id)?.name ?? trackName(id)
+    return this.stripInfo(id)?.name ?? (id === 'Master' ? this.mainName : undefined) ?? trackName(id)
   }
   /** What a heading calls the strip. Its controls keep the name they were found by. */
   private stripTitle(id: TrackId) {
@@ -142,7 +144,7 @@ export class SoundMixer extends AudioPanel {
     scene: {attribute:false}, base:{attribute:false},
     haptics: { attribute: false }, haptic: { state: true }, showAll: { state: true },
     preview: { type: Boolean },
-    channelNames: {attribute: false}, audioStrips: {attribute: false}, returnStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
+    channelNames: {attribute: false}, mainName: {attribute: false}, audioStrips: {attribute: false}, returnStrips: {attribute: false}, trackActions: {attribute: false}, stripRack: {attribute: false}, routedSources: {attribute: false}, externalTransport: {type: Boolean},
     short: {type: Boolean, reflect: true}, track: {state:true}, mapping:{state:true}, restore:{state:true}, resets:{state:true},
   }
   static override styles = [...super.styles, mixerSkin, rackStyles]
@@ -567,7 +569,7 @@ export class SoundMixer extends AudioPanel {
     const info = this.stripInfo(id)
     const channelName=id==='Master'||isReturn(id)||info?.letter?undefined:this.channelNames?.[index]
     return html`<mix-strip .haptics=${this.haptics} ?data-io=${!!info?.io} .channelNumber=${channelName===undefined?undefined:index+1}
-      .channelName=${channelName} .audioStrip=${info} .fed=${isReturn(id) ? this.fed : undefined} role="group" aria-label=${(info?.name ?? trackName(id))+' channel'}
+      .channelName=${channelName} .audioStrip=${info} .fed=${isReturn(id) ? this.fed : undefined} .mainName=${this.mainName} role="group" aria-label=${this.channelName(id)+' channel'}
       data-channel=${info?.letter ?? (id==='Master'?'L · R':isReturn(id)?id.slice(-1):String(index+1).padStart(2,'0'))}
       data-return=${info?.letter ?? nothing}
       .track=${id} .selected=${!this.haptic && id===this.track}
