@@ -84,7 +84,7 @@ test('real words find devices by their presets, after titles and device tags', (
   includes('dark pad', ['Cirrus Bay → Night mooring', 'WF-33 → Brine', 'Choir → Round · oo'])
   includes('kick', ['Rock Skip → Pebble kick', 'Jet Steps → Hot rivets', 'Agate → Four floor'])
   assert.deepEqual(answers('slapback').filter(row => row.startsWith('Reverb') || row.startsWith('SPACEDUB')),
-    ['Reverb → Far wall', 'SPACEDUB → 201 · Short slap'])
+    ['SPACEDUB → 201 · Short slap', 'Reverb → Far wall'])
   includes('bells', ['Belfry', 'WF-33 → Chimes', 'One Wave → Tine drop'])
   includes('dx200', ['DRUMWELT → FM Arcade'])
   includes('fm', ['DRUMWELT → FM Arcade'])

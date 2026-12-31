@@ -132,6 +132,22 @@ const breaks = [
   ['PSS795-BEATrapHop', 1.9836],
   ['PSS795-BEATsoca', 1.9919],
 ]
+// Sequences and arpeggios that repeat exactly, in the order of loopNames in
+// devices/breaks.ts. Seconds are one repeat.
+const loops = [
+  ['roland-jd800', 'SEQUENCE-MagicJD', 1.99979],
+  ['korg-monopoly', 'ARP-70sEastBloc', 2.83596],
+  ['jv2080', 'Sequence-Digibazzzzzz', 2.22221],
+  ['roland-jd800', 'SEQUENCE-Murdercapital', 1.99979],
+  ['roland-jd800', 'SEQUENCE-DogonAcid', 1.93529],
+  ['jv2080', 'Sequence-AcidMeth', 1.87504],
+  ['kawai-k4', 'ARP-NewsFlash!', 2.24996],
+  ['korg-monopoly', 'ARP-RowingBeat', 3.99408],
+  ['roland-jd800', 'SEQUENCE-Karate64', 3.13017],
+  ['kawai-k4', 'ARP-Marimbian', 2.00025],
+  ['kawai-k4', 'ARP-DigitalSquelch', 2.00025],
+  ['jupiter-8', 'Arp SunBlocks', 1.37629],
+]
 // The rate Break Deck builds its own drum reels at.
 const breakRate = 24000
 
@@ -224,17 +240,28 @@ const prepare = (takes, longest) => takes.map(([pack, name], place) => {
     return `  // ${place} · ${name}\n  '${packed}',`
   }).join('\n')
 // Cuts one bar, from the first stroke. Kept to 13 bits: the noise that adds is
-// 78 dB down, under a drum loop from a lo-fi keyboard, and it saves a third.
-const cut = breaks.map(([name, seconds], place) => {
-  const audio = read(find('yamaha-pss795', name), breakRate)
-  const start = Math.max(0, audio.findIndex(x => Math.abs(x) > 0.02) - breakRate / 1000)
+// 78 dB down, under a loop from a lo-fi keyboard, and it saves a third.
+const cut = (takes, sustained) => takes.map(([pack, name, seconds], place) => {
+  const audio = read(find(pack, name), breakRate)
+  const first = Math.max(0, audio.findIndex(x => Math.abs(x) > 0.02) - breakRate / 1000)
   const size = Math.round(seconds * breakRate)
-  const bar = audio.subarray(start, start + size)
+  // Notes ring into the next repeat. The second one has that ring at its start.
+  const start = sustained && audio.length >= first + 2 * size ? first + size : first
+  const bar = audio.slice(start, start + size)
+  // The last 8 ms turn into what comes before the first note, so the end of a
+  // sequence runs on into its beginning.
+  const join = 0.008 * breakRate
+  if (sustained)
+    for (let n = 0; n < join; n++) {
+      const w = (n + 1) / join, before = audio[start - join + n] ?? 0
+      bar[size - join + n] = bar[size - join + n] * (1 - w) + before * w
+    }
   if (bar.length !== size) throw Error(name + ' is shorter than a bar')
   const top = bar.reduce((most, x) => Math.max(most, Math.abs(x)), 0)
   // 3 ms at the end, so the bar meets its own first stroke without a click.
   const fade = 0.003 * breakRate
-  const data = Int16Array.from(bar, (x, n) => Math.round((x / top) * peak * Math.min(1, n / 16, (size - 1 - n) / fade) * 4095))
+  const edge = n => (sustained ? 1 : Math.min(1, n / 16, (size - 1 - n) / fade))
+  const data = Int16Array.from(bar, (x, n) => Math.round((x / top) * peak * edge(n) * 4095))
   const packed = squeeze(data)
   const back = unpack(name, packed).left
   if (back.length !== size || data.some((x, n) => x / 32768 !== back[n])) throw Error('Packing changed ' + name)
@@ -260,8 +287,13 @@ ${prepare(held, longestHeld)}
 
 // One-bar drum breaks, mono 24 kHz 13-bit. devices/breaks.ts names and reads them.
 export const breakTakes = [
-${cut}
+${cut(breaks.map(([name, seconds]) => ['yamaha-pss795', name, seconds]), false)}
+]
+
+// Repeating sequences and arpeggios, stored like the breaks.
+export const loopTakes = [
+${cut(loops, true)}
 ]
 `,
 )
-console.log(hits.length + held.length + breaks.length, 'takes,', bytes, 'bytes')
+console.log(hits.length + held.length + breaks.length + loops.length, 'takes,', bytes, 'bytes')

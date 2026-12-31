@@ -137,6 +137,7 @@ export const synonyms: Readonly<Record<string, readonly string[]>> = {
   dice: ['random'],
   drive: ['distortion'],
   'drum machine': ['drums'],
+  'drum pads': ['drums'],
   ducking: ['sidechain'],
   dynamics: ['velocity'],
   echo: ['delay'],
@@ -302,11 +303,9 @@ export interface FoundDevices {
   readonly counts: ReadonlyMap<string, number>
   /** How many rows each tag would leave. */
   readonly tags: ReadonlyMap<string, number>
-  /** The preset to offer for each row that a preset brought in, by device key. */
-  readonly presets: ReadonlyMap<string, string>
   /** Nothing is spelled that way, so these are the closest. */
   readonly near: boolean
-  /** Rows that are here for one of their presets. */
+  /** The preset to offer for each row that a preset brought in, by device key. */
   readonly presets: ReadonlyMap<string, Program>
 }
 

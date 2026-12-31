@@ -151,6 +151,8 @@ export interface Face extends Score {
   /** Sample transport position at gesture time. Stopped is -1. */
   now?: () => number
   tick: number
+  /** The titlebar around it shows the power and the presets. */
+  titled?: boolean | undefined
 }
 export interface Device {
   id: string

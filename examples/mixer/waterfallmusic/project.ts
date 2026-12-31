@@ -364,6 +364,7 @@ export class MusicProject extends EventTarget {
   }
   /** Restore a checked song after its sequence, mixer and routes have been installed. */
   restoreTracks(tracks: MusicTracks) {
+    this.visit = {}
     this.opened++
     this.removed = []
     this.undoIssue = undefined
@@ -904,7 +905,11 @@ export class MusicProject extends EventTarget {
     this.audio.readPulse,
     false,
   )
-  readonly scene = {}
+  private visit = {}
+  /** A new object for each song. What belongs to one song can be kept under it. */
+  get scene(): object {
+    return this.visit
+  }
   private inputs = new Map<InputId, number>()
   private at = 0
   private cached: Settings | undefined

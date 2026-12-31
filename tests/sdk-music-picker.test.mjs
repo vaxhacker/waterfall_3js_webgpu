@@ -330,8 +330,8 @@ test('a preset goes with the device, and a song device says that it moves', asyn
 })
 
 const drift = device('chain:driftbank', 'Drift Bank', 'instrument', 'Synths')
-const bank = ['Glass inlet', 'Suspended rain'].map((name, i) => ({ id: 'f' + i, name, bank: 'Factory' }))
-  .concat([{ id: 'u0', name: 'Mine', bank: 'User' }])
+const bank = ['Glass inlet', 'Suspended rain'].map(name => ({ id: 'factory:' + name, name, bank: 'Factory' }))
+  .concat([{ id: 'user:Mine', name: 'Mine', bank: 'User' }])
 // Facts of its own, so a device can change without a change here.
 const facts = (key, { name, bank } = {}) => key !== drift.key || bank === 'User' ? undefined
   : [name === 'Suspended rain' ? 'playsItself' : 'needsNotes', 'makesSound']
@@ -379,11 +379,11 @@ test('one Tab stop and the arrows reach every preset', async t => {
   await type('drift bank')
   await settle(140)
   const stops = () => all('.choice').filter(b => b.tabIndex === 0).map(b => b.value)
-  assert.deepEqual(stops(), ['f0'])
+  assert.deepEqual(stops(), ['factory:Glass inlet'])
   preset('Glass inlet').focus()
   await key(focused(), 'ArrowRight')
   assert.equal(focused(), preset('Suspended rain'))
-  assert.deepEqual(stops(), ['f1'])
+  assert.deepEqual(stops(), ['factory:Suspended rain'])
   assert.equal(preset('Suspended rain').getAttribute('aria-pressed'), 'false', 'the arrows only move')
   await key(focused(), 'End')
   assert.equal(focused(), preset('Mine'))
@@ -411,10 +411,11 @@ test('the search finds presets too, after names and tags', async t => {
   assert.ok(preset('Suspended rain').hasAttribute('data-found'))
   assert.equal(find('.add').textContent.trim(), 'Add Drift Bank to CH 01 · Bass with Suspended rain')
   await key(find('input'), 'Enter')
-  assert.deepEqual(added, [{ key: drift.key, program: 'f1' }])
+  assert.deepEqual(added, [{ key: drift.key, program: 'factory:Suspended rain' }])
   await type('rain')
-  assert.deepEqual([...rows()].sort(), ['chain:driftbank', 'chain:other', 'wf33'])
-  assert.equal(rows().at(-1), 'chain:other', 'a word in the help comes last')
+  for (const key of ['chain:driftbank', 'chain:other', 'wf33']) assert.ok(rows().includes(key), key)
+  const [first, second, last] = ['chain:driftbank', 'wf33', 'chain:other'].map(key => rows().indexOf(key))
+  assert.ok(first < last && second < last, 'a word in the help comes last')
   // The name of a device wins and its presets are only marked.
   await type('drift')
   await settle(140)

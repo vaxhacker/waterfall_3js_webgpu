@@ -44,7 +44,7 @@ export function takeOff(
   const out = !!windows?.isOut(place, uid)
   const track = project.trackId(place)
   const restore = device.remove()
-  forgetPrograms(uid)
+  forgetPrograms(device)
   forgetRemoval(project)
   const stop = new AbortController()
   const back = () => devicesOn(project, place).some(device => device.uid === uid)

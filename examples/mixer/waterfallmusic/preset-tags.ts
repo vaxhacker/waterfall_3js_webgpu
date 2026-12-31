@@ -453,11 +453,12 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Golden flour: calm warm; Soda crackers: high pluck short; Soft sift: dark deep pad soft;
     Salt shaker: bright high random wide`,
   'constellation:sluicebox': `
-    Default, Coin counter: short straight; Tidal ledger: deep echo slow; Dividend: dirty fast strange;
+    Default, Coin counter: short straight; Token booth: loop soft; Tidal ledger: deep echo slow; Dividend: dirty fast strange;
     Long division: deep echo long slow`,
   'constellation:looptavern': `
     Default, Amber hour: dirty warm; Velvet stairs: bells dirty slow; Last ferry: slow strange wobble;
-    Counter service: clean fast high; House band opener: drums warm; House band closer: dirty drums slow wobble`,
+    Counter service: clean fast high; House band opener: drums warm; House band closer: dirty drums slow wobble;
+    Border radio: dirty warm; Rental tape: dirty slow wobble; Regatta morning: calm clean`,
   'constellation:notemotelbox': `
     Default, Pool lights: calm sparse straight; Freight elevator: deep falling hard straight;
     Daybreak: high slow sparse`,
@@ -465,7 +466,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Dockside shuffle: busy straight; Three against five: bells strange;
     Mooring bells: deep long slow; Spray off the bow: fast random short wild;
     Harbor break: drums straight; Two crews one crane: busy drums punch;
-    Cargo in the wrong hold: drums random stutter`,
+    Cargo in the wrong hold: drums random stutter; Arcade on the pier: bright straight;
+    Radio from the next boat: busy stutter`,
   'studio:grains': `
     Default: calm dark; Silt choir: deep long pad wide; Switchback: high short strange wild;
     Flood bells: bells pluck; Frost tape: freeze slow strange`,

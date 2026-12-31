@@ -65,7 +65,8 @@ class TitlebarDesk extends LitElement {
     this.requestUpdate()
   }
   get devices(): readonly TrackDevice[] {
-    const devices = trackDevices(this.project, channel)
+    // Every track has PX-24XXL. It writes the notes and does not belong to the chain.
+    const devices = trackDevices(this.project, channel).filter(d => d.entry.key !== 'px')
     return [...devices, ...this.effects.map((d, i) => ({ ...d, index: devices.length + i }))]
   }
   /** Every name a titlebar can get. */
@@ -106,7 +107,7 @@ class TitlebarDesk extends LitElement {
         @break-out=${() => this.mark(this.out, d.uid, true)}
         @remove-device=${() => {
           d.remove()
-          forgetPrograms(d.uid)
+          forgetPrograms(d)
         }}
         @move-device=${(e: CustomEvent<number>) => d.moveTo?.(e.detail)}
         @step-program=${(e: CustomEvent<1 | -1>) => view?.step(e.detail)}
