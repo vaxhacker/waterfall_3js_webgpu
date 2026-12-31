@@ -158,11 +158,11 @@ const views: Record<string, View> = {
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
       output: deviceOutput(project, device.channel),
-      titled: true,
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
       titled: true,
+      scene: project.scene,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
