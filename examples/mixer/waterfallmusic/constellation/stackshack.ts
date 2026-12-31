@@ -1,3 +1,4 @@
+import { strikeCapacity } from '@waterfallmusic/sdk/constellation/voices'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { padCard, preparedSample, sampleDial, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -438,6 +439,7 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
   guard.curve = Float32Array.from({ length: 4097 }, (_, i) => 0.94 * Math.tanh((i - 2048) / 512))
   guard.connect(output)
   const cache: LayerCache[] = []
+  const capacity = strikeCapacity(context, 64)
   const live = new Map<AudioBufferSourceNode, GainNode>()
   let buffer: AudioBuffer | undefined,
     previous: Patch | undefined,
@@ -447,7 +449,6 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
   function play(p: Patch, root: number, time: number, velocity: number) {
     if (closed || !velocity || !layers.some(i => audible(p, i))) return
     if (!Number.isFinite(root) || root <= 0 || !Number.isFinite(time)) return
-    if (live.size >= 64 && !('startRendering' in context)) return
     if (!buffer || root !== tuning || renderKeys.some(key => previous?.[key] !== p[key])) {
       const hit = renderStack(p, root, cache)
       buffer = context.createBuffer(2, hit.left.length, hit.rate)
@@ -456,6 +457,8 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
       previous = { ...p }
       tuning = root
     }
+    const at = Math.max(time, context.currentTime)
+    if (!capacity.take(time, at, at + buffer.duration)) return
     const voice = context.createBufferSource(),
       gain = context.createGain()
     voice.buffer = buffer
@@ -467,9 +470,10 @@ export function createShack(context: BaseAudioContext, output: AudioNode): Shack
       gain.disconnect()
       live.delete(voice)
     }
-    voice.start(Math.max(time, context.currentTime))
+    voice.start(at)
   }
   return {
+    recall: capacity.recall,
     trigger(p, frame, note, velocity) {
       if (!Number.isInteger(note) || note < 0 || note > 127) return
       if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return

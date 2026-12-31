@@ -11,8 +11,11 @@ export interface Face {
   tick: number
   running?: boolean
   barSteps?: number | undefined
+  noteEvent?: import('@waterfallmusic/sdk/constellation/types').Attack | undefined
   sockets?: (key: string) => TemplateResult | null
   tempo?: number
+  swing?: number | undefined
+  sampleRate?: number
   /** Normalized values for the assigned destinations, plus target names. */
   targets: { name: string; value: number }[]
 }

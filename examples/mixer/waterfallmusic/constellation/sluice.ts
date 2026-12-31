@@ -94,7 +94,7 @@ export function column(p: Patch, f: Frame, tempo: number) {
     slice: sliceAt(p, i),
     index: i,
     steps: p.steps!,
-    window: (240 / tempo) * 2 ** p.bars!,
+    window: ((15 * (f.barSteps ?? 16)) / tempo) * 2 ** p.bars!,
     repeats: cuts(p, f.step) * rolls,
     lock: !!(p.lock || p.pin),
     edge: p.edge! / 1000,

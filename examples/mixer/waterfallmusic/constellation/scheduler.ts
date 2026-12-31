@@ -7,7 +7,7 @@ import {
   type Allowance,
   type Pulse,
 } from '@waterfallmusic/sdk/constellation/host'
-import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
+import type { Attack, Controller, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
@@ -32,17 +32,39 @@ function gridFor(score: Score): NoteGrid {
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
   const swell = new Map<number, number>()
-  const down = new Map<number, { hit: Attack; start: number }>()
+  const controls = new Map<number, Record<number, number>>()
+  const movements = new Map<number, Controller[]>()
+  const down = new Map<number, { channel: number; hit: Attack; start: number }>()
   for (const {
     bytes: [status, key, value],
     seconds,
     automation,
+    gesture,
     voice,
     age = 0,
   } of score.messages()) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
     if (status >> 4 === 11) {
+      if (automation && key !== 7 && key !== 10 && key !== 11) {
+        const current = controls.get(channel) ?? {}
+        current[key] = value
+        controls.set(channel, current)
+        if (key === 1 || key === 6 || (key >= 16 && key <= 24)) {
+          const row = movements.get(channel) ?? []
+          const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
+          row.push({ at, cc: key, value })
+          movements.set(channel, row)
+        }
+        if (key === 1 || key === 14 || key === 15) {
+          for (const held of down.values()) {
+            if (held.channel !== channel) continue
+            held.hit.gesture ??= {}
+            held.hit.gesture.controls ??= []
+            held.hit.gesture.controls.push({ at: seconds - held.start, cc: key, value })
+          }
+        }
+      }
       if (key === 11) (automation ? swell : expression).set(channel, value)
       if (key === 7 && !automation) volume.set(channel, value)
       if (key === 10 && !automation) pan.set(channel, (value - 64) / (value < 64 ? 64 : 63))
@@ -58,16 +80,28 @@ function gridFor(score: Score): NoteGrid {
       const at = (score.barNumber(began) - 1 - early) * score.length + score.generatorPosition(began)
       const row = channels.get(channel) ?? []
       const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
+      const cc = controls.get(channel)
+      if (gesture || cc) hit.gesture = { ...gesture, ...(cc && { cc: { ...cc } }) }
       row.push(hit)
       channels.set(channel, row)
-      if (voice !== undefined) down.set(voice, { hit, start: seconds - age })
+      if (voice !== undefined) down.set(voice, { channel, hit, start: seconds - age })
     } else if (status >> 4 === 8 && voice !== undefined) {
       const held = down.get(voice)
-      if (held) held.hit.duration = seconds - held.start
+      if (held) {
+        held.hit.duration = seconds - held.start
+        if (held.hit.gesture?.curves) held.hit.gesture.seconds = held.hit.duration
+      }
       down.delete(voice)
     }
   }
-  return { length: score.length * score.bars, channels, pan }
+  return {
+    length: score.length * score.bars,
+    barSteps: score.length,
+    stepTime: tick => score.stepTime(tick),
+    channels,
+    pan,
+    controls: movements,
+  }
 }
 
 /** The keys already down at a seek or a jump. Both edges are in seconds
@@ -180,6 +214,8 @@ function clockOf(song: MusicProject, timing: PerformanceClock, triggered = true)
         time,
         seconds: swung(count + 1) - time,
         barSteps: score.length,
+        loopSteps: length,
+        swing,
         root,
         notes: notes?.lap(lap, id),
       }
@@ -520,6 +556,7 @@ export function startRack(
     for (const [id, slot] of slots) {
       if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!
+      if (device.trackGesture && ownerOf(id)) needsNotes = true
       if (device.kind === 'modulator') {
         if (device.sense && slot.source) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
         triggered ||= !!slot.patch.noteSource
@@ -569,7 +606,7 @@ export function startRack(
           return { ...at(time), notes: notes?.lap(lap.lap, lap.id) }
         }
       : undefined
-    host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt)
+    host.update(active, position, root, score.tempo, grid, triggerFrom, positionAt, score.length)
     route()
     // Glacier Mill renders each grain when its pulse is booked.
     if ('startRendering' in ctx && !next && !ready) {

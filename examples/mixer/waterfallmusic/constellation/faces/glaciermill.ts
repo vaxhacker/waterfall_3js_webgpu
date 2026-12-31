@@ -279,7 +279,7 @@ export const face: Draw = state => {
     : !p.take
       ? 'Seeded noise'
       : p.kept
-        ? 'Take unavailable'
+        ? 'Local take unavailable · Playing Snow'
         : 'Waiting for Falls'
   return html`<div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px;min-width:0;padding:2px 1px 4px">
     <div>${hopper(state, reading?.trace ?? trace, reading?.seconds ?? 4, name)}${controls(state)}</div>

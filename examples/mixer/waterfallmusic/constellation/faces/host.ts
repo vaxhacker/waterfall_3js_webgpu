@@ -8,19 +8,44 @@ import '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/key'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
-import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { readScore } from '@waterfallmusic/sdk/constellation/scheduler'
+import {
+  devices,
+  fresh,
+  latestAttack,
+  type Id,
+  type Rack,
+  type Slot,
+} from '@waterfallmusic/sdk/constellation/bank'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type MusicSettings = Settings & {
   constellation?: Rack
   barSteps?: number
+  loopSteps?: number
+  noteAttackAt?: (slot: Slot, tick: number) => ReturnType<typeof latestAttack>
   root?: number
   sampleRate?: number
 }
 /** These are readouts from the song and output device, never patch fields. */
 export function panelSettings(project: MusicProject): MusicSettings {
+  const { sequence } = project
+  const loopSteps = sequence.length * sequence.bars
+  let notes: ReturnType<typeof readScore> | undefined
+  let previous = -1
   return {
     ...project.settings,
+    loopSteps,
+    // Read the same post-FX, swung and volume-scaled attacks as the rack.
+    // Only a visible MIDI-triggered panel needs this, once per score edit or lap.
+    noteAttackAt(slot, tick) {
+      const lap = Math.floor(tick / loopSteps)
+      if (!notes || previous !== lap || notes.version !== sequence.scheduleVersion) {
+        notes = readScore(sequence, sequence.stepTime(tick), lap)
+        previous = lap
+      }
+      return latestAttack(notes.lap(lap), slot.channel || 1, tick, slot.patch.noteFilter)
+    },
     constellation: project.constellation,
     barSteps: project.sequence.length,
     root: project.live.audioRoot * (project.receiver.tuning / standardA),
@@ -67,6 +92,7 @@ export function mount(id: Id) {
     protected override render() {
       const slot = this.deviceSlot
       const { stripName = String } = this
+      const tick = slot.on && this.running ? (this.readTick?.() ?? 0) : 0
       return panel(
         this.settings.constellation ?? {},
         id,
@@ -75,8 +101,14 @@ export function mount(id: Id) {
         },
         {
           running: !!this.running,
-          tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
+          tick,
+          ...(this.settings.loopSteps && { loopSteps: this.settings.loopSteps }),
+          noteEvent:
+            slot.on && this.running && id === 'cascade8' && slot.patch.noteSource
+              ? this.settings.noteAttackAt?.(slot, tick)
+              : undefined,
           tempo: this.settings.audioTempo,
+          swing: this.settings.audioSwing / 100,
           ...(this.settings.barSteps && { barSteps: this.settings.barSteps }),
           root: this.settings.root ?? this.settings.audioRoot,
           sampleRate: this.settings.sampleRate || 44100,

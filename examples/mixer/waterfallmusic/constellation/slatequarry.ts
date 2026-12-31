@@ -555,6 +555,7 @@ export function createQuarry(
       if (closed) return
       if (!levels.length) update(p)
       for (const hit of strikes(p, frame.step)) {
+        hit.pitch += frame.gesture?.bend ?? 0
         const time = frame.time + frame.seconds * hit.at
         while (history.length && history[0]!.time < time - 1.7) history.shift()
         let tape: Float32Array = stone
@@ -618,6 +619,7 @@ export const device: Module = {
   id: 'slatequarry',
   title: 'Bedrock Beat Co.',
   kind: 'instrument',
+  trackGesture: true,
   outputs: camCount,
   modulate,
   accent: '#ffbc53',

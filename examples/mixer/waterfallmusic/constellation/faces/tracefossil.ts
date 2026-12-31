@@ -177,8 +177,8 @@ const ammonite = svg`
   <circle r="2" fill="#1e2929"/>
   <path d="M-4-88L0-80L4-88Z" fill=${gold}/>`
 
-function record({ patch, tick, change }: Face, phase: number) {
-  const set = (at: number) => change(retime(patch, tick, {}, at))
+function record({ patch, tick, change, barSteps }: Face, phase: number) {
+  const set = (at: number) => change(retime(patch, tick, {}, at, barSteps))
   const scrub = (e: PointerEvent) => {
     const point = move(e)
     if (!point || Math.hypot(point.x - 0.5, point.y - 0.5) < 0.09) return
@@ -304,17 +304,17 @@ function overview({ patch: p, change, targets }: Face, phase: number) {
   </svg>`
 }
 
-function transport({ patch: p, change, tick }: Face) {
+function transport({ patch: p, change, tick, barSteps }: Face) {
   return html`<div style="${rail}">
     ${choiceMenu(
       html,
       { label: 'Loop period', style: shell + ';flex:1 1 74px', choices: periods },
       p.period!,
-      period => change(retime(p, tick, { period })),
+      period => change(retime(p, tick, { period }, undefined, barSteps)),
     )}
     <button type="button" aria-pressed=${!!p.hold} style="${p.hold ? jade : shell};flex:1 1 46px"
-      @click=${() => change(retime(p, tick, { hold: 1 - p.hold! }))}>Hold</button>
-    <button type="button" style="${shell};flex:1 1 75px" @click=${() => change(retime(p, tick, {}, 0))}>Retrigger</button>
+      @click=${() => change(retime(p, tick, { hold: 1 - p.hold! }, undefined, barSteps))}>Hold</button>
+    <button type="button" style="${shell};flex:1 1 75px" @click=${() => change(retime(p, tick, {}, 0, barSteps))}>Retrigger</button>
     ${rowMenu(
       html,
       {
@@ -340,7 +340,7 @@ function transport({ patch: p, change, tick }: Face) {
       step: 0.001,
       unit: 'cycles per beat',
       value: p.free!,
-      change: free => change(retime(p, tick, { free })),
+      change: free => change(retime(p, tick, { free }, undefined, barSteps)),
     })}
     <output>${p.free!.toFixed(3)} / beat</output>
   </label>`
@@ -350,7 +350,7 @@ function transport({ patch: p, change, tick }: Face) {
 
 export const face: Draw = state => {
   const { patch: p, tick, change } = state
-  const phase = position(p, tick)
+  const phase = position(p, tick, state.barSteps)
   const { start, length } = fragment(p)
   return html`<section
     style="display:grid;gap:9px;padding:clamp(7px,2cqw,13px);border-radius:7px;border:1px solid #ac946d;

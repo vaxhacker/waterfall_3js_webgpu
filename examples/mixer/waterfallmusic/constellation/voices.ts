@@ -58,6 +58,7 @@ export function voicePool<V extends Voice>(ctx: BaseAudioContext, limit: number,
   }
   return {
     voices,
+    remove,
     /** Those that still sound at a moment and have not given way. */
     playing,
     add(voice: V) {
@@ -170,6 +171,33 @@ export function bufferNotes(ctx: BaseAudioContext, output: AudioNode) {
     close() {
       pool.close()
       guard.close()
+    },
+  }
+}
+
+/** A limit on overlapping sounds, independent of lookahead or the callback
+ * that removes an ended source. Delayed grains can start out of order. */
+export function strikeCapacity(ctx: BaseAudioContext, limit: number) {
+  type Strike = { requested: number; start: number; end: number }
+  let slots: Strike[] = []
+  return {
+    take(requested: number, start: number, end: number) {
+      // Offline time stands still until all pulses have been queued. Pulses
+      // arrive in order, even when a grain has its own start delay.
+      const elapsed = 'startRendering' in ctx ? requested : ctx.currentTime
+      slots = slots.filter(s => s.end > elapsed)
+      const overlapping = slots.filter(s => s.start < end && s.end > start)
+      if (overlapping.length >= limit) {
+        // Occupancy can increase only at a start. Check the incoming start
+        // and each later one within its span, including simultaneous heads.
+        for (const at of new Set([start, ...overlapping.filter(s => s.start > start).map(s => s.start)]))
+          if (overlapping.filter(s => s.start <= at && s.end > at).length >= limit) return false
+      }
+      slots.push({ requested, start, end })
+      return true
+    },
+    recall(now: number) {
+      slots = slots.filter(s => s.requested < now - epsilon)
     },
   }
 }

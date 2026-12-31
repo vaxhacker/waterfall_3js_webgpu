@@ -72,9 +72,10 @@ function random(seed: number, stream: number) {
 
 // Reconstruct only the current bar. Random subdivisions cannot shift the
 // following downbeat, and seeking never consumes another player's randomness.
-export function strokeAt(p: Patch, tick: number) {
-  let start = Math.floor(Math.max(0, tick) / 16) * 16
-  const end = start + 16
+export function strokeAt(p: Patch, tick: number, barSteps = 16) {
+  if (!(barSteps > 0) || !Number.isFinite(barSteps)) barSteps = 16
+  let start = Math.floor(Math.max(0, tick) / barSteps) * barSteps
+  const end = start + barSteps
   while (true) {
     const varied = random(p.seed!, start * 2) * 100 < p.vary!
     const speed = varied ? Math.floor(5 * random(p.seed!, start * 2 + 1)) : p.rate!
@@ -247,15 +248,26 @@ function chamber(ctx: BaseAudioContext, output: AudioNode) {
 
 export interface Harp extends Processor {
   /** Optional MIDI adapter. Note-offs leave the last root latched. */
-  latch(note: number, velocity: number): void
+  latch(note: number, velocity: number, time?: number): void
 }
 
 export function createHarp(ctx: BaseAudioContext, output: AudioNode): Harp {
   const room = chamber(ctx, output)
-  type Voice = { end: number; player: AudioBufferSourceNode; fade: (at: number) => void; close: () => void }
+  type Voice = {
+    at: number
+    end: number
+    player: AudioBufferSourceNode
+    stolen?: number
+    fade: (at: number) => void
+    resume: () => void
+    close: () => void
+  }
   const live = new Set<Voice>()
   let sounding: Voice[] = []
-  let rootRatio = 1
+  // The scheduler can deliver several keys in a pulse before its first
+  // pluck. Keep the keys in time order and sample the latch at each string.
+  let keys: { time: number; ratio: number }[] = []
+  let queued: { time: number; previous: number; pending: Strike[] }[] = []
   let pending: Strike[] = []
   let previous = -1
   let closed = false
@@ -265,7 +277,8 @@ export function createHarp(ctx: BaseAudioContext, output: AudioNode): Harp {
     sounding = sounding.filter(voice => voice.end > at)
     if (sounding.length >= 14) sounding.shift()!.fade(at)
     const player = ctx.createBufferSource()
-    const buffer = pluck(ctx, p, pad, hit, frame.root * rootRatio)
+    const ratio = keys.findLast(key => key.time <= at + 1e-9)?.ratio ?? 1
+    const buffer = pluck(ctx, p, pad, hit, frame.root * ratio)
     player.buffer = buffer
     const gate = ctx.createGain()
     const tone = ctx.createBiquadFilter()
@@ -284,13 +297,20 @@ export function createHarp(ctx: BaseAudioContext, output: AudioNode): Harp {
     pan.connect(room.body)
     pan.connect(echo).connect(room.send)
     const voice: Voice = {
+      at,
       player,
       end: at + buffer.duration,
       fade(time) {
+        voice.stolen = time
         const end = Math.min(voice.end, time + 0.006)
         gate.gain.setValueAtTime(1, time)
         gate.gain.linearRampToValueAtTime(0, end)
         player.stop(end)
+      },
+      resume() {
+        gate.gain.cancelScheduledValues(voice.stolen!)
+        player.stop(voice.end)
+        delete voice.stolen
       },
       close() {
         player.onended = null
@@ -305,9 +325,26 @@ export function createHarp(ctx: BaseAudioContext, output: AudioNode): Harp {
   }
 
   return {
-    latch(note, velocity) {
+    latch(note, velocity, time = ctx.currentTime) {
       if (!closed && velocity > 0 && Number.isInteger(note) && note >= 0 && note <= 127)
-        rootRatio = 2 ** ((note - 45) / 12)
+        keys.push({ time, ratio: 2 ** ((note - 45) / 12) })
+    },
+    recall(now) {
+      keys = keys.filter(key => key.time < now - 1e-9)
+      const restore = queued.find(q => q.time >= now - 1e-9)
+      if (restore) {
+        previous = restore.previous
+        pending = restore.pending
+        const from = restore.time - 1e-9
+        for (const voice of live) {
+          if (voice.at >= from) {
+            voice.player.stop()
+            voice.close()
+          } else if ((voice.stolen ?? -1) >= from) voice.resume()
+        }
+        sounding = [...live].filter(v => v.end > from && v.stolen === undefined)
+      }
+      queued = []
     },
     update() {
       /* All edits are sampled at the next host pulse. */
@@ -315,11 +352,18 @@ export function createHarp(ctx: BaseAudioContext, output: AudioNode): Harp {
     pulse(p, frame) {
       if (closed) return
       const { step } = frame
+      const offline = 'startRendering' in ctx
+      const past = keys.findLastIndex(key => key.time < (offline ? frame.time : ctx.currentTime) - 1e-9)
+      if (past > 0) keys.splice(0, past)
+      if (!offline) {
+        queued = queued.filter(q => q.time >= ctx.currentTime - 1e-9)
+        queued.push({ time: frame.time, previous, pending: pending.slice() })
+      }
       if (step !== previous + 1) pending = []
       previous = step
       const pad = pads(p, step)
       room.tune(pad, p.space!, frame.time)
-      if (strokeAt(p, step).start === step) pending.push(...stroke(p, step))
+      if (strokeAt(p, step, frame.barSteps).start === step) pending.push(...stroke(p, step))
       // Sort overlapping sweeps before stealing voices. Each attack waits
       // for its own host pulse. A pending string is never over 20 steps away.
       pending.sort((a, b) => a.at - b.at)

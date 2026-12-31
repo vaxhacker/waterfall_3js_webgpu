@@ -1,3 +1,4 @@
+import { gridTime } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const centers = Array.from({ length: 32 }, (_, i) => 31.25 * 2 ** ((9 * i) / 31))
@@ -77,6 +78,16 @@ export function period(p: Patch, lane: number) {
   const dotted = p['dotted' + lane]
   const factor = triplet && dotted ? 1.618 : triplet ? 2 / 3 : dotted ? 1.5 : 1
   return 2 ** (p['rate' + lane]! - 2) * factor
+}
+
+// Beat-synced lanes use the straight tick, free-running lanes use elapsed
+// seconds. Both the panel and the processor query that same point in time.
+export function elapsedRate(tick: number, straight: number, barSteps = 16, swing = 0) {
+  return tick && swing ? (straight * gridTime(tick, barSteps, swing)) / tick : straight
+}
+function straightRate({ step, seconds, barSteps = 16, swing = 0 }: Frame) {
+  const t = step % barSteps
+  return seconds / (gridTime(t + 1, barSteps, swing) - gridTime(t, barSteps, swing))
 }
 
 function travel(p: Patch, lane: number, tick: number, seconds: number) {
@@ -275,6 +286,7 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
   function trace(p: Patch, frame: Frame, start: number) {
     const { time, step, seconds } = frame
     // Sample at least six times per active cycle, even at the fastest triplet setting.
+    const straight = straightRate(frame)
     let parts = Math.ceil(seconds * 48)
     for (const i of lanes) {
       if (i && !(p['route' + i] && p['depth' + i])) continue
@@ -282,7 +294,8 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
     }
     for (let i = 0; i < parts; i++) {
       const at = time + (seconds * i) / parts
-      if (at >= start) paint(p, at, step + i / parts, seconds)
+      const tick = step + i / parts
+      if (at >= start) paint(p, at, tick, elapsedRate(tick, straight, frame.barSteps, frame.swing))
     }
   }
   function prune() {
@@ -306,26 +319,29 @@ export function createShoal(ctx: BaseAudioContext, output: AudioNode): Processor
       const point = queue[0]
       const seconds = point?.seconds ?? 15 / tempo
       const tick = point ? Math.max(0, point.step + (now - point.time) / seconds) : 0
-      paint(point ? shifted(p, point.shift) : p, now, tick, seconds)
+      const rate = point ? elapsedRate(tick, straightRate(point), point.barSteps, point.swing) : seconds
+      paint(point ? shifted(p, point.shift) : p, now, tick, rate)
       if (!p.freeze) for (const frame of queue) trace(shifted(p, frame.shift), frame, now)
     },
     pulse(p, { late = 0, ...frame }) {
       prune()
       const { time, seconds } = frame
       const tick = frame.step + late / seconds
-      const point = { ...frame, time: time - late, shift: follow(p, tick, seconds) }
+      const straight = straightRate(frame)
+      const elapsed = gridTime(tick, frame.barSteps ?? 16, frame.swing ?? 0)
+      const point = { ...frame, time: time - late, shift: follow(p, elapsed, straight) }
       queue.push(point)
       if (p.freeze) return
       const moved = shifted(p, point.shift)
       // Come in on the place the step has reached.
-      if (late) paint(moved, time, tick, seconds)
+      if (late) paint(moved, time, tick, elapsedRate(tick, straight, frame.barSteps, frame.swing))
       trace(moved, point, time)
     },
     cancelPulses(from) {
       while (queue.length && queue.at(-1)!.time >= from) queue.pop()
       // The lanes go on from the last pulse that is left.
       const last = queue.at(-1)
-      if (last) follow = carry(last.shift, last.seconds)
+      if (last) follow = carry(last.shift, straightRate(last))
       for (const band of bank) {
         band.mono.cancelScheduledValues(from)
         band.side.cancelScheduledValues(from)

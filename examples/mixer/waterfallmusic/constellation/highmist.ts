@@ -121,6 +121,9 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
     send = 0,
     gate = 1
   let plan: Room | undefined
+  // A fresh engine has no room history. Only a frozen first patch arms a
+  // capture. Switching from Live to Freeze still closes input immediately.
+  let capture = 0
 
   function diffuser(ms: number[]) {
     const stages = ms.map(t => ({ ring: new Float32Array(frames(t)), pos: 0 }))
@@ -161,6 +164,7 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       delay.set(next.lengths)
       gap = next.pre
       width = next.width
+      capture = next.freeze ? -1 : 0
       gate = next.freeze ? 0 : 1
       motion = gate * next.motion
       send = gate * next.send
@@ -168,6 +172,7 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       eqL = equalizer()
       eqR = equalizer()
     }
+    if (!next.freeze) capture = 0
     plan = next
   }
 
@@ -194,16 +199,19 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       return
     }
     for (let n = 0; n < left.length; n++) {
-      // Close the input immediately. Release and the internal transitions ramp separately.
-      gate = p.freeze ? 0 : smooth(gate, 1)
+      const a = l?.[n] ?? 0,
+        b = r?.[n] ?? a
+      if (capture < 0 && (Math.abs(a) > 1e-5 || Math.abs(b) > 1e-5)) capture = frames(50) + p.pre
+      // Allow the first 50 ms of sound through the pre-delay before sealing
+      // the room. The locked network then keeps its own tail as usual.
+      gate = p.freeze ? Number(capture > 0) : smooth(gate, 1)
+      const writing = capture > 0 ? Number(capture-- > p.pre) : gate
       gap = smooth(gap, p.pre)
       width = smooth(width, p.width)
       motion = smooth(motion, p.freeze ? 0 : p.motion)
       send = smooth(send, p.freeze ? 0 : p.send)
-      const a = l?.[n] ?? 0,
-        b = r?.[n] ?? a
-      pre[0][entry] = gate * (Number.isFinite(a) ? Math.max(-4, Math.min(4, a)) : 0)
-      pre[1][entry] = gate * (Number.isFinite(b) ? Math.max(-4, Math.min(4, b)) : 0)
+      pre[0][entry] = writing * (Number.isFinite(a) ? Math.max(-4, Math.min(4, a)) : 0)
+      pre[1][entry] = writing * (Number.isFinite(b) ? Math.max(-4, Math.min(4, b)) : 0)
       const x = gate * spreadL(read(pre[0], entry - gap), p.diffuse)
       const y = gate * spreadR(read(pre[1], entry - gap), p.diffuse)
       if (++entry === pre[0].length) entry = 0

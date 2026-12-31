@@ -179,10 +179,10 @@ function floor(state: Face, lane: Lane, column: number) {
 }
 
 export const face: Draw = state => {
-  // The self-playing voice loops at 16. The editor supplies the track length
+  // The self-playing voice follows the song. The editor supplies the track length
   // and the original input attacks, including those the mute lane blocks.
   const { patch, tick, length = 16, notes } = state
-  const column = position(patch, tick % Math.max(1, length), notes)
+  const column = position(patch, tick % Math.max(1, length), notes, state.barSteps)
   return html`
     <div class="nm-building">
       ${waterfront(state, column)}
