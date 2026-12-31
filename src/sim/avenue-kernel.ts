@@ -2,8 +2,14 @@ import { centers, presence, lowPass, highPass, orders, type AvenuePatch } from '
 import { baseHalfBand, halfBand } from '@waterfallsim/studio/scene/half-band'
 
 export const avenueTable = { centers, presence, lowPass, highPass, orders }
-export function avenueKernel(rate: number, first: AvenuePatch) {
-  return avenueCore(rate, first, avenueTable, halfBand, baseHalfBand)
+/** Offline listening comparisons only. The strip worklet supplies no trials. */
+type AvenueTrial = Readonly<{
+  times?: boolean
+  colour?: 0.92 | 1.8 | 3
+  automaticTrim?: boolean
+}>
+export function avenueKernel(rate: number, first: AvenuePatch, trial?: AvenueTrial) {
+  return avenueCore(rate, first, avenueTable, halfBand, baseHalfBand, trial)
 }
 
 /** Self-contained for the existing strip worklet source factory. All channel,
@@ -14,6 +20,7 @@ export function avenueCore(
   bank: typeof avenueTable,
   half: typeof halfBand,
   weights: Float64Array,
+  trial?: AvenueTrial,
 ) {
   const amp = (d: number) => 10 ** (d / 20)
   const db = (v: number) => 20 * Math.log10(Math.max(1e-6, v))
@@ -26,28 +33,89 @@ export function avenueCore(
     // those after a change of engine, apply at once.
     glide = 0
   const meter = new Float32Array(15)
-  const peakFall = Math.exp(-1 / (0.45 * rate)),
+  // As in meter-kernel.ts, two equal poles reach 99% in 300 ms.
+  const vuRise = 1 - Math.exp(-6.63835 / (0.3 * rate)),
+    peakFall = 10 ** (-1 / (1.5 * rate)),
     avg = 1 - Math.exp(-1 / (0.3 * rate))
   const pair = [0, 0]
   const names = ['Input', 'Tone', 'Limiter', 'Filter']
   let order: number[] = []
   const widths = [0.71, 0.38, 0.95, 3.5, 0.71]
+  // Allocate once for the higher of the two engine rates.
+  const holdSize = 2 ** Math.ceil(Math.log2(0.012 * (rate < 80000 ? 2 * rate : rate) + 2))
+  let holdFrames = 0
   /** A level that travels to each new value in a straight line. */
   function smooth(value: number) {
     let goal = value,
       left = 0
     return {
-      set(next: number) {
-        if (next === goal) return
+      set(next: number, samples = glide) {
+        if (next === goal && (samples || !left)) return
         goal = next
-        left = glide
+        left = samples
         if (!left) value = goal
       },
+      remaining: () => left,
+      silent: () => !left && !value,
       step() {
         if (left) value = --left ? value + (goal - value) / (left + 1) : goal
         return value
       },
     }
+  }
+  // Vicanek, Matched Second Order Digital Filters (2016), eqs. 12, 25–45.
+  // Map the analog poles directly so high corners don't warp toward Nyquist.
+  function matched(kind: number, w: number, gain: number, q: number) {
+    const high = kind === 4,
+      shelf = high || kind === 0,
+      a = 10 ** (Math.abs(gain) / 40),
+      frequency = shelf ? (high ? w * Math.sqrt(a) : w / Math.sqrt(a)) : w,
+      damping = 1 / (2 * q * (shelf ? 1 : a)),
+      radius = Math.exp(-damping * frequency),
+      angle = frequency * Math.sqrt(Math.abs(1 - damping * damping)),
+      a1 = -2 * radius * (damping <= 1 ? Math.cos(angle) : Math.cosh(angle)),
+      a2 = radius * radius
+    // Squared denominator magnitude in the basis cos²(w/2), sin²(w/2), sin²(w).
+    const d0 = (1 + a1 + a2) ** 2,
+      d1 = (1 - a1 + a2) ** 2,
+      d2 = -4 * a2,
+      at = shelf ? Math.min(w, 0.6 * pi) : w,
+      p1 = Math.sin(at / 2) ** 2,
+      p0 = 1 - p1,
+      p2 = 4 * p0 * p1,
+      size = d0 * p0 + d1 * p1 + d2 * p2
+    if (kind === 6) {
+      // Low pass of unit DC gain and magnitude Q at the corner.
+      const dc = Math.sqrt(d0),
+        b0 = (dc + Math.sqrt(Math.max(0, (size * q * q - d0 * p0) / p1))) / 2
+      return [b0, dc - b0, 0, a1, a2]
+    }
+    let n0 = d0, n1: number, n2: number
+    if (shelf) {
+      // Fit the analog shelf at DC, Nyquist and a third point clear of both ends.
+      const level = (r: number) => {
+        const k = (Math.sqrt(a) * r) / q,
+          ratio = Math.hypot(1 - a * r * r, k) / Math.hypot(a - r * r, k)
+        return high ? a * ratio : a / ratio
+      }
+      n0 *= level(0) ** 2
+      n1 = d1 * level(pi / w) ** 2
+      n2 = (size * level(at / w) ** 2 - n0 * p0 - n1 * p1) / p2
+    } else {
+      // A bell reaches the requested gain with zero slope at the centre.
+      const power = a ** 4,
+        slope = (d1 - d0 + 4 * (p0 - p1) * d2) * power
+      n2 = (size * power - slope * p1 - n0) / (4 * p1 * p1)
+      n1 = slope + n0 + 4 * (p1 - p0) * n2
+    }
+    const dc = Math.sqrt(n0),
+      top = Math.sqrt(Math.max(0, n1)),
+      sum = (dc + top) / 2,
+      b0 = (sum + Math.sqrt(Math.max(0, sum * sum + n2))) / 2,
+      b1 = (dc - top) / 2,
+      b2 = -n2 / (4 * b0)
+    // A cut exactly inverts its boost.
+    return gain < 0 ? [1 / b0, a1 / b0, a2 / b0, b1 / b0, b2 / b0] : [b0, b1, b2, a1, a2]
   }
   function section() {
     let b0 = 1,
@@ -75,8 +143,10 @@ export function avenueCore(
     }
     function set(kind: number, hz: number, gain = 0, q = 0.70710678, jump = false) {
       if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
-      const w = 2 * pi * Math.min(0.475, hz / sr),
-        c = Math.cos(w),
+      const w = 2 * pi * Math.min(0.475, hz / sr)
+      if (!quality && hz >= 1000 && (kind <= 4 || kind === 6)) return aim(matched(kind, w, gain, q), jump)
+      // Audio EQ Cookbook biquads for bass, audition band passes and Full.
+      const c = Math.cos(w),
         a = Math.sin(w) / (2 * q),
         v = 10 ** (gain / 40)
       let d = 1 + a,
@@ -136,92 +206,69 @@ export function avenueCore(
     return {
       run,
       set,
+      firstOrder(b0: number, b1: number, pole: number) {
+        aim([b0, b1, 0, -pole, 0], false)
+      },
       reset() {
         z1 = z2 = 0
+        left = 0
+        land()
       },
     }
   }
-  function detector() {
-    const hp = Array.from({ length: 4 }, section),
-      lp = Array.from({ length: 4 }, section),
-      bell = section()
-    // Full looks ahead by half a window and runs the low pass as a symmetric
-    // filter with the same eight-pole response as Live. The high pass and the
-    // bell ring for longer than the window, so both engines run them alike.
-    const span = 512,
-      ring = new Float64Array(2048),
-      program = new Float64Array(2048)
-    const taps = new Float64Array(span)
-    let index = 0,
-      used: ReturnType<typeof section>[] = [],
-      cut = false,
-      signature = ''
-    function pass(x: number) {
-      for (let i = 0; i < used.length; i++) x = used[i]!.run(x)
-      return x
-    }
-    function setup(p: AvenuePatch, letter: string) {
-      const val = (k: string) => p[letter + k]!
-      const a = val('hpOn') ? val('hp') : 0,
-        b = val('lpOn') ? val('lp') : 0,
-        g = val('bellOn') ? val('boost') : 0
-      const hash = [sr, quality, a, b, g, val('bell'), val('sc')].join('/')
-      if (signature === hash) return
-      signature = hash
-      for (let i = 0; i < 4; i++) {
-        const q = 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
-        hp[i]!.set(5, a, 0, q, true)
-        lp[i]!.set(6, b, 0, q, true)
-        hp[i]!.reset()
-        lp[i]!.reset()
-      }
-      bell.set(2, val('bell'), g, 1, true)
-      bell.reset()
-      used = val('sc') ? [...(a ? hp : []), ...(g ? [bell] : []), ...(b && !quality ? lp : [])] : []
-      cut = !!val('sc') && quality && b > 0
-      if (!cut) return
-      // The cosine series of the low pass, under a raised-cosine window.
-      const corner = Math.tan(pi * Math.min(0.475, b / sr))
-      const level = Float64Array.from({ length: span }, (_, m) =>
-        1 / Math.sqrt(1 + (Math.tan((pi * m) / (2 * span)) / corner) ** 16))
-      const turn = Float64Array.from({ length: 2 * span }, (_, i) => Math.cos((pi * i) / span))
-      for (let k = 0; k < span; k++) {
-        let sum = 0.5
-        for (let m = 1; m < span; m++) sum += level[m]! * turn[(m * k) % (2 * span)]!
-        taps[k] = (sum / span) * (0.5 + 0.5 * turn[k]!)
+  function keyFilter(kind: number) {
+    const filters = Array.from({ length: kind === 2 ? 1 : 4 }, section),
+      mix = smooth(0)
+    function setup(on: number, hz: number, gain = 0) {
+      // Fade the filter itself on bypass. A live dial keeps its history.
+      const fresh = !glide || mix.silent()
+      mix.set(on)
+      if (!on) return
+      for (const [i, filter] of filters.entries()) {
+        // The four conjugate pole pairs of an eighth-order Butterworth.
+        const q = kind === 2 ? 1 : 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
+        if (fresh) filter.reset()
+        filter.set(kind, hz, gain, q, fresh)
       }
     }
     function run(x: number) {
-      if (!quality) return pass(x)
-      index = (index + 1) & 2047
-      ring[index] = pass(x)
-      const middle = index - span
-      if (!cut) return ring[middle & 2047]!
-      let y = taps[0]! * ring[middle & 2047]!
-      for (let k = 1; k < span; k++) y += taps[k]! * (ring[(middle - k) & 2047]! + ring[(middle + k) & 2047]!)
-      return y
+      const wet = mix.step()
+      if (!wet) return x
+      let y = x
+      for (let i = 0; i < filters.length; i++) y = filters[i]!.run(y)
+      return wet === 1 ? y : x + wet * (y - x)
     }
-    return {
-      setup,
-      run,
-      delay(x: number) {
-        if (!quality) return x
-        program[index] = x
-        return program[(index - span) & 2047]!
-      },
-      clear() {
-        ring.fill(0)
-        program.fill(0)
-      },
+    function reset() {
+      for (const filter of filters) filter.reset()
     }
+    return { setup, run, reset }
+  }
+  // Newton steps for w + ln(w) = x. Start above the root for negative x
+  // with exp(x), which stays positive even at very small gain reductions.
+  function omega(x: number) {
+    if (x < -35) return Math.exp(x)
+    let w = x < 0 ? Math.exp(x) : x < 1 ? (1 + x) / 2 : x - Math.log(x)
+    for (let i = 0; i < 4; i++) w += (x - w - Math.log(w)) * (w / (1 + w))
+    return w
+  }
+  // Pines, Antialiased Diode VCA (DAFx25), eqs. 4 and 16. This cell
+  // supplies the gain reduction itself. Only the lift follows it.
+  function diode(x: number, reduction: number, a: number) {
+    const w = Math.expm1((reduction * Math.LN10) / 20)
+    if (!w) return x
+    const bias = w + Math.log(w)
+    return x + (omega(bias - a * x) - omega(bias + a * x)) / (2 * a)
   }
   function lane(letter: string) {
     const val = (k: string) => frame[letter + k]!
-    const tape = section(),
+    const tapeHigh = section(),
+      tapeLow = section(),
       bass = section(),
       high = section(),
       bell = section(),
-      key = detector()
+      keyHighPass = keyFilter(5),
+      keyBell = keyFilter(2),
+      keyLowPass = keyFilter(6)
     const bands = Array.from({ length: 4 }, section),
       audition = Array.from({ length: 4 }, section)
     const solos = Array.from({ length: 4 }, () => smooth(0)),
@@ -240,12 +287,36 @@ export function avenueCore(
     let recovery = 0,
       attack = 0,
       gain = 0,
-      intensity = 0
+      threshold = 0,
+      knee = 0,
+      slope = 0,
+      colour = 0
+    function tape(position: number) {
+      if (position === 2) {
+        tapeHigh.firstOrder(1, 0, 0)
+        tapeLow.firstOrder(1, 0, 0)
+        return
+      }
+      // IEC 60094-1 flux ratio. Match (1 + s Tz)/(1 + s Tp) at DC and Nyquist.
+      const toIEC = position < 2,
+        iec = position === 0 || position === 4 ? 70e-6 : 35e-6,
+        zero = toIEC ? 50e-6 : iec,
+        pole = toIEC ? iec : 50e-6,
+        a = Math.exp(-1 / (sr * pole)),
+        top = Math.hypot(1, pi * sr * zero) / Math.hypot(1, pi * sr * pole),
+        b0 = (1 - a + top * (1 + a)) / 2
+      tapeHigh.firstOrder(b0, 1 - a - b0, a)
+      // Inverting NAB's 3180 µs corner needs an 8 Hz floor to bound DC gain.
+      const c = Math.exp(-1 / (sr * 3180e-6))
+      if (toIEC) tapeLow.firstOrder((1 + c) / 2, -(1 + c) / 2, c)
+      else {
+        const d = Math.exp((-2 * pi * 8) / sr),
+          scale = (1 + d) / (1 + c)
+        tapeLow.firstOrder(scale, -c * scale, d)
+      }
+    }
     function setup() {
-      const t = val('tape'),
-        direction = t < 2 ? 1 : t > 2 ? -1 : 0
-      // A movable reproduction shelf. These are original voicings.
-      tape.set(4, t === 0 || t === 4 ? 1740 : 2620, direction * (t === 0 || t === 4 ? 4 : 3))
+      tape(val('tape'))
       input.set(amp(val('trim') + (left ? -1 : 1) * frame.balance!) * (val('pole') ? -1 : 1))
       out.set(amp(val('fader')))
       turns[left ? 1 : 0]!.set(+(frame.phase === 0))
@@ -264,16 +335,32 @@ export function avenueCore(
       bass.set(5, bank.highPass[val('highPass')]!)
       high.set(6, bank.lowPass[val('lowPass')]!)
       bell.set(2, bank.presence[val('presence')]!, val('lift'), 0.95)
-      key.setup(frame, letter)
-      const speed = val('recovery') - 1
+      const sc = val('sc')
+      keyHighPass.setup(sc && val('hpOn'), val('hp'))
+      keyBell.setup(sc && val('bellOn'), val('bell'), val('boost'))
+      keyLowPass.setup(sc && val('lpOn'), val('lp'))
+      // ST has one detector. Its ratio also sets the lift on both sides.
+      const speed = (frame.LimiterMode ? val('recovery') : frame.Lrecovery!) - 1
       const style = frame.style!
-      attack = 1 - Math.exp(-1 / (sr * [0.003, 0.009, 0.0007][style]! * 1.5 ** speed))
-      recovery = 1 - Math.exp(-1 / (sr * [0.055, 0.095, 0.038][style]! * 1.75 ** speed))
-      intensity = val('ratio') / 100
+      // Chandler TG1 (Mix, 1 Feb 2003). Interpret the quoted times as
+      // single-pole time constants for this comparison.
+      const fixed = trial?.times && style !== 1,
+        rise = fixed ? (style === 0 ? 0.047 : 0.008) : [0.003, 0.009, 0.0007][style]! * 1.5 ** speed,
+        fall = fixed
+          ? (style === 0 ? [0.25, 0.5, 1.2, 2.5, 5, 10] : [0.05, 0.1, 0.25, 0.5, 1, 2])[speed]!
+          : [0.055, 0.095, 0.038][style]! * 1.75 ** speed
+      attack = 1 - Math.exp(-1 / (sr * rise))
+      recovery = 1 - Math.exp(-1 / (sr * fall))
+      const intensity = (frame.LimiterMode ? val('ratio') : frame.Lratio!) / 100
+      threshold = style === 1 ? -19 : style === 0 ? -15 : -8
+      knee = style === 2 ? 1 : style === 0 ? 6 : 12
+      slope = intensity * (style === 2 ? 6 / 7 : 0.5)
       wet.set(val('mix') / 100)
       trim.set(amp(val('make')))
-      lift.set(intensity * (style === 2 ? 1 : 3))
+      // Presswerk's half-makeup rule applied to our own curve at 0 dBFS.
+      lift.set(trial?.automaticTrim ? (-threshold * slope) / 2 : intensity * (style === 2 ? 1 : 3))
       drive.set(style === 1 ? 0 : style === 0 ? 0.72 : 1.12)
+      colour = style === 1 ? 0 : trial?.colour ?? 0
       listen.set(val('listen'))
     }
     function tone(x: number) {
@@ -305,36 +392,70 @@ export function avenueCore(
       }
       return x
     }
+    // Sliding maximum, as in gain-window.ts. A later, higher peak outlives
+    // every smaller one it displaces. The oldest survivor sets the gain.
+    const peaks = new Float64Array(holdSize),
+      times = new Float64Array(holdSize),
+      mask = holdSize - 1
+    let head = 0, tail = 0, clock = 0
+    function hold(level: number) {
+      while (tail > head && peaks[(tail - 1) & mask]! <= level) tail--
+      peaks[tail & mask] = level
+      times[tail++ & mask] = clock
+      const oldest = clock++ - holdFrames
+      while (times[head & mask]! < oldest) head++
+      return peaks[head & mask]!
+    }
     function reduce(det: number) {
-      const style = frame.style!,
-        over = db(Math.abs(det)) + (style === 1 ? 19 : style === 0 ? 15 : 8)
-      const knee = style === 2 ? 1 : style === 0 ? 6 : 12
+      const over = db(hold(Math.abs(det))) - threshold
       const target =
-        intensity *
-        (style === 2 ? 6 / 7 : 0.5) *
+        slope *
         (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee))
       gain += (target - gain) * (target > gain ? attack : recovery)
       return gain
     }
-    function compress(x: number, k: number, gr: number) {
-      const dry = key.delay(x),
-        solo = listen.step()
+    function compress(dry: number, k: number, gr: number) {
+      const solo = listen.step()
       if (solo === 1) return k
-      const z = dry * amp(lift.step() - gr),
+      const boost = lift.step(),
         d = drive.step()
-      const y = d ? Math.tanh(d * z) / d : z,
-        mixed = dry + wet.step() * (trim.step() * y - dry)
+      let y: number
+      if (colour) y = diode(dry, gr, colour) * amp(boost)
+      else {
+        const z = dry * amp(boost - gr)
+        y = d ? Math.tanh(d * z) / d : z
+      }
+      const mixed = dry + wet.step() * (trim.step() * y - dry)
       return solo ? mixed + solo * (k - mixed) : mixed
     }
     return {
       setup,
       tone,
       reduce,
+      reset(stage: number) {
+        if (stage === 0) {
+          tapeLow.reset()
+          tapeHigh.reset()
+          quadrature.fill(0)
+          prev.fill(0)
+        } else if (stage === 1) {
+          for (const band of bands) band.reset()
+          for (const filter of audition) filter.reset()
+        } else if (stage === 2) {
+          head = tail = clock = gain = 0
+          keyHighPass.reset()
+          keyBell.reset()
+          keyLowPass.reset()
+        } else {
+          bass.reset()
+          bell.reset()
+          high.reset()
+        }
+      },
       compress,
-      key: key.run,
-      clear: key.clear,
+      key: (x: number) => keyLowPass.run(keyBell.run(keyHighPass.run(x))),
       shift,
-      input: (x: number) => tape.run(x) * input.step(),
+      input: (x: number) => tapeLow.run(tapeHigh.run(x)) * input.step(),
       filter: (x: number) => high.run(bell.run(bass.run(x))),
       output: (x: number) => out.step() * x,
     }
@@ -350,28 +471,60 @@ export function avenueCore(
   // left to right, right to right.
   const view = [smooth(1), smooth(0), smooth(0), smooth(1)]
   // One pair of filters for each side takes Full to twice the rate and back.
-  const doubled = [half(weights), half(weights)]
-  let slow = [new Float64Array(128), new Float64Array(128)],
-    fast = [new Float64Array(256), new Float64Array(256)]
+  const left = half(weights), right = half(weights)
+  const slowL = new Float64Array(128), slowR = new Float64Array(128),
+    fastL = new Float64Array(256), fastR = new Float64Array(256)
   const modes = new Uint8Array(4),
     active = new Uint8Array(4),
     power = Array.from({ length: 4 }, () => smooth(0))
+  const fade = Math.round(0.012 * rate),
+    mono = smooth(first.mono!),
+    output = smooth(1)
+  let pending: AvenuePatch | undefined
+  let remaining = 0
   function update(p: AvenuePatch) {
+    // Change the routing only when all four stages are dry. Keep the last
+    // edit during a fade, including a return to the original routing.
+    if (
+      pending || p.order !== frame.order || p.swap !== frame.swap || p.quality !== frame.quality ||
+      names.some(name => p[name + 'Mode'] !== frame[name + 'Mode'])
+    ) {
+      pending = p
+      let steps = 0
+      for (const level of power) {
+        level.set(0)
+        steps = Math.max(steps, level.remaining())
+      }
+      if (p.quality !== frame.quality) output.set(0, fade)
+      remaining = Math.max(output.remaining(), twice ? Math.ceil(steps / 2) : steps)
+      return
+    }
+    apply(p)
+  }
+  function apply(p: AvenuePatch) {
     const other = quality !== !!p.quality
     if (other) {
       glide = 0
-      for (const filter of doubled) filter.clear()
+      left.clear()
+      right.clear()
     }
-    // The lookahead must not replay what it held when the limiter last ran.
-    if (other || (p.LimiterOn && !active[2])) for (const side of [l, r]) side.clear()
     frame = p
     quality = !!p.quality
     twice = quality && rate < 80000
     sr = twice ? rate * 2 : rate
+    holdFrames = Math.round(0.012 * sr)
+    mono.set(p.mono!, fade)
+    output.set(1, fade)
     for (let i = 0; i < 4; i++) {
-      active[i] = p[names[i] + 'On']!
-      power[i]!.set(active[i]!)
-      modes[i] = p[names[i] + 'Mode']!
+      const on = p[names[i] + 'On']!, mode = p[names[i] + 'Mode']!
+      // A sleeping stage must not replay a tail or detect an old peak.
+      if (other || modes[i] !== mode || (on && !active[i] && power[i]!.silent())) {
+        l.reset(i)
+        r.reset(i)
+      }
+      active[i] = on
+      power[i]!.set(on)
+      modes[i] = mode
     }
     order = bank.orders[p.order!]!
     const wide = amp(p.spread!),
@@ -395,12 +548,12 @@ export function avenueCore(
     r.setup()
     glide = Math.round(0.012 * sr)
   }
-  update(first)
+  apply(first)
   let reductionL = 0,
     reductionR = 0
   function stage(i: number) {
     const on = power[i]!.step()
-    if (!on && quality) return
+    if (!on) return
     let x = pair[0]!,
       y = pair[1]!
     const ms = modes[i] === 2
@@ -439,7 +592,6 @@ export function avenueCore(
       x = l.filter(x)
       y = r.filter(y)
     }
-    if (!on) return
     const left = ms ? x + y : x,
       right = ms ? x - y : y
     pair[0] = on === 1 ? left : pair[0]! + on * (left - pair[0]!)
@@ -449,7 +601,7 @@ export function avenueCore(
     pair[0] = x
     pair[1] = y
     stage(0)
-    if (!twice || meterPass) levels(0, pair[0]!, pair[1]!)
+    if (meterPass) inputMeter.sample(pair[0]!, pair[1]!)
     stage(order[0]!)
     stage(order[1]!)
     stage(order[2]!)
@@ -461,33 +613,54 @@ export function avenueCore(
   /** Leaves a sample as it is when nothing comes over from the other side. */
   const both = (own: number, near: number, other: number, far: number) =>
     far ? near * own + far * other : near * own
-  function levels(k: number, x: number, y: number) {
-    meter[k] = Math.max(meter[k]! * peakFall, Math.abs(x))
-    meter[k + 1] = Math.max(meter[k + 1]! * peakFall, Math.abs(y))
-    meter[k + 2] = meter[k + 2]! + avg * (x * x - meter[k + 2]!)
-    meter[k + 3] = meter[k + 3]! + avg * (y * y - meter[k + 3]!)
-    meter[k + 4] = meter[k + 4]! + avg * (x * y - meter[k + 4]!)
+  function levels(k: number) {
+    // Gain reduction is already in dB. It keeps its own envelope.
+    const reduction = k === 5,
+      fall = reduction ? Math.exp(-1 / (0.45 * rate)) : peakFall
+    let peakL = 0, peakR = 0, meanL = 0, meanR = 0, vuL = 0, vuR = 0
+    let ll = 0, rr = 0, lr = 0
+    function sample(x: number, y: number) {
+      const a = Math.abs(x), b = Math.abs(y)
+      peakL = Math.max(peakL * fall, a)
+      peakR = Math.max(peakR * fall, b)
+      if (!reduction) {
+        meanL += (a - meanL) * vuRise
+        meanR += (b - meanR) * vuRise
+        vuL += (meanL - vuL) * vuRise
+        vuR += (meanR - vuR) * vuRise
+      }
+      // Phase needs independent power averages, even while the VU needles rise.
+      ll += avg * (x * x - ll)
+      rr += avg * (y * y - rr)
+      lr += avg * (x * y - lr)
+    }
+    function finish() {
+      meter[k] = peakL
+      meter[k + 1] = peakR
+      // The mean of a rectified sine is 2/π of its peak. The bridge
+      // reads squared levels and divides the last slot by their product.
+      const a = (vuL * pi) / 2, b = (vuR * pi) / 2, scale = Math.sqrt(ll * rr)
+      meter[k + 2] = reduction ? ll : a * a
+      meter[k + 3] = reduction ? rr : b * b
+      meter[k + 4] = reduction ? lr : scale > 1e-12 ? (lr / scale) * a * b : 0
+    }
+    return { sample, finish }
   }
-  function process(
-    _time: number,
+  const inputMeter = levels(0), gainMeter = levels(5), outputMeter = levels(10)
+  function block(
+    start: number,
+    count: number,
     a: Float32Array | undefined,
     b: Float32Array | undefined,
     outL: Float32Array,
     outR: Float32Array,
   ) {
-    const count = outL.length
-    if (count > slow[0]!.length) {
-      slow = slow.map(() => new Float64Array(count))
-      fast = fast.map(() => new Float64Array(2 * count))
-    }
-    const [slowL, slowR] = slow as [Float64Array, Float64Array],
-      [fastL, fastR] = fast as [Float64Array, Float64Array],
-      [left, right] = doubled as [ReturnType<typeof half>, ReturnType<typeof half>]
     for (let i = 0; i < count; i++) {
-      const x = a?.[i] ?? 0,
-        y = b?.[i] ?? x
-      slowL[i] = frame.mono ? 0.5 * (x + y) : x
-      slowR[i] = frame.mono ? 0.5 * (x + y) : y
+      const x = a?.[start + i] ?? 0,
+        y = b?.[start + i] ?? x
+      const fold = 0.5 * mono.step()
+      slowL[i] = fold ? x + fold * (y - x) : x
+      slowR[i] = fold ? y + fold * (x - y) : y
     }
     if (twice) {
       left.up(slowL, 0, count, fastL)
@@ -510,12 +683,37 @@ export function avenueCore(
         reductions()
       }
     for (let i = 0; i < count; i++) {
-      levels(10, slowL[i]!, slowR[i]!)
-      outL[i] = slowL[i]!
-      outR[i] = slowR[i]!
+      // A cubic ramp has zero slope while the resampler starts or stops.
+      const level = output.step(),
+        gain = level * level * (3 - 2 * level)
+      outL[start + i] = slowL[i]! * gain
+      outR[start + i] = slowR[i]! * gain
+      outputMeter.sample(outL[start + i]!, outR[start + i]!)
     }
   }
+  function process(
+    _time: number,
+    a: Float32Array | undefined,
+    b: Float32Array | undefined,
+    outL: Float32Array,
+    outR: Float32Array,
+  ) {
+    // Split at the end of the fade, even in a long offline render.
+    for (let start = 0; start < outL.length;) {
+      if (pending && !remaining) {
+        apply(pending)
+        pending = undefined
+      }
+      const count = Math.min(outL.length - start, slowL.length, remaining || slowL.length)
+      block(start, count, a, b, outL, outR)
+      if (remaining) remaining -= count
+      start += count
+    }
+    inputMeter.finish()
+    gainMeter.finish()
+    outputMeter.finish()
+  }
   const safe = (v: number) => (Number.isFinite(v) ? v : 0)
-  const reductions = () => levels(5, active[2] ? reductionL : 0, active[2] ? reductionR : 0)
+  const reductions = () => gainMeter.sample(active[2] ? reductionL : 0, active[2] ? reductionR : 0)
   return { meter, update, process }
 }
