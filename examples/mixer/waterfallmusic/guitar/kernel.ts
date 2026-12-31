@@ -52,6 +52,10 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
   const f = rigFilter(hz)
   const gain = f.db(cab ? s.audioCabTrim : pedal ? s.audioPedalTrim : s.audioAmpTrim)
   const wet = blend / 100
+  // Resampling is part of the wet circuit. Feeding the dry side through
+  // the half-band filters moves its transient as Mix crosses zero.
+  const parallel = !cab && wet < 1
+  const balance = parallel ? 1 : wet
   const desk = !bypass && cab && s.audioCabCapture === fieldCapture ? micDesk(rate, s) : undefined
   const lut = !bypass && pedal ? diodeTable(hz) : undefined
   function stage() {
@@ -71,7 +75,9 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
       hi = halfBand(upperHalfBand)
     const work = new Float64Array(times * capacity),
       middle = new Float64Array(2 * capacity)
+    const dry = parallel ? new Float32Array(capacity) : undefined
     function up(input: Float32Array, at: number, n: number) {
+      if (dry) for (let j = 0; j < n; j++) dry[j] = input[at + j]!
       if (cab) {
         for (let j = 0; j < n; j++) work[j] = input[at + j]!
       } else {
@@ -85,6 +91,7 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
       } else {
         if (times === 4) hi.down(work, n * 2, middle, 0)
         lo.down(times === 4 ? middle : work, n, out, at)
+        if (dry) for (let j = 0; j < n; j++) out[at + j] = dry[j]! + wet * (out[at + j]! - dry[j]!)
       }
     }
     return { up, down, work, tick: model.tick }
@@ -105,8 +112,8 @@ export function createProcessor(effect: RigEffect, patch: Record<string, number>
         const l = left.tick(mono ? 0.5 * (x + y) : x)
         const r = mono ? l : right.tick(y)
         if (desk) desk.tick(l, r)
-        left.work[j] = x + wet * (gain * (desk ? desk.left : l) - x)
-        right.work[j] = y + wet * (gain * (desk ? desk.right : r) - y)
+        left.work[j] = x + balance * (gain * (desk ? desk.left : l) - x)
+        right.work[j] = y + balance * (gain * (desk ? desk.right : r) - y)
       }
       left.down(a, at, n)
       right.down(b, at, n)
