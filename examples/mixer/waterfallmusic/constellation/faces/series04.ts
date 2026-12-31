@@ -53,7 +53,7 @@ export const series: Record<string, Surface> = {
         <div style="flex:1 1 165px;min-width:0">${p.dials('$level')}</div>
       </div>
       ${p.inlet}${p.notice}${p.programs}
-      <div role="group" aria-label="Grain feed" style="margin-top:6px">${p.dials('rate spray stereo', 'dial')}</div>
+      <div role="group" aria-label="Grain feed" style="margin-top:6px">${p.dials('rate size spray stereo', 'dial')}</div>
       ${p.art}
       <div class="s04bank" role="group" aria-label="Scan &amp; rate">
         ${p.dials('scan curve velocity response track jitter')}

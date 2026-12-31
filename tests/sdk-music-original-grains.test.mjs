@@ -16,6 +16,8 @@ const { outputFiles } = await build({
       "export { renderOn } from '@waterfallmusic/sdk/devices/audio'",
       "export { patchFor, defaultsFor } from '@waterfallmusic/sdk/devices/bank'",
       "export { between, journey, travelTime } from '@waterfallmusic/sdk/devices/driftbank'",
+      "export { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'",
+      "export { device as glacier } from '@waterfallmusic/sdk/constellation/glaciermill'",
       "export { soundRun } from '@waterfallmusic/sdk/devices/types'",
     ].join('\n'),
     resolveDir: resolve('examples/mixer'),
@@ -26,7 +28,7 @@ const { outputFiles } = await build({
   platform: 'node',
   format: 'esm',
 })
-const { renderOn, patchFor, defaultsFor, between, journey, travelTime, soundRun } = await import(
+const { renderOn, patchFor, defaultsFor, between, journey, travelTime, soundRun, instrumentSurface, glacier } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 const ids = ['driftbank', 'cirrusbay', 'stillroom', 'frostmill']
@@ -1151,4 +1153,26 @@ test('inactive controls leave both the parameters and the custom editor', () => 
         assert.ok(!html.includes('aria-label=' + d.title + ' ' + f.label + ' '), id + ' ' + f.label)
     }
   }
+})
+
+test('Glacier Mill offers Grain length beside Grains and Size offset, starting at 2×', () => {
+  const edits = []
+  const panel = instrumentSurface({
+    spec: glacier, dials: glacier.dials, patch: defaultsFor(glacier), on: true,
+    change: edit => edits.push(edit),
+  })
+  const fields = new Map()
+  function visit(t) {
+    if (Array.isArray(t)) return t.forEach(visit)
+    if (!t?.strings) return
+    if (t.strings[0].includes('type="range"')) fields.set(t.values[0], t.values)
+    t.values.forEach(visit)
+  }
+  visit(panel)
+  assert.ok(fields.has('Grains') && fields.has('Size offset'))
+  assert.ok(fields.has('Grain length'), 'Grain length is on the panel')
+  const length = fields.get('Grain length')
+  assert.ok(length.includes('2×'))
+  length.at(-1)({ currentTarget: { valueAsNumber: 1.25 } })
+  assert.deepEqual(edits, [{ size: 1.25 }])
 })

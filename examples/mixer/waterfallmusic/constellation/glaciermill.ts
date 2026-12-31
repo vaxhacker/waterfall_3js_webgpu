@@ -1,5 +1,10 @@
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { chordGuard, voicePool, type Voice } from '@waterfallmusic/sdk/constellation/voices'
+import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import {
+  chordGuard,
+  voicePool,
+  type StreamPlayer,
+  type Voice,
+} from '@waterfallmusic/sdk/constellation/voices'
 
 const initial = {
   position: 270,
@@ -128,6 +133,7 @@ export function grain(p: Patch, tick: number, seed: number) {
 type Grain = ReturnType<typeof grain>
 
 export interface Ice {
+  seamless?: boolean
   left: Float32Array
   right: Float32Array
   rate: number
@@ -151,7 +157,7 @@ export function snow(): Ice {
     left[i] = bloom * (body + a)
     right[i] = bloom * (body + b)
   }
-  return { left, right, rate }
+  return { left, right, rate, seamless: true }
 }
 
 export function peaks(ice: Ice, size = 96) {
@@ -221,7 +227,23 @@ function sample(channel: Float32Array, pos: number) {
   return a + (b - a) * (pos - index)
 }
 
-/** Cut one grain. `level` is 0 to 1. */
+/** Skip the hidden half of the first grain without rendering it. With constant
+ * FM depth the sum of the sine samples has a closed form. Only the moving FM
+ * envelope needs to follow the skipped samples one at a time. */
+function advance(p: Patch, frames: number, omega: number, length: number) {
+  if (!p.fmEnv) {
+    const half = omega / 2
+    const sines = (Math.sin(frames * half) * Math.sin((frames - 1) * half)) / Math.sin(half)
+    return frames + (p.fm! / 100) * sines
+  }
+  let distance = frames
+  for (let i = 0; i < frames; i++)
+    distance += ((p.fm! + p.fmEnv * envelope(p, i / length)) / 100) * Math.sin(i * omega)
+  return distance
+}
+
+/** Cut a grain, or one block of it. Keep the same FM phase, source position
+ * and window across blocks. 'first' counts frames from the start of the grain. */
 export function shave(
   ice: Ice,
   p: Patch,
@@ -231,20 +253,42 @@ export function shave(
   left: Float32Array,
   right: Float32Array,
   level = p.velocity! / 127,
+  first = 0,
+  position?: number,
 ) {
   const speed = (((2 ** (p.key! / 12) * root) / 110) * ice.rate) / rate
   const gain = 0.53 * g.level * level
   const omega = (circle * p.frequency!) / rate
-  let pos = g.position * ice.left.length
   const duration = Math.max(g.left, g.right)
-  for (let i = 0; i < left.length; i++) {
+  const length = ice.left.length
+  let pos = position ?? g.position * length
+  if (first && position === undefined)
+    pos = wrap((pos + speed * advance(p, first, omega, duration * rate)) / length) * length
+  // A grab can end at the opposite peak from its start. Blend the two ends
+  // equally at the join, easing back to the original over 5 ms on each side.
+  // This keeps the length, level of a constant take and the stored audio intact.
+  const seam = ice.seamless ? 0 : Math.min(length / 2, ice.rate * 0.005)
+  for (let j = 0; j < left.length; j++) {
+    const i = first + j
     const time = i / rate
-    left[i] = gain * contour(p, time / g.left, g.seed) * sample(ice.left, pos)
-    right[i] = gain * contour(p, time / g.right, g.seed) * sample(ice.right, pos)
+    let l = sample(ice.left, pos)
+    let r = sample(ice.right, pos)
+    const edge = Math.min(pos, length - 1 - pos)
+    if (edge < seam && seam) {
+      const mix = 0.25 * (1 + Math.cos((Math.PI * Math.max(0, edge)) / seam))
+      const other = length - 1 - pos
+      // The last fractional sample interpolates across the join itself.
+      const mirror = other < 0 ? other + length : other
+      l += mix * (sample(ice.left, mirror) - l)
+      r += mix * (sample(ice.right, mirror) - r)
+    }
+    left[j] = gain * contour(p, time / g.left, g.seed) * l
+    right[j] = gain * contour(p, time / g.right, g.seed) * r
     const depth = (p.fm! + p.fmEnv! * envelope(p, time / duration)) / 100
     pos += speed * (1 + depth * Math.sin(i * omega))
-    if (pos >= ice.left.length || pos < 0) pos = wrap(pos / ice.left.length) * ice.left.length
+    if (pos >= length || pos < 0) pos = wrap(pos / length) * length
   }
+  return pos
 }
 
 /** `from` is the share of the grain that has gone by when it starts to sound. */
@@ -322,30 +366,60 @@ function reading(ice: Ice, writable: boolean): Reading {
   return result
 }
 
-// The face has only a patch and a clock. Request a read-only meter snapshot
-// synchronously. No audio or capture state lives outside the owning processor.
-const meters = new EventTarget()
-class RequestReading extends Event {
-  exact: Reading | null | undefined
-  possible: (Reading | undefined)[] = []
-  readonly patch: Patch
-  constructor(patch: Patch) {
-    super('read')
-    this.patch = patch
-  }
-}
+// The panel owns the unmodulated patch. A copy with matching numbers might
+// belong to another open song, so never lend it a waveform or a Keep button.
+const meters = new WeakMap<Patch, () => Reading | undefined>()
 export function readHopper(patch: Patch) {
-  const request = new RequestReading(patch)
-  meters.dispatchEvent(request)
-  if (request.exact !== undefined) return request.exact ?? undefined
-  return request.possible.length === 1 ? request.possible[0] : undefined
+  return meters.get(patch)?.()
 }
 
-// Pausing and powering off end the processor, at once or after its last key.
-// Leave an unkept take here for the next one in this context, so the patch that
-// still names it can go on playing it. The host can wrap the context, but its
-// destination stays the same object.
-const parked = new WeakMap<object, { take: number; ice: Ice }>()
+// A destination can be shared by two songs or replaced on the next Play.
+// Keep a single immutable grab per song, including the length it requested.
+const parked = new WeakMap<object, { take: number; seconds: number; ice: Ice }>()
+
+/** The export has a separate project and audio graph. Freeze its source along
+ * with the song, before the next Grab can replace it. */
+export function copyGrab(from: object, to: object) {
+  const grab = parked.get(from)
+  if (grab) parked.set(to, grab)
+}
+
+type Recording = { key: number; ice?: Ice; loading?: Promise<void> }
+const recordings = new WeakMap<object, Recording>()
+
+/** Share one read between preparation and the processor that plays the take.
+ * Keep only the most recent local take. Missing storage still plays snow. */
+function recording(song: object, key: number) {
+  const cached = recordings.get(song)
+  if (cached?.key === key) return cached
+  const result: Recording = { key }
+  recordings.set(song, result)
+  result.loading = localTake(key)
+    .then(ice => {
+      if (
+        ice &&
+        ice.left instanceof Float32Array &&
+        ice.right instanceof Float32Array &&
+        ice.left.length === ice.right.length &&
+        Number.isFinite(ice.rate) &&
+        ice.left.length > 0 &&
+        ice.left.length <= ice.rate * 16 &&
+        identity(ice) === key
+      )
+        result.ice = ice
+    })
+    .catch(() => {
+      // Unavailable storage leaves the seeded bed audible.
+    })
+    .finally(() => {
+      delete result.loading
+    })
+  return result
+}
+
+export function prepareTake(song: object, patch: Patch) {
+  if (patch.take && patch.kept) return recording(song, patch.kept).loading
+}
 
 // Played from notes, as the original is. Its level envelope starts at 10 ms of
 // attack and 600 ms of release. It also decays for a second, but to a sustain of
@@ -356,11 +430,10 @@ const release = 0.6
 const polyphony = 8
 /** The snow sings 220 Hz at its own speed, and this is the key of that pitch. */
 const ownKey = 57
-/** Seconds of grains that wait in the graph. The host calls every 16 to 21 ms and
- * sends notes 80 ms ahead. More would let a turned dial wait. */
-const ahead = 0.12
+/** Two offline blocks of 1024 frames at 48 kHz, with a few ms to spare. */
+const ahead = 0.05
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const input = ctx.createChannelSplitter(2)
   const taps = [ctx.createAnalyser(), ctx.createAnalyser()] as const
   for (const [i, tap] of taps.entries()) {
@@ -377,7 +450,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const limiter = ctx.createWaveShaper()
   limiter.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.45 * Math.tanh(2 * (i / 512 - 1)))
   limiter.connect(output)
-  const live = new Map<AudioBufferSourceNode, () => void>()
+  type Reader = { fill(to: number): void; stop(time?: number): void }
+  let patchAt: ((time: number) => Patch) | undefined
+  let owner: object | undefined
+  const live = new Set<Reader>()
   let frozen: Ice | undefined, view: Reading | undefined, current: Patch | undefined
   let loading: Promise<void> | undefined
   let lastFrame = Math.round(ctx.currentTime * ctx.sampleRate)
@@ -390,19 +466,56 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   /** Seconds of a sixteenth without its swing. */
   let sixteenth = 0.125
 
-  function inspect(event: Event) {
-    if (!(event instanceof RequestReading) || !current) return
-    if (event.patch === current) event.exact = view ?? null
-    // Modulation copies the patch. Only accept a unique match on panel
-    // controls that a modulation route cannot change.
-    else if (device.dials.every(d => !d.hidden || event.patch[d.key] === current?.[d.key])) {
-      event.possible.push(view)
-    }
+  let panel: Patch | undefined
+  const inspect = () => view
+  function show(patch?: Patch) {
+    if (patch === panel) return
+    if (panel && meters.get(panel) === inspect) meters.delete(panel)
+    if (patch) meters.set(patch, inspect)
+    panel = patch
   }
-  meters.addEventListener('read', inspect)
+
+  function select(p: Patch, frame: number) {
+    const version = ++revision
+    const song = owner ?? input
+    const saved = parked.get(song)
+    const previous = frozen
+    pending = wait = 0
+    loading = frozen = view = undefined
+    if (saved && p.take && !p.kept && saved.take === p.take && saved.seconds === p.seconds) {
+      frozen = saved.ice
+      view = reading(frozen, true)
+      return
+    }
+    parked.delete(song)
+    if (!p.take) return
+    if (p.kept) {
+      // Keep does not interrupt a key or read the same samples back from disk.
+      if (previous && current?.take === p.take && identity(previous) === p.kept)
+        recordings.set(song, { key: p.kept, ice: previous })
+      const local = recording(song, p.kept)
+      const open = () => {
+        if (closed || version !== revision) return
+        const waiting = !!loading
+        loading = undefined
+        frozen = local.ice
+        if (frozen) view = reading(frozen, false)
+        // Retry an unavailable recording if the user opens it again.
+        else if (recordings.get(song) === local) recordings.delete(song)
+        if (waiting && current) feed(current)
+      }
+      if (local.loading) loading = local.loading.then(open)
+      else open()
+      return
+    }
+    pending = p.seconds!
+    // A grab that has only just armed the input waits for a complete first pass.
+    if (!current?.take || current.kept || history.available() < 0.05) wait = frame + pending * ctx.sampleRate
+  }
 
   function update(p: Patch, _root: number, tempo: number) {
     if (closed) return
+    if (!owner) show(p)
     const frame = Math.round(ctx.currentTime * ctx.sampleRate)
     if (!p.take || p.kept) {
       lastFrame = frame
@@ -414,62 +527,31 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       history.push(left, right, frame - lastFrame)
       lastFrame = frame
     }
-    const saved = current ? undefined : parked.get(ctx.destination)
-    if (saved && p.take === saved.take && !p.kept) {
-      frozen = saved.ice
-      view = reading(frozen, true)
-    } else if (current?.take !== p.take || current?.kept !== p.kept) {
-      const version = ++revision
-      const keepCurrent = !!p.kept && current?.take === p.take && frozen && identity(frozen) === p.kept
-      pending = wait = 0
-      if (!keepCurrent) frozen = view = undefined
-      if (p.take && p.kept && !keepCurrent) {
-        const key = p.kept
-        loading = localTake(key)
-          .then(ice => {
-            if (
-              closed ||
-              version !== revision ||
-              !ice ||
-              !(ice.left instanceof Float32Array) ||
-              !(ice.right instanceof Float32Array) ||
-              ice.left.length !== ice.right.length ||
-              !Number.isFinite(ice.rate) ||
-              ice.left.length < 1 ||
-              ice.left.length > ice.rate * 16 ||
-              identity(ice) !== key
-            )
-              return
-            frozen = ice
-            view = reading(ice, false)
-          })
-          .catch(() => {
-            /* Unavailable storage leaves the seeded bed audible. */
-          })
-      } else if (keepCurrent && frozen) view = reading(frozen, false)
-      else if (p.take) {
-        pending = p.seconds!
-        // A grab that has only just armed the input waits for a complete first pass.
-        if (!current?.take || current.kept || history.available() < 0.05)
-          wait = frame + pending * ctx.sampleRate
-      }
-    }
+    // A different length asks for different audio, even if the small
+    // request counter has come back to the same number.
+    const resized = p.take && !p.kept && current?.seconds !== p.seconds
+    if (resized || current?.take !== p.take || current?.kept !== p.kept) select(p, frame)
     current = p
     if (pending && frame >= wait) {
       frozen = history.grab(pending)
       if (frozen) {
         view = reading(frozen, true)
+        parked.set(owner ?? input, { take: p.take!, seconds: pending, ice: frozen })
         pending = 0
       } else wait = frame + ctx.sampleRate / 2
     }
-    if (!p.take || p.kept) parked.delete(ctx.destination)
-    else if (frozen) parked.set(ctx.destination, { take: p.take, ice: frozen })
     // Held keys go on with the settings of this moment.
     if (tempo) sixteenth = 15 / tempo
-    for (const voice of notes.voices) voice.feed(p, ctx.currentTime + ahead)
+    feed(p)
   }
 
-  /** `skip` leaves out the first seconds of a grain that began before its key. */
+  function feed(p: Patch) {
+    const to = ctx.currentTime + ahead
+    for (const voice of notes.voices) voice.feed(p, to)
+  }
+
+  /** One filter pair per grain. Feed it adjacent buffers so a chord never has
+   * to render whole seconds of sound on the tick that starts it. */
   function play(
     p: Patch,
     root: number,
@@ -478,45 +560,112 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     out: AudioNode,
     level = p.velocity! / 127,
     skip = 0,
+    end = Infinity,
   ) {
     if (!g.level) return
-    // The pattern can fall behind a busy page. A key gives up its own late grains.
-    if (out === limiter && live.size >= 128 && !('startRendering' in ctx)) return
+    const pattern = out === limiter
+    if (pattern && live.size >= 128 && !('startRendering' in ctx)) return
+    const ice = frozen ?? fallback
     const rate = Math.min(48000, ctx.sampleRate)
     const duration = Math.max(g.left, g.right)
-    const buffer = ctx.createBuffer(2, Math.ceil(duration * rate), rate)
-    shave(frozen ?? fallback, p, g, root, rate, buffer.getChannelData(0), buffer.getChannelData(1), level)
-    const src = ctx.createBufferSource()
-    src.buffer = buffer
-    const from = skip / duration
-    const a = filter(ctx, p, 'A', when, duration - skip, from),
-      b = filter(ctx, p, 'B', when, duration - skip, from)
-    src.connect(a).connect(b).connect(out)
+    const offset = Math.round(skip * rate)
+    let frames = Math.ceil(Math.min(duration - skip, end - when) * rate - 1e-7)
+    if (frames <= 0 || when + frames / rate <= ctx.currentTime) return
+    const a = filter(ctx, p, 'A', when, duration - skip, skip / duration)
+    const b = filter(ctx, p, 'B', when, duration - skip, skip / duration)
+    a.connect(b).connect(out)
+    const sources = new Set<AudioBufferSourceNode>()
+    let written = 0
+    let position: number | undefined
+
     function finish() {
-      live.delete(src)
-      src.onended = null
-      src.disconnect()
+      live.delete(reader)
       a.disconnect()
       b.disconnect()
     }
-    live.set(src, finish)
-    src.onended = finish
-    if (skip) src.start(when, skip)
-    else src.start(when)
-    return src
+    function fill(to: number) {
+      // After a stall, resume inside a sounding grain. The clock of the key,
+      // the next random draw and the original note-off are all unchanged.
+      const elapsed = Math.ceil((ctx.currentTime - when) * rate - 1e-7)
+      if (elapsed > written) {
+        written = elapsed
+        position = undefined
+      }
+      while (written < frames && when + written / rate < to) {
+        // Give each long reader one offline block (21 ms at 48 kHz) to
+        // start. Double that for refills. Fold a short remainder into the
+        // last block. The pattern already books whole pulses.
+        const left = frames - written
+        const count = pattern || left <= 3072 ? left : written ? 2048 : 1024
+        const buffer = ctx.createBuffer(2, count, rate)
+        position = shave(
+          ice,
+          p,
+          g,
+          root,
+          rate,
+          buffer.getChannelData(0),
+          buffer.getChannelData(1),
+          level,
+          offset + written,
+          position,
+        )
+        const start = when + written / rate
+        written += count
+        const late = Math.max(0, ctx.currentTime - start)
+        if (late >= count / rate) continue
+        const src = ctx.createBufferSource()
+        src.buffer = buffer
+        src.connect(a)
+        sources.add(src)
+        src.onended = () => {
+          sources.delete(src)
+          src.disconnect()
+          if (!sources.size && written >= frames) finish()
+        }
+        src.start(start + late, late)
+        // The last frame can straddle the end of the release.
+        if (start + count / rate > end) src.stop(end)
+      }
+      if (!sources.size && written >= frames) finish()
+    }
+    function stop(time = ctx.currentTime) {
+      end = Math.min(end, time)
+      frames = Math.min(frames, Math.ceil((end - when) * rate - 1e-7))
+      for (const src of sources) src.stop(end)
+      if (time <= ctx.currentTime) {
+        for (const src of sources) {
+          src.onended = null
+          src.disconnect()
+        }
+        sources.clear()
+        finish()
+      }
+    }
+    const reader = { fill, stop }
+    live.add(reader)
+    if (pattern) fill(Infinity)
+    return reader
   }
 
   /** One key with a stream of grains of its own, which starts at the hopper. */
-  type Key = Voice & { feed(p: Patch, to: number): void }
-  function strike(f: Frame, note: number, velocity: number, duration: number): Key {
-    const at = Math.max(f.time, ctx.currentTime)
-    const off = at + Math.max(attack, duration)
-    const end = off + release
+  type Key = Voice & {
+    note: number
+    off: number
+    feed(p: Patch, to: number): void
+    lift(time: number): void
+  }
+  function strike(f: Frame & { age?: number }, note: number, velocity: number, duration: number): Key {
+    const at = f.time
+    const age = f.age ?? 0
+    const off = at + Math.max(attack - age, duration)
+    let end = off + release
     const amp = ctx.createGain()
     const trim = ctx.createGain()
     const level = velocity / 508
-    amp.gain.setValueAtTime(0, at)
-    amp.gain.linearRampToValueAtTime(level, at + attack)
+    // After a clock change the key can already be at its sustain level.
+    amp.gain.setValueAtTime(level * Math.min(1, age / attack), at)
+    if (age < attack) amp.gain.linearRampToValueAtTime(level, at + attack - age)
     amp.gain.setValueAtTime(level, off)
     amp.gain.linearRampToValueAtTime(0, end)
     amp.connect(trim).connect(guard.input())
@@ -529,45 +678,56 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     hold.start(at)
     hold.stop(end)
     hold.onended = () => hold.disconnect()
-    const grains = new Set<AudioBufferSourceNode>()
-    let next = at
+    const grains = new Set<Reader>()
+    let elapsed = 0
     let count = 0
     // Where a key that gave way falls silent, and when it did.
     let until = end
     let gave = 0
     function silence() {
-      for (const source of grains) {
-        const finish = live.get(source)
-        if (!finish) continue
-        source.stop()
-        finish()
-      }
+      for (const reader of grains) reader.stop()
       grains.clear()
     }
     return {
       at,
-      end,
-      feed(p, to) {
+      note,
+      off,
+      get end() {
+        return end
+      },
+      feed(base, to) {
         // Nobody hears the rest of a key that gave way.
         if (ctx.currentTime >= until) return silence()
+        if (loading) return
         // The dial is the level of the device. The key adds its own velocity,
         // and drives the scan with it.
-        const own = { ...p, key: p.key! + note - ownKey, velocity }
-        while (next < Math.min(to, until)) {
-          // Counted from the key, so each one reads on from the hopper. The same
-          // place in the song always draws the same grains.
-          const g = grain(own, (next - at) / sixteenth, f.step * 4096 + note * 97 + 31 * count)
-          // A grain fades in. The first one is half over when the key goes down,
-          // so the note starts at once.
+        while (at + elapsed < Math.min(to, until) - 1e-9) {
+          const next = at + elapsed
+          const p = patchAt?.(next) ?? base
+          const own = { ...p, key: p.key! + note - ownKey, velocity }
+          const g = grain(own, (age + elapsed) / sixteenth, f.step * 4096 + note * 97 + 31 * count)
+          // The first reader is at its peak when the key goes down.
           const early = !count++
-          // After a hold-up of the page all missed grains would start at once.
-          if (next >= ctx.currentTime) {
-            const source = play(own, f.root, g, next, amp, p.velocity! / 127, early ? g.hop : 0)
-            if (source) grains.add(source)
-          }
-          if (!early) next += g.hop
+          const reader = play(own, f.root, g, next, amp, p.velocity! / 127, early ? g.hop : 0, end)
+          if (reader) grains.add(reader)
+          if (!early) elapsed += g.hop
         }
-        for (const source of grains) if (!live.has(source)) grains.delete(source)
+        for (const reader of grains) {
+          if (live.has(reader)) reader.fill(to)
+          else grains.delete(reader)
+        }
+      },
+      lift(time) {
+        // Let a release already in progress finish. A key lifted during its
+        // 10 ms attack starts releasing from the level reached so far.
+        if (time >= off || time >= until) return
+        end = time + release
+        until = Math.min(until, end)
+        amp.gain.cancelScheduledValues(time)
+        amp.gain.linearRampToValueAtTime(level * Math.min(1, (age + time - at) / attack), time)
+        amp.gain.linearRampToValueAtTime(0, end)
+        hold.stop(end)
+        for (const reader of grains) reader.stop(end)
       },
       yield(time) {
         // A key that has not begun stays silent.
@@ -592,6 +752,28 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
   return {
     input,
+    stream(song, patch, read) {
+      show(patch)
+      owner = song
+      patchAt = read
+    },
+    heldKeys() {
+      const now = ctx.currentTime
+      return new Set(
+        notes
+          .playing(now)
+          .filter(key => key.at <= now && key.off > now)
+          .map(key => key.note),
+      )
+    },
+    releaseKeys(time) {
+      show()
+      patchAt = undefined
+      for (const voice of notes.voices) voice.lift(time)
+      return () => {
+        if (current) feed(current)
+      }
+    },
     get ready() {
       return loading
     },
@@ -603,11 +785,20 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (!current) update(p, f.root, 15 / f.seconds)
       const voice = strike(f, note, velocity, duration)
       notes.room(voice.at)
-      // At least the first two grains, and the others that are due before long.
-      notes.add(voice).feed(p, Math.max(voice.at + 0.001, ctx.currentTime + ahead))
+      // Always book the opening pair. Cover one tick here and leave
+      // the next tick's work until the rest of the chord has started.
+      notes.add(voice).feed(p, Math.max(voice.at + 0.001, ctx.currentTime + ahead / 2))
     },
     recall: notes.recall,
     pulse(p, f) {
+      // A live recall can also arrive while a take is loading.
+      if (loading) {
+        const version = revision
+        void loading.then(() => {
+          if (!closed && revision === version) this.pulse(p, f)
+        })
+        return
+      }
       if (closed || !Number.isFinite(f.seconds) || f.seconds <= 0) return
       if (previous + 1 !== f.step) carry = 0
       previous = f.step
@@ -622,13 +813,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       if (closed) return
       closed = true
-      meters.removeEventListener('read', inspect)
+      show()
       notes.close()
       guard.close()
-      for (const [source, finish] of live) {
-        source.stop()
-        finish()
-      }
+      for (const reader of live) reader.stop()
       input.disconnect()
       for (const tap of taps) tap.disconnect()
       limiter.disconnect()
