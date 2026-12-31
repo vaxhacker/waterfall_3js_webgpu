@@ -81,15 +81,19 @@ test('Play discards monitored stutter history unless the take was explicitly hel
 })
 
 // A new audio output starts the song where it was, which is rarely on the first step.
-test('Hold and Freeze wait for a full pass when the song starts inside one', () => {
-  for (const [held, expected] of [[{ lock: 1 }, [5, 6, 7, 8]], [{ freeze: 1 }, [5, 5, 5, 5]]]) {
-    const deck = stream(patch(held))
+test('Riffle waits for a full pass when the song starts inside one', () => {
+  for (const [mode, expected, next] of [
+    [{}, [5, 6, 7, 8], [9, 10, 11, 12]],
+    [{ lock: 1 }, [5, 6, 7, 8], [5, 6, 7, 8]],
+    [{ freeze: 1 }, [5, 5, 5, 5], [5, 5, 5, 5]],
+  ]) {
+    const deck = stream(patch(mode))
     const half = markers().subarray(2 * step), first = markers(4), later = markers(8)
     deck.play(2)
     assert.deepEqual(deck.pass(half)[0], half)
     assert.deepEqual(deck.pass(first)[0], first)
     assert.deepEqual(read(deck.pass(later)[0]), expected)
-    assert.deepEqual(read(deck.pass(later)[0]), expected)
+    assert.deepEqual(read(deck.pass(later)[0]), next)
   }
 })
 
