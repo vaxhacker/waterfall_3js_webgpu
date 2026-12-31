@@ -1,5 +1,5 @@
 import { pickOption } from './music-dropdown.mjs'
-import { fillTracks } from './sdk-music-tracks.mjs'
+import { fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHostedTransport(page) {
@@ -14,6 +14,10 @@ export async function checkHostedTransport(page) {
 
 // Regression coverage for public hosts which do not use the sample toolbar.
 export async function musicSessionChecks(page) {
+  // Sensor Studio sits on a track. A mapped control opens it there.
+  await page.evaluate(()=>{window.waterfallMusic.project.addMidiTrack()})
+  await openDevice(page,'sensor')
+  await page.evaluate(()=>window.waterfallMusic.launcher.close('sensor'))
   const state=await page.evaluate(async()=>{
     const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
     // Hosts can cancel in the synchronous starting notification, before
@@ -45,7 +49,7 @@ export async function musicSessionChecks(page) {
     const controlled=controls.read('@studio.audioWf33X')
     const original=project.describe()
     await window.waterfallMusic.openInput({picture:null})
-    const picture=window.waterfallMusic.desktop.active
+    const picture=window.waterfallMusic.launcher.active
     await window.waterfallMusic.openInput({target:'audioWf33X'})
     return {rejection,minimum,atEnd,before,after,stopped,updated,controlled,picture,
       unchanged:JSON.stringify(original)===JSON.stringify(project.describe())}
@@ -59,7 +63,7 @@ export async function musicSessionChecks(page) {
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     await h.openInput('chainDepth')
-    h.desktop.close('sensor')
+    h.launcher.close('sensor')
   })
   await page.locator('#desktop-input side-chain').waitFor()
   await page.evaluate(async()=>{

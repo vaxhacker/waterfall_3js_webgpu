@@ -267,6 +267,8 @@ export async function samplerChecks(page) {
   await button('Reverse').click()
   assert.equal(await host.getByRole('combobox', { name: 'Sampler MIDI input' }).count(), 0)
   await page.evaluate(() => window.waterfallMusic.project.sampler.route({ channel: 3 }))
+  // It went to another track, and the window of the first one closed.
+  await open()
   await pickOption(host.getByRole('combobox', { name: 'Sampler mapping' }), 'Keys · Pad 16')
   const edited = await state()
   assert.equal(edited.channel, 3)

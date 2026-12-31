@@ -48,8 +48,8 @@ export async function emptyTrackChecks(page) {
   await play(page, 1, 'Wf33')
   assert.equal(await name.inputValue(), 'WF-33')
   const audioTo = routeMenu(midi, 'MIDI channel 1 Audio To')
-  assert.equal(await audioTo.text(), 'No Output')
-  await audioTo.choose('+')
+  // Its first instrument brings an audio channel along.
+  assert.equal(await audioTo.text(), 'WF-33')
   assert.equal(await audioTo.value(), 'Falls')
   await button(midi,'Add MIDI track').click()
   assert.equal(await audioTo.value(), 'Falls')

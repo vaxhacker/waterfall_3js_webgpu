@@ -138,6 +138,8 @@ export async function channelChainChecks(page) {
     const old=JSON.parse(save)
     old.version=1
     old.samplerChannel=10
+    // Version 1 had none of these.
+    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
     delete old.routing
     delete old.legacySources
     delete old.clipOutputs
