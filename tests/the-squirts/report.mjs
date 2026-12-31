@@ -9,11 +9,19 @@ const [from, out] = process.argv.slice(2)
 if (!from || !out || existsSync(out))
   throw Error('Give the folder of a full run and a page name that does not exist yet')
 const lines = name => readFileSync(join(from, name), 'utf8').trim().split('\n')
-const devices = lines('devices.jsonl')
-  .map(line => JSON.parse(line))
-  .filter(d => !d.failure)
-if (!devices.length || !devices.every(d => d.sounds.length && d.exact.jump && d.flips?.speeds && d.tour?.shift))
-  throw Error('The page needs a full run, without --flips, --tour or --tones')
+const devices = lines('devices.jsonl').map(line => JSON.parse(line))
+// A page that leaves a device out would look like a clean result. Say which and why.
+for (const { id, failure, exact, sounds, flips, tour } of devices) {
+  const wrong =
+    failure ??
+    flips?.error ??
+    tour?.error ??
+    sounds?.find(s => s.error)?.error ??
+    (sounds?.length && exact.jump?.curve?.length && flips?.speeds && tour?.shift
+      ? undefined
+      : 'needs a full run of this version, without --flips, --tour or --tones')
+  if (wrong) throw Error(`No page, because of ${id}: ${wrong}`)
+}
 
 // tour.tsv has a row per device and sound and a column per bend. Whole tenths of
 // a dB keep the page small. An empty cell stays null: nothing was playing there.

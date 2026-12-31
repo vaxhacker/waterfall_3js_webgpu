@@ -88,23 +88,45 @@ const results = {
     { sound: 'kick', family: 'drum' },
     { sound: 'owl', family: 'bird' },
   ],
-  devices: [device('warm/1', 'First', []), device('warm/2', '</script><b>Second', ['cuts 9.0 dB too far'])],
+  devices: [
+    device('warm/1', 'First', []),
+    device('warm/2', '</script><b>Second', ['cuts 9.0 dB too far', 'makes noise']),
+  ],
 }
 
 test('the results page opens the device in its address and follows a choice', async t => {
   const html = await page('results-page', 'squirts-results', 'Results', results),
     { window, view, settle, find } = await open(t, html, { hash: '#warm/2' })
   assert.equal(find('h2').at(-1).textContent, '</script><b>Second')
-  assert.match(find('header p')[0].textContent, /2 devices · 2 sounds.*1 findings? on 1 device/)
+  assert.match(find('header p')[0].textContent, /2 devices · 2 sounds.*2 findings on 1 device/)
   assert.equal(find('graph-plot').length, 6)
   assert.equal(find('column-chart').length, 3)
   assert.deepEqual(
     [...find('row-table')[0].rows].map(row => row.text),
-    ['cuts 9.0 dB too far'],
+    ['cuts 9.0 dB too far', 'makes noise'],
   )
   // Raw gain for each device by sound, in dB, and the open one by bend.
   const [every, tour] = find('heat-map')
   assert.deepEqual([every.value(1, 0), every.value(1, 1), tour.value(2, 0), tour.value(1, 1)], [-1, 3, 2.5, null])
+  // Every line, mark and column has a place, also with series this short.
+  for (const chart of find('graph-plot, column-chart')) {
+    await chart.updateComplete
+    assert.ok(chart.shadowRoot.querySelector('.trace, .bar'), chart.label)
+    assert.doesNotMatch(chart.shadowRoot.innerHTML, /NaN|Infinity|undefined/, chart.label)
+  }
+  // Both findings of one device can be chosen, one after the other.
+  for (const id of ['warm/2#0', 'warm/2#1']) {
+    find('row-table')[0].dispatchEvent(new window.CustomEvent('select-row', { detail: id }))
+    await settle()
+    assert.equal(find('row-table')[0].selected, id)
+  }
+  // A cell opens its device and leaves the chosen finding behind.
+  every.dispatchEvent(new window.CustomEvent('choose', { detail: { row: 0, column: 1 } }))
+  await settle()
+  assert.deepEqual([window.location.hash, find('row-table')[0].selected], ['#warm/1', ''])
+  assert.equal(find('heat-map')[0].value, every.value, 'the big map keeps its function, so it is not drawn again')
+  window.history.back()
+  await settle()
   find('choice-keys')[0].dispatchEvent(new window.CustomEvent('choice', { detail: 'First' }))
   await settle()
   assert.equal(window.location.hash, '#warm/1')
@@ -142,14 +164,31 @@ test('the tour page plays from the cell that was chosen and marks what was heard
   Object.defineProperties(player, {
     currentTime: { get: () => at, set: to => (at = to) },
     paused: { get: () => !player.playing },
+    seeking: { get: () => false },
   })
-  map.dispatchEvent(new window.CustomEvent('choose', { detail: { row: 1, column: 1 } }))
+  const heard = () => [0, 1].map(row => [0, 1, 2].map(column => map.value(row, column)).join('')).join(' '),
+    run = async to => {
+      at = to
+      await settle()
+    }
+  map.dispatchEvent(new window.CustomEvent('choose', { detail: { row: 1, column: 0 } }))
   await settle()
-  assert.ok(player.playing && at > 4 && at < 4.01)
-  assert.deepEqual({ ...map.chosen }, { row: 1, column: 1 })
-  assert.equal(find('output')[0].textContent, 'owl · wobble')
-  at = 5.5
+  assert.ok(player.playing && at > 3 && at < 3.01)
+  assert.deepEqual({ ...map.chosen }, { row: 1, column: 0 })
+  assert.equal(find('output')[0].textContent, 'owl · raw')
+  assert.equal(heard(), '000 000', 'nothing that was jumped over')
+  await run(4.5)
+  assert.equal(heard(), '000 100')
+  // Someone drags the player back to the start. Only what runs from there counts.
+  player.dispatchEvent(new window.Event('seeking'))
+  await run(0.5)
+  assert.equal(heard(), '000 100')
+  // A page in the background gets no frames for a while. Both stops did play.
+  await run(2.5)
+  assert.equal(heard(), '110 100')
+  player.dispatchEvent(new window.Event('seeking'))
+  await run(5.5)
+  player.dispatchEvent(new window.Event('ended'))
   await settle()
-  assert.equal(map.value(1, 1), 1, 'the stop before has been heard')
-  assert.equal(map.value(1, 2), 0)
+  assert.equal(heard(), '110 101')
 })

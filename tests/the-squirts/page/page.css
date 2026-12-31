@@ -22,5 +22,7 @@ response-plot::part(grid), response-plot::part(reference) { fill: none; stroke: 
 response-plot::part(curve) { fill: none; stroke: var(--plot-1); stroke-width: 1.2; }
 row-table { height: auto; max-height: 420px; --row-chosen: var(--book-tint); }
 .player { position: sticky; z-index: 2; top: 0; align-items: center; padding: 12px 0; background: #10171c; }
+/* The player stays at the top, so the row that plays has to stop below it. */
+.player + heat-map { --heat-top: 120px; --heat-paper: #10171c; }
 audio { flex: 1 1 300px; height: 40px; }
 output { min-width: 16em; color: var(--book-accent); }

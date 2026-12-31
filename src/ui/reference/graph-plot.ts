@@ -68,7 +68,8 @@ export class GraphPlot extends LitElement {
   declare top: number
   /** The lowest value on the scale, 0 unless set. Values outside stay at the edge. */
   declare bottom: number
-  /** Equal steps along the bottom are equal ratios, as for pitch. */
+  /** Equal steps along the bottom are equal ratios, as for pitch. All positions
+   * have to be above 0. */
   declare log: boolean
   declare xMarks: readonly { at: number; label: string }[]
   declare yMarks: readonly { at: number; label: string }[]
@@ -76,7 +77,7 @@ export class GraphPlot extends LitElement {
   declare at: number
   declare sayX: (x: number) => string
   declare sayY: (y: number) => string
-  declare private probe?: number
+  declare private probe?: number | undefined
   declare private table: boolean
 
   constructor() {
@@ -94,21 +95,27 @@ export class GraphPlot extends LitElement {
     this.table = false
   }
   private x(value: number) {
-    const on = this.log ? Math.log : Number, from = on(this.xs[0]!)
+    const on = this.log && this.xs[0]! > 0 ? Math.log : Number, from = on(this.xs[0]!)
     return box.left + ((on(value) - from) / (on(this.xs.at(-1)!) - from)) * (box.width - box.left - box.right)
   }
   private y(value: number) {
     const { top, bottom } = this
     return box.height - box.bottom - ((Math.max(bottom, Math.min(value, top)) - bottom) / (top - bottom)) * (box.height - box.top - box.bottom)
   }
-  /** One line, lifted wherever a value is missing. */
+  /** One line, lifted wherever a value is missing. A value with a gap on both
+   * sides becomes a short dash. */
   private path(values: Trace['values']) {
-    let down = false
+    const there = (i: number) => values[i] !== null && values[i] !== undefined
     return values.map((v, i) => {
-      const step = v === null ? '' : `${down ? 'L' : 'M'}${this.x(this.xs[i]!).toFixed(1)} ${this.y(v).toFixed(1)}`
-      down = v !== null
-      return step
+      if (v === null) return ''
+      const x = this.x(this.xs[i]!), y = this.y(v).toFixed(1)
+      if (there(i - 1)) return `L${x.toFixed(1)} ${y}`
+      return there(i + 1) ? `M${x.toFixed(1)} ${y}` : `M${(x - 1.5).toFixed(1)} ${y}h3`
     }).join('')
+  }
+  /** The position that is read. Never past the end of a line that got shorter. */
+  private get now() {
+    return Math.max(0, Math.min(this.probe ?? this.at, this.xs.length - 1))
   }
   private say(value: number | null | undefined) {
     return value === null || value === undefined ? '–' : this.sayY(value)
@@ -124,7 +131,7 @@ export class GraphPlot extends LitElement {
     if (event.buttons || event.type === 'pointerdown') emit(this, 'probe', best)
   }
   private readonly key = (event: KeyboardEvent) => {
-    const next = stepKey(event, this.probe ?? this.at, this.xs.length)
+    const next = stepKey(event, this.now, this.xs.length)
     if (next === undefined) return
     this.probe = next
     emit(this, 'probe', next)
@@ -132,7 +139,7 @@ export class GraphPlot extends LitElement {
   protected override render() {
     const { xs, traces } = this
     if (xs.length < 2) return html``
-    const now = this.probe ?? this.at
+    const { now } = this
     const line = this.x(xs[now]!)
     const right = box.width - box.right
     const foot = box.height - box.bottom
@@ -157,8 +164,8 @@ export class GraphPlot extends LitElement {
           aria-valuetext=${`${this.sayX(xs[now]!)}. ${traces.map(({ name, values }) => `${name}: ${this.say(values[now])}`).join(', ')}`}
           @pointermove=${this.point}
           @pointerdown=${this.point}
-          @pointerleave=${() => delete this.probe}
-          @blur=${() => delete this.probe}
+          @pointerleave=${() => (this.probe = undefined)}
+          @blur=${() => (this.probe = undefined)}
           @keydown=${inputDispatcher.focused(this.key)}
         >
           <rect x=${box.left} y=${box.top} width=${right - box.left} height=${foot - box.top} class="area" />

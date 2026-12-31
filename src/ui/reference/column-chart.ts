@@ -44,6 +44,12 @@ export class ColumnChart extends LitElement {
     this.chosen = this.bottom = this.base = 0
     this.table = false
   }
+  /** The end of the scale for the highest value: 2% of air, then up to a round number. */
+  private fit(most: number) {
+    if (most <= 0) return this.bottom < 0 ? 0 : this.bottom + 1
+    const gap = roundMarks(most)[1]!.at
+    return Math.max(Math.ceil((most * 1.02) / gap) * gap, this.bottom + gap)
+  }
   private pick(index: number | undefined) {
     if (index !== undefined && index !== this.chosen) emit(this, 'choose', index)
   }
@@ -60,9 +66,8 @@ export class ColumnChart extends LitElement {
     const now = columns[chosen]
     if (!now) return html``
     const most = Math.max(...columns.map(({ value }) => value), rule ?? 0)
-    const { bottom, base } = this, gap = this.top ?? roundMarks(most)[1]!.at
-    const top = this.top ?? Math.ceil((most * 1.02) / gap) * gap
-    const marks = bottom < 0 ? marksBetween(bottom, top) : roundMarks(top)
+    const { bottom, base } = this, top = this.top ?? this.fit(most)
+    const marks = bottom ? marksBetween(bottom, top) : roundMarks(top)
     const foot = box.height - box.bottom
     const right = box.width - box.right
     const y = (value: number) => foot - ((Math.max(bottom, Math.min(value, top)) - bottom) / (top - bottom)) * (foot - box.top)

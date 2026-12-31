@@ -1,4 +1,4 @@
-import { html, LitElement } from 'lit'
+import { html, LitElement, type PropertyValues } from 'lit'
 import '@waterfallsim/studio/ui/choice-keys'
 import '@waterfallsim/studio/ui/heat-map'
 import type { HeatCell } from '@waterfallsim/studio/ui/heat-map'
@@ -80,6 +80,8 @@ const columns: readonly TableColumn<Finding>[] = [
   { id: 'family', name: 'Family', value: ({ device }) => families[device.family] ?? device.family },
   { id: 'finding', name: 'Finding', value: ({ text }) => text, wide: true },
 ]
+const nearest = (xs: readonly number[], x: number) =>
+  xs.reduce((best, value, i) => (Math.abs(value - x) < Math.abs(xs[best]! - x) ? i : best), 0)
 const phoneColumns = columns.filter(({ id }) => id !== 'family')
 /** The ends of a scale in dB that holds every value and 0. Never so close that a
  * tenth of a dB looks like a cliff, and never past what is still worth telling
@@ -101,21 +103,28 @@ export class SquirtsResults extends LitElement {
   static override properties = {
     data: { attribute: false },
     open: { state: true },
+    finding: { state: true },
     columns: { state: true },
     narrow: { state: true },
   }
   declare data: Results
   /** The id of the device on show. */
   declare private open: string
+  /** The finding that was chosen in the list. */
+  declare private finding: string
   /** The chosen column of each column chart, by its label. */
   declare private columns: Readonly<Record<string, number>>
   /** A phone: the findings need the room that the family column takes. */
   declare private narrow: boolean
+  private rows: readonly string[] = []
+  private names: readonly string[] = []
+  private groups: readonly string[] = []
+  private findings: readonly Finding[] = []
   private readonly phone = matchMedia('(max-width: 600px)')
 
   constructor() {
     super()
-    this.open = ''
+    this.open = this.finding = ''
     this.columns = {}
     this.narrow = this.phone.matches
   }
@@ -137,11 +146,23 @@ export class SquirtsResults extends LitElement {
   private readonly follow = () => {
     this.open = decodeURIComponent(location.hash.slice(1))
   }
-  // The address is the only record of the choice, so Back works.
-  private go(id: string, scroll = false) {
+  // The address is the record of the choice, so Back works.
+  private go(id: string) {
     location.hash = id
-    if (scroll) this.renderRoot.querySelector('#device')?.scrollIntoView()
+    this.open = id
   }
+  private async show(id: string) {
+    this.go(id)
+    await this.updateComplete
+    this.renderRoot.querySelector('#device')?.scrollIntoView()
+  }
+  /** Gain in dB. Null where nothing was playing. */
+  private gain(device: Device, sound: number, bend: number) {
+    const tenths = device.gains[sound * this.data.bends.length + bend]
+    return tenths === null || tenths === undefined ? null : tenths / 10
+  }
+  // One function for good. A new one would draw all the cells again.
+  private readonly raw = (row: number, column: number) => this.gain(this.data.devices[row]!, column, 0)
   private lines(
     label: string,
     xs: readonly number[],
@@ -160,9 +181,11 @@ export class SquirtsResults extends LitElement {
       more.top === undefined
         ? scale(traces.flatMap(({ values }) => values))
         : { bottom: more.bottom ?? 0, top: more.top }
+    // A tone near half the rate can be missing, and its mark would hang in the air.
+    const marks = more.marks.filter(at => at >= xs[0]! && at <= xs.at(-1)!)
     const say = more.say ?? ((x: number) => `${x} ${more.name}`)
     return html`<graph-plot label=${label} x-name=${more.name} .xs=${xs} .traces=${traces} .bottom=${bottom} .top=${top} .log=${more.log ?? false}
-      .at=${more.at ?? 0} .xMarks=${more.marks.map(at => ({ at, label: at >= 1000 && more.log ? `${at / 1000}k` : String(at) }))}
+      .at=${more.at ?? 0} .xMarks=${marks.map(at => ({ at, label: at >= 1000 && more.log ? `${at / 1000}k` : String(at) }))}
       .yMarks=${marksBetween(bottom, top)} .sayX=${say} .sayY=${db}></graph-plot>`
   }
   private bars(
@@ -174,7 +197,7 @@ export class SquirtsResults extends LitElement {
       .bottom=${more.bottom} .top=${more.top} .base=${more.base ?? 0} .rule=${more.rule} rule-name=${more.rule === undefined ? '' : `Finding above ${more.rule} dB`}
       @choose=${({ detail }: CustomEvent<number>) => (this.columns = { ...this.columns, [label]: detail })}></column-chart>`
   }
-  private charts({ exact, rate, speeds, shift }: Device) {
+  private charts({ exact, speeds, shift }: Device) {
     const inputs = exact.ladder1000.map(({ input }) => input),
       levels = [-60, -45, -30, -15, 0],
       name = 'dBFS in'
@@ -213,15 +236,26 @@ export class SquirtsResults extends LitElement {
           name: 'Hz',
           say: hz => `${Math.round(hz)} Hz`,
           log: true,
-          marks: [50, 200, 1000, 5000, 20000].filter(hz => hz < rate * 0.44),
-          at: 21,
+          marks: [50, 200, 1000, 5000, 15000],
+          at: nearest(
+            exact.comb.map(([hz]) => hz),
+            1000,
+          ),
         },
       )}
       ${this.lines(
         'A loud hit after quiet',
         during.map(([ms]) => ms),
         one(during),
-        { name: 'ms', marks: [0, 100, 200, 300, 400, 500], ...hit, at: 11 },
+        {
+          name: 'ms',
+          marks: [0, 100, 200, 300, 400, 500],
+          ...hit,
+          at: nearest(
+            during.map(([ms]) => ms),
+            4,
+          ),
+        },
       )}
       ${this.lines(
         'After the hit',
@@ -279,18 +313,23 @@ export class SquirtsResults extends LitElement {
         <response-plot compact .curve=${`M${hits[i]!.map(([ms, gain]) => `${x(ms)} ${y(gain)}`).join('L')}`} .grid=${`M2 ${y(0)}H70`}></response-plot></button>`,
     )}</div></div>`
   }
-  protected override render() {
-    const { bends, sounds, devices } = this.data
-    const device = devices.find(({ id }) => id === this.open) ?? devices[0]!
-    const findings = devices.flatMap(device =>
+  // Lists that only change with the data. A new list would draw its map or table again.
+  protected override willUpdate(changed: PropertyValues<this>) {
+    if (!changed.has('data')) return
+    const { sounds, devices } = this.data
+    this.rows = devices.map(({ name }) => name)
+    this.names = sounds.map(({ sound }) => sound)
+    this.groups = sounds.map(({ family }) => family)
+    this.findings = devices.flatMap(device =>
       device.findings.map((text, i): Finding => ({ id: `${device.id}#${i}`, device, text })),
     )
-    const names = sounds.map(({ sound }) => sound),
-      groups = sounds.map(({ family }) => family)
-    const tenths = (device: Device, sound: number, bend: number) => {
-      const value = device.gains[sound * bends.length + bend]
-      return value === null || value === undefined ? null : value / 10
-    }
+  }
+  protected override render() {
+    const { bends, sounds, devices } = this.data,
+      { findings, names, groups } = this
+    const device = devices.find(({ id }) => id === this.open) ?? devices[0]!
+    // Six pixels are enough to look at and to point at, but not for a finger.
+    const [wide, tall] = this.narrow ? [16, 20] : [6, 12]
     return html`<header><h1>TheSquirts · Results</h1>
         <p>${devices.length} devices · ${sounds.length} sounds, raw and bent · ${findings.length} findings on ${devices.filter(({ findings }) => findings.length).length} devices</p></header>
       <div class="card families">${Object.entries(families).map(([family, label]) => {
@@ -302,17 +341,20 @@ export class SquirtsResults extends LitElement {
           : ''
       })}</div>
       <section><header><h2>Findings</h2></header><div class="card">
-        <row-table label="Findings" .rows=${findings} .columns=${this.narrow ? phoneColumns : columns} .selected=${findings.find(finding => finding.device === device)?.id ?? ''}
-          @select-row=${({ detail }: CustomEvent<string>) => this.go(detail.split('#')[0]!)}></row-table></div></section>
+        <row-table label="Findings" .rows=${findings} .columns=${this.narrow ? phoneColumns : columns} .selected=${this.finding.startsWith(`${device.id}#`) ? this.finding : ''}
+          @select-row=${({ detail }: CustomEvent<string>) => {
+            this.finding = detail
+            this.go(detail.split('#')[0]!)
+          }}></row-table></div></section>
       <section><header><h2>Every device, every sound</h2></header><div class="card">
-        <heat-map label="Gain of each sound, from 12 dB quieter in red to 12 dB louder in blue" .rows=${devices.map(({ name }) => name)} .columns=${names} .groups=${groups} .tall=${12}
-          .value=${(row: number, column: number) => tenths(devices[row]!, column, 0)} .say=${db}
-          @choose=${({ detail }: CustomEvent<HeatCell>) => this.go(devices[detail.row]!.id, true)}></heat-map></div></section>
+        <heat-map label="Gain of each sound, from 12 dB quieter in red to 12 dB louder in blue" .rows=${this.rows} .columns=${names} .groups=${groups}
+          .tall=${tall} .wide=${wide} .value=${this.raw} .say=${db}
+          @choose=${({ detail }: CustomEvent<HeatCell>) => void this.show(devices[detail.row]!.id)}></heat-map></div></section>
       <section id="device"><header><h2>${device.name}</h2><p>${families[device.family]} · ${device.rate / 1000} kHz${device.findings.map(text => html` · ${text}`)}</p></header>
         ${this.charts(device)}${this.kin(device)}
         <div class="card"><h3>The tour</h3>
           <heat-map label="Gain of every sound, raw and bent eleven ways" .rows=${bends} .columns=${names} .groups=${groups}
-            .value=${(row: number, column: number) => tenths(device, column, row)} .say=${db}></heat-map></div>
+            .tall=${this.narrow ? 24 : 16} .wide=${wide} .value=${(row: number, column: number) => this.gain(device, column, row)} .say=${db}></heat-map></div>
       </section>`
   }
 }
