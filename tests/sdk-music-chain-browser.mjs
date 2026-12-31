@@ -47,7 +47,8 @@ async function open(width, height, touch = false) {
   const tab = await context.newPage()
   tab.setDefaultTimeout(15000)
   tab.on('pageerror', error => errors.push(error.stack))
-  await tab.goto(url)
+  // Loading the whole bundle is no part of the check, and a busy machine is slow at it.
+  await tab.goto(url, { timeout: 60000 })
   await tab.waitForFunction(() => window.waterfallMusic)
   await tab.evaluate(() => {
     const { project, sequence, desktop } = window.waterfallMusic
