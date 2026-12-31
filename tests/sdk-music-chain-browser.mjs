@@ -465,6 +465,20 @@ async function roomForDevice() {
     }
     await tab.context().close()
   }
+  // A small laptop: the strips scroll, and Mute and Solo stay on top of them.
+  const { tab, add, shot } = await open(1280, 720)
+  await add('chain:glassfin', 'strip:EQ')
+  await settle(tab)
+  const reach = await tab.evaluate(() => {
+    const [mixer] = window.find('midi-channel-mixer')
+    return [...mixer.shadowRoot.querySelectorAll('.strip .switches button')].slice(0, 2).map(key => {
+      const { left, top, width, height } = key.getBoundingClientRect()
+      return key.contains(mixer.shadowRoot.elementFromPoint(left + width / 2, top + height - 3))
+    })
+  })
+  assert.deepEqual(reach, [true, true], '1280x720 hides Mute or Solo')
+  await shot('room-1280x720')
+  await tab.context().close()
 }
 
 /** Both lines around the chain, by pointer and by key, while a song plays. */

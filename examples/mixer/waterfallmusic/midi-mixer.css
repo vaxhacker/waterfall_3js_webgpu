@@ -401,6 +401,14 @@ mixer-channel-name::part(field) {
 .switches {
   gap: 3px;
 }
+/* Mute and Solo stay in reach when a low window makes the strips scroll. */
+.strip > .switches {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  background: var(--panel);
+  box-shadow: 0 0 0 4px var(--panel);
+}
 .switches button {
   flex: 1;
   padding: 6px;
