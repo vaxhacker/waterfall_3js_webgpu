@@ -2,7 +2,14 @@
 // even when several MIDI chains share the same destination.
 import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
 import type { TreeNode } from '@waterfallsim/studio/ui/tree-view'
-import { canBypass, devicesOn, mainName, onStrip, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import {
+  canBypass,
+  devicesOn,
+  effectPlace,
+  mainName,
+  onStrip,
+  type ChainPlace,
+} from '@waterfallmusic/sdk/chain-place'
 import { channelTitles, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { deviceControls, muted, trackControls, type SongControl } from '@waterfallmusic/sdk/explorer-controls'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -75,7 +82,10 @@ export function songNodes(project: MusicProject): SongNode[] {
         return controls
       },
       children: devicesOn(project, place)
-        .filter(device => typeof place !== 'number' || !onStrip(device))
+        .filter(
+          device =>
+            typeof place !== 'number' || !onStrip(device) || effectPlace(project, device.uid) === place,
+        )
         .map(device => deviceRow(project, place, device)),
     }
   }

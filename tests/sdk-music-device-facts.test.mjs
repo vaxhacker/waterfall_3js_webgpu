@@ -169,9 +169,9 @@ test('the rest of the catalog follows what the track and its strip carry', t => 
   assert.equal(now('strip:Avenue').reason, 'Needs sound first')
   assert.equal(now('studio:bells').reason, 'Needs notes')
   assert.equal(now('constellation:cascade8').reason, 'Needs notes')
-  for (const { key, offTrack } of api.catalog()) {
+  for (const { key } of api.catalog()) {
     assert.ok(facts.factsOf(key)?.length, key)
-    if (offTrack) assert.deepEqual({ ...now(key) }, { state: 'blocked', reason: offTrack }, key)
+    if (key === 'constellation:chophouse') assert.equal(now(key).reason, 'Needs sound first')
   }
   // A modulator needs no notes, and an instrument with its own pattern feeds the strip.
   for (const key of ['constellation:headwater', 'constellation:gyre', 'constellation:slatequarry']) {
@@ -180,6 +180,7 @@ test('the rest of the catalog follows what the track and its strip carry', t => 
     assert.equal(now(key).reason, 'On this track')
   }
   assert.equal(now('strip:Reverb'), undefined, 'the strip carries the pattern')
+  assert.equal(now('constellation:chophouse'), undefined)
   assert.equal(now('chain:pedal').state, 'idle', 'which skips the effects of the chain')
   for (const device of api.trackDevices(project, 1)) if (device.entry.key !== 'px') device.remove()
   assert.equal(now('strip:Reverb').state, 'idle')
@@ -215,7 +216,6 @@ test('the answers follow the song and stay the same function in between', t => {
 test('the rule in short', () => {
   const track = { present: new Set(['strip:EQ+', 'px']), notes: true, sound: false, stripSound: true, pads: false }
   const fit = (key, kind, more = {}, given = {}) => api.deviceFit({ key, kind, ...given }, { ...track, ...more })
-  assert.equal(fit('constellation:eddyfield', 'modulator', {}, { offTrack: 'It hears no notes' }).reason, 'It hears no notes')
   assert.equal(fit('strip:EQ+:classic', 'effect').state, 'blocked')
   assert.equal(fit('strip:Gate', 'effect'), undefined)
   assert.equal(fit('strip:Gate', 'effect', { stripSound: false }).reason, 'Needs sound first')

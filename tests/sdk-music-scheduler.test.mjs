@@ -69,6 +69,7 @@ function fixture(t, real = '') {
   const ctx = {
     currentTime: 0,
     createGain: node,
+    createDelay: () => Object.assign(node(), { delayTime: param() }),
     createAnalyser: () => Object.assign(node(), { getFloatTimeDomainData() {} }),
     sampleRate: 48000,
     createWaveShaper: node,
@@ -142,7 +143,14 @@ function fixture(t, real = '') {
     })
   }
   const play = (start, origin, stop) => {
+    const stages = Object.values(song.inserts.order).flat().map(spec => spec.create(node()))
+    for (const stage of stages) stage.update(true)
     const rack = startRack(song, mix, ctx, start, origin, stop)
+    const stopRack = rack.close
+    rack.close = () => {
+      for (const stage of stages.splice(0)) stage.close()
+      stopRack()
+    }
     t.after(() => rack.close())
     return Object.assign(rack, {
       at(now) { ctx.currentTime = now; rack.pump(now) },
@@ -429,15 +437,11 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     rack.at(.1)
     assert.equal(taps.length, 1)
     song.listenTo('Falls')
-    song.routeStrip('Grains', 'Falls')
-    const wet = slot('opalfall', { source: 'Bells' })
-    song.setConstellation({ [id]: capture, opalfall: wet })
+    song.setConstellation({ [id]: capture, opalfall: slot('opalfall', { strip: 'Bells' }) })
     rack.at(.12)
     assert.equal(part.path().bus, 'Bells')
     assert.equal(taps.filter(t => t.bus === 'Bells').length, 0)
-    song.setConstellation({ [id]: capture, opalfall: { ...wet, source: 'Synth' } })
-    rack.at(.14)
-    assert.equal(taps.at(-1).bus, 'Synth')
+    assert.equal(taps.at(-1).bus, 'Falls')
     assert.deepEqual(closed, [])
   })
 }
@@ -504,29 +508,24 @@ test('a seek inside a sixteenth plays only the remaining attacks at the right of
   near(notes[0].time, .044)
 })
 
-test('parallel returns use private gates, release their taps and avoid mixer feedback', t => {
+test('a strip processor hears swung pulses with no parallel input or output', t => {
   const { song, play, strips, taps, sends, closed, pulses } = fixture(t)
-  song.setConstellation({ darwin: slot('darwin'), opalfall: slot('opalfall', { source: 'Falls' }) })
+  song.setConstellation({ darwin: slot('darwin'), opalfall: slot('opalfall', { strip: 'Falls' }) })
   const rack = play(.05, .05, 1.25)
-  assert.deepEqual(taps.map(r => [r.bus, r.stage]), [['Falls', 'mixer']])
+  assert.deepEqual(taps, [])
   assert.deepEqual(pulses.map(p => p.id).sort(), ['darwin', 'opalfall'])
   rack.muteAt(.5)
-  for (const bus of ['Synth', 'Grains']) {
-    assert.equal(sends(bus).length, 1)
-    assert.deepEqual(sends(bus)[0].gain.events, [[0, 0], [.05, 1], [.5, 0]])
-    assert.deepEqual(strips[bus].gain.events, [])
-  }
+  assert.equal(sends('Synth').length, 1)
+  assert.deepEqual(sends('Synth')[0].gain.events, [[0, 0], [.05, 1], [.5, 0]])
+  assert.deepEqual(strips.Synth.gain.events, [])
   rack.muteAt()
-  assert.deepEqual(sends('Grains')[0].gain.events.at(-1), [1.25, 0])
+  assert.deepEqual(sends('Synth')[0].gain.events.at(-1), [1.25, 0])
   song.routeStrip('Grains', 'Falls')
   rack.at(.06)
-  assert.deepEqual(closed, ['opalfall'])
-  assert.ok(taps[0].closed)
-  song.setConstellation({})
-  rack.at(.08)
-  assert.deepEqual(closed, ['opalfall', 'darwin'])
+  assert.deepEqual(closed, [])
   assert.equal(sends('Grains').length, 0)
-  assert.equal(sends('Synth').length, 0)
+  rack.close()
+  assert.deepEqual(closed.sort(), ['darwin', 'opalfall'])
 })
 
 test('a queued generator recall reaches a second bar before the full PX cycle wraps', t => {
@@ -594,7 +593,7 @@ test('MIDI modulators, internal patterns and returns leave saved MIDI sends conn
   assert.deepEqual(listeners(song, 4), [])
   assert.deepEqual(s.tap(5, 'channel').map(hit => hit.note), [62])
   assert.deepEqual(song.audioInputs().get('Synth'), [devices.darwin.title])
-  assert.deepEqual(song.audioInputs().get('Grains'), [devices.opalfall.title])
+  assert.equal(song.audioInputs().get('Grains'), undefined)
   const before = song.constellation
   assert.throws(() => song.receiveConstellation('cascade8', 4), RangeError)
   assert.throws(() => song.receiveConstellation('darwin', 17), RangeError)
@@ -834,18 +833,21 @@ test('Darwin keeps its sounding buffer when an edit replaces the next two strike
 })
 
 test('a render that ends inside a step keeps the notes its modulators follow', t => {
-  const { song, s, play } = fixture(t)
+  const { song, s, play, node, ctx } = fixture(t)
+  // Offline effects take their first patch from the scheduler, without live monitoring.
+  ctx.startRendering = () => {}
   s.clock(120, 16)
   s.setStep(1, 1, { note: 60, velocity: 100 })
   const drives = []
   t.mock.method(devices.bentreed, 'create', () => ({
+    input: node(),
     update({ drive }) { drives.push(drive) },
     pulse() {},
     close() {},
   }))
   const modulator = slot('cascade8', { channel: 1, destinations: ['bentreed/drive', '', '', ''] })
   modulator.patch.noteSource = 1
-  const reed = slot('bentreed', { source: 'Drums' })
+  const reed = slot('bentreed', { strip: 'Drums' })
   song.setConstellation({ cascade8: modulator, bentreed: reed })
   // The end cuts the seventh sixteenth in half. The first note in there still
   // counts, or the drive would fall back to its dial for one block of the export.
@@ -903,7 +905,7 @@ test('mixer moves during playback leave held rack notes alone and reach the next
   await start()
   for (let i = 0; i < 6; i++) {
     until(70 + i * 40)
-    // The strip that plays, another strip, and the effect return's own mixer.
+    // The strip that plays, another strip and the instrument mix.
     s.setChannel(1, { volume: 90 - i * 10, pan: 64 + i })
     s.setChannel(8, { volume: 90 - i, mute: i % 2 === 0 })
     song.tune({ audioMixSynthPan: i })
@@ -914,7 +916,7 @@ test('mixer moves during playback leave held rack notes alone and reach the next
   assert.deepEqual(notes.map(n => n.velocity), [79, 31], 'the later attack has the new level')
   assert.ok(pans.length, 'pan reaches the voice that is already sounding')
   transport.stop()
-  assert.deepEqual(closed.sort(), ['darwin', 'opalfall'], 'Stop still ends the rack')
+  assert.deepEqual(closed, ['darwin'], 'The mixer owns the strip effect')
 })
 
 test('an edit to an attack that is already queued takes back that attack and no other channel', async t => {
@@ -1554,7 +1556,7 @@ test('an end inside a step leaves notes in charge of the dials they modulate', t
       }
     })
   const { patch } = fresh('cascade8')
-  const saved = Object.fromEntries(Object.keys(dials).map(id => [id, slot(id, { source: 'Drums' })]))
+  const saved = Object.fromEntries(Object.keys(dials).map((id, index) => [id, slot(id, { strip: 'Drums', index })]))
   song.setConstellation({
     ...saved,
     cascade8: slot('cascade8', {

@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
 import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
 import { bundle, desk, Sound } from './transport/sound-desk.mjs'
 import { source } from './the-squirts/probes.mjs'
 
 const music = await bundle(`
   export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'
+  export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
@@ -15,7 +17,7 @@ const music = await bundle(`
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
   export { panGains } from '@waterfallmusic/sdk/devices/stereo-pan'
 `)
-const { devices, ids, sources, fresh, destinations, routed, createRack, strikeStore, legoweltHit, preparedSample } = music
+const { devices, ids, sources, fresh, destinations, routed, createRack, StripProcessors, strikeStore, legoweltHit, preparedSample } = music
 
 const rate = 48000
 const { l, r } = source({ rate, seed: 1983, probe: 'blips', field: 'stereo', seconds: 1.3, active: 0.99 })
@@ -23,7 +25,7 @@ const finite = n => assert.ok(Number.isFinite(n), 'Invalid audio parameter ' + n
 // A straight-through replacement of one of these effects must fail even
 // when the input still reaches the correct bus.
 const buffered = new Set([
-  'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
+  'bentreed', 'cavern', 'fogparlor', 'foreverfalls', 'fourotters', 'frosthold', 'highmist', 'icesieve',
   'looptavern', 'mangrove', 'opalfall', 'prismist', 'sluice', 'sluicebox', 'spillway',
   'sprayglass', 'threeweirs', 'wildrice',
 ])
@@ -143,6 +145,27 @@ function reaches(start, target) {
   return seen.has(target)
 }
 
+// Follow the real bypass wiring. A unity impulse at frame 80 must cancel
+// a negative one shifted by the kernel delay and any ScriptProcessor block.
+function checkBypass(stage, exit, id, buffer = 0) {
+  const frames = buffer + ({ icesieve: 1024, prismist: 1024, bentreed: 16 }[id] ?? 0)
+  const out = new Float64Array(4096)
+  out[80 + frames] = -1
+  function follow(node, time, value) {
+    if (node === exit) {
+      out[time] += value
+      return
+    }
+    if (node.kind === 'Gain') value *= node.gain.value
+    else if (node.kind === 'Delay') time += Math.round(node.delayTime.value * rate)
+    else assert.fail('Live branch on bypass: ' + id + ' ' + node.kind)
+    if (value) for (const to of node.outputs) follow(to, time, value)
+  }
+  stage.silence()
+  follow(stage.input, 80, 1)
+  assert.equal(Math.max(...out.map(Math.abs)), 0, id + ' dry residual')
+}
+
 function peak({ planes }) {
   let max = 0
   for (const plane of planes) for (let i = 0; i < plane.length; i++) max = Math.max(max, Math.abs(plane[i]))
@@ -202,46 +225,60 @@ test('Music Constellation includes the full device bank', () => assert.ok(ids.le
 for (const id of ids) {
   test('Music Constellation processes and releases ' + id, () => {
     const { ctx, nodes } = graph()
-    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
-    const strips = new Set(Object.values(buses))
-    const rack = createRack(ctx, buses)
+    const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
+    const exit = ctx.createGain()
+    const strips = new Set([...Object.values(buses), exit])
     const spec = devices[id]
-    const slot = { ...fresh(id), source: 'Falls', on: true }
     const effect = spec.kind === 'effect'
+    const slot = { ...fresh(id), ...(!effect && { source: 'Falls' }), on: true }
+    const inserts = new StripProcessors(() => ({ [id]: slot }))
+    const clock = inserts.clock(ctx)
+    const rack = createRack(ctx, buses, undefined, undefined, undefined, clock)
+    let stage
     if (spec.modulate) checkSockets(id, slot)
 
     try {
       rack.update({ [id]: fresh(id) }, 0, 110, 150)
       assert.equal(nodes.length, strips.size, 'Disabled device allocated nodes')
+      if (effect) {
+        stage = inserts.order.Master[0].create(exit)
+        buses.Falls.connect(stage.input)
+        stage.update(true)
+      }
       rack.update({ [id]: slot }, 0, 110, 150)
       for (let step = 0; step < 13; step++) rack.pulse(step, step / 10, 0.1, 110)
       const sends = nodes.filter(n => [...n.outputs].some(to => strips.has(to)))
       if (spec.kind === 'modulator') assert.equal(sends.length, 0)
-      else {
+      else if (effect) {
+        assert.equal(sends.length, 2)
+        assert.ok(sends.every(n => n.outputs.has(exit)))
+        assert.equal(sends.reduce((sum, n) => sum + n.gain.value, 0), 1, 'unity dry + wet')
+        assert.ok(stage.processing)
+      } else {
         assert.equal(sends.length, 1)
-        assert.ok(sends[0].outputs.has(effect ? buses.Grains : buses.Synth))
+        assert.ok(sends[0].outputs.has(buses.Synth))
         assert.equal(sends[0].gain.value, slot.level / 100)
       }
       const scripts = nodes.filter(n => n.kind === 'ScriptProcessor')
       if (buffered.has(id)) assert.ok(scripts.length, 'Missing offline processor')
       for (const script of scripts) {
-        assert.ok(reaches(script, effect ? buses.Grains : buses.Synth))
+        assert.ok(reaches(script, effect ? exit : buses.Synth))
         if (effect) assert.ok(reaches(buses.Falls, script))
         processBlocks(script, effect)
       }
       const started = nodes.filter(n => n.started)
       if (effect) {
-        assert.ok(reaches(buses.Falls, buses.Grains))
+        assert.ok(reaches(buses.Falls, exit))
         assert.ok(!reaches(buses.Falls, buses.Synth))
-        assert.ok(!started.some(n => reaches(n, buses.Grains)), 'Unprompted wet source')
+        assert.ok(!started.some(n => reaches(n, exit)), 'Unprompted wet source')
         for (const { curve } of nodes) {
           if (!curve) continue
           const zero = (curve.length - 1) / 2
           assert.ok(Math.abs(curve[Math.floor(zero)] + curve[Math.ceil(zero)]) <= 2e-7, 'Shaper added DC')
         }
-        rack.update({ [id]: { ...slot, source: 'Drums' } }, 13, 110, 150)
-        assert.equal(buses.Falls.outputs.size, 0)
-        assert.ok(reaches(buses.Drums, buses.Grains))
+        checkBypass(stage, exit, id, scripts[0]?.size)
+        assert.ok(!stage.processing)
+        assert.deepEqual(sends.map(n => n.gain.value).sort(), [0, 1])
       } else if (spec.kind === 'instrument') {
         const playing = started.filter(n => reaches(n, buses.Synth))
         assert.ok(playing.length || scripts.length, 'No scheduled voice reaches Synth')
@@ -253,6 +290,11 @@ for (const id of ids) {
         assert.equal(started.length, 0)
       }
     } finally {
+      if (stage) {
+        buses.Falls.disconnect(stage.input)
+        stage.close()
+        assert.equal(clock.listeners.size, 0)
+      }
       rack.stop()
     }
     for (const n of nodes) {
@@ -324,7 +366,7 @@ const followers = {
 
 function follow(id, slot, hits, { root = 110, steps = 16 } = {}) {
   const { ctx, nodes, advance } = graph()
-  const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
+  const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
   const rack = createRack(ctx, buses)
   const grid = hits && { length: steps, channels: new Map([[3, hits], [4, [{ at: 1, note: 90, velocity: 90 }]]]) }
   rack.update({ [id]: { ...fresh(id), on: true, ...slot } }, 0, root, 150, grid)
@@ -903,7 +945,7 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
   const notes = { length: 16, channels: new Map([[3, [{ at: 15, note: 57, velocity: 100, duration: 9 }]]]) }
   for (const id of [...players, 'facets', 'glaciermill']) {
     const { ctx, nodes, advance } = graph()
-    const buses = Object.fromEntries([...sources, 'Grains'].map(name => [name, ctx.createGain()]))
+    const buses = Object.fromEntries(sources.map(name => [name, ctx.createGain()]))
     const rack = createRack(ctx, buses)
     const patch = { ...fresh(id).patch, ...plain[id], ...(id === 'foldwater' && { drone: 1 }), ...(id === 'facets' && { held: 1 }) }
     const run = (from, to, channel, grid) => {
@@ -1439,4 +1481,72 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
   host.stop()
   assert.ok(quiet > .75 && quiet < .79, quiet)
   assert.ok(loud > .93 && loud <= 1, loud)
+})
+
+// Exercise the actual processor strings, including the messages queued
+// before installation. Feed one stereo render quantum (128 frames) at a time.
+test('all buffered inserts boot as worklets on an offline clock and pass sound', async t => {
+  const previous = globalThis.AudioWorkletNode, origin = globalThis.origin
+  globalThis.origin = 'null'
+  t.after(() => {
+    if (previous) globalThis.AudioWorkletNode = previous
+    else delete globalThis.AudioWorkletNode
+    if (origin) globalThis.origin = origin
+    else delete globalThis.origin
+  })
+  const effects = ids.filter(id => devices[id].kind === 'effect' && buffered.has(id))
+  assert.equal(effects.length, 14)
+  for (const id of effects) {
+    const { ctx } = graph()
+    const processors = new Map()
+    const host = { close() {} }
+    const port = { postMessage(data) { host.onmessage?.({ data: structuredClone(data) }) } }
+    let unit
+    const environment = {
+      sampleRate: rate, currentTime: 0, currentFrame: 0,
+      AudioWorkletProcessor: class { port = port },
+      registerProcessor(name, processor) { processors.set(name, processor) },
+    }
+    ctx.startRendering = () => {}
+    ctx.audioWorklet = {
+      async addModule(url) {
+        const source = decodeURIComponent(url.slice(url.indexOf(',') + 1))
+        runInNewContext(source, environment, { filename: id + '-worklet.js' })
+      },
+    }
+    globalThis.AudioWorkletNode = class {
+      constructor(context, name, options) {
+        const Constructor = processors.get(name)
+        assert.ok(Constructor, id)
+        unit = new Constructor(options)
+        host.postMessage = data => port.onmessage({ data: structuredClone(data) })
+        Object.assign(this, context.createGain(), { port: host })
+      }
+    }
+    const rack = { [id]: { ...fresh(id), on: true } }
+    const inserts = new StripProcessors(() => rack)
+    const exit = ctx.createGain()
+    const stage = inserts.order.Master[0].create(exit)
+    const clock = inserts.clock(ctx)
+    stage.update(true)
+    clock.update({}, 110, 150)
+    for (let step = 0; step < 13; step++)
+      clock.pulse({ step, time: step / 10, seconds: .1, root: 110 }, {}, 0)
+    await stage.ready
+    assert.ok(unit && stage.processing, id)
+    const output = buffer(2, 128, rate)
+    let peakOut = 0
+    for (let at = 0; at + 128 <= l.length; at += 128) {
+      ctx.currentTime = environment.currentTime = at / rate
+      environment.currentFrame = at
+      for (const data of output.planes) data.fill(0)
+      const input = [l, r].map(data => data.subarray(at, at + 128))
+      unit.process([input], [output.planes], {})
+      peakOut = Math.max(peakOut, peak(output))
+    }
+    assert.ok(peakOut > 1e-7, id + ' is silent')
+    checkBypass(stage, exit, id)
+    stage.close()
+    assert.equal(clock.listeners.size, 0)
+  }
 })

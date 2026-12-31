@@ -708,6 +708,7 @@ export function createStudio(
     inputs: mixer.inputs,
     submix: mixer.submix,
     connectTap: mixer.connectTap,
+    tapSeconds: mixer.tapSeconds,
     schedule,
     updateScene,
     update(_flow: number, _distance: number, ...args: Parameters<typeof updateScene>) {

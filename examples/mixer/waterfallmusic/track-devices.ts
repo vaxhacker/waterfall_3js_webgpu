@@ -35,7 +35,11 @@ import {
   effectPrograms,
   freshEffect,
   readEffect,
-  removeEffect,
+  insertId,
+  moveEffect,
+  positions,
+  stripOrder,
+  takeEffect,
   stripEffects,
   switchEffect,
   writeEffect,
@@ -44,7 +48,7 @@ import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arriva
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { busAudible } from '@waterfallsim/studio/scene/mixer'
-import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { arrangeRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
 import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
@@ -83,9 +87,6 @@ export interface CatalogEntry {
   readonly words?: readonly string[]
   /** `song`: one copy for the whole song. Adding it to a track moves it there. */
   readonly scope: 'track' | 'song'
-  /** Why this device cannot go on a track. addDevice() refuses it and
-   * songDevices() lists it. Absent for every device a track can hold. */
-  readonly offTrack?: string
 }
 
 export interface Program {
@@ -163,24 +164,7 @@ export interface TrackDevice {
   remove(): () => void
 }
 
-/** A device that plays for the whole song, outside every track. */
-export interface SongDevice {
-  readonly uid: string
-  readonly entry: CatalogEntry
-  /** Why it is not on a track, as a sentence to show. */
-  readonly reason: string
-  readonly on: boolean
-  readonly settings?: DeviceSettings
-  /** Absent when it has no switch of its own. */
-  setOn?(on: boolean): void
-}
-
 // ── Catalog ─────────────────────────────────────────────────────────────
-
-const offTrack = {
-  effect:
-    'It hears one of seven fixed audio strips and adds its sound on another, so it cannot sit in a track.',
-}
 
 /** tagged() fills this in. A device without a row in device-tags.ts still
  * shows up. The tests ask for the row. */
@@ -260,7 +244,6 @@ function rackEntries(): CatalogEntry[] {
       kind,
       ...unsorted,
       scope: 'song',
-      ...(kind === 'effect' ? { offTrack: offTrack.effect } : {}),
     }
   })
 }
@@ -348,17 +331,17 @@ function everyEntry() {
 }
 const entries = new Map(everyEntry().map(entry => [entry.key, entry]))
 
-/** Every device of WaterfallMusic, in picker order. The ones with `offTrack`
- * play for the whole song and cannot go on a track. */
+/** Every device of WaterfallMusic, in picker order. */
 export function catalog(): readonly CatalogEntry[] {
   return [...entries.values()]
 }
 
-const isEffect = ({ key }: CatalogEntry) => key.startsWith(stripKey(''))
+export const stripEntry = ({ key, kind }: Pick<CatalogEntry, 'key' | 'kind'>) =>
+  key.startsWith(stripKey('')) || (kind === 'effect' && key.startsWith('constellation:'))
 /** What a picker offers. `track` is everything that addDevice() takes, and
  * `strip` everything that addStripDevice() takes. A strip holds effects only. */
 export function addableDevices(place: 'track' | 'strip'): readonly CatalogEntry[] {
-  return catalog().filter(entry => (place === 'strip' ? isEffect(entry) : !entry.offTrack))
+  return place === 'strip' ? catalog().filter(stripEntry) : catalog()
 }
 
 // ── Settings ────────────────────────────────────────────────────────────
@@ -1096,17 +1079,34 @@ function sharing(project: MusicProject, channel: number, bus: Bus) {
 }
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {
-  const order = rackOrder(project.settings, bus)
+  const order = stripOrder(project, bus)
   const rows = order.map((effect, index): TrackDevice => {
+    const placement = {
+      channel,
+      bus,
+      index,
+      ...(shared.length ? { shared } : {}),
+      canMoveTo: (to: number) => to !== index && order[to] !== undefined,
+      moveTo: (to: number) => moveEffect(project, bus, effect, to),
+      remove: () => takeEffect(project, bus, effect),
+    }
+    if (typeof effect !== 'string') {
+      const id = insertId(effect)
+      return {
+        ...placement,
+        uid: effect.key,
+        entry: entries.get(effect.key)!,
+        bypassed: !project.constellation[id]!.on,
+        settings: rackSettings(project, id),
+        setBypassed: off => editSlot(project, id, { on: !off }),
+      }
+    }
     const entry = entries.get(stripKey(effect))!
     return {
       uid: stripUid(bus, effect),
       entry,
-      channel,
-      bus,
-      ...(shared.length ? { shared } : {}),
+      ...placement,
       bypassed: effectOff(project.settings, bus, effect),
-      index,
       settings: settingsOf<DevicePatch>(
         entry,
         () => readEffect(project.settings, bus, effect),
@@ -1116,22 +1116,6 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
         bus,
       ),
       setBypassed: off => project.tune(switchEffect(project.settings, bus, effect, off)),
-      canMoveTo: to => to !== index && order[to] !== undefined,
-      moveTo: to => {
-        if (order[to] === undefined) throw RangeError('No such place')
-        project.tune(editRack(project.settings, bus, { move: effect, to }) ?? {})
-      },
-      remove() {
-        const { patch, back } = removeEffect(project.settings, bus, effect)
-        const strip = project.trackId(bus)
-        // A script can play into a strip that is not on the desk.
-        const there = stripThere(project, bus)
-        project.tune(patch, { keepClock: true })
-        return () => {
-          if (stripThere(project, bus) === there && project.trackId(bus) === strip)
-            project.tune(back(project.settings), { keepClock: true })
-        }
-      },
     }
   })
   if (project.settings.avenue?.[bus]) rows.push(avenueRow(project, bus, channel, shared))
@@ -1286,6 +1270,36 @@ const otherCircuit = ({ settings }: MusicProject, bus: TrackId, circuit?: string
 /** `EQ+:classic` is the effect EQ+ with the circuit `classic` in it. */
 function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry) {
   if (entry === avenue) return addAvenue(project, bus)
+  if (entry.key.startsWith('constellation:')) {
+    const id = idOf(entry)
+    const current = project.constellation[id]
+    if (current?.strip === bus) throw RangeError(entry.title + ' is already on this audio strip.')
+    const old = current?.strip
+    const rack = old
+      ? positions(
+          project.constellation,
+          stripOrder(project, old).filter(e => typeof e === 'string' || e.key !== entry.key),
+        )
+      : project.constellation
+    const index = stripOrder(project, bus).length
+    const send = project.returns.some(letter => project.returnChannel(letter) === bus)
+    const slot = current ?? { ...fresh(id), ...(send && { level: 100 }) }
+    project.batch(() => {
+      // Pin implicit native effects before counting positions among them.
+      const s = project.settings
+      if (!s.effectChains?.[bus] || s.vintageEQ?.[bus]) {
+        const native = rackOrder(s, bus)
+        // EQ+ must be in the movable chain too. Its separate front socket
+        // cannot take an insert before it, or count toward a saved index.
+        const patch = s.vintageEQ?.[bus]
+          ? { ...arrangeRack(s, bus, []), effectChains: { ...s.effectChains, [bus]: native } }
+          : arrangeRack(s, bus, native)
+        project.tune(patch, { keepClock: true })
+      }
+      project.setConstellation({ ...rack, [id]: { ...slot, on: true, strip: bus, index } })
+    })
+    return entry.key
+  }
   const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
   const patch = addEffect(project.settings, bus, effect, model)
   if (!patch) {
@@ -1301,7 +1315,7 @@ export function addStripDevice(project: MusicProject, bus: TrackId, key: string)
   if (!stripThere(project, bus)) throw RangeError('No such audio strip')
   const entry = entries.get(key)
   if (!entry) throw RangeError('Unknown device')
-  if (!isEffect(entry)) throw RangeError(entry.title + ' goes on a MIDI track, not on an audio strip')
+  if (!stripEntry(entry)) throw RangeError(entry.title + ' goes on a MIDI track, not on an audio strip')
   return installEffect(project, bus, entry)
 }
 
@@ -1312,8 +1326,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   if (!project.tracks.midi.includes(channel)) throw RangeError('No such MIDI track')
   const entry = entries.get(key)
   if (!entry) throw RangeError('Unknown device')
-  if (entry.offTrack) throw RangeError(`${entry.title} cannot go on a track. ${entry.offTrack}`)
-  if (isEffect(entry)) {
+  if (stripEntry(entry)) {
     // Try it first. A refused effect must not leave a new route behind.
     const strip = project.destination(channel)
     if (strip) return installEffect(project, strip, entry)
@@ -1346,29 +1359,4 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     if (entry.kind === 'instrument') project.connectFirstOutput(channel, output.to)
   })
   return uid
-}
-
-// ── The rest of the song ────────────────────────────────────────────────
-
-/** The devices that play for the whole song: every one that cannot live on a
- * track with this engine, and those that could but play without one now. */
-export function songDevices(project: MusicProject): readonly SongDevice[] {
-  const rack = Object.entries(constellation).flatMap(([id, { kind }]) => {
-    const entry = entries.get(rackKey(id))!
-    const slot = project.constellation[id]
-    if (project.placements.find(entry.key)) return []
-    const loose = slot?.on && (kind === 'instrument' ? !slot.channel : !slot.patch.noteSource)
-    if (!entry.offTrack && !loose) return []
-    return [
-      {
-        uid: entry.key,
-        entry,
-        reason: entry.offTrack ?? 'It runs by itself until you add it to a track.',
-        on: !!slot?.on,
-        settings: rackSettings(project, id),
-        setOn: (on: boolean) => editSlot(project, id, { on }),
-      },
-    ]
-  })
-  return rack
 }

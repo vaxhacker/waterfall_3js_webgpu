@@ -357,19 +357,18 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       )
     attach(fallback, kernel.update)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
-        node = live
-        attach(live, update => live.port.postMessage(update))
-      })
-      .catch(offline)
-
+    ready = load(ctx).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(ctx, 'wf-highmist', { outputChannelCount: [2] })
+      node = live
+      attach(live, update => live.port.postMessage(update))
+    })
   return {
     input,
+    ready,
     pulse() {},
     update(p) {
       if (closed) return
@@ -411,6 +410,7 @@ export const device: Module = {
   id: 'highmist',
   title: 'High Mist Inn',
   kind: 'effect',
+  bufferFrames: 512,
   accent: '#f5adfc',
   help: 'Shimmer sends pitched echoes back into the room. Freeze sustains the tail and blocks new input.',
   dials,

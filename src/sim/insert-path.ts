@@ -13,7 +13,7 @@ import { afterFade, converterSeconds, delayBank, tapeSeconds, undertowSeconds } 
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
-import type { EffectChains, RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { insertOrder, type HostedChains, type HostedInsert, type HostedProcessor, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
 import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
@@ -39,7 +39,7 @@ import { headKeys, tape, tapeKey, type TapeDesign } from '@waterfallsim/studio/s
 import { tapeStage } from '@waterfallsim/studio/scene/tape-stage'
 
 export { eqProbe } from '@waterfallsim/studio/scene/processor-routing'
-export type InsertStage = 'Source' | 'Channel' | RackEffect
+export type InsertStage = 'Source' | 'Channel' | RackEffect | `host:${string}`
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
@@ -54,6 +54,7 @@ export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBa
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean
   effectChains?: EffectChains
+  hostedChains?: HostedChains
   avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
   /** A host offering Avenue as a return effect can feed it even with the rack empty. */
   feedAvenue?: boolean
@@ -83,7 +84,7 @@ type ColorStage = ReturnType<typeof colorInsert>
 
 // Two rack paths can read the same delay while their inputs crossfade.
 // A private send lets one path retire without disconnecting the other.
-function delayRoute(stage: ColorStage, outlet: GainNode, target: AudioNode) {
+function delayRoute(stage: { unit: { input: AudioNode; close(): void } }, outlet: GainNode, target: AudioNode) {
   let routes = 0
   function attach(next: AudioNode) {
     const input = outlet.context.createGain()
@@ -102,6 +103,7 @@ function delayRoute(stage: ColorStage, outlet: GainNode, target: AudioNode) {
   return attach(target)
 }
 
+type HostedRoute = { entry: HostedInsert; unit: HostedProcessor; delay: ReturnType<typeof delayRoute> }
 type ColorRoute = ColorStage & { name: RackEffect; delay?: ReturnType<typeof delayRoute> }
 
 /** One physical route. Each correction worklet sums with its own dry wire
@@ -112,6 +114,7 @@ export function insertPath(
   id: TrackId, order: readonly RackEffect[], source: AudioNode, destination: AudioNode,
   readKey?: KeyReader, parallelInput?: AudioNode, library?: SpaceLibrary,
   room?: ReturnType<typeof reverbInsert>, cloud?: ReturnType<typeof blkholeInsert>, keep?: readonly ColorRoute[], layout?: Boards,
+  hosted: readonly HostedInsert[] = [], retained?: readonly HostedRoute[],
 ) {
   const ctx = source.context
   const nodes = audioNodes(ctx)
@@ -142,8 +145,9 @@ export function insertPath(
   // A fresh delay line can take much longer to fill than a rack crossfade.
   // Leave unity wires for EQ on either side of each delay. Only the selected
   // position gets filters or readers. No live audio edges change on a move.
-  const initialEQ = order.indexOf('EQ')
-  const series = initialEQ < 0 ? order : order.filter(name => name !== 'EQ')
+  const chain = insertOrder(order, hosted)
+  const initialEQ = chain.indexOf('EQ')
+  const series = initialEQ < 0 ? chain : chain.filter(name => name !== 'EQ')
   const positions = new Set<number>()
   if (initialEQ >= 0) positions.add(initialEQ)
   for (const [i, name] of series.entries()) {
@@ -171,6 +175,8 @@ export function insertPath(
   let vent: ReturnType<typeof fumaroleInsert> | undefined
   let warmth: ReturnType<typeof audiowarmerInsert> | undefined
   const colors: ColorRoute[] = []
+  const extensions: HostedRoute[] = []
+  const extra = hosted.reduce((n, effect) => n + effect.frames(ctx.sampleRate, !!ctx.audioWorklet), 0) / ctx.sampleRate
   // Make only the requested ports. A new location needs a rack crossfade,
   // while a knob move or bypass changes the existing processor in place.
   const boards: {
@@ -233,6 +239,18 @@ export function insertPath(
     }
     const name = series[i]
     if (!name) break
+    if (typeof name !== 'string') {
+      const next = slots[i + 1]?.input ?? gain(1)
+      const previous = retained?.find(route => route.entry.key === name.key)
+      const outlet = previous ? undefined : gain(1)
+      const unit = previous?.unit ?? name.create(outlet!)
+      const delay = previous?.delay.attach(next) ?? delayRoute({ unit }, outlet!, next)
+      extensions.push({ entry: name, unit, delay })
+      taps[`host:${name.key}`] = next
+      connect(end, delay.input)
+      end = next
+      continue
+    }
     if (name === 'EQ+') {
       end = board(name, end)
       taps[name] = end
@@ -307,7 +325,7 @@ export function insertPath(
   const needsEQ = readEQ && eqProbe(keys)
   let bypassed = false
   function moveEQ(next: readonly RackEffect[], s: InsertFrame, solo?: EQSolo) {
-    if (boards.some(b => b.name === 'EQ') || s.vintageFX?.[id]?.EQ) return false
+    if (hosted.length || boards.some(b => b.name === 'EQ') || s.vintageFX?.[id]?.EQ) return false
     if (positions.size < 2 || !readEQ || (eq && !bypassed) || (s[keys.audioEqBypass] ?? 0) < .5) return false
     const index = next.indexOf('EQ')
     if (index >= 0 && !slots[index]) return false
@@ -376,7 +394,7 @@ export function insertPath(
   }
 
   function processing() {
-    if (last?.processing) return true
+    if (last?.processing || extensions.some(({ unit }) => unit.processing)) return true
     return boards.some(b => b.unit.processing) || colors.some(stage => stage.unit.processing) || sampler?.meter?.state === 'active' || !!hole?.processing || !!resonator?.processing || !!dub?.processing || !!vent?.processing || !!warmth?.processing || !!door?.processing || reverbOn || !!tone?.processing || !!eq?.processing || compressor?.state === 'active' || deck?.state === 'active'
   }
   function route() {
@@ -392,10 +410,11 @@ export function insertPath(
     for (const b of boards) b.unit.route(!parallel || processing())
     for (const { unit } of colors) unit.route(!parallel || processing())
     door?.route(!parallel || processing())
+    for (const { unit } of extensions) unit.route?.(!parallel || processing())
     if (direct) {
       const value = +(parallel && processing())
       // Preserve the original short fade on a parallel Glue-only return.
-      if (first || (ctx.currentTime === 0 && (tapeOn || last))) initialize(direct.gain, value)
+      if (first || (ctx.currentTime === 0 && (tapeOn || last || extensions.length))) initialize(direct.gain, value)
       else set(direct.gain, value, 0.009)
     }
     if (bypass) {
@@ -412,7 +431,7 @@ export function insertPath(
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
   let clock = 0, towClock = 0, tapeClock = 0
   const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (deck?.unavailable ? 0 : tapeClock)
-  const intrinsic = () => (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
+  const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
   function align(wait: number, prime = false) {
@@ -433,6 +452,11 @@ export function insertPath(
     if (last?.ready !== pendingLast) {
       pendingLast = last?.ready
       void pendingLast?.then(route)
+    }
+    for (const { unit } of extensions) {
+      const before = unit.ready
+      unit.update(open)
+      if (direct && unit.ready && (first || before !== unit.ready)) void unit.ready.then(route, () => {})
     }
     for (const b of boards) b.update(s, open, stepped(loudness))
     if (sampler && readConverter) {
@@ -574,7 +598,7 @@ export function insertPath(
   function close() {
     if (closed) return
     closed = true
-    if (releaseTap) for (const node of Object.values(taps)) if (node !== source) releaseTap(node)
+    if (releaseTap) for (const node of Object.values(taps)) if (node && node !== source) releaseTap(node)
     cancelRelease?.()
     if (firstWire) source.disconnect(firstWire)
     if (direct) parallelInput?.disconnect(direct)
@@ -591,6 +615,7 @@ export function insertPath(
       if (delay) delay.close()
       else unit.close()
     }
+    for (const stage of extensions) stage.delay.close()
     for (const b of boards) b.unit.close()
     door?.close()
     alignment?.close()
@@ -600,12 +625,14 @@ export function insertPath(
     output.disconnect()
   }
   return {
+    hosted, extensions, extra,
     get order() { return order },
     get eq() { return eq },
     get requestedClock() { return clock + towClock + tapeClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
       const c = tapeClock ? deck?.ready : undefined
+      if (extensions.length) return Promise.all([a, b, c, ...extensions.map(e => e.unit.ready)])
       return b || c ? Promise.all([a, b, c]) : a
     },
     get stageWait() { return stageWait },
@@ -614,7 +641,7 @@ export function insertPath(
       if (previous !== undefined) align(previous + intrinsic(), true)
     },
     get seconds() {
-      return (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
+      return extra + (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
     },
     boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,

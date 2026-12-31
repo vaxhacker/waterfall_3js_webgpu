@@ -1,7 +1,8 @@
 # Duet two-track mixer
 
 For the workstation, see [WaterfallMusic](waterfallmusic/README.md), including
-its [recording credits](waterfallmusic/README.md#recording-credits).
+[recording credits](waterfallmusic/README.md#recording-credits) and
+[Constellation audio effects](waterfallmusic/README.md#constellation-audio-effects).
 
 In the WaterfallSim checkout, run `npm run test:sdk` and open
 `.cache/sdk/mixer.html`. In the generated Studio project, open `mixer.html`

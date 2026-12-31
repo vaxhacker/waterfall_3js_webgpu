@@ -13,7 +13,7 @@ import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { type LoopClock, type PerformanceClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
 
-type Source = Slot['source']
+type Source = NonNullable<Slot['source']>
 type Reader = { node: GainNode; close(): void }
 type Mixer = {
   input(bus: Bus): GainNode | undefined
@@ -317,7 +317,7 @@ export function startRack(
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
-  const outputs = new Map<number | 'Grains', Output>()
+  const outputs = new Map<number, Output>()
   const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
   let lastRoot: number | undefined
@@ -370,18 +370,17 @@ export function startRack(
     node.gain.setValueAtTime(1, begin)
     if (Number.isFinite(end)) node.gain.setValueAtTime(0, end)
   }
-  const audible = (channel: number | 'Grains') =>
-    channel === 'Grains' || !channel || score.channelAudible(channel)
-  function group(channel: number | 'Grains') {
+  const audible = (channel: number) => !channel || score.channelAudible(channel)
+  function group(channel: number) {
     let output = outputs.get(channel)
     if (!output) {
       const gate = ctx.createGain()
       windowGain(gate)
       // An instrument may hold a note forever. Let go of it when the song ends.
-      if (ring > stop && channel !== 'Grains') gate.gain.setTargetAtTime(0, stop, 0.5)
+      if (ring > stop) gate.gain.setTargetAtTime(0, stop, 0.5)
       // Mute the track as a whole, including tails of removed receivers.
       // The transport window on the next gain must still end sample-exactly.
-      const port = channel && channel !== 'Grains' ? ctx.createGain() : gate
+      const port = channel ? ctx.createGain() : gate
       output = { port, gate, audible: audible(channel) }
       if (port !== gate) {
         port.gain.value = Number(output.audible)
@@ -397,9 +396,6 @@ export function startRack(
     {
       get Synth() {
         return group(0)
-      },
-      get Grains() {
-        return group('Grains')
       },
       get Falls() {
         return fromStrip('Falls')
@@ -430,6 +426,7 @@ export function startRack(
       }
     },
     ownerOf,
+    song.inserts.clock(ctx),
     song.scene,
   )
 
@@ -447,7 +444,7 @@ export function startRack(
         port.gain.setTargetAtTime(Number(on), ctx.currentTime, 0.004)
         output.audible = on
       }
-      const bus = channel === 'Grains' ? 'Grains' : destination(channel)
+      const bus = destination(channel)
       const node = bus && input(bus)
       if (target === node) continue
       if (target) gate.disconnect(target)
@@ -486,7 +483,7 @@ export function startRack(
     if (now >= ring) return close()
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
-    if (!slots.length && !outputs.size) return
+    if (!slots.length && !outputs.size && !previous) return
     // An export has no clock to keep and renders every note where it falls.
     if (!('startRendering' in ctx)) host.limit(edited ? later : allow(12))
     const moved = loopVersion !== (loop?.version ?? 0)
@@ -502,18 +499,13 @@ export function startRack(
     const needed = new Set<string>()
     const feeds = song.stripFeeds
     const reaches = (from: Bus, to: Bus) => song.reaches(from, to, feeds)
-    // A wet return can also feed Falls through a strip group or monitor.
-    // Check every armed capture's actual output, regardless of slot order.
-    const captures = new Set<Bus>()
+    // Sampling instruments can still arm a Falls tap. Never feed it back.
     const blocked = new Set<string>()
     for (const [id, slot] of slots) {
       if (!slot?.on || !devices[id]?.capture?.(slot.patch)) continue
       const bus = destination(outputChannel(id, slot, ownerOf(id)))
       if (bus && reaches(bus, 'Falls')) blocked.add(id)
-      else {
-        if (bus) captures.add(bus)
-        needed.add('Falls/mixer')
-      }
+      else needed.add('Falls/mixer')
     }
     let needsNotes = false
     let triggered = false
@@ -523,12 +515,8 @@ export function startRack(
       if (!slot?.on || blocked.has(id)) continue
       const device = devices[id]!
       if (device.kind === 'modulator') {
-        if (device.sense) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
+        if (device.sense && slot.source) needed.add(slot.source + (slot.patch.beforeDry ? '/post' : '/mixer'))
         triggered ||= !!slot.patch.noteSource
-      } else if (device.kind === 'effect') {
-        if (reaches('Grains', slot.source)) continue
-        if (reaches('Grains', 'Falls') && [...captures].some(bus => reaches(bus, slot.source))) continue
-        needed.add(slot.source + '/mixer')
       } else if (device.midi && slot.channel) {
         if (!score.channelAudible(slot.channel)) continue
         needsNotes = true
@@ -539,6 +527,7 @@ export function startRack(
     }
     if (!playing) {
       host.update(null, 0, 0, score.tempo)
+      previous = undefined
       route()
       retireReaders()
       notes = undefined

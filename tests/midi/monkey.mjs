@@ -88,7 +88,7 @@ function opening(seed, roll) {
       const [a, b, c] = buses
       // Avenue always sits last on its strip, so it has no other place to go.
       const key = pick(inserts.filter(d => !d.key.startsWith('strip:EQ') && d.key !== 'strip:Avenue')).key
-      const uid = 'strip:' + a + ':' + key.slice(6)
+      const uid = key.startsWith('constellation:') ? key : 'strip:' + a + ':' + key.slice(6)
       return [
         ['midi'], ['audio'], ['audio'], ['audio'], ['audioTo', 1, a], ['rename', b, pick(names)],
         ['listen', b, a, pick(['pre', 'post', 'mixer'])], ['strip', b, c],
@@ -498,6 +498,13 @@ function inventory(p, rows, song) {
     if (bank === 'constellation') {
       const slot = song.constellation?.[id]
       if (slot && 'owner' in slot) throw Error('Duplicate ownership ' + key)
+      if (slot?.strip) {
+        const row = rows.find(d => d.uid === key)
+        if (row?.bus !== slot.strip || row.index !== slot.index || row.bypassed === slot.on)
+          throw Error('Wrong insert position or power ' + key)
+        wanted.add(key)
+        continue
+      }
       if (slot?.on && !slot.channel && !placed.has(key)) throw Error('Playing without an owner ' + key)
       need(slot?.channel, key)
     }
@@ -507,6 +514,7 @@ function inventory(p, rows, song) {
   // Avenue has a bank of its own, behind the other effects of a strip.
   for (const bus of Object.keys(song.settings.avenue ?? {})) wanted.add('strip:' + bus + ':Avenue')
   for (const uid of wanted) {
+    if (uid.startsWith('constellation:')) continue
     const [place, bus] = uid.split(':')
     if (owners.get(uid) !== (place === 'strip' ? bus : Number(place))) throw Error('Missing owner of ' + uid)
   }
@@ -575,7 +583,7 @@ function untouched(before, after, [op, at, key], device, oldSounds, newSounds) {
   const own = returning ? song => ({ ...song, returns: undefined }) : song => song
   const lane = device && isSource(device) ? laneOf(device) : at
   const moved = op === 'add' && device?.entry.scope === 'song' ? key : undefined
-  const strip = op === 'add' && key.startsWith('strip:') && midi(at) ? device?.bus ?? at : at
+  const strip = op === 'add' && midi(at) ? device?.bus ?? at : at
   for (const place of [...before.trackLayout.midi, ...before.trackLayout.audio]) {
     if (place === lane || place === strip) continue
     const i = place - 1

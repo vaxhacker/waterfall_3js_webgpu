@@ -695,19 +695,21 @@ test('a MIDI modulator leaves the intro behind when the range repeats', async t 
   s.setStep(1, 3, { velocity: 90, note: 56 })
   s.setStep(1, 11, { velocity: 102, note: 72 })
   const curve = api.fresh('cascade8')
-  const reed = api.fresh('bentreed')
-  // A flat high curve turns Drive all the way up after a matching note.
+  // A pattern instrument hears every pulse, so it can tell which value it got.
+  const falls = api.fresh('foreverfalls')
+  const { max } = api.devices.foreverfalls.dials.find(({ key }) => key === 'interval')
+  // A flat high curve turns the dial all the way up after a matching note.
   Object.assign(curve.patch, { noteSource: 1, points: 2, point0_0: 100, point0_1: 100 })
-  curve.destinations[0] = 'bentreed/drive'
+  curve.destinations[0] = 'foreverfalls/interval'
   const pulses = []
   let current
-  t.mock.method(api.devices.bentreed, 'create', () => ({
-    update({ drive }) { current = drive },
-    pulse({ drive }, { step }) { pulses.push([step, drive]) },
+  t.mock.method(api.devices.foreverfalls, 'create', () => ({
+    update({ interval }) { current = interval },
+    pulse({ interval }, { step }) { pulses.push([step, interval]) },
     close() {},
   }))
   const follow = noteFilter => song.setConstellation({
-    bentreed: { ...reed, on: true, source: 'Drums' },
+    foreverfalls: { ...falls, on: true },
     cascade8: { ...curve, on: true, level: 100, channel: 1, patch: { ...curve.patch, noteFilter } },
   })
   follow(-1)
@@ -715,18 +717,18 @@ test('a MIDI modulator leaves the intro behind when the range repeats', async t 
   await transport.play()
   run(transport.start + 6 * 0.125)
   transport.setLoopRange({ start: 8, length: 4 })
-  assert.equal(current, 24, 'moving the end has not jumped yet')
+  assert.equal(current, max, 'moving the end has not jumped yet')
   run(transport.start + 12.5 * 0.125)
-  assert.equal(current, reed.patch.drive, 'the jump starts a new run')
+  assert.equal(current, falls.patch.interval, 'the jump starts a new run')
   run(transport.start + 14.5 * 0.125)
-  assert.equal(current, 24, 'note 72 inside the range still triggers')
+  assert.equal(current, max, 'note 72 inside the range still triggers')
   follow(56)
   run(transport.start + 18.5 * 0.125)
   assert.equal(transport.error, '')
-  assert.deepEqual(pulses.filter(([step]) => step === 8).map(([, drive]) => drive), [
-    24, reed.patch.drive, reed.patch.drive,
+  assert.deepEqual(pulses.filter(([step]) => step === 8).map(([, interval]) => interval), [
+    max, falls.patch.interval, falls.patch.interval,
   ])
-  assert.equal(current, reed.patch.drive, 'the live dial follows the same attacks')
+  assert.equal(current, falls.patch.interval, 'the live dial follows the same attacks')
 })
 
 test('a rack attack booked before a late range change stays with MIDI and the player', async t => {

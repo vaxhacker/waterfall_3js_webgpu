@@ -358,17 +358,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       else engine.pulse(m)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) buffered()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
-        connect(node, m => node.port.postMessage(m))
-      })
-      .catch(buffered)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-sprayglass', { outputChannelCount: [2] })
+      connect(node, m => node.port.postMessage(m))
+    })
   return {
     input,
+    ready,
     update(p, _root, bpm) {
       if (closed || (tempo === bpm && current && controls.every(d => current?.[d.key] === p[d.key]))) return
       current = { ...p }
@@ -397,6 +397,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const device: Module = {
   id: 'sprayglass',
   kind: 'effect',
+  bufferFrames: 512,
   title: 'Spray Glass Disco',
   accent: '#ffa2d4',
   help: 'Each attack scatters three grains. Recycle cuts them again. Duck tucks the return under fresh attacks.',

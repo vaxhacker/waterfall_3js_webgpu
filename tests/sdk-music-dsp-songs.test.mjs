@@ -25,7 +25,10 @@ test('a song keeps the settings of every device and refuses a value out of range
     const patch = Object.fromEntries(g.dials.map(d => [d.key, d.value]))
     sequence.setGenerator(n, { active: g.id, patches: { ...patches, [g.id]: patch } })
   }
-  const rack = Object.fromEntries(Object.keys(constellation).map(id => [id, fresh(id)]))
+  // The effects share the Master, each in its own place.
+  const effects = Object.keys(constellation).filter(id => constellation[id].kind === 'effect')
+  const rack = Object.fromEntries(Object.keys(constellation).map(id =>
+    [id, effects.includes(id) ? fresh(id, 'Master', effects.indexOf(id)) : fresh(id)]))
   source.project.setConstellation(rack)
 
   const text = source.save()

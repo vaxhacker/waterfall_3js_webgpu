@@ -36,12 +36,41 @@ export function placeLabel(project: MusicProject, place: ChainPlace) {
 export const canBypass = (device: TrackDevice) => device.canBypass !== false
 export const canRemove = (device: TrackDevice) => device.canRemove !== false
 export const canMoveTo = (device: TrackDevice, index: number) => device.canMoveTo?.(index) !== false
-/** What a picker can offer in this place. Some devices play for the whole song
- * and have no track to go on. A strip takes effects, and Master a few more. */
+
+/** Use one address for an instrument strip even when it appears only on MIDI. */
+export function stripPlace(project: MusicProject, strip: TrackId): ChainPlace | undefined {
+  if (stripThere(project, strip)) return strip
+  if (strip !== 'Master' && !isReturn(strip))
+    return project
+      .audioInputSources()
+      .get(strip)
+      ?.find(source => source.channel)?.channel
+}
+
+export function effectPlace(project: MusicProject, key: string): ChainPlace | undefined {
+  if (!key.startsWith('constellation:')) return
+  const strip = project.constellation[parseKey(key).id]?.strip
+  if (strip) return stripPlace(project, strip)
+}
+
+/** The picker can move a singleton here from any strip, including Main. */
+export function effectLocations(project: MusicProject, others?: ReadonlyMap<string, string>) {
+  const places = new Map(others)
+  for (const [id, slot] of Object.entries(project.constellation)) {
+    if (!slot?.strip) continue
+    const key = 'constellation:' + id
+    places.set(key, placeLabel(project, effectPlace(project, key) ?? slot.strip))
+  }
+  return places
+}
+
+/** A strip takes audio effects. Some Studio effects are available only on Main. */
 export function addable(place: ChainPlace): readonly CatalogEntry[] {
   if (typeof place === 'number') return addableDevices('track')
   const fits: readonly string[] = availableEffects(place)
-  return addableDevices('strip').filter(({ key }) => key === avenue.key || fits.includes(key.split(':')[1]!))
+  return addableDevices('strip').filter(
+    ({ key }) => key === avenue.key || key.startsWith('constellation:') || fits.includes(key.split(':')[1]!),
+  )
 }
 
 /** The devices in one place, in the order the signal passes them. What only
@@ -73,7 +102,7 @@ export function laneOf({ uid, channel }: TrackDevice) {
 }
 
 /** An effect sits on an audio strip, behind the instruments that play into it. */
-export const onStrip = ({ entry }: TrackDevice) => entry.key.startsWith('strip:')
+export const onStrip = ({ bus }: TrackDevice) => bus !== undefined
 
 /** The audio strip an effect sits on. */
 export const stripOf = (device: TrackDevice) => device.bus

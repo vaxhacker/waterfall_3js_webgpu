@@ -124,3 +124,29 @@ test('both pitch shifters run as isolated serialized audio processors', () => {
     for (const x of output) assert.ok(x.every(Number.isFinite) && rms(x) > 1e-6)
   }
 })
+
+// An asymmetric stereo impulse train also exposes swapped channels and
+// off-by-one overlap/add errors at a worklet boundary.
+test('the neutral spectral inserts null at their declared delay for every window', t => {
+  const left = new Float32Array(12288)
+  left[80] = .25
+  left[2047] = -.125
+  const right = left.map((_, i) => i === 128 ? .375 : 0)
+  for (const { device } of [ice, prism]) {
+    for (let size = 0; size <= device.dials.find(d => d.key === 'size').max; size++) {
+      const patch = { ...defaults(device), size, pre: 0, depth: 0, feedback: 0, trim: 0, drive: 0, amount: 0 }
+      const kernel = device === ice.device
+        ? ice.iceKernel(rate, ice.icePlan(patch), fft.fourier, fft.separate, ice.opening)
+        : prism.prismKernel(rate, fft.fourier, prism.delaySteps)
+      kernel.configure?.(patch, 120)
+      const a = new Float32Array(left.length), b = new Float32Array(left.length)
+      for (let i = 0; i < left.length; i += 128)
+        kernel.process(...[left, right, a, b].map(x => x.subarray(i, i + 128)), i / rate)
+      const delay = a.findIndex(v => Math.abs(v) > .1) - 80
+      const residual = Math.max(...[a, b].map((x, ch) => rms(x.map((v, i) => v - ([left, right][ch][i - delay] ?? 0)))))
+      t.diagnostic(device.id + ' ' + delay + ' frames, residual RMS ' + residual)
+      assert.ok(residual < 1e-8)
+      assert.equal(delay, device.latency(patch))
+    }
+  }
+})

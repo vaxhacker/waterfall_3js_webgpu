@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, devicesOn, laneOf, mixerBuses, noteSources, players,
-  songDevices, stripTitle, trackDevices,
+  stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -185,7 +185,6 @@ test('a sound goes quiet with its track as it does by itself, and both undo the 
   assert.equal(docs.save(), before)
   const history = songHistory(t, project)
   project.removeMidiTrack(1)
-  assert.deepEqual(songDevices(project).filter(d => d.on), [], 'Nothing starts to play by itself')
   assert.deepEqual(saved().settings, alone.settings)
   history.undo()
   project.tune({ audioChoir: 12 })

@@ -6,7 +6,7 @@ import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { patterns } from '@waterfallmusic/sdk/channel-title'
-import { catalog, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+import { catalog, stripEntry, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
 
 /** Why a device is greyed out on a track, as the track is now.
  * blocked: it cannot be added. idle: it can, but would do nothing yet. */
@@ -37,19 +37,18 @@ export interface TrackSignal {
  * every device first, and only then does anything sound. So a new device at
  * the end of the chain still changes what the instruments before it play. */
 export function deviceFit(
-  entry: Pick<CatalogEntry, 'key' | 'kind'> & { readonly offTrack?: string },
+  entry: Pick<CatalogEntry, 'key' | 'kind'>,
   track: TrackSignal,
   program?: Named,
 ): DeviceFit | undefined {
   const { key } = entry
-  if (entry.offTrack) return { state: 'blocked', reason: entry.offTrack }
   // `strip:EQ+:classic` is a circuit inside the effect `strip:EQ+`.
   const [bank, id] = key.split(':')
   if (track.present.has(key) || (bank === 'strip' && track.present.has(bank + ':' + id)))
     return { state: 'blocked', reason: 'On this track' }
   if (key === 'sampler' && !track.pads) return { state: 'idle', reason: 'Pads are empty' }
   const facts = factsOf(key, program)
-  if (facts?.includes('processesAudio') && !(bank === 'strip' ? track.stripSound : track.sound))
+  if (facts?.includes('processesAudio') && !(stripEntry(entry) ? track.stripSound : track.sound))
     return { state: 'idle', reason: 'Needs sound first' }
   if (facts?.includes('needsNotes') && !track.notes) return { state: 'idle', reason: 'Needs notes' }
   if (bank === 'generator' && track.blocker)

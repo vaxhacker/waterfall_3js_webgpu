@@ -29,7 +29,11 @@ test('every Constellation program restores all its dials in a separate silent sl
     const spec = devices[id]
     const initial = fresh(id)
     assert.equal(initial.on, false, id)
-    assert.equal(initial.source, 'Wf33', id)
+    if (spec.kind === 'effect') {
+      assert.equal(initial.strip, 'Master')
+      assert.equal(initial.index, 0)
+      assert.ok(!('source' in initial || 'destinations' in initial))
+    } else assert.equal(initial.source, 'Wf33', id)
     assert.equal(Object.keys(initial.patch).length, spec.dials.length, id)
     assert.ok(spec.presets.length, id)
     for (const { name, patch } of [{ name: 'Initial', patch: {} }, ...spec.presets]) {
@@ -38,7 +42,7 @@ test('every Constellation program restores all its dials in a separate silent sl
       const copy = readRack(wire)
       assert.deepEqual(copy, wire, id + ' / ' + name)
       assert.notEqual(copy[id].patch, wire[id].patch)
-      assert.notEqual(copy[id].destinations, wire[id].destinations)
+      if (spec.kind !== 'effect') assert.notEqual(copy[id].destinations, wire[id].destinations)
       assert.deepEqual(routed(copy, 0), {})
     }
   }

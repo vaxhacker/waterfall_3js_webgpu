@@ -6,9 +6,9 @@ import {
   checkedSubmix,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
+import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
-import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { devices, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   audioTrackLimit,
@@ -36,8 +36,10 @@ import {
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import {
+  openReturns,
   readReturns,
   readStudioModes,
+  returnChannelOf,
   returnGraph,
   returnIds,
   type ReturnLanes,
@@ -245,6 +247,49 @@ function checkedSongReturns(song: MusicSong) {
   return returns
 }
 
+/** Enabled track devices need an owner. Removed devices can keep their silent patches. */
+function checkOwners(song: MusicSong) {
+  const { midi } = song.trackLayout
+  const rack = song.constellation ?? {}
+  const lanes = song.returns ?? {}
+  const strips = new Set([
+    'Master',
+    ...song.trackLayout.audio,
+    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)),
+  ])
+  const positions = new Map<string, Set<number>>()
+  const channels = instrumentChannels(
+    [...buses.map(id => song.inputs[id]), song.samplerChannel],
+    song.chains,
+    rack,
+  )
+  for (const channel of channels) if (!midi.includes(channel)) throw TypeError('Missing instrument track.')
+  for (const [id, slot] of Object.entries(rack)) {
+    const spec = devices[id]!
+    if (slot?.strip) {
+      const { strip, index } = slot
+      const used = positions.get(strip) ?? new Set<number>()
+      if (!strips.has(strip) || index === undefined || used.has(index))
+        throw TypeError('Invalid position for ' + spec.title)
+      used.add(index)
+      positions.set(strip, used)
+      continue
+    }
+    if (!slot?.on) continue
+    const assigned = spec.midi
+      ? slot.channel && (spec.kind === 'instrument' || slot.patch.noteSource)
+      : song.devices?.placed.some(row => row.key === rackKey(id))
+    if (!assigned) throw TypeError('Missing track for ' + spec.title)
+  }
+  for (const slot of Object.values(rack)) {
+    if (!slot?.strip) continue
+    const { strip } = slot
+    const native =
+      (song.settings.effectChains?.[strip]?.length ?? 0) + Number(!!song.settings.vintageEQ?.[strip])
+    if (slot.index! >= native + positions.get(strip)!.size) throw TypeError('Invalid effect position.')
+  }
+}
+
 function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
@@ -391,6 +436,7 @@ function readSong(text: string) {
   if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
     throw TypeError('Unexpected Studio settings or routes.')
   song.settings = patch
+  checkOwners(song)
   return { song, sequence }
 }
 
@@ -616,7 +662,9 @@ export class MusicDocuments extends EventTarget {
   }
 
   save(): string {
-    const text = JSON.stringify(this.snapshot())
+    const song = this.snapshot()
+    checkOwners(song)
+    const text = JSON.stringify(song)
     checkSize(text)
     return text
   }

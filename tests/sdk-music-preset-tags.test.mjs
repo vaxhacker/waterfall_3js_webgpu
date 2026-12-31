@@ -2,8 +2,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicProject, addableDevices, catalog, findDevices, indexDevices, presetFinder, presetSheet, presetTags, presetWords, programSource,
-  programsFor, songDevices,
+  addableDevices, catalog, findDevices, indexDevices, presetFinder, presetSheet, presetTags, presetWords,
+  programsFor,
 } from './midi/workstation.mjs'
 
 /** What is wrong with the tags of one device, one line per preset. */
@@ -24,14 +24,10 @@ function mistakes({ key, title }, presets, tagged = presetTags(key)) {
 }
 
 test('every factory preset has two to four tags', () => {
-  const off = new Map(songDevices(new MusicProject()).map(device => [device.entry.key, device]))
   const wrong = []
   let count = 0
   for (const entry of catalog()) {
-    // The picker's own lists. A device that no track can hold is not in it.
-    const list = entry.offTrack
-      ? programSource(off.get(entry.key)).list()
-      : programsFor(entry.key.startsWith('strip:') ? 'Falls' : 1, entry.key)
+    const list = programsFor(entry.key.startsWith('strip:') ? 'Falls' : 1, entry.key)
     const factory = list.filter(({ bank }) => bank === 'Factory')
     wrong.push(...mistakes(entry, factory.map(({ name }) => name)))
     for (const { id, name, tags } of factory) {

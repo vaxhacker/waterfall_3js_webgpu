@@ -70,11 +70,21 @@ function closeSends(
   })
 }
 
+/** The mixer resets the settings of a strip. Its hosted effects and sends go in the same step of History. */
+function resetStrip(project: MusicProject, bus: TrackId, closeAll: () => void) {
+  project.batch(() => {
+    project.takeInserts(bus)
+    closeAll()
+  })
+}
+
 /** Reset strip covers the sends to C and D too. Those to A and B are among its settings. */
 export const resetSends = (project: MusicProject, bus: Bus) => () =>
-  closeSends(
-    project,
-    project.returns.filter(id => !isStudioReturn(id)).map(id => [bus, id] as const),
+  resetStrip(project, bus, () =>
+    closeSends(
+      project,
+      project.returns.filter(id => !isStudioReturn(id)).map(id => [bus, id] as const),
+    ),
   )
 
 const soloed = (project: MusicProject, id: ReturnId, s: Settings) =>
@@ -100,7 +110,13 @@ export function returnState(project: MusicProject, id: ReturnId, s: Settings) {
   if (s[mute] >= 0.5) return 'Muted'
   if (s[level] <= -60) return 'Level off'
   if (!soloed(project, id, s) && project.returns.some(other => soloed(project, other, s))) return 'Other solo'
-  if (!studio && !rackOrder(s, channel).length && !s.avenue?.[channel]) return 'No effects'
+  if (
+    !studio &&
+    !rackOrder(s, channel).length &&
+    !project.inserts.order[channel]?.length &&
+    !s.avenue?.[channel]
+  )
+    return 'No effects'
   const { audio } = project.tracks
   const solo = audio.some(bus => s[mixKey(bus, 'Solo')] >= 0.5)
   const selected = solo ? [...soloPath(s, project.submix).heard] : audio
@@ -189,9 +205,11 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
         routing: () => (project.returns.includes(id) ? returnActions(project, id) : nothing),
         dryStart: true,
         reset: () =>
-          closeSends(
-            project,
-            project.returns.map(to => [id, to] as const),
+          resetStrip(project, project.returnChannel(id), () =>
+            closeSends(
+              project,
+              project.returns.map(to => [id, to] as const),
+            ),
           ),
         ...(open ? { clearSends: () => closeSends(project, all) } : {}),
       }

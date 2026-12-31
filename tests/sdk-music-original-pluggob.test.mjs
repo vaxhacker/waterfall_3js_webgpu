@@ -14,7 +14,6 @@ import {
   devicesOn,
   fresh,
   sdkAlias,
-  songDevices,
   constellation,
 } from './midi/workstation.mjs'
 
@@ -52,6 +51,7 @@ const { outputFiles } = await build({
       .concat(
         "export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'",
         "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
+        "export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'",
         "export { programSource } from '@waterfallmusic/sdk/programs'",
       )
       .join('\n'),
@@ -95,12 +95,19 @@ test('new slots and factory patches start alike, and a song keeps the other choi
     }
     rack[id] = { ...slot, patch: { ...slot.patch, ...other } }
   }
+  // The effects share the Master, each in its own place.
+  const effects = ids.filter(id => constellation[id].kind === 'effect')
+  const placed = slots => {
+    effects.forEach((id, index) => { slots[id].index = index })
+    return slots
+  }
+  placed(rack)
   rack.bentreed.patch.drive = 15
   rack.millwheel.patch.division = 12
   rack.threeweirs.patch.clock = 2
   project.setConstellation(rack)
   const saved = docs.save()
-  project.setConstellation(Object.fromEntries(ids.map(id => [id, fresh(id)])))
+  project.setConstellation(placed(Object.fromEntries(ids.map(id => [id, fresh(id)]))))
   const started = docs.save()
   assert.doesNotThrow(() => docs.inspect(saved))
   docs.load(saved)
@@ -144,6 +151,7 @@ function graph(id, patch) {
   function node(kind, props) {
     const n = {
       kind,
+      context: ctx,
       inputs: [],
       outputs: [],
       ...props,
@@ -188,6 +196,7 @@ function graph(id, patch) {
       return { duration: length / hz, getChannelData: () => data }
     },
     createWaveShaper: () => node('shape'),
+    createScriptProcessor: () => node('script'),
     createBiquadFilter: () => node('filter', { frequency: param(), Q: param() }),
   }
   const out = node('output')
@@ -775,9 +784,8 @@ browserTest(() => {})('shared programs recall Constellation values and notice an
   for (const id of reviewed) {
     const data = chosen(id, fresh(id))
     const key = 'constellation:' + id
-    // An effect of the rack belongs to the song, the others go on a track.
-    if (constellation[id].kind !== 'effect') addDevice(song, 1, key)
-    const row = [...songDevices(song), ...devicesOn(song, 1)].find(d => d.entry.key === key)
+    addDevice(song, 1, key)
+    const row = devicesOn(song, 1).find(d => d.entry.key === key)
     const source = modules.programSource(row)
     localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Mine', data }]))
     assert.ok(
@@ -1002,9 +1010,10 @@ test('Bent Reed limits the high-pass overshoot on each new stereo output', () =>
     const [trim] = guard.inputs
     const [filter] = trim.inputs
     assert.equal(filter.type, 'highpass')
-    const mix = filter.inputs.find(n => n.gain.value)
-    const [transfer] = mix.inputs
-    const [drive] = transfer.inputs
+    // The device bends the wave in blocks of 512 frames where there is no worklet.
+    const [bend] = filter.inputs
+    const [drive] = bend.inputs
+    const block = 512
     const w = (2 * Math.PI * filter.frequency.value) / rate
     const alpha = Math.sin(w) / (2 * 10 ** (filter.Q.value / 20))
     const c = Math.cos(w)
@@ -1015,9 +1024,18 @@ test('Bent Reed limits the high-pass overshoot on each new stereo output', () =>
         b = 0,
         y1 = 0,
         y2 = 0
+      const sides = [new Float32Array(block), new Float32Array(block)]
+      const bent = [new Float32Array(block), new Float32Array(block)]
+      const wave = i => 0.7 * Math.sin((2 * Math.PI * i * hz) / rate) * Math.min(1, i / 480, (2 * rate - i) / 480)
       for (let i = 0; i < rate * 2; i++) {
-        const x = 0.7 * Math.sin((2 * Math.PI * i * hz) / rate) * Math.min(1, i / 480, (2 * rate - i) / 480)
-        const s = shapeAt(transfer.curve, x * drive.gain.value) * mix.gain.value
+        if (!(i % block)) {
+          for (const side of sides) side.forEach((_, n) => { side[n] = wave(i + n) * drive.gain.value })
+          bend.onaudioprocess({
+            inputBuffer: { getChannelData: n => sides[n] },
+            outputBuffer: { getChannelData: n => bent[n] },
+          })
+        }
+        const s = bent[0][i % block]
         const y = (((1 + c) / 2) * (s - 2 * a + b) + 2 * c * y1 - (1 - alpha) * y2) / (1 + alpha)
         b = a
         a = s
@@ -1142,16 +1160,25 @@ function springsPatch() {
 test('refill withdraws a queued Springs strike or Millwheel ramp and replays an edit just once', () => {
   for (const id of ['eightings', 'millwheel']) {
     const { ctx, out, nodes } = graph()
-    const host = modules.createRack(ctx, { Synth: out, Grains: out, Wf33: ctx.createGain() })
     const slot = { ...fresh(id), on: true }
+    // Millwheel is an effect, so a strip holds it and the host only sends it the clock.
+    const effect = id === 'millwheel'
+    let rack = { [id]: slot }
+    const strips = new modules.StripProcessors(() => rack)
+    const stage = effect && strips.order.Master[0].create(out)
+    const host = modules.createRack(ctx, { Synth: out, Wf33: ctx.createGain() }, undefined, undefined, undefined, strips.clock(ctx))
     const pulse = { step: 0, time: 0.05, seconds: 0.125, root: 220 }
-    const update = patch => host.update({ [id]: { ...slot, patch } }, 0, pulse.root, 120)
+    const update = patch => {
+      rack = { [id]: { ...slot, patch } }
+      host.update(rack, 0, pulse.root, 120)
+    }
     update(slot.patch)
+    if (effect) stage.update(true)
     host.pulse(0, pulse.time, pulse.seconds, pulse.root)
     ctx.currentTime = 0.02
     const edited = { ...slot.patch, ...(id === 'eightings' ? { velocity: 1 } : { cut0: 500, glide: 0 }) }
     update(edited)
-    assert.equal(host.settled(0.02, [pulse]), false, id)
+    assert.equal(host.settled(0.02, [pulse]), effect, id)
     host.refill(0.02, [pulse])
     assert.ok(host.settled(0.02, [pulse]))
     host.refill(0.02, [pulse])
@@ -1190,8 +1217,14 @@ test('the scheduler preserves the current subdivision when editing the next shor
     })
   write(750, 110)
   const { ctx, nodes, out } = graph()
+  // The mixer mounts the effect on its strip before the clock starts.
+  const stage = song.inserts.order.Master[0].create(out)
+  stage.update(true)
   const live = modules.startRack(song, { input: () => out }, ctx, 0, 0, 1)
-  t.after(() => live.close())
+  t.after(() => {
+    live.close()
+    stage.close()
+  })
   const filter = nodes.find(n => n.type === 'lowpass')
   const updates = () => filter.frequency.events
   // 12 sixteenths × 50 ms divided into 16 steps. Both are primed by
@@ -1464,7 +1497,7 @@ test('inactive controls and mapping choices follow the mode and preserve saved c
   set('fourotters', { tone: 1 })
   assert.ok(key('frequency') && !root.querySelector('[aria-label="Input strip"]'))
   set('fourotters', { tone: 0 })
-  assert.ok(!key('frequency') && root.querySelector('[aria-label="Input strip"]'))
+  assert.ok(!key('frequency'))
   set('windover', { loop: 0 })
   assert.ok(!key('length'))
   set('windover', { loop: 1 })

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, songDevices, studioApp, trackDevices,
+  devicesOn, fresh, players, programSource, studioApp, trackDevices,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -36,7 +36,6 @@ test('12 pattern instruments sit on a track without consuming its notes or chang
     const entry = available.find(d => d.key === key)
     assert.ok(entry?.tags.includes('generator') && entry.folder !== 'More', key)
     assert.equal(addDevice(p, 1, key), `1:${key}`)
-    assert.ok(!songDevices(p).some(d => d.entry.key === key))
     assert.deepEqual(players(p, 1).at(-1), { title: entry.title, bypassed: false })
     assert.ok(!('owner' in p.constellation[id]) && !('channel' in p.constellation[id]))
     const source = programSource(row(key))
@@ -55,20 +54,21 @@ test('12 pattern instruments sit on a track without consuming its notes or chang
   assert.equal(copy.docs.save(), docs.save())
 })
 
-test('a song lists its placed devices, and a pattern without a track stays free until placed', t => {
+test('a song lists its placed devices, and a pattern that is on always has a track', t => {
   const { p, docs, row, song } = desk(t)
   p.routeAudio(1, 'Bells')
-  p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 31, rhythm: 2 } })
-  const free = docs.save()
+  const blank = docs.save()
   assert.equal(song().devices, undefined)
+  p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true } })
+  assert.throws(() => docs.save(), /Missing track/)
+  p.setConstellation({})
   addDevice(p, 1, first)
   assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
-  assert.deepEqual(song().constellation, JSON.parse(free).constellation)
   assert.equal(row(first).id, 1)
   assert.equal(p.audioInputSources().get('Bells')[0].channel, 1)
   const placed = docs.save()
-  docs.load(free)
-  assert.equal(docs.save(), free)
+  docs.load(blank)
+  assert.equal(docs.save(), blank)
   assert.equal(row(first), undefined)
   docs.revert()
   assert.equal(docs.save(), placed)
@@ -199,13 +199,12 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     patch.destinations[0] = 'foreverfalls/rate'
     p.setConstellation({ ...p.constellation, [id]: patch })
     addDevice(p, 1, key)
-    assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.equal(p.audioTo(1), 'off')
     assert.equal(p.sequence.routing(1).to, 2)
     assert.deepEqual(p.constellation[id], patch)
     const d = row(key)
     assert.equal(d.entry.kind, 'modulator')
-    assert.ok(!d.entry.offTrack && d.entry.tags.length && d.entry.folder !== 'More')
+    assert.ok(d.entry.tags.length && d.entry.folder !== 'More')
     const source = programSource(d)
     const saved = source.save('Original')
     for (const item of source.list().filter(item => item.bank === 'Factory')) {
@@ -277,7 +276,6 @@ test('a song lists the apps that are off, and never a track or a chain entry for
   for (const id of apps) {
     const key = 'studio:' + id
     assert.ok(!addable(1).some(d => d.key === key))
-    assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.ok(!row(key, 2))
     assert.throws(() => addDevice(p, 1, key), /Unknown device/)
     assert.throws(() => p.placements.place(key, 1))

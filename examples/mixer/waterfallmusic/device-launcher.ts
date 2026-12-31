@@ -1,6 +1,6 @@
 import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import { avenue } from '@waterfallmusic/sdk/avenue'
-import { devicesOn, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { devicesOn, effectPlace, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -70,6 +70,8 @@ export class DeviceLauncher {
       devicesOn(project, place).find(({ entry }) => windowName(entry.key) === name)
     const here = on(project.sequence.selectedChannel)
     if (here) return here
+    const place = effectPlace(project, names.get(name)?.at ?? '')
+    if (place !== undefined) return on(place)
     // Count a shared strip once. Returns and Main need no MIDI track.
     const { midi, audio } = project.tracks
     const places: readonly ChainPlace[] = names.get(name)?.at.startsWith('strip:')
@@ -84,8 +86,9 @@ export class DeviceLauncher {
     const device = names.has(name) ? this.find(name) : undefined
     if (device) {
       const { bus, channel, uid } = device
-      const shown = this.windows.open(bus ?? channel, uid, ready && ((_, current) => ready(current)))
-      this.opened.set(name, this.windows.idOf(bus ?? channel, uid)!)
+      const place = bus && this.project.hasStrip(bus) ? bus : channel
+      const shown = this.windows.open(place, uid, ready && ((_, current) => ready(current)))
+      this.opened.set(name, this.windows.idOf(place, uid)!)
       return shown
     }
     const missing = names.get(name)

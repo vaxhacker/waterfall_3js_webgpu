@@ -18,7 +18,7 @@ function graph() {
   }
   // A shaper has no gain of its own.
   const shaper = () => ({ ...node(), gain: undefined })
-  return { createGain: node, createBiquadFilter: node, createWaveShaper: shaper, currentTime: 0, sampleRate: rate }
+  return { createGain: node, createScriptProcessor: node, createBiquadFilter: node, createWaveShaper: shaper, currentTime: 0, sampleRate: rate }
 }
 
 for (const model of [mill, reed]) {
@@ -138,4 +138,23 @@ test('Chop Suey Marina fills a swung sixteenth and keeps longer steps straight',
   assert.deepEqual(cuts({ rate: 1 }), [250, 250])
   // A host outside the desk may give every step the straight length.
   assert.deepEqual(cuts({ rate: 0 }, [0.125, 0.125]), [125, 94, 125, 94])
+})
+
+test('a straight Bent Reed curve nulls through the two-times oversampler', t => {
+  const unit = reed.reedKernel(48000)
+  unit.set(reed.table(reed.nullCurve()))
+  const x = new Float32Array(2048)
+  x[80] = .5
+  x[127] = -.25
+  const y = x.slice(), silence = new Float32Array(x.length)
+  for (let i = 0; i < x.length; i += 128) {
+    const block = samples => samples.subarray(i, i + 128)
+    unit.process(block(x), undefined, block(y), block(silence))
+  }
+  const frames = y.findIndex(v => Math.abs(v) > .1) - 80
+  const error = Math.max(...y.map((v, i) => Math.abs(v - (x[i - frames] ?? 0))))
+  t.diagnostic('Bent Reed ' + frames + ' frames, peak residual ' + error)
+  assert.equal(frames, reed.device.latency({}))
+  assert.ok(error < 1e-7)
+  assert.deepEqual(y, silence, 'mono feeds both ears')
 })

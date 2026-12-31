@@ -9,6 +9,7 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
+import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
@@ -97,15 +98,18 @@ export interface RackOutput {
   pan: number
 }
 
-/** Unassigned voices feed Synth. Parallel wet returns use Grains, which
- * deliberately cannot be selected as a source. No tap points at Master. */
+type Source = NonNullable<Slot['source']>
+
+/** Unassigned voices feed Synth. Strip effects listen to this clock but
+ * take audio only from the rack in which the mixer mounted them. */
 export function createRack(
   ctx: BaseAudioContext,
-  strips: Record<Slot['source'] | 'Grains', AudioNode>,
-  // Real mixer callers supply a post-fader tap, isolated from the wet return.
-  fromStrip: (id: Slot['source'], beforeDry?: boolean) => AudioNode = id => strips[id],
+  strips: Record<Source, AudioNode>,
+  // Sensors and armed recording instruments use independent mixer taps.
+  fromStrip: (id: Source, beforeDry?: boolean) => AudioNode = id => strips[id],
   trackOutput?: (channel: number) => RackOutput,
   ownerOf?: (id: Id) => number,
+  inserts?: InsertClock,
   song?: object,
 ) {
   type Voice = {
@@ -119,7 +123,6 @@ export function createRack(
     unit: StreamPlayer
     guard?: WaveShaperNode
     tail?: () => void
-    source: Slot['source']
     playing: Set<AudioScheduledSourceNode>
     /** Plays the notes of a channel instead of its own pattern. */
     channel: number
@@ -128,7 +131,7 @@ export function createRack(
   }
   const live = new Map<Id, Voice>()
   const tails = new Set<Voice>()
-  const taps = new Map<Id, { node: AnalyserNode; source: Slot['source']; pre: boolean; input: AudioNode }>()
+  const taps = new Map<Id, { node: AnalyserNode; source: Source; pre: boolean; input: AudioNode }>()
   const windows = new Map<Id, Float32Array<ArrayBuffer>>()
   function listen(next: Rack | null) {
     for (const [id, tap] of taps) {
@@ -143,7 +146,7 @@ export function createRack(
     if (!next) return
     for (const id of ids) {
       const slot = next[id]
-      if (!devices[id]!.sense || !slot?.on || taps.has(id)) continue
+      if (!devices[id]!.sense || !slot?.on || !slot.source || taps.has(id)) continue
       const node = ctx.createAnalyser()
       node.fftSize = 2048
       // The analyser is a terminal tap. Never add another route to the output.
@@ -341,6 +344,16 @@ export function createRack(
     }
     return calls
   }
+  /** What a pulse tells the effects on the strips. */
+  function beatOf(pulse: Pulse, heard: Windows) {
+    const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
+    const start = Math.max(time, from)
+    if (!rack || !inserts?.listeners.size || start >= to) return
+    return {
+      frame: { step, time: start, seconds, root, barSteps },
+      patches: routed(rack, step, heard, notes, pulse.triggerFrom),
+    }
+  }
   function changes(now: number, pulses: readonly Pulse[]) {
     const coming = (call: Call) => call.time >= now - epsilon
     const voices = new Set(live.values())
@@ -373,7 +386,7 @@ export function createRack(
   const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, window.slice()]))
   function unplug(voice: Voice) {
     if (!voice.connected || !voice.unit.input) return
-    fromStrip(voice.source).disconnect(voice.unit.input)
+    fromStrip('Falls').disconnect(voice.unit.input)
     voice.connected = false
   }
   function release(voice: Voice) {
@@ -439,15 +452,19 @@ export function createRack(
     rack = next ?? null
     for (const [id, voice] of live) if (!rack?.[id]?.on) retire(voice)
     listen(rack)
-    if (!rack) return
+    if (!rack) {
+      inserts?.stop()
+      return
+    }
     const patches = routed(rack, tick, windows, grid, triggerFrom)
+    inserts?.update(patches, root, tempo)
     for (const id of ids) {
       const spec = devices[id]!
       const slot = rack[id]
-      if (!slot?.on || !spec.create) continue
+      if (!slot?.on || spec.kind === 'effect' || !spec.create) continue
       const channel = outputChannel(id, slot, ownerOf?.(id))
       const track = channel ? trackOutput?.(channel) : undefined
-      const target = track?.node ?? (spec.kind === 'effect' ? strips.Grains : strips.Synth)
+      const target = track?.node ?? strips.Synth
       let voice = live.get(id)
       // A drone of the pattern would never hear its last pulse, and a held note
       // would sound on under the pattern. Start the device over.
@@ -467,9 +484,8 @@ export function createRack(
         envelope.connect(output)
         const unit = spec.create(follows || withdrawable(spec) ? noteContext : ctx, envelope)
         // The scheduler checks the capture path before attaching a tap.
-        const source = spec.kind === 'effect' ? slot.source : 'Falls'
         const connected = !!unit.input && (spec.capture?.(slot.patch) ?? true)
-        if (connected && unit.input) fromStrip(source).connect(unit.input)
+        if (connected && unit.input) fromStrip('Falls').connect(unit.input)
         output.connect(target)
         voice = {
           id,
@@ -478,7 +494,6 @@ export function createRack(
           output,
           target,
           unit,
-          source,
           playing: new Set(),
           channel: input,
           last: new Map(),
@@ -490,16 +505,11 @@ export function createRack(
         end.connect(target)
         voice.target = target
       }
-      if (spec.kind === 'effect' && voice.source !== slot.source && voice.unit.input) {
-        fromStrip(voice.source).disconnect(voice.unit.input)
-        fromStrip(slot.source).connect(voice.unit.input)
-        voice.source = slot.source
-      }
       if (spec.capture && voice.unit.input) {
         const armed = spec.capture(slot.patch)
         if (armed !== voice.connected) {
-          if (armed) fromStrip(voice.source).connect(voice.unit.input)
-          else fromStrip(voice.source).disconnect(voice.unit.input)
+          if (armed) fromStrip('Falls').connect(voice.unit.input)
+          else fromStrip('Falls').disconnect(voice.unit.input)
           voice.connected = armed
         }
       }
@@ -551,9 +561,13 @@ export function createRack(
       return false
     },
     pulse(step: number, time: number, seconds: number, root: number, rest?: PulseOptions) {
-      if (!rack || !live.size) return
+      if (!rack || (!live.size && !inserts?.listeners.size)) return
       const heard = snapshot()
-      const calls = read({ step, time, seconds, root, ...rest }, heard)
+      const pulse = { step, time, seconds, root, ...rest }
+      const beat = beatOf(pulse, heard)
+      if (beat) inserts?.pulse(beat.frame, beat.patches, ctx.currentTime)
+      if (!live.size) return
+      const calls = read(pulse, heard)
       for (const call of calls) send(call)
       ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
       ahead.push({ count: rest?.count ?? step, heard, calls })
@@ -566,6 +580,14 @@ export function createRack(
     },
     refill(now: number, pulses: readonly Pulse[]) {
       const { next, added, removed } = changes(now, pulses)
+      // The step that sounds now has gone out already.
+      const beats = next.map(({ heard }, i) =>
+        pulses[i]!.time >= now - epsilon ? beatOf(pulses[i]!, heard) : undefined,
+      )
+      inserts?.refill(
+        now,
+        beats.filter(beat => beat !== undefined),
+      )
       // Preserve subdivisions of the sounding step. From the first changed
       // pulse onward, replay even unchanged steps that share its automation.
       const replay = new Map<Voice, number>()
@@ -616,6 +638,7 @@ export function createRack(
         ready++
     },
     stop() {
+      inserts?.stop()
       for (const voice of live.values()) release(voice)
       live.clear()
       for (const voice of tails) release(voice)

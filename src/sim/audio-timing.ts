@@ -3,7 +3,7 @@ import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
-import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
@@ -13,6 +13,8 @@ import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenu
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
 export type TimingState = Partial<Record<Binding, number>> & {
+  /** Effects of the host that share the strip with the built-in ones. */
+  hostedChains?: HostedChains
   effectChains?: EffectChains
   avenue?: AvenueRack | null
   /** Count the few frames that Tape and UNDERTOW take, so that the other strips
@@ -90,7 +92,8 @@ export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSecon
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */
 export function channelSeconds(s: TimingState, id: ChannelId, rate: number, worklets: boolean, key = deviceKeys(id)) {
-  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) +
+  const extra = hostedOrder(s, id).reduce((n, effect) => n + effect.frames(rate, worklets), 0)
+  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) + extra / rate +
     (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
 }
 
