@@ -51,6 +51,19 @@ function page(t, code) {
 const field = menu => menu.shadowRoot.querySelector('.field')
 const names = rows => rows.map(row => row.querySelector('span').textContent)
 
+/** Style rules that name a native select and leave out the shared list. */
+const stale = source => [...source.matchAll(/(?<=^|[\s,>+~(])select(?!: )(?=[\s,)>+~.:{[])(?:[^{}'"`;=/\n]|,\n)*\{/gm)]
+  .map(found => source.slice(source.lastIndexOf('\n', found.index) + 1, found.index + found[0].length))
+  .filter(rule => !rule.includes('music-dropdown')).map(rule => rule.trim())
+
+test('every style rule for a list reaches the shared drop-down', () => {
+  assert.deepEqual(stale('.a button,\n.a select {}\n@media (pointer:coarse) {button,select {}}\n.b :is(select, music-dropdown) {}'),
+    ['.a select {', '@media (pointer:coarse) {button,select {'])
+  const found = readdirSync(folder, { recursive: true }).sort().filter(file => /\.(ts|css)$/.test(file))
+    .flatMap(file => stale(readFileSync(resolve(folder, file), 'utf8')).map(rule => file + ': ' + rule))
+  assert.deepEqual(found, [], 'Name music-dropdown as well, or the rule does nothing')
+})
+
 test('every list in Music comes from the shared drop-down', () => {
   const own = readdirSync(folder, { recursive: true }).sort().flatMap(file => {
     if (!/\.(ts|css)$/.test(file) || allowed.includes(file)) return []

@@ -36,7 +36,8 @@ export class MusicAvenue extends LitElement {
     .tools music-dropdown { flex: 2 1 200px }
     music-dropdown {
       background: #243642; border: 1px solid #607583; border-radius: 3px; padding: 5px 8px;
-      box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold)
+      box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold);
+      color: inherit; font: inherit; cursor: pointer
     }
     music-dropdown:hover { background: #d3eef0; color: #142833 }
     .tools music-dropdown { min-height: 28px }
@@ -44,6 +45,8 @@ export class MusicAvenue extends LitElement {
     .module header { justify-content: space-around }
     header strong { font-size: 13px }
     .keyrow > * { flex: auto; padding: 5px 2px }
+    /* In this narrow font Chrome draws a native select 2px lower than its text needs elsewhere. */
+    .keyrow music-dropdown { padding-block: 4px }
     .tone-row > div { display: grid; gap: 3px }
     .tone-row button { padding: 3px 2px; width: 100% }
     .bank { grid-template-columns: repeat(2,minmax(0,1fr)); align-items: center }
