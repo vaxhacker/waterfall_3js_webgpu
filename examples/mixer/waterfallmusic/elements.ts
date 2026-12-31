@@ -50,6 +50,10 @@ export interface PanelTransport {
   /** The host supplies power and program controls. */
   titled?: boolean
   editor?: boolean
+  /** A titlebar around the panel shows the power and the presets. */
+  titled?: boolean
+  /** Supply another object for another song. The panel then forgets its undo. */
+  scene?: object | undefined
 }
 
 /** Render in a dedicated shadow root with deviceStyles. Supply the returned
@@ -76,7 +80,11 @@ const panel = directive(
   class extends AsyncDirective {
     private edit!: (values: Partial<Slot>) => void
     private patch!: (values: Patch) => void
+    /** The settings before the last program. */
     private previous: Patch | undefined
+    private scene: object | undefined
+    /** Both sides of the last edit here. Anything else came from outside. */
+    private known: readonly Patch[] = []
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
       const spec = devices[id]!
@@ -84,7 +92,13 @@ const panel = directive(
       const mod = spec.kind === 'modulator'
       const patch =
         mod && slot.channel === 0 && slot.patch.noteSource ? { ...slot.patch, noteSource: 0 } : slot.patch
+      // Another song can put its own device into this face.
+      const same = (known: Patch) =>
+        spec.dials.every(({ key }) => key === 'noteSource' || known[key] === patch[key])
+      if (transport.scene !== this.scene || !this.known.some(same)) this.previous = undefined
+      this.scene = transport.scene
       this.edit = values => {
+        if (values.patch) this.known = [patch, values.patch]
         if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
       }
       // Input assignment belongs to the host. Neither a program nor a
@@ -161,10 +175,10 @@ const panel = directive(
         outlets,
         dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
         on: slot.on,
-        titled: !!transport.titled,
         change: tune,
         alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),
+        titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
         art: faces[id]!({
           patch,

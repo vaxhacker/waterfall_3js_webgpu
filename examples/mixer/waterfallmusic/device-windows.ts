@@ -95,6 +95,10 @@ export class DeviceWindows extends EventTarget {
       if (view.uid === uid && (uid !== undefined || view.place === place)) return id
     return undefined
   }
+  /** The devices that have a window, by catalog key. */
+  get keys() {
+    return [...this.views.values()].flatMap(({ uid }) => uid?.replace(/^\d+:/, '') ?? [])
+  }
   /** Is this device, or without one the whole chain, in a window? */
   isOut(place: ChainPlace, uid?: string) {
     return this.idOf(place, uid) !== undefined
@@ -166,10 +170,9 @@ export class DeviceWindows extends EventTarget {
       width: entry ? deviceWidth(entry.key) : 900,
       // One size for this device on every track.
       size: entry ? 'device-' + entry.key : 'device-chain',
-      // A device that moves to another track takes its window along.
+      // Read the place on every draw: a device keeps its window when it moves.
       view: () => html`<music-track-chain ${ref(chain)} windowed .project=${project} .transport=${this.transport}
-          .channel=${typeof view.place === 'number' ? view.place : undefined} .bus=${typeof view.place === 'string' ? view.place : undefined}
-          .only=${view.uid} .windows=${this} .context=${this.context} .input=${this.input}
+          .channel=${typeof view.place === 'number' ? view.place : undefined} .bus=${typeof view.place === 'string' ? view.place : undefined} .only=${view.uid} .windows=${this} .context=${this.context} .input=${this.input}
           @open-note-source=${this.reveal}></music-track-chain>`,
       closed: () => {
         this.views.delete(id)

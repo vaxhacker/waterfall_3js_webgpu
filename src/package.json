@@ -2406,6 +2406,7 @@
     "./ui/title-overlay": "./ui/title-overlay.ts",
     "./ui/title-sample": "./ui/title-sample.ts",
     "./ui/title-stripes": "./ui/title-stripes.ts",
+    "./ui/titled-face": "./ui/titled-face.ts",
     "./ui/titles/bonus-stage": "./ui/titles/bonus-stage.ts",
     "./ui/titles/brushes": "./ui/titles/brushes.ts",
     "./ui/titles/drawn": "./ui/titles/drawn.ts",

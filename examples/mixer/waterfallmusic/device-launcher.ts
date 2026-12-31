@@ -97,6 +97,9 @@ export class DeviceLauncher {
     if (!names.has(name)) return name
     const last = this.opened.get(name)
     if (last !== undefined && desktop.isOpen(last)) return last
+    // Finding a device reads the chains of the whole song. The list of apps asks
+    // for all 230 names at once, so skip those without any window.
+    if (!this.windows.keys.some(key => windowName(key) === name)) return undefined
     const device = this.find(name)
     return device && this.windows.idOf(device.channel, device.uid)
   }

@@ -36,7 +36,6 @@ export const prefix = 'waterfallmusic.presets.v1.'
 export { memory, useStorage } from './shared-process.mjs'
 export let storage
 export const test = browserTest(fresh => {
-  forgetPrograms()
   storage = fresh
 })
 
@@ -80,7 +79,7 @@ export const sweep = (part, parts) => test('every device on a track starts on De
       assert.deepEqual(d.source().current(), { id, edited: false }, title + ' · ' + name)
       programs++
     }
-    forgetPrograms(d.find().uid)
+    forgetPrograms(d.find())
     // Whatever was loaded before, Default goes all the way back. It may leave a mixer level alone.
     const { factory } = d.find().settings
     const start = factory.find(({ name }) => name === 'Default')?.patch ?? initial

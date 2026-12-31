@@ -107,7 +107,13 @@ export class MusicDeviceBrowser extends LitElement {
     | { key: string; draw?: () => TemplateResult; programs: readonly Program[] }
     | undefined
   private devices: readonly IndexedDevice[] = []
-  private found: FoundDevices = { rows: [], counts: new Map(), tags: new Map(), near: false }
+  private found: FoundDevices = {
+    rows: [],
+    counts: new Map(),
+    tags: new Map(),
+    presets: new Map(),
+    near: false,
+  }
   private tagNames: readonly string[] = []
   private tagStop = ''
   private aim = ''
@@ -182,11 +188,14 @@ export class MusicDeviceBrowser extends LitElement {
         wanted ?? (this.look.query.trim() ? undefined : rows.find(row => !this.present.has(row.key)))
       this.active = (free ?? rows[0])?.key ?? ''
     }
-    if (this.active !== this.aim) this.settleOn(this.active)
+    const moved = this.active !== this.aim
+    if (moved) this.settleOn(this.active)
+    // The preset that the search found comes along with its device.
+    const preset = this.found.presets.get(this.active)
+    if (asked || moved) this.program = preset && 'factory:' + preset
   }
   private settleOn(key: string) {
     this.aim = key
-    this.program = undefined
     // The row and its text answer at once. The picture waits for a pause.
     window.clearTimeout(this.drawing)
     this.drawing = window.setTimeout(() => {
@@ -348,7 +357,7 @@ export class MusicDeviceBrowser extends LitElement {
     return wayOut(this.devices, this.look, shelf)
   }
   private results() {
-    const { rows } = this.found
+    const { rows, presets } = this.found
     if (!rows.length) {
       const out = this.out()
       return html`<div class="none"><p>No devices match.</p>${
@@ -373,7 +382,7 @@ export class MusicDeviceBrowser extends LitElement {
         ({ key, title, folder, help }, i) => html`<div role="option" id=${'row-' + i} data-key=${key}
           aria-selected=${key === this.active} aria-description=${key === this.active && help ? help : nothing}>
           <span>${title}</span>
-          ${this.present.has(key) ? html`<small>On this track</small>` : inFolder ? nothing : html`<small>${folder}</small>`}
+          ${this.present.has(key) ? html`<small>On this track</small>` : inFolder && !presets.has(key) ? nothing : html`<small>${presets.get(key) ?? folder}</small>`}
           ${shelf.favorites.has(key) ? html`<i role="img" aria-label="Favorite">${icon('star', 12)}</i>` : nothing}
         </div>`,
       )}</div>`

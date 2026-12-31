@@ -14,6 +14,7 @@ import {
   newEnding,
   performance,
   roles,
+  sound,
   spans,
   step,
   storeTake,
@@ -102,7 +103,19 @@ const number = (n: number) => String(n).padStart(2, '0')
 const liveKeys = dials.filter(d => !d.key.includes('.') && !['hasCopy', 'canUndo', 'side'].includes(d.key))
 const presets = programs.map(({ patch }) => ({ ...defaults, ...patch }))
 
-function face({ html, svg, patch: p, change, tick, length, notes, playing, actions, dialField }: Face) {
+function face({
+  html,
+  svg,
+  patch: p,
+  change,
+  tick,
+  length,
+  notes,
+  playing,
+  actions,
+  dialField,
+  titled,
+}: Face) {
   const parts = spans(length)
   const frozen = guides.some(i => p['hold' + i])
   const movable = parts.filter(({ i }) => !p['hold' + i]).map(({ i }) => i)
@@ -218,13 +231,17 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
         </div>
       </div>
       <footer>
-        <label class="mr-label">Patch
+        ${
+          titled
+            ? null
+            : html`<label class="mr-label">Patch
           <select aria-label="Millrace patch" @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
             <option disabled value="-1" .selected=${selected === -1}>Custom</option>
             ${programs.map(({ name }, i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
           </select>
         </label>
-        <button @click=${() => save(0)}>Reset</button>
+        <button @click=${() => save(0)}>Reset</button>`
+        }
         <span class="mr-take">Take ${p.side ? 'B' : 'A'} · ${notes.length} notes</span>
         ${actions}
       </footer>
@@ -245,6 +262,8 @@ export const generator: Generator = {
   help: 'Select one part, change the chords and hold the spans you want to keep. Vary the rest or just the ending.',
   dials,
   presets: programs,
+  sound,
+  load: edit,
   generate,
   face,
 }

@@ -266,7 +266,7 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'add': return addTo(p, at, key)
     case 'remove':
       state.undo = { address: [at, key], restore: d.remove() }
-      forgetPrograms(key)
+      forgetPrograms(d)
       return
     case 'undoDevice':
       state.undo.restore()
@@ -287,7 +287,6 @@ function edit(state, [op, at, key, value, ...rest]) {
       state.want = target
       if (op !== 'reopen' && saved === target) return
       state.previous = op === 'reopen' ? state.empty : saved
-      forgetPrograms()
       state.removed = []
       return
     }
@@ -521,7 +520,6 @@ function check(state, action, roll, replay) {
     state.previousRemoval = undefined
     state.removed = []
     state.rows = rack(p)
-    forgetPrograms()
     return
   }
   if (error) {
@@ -613,7 +611,6 @@ function run(seed, count, replay, target) {
     configurable: true,
     value: { getItem: key => storage.get(key) ?? null, setItem: (key, value) => storage.set(key, value) },
   })
-  forgetPrograms()
   try {
     for (let i = 0; i < count; i++) {
       state.probe = undefined
@@ -626,7 +623,6 @@ function run(seed, count, replay, target) {
   } catch (error) {
     return { actions, error, target: state.probe }
   } finally {
-    forgetPrograms()
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
     close(mirror)

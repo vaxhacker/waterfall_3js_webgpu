@@ -147,7 +147,7 @@ const presets: Module['presets'] = [
     },
   },
   {
-    name: 'Two crews, one crane',
+    name: 'Two crews one crane',
     patch: {
       ...defaults,
       slices: 16,

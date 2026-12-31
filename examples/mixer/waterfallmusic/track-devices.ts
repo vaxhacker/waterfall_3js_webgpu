@@ -28,6 +28,7 @@ import { deviceStories } from '@waterfallmusic/sdk/device-stories'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
+import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
   defaultMidiEffects,
   isBasic,
@@ -103,6 +104,8 @@ export interface Program {
   readonly name: string
   /** Factory programs are locked. User programs can be renamed and deleted. */
   readonly bank: 'Factory' | 'User'
+  /** What a factory preset sounds like, from preset-tags.ts. The user's own have none. */
+  readonly tags?: readonly string[]
 }
 
 /** Every device has the same presets: one factory bank, one user bank. */
@@ -138,6 +141,8 @@ export interface TrackDevice {
   /** Session address for preset selection when the device can move. */
   readonly programKey?: string
   readonly entry: CatalogEntry
+  /** Where it is from. The loaded preset is remembered for its current song. */
+  readonly project?: Pick<MusicProject, 'scene'>
   /** The MIDI channel. 0 in stripDevices(), where no track is meant. */
   readonly channel: number
   /** The audio strip, return or Master that an effect sits on. */
@@ -417,26 +422,37 @@ const kept = (patch: object, keys: readonly string[]): DevicePatch => {
   return Object.fromEntries(keys.flatMap(key => (all[key] === undefined ? [] : [[key, all[key]]])))
 }
 
+/** Nobody can change this object or anything inside it. */
+function lock<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value
+  for (const part of Object.values(value)) lock(part)
+  return Object.freeze(value)
+}
+
 type Factory<P extends DevicePatch = Patch> = DeviceSettings<P>['factory']
 const factories = new Map<string, Factory<DevicePatch>>()
-/** Some banks take a while to resolve. Each is read once, when somebody asks. */
+/** Some banks take a while to resolve. Each is read once, when somebody asks.
+ * `place` is what `initial` depends on besides the kind of device. */
 function settingsOf<P extends DevicePatch>(
   { key }: CatalogEntry,
   read: () => P,
   write: (patch: P) => void,
   initial: () => P,
   presets: () => Factory<P>,
+  place = '',
 ): DeviceSettings<P> {
+  const id = key + '@' + place
   return {
     read,
     write,
     get factory() {
-      let list = factories.get(key) as Factory<P> | undefined
+      let list = factories.get(id) as Factory<P> | undefined
       if (!list) {
         const named = presets()
         const plain = named.some(({ name }) => name.toLowerCase() === 'default')
-        list = plain ? named : [{ name: 'Default', patch: initial() }, ...named]
-        factories.set(key, list)
+        // A copy, because the numbers of a preset can come from WaterfallSim's own list.
+        list = lock(structuredClone(plain ? named : [{ name: 'Default', patch: initial() }, ...named]))
+        factories.set(id, list)
       }
       return list
     },
@@ -491,23 +507,32 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     () => ({ ...initial, ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
     () => initial,
-    () => device.presets.map(({ name, patch }) => ({ name, patch: patchFor(device, patch) })),
+    // A guitar program leaves out the mix and the stereo routing, so they stay as they are.
+    () =>
+      device.presets.map(({ name, patch }) => ({
+        name,
+        patch: guitarPower(id) ? patch : patchFor(device, patch),
+      })),
   )
 }
 
 function generatorSettings({ sequence }: MusicProject, lane: number, id: string): DeviceSettings {
   const spec = generators[id]!
-  const initial = deviceDefaults(spec)
-  const read = () => ({ ...initial, ...sequence.generator(lane).patches[id] })
+  const { sound = spec.dials.map(({ key }) => key), load } = spec
+  const defaults = deviceDefaults(spec)
+  const stored = () => ({ ...defaults, ...sequence.generator(lane).patches[id] })
   return settingsOf(
     entries.get(generatorKey(id))!,
-    read,
-    patch => {
+    () => own(stored(), sound),
+    values => {
       const state = sequence.generator(lane)
-      sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: { ...read(), ...patch } } })
+      const now = stored()
+      const patch = own(values, sound)
+      const next = { ...now, ...(load?.(now, patch) ?? patch) }
+      sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: next } })
     },
-    () => initial,
-    programs(spec),
+    () => own(defaults, sound),
+    programs(spec, sound),
   )
 }
 
@@ -891,12 +916,19 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
     const needed = [...working(now, joined), ...(isProcessor(id) ? [id] : [])]
     return needed.every(effect => works.includes(effect)) ? next : undefined
   }
-  return order.map((id, index) =>
-    row(channel, entries.get(chainKey(id))!, {
-      bypassed: chain.bypassed.includes(id),
+  return order.map((id, index) => {
+    // Each guitar device has a switch of its own too. Older songs may have used it.
+    const power = guitarPower(id)
+    const off = !!power && (chain.patches?.[id]?.[power] ?? 0) >= 0.5
+    return row(channel, entries.get(chainKey(id))!, {
+      bypassed: off || chain.bypassed.includes(id),
       index,
       settings: chainSettings(project, channel, id),
-      setBypassed: off => sequence.editChain(channel, { bypass: id, off }),
+      setBypassed: bypass =>
+        project.batch(() => {
+          sequence.editChain(channel, { bypass: id, off: bypass })
+          if (off && !bypass) sequence.editChain(channel, { configure: id, patch: { [power]: 0 } })
+        }),
       canMoveTo: to => {
         const next = to === index ? undefined : arranged(id, to)
         return !!next && signalOrder(next)[to] === id
@@ -929,8 +961,8 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
           },
         )
       },
-    }),
-  )
+    })
+  })
 }
 
 const programOf = ({ sequence }: MusicProject, channel: number) => sequence.channel(channel, false).program
@@ -1106,8 +1138,9 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
         entry,
         () => readEffect(project.settings, bus, effect),
         patch => project.tune(writeEffect(project.settings, bus, effect, patch)),
-        () => freshEffect(effect),
+        () => freshEffect(effect, bus),
         () => effectPrograms(effect),
+        bus,
       ),
       setBypassed: off => project.tune(switchEffect(project.settings, bus, effect, off)),
       canMoveTo: to => to !== index && order[to] !== undefined,
@@ -1131,10 +1164,10 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
 }
 
 function identified(project: MusicProject, device: TrackDevice): TrackDevice {
-  if (device.id !== undefined) return device
+  if (device.id !== undefined) return { ...device, project }
   const { entry, uid, bus, channel } = device
   const address = entry.scope === 'song' ? entry.key : project.trackId(bus ?? channel) + '/' + uid
-  return { ...device, id: project.placements.sessionId(address) }
+  return { ...device, project, id: project.placements.sessionId(address) }
 }
 
 /** The effects on an audio strip, a return or the Master, in playing order.
