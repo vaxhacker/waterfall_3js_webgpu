@@ -195,16 +195,23 @@ export async function toolbarChecks(page) {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
           const notice = element.getRootNode().querySelector('music-input-status').getBoundingClientRect()
+          const shown = [...element.shadowRoot.querySelectorAll('button,output,input,label')]
+            .filter(item => item.getClientRects().length).map(item => [item,item.getBoundingClientRect()])
+          const covered = shown.flatMap(([a,p],i) => shown.slice(i+1)
+            .filter(([b,q]) => !a.contains(b) && !b.contains(a) &&
+              Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
+            .map(([b]) => [a,b].map(item => item.getAttribute('aria-label') || item.textContent.trim()).join(' / ')))
           const windows = [...element.getRootNode().querySelectorAll('desktop-window')]
             .map(panel => panel.getBoundingClientRect()).filter(panel => panel.height)
           return {
+            covered,
             horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left >= 0 && box.right <= innerWidth,
             vertical: box.top >= 0 && box.bottom <= innerHeight,
             notice: notice.height > 0 && notice.bottom <= box.top,
             windows: windows.length > 0 && windows.every(panel => panel.bottom <= notice.top + 1),
           }
         })
-        assert.deepEqual(dimensions,{horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
+        assert.deepEqual(dimensions,{covered:[],horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
       }
       await enter('Concert A',440)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)
