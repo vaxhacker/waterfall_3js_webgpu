@@ -220,10 +220,10 @@ export async function toolbarChecks(page) {
   await page.evaluate(()=>window.waterfallMusic.project.tune({audioLevel:62}))
   await page.waitForFunction(host=>host.shadowRoot.querySelector('stream-fader').shadowRoot.querySelector('input').value==='62',await toolbar.elementHandle())
   // The bar is all there is on an empty desk, and still does everything.
-  await page.evaluate(()=>window.waterfallMusic.desktop.close('steps'))
+  await page.evaluate(()=>window.waterfallMusic.launcher.close('steps'))
   assert.equal(await page.locator('desktop-window').count(),0)
   await handChecks(page,toolbar,drawer)
-  await page.evaluate(()=>window.waterfallMusic.desktop.open('steps'))
+  await page.evaluate(()=>window.waterfallMusic.launcher.open('steps'))
   await panel.waitFor()
   assert.equal(await (await field('Concert A')).inputValue(),'440')
   await enter('Concert A',432.5)

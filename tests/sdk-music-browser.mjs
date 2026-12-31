@@ -376,7 +376,7 @@ export async function musicMidiOutputChecks(page) {
   await opener.click()
   const search=adder.getByRole('combobox',{name:'Search devices'})
   await search.fill('Pulse Forge')
-  await adder.getByRole('option',{name:/Pulse Forge/}).waitFor()
+  await adder.getByRole('treeitem',{name:'Pulse Forge',exact:true}).waitFor()
   await adder.locator('app-preview .unit').waitFor()
   await search.press('Escape')
   await search.waitFor({state:'detached'})

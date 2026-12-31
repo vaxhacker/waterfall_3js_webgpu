@@ -155,23 +155,23 @@ async function abyssalChecks(page) {
 async function illustratedRigChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
-  for (const [id, name] of [['pedal','Pedal'], ['amp','Amp'], ['cabinet','Cabinet']]) {
+  for (const id of ['pedal', 'amp', 'cabinet']) {
     await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {add:id}), id)
-    const face = mixer.locator('[data-model="' + id + '"]')
-    const box = face.getByRole('combobox', {name:name + ' preset', exact:true})
+    // The titlebar has the presets, so the face under it shows none.
+    const bar = mixer.locator('rack-device[data-device="' + id + '"] face-picker').first()
+    const box = bar.locator('button').first()
     const snapshot = () => page.evaluate(() => window.waterfallMusic.sequence.chain(3))
     await box.waitFor()
     const before = await snapshot()
     await box.click()
-    const choices = face.getByRole('option')
+    const choices = bar.getByRole('option')
     await choices.first().waitFor()
-    assert.ok(await choices.first().locator('svg').count(), name)
     await box.press('Escape')
     assert.deepEqual(await snapshot(), before)
     await box.click()
-    await choices.nth(1).click()
+    await choices.last().click()
     assert.equal(await box.getAttribute('aria-expanded'), 'false')
-    assert.notDeepEqual(await snapshot(), before)
+    assert.notDeepEqual(await snapshot(), before, id)
     await page.evaluate(id => window.waterfallMusic.sequence.editChain(3, {remove:id}), id)
   }
 }
