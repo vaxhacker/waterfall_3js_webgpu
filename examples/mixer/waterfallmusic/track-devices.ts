@@ -1336,7 +1336,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   const output = findOutput(project, channel)
   project.batch(() => {
     install(project, channel, entry)
-    if (entry.kind === 'instrument') giveOutput(project, channel, output)
+    if (entry.kind === 'instrument') project.connectFirstOutput(channel, output.to)
   })
   return uid
 }
