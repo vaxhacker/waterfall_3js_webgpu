@@ -3,6 +3,7 @@
 //   node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { page } from './page/page.mjs'
 
 const [from, out] = process.argv.slice(2)
 if (!from || !out || existsSync(out))
@@ -36,9 +37,5 @@ const data = {
     findings: findings.map(f => f.text),
   })),
 }
-const page = readFileSync(new URL('./report.html', import.meta.url), 'utf8')
-writeFileSync(
-  out,
-  page.replace('"__RESULTS__"', () => JSON.stringify(data).replaceAll('<', '\\u003c')),
-)
+writeFileSync(out, await page('results-page', 'squirts-results', 'TheSquirts · Results', data))
 console.log(`${out}: ${devices.length} devices, ${data.sounds.length} sounds`)

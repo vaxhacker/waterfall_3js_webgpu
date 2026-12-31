@@ -3,10 +3,11 @@
 // The page holds its own audio, so it opens from disk without a server. It
 // contains the recordings, so keep it out of the repository.
 import { execFileSync } from 'node:child_process'
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { bendNames } from './bends.mjs'
 import { delay, gear, play } from './gear.mjs'
+import { page } from './page/page.mjs'
 import { everySound, layout } from './tour.mjs'
 
 const {
@@ -67,12 +68,7 @@ const data = {
   bends: bendNames,
   sounds: sounds.map(s => s.name),
   at: track.stops.map(s => Number((s.at / rate).toFixed(3))),
+  audio: `data:audio/mpeg;base64,${mp3.toString('base64')}`,
 }
-const page = readFileSync(new URL('./tour.html', import.meta.url), 'utf8')
-writeFileSync(
-  out,
-  page
-    .replace('"__TOUR__"', () => JSON.stringify(data).replaceAll('<', '\\u003c'))
-    .replace('__AUDIO__', () => `data:audio/mpeg;base64,${mp3.toString('base64')}`),
-)
+writeFileSync(out, await page('tour-page', 'squirts-tour', `TheSquirts · Tour · ${title}`, data))
 console.log(`${out}: ${sounds.length} sounds, ${Math.round(heard.l.length / rate)} seconds, ${title}`)

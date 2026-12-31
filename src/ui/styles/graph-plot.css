@@ -1,15 +1,15 @@
 :host { display: block; min-width: 0; color: var(--book-ink); font: 13px/1.35 var(--book-sans); }
-figure { margin: 0; padding: 7px 9px 8px; background: #fff; box-shadow: var(--desk-field); }
+figure { margin: 0; padding: 7px 9px 8px; background: var(--plot-paper, #fff); box-shadow: var(--desk-field); }
 figcaption { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; }
 figure > svg { display: block; width: 100%; touch-action: pan-y; cursor: crosshair; }
 .area { fill: var(--book-page); }
 .grid { stroke: var(--book-line); stroke-width: .6; fill: none; }
 .axis, .tick { stroke: var(--book-muted); fill: none; }
-.now { stroke: #9a4223; stroke-width: 1; stroke-dasharray: 1 2; }
+.now { stroke: var(--plot-now, #9a4223); stroke-width: 1; stroke-dasharray: 1 2; }
 text { font: 11px Arial, Helvetica, sans-serif; text-anchor: middle; fill: var(--book-ink); }
 .left { text-anchor: end; }
 .trace { fill: none; stroke-width: 2; }
-.mark { stroke: #fff; stroke-width: .8; }
+.mark { stroke: var(--plot-paper, #fff); stroke-width: .8; }
 p { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 16px; margin: 4px 0 0; }
 p span { display: inline-flex; align-items: center; gap: 5px; }
 p svg { width: 26px; height: 10px; }
@@ -22,8 +22,8 @@ th:first-child { text-align: left; }
 @media (forced-colors: active) {
   svg { forced-color-adjust: none; background: #fff; }
 }
-.bar { fill: #89c5be; stroke: #39686d; stroke-width: .7; }
+.bar { fill: var(--plot-bar, #89c5be); stroke: var(--plot-bar-edge, #39686d); stroke-width: .7; }
 .bar.chosen { fill: var(--book-accent); }
 text.chosen { font-weight: 700; }
-.rule { fill: none; stroke: #9a4223; stroke-width: 1.4; stroke-dasharray: 6 3; }
+.rule { fill: none; stroke: var(--plot-now, #9a4223); stroke-width: 1.4; stroke-dasharray: 6 3; }
 [role="slider"] { cursor: pointer; }

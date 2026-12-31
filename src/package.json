@@ -1666,6 +1666,7 @@
     "./ui/headworks": "./ui/headworks.ts",
     "./ui/headworks-display": "./ui/headworks-display.ts",
     "./ui/headworks-section": "./ui/headworks-section.ts",
+    "./ui/heat-map": "./ui/heat-map.ts",
     "./ui/height-scale": "./ui/height-scale.ts",
     "./ui/held-value": "./ui/held-value.ts",
     "./ui/help-overlay": "./ui/help-overlay.ts",

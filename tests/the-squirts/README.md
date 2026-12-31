@@ -106,6 +106,8 @@ node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
 
 This turns a full run into a page: every device and sound at a glance, then nine charts per device and its family side by side. It holds numbers only, no recordings. Add a device to the address to open on it, as in `results.html#warm/1`.
 
+This page and the tour below are Lit elements in `page/`. They only put together what the app already has: `graph-plot`, `column-chart`, `response-plot`, `heat-map`, `row-table` and `choice-keys` from `src/ui/`. Change a chart there, so every app gets it. `page.mjs` packs a page and its data into one file.
+
 | Signal | What it answers |
 | --- | --- |
 | ladder | gain and harmonics at 16 levels, at 100 Hz, 1 kHz and 6 kHz |
@@ -143,7 +145,7 @@ node tests/the-squirts/listen-tour.mjs .cache/tour-warm.html --through warm/1
 
 The first command measures. `tour.tsv` has the gain for every device, sound and bend. A device must stay finite, and the opening sound must come back at the level it has after silence. It plays eight times in a row: `comeback` in `devices.jsonl` is the first time, `settled` the last, about five seconds later. GLUE and AUDIOWARMER may be off at first, because their level matching remembers the last sound through a rest. At the end nobody may be. A stop that falls silent is played again by itself. If it sounds then, something broke on the way. The other two write a page to listen to, dry or through one device. Press any cell to play from there. The page contains the recordings, so keep it out of the repository.
 
-`recordings.mjs` finds the recordings by folder, so new ones join by themselves. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
+`recordings.mjs` finds the recordings by folder, so new ones join by themselves. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof. `tests/squirts-pages.test.mjs` opens both pages.
 
 ## Judge blind
 
