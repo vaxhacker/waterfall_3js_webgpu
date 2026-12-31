@@ -165,9 +165,15 @@ export class MidiSampler extends EventTarget {
     const sources = padNumbers.flatMap(n => {
       const slot = this.slot(n)
       if (!slot) return []
-      const { source } = slot
-      const left = source.channels[0]!.slice()
-      const right = source.channels[1]?.slice() ?? left
+      const { source, settings } = slot
+      // Devices provide their own pitch, level and envelope. Only the choice
+      // of material (trim and direction) belongs to the linked pad.
+      const copy = (samples: Float32Array) => {
+        const part = samples.slice(settings.start, settings.end)
+        return settings.reverse ? part.reverse() : part
+      }
+      const left = copy(source.channels[0]!)
+      const right = source.channels[1] ? copy(source.channels[1]) : left
       return [{ id: 'pad-' + n, rate: source.sampleRate, left, right }]
     })
     this.pool = { pads, sources }
