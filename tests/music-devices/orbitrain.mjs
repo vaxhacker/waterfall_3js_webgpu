@@ -215,6 +215,8 @@ for (let length = 1; length <= 24; length++) {
 	}
 }
 for (const d of device.dials) {
+	// Repeats asks for more bars and leaves one bar as it is.
+	if (d.key === "repeats") continue;
 	const low = run({ [d.key]: d.min }),
 		high = run({ [d.key]: d.max });
 	assert.notDeepEqual(low, high, d.key);

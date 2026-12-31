@@ -293,3 +293,93 @@ test('Light Log freezes and clears anywhere in a long cycle', () => {
   for (const press of buttons) press()
   assert.deepEqual(marks, { hold: 40, since: 40, page: 1 })
 })
+
+// Orbit Loom and Orbit Rain
+const played = (id, patch, extra) =>
+  one(id, patch, [], extra).notes.map(h => [h.at, h.note, h.velocity]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
+/** The text and attribute values of a panel, without a browser. */
+function panel(d, patch, tick, bars = d.cycle?.(patch) ?? 1) {
+  const text = []
+  const html = (strings, ...values) => ({ strings, values })
+  const walk = part => {
+    if (part?.strings) part.strings.forEach((s, i) => { text.push(s); walk(part.values[i]) })
+    else if (Array.isArray(part)) part.forEach(walk)
+    else if (part !== null && part !== undefined && typeof part !== 'function') text.push(String(part))
+  }
+  walk(d.face({ ...score(bars, [], []), html, svg: html, patch, tick, now: () => tick, change() {} }))
+  return text.join('')
+}
+
+test('Orbit Loom and Orbit Rain in a saved song play what they played', () => {
+  assert.equal(before('orbitloom'), golden.orbitloom)
+  assert.equal(before('orbitrain'), golden.orbitrain)
+  for (const id of ['orbitloom', 'orbitrain']) assert.equal(deviceBank.get(id).cycle(defaultsFor(deviceBank.get(id))), 1)
+})
+test('Orbit Loom plays the notes of the original over four bars', () => {
+  // Five objects in E blues, two turns a bar, full Depth on 1/16, Spiral 50%.
+  // Worked out with a script of the original's own rule.
+  const original = [
+    [0,57,80],[0,67,60],[5,55,61],[5,67,60],[7,57,80],[9,55,61],[10,45,100],[10,67,60],[13,55,61],[13,57,80],[15,67,60],[16,59,99],
+    [17,55,61],[19,45,100],[20,57,80],[20,67,60],[21,55,61],[25,55,61],[25,67,60],[26,57,80],[28,45,100],[29,55,61],[30,67,60],
+    [32,57,80],[32,59,99],[33,55,61],[35,67,60],[37,45,100],[37,55,61],[39,57,80],[40,67,60],[41,55,61],[45,55,61],[45,57,80],[45,67,60],
+    [47,45,100],[47,59,99],[49,55,61],[50,67,60],[52,57,80],[53,55,61],[54,67,60],[56,45,100],[57,55,61],[58,57,80],[59,67,60],[61,55,61],[63,59,99],
+  ]
+  const patch = {
+    ladder: 1, fit: 1, fan: 0, objects: 5, cycle: 2, depth: 100, curve: 3, length: 95, allSpiral: 50, allTilt: 20, allStep: 26, allRise: -22,
+    pitch: 56, span: 12, velocity: 80, range: 30, tonic: 4, scale: 15, fade: 0, repeats: 2,
+  }
+  assert.deepEqual(played('orbitloom', patch, { bars: 4 }), original)
+  // Before, every bar was the first one again.
+  const [first, second] = [0, 1].map(bar => original.filter(([at]) => at >= bar * 16 && at < bar * 16 + 16).map(([at, note]) => [at % 16, note]))
+  assert.notDeepEqual(first, second)
+})
+test('Orbit Loom keeps the note that falls on the end of a run', () => {
+  // One path a degree past the top, full Depth: it crosses just before a beat.
+  const path = { objects: 1, fan: 0, phase0: 1, cycle: 0, depth: 100, spiral: 0, scale: 0, chord: 0, repeats: 1 }
+  const times = extra => played('orbitloom', { ...path, ...extra }, { bars: 2 }).map(([at]) => at)
+  assert.deepEqual(times({}), [0, 4, 8, 12, 16, 20, 24, 28])
+  // A saved song repeats each bar and has lost it so far.
+  assert.deepEqual(times({ repeats: 0 }), [4, 8, 12, 20, 24, 28])
+  // A turn that ends exactly with the run is heard once, at its start.
+  assert.deepEqual(times({ phase0: 0 }), [0, 4, 8, 12, 16, 20, 24, 28])
+  assert.deepEqual(times({ phase0: 0, ladder: 1, allSpiral: 0 }), [0, 4, 8, 12, 16, 20, 24, 28])
+})
+test('Orbit Loom fits up, reaches the long steps and holds 128 objects', () => {
+  const alone = { objects: 1, fan: 0, spiral: 0, span: 0, scale: 1, tonic: 0, chord: 0, cycle: 0 }
+  const key = extra => played('orbitloom', { ...alone, ...extra })[0][1]
+  // F sharp in C major goes down to F by the nearest rule and up to G by the other.
+  assert.deepEqual([key({ pitch: 66 }), key({ pitch: 66, fit: 1 }), key({ pitch: 67, fit: 1 })], [65, 67, 67])
+  const names = deviceBank.get('orbitloom').dials.find(d => d.key === 'scale').choices
+  assert.equal(names[13], 'Custom')
+  const scale = name => {
+    const patch = { objects: 128, fan: 0, ladder: 1, fit: 1, allStep: 60, span: 40, pitch: 64, tonic: 0, cycle: 0, chord: 0, scale: names.indexOf(name) }
+    return [...new Set(played('orbitloom', patch).map(([, note]) => note % 12))].sort((a, b) => a - b)
+  }
+  assert.deepEqual(scale('Blues'), [0, 3, 5, 6, 7, 10])
+  assert.deepEqual(scale('Enigmatic'), [0, 1, 4, 6, 8, 10, 11])
+  assert.deepEqual(scale('Four semitones'), [0, 4, 8])
+  // 2/1T is a third of four bars.
+  const long = played('orbitloom', { ...alone, cycle: 6, phase0: -20, depth: 100, grid: 16, repeats: 2 }, { bars: 4 })
+  assert.deepEqual(long.map(([at]) => Number(at.toFixed(3))), [21.333, 42.667])
+  const crowd = one('orbitloom', { ladder: 1, fan: 0, objects: 128, cycle: 0, speed: 200, allSpiral: 100, repeats: 4 }, [], { bars: 16 }).notes
+  assert.equal(crowd.length, 8192)
+  // The last bar has its own room and is not the one that goes silent.
+  assert.equal(crowd.filter(h => h.at >= 240).length, 512)
+})
+test('Orbit programs run over their bars and draw the bar that plays', () => {
+  for (const id of ['orbitloom', 'orbitrain']) {
+    const d = deviceBank.get(id)
+    for (const patch of [startFor(d), ...d.presets.map(p => patchFor(d, p.patch))]) {
+      const bars = d.cycle(patch)
+      assert.ok(bars >= 4)
+      const notes = one(id, patch, [], { bars }).notes
+      for (const h of notes) assert.ok(h.at >= 0 && h.length > 0 && h.at + h.length <= 16 * bars + 1e-6 && Number.isInteger(h.note) && h.note >= 0 && h.note <= 127 && Number.isInteger(h.velocity) && h.velocity >= 1 && h.velocity <= 127)
+      const perBar = Array.from({ length: bars }, (_, bar) => notes.filter(h => Math.floor(h.at / 16) === bar).length)
+      assert.ok(perBar.every(n => n > 0), perBar.join())
+      for (const tick of [-1, 3.5, 16 * bars - 1]) assert.doesNotMatch(panel(d, patch, tick), /NaN|undefined|Infinity/)
+    }
+  }
+  const dials = panel(deviceBank.get('orbitloom'), { ...startFor(deviceBank.get('orbitloom')), ladder: 1 }, 0)
+  assert.match(dials, /Pitch step of all/)
+  assert.doesNotMatch(dials, /aria-label=Pitch step type/)
+})
