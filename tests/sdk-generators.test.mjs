@@ -723,7 +723,8 @@ test('sixteen bars of Millrace become the notes of another track and stay when t
   s.setStep(4, 1, { bar: 16, shift: 15, velocity: 96 })
   s.setRouting(2, { feed: { source: 1, stage: 'channel', armed: false, monitor: 'in', onStrip: true } })
   s.setNotes(2, s.written(2))
-  assert.equal(s.routing(2).take.length, 384)
+  // Millrace plays the same bar sixteen times here, so it is written once.
+  assert.equal(s.routing(2).take.length, 24)
   const keys = channel => s.messages().filter(e => e.bytes[0] === 143 + channel).map(e => e.bytes[1])
   const original = keys(1)
   assert.ok(original.length > 0)
