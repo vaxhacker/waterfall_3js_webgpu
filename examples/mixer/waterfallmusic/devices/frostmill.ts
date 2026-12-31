@@ -140,7 +140,7 @@ const render: NonNullable<Device['render']> = (p, f) => {
   const step = (15 * rate) / f.tempo
   // A run that plays on holds two passes. Freeze counts from the start of each,
   // and lets go when the next one begins.
-  const pass = f.open ? Math.round(n / 2) : n
+  const pass = f.open ? Math.floor(n / 2) : n
   const latch = p.freeze! ? Math.max(1, Math.round(p.capture! * 0.01 * pass)) : pass
   const { at, bank } = cycle(p)
   const a = channel(p, rate, step, n)

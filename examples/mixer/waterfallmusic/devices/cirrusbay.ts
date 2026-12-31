@@ -278,7 +278,7 @@ function render(p: Patch, frame: AudioFrame) {
   const tune = p.intune ? (flat[source.id] ?? 0) : 0
   // A run that plays on holds two passes. A latched note lasts to the end of
   // its own, and the host joins the end of the run without a fade.
-  const pass = frame.open ? Math.round(length / 2) : length
+  const pass = frame.open ? Math.floor(length / 2) : length
   const shortest = Math.max(2, Math.round(2 * ms))
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)

@@ -247,7 +247,7 @@ function render(p: Patch, frame: AudioFrame) {
   const cut = p.freeze ? Math.round(p.latch! * frames) : Infinity
   // A run that plays on holds two passes. A point in the pass, for Freeze or
   // Hold, comes round in each of them.
-  const pass = frame.open ? Math.round(length / 2) : length
+  const pass = frame.open ? Math.floor(length / 2) : length
   const memory = Math.max(1, Math.min(length, Math.round(rate * p.history!)))
   const tapeL = new Float32Array(memory),
     tapeR = new Float32Array(memory)

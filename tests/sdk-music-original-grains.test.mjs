@@ -50,12 +50,14 @@ function play(d, patch, { rate = low, bars = 1, notes = [], tempo = 120, input }
   d.render(patch, frame)
   return frame
 }
-/** Renders the first pass and the one that repeats, joined as the host does. */
-function playOn(d, patch, { rate = low, input } = {}) {
-  const bars = d.cycle(patch), n = 2 * rate * bars
-  const signal = () => input ? Float32Array.from({ length: n }, (_, i) => input(i)) : d.kind === 'effect' ? struck(rate, n) : new Float32Array(n)
-  const frame = { rate, tempo: 120, length: 16 * bars, bars, notes: [], controls: [], channel: 1, root: 440, sources, left: signal(), right: signal() }
-  const first = { left: signal(), right: signal() }
+/** Renders the first pass and the one that repeats, joined as the host does. At
+ * some tempos the first is a frame shorter. */
+function playOn(d, patch, { rate = low, input, notes = [], tempo = 120 } = {}) {
+  const bars = d.cycle(patch), frames = (240 * rate * bars) / tempo
+  const signal = n => input ? Float32Array.from({ length: n }, (_, i) => input(i)) : d.kind === 'effect' ? struck(rate, n) : new Float32Array(n)
+  const [early, later] = [Math.round(frames), Math.ceil(frames)]
+  const frame = { rate, tempo, length: 16 * bars, bars, notes, controls: [], channel: 1, root: 440, sources, left: signal(later), right: signal(later) }
+  const first = { left: signal(early), right: signal(early) }
   renderOn(d, patch, frame, first, d.carries(patch))
   return { first, frame }
 }
@@ -103,6 +105,12 @@ for (const id of ids)
       assert.equal(d.cycle(patch), 1)
     }
   })
+
+test('an older song can leave every newer dial out', () => {
+  // As many dials as each device had in 1.28. The song reader asks for those.
+  const before = { driftbank: 109, cirrusbay: 76, stillroom: 140, frostmill: 78 }
+  for (const d of grains) assert.equal(d.dials.filter(dial => !dial.added).length, before[d.id], d.id)
+})
 
 test('a new grain device starts on its first program, and every program is in range', () => {
   for (const d of grains) {
@@ -270,6 +278,17 @@ for (const d of grains)
       assert.notDeepEqual(x.subarray(0, 4800), first[side].subarray(0, 4800))
     }
   })
+
+test('a latched note lasts through a pass whose first round is a frame shorter', () => {
+  // A bar at 126 BPM has 22857.14 frames, 22857 the first time and then 22858.
+  const d = device('cirrusbay')
+  const patch = patchFor(d, { gate: 1, sustain: 100, echo: 0, [soundRun.key]: 1 })
+  const { first, frame } = playOn(d, patch, { tempo: 126, notes: [{ at: 0, length: 1, note: 60, velocity: 100 }] })
+  assert.equal(frame.left.length, first.left.length + 1)
+  // Every quarter of both passes is heard, long after the key is up.
+  for (const { left } of [first, frame])
+    for (let k = 0; k < 4; k++) assert.ok(level(left.subarray(k * 5700, (k + 1) * 5700)) > -60, 'quarter ' + k)
+})
 
 test('grains, glides and a freeze leave a clean tone clean', () => {
   // 223.5 Hz fits a pass of 2 s in whole turns, but not the pieces a freeze cuts
