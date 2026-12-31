@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict'
-import { afterEach, beforeEach, test } from 'node:test'
+import { test as nodeTest } from 'node:test'
 import { resolve } from 'node:path'
 import { build } from 'esbuild'
 
@@ -25,16 +25,18 @@ const storage = {
   setItem: (key, value) => store.set(key, String(value)),
   removeItem: key => store.delete(key),
 }
-// Other test files share this worker. Hold the global only while a test runs.
-let previous
-beforeEach(() => {
-  previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
+// Other test files share this worker. Hold the global only while a test of this file
+// runs. A beforeEach out here would run before every test of the others, too.
+const test = (name, body) => nodeTest(name, async t => {
+  const previous = Object.getOwnPropertyDescriptor(globalThis, 'localStorage')
   Object.defineProperty(globalThis, 'localStorage', { value: storage, configurable: true, writable: true })
   store.clear()
-})
-afterEach(() => {
-  if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
-  else delete globalThis.localStorage
+  try {
+    await body(t)
+  } finally {
+    if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
+    else delete globalThis.localStorage
+  }
 })
 const { createMusicControllers, StepSequence } = await import(
   'data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))

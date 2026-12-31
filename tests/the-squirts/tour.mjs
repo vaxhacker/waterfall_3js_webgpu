@@ -10,19 +10,21 @@ const { abs, max, round, log10 } = Math
 const tidy = x => (Number.isFinite(x) ? Number(x.toPrecision(4)) : null)
 const level = power => 10 * log10(power + 1e-14)
 
+/** What a full run must contain. Reports need the order, without decoding any audio. */
+export function soundList() {
+  const list = recordings().map(recording => ({ name: recording.name, family: recording.family, recording }))
+  for (const name of names) if (!imitations.has(name)) list.push({ name, family: bank[name].family })
+  return list
+}
+
 /** Recordings first, then the generated sounds that have no recording. */
 export function everySound(rate) {
-  const list = recordings().map(entry => ({
-    name: entry.name,
-    family: entry.family,
-    recorded: true,
-    x: excerpt(entry, { rate }),
+  return soundList().map(({ name, family, recording }) => ({
+    name,
+    family,
+    recorded: !!recording,
+    x: recording ? excerpt(recording, { rate }) : render(name, { rate }),
   }))
-  for (const name of names) {
-    if (!imitations.has(name))
-      list.push({ name, family: bank[name].family, recorded: false, x: render(name, { rate }) })
-  }
-  return list
 }
 
 // The part of a sound with the most energy, `n` frames long, found in steps of

@@ -7,6 +7,7 @@ import { bendNames } from './bends.mjs'
 import { gear } from './gear.mjs'
 import { page } from './page/page.mjs'
 import { results } from './results.mjs'
+import { soundList } from './tour.mjs'
 
 const [from, out] = process.argv.slice(2)
 if (!from || !out || existsSync(out))
@@ -19,6 +20,7 @@ const data = results(
   existsSync(join(from, 'tour.tsv')) ? lines('tour.tsv') : [''],
   (await gear()).map(({ id }) => id),
   bendNames,
+  soundList(),
 )
 writeFileSync(out, await page('results-page', 'squirts-results', 'TheSquirts · Results', data))
 console.log(`${out}: ${data.devices.length} devices, ${data.sounds.length} sounds`)

@@ -1020,8 +1020,9 @@ export class MusicProject extends EventTarget {
     const to = this.audioTo(n)
     checkDestination(id)
     if (id !== 'off') this.refuseReturn(id)
-    this.unrouted.delete(n)
     if (register && id !== 'off') this.registerAudio(id)
+    // A refused strip leaves the first instrument free to choose an output.
+    this.unrouted.delete(n)
     if (to === id) return
     this.destinations[n - 1] = id
     this.dispatchEvent(new Event('audio-route'))
@@ -1364,6 +1365,7 @@ export class MusicProject extends EventTarget {
       extraOversampling: true,
       alignTapeAndUndertow: true,
       warmthFollowsSteps: true,
+      ladderBendsEveryStage: true,
       hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
     }
