@@ -111,7 +111,8 @@ export class DragNumber extends LitElement {
       this.typed()
       this.field.select()
     } else if (key === 'Escape' && (this.typing || this.draft !== undefined)) {
-      // Escape would also close the window in front.
+      // Escape would also close the window in front, and the panel around this.
+      event.preventDefault()
       event.stopPropagation()
       this.typing = false
       if (this.draft !== undefined) this.turn(this.begun)
@@ -145,6 +146,8 @@ export class DragNumber extends LitElement {
     if (this.typing) return
     this.field.value = String(this.draft ?? this.value)
     this.field.style.width = this.field.value.length + 'ch'
+    // Digits typed after a step or a drag replace the number. They never join it.
+    if (this.shadowRoot?.activeElement === this.field) this.field.select()
   }
   protected override updated() {
     this.show()

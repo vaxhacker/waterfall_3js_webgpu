@@ -132,6 +132,20 @@ test('a number takes what is typed, holds it to its range and gives up on Escape
   assert.deepEqual(events, [['input', 440.1], ['input', 440.2], ['input', 440.3], ['change', 440.3]], 'A held key is one edit')
 })
 
+test('digits after an arrow key replace the number, and Escape stays inside it', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const field = number.shadowRoot.querySelector('input'), { KeyboardEvent } = tab.window
+  const press = key => field.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles: true, composed: true, cancelable: true }))
+  field.focus()
+  press('ArrowUp')
+  await number.updateComplete
+  assert.equal(field.value, '121')
+  assert.deepEqual([field.selectionStart, field.selectionEnd], [0, 3], 'The next digit takes its place')
+  assert.equal(press('Escape'), false, 'Escape closes no panel around the number')
+  assert.equal(field.value, '120')
+})
+
 test('a turn of the wheel ends by itself, so a new tempo is heard without leaving the number', async t => {
   const tab = page(t)
   const number = await tab.mount('drag-number', tempo)
