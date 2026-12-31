@@ -739,6 +739,11 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     ['vent/1', 'intersample, tremolo', -3, -108.7, -109.9, ['tour-silent'], 48000],
     ['vent/4', 'intersample, sweep', -8, -105, -101.1, [], 192000],
     ['vent/4', 'intersample, sweep', -8, -140, -140, ['tour-silent'], 192000],
+    ['vent/4', 'intersample, tremolo', -3, -103.8, -102.3, [], 192000],
+    // The lowest rate where that happens.
+    ['vent/1', 'intersample, tremolo', -3, -106.5, -107.5, [], 176400],
+    ['vent/4', 'intersample, tremolo', -3, -100.9, -99.38, [], 176400],
+    ['vent/4', 'intersample, tremolo', -3, -100.9, -99.38, ['tour-silent'], 96000],
     // The TB-303 opens further for a whisper after a rest. A mute takes more than that.
     ['vent/4', 'whisper, sweep', -74, -103.2, -81, []],
     ['vent/4', 'whisper, sweep', -74, -110, -81, ['tour-silent']],
