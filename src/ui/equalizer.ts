@@ -9,6 +9,8 @@ import {
   bandID,
   bands,
   eqCurve,
+  eqDelay,
+  eqPlan,
   eqResponse,
   eqKey,
   eqModes,
@@ -24,7 +26,7 @@ import {
   type EQSolo,
 } from '@waterfallsim/sdk/audio/eq/bands'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
-import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { canOversample, isLinearPhase } from '@waterfallsim/sdk/audio/mastering'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -698,8 +700,8 @@ export class Equalizer extends SettingsPanel {
     const engine = at('Engine')
     const oversample = at('Oversample')
     const liveEngine = Math.round(this.settings[engine] || 0)
-    const twice = liveEngine > 0 && !this.bypass && this.settings[oversample] >= .5
-    const delay = liveEngine && !this.bypass ? masterDelay(this.rate, liveEngine, twice) : 0
+    const twice = canOversample(liveEngine) && !this.bypass && this.settings[oversample] >= .5
+    const delay = this.bypass ? 0 : eqDelay(eqPlan(this.bus, this.book.snapshot(this.settings).data), this.rate)
     return html`<div class="processing" role="group" aria-label="Tideglass processing">
       <strong>TIDEGLASS</strong>
       <div class="field processor">
@@ -941,7 +943,7 @@ export class Equalizer extends SettingsPanel {
             ${this.dial(at(`${id}Hz`), 'Frequency',
               { kilohertz: this.mastering, exactOnDoubleClick: this.mastering })}
             <div class="field level">
-              ${fixedQ ? html`<span class="fixed-q">Fixed Q</span>` : this.dial(field, vertical, gain ? gainOptions : qOptions)}
+              ${fixedQ && !gain ? html`<span class="fixed-q">Fixed Q</span>` : this.dial(field, vertical, gain ? gainOptions : qOptions)}
             </div>
             ${gain && q ? this.dial(at(`${id}Q`), 'Q', qOptions) : nothing}
           </div>
