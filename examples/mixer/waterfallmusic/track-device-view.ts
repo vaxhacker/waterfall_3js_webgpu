@@ -4,6 +4,8 @@ import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/ef
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { avenue } from '@waterfallmusic/sdk/avenue'
+import '@waterfallmusic/sdk/avenue-panel'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
@@ -120,7 +122,15 @@ const views: Record<string, View> = {
       sequence.score(device.channel, id),
       device.settings.read(),
       editor(project, device),
-      { tick: Math.max(0, now()), now, titled: true },
+      {
+        tick: Math.max(0, now()),
+        now,
+        titled: true,
+        audition:
+          !device.bypassed && sequence.channelAudible(device.channel)
+            ? { root: project.receiver.tuning, events: project.clips.events }
+            : undefined,
+      },
     )
   },
   px: (_, { project, transport, device }) =>
@@ -142,6 +152,11 @@ const views: Record<string, View> = {
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
+    if (track && device.entry.key === avenue.key) {
+      const meter = transport.playing && !device.bypassed ? project.audio.avenueMeter(track) : undefined
+      return html`<music-avenue .device=${device} .owner=${project.tracks}
+        .levels=${meter?.state === 'active' ? meter.values : undefined}></music-avenue>`
+    }
     const effect = id as RackEffect
     if (!track || !availableEffects(track).includes(effect)) return nothing
     const view = effectView(project, project.audio.enabled, !transport.playing)
@@ -181,6 +196,8 @@ const widths: Record<string, number> = {
 }
 /** How wide a window for this device opens. */
 export function deviceWidth(key: string) {
+  if (key === avenue.key) return 1100
+  if (key === 'chain:legowelt') return 1080
   const { bank, id } = parseKey(key)
   if (bank === 'generator') return generators[id as GeneratorId]?.width ?? 690
   return id === 'spectra' ? 1010 : (widths[bank] ?? 760)
@@ -200,6 +217,7 @@ export function previewDevice(
   const { sequence } = project
   const { tempo, length } = sequence
   const channel = typeof place === 'number' ? place : 1
+  if (key === avenue.key) return html`<music-avenue inert></music-avenue>`
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
     const track = to === 'source' || to === 'off' ? 'Master' : to
@@ -231,5 +249,5 @@ export function previewDevice(
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still)}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still, { titled: d.id === 'legowelt' })}</div>`
 }

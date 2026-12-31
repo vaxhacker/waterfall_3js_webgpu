@@ -1,4 +1,5 @@
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
+import { avenue } from '@waterfallmusic/sdk/avenue'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -34,7 +35,7 @@ export const canMoveTo = (device: TrackDevice, index: number) => device.canMoveT
 export function addable(place: ChainPlace): readonly CatalogEntry[] {
   if (typeof place === 'number') return addableDevices('track')
   const fits: readonly string[] = availableEffects(place)
-  return addableDevices('strip').filter(({ key }) => fits.includes(key.split(':')[1]!))
+  return addableDevices('strip').filter(({ key }) => key === avenue.key || fits.includes(key.split(':')[1]!))
 }
 
 /** The devices in one place, in the order the signal passes them. What only
@@ -58,6 +59,7 @@ export function parseKey(key: string) {
 /** The window that a device had before it could go on a track. Songs, scripts and
  * the public commands still know it by this name. */
 export function deviceApp(key: string) {
+  if (key === avenue.key) return 'avenue'
   const { bank, id } = parseKey(key)
   if (bank === 'px') return 'steps'
   if (bank === 'chain') return 'midi-effects'

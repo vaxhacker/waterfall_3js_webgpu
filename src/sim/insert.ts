@@ -379,6 +379,7 @@ export function createInsert(
       if (path.moveEQ(order, s, solo)) scope.refresh()
       else path = change(order, handoff, s, clock, wait)
     }
+    const last = parallel && s.feedAvenue ? avenue : undefined
     if (fading.size) {
       if (wait !== undefined) pending?.retime?.(wait)
       for (const fade of fading) {
@@ -386,11 +387,11 @@ export function createInsert(
         else if (fade.retime) continue
         else if (fade.warming && ctx.currentTime < fade.start) {
           // Keep faders and bypass live during a beat-synced pre-delay.
-          fade.path.update(s, wait, open, parallel, area, loudness)
+          fade.path.update(s, wait, open, parallel, area, loudness, last)
         } else if (wait !== undefined) fade.path.align(wait)
       }
     }
-    path.update(s, wait, open, parallel, area, loudness)
+    path.update(s, wait, open, parallel, area, loudness, last)
     if (pending?.afterUpdate) {
       pending.afterUpdate()
       delete pending.afterUpdate

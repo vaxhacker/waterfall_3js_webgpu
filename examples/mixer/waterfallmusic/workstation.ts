@@ -67,8 +67,8 @@ import falls from './mixer-falls.webp'
 // Strips are installed over the falls, as in MIDI Mixer.
 const bay = `--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
 
-// These rewrite a whole WaterfallSim scene. A desk with tracks has no place for them.
-const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil']
+// Two scene-wide processors and the standalone console. Avenue lives on strips here.
+const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil', 'avenue']
 export const musicInstruments = instrumentIds.filter(
   id =>
     (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&

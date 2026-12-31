@@ -195,7 +195,7 @@ test('the Equalizer shares "My EQs" with WaterfallSim, both ways', () => {
 })
 
 test('every Studio sound keeps using the bank of its WaterfallSim app', () => {
-  const sounds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !['puremoods', 'beatdevil', 'spectra', 'scrubz'].includes(id))
+  const sounds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !['puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue'].includes(id))
   assert.ok(sounds.length >= 30, sounds.join(' '))
   for (const id of sounds) {
     const app = libraries.get(id)

@@ -42,6 +42,7 @@ import {
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
 import { resetChannels } from '@waterfallsim/studio/scene/strip-reset'
+import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { anchorReset } from '@waterfallsim/studio/scene/octopus'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -297,12 +298,12 @@ function rejoined(now: StripLinks, was: StripLinks, bus: Bus, same: (slot: Slot)
   return next
 }
 
-/** The settings that give a strip its sound back. Three of them hold an entry
+/** The settings that give a strip its sound back. Four of them hold an entry
  * for every strip, and the Octopus belongs to the whole desk. */
 function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, bus: Bus) {
   const keys = Object.keys(blank) as (keyof Settings)[]
   const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
-  for (const key of ['effectChains', 'vintageEQ', 'vintageFX'] as const) {
+  for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue'] as const) {
     const old = { ...before[key] } as Record<string, unknown>
     const current = { ...now[key] } as Record<string, unknown>
     // Keep the order of the saved strips, so an undone removal saves the same file.
@@ -483,7 +484,11 @@ export class MusicProject extends EventTarget {
     const senders = channelNumbers.filter(n => this.audioTo(n) === bus)
     const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus && !this.instruments.legacy)
     const before = this.settings
-    const blank = { ...resetChannels(before, bus), [mixKey(bus, 'TapeB')]: -60 }
+    const blank = {
+      ...resetChannels(before, bus),
+      avenue: withoutAvenue(before.avenue, bus),
+      [mixKey(bus, 'TapeB')]: -60,
+    }
     let after: Settings
     this.remove(
       bus,
@@ -1027,7 +1032,8 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     this.liveFrame = out
-    return { ...out, audioWf33: 0 }
+    const returns = out.avenue?.TapeA?.patch.power || out.avenue?.TapeB?.patch.power
+    return { ...out, audioWf33: 0, ...(returns ? { feedAvenue: true } : {}) }
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds
