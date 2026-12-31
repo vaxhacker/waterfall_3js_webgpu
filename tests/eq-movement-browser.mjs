@@ -77,6 +77,8 @@ export async function checkEqMovement(page) {
     await field.press('Enter')
   }
   await eq.locator('eq-plot').scrollIntoViewIfNeeded()
+  const tall = (await eq.locator('eq-plot').boundingBox()).height
+  assert.ok(tall >= 323, 'a mastering engine keeps the tall graph of 1.28: ' + tall)
 
   // A still band shows one extra dial. The rest belongs to a band that moves.
   assert.equal(await slider('Range').count(), 1)

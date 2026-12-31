@@ -957,7 +957,7 @@ export class Equalizer extends SettingsPanel {
       @select-point=${(event: CustomEvent<number>) => { this.selected = event.detail }}>
       ${this.toolbar()}
       ${bus === 'audio' ? this.processing() : nothing}
-      <section class=${this.expanded ? 'expanded' : ''}>
+      <section class=${this.expanded ? 'expanded' : ''} ?data-mastering=${this.mastering}>
         <div class="analyzer">
           ${this.curveTools()}
           ${plot ? this.response(plot) : nothing}

@@ -132,6 +132,11 @@ eq-plot { flex: 1; }
 .curve-actions { flex-wrap: wrap; }
 
 section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
+/* The mastering engines have more to read. With the 18 px of its row the graph is 324 px tall. */
+@container (width > 635px) {
+  section[data-mastering] { --eq-height: 306px; }
+  section[data-mastering].expanded { --eq-height: max(306px, clamp(260px, 37vh, 410px)); }
+}
 .readout { display: var(--rack-context, flex); padding: 5px 6px; min-height: 29px; }
 .readout small { font-size: inherit; color: inherit; }
 .readout .monitoring { color: #7d2411; font-weight: 700; }
