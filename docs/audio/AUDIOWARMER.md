@@ -24,6 +24,7 @@ Open the selector above **Low**, **High** and **Speed**. Each strip remembers it
 | Triode | A single-ended valve adds even harmonics and changes bias as notes sustain | A voice or a lead |
 | Line Iron | A transformer core saturates low notes earlier than high ones | A bass line |
 | Germanium | An opposed diode pair with a firm knee and rounded highs | A parallel drum return |
+| Original HD | The bend of Original with far less digital harshness from loud highs | Cymbals, bright synths, high Heat or Warmth |
 
 The dashed trace is a 240 Hz test tone. The solid trace shows the color stage at the current Heat setting, including any Studio 15 stock. It isolates that stage from the band settings and optional input valve. The display normalizes both peaks so the shape is easy to compare. It runs silently and uses no audio input.
 
@@ -56,6 +57,19 @@ The two crossover frequencies default to 170 Hz and 2.8 kHz. Band saturation add
 
 ## Engineering notes
 
-The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, level matching, mix and ceiling stay common to all five models.
+The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage and ceiling to reduce aliasing. A 12 ms crossfade changes models during playback. A change during that fade queues the latest choice. The envelopes, level matching, mix and ceiling stay common to all models.
+
+**Original HD** uses a first-order antiderivative form of the soft bend, of the three band **Warmth** bends and of the CR-1604 console knee. It takes the mean of the curve between two oversampled points instead of the curve at each point. The three stages delay the sound by 3.5 samples at the internal rate, about 18 µs at 48 kHz, and a short filter makes up for their treble loss within 0.05 dB up to 20 kHz. The dry side of **Mix** takes the same way. Tones that fold back below 20 kHz, against the sound itself, for a sine at −8 dBFS and 48 kHz:
+
+| Setting | Tone | Original | Original HD |
+| --- | --- | --- | --- |
+| Heat 12 to 36 | Up to 5 kHz | −80 dB or less, set by the compressor | The same |
+| Heat 36 | 9.8 kHz | −66 dB | −87 dB |
+| Heat 36 | 12.7 kHz | −52 dB | −80 dB |
+| Heat 18, Warmth 12 | 12.7 kHz | −61 dB | −86 dB |
+| Heat 18, Warmth 24 | 12.7 kHz | −37 dB | −63 dB |
+| CR-1604, Heat 24 | 7.1 kHz | −81 dB | −94 dB |
+
+It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
 
 The [color stages](../../src/sim/audiowarmer-color.ts) approximate circuit families. They use a magnetic feedback path, a loaded three-halves valve law with cathode recovery, a frequency-dependent saturating core or a tabulated diode equation. These are original emulations. Their coefficients have not been calibrated to a specific physical unit.
