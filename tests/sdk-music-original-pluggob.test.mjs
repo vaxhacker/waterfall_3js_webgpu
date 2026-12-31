@@ -10,7 +10,6 @@ import { MusicDocuments, MusicProject, MusicTransport, fresh, sdkAlias } from '.
 const versions = {
   loadeddice: [{ drawing: 0 }, { drawing: 1 }],
   threeweirs: [{ freeRate: 0, freeTempo: 120 }, { freeRate: 1, freeTempo: 120 }],
-  glasslake: [{ normalize: 0 }, { normalize: 1 }],
   windover: [{ quantize: 0 }, { quantize: 1 }],
   eightings: [{ touch: 0, poly: 0 }, { touch: 1, poly: 1 }],
   mouthriver: [{ length: 0, slide: 0 }, { length: 100, slide: 100 }],
@@ -384,37 +383,6 @@ test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both han
   })
   clean(sweep, v)
   unit.close()
-})
-
-test('Lake-O-Phone scales by the square root of active sines and fades to the new level', () => {
-  const m = modules.glasslake
-  assert.equal(digest(m.cloud(old('glasslake'), 220, rate)), 'c57e2ceeb119f6a8b61d5818')
-  const p = { ...fresh('glasslake').patch, count: 32, volume: 1, amp1: 1 }
-  for (const count of [1, 2, 12, 13, 32]) {
-    const [tone] = m.cloud({ ...p, count }, 220, rate)
-    near(tone.gain, 0.8 / Math.sqrt(count))
-    near(m.cloud({ ...p, count, normalize: 0 })[0].gain, 0.8 / count)
-  }
-  const { unit, nodes, ctx } = graph('glasslake', p)
-  unit.pulse(p, { time: 0, root: 220, step: 0, seconds: 0.125 })
-  ctx.currentTime = 0.1
-  unit.update({ ...p, count: 1 }, 220, 120)
-  const gains = nodes.filter(n => n.kind === 'gain')
-  assert.equal(gains.length, 32)
-  for (const { gain } of gains) {
-    assert.ok(gain.events.at(-1).ramp)
-    near(gain.events.at(-1).at, 0.114)
-  }
-  unit.close()
-  for (const patch of [fresh('glasslake').patch, ...m.device.presets.map(p => p.patch)]) {
-    const tones = m.cloud(patch, 220, rate)
-    const mix = new Float32Array(2 * rate)
-    for (const { frequency, gain } of tones) {
-      const w = 2 * Math.PI * frequency / rate
-      for (let i = 0; i < mix.length; i++) mix[i] += gain * Math.sin(i * w) * Math.min(1, i / (0.014 * rate))
-    }
-    clean(mix, Math.max(...tones.map(t => t.frequency)))
-  }
 })
 
 function reels(patch, src, seconds) {

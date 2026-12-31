@@ -232,16 +232,16 @@ test('a song leaves out the newer controls of a Constellation device while they 
     return { project, documents: new MusicDocuments(project, new MusicTransport(project)) }
   }
   const { project, documents } = start()
-  const slot = fresh('glasslake')
-  const sound = normalize => project.setConstellation({ glasslake: { ...slot, patch: { ...slot.patch, normalize } } })
+  const slot = fresh('windover')
+  const sound = quantize => project.setConstellation({ windover: { ...slot, patch: { ...slot.patch, quantize } } })
   sound(0)
   const saved = documents.save()
-  assert.equal('normalize' in JSON.parse(saved).constellation.glasslake.patch, false)
+  assert.equal('quantize' in JSON.parse(saved).constellation.windover.patch, false)
 
   // It opens with the older sound filled in, and saves the same file again.
   const next = start()
   next.documents.load(saved)
-  assert.equal(next.project.constellation.glasslake.patch.normalize, 0)
+  assert.equal(next.project.constellation.windover.patch.quantize, 0)
   assert.equal(next.documents.save(), saved)
 
   // The song that is already open is recognised and left alone.
@@ -251,5 +251,5 @@ test('a song leaves out the newer controls of a Constellation device while they 
   assert.equal(changes, 0)
 
   sound(1)
-  assert.equal(JSON.parse(documents.save()).constellation.glasslake.patch.normalize, 1)
+  assert.equal(JSON.parse(documents.save()).constellation.windover.patch.quantize, 1)
 })
