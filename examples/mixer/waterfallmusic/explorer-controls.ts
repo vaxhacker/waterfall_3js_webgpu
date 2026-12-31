@@ -1,6 +1,7 @@
 // Bind Explorer to the same editors, ranges, choices and writes as the
 // mixer and device faces. A field is identified inside its own device.
 import { html } from 'lit'
+import { createRef, ref } from 'lit/directives/ref.js'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import { avenueControl, avenueDials, avenueEdit, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -30,7 +31,7 @@ import { programSource } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { sendsOf } from '@waterfallmusic/sdk/return-strips'
 import { midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
-import type { DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import type { DevicePatch, DeviceSettings, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 export interface SongControl {
   key: string
@@ -167,6 +168,27 @@ function noteDial(key: string, value: number, sampler: boolean): DeviceDial | un
   }
 }
 
+// A legal slider position can still conflict with another sounding step or
+// the other end of a note range. Rejection publishes no project change, so
+// the thumb must return to the last accepted value here, even mid-burst.
+function constrainedDial(d: DeviceDial, value: number, settings: DeviceSettings): SongControl {
+  const { key, label } = d
+  const row = createRef<HTMLDivElement>()
+  const set = (v: number) => {
+    try {
+      settings.write({ [key]: v })
+    } catch (error) {
+      const input = row.value?.querySelector('input')
+      if (!(error instanceof RangeError) || !input) throw error
+      input.value = String(settings.read()[key])
+      input.setCustomValidity(error.message)
+      input.reportValidity()
+      input.setCustomValidity('')
+    }
+  }
+  return { key, label, view: () => html`<div ${ref(row)}>${control(d, value, set)}</div>` }
+}
+
 // A paired knob follows the Link switch of its own Avenue module.
 function avenueLink(key: string) {
   if (key === 'fader') return 'outLink'
@@ -292,10 +314,18 @@ function sampleControls(device: TrackDevice, dials: readonly DeviceDial[], patch
       const current = field === 'loopStart' && p.linkStart ? 0 : p[field]!
       controls.push(
         dial({ ...d, ...sampleBounds(p, field, d) }, current, next => {
-          const fixed = field === 'slice' && p.pick
-          if (next === current && !fixed) return
+          // The opposite edge or slice count may have moved before this
+          // input was redrawn. Keep the last accepted edit on this voice.
+          const patch = device.settings!.read() as Patch
+          const now = drum ? padSettings(patch, slot) : normalizeWave(patch)
+          const { min, max } = sampleBounds(now, field, d)
+          const value = Math.max(min, Math.min(max, next))
+          const fixed = field === 'slice' && now.pick
+          if (value === (field === 'loopStart' && now.linkStart ? 0 : now[field]) && !fixed) return
           write(
-            drum ? padEdit(p, slot, { [field]: next, ...(fixed && { pick: 0 }) }) : waveEdit(p, field, next),
+            drum
+              ? padEdit(now, slot, { [field]: value, ...(fixed && { pick: 0 }) })
+              : waveEdit(now, field, value),
           )
         }),
       )
@@ -385,7 +415,10 @@ export function deviceControls(project: MusicProject, device: TrackDevice): Song
         max: key === 'lowNote' ? Number(patch.highNote) : max,
       }
     }
-    if (d && !d.actionOnly && !d.hidden) controls.push(dial(d, value, v => settings.write({ [key]: v })))
+    if (!d || d.actionOnly || d.hidden) continue
+    if ((bank === 'px' && /^(bar|velocity)\d+$/.test(key)) || (bank === 'chain' && id === 'range'))
+      controls.push(constrainedDial(d, value, settings))
+    else controls.push(dial(d, value, v => settings.write({ [key]: v })))
   }
   return controls
 }

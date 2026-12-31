@@ -597,3 +597,100 @@ test('Explorer lists an effect once, on the strip that holds it', async t => {
   assert.deepEqual(places(), ['Master/' + uid])
   assert.ok(!desk.desktop.isOpen('midi'))
 })
+
+test('Explorer restores a refused PX period or velocity to the last value accepted in this burst', async t => {
+  const { p, s, app, settle, event } = mounted(t)
+  p.addMidiTrack()
+  s.setStep(1, 1, { velocity: 80, bar: 5 })
+  s.setStep(1, 2, { velocity: 90 })
+  const view = await app('explorer')
+  const tree = view.querySelector('tree-view')
+  tree.shadowRoot.querySelector('[data-id="1/1:px"] .row').click()
+  await settle()
+  const reports = []
+  const move = (label, value) => {
+    const el = view.querySelector(`input[aria-label="Step 2 · ${label}"]`)
+    el.value = String(value)
+    event('input', el)
+    return el.valueAsNumber
+  }
+  view.addEventListener('invalid', e => reports.push(e.target.validationMessage), true)
+  assert.equal(move('Bar', 3), 3)
+  assert.equal(move('Bar', 7), 3)
+  assert.equal(s.stepBars, 15)
+  assert.equal(move('Velocity', 0), 0)
+  assert.equal(move('Bar', 7), 7)
+  assert.equal(move('Velocity', 127), 0)
+  assert.equal(s.stepBars, 5)
+  assert.equal(move('Bar', 2), 2)
+  assert.equal(move('Velocity', 127), 127)
+  assert.equal(s.stepBars, 10)
+  await settle()
+  assert.equal(reports.length, 2)
+  for (const message of reports) assert.match(message, /combined cycle/)
+})
+
+test('Explorer rejects crossing note ranges even when both thumbs still have their old bounds', async t => {
+  const { api, p, s, app, settle, event } = mounted(t)
+  const n = p.addMidiTrack()
+  const uid = api.addDevice(p, n, 'chain:range')
+  const view = await app('explorer')
+  const tree = view.querySelector('tree-view')
+  tree.shadowRoot.querySelector(`[data-id="${n}/${uid}"] .row`).click()
+  await settle()
+  const low = view.querySelector('input[aria-label="Low note"]')
+  const high = view.querySelector('input[aria-label="High note"]')
+  const move = (input, value) => {
+    input.valueAsNumber = value
+    event('input', input)
+    return input.valueAsNumber
+  }
+  assert.equal(move(low, 35), 35)
+  assert.equal(move(high, 63), 63)
+  assert.equal(move(low, 64), 35)
+  assert.equal(move(high, 34), 63)
+  assert.equal(move(high, 35), 35)
+  await settle()
+  const { lowNote, highNote } = s.chain(n).values
+  assert.deepEqual([lowNote, highNote, +low.max, +high.min], [35, 35, 35, 35])
+  assert.ok(low.validity.valid && high.validity.valid)
+})
+
+test('Explorer keeps both sample edges across a burst and accepts returning to the displayed value', async t => {
+  const { api, p, window, event, settle } = mounted(t)
+  for (const id of ['onewave', 'legowelt']) {
+    const track = p.addMidiTrack()
+    const uid = api.addDevice(p, track, `chain:${id}`)
+    const device = api.trackDevices(p, track).find(row => row.uid === uid)
+    const prefix = id === 'onewave' ? '' : 'p1.'
+    const fields = ['start', 'end', 'loopStart', 'loopEnd']
+    const controls = api.deviceControls(p, device)
+    const sliders = fields.map(field => {
+      const host = window.document.createElement('div')
+      api.render(controls.find(c => c.key === prefix + field).view(), host)
+      return host.querySelector('input[type=range]')
+    })
+    const move = (i, value) => {
+      sliders[i].valueAsNumber = value
+      event('input', sliders[i])
+    }
+    const edges = () => {
+      const patch = device.settings.read()
+      return fields.map(field => patch[prefix + field])
+    }
+    const initial = edges()
+    move(0, 20)
+    move(1, 70)
+    move(3, 45)
+    move(2, 15)
+    assert.deepEqual(edges(), [20, 70, 15, 45], id)
+    // Old thumb bounds would allow both moves to cross the other end.
+    move(0, 98)
+    move(3, 40)
+    move(2, 60)
+    assert.deepEqual(edges(), [69, 70, 38, 40], id)
+    for (const i of [1, 0, 3, 2]) move(i, initial[i])
+    assert.deepEqual(edges(), initial, id)
+  }
+  await settle()
+})

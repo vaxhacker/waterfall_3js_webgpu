@@ -463,7 +463,7 @@ function face(state: Face) {
               @input=${(e: Event) =>
                 change({
                   [key]: (e.currentTarget as HTMLInputElement).valueAsNumber,
-                  [size]: Math.max(i + 1, p[size]!),
+                  [size]: Math.max(i + 1, (state.readPatch?.() ?? p)[size]!),
                 })}/>
             <output>${row.key === 'oct' ? signed(p[key]!) : p[key]}</output>
           </label>`

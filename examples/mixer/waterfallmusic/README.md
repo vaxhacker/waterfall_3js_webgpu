@@ -8,6 +8,29 @@ Building your own app? Start with [Processors](PROCESSORS.md) for notes and soun
 
 Run `npm run test:midi` from the repository root for offline checks. A virtual cable connects WaterfallMusic to WaterfallSim on all 16 channels. The suite checks hot-plugging, queued events, song recall, strip gates and the stereo samples rendered by WF-33 and the sampler. It opens no physical ports or speakers.
 
+### Stress the devices
+
+Run these from the repository root. Both commands are offline and use synthetic input.
+
+```sh
+npm run test:music-chaos
+npm run test:music-sliders
+```
+
+The first command installs every picker entry on a track in turn. It sends all the controls to minimum, then to maximum, varies them independently and restores the patch. It checks the shared clock, main level and output route after each change. The same suite exercises overlapping gestures, MIDI queues, signal processing, presets, routing, undo branches and song recall. It runs with the regular CPU, SDK and MIDI tests.
+
+The second command is a longer UI check. It sends input events to every native range input rendered by Explorer’s device controls, in shuffled bursts before the next draw. It follows Studio sliders into their shadow roots, checks logarithmic scales and verifies each value on the installed device. Use `MUSIC_CHAOS_DEVICE` to select one picker key with Explorer sliders. Four generators keep all their sliders on the instrument. The first command exercises those controls directly on Fish Ladder Express, Forklight Fiesta, Millrace and Barbershop Bay. The DOM tests run in jsdom. They cannot measure physical touch behavior, loudspeaker output or real-time dropouts.
+
+The Reaktor and Max for Live studies use synthetic inputs and check behaviors such as quantization, freeze and release, the order of effects, modulation polarity and phase continuity. They need no external plug-ins or recordings. They do not test sonic equivalence.
+
+For a longer run, choose a decimal seed from 0 through 4294967295 and a round count from 1 through 1000. The defaults are 314159 and one round. Each round adds another set of seeded edits. To reproduce a failure, use the same settings and revision. You can rerun just the failing test file.
+
+```sh
+MUSIC_CHAOS_SEED=20261231 MUSIC_CHAOS_ROUNDS=3 npm run test:music-chaos
+MUSIC_CHAOS_SEED=20261231 MUSIC_CHAOS_ROUNDS=3 node tests/sdk-music-chaos-midi.test.mjs
+MUSIC_CHAOS_DEVICE=chain:onewave MUSIC_CHAOS_ROUNDS=50 npm run test:music-sliders
+```
+
 ## Set up the desktop
 
 Open **UI Settings** on the top bar or in **Apps**. Choose a WaterfallSim theme and lettering, then adjust the glass, window edges and tooltips. Classic themes add desktop effects. **Restore palette** returns the eight window controls to the selected theme while keeping your lettering, effects and hints.
