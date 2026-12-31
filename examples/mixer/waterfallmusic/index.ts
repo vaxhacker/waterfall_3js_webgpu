@@ -203,7 +203,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const desk = new Map<HostKey, Parameter>()
   if (project) {
     for (const key of musicParameters) {
-      const [title, , end, step, unit] = parameters[key], [min, max] = assignedRange(key)
+      const [title, , end, step, unit] = parameters[key],
+        [min, max] = assignedRange(key)
       const id = `@studio.${key}` as const
       desk.set(id, key)
       dials[id] = {
@@ -250,7 +251,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
         const key = desk.get(id)
         if (!key) continue
         const { min, max, step, end = max } = dials[id]!
-        const from = read(id), next = from + (max - min) * amount
+        const from = read(id),
+          next = from + (max - min) * amount
         const value = +(min + Math.round((next - min) / step) * step).toFixed(8)
         holds[key] = Math.max(min, Math.min(from > max ? end : max, value))
       }

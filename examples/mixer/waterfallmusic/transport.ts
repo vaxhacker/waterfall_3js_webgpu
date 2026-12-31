@@ -99,7 +99,8 @@ function clips(
   const voices = deck.patchClips(ctx, sends, start, offset, live, cycle)
   if (live) song.addEventListener('clip-route', route)
   return {
-    schedule: voices.schedule, ready: voices.ready,
+    schedule: voices.schedule,
+    ready: voices.ready,
     close() {
       song.removeEventListener('clip-route', route)
       voices.close()
@@ -473,7 +474,10 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      await Promise.all([this.project.clips.prepare(ctx), prepareEQs(ctx, this.project.frame(this.offset, false, true))])
+      await Promise.all([
+        this.project.clips.prepare(ctx),
+        prepareEQs(ctx, this.project.frame(this.offset, false, true)),
+      ])
       if (ticket !== this.ticket) return
       this.project.sequence.advanceGenerators(this.offset)
       if (ticket !== this.ticket) return
@@ -583,7 +587,8 @@ export async function renderSong(
 ) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
   // A clip strip can need time before the first bar. Render it and cut it off.
-  const lead = project.clips.lead(48000), extra = Math.round(lead * 48000)
+  const lead = project.clips.lead(48000),
+    extra = Math.round(lead * 48000)
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000) + extra, 48000)
   const song = new MusicProject()
   song.instruments.legacy = project.instruments.legacy
@@ -613,7 +618,14 @@ export async function renderSong(
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
   const update = () => {
-    mix.updateScene(song.frame(Math.max(0, ctx.currentTime - lead), true, true), ctx.currentTime, undefined, undefined, false, lead)
+    mix.updateScene(
+      song.frame(Math.max(0, ctx.currentTime - lead), true, true),
+      ctx.currentTime,
+      undefined,
+      undefined,
+      false,
+      lead,
+    )
     gates?.schedule()
     mix.schedule(ctx.currentTime)
     releaseParts?.pump()
