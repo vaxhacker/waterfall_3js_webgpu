@@ -543,7 +543,8 @@ function summary(
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
-  private previous: string | undefined
+  /** The other song of Swap back, and the object that its recordings are kept under. */
+  private previous: { text: string; scene: object } | undefined
 
   constructor(
     readonly project: MusicProject,
@@ -644,7 +645,7 @@ export class MusicDocuments extends EventTarget {
     const current = this.historySong()
     // Swap back must still have the other song after Undo crosses an Open.
     // Keep its existing single slot and publish it only on a successful jump.
-    const swap = crossedOpen ? this.save() : undefined
+    const swap = crossedOpen ? { text: this.save(), scene: project.scene } : undefined
     const scoreChanged =
       !same(current.tracks, song.tracks) ||
       !same(current.channels, song.channels) ||
@@ -701,13 +702,16 @@ export class MusicDocuments extends EventTarget {
   }
 
   load(json: string): void {
+    this.open(json)
+  }
+  private open(json: string, scene?: object) {
     const { song, sequence } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
     // Opening the song that is here already must not use up the only Swap back slot.
     if (same(current, song)) return
-    const previous = JSON.stringify(current)
-    checkSize(previous)
+    const previous = { text: JSON.stringify(current), scene: project.scene }
+    checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
@@ -732,7 +736,7 @@ export class MusicDocuments extends EventTarget {
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
-      project.restoreTracks(song.trackLayout)
+      project.restoreTracks(song.trackLayout, scene)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange)
@@ -746,7 +750,7 @@ export class MusicDocuments extends EventTarget {
 
   /** Swap again to recover edits made after loading. */
   revert(): void {
-    if (this.previous !== undefined) this.load(this.previous)
+    if (this.previous) this.open(this.previous.text, this.previous.scene)
   }
 }
 

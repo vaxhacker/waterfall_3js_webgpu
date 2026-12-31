@@ -164,6 +164,26 @@ test('Swap back exchanges the two songs even after undoing Open', t => {
   assert.ok(second === docs.save())
 })
 
+test('Undo past Open and Swap back give a song its own recordings back', t => {
+  const { p, h, docs, edit } = desk(t)
+  // Recordings are kept under this object. See copyReels and copyGrab.
+  const first = p.scene
+  edit(() => p.addMidiTrack())
+  assert.equal(p.scene, first, 'an edit is no other song')
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const second = p.scene
+  assert.notEqual(second, first)
+  h.look()
+  assert.ok(h.undo())
+  assert.equal(p.scene, first)
+  assert.ok(h.redo())
+  assert.equal(p.scene, second)
+  docs.revert()
+  assert.deepEqual([p.scene === first, p.sequence.tempo], [true, 120])
+  docs.revert()
+  assert.deepEqual([p.scene === second, p.sequence.tempo], [true, 107])
+})
+
 test('transport position, user level and temporary controls stay outside the tree', async t => {
   const { h, s, p, transport, edit } = desk(t)
   edit(() => p.addMidiTrack())

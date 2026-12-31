@@ -503,8 +503,6 @@ export class SamplerPanel extends SequencePanel {
     if (!pad)
       return html`<div class="empty">
       <strong>Pad ${digits(n)} is empty</strong>
-      <span>${this.capture ? 'Sample a pattern from WF-33, then trim and tune it.' : 'No take on this pad.'}</span>
-      <span>Mono or stereo · up to ${maxSeconds} seconds · session only</span>
     </div>`
     const { start, end } = this.dragging?.trim ?? pad
     const { frames, sampleRate, channels, root, cents, level, gate, reverse } = pad
@@ -519,7 +517,6 @@ export class SamplerPanel extends SequencePanel {
         <b>${reverse ? '◀' : '▶'} ${(((end - start) * 1000) / sampleRate).toFixed(2)} ms</b>
       </div>
       <div class="wave" role="img" aria-label=${`Trim from frame ${start} to ${end} of ${frames}`}
-        title="Drag the nearest edge or enter the exact frame below"
         @pointerdown=${this.beginTrim} @pointermove=${this.moveTrim} @pointerup=${this.finishTrim}
         @pointercancel=${this.cancelTrim} @lostpointercapture=${this.cancelTrim}>
         <svg viewBox=${`0 0 ${peaks.length} 100`} preserveAspectRatio="none" aria-hidden="true">

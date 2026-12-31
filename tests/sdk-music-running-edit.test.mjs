@@ -22,6 +22,7 @@ function agree(heard, due, label) {
   )
   for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
 }
+const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
 
 for (const change of ['clear the range', 'move the range', 'erase a note', 'change velocity']) {
@@ -372,7 +373,9 @@ test('Undo past Open starts the other song with its first round', async t => {
   run(transport.start + 2.01)
   assert.ok(history.undo())
   assert.equal(s.tempo, 120)
-  near(transport.elapsed, 0.02, 1e-3)
+  await settle()
+  assert.ok(transport.playing, transport.error)
+  near(transport.position, 0.02, 1e-3)
   assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
 })
 

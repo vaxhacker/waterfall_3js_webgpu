@@ -1,10 +1,10 @@
 import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { live } from 'lit/directives/live.js'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
+import { checkField } from '@waterfallsim/studio/ui/preference-fields'
 import { channelTitle, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
@@ -323,8 +323,7 @@ export class MusicExport extends LitElement {
   }
 
   private check(label: string, key: 'loop' | 'normalize' | 'mixed') {
-    return html`<label><input type="checkbox" .checked=${live(this.choices[key])}
-      @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
+    return checkField(label, this.choices[key], checked => this.choose({ [key]: checked }))
   }
 
   protected override render() {

@@ -869,12 +869,15 @@ export class MusicTransport extends EventTarget {
   private revising = false
   /** A checked edit may replace the clock and score together. Keep the
    * device, meters and running timer. A normal seek would close all three.
-   * `opened` says that another song takes the place of this one. */
+   * `opened` says that another song takes the place of this one. It has recordings
+   * of its own, so it plays on from the same beat with devices of its own. */
   revise(loop: boolean, range: StepRange | undefined, opened: boolean, apply: () => boolean) {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
     const version = project.sequence.performanceVersion
+    const going = opened && (this.playing || this.starting)
+    if (opened) this.halt(this.position, this.state !== 'stopped')
     this.revising = true
     try {
       if (!apply()) return false
@@ -909,16 +912,16 @@ export class MusicTransport extends EventTarget {
     } else if (changed) {
       // Undo of an edit is an edit like any other, so the rounds that have played
       // still count, also where the song gets shorter than the place it is at.
-      // Only another song begins with its first round.
-      const offset = cue % this.duration
-      if (opened) this.openingLap = sequence.lapNumber(offset)
-      this.retime(ctx, offset, opened ? 0 : played + Math.floor(cue / this.duration), oldTempo)
+      this.retime(ctx, cue % this.duration, played + Math.floor(cue / this.duration), oldTempo)
     } else {
       this.cancelRecall(true)
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
     }
+    // Another song begins with its first round.
+    if (opened) this.openingLap = sequence.lapNumber(this.offset)
     this.notify()
+    if (going) void this.play()
     return true
   }
   private edited = (event: Event) => {

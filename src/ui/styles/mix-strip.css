@@ -175,6 +175,8 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
   --pad-row-dial: min(27px, var(--feed-height));
   --pad-row-font: 11px/1.2 Arial, sans-serif;
 }
+/* Its number stands on the line of its name. */
+.more-sends pad-dial::part(number) { font: inherit; align-self: center; }
 .feeds {
   grid-area: sends;
   display: grid;

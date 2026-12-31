@@ -368,13 +368,13 @@ export class MusicProject extends EventTarget {
     this.layout = everyTrack
   }
   /** Restore membership once the sequence, mixer and routes are in place. */
-  restoreTracks(tracks: MusicTracks) {
-    this.setTracks(tracks, true)
+  restoreTracks(tracks: MusicTracks, scene: object = {}) {
+    this.setTracks(tracks, scene)
   }
-  private setTracks(tracks: MusicTracks, opening = false) {
+  private setTracks(tracks: MusicTracks, opening?: object) {
     this.layout = readTrackLayout(tracks)
     if (opening) {
-      this.visit = {}
+      this.visit = opening
       this.opened++
       // An instrumentless track can still connect its first instrument automatically.
       const playing = this.withInstrument()
@@ -386,9 +386,10 @@ export class MusicProject extends EventTarget {
     this.tracksChanged()
   }
 
-  /** Track identities and automatic first outputs belong to the current branch. */
+  /** Track identities, recordings and automatic first outputs belong to the current branch. */
   editState() {
     return {
+      scene: this.visit,
       opened: this.opened,
       owners: [...this.owners],
       unrouted: [...this.unrouted],
@@ -437,6 +438,7 @@ export class MusicProject extends EventTarget {
         this.modes = modes
         this.feeds = feeds
         this.lanes = lanes
+        this.visit = state.scene
         this.opened = state.opened
         this.owners.clear()
         for (const [slot, owner] of state.owners) this.owners.set(slot, owner)
@@ -1129,7 +1131,8 @@ export class MusicProject extends EventTarget {
     false,
   )
   private visit = {}
-  /** A new object for each song. What belongs to one song can be kept under it. */
+  /** One object for each song, also after Undo or Swap back. What belongs to a song, such
+   * as its recordings, can be kept under it. */
   get scene(): object {
     return this.visit
   }

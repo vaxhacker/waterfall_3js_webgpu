@@ -82,16 +82,14 @@ export function programs(
 ) {
   // A panel without a titlebar uses the same sound dials and leaves stored takes alone.
   const keys = sound && new Set(sound)
-  const load = (preset: Patch) => {
-    const values = { ...defaults, ...preset }
-    change(keys ? Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key))) : values)
-  }
+  /** All that choosing a preset sets, with the defaults that it does not name. */
+  const settings = (preset: Patch) =>
+    Object.entries({ ...defaults, ...preset }).filter(([key]) => !keys || keys.has(key))
+  const load = (preset: Patch) => change(Object.fromEntries(settings(preset)))
   return html`<nav class="patches" aria-label="Programs">
     <span class="model">Patches</span>
     ${presets.map(p => {
-      const pressed = Object.entries(p.patch).every(
-        ([key, v]) => (keys && !keys.has(key)) || patch[key] === v,
-      )
+      const pressed = settings(p.patch).every(([key, v]) => (patch[key] ?? defaults[key]) === v)
       return keyButton(html, { label: p.name, pressed }, p.name, () => load(p.patch))
     })}
     ${keyButton(html, { label: 'Reset' }, 'Reset', () => load({}))}

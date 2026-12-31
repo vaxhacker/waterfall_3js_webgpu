@@ -130,6 +130,8 @@ function shape(open: string, close: string, names: readonly string[]) {
 /** A push button that a panel lays out and colours like a native one. The panel
  * keeps what is on and draws the key again.
  *
+ * A key that shows only a symbol, such as − or ›, says its name on hover.
+ *
  * A host that has not registered music-key gets a native button. Style both with
  * `:is(button, music-key)`, and the ring with
  * `:is(button:focus-visible, music-key[data-ring])`. */
@@ -156,7 +158,7 @@ export function keyButton(
   return html(
     own ? shape('music-key', 'music-key', names) : shape('button type="button"', 'button', names),
     key.label,
-    key.hint ?? nothing,
+    key.hint ?? (typeof content === 'string' && !/[\p{L}\p{N}]/u.test(content) ? key.label : nothing),
     key.class ?? nothing,
     key.style ?? nothing,
     key.setting ?? nothing,

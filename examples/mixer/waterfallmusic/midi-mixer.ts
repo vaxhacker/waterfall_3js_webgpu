@@ -192,8 +192,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings, this.output) : nothing}
       <div class="knobs"><div class="dials">${project?.receiver.channel === n ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
-        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
-          title="Notes in · Notes out, or the sound of a device that needs none">
+        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
           <div><i></i><i></i></div><b>000</b><span>000</span>
         </div>
         <label>${rangeInput({

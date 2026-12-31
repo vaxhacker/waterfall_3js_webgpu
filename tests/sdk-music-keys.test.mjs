@@ -48,6 +48,7 @@ const helper = `export { keyButton } from '@waterfallmusic/sdk/choice'
   export { devicePanel, fresh, rackPanel } from '@waterfallmusic/sdk/elements'
   export { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+  export { programs } from '@waterfallmusic/sdk/generators/controls'
   export { svg } from 'lit'`
 const plain = await bundle(helper)
 const registered = await bundle(helper + "\nimport '@waterfallmusic/sdk/key'")
@@ -113,6 +114,33 @@ test('a key names its native button once and shows the panel what its rules sele
   assert.deepEqual({ ...key.dataset }, { setting: 'hold', live: '', empty: '0', dark: 'false' })
   assert.equal(key.getAttribute('style'), 'color:red')
   assert.equal(key.querySelector('b').textContent, 'Hold')
+})
+
+test('a key that shows only a symbol says its name on hover, and a word needs no hover text', async t => {
+  const { api, main, draw } = page(t, registered)
+  for (const [content, title] of [['−', 'Lower'], ['›', 'Lower'], ['Lower', ''], ['5', '']]) {
+    draw(api.keyButton(api.html, { label: 'Lower' }, content, () => {}))
+    await main.firstElementChild.updateComplete
+    assert.equal(press(main.firstElementChild).title, title, content)
+  }
+})
+
+test('one generator preset is on at a time, also when it names fewer dials than another', async t => {
+  const { api, main, draw } = page(t, registered)
+  for (const spec of Object.values(api.generators)) {
+    const defaults = api.generatorDefaults(spec)
+    let patch = defaults
+    const show = () => draw(api.programs(spec.presets, patch, next => { patch = { ...patch, ...next } }, spec.sound, defaults))
+    const keys = () => [...main.querySelectorAll('music-key')].slice(0, spec.presets.length)
+    show()
+    for (const [i, preset] of spec.presets.entries()) {
+      press(keys()[i]).click()
+      show()
+      await Promise.all(keys().map(key => key.updateComplete))
+      const on = keys().filter(key => press(key).getAttribute('aria-pressed') === 'true').map(key => key.textContent)
+      assert.deepEqual(on, [preset.name], spec.title)
+    }
+  }
 })
 
 test('on, off, partly on and no state at all', async t => {
