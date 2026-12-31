@@ -234,14 +234,14 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
       seam = -1
     }
     const window = Math.round(ms * p.windowMs)
-    // Manual decides once per callback. Delay must stop writing
-    // exactly at sample 18 ms even if that falls inside a callback.
-    const moving = !p.frozen || (!delay && filled < warmup) ? 1 : 0
     for (let i = 0; i < left.length; i++) {
-      if (delay && p.frozen && filled >= warmup) {
+      // Freeze first lets the opening 18 ms in. It stops at that very sample, also
+      // inside a block: a page and an export render blocks of different sizes.
+      const moving = !p.frozen || filled < warmup ? 1 : 0
+      if (delay && !moving) {
         if (seam < 0) seam = write
         if (++write === ring.length) write = 0
-      } else if (delay || moving) {
+      } else if (moving) {
         seam = -1
         const input = mono?.[i] ?? 0
         ring[write] = Number.isFinite(input) ? Math.max(-4, Math.min(4, input)) : 0
