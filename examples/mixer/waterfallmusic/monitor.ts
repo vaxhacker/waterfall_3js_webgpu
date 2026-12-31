@@ -21,6 +21,7 @@ import {
   type MetronomeSettings,
   metronomeSounds,
 } from '@waterfallmusic/sdk/metronome'
+import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
 import type { PlaceField } from '@waterfallmusic/sdk/place-field'
 import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
@@ -447,7 +448,7 @@ class MusicInputStatus extends ClockPanel {
 customElements.define('music-input-status', MusicInputStatus)
 
 /** The quietest sound that the volume and the orb still show, in dB below full scale. */
-const quietest = -48
+const quietest = -60
 /** How much of its range the light loses in one second, so a short hit stays visible. */
 const fall = 1.6
 
@@ -641,8 +642,16 @@ export class MusicToolbar extends ClockPanel {
       this.status = (error as Error).message
     } finally {
       this.busy = false
+      // The message stands above the bar, where the panel is.
+      if (this.status) this.inner<OrbBar>('orb-bar').close()
       this.requestUpdate()
     }
+  }
+  private readonly export = () => {
+    if (!this.openExport) return void this.bounce()
+    // The panel would lie over the window.
+    this.inner<OrbBar>('orb-bar').close()
+    this.openExport()
   }
   protected override render() {
     const { transport: t, picture, busy } = this
@@ -705,7 +714,7 @@ export class MusicToolbar extends ClockPanel {
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
        .step=${0.1} .reset=${standardA} @number-input=${(e: CustomEvent<number>) => project.receiver.tuneA(e.detail)}></drag-number>
-     <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .disabled=${busy} @click=${this.openExport ?? this.bounce}>${mark('export', '', 22)}</soft-key>
+     <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .busy=${busy} @click=${this.export}>${mark('export', '', 22)}</soft-key>
      ${mark('more', 'more-icon')}
    </orb-bar>`
   }

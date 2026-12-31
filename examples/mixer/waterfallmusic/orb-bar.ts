@@ -45,6 +45,10 @@ export class OrbBar extends LitElement {
     this.room = rooms.find(([, least]) => width >= least)![0]
     this.place()
   })
+  /** Close the panel, so that what is behind it can be read. */
+  close() {
+    this.panel.value?.hidePopover()
+  }
   /** The panel lies on top of the page, so it has to be told where the bar is. */
   private readonly place = () => {
     const panel = this.panel.value
@@ -171,6 +175,11 @@ export class OrbBar extends LitElement {
       flex: none;
       color: #a5cbc6;
     }
+    @media (forced-colors: active) {
+      ::slotted([slot='level-icon']) {
+        color: CanvasText;
+      }
+    }
     ::slotted([slot='tuning']) {
       --number-size: 15px;
       --number-weight: 500;
@@ -189,7 +198,7 @@ export class OrbBar extends LitElement {
       background: #06292ef2;
       box-shadow:
         0 0 0 1px #cffcee4d,
-        0 14px 40px #000a;
+        0 4px 20px #0007;
     }
     .panel:popover-open {
       display: flex;
