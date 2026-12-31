@@ -151,10 +151,10 @@ button:enabled:hover { border-color: var(--aqua); }
 .channels {
   /* Keep the width of every strip fixed as sources join the console.
      Only the unused section of the grille remains visible. */
-  background:
+  background: var(--mixer-bay,
     linear-gradient(100deg, #ffffff03, #0002),
     radial-gradient(circle, #151514 0 1.35px, #45433f 1.65px, transparent 2px) 0 0 / 7px 7px,
-    #2f2d2b;
+    #2f2d2b);
   box-shadow: inset 0 1px #ffffff20, inset 0 0 8px 2px #000a;
 }
 .empty {
@@ -166,7 +166,7 @@ button:enabled:hover { border-color: var(--aqua); }
   color: #d5ccbf;
   padding: 8px;
   gap: 5px;
-  background: #25231fdb;
+  background: var(--mixer-bay-label, #25231fdb);
 }
 .empty strong { font-size: 15px; color: #fff2db; }
 @container (width >= 340px) { .console { --count: 3; } }

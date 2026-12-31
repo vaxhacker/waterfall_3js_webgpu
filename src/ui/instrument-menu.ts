@@ -874,6 +874,18 @@ export class InstrumentMenu extends LitElement {
     this.dismiss()
     emit(this, 'open-extension', app.id)
   }
+  private extras() {
+    const row = (app: DesktopApp) => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`
+    const apps = this.extraApps
+    const tools = apps.filter(app => !app.group)
+    const groups = [...new Set(apps.flatMap(app => app.group ?? []))]
+    return html`${tools.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">${tools.map(row)}</div>` : nothing}
+      ${groups.map(name => {
+        const members = apps.filter(app => app.group === name)
+        return html`<details class="extension-group" ?open=${!!this.query}><summary>${name} <small>${members.length}</small></summary>
+          <div class="extensions" role="group" aria-label=${name}>${members.map(row)}</div></details>`
+      })}`
+  }
   private directory() {
     // A host may supply its entire catalog. Keep the orb, search and
     // navigation, without showing simulator-only filters or shortcuts.
@@ -896,9 +908,7 @@ export class InstrumentMenu extends LitElement {
     return html`
       ${cache(this.expanded ? this.controls() : nothing)}
       ${this.expanded && !this.available ? this.shortcuts() : nothing}
-      ${this.expanded && this.extraApps.length ? html`<div class="extensions" role="group" aria-label="Desktop tools">
-        ${this.extraApps.map(app => html`<button @click=${() => this.launchExtension(app)}>${icon(app.icon, 16)}${app.title}</button>`)}
-      </div>` : nothing}
+      ${this.expanded ? this.extras() : nothing}
       <div class="browser" data-view=${this.view} ?data-folders=${this.folders} ?data-folder=${!!this.folder}>
       ${this.expanded && this.folders ? html`<app-folders
         .groups=${guard([this.query, this.family, this.starred, this.starred && this.stars, this.rated, this.rated && this.ratings],

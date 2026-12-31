@@ -129,16 +129,6 @@ export class MidiSteps extends SequencePanel {
     super()
     bindTransportDisplay(this, () => this.mark())
   }
-  protected override firstUpdated() {
-    // The automation preset strip scrolls its selected tile into view on
-    // mount. Start this taller Music editor at the pattern controls. On a
-    // track the chain decides what is in view.
-    if (this.channel !== undefined) return
-    requestAnimationFrame(() => {
-      if (this.isConnected && this.getClientRects().length)
-        this.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
-    })
-  }
   private readTime = () => this.transport.position
   private readTick = () => (this.sequence.barTime(this.readTime()) * this.sequence.tempo) / 15
   private mark = () => {

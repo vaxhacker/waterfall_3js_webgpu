@@ -42,6 +42,8 @@ export interface DesktopApp {
   description?: string
   icon: Icon
   width: number
+  /** A launcher folds the apps that share a group. Search still finds them. */
+  group?: string
   /** Windows that share a name here also share the size a person gave one of them. */
   size?: string
   view(): TemplateResult
