@@ -600,7 +600,10 @@ export function createStudio(
     const level = mix ?? Math.min(s.audioLevel, most)
     const loudness = deckLoudness({ audioLevel: level })
     const drop = (param: AudioParam) => param.value > 0.014 * most ? levelDrop : undefined
-    set(output.gain, loudness, drop(output.gain))
+    // A song can have a hit on its very first sample. Its strips are still silent
+    // here, so they open at once. The scene's own water keeps its soft entry.
+    const open: typeof set = bassFirst && inputs.genericStrips ? nodes.initialize : set
+    open(output.gain, loudness, drop(output.gain))
     // The voice closes itself when sound stops, so this stays at its level.
     if (bassFirst) nodes.initialize(bass.gain, loudness)
     else set(bass.gain, loudness, drop(bass.gain))
@@ -627,8 +630,8 @@ export function createStudio(
     })
     parts.run('Metal', () => metalBank.update(s, s.audioNoise))
     set(metal.gain, s.audioNoise * 0.037 * (0.67 + 0.0033 * s.audioNoise))
-    set(drums.gain, s.audioBeat * 0.01)
-    set(bells.gain, s.audioBells * 0.011)
+    open(drums.gain, s.audioBeat * 0.01)
+    open(bells.gain, s.audioBells * 0.011)
     parts.run('Bells', () => hammer(s, stopRefill === undefined))
     if (stopRefill === undefined) {
       schedule(ctx.currentTime, origin)

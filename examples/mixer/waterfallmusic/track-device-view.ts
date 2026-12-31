@@ -34,6 +34,7 @@ import firelight from './cascade-firelight.webp'
 import ice from './cascade-ice.webp'
 import storm from './cascade-storm.webp'
 import amber from './cascade-amber.webp'
+import warmFalls from './audiowarmer-falls.webp'
 
 /** What only the desk around a track can supply. A device that needs a part
  * its host leaves out keeps its place in the chain and shows no panel. */
@@ -118,6 +119,7 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
     paused,
     pins: undefined,
     sampleRate: audio.sampleRate,
+    warmFalls,
   }
 }
 

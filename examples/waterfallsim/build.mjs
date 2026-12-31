@@ -126,7 +126,7 @@ for (const name of [
     const audio = inputs.find(path => path.endsWith('/ui/audio-studios.ts'))
     assert.ok(audio)
     for (const { path } of metafile.inputs[audio].imports) {
-      const sceneOnly = /\/(?:puremoods|beat-devil)-studio\.ts$/.test(path)
+      const sceneOnly = /\/(?:puremoods|beat-devil|scrubz)-studio\.ts$/.test(path)
       assert.equal(Object.hasOwn(demo.inputs, path), !sceneOnly, path)
     }
   }

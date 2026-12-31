@@ -59,6 +59,8 @@ export interface EffectFace {
   pins: readonly Field[] | undefined
   folded?: boolean
   stripName?: string | undefined
+  /** A waterfall for AUDIOWARMER, from hosts that ship one. */
+  warmFalls?: string | undefined
 }
 
 // Compare both sets of dials. Edits on other strips replace the whole
@@ -107,7 +109,7 @@ export function vintageFace(track: TrackId, device: RackEffect, { settings, base
     .effect=${device} .fx=${(base ?? settings).vintageFX}></vintage-panel>`
 }
 function face(track: TrackId, device: RackEffect, enabled: boolean, pins: EffectFace['pins'],
-  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName }: EffectFace) {
+  { settings: s, base, paused, sampleRate, visit, readAuthored, stripName, warmFalls }: EffectFace) {
   const running = enabled && !paused
   switch (device) {
     case 'EQ':
@@ -129,7 +131,7 @@ function face(track: TrackId, device: RackEffect, enabled: boolean, pins: Effect
         .running=${running} .pins=${pins}></fumarole-device>`
     case 'AUDIOWARMER':
       return html`<audiowarmer-device .editVisit=${visit} .track=${track} .settings=${s} .base=${base}
-        .running=${running} .pins=${pins}></audiowarmer-device>`
+        .running=${running} .pins=${pins} .picture=${warmFalls}></audiowarmer-device>`
     case 'RIPTIDE':
       return html`<riptide-device .editVisit=${visit} .track=${track} .settings=${s} .base=${base}
         .running=${running} .pins=${pins}></riptide-device>`
