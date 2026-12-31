@@ -251,12 +251,13 @@ music-add-device {
   }
 }
 @media (pointer: coarse) {
-  .rackbar button {
-    min-height: 36px;
+  .rackbar button,
+  music-add-device::part(key),
+  .param input {
+    min-height: 44px;
   }
   .square {
     width: 44px;
-    height: 36px;
   }
 }
 @media (forced-colors: active) {

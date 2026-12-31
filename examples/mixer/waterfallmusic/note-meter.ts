@@ -27,6 +27,11 @@ export class MusicNoteMeter extends LitElement {
       background: linear-gradient(to right, var(--glow) var(--level), #30434680 var(--level));
       mask-image: repeating-linear-gradient(to right, #000 0 4px, transparent 4px 6px);
     }
+    @media (pointer: coarse) {
+      div {
+        font-size: 12px;
+      }
+    }
     @media (forced-colors: active) {
       i {
         forced-color-adjust: none;
