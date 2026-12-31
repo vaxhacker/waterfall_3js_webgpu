@@ -227,12 +227,11 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   }
   function complete(plan: Plan) {
     count++
-    const held = plan.lock || plan.hold >= 0
-    if (reading < 0 && held && headless) {
-      // Hold and Freeze would keep that silence for good. The input goes on
-      // sounding until the next pass is there in full.
+    if (reading < 0 && headless) {
+      // Playing it would leave a gap, and Hold or Freeze would keep that gap for
+      // good. The input goes on sounding until the next pass is there in full.
       past = -1
-    } else if (reading < 0 || !held) {
+    } else if (reading < 0 || (!plan.lock && plan.hold < 0)) {
       past = reading
       lastFrames = frames
       reading = writing
