@@ -17,6 +17,7 @@ const { api: {
   deviceBank, defaultsFor, patchFor, processDevice, recording, devices, generators, midiDevices, musicInstruments, instruments, mixerBuses,
   stripEffects, effectInfo, vintageUnits, catalog, indexDevices, findDevices, synonyms, emptyMidiChain, editMidiChain, processChain,
 } } = await bundle(`
+  import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
   import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
   export { mixerBuses } from '@waterfallsim/studio/scene/mixer'
   export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
@@ -32,11 +33,8 @@ const { api: {
   ${rule}
 `)
 
-/** A window with a mixer strip makes sound, and Studio lists the ones that move
- * controls. SPECTRASCOPE and SCRUBZ only watch or rewind the speakers. They are
- * apps, not devices. */
-const studioKind = id => mixerBuses.some(bus => bus.id === instruments[id].bus) ? 'instrument'
-  : instruments[id].group === 'Modulation' ? 'modulator' : undefined
+// Only Studio instruments with a strip can receive notes from a track.
+const studioKind = id => mixerBuses.some(bus => bus.id === instruments[id].bus) ? 'instrument' : undefined
 
 /** Everything Music offers, with the kind that its own code implies. */
 const offered = new Map([
@@ -61,7 +59,7 @@ test('every device in every bank has one entry and no entry is left over', () =>
   assert.deepEqual(Object.keys(deviceTags).sort(), keys)
   const listed = Object.values(deviceFolders).flatMap(folders => Object.values(folders).flatMap(Object.keys))
   assert.equal(listed.length, new Set(listed).size, 'A device is in two folders')
-  assert.deepEqual(musicInstruments.filter(id => !studioKind(id)).sort(), ['scrubz', 'spectra'])
+  assert.deepEqual(musicInstruments.filter(id => !studioKind(id)).sort(), ['lfo', 'octopus', 'scrubz', 'sensor', 'spectra'])
 })
 
 test('folders sit inside the kind that the device code implies', () => {

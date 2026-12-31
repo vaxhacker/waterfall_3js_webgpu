@@ -799,6 +799,10 @@ article {
 article:has(music-track-chain[beside]) .legend {
   display: none;
 }
+article:has(music-track-chain[beside]) .receivers {
+  flex-basis: 160px;
+  order: 0;
+}
 .bay {
   display: flex;
   min-width: 0;

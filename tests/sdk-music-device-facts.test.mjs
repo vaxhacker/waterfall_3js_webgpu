@@ -174,7 +174,7 @@ test('the rest of the catalog follows what the track and its strip carry', t => 
     if (offTrack) assert.deepEqual({ ...now(key) }, { state: 'blocked', reason: offTrack }, key)
   }
   // A modulator needs no notes, and an instrument with its own pattern feeds the strip.
-  for (const key of ['constellation:headwater', 'studio:lfo', 'constellation:slatequarry']) {
+  for (const key of ['constellation:headwater', 'constellation:gyre', 'constellation:slatequarry']) {
     assert.equal(now(key), undefined, key)
     api.addDevice(project, 1, key)
     assert.equal(now(key).reason, 'On this track')

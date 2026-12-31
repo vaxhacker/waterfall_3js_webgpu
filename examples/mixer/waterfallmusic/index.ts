@@ -42,6 +42,7 @@ export type MusicWindow =
   | 'wf33'
   | 'notes'
   | 'agate'
+  | 'sensor'
   | 'octopus'
   | 'lfo'
   | 'script'
@@ -191,6 +192,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'wf33',
       'notes',
       'agate',
+      'sensor',
       'octopus',
       'lfo',
       'script',
@@ -207,6 +209,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
             wf33: 'WF-33',
             notes: 'MIDI Monitor',
             agate: 'Agate',
+            sensor: 'Sens0R',
             octopus: 'Octopus',
             lfo: 'LFO Studio',
             script: 'WaterfallScript',

@@ -15,6 +15,7 @@ const { outputFiles } = await build({
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { takeOff, removedDevice } from '@waterfallmusic/sdk/device-removal'",
+        "export { HistoryTree } from '@waterfallsim/sdk/history'",
         "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
@@ -62,7 +63,7 @@ export function exportPlan(project: MusicProject, only?: Bus) {
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
+  HistoryTree, studioApp, addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,

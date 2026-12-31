@@ -13,7 +13,7 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, studioApp, trackDevices } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
@@ -37,7 +37,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, trackDevices, MusicProject, MusicTransport, renderSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -331,9 +331,7 @@ test('a muted modulator track moves a different track by the same amount in Play
 
 test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
   const { song, transport, ctx } = desk(t)
-  song.addMidiTrack()
-  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(song, 1, 'studio:' + id)
-  const at = key => trackDevices(song, 1).find(d => d.entry.key === 'studio:' + key)
+  const at = id => studioApp(song, id)
   const pan = 'audioMixFallsPan'
   song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   for (const bit of [1, 16]) song.connect('audioBells', bit, true)

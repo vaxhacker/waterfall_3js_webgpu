@@ -595,6 +595,8 @@ export async function musicInstruments(page, mobile) {
   assert.equal(await readRoute(),'false')
   await attack.click()
   assert.equal(await readRoute(),'true')
+  await page.locator('#desktop-lfo lfo-rack [data-voice=B][data-selected]').waitFor()
+  await page.getByRole('button',{name:'Close LFO Studio',exact:true}).click()
   // An active socket opens its amount editor. Only Disconnect removes it.
   await attack.click()
   await page.getByRole('button',{name:'Disconnect',exact:true}).click()
@@ -956,19 +958,24 @@ async function studioMusic(page) {
   await field.press('Enter')
   await page.locator('sound-mixer').first().waitFor()
   await page.getByRole('button',{name:'Close Audio Mixer',exact:true}).click()
-  // The modulators are devices, so they open on a track.
   const song=await page.evaluate(()=>{
-    const {documents,project}=window.waterfallMusic,before=documents.save()
-    project.addMidiTrack()
-    return before
+    const {desktop,documents}=window.waterfallMusic
+    desktop.close('midi')
+    return documents.save()
   })
-  for(const [name,selector] of [['octopus','octopus-studio'],['lfo','lfo-rack']]){
-    await openDevice(page,name)
-    await page.locator(selector).first().waitFor()
-    if(name==='lfo')assert.deepEqual(await page.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),['A','B','C','D'])
-    await closeDevice(page,name)
+  for(const [id,title,selector] of [['octopus','Octopus','octopus-studio'],['lfo','LFO Studio','lfo-rack'],['sensor','Sens0R','sensor-studio']]){
+    await page.getByRole('button',{name:'Apps',exact:true}).click()
+    await field.fill(title)
+    await field.press('Enter')
+    const frame=page.locator('#desktop-'+id)
+    await frame.locator(selector).first().waitFor()
+    await frame.getByRole('button',{name:'Next preset of '+title,exact:true}).waitFor()
+    await frame.getByRole('button',{name:title+' power',exact:true}).waitFor()
+    if(id==='lfo')assert.deepEqual(await frame.locator('lfo-rack [data-voice]').evaluateAll(nodes=>nodes.map(node=>node.dataset.voice)),['A','B','C','D'])
+    await frame.getByRole('button',{name:'Close '+title,exact:true}).click()
   }
-  await page.evaluate(song=>window.waterfallMusic.documents.load(song),song)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.desktop.isOpen('midi')),false)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.documents.save()),song)
   const proof=await page.evaluate(async()=>{
     const {sequence,project,encode}=window.waterfallMusic
     sequence.setStep(1,1,{velocity:95})

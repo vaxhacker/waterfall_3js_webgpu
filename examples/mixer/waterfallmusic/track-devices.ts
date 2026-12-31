@@ -1,10 +1,4 @@
-import {
-  modulationPrograms,
-  studioActive,
-  studioKey,
-  studioModulator,
-  studioModulators as studioModels,
-} from '@waterfallmusic/sdk/studio-routes'
+import { modulationPrograms, studioKey, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
@@ -275,19 +269,15 @@ function rackEntries(): CatalogEntry[] {
 // The windows of the simulator that Music installs. WF-33 has its own row.
 // PUREMOODS and BEAT DEVIL need the simulator, and the last two only watch
 // or rewind what plays, so they stay apps. Avenue is an insert, not a sound.
-const studioModulators: readonly InstrumentId[] = studioModels
 const notDevices: readonly InstrumentId[] = ['wf33', 'puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue']
-const studioIds = instrumentIds.filter(
-  id => (instruments[id].group === 'Sound' || studioModulators.includes(id)) && !notDevices.includes(id),
-)
+const studioIds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !notDevices.includes(id))
 function studioEntry(id: InstrumentId): CatalogEntry {
   const { use, tags } = appInfo(id)
-  const moves = studioModulators.includes(id)
   return {
     key: studioKey(id),
     title: instruments[id].title,
     help: use,
-    kind: moves ? 'modulator' : 'instrument',
+    kind: 'instrument',
     ...unsorted,
     words: tags.filter(tag => tag !== 'audio' && tag !== 'modulation'),
     scope: 'song',
@@ -403,7 +393,7 @@ const factories = new Map<string, Factory<DevicePatch>>()
 /** Some banks take a while to resolve. Each is read once, when somebody asks.
  * `place` is what `initial` depends on besides the kind of device. */
 function settingsOf<P extends DevicePatch>(
-  { key }: CatalogEntry,
+  { key }: Pick<CatalogEntry, 'key'>,
   read: () => P,
   write: (patch: P) => void,
   initial: () => P,
@@ -584,7 +574,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
   const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
   const levels: readonly string[] = stripOf(id)?.sources ?? []
   return settingsOf(
-    entries.get(id === 'wf33' ? wf33.key : studioKey(id))!,
+    { key: id === 'wf33' ? wf33.key : studioKey(id) },
     () => kept(project.settings, keys),
     // Studio's own reader checks every value.
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
@@ -603,6 +593,22 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
       ),
     ],
   )
+}
+
+/** A window has a preset bank and a power switch, with no channel or chain.
+ * Keep the old bank key so presets saved from the device remain available. */
+export function studioApp(project: MusicProject, id: StudioModulator) {
+  const key = studioKey(id)
+  return {
+    uid: key,
+    entry: { key, title: instruments[id].title },
+    project,
+    settings: studioSettings(project, id),
+    get bypassed() {
+      return project.placements.resting.some(row => row.key === key)
+    },
+    setBypassed: (off: boolean) => project.placements.bypass(key, off),
+  }
 }
 
 // ── A track, in signal order ────────────────────────────────────────────
@@ -1047,16 +1053,14 @@ function placedRow(
   const { track, key, id } = placement
   const entry = entries.get(key)!
   const model = idOf(entry)
-  const studio = studioModulator(key)
   return row(track, entry, {
     id,
     programKey: project.placements.programKey(id),
     index,
     moveGroup: entry.kind,
-    bypassed: studio ? !!placement.off : !project.constellation[model]?.on,
-    settings: studio ? studioSettings(project, model as InstrumentId) : rackSettings(project, model),
-    setBypassed: off =>
-      studio ? project.placements.bypass(placement, off) : editSlot(project, model, { on: !off }),
+    bypassed: !project.constellation[model]?.on,
+    settings: rackSettings(project, model),
+    setBypassed: off => editSlot(project, model, { on: !off }),
     canMoveTo: to => to !== index && peers[to] !== undefined,
     moveTo: to => project.placements.move(placement, to),
     remove: () => detached(project, track, () => detachPlaced(project, placement)),
@@ -1277,8 +1281,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     }
     if (entry.kind === 'modulator') project.routeTrigger(id, channel)
     editSlot(project, id, { on: true, channel })
-  } else if (studioModulator(entry.key)) project.placements.place(entry.key, channel)
-  else {
+  } else {
     const strip = stripOf(id as InstrumentId)!
     project.receive(strip.id, channel)
     wake(project, strip)
@@ -1376,17 +1379,6 @@ export function songDevices(project: MusicProject): readonly SongDevice[] {
       },
     ]
   })
-  const modulators = studioModulators.flatMap(id => {
-    if (project.placements.find(studioKey(id)) || !studioActive(project.settings, studioKey(id))) return []
-    const entry = entries.get(studioKey(id))!
-    return {
-      uid: entry.key,
-      entry,
-      reason: 'It runs across the song until you add it to a track.',
-      on: true,
-      settings: studioSettings(project, id),
-    }
-  })
   // Songs from before the gates let every Studio sound play by itself.
   const legacy = mixerBuses.flatMap(strip => {
     const id = instrumentOn(strip.id)
@@ -1404,5 +1396,5 @@ export function songDevices(project: MusicProject): readonly SongDevice[] {
       },
     ]
   })
-  return [...rack, ...modulators, ...legacy]
+  return [...rack, ...legacy]
 }

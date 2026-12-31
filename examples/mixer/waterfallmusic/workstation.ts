@@ -1,5 +1,12 @@
 import '@waterfallsim/studio/ui/face-picker'
 import { removalUndo, trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
+import '@waterfallsim/studio/ui/program-bar'
+import '@waterfallmusic/sdk/soft-key'
+import { DevicePrograms } from '@waterfallmusic/sdk/programs'
+import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
+import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
@@ -40,7 +47,7 @@ import { appIcon } from '@waterfallsim/studio/ui/app-activity'
 import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
 import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
 import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
-import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { channels, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
@@ -82,7 +89,7 @@ const bay = `box-sizing:border-box;padding:9px;--mixer-bay:#17302f url("${falls}
 const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil', 'avenue']
 export const musicInstruments = instrumentIds.filter(
   id =>
-    (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&
+    (instruments[id].group === 'Sound' || studioModulators.some(app => app === id)) &&
     !sceneOnly.includes(id),
 )
 // What goes on a track opens there. The others keep a window of their own.
@@ -91,6 +98,25 @@ const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(sou
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
 export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
+
+// The same controls and program actions as a rack titlebar, without a
+// second window frame, track number or removal button.
+function appControls(banks: DevicePrograms, app: ReturnType<typeof studioApp>) {
+  const { program, programs, actions, load, step, act } = banks.view(app)!
+  const { title } = app.entry
+  const options = programs.map(({ id, name, bank }) => ({ id, label: name, group: bank }))
+  return html`<soft-key .label=${title + ' power'} .pressed=${!app.bypassed}
+      @click=${() => app.setBypassed(!app.bypassed)}>${icon('power', 17)}</soft-key>
+    <program-bar relative style="flex:1" .label=${'Preset of ' + title}
+      .value=${program.id} .placeholder=${program.name} .note=${program.edited ? 'edited' : undefined}
+      .notice=${program.notice} .options=${options} .actions=${actions}
+      @step-program=${(e: CustomEvent<1 | -1>) => step(e.detail)}
+      @choose=${(e: CustomEvent<string>) => load(e.detail)}
+      @act=${(e: CustomEvent<string>) => {
+        const bar = e.currentTarget as ProgramBar
+        void act(e.detail, { askProgram: request => bar.ask(request) })
+      }}></program-bar>`
+}
 
 export function createWorkstation(
   shell: DuetDesktop,
@@ -171,7 +197,7 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['midi', 'mixer', 'notes', 'bindings', 'interface', 'wallpaper']
+  shell.shortcuts = ['midi', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...ownWindow])
   shell.artworkFor = id => (available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined)
   shell.menu =
@@ -378,11 +404,15 @@ export function createWorkstation(
   )
   const appearance = installAppearance(shell, pictures, attachControllers)
   const { wallpaper } = appearance
+  const banks = new DevicePrograms(shell)
   for (const id of ownWindow) {
+    const modulator = studioModulators.find(app => app === id)
+    const app = modulator && studioApp(project, modulator)
     desktop.install({
       id,
       title: instruments[id].title,
-      icon: 'sound',
+      icon: app ? 'sliders' : 'sound',
+      ...(app && { titlebar: () => appControls(banks, app) }),
       width: id === 'spectra' ? 1010 : 890,
       view: () => panel(id),
     })
@@ -453,9 +483,14 @@ export function createWorkstation(
     receive(key => project.live[key]),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
-  listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) =>
-    project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
-  )
+  listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {
+    // The fifth socket asks for the matrix. Sens0R commits the connection.
+    if (bit === 16) return void openInput({ target: key })
+    const on = !((project.settings.routes[key] ?? 0) & bit)
+    project.connect(key, bit, on)
+    const channel = channels.find((_, i) => bit === 1 << i)
+    if (on && channel) void openInstrument({ app: 'lfo', field: `depth${channel}` })
+  })
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
@@ -500,6 +535,11 @@ export function createWorkstation(
       if (view) await revealInstrument(view, app, field, () => project.settings, current)
     })
   }
+  // A setting link may name just the destination field.
+  listen<Field>('open-apps', field => {
+    const app = instrumentFor(field, project.settings)
+    if (app && studioModulators.some(id => id === app)) void openInstrument({ app, field })
+  })
   const openMixer = async (key: Field | null) => {
     if (scope.signal.aborted) return
     await shell.launch('mixer', async () => {

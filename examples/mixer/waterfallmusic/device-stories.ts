@@ -533,8 +533,6 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'Eight curves, drawn at one sitting, going two by two down the rocks. Each pair blends into one outlet, and as they rotate a curve comes out of a different mouth. Let the clock run them, or a note. I tied the four outlets to a pad’s brightness, width, pitch and patience. Three of those worked.',
   'constellation:wetheaven':
     'They carry water up this staircase by three methods. One person counts the steps, one guesses, and one goes by feel, and on each of eight landings you decide how much of whose water is poured out. A minus sign pours it the other way. The wet parts are your filter, your pan and your reverb. Hold the handrail.',
-  'studio:lfo':
-    'Nobody touched the volume. I want that in the statement. It rose, it fell, the filter went with it, and all of us had our hands on the table. The four slow oscillators did it. You give each a shape and an envelope and plug it into whatever ought to move. The mix has been breathing ever since.',
 
   // ── Modulators · Chance ─────────────────────────────────────────────────
   'constellation:loadeddice':
@@ -547,16 +545,10 @@ export const deviceStories: Readonly<Record<string, string>> = {
     'Lead line log. Beat four, nine fathoms. Beat eight, two. Beat twelve, do not ask. Between readings the number stays where it was, however rough it gets, and four controls are steered by it. The line can go down into a strip, or into plain noise for proper random steps. Bait is sold by the half pound.',
   'constellation:tracefossil':
     'A sound walked across wet clay some time ago, and we have the footprints. Capture one strip’s waveform and it goes round as a slow modulator, bump by bump. Stretch it, step it, smooth it. The specimen in the photograph is a snare drum, adult, in excellent condition.',
-  'studio:sensor':
-    'A copper wire goes from the meter into the foam. When the water swells, something in your song swells, or ducks, and weather and colour will drive it as well. The needle twitched at four this morning. We went out with a torch and found that it was raining on the chorus.',
 
   // ── Modulators · Snapshots ──────────────────────────────────────────────
   'constellation:fourshores':
     'Each shore keeps a setting: four controls, exactly as you left them on a good day. Sail between and they blend. You can follow an oval or a figure eight and let the boat do it by itself. Admiral Puddlington approves of the route, as no part of it is deeper than the knee.',
   'constellation:cairn':
     'Walkers add a stone when they pass, and under each stone is a folded note with four numbers on it. There is room for sixty-four. Recall one by hand, walk them, or let the wind choose, and your controls glide from one to the next. At stone forty I found my own handwriting and no memory of it.',
-
-  // ── Modulators · Macros ─────────────────────────────────────────────────
-  'studio:octopus':
-    'It has eight arms and one opinion. Turn the single dial and each arm moves a control of its own, by as much as you allowed and in the direction you chose, so a whole scene can open in one gesture. We keep it damp. It has filed for a ninth, and the form was filled in beautifully.',
 }

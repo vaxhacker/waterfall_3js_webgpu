@@ -239,6 +239,102 @@ const plain = value => JSON.parse(JSON.stringify(value))
 /** What a song would store, and where it is. */
 const song = ({ music }) => JSON.stringify(music.documents.snapshot())
 
+test('the three modulation apps open on an empty desk with their own power and presets', async t => {
+  const all = await desk(t, 0)
+  const { music, api, project, desktop, deep, click, button, settle, guests, errors, window } = all
+  const before = song(all)
+  await settle()
+  const [menu] = deep('instrument-menu')
+  for (const id of ['lfo', 'octopus', 'sensor']) {
+    assert.ok(menu.available.has(id))
+    assert.ok(!api.deviceNames.has(id))
+    music.controls.invoke('@open.' + id)
+    await settle()
+    assert.equal(desktop.active, id)
+    const frame = deep('#desktop-' + id)[0]
+    const { heading } = frame
+    menu.filter(heading)
+    assert.equal(menu.results.ids[menu.current], id)
+    const slot = frame.shadowRoot.querySelector('header slot[name=titlebar]')
+    const [strip] = slot.assignedElements()
+    const bar = strip.querySelector('program-bar')
+    assert.equal(deep('program-bar', frame).length, 1)
+    assert.ok(bar.options.some(item => item.id === 'factory:Default'))
+    assert.equal(song(all), before)
+    assert.equal(button(strip, heading + ' power').getAttribute('aria-pressed'), 'true')
+    await click(strip, heading + ' power')
+    assert.equal(button(strip, heading + ' power').getAttribute('aria-pressed'), 'false')
+    assert.equal(api.studioApp(project, id).bypassed, true)
+    await click(strip, heading + ' power')
+    assert.equal(song(all), before)
+    assert.equal(guests().length, 0)
+    assert.ok(!desktop.isOpen('midi') && !picker(all))
+    desktop.close(id)
+    await settle()
+  }
+  for (const id of ['octopus', 'lfo']) {
+    deep('nav button[data-id=' + id + ']')[0].click()
+    await settle()
+    assert.equal(desktop.active, id)
+  }
+  const [clock] = deep('.clock', deep('lfo-rack')[0])
+  assert.equal(clock.textContent.trim(), project.sequence.tempo + ' BPM')
+  assert.equal(clock.querySelector('flow-slider'), null)
+  const frame = deep('#desktop-lfo')[0]
+  const bar = frame.querySelector('program-bar')
+  await click(frame, 'Next preset of ' + frame.heading)
+  assert.equal(bar.value, 'factory:Slow tide')
+  await click(frame, 'Next preset of ' + frame.heading)
+  assert.equal(bar.value, 'factory:Pulse')
+  await click(frame, 'Previous preset of ' + frame.heading)
+  assert.equal(bar.value, 'factory:Slow tide')
+  bar.dispatchEvent(new window.CustomEvent('act', { detail: 'save' }))
+  await settle()
+  const field = bar.shadowRoot.querySelector('input')
+  field.value = 'Tidal'
+  field.dispatchEvent(new window.Event('input'))
+  await bar.updateComplete
+  bar.shadowRoot.querySelector('button[type=submit]').click()
+  await settle()
+  assert.equal(bar.value, 'user:Tidal')
+  desktop.close('lfo')
+  await settle()
+  await music.openInstrument('lfo')
+  await settle()
+  assert.equal(deep('#desktop-lfo')[0].querySelector('program-bar').value, 'user:Tidal')
+  assert.deepEqual(plain(project.tracks.midi), [])
+  assert.deepEqual(errors, [])
+})
+
+test('setting jumps and mapping reach the app and the right channel with MIDI Mixer closed', async t => {
+  const all = await desk(t, 0)
+  const { music, project, desktop, deep, shell, settle, guests, errors, window } = all
+  const send = (type, detail) => shell.dispatchEvent(new window.CustomEvent(type, { detail }))
+  const channel = () => deep('lfo-rack')[0].channel
+  await music.openInstrument({ app: 'lfo', field: 'depthD' })
+  assert.equal(desktop.active, 'lfo')
+  assert.equal(channel(), 'D')
+  send('open-apps', 'octopusInput')
+  await settle()
+  assert.equal(desktop.active, 'octopus')
+  send('map-lfo', { key: 'audioBells', bit: 4 })
+  await settle()
+  assert.equal(desktop.active, 'lfo')
+  assert.equal(channel(), 'C')
+  assert.equal(project.settings.routes.audioBells, 4)
+  send('map-lfo', { key: 'audioBells', bit: 16 })
+  await settle()
+  assert.equal(desktop.active, 'sensor')
+  assert.equal(project.settings.routes.audioBells, 4)
+  assert.equal(deep('.matrix input-targets').length, 1)
+  desktop.close('sensor')
+  await music.openInput({ matrix: true })
+  assert.equal(desktop.active, 'sensor')
+  assert.ok(!desktop.isOpen('midi') && !picker(all))
+  assert.equal(guests().length, 0)
+  assert.deepEqual(errors, [])
+})
+
 test('a name opens the device on the selected track, then the only one there is', async t => {
   const all = await desk(t, 3)
   const { music: { launcher }, api, project, sequence, desktop, settle, uids } = all
@@ -370,7 +466,7 @@ test('mapped keys, set_app, list_apps and openInstrument keep working', async t 
   assert.deepEqual(uids(), ['1:studio:agate'])
   assert.deepEqual(plain(await run('set_app', { id: 'generate-millrace', open: true })), { id: 'generate-millrace', open: false })
   await assert.rejects(run('set_app', { id: 'bogus', open: true }), /Unknown music app/)
-  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sampler', 'midi-effects', 'documents'])
+  for (const id of ['midi', 'mixer', 'lfo', 'octopus', 'sensor', 'sampler', 'midi-effects', 'documents'])
     assert.ok(await row(id), id)
   const ids = (await run('list_apps')).map(({ id }) => id)
   assert.equal(new Set(ids).size, ids.length)
@@ -1181,6 +1277,9 @@ test('closing and reopening a window keeps only the latest request for a preset 
   await windows.open(1, '1:px')
   await settle()
   assert.ok(!bar().shadowRoot.querySelector('form'))
+  // Let the last drawing end before the page goes.
+  desktop.close(windows.idOf(1, '1:px'))
+  await new Promise(done => setTimeout(done, 60))
 })
 
 test('a draft name on the chain stays with the track where it was typed', async t => {

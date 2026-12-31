@@ -33,6 +33,11 @@ import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
+// Presets need a stable bank and settings. A standalone app has no track.
+type ProgramOwner = Pick<TrackDevice, 'uid' | 'id' | 'programKey' | 'project' | 'bus' | 'settings'> & {
+  readonly entry: Pick<TrackDevice['entry'], 'key'>
+}
+
 const nameLimit = 60
 const clean = (name: string) => name.trim().toLowerCase()
 
@@ -177,7 +182,7 @@ let equalizers: AppPresetLibrary | undefined
 /** The file behind "My EQs". */
 const eqBank = () => (equalizers ??= new AppPresetLibrary('mixer', undefined, { id: 'EQ', keys: eqFields }))
 
-function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape {
+function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shape {
   const [bank, id = ''] = entry.key.split(/:(.*)/s)
   const fields = Object.keys(settings!.read())
   const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(entry.key, shape.check) })
@@ -210,7 +215,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape
   return music({ check: anything })
 }
 const shapes = new Map<string, Shape>()
-function shapeOf(device: TrackDevice) {
+function shapeOf(device: ProgramOwner) {
   const key = device.entry.key + '@' + (device.bus ?? '')
   const shape = shapes.get(key) ?? shapeFor(device)
   shapes.set(key, shape)
@@ -257,8 +262,8 @@ function bankOf(key: string, authored: DeviceSettings['factory'], { defaults, ch
 const loaded = new WeakMap<object, Map<string, Map<string, string>>>()
 const nowhere = {}
 /** The project can go on to another song while somebody keeps a device. */
-const songOf = ({ project }: TrackDevice) => project?.scene ?? nowhere
-function lastOf(device: TrackDevice) {
+const songOf = ({ project }: ProgramOwner) => project?.scene ?? nowhere
+function lastOf(device: ProgramOwner) {
   const song = songOf(device)
   const kinds = loaded.get(song) ?? new Map<string, Map<string, string>>()
   loaded.set(song, kinds)
@@ -280,7 +285,7 @@ export function forgetPrograms(device: TrackDevice) {
 /** The presets of one device: a locked Factory bank and a User bank that every
  * tab shares. Reading never throws. An edit that cannot be kept throws an Error
  * with a message to show. */
-export function programSource(device: TrackDevice): ProgramSource | undefined {
+export function programSource(device: ProgramOwner): ProgramSource | undefined {
   const { settings } = device
   // A placement can move while its selected program is still being edited.
   const uid = device.programKey ?? device.uid + '#' + (device.id ?? '')
@@ -563,7 +568,7 @@ export class DevicePrograms implements ReactiveController {
   private readonly refresh = () => this.host.requestUpdate()
 
   /** A message in place of the name for a moment. */
-  private notify(device: TrackDevice, text?: string) {
+  private notify(device: ProgramOwner, text?: string) {
     const { uid } = device
     clearTimeout(this.notices.get(uid)?.timer)
     this.notices.delete(uid)
@@ -575,7 +580,7 @@ export class DevicePrograms implements ReactiveController {
   }
 
   /** Call it from the host's render. Undefined when the device has nothing to store. */
-  view(device: TrackDevice): ProgramView | undefined {
+  view(device: ProgramOwner): ProgramView | undefined {
     const source = programSource(device)
     if (!source) return
     const { uid } = device
