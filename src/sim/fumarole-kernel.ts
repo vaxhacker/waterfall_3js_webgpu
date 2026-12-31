@@ -68,6 +68,10 @@ export function ventKernel(
   // The hits: the level now, the loud and the quiet parts of the last seconds in dB, how far this one
   // stands out, and whether any sound comes in. Kept in one object, which is written in place.
   const hits = { envelope: 0, top: -90, bottom: -90, follow: 0, awake: 1 }
+  // What the ladder of every stage has to live on, both 0 to 1. It sings only on a sound
+  // that lasts, but rings from the first sample of a hit. See hear.
+  const breath = { sings: 0, rings: 0 }
+  const inhale = 1 - .98 ** (48000 / rate) // 17 ms at every rate
   let quiet = true, begun = false
   const silence = new Float32Array(span)
   // Left and right frequency of each vent in Hz, the hit, the sweep, level in and out
@@ -142,6 +146,13 @@ export function ventKernel(
   function hear(peak: number) {
     hits.envelope += (peak - hits.envelope) * (peak > hits.envelope ? rise : fall)
     hits.awake += ((peak > .0005 ? 1 : 0) - hits.awake) * (peak > .0005 ? .02 : doze)
+    if (singing) {
+      // From -72 to -66 dB the sound counts more and more. One threshold would switch
+      // the note on and off by 50 dB.
+      const heard = Math.min(1, Math.max(0, peak / .00025 - 1))
+      breath.sings += (heard - breath.sings) * (heard > breath.sings ? inhale : doze)
+      breath.rings = heard > breath.rings ? heard : breath.rings + (heard - breath.rings) * doze
+    }
     if (hits.envelope < .0003) {
       hits.follow -= hits.follow * fall
       return
@@ -219,9 +230,12 @@ export function ventKernel(
     const id = Math.round(s.audioVentMachine ?? 0)
     const kind = Math.round(vent ? s.audioVentShapeB : s.audioVentShapeA)
     const dial = (vent ? s.audioVentPeakB : s.audioVentPeakA) / 100
-    // A ladder that sings by itself runs out of breath once the music stops.
-    // At .92 its loop is at 3.8, and it sings from 4 on.
-    const peak = singing && id === 3 ? Math.min(dial, .92 + .08 * hits.awake) : dial
+    // A ladder that sings by itself runs out of breath once the music stops. Its loop
+    // is at 3.9 with Peak at .94, and it sings from 4 on. Two low vents in a row would
+    // still ring for seconds there, so a longer silence takes Peak down to .56.
+    // Notch and Bell never sing and keep their dial.
+    const peak = singing && id === 3 && kind <= 6
+      ? Math.min(dial, .94 + .06 * breath.sings, .56 + breath.rings) : dial
     // Peak also travels through the Z-Plane bank. A two-octave excursion
     // in either direction can scan halfway to the other end of that bank.
     const morph = Math.min(1, Math.max(0, peak + .25 * moved[side]!))
@@ -284,6 +298,7 @@ export function ventKernel(
     hits.envelope = hits.follow = 0
     hits.top = hits.bottom = -90
     hits.awake = 1
+    breath.sings = breath.rings = 0
     moved.fill(0)
   }
 
@@ -301,7 +316,10 @@ export function ventKernel(
     if (quiet && !(loud > 1e-9)) {
       outL.fill(0)
       outR.fill(0)
-      hits.awake *= (1 - doze) ** (frames / span)
+      const left = (1 - doze) ** (frames / span)
+      hits.awake *= left
+      breath.sings *= left
+      breath.rings *= left
       hits.follow = 0
       settle()
       moment.time = time
