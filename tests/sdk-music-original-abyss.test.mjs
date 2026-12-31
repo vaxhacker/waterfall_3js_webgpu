@@ -19,7 +19,10 @@ const { outputFiles } = await build({
     `,
     resolveDir: resolve('examples/mixer'),
   },
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
 })
 const { device, silentKeys, recording, renderOn } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -35,7 +38,15 @@ const stereo = n => ({ left: new Float32Array(n), right: new Float32Array(n) })
 /** Render `seconds` once, by default at 120 BPM, so that one bar is two seconds. */
 function render(patch, seconds = 2, more = {}) {
   const f = {
-    rate, root: 440, bars: 1, tempo: 120, channel: 1, controls: [], notes: [], sources: pads, ...more,
+    rate,
+    root: 440,
+    bars: 1,
+    tempo: 120,
+    channel: 1,
+    controls: [],
+    notes: [],
+    sources: pads,
+    ...more,
   }
   Object.assign(f, { length: (seconds * f.tempo) / 15 }, stereo(Math.round(f.rate * seconds)), more)
   device.render({ ...defaults, ...patch }, f)
@@ -48,8 +59,17 @@ function passes(patch, { length = 16, ...more } = {}) {
   const p = { ...defaults, ...patch }
   const bars = device.cycle(p)
   const f = {
-    rate, root: 440, bars, length: length * bars, tempo: 120, channel: 1, controls: [], notes: [], loop: true,
-    sources: pads, ...more,
+    rate,
+    root: 440,
+    bars,
+    length: length * bars,
+    tempo: 120,
+    channel: 1,
+    controls: [],
+    notes: [],
+    loop: true,
+    sources: pads,
+    ...more,
   }
   const size = (f.length * 15 * f.rate) / f.tempo
   const first = stereo(Math.round(size))
@@ -107,7 +127,9 @@ const near = (value, wanted, within, name) =>
 /** A fader loop of 16 points. */
 const motion = (i, length, points) => ({
   ['len' + i]: length,
-  ...Object.fromEntries(Array.from({ length: 16 }, (_, k) => ['g' + i + '_' + k, points[k] ?? points.at(-1)])),
+  ...Object.fromEntries(
+    Array.from({ length: 16 }, (_, k) => ['g' + i + '_' + k, points[k] ?? points.at(-1)]),
+  ),
 })
 
 /** In place of the first recording: a tone burst of 10 ms, then silence. */
@@ -135,13 +157,33 @@ const notes = [
 ]
 const older = [
   ['a drone', {}, {}, '455384d375644c3da2a985fc49ab0a55100c1e59aa78f77c3a96b76bfecdc924'],
-  ['the same drone under the ring', { blend: 4, v26: 60, v27: 80, chord: 4 }, {}, 'd2030d878fe6d6a83542b37203ca934187f2f5532304a8eb80e0fe96e43cb105'],
-  ['keys, tape and echo', { mode: 1, blend: 2, echo: 3, returnGain: 60, v16: 90, v30: 70, len20: 24 }, { notes }, '865fb0eb01c83ffa2847a9c4ecf28d73ac0365d835e2791b8c26ab6d2a0eb0ff'],
-  ['every route at 44.1 kHz', routes, { rate: 44100 }, '9c4f123f6aa0cf9dc00b7ae007fb5e70341f65dd501ae6a34eed488e5794ca45'],
-  ['the same at 90 BPM', routes, { rate: 44100, tempo: 90 }, reference(
-    '7ef2b972c79406d88a4e512b115cee3c4aac2802503ce6be5c313c842fbdb3e3',
-    '34781b4f47a555b909d005aaaefb262999b64159b84d86c7007f1fa74a6688c4',
-  )],
+  [
+    'the same drone under the ring',
+    { blend: 4, v26: 60, v27: 80, chord: 4 },
+    {},
+    'd2030d878fe6d6a83542b37203ca934187f2f5532304a8eb80e0fe96e43cb105',
+  ],
+  [
+    'keys, tape and echo',
+    { mode: 1, blend: 2, echo: 3, returnGain: 60, v16: 90, v30: 70, len20: 24 },
+    { notes },
+    '865fb0eb01c83ffa2847a9c4ecf28d73ac0365d835e2791b8c26ab6d2a0eb0ff',
+  ],
+  [
+    'every route at 44.1 kHz',
+    routes,
+    { rate: 44100 },
+    '9c4f123f6aa0cf9dc00b7ae007fb5e70341f65dd501ae6a34eed488e5794ca45',
+  ],
+  [
+    'the same at 90 BPM',
+    routes,
+    { rate: 44100, tempo: 90 },
+    reference(
+      '7ef2b972c79406d88a4e512b115cee3c4aac2802503ce6be5c313c842fbdb3e3',
+      '34781b4f47a555b909d005aaaefb262999b64159b84d86c7007f1fa74a6688c4',
+    ),
+  ],
 ]
 test('An older song sounds the same to the last bit', () => {
   for (const [name, patch, more, wanted] of older) {
@@ -176,10 +218,10 @@ test('A saved 1.28 song opens, sounds and saves as it was', async t => {
   assert.deepEqual(saved.chains, song.chains)
   // A new device names everything, so its file differs.
   project.sequence.editChain(1, { configure: 'abyssal', patch: { spin: 1 } })
-  assert.deepEqual(
-    JSON.parse(docs.save()).chains.find(c => c?.order.includes('abyssal')).patches.abyssal,
-    { ...patch, spin: 1 },
-  )
+  assert.deepEqual(JSON.parse(docs.save()).chains.find(c => c?.order.includes('abyssal')).patches.abyssal, {
+    ...patch,
+    spin: 1,
+  })
 })
 
 test('A song leaves out what is new, and a new device and every program name it', () => {
@@ -187,7 +229,8 @@ test('A song leaves out what is new, and a new device and every program name it'
   for (const key of ['repeats', 'oscA', 'hissB', 's7', 'spin', 'stage', 'room', 'tapeIn', 'v39', 'h0_6'])
     assert.ok(added.includes(key), key)
   for (const key of ['v31', 'len31', 'g31_15', 'chord', 'blend', 'key']) assert.ok(!added.includes(key), key)
-  for (const { name, patch } of device.presets) for (const key of added) assert.ok(key in patch, name + ' ' + key)
+  for (const { name, patch } of device.presets)
+    for (const key of added) assert.ok(key in patch, name + ' ' + key)
   assert.ok(device.start.oscB && !device.start.oscA, 'recordings against oscillators')
   // A file writes numbers. The packed curves have to survive that.
   for (const d of device.dials) assert.ok(Number.isSafeInteger(d.max), d.key)
@@ -196,7 +239,12 @@ test('A song leaves out what is new, and a new device and every program name it'
 test('Oscillators follow the tuning and both ranges of the drift', () => {
   const tone = patch => pitch(render(plain({ v0: 60, oscA: 1, ...patch })).left)
   near(cents(tone({ s0: 7, f0: 20 }), 440), 720, 0.1, 'seven semitones and 20 cents')
-  for (const [fader, semitones] of [[0, -48], [37, -12], [50, 0], [75, 24]])
+  for (const [fader, semitones] of [
+    [0, -48],
+    [37, -12],
+    [50, 0],
+    [75, 24],
+  ])
     near(cents(tone({ a0: 1, rangeA: 1, v8: fader }), 440), 100 * semitones, 0.5, 'drift at ' + fader)
   for (const rangeA of [0, 1]) near(cents(tone({ a0: 2, rangeA, v8: 100 }), 440), 100, 0.5, 'fine drift')
   // The recordings average -28.6 dB at this place of the fader.
@@ -205,7 +253,9 @@ test('Oscillators follow the tuning and both ranges of the drift', () => {
 })
 
 test('Spin as two delays puts the sides where the faders say', () => {
-  const { left, right } = render(tape({ spin: 1, v24: 30, v25: 45, v36: 100, v37: 50 }), 2, { sources: burst(1000) })
+  const { left, right } = render(tape({ spin: 1, v24: 30, v25: 45, v36: 100, v37: 50 }), 2, {
+    sources: burst(1000),
+  })
   // The burst takes 1.2 ms to rise this far.
   const start = x => (1000 * x.findIndex(v => Math.abs(v) > 0.02)) / rate - 1.2
   near(start(left), 305, 0.5, 'left, 300 ms and 5 more')
@@ -216,7 +266,8 @@ test('A bar shorter than the two delays still repeats their sound, on both sides
   const voice = plain({ v0: 60, oscA: 1, spin: 1, v24: 100, v25: 100, v36: 100, v37: 50, repeats: 1 })
   // The longest time counts, wherever its fader is moving, and 5 ms on the left.
   const moving = { ...voice, v24: 0, ...motion(24, 4, [0, 100, 0]), v25: 0 }
-  for (const patch of [voice, moving]) assert.ok(device.settles({ ...defaults, ...patch }, { tempo: 300 }) >= 1.005)
+  for (const patch of [voice, moving])
+    assert.ok(device.settles({ ...defaults, ...patch }, { tempo: 300 }) >= 1.005)
   assert.ok(device.settles({ ...defaults, ...voice, spin: 0 }, { tempo: 300 }) < 0.4, 'a pan needs no wait')
   for (const patch of [voice, moving, { ...device.start, v24: 100, v25: 100 }])
     for (const length of [16, 8, 4, 1]) {
@@ -234,13 +285,29 @@ test('A bar shorter than the two delays still repeats their sound, on both sides
 test('Ring modulation and drive leave no DC, and the bass stays', () => {
   // Two banks at one pitch multiply to a constant and an octave.
   const ring = plain({
-    v1: 100, v4: 100, oscA: 1, oscB: 1, s1: 0, s4: 0, key: 45, blend: 4, stage: 1, fmix: 0, v35: 0, v22: 100,
-    v31: 100, repeats: 1,
+    v1: 100,
+    v4: 100,
+    oscA: 1,
+    oscB: 1,
+    s1: 0,
+    s4: 0,
+    key: 45,
+    blend: 4,
+    stage: 1,
+    fmix: 0,
+    v35: 0,
+    v22: 100,
+    v31: 100,
+    repeats: 1,
   })
   const loud = { ...ring, spin: 1, v24: 0, v25: 0, v36: 0, v37: 0 }
   const pulse = plain({ v0: 100, oscA: 1, w0: 2, v14: 100, v30: 100, v31: 100, key: 45, repeats: 1 })
   // The last guard bends the pulse a little again, by 1% of full scale at most.
-  for (const [patch, most, old] of [[ring, 1e-4, 0.37], [loud, 1e-4, 0.8], [pulse, 0.01, 0.02]])
+  for (const [patch, most, old] of [
+    [ring, 1e-4, 0.37],
+    [loud, 1e-4, 0.8],
+    [pulse, 0.01, 0.02],
+  ])
     for (const rate of [44100, 48000, 96000]) {
       const { repeat } = passes(patch, { rate })
       for (const x of [repeat.left, repeat.right]) {
@@ -256,7 +323,11 @@ test('Ring modulation and drive leave no DC, and the bass stays', () => {
 
 test('Six combs ring as long as the reference says', () => {
   // Seconds to -60 dB at C3, for the unison chord and the damping fully open.
-  for (const [ring, wanted, from, to] of [[40, 0.168, 0.1, 0.2], [50, 0.358, 0.1, 0.35], [80, 1.6, 0.25, 1.4]]) {
+  for (const [ring, wanted, from, to] of [
+    [40, 0.168, 0.1, 0.2],
+    [50, 0.358, 0.1, 0.35],
+    [80, 1.6, 0.25, 1.4],
+  ]) {
     const { left } = render(tape({ key: 48, chord: 18, v26: 100, v27: ring }), 2, { sources: burst(130.8) })
     const level = at => db(rms(left, at * rate, (at + 0.1) * rate))
     near((-60 * (to - from)) / (level(to) - level(from)) / wanted, 1, 0.12, 'Ring ' + ring)
@@ -267,18 +338,27 @@ test('The tape turns round through a stop, without a click', () => {
   const left = new Float32Array(rate * 4).map((_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate))
   const sources = [{ id: 'pad-1', rate, left, right: left }]
   // A fader that sweeps from full reverse to full speed and back in two seconds.
-  const sweep = Object.fromEntries(Array.from({ length: 16 }, (_, k) => ['g39_' + k, Math.round(50 - 50 * Math.cos((Math.PI * k) / 8))]))
+  const sweep = Object.fromEntries(
+    Array.from({ length: 16 }, (_, k) => ['g39_' + k, Math.round(50 - 50 * Math.cos((Math.PI * k) / 8))]),
+  )
   const play = patch => render(tape({ tape: 0, ...patch }), 2, { sources }).left
   near(pitch(play({ v39: 75, len39: 0 })) / pitch(play({ v39: 100 })), 0.5, 0.002, 'half speed')
   // A saw that rises slowly and drops fast shows which way the tape runs.
   const saw = new Float32Array(rate * 4).map((_, i) => ((i / 480) % 1) - 0.5)
   const rising = v39 => {
-    const x = render(tape({ tape: 0, v39 }), 1, { sources: [{ id: 'pad-1', rate, left: saw, right: saw }] }).left
+    const x = render(tape({ tape: 0, v39 }), 1, {
+      sources: [{ id: 'pad-1', rate, left: saw, right: saw }],
+    }).left
     let up = 0
     for (let i = rate / 2; i < 0.9 * rate; i++) up += Math.sign(x[i] - x[i - 1])
     return up / (0.4 * rate)
   }
-  for (const [fader, way] of [[100, 1], [75, 1], [25, -1], [0, -1]])
+  for (const [fader, way] of [
+    [100, 1],
+    [75, 1],
+    [25, -1],
+    [0, -1],
+  ])
     assert.ok(way * rising(fader) > 0.7, 'direction at ' + fader + ' ' + rising(fader))
   const swept = play({ ...sweep, len39: 16 })
   assert.ok(rms(swept, 0.2 * rate, 0.4 * rate) > 0.001)
@@ -288,7 +368,10 @@ test('The tape turns round through a stop, without a click', () => {
 
 test('A tape that stands still from the start makes no sound at all', () => {
   const glass = { tape: 7, v18: 80, v19: 100, v31: 100, v39: 50 }
-  for (const sources of [pads, pads.map(p => ({ ...p, left: p.left.map(() => 0.5), right: p.right.map(() => 0.5) }))])
+  for (const sources of [
+    pads,
+    pads.map(p => ({ ...p, left: p.left.map(() => 0.5), right: p.right.map(() => 0.5) })),
+  ])
     for (const rate of [44100, 48000, 96000]) {
       const { left, right } = render(tape(glass), 1, { sources, rate })
       assert.ok(largest(left) < 1e-5 && largest(right) < 1e-5, `${largest(left)} at ${rate}`) // was 0.044
@@ -298,7 +381,16 @@ test('A tape that stands still from the start makes no sound at all', () => {
 
 test('Output glides between its readings', () => {
   // From silence to full and back sixteen times in one sixteenth of 125 ms.
-  const patch = plain({ v0: 100, oscA: 1, key: 45, ...motion(31, 1, Array.from({ length: 16 }, (_, k) => 100 * (k & 1))) })
+  const patch = plain({
+    v0: 100,
+    oscA: 1,
+    key: 45,
+    ...motion(
+      31,
+      1,
+      Array.from({ length: 16 }, (_, k) => 100 * (k & 1)),
+    ),
+  })
   for (const rate of [44100, 48000, 96000]) {
     const { left } = render(patch, 1, { rate })
     // The steepest place of a clean 110 Hz at this peak, and of the slowest fade
@@ -322,7 +414,10 @@ test('A faded blend passes through the five fixed ones', () => {
 // One copy of lit for all panels, bound to the document that asks for it.
 const lit = await build({
   stdin: { contents: "export { html, svg, render } from 'lit'", resolveDir: resolve('examples/mixer') },
-  format: 'iife', globalName: 'lit', bundle: true, write: false,
+  format: 'iife',
+  globalName: 'lit',
+  bundle: true,
+  write: false,
 })
 const templates = new Script(lit.outputFiles[0].text + '\nlit')
 const nodeAbort = globalThis.AbortController
@@ -339,7 +434,14 @@ function panel(t, patch, score = {}) {
     globalThis.AbortController = nodeAbort
   })
   const state = {
-    channel: 1, tick: -1, tempo: 120, length: 16, bars: 1, notes: [], controls: [], ...score,
+    channel: 1,
+    tick: -1,
+    tempo: 120,
+    length: 16,
+    bars: 1,
+    notes: [],
+    controls: [],
+    ...score,
     patch: { ...defaults, ...patch },
   }
   const edits = []
@@ -362,7 +464,12 @@ function panel(t, patch, score = {}) {
     target.hasPointerCapture = () => false
     path.forEach(([ms, x, y], k) => {
       const send = type => {
-        const event = new dom.window.MouseEvent(type, { clientX: 1000 * x, clientY: 1000 * y, button: 0, bubbles: true })
+        const event = new dom.window.MouseEvent(type, {
+          clientX: 1000 * x,
+          clientY: 1000 * y,
+          button: 0,
+          bubbles: true,
+        })
         Object.assign(event, { pointerId: 3, isPrimary: true })
         Object.defineProperty(event, 'timeStamp', { value: 5000 + ms })
         target.dispatchEvent(event)
@@ -372,7 +479,8 @@ function panel(t, patch, score = {}) {
       if (k === path.length - 1) send('pointerup')
     })
   }
-  const key = (target, name) => target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true }))
+  const key = (target, name) =>
+    target.dispatchEvent(new dom.window.KeyboardEvent('keydown', { key: name, bubbles: true }))
   const pick = (target, value) => {
     target.value = value
     target.dispatchEvent(new dom.window.Event('change', { bubbles: true }))
@@ -385,7 +493,13 @@ function panel(t, patch, score = {}) {
 test('The opening, the repeat, one closed pass and the panel move together', t => {
   // Three bars of a fader, high at first. It was heard for one bar, and the
   // opening read it a bar early.
-  const patch = plain({ v0: 60, oscA: 1, repeats: 1, lane: 31, ...motion(31, 48, [100, 100, 100, 80, 60, 40, 20, 0, 0, 30]) })
+  const patch = plain({
+    v0: 60,
+    oscA: 1,
+    repeats: 1,
+    lane: 31,
+    ...motion(31, 48, [100, 100, 100, 80, 60, 40, 20, 0, 0, 30]),
+  })
   const { first, repeat, bars } = passes(patch)
   assert.equal(bars, 4, 'three bars fit into four')
   const closed = render(patch, 8, { bars })
@@ -402,7 +516,17 @@ test('The opening, the repeat, one closed pass and the panel move together', t =
 
 test('The panel follows the pass of its own channel in a longer song', t => {
   // Twelve sixteenths in a bar of sixteen, so the phase tells the bars apart.
-  const patch = plain({ v0: 60, oscA: 1, repeats: 1, lane: 31, ...motion(31, 12, Array.from({ length: 16 }, (_, k) => 6 * k)) })
+  const patch = plain({
+    v0: 60,
+    oscA: 1,
+    repeats: 1,
+    lane: 31,
+    ...motion(
+      31,
+      12,
+      Array.from({ length: 16 }, (_, k) => 6 * k),
+    ),
+  })
   passes(patch, { channel: 5 })
   const ui = panel(t, patch, { channel: 5, tick: 4 })
   const alone = ui.reading(31)
@@ -422,15 +546,25 @@ test('The panel follows the pass of its own channel in a longer song', t => {
 test('A recorded motion is heard in full, at every motion rate and up to 16 bars', t => {
   const rec = '.ab-motion-rec'
   /** Raise the fader in the middle of a gesture of so many sixteenths. */
-  const gesture = length => [0, 0.45, 0.46, 0.5, 0.54, 0.55, 1].map((x, k) => [125 * length * x, 0.5, k > 1 && k < 5 ? 0 : 0.95])
+  const gesture = length =>
+    [0, 0.45, 0.46, 0.5, 0.54, 0.55, 1].map((x, k) => [125 * length * x, 0.5, k > 1 && k < 5 ? 0 : 0.95])
   for (const speed of [0, 1, 2, 3])
-    for (const [length, bars] of [[64, 4], [100, 8], [160, 16], [256, 16]]) {
+    for (const [length, bars] of [
+      [64, 4],
+      [100, 8],
+      [160, 16],
+      [256, 16],
+    ]) {
       const ui = panel(t, plain({ v0: 60, oscA: 1, repeats: 1, lane: 31, speed }))
       ui.drag(ui.find(rec), gesture(length))
       const where = length + ' at rate ' + speed
       assert.equal(device.cycle(ui.state.patch), bars, where)
       const score = { length: 16 * bars, bars }
-      for (const [part, low, high] of [[0.25, 0, 5], [0.5, 95, 100], [0.75, 0, 5]]) {
+      for (const [part, low, high] of [
+        [0.25, 0, 5],
+        [0.5, 95, 100],
+        [0.75, 0, 5],
+      ]) {
         ui.paint({}, { ...score, tick: length * part })
         assert.ok(ui.reading(31) >= low && ui.reading(31) <= high, `${where}, ${part}: ${ui.reading(31)}`)
       }
@@ -467,7 +601,8 @@ test('A loop that is still cut shows the length that plays', t => {
   assert.equal(text(old), 'Loop · 256')
   assert.equal(old.find('.ab-motion-cut'), null)
   // Runs too short for the loop would all play the same, so they are not listed.
-  const runs = () => [...old.find('select[data-setting="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
+  const runs = () =>
+    [...old.find('select[data-setting="repeats"]').options].filter(o => !o.disabled).map(o => o.textContent)
   assert.deepEqual(runs(), ['Restart', '16 bars'])
   old.paint({ len31: 20, more31: 0 })
   assert.deepEqual(runs(), ['Restart', '2 bars', '4 bars', '8 bars', '16 bars'])
@@ -490,15 +625,25 @@ test('A paused loop comes back at its length, whichever way', t => {
   }
   const resumes = {
     button: ui => ui.button('Loop').click(),
-    pointer: ui => ui.drag(grid(ui), [[0, 0.1, 0.5], [20, 0.12, 0.4]]),
+    pointer: ui =>
+      ui.drag(grid(ui), [
+        [0, 0.1, 0.5],
+        [20, 0.12, 0.4],
+      ]),
     keyboard: ui => ui.key(ui.find('.ab-motion-node'), 'ArrowUp'),
     reverse: ui => ui.button('Reverse').click(),
   }
   // An older song did not keep the length. Its fader loops over a bar again.
-  for (const [length, more] of [[64, 192], [24, 0]])
+  for (const [length, more] of [
+    [64, 192],
+    [24, 0],
+  ])
     for (const [how, pause] of Object.entries(pauses))
       for (const [by, resume] of Object.entries(resumes)) {
-        const ui = panel(t, plain({ lane: 31, v31: 50, ...motion(31, length, [20, 80]), more31: more, repeats: 1 }))
+        const ui = panel(
+          t,
+          plain({ lane: 31, v31: 50, ...motion(31, length, [20, 80]), more31: more, repeats: 1 }),
+        )
         const shown = menu(ui).value
         assert.equal(shown, String(length + more))
         pause(ui)
@@ -540,10 +685,16 @@ test('A control that does nothing in the chosen mode is out of reach and keeps i
       ...ui.find('.ab-motion-tools').children,
     ]
     assert.equal(parts().length, 8)
-    assert.ok(parts().every(e => e.disabled), i + ' is idle')
+    assert.ok(
+      parts().every(e => e.disabled),
+      i + ' is idle',
+    )
     assert.equal(ui.find('.ab-motion-node').getAttribute('aria-disabled'), 'true')
     ui.key(ui.find('.ab-motion-node'), 'ArrowUp')
-    ui.drag(ui.find('.ab-motion-grid'), [[0, 0.1, 0.5], [20, 0.4, 0.4]])
+    ui.drag(ui.find('.ab-motion-grid'), [
+      [0, 0.1, 0.5],
+      [20, 0.4, 0.4],
+    ])
     ui.button('Random').click()
     for (const key of Object.keys(loop)) assert.equal(ui.state.patch[key], idle[key], key)
     // Nothing is lost by that: the sound does not depend on it.
@@ -551,7 +702,10 @@ test('A control that does nothing in the chosen mode is out of reach and keeps i
     const wanted = hash(render(idle, 1, seconds))
     assert.equal(hash(render({ ...idle, ['len' + i]: 0, ['v' + i]: 90 }, 1, seconds)), wanted, 'fader ' + i)
     ui.paint({ ...idle, ...awake })
-    assert.ok(parts().every(e => !e.disabled), i + ' is in use')
+    assert.ok(
+      parts().every(e => !e.disabled),
+      i + ' is in use',
+    )
     assert.notEqual(
       hash(render({ ...idle, ...awake }, 1, seconds)),
       hash(render({ ...idle, ...awake, ['len' + i]: 0, ['v' + i]: 90 }, 1, seconds)),
@@ -574,7 +728,10 @@ test('A control that does nothing in the chosen mode is out of reach and keeps i
   assert.ok(ui.find('select[data-setting="key"]').disabled)
   const key = { ...both, mode: 1, lift: 5 }
   const late = [{ at: 2, length: 4, note: 52, velocity: 90 }]
-  assert.equal(hash(render({ ...key, key: 30 }, 1, { notes: late })), hash(render({ ...key, key: 77 }, 1, { notes: late })))
+  assert.equal(
+    hash(render({ ...key, key: 30 }, 1, { notes: late })),
+    hash(render({ ...key, key: 77 }, 1, { notes: late })),
+  )
   // The same words for the eye and the ear.
   ui.paint({ hissA: 1 })
   assert.ok(has('Click rate of bank A') && has('Noise colour of bank B'))
@@ -592,7 +749,8 @@ test('The silent settings change no sample', () => {
       }
       const wanted = play({})
       for (const { key, min, max } of dials)
-        for (const value of [min, max, Math.round((min + max) / 3)]) assert.equal(play({ [key]: value }), wanted, key)
+        for (const value of [min, max, Math.round((min + max) / 3)])
+          assert.equal(play({ [key]: value }), wanted, key)
     }
 })
 
@@ -644,7 +802,10 @@ test('Every program stays below full scale and ends in silence when it restarts'
   for (const { name, patch } of device.presets) {
     const { left, right } = render({ ...patch, repeats: 0 }, 2)
     for (const side of [left, right]) {
-      assert.ok(side.every(x => Math.abs(x) < 1), name)
+      assert.ok(
+        side.every(x => Math.abs(x) < 1),
+        name,
+      )
       assert.equal(Math.abs(side.at(-1)), 0, name)
     }
     assert.ok(rms(left) > 0.005, name)
@@ -659,8 +820,17 @@ function loop(patch) {
   const blank = () => ({ left: new Float32Array(size), right: new Float32Array(size) })
   const first = blank()
   const f = {
-    rate, root: 440, bars, length: 16 * bars, tempo: 120, channel: 1, controls: [], notes: [], loop: true,
-    sources: pads, ...blank(),
+    rate,
+    root: 440,
+    bars,
+    length: 16 * bars,
+    tempo: 120,
+    channel: 1,
+    controls: [],
+    notes: [],
+    loop: true,
+    sources: pads,
+    ...blank(),
   }
   const seconds = device.carries(p)
   if (seconds) renderOn(device, p, f, first, seconds)
@@ -668,7 +838,9 @@ function loop(patch) {
     device.render(p, f)
     for (const side of ['left', 'right']) first[side].set(f[side])
   }
-  const sides = ['left', 'right'].map(side => Float32Array.from([...first[side], ...f[side], ...f[side].subarray(0, rate)]))
+  const sides = ['left', 'right'].map(side =>
+    Float32Array.from([...first[side], ...f[side], ...f[side].subarray(0, rate)]),
+  )
   // 4 ms around a loop point against the second around it, both sides together.
   const level = (at, reach) => Math.hypot(...sides.map(x => rms(x, at - reach, at + reach)))
   return { size, sides, dips: [size, 2 * size].map(at => db(level(at, 96) / level(at, rate / 2))) }

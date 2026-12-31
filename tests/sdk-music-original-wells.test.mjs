@@ -404,13 +404,25 @@ function playPasses(patch, { tempo = 120, length = 16, rate = 48000, channel = 1
 
 test('a pass of any length repeats without DC and without a step at its ends', () => {
   const pushed = {
-    ...startFor(well), engine: 3, volume: 100, flow: 100, ...row('pitch', 0), ...row('back', 100),
-    ...row('time', 0), ...row('amp', 100), ...row('am', 0), ...row('fm', 0),
+    ...startFor(well),
+    engine: 3,
+    volume: 100,
+    flow: 100,
+    ...row('pitch', 0),
+    ...row('back', 100),
+    ...row('time', 0),
+    ...row('amp', 100),
+    ...row('am', 0),
+    ...row('fm', 0),
   }
   const older = { ...well.presets[0].patch, volume: 100, repeats: 1 }
   for (const rate of [44100, 48000, 96000])
     for (const length of [1, 2, 3, 6, 16])
-      for (const [name, patch] of [['Cavity', pushed], ['start', startFor(well)], ['Loop', older]]) {
+      for (const [name, patch] of [
+        ['Cavity', pushed],
+        ['start', startFor(well)],
+        ['Loop', older],
+      ]) {
         const where = `${name}, ${50 * length} ms at ${rate} Hz`
         const { first, repeat } = playPasses(patch, { tempo: 300, length, rate })
         for (const side of ['left', 'right']) {
@@ -777,7 +789,14 @@ test('Phase Well repeats a sound that starts later than its bar', () => {
   // All delays at their longest, 2.2 seconds, against bars of 50 to 800 ms.
   const patch = patchFor(well, { ...startFor(well), ...row('time', 100), repeats: 1 })
   assert.ok(well.settles(patch, { tempo: 300 }) > 2.197)
-  for (const [tempo, length] of [[300, 16], [300, 8], [300, 4], [300, 2], [300, 1], [120, 1]]) {
+  for (const [tempo, length] of [
+    [300, 16],
+    [300, 8],
+    [300, 4],
+    [300, 2],
+    [300, 1],
+    [120, 1],
+  ]) {
     const { first, repeat } = playPasses(patch, { tempo, length })
     const bar = `${length} steps at ${tempo} BPM`
     for (const side of ['left', 'right']) {
@@ -786,7 +805,10 @@ test('Phase Well repeats a sound that starts later than its bar', () => {
       // repeat, over the last 0.2 seconds or the last quarter of a short bar.
       const size = first[side].length
       const quiet = size - Math.min(0.2 * rate, size >> 2)
-      assert.ok(first[side].subarray(0, quiet).every(x => x === 0), bar + ', opening')
+      assert.ok(
+        first[side].subarray(0, quiet).every(x => x === 0),
+        bar + ', opening',
+      )
     }
   }
 })

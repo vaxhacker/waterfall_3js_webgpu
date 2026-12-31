@@ -10,22 +10,37 @@ const ids = ['fourotters', 'foreverfalls', 'floodbell', 'eddyfield', 'wildrice']
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
-    contents: ids.map(id => "export * as " + id + " from '@waterfallmusic/sdk/constellation/" + id + "'")
-      .concat("export { readRack, routed } from '@waterfallmusic/sdk/constellation/bank'",
-        "export { deviceProgram, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'")
+    contents: ids
+      .map(id => 'export * as ' + id + " from '@waterfallmusic/sdk/constellation/" + id + "'")
+      .concat(
+        "export { readRack, routed } from '@waterfallmusic/sdk/constellation/bank'",
+        "export { deviceProgram, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'",
+      )
       .join('\n'),
   },
   alias: sdkAlias,
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
   footer: { js: '//# sourceURL=music-original-pluggoa.js' },
 })
-const { fourotters, foreverfalls, floodbell, eddyfield, wildrice, readRack, routed, deviceProgram, readDevicePatch } =
-  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const {
+  fourotters,
+  foreverfalls,
+  floodbell,
+  eddyfield,
+  wildrice,
+  readRack,
+  routed,
+  deviceProgram,
+  readDevicePatch,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000
 const frames = 2 * rate
 const tone = (size = frames, hz = 440, sr = rate) =>
-  Float32Array.from({ length: size }, (_, i) => 0.5 * Math.sin(2 * Math.PI * hz * i / sr))
+  Float32Array.from({ length: size }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / sr))
 
 // Stereo samples and modulation captured on 9988cde201 before the new readers.
 function hash(...buffers) {
@@ -35,7 +50,9 @@ function hash(...buffers) {
 }
 
 function checkSignal(buffer) {
-  let step = 0, peak = 0, previous = 0
+  let step = 0,
+    peak = 0,
+    previous = 0
   for (const value of buffer) {
     step = Math.max(step, Math.abs(value - previous))
     peak = Math.max(peak, Math.abs(value))
@@ -89,20 +106,37 @@ function recall(t, spec, legacy, start, edits = {}) {
 function otters(patch, input, sr = rate) {
   const engine = fourotters.otterEngine(sr)
   engine.set(fourotters.flight(patch))
-  const left = new Float32Array(input.length), right = left.slice()
+  const left = new Float32Array(input.length),
+    right = left.slice()
   engine.process(input, left, right)
   return [left, right]
 }
 
 test('Otter Space keeps the old clock and closes both one-pass fades at the read boundary', t => {
   const old = recall(t, fourotters.device, { bend: 0, soundVersion: 0 }, { bend: 2 })
-  assert.equal(hash(...otters(old, tone())), '194d9c2c2dadb875292c39b0636b1bf6aa156afda054b257c987c3b0e62fab9a')
+  assert.equal(
+    hash(...otters(old, tone())),
+    '194d9c2c2dadb875292c39b0636b1bf6aa156afda054b257c987c3b0e62fab9a',
+  )
   const sr = 44100
   const input = tone(85536, 440, sr)
-  const solo = { ...old, grain: 3056, fade: 0.27, dropout: 0, repeat: 0, trim: 0, spread: 0,
-    depth0: 0, from0: 0, level0: 0.25, level1: 0, level2: 0, level3: 0 }
+  const solo = {
+    ...old,
+    grain: 3056,
+    fade: 0.27,
+    dropout: 0,
+    repeat: 0,
+    trim: 0,
+    spread: 0,
+    depth0: 0,
+    from0: 0,
+    level0: 0.25,
+    level1: 0,
+    level2: 0,
+    level3: 0,
+  }
   for (const speed0 of [0.5, 1, 2, 3.3]) {
-    const clean = 2 * Math.PI * 440 * speed0 / sr * 0.5 * 0.25 * Math.SQRT1_2
+    const clean = ((2 * Math.PI * 440 * speed0) / sr) * 0.5 * 0.25 * Math.SQRT1_2
     if (speed0 === 2) assert.ok(checkSignal(otters({ ...solo, speed0 }, input, sr)[0]) > 15 * clean)
     for (const bend of [1, 2]) {
       const [left] = otters({ ...solo, bend, speed0 }, input, sr)
@@ -117,7 +151,10 @@ test('Otter Space keeps the old clock and closes both one-pass fades at the read
   const patch = { ...solo, from0: 2, depth0: 0.5, speed1: 1, bend: 2 }
   const soft = input.map(x => x / 8)
   const [phase] = otters(patch, input, sr)
-  assert.deepEqual(otters(patch, soft, sr)[0], phase.map(x => x / 8))
+  assert.deepEqual(
+    otters(patch, soft, sr)[0],
+    phase.map(x => x / 8),
+  )
   assert.notDeepEqual(otters({ ...patch, bend: 1 }, input, sr)[0], phase)
   const tail = new Float32Array(frames)
   tail.set(input)
@@ -126,14 +163,15 @@ test('Otter Space keeps the old clock and closes both one-pass fades at the read
 
 // Measure a specific partial with a Hann window to reject its neighbours.
 function partial(buffer, hz, start = 0, length = buffer.length - start) {
-  let cosine = 0, sine = 0
+  let cosine = 0,
+    sine = 0
   for (let i = 0; i < length; i++) {
-    const angle = 2 * Math.PI * hz * i / rate
-    const sample = buffer[start + i] * (1 - Math.cos(2 * Math.PI * i / length))
+    const angle = (2 * Math.PI * hz * i) / rate
+    const sample = buffer[start + i] * (1 - Math.cos((2 * Math.PI * i) / length))
     cosine += sample * Math.cos(angle)
     sine += sample * Math.sin(angle)
   }
-  return 2 * Math.hypot(cosine, sine) / length
+  return (2 * Math.hypot(cosine, sine)) / length
 }
 
 test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones per second', t => {
@@ -178,7 +216,7 @@ test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones pe
     const lift = play(motion)
     const sweep = (lift.position() - 0.25) * 40
     assert.ok(Math.abs(sweep - speed * 2 - (speed < 0 ? 40 : 0)) < 1e-7)
-    const clean = 2 * Math.PI * (110 * 2 ** (20 / 12)) / rate * 0.4
+    const clean = ((2 * Math.PI * (110 * 2 ** (20 / 12))) / rate) * 0.4
     assert.ok(checkSignal(out) <= clean)
     lift.update({ ...motion, ...foreverfalls.liftShape(motion), gain: 0 })
     lift.process(out)
@@ -189,7 +227,8 @@ test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones pe
 // Record the native Web Audio ramps and oscillator lifetimes. No browser
 // required, and the probe exercises the actual scheduling and retune code.
 function strike(patch) {
-  const ramps = [], oscillators = []
+  const ramps = [],
+    oscillators = []
   const param = () => {
     const events = []
     return {
@@ -201,19 +240,36 @@ function strike(patch) {
     }
   }
   const node = (kind = 'gain') => ({
-    kind, links: [],
-    connect(to, source = 0, channel = 0) { this.links.push({ to, source, channel }); return to },
-    disconnect() { this.links.length = 0 },
+    kind,
+    links: [],
+    connect(to, source = 0, channel = 0) {
+      this.links.push({ to, source, channel })
+      return to
+    },
+    disconnect() {
+      this.links.length = 0
+    },
   })
   const ctx = {
-    sampleRate: rate, currentTime: 0, createChannelMerger: () => node('merger'),
+    sampleRate: rate,
+    currentTime: 0,
+    createChannelMerger: () => node('merger'),
     createGain() {
       const gain = param()
       ramps.push(gain.events)
       return { ...node(), gain }
     },
     createOscillator() {
-      const osc = { ...node(), frequency: param(), start(t) { this.startAt = t }, stop(t) { this.stopAt = t } }
+      const osc = {
+        ...node(),
+        frequency: param(),
+        start(t) {
+          this.startAt = t
+        },
+        stop(t) {
+          this.stopAt = t
+        },
+      }
       oscillators.push(osc)
       return osc
     },
@@ -228,19 +284,32 @@ function strike(patch) {
 test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair on each side', t => {
   const { device, bellVoices } = floodbell
   const old = recall(t, device, {}, { harmonic: 5 }, { spread: 18, harmonic: 2 })
-  assert.equal(hash(JSON.stringify(bellVoices(old, 110, rate))), 'd7976f6854b3bf71c74e2ac31f2f8c0778c7ab04cbfb85fe3a11b09080960dbf')
+  assert.equal(
+    hash(JSON.stringify(bellVoices(old, 110, rate))),
+    'd7976f6854b3bf71c74e2ac31f2f8c0778c7ab04cbfb85fe3a11b09080960dbf',
+  )
   const legacy = strike(old)
   assert.equal(legacy.oscillators.length, 8)
-  assert.deepEqual(legacy.ramps[0], [['set', 0, 0], ['linear', 0.106, 0.005],
-    ['exp', 0.106 * 0.001, 3.155 - 0.004], ['linear', 0, 3.155]])
-  assert.deepEqual(legacy.ramps[1], [['set', 1, 0.005], ['exp', 0.23, 0.685]])
+  assert.deepEqual(legacy.ramps[0], [
+    ['set', 0, 0],
+    ['linear', 0.106, 0.005],
+    ['exp', 0.106 * 0.001, 3.155 - 0.004],
+    ['linear', 0, 3.155],
+  ])
+  assert.deepEqual(legacy.ramps[1], [
+    ['set', 1, 0.005],
+    ['exp', 0.23, 0.685],
+  ])
   const freshBell = { ...fresh(device.id).patch, spread: 100, transpose: 0, decay: 3000 }
   const ratios = [3.14, 2.22222, 6.666667, 1.44, 1.732]
   for (const [i, ratio] of ratios.entries()) {
     const p = { ...freshBell, harmonic: 5 + i }
     const voices = bellVoices(p, 110, rate)
     assert.equal(voices.length, 2)
-    assert.deepEqual(voices.map(v => v.carrier), [660, 110])
+    assert.deepEqual(
+      voices.map(v => v.carrier),
+      [660, 110],
+    )
     for (const v of voices) {
       assert.equal(v.modulator, 110 * ratio)
       assert.equal(v.deviation, v.modulator)
@@ -255,7 +324,11 @@ test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair o
   for (const osc of modern.oscillators) assert.deepEqual([osc.startAt, osc.stopAt], [0, 3.005])
   assert.equal(modern.ramps.length, 3)
   for (const [i, events] of modern.ramps.entries()) {
-    assert.deepEqual(events, [['set', 0, 0], ['linear', i ? 1 : 0.106, 0.005], ['linear', 0, 3.005]])
+    assert.deepEqual(events, [
+      ['set', 0, 0],
+      ['linear', i ? 1 : 0.106, 0.005],
+      ['linear', 0, 3.005],
+    ])
   }
   // Trace both branches to the actual destination, including the FM
   // AudioParam and the input number on the stereo merger.
@@ -266,15 +339,19 @@ test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair o
   }
   const paths = [0, 1].map(ch => {
     const [carrier, modulator] = modern.oscillators.slice(ch * 2)
-    const depth = link(modulator), brightness = link(depth)
+    const depth = link(modulator),
+      brightness = link(depth)
     assert.equal(link(brightness), carrier.frequency)
     assert.equal(depth.gain.value, modulator.frequency.value)
     assert.equal(brightness.gain.events, modern.ramps[1 + ch])
-    const mix = link(carrier), merger = link(mix)
+    const mix = link(carrier),
+      merger = link(mix)
     assert.equal(mix.gain.value, 1)
     assert.equal(merger.kind, 'merger')
     assert.equal(mix.links[0].channel, ch)
-    const amp = link(merger), gate = link(amp), bus = link(gate)
+    const amp = link(merger),
+      gate = link(amp),
+      bus = link(gate)
     assert.equal(amp.gain.events, modern.ramps[0])
     assert.equal(link(bus), modern.destination)
     return { merger, fc: carrier.frequency.value, fm: modulator.frequency.value }
@@ -290,10 +367,10 @@ test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair o
       const time = i / rate
       const e = Math.min(time / peak, (end - time) / (end - peak))
       const sample = Math.sin(phase) * e * gain
-      phase += 2 * Math.PI * (fc + fm * e * Math.sin(2 * Math.PI * time * fm)) / rate
+      phase += (2 * Math.PI * (fc + fm * e * Math.sin(2 * Math.PI * time * fm))) / rate
       return sample
     })
-    assert.ok(checkSignal(out) <= (2 * Math.PI * (fc + fm) + 1 / peak) * gain / rate)
+    assert.ok(checkSignal(out) <= ((2 * Math.PI * (fc + fm) + 1 / peak) * gain) / rate)
     assert.ok(out.at(-1) === 0)
   }
   legacy.unit.update(freshBell, 110, 120)
@@ -321,14 +398,15 @@ test('Eddy Spaghetti separates nearby starts under identical forcing, and seeks 
     const epsilon = 1e-7
     let a = [1, 0.5, 2, 0.3, 0.7]
     for (let i = 0; i < 5000; i++) a = chaosStep(a, force)
-    let b = [...a], sum = 0
+    let b = [...a],
+      sum = 0
     b[0] += epsilon
     for (let i = 0; i < 40000; i++) {
       a = chaosStep(a, force)
       b = chaosStep(b, force)
       const d = distance(a, b)
       sum += Math.log(d / epsilon)
-      b = a.map((v, j) => v + (b[j] - v) * epsilon / d)
+      b = a.map((v, j) => v + ((b[j] - v) * epsilon) / d)
     }
     return sum / (40000 * 0.02)
   }
@@ -348,13 +426,16 @@ test('Eddy Spaghetti separates nearby starts under identical forcing, and seeks 
 })
 
 function rice(patch, input, engine = wildrice.riceKernel(rate)) {
-  const left = new Float32Array(input.length), right = left.slice()
+  const left = new Float32Array(input.length),
+    right = left.slice()
   engine.process(wildrice.ricePlan(patch), input, left, right)
   return [left, right]
 }
 
 function correlation(left, right) {
-  let xy = 0, xx = 0, yy = 0
+  let xy = 0,
+    xx = 0,
+    yy = 0
   for (let i = 0; i < left.length; i++) {
     xy += left[i] * right[i]
     xx += left[i] ** 2
@@ -367,7 +448,14 @@ test('Wild Rice Cooker switches from 18 grains/s to eight alternating sliding de
   const { device, ricePlan, riceKernel } = wildrice
   const start = { engine: 1, spacing: 447, delayWindow: 172, delayPitch: 4, jitter: 118 / 128, waveRate: 72 }
   const old = recall(t, device, { ...start, engine: 0 }, start, {
-    size: 174, fade: 68, low: 20, high: 112, amount: 220, stereo: 394, wet: 0.9, offset: 1,
+    size: 174,
+    fade: 68,
+    low: 20,
+    high: 112,
+    amount: 220,
+    stereo: 394,
+    wet: 0.9,
+    offset: 1,
   })
   const x = tone()
   assert.equal(hash(...rice(old, x)), '07a66edd4e7b59444042b0fd5e591d6b797f6e0426e73c3bedc22720c260dd11')
@@ -383,8 +471,18 @@ test('Wild Rice Cooker switches from 18 grains/s to eight alternating sliding de
   const pitch = device.dials.find(d => d.key === 'delayPitch')
   assert.deepEqual([pitch.min, pitch.max, pitch.step], [-4, 4, 1 / 64])
   assert.equal(pitch.min + 320 * pitch.step, 1)
-  const plain = { ...patch, spacing: 120, size: 80, fade: 20, delayWindow: 500,
-    mess: 0, jitter: 0, delayPitch: 0.6875, stereo: 0, wet: 1 }
+  const plain = {
+    ...patch,
+    spacing: 120,
+    size: 80,
+    fade: 20,
+    delayWindow: 500,
+    mess: 0,
+    jitter: 0,
+    delayPitch: 0.6875,
+    stereo: 0,
+    wet: 1,
+  }
   assert.ok(Math.abs(correlation(...rice(plain, x))) < 0.001)
   assert.ok(Math.abs(correlation(...rice({ ...plain, stereo: 512 }, x)) + 0.88) < 0.06)
   // Eighth tap starts 875 ms back. Both ramps stay within the recorded
@@ -392,17 +490,17 @@ test('Wild Rice Cooker switches from 18 grains/s to eight alternating sliding de
   for (const delayPitch of [-4, 1, 4]) {
     const sides = rice({ ...plain, spacing: 160, delayPitch }, x)
     for (const side of sides) {
-      const clean = 2 * Math.PI * 440 * Math.abs(delayPitch) / rate * 0.5
+      const clean = ((2 * Math.PI * 440 * Math.abs(delayPitch)) / rate) * 0.5
       assert.ok(checkSignal(side) < clean * 1.06)
     }
     if (delayPitch === 1) {
       for (let i = 0; i < 8; i++) {
-        const start = (160 * i + 21) * rate / 1000
+        const start = ((160 * i + 21) * rate) / 1000
         assert.ok(partial(sides[i % 2], 440, start, 1800) > 0.4)
-        assert.ok(partial(sides[1 - i % 2], 440, start, 1800) < 0.001)
+        assert.ok(partial(sides[1 - (i % 2)], 440, start, 1800) < 0.001)
       }
     }
-    const middle = (160 * 7 + 21) * rate / 1000
+    const middle = ((160 * 7 + 21) * rate) / 1000
     assert.ok(partial(sides[1], 440 * Math.abs(delayPitch), middle, 1800) > 0.4)
   }
   const k = riceKernel(rate)
@@ -426,18 +524,43 @@ test('live worklet blocks match offline samples and smooth a change of reader', 
   const otters = fourotters.otterEngine(rate)
   const rice = wildrice.riceKernel(rate)
   for (const [source, plan, previous, channels, render] of [
-    [fourotters.otterSource(), fourotters.flight(otter), fourotters.flight({ ...otter, grain: 1500, bend: 0, speed0: 1.25 }), 2,
-      (p, out) => { otters.set(p); otters.process(input, ...out) }],
-    [foreverfalls.liftSource(), falls, { ...falls, voices: 0, pitch: 52, interval: 7, rate: -4 }, 1,
-      (p, out) => { lift.update(p); lift.process(out[0]) }],
-    [wildrice.riceSource(), wildrice.ricePlan(cooker), wildrice.ricePlan({ ...cooker, engine: 0, size: 110, pitch: -1 }), 2,
-      (p, out) => rice.process(p, input, ...out)],
+    [
+      fourotters.otterSource(),
+      fourotters.flight(otter),
+      fourotters.flight({ ...otter, grain: 1500, bend: 0, speed0: 1.25 }),
+      2,
+      (p, out) => {
+        otters.set(p)
+        otters.process(input, ...out)
+      },
+    ],
+    [
+      foreverfalls.liftSource(),
+      falls,
+      { ...falls, voices: 0, pitch: 52, interval: 7, rate: -4 },
+      1,
+      (p, out) => {
+        lift.update(p)
+        lift.process(out[0])
+      },
+    ],
+    [
+      wildrice.riceSource(),
+      wildrice.ricePlan(cooker),
+      wildrice.ricePlan({ ...cooker, engine: 0, size: 110, pitch: -1 }),
+      2,
+      (p, out) => rice.process(p, input, ...out),
+    ],
   ]) {
     let Processor
     runInNewContext(source, {
       sampleRate: rate,
-      AudioWorkletProcessor: class { port = {} },
-      registerProcessor: (_, type) => { Processor = type },
+      AudioWorkletProcessor: class {
+        port = {}
+      },
+      registerProcessor: (_, type) => {
+        Processor = type
+      },
     })
     const live = new Processor({ processorOptions: plan })
     let last
@@ -450,10 +573,14 @@ test('live worklet blocks match offline samples and smooth a change of reader', 
         live.process([[input.subarray(i, i + 128)]], [actual.map(side => side.subarray(i, i + 128))])
       }
       assert.deepEqual(actual, expected)
-      if (last) actual.forEach((side, ch) => {
-        assert.equal(side[0], last[ch].at(-1))
-        assert.ok(side.subarray(0, 192).some(x => x !== side[0]), 'transition must move')
-      })
+      if (last)
+        actual.forEach((side, ch) => {
+          assert.equal(side[0], last[ch].at(-1))
+          assert.ok(
+            side.subarray(0, 192).some(x => x !== side[0]),
+            'transition must move',
+          )
+        })
       assert.ok(actual.some(side => side.subarray(-512).some(x => Math.abs(x - side.at(-1)) > 0.001)))
       last = actual
     }
@@ -463,8 +590,20 @@ test('live worklet blocks match offline samples and smooth a change of reader', 
 })
 
 test('Otter Space resolves stationary and whole-grain reads, including dropout at every wrap', () => {
-  const solo = { ...fresh('fourotters').patch, grain: 4, speed0: 4, from0: 0, spread: 0, trim: 0,
-    repeat: 0, dropout: 0, level0: 0.25, level1: 0, level2: 0, level3: 0 }
+  const solo = {
+    ...fresh('fourotters').patch,
+    grain: 4,
+    speed0: 4,
+    from0: 0,
+    spread: 0,
+    trim: 0,
+    repeat: 0,
+    dropout: 0,
+    level0: 0.25,
+    level1: 0,
+    level2: 0,
+    level3: 0,
+  }
   for (const sr of [44100, 48000, 96000]) {
     const input = tone(8192, 440, sr)
     for (const bend of [1, 2]) {
@@ -501,8 +640,18 @@ test('Otter Space resolves stationary and whole-grain reads, including dropout a
 })
 
 test('Otter input changes use the same complete 4 ms transition as Bend', () => {
-  const p = { ...fresh('fourotters').patch, grain: 2048, speed0: 1, from0: 0,
-    repeat: 0, dropout: 0, spread: 0, level1: 0, level2: 0, level3: 0 }
+  const p = {
+    ...fresh('fourotters').patch,
+    grain: 2048,
+    speed0: 1,
+    from0: 0,
+    repeat: 0,
+    dropout: 0,
+    spread: 0,
+    level1: 0,
+    level2: 0,
+    level3: 0,
+  }
   function change(edit) {
     const engine = fourotters.otterEngine(rate)
     const first = tone(3072)
@@ -520,26 +669,57 @@ test('Otter input changes use the same complete 4 ms transition as Bend', () => 
 })
 
 test('Wild Rice latches delay slope direction across unity until the next grain', () => {
-  const p = { ...fresh('wildrice').patch, delayPitch: 1, jitter: 0, stereo: 0, spacing: 125,
-    fade: 10, size: 100, low: 0, high: 0, amount: 0, offset: 1, mess: 1, wet: 1 }
-  for (const [sr, i] of [[44100, 91008], [48000, 74112], [96000, 150912]]) {
+  const p = {
+    ...fresh('wildrice').patch,
+    delayPitch: 1,
+    jitter: 0,
+    stereo: 0,
+    spacing: 125,
+    fade: 10,
+    size: 100,
+    low: 0,
+    high: 0,
+    amount: 0,
+    offset: 1,
+    mess: 1,
+    wet: 1,
+  }
+  for (const [sr, i] of [
+    [44100, 91008],
+    [48000, 74112],
+    [96000, 150912],
+  ]) {
     const input = tone(i + 256, 220, sr)
     const output = pitch => {
       const kernel = wildrice.riceKernel(sr)
-      const left = new Float32Array(input.length), right = left.slice()
+      const left = new Float32Array(input.length),
+        right = left.slice()
       kernel.process(wildrice.ricePlan(p), input.subarray(0, i), left.subarray(0, i), right.subarray(0, i))
-      kernel.process(wildrice.ricePlan({ ...p, delayPitch: pitch }), input.subarray(i), left.subarray(i), right.subarray(i))
+      kernel.process(
+        wildrice.ricePlan({ ...p, delayPitch: pitch }),
+        input.subarray(i),
+        left.subarray(i),
+        right.subarray(i),
+      )
       return left
     }
     const edit = output(1 + 1 / 64)
-    assert.ok(Math.abs(edit[i] - edit[i - 1]) <= Math.PI * 220 / sr)
+    assert.ok(Math.abs(edit[i] - edit[i - 1]) <= (Math.PI * 220) / sr)
     assert.deepEqual(edit.subarray(i, i + 128), output(1).subarray(i, i + 128))
   }
 })
 
 test('Wild Rice limits Delay duration, crossfade and pitch at the writer', () => {
-  const patch = { ...fresh('wildrice').patch, spacing: 5, size: 500, fade: 500,
-    delayWindow: 0, delayPitch: 4, jitter: 0, mess: 0 }
+  const patch = {
+    ...fresh('wildrice').patch,
+    spacing: 5,
+    size: 500,
+    fade: 500,
+    delayWindow: 0,
+    delayPitch: 4,
+    jitter: 0,
+    mess: 0,
+  }
   const plan = wildrice.ricePlan(patch)
   assert.deepEqual([plan.sizeMs, plan.fadeMs, plan.pitch], [40, 20, 1])
   assert.equal(wildrice.ricePlan({ ...patch, jitter: 0.5 }).pitch, 1.5)
@@ -553,8 +733,8 @@ test('Wild Rice captures exactly 18 ms in frozen Delay and preserves each 1.28 M
     const k = wildrice.riceKernel(rate)
     const plan = wildrice.ricePlan({ ...fresh('wildrice').patch, engine, freeze: 1 })
     const sides = [new Float32Array(rate), new Float32Array(rate)]
-    for (let i = 0; i < rate; i += block) k.process(plan, src.subarray(i, i + block),
-      ...sides.map(side => side.subarray(i, i + block)))
+    for (let i = 0; i < rate; i += block)
+      k.process(plan, src.subarray(i, i + block), ...sides.map(side => side.subarray(i, i + block)))
     return sides
   }
   const delay = run(1, 128)
@@ -566,8 +746,15 @@ test('Wild Rice captures exactly 18 ms in frozen Delay and preserves each 1.28 M
 })
 
 test('Falls glides each held voice to the new pitch and level over 50 ms', () => {
-  const motion = { ...fresh('foreverfalls').patch, root: 110, pitch: 60, rate: 0,
-    interval: 1, dropoff: 0, gain: 0.3 }
+  const motion = {
+    ...fresh('foreverfalls').patch,
+    root: 110,
+    pitch: 60,
+    rate: 0,
+    interval: 1,
+    dropoff: 0,
+    gain: 0.3,
+  }
   for (const sr of [44100, 48000, 96000]) {
     const k = foreverfalls.liftKernel(sr)
     k.update(motion)
@@ -593,12 +780,16 @@ test('Falls glides each held voice to the new pitch and level over 50 ms', () =>
   for (const [i, value] of out.entries()) {
     const expected = 0.4 * 10 ** (-1.5 / 20) * Math.sin(2 * Math.PI * phase)
     assert.ok(Math.abs(expected - value) < 1e-5)
-    phase += 110 * (1 + Math.min(1, (i + 1) / 2400)) / rate
+    phase += (110 * (1 + Math.min(1, (i + 1) / 2400))) / rate
   }
 })
 
 test('Falls keeps the ten-voice zero-span pitch inside the sample-rate taper', () => {
-  for (const [sr, highest] of [[44100,116], [48000,118], [96000,127]]) {
+  for (const [sr, highest] of [
+    [44100, 116],
+    [48000, 118],
+    [96000, 127],
+  ]) {
     const k = foreverfalls.liftKernel(sr)
     const p = { ...fresh('foreverfalls').patch, root: 330, interval: 0, pitch: 127, rate: 0 }
     k.update(p)

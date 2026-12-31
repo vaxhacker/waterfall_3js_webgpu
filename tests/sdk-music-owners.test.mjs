@@ -122,10 +122,11 @@ test('song validation rejects conflicting or incomplete ownership before swappin
 })
 
 // Builds between cf8ce67547 and 929278f02b saved these as pattern instruments
-// on a track, before they learned to play the track's notes.
+// on a track, before they learned to play the track's notes. Glacier Mill 77 was
+// the last to learn it, so later builds saved it so as well.
 const once = [
   'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence', 'ripplewell', 'watershed',
-  'rainradarbox', 'junglegymbox', 'notemotelbox',
+  'rainradarbox', 'junglegymbox', 'notemotelbox', 'glaciermill',
 ]
 /** Such a song: the slots have no channel, the list has the track. */
 function patternSong({ p, song }) {

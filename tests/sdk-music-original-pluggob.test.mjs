@@ -6,32 +6,67 @@ import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { browserTest, ownElements } from './midi/shared-process.mjs'
-import { MusicDocuments, MusicProject, MusicTransport, addDevice, devicesOn, fresh, sdkAlias, songDevices, constellation } from './midi/workstation.mjs'
+import {
+  MusicDocuments,
+  MusicProject,
+  MusicTransport,
+  addDevice,
+  devicesOn,
+  fresh,
+  sdkAlias,
+  songDevices,
+  constellation,
+} from './midi/workstation.mjs'
 
 const versions = {
   loadeddice: [{ drawing: 0 }, { drawing: 1 }],
-  threeweirs: [{ freeRate: 0, advanceMs: 125, output: 0.4 }, { freeRate: 1, advanceMs: 125, output: 0.4 }],
+  threeweirs: [
+    { freeRate: 0, advanceMs: 125, output: 0.4 },
+    { freeRate: 1, advanceMs: 125, output: 0.4 },
+  ],
   windover: [{ quantize: 0 }, { quantize: 1 }],
-  eightings: [{ touch: 0, poly: 0, curve: 0 }, { touch: 1, poly: 1, curve: 0.1 }],
-  mouthriver: [{ length: 0, slide: 0 }, { length: 100, slide: 100 }],
-  millwheel: [{ stereo: 0, stages: 1, bandRange: 0 }, { stereo: 1, stages: 2, bandRange: 1 }],
-  bentreed: [{ stereo: 0, output: 0.48 }, { stereo: 1, output: 1 }],
+  eightings: [
+    { touch: 0, poly: 0, curve: 0 },
+    { touch: 1, poly: 1, curve: 0.1 },
+  ],
+  mouthriver: [
+    { length: 0, slide: 0 },
+    { length: 100, slide: 100 },
+  ],
+  millwheel: [
+    { stereo: 0, stages: 1, bandRange: 0 },
+    { stereo: 1, stages: 2, bandRange: 1 },
+  ],
+  bentreed: [
+    { stereo: 0, output: 0.48 },
+    { stereo: 1, output: 1 },
+  ],
 }
 const ids = Object.keys(versions)
 const { outputFiles } = await build({
   stdin: {
     resolveDir: resolve('examples/mixer'),
-    contents: ids.map(id => "export * as " + id + " from '@waterfallmusic/sdk/constellation/" + id + "'").concat(
-      "export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'",
-      "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
-      "export { programSource } from '@waterfallmusic/sdk/programs'",
-      "export { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'",
-    ).join('\n'),
+    contents: ids
+      .map(id => 'export * as ' + id + " from '@waterfallmusic/sdk/constellation/" + id + "'")
+      .concat(
+        "export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'",
+        "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
+        "export { programSource } from '@waterfallmusic/sdk/programs'",
+        "export { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'",
+      )
+      .join('\n'),
   },
-  alias: sdkAlias, bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
+  alias: sdkAlias,
+  bundle: true,
+  write: false,
+  platform: 'node',
+  format: 'esm',
+  banner: ownElements,
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
-const modules = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+const modules = await import(
+  'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
+)
 const rate = 48000
 const old = id => ({ ...fresh(id).patch, ...versions[id][0] })
 // Reference values and Float32 samples from 9988cde201, before these dials existed.
@@ -45,7 +80,10 @@ test('old rack objects and song files restore the old sound, new slots and facto
   const project = new MusicProject()
   const transport = new MusicTransport(project)
   const docs = new MusicDocuments(project, transport)
-  t.after(() => { transport.close(); project.close() })
+  t.after(() => {
+    transport.close()
+    project.close()
+  })
   const rack = {}
   for (const id of ids) {
     const [before, start] = versions[id]
@@ -87,34 +125,71 @@ test('old rack objects and song files restore the old sound, new slots and facto
 // Inspect the actual processor's routing and automation without a browser.
 function param(value = 1) {
   return {
-    value, events: [],
-    setValueAtTime(v, at) { this.events.push({ v, at }); return this },
-    setTargetAtTime(v, at, tau) { this.events.push({ v, at, tau }); return this },
-    linearRampToValueAtTime(v, at) { this.events.push({ v, at, ramp: true }); return this },
-    exponentialRampToValueAtTime(v, at) { this.events.push({ v, at, log: true }); return this },
-    cancelScheduledValues(at) { this.events = this.events.filter(e => e.at < at); return this },
+    value,
+    events: [],
+    setValueAtTime(v, at) {
+      this.events.push({ v, at })
+      return this
+    },
+    setTargetAtTime(v, at, tau) {
+      this.events.push({ v, at, tau })
+      return this
+    },
+    linearRampToValueAtTime(v, at) {
+      this.events.push({ v, at, ramp: true })
+      return this
+    },
+    exponentialRampToValueAtTime(v, at) {
+      this.events.push({ v, at, log: true })
+      return this
+    },
+    cancelScheduledValues(at) {
+      this.events = this.events.filter(e => e.at < at)
+      return this
+    },
   }
 }
 function graph(id, patch) {
   const nodes = []
   function node(kind, props) {
     const n = {
-      kind, inputs: [], outputs: [], ...props,
-      connect(to) { to.inputs.push(this); this.outputs.push(to); return to },
+      kind,
+      inputs: [],
+      outputs: [],
+      ...props,
+      connect(to) {
+        to.inputs.push(this)
+        this.outputs.push(to)
+        return to
+      },
       disconnect(to) {
-        for (const target of this.outputs) if (!to || target === to) target.inputs = target.inputs.filter(n => n !== this)
+        for (const target of this.outputs)
+          if (!to || target === to) target.inputs = target.inputs.filter(n => n !== this)
         this.outputs = this.outputs.filter(target => to && target !== to)
       },
-      start(at = ctx.currentTime, offset = 0) { this.queued = ctx.currentTime; this.startAt = at; this.offset = offset },
-      stop(at) { this.stopAt = at },
+      start(at = ctx.currentTime, offset = 0) {
+        this.queued = ctx.currentTime
+        this.startAt = at
+        this.offset = offset
+      },
+      stop(at) {
+        this.stopAt = at
+      },
     }
     nodes.push(n)
     return n
   }
   const ctx = {
-    currentTime: 0, sampleRate: rate,
+    currentTime: 0,
+    sampleRate: rate,
     createGain: () => node('gain', { gain: param() }),
-    createOscillator: () => node('oscillator', { frequency: param(), setPeriodicWave(wave) { this.wave = wave } }),
+    createOscillator: () =>
+      node('oscillator', {
+        frequency: param(),
+        setPeriodicWave(wave) {
+          this.wave = wave
+        },
+      }),
     createStereoPanner: () => node('pan', { pan: param() }),
     createPeriodicWave: (real, imag) => ({ real, imag }),
     createBufferSource: () => node('sample', { playbackRate: param() }),
@@ -135,14 +210,16 @@ function graph(id, patch) {
 // Compare adjacent samples against a sine at the same amplitude and frequency.
 // Allow for the attack and a little numerical noise, and check for silent/NaN output.
 function clean(signal, hz, sampleRate = rate, margin = 1.2, looping = false) {
-  let peak = 0, jump = 0, last = looping ? signal.at(-1) : 0
+  let peak = 0,
+    jump = 0,
+    last = looping ? signal.at(-1) : 0
   for (const x of signal) {
     peak = Math.max(peak, Math.abs(x))
     jump = Math.max(jump, Math.abs(x - last))
     last = x
   }
   assert.ok(peak > 1e-6 && peak <= 1, 'peak ' + peak)
-  const bound = margin * peak * 2 * Math.sin(Math.PI * hz / sampleRate)
+  const bound = margin * peak * 2 * Math.sin((Math.PI * hz) / sampleRate)
   assert.ok(jump <= bound, 'step ' + jump + ' > ' + bound)
   return peak
 }
@@ -170,7 +247,10 @@ test('Bent Reed preserves separate channels through a flat curve and restores th
   const p = old('bentreed')
   const legacy = graph('bentreed', p)
   const level = legacy.out.inputs[0].gain.value
-  assert.equal(digest([m.table(p), sample(i => m.transfer(p, (i - 32) / 32) * level)]), '0128ec0e8b1399f35b28b75b')
+  assert.equal(
+    digest([m.table(p), sample(i => m.transfer(p, (i - 32) / 32) * level)]),
+    '0128ec0e8b1399f35b28b75b',
+  )
   near(20 * Math.log10(level), -6.38, 0.01)
   const flat = { ...p, ...m.nullCurve() }
   assert.equal(flat.output, 1)
@@ -178,7 +258,7 @@ test('Bent Reed preserves separate channels through a flat curve and restores th
   const { unit, out, ctx } = graph('bentreed', flat)
   const trim = out.inputs[0].inputs[0].gain.value
   near(20 * Math.log10(trim), 0.03, 0.04)
-  const wave = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 440 * i / rate))
+  const wave = Float32Array.from({ length: rate }, (_, i) => 0.5 * Math.sin((2 * Math.PI * 440 * i) / rate))
   const signal = wave.map(x => m.transfer(flat, x) * trim)
   assert.ok(signal.every((s, i) => Math.abs(s - wave[i]) < 1e-12))
   near(clean(signal, 440), 0.5)
@@ -189,10 +269,12 @@ test('Bent Reed preserves separate channels through a flat curve and restores th
 
 // Static Web Audio low-pass response with the actual frequency and Q events.
 function lowpass(filter, src) {
-  const w = 2 * Math.PI * filter.frequency.events[0].v / rate
+  const w = (2 * Math.PI * filter.frequency.events[0].v) / rate
   const a = Math.sin(w) / (2 * 10 ** (filter.Q.events[0].v / 20))
-  const c = Math.cos(w), b = (1 - c) / 2
-  let y1 = 0, y2 = 0
+  const c = Math.cos(w),
+    b = (1 - c) / 2
+  let y1 = 0,
+    y2 = 0
   return src.map((x, i) => {
     const input = x + 2 * (src[i - 1] ?? 0) + (src[i - 2] ?? 0)
     const y = (b * input + 2 * c * y1 - (1 - a) * y2) / (1 + a)
@@ -205,23 +287,30 @@ function lowpass(filter, src) {
 test('Millwheel keeps both channels, cascades low passes and reaches Q 100 on the band pass', () => {
   const m = modules.millwheel
   const p = old('millwheel')
-  assert.equal(digest(sample(i => [m.target(p, i % 16, rate), m.steps({ ...p, division: i % 20 }, i)])),
-    'b0c154ff44abbc9a059fc63d')
+  assert.equal(
+    digest(sample(i => [m.target(p, i % 16, rate), m.steps({ ...p, division: i % 20 }, i)])),
+    'b0c154ff44abbc9a059fc63d',
+  )
   const base = { ...fresh('millwheel').patch, cut0: 500, res0: 0 }
   const first = graph('millwheel', { ...base, ...versions.millwheel[0] })
   const next = graph('millwheel', base)
   assertStereo(first, next.unit, next.ctx, base)
-  for (const [fixture, stages] of [[first, 1], [next, 2]]) {
+  for (const [fixture, stages] of [
+    [first, 1],
+    [next, 2],
+  ]) {
     const [a, b] = fixture.nodes.filter(n => n.type === 'lowpass')
     assert.equal(b.inputs[0], a)
     assert.equal(a.outputs.find(n => n.kind === 'gain').gain.value, 2 - stages)
     assert.equal(b.outputs[0].gain.value, stages - 1)
     assert.equal(a.frequency.events[0].v, 800)
     assert.deepEqual(a.frequency.events, b.frequency.events)
-    near(10 ** (a.Q.events[0].v * stages / 20), 0.6)
+    near(10 ** ((a.Q.events[0].v * stages) / 20), 0.6)
     const amplitude = hz => {
-      let signal = Float64Array.from({ length: rate / 5 }, (_, i) =>
-        0.4 * Math.sin(2 * Math.PI * hz * i / rate) * Math.min(1, i / 1200))
+      let signal = Float64Array.from(
+        { length: rate / 5 },
+        (_, i) => 0.4 * Math.sin((2 * Math.PI * hz * i) / rate) * Math.min(1, i / 1200),
+      )
       for (const filter of [a, b].slice(0, stages)) signal = lowpass(filter, signal)
       return clean(signal, hz)
     }
@@ -230,7 +319,11 @@ test('Millwheel keeps both channels, cascades low passes and reaches Q 100 on th
     else assert.ok(drop > 21.5 && drop < 26, 'cascade drop ' + drop)
     fixture.unit.close()
   }
-  for (const [settings, res0, q] of [[p, 100, 8], [base, 96, 96], [base, 100, 100]]) {
+  for (const [settings, res0, q] of [
+    [p, 100, 8],
+    [base, 96, 96],
+    [base, 100, 100],
+  ]) {
     const { nodes, unit } = graph('millwheel', { ...settings, mode: 1, res0 })
     const band = nodes.find(n => n.type === 'bandpass')
     near(band.Q.events[0].v, q)
@@ -254,7 +347,7 @@ test('Millwheel divides a bar into 1–16 equal steps with no skipped or duplica
       }
     }
     assert.equal(boundaries.length, 3 * length)
-    for (const [i, time] of boundaries.entries()) near(time, i * 16 / length)
+    for (const [i, time] of boundaries.entries()) near(time, (i * 16) / length)
   }
 })
 
@@ -262,10 +355,22 @@ test('Gurgle Choir length follows individual slices, and a short step leaves the
   const m = modules.mouthriver
   const p = { ...fresh('mouthriver').patch, cell0: 57, cell1: m.rest, span: 0 }
   const notes = Array.from({ length: 32 }, (_, i) => i + 36)
-  assert.equal(digest(notes.map(n => hash(m.articulate(n, 220, old('mouthriver')).data))), '935bd8196ffc79ccfcb1c1ed')
-  for (const [n, ms] of [[46, 671], [48, 715], [50, 292], [53, 394], [57, 829], [60, 256], [64, 646], [65, 701]]) {
+  assert.equal(
+    digest(notes.map(n => hash(m.articulate(n, 220, old('mouthriver')).data))),
+    '935bd8196ffc79ccfcb1c1ed',
+  )
+  for (const [n, ms] of [
+    [46, 671],
+    [48, 715],
+    [50, 292],
+    [53, 394],
+    [57, 829],
+    [60, 256],
+    [64, 646],
+    [65, 701],
+  ]) {
     const { data, rate } = m.articulate(n, 220, p)
-    near(data.length * 1000 / rate, ms, 0.51)
+    near((data.length * 1000) / rate, ms, 0.51)
     near(data[0], 0)
     near(data.at(-1), 0, 0.001)
   }
@@ -273,7 +378,7 @@ test('Gurgle Choir length follows individual slices, and a short step leaves the
   for (const [i, length] of [100, 50, 0].entries()) {
     unit.pulse({ ...p, length }, { step: 0, time: i, seconds: 0.125, root: 220 })
     const sample = nodes.findLast(n => n.kind === 'sample')
-    near(sample.buffer.duration, (174 + 655 * length / 100) / 1000)
+    near(sample.buffer.duration, (174 + (655 * length) / 100) / 1000)
     near(sample.stopAt - i, (length ? sample.buffer.duration : 0.125) + 0.068)
   }
   unit.close()
@@ -316,13 +421,15 @@ test('Gurgle Choir sweeps into a stationary vowel loop in both directions', () =
 
 test('Eight Springs strikes at velocity, squares the sustain and releases from either ramp', () => {
   const m = modules.eightings
-  assert.equal(digest(sample(i => m.envelope({ ...old('eightings'), velocity: i * 2 + 1 }, i * 0.125, 0.125))),
-    '5d351875024b056072f60f88')
+  assert.equal(
+    digest(sample(i => m.envelope({ ...old('eightings'), velocity: i * 2 + 1 }, i * 0.125, 0.125))),
+    '5d351875024b056072f60f88',
+  )
   for (const velocity of [20, 64, 127]) {
     const p = { ...fresh('eightings').patch, velocity, sustain: 100, gate: 100, curve: 0 }
     const full = m.envelope(p, 0, 0.125)
     near(full[1].value, velocity / 127)
-    near(full[2].value, (100 * velocity / 127 ** 2) ** 2)
+    near(full[2].value, ((100 * velocity) / 127 ** 2) ** 2)
     for (const gate of [0.004, 0.01, 0.2]) {
       const partial = m.envelope(p, 0, gate / m.period(p))
       near(partial.at(-2).value, m.amplitude(full, gate))
@@ -335,8 +442,11 @@ test('Eight Springs keeps sixteen independent tails and fades the oldest when a 
   const p = { ...fresh('eightings').patch, pulse: 0, release: 3000, sustain: 100, curve: 0 }
   for (const poly of [0, 1]) {
     const { out, unit, nodes } = graph('eightings', { ...p, poly })
-    const hit = i => unit.pulse({ ...p, poly, velocity: 127 - i },
-      { step: i, time: i * 0.025, seconds: 0.125, root: 220 + i })
+    const hit = i =>
+      unit.pulse(
+        { ...p, poly, velocity: 127 - i },
+        { step: i, time: i * 0.025, seconds: 0.125, root: 220 + i },
+      )
     for (let i = 0; i < 16; i++) hit(i)
     const contours = poly ? out.inputs[0].inputs[0].inputs : out.inputs.filter(n => n.kind === 'gain')
     assert.equal(contours.length, poly ? 16 : 1)
@@ -359,8 +469,10 @@ test('Eight Springs keeps sixteen independent tails and fades the oldest when a 
       assert.ok(zero > 0)
       near(points[zero - 1].time, 0.397)
       assert.equal(points[zero].value, 0)
-      const tone = Float32Array.from({ length: rate }, (_, i) =>
-        modules.eightings.amplitude(points, i / rate) * Math.sin(2 * Math.PI * 220 * i / rate))
+      const tone = Float32Array.from(
+        { length: rate },
+        (_, i) => modules.eightings.amplitude(points, i / rate) * Math.sin((2 * Math.PI * 220 * i) / rate),
+      )
       clean(tone, 220, rate, 1.4)
     }
     unit.close()
@@ -376,7 +488,7 @@ test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both han
   for (let y = 0; y <= 127; y++) {
     const point = { ...p, cc6: y }
     const interval = m.interval(point, y)
-    assert.equal(interval, Math.trunc(120 * y / 127) - 48)
+    assert.equal(interval, Math.trunc((120 * y) / 127) - 48)
     set.add(m.target(point, 0, 110, rate).frequency)
   }
   assert.equal(set.size, 121)
@@ -395,7 +507,7 @@ test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both han
   let phase = 0
   const sweep = Float32Array.from({ length: rate / 2 }, (_, i) => {
     const t = Math.max(0, i / rate - 0.1)
-    phase += 2 * Math.PI * (v + (before - v) * Math.exp(-t / tau)) / rate
+    phase += (2 * Math.PI * (v + (before - v) * Math.exp(-t / tau))) / rate
     return Math.sin(phase)
   })
   clean(sweep, v)
@@ -404,7 +516,8 @@ test('Breezy Boardwalk snaps all 121 pitches before glide and preserves both han
 
 function reels(patch, src, seconds) {
   const engine = modules.threeweirs.threeWeirs(rate)
-  const left = new Float32Array(src.length), right = left.slice()
+  const left = new Float32Array(src.length),
+    right = left.slice()
   engine.send({ type: 'patch', patch, seconds })
   for (let step = 0; step * seconds < src.length / rate; step++)
     engine.send({ type: 'pulse', frame: { time: step * seconds, seconds, step, root: 220 } })
@@ -418,18 +531,45 @@ test('Three Weirs Take plays the last recording, with the original song-rate gri
   const { left, right } = reels(p, src, 0.1)
   assert.equal(digest([hash(left), hash(right)]), 'd4abc15ba47ebc6ee07d4537')
   assert.equal(modules.threeweirs.globalControls.find(d => d.key === 'dry').label, 'Take')
-  const one = { ...p, dry: 100, wet: 0, speed1: 150, delay1: 0, offset1: 0, pan1: 64,
-    level1: 127, level2: 0, level3: 0 }
+  const one = {
+    ...p,
+    dry: 100,
+    wet: 0,
+    speed1: 150,
+    delay1: 0,
+    offset1: 0,
+    pan1: 64,
+    level1: 127,
+    level2: 0,
+    level3: 0,
+  }
   const ramp = src.map((_, i) => 0.05 + i / rate / 100)
   const take = reels(one, ramp, 0.125).left
   assert.equal(take[rate / 4], 0)
-  near(Math.atanh(take[3 * rate / 4]) / 0.4, ramp[rate / 4], 1e-8)
+  near(Math.atanh(take[(3 * rate) / 4]) / 0.4, ramp[rate / 4], 1e-8)
 })
 
 test('Three Weirs advance time overrides host pulses only in Free tape, including both endpoints', () => {
-  const p = { ...fresh('threeweirs').patch, clock: 2, length1: 1, offset1: 0, delay1: 0, level2: 0, level3: 0 }
-  for (const [clock, advanceMs, frames] of [[0, 3000, 6000], [1, 30, 3000], [2, 3000, 144000], [2, 30, 1440], [2, 250, 12000]]) {
-    const src = Float32Array.from({ length: frames * 2 + 1 }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 200 * i / rate))
+  const p = {
+    ...fresh('threeweirs').patch,
+    clock: 2,
+    length1: 1,
+    offset1: 0,
+    delay1: 0,
+    level2: 0,
+    level3: 0,
+  }
+  for (const [clock, advanceMs, frames] of [
+    [0, 3000, 6000],
+    [1, 30, 3000],
+    [2, 3000, 144000],
+    [2, 30, 1440],
+    [2, 250, 12000],
+  ]) {
+    const src = Float32Array.from(
+      { length: frames * 2 + 1 },
+      (_, i) => 0.2 * Math.sin((2 * Math.PI * 200 * i) / rate),
+    )
     const { left, engine } = reels({ ...p, clock, advanceMs }, src, 0.125)
     assert.equal(engine.save()[0].left.length, frames)
     assert.ok(left.slice(0, frames).every(x => x === 0))
@@ -474,7 +614,10 @@ test('Lucky Spill integrates line segments, including flat tops, zero gaps and f
   ]) {
     const p = { ...base, ...curve }
     const { counts, odds } = m.histogram(p, 999)
-    assert.equal(counts.reduce((a, b) => a + b), 64)
+    assert.equal(
+      counts.reduce((a, b) => a + b),
+      64,
+    )
     const bins = Array(8).fill(0)
     for (let i = 0; i < 6400; i++) {
       const value = m.distribute(p, (i + 0.5) / 6400)
@@ -525,7 +668,10 @@ browserTest(() => {})('shared programs decode old Constellation values before ma
     const source = modules.programSource(row)
     localStorage.setItem('waterfallmusic.presets.v1.' + key, JSON.stringify([{ name: 'Before', data }]))
     const expected = modules.readDevicePatch(constellation[id], data)
-    assert.ok(source.list().some(item => item.id === 'user:Before'), id)
+    assert.ok(
+      source.list().some(item => item.id === 'user:Before'),
+      id,
+    )
     source.load('user:Before')
     assert.deepEqual(row.settings.read(), expected, id)
     assert.deepEqual(source.current(), { id: 'user:Before', edited: false })
@@ -541,9 +687,15 @@ async function panels(t) {
   const { outputFiles } = await build({
     stdin: {
       resolveDir: resolve('examples/mixer'),
-      contents: "export { devicePanel, fresh, readRack } from '@waterfallmusic/sdk/elements'; export { render } from 'lit'",
+      contents:
+        "export { devicePanel, fresh, readRack } from '@waterfallmusic/sdk/elements'; export { render } from 'lit'",
     },
-    alias: sdkAlias, bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'api',
+    alias: sdkAlias,
+    bundle: true,
+    write: false,
+    platform: 'browser',
+    format: 'iife',
+    globalName: 'api',
   })
   const dom = new JSDOM('<main></main>', { runScripts: 'outside-only' })
   t.after(() => dom.window.close())
@@ -551,7 +703,8 @@ async function panels(t) {
   const root = dom.window.document.querySelector('main').attachShadow({ mode: 'open' })
   const key = name => root.querySelector('[data-key="' + name + '"]')
   const slider = name => root.querySelector('input[type=range][aria-label="' + name + '"]')
-  const press = name => [...root.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(name)).click()
+  const press = name =>
+    [...root.querySelectorAll('button')].find(b => b.textContent.trim().startsWith(name)).click()
   return { api, root, key, slider, dom, press }
 }
 
@@ -560,7 +713,13 @@ test('the Lit panels expose each new setting in the applicable mode', async t =>
   for (const id of ids) {
     let rack = { [id]: api.fresh(id) }
     const patch = rack[id].patch
-    const draw = () => api.render(api.devicePanel(rack, id, next => { rack = next }), root)
+    const draw = () =>
+      api.render(
+        api.devicePanel(rack, id, next => {
+          rack = next
+        }),
+        root,
+      )
     draw()
     if (id === 'millwheel') {
       assert.ok(key('stages'))
@@ -603,22 +762,49 @@ test('Three Weirs reverse heads stay on the reel at all three rounding boundarie
     [96000, 999, 95, 96100, '2a9244b990365490f4351234'],
   ]) {
     for (const freeRate of [0, 1]) {
-      const patch = { ...fresh('threeweirs').patch, clock: 2, limit: 1000, freeRate, start1, speed1,
-        length1: 8, offset1: 0, delay1: 0, reverse1: 1, record1: 1, record2: 0, record3: 0 }
+      const patch = {
+        ...fresh('threeweirs').patch,
+        clock: 2,
+        limit: 1000,
+        freeRate,
+        start1,
+        speed1,
+        length1: 8,
+        offset1: 0,
+        delay1: 0,
+        reverse1: 1,
+        record1: 1,
+        record2: 0,
+        record3: 0,
+      }
       const message = { type: 'patch', patch, seconds: 0.125 }
-      const src = Float32Array.from({ length: first + 4096 }, (_, i) => 0.5 * Math.sin(2 * Math.PI * 330 * i / sampleRate))
+      const src = Float32Array.from(
+        { length: first + 4096 },
+        (_, i) => 0.5 * Math.sin((2 * Math.PI * 330 * i) / sampleRate),
+      )
       const engine = threeWeirs(sampleRate)
       engine.send(message)
       const expected = [new Float32Array(src.length), new Float32Array(src.length)]
       engine.render(0, src, src, ...expected)
       assert.equal(hash(Buffer.concat(expected.map(side => Buffer.from(side.buffer, 0, 4 * first)))), prefix)
       for (const side of expected) {
-        assert.equal(side.findIndex(x => !Number.isFinite(x)), -1)
+        assert.equal(
+          side.findIndex(x => !Number.isFinite(x)),
+          -1,
+        )
         assert.ok(side.subarray(first + 1).some(x => Math.abs(x) > 0.001))
       }
       let Reels
-      const scope = { sampleRate, currentFrame: 0, AudioWorkletProcessor: class { port = { postMessage() {} } },
-        registerProcessor: (_, processor) => { Reels = processor } }
+      const scope = {
+        sampleRate,
+        currentFrame: 0,
+        AudioWorkletProcessor: class {
+          port = { postMessage() {} }
+        },
+        registerProcessor: (_, processor) => {
+          Reels = processor
+        },
+      }
       new Script(reelSource()).runInNewContext(scope)
       const live = new Reels()
       live.port.onmessage({ data: message })
@@ -639,11 +825,12 @@ test('Three Weirs output scales both channels before protection and leaves the r
   const x = Float32Array.from({ length: rate }, () => 0.2)
   const base = reels(patch, x, 0.125)
   const half = reels({ ...patch, output: 0.2 }, x, 0.125)
-  for (const ch of ['left','right']) near(Math.atanh(half[ch].at(-1)) / Math.atanh(base[ch].at(-1)), 0.5, 1e-6)
+  for (const ch of ['left', 'right'])
+    near(Math.atanh(half[ch].at(-1)) / Math.atanh(base[ch].at(-1)), 0.5, 1e-6)
 })
 
 function shapeAt(table, x) {
-  const pos = (1 + Math.min(1, Math.max(-1, x))) * (table.length - 1) / 2
+  const pos = ((1 + Math.min(1, Math.max(-1, x))) * (table.length - 1)) / 2
   const i = Math.floor(pos)
   return table[i] + (pos - i) * ((table[i + 1] ?? table[i]) - table[i])
 }
@@ -660,17 +847,24 @@ test('Bent Reed limits the high-pass overshoot on each new stereo output', () =>
     const mix = filter.inputs.find(n => n.gain.value)
     const [transfer] = mix.inputs
     const [drive] = transfer.inputs
-    const w = 2 * Math.PI * filter.frequency.value / rate
+    const w = (2 * Math.PI * filter.frequency.value) / rate
     const alpha = Math.sin(w) / (2 * 10 ** (filter.Q.value / 20))
     const c = Math.cos(w)
-    let raw = 0, peak = 0
+    let raw = 0,
+      peak = 0
     for (const hz of [220, 330]) {
-      let a = 0, b = 0, y1 = 0, y2 = 0
+      let a = 0,
+        b = 0,
+        y1 = 0,
+        y2 = 0
       for (let i = 0; i < rate * 2; i++) {
-        const x = 0.7 * Math.sin(2 * Math.PI * i * hz / rate) * Math.min(1, i / 480, (2 * rate - i) / 480)
+        const x = 0.7 * Math.sin((2 * Math.PI * i * hz) / rate) * Math.min(1, i / 480, (2 * rate - i) / 480)
         const s = shapeAt(transfer.curve, x * drive.gain.value) * mix.gain.value
-        const y = ((1 + c) / 2 * (s - 2 * a + b) + 2 * c * y1 - (1 - alpha) * y2) / (1 + alpha)
-        b = a; a = s; y2 = y1; y1 = y
+        const y = (((1 + c) / 2) * (s - 2 * a + b) + 2 * c * y1 - (1 - alpha) * y2) / (1 + alpha)
+        b = a
+        a = s
+        y2 = y1
+        y1 = y
         const value = y * trim.gain.value
         raw = Math.max(raw, Math.abs(value))
         const result = shapeAt(guard.curve, value)
@@ -712,30 +906,49 @@ test('Millwheel uses the exact swung frame, the song bar, and the sounding step 
   const { steps, position, target } = modules.millwheel
   const p = { ...fresh('millwheel').patch, length: 10, glide: 0, reset: 1, division: 20 }
   const { ctx, nodes, unit } = graph('millwheel', p)
-  for (let i = 0; i < 4; i++) unit.pulse(p, { step: i, time: (i + i % 2 * 0.25) * 0.125,
-    seconds: 0.125 * (i % 2 ? 0.75 : 1.25), root: 220, barSteps: 16 })
+  for (let i = 0; i < 4; i++)
+    unit.pulse(p, {
+      step: i,
+      time: (i + (i % 2) * 0.25) * 0.125,
+      seconds: 0.125 * (i % 2 ? 0.75 : 1.25),
+      root: 220,
+      barSteps: 16,
+    })
   const [low, second, band] = nodes.filter(n => n.kind === 'filter')
   near(low.frequency.events.find(e => e.v === target(p, 1, rate).hz).at, 0.2125)
   ctx.currentTime = 0.23
   const single = { ...p, stages: 1, mode: 1, bandRange: 0 }
   unit.update(single, 220, 120)
-  for (const filter of [low, second]) near(filter.Q.events.findLast(e => e.at === 0.23).v, target(single, 1, rate).db)
+  for (const filter of [low, second])
+    near(filter.Q.events.findLast(e => e.at === 0.23).v, target(single, 1, rate).db)
   near(band.Q.events.findLast(e => e.at === 0.23).v, target(single, 1, rate).q)
   unit.close()
   for (const barSteps of [3, 7, 12, 24]) {
     const changes = []
-    for (let i = 0; i < barSteps * 2; i++) for (const { index, offset } of steps(p, i, barSteps)) {
-      if (position(p, i + offset, barSteps).fraction < 1e-8) changes.push([index, i + offset])
-    }
+    for (let i = 0; i < barSteps * 2; i++)
+      for (const { index, offset } of steps(p, i, barSteps)) {
+        if (position(p, i + offset, barSteps).fraction < 1e-8) changes.push([index, i + offset])
+      }
     assert.equal(changes.length, 20)
-    changes.forEach(([index, t], i) => { assert.equal(index, i % 10); near(t, i * barSteps / 10) })
+    changes.forEach(([index, t], i) => {
+      assert.equal(index, i % 10)
+      near(t, (i * barSteps) / 10)
+    })
   }
 })
 
 test('Eight Springs bends each envelope segment, including early release, with a true linear zero', () => {
   const m = modules.eightings
-  const patch = { ...fresh('eightings').patch, pulse: 0, gate: 100, velocity: 127,
-    sustain: 0, attack: 100, decay: 100, release: 100 }
+  const patch = {
+    ...fresh('eightings').patch,
+    pulse: 0,
+    gate: 100,
+    velocity: 127,
+    sustain: 0,
+    attack: 100,
+    decay: 100,
+    release: 100,
+  }
   for (const curve of [-0.9, 0, 0.1, 0.9]) {
     const full = m.envelope({ ...patch, curve }, 0, 0.3)
     const short = m.envelope({ ...patch, curve }, 0, 0.05)
@@ -750,8 +963,16 @@ test('Eight Springs bends each envelope segment, including early release, with a
 })
 
 function springsPatch() {
-  const p = { ...fresh('eightings').patch, pulse: 0, velocity: 127, sustain: 127, gate: 100,
-    attack: 2, decay: 2, release: 10005 }
+  const p = {
+    ...fresh('eightings').patch,
+    pulse: 0,
+    velocity: 127,
+    sustain: 127,
+    gate: 100,
+    attack: 2,
+    decay: 2,
+    release: 10005,
+  }
   for (let n = 1; n <= 8; n++) {
     p['level' + n] = 127
     p['pan' + n] = 0
@@ -804,10 +1025,11 @@ test('the scheduler preserves the current subdivision when editing the next shor
   const springs = fresh('eightings')
   Object.assign(mill.patch, { length: 16, division: 20, glide: 0 })
   Object.assign(springs.patch, { pulse: 0, release: 1000 })
-  const write = (cut2, velocity) => song.setConstellation({
-    millwheel: { ...mill, on: true, patch: { ...mill.patch, cut2 } },
-    eightings: { ...springs, on: true, patch: { ...springs.patch, velocity } },
-  })
+  const write = (cut2, velocity) =>
+    song.setConstellation({
+      millwheel: { ...mill, on: true, patch: { ...mill.patch, cut2 } },
+      eightings: { ...springs, on: true, patch: { ...springs.patch, velocity } },
+    })
   write(750, 110)
   const { ctx, nodes, out } = graph()
   const live = modules.startRack(song, { input: () => out }, ctx, 0, 0, 1)
@@ -842,12 +1064,15 @@ function springsMix(out, frames) {
   const signal = () => new Float64Array(frames)
   function automation(param) {
     const data = signal()
-    let value = param.value, i = 0, target, coefficient
+    let value = param.value,
+      i = 0,
+      target,
+      coefficient
     for (const event of [...param.events, { at: frames / rate }]) {
       const end = Math.min(frames, Math.round(event.at * rate))
       const first = i
       for (; i < end; i++) {
-        data[i] = event.ramp ? value + (event.v - value) * (i - first) / (end - first) : value
+        data[i] = event.ramp ? value + ((event.v - value) * (i - first)) / (end - first) : value
         if (coefficient) value += (target - value) * coefficient
       }
       if (event.tau) {
@@ -875,11 +1100,12 @@ function springsMix(out, frames) {
     for (const pan of contour.inputs) {
       const [level] = pan.inputs
       const [osc] = level.inputs
-      const angle = Math.PI * (1 + pan.pan.value) / 4
-      const step = 2 * Math.PI * osc.frequency.value / rate
+      const angle = (Math.PI * (1 + pan.pan.value)) / 4
+      const step = (2 * Math.PI * osc.frequency.value) / rate
       const start = Math.round(osc.startAt * rate)
       const end = Math.min(frames, Math.round(osc.stopAt * rate))
-      const left = Math.cos(angle) * level.gain.value, right = Math.sin(angle) * level.gain.value
+      const left = Math.cos(angle) * level.gain.value,
+        right = Math.sin(angle) * level.gain.value
       for (let i = start; i < end; i++) {
         const value = Math.sin((i - start) * step) * gain[i]
         mix[0][i] += value * left
@@ -887,14 +1113,16 @@ function springsMix(out, frames) {
       }
     }
   }
-  let raw = 0, peak = 0
-  for (const side of mix) for (let i = 0; i < frames; i++) {
-    raw = Math.max(raw, Math.abs(side[i]))
-    const y = shapeAt(guard.curve, side[i] * sum.gain.value)
-    peak = Math.max(peak, Math.abs(y))
-    if (Math.abs(side[i]) <= 0.88) near(y, side[i], 1e-7)
-    side[i] = path.reduce((x, level) => x * level[i], y)
-  }
+  let raw = 0,
+    peak = 0
+  for (const side of mix)
+    for (let i = 0; i < frames; i++) {
+      raw = Math.max(raw, Math.abs(side[i]))
+      const y = shapeAt(guard.curve, side[i] * sum.gain.value)
+      peak = Math.max(peak, Math.abs(y))
+      if (Math.abs(side[i]) <= 0.88) near(y, side[i], 1e-7)
+      side[i] = path.reduce((x, level) => x * level[i], y)
+    }
   return { mix, raw, peak }
 }
 
@@ -907,8 +1135,19 @@ test('Eight Springs plays the same complete bar through two host lookaheads and 
     const patch = springsPatch()
     song.setConstellation({ eightings: { ...fresh('eightings'), on: true, level: 100, patch } })
     const { ctx, nodes, out } = graph()
-    const start = 0.055, end = start + 0.8
-    const rack = modules.startRack(song, { input: () => out }, ctx, start, start, end, undefined, undefined, lookahead)
+    const start = 0.055,
+      end = start + 0.8
+    const rack = modules.startRack(
+      song,
+      { input: () => out },
+      ctx,
+      start,
+      start,
+      end,
+      undefined,
+      undefined,
+      lookahead,
+    )
     for (let k = 1; k * interval < end; k++) {
       ctx.currentTime = k * interval
       rack.pump(ctx.currentTime)
@@ -927,7 +1166,8 @@ test('Eight Springs plays the same complete bar through two host lookaheads and 
     assert.equal(tones.filter(osc => osc.stopAt > ctx.currentTime).length, 0)
     return { mix, queued: tones.map(osc => osc.queued) }
   }
-  const live = pump(0.016, 0.08), offline = pump(1024 / rate, 0.04)
+  const live = pump(0.016, 0.08),
+    offline = pump(1024 / rate, 0.04)
   assert.notDeepEqual(live.queued, offline.queued)
   assert.deepEqual(live.mix, offline.mix)
 })
@@ -955,7 +1195,17 @@ test('raw older slots mount with their own defaults and untouched data', async t
     rack[id].level = 0
     rack[id].on = true
     const saved = JSON.stringify(rack)
-    api.render(api.devicePanel(rack, id, next => { rack = next }, { alert: 'Muted' }), root)
+    api.render(
+      api.devicePanel(
+        rack,
+        id,
+        next => {
+          rack = next
+        },
+        { alert: 'Muted' },
+      ),
+      root,
+    )
     assert.equal(JSON.stringify(rack), saved)
     assert.ok(root.querySelector('.warning'), id)
     if (id === 'foreverfalls') assert.equal(key('voices').querySelector('select').value, '0')
@@ -966,7 +1216,12 @@ test('Linear explicitly restores unity on an older Bent Reed', async t => {
   const { api, root, key, press } = await panels(t)
   const old = earlier('bentreed', api.fresh('bentreed'))
   let rack = api.readRack({ bentreed: old })
-  api.render(api.devicePanel(rack, 'bentreed', next => { rack = next }), root)
+  api.render(
+    api.devicePanel(rack, 'bentreed', next => {
+      rack = next
+    }),
+    root,
+  )
   assert.equal(key('output').querySelector('input').value, '0.48')
   press('Linear')
   assert.equal(rack.bentreed.patch.drive, 0)
@@ -977,8 +1232,19 @@ test('Linear explicitly restores unity on an older Bent Reed', async t => {
 test('focused Millwheel readout follows recall', async t => {
   const { api, root, key, press } = await panels(t)
   let rack = { millwheel: api.fresh('millwheel') }
-  const draw = () => api.render(api.devicePanel(rack, 'millwheel', next => { rack = next; draw() },
-    { barSteps: 12 }), root)
+  const draw = () =>
+    api.render(
+      api.devicePanel(
+        rack,
+        'millwheel',
+        next => {
+          rack = next
+          draw()
+        },
+        { barSteps: 12 },
+      ),
+      root,
+    )
   draw()
   assert.equal(key('division').querySelector('option:last-child').textContent, 'Bar ÷ steps')
   const cell = root.querySelector('[aria-label="Cutoff step 1"]')
@@ -994,8 +1260,19 @@ test('focused Millwheel readout follows recall', async t => {
 test('Falls holds its displayed phase until motion resumes', async t => {
   const { api, root, press } = await panels(t)
   let rack = { foreverfalls: { ...api.fresh('foreverfalls'), on: true } }
-  const draw = tick => api.render(api.devicePanel(rack, 'foreverfalls', next => { rack = next; draw(tick) },
-    { running: true, tick, tempo: 120, barSteps: 12 }), root)
+  const draw = tick =>
+    api.render(
+      api.devicePanel(
+        rack,
+        'foreverfalls',
+        next => {
+          rack = next
+          draw(tick)
+        },
+        { running: true, tick, tempo: 120, barSteps: 12 },
+      ),
+      root,
+    )
   const first = () => root.querySelector('.scope svg[role="img"] g[transform]').getAttribute('transform')
   draw(0)
   const start = first()
@@ -1014,9 +1291,18 @@ test('Falls holds its displayed phase until motion resumes', async t => {
 test('inactive controls and mapping choices follow the mode and preserve saved cables', async t => {
   const { api, root, key } = await panels(t)
   const rack = Object.fromEntries(reviewed.map(id => [id, { ...api.fresh(id), on: true }]))
-  const draw = id => api.render(api.devicePanel(rack, id, () => assert.fail('display changed a setting'),
-    { root: 330, sampleRate: 48000 }), root)
-  const set = (id, patch) => { Object.assign(rack[id].patch, patch); draw(id) }
+  const draw = id =>
+    api.render(
+      api.devicePanel(rack, id, () => assert.fail('display changed a setting'), {
+        root: 330,
+        sampleRate: 48000,
+      }),
+      root,
+    )
+  const set = (id, patch) => {
+    Object.assign(rack[id].patch, patch)
+    draw(id)
+  }
   set('fourotters', { tone: 1 })
   assert.ok(key('frequency') && !root.querySelector('[aria-label="Input strip"]'))
   set('fourotters', { tone: 0 })

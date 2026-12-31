@@ -83,7 +83,12 @@ const canon = {
   wraps: p => p.repeats > 0,
   whole: p => p.repeats === 5,
   process(p, score) {
-    canon.seen.push({ first: score.first, until: score.until, held: score.held?.map(h => [h.at, h.note]), bars: score.bars })
+    canon.seen.push({
+      first: score.first,
+      until: score.until,
+      held: score.held?.map(h => [h.at, h.note]),
+      bars: score.bars,
+    })
     const notes = [...score.notes]
     for (const hit of score.notes) {
       const due = hit.at + 4
@@ -260,7 +265,10 @@ test('a device that settles later than its pass is heard in the pass that repeat
   assert.equal(part.opening, 2)
   assert.equal(part.buffer.length, 4 * rate)
   const data = part.buffer.getChannelData(0)
-  assert.ok(data.slice(0, 1.8 * rate).every(v => v === 0), 'the first pass is still silent')
+  assert.ok(
+    data.slice(0, 1.8 * rate).every(v => v === 0),
+    'the first pass is still silent',
+  )
   const level = data.slice(2 * rate).reduce((top, v) => Math.max(top, Math.abs(v)), 0)
   assert.ok(Math.abs(level / volume - 0.25) < 0.005, 'level ' + level)
   // It comes in with a fade, and goes on smoothly into and around the loop.
@@ -274,12 +282,18 @@ test('the join of two passes is never louder than the passes', () => {
   // Two seconds at a limited level. The passes are opposite at first and agree in
   // the middle of the join. On average they differ, so the join adds gain there.
   const square = turned => {
-    const side = Float32Array.from({ length: 2 * rate }, (_, i) =>
-      0.9 * Math.sign(Math.sin((2 * Math.PI * 50 * i + 0.1) / rate)) * (turned(i / rate) ? -1 : 1))
+    const side = Float32Array.from(
+      { length: 2 * rate },
+      (_, i) => 0.9 * Math.sign(Math.sin((2 * Math.PI * 50 * i + 0.1) / rate)) * (turned(i / rate) ? -1 : 1),
+    )
     return { left: side, right: side.slice() }
   }
   const next = square(t => t < 1.93)
-  blendSeam(square(() => false), next, 0.1 * rate)
+  blendSeam(
+    square(() => false),
+    next,
+    0.1 * rate,
+  )
   for (const side of [next.left, next.right]) {
     const peak = side.reduce((top, v) => Math.max(top, Math.abs(v)), 0)
     assert.ok(Math.abs(peak - 0.9) < 1e-5, 'peak ' + peak)
@@ -335,7 +349,8 @@ test('a song leaves out the newer controls of a Constellation device while they 
   }
   const { project, documents } = start()
   const slot = fresh('windover')
-  const sound = quantize => project.setConstellation({ windover: { ...slot, patch: { ...slot.patch, quantize } } })
+  const sound = quantize =>
+    project.setConstellation({ windover: { ...slot, patch: { ...slot.patch, quantize } } })
   sound(0)
   const saved = documents.save()
   assert.equal('quantize' in JSON.parse(saved).constellation.windover.patch, false)
@@ -358,14 +373,23 @@ test('a song leaves out the newer controls of a Constellation device while they 
 
 test('what a device moves over the loop point is missing from the first pass only', () => {
   const s = new StepSequence()
-  const starts = () => s.laps(() => s.messages().filter(e => e.bytes[0] === 0x90).map(e => Math.round(e.seconds * 8)))
+  const starts = () =>
+    s.laps(() =>
+      s
+        .messages()
+        .filter(e => e.bytes[0] === 0x90)
+        .map(e => Math.round(e.seconds * 8)),
+    )
   s.setStep(1, 15, { velocity: 100 })
   s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 0 } } })
   assert.deepEqual(starts(), [[14]], 'an older setting has one pass, as before')
   s.editChain(1, { configure: 'test-canon', patch: { repeats: 1 } })
   assert.deepEqual(starts(), [[14], [2, 14]])
   // Playback that joins later has the echo right away.
-  assert.deepEqual(s.laps(() => s.score(1).notes.length, 3), [2])
+  assert.deepEqual(
+    s.laps(() => s.score(1).notes.length, 3),
+    [2],
+  )
   s.editChain(1, { bypass: 'test-canon', off: true })
   assert.deepEqual(starts(), [[14]])
 })
@@ -374,7 +398,9 @@ test('a device that reads bar by bar knows what still sounds and for how long', 
   const s = new StepSequence()
   // Another track makes the song two bars long. One note is held from step 13 into the second bar.
   s.setStep(9, 1, { velocity: 100, bar: 2 })
-  s.setRouting(1, { take: { length: 32, active: true, notes: [{ at: 12, length: 10, note: 64, velocity: 90 }] } })
+  s.setRouting(1, {
+    take: { length: 32, active: true, notes: [{ at: 12, length: 10, note: 64, velocity: 90 }] },
+  })
   s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 0 } } })
   canon.seen.length = 0
   const { notes } = s.score(1)
@@ -382,7 +408,10 @@ test('a device that reads bar by bar knows what still sounds and for how long', 
     { first: undefined, until: 32, held: undefined, bars: 1 },
     { first: undefined, until: 16, held: [[-4, 64]], bars: 1 },
   ])
-  assert.deepEqual(notes.map(h => [h.at, h.length]), [[12, 10]])
+  assert.deepEqual(
+    notes.map(h => [h.at, h.length]),
+    [[12, 10]],
+  )
 })
 
 test('a device can read the whole song without making it longer', () => {
@@ -397,7 +426,10 @@ test('a device can read the whole song without making it longer', () => {
     assert.ok(bars > 1 && bars < 16)
     canon.seen.length = 0
     s.score(1)
-    assert.deepEqual(canon.seen.map(({ bars, until }) => [bars, until]), [[bars, undefined]])
+    assert.deepEqual(
+      canon.seen.map(({ bars, until }) => [bars, until]),
+      [[bars, undefined]],
+    )
   } finally {
     canon.cycle = cycle
   }
@@ -419,8 +451,16 @@ test('a short pass gets as many unheard passes as a late sound needs', () => {
   }
   const silent = () => ({ left: new Float32Array(100), right: new Float32Array(100) })
   const frame = {
-    ...silent(), rate, root: 440, tempo: 150, length: 1, bars: 1, channel: 1,
-    controls: [], sources: [], notes: [{ at: 0, length: 1, note: 60, velocity: 100 }],
+    ...silent(),
+    rate,
+    root: 440,
+    tempo: 150,
+    length: 1,
+    bars: 1,
+    channel: 1,
+    controls: [],
+    sources: [],
+    notes: [{ at: 0, length: 1, note: 60, velocity: 100 }],
   }
   const first = silent()
   renderOn(late, {}, frame, first, 0)
@@ -431,13 +471,25 @@ test('a short pass gets as many unheard passes as a late sound needs', () => {
 
 test('an echo over a bar line comes from the bar before it, whatever that holds', () => {
   const s = new StepSequence()
-  const starts = () => s.laps(() => s.score(1).notes.map(e => e.at).sort((a, b) => a - b))
+  const starts = () =>
+    s.laps(() =>
+      s
+        .score(1)
+        .notes.map(e => e.at)
+        .sort((a, b) => a - b),
+    )
   // Another track makes the song two bars long.
   s.setStep(9, 1, { velocity: 100, bar: 2 })
   s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 1 } } })
-  const only = at => s.setRouting(1, { take: { length: 32, active: true, notes: [{ at, length: 1, note: 64, velocity: 90 }] } })
+  const only = at =>
+    s.setRouting(1, {
+      take: { length: 32, active: true, notes: [{ at, length: 1, note: 64, velocity: 90 }] },
+    })
   only(14)
-  assert.deepEqual(starts(), [[14, 18], [14, 18]])
+  assert.deepEqual(starts(), [
+    [14, 18],
+    [14, 18],
+  ])
   only(30)
   assert.deepEqual(starts(), [[30], [2, 30]])
 })
@@ -467,9 +519,14 @@ const glide = {
   render(_, f) {
     glide.renders++
     const notes = [...f.notes].sort((a, b) => a.at - b.at)
-    let phase = 0, pitch = 110, level = 0, next = 0, goal = 110
+    let phase = 0,
+      pitch = 110,
+      level = 0,
+      next = 0,
+      goal = 110
     for (let i = 0; i < f.left.length; i++) {
-      while (next < notes.length && notes[next].at * 15 * f.rate / f.tempo <= i) goal = 440 * 2 ** ((notes[next++].note - 69) / 12)
+      while (next < notes.length && (notes[next].at * 15 * f.rate) / f.tempo <= i)
+        goal = 440 * 2 ** ((notes[next++].note - 69) / 12)
       pitch += (goal - pitch) / 20000
       level += ((next ? 0.95 : 0) - level) / 2000
       phase += pitch / f.rate
@@ -487,7 +544,10 @@ test('a sound that runs on plays through all laps in one go', () => {
   s.setStep(1, 5, { note: 60, velocity: 100 })
   // Due after the loop point, so the first lap has one note and the others two.
   s.setStep(1, 16, { note: 72, velocity: 100, delayMs: 125 })
-  assert.deepEqual(s.laps(() => s.score(1).notes.map(h => h.at)), [[4], [0, 4]])
+  assert.deepEqual(
+    s.laps(() => s.score(1).notes.map(h => h.at)),
+    [[4], [0, 4]],
+  )
   const [part] = partsOf(song)
   // Two laps, and then the one that repeats.
   assert.equal(part.opening, 2)
@@ -501,7 +561,9 @@ test('a sound that runs on plays through all laps in one go', () => {
     if (Math.abs(data[i] - volume * whole.left[i]) > 1e-6) assert.fail('frame ' + i + ': ' + data[i])
   // And once more around the loop.
   const smooth = jump(data.slice(4 * rate))
-  assert.ok(jump(Float32Array.from([...data.slice(-50), ...data.slice(4 * rate, 4 * rate + 50)])) <= smooth * 1.01)
+  assert.ok(
+    jump(Float32Array.from([...data.slice(-50), ...data.slice(4 * rate, 4 * rate + 50)])) <= smooth * 1.01,
+  )
   // A mix edit plays the same sound again without a render.
   const { renders } = glide
   s.setChannel(1, { pan: 20 })
@@ -520,10 +582,18 @@ test('an effect that runs on hears each lap as it is played', () => {
   const [part] = partsOf(song)
   const data = part.buffer.getChannelData(0)
   const heard = []
-  for (let i = 1; i < data.length; i++) if (Math.abs(data[i]) > 0.01) heard.push([i / rate, Math.round(data[i] / volume * 100) / 100])
+  for (let i = 1; i < data.length; i++)
+    if (Math.abs(data[i]) > 0.01) heard.push([i / rate, Math.round((data[i] / volume) * 100) / 100])
   // Notes at 0.5 in the first lap, at 0 and 0.5 in the next, each with an echo half a second later.
   assert.deepEqual(heard, [
-    [0.5, 0.5], [1, 0.25], [2, 0.5], [2.5, 0.75], [3, 0.25], [4, 0.5], [4.5, 0.75], [5, 0.25],
+    [0.5, 0.5],
+    [1, 0.25],
+    [2, 0.5],
+    [2.5, 0.75],
+    [3, 0.25],
+    [4, 0.5],
+    [4.5, 0.75],
+    [5, 0.25],
   ])
 })
 
@@ -534,7 +604,9 @@ test('a shorter track in an export ends with a fade that adds nothing', () => {
     const s = song.sequence
     s.clock(tempo, 16)
     s.setChain(2, { ...s.chain(2), order: ['test-drone'], patches: { 'test-drone': { repeats: 3 } } })
-    const data = render(song, [], false).find(part => part.channel === 1).buffer.getChannelData(0)
+    const data = render(song, [], false)
+      .find(part => part.channel === 1)
+      .buffer.getChannelData(0)
     const top = data.reduce((top, v) => Math.max(top, Math.abs(v)), 0)
     assert.ok(top <= 0.25 * volume + 1e-6, tempo + ': ' + top)
     assert.ok(jump(data) <= jump(data, 1, rate) * 1.35, tempo + ': a step of ' + jump(data))

@@ -31,6 +31,7 @@ const formerPatterns = new Set([
   'rainradarbox',
   'junglegymbox',
   'notemotelbox',
+  'glaciermill',
 ])
 
 // Only devices without an existing channel field need a saved identity.
