@@ -203,7 +203,7 @@ Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](ht
 
 The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **DX200 bass**.
 
-Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick a preset. Chop Marina, Loop Tavern and the other instruments with a source menu list them too.
+Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick a preset. Chop Marina, Loop Tavern and the other instruments with a source menu list them too, with twelve repeating sequences such as **Magic JD** and **Rowing Beat**.
 
 ### Connect two Constellation slots
 

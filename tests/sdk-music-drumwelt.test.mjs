@@ -292,7 +292,7 @@ test('the Constellation instruments play the same kits and twelve held notes, in
   assert.equal(heldNames.length, 12)
   // Songs store the place in this menu. The synthesized voices keep theirs.
   assert.deepEqual(sampleNames.slice(0, 8), ['Round', 'Braid', 'Glass', 'Reed', 'Bell', 'Hush', 'Tine', 'Wire'])
-  assert.equal(sampleNames.length, tunedCount + 16 * kits.length + 16)
+  assert.equal(sampleNames.length, tunedCount + 16 * kits.length + 16 + 12)
   assert.equal(sampleNames[padCard(17)], 'Miami Laser · Whip snare')
   assert.equal(preparedSample(padCard(17)).signal, padSound(1, 1).left)
   for (const [i, name] of heldNames.entries()) {
@@ -344,7 +344,22 @@ test('sixteen drum breaks are whole bars that loop without a click', () => {
     assert.equal(prepared.preparedSample(prepared.breakCard(i)).signal, left)
     assert.equal(prepared.sampleNames[prepared.breakCard(i)], 'Break · ' + name)
   }
-  assert.throws(() => breakLoop(16), RangeError)
+  assert.throws(() => breakLoop(28), RangeError)
+})
+
+test('twelve sequences repeat without a seam', () => {
+  const { breakLoop, breakRate, loopNames } = breaks
+  assert.equal(new Set(loopNames).size, 12)
+  for (const [i, name] of loopNames.entries()) {
+    const { left } = breakLoop(16 + i)
+    assert.ok(left.length > 1.3 * breakRate && left.length < 4.1 * breakRate, name)
+    // Going around is no bigger a step than the music makes by itself.
+    let most = 0
+    for (let n = 1; n < left.length; n++) most = Math.max(most, Math.abs(left[n] - left[n - 1]))
+    assert.ok(Math.abs(left[0] - left.at(-1)) <= most * 0.5, name + ' joins its beginning')
+    assert.equal(prepared.preparedSample(prepared.loopCard(i)).signal, left)
+    assert.equal(prepared.sampleNames[prepared.loopCard(i)], 'Loop · ' + name)
+  }
 })
 
 test('Break Deck plays each recorded break in time with the song', () => {
