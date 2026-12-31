@@ -109,17 +109,22 @@ export function play(process, x, late = 0) {
   return { l: a.subarray(late, late + n), r: b.subarray(late, late + n), stop: x.stop }
 }
 
-/** Frames of lookahead, from a quiet click. Zero when no single clear click
- * comes back, as with noise, echoes and rooms. */
+/** Frames of built-in delay, from a quiet click. Filters spread the click, so
+ * most of its energy has to sit within half a millisecond of the peak. Zero
+ * for noise, echoes and rooms, and for anything later than 10 ms. */
 export function delay(make, rate) {
-  const x = new Float32Array(8192)
-  x[2048] = 0.01
+  const x = new Float32Array(8192),
+    from = 2048
+  x[from] = 0.01
   const { l } = play(make(rate), { l: x, r: x, stop: 8192 })
   let at = 0,
-    energy = 0
+    energy = 0,
+    close = 0
   for (let i = 0; i < l.length; i++) {
     energy += l[i] ** 2
     if (Math.abs(l[i]) > Math.abs(l[at])) at = i
   }
-  return at > 2048 && l[at] ** 2 > 0.5 * energy ? at - 2048 : 0
+  const width = Math.round(0.0005 * rate)
+  for (let i = Math.max(0, at - width); i <= at + width; i++) close += (l[i] ?? 0) ** 2
+  return at > from && at - from < 0.01 * rate && close > 0.5 * energy ? at - from : 0
 }
