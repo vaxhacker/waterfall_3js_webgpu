@@ -1,6 +1,6 @@
 # WaterfallMusic · 1.29 instrument review
 
-[Bench results](bench.md) · [Changes and regressions](measurements.md)
+[All 170 devices](inventory.md) · [Bench results](bench.md) · [Changes and regressions](measurements.md)
 
 ### Five measured views
 
@@ -34,7 +34,7 @@ The rulers use CSS pixels from Chrome. The numbered callouts show the measured b
 
 ### Before and after in the app
 
-Open any pair for the full-size capture. Desktop is 1440 × 960. Touch is 360 × 800. Before is `9b22cbca5`. The instrument and mixer views are from `5c15063ed`. Their visible panels are unchanged in the final code. The new modes are selected where indicated. The screenshots document the controls. See the bench results for what changed in playback.
+Open any pair for the full-size capture. Desktop is 1440 × 960. Touch is 360 × 800. Before is `9b22cbca5`. Piano Roll and Barbershop Bay are from `49ebd042a`, after the extra commands were removed. The selected track name differs between those captures. The other 15 views are from `5c15063ed`. The new modes are selected where indicated. The screenshots document the controls. See the bench results for what changed in playback.
 
 <details><summary>Mixers · 20 screenshots</summary>
 
@@ -150,5 +150,23 @@ Open any pair for the full-size capture. Desktop is 1440 × 960. Touch is 360 ×
 | --- | --- |
 | [<img width="420" alt="Cellarium, before, 1440 pixels" src="cellarium-pre-1440.png">](cellarium-pre-1440.png) | [<img width="420" alt="Cellarium, after, 1440 pixels" src="cellarium-post-1440.png">](cellarium-post-1440.png) |
 | [<img width="220" alt="Cellarium, before, 360 pixels" src="cellarium-pre-360.png">](cellarium-pre-360.png) | [<img width="220" alt="Cellarium, after, 360 pixels" src="cellarium-post-360.png">](cellarium-post-360.png) |
+
+</details>
+
+<details><summary>Piano Roll and generator controls · 8 screenshots</summary>
+
+**Piano Roll** — The layout keeps notes, velocity, Key and Chord. The whole editor source matches the baseline. Chrome found no Print controls at either width.
+
+| Before | After |
+| --- | --- |
+| [<img width="420" alt="Piano Roll, before, 1440 pixels" src="roll-pre-1440.png">](roll-pre-1440.png) | [<img width="420" alt="Piano Roll, after, 1440 pixels" src="roll-post-1440.png">](roll-post-1440.png) |
+| [<img width="220" alt="Piano Roll, before, 360 pixels" src="roll-pre-360.png">](roll-pre-360.png) | [<img width="220" alt="Piano Roll, after, 360 pixels" src="roll-post-360.png">](roll-post-360.png) |
+
+**Barbershop Bay** — No extra command on the generator. The existing MIDI export stays in its editor.
+
+| Before | After |
+| --- | --- |
+| [<img width="420" alt="Barbershop Bay, before, 1440 pixels" src="braided-pre-1440.png">](braided-pre-1440.png) | [<img width="420" alt="Barbershop Bay, after, 1440 pixels" src="braided-post-1440.png">](braided-post-1440.png) |
+| [<img width="220" alt="Barbershop Bay, before, 360 pixels" src="braided-pre-360.png">](braided-pre-360.png) | [<img width="220" alt="Barbershop Bay, after, 360 pixels" src="braided-post-360.png">](braided-post-360.png) |
 
 </details>

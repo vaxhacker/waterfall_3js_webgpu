@@ -44,9 +44,9 @@ Review #967 for the 1.29.0 candidate in #965. The audit covered 32 generators, 7
 
 ## The 20-case comparison
 
-The same probe used a 120 BPM clock, 16 sixteenths per bar and a key lasting 500 ms. The last two cases check the scheduled channel output. A failure counts a case, not each conflicting packet. Baseline 9b22cbca5 includes the same device code as the paired cbf305a74 rehearsal. The final rerun was on the code in 49ebd042a, with the same content as the nine release commits ending at 9a6f0dcbd.
+The same probe used a 120 BPM clock, 16 sixteenths per bar and a key lasting 500 ms. The last two cases check the scheduled channel output. A failure counts a case, not each conflicting packet. Baseline 9b22cbca5 includes the same device code as the paired cbf305a74 rehearsal. The corrected nine topics matched 49ebd042a. The full comparison passed again at 841646fb6, including the controller follow-up.
 
-| Case | Before · cbf305a74 | After · 49ebd042a |
+| Case | Before · cbf305a74 | After · 841646fb6 |
 | --- | --- | --- |
 | control | PASS · note-off at 2.375 s | PASS · note-off at 2.375 s |
 | ionbath | FAIL · note-off at 2 s | PASS · note-off at 2.375 s |
@@ -142,13 +142,14 @@ Run in a Waterfall checkout using Node 24 with dependencies installed. Use a sep
 
 ```sh
 node --test --test-concurrency=1 tests/sdk-music-held-bars.test.mjs tests/sdk-music-routing.test.mjs tests/sdk-music-voice-edges.test.mjs tests/sdk-music-constellation-clock.test.mjs tests/sdk-music-guitar.test.mjs
+node --test --test-concurrency=1 tests/sdk-music-keys.test.mjs tests/sdk-music-rendering.test.mjs tests/sdk-music-processors.test.mjs tests/runner.test.mjs
 node tests/the-squirts/music.mjs --quick --out .cache/music-967
 npm run check:sdk
 ```
 
 ## All changed files, by commit
 
-Review the final diff at 49ebd042a. The history below includes two withdrawn proposals. Commit be72f592a removes all extra MIDI destinations and saved parents. Commit 49ebd042a removes automatic upgrades of old patches and fixes four playback regressions. The nine commits for the release have the same final tree.
+Review the final diff at 492bde167. The history below includes two withdrawn proposals. Commit be72f592a removes all extra MIDI destinations and saved parents. Commit 49ebd042a removes automatic upgrades of old patches and fixes four playback regressions. The original nine release commits match 49ebd042a. A separate follow-up, 841646fb6, preserves live controllers through repeats and panel edits. The last change, 492bde167, updates the Wild Rice button and the release checks.
 
 ### [Keep keys and pedal releases through internal bar lines](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2afbf5bbf8a0c3ce678a194b587ceec598beb0be)
 
@@ -420,3 +421,19 @@ Review the final diff at 49ebd042a. The history below includes two withdrawn pro
 - `tests/sdk-music-patterns.test.mjs`
 - `tests/sdk-music-programs.test.mjs`
 - `tests/sdk-music-routing.test.mjs`
+
+### [Keep live MIDI controls through a repeat, dial edit or bell retune](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/841646fb695a738d11d15a7b1886b5e62eb06501)
+
+- `examples/mixer/waterfallmusic/constellation/floodbell.ts`
+- `examples/mixer/waterfallmusic/constellation/looptavern.ts`
+- `examples/mixer/waterfallmusic/devices/bank.ts`
+- `tests/sdk-music-original-patterns.test.mjs`
+- `tests/sdk-music-original-pluggoa.test.mjs`
+- `tests/sdk-music-rendering.test.mjs`
+
+### [Keep Wild Rice capture simple and cover swing, controller reservations and test discovery](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/492bde167e382377bbf006dad31868e5cea1c9b6)
+
+- `examples/mixer/waterfallmusic/constellation/faces/wildrice.ts`
+- `tests/sdk-music-processors.test.mjs`
+- `tests/sdk-music-rendering.test.mjs`
+- `tests/studio-suites.mjs`

@@ -6,6 +6,12 @@ The before and after runs completed with zero harness errors. Each pass covered 
 
 The event inputs use lengths of 1, 7, 16 and 24 steps. Where the rack provides an audio kernel, its signal tests use impulse, blips and silence at 48 kHz. Δ counts summaries with at least one changed field. Peak is the maximum measured magnitude across that device's programs. A dash means there is no signal measurement. Over counts frames above the harness threshold, summed across the test signals.
 
+## A second signal test
+
+An independent render comparison on the nine core topics exercised 182 programs across 22 changed rack devices with audio output. In this test 166 programs were sample-identical. The largest measured level difference was 0.9 dB on Shard Pad, where notes now follow a held key across the bar. All outputs were finite. The quick pass below uses different signals and compares summaries. It cannot detect every difference in a rendered performance.
+
+The separate controller checks use a held CC16 while moving the Drive knob, a CC11 event before a bar boundary and two ringing bells with different wheel histories. The tests in the last commit include both timed and canceled moves.
+
 ## Where the measurements changed
 
 - **Bay Light** · 12 of 20 events differ in automation, bend.
