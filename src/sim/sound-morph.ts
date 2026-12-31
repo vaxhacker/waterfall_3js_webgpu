@@ -24,7 +24,7 @@ import { needsArea, type AreaResponse } from '@waterfallsim/studio/scene/environ
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { bankMoves } from '@waterfallsim/studio/scene/macro-dials'
 import type { HapticSources } from '@waterfallsim/studio/scene/haptic-graph'
-import { busGain, checkedMixRouting, legacySends, type StripFeeds, type Submix, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
+import { busGain, checkedMixRouting, legacySends, noReturns, type StripFeeds, type Submix, type Bus, mixerBuses, type StripTapStage, noSignal, meterBank, type MeterId, type MeterReader, type SpectrumReader } from '@waterfallsim/studio/scene/mixer'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import type { SlideFrame } from '@waterfallsim/studio/scene/slides'
 import { isBlend } from '@waterfallsim/studio/scene/transition'
@@ -376,8 +376,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     return this.active === 0 ? 1 : 0
   }
   private routing?: ReturnType<typeof checkedMixRouting>
-  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}) {
-    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds)
+  submix(value: Submix, sends = legacySends, feeds: StripFeeds = {}, returns = noReturns) {
+    const next = checkedMixRouting(!!this.patchSources, value, sends, feeds, returns)
     for (const voice of this.voices) voice?.submix(...next)
     this.routing = next
   }

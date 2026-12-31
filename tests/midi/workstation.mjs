@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { programSource, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
@@ -20,7 +20,11 @@ const { outputFiles } = await build({
         "export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
-        "export { busAudible, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { busAudible, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
+        "export { avenueDefaults } from '@waterfallsim/studio/scene/avenue'",
+        "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
+        "export { defaults } from '@waterfallsim/studio/scene/settings'",
         "export { findDevices, indexDevices, synonyms } from '@waterfallmusic/sdk/device-finder'",
         "export { availableEffects } from '@waterfallsim/studio/scene/effect-chains'",
         "export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'",
@@ -36,6 +40,7 @@ const { outputFiles } = await build({
 })
 export const {
   addable, addTo, canBypass, canRemove, isSource, programSource, stepProgram, forgetPrograms, instruments, mixKey,
+  spareStrips, createMixer, checkedReturns, mixTiming, audioNodes, avenueDefaults, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
