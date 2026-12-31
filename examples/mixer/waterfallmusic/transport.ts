@@ -132,9 +132,11 @@ function clips(
 }
 // Long enough to avoid a click, too short to hear as a fade.
 const declick = 0.002
-function fadeOut(gain: AudioParam, at: number) {
+/** How long a live edit takes to swap one rendered sound for the next. */
+const crossing = 0.006
+function fadeOut(gain: AudioParam, at: number, length = declick) {
   gain.setValueAtTime(1, at)
-  gain.linearRampToValueAtTime(0, at + declick)
+  gain.linearRampToValueAtTime(0, at + length)
 }
 /** A stopped generator can still be armed. Resolve its first tick before
  * planning any later pages on the export copy. */
@@ -263,9 +265,10 @@ type PartRoute = {
   gate: GainNode
   part: RenderedPart
   update(): void
-  close(): void
+  /** After an edit it crosses to the sound that takes its place. */
+  close(crossed?: boolean): void
 }
-type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean; version: number }
+type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; version: number }
 
 /** How far ahead a new loop range takes over, in seconds. The audio device has to
  * hear of it before the moment comes. */
@@ -309,9 +312,9 @@ function startParts(
   const route = () => {
     for (const path of routes) path.update()
   }
-  const release = () => {
+  const release = (crossed = false) => {
     song.removeEventListener('audio-route', route)
-    for (const path of routes) path.close()
+    for (const path of routes) path.close(crossed)
     routes.clear()
   }
   try {
@@ -319,14 +322,9 @@ function startParts(
     const cut = ring && score.patternTime(stop - origin) > 1e-6
     const tails = ring && !cut ? parts.tails : []
     const keep: PartRoute[] = []
-    // Only rack sessions need to compare the other receivers' buffers.
-    // Include the edit that removes the last active slot.
-    const hasRack = Object.values(song.constellation ?? {}).some(slot => slot?.on)
+    // An edit changes a few receivers, or only a panel. The others play on.
     const previous =
-      running?.last === last &&
-      running.version === version &&
-      (running.hasRack || hasRack) &&
-      (!last || running.from === from)
+      running?.last === last && running.version === version && (!last || running.from === from)
         ? [...running.routes]
         : []
     for (const part of parts.voices) {
@@ -344,6 +342,10 @@ function startParts(
       }
       const when = Math.max(start, ctx.currentTime)
       const gate = ctx.createGain()
+      if (running && when > start) {
+        gate.gain.setValueAtTime(0, when)
+        gate.gain.linearRampToValueAtTime(1, when + crossing)
+      }
       const loopStart = lapFrame(last, score.seconds) / rate + opening
       const sources: AudioBufferSourceNode[] = []
       if (loop?.jumps) {
@@ -382,6 +384,8 @@ function startParts(
         return bus && input(mix, bus)
       }
       const output = routedOutput(gate, target())
+      // The last one sounds the longest. Tails only join it in a file.
+      const main = sources.at(-1)!
       for (const tail of tails) {
         if (tail.source !== id || tail.channel !== channel) continue
         const rest = ctx.createBufferSource()
@@ -394,12 +398,17 @@ function startParts(
         gate,
         part,
         update: () => output.move(target()),
-        close() {
-          output.close()
-          for (const source of sources) {
-            source.stop()
-            source.disconnect()
+        close(crossed) {
+          const drop = () => {
+            output.close()
+            for (const source of sources) source.disconnect()
           }
+          const now = ctx.currentTime
+          const end = crossed ? Math.min(stop, now + crossing) : now
+          for (const source of sources) source.stop(end)
+          if (end <= now) return drop()
+          fadeOut(gate.gain, now, end - now)
+          main.onended = drop
         },
       })
     }
@@ -414,7 +423,6 @@ function startParts(
       routes,
       from,
       last,
-      hasRack,
       version,
       muteAt(time?: number) {
         for (const { gate } of routes) {
@@ -806,7 +814,7 @@ export class MusicTransport extends EventTarget {
       this.cancelRecall(true)
       const playing = this.stopVoice
       const refresh = startParts(this.project.audio, ctx, parts, clock.start, clock, playing)
-      playing?.()
+      playing?.(true)
       this.stopVoice = refresh
       this.keepRender(parts)
     }, 32)

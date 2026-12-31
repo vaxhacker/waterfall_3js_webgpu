@@ -44,8 +44,9 @@ function fixture(t, real = '') {
   t.after(() => song.close())
   const notes = [], pulses = [], pans = [], taps = [], closed = []
   const param = () => ({
-    value: 1, events: [],
-    exponentialRampToValueAtTime() {}, linearRampToValueAtTime() {},
+    value: 1, events: [], ramps: [],
+    exponentialRampToValueAtTime() {},
+    linearRampToValueAtTime(value, at) { this.ramps.push([at, value]) },
     setTargetAtTime(value) { this.value = value },
     setValueAtTime(value, at) { this.events.push([at, value]) },
     cancelScheduledValues(at) { this.events = this.events.filter(([time]) => time < at) },
@@ -79,6 +80,7 @@ function fixture(t, real = '') {
       const player = Object.assign(new EventTarget(), node(), {
         start(time) { this.time = time },
         stop(when) {
+          this.ends = when ?? ctx.currentTime
           if (when > ctx.currentTime) return
           this.stopped = ctx.currentTime
           if (!this.attack) return
@@ -755,7 +757,37 @@ test('a rack channel volume edit leaves a different channel’s rendered part ru
   s.setChannel(2, { volume: 50 })
   until(250)
   assert.equal(rendered().length, 2)
-  assert.ok(rendered()[0].stopped >= .2)
+  assert.ok(rendered()[0].ends >= .2 && rendered()[0].ends < .25)
+})
+
+test('an edit crosses from the old sound of an instrument to the new one', async t => {
+  const { song, s, start, until, players } = live(t)
+  song.receive('Wf33', 2)
+  song.receiver.render = () => {
+    const samples = Float32Array.of(s.channel(2).volume / 127)
+    return { numberOfChannels: 2, length: 1, sampleRate: 48000, getChannelData: () => samples }
+  }
+  s.setStep(1, 2, { note: 64, velocity: 100 })
+  await start()
+  until(120)
+  const rendered = () => players.filter(player => player.buffer)
+  const gate = player => [...player.links][0].gain
+  const [old] = rendered().map(gate)
+  s.setChannel(2, { volume: 50 })
+  until(250)
+  const [before, after] = rendered()
+  const at = after.time
+  const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-9, a + ' is not ' + b)
+  // Cut at one sample, two waveforms make a click.
+  assert.equal(old.ramps.length, 1)
+  const [[silent, none]] = old.ramps
+  assert.equal(none, 0)
+  near(silent, at + .006)
+  near(before.ends, silent)
+  assert.deepEqual(gate(after).events, [[at, 0]])
+  const [[open, full]] = gate(after).ramps
+  assert.equal(full, 1)
+  near(open, silent)
 })
 
 test('Darwin keeps its sounding buffer when an edit replaces the next two strikes', t => {
@@ -776,6 +808,28 @@ test('Darwin keeps its sounding buffer when an edit replaces the next two strike
   assert.deepEqual(players.map(p => p.stopped), [undefined, .12, .12, undefined, undefined])
   assert.deepEqual(players.filter(p => !p.stopped).map(p => p.time), [.055, .18, .18])
   assert.notDeepEqual(players[1].buffer.getChannelData(0).slice(0, 16), players[3].buffer.getChannelData(0).slice(0, 16))
+})
+
+test('a render that ends inside a step keeps the notes its modulators follow', t => {
+  const { song, s, play } = fixture(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  const drives = []
+  t.mock.method(devices.bentreed, 'create', () => ({
+    update({ drive }) { drives.push(drive) },
+    pulse() {},
+    close() {},
+  }))
+  const modulator = slot('cascade8', { channel: 1, destinations: ['bentreed/drive', '', '', ''] })
+  modulator.patch.noteSource = 1
+  const reed = slot('bentreed', { source: 'Drums' })
+  song.setConstellation({ cascade8: modulator, bentreed: reed })
+  // The end cuts the seventh sixteenth in half. 1.28 forgot the first note in
+  // there, and the drive fell back to its dial for one block of the export.
+  const rack = play(0, 0, .8125)
+  for (let now = 1024 / 48000; now < .8125; now += 1024 / 48000) rack.at(now)
+  assert.ok(drives.length > 30)
+  assert.ok(drives.every(drive => drive !== reed.patch.drive), drives.join(' '))
 })
 
 test('a queued drum pattern takes a density edit without cutting the preceding pulse', async t => {

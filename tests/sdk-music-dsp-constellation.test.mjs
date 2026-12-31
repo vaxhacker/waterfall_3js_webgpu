@@ -81,3 +81,29 @@ test('Four Otters smooths the internal wrap even at double speed', t => {
   t.diagnostic(`Four Otters max step ${before} ${after}`)
   assert.ok(before > 0.25 && after < 0.05)
 })
+
+test('Millwheel Meltdown puts its steps inside a swung sixteenth once', () => {
+  // 25% swing at 120 BPM. The host already gives every pulse its own length.
+  const lengths = [0.15625, 0.09375]
+  function boundary(soundVersion) {
+    const times = []
+    const param = () => {
+      const p = { value: 1, setValueAtTime: (_, at) => times.push(at) }
+      p.exponentialRampToValueAtTime = p.linearRampToValueAtTime = p.cancelScheduledValues = p.setTargetAtTime = () => {}
+      return p
+    }
+    const node = () => ({ gain: param(), Q: param(), frequency: param(), connect: next => next })
+    const ctx = { createGain: node, createBiquadFilter: node, createWaveShaper: node, currentTime: 0, sampleRate: rate }
+    const d = mill.device
+    const wheel = d.create(ctx, {})
+    // Steps of a thirty-second, so each sixteenth has one change in its middle.
+    const p = { ...defaults(d), soundVersion, division: mill.divisions.findIndex(([name]) => name === '1/32'), glide: 0 }
+    wheel.update(p, 440, 120)
+    wheel.pulse(p, { step: 0, time: 0, seconds: lengths[0], root: 440 })
+    wheel.pulse(p, { step: 1, time: lengths[0], seconds: lengths[1], root: 440 })
+    return Math.max(...times)
+  }
+  assert.equal(boundary(1), lengths[0] + lengths[1] / 2)
+  // Songs from 1.28 keep the time they were made with.
+  assert.equal(boundary(0), lengths[0] + lengths[1] / 4)
+})

@@ -36,6 +36,26 @@ const { outputFiles } = await build({
     resolveDir: resolve('examples/mixer'),
   },
   alias: sdkAlias,
+  // An export starts from a copy of the song and closes every way to Main but one.
+  // Both are private, and need no audio device to be checked.
+  plugins: [{
+    name: 'export-plan',
+    setup({ onLoad }) {
+      onLoad({ filter: /waterfallmusic[\\/]transport\.ts$/ }, ({ path }) => ({
+        loader: 'ts',
+        contents: readFileSync(path, 'utf8') + `
+export function exportPlan(project: MusicProject, only?: Bus) {
+  const song = snapshot(project)
+  try {
+    return { song: song.describe(), ...(only && onlyStrip(song, only)) }
+  } finally {
+    song.close()
+  }
+}
+`,
+      }))
+    },
+  }],
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   loader: { '.css': 'text' },
   footer: { js: '//# sourceURL=midi-workstation.js' },
@@ -52,4 +72,5 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
+  exportPlan,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

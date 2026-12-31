@@ -227,6 +227,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     compensate(compensation, time, glide, now)
   }
   let mode: number | undefined, gain: number | undefined
+  // Only for songs from before soundVersion.
   let even: Frame | undefined
   let skew = 0
   return {
@@ -254,12 +255,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const { time, step, seconds } = frame
-      // Pulses arrive swung, in pairs with one duration. Infer the short
-      // half from this pair and use its complement for the next long half.
+      // Every pulse brings its own swung length. Older songs swing it a second
+      // time, from the distance between the two pulses of a pair.
       if (step % 2 === 0) even = frame
       else if (even && even.step + 1 === step)
         skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = seconds * (step % 2 ? 1 - skew : 1 + skew)
+      const span = p.soundVersion ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
       const now = ctx.currentTime
       for (const { index, offset } of steps(p, step)) {
         tune(p, index, Math.max(now, time + offset * span), now)
