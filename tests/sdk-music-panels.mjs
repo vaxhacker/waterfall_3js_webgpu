@@ -43,6 +43,7 @@ export async function musicPanelChecks(page) {
     assert.ok(width >= 120 && height > 25, app + ' has no usable face')
     assert.equal(await panel.locator('music-toolbar, input[type=file], [aria-label="Sequence input"], [aria-label="Trigger source"]').count(), 0, id)
     assert.equal(await page.locator('music-toolbar').count(), 1, app)
+    if (id === 'foldwater') await foldwaterChecks(panel)
     await closeDevice(page, app)
     await panel.waitFor({ state: 'detached' })
     // A device that went on a track to be seen comes off again.
@@ -53,6 +54,30 @@ export async function musicPanelChecks(page) {
     return [JSON.stringify(project.constellation), transport.playing, !!project.audio.context]
   })
   assert.deepEqual(result, [baseline.rack, false, false])
+}
+
+// Exercise a burst in a single task so no render separates the edits.
+async function foldwaterChecks(panel) {
+  for (const name of ['Pulses', 'Hold root'])
+    assert.ok(await panel.getByRole('button', {name, exact:true}).isVisible())
+  assert.equal(await panel.getByRole('button', {name:/download|export/i}).count(), 0)
+  const ribbon = panel.locator('svg[aria-label^="Ribbon"]')
+  const trace = () => ribbon.locator('path').evaluateAll(paths => paths.map(path => path.getAttribute('d')))
+  const before = await trace()
+  const { initial, edited } = await panel.evaluate(root => {
+    const read = () => window.waterfallMusic.project.constellation.foldwater.patch
+    const initial = read()
+    for (const step of [2, 3]) root.querySelector(`[aria-label="Strand A pulse ${step}"]`).click()
+    const ribbon = root.querySelector('svg[aria-label^="Ribbon"]')
+    for (const key of ['ArrowRight', 'ArrowRight', 'ArrowUp', 'ArrowUp'])
+      ribbon.dispatchEvent(new KeyboardEvent('keydown', { key, bubbles:true, cancelable:true }))
+    return { initial, edited:read() }
+  })
+  assert.equal(edited.hits0, initial.hits0 ^ 0b110)
+  assert.equal(edited.bend, initial.bend + 2)
+  assert.equal(edited.fold, initial.fold + 2)
+  await panel.getByLabel(`Ribbon · Bend ${edited.bend} percent · Fold ${edited.fold} percent`, {exact:true}).waitFor()
+  assert.notDeepEqual(await trace(), before)
 }
 
 // The titlebar owns the programs. The Lit panel must never add a
