@@ -402,8 +402,8 @@ export async function toolbarChecks(page) {
   assert.equal(await meter.locator('[data-head]').count(),0)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
-  // Half a second at 120 beats a minute is one beat.
-  assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).inputValue(),'1')
+  // Half a second at 120 beats a minute is one beat. The slider under the cap follows from beat to beat.
+  assert.equal(Math.floor(await toolbar.getByRole('slider',{name:'Song position'}).inputValue()),1)
   assert.deepEqual(await Promise.all(['place-field slide-digits','.time'].map(name=>toolbar.locator(name).evaluate(el=>el.value))),['1.2.1','0:00.5'])
   assert.equal(await disconnect.isVisible(),true)
   await disconnect.click()

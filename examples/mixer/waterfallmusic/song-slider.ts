@@ -318,12 +318,13 @@ export class SongSlider extends LitElement {
         --live: var(--slider-live, #7df3cf);
         display: block;
       }
-      /* The carrier reaches far past the end. Only the cap, a mark and their shadows may show there. */
+      /* The carrier reaches far past the end. Only the cap, a mark and their shadows may show there,
+         in the 8 px that a phone has beside it. */
       .fader {
         position: relative;
         height: 52px;
         overflow: clip;
-        overflow-clip-margin: 12px;
+        overflow-clip-margin: 8px;
       }
       .view,
       .view * {
