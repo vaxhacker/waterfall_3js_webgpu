@@ -215,6 +215,64 @@ test('Cellarium moves every drum with its own LFO', () => {
   // The pitch dial moves all eight, and an octave up is another sound.
   assert.notDeepEqual(sound(cellarium, { ...flat, transpose: 12 }).left, sound(cellarium, flat).left)
 })
+/** One bar of the linked kit from given hits. Nothing bends or sends but what
+ * the patch adds: all drums at 220 Hz, a middle decay and no kick. */
+const kit = (hits, extra, hz = 24000) => {
+  const patch = { ...defaultsFor(cellarium), drums: 1, level: 100, mix: 0, drive: 0, fmScale: 0, decayScale: 100, feedback: 0 }
+  for (const { key, value } of cellarium.dials) if (/Mod$|Mute\d$/.test(key)) patch[key] = 0 * value
+  for (let i = 0; i < 8; i++)
+    Object.assign(patch, { ['pitch' + i]: 57, ['kick' + i]: 0, ['ring' + i]: 0, ['decay' + i]: 483, ['gain' + i]: 100 })
+  Object.assign(patch, extra)
+  const [left, right] = [new Float32Array(hz * 2), new Float32Array(hz * 2)]
+  const notes = hits.map(([at, lane, note = 36 + lane]) => ({ at, lane, note, length: 0.5, velocity: 127 }))
+  cellarium.render(patch, { ...score(1, [], []), notes, scheduled: true, open: true, rate: hz, root: 440, sources: [], left, right })
+  const level = (from, to, side = left) => Math.hypot(...side.subarray(from * hz, to * hz)) / Math.sqrt((to - from) * hz)
+  return { left, right, level }
+}
+test('Cellarium drums keep the laws of pitch, decay and level of the original', () => {
+  const plain = kit([[0, 0]])
+  const ups = plain.left.filter((x, i, all) => i > 0 && i < 4800 && x >= 0 && all[i - 1] < 0).length
+  assert.ok(Math.abs(ups / 0.2 - 220) <= 5, String(ups))
+  // At this pitch half the knob and half the bar are 37.5 dB over a millisecond, 75 ms.
+  const fall = Math.log(plain.level(0.05, 0.1) / plain.level(0.125, 0.175))
+  assert.ok(Math.abs(0.075 / fall - 0.075) < 0.004, String(0.075 / fall))
+  // Three octaves up is 36 of 107 semitones, so 5 dB less, and a shorter fall.
+  const high = kit([[0, 0]], { pitch0: 93 })
+  const step = 20 * Math.log10(high.level(0.002, 0.006) / plain.level(0.002, 0.006))
+  assert.ok(step < -3 && step > -8, String(step))
+  assert.ok(high.level(0.1, 0.15) < plain.level(0.1, 0.15) / 4)
+})
+test('Cellarium drums bend each other, and an echo opens on its own hit', () => {
+  // Drum 5 never strikes. Its pitch reaches drum 0 through FM or ring only.
+  const differ = extra => {
+    const [a, b] = [57, 80].map(pitch4 => kit([[0, 0]], { ...extra, pitch4 }).left)
+    return Math.max(...a.map((x, i) => Math.abs(x - b[i])))
+  }
+  assert.equal(differ({}), 0)
+  assert.ok(differ({ fmScale: 100, fm0: 80 }) > 0.05)
+  assert.ok(differ({ ring0: 80 }) > 0.05)
+  // Drum 5 has no level here, and only its echo is on. It lets drum 0 through when it strikes.
+  const mutes = Object.fromEntries([0, 1, 2, 3, 5, 6, 7].map(i => ['echoMute' + i, 1]))
+  const sends = { mix: 100, gain4: 0, shift4: 0, delay4: 0, grain4: 20, filter4: 40, tail4: 60, return4: 100, ...mutes }
+  const echo = kit([[0, 0], [2, 4]], { decay0: 950, decayScale: 200, ...sends })
+  assert.equal(echo.level(0, 0.24), 0)
+  assert.ok(echo.level(0.26, 0.4) > 0.01, String(echo.level(0.26, 0.4)))
+  // The kit of a saved song sends each drum only to its own echo.
+  assert.equal(kit([[0, 0], [2, 4]], { ...sends, drums: 0 }).level(0, 2), 0)
+})
+test('Cellarium drums at full bend, drive and feedback stay whole and end in silence', () => {
+  const most = { drive: 100, fmScale: 200, feedback: 95 }
+  for (let i = 0; i < 8; i++) Object.assign(most, { ['kick' + i]: 100, ['fm' + i]: 100, ['ring' + i]: 100, ['decay' + i]: 15 })
+  const all = [0, 1, 2, 3, 4, 5, 6, 7].map(i => [i / 4, i])
+  for (const mix of [0, 100]) {
+    const long = kit(all, { ...most, mix, decayScale: 200, release: 100 })
+    for (const side of [long.left, long.right]) {
+      assert.ok(side.every(Number.isFinite))
+      assert.ok(peak(side) <= 1 && peak(side) > 0.05, String(peak(side)))
+    }
+    assert.equal(kit(all, { ...most, mix, decayScale: 10, release: -100 }).level(1, 2), 0)
+  }
+})
 
 // Rock Echo, Ribbon Bend, Light Log and Foam Curve
 const one = (id, patch, notes, { bars = 1, controls = [] } = {}) =>
@@ -448,7 +506,7 @@ test('Tide Glass carries a release and its echoes over the loop', () => {
 })
 test('Every new setting can be left out of a saved song', () => {
   const since = {
-    cellarium: 8, orbitloom: 10, orbitrain: 1, rockecho: 1, ribbonbend: 1, foamcurve: 1, windsock: 2, tideglass: 1,
+    cellarium: 9, orbitloom: 10, orbitrain: 1, rockecho: 1, ribbonbend: 1, foamcurve: 1, windsock: 2, tideglass: 1,
   }
   for (const [id, count] of Object.entries(since)) {
     const d = deviceBank.get(id)

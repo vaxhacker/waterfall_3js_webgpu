@@ -113,7 +113,16 @@ const initial = (grid: Grid) => ({ ...store(grid, 'seed'), ...store(grid, 'live'
 const defaults = initial(designs[0]!)
 const dials: Dial[] = []
 // Newer than the first songs with this device. They open without these keys.
-const newer = new Set(['edge', 'strike', 'toneSpeed', 'toneSpread', 'echoSpeed', 'echoSpread', 'transpose'])
+const newer = new Set([
+  'drums',
+  'edge',
+  'strike',
+  'toneSpeed',
+  'toneSpread',
+  'echoSpeed',
+  'echoSpread',
+  'transpose',
+])
 function field(
   key: string,
   label: string,
@@ -153,6 +162,7 @@ field('wrapX', 'Wrap X', 0, 797, 48, '%')
 field('wrapY', 'Wrap Y', 0, 797, 27, '%')
 field('rotate', 'Voice offset', 0, 7, 0)
 menu('strike', 'Hits', ['Chance', 'New cells'])
+menu('drums', 'Drums', ['Kit', 'Linked'])
 field('sens', 'Sensitivity', 0, 100, 45, '%')
 field('boardDice', 'Drawing seed', 1, 65535, 373)
 field('soundDice', 'Kit seed', 1, 65535, 2457)
@@ -460,6 +470,292 @@ function send(p: Patch, f: AudioFrame, i: number, dry: Float32Array, wet: Float3
     env = next
   }
 }
+// The linked kit has no recordings. Eight pairs of oscillators run without a
+// break, and each bends all the others through a filter at its own pitch. Every
+// echo hears the whole kit and is opened by the hits of its own drum. In all
+// lists of 16, drum i has its left side at i and its right side at i + 8.
+type Sides = [Float64Array, Float64Array]
+const list = (size = 8) => new Float64Array(size)
+/** Bends a signal over from 2 on and holds it at 2 from 4 up. */
+const saturate = (x: number) => (x > 4 ? 2 : x < -4 ? -2 : x - (x * Math.abs(x)) / 8)
+/** A sine made of two parabolas, for a phase from 0 to 1. */
+const parabola = (t: number) => (t < 0.5 ? 16 * t * (0.5 - t) : -16 * (t - 0.5) * (1 - t))
+const between = (t: number, a: number, b: number) => a + (b - a) * t
+/** Samples of a time constant given in decibels over a millisecond. */
+const constant = (db: number, rate: number) => 0.001 * rate * 10 ** (db / 20)
+/** Follows a gate in a third of a millisecond, so that a strike does not click. */
+const attack = (rate: number) => 1 - Math.exp(-1 / (0.00033 * rate))
+/** The drawn values of a bank with its LFO, read from the patch once. */
+function drawn(p: Patch, key: Bank) {
+  const fields = banks[key]
+  const still = fields.map(field => lanes.map(i => setting({ ...p, [field[0] + 'Mod']: 0 }, i, field, 0)))
+  const moving = fields.map(([name]) => !!p[name + 'Mod'])
+  return {
+    moves: !!p[key + 'Depth'] && moving.some(Boolean),
+    at(step: number, i: number) {
+      const motion = moving.some(Boolean) ? wave(p, key, step, i) : 0
+      return (n: number) => (moving[n] ? setting(p, i, fields[n]!, motion) : still[n]![i]!)
+    },
+  }
+}
+/** The hits of each drum in time, at whole samples. */
+const queues = (notes: readonly Hit[], tick: number) =>
+  lanes.map(i =>
+    notes
+      .filter(h => (h.lane ?? (((h.note - 36) % 8) + 8) % 8) === i)
+      .map(hit => ({ hit, at: Math.round(hit.at * tick) }))
+      .sort((a, b) => a.at - b.at),
+  )
+/** Runs a kit in blocks of 16 samples at most, and starts one at every hit. */
+function blocks(
+  notes: readonly Hit[],
+  tick: number,
+  size: number,
+  strike: (i: number, hit: Hit, start: number) => void,
+  run: (start: number, end: number) => void,
+) {
+  const waiting = queues(notes, tick)
+  for (let start = 0; start < size; ) {
+    let end = Math.min(size, start + 16)
+    for (const i of lanes) {
+      const next = waiting[i]!
+      while (next.length && next[0]!.at <= start) strike(i, next.shift()!.hit, start)
+      if (next.length) end = Math.min(end, next[0]!.at)
+    }
+    run(start, end)
+    start = end
+  }
+}
+/** Eight drums that are never at rest. A hit only opens one and bends its pitch. */
+function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Sides) {
+  const { rate } = f
+  const tick = (rate * 15) / f.tempo
+  const step = tick * pulses[p.step!]!
+  const edge = attack(rate)
+  const drive = 10 ** ((p.drive! * 0.36) / 20)
+  const held = Math.min(4, drive)
+  const makeup = Math.min(1, 1 / (held - (held * held) / 8))
+  const tones = drawn(p, 'tone')
+  // Unlike phases at the start, or both sides would play the same.
+  const phase = list(16).map((_, c) => (c * 0.618034) % 1)
+  const [band, first, second] = [list(16), list(16), list(16)]
+  const [tune, rise, fall, turn, warp, damp] = [list(), list(), list(), list(), list(), list()]
+  const [bend, ring, gain, env, amp, drop, force] = [list(), list(), list(), list(), list(), list(), list()]
+  // A drum that has not struck yet already bends the others at its own pitch.
+  for (const i of lanes) tune[i] = tones.at(0, i)(0) + p.transpose!
+  const strike = (i: number, hit: Hit, start: number) => {
+    const value = tones.at(start / step, i)
+    const part = (n: number) => {
+      const [, , min, max] = banks.tone[n]!
+      return (value(n) - min) / (max - min)
+    }
+    // High drums fall faster and by less, and are up to 15 dB softer.
+    const high = clamp((value(0) - 18) / 107, 0, 1)
+    const kick = part(1)
+    const decay = part(4)
+    tune[i] = value(0) + hit.note - (36 + i) + (hit.bend ?? 0) + p.transpose!
+    rise[i] = between(high, 124 * kick, 12 * kick)
+    fall[i] = constant(between(high, between(kick, 44, 10), between(kick, 12, 1)), rate)
+    const short = between(high, between(decay, 20, 40), between(decay, -10, 20))
+    const long = between(high, between(decay, 50, 80), between(decay, 10, 60))
+    drop[i] = Math.exp(-1 / constant(between(p.decayScale! / 200, short, long), rate))
+    force[i] = (hit.velocity / 127) * 10 ** ((-15 * high) / 20)
+    env[i] = 1
+  }
+  let refresh = 0
+  const run = (start: number, end: number) => {
+    // The LFO moves everything but pitch, kick and decay while a drum rings.
+    const moved = start >= refresh
+    if (moved) refresh = tones.moves ? start + 64 : left.length
+    for (let i = 0; i < 8; i++) {
+      // Below -160 dB a gate is shut. Numbers near zero are slow to work with.
+      if (env[i]! < 1e-8) env[i] = 0
+      if (amp[i]! < 1e-8) amp[i] = 0
+      if (moved) {
+        const value = tones.at(start / step, i)
+        // The FM knob runs to 3 and is squared.
+        bend[i] = 0.5 * Math.log(1 + (value(2) / banks.tone[2]![3]) * ((p.fmScale! / 200) * 3) ** 2)
+        ring[i] = value(3) / 100
+        gain[i] = p['toneMute' + i] ? 0 : (value(5) / 100) * makeup
+      }
+      const pitch = f.root * 2 ** ((tune[i]! + rise[i]! - 69) / 12)
+      if (fall[i]) rise[i] = rise[i]! * Math.exp((start - end) / fall[i]!)
+      turn[i] = Math.min(0.41, pitch / rate)
+      const g = Math.tan(Math.PI * turn[i]!)
+      warp[i] = g
+      damp[i] = 1 / (1 + g * (g + 1))
+    }
+    for (let n = start; n < end; n++) {
+      let a = 0
+      let b = 0
+      for (let i = 0; i < 8; i++) {
+        a += band[i]!
+        b += band[i + 8]!
+      }
+      let l = 0
+      let r = 0
+      for (let i = 0; i < 8; i++) {
+        const open = amp[i]! + (env[i]! - amp[i]!) * edge
+        amp[i] = open
+        env[i] = env[i]! * drop[i]!
+        const level = open * gain[i]! * force[i]!
+        const g = warp[i]!
+        const old = band[i]!
+        for (let c = i; c < 16; c += 8) {
+          // Each side listens to the other side of the other seven.
+          const push = saturate(c < 8 ? b - band[c + 8]! : a - old)
+          let t = phase[c]! + Math.min(0.41, turn[i]! * Math.exp(bend[i]! * push))
+          if (t >= 1) t -= 1
+          phase[c] = t
+          const x = parabola(t) * (1 + push * ring[i]!)
+          const own = (first[c]! + g * (x - second[c]!)) * damp[i]!
+          const low = second[c]! + g * own
+          first[c] = 2 * own - first[c]!
+          second[c] = 2 * low - second[c]!
+          band[c] = own
+          if (c < 8) l += saturate(low * drive) * level
+          else r += saturate(low * drive) * level
+        }
+      }
+      left[n] = l
+      right[n] = r
+    }
+  }
+  blocks(notes, tick, left.length, strike, run)
+}
+/** Eight echoes of the whole kit, each with two heads that fade over while they
+ * change the pitch. They feed each other, at one level however quiet they are. */
+function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [left, right]: Sides) {
+  const { rate } = f
+  const tick = (rate * 15) / f.tempo
+  const step = tick * pulses[p.step!]!
+  const edge = attack(rate)
+  const sends = drawn(p, 'echo')
+  // The longest echo and the longest grain fit on the tape.
+  const size = Math.ceil(tick * 8 + rate * 0.12) + 5
+  const tape = Array.from({ length: 16 }, () => new Float32Array(size))
+  const [lag, grain, speed, head] = [list(), list(), list(), list()]
+  const [gate, open, tail, gain] = [list(), list(), list(), list()]
+  // One filter below the band and one above it, with a resonance of 0.6.
+  const [highWarp, highDamp, lowWarp, lowDamp] = [list(), list(), list(), list()]
+  const [highFirst, highSecond, lowFirst, lowSecond] = [list(16), list(16), list(16), list(16)]
+  const round = 0.8
+  const even = list(16)
+  const loud = list(16).fill(0.01)
+  const share = (p.feedback! / 95) * 0.9
+  // The loudest moment of an echo is forgotten by a factor of ten in 2.3 s.
+  const forget = 10 ** (-1 / (2.3 * rate))
+  const slope = (note: number) =>
+    Math.tan(Math.PI * Math.min(0.45, (f.root * 2 ** ((note - 69) / 12)) / rate))
+  let pos = 0
+  let refresh = 0
+  const run = (start: number, end: number) => {
+    if (start >= refresh) {
+      refresh = sends.moves ? start + 64 : left.length
+      for (const i of lanes) {
+        const value = sends.at(start / step, i)
+        grain[i] = (value(1) * rate) / 1000
+        speed[i] = (1 - 2 ** (value(0) / 12)) / grain[i]!
+        lag[i] = 1 + value(2) * tick * 0.25
+        // The band is three octaves wide, around a note from 12 to 130.
+        const centre = between(clamp(p.cutoff! / 200 + value(3) / 100, 0, 1), 12, 130)
+        const [high, low] = [slope(centre - 18), slope(centre + 18)]
+        highWarp[i] = high
+        highDamp[i] = 1 / (1 + high * (high + round))
+        lowWarp[i] = low
+        lowDamp[i] = 1 / (1 + low * (low + round))
+        const knob = (p.release! + 100) / 400
+        tail[i] = Math.exp(-1 / constant(between(knob * (1 + value(4) / 100), 5, 75), rate))
+        // Echoes shifted up are softer, 15 dB at the most.
+        gain[i] = p['echoMute' + i] ? 0 : (value(5) / 100) * 10 ** ((-15 * (value(0) + 24)) / 48 / 20)
+      }
+    }
+    for (const i of lanes) {
+      if (gate[i]! < 1e-8) gate[i] = 0
+      if (open[i]! < 1e-8) open[i] = 0
+    }
+    for (let n = start; n < end; n++) {
+      let a = 0
+      let b = 0
+      for (let i = 0; i < 8; i++) {
+        a += even[i]!
+        b += even[i + 8]!
+      }
+      let l = 0
+      let r = 0
+      for (let i = 0; i < 8; i++) {
+        open[i] = open[i]! + (gate[i]! - open[i]!) * edge
+        gate[i] = gate[i]! * tail[i]!
+        const level = open[i]! * gain[i]!
+        const t = head[i]!
+        const other = t < 0.5 ? t + 0.5 : t - 0.5
+        // A head jumps back while the other one is heard alone.
+        const mix = 0.5 + 0.5 * parabola(t < 0.25 ? t + 0.75 : t - 0.25)
+        const near = pos - lag[i]!
+        // Both sides read the same places, so work those out once.
+        const from = near - t * grain[i]!
+        const to = near - other * grain[i]!
+        let x = Math.floor(from)
+        let y = Math.floor(to)
+        const xb = (from - x) * mix
+        const xa = mix - xb
+        const yb = (to - y) * (1 - mix)
+        const ya = 1 - mix - yb
+        if (x < 0) x += size
+        if (y < 0) y += size
+        const x1 = x + 1 === size ? 0 : x + 1
+        const y1 = y + 1 === size ? 0 : y + 1
+        const old = even[i]!
+        for (let c = i; c < 16; c += 8) {
+          const line = tape[c]!
+          const heard = (c < 8 ? dry[0][n]! : dry[1][n]!) + share * (c < 8 ? b - even[c + 8]! : a - old)
+          const high = highWarp[i]!
+          const upper = (highFirst[c]! + high * (heard - highSecond[c]!)) * highDamp[i]!
+          const under = highSecond[c]! + high * upper
+          highFirst[c] = 2 * upper - highFirst[c]!
+          highSecond[c] = 2 * under - highSecond[c]!
+          const low = lowWarp[i]!
+          const inner = (lowFirst[c]! + low * (heard - round * upper - under - lowSecond[c]!)) * lowDamp[i]!
+          const out = lowSecond[c]! + low * inner
+          lowFirst[c] = 2 * inner - lowFirst[c]!
+          lowSecond[c] = 2 * out - lowSecond[c]!
+          const echo = saturate(line[x]! * xa + line[x1]! * xb + line[y]! * ya + line[y1]! * yb)
+          line[pos] = saturate(out)
+          const peak = Math.min(10, Math.max(0.01, Math.abs(echo), loud[c]! * forget))
+          loud[c] = peak
+          even[c] = echo / peak
+          if (c < 8) l += echo * level
+          else r += echo * level
+        }
+        const moved = t + speed[i]!
+        head[i] = moved - Math.floor(moved)
+      }
+      if (++pos === size) pos = 0
+      left[n] = l
+      right[n] = r
+    }
+  }
+  blocks(notes, tick, left.length, i => (gate[i] = 1), run)
+}
+function linked(p: Patch, f: AudioFrame, notes: readonly Hit[]) {
+  const pair = (): Sides => [list(f.left.length), list(f.left.length)]
+  const [dry, wet] = [pair(), pair()]
+  const share = p.mix! * 0.01
+  drums(p, f, notes, dry)
+  if (share) echoes(p, f, notes, dry, wet)
+  for (const [i, side] of [f.left, f.right].entries())
+    for (let n = 0; n < side.length; n++) side[n] = dry[i]![n]! * (1 - share) + wet[i]![n]! * share
+  finish(p, f, x => 0.5 * saturate(x * 1.2))
+}
+/** The output dial, and a short fade at an end that nothing follows. */
+function finish(p: Patch, { left, right, rate, open }: AudioFrame, shape: (x: number) => number) {
+  const fade = Math.max(1, Math.round(rate * 0.0025))
+  for (let n = 0; n < left.length; n++) {
+    const level = p.level! * 0.01 * (open ? 1 : Math.min(1, (left.length - 1 - n) / fade))
+    left[n] = level * shape(left[n]!)
+    right[n] = level * shape(right[n]!)
+  }
+}
 function render(p: Patch, f: AudioFrame) {
   const { left, right } = f
   left.fill(0)
@@ -467,12 +763,13 @@ function render(p: Patch, f: AudioFrame) {
   if (p.mute || !p.run || !p.level) return
   const notes = f.scheduled ? f.notes : process(p, f).notes
   if (!notes.length) return
+  if (p.drums) return linked(p, f, notes)
   const dry = new Float32Array(left.length),
     wet = new Float32Array(left.length)
-  const blend = p.mix! * 0.01
+  const share = p.mix! * 0.01
   for (const i of lanes) {
-    const direct = p['toneMute' + i] ? 0 : 1 - blend
-    const sendLevel = p['echoMute' + i] ? 0 : blend
+    const direct = p['toneMute' + i] ? 0 : 1 - share
+    const sendLevel = p['echoMute' + i] ? 0 : share
     if (!direct && !sendLevel) continue
     const hits = notes.filter(h => (h.lane ?? (((h.note - 36) % 8) + 8) % 8) === i)
     if (!hits.length) continue
@@ -487,12 +784,7 @@ function render(p: Patch, f: AudioFrame) {
       right[n] = right[n]! + body * (1 + pan) + echo * (1 - pan)
     }
   }
-  const fade = Math.max(1, Math.round(f.rate * 0.0025))
-  for (let n = 0; n < left.length; n++) {
-    const level = p.level! * 0.01 * (f.open ? 1 : Math.min(1, (left.length - 1 - n) / fade))
-    left[n] = level * Math.tanh(left[n]! * 0.63)
-    right[n] = level * Math.tanh(right[n]! * 0.63)
-  }
+  finish(p, f, x => Math.tanh(x * 0.63))
 }
 
 // One drag is one edit. Keep the preview on the captured surface until
@@ -827,7 +1119,7 @@ function face(state: Face) {
   .cellarium .cm-trim span{display:flex;gap:2px;justify-content:space-between;align-items:center}
   .cellarium .cm-trim output{font:700 12px/1.2 monospace;color:var(--ion)}
   .cellarium .cm-trim input{width:100%;margin:0;height:23px;cursor:ew-resize;accent-color:#82ebff}
-  .cellarium .cm-map{display:grid;grid-template-columns:repeat(6,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
+  .cellarium .cm-map{display:grid;grid-template-columns:repeat(7,minmax(0,1fr)) minmax(64px,.92fr) minmax(61px,.9fr);gap:var(--gap);align-items:center}
   .cellarium .cm-banks{display:grid;grid-template-columns:1fr 1fr;gap:var(--gap)}
   .cellarium .cm-bank{display:grid;gap:6px}
   .cellarium .cm-bank .cm-caption button{padding-inline:9px}
@@ -853,7 +1145,7 @@ function face(state: Face) {
   .cellarium .cm-lfo{display:grid;align-items:center;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
   @container (width < 805px){
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
-    .cellarium .cm-map{grid-template-columns:repeat(4,1fr)}
+    .cellarium .cm-map{grid-template-columns:repeat(3,1fr)}
   }
   @container (width < 622px){
     .cellarium .cm-top{grid-template-columns:1fr 1fr}
@@ -866,7 +1158,6 @@ function face(state: Face) {
     .cellarium .cm-top{grid-template-columns:1fr}
     .cellarium .cm-sync{grid-row:2;grid-template-columns:1fr 1fr}
     .cellarium .cm-river{grid-column:1/-1;grid-row:auto}
-    .cellarium .cm-map{grid-template-columns:1fr 1fr}
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
     .cellarium .cm-lfo{gap:5px}
     .cellarium .cm-lfo span{display:grid;justify-content:center;text-align:center}
@@ -906,6 +1197,7 @@ function face(state: Face) {
     <div class="cm-map">
       ${fader(state, 'seedSize', 'Grid')}${fader(state, 'wrapX', 'Wrap X')}${fader(state, 'wrapY', 'Wrap Y')}
       ${fader(state, 'rotate', 'Voice shift')}${choose(state, 'strike', 'Hits')}${fader(state, 'sens', 'Sensitivity')}
+      ${choose(state, 'drums', 'Drums')}
       <button type="button" @click=${() => change(kit(((p.soundDice! + 721) % 65535) + 1))}>New kit</button>
       <button type="button" aria-pressed=${!!p.mute} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
     </div>
@@ -1000,6 +1292,28 @@ export const device: Device = {
         kickMod: 1,
         toneRate: 5,
         toneDepth: 38,
+      },
+    },
+    {
+      name: 'Geyser field',
+      patch: {
+        ...initial(designs[0]!),
+        ...kit(5119),
+        ...alive,
+        drums: 1,
+        // Two bars of these drums take twice as long to work out as of the others.
+        length: 16,
+        repeats: 1,
+        level: 96,
+        mix: 38,
+        fmScale: 90,
+        ringMod: 1,
+        decayScale: 70,
+        drive: 34,
+        feedback: 48,
+        shiftMod: 1,
+        toneDepth: 30,
+        echoDepth: 24,
       },
     },
   ],
