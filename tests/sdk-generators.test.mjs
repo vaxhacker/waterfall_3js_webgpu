@@ -771,3 +771,154 @@ test('sixteen bars of Millrace become the notes of another track and stay when t
   s.setNotes(2, undefined)
   assert.deepEqual(keys(2), Array(16).fill(73))
 })
+
+function useGenerator(s, track, id, patch) {
+  s.setGenerator(track, { active: id, patches: { [id]: { ...generatorDefaults(generators[id]), ...patch } } })
+}
+
+test('Track keys use held notes through a bar line. Rotor and zero duration preserve one gate', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 16, { velocity: 100, note: 36, bar: 2 })
+  s.setNotePattern(1, 1, { durationMs: 500 })
+  assert.equal(s.bars, 2)
+  useGenerator(s, 1, 'spinrack', { stepSource: 1 })
+  const line = () => s.score(1).notes.map(n => [n.at, n.length, n.note])
+  assert.deepEqual(line(), [[15, 4, 36]])
+  useGenerator(s, 1, 'notemotel', { stepSource: 1, duration0: 0, pitch0: 0, mute0: 0, transpose: 0 })
+  assert.deepEqual(line(), [[15, 4, 36]])
+  useGenerator(s, 1, 'ebb', { stepSource: 1 })
+  const notes = line()
+  assert.ok(notes.some(([at]) => at >= 16))
+  assert.ok(notes.every(([at, gate, note]) => at >= 15 && at + gate <= 19 && note === 36))
+})
+
+test('Spin Rack rotates the piano roll and MIDI From, with layer, transpose and velocity applied once', () => {
+  const s = new StepSequence()
+  const notes = [1, 3].map(at => ({ at, length: 4, note: 36, velocity: 80 }))
+  s.setNotes(1, { length: 16, notes })
+  s.setTrack(1, { transpose: 2, velocityScale: 75 })
+  const line = channel => s.score(channel).notes.map(n => [n.at, n.length, n.note, n.velocity])
+  useGenerator(s, 1, 'spinrack', { stepSource: 0 })
+  assert.deepEqual(line(1), [[1, 4, 38, 60], [3, 4, 38, 60]])
+  useGenerator(s, 1, 'spinrack', { stepSource: 1 })
+  assert.deepEqual(line(1), [[1, 4, 38, 60], [3, 4, 50, 60]])
+  s.setGenerator(1, { ...s.generator(1), layer: true })
+  assert.equal(s.tap(1, 'pre').length, 4)
+  s.setNotes(2, { length: 16, notes })
+  s.setRouting(3, { feed: { source: 2, stage: 'pre' } })
+  useGenerator(s, 3, 'spinrack', { stepSource: 1 })
+  assert.deepEqual(line(3), [[1, 4, 36, 80], [3, 4, 48, 80]])
+  assert.deepEqual(line(2), [[1, 4, 36, 80], [3, 4, 36, 80]])
+  useGenerator(s, 3, 'ebb', { stepSource: 1 })
+  assert.ok(line(3).length)
+  assert.ok(line(3).every(([at, gate, note]) => at >= 1 && at + gate <= 7 && note === 36))
+  s.setNotes(2, { length: 16, notes: [] })
+  assert.deepEqual(line(3), [])
+})
+
+test('Pitch Pool releases each hold independently, never storing a pad in a patch', () => {
+  const s = new StepSequence()
+  useGenerator(s, 1, 'pitchpool', { hush: 1 })
+  const dry = s.score(1).notes
+  assert.ok(dry.length)
+  const saved = s.generator(1)
+  assert.equal(saved.patches.pitchpool.hush, 0)
+  for (const key of generators.pitchpool.holds) {
+    const release = s.holdGenerator(1, 'pitchpool', { [key]: 1 })
+    assert.equal(s.generator(1, true).patches.pitchpool[key], 1)
+    assert.deepEqual(s.generator(1), saved)
+    if (key === 'hush') assert.deepEqual(s.score(1).notes, [])
+    release()
+    assert.deepEqual(s.score(1).notes, dry)
+  }
+  const first = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  const second = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  first()
+  first()
+  assert.deepEqual(s.score(1).notes, [])
+  s.setGenerator(1, { active: null, patches: {} })
+  s.setGenerator(1, saved)
+  assert.deepEqual(s.score(1).notes, dry)
+  const held = s.holdGenerator(1, 'pitchpool', { hush: 1 })
+  second()
+  assert.deepEqual(s.score(1).notes, [])
+  held()
+  assert.deepEqual(s.score(1).notes, dry)
+})
+
+test('Foam-O-Vision wheel mode bends a single attack and centers after the release', () => {
+  const s = new StepSequence()
+  const patch = { Abend: 100, Adepth: 2, Aup: 100, Bmute: 1, Cmute: 1, Dmute: 1 }
+  useGenerator(s, 1, 'foamreader', patch)
+  const stepped = s.score(1).notes
+  assert.equal(s.messages().some(m => m.bytes[0] === 224), false)
+  useGenerator(s, 1, 'foamreader', { ...patch, bendMode: 1 })
+  const bent = s.score(1).notes
+  assert.ok(bent.length && bent.length < stepped.length)
+  for (const note of bent) {
+    assert.equal(note.curves.bend[0], 2)
+    assert.equal(note.curves.bend.at(-1), 0)
+  }
+  const wheel = s.messages().filter(m => m.bytes[0] === 224)
+  assert.ok(wheel.length > bent.length)
+  assert.deepEqual(wheel.at(-1).bytes, [224, 0, 64])
+})
+
+test('An odd PX metre plays the last Jungle Gym page before returning to the first', () => {
+  const s = new StepSequence()
+  const patch = generatorDefaults(generators.junglegym)
+  for (const key of Object.keys(patch)) if (key.startsWith('hit')) patch[key] = -1
+  patch.hit0_63 = 104
+  useGenerator(s, 1, 'junglegym', patch)
+  for (const length of [5, 7, 9, 11, 18, 21]) {
+    s.clock(120, length)
+    assert.ok(s.bars <= 16 && s.bars * length >= 64)
+    assert.deepEqual(s.score(1).notes.map(h => [h.at, h.velocity]), [[63, 104]])
+  }
+  s.clock(120, 7)
+  s.setStep(2, 1, { velocity: 90, bar: 3 })
+  assert.equal(s.bars, 12)
+  assert.deepEqual(s.score(1).notes.map(h => h.at), [63])
+})
+
+test('Track keys keep chords held into an exported bar from PX, the roll or MIDI From', () => {
+  for (const src of ['px', 'roll', 'feed']) for (const id of ['ebb', 'acidrain']) {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    const chord = [48, 52, 55]
+    if (src === 'px') {
+      for (const [i, note] of chord.entries()) s.setStep(1, i + 1, { note, velocity: 100, gate: 100, time: 28, bar: 2 })
+    } else {
+      s.setNotes(src === 'feed' ? 2 : 1, {
+        length: 32, notes: chord.map(note => ({ at: 0, length: 30, note, velocity: 100 })),
+      })
+      if (src === 'feed') s.setRouting(1, { feed: { source: 2, stage: 'pre' } })
+    }
+    useGenerator(s, 1, id, { stepSource: 1 })
+    const phrase = offset => s.score(1).notes.filter(h => h.at >= offset)
+      .map(h => [+(h.at - offset).toFixed(6), +h.length.toFixed(6), h.note, h.velocity])
+    const expected = phrase(16)
+    assert.ok(expected.length)
+    s.loopBars(2, 2)
+    assert.deepEqual(phrase(0), expected, src + ' ' + id)
+  }
+})
+
+test('Legato chord changes never make an extra downbeat from adjacent key edges', () => {
+  const chords = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]
+  for (const id of ['ebb', 'acidrain', 'hexaflow', 'mistcell', 'patchcreek']) {
+    const reference = []
+    for (const tempo of [120, 61, 122, 175]) {
+      const s = new StepSequence()
+      s.clock(tempo, 16)
+      s.setNotes(1, { length: 16, notes: chords.flatMap((c, i) =>
+        c.map(note => ({ at: i * 4, length: 4, note, velocity: 100 }))) })
+      useGenerator(s, 1, id, { stepSource: 1 })
+      const notes = s.tap(1, 'channel')
+      assert.ok(notes.every(n => n.end - n.start > 1e-6), id + ' at ' + tempo)
+      if (tempo === 120) reference.push(...notes.map(n => n.note))
+      else assert.deepEqual(notes.map(n => n.note), reference, id + ' at ' + tempo)
+    }
+  }
+})
