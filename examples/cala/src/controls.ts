@@ -62,13 +62,17 @@ export class ParameterControl {
     const session = this.book.beginGesture()
     if (!session) {
       this.hold({ key, pointer: e.pointerId, thumb: input })
-      capturePointer(input, e.pointerId)
+      if (!capturePointer(input, e.pointerId)) this.release(e)
       e.preventDefault()
       return
     }
     this.letGo()
     this.grip = { key, pointer: e.pointerId, thumb: input, session }
-    if (!capturePointer(input, e.pointerId)) this.cancel()
+    if (!capturePointer(input, e.pointerId)) {
+      e.preventDefault()
+      this.cancel()
+      this.release(e)
+    }
   }
   /** A cancelled drag lasts until its own pointer goes up, wherever that is. The capture
    * cannot tell: Chrome gives it to the thumb inside the range input, so asking the input
@@ -146,6 +150,8 @@ export class ParameterControl {
       @pointerdown=${{ capture: true, handleEvent: (e: PointerEvent) => this.start(key, e) }} @pointerup=${this.end}
       @pointercancel=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()
+        // A cancelled touch may never send pointerup or lostpointercapture.
+        this.release(e)
       }}
       @lostpointercapture=${(e: PointerEvent) => {
         if (e.pointerId === this.grip?.pointer) this.cancel()

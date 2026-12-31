@@ -857,6 +857,24 @@ test('A cancelled slider goes back to the design while the pointer is still down
     thumb.held.clear()
     assert.deepEqual(book.design, kept, name)
   }
+  // A cancelled touch need not send lostpointercapture or pointerup.
+  // The next touch has a different id.
+  on('pointerdown').handleEvent(pointer)
+  control.adjust('grout', 3)
+  on('pointercancel')(pointer)
+  const vanished = new Slider()
+  vanished.setPointerCapture = () => { throw new DOMException('pointer gone', 'NotFoundError') }
+  let blocked = false
+  on('pointerdown').handleEvent({
+    ...pointer, pointerId: 5, composedPath: () => [vanished], preventDefault() { blocked = true },
+  })
+  assert.ok(blocked)
+  assert.equal(book.previewing, false)
+  const next = { ...pointer, pointerId: 7 }
+  on('pointerdown').handleEvent(next)
+  control.adjust('grout', 6)
+  on('pointerup')(next)
+  assert.equal(book.design.grout, 6, 'the next touch can edit immediately')
   // An exact entry counts while the thumb is held, before and after a cancel.
   const typed = part => part?.enter ?? part?.values?.map(typed).find(Boolean)
   for (const [face, prepare] of [
