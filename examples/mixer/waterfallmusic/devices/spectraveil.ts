@@ -69,6 +69,7 @@ const dials: Dial[] = [
   dial('glide', 'Glide', 85, 0, 1200, 'ms'),
   dial('bendRange', 'Bend range', 2, 0, 24, 'st'),
   choose('play', 'Empty channel', 1, ['Silent', 'Stream', 'Sustain']),
+  choose('override', 'MIDI override', 0, ['Any key', 'In range']),
   dial('keyNote', 'Start note', 52, 0, 127, ''),
   choose('scale', 'Pitch set', 0, ['Minor five', 'Major five', 'Suspended', 'Fourths']),
   choose('step', 'Step', 4, divisionNames),
@@ -108,12 +109,18 @@ function random(seed: number) {
   }
 }
 
-function keys(p: Patch, s: Score): Hit[] {
+function accepts(p: Patch, h: Hit) {
+  return h.note >= p.low! && h.note <= p.high! && h.velocity > 0 && h.length > 0
+}
+function midiInput(p: Patch, s: Score) {
+  const accepted = s.notes.slice(0, noteLimit(s)).filter(h => accepts(p, h))
+  return (p.override ? accepted.length : s.notes.length) || !p.play ? accepted : undefined
+}
+function keys(p: Patch, s: Score, midi: Hit[] | undefined): Hit[] {
   if (p.mute) return []
-  const allow = (h: Hit) => h.note >= p.low! && h.note <= p.high! && h.velocity > 0 && h.length > 0
-  if (s.notes.length || !p.play) return s.notes.slice(0, noteLimit(s)).filter(allow)
+  if (midi) return midi
   const lead = { at: 0, note: p.keyNote!, length: s.length, velocity: 101 }
-  if (p.play === 2) return [lead].filter(allow)
+  if (p.play === 2) return accepts(p, lead) ? [lead] : []
   const scale = lattices[p.scale!]!
   const rnd = random(p.seed!)
   const step = divisions[p.step!]!
@@ -125,7 +132,7 @@ function keys(p: Patch, s: Score): Hit[] {
     const note = clamp(p.keyNote! + octave * 12 + scale[degree - octave * scale.length]!, 0, 127)
     const length = Math.min(s.length - at, step * percentage(p.gate!))
     const hit = { at, length, note, velocity: Math.round(73 + 41 * rnd()) }
-    if (allow(hit)) hits.push(hit)
+    if (accepts(p, hit)) hits.push(hit)
     const next = degree + (rnd() < 0.5 ? -1 : 1) * (1 + Math.floor(3 * rnd()))
     degree = Math.abs(next) > p.reach! ? 0 : next
   }
@@ -303,7 +310,7 @@ function gates(hits: Hit[], priorityMode: number, framesPerStep: number) {
 }
 
 function render(p: Patch, f: AudioFrame) {
-  const hits = keys(p, f).sort((a, b) => a.at - b.at)
+  const hits = keys(p, f, midiInput(p, f)).sort((a, b) => a.at - b.at)
   if (!f.opening) return synth(p, f, hits)
   // Keep the voice, delay and hall running across the first downbeat.
   const n = f.left.length
@@ -591,7 +598,7 @@ const pages: [string, string[]][] = [
   ['Strings', ['strike', 'damping', 'wireTune', 'attack', 'tail', 'glide']],
   ['Filter', ['mode', 'cutoff', 'resonance', 'filterFm', 'contour']],
   ['Notes', ['mute', 'low', 'high', 'priority', 'legato', 'bendRange']],
-  ['Stream', ['play', 'keyNote', 'scale', 'step', 'chance', 'reach', 'gate', 'seed']],
+  ['Stream', ['play', 'override', 'keyNote', 'scale', 'step', 'chance', 'reach', 'gate', 'seed']],
   ['Motion', ['waveRate', 'wavePhase', 'echoRate', 'echoPhase', 'roomRate', 'roomPhase']],
   ['Echo', ['sync', 'time', 'beat', 'grain', 'pong', 'drift', 'feedback', 'highpass', 'lowpass']],
   ['Hall', ['size', 'decay', 'shade', 'diffuse', 'animate']],
@@ -702,14 +709,15 @@ function freeze({ patch: p, html, change, tick, tempo, now }: Face, id: string, 
 
 function face(state: Face) {
   const { html, svg, patch: p, tick, tempo, length, change } = state
-  const pool = keys(p, state).sort((a, b) => a.at - b.at)
+  const midi = midiInput(p, state)
+  const pool = keys(p, state, midi).sort((a, b) => a.at - b.at)
   const note = priority(
     pool.filter(h => h.at <= tick && h.at + h.length > tick),
     p.priority!,
   )
   const modulation = triangle(phase(p, 'wave', (tick * 15) / tempo))
   const slide = note ? (expression(note, 'timbre', tick) - 64) / 180 : 0
-  const activity = p.mute ? 'MUTE' : state.notes.length ? 'MIDI' : ['MIDI', 'STREAM', 'HOLD'][p.play!]
+  const activity = p.mute ? 'MUTE' : midi ? 'MIDI' : ['MIDI', 'STREAM', 'HOLD'][p.play!]
   const pitch = note
     ? ['C', 'C♯', 'D', 'D♯', 'E', 'F', 'F♯', 'G', 'G♯', 'A', 'A♯', 'B'][note.note % 12]! +
       String(Math.floor(note.note / 12) - 1)
@@ -903,7 +911,7 @@ export const device: Device = {
   rings: true,
   accent: '#85ffe3',
   surface: '#111c32',
-  help: 'Two strings bloom into moving wavetables. Tap either landscape to scan it. Stream fills an empty channel until MIDI notes arrive.',
+  help: 'Two strings bloom into moving wavetables. Tap either landscape to scan it. Stream and Sustain fill an empty channel. Set MIDI override to In range to ignore keys outside the note limits.',
   dials,
   presets: [
     { name: 'Pale current', patch: {} },

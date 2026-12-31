@@ -246,8 +246,9 @@ function storeMotion(i: number, curve: readonly number[]): Patch {
   return patch
 }
 
-/** The recorder can hold 256 sixteenths at 1×, or 16 bars of 4/4. */
-const longestPass = 256
+/** The recorder can hold sixteen bars of up to 24 sixteenths each. */
+const longestPass = 24 * 16
+const passIn = (s: Face) => Math.min(longestPass, (16 * s.length) / (s.bars ?? 1))
 /** The longest loop that can be stored: 16 bars at the 4× motion rate. */
 const longestLoop = 4 * longestPass
 /** Sixteenths of one turn at 1×. Zero holds the fader. */
@@ -3258,11 +3259,12 @@ type EditorPoint = { at: number; value: number }
 // The final held value lasts until release, including a motionless tail.
 // 64 points follow a long gesture to within 1% where 16 miss it by 4%.
 // Sixteen bars can repeat, so a take ends there.
-function editorTake(path: EditorPoint[], tempo: number, i: number, speed: number): Patch {
-  const end = Math.min(path[path.length - 1]!.at, (longestPass * 15000) / tempo)
+function editorTake(path: EditorPoint[], s: Face, i: number, speed: number): Patch {
+  const { tempo } = s
+  const end = Math.min(path[path.length - 1]!.at, (passIn(s) * 15000) / tempo)
   // A loop is counted at 1×. Another rate has to give back the time it took.
   const beats = 2 ** (speed - 1)
-  const length = clamp(Math.round((end * tempo * beats) / 15000), 1, longestPass * beats)
+  const length = clamp(Math.round((end * tempo * beats) / 15000), 1, passIn(s) * beats)
   let right = 1
   const curve = Array.from({ length: 64 }, (_, j) => {
     const t = (end * j) / 64
@@ -3299,7 +3301,7 @@ function editorStroke(s: Face, start: PointerEvent | MouseEvent, record: boolean
       const at = Math.max(0, time - start.timeStamp)
       if (path.length >= 2048) path.splice(0, path.length, ...path.filter((_, j) => !(j & 1)))
       path.push({ at, value: next })
-      edits = editorTake(path, s.tempo, i, p.speed!)
+      edits = editorTake(path, s, i, p.speed!)
     } else {
       if (last < 0) last = column
       const steps = Math.max(1, Math.abs(column - last))
@@ -3420,7 +3422,7 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
     s.change(storeMotion(i, curve), p)
   }
   // Up to 16 bars at the chosen motion rate.
-  const most = longestPass * 2 ** (p.speed! - 1)
+  const most = passIn(s) * 2 ** (p.speed! - 1)
   const lengths = Array.from({ length: 65 }, (_, n) => n)
   for (let n = 72; n <= most; n += n < 256 ? 8 : 64) lengths.push(n)
   if (!lengths.includes(length)) lengths.push(length)

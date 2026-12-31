@@ -108,7 +108,7 @@ const dials = [
   ...blocks.flatMap((name, id) => [
     field('pattern' + id, name + ' gates', 0, 65535, gatePatterns[id]!),
     field('hold' + id, name + ' priority', 0, 6, 0),
-    field('from' + id, name + ' entry', 0, 24, 0, 'steps', 1 / 64),
+    field('from' + id, name + ' entry', 0, 24 * 16, 0, 'steps', 1 / 64),
     menu('motion' + id, name + ' motion', bits, 1),
     menu('reverse' + id, name + ' reverse', bits),
     menu('retrig' + id, name + ' recapture', clocked),
@@ -592,7 +592,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
     const on = !p['hold' + block]
     const values: Patch = {
       ['hold' + block]: on ? held.length + 1 : 0,
-      ['from' + block]: on ? clamp(Math.round(time() * 64) / 64, 0, 24) : 0,
+      ['from' + block]: on ? clamp(Math.round(time() * 64) / 64, 0, 24 * 16) : 0,
     }
     held.forEach((s, n) => {
       values['hold' + s] = n + 1

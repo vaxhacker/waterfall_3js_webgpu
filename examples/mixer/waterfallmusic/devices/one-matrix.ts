@@ -26,6 +26,7 @@ const sources = [
   'Mod wheel',
   'Pressure',
   'Random',
+  'Slide',
 ]
 const targets = ['Cutoff', 'Pitch', 'Wave position', 'FM amount', 'Volume', 'Pan', 'Resonance', 'Drive']
 
@@ -116,7 +117,7 @@ export function modulationPanel(p: Patch, change: (patch: Patch) => void): Templ
     return html`<div data-route=${n} data-source=${source} ?data-negative=${depth < 0}
       class="ow-mod-row" role="group" aria-label=${title}>
       <b aria-hidden="true">${n}</b>
-      ${choice(`${prefix}Source`, sources, 'Off bypasses the route. Random chooses a value per note.')}
+      ${choice(`${prefix}Source`, sources, 'Off bypasses the route. Random chooses a value per note. Slide follows note timbre or CC74, centered at 64.')}
       ${choice(`${prefix}Target`, targets)}
       ${slider(`${prefix}Depth`, 'Depth', '%', 'Negative depth reverses the modulation')}
     </div>`

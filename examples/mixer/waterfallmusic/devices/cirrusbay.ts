@@ -1,5 +1,5 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { padSource, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
   between,
   mostGrains,
@@ -109,7 +109,7 @@ const dials: Dial[] = [
   ...letters.flatMap((key, i) => [
     dial('start' + key, key + ' position', 0, 100, [2, 14, 44, 75, 31, 9, 58, 87][i]!, '%'),
     dial('size' + key, key + ' grain', 10, 300, [84, 125, 65, 150, 94, 53, 110, 168][i]!, 'ms'),
-    dial('stay' + key, key + ' dwell', 1, 32, [2, 1, 2, 1, 2, 2, 3, 3][i]!, '× 1/16'),
+    dial('stay' + key, key + ' dwell', 1, 64, [2, 1, 2, 1, 2, 2, 3, 3][i]!, '× 1/16'),
     dial('pitch' + key, key + ' interval', -24, 24, 0, 'st'),
     dial('dust' + key, key + ' detune', 0, 300, 12, 'ct'),
     // Grains share the level by their number, so 115 % makes four of them about
@@ -291,7 +291,7 @@ function render(p: Patch, frame: AudioFrame) {
   right.fill(0)
   const drone = p.gate === 2
   if (!drone && !frame.notes.length) return
-  const source = p.source! > 16 ? sound(p.source! - 17) : frame.sources?.[p.source! - 1]
+  const source = p.source! > 16 ? sound(p.source! - 17) : padSource(frame.sources ?? [], p.source!)
   if (!source?.id || !(source.rate > 0) || !Number.isFinite(source.rate) || !(rate > 0) || !(root > 0)) return
   const last = Math.min(source.left.length, source.right.length) - 1
   const length = Math.min(left.length, right.length)

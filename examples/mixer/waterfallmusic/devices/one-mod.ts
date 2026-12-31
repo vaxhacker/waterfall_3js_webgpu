@@ -145,7 +145,7 @@ const span = [48, 12, 100, 100, 1, 100, 7.6, 24]
 
 /** One instance per note. The reader supplies a new normalized patch on
  * edits. The route list and all envelopes retain their storage across edits.
- * LFOs and random are bipolar. All other matrix sources range from 0 to 1. */
+ * LFOs, random and slide are bipolar. All other matrix sources range from 0 to 1. */
 export class VoiceMod {
   pitch = 0
   position = 0
@@ -164,7 +164,7 @@ export class VoiceMod {
   private readonly filter = new Envelope()
   private readonly pitchEnv = new Envelope()
   private readonly fm = new Envelope()
-  private readonly values = new Float64Array(11)
+  private readonly values = new Float64Array(12)
   private readonly source = new Uint8Array(6)
   private readonly target = new Uint8Array(6)
   private readonly gain = new Float64Array(6)
@@ -253,7 +253,15 @@ export class VoiceMod {
     if (mask & 32) this.fm.set(ms, p.fmAttack!, p.fmDecay!, p.fmSustain!, p.fmRelease!, p.fmCurve!)
   }
 
-  tick(patch: Patch, tempo: number, age: number, released: boolean, wheel: number, pressure: number) {
+  tick(
+    patch: Patch,
+    tempo: number,
+    age: number,
+    released: boolean,
+    wheel: number,
+    pressure: number,
+    slide = 0,
+  ) {
     if (patch !== this.patch) this.configure(patch)
     if (released && this.off < 0) this.off = age
     const mask = this.mask
@@ -266,6 +274,7 @@ export class VoiceMod {
     if (mask & 32) v[5] = this.fm.at(age, this.off)
     v[8] = wheel / 100
     v[9] = pressure
+    v[11] = slide
     let cutoff = this.tracked + this.filterDepth * v[3]!
     let pitch = this.pitchDepth * v[4]!
     let fm = patch.fmAmount!

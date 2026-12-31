@@ -82,6 +82,7 @@ const strips = [
 ] as const
 const dials: Dial[] = [
   select('division', 'Pulse', 1, fractions),
+  select('strike', 'Strike', 0, ['Occupied', 'Births']),
   select('rule', 'Growth', 0, ['Colony', 'Bloom', 'Sparks']),
   dial('cycle', 'Restart', 16, 24, 1, 'pulses'),
   dial('offset', 'Start phase', 0, 23, 0, 'pulses'),
@@ -146,12 +147,18 @@ function timeline(p: Patch, count: number) {
   let rows = initial
   const cycle = Math.max(1, p.cycle!)
   const phase = p.offset! % cycle
+  // Compare pulse zero with the final generation of the same cycle.
+  // Otherwise a stable colony produces a spurious hit at every wrap.
+  let last = initial
+  if (p.strike && !p.locked) for (let i = 1; i < cycle; i++) last = grow(last, p.rule!)
   const result: { rows: number[]; hits: number[] }[] = []
   for (let i = 0; i < phase + count; i++) {
     const pulse = i % cycle
+    const previous = pulse === 0 ? last : rows
     rows = pulse === 0 ? initial : grow(rows, p.rule!)
     if (i < phase) continue
-    const hits = p.locked ? lanes.map(j => read(p['print' + j]!, (i - phase) & 7)) : project(p, rows, pulse)
+    const active = p.strike && !p.locked ? rows.map((bits, y) => bits & ~previous[y]!) : rows
+    const hits = p.locked ? lanes.map(j => read(p['print' + j]!, (i - phase) & 7)) : project(p, active, pulse)
     result.push({ rows, hits })
   }
   return result
@@ -560,7 +567,7 @@ export const device: Device = {
   rings: true,
   surface: '#10241f',
   accent: '#c7ec7f',
-  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
+  help: 'Replaces this channel’s step notes. Leaves seed eight percussion voices. Births strikes only new cells. Outlines track live growth. Print 8 holds the first eight pulses for accent edits. Lane numbers mute individual voices.',
   dials,
   presets: [
     { name: 'Woodland', patch: { ...garden } },
