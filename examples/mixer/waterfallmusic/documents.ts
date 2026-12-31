@@ -709,8 +709,9 @@ export class MusicDocuments extends EventTarget {
     const { song, sequence } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
-    // Opening the song that is here already must not use up the only Swap back slot.
-    if (same(current, song)) return
+    // Opening the same file leaves Swap back alone. Two songs can have
+    // identical files and still have different recordings on this desk.
+    if ((!scene || scene === project.scene) && same(current, song)) return
     const previous = { text: JSON.stringify(current), scene: project.scene }
     checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
