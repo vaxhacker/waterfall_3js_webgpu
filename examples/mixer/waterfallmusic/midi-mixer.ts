@@ -1,5 +1,5 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
-import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
+import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
@@ -7,7 +7,13 @@ import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import '@waterfallmusic/sdk/dropdown'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
-import { audioLabel, channelRouting, midiInput, routingStyles } from '@waterfallmusic/sdk/midi-routing'
+import {
+  audioLabel,
+  audioLevel,
+  channelRouting,
+  midiInput,
+  routingStyles,
+} from '@waterfallmusic/sdk/midi-routing'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -72,6 +78,8 @@ export class MidiChannelMixer extends SequencePanel {
   private readonly rotary = new RotaryDrag()
   private levels?: MidiLevels
   private latest?: ReturnType<MidiLevels['read']>
+  /** Reads the sound of each track that has a device which needs no notes. */
+  private sounds = new Map<number, ReturnType<typeof audioLevel>>()
   private unsubscribe?: (() => void) | undefined
   private timer?: number
   private readonly refreshOutput = () => this.requestUpdate()
@@ -107,7 +115,14 @@ export class MidiChannelMixer extends SequencePanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     super.willUpdate(changed)
-    this.titles = this.transport && channelTitles(this.transport.project)
+    const project = this.transport?.project
+    this.titles = project && channelTitles(project)
+    this.sounds = new Map(
+      this.channels.flatMap(n => {
+        const bus = project && ownSound(project, n)
+        return bus ? [[n, audioLevel(project, bus)]] : []
+      }),
+    )
     if (this.isConnected && changed.has('output')) {
       changed.get('output')?.removeEventListener('change', this.refreshOutput)
       this.output?.addEventListener('change', this.refreshOutput)
@@ -128,7 +143,11 @@ export class MidiChannelMixer extends SequencePanel {
     const values = this.levels.read(this.transport?.elapsed)
     this.latest = values
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
-      const { input, output, active } = values[this.channels[i]! - 1]!
+      const n = this.channels[i]!
+      const { input, output: notes, active } = values[n - 1]!
+      const sound = notes ? undefined : this.sounds.get(n)?.()
+      // On the scale of a velocity, where 127 is full.
+      const output = sound ? Math.round(127 * Math.min(1, Math.max(...sound))) : notes
       const key = [input, output, active].join('/')
       if (row.dataset.reading === key) return
       row.dataset.reading = key
@@ -136,7 +155,7 @@ export class MidiChannelMixer extends SequencePanel {
       row.style.setProperty('--in', (input * 100) / 127 + '%')
       row.style.setProperty('--out', (output * 100) / 127 + '%')
       row.setAttribute('aria-valuenow', String(input))
-      row.setAttribute('aria-valuetext', `In ${input}, out ${output}`)
+      row.setAttribute('aria-valuetext', `In ${input}, ${sound ? 'sound' : 'out'} ${output}`)
       row.querySelector('b')!.textContent = digits(input, 3)
       row.querySelector('span')!.textContent = digits(output, 3)
     })
@@ -192,7 +211,7 @@ export class MidiChannelMixer extends SequencePanel {
       <div class="knobs"><div class="dials">${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
-          title="Input velocity · Output velocity after MIDI effects">
+          title="Notes in · Notes out, or the sound of a device that needs none">
           <div><i></i><i></i></div><b>000</b><span>000</span>
         </div>
         <label>${rangeInput({

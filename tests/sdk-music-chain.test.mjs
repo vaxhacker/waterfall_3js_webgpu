@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  ChainLevels, MusicProject, addDevice, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, placeExists, placeLabel, silence, stripOf,
+  ChainLevels, MusicProject, addDevice, addableDevices, catalog, deviceNames, devicesOn, laneOf, noteSources, ownSound, placeExists, placeLabel, silence, stripOf,
   trackDevices,
 } from './midi/workstation.mjs'
 
@@ -90,6 +90,23 @@ test('a silent track gives the first reason that its own data proves', t => {
   part({ mute: false })
   sequence.setChannel(2, { ...sequence.channel(2), solo: true })
   assert.equal(silence(project, 1), 'Another track is soloed')
+})
+
+test('a track that sounds without notes is measured at its own strip', t => {
+  const { project } = desk(t, 3)
+  addDevice(project, 1, 'chain:glassfin')
+  assert.equal(ownSound(project, 1), undefined, 'It needs notes, which the meter shows')
+  addDevice(project, 2, 'constellation:foreverfalls')
+  const bus = project.audioTo(2)
+  assert.ok(project.tracks.audio.includes(bus))
+  assert.equal(ownSound(project, 2), bus)
+  // The strip carries the sound of two tracks now.
+  project.routeAudio(3, bus)
+  assert.equal(ownSound(project, 2), undefined)
+  project.routeAudio(3, 'off')
+  assert.equal(ownSound(project, 2), bus)
+  project.routeAudio(2, 'off')
+  assert.equal(ownSound(project, 2), undefined)
 })
 
 test('each device shows the notes that leave it', t => {

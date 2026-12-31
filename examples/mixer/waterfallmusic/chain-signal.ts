@@ -74,6 +74,26 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   return found.size ? [...found.values()] : idle
 }
 
+/** Whether something on this track sounds without a note. */
+function playsItself(project: MusicProject, n: number) {
+  const { order, bypassed, patches } = project.sequence.chain(n)
+  return (
+    patterns(project, n).some(p => !p.bypassed) ||
+    order.some(id => {
+      const device = bypassed.includes(id) ? undefined : deviceBank.get(id)
+      return device?.continuous?.(patches?.[id] ?? defaultsFor(device))
+    })
+  )
+}
+
+/** The audio strip to measure for a track that sounds without notes. A strip
+ * that other tracks play into would show their sound here, so it does not count. */
+export function ownSound(project: MusicProject, n: number) {
+  const bus = project.audioTo(n)
+  if (bus === 'off' || bus === 'source' || !playsItself(project, n)) return
+  return project.tracks.midi.some(other => other !== n && project.audioTo(other) === bus) ? undefined : bus
+}
+
 /** Why a playing track makes no sound, or nothing when the engine's own data
  * does not settle it. `external`: its notes also go to a MIDI port. */
 export function silence(project: MusicProject, n: number, external = false): string | undefined {
@@ -81,16 +101,10 @@ export function silence(project: MusicProject, n: number, external = false): str
   const part = sequence.channel(n)
   if (part.mute) return 'Muted'
   if (!sequence.channelAudible(n)) return 'Another track is soloed'
-  const { order, bypassed, patches } = sequence.chain(n)
+  const { order, bypassed } = sequence.chain(n)
   const working = order.filter(id => !bypassed.includes(id))
   const pattern = patterns(project, n).some(p => !p.bypassed)
-  const plays =
-    pattern ||
-    working.some(id => {
-      const device = deviceBank.get(id)
-      return device?.continuous?.(patches?.[id] ?? defaultsFor(device))
-    })
-  if (!plays && !sequence.score(n).notes.length) {
+  if (!playsItself(project, n) && !sequence.score(n).notes.length) {
     const stops = working.find((id, i) => {
       const next = working[i + 1]
       const after = next === undefined ? sequence.score(n) : sequence.score(n, next)
