@@ -52,6 +52,25 @@ test('undoing a legacy Studio instrument removal preserves the modulation clock'
   sameSong(docs, () => trackDevices(p, 1).find(d => d.uid === uid).remove()())
 })
 
+test('undo brings back an effect on a strip that an older song keeps off the desk', t => {
+  const docs = olderSong(t), p = docs.project
+  addDevice(p, 1, 'chain:onewave')
+  const song = JSON.parse(docs.save())
+  // The track still has its Legacy output, which leads to Synth.
+  song.audioTo[0] = 'source'
+  song.trackLayout.audio = []
+  docs.load(JSON.stringify(song))
+  for (const key of ['strip:EQ', 'strip:Avenue']) {
+    const uid = addDevice(p, 1, key)
+    assert.equal(p.hasStrip('Synth'), false)
+    sameSong(docs, () => {
+      const back = trackDevices(p, 1).find(d => d.uid === uid).remove()
+      assert.equal(trackDevices(p, 1).some(d => d.uid === uid), false)
+      back()
+    })
+  }
+})
+
 test('choosing an EQ+ circuit cannot silently attach an existing different circuit', t => {
   // The track is there before the strips, so it has no output yet.
   const start = strips => {

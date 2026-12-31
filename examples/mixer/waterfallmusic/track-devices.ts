@@ -1120,9 +1120,11 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       remove() {
         const { patch, back } = removeEffect(project.settings, bus, effect)
         const strip = project.trackId(bus)
+        // An older song can play into a strip that is not on the desk.
+        const there = stripThere(project, bus)
         project.tune(patch, { keepClock: true })
         return () => {
-          if (stripThere(project, bus) && project.trackId(bus) === strip)
+          if (stripThere(project, bus) === there && project.trackId(bus) === strip)
             project.tune(back(project.settings), { keepClock: true })
         }
       },
