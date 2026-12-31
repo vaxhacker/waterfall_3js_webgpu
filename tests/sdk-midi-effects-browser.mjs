@@ -41,7 +41,7 @@ export async function midiEffectsChecks(page) {
   await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
-  assert.equal(await rack.getByRole('button').count(),0,'The titlebar has the bypass and the bin')
+  assert.equal(await rack.getByRole('button').count(),0,'The titlebar has the bypass')
   assert.equal(await revision(),beforeOpen)
 
   await set('Low note',60)

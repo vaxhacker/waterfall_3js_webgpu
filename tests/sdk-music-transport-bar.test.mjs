@@ -7,7 +7,6 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { openMenu, popovers } from './music-dropdown.mjs'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -197,7 +196,7 @@ test('the next digit replaces the number after every step, also one that lands o
   assert.deepEqual([events, field.value], [[], '120'])
 })
 
-test('a number, a place and a slider drop what the hand has not finished, and say nothing', async t => {
+test('a number and a slider drop what the hand has not finished, and say nothing', async t => {
   const tab = page(t)
   const { mount, heard, window, resize } = tab
   const wait = ms => new Promise(done => window.setTimeout(done, ms))
@@ -412,6 +411,12 @@ test('the digits slide without a new layout and count the places they need', asy
   digits.value = '16.4.2'
   await digits.updateComplete
   assert.equal(read(), '1642')
+  // Every strip holds all ten digits, so a screen reader gets the number as a name.
+  const name = () => digits.shadowRoot.querySelector('.row').getAttribute('aria-label')
+  assert.equal(name(), 'Bar and beat 16.4.2')
+  digits.value = '16.4.3'
+  await 0
+  assert.equal(name(), 'Bar and beat 16.4.3', 'also when nothing renders')
 })
 
 test('keys, numbers and faders name themselves and report what they switch', async t => {
@@ -823,6 +828,26 @@ test('two marks under the song set the part that repeats', async t => {
   assert.deepEqual(events.at(-1), { start: 0, length: 16 })
 })
 
+test('the position under the hand is the one the song goes to, also with swing', async t => {
+  const tab = await desk(t)
+  const { project, slider, settle, read, window } = tab
+  // With 50 % swing the second sixteenth sounds after its place on the straight grid.
+  project.tune({ audioSwing: 50 })
+  await settle()
+  const tell = name => slider.dispatchEvent(new window.CustomEvent(name, { detail: 0.25 }))
+  tell('scrub')
+  const [under] = read()
+  tell('seek')
+  await settle()
+  assert.deepEqual([under, read()[0]], ['1.1.1', '1.1.1'])
+  // A mark of the loop does stand on the straight grid.
+  const mark = hand(tab, slider.shadowRoot.querySelector('.mark.start'))
+  mark.pointer('pointerdown', 10)
+  tell('scrub')
+  assert.equal(read()[0], '1.1.2')
+  mark.pointer('pointerup', 10)
+})
+
 test('the marks belong to the loop of the song, in any meter', async t => {
   const { project, transport, slider, key, settle, read, window } = await desk(t)
   const { sequence: s } = project
@@ -930,7 +955,7 @@ test('a tick moves the cap, the digits and the light, and nothing else', async t
   await settle()
   assert.equal(renders, 0)
   // The text of the slider follows once a beat, for a screen reader.
-  assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuetext', 'span.strip style'])
+  assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuetext', 'span.row aria-label', 'span.strip style'])
   observer.disconnect()
   Object.assign(clock, { playing: false })
   clock.dispatchEvent(new window.Event('change'))

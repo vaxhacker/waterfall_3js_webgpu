@@ -4,6 +4,7 @@ import { strict as assert } from 'node:assert'
 
 export const apps = {
   achievements: 'achievements-browser',
+  avenue: 'avenue-studio',
   history: 'history-browser',
   bindings: 'bindings-studio',
   pathfinder: 'pathfinder-studio',

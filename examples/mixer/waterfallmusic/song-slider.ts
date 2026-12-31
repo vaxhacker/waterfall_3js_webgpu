@@ -184,6 +184,10 @@ export class SongSlider extends LitElement {
     if (moved) this.go(this.at)
   }
 
+  /** A hand moves a mark of the loop and not the cap. */
+  get marking() {
+    return !!this.pull
+  }
   /** The finest step that a hand can hit: a sixteenth, a beat, or some bars. */
   private get grain() {
     const sizes = [1 / this.steps, 1, ...strides.map(n => n * this.beats)]
