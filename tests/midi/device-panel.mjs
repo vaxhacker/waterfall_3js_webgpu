@@ -19,6 +19,7 @@ export async function panel(t, place, key) {
           export { previewDevice } from '@waterfallmusic/sdk/track-device-view'
           export { MusicProject } from '@waterfallmusic/sdk/project'
           export { MusicTransport } from '@waterfallmusic/sdk/transport'
+          export { musicOutput } from '@waterfallmusic/sdk/output'
           export { render } from 'lit'`,
       },
       alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -48,5 +49,5 @@ export async function panel(t, place, key) {
   await chain.updateComplete
   const rack = chain.shadowRoot.querySelector('rack-device')
   await rack.updateComplete
-  return { window, project, transport, preview, row, chain, rack }
+  return { api, window, project, transport, preview, row, chain, rack }
 }

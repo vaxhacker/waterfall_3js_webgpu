@@ -3,6 +3,10 @@ import type { Face } from '@waterfallmusic/sdk/devices/types'
 import { musicOutput, openPreview } from '@waterfallmusic/sdk/output'
 import { openOutput } from '@waterfallsim/studio/scene/audio-output'
 
+// The length of a rendered block, in seconds. A strike or release waits for the
+// next one to begin.
+const blockLength = 0.016
+
 // A dry audition, like Sampler preview. Keep two short blocks queued so a
 // release or a new hat can cut a sounding note without starting the desk.
 export class PadInput {
@@ -14,9 +18,20 @@ export class PadInput {
   private readonly turns = new Uint32Array(16)
   private next = 0
   private queued = 0
-  // Strikes and releases until the output has the chosen speaker, in the order
-  // played. On the system default nothing waits, and a pad answers at once.
-  private waiting?: (() => void)[]
+  // Until the output has the chosen speaker, strikes wait here with the time they
+  // were played, in milliseconds. Then they follow in the same rhythm, each held as
+  // long as it was. Whatever is struck after that, or on the system default, is
+  // heard at once and takes the place of the strikes that still wait.
+  private opening = false
+  private readonly waiting = new Set<{ id: string; at: number; strike: boolean; play: () => void }>()
+  // How far that replay is, on the same clock.
+  private replayed = 0
+  // Strikes that no block has yet. A quick tap still sounds for one of them.
+  private readonly fresh = new Set<string>()
+  // The strikes that are held down. Each has a name of its own, so the release of an
+  // earlier one that still waits never ends the next one on the same key.
+  private held = new Map<string, { id: string; late: boolean }>()
+  private strikes = 0
 
   down(face: Face, note: number, velocity: number, key: string, light: (pad: number, slice: number) => void) {
     if (!face.audition || typeof AudioContext === 'undefined') return
@@ -28,39 +43,68 @@ export class PadInput {
       this.events.addEventListener('stop-preview', this.stop)
       this.player = new PadPlayer(ctx.sampleRate, face.audition.root, this.turns)
       this.next = ctx.currentTime
-      if (musicOutput.value.speaker) this.waiting = []
+      this.opening = !!musicOutput.value.speaker
       void openOutput(ctx, active)
         .then(() => {
-          const { waiting } = this
-          if (!waiting || !active()) return
-          delete this.waiting
-          for (const play of waiting) if (active()) play()
+          if (!this.opening || !active()) return
+          this.opening = false
+          const [first] = this.waiting
+          this.replayed = first!.at
+          this.fill()
         })
         .catch(() => {
           if (active()) this.stop()
         })
     }
     const player = this.player!
-    this.play(() => {
-      player.down(face.patch, face.tempo, key, { note, velocity, at: 0, length: 1 }, 1, light)
-      this.fill()
-    })
+    const late = this.opening
+    const id = this.held.get(key)?.id ?? String(++this.strikes)
+    this.held.set(key, { id, late })
+    const play = () => {
+      this.fresh.add(id)
+      player.down(face.patch, face.tempo, id, { note, velocity, at: 0, length: 1 }, 1, light)
+    }
+    if (late) {
+      this.waiting.add({ id, at: performance.now(), strike: true, play })
+      return
+    }
+    for (const old of this.waiting) if (old.strike) this.waiting.delete(old)
+    play()
+    this.fill()
   }
 
   up(key: string) {
     const { player } = this
-    if (player) this.play(() => player.up(key))
+    const strike = this.held.get(key)
+    this.held.delete(key)
+    if (!player || !strike) return
+    const { id, late } = strike
+    const play = () => player.up(id)
+    // Without a delay of its own it is due with the next block.
+    if (late || this.fresh.has(id)) this.waiting.add({ id, at: late ? performance.now() : 0, strike: false, play })
+    else play()
   }
-  private play(act: () => void) {
-    if (this.waiting) this.waiting.push(act)
-    else act()
+  /** Play what is due at the start of the next block. */
+  private replay() {
+    for (const next of this.waiting) {
+      if (next.at > this.replayed || (!next.strike && this.fresh.has(next.id))) continue
+      this.waiting.delete(next)
+      next.play()
+    }
   }
 
   private fill() {
     const ctx = this.context!
-    while (this.queued < 2 && this.player!.sounding) {
-      const block = ctx.createBuffer(2, Math.round(ctx.sampleRate * 0.016), ctx.sampleRate)
+    while (this.queued < 2) {
+      // Between two strikes that wait there can be silence.
+      const more = [...this.waiting].some(({ strike }) => strike)
+      this.replay()
+      this.replayed += blockLength * 1000
+      if (this.context !== ctx) return
+      if (!this.player!.sounding && !more) break
+      const block = ctx.createBuffer(2, Math.round(ctx.sampleRate * blockLength), ctx.sampleRate)
       this.player!.render(block.getChannelData(0), block.getChannelData(1))
+      this.fresh.clear()
       const source = ctx.createBufferSource()
       source.buffer = block
       source.connect(ctx.destination)
@@ -86,7 +130,10 @@ export class PadInput {
     this.events?.removeEventListener('stop-preview', this.stop)
     void this.context?.close()
     this.queued = 0
-    delete this.waiting
+    this.opening = false
+    this.waiting.clear()
+    this.fresh.clear()
+    this.held.clear()
     delete this.events
     delete this.player
     delete this.context
