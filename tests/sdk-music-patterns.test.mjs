@@ -173,17 +173,6 @@ test('Track keys follow chord changes and releases while Internal preserves stan
   }
 })
 
-test('New inputs, bend output and Catchwater source migrate complete old patches only', () => {
-  for (const id of ['catchwater', 'ebb', 'mistcell', 'acidrain', 'hexaflow', 'patchcreek', 'spinrack', 'foamreader']) {
-    const patch = generatorDefaults(generators[id])
-    const older = { ...patch }
-    for (const dial of generators[id].dials) if (dial.extension) delete older[dial.key]
-    assert.deepEqual(checkedGenerator(state(id, older)), state(id, patch), id)
-    delete older[Object.keys(older)[0]]
-    assert.throws(() => checkedGenerator(state(id, older)), id)
-  }
-})
-
 test('Rock Skip samples through the last bounce at overload', () => {
   const patch = { ...generatorDefaults(generators.ricochet), launch: 1, emitters: 4, speed: 94, interval: 0, grid: 0, bounces: 16 }
   const notes = generate(state('ricochet', patch), 24)

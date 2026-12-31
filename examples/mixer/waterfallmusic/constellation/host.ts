@@ -170,14 +170,17 @@ export function createRack(
         !slot?.on ||
         slot.source !== tap.source ||
         !!slot.patch.beforeDry !== tap.pre ||
-        slot.patch.source !== tap.signal ||
-        (id === 'sounding' && seek)
+        slot.patch.source !== tap.signal
       ) {
         tap.input.disconnect(tap.node)
         windows.delete(id)
-        for (const { heard } of ahead) heard.delete(id)
         taps.delete(id)
-      }
+      } else if (id === 'sounding' && seek) {
+        // The window owns the held readings. The connected analyser already
+        // has live audio, whereas a new one would latch silence on this beat.
+        windows.set(id, new Float32Array(tap.node.fftSize))
+      } else continue
+      for (const { heard } of ahead) heard.delete(id)
     }
     if (!next) return
     for (const id of ids) {

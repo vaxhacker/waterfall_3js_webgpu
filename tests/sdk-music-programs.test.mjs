@@ -663,19 +663,3 @@ test('Song summary counts the fourth Jungle Gym page and the first lap of delaye
     d.project.close()
   }
 })
-
-test('earlier User generator sounds restore their own input and bend modes', () => {
-  for(const [name,mode] of [['acidrain','stepSource'],['catchwater','memorySource'],['foamreader','bendMode']]){
-    const key='generator:'+name
-    const d=device(key)
-    const legacy={...d.read()}
-    assert.equal(legacy[mode],0,key)
-    delete legacy[mode]
-    storage.items.set(prefix+key,JSON.stringify([{name:'Earlier',data:legacy}]))
-    d.write({[mode]:1})
-    assert.equal(d.read()[mode],1)
-    d.source().load('user:Earlier')
-    assert.equal(d.read()[mode],0)
-    assert.deepEqual(now(d),['Earlier',false])
-  }
-})

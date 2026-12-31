@@ -4,9 +4,9 @@ import { defaults, modules, rate, rms } from './music-dsp.mjs'
 
 const {
   bank, clock, shoal, spillway, opal, fft, mist, rice, buoys, facets, compass,
-  spray, fold, bell, scheduler, ferry, otters,
+  spray, fold, bell, scheduler, ferry, otters, host,
 } = await modules({
-  bank: 'constellation/bank', clock: 'constellation/pulse-queue',
+  host: 'constellation/host', bank: 'constellation/bank', clock: 'constellation/pulse-queue',
   shoal: 'constellation/shoal', spillway: 'constellation/spillway',
   opal: 'constellation/opalfall', fft: '@waterfallsim/sdk/audio/fourier',
   mist: 'constellation/highmist', rice: 'constellation/wildrice',
@@ -126,12 +126,6 @@ test('held buoys preserve a latched value until the next sample after edits or t
     const thawed = { ...frozen, ...buoys.retime(frozen, 5, { freeze: -1 }) }
     near(first, buoys.buoyAt(thawed, 5.1, 0))
   }
-  const old = bank.fresh('wavebuoys')
-  const fresh = structuredClone(old)
-  for (const d of buoys.device.dials) if (d.extension) delete old.patch[d.key]
-  assert.deepEqual(restored({ wavebuoys: old }).wavebuoys, fresh)
-  old.patch.sampleAt = .5
-  assert.throws(() => restored({ wavebuoys: old }), /Incomplete/)
 })
 
 test('hidden reel controls accept cables and chained modulators resolve before their targets', () => {
@@ -233,4 +227,42 @@ test('Stereo pairs keep an opposite-phase strip, and a separate ferry shaper onl
   near(linked.left, linked.right)
   near(linked.left, separate.left)
   assert.notEqual(linked.right, separate.right)
+})
+
+test('A loop jump clears Sounding Line readings without disconnecting the live analyser', () => {
+  const param = () => ({ value: 0, setTargetAtTime() {}, setValueAtTime() {}, linearRampToValueAtTime() {}, cancelScheduledValues() {} })
+  const node = props => ({ connect(next) { return next }, disconnect() {}, ...props })
+  let sample = -.5
+  let taps = 0
+  const ctx = {
+    currentTime: 0, sampleRate: 48000, createGain: () => node({ gain: param() }),
+    createStereoPanner: () => node({ pan: param() }), createWaveShaper: () => node({}),
+    createAnalyser() {
+      taps++
+      const since = ctx.currentTime
+      return node({ getFloatTimeDomainData: d => d.fill(ctx.currentTime > since ? sample : 0) })
+    },
+  }
+  const state = {
+    sounding: enabled('sounding', { source: 0, interval: 100, trim: 0, low0: 0, high0: 1, mode0: 0 }, 'threeweirs/speed1'),
+    threeweirs: enabled('threeweirs'),
+  }
+  let value
+  const rack = host.createRack(ctx, Object.fromEntries(bank.sources.map(id => [id, node({ gain: param() })])),
+    undefined, undefined, undefined, { update(p) { value = p.threeweirs.speed1 }, pulse() {}, stop() {}, begin() {}, clock() {} })
+  const step = (t, tick) => {
+    ctx.currentTime = t
+    rack.update(state, tick, 110, 120, undefined)
+    return value
+  }
+  const empty = step(0, 0)
+  const low = step(.5, 4)
+  assert.ok(low < empty)
+  sample = .5
+  assert.equal(step(.6, 4.8), low)
+  const high = step(1, 8)
+  assert.ok(high > empty)
+  assert.equal(step(2, 0), high)
+  assert.equal(taps, 1)
+  rack.stop()
 })

@@ -59,7 +59,7 @@ const dials: Dial[] = [
   internal('span', 'Catch length in steps (0 = loop)', 0, 24, 0),
   internal('recall', 'Memory chance', 0, 100, 0),
   internal('layer', 'Play fresh over memory', 0, 1, 0),
-  { ...mode('memorySource', 'Memory source', 0, ['My catch', 'Bass figure']), extension: true },
+  mode('memorySource', 'Memory source', 0, ['My catch', 'Bass figure']),
   internal('savedLength', 'Captured steps', 1, 24, 16),
   ...stream.map(d => ({ ...d, key: 'saved_' + d.key, label: 'Caught ' + d.label, hidden: true })),
 ]

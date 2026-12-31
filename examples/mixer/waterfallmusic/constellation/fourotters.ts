@@ -56,7 +56,7 @@ const dials: Dial[] = [
   dial('spread', 'Stereo spread', -1, 1, 0.01),
   dial('trim', 'Output', -76, 18, 0.5, ' dB'),
   dial('frequency', 'Test frequency', 0, 2000, 1, ' Hz'),
-  { ...dial('stereo', 'Strip input', 0, 1, 1), extension: true, choices: ['Mono blend', 'Stereo pairs'] },
+  { ...dial('stereo', 'Strip input', 0, 1, 1), choices: ['Mono blend', 'Stereo pairs'] },
   { ...dial('tone', 'Input', 0, 1, 1, '', true), choices: ['Strip', 'Internal tone'] },
   dial('pilot', 'Selected pilot', 0, 3, 1, '', true),
   ...pilots.flatMap(i => [

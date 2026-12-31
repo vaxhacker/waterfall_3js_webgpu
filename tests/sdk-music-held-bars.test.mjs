@@ -7,6 +7,7 @@ import { bundle, desk as soundDesk, rate, Sound, Device } from './transport/soun
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { readScore } from '@waterfallmusic/sdk/constellation/scheduler'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 `)
@@ -380,5 +381,20 @@ test('a generative layer cannot erase a key at the boundary or strike over the s
       assert.equal(notes.length, 2)
       sameBars(make, 1, 1, id)
     }
+  }
+})
+
+test('An exported bar cuts the gate without speeding up the bend, pressure or slide', () => {
+  const curves = { bend: Array.from({ length: 9 }, (_, i) => i / 4), pressure: [0, 100], timbre: [96, 32] }
+  const s = songOf([{ ...key(14, 8), curves }])
+  s.loopBars(0, bar)
+  const [note] = api.readScore(s, 0, 0).lap(0).channels.get(1)
+  assert.equal(note.duration, .25)
+  for (const [axis, expected] of [['bend', .4], ['pressure', 20], ['timbre', 83.2]]) {
+    const line = note.gesture.curves[axis]
+    const x = .2 / note.gesture.seconds * (line.length - 1)
+    const i = Math.floor(x)
+    const value = line[i] + (x - i) * (line[Math.ceil(x)] - line[i])
+    assert.ok(Math.abs(value - expected) < 1e-6, axis + ' at 200 ms was ' + value)
   }
 })

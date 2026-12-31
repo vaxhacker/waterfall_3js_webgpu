@@ -94,7 +94,10 @@ function patternGenerator(
  * and a saved performance share the same draws. */
 function playKeys(play: NonNullable<Generator['keys']>, patch: Patch, length: number, input: readonly Hit[]) {
   const edges = new Map<number, number[]>()
-  function edge(at: number, value: number) {
+  function edge(position: number, value: number) {
+    // A key-up and a strike on the same beat can differ after converting
+    // seconds to steps. Use the same precision as a written note.
+    const at = Math.round(position * 1e6) / 1e6
     const row = edges.get(at)
     if (row) row.push(value)
     else edges.set(at, [value])
@@ -166,7 +169,6 @@ function withTrack(spec: Generator): Generator {
         value: 0,
         step: 1,
         choices: ['Internal', keys ? 'Track keys' : 'Track steps'],
-        extension: true,
       },
       ...spec.dials,
     ],
@@ -248,7 +250,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
       throw TypeError('Unknown MIDI generator')
     const spec = generators[id]!
     const patch = readDevicePatch(spec, p)
-    // Clear holds from earlier documents, including a mute saved mid-press.
+    // A momentary press is live input and never a patch setting.
     for (const key of spec.holds ?? []) patch[key] = 0
     patches[id] = patch
   }

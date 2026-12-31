@@ -278,40 +278,6 @@ test('linking a specific rack reader to session pads is reversible and invalidat
   assert.throws(()=>s.editChain(1,{sampler:'overtonemill',linked:true}))
 })
 
-test('earlier songs gain only the new dials and never restore a held mute',t=>{
-  const p=desk(t,2),s=p.sequence,doc=documents(t,p)
-  const extensions={
-    mossgrid:['strike'],chalkline:['slices','warp'],
-    pulseforge:['reset'],spectraveil:['override'],cellarium:['seedHeight','seed31','liveHeight','live31'],
-    windsock:['holdVelocity','slew',...[1,2,3,4,5].flatMap(n=>['rise'+n,'fall'+n])],
-    overtonemill:['engine','tail','metal','phase'],frostmill:['freeTime','historyMs'],
-    rockecho:['retrigger','gateLimit','centerSlide'],tideglass:['trigger'],lightlog:['logSource'],
-  }
-  for(const add of Object.keys(extensions))s.editChain(1,{add})
-  s.setGenerator(1,{active:'pitchpool',patches:{}})
-  s.setGenerator(2,{active:'catchwater',patches:{}})
-  s.editChain(1,{configure:'overtonemill',patch:{level:21}})
-  const normalized=JSON.parse(doc.save()), legacy=structuredClone(normalized)
-  for(const [id,keys]of Object.entries(extensions))for(const k of keys){
-    assert.ok(Object.hasOwn(legacy.chains[0].patches[id],k),id+' '+k)
-    delete legacy.chains[0].patches[id][k]
-  }
-  legacy.tracks[0].generator.patches.pitchpool.hush=1
-  const catchwater=legacy.tracks[1].generator.patches.catchwater
-  delete catchwater.stepSource
-  delete catchwater.memorySource
-  s.setTrack(1,{mute:true})
-  doc.load(JSON.stringify(legacy))
-  assert.deepEqual(JSON.parse(doc.save()),normalized)
-  const damaged=structuredClone(legacy)
-  delete damaged.chains[0].patches.overtonemill.level
-  assert.throws(()=>doc.load(JSON.stringify(damaged)))
-  const partial=structuredClone(legacy)
-  partial.tracks[1].generator.patches.catchwater.stepSource=1
-  assert.throws(()=>doc.load(JSON.stringify(partial)))
-  assert.deepEqual(JSON.parse(doc.save()),normalized)
-})
-
 test('PX Lift distinguishes missing, zero and full key-up velocity on the wire and in a reopened song',t=>{
   const p=desk(t),s=p.sequence
   for(const [i,lift] of [-1,0,127].entries())s.setStep(1,i+1,{velocity:108,releaseVelocity:lift})

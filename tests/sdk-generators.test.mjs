@@ -881,3 +881,44 @@ test('An odd PX metre plays the last Jungle Gym page before returning to the fir
   assert.equal(s.bars, 12)
   assert.deepEqual(s.score(1).notes.map(h => h.at), [63])
 })
+
+test('Track keys keep chords held into an exported bar from PX, the roll or MIDI From', () => {
+  for (const src of ['px', 'roll', 'feed']) for (const id of ['ebb', 'acidrain']) {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    const chord = [48, 52, 55]
+    if (src === 'px') {
+      for (const [i, note] of chord.entries()) s.setStep(1, i + 1, { note, velocity: 100, gate: 100, time: 28, bar: 2 })
+    } else {
+      s.setNotes(src === 'feed' ? 2 : 1, {
+        length: 32, notes: chord.map(note => ({ at: 0, length: 30, note, velocity: 100 })),
+      })
+      if (src === 'feed') s.setRouting(1, { feed: { source: 2, stage: 'pre' } })
+    }
+    useGenerator(s, 1, id, { stepSource: 1 })
+    const phrase = offset => s.score(1).notes.filter(h => h.at >= offset)
+      .map(h => [+(h.at - offset).toFixed(6), +h.length.toFixed(6), h.note, h.velocity])
+    const expected = phrase(16)
+    assert.ok(expected.length)
+    s.loopBars(2, 2)
+    assert.deepEqual(phrase(0), expected, src + ' ' + id)
+  }
+})
+
+test('Legato chord changes never make an extra downbeat from adjacent key edges', () => {
+  const chords = [[48, 52, 55], [45, 48, 52], [41, 45, 48], [43, 47, 50]]
+  for (const id of ['ebb', 'acidrain', 'hexaflow', 'mistcell', 'patchcreek']) {
+    const reference = []
+    for (const tempo of [120, 61, 122, 175]) {
+      const s = new StepSequence()
+      s.clock(tempo, 16)
+      s.setNotes(1, { length: 16, notes: chords.flatMap((c, i) =>
+        c.map(note => ({ at: i * 4, length: 4, note, velocity: 100 }))) })
+      useGenerator(s, 1, id, { stepSource: 1 })
+      const notes = s.tap(1, 'channel')
+      assert.ok(notes.every(n => n.end - n.start > 1e-6), id + ' at ' + tempo)
+      if (tempo === 120) reference.push(...notes.map(n => n.note))
+      else assert.deepEqual(notes.map(n => n.note), reference, id + ' at ' + tempo)
+    }
+  }
+})

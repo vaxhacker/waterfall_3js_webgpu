@@ -13,7 +13,7 @@ import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { generatorPreview, generators, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
   holds,
@@ -158,49 +158,6 @@ function fields(value: unknown, keys: readonly string[]) {
     Object.keys(value).length === keys.length &&
     keys.every(key => Object.hasOwn(value, key))
   )
-}
-
-// The document reader requires complete patches, unlike the partial-edit API.
-// Admit exactly the earlier set of fields. Never fill arbitrary missing dials.
-const chainAdditions: Record<string, readonly string[]> = {
-  mossgrid: ['strike'],
-  chalkline: ['slices', 'warp'],
-  pulseforge: ['reset'],
-  spectraveil: ['override'],
-  cellarium: ['seedHeight', 'seed31', 'liveHeight', 'live31'],
-  windsock: ['holdVelocity', 'slew', ...[1, 2, 3, 4, 5].flatMap(n => ['rise' + n, 'fall' + n])],
-  overtonemill: ['engine', 'tail', 'metal', 'phase'],
-  frostmill: ['freeTime', 'historyMs'],
-  rockecho: ['retrigger', 'gateLimit', 'centerSlide'],
-  tideglass: ['trigger'],
-  lightlog: ['logSource'],
-}
-function completeEarlierPatches(song: MusicSong, current: ReturnType<typeof score>) {
-  for (const [i, chain] of song.chains.entries()) {
-    for (const [id, old] of Object.entries(chain.patches ?? {})) {
-      const extra = chainAdditions[id],
-        full = current.chains[i]!.patches?.[id]
-      if (
-        full &&
-        extra &&
-        fields(
-          old,
-          Object.keys(full).filter(k => !extra.includes(k)),
-        )
-      )
-        for (const key of extra) old[key] = full[key]!
-    }
-    const saved = song.tracks[i]!.generator
-    if (!saved) continue
-    // checkedGenerator has verified the exact key set and ranges before
-    // returning an upgraded patch, including the neutral momentary pads.
-    for (const [id, patch] of Object.entries(saved.patches)) {
-      const spec = generators[id]!
-      const full = current.tracks[i]!.generator?.patches[id]
-      if (!full || !patch) continue
-      for (const d of spec.dials) if (d.extension || spec.holds?.includes(d.key)) patch[d.key] = full[d.key]!
-    }
-  }
 }
 
 function savedGenerator(generator: GeneratorState) {
@@ -511,7 +468,6 @@ function readSong(text: string) {
     } else sequence.setNotePattern(n, 1, { steps: cells })
   }
   const checked = score(sequence)
-  completeEarlierPatches(song, checked)
   if (
     !same(checked.chains, song.chains) ||
     !same(checked.channels, song.channels) ||

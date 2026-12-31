@@ -112,8 +112,7 @@ function gestureOf(hit: Hit): Gesture | undefined {
     ...(releaseVelocity !== undefined && { releaseVelocity }),
   }
 }
-// A printed roll owns per-note gestures. CC arbitration belongs to the
-// source channel and must not suppress the copy on a different channel.
+// The roll keeps note gestures. Controller ownership stays on the source channel.
 function rollGesture(gesture?: Gesture) {
   if (!gesture) return
   const { channelSlide: _, ...own } = gesture
@@ -258,14 +257,35 @@ type Voiced = TapNote & LocalVoice & { voice: number; gesture?: Gesture }
 function cutHit<T extends Hit>(hit: T, end: number): T {
   if (hit.at + hit.length <= end) return hit
   const length = end - hit.at
-  const share = length / hit.length
+  return { ...hit, length, ...cutCurves(hit, length / hit.length) }
+}
+
+// Curves have evenly spaced points, including the end. Interpolate the cut
+// even when it lands between the first two points of a long ramp.
+function cutCurves(hit: Gesture, share: number): Gesture {
+  if (!hit.curves || share >= 1) return {}
   const curves: NonNullable<Hit['curves']> = {}
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
-    const curve = hit.curves?.[axis]
-    if (curve) curves[axis] = curve.slice(0, Math.ceil(curve.length * share))
+    const line = hit.curves[axis]
+    if (!line?.length) continue
+    const end = (line.length - 1) * Math.max(0, share)
+    const spans = Math.ceil(end)
+    curves[axis] = Array.from({ length: spans + 1 }, (_, i) => {
+      const x = i === spans ? end : (i * end) / spans
+      const j = Math.floor(x)
+      return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
+    })
   }
-  return { ...hit, length, ...(hit.curves && { curves }) }
+  return { curves }
 }
+
+function cutVoice<T extends TapNote & { gesture?: Gesture }>(hit: T, end: number): T {
+  if (hit.end <= end) return hit
+  if (!hit.gesture?.curves) return { ...hit, end }
+  const share = (end - hit.start) / (hit.end - hit.start)
+  return { ...hit, end, gesture: { ...hit.gesture, ...cutCurves(hit.gesture, share) } }
+}
+type DrivenRow = { input: GeneratorHit[]; notes: GeneratorHit[] }
 interface Lane {
   pre: Voiced[]
   post: Voiced[]
@@ -514,7 +534,7 @@ export class StepSequence extends EventTarget {
   }
   /** A generator with an explicit Track mode can read MIDI From or the
    * piano roll. Read upstream of transpose, swing and the generator itself. */
-  generatorRoute(track: number, state: GeneratorState, plan?: EventPlan) {
+  generatorRoute(track: number, state: GeneratorState, plan?: EventPlan): DrivenRow[] | undefined {
     const i = address(track)
     const { take, feed } = this.routes[i]!
     const id = state.active
@@ -525,6 +545,11 @@ export class StepSequence extends EventTarget {
       !(generators[id]!.keys || id === 'spinrack')
     )
       return
+    // Reading only attacks inside the cut loses the chord held at its start.
+    // Choose rows made on the uncut clock, including repeated turns.
+    const full = this.sustained?.[i]?.driven
+    const rows = full?.[Math.min(this.lap, full.length - 1)]
+    if (rows) return Array.from({ length: this.bars }, (_, bar) => rows[this.sourceBar(bar)]!)
     const tick = 15 / this.tempo
     const input = this.prepared(i, plan ?? this.plan(), true, true).map(({ note, velocity, start, end }) => {
       const at = this.unswung(start / tick)
@@ -542,6 +567,8 @@ export class StepSequence extends EventTarget {
     if (incoming) return incoming.map(row => row.notes)
     if (
       fromTrack &&
+      state.active &&
+      !generators[state.active]!.keys &&
       this.selection &&
       this.notePattern(track)
         .steps.slice(0, this.length)
@@ -561,7 +588,13 @@ export class StepSequence extends EventTarget {
       return this.drivenBars(state, input).map(row => row.notes)
     }
     return Array.from({ length }, (_, bar) =>
-      generateForTrack(this, track, state, this.sourceBar(bar), this.lap * this.bars),
+      generateForTrack(
+        this,
+        track,
+        state,
+        this.sourceBar(bar),
+        this.lap * (this.selection?.cycle ?? this.bars),
+      ),
     )
   }
   setGenerator(track: number, state: GeneratorState) {
@@ -1192,6 +1225,7 @@ export class StepSequence extends EventTarget {
   // Score.part, and `song` what the channel plays in it, after `laps` with notes of their own.
   private sustained?: {
     laps: number
+    driven: (DrivenRow[] | undefined)[]
     inputs: Record<string, readonly Hit[]>
     controls: Record<string, readonly Control[]>
     output: Hit[]
@@ -1225,7 +1259,7 @@ export class StepSequence extends EventTarget {
   private heard<T extends TapNote>(notes: T[]): T[] {
     if (!this.selection) return notes
     const { seconds } = this
-    return notes.map(hit => (hit.end > seconds ? { ...hit, end: seconds } : hit))
+    return notes.map(hit => cutVoice(hit, seconds))
   }
   private heardScore(score: Score): Score {
     if (!this.selection || !score.part) return score
@@ -1255,7 +1289,7 @@ export class StepSequence extends EventTarget {
     const laps = this.laps(() =>
       channelNumbers.map(n => {
         const { first: _, ...score } = this.score(n)
-        return JSON.stringify(score)
+        return { score: JSON.stringify(score), driven: this.generatorRoute(n, this.sources[n - 1]!) }
       }),
     )
     const plan = this.plan()
@@ -1274,7 +1308,7 @@ export class StepSequence extends EventTarget {
         const start = hit.start - from * tick
         const end = Math.min(most * tick, release(hit) - from * tick)
         // A number below zero belongs to no voice of the chosen bars.
-        return start < -1e-9 ? [{ ...hit, voice: -1 - i, start, end }] : []
+        return start < -1e-9 ? [{ ...cutVoice(hit, end + from * tick), voice: -1 - i, start, end }] : []
       })
       const whole = this.scoreInput(n, input, plan)
       // A device can make new notes from these. They are voices of their own.
@@ -1283,7 +1317,8 @@ export class StepSequence extends EventTarget {
       return {
         inputs: chainInputs(this.chains[n - 1]!, { ...whole, notes: own }, controls),
         controls,
-        laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
+        driven: laps.map(lap => lap[n - 1]!.driven),
+        laps: laps.findLastIndex(lap => lap[n - 1]!.score !== laps.at(-1)![n - 1]!.score) + 1,
         output: still(score?.notes),
         past,
         song: score,

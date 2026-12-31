@@ -19,7 +19,6 @@ import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
-import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { deviceBank, patchFor, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
@@ -204,24 +203,6 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
         },
       })
     }
-  }
-  if (bank === 'px') {
-    const keyUps = Object.fromEntries(fields.filter(k => k.startsWith('releaseVelocity')).map(k => [k, -1]))
-    return music({ check: values => ({ ...keyUps, ...anything(values) }) })
-  }
-  if (bank === 'generator' && Object.hasOwn(generators, id)) {
-    const g = generators[id]!
-    // A User program from before the new input modes must switch back to
-    // its own clock even when a Track program was just playing.
-    const additions = Object.fromEntries(
-      g.dials.filter(d => d.extension && fields.includes(d.key)).map(d => [d.key, d.value]),
-    )
-    return music({
-      check(values) {
-        const patch = anything(values)
-        return { ...additions, ...(g.holds ? pick(patch, key => !g.holds!.includes(key)) : patch) }
-      },
-    })
   }
   const spec = bank === 'constellation' && Object.hasOwn(constellation, id) ? constellation[id] : undefined
   if (spec) {

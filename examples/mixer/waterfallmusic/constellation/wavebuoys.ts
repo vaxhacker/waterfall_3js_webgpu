@@ -50,11 +50,8 @@ const dials: Dial[] = [
   internal('scanPhase', 'Scan phase', 0, 1, 0, 0.000001),
   internal('holds', 'Held buoys', 0x2949, 65535),
   // A change of speed or direction cannot rewrite a sample already taken.
-  { ...internal('sampleAt', 'Held sample tick', -1, 1e12, -1, 0.000001), extension: true },
-  ...buoys.map(i => ({
-    ...internal('sample' + i, 'Held height ' + (i + 1), 0, 1, -1, 0.000001),
-    extension: true,
-  })),
+  internal('sampleAt', 'Held sample tick', -1, 1e12, -1, 0.000001),
+  ...buoys.map(i => internal('sample' + i, 'Held height ' + (i + 1), 0, 1, -1, 0.000001)),
   internal('interval', 'Sample interval', 6, intervals.length - 1),
   internal('direction', 'Step direction', 0, directions.length - 1),
   internal('logic', 'Trigger logic', 0, logic.length - 1),

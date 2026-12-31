@@ -53,8 +53,6 @@ export interface DeviceDial {
   hidden?: boolean
   /** Consumed when editing or creating a patch, outside the playback clock. */
   actionOnly?: boolean
-  /** Added together after the original complete patch. Earlier files omit the whole group. */
-  extension?: boolean
 }
 export interface DeviceDefinition {
   id: string
@@ -99,13 +97,16 @@ export function deviceDefaults(spec: DeviceDefinition): DevicePatch {
 /** Take a defensive copy without invoking getters. Fractional automation can
  * land between UI ticks. Choice indexes and integer fields stay discrete. */
 export function readDevicePatch(spec: DeviceDefinition, input: unknown): DevicePatch {
-  if (!input || typeof input !== 'object' || Array.isArray(input)) throw TypeError('Incomplete ' + spec.id)
-  const count = Reflect.ownKeys(input).length
-  const older = count !== spec.dials.length
-  if (older && count !== spec.dials.filter(d => !d.extension).length) throw TypeError('Incomplete ' + spec.id)
+  if (
+    !input ||
+    typeof input !== 'object' ||
+    Array.isArray(input) ||
+    Reflect.ownKeys(input).length !== spec.dials.length
+  )
+    throw TypeError('Incomplete ' + spec.id)
   const checked: DevicePatch = {}
   for (const d of spec.dials) {
-    const value = older && d.extension ? d.value : Object.getOwnPropertyDescriptor(input, d.key)?.value
+    const value = Object.getOwnPropertyDescriptor(input, d.key)?.value
     if (
       !Number.isFinite(value) ||
       value < d.min ||

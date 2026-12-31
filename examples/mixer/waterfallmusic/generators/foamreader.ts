@@ -135,7 +135,7 @@ function bank(defs: Dial[], prefix: string, start: Patch): Dial[] {
   }))
 }
 const sound = [
-  { ...choice('bendMode', 'Bend output', 0, ['Grace notes', 'Pitch wheel']), hidden: false, extension: true },
+  { ...choice('bendMode', 'Bend output', 0, ['Grace notes', 'Pitch wheel']), hidden: false },
   ...field,
   ...lanes.flatMap((name, i) => bank(controls, name, starts[i]!)),
   ...oscillators.flatMap((start, i) => bank(lfoControls, 'L' + i, start)),
