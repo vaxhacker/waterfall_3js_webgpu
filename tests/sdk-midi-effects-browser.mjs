@@ -1,6 +1,7 @@
 import { picked, pickOption } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
+import { returnChecks } from './sdk-music-returns-ui.mjs'
 import assert from 'node:assert/strict'
 
 /** Run against a freshly opened installed WaterfallMusic workstation. */
@@ -118,7 +119,7 @@ export async function channelChainChecks(page) {
   for (const title of ['Transpose','Note range']) {
     await control('button','Add device').click()
     await control('combobox','Search devices').fill(title)
-    await mixer.getByRole('option',{name:title}).waitFor()
+    await mixer.getByRole('treeitem',{name:title,exact:true}).waitFor()
     await control('combobox','Search devices').press('Enter')
     await control('region','MIDI channel 1 · '+title).waitFor()
   }
@@ -137,6 +138,8 @@ export async function channelChainChecks(page) {
     const old=JSON.parse(save)
     old.version=1
     old.samplerChannel=10
+    // Version 1 had none of these.
+    for (const key of ['sendModes','returns','submix','stripFeeds']) delete old[key]
     delete old.routing
     delete old.legacySources
     delete old.clipOutputs
@@ -182,6 +185,7 @@ export async function channelChainChecks(page) {
  * through the same controls as the installed Music workstation. */
 export async function stripRoutingChecks(page) {
   await emptyTrackChecks(page)
+  await returnChecks(page)
   await fillTracks(page)
   const mixer = page.locator('midi-channel-mixer')
   await mixer.waitFor()

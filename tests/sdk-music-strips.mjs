@@ -192,9 +192,7 @@ export async function stripTouchChecks(page) {
       assert.equal(strip.targets.length, 16)
       assert.deepEqual(strip.targets.filter(([, w, h]) => w < 32 || h < 32), [], 'Targets' + at)
       const low = strip.targets.filter(([, , h, route]) => h < 44 && !route).map(([name]) => name.replace('MIDI channel 2 ', ''))
-      // A wide window shares its height with the chain. There the number stays low too.
-      const number = width < 600 ? [] : ['Select MIDI channel 2']
-      assert.deepEqual(low, [...number, 'name', 'Monitor In', 'Monitor Auto', 'Monitor Off', 'is empty, no instrument'], 'Low targets' + at)
+      assert.deepEqual(low, ['name', 'Monitor In', 'Monitor Auto', 'Monitor Off', 'is empty, no instrument'], 'Low targets' + at)
       assert.deepEqual(strip.small, [], 'Labels' + at)
       // As tall as before the keys grew, so a phone still shows as much of it.
       if (width < 600) assert.ok(strip.height <= 545, 'Strip height' + at + ': ' + strip.height)

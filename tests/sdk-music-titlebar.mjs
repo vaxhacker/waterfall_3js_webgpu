@@ -213,15 +213,25 @@ try {
   const grip = timing.getByRole('slider', { name: 'Position of Timing' })
   await grip.press('ArrowDown')
   assert.deepEqual(await titles(tab), ['Orbit Loom', 'Timing', 'Cirrus Bay'])
+  // The moved device takes the focus back in the next frame.
+  await settle(tab)
   assert.equal(await tab.evaluate(() => window.desk.shadowRoot.activeElement?.heading), 'Timing')
   await tab.evaluate(() => { for (const d of window.desk.devices) window.desk.mark(window.desk.folded, d.uid, true) })
   await settle(tab)
-  const from = await grip.boundingBox(), to = await bar(tab, 'Cirrus Bay').boundingBox()
-  await tab.mouse.move(from.x + 5, from.y + 5)
-  await tab.mouse.down()
-  await tab.mouse.move(to.x + 40, to.y + 8, { steps: 6 })
-  await tab.mouse.up()
-  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Cirrus Bay', 'Timing'])
+  const dragTo = async name => {
+    const from = await grip.boundingBox(), to = await bar(tab, name).boundingBox()
+    await tab.mouse.move(from.x + 5, from.y + 5)
+    await tab.mouse.down()
+    await tab.mouse.move(to.x + 40, to.y + 8, { steps: 6 })
+    await tab.mouse.up()
+    await settle(tab)
+    return to
+  }
+  // Timing changes notes, so it stays ahead of the instrument that plays them.
+  const to = await dragTo('Cirrus Bay')
+  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Timing', 'Cirrus Bay'])
+  await dragTo('Orbit Loom')
+  assert.deepEqual(await titles(tab), ['Timing', 'Orbit Loom', 'Cirrus Bay'])
   // Pressing on the presets must not pick the device up.
   const name = await orbit.locator('program-bar .display').boundingBox()
   await tab.mouse.move(name.x + 20, name.y + 8)
@@ -229,12 +239,12 @@ try {
   await tab.mouse.move(to.x + 40, to.y + 60, { steps: 6 })
   await tab.mouse.up()
   await tab.keyboard.press('Escape')
-  assert.deepEqual(await titles(tab), ['Orbit Loom', 'Cirrus Bay', 'Timing'])
+  assert.deepEqual(await titles(tab), ['Timing', 'Orbit Loom', 'Cirrus Bay'])
 
   // The next × slides under the pointer. A double-click still removes one device.
   await button(orbit, 'Remove Orbit Loom').dblclick()
   await settle(tab)
-  assert.deepEqual(await titles(tab), ['Cirrus Bay', 'Timing'])
+  assert.deepEqual(await titles(tab), ['Timing', 'Cirrus Bay'])
 
   // Everything in a bar is reached with Tab alone.
   await bar(tab, 'Cirrus Bay').getByRole('slider', { name: 'Position of Cirrus Bay' }).focus()

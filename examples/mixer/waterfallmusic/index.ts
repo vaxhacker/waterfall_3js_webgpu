@@ -24,12 +24,16 @@ import {
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
-import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
+import { connectControllers, inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import type { mountClips } from '@waterfallmusic/sdk/clips'
 
 // Internal print destinations share the clip deck, never its Duet windows.
 export type MusicMixer = ReturnType<typeof mountClips>
+/** A desk that can go on from where playback last stopped. */
+export interface PlayOn {
+  playOn(): void
+}
 export type MusicWindow =
   | 'mixer'
   | 'bindings'
@@ -130,10 +134,23 @@ export const musicParameters = Object.freeze(
   }),
 )
 
+/** Shift+Space, outside a field that takes text or opens with Space. The saved key
+ * names of Studio do not tell it from Space, so it cannot be a mapped key. */
+function isPlayOn(event: KeyboardEvent) {
+  if (event.key !== ' ' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
+  const path = event.composedPath().filter(node => node instanceof HTMLElement)
+  const [field] = path
+  return !(
+    path.some(node => node.isContentEditable || node.matches('dialog[open], [popover]')) ||
+    field?.matches('textarea, select, summary') ||
+    (field instanceof HTMLInputElement && field.type !== 'range')
+  )
+}
+
 /** A host can supply its own mixer and window commands. No DOM traversal,
  * browser event synthesis or access to a simulator instance is needed. */
 export function createMusicControllers<App extends string = MusicWindow>(
-  mix: MusicMixer,
+  mix: MusicMixer & Partial<PlayOn>,
   open: (id: MusicWindow | App) => void,
   song?: StepSequence,
   project?: MusicProject,
@@ -148,6 +165,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
     actions.set(key, action)
   }
   add('@transport.playPause', 'Play / pause', () => mix.togglePlayback())
+  if (mix.playOn) add('@transport.playOn', 'Play from the last stop', () => mix.playOn!())
   add('@transport.stop', 'Stop and rewind', () => mix.stop())
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
   add('@transport.forward', 'Cue one second later', () => mix.seek(mix.position + 1))
@@ -365,7 +383,21 @@ export function createMusicControllers<App extends string = MusicWindow>(
         throw RangeError('Value outside dial range or step')
       apply(new Map([[id, x]]), new Map())
     },
-    connect: (options?: Parameters<typeof connectControllers>[1]) => connectControllers(devices, options),
+    connect(options?: Parameters<typeof connectControllers>[1]) {
+      const disconnect = connectControllers(devices, options)
+      const forget = mix.playOn
+        ? inputDispatcher.register('preview', event => {
+            if (!isPlayOn(event) || options?.modal?.() || devices.learn || devices.testing) return
+            event.preventDefault()
+            // A held key would stop what it has just started.
+            if (!event.repeat) host.invoke('@transport.playOn')
+          })
+        : undefined
+      return () => {
+        forget?.()
+        disconnect()
+      }
+    },
   }
 }
 export type MusicControllers = ReturnType<typeof createMusicControllers>

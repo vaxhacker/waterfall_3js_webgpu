@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
@@ -22,6 +22,7 @@ const { outputFiles } = await build({
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
         "export { busAudible, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { loopCeiling, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
         "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
         "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
         "export { defaults } from '@waterfallsim/studio/scene/settings'",
@@ -42,6 +43,7 @@ const { outputFiles } = await build({
 export const {
   addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
   presetSheet, presetTags, presetWords,
+  loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createMixer, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
@@ -49,5 +51,5 @@ export const {
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
-  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong,
+  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

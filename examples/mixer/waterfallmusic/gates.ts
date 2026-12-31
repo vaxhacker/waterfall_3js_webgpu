@@ -2,6 +2,7 @@ import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { type LoopClock, songTime, soundingLap, soundingLaps } from '@waterfallmusic/sdk/loop-clock'
 
 export type InputId = Bus
 export const musicInputs = mixerBuses
@@ -106,6 +107,7 @@ export class MidiGates {
   private strips = new Map<AudioParam, GateSchedule>()
   private until = 0
   private dirty = true
+  private loopVersion = 0
   private invalidate = () => {
     this.dirty = true
   }
@@ -116,6 +118,7 @@ export class MidiGates {
     readonly origin: number,
     readonly start = origin,
     readonly stop = Infinity,
+    readonly loop?: LoopClock,
   ) {
     project.sequence.addEventListener('change', this.invalidate)
     project.sequence.addEventListener('generator-recall', this.invalidate)
@@ -132,9 +135,10 @@ export class MidiGates {
   schedule() {
     const now = this.context.currentTime
     const { sequence } = this.project
-    if (this.dirty) {
+    if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
       this.release()
       this.dirty = false
+      this.loopVersion = this.loop?.version ?? 0
       this.until = 0
       const routes = this.project.gateRouting()
       for (const bus of this.routed) {
@@ -145,7 +149,7 @@ export class MidiGates {
       this.routed = new Set(routes.keys())
       if (!routes.size) return
       const read = () => sequence.laps(() => sequence.messages())
-      const laps = sequence.currentLap(Math.max(this.start, now) - this.origin, read)
+      const laps = sequence.currentLap(songTime(this, sequence, Math.max(this.start, now)), read)
       const upcoming = sequence.nextLap(read)
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
@@ -167,23 +171,29 @@ export class MidiGates {
     const from = Math.max(this.origin, this.start, this.until, now)
     const end = Math.min(this.stop, now + 0.8)
     if (from >= end) return
-    const span = sequence.seconds
-    const first = Math.floor((from - this.origin) / span)
-    const lap = Math.floor((Math.max(this.start, now) - this.origin) / span)
+    const heard = soundingLap(this, sequence, Math.max(this.start, now)).id
+    const ahead = [...soundingLaps(this, sequence, from, end)].filter(
+      ({ base, from: opens, to }) => base + opens < end && base + to > from,
+    )
     for (const [gain, envelope] of this.strips) {
-      for (let i = first; this.origin + i * span < end; i++) {
-        const start = this.origin + i * span
-        const laps = i > lap && envelope.next ? envelope.next : envelope.current
-        const edges = laps[Math.min(i, laps.length - 1)]!
+      for (const { id, lap, base, from: opens, to } of ahead) {
+        const laps = id > heard && envelope.next ? envelope.next : envelope.current
+        const edges = laps[Math.min(lap, laps.length - 1)]!
+        // Restore the velocity that is held here, after a seek, an edit, a late
+        // refill or a jump into the middle of a note.
+        const begin = Math.max(from, base + opens)
         let current = 0
         for (const { seconds, level } of edges) {
-          const at = start + seconds
-          if (at >= end || seconds >= span) break
-          if (at <= from) current = level
-          else gain.setValueAtTime(level, at)
+          const at = base + seconds
+          if (at > begin || seconds >= to) break
+          current = level
         }
-        // Restore the current velocity on seek, an edit or a late refill.
-        if (i === first) gain.setValueAtTime(current, from)
+        gain.setValueAtTime(current, begin)
+        for (const { seconds, level } of edges) {
+          const at = base + seconds
+          if (at >= end || seconds >= to) break
+          if (at > begin) gain.setValueAtTime(level, at)
+        }
       }
       if (end === this.stop) gain.setValueAtTime(0, end)
     }

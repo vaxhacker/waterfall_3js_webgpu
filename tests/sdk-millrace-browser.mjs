@@ -38,7 +38,9 @@ export async function millraceChecks(page) {
   assert.doesNotMatch(await panel.innerText(), /MIDI CH|MIDI To|Audio To|\bBPM\b/i)
   assert.equal(await picked(source), 'Phrase only')
   // The titlebar takes it off the track. A menu inside it does not.
-  assert.deepEqual((await source.evaluate(field => field.getRootNode().host.rows())).map(row => row.id), ['phrase', 'both'])
+  await source.click()
+  assert.deepEqual((await source.page().locator('music-dropdown #menu:popover-open').getByRole('option').allTextContents()).map(name => name.trim()), ['Phrase only', 'Phrase + steps'])
+  await source.press('Escape')
   await showMixer()
   await play(page, 3, 'Wf33')
   assert.equal(await routeMenu(mixer, 'MIDI channel 3 MIDI To').count(), 0)

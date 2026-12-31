@@ -20,11 +20,11 @@ The page remembers these preferences in browser storage when available. They sta
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
-3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Master** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. A narrow window keeps the pitch controls and export behind the tuning fork. A phone also keeps swing there.
+3. In the bar at the bottom, make sure **Loop** is on and press the water orb. Space pauses or resumes. S stops and rewinds. The bar stays on screen whichever windows are open. Drag the slider over the bars to move through the song. The volume there sets the overall level, the same one as **Master** in Audio Mixer. Drag a number up or down, or click it to type one. Double-click it to reset it. The key with the two sliders holds the count-in and the sound of the metronome, and whatever a narrower window has no room for.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
-5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the tuning fork in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
+5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the key with the two sliders in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
 
-New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
+New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master stays available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
 
 SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control only works tracks that exist. The limits are 16 MIDI and 16 audio tracks. Songs saved before track membership was recorded reopen with all 31 audio strips and keep them. Only adding another is refused.
 
@@ -33,6 +33,18 @@ SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen f
 Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 
 The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long and short. At eight steps per beat each half follows that same pulse. Triplets stay straight. Older songs can still load their PX-24 patterns. Legacy pattern swing never changes the transport.
+
+## Move around the song
+
+The position counts bars, beats and sixteenths. Drag one of its numbers, click it to type, or change it with the arrow keys. Space plays from the cursor and Shift+Space goes on from where playback last stopped.
+
+The signature sets the length of the bar, up to 24 sixteenths. Its lower number is the beat that the position, the ruler and the metronome count. 3/4 and 6/8 are equally long and sound the same.
+
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+
+The metronome goes straight to the loudspeaker and is never in an export or a print. A count-in runs before Play when a track is armed. Press **Tap tempo**, the pointing hand, once for each beat. The tempo changes when the taps are even.
+
+In the SDK these are `transport.cue(step)`, `transport.playOn()`, `sequence.setSignature(beats, unit)`, `transport.setLoopRange({ start, length })`, `transport.metronome.set(settings)` and `transport.tap()`. Places and lengths are whole sixteenths, counted from 0.
 
 ## PX-24XXL
 
@@ -85,7 +97,7 @@ if (out.describe().connected) out.arm(10, true);
 out.disconnect();
 ```
 
-For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port.
+For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port. With a `LoopClock` in `loop` the queue follows a loop range and its jumps.
 
 ## Sample the current pattern
 
@@ -140,7 +152,13 @@ Use **Undo input** for the last input move. **Undo strip routing** covers the la
 
 Set **Audio To** on the source audio strip to Main, another strip or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
 
-Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
+A new song has returns A and B. Use **+** and **−** beside **Returns** to have up to four. Press **Returns** to hide or show them. Click a name to change it. Each track has one send for every return.
+
+Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three. **Post Pan** appears on A and B in older songs. It follows pan and mute, but not the level.
+
+**Audio To** on a return chooses Main, a track or **Sends Only**. A route that would feed back is disabled, and so is the send of a track that a return plays into. Returns can also send to each other and to themselves. These sends are off until you press the dial. A limiter keeps what comes back below −6 dBFS, and each lap takes at least 2.7 ms. Remove an enabled send with × in the signal chain of the return.
+
+Solo on a return silences the direct sound of every track and keeps their sends. Solo on a track leaves the returns audible. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
 
 ### Print a pattern
 
@@ -336,7 +354,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 
 | Module                                                             | Public interface                                                                                                                           |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes and feeds them                                            |
+| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes, names, routes and feeds them                             |
+| `@waterfallmusic/sdk/return-strips`                                | `returnStrips` and `returnControls` put the returns into `sound-mixer`. `sendsOf` lists the sends of a strip                               |
 | `@waterfallsim/sdk/input`                                          | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                                             |
 | `@waterfallsim/studio/controls/midi-input`                         | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                                    |
 | `@waterfallsim/studio/controls/devices`                            | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`                           |
@@ -365,6 +384,10 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                                               |
 | `@waterfallmusic/sdk/water-orb`, `/soft-key`, `/pen-marks`         | `water-orb` and `soft-key`, buttons for any panel, and their hand-drawn icons                                                              |
 | `@waterfallmusic/sdk/song-slider`, `/slide-digits`, `/drag-number` | A slider over bars and beats, a running number, and a number to drag or type                                                               |
+| `@waterfallmusic/sdk/place-field`                                  | `place-field`, bars, beats and sixteenths to drag or type                                                                                  |
+| `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                                |
+| `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a recording sounds when only a part of the song repeats                               |
+| `@waterfallmusic/sdk/metronome`, `/tap-tempo`                      | `Metronome`, its settings and ticks, and `TapTempo`. The transport has one of each                                                         |
 | `@waterfallmusic/sdk/stream-fader`, `/twin-meter`, `/fast-draw`    | A fader with its meter in the groove, and one draw per frame for values that change all the time                                           |
 | `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                                            |
 | `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                                     |

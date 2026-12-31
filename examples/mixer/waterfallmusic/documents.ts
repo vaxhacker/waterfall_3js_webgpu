@@ -1,5 +1,6 @@
 import {
   mixerBuses,
+  checkedReturns,
   checkedSends,
   legacySends,
   type SendModes,
@@ -46,7 +47,9 @@ import {
   type TrackRouting,
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { readReturns, type LentReturns } from '@waterfallmusic/sdk/returns'
+import { readReturns, returnGraph, returnIds, type ReturnLanes } from '@waterfallmusic/sdk/returns'
+import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
+import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -95,10 +98,15 @@ type SongVersion =
       sendModes?: SendModes
       stripFeeds?: StripFeeds
       constellation?: Rack
-      /** Returns C and D. A song without them has no such field. */
-      returns?: LentReturns
+      /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
+      returns?: ReturnLanes
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
+      /** The note that counts as a beat, where the length of the bar alone would
+       * say another one: 8 for 6/8, which is as long as 3/4. */
+      beatUnit?: BeatUnit
+      /** The part of the song that repeats, in sixteenths. Without it all of it. */
+      loopRange?: StepRange
     })
 
 export type MusicSong = SongData & SongVersion
@@ -232,12 +240,13 @@ function inputChannel(song: MusicSong, id: InputId): number {
 }
 
 /** A lent strip takes sends only, so nothing else in the song may use it. */
-function checkedSongReturns(song: Extract<MusicSong, { version: 3 }>) {
+function checkedSongReturns(song: LoadedSong) {
   const returns = readReturns(song.returns)
   const audio = song.trackLayout?.audio
   if (!Object.keys(returns).length || !same(returns, song.returns) || !audio)
-    throw TypeError('Expected return C or D with a track layout.')
-  const strips = new Set<string>(Object.values(returns).map(lane => lane.strip))
+    throw TypeError('Expected returns with a track layout.')
+  const lanes = Object.values(returns).filter(lane => lane !== null)
+  const strips = new Set<string>(lanes.flatMap(lane => ('strip' in lane ? [lane.strip] : [])))
   const { submix = {}, stripFeeds = {} } = song
   const used = [
     ...audio,
@@ -247,8 +256,11 @@ function checkedSongReturns(song: Extract<MusicSong, { version: 3 }>) {
     ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
   ]
   if (used.some(id => strips.has(id))) throw TypeError('A return shares its strip with a track.')
-  if (Object.values(returns).some(lane => Object.keys(lane.sends).some(id => !audio.some(bus => bus === id))))
-    throw TypeError('A return has a send from a missing track.')
+  // A return may also send to a return, by its letter.
+  const known = new Set<string>([...audio, ...returnIds, 'sends'])
+  if (lanes.some(({ to = 'sends', sends = {} }) => [to, ...Object.keys(sends)].some(id => !known.has(id))))
+    throw TypeError('A return has a link to a missing track.')
+  checkedReturns(returnGraph(returns), submix, stripFeeds)
   return returns
 }
 
@@ -282,6 +294,8 @@ function readSong(text: string) {
       ...(modern && Object.hasOwn(song, 'stripFeeds') ? ['stripFeeds'] : []),
       ...(modern && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
       ...(modern && Object.hasOwn(song, 'returns') ? ['returns'] : []),
+      ...(modern && Object.hasOwn(song, 'beatUnit') ? ['beatUnit'] : []),
+      ...(modern && Object.hasOwn(song, 'loopRange') ? ['loopRange'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -371,6 +385,15 @@ function readSong(text: string) {
   if (song.samplerChannel !== undefined && (song.samplerChannel !== 0 || !modern))
     sequence.channel(song.samplerChannel)
   sequence.clock(song.tempo, song.length)
+  if (modern) {
+    if (song.beatUnit !== undefined) {
+      sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
+      if (sequence.chosenBeat !== song.beatUnit)
+        throw TypeError('Expected another beat than the bar implies.')
+    }
+    if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
+      throw TypeError('Unexpected fields in the loop range.')
+  }
   for (const id of buses) {
     const channel = inputChannel(song, id)
     if (channel !== 0 || (!modern && id === 'Wf33')) sequence.channel(channel)
@@ -446,7 +469,7 @@ function readSong(text: string) {
       song.sendModes = checkedSends(song.sendModes)
       if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
     }
-    if (song.version === 3 && song.returns !== undefined) song.returns = checkedSongReturns(song)
+    if (modern && song.returns !== undefined) song.returns = checkedSongReturns(song)
     const normalized = savedRouting(sequence, song.submix, song.sendModes)
     const expected =
       modern && !normalized.routing ? channelNumbers.map(n => sequence.routing(n)) : normalized.routing
@@ -517,6 +540,7 @@ function summary(
   return {
     tempo: sequence.tempo,
     length: sequence.length,
+    ...(sequence.chosenBeat ? { signature: sequence.signature } : {}),
     loop,
     concertA,
     receiver,
@@ -577,7 +601,7 @@ export class MusicDocuments extends EventTarget {
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
-    const returns = this.project.usedReturns
+    const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
       soundVersion: this.project.soundVersion,
@@ -589,6 +613,8 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
+      ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
+      ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
       ...score(sequence),
@@ -664,6 +690,9 @@ export class MusicDocuments extends EventTarget {
       project.restoreReturns(song.returns)
       project.restoreTracks(tracks)
     })
+    // The transport has heard of the new bars by now, so they do not stretch it.
+    transport.setLoopRange(song.loopRange)
+    transport.stopPoint = undefined
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }
@@ -684,7 +713,7 @@ function meter(label: string, song: Summary) {
   const notes = song.hits.reduce((sum, n) => sum + n, 0)
   const channels = song.hits.filter(n => n > 0).length
   return html`<section aria-label=${label}>
-    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps</span>
+    <header><b>${label}</b><span>${song.tempo} BPM</span><span>${song.length} steps${song.signature ? ' · ' + signatureText(song.signature) : ''}</span>
       <span>${song.loop ? 'Loop' : 'One pass'}</span></header>
     <div class="meter" aria-hidden="true">
       ${song.hits.map(

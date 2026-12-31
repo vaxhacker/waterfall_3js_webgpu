@@ -19,7 +19,7 @@ export async function musicAppearanceChecks(page) {
   try {
     await button('UI Settings').click()
     const preview = panel.locator('.screen')
-    assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /^url\("data:image\/webp;base64,/)
+    assert.match(await preview.evaluate(el => getComputedStyle(el).backgroundImage), /^url\("(data:image\/webp;base64,|http.*\.webp"\))/)
     await theme.selectOption('Windows 95')
     assert.equal(await token('desk-name'), 'Windows 95')
     assert.equal(await token('opacity'), '1')

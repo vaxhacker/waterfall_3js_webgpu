@@ -29,6 +29,14 @@ import {
   editMidiEffects,
   type MidiEffects,
 } from '@waterfallmusic/sdk/midi-effects'
+import {
+  beatSteps,
+  checkedSignature,
+  impliedSignature,
+  signatureSteps,
+  type BeatUnit,
+  type TimeSignature,
+} from '@waterfallmusic/sdk/time-signature'
 /** Public editor and wire format. All track, channel and step numbers start at 1. */
 export const midiDials = {
   volume: ['Volume', 7, 100],
@@ -432,19 +440,61 @@ export class StepSequence extends EventTarget {
       this.dispatchEvent(new Event('generator-patch'))
     } else this.changed()
   }
-  advanceGenerators(seconds: number) {
+  /** Turn to the pages that are queued for this moment. `seconds` counts on over
+   * the laps. With `running`, the bars that this cycle has already played keep
+   * their page, so that an echo of them does not change its notes. */
+  advanceGenerators(seconds: number, running = false) {
     const tick = this.generatorPosition(seconds)
+    let noted = !running
     for (const [i, state] of this.sources.entries()) {
       if (!state.active) continue
       const p = state.patches[state.active]
       if (!p) continue
       const delta = generators[state.active]!.advance?.(p, tick)
-      if (delta)
-        this.setGenerator(i + 1, {
-          ...state,
-          patches: { ...state.patches, [state.active]: { ...p, ...delta } },
-        })
+      if (!delta) continue
+      if (!noted) this.keepPlayedBars(seconds)
+      noted = true
+      this.setGenerator(i + 1, {
+        ...state,
+        patches: { ...state.patches, [state.active]: { ...p, ...delta } },
+      })
     }
+  }
+  // The sources of bars that were played before a recall, counted from the
+  // start of the performance. They matter as long as their cycle can still ring.
+  private played: { first: number; bars: GeneratorState[][] } | undefined
+  private keepPlayedBars(seconds: number) {
+    const first = this.lapNumber(seconds) * this.bars
+    const count = this.barNumber(seconds) - 1
+    if (!count) return
+    const sources = this.sources.slice()
+    this.played = {
+      first,
+      bars: Array.from({ length: count }, (_, bar) => this.playedAt(first + bar) ?? sources),
+    }
+  }
+  private playedAt(bar: number) {
+    return this.played?.bars[bar - this.played.first]
+  }
+  /** The cycle that a recall has divided, if any. */
+  private get dividedLap() {
+    return this.played && Math.floor(this.played.first / this.bars)
+  }
+  /** Forget the pages of played bars, once the song has started over or jumped
+   * away. Players that have planned further with them look again. */
+  forgetPlayedBars(replan = false) {
+    if (!this.played) return
+    this.played = undefined
+    this.eventPlan = undefined
+    if (!replan) return
+    this.recallEdits++
+    this.dispatchEvent(new Event('generator-recall'))
+  }
+  /** Whether some bars of this lap, or of the one before, played another page.
+   * Without a lap, whether any are still kept. */
+  hasPlayedBars(lap = 0) {
+    const divided = this.dividedLap
+    return divided !== undefined && lap <= divided + 1
   }
   /** A generator wraps every bar, including inside a longer PX cycle. Keep
    * the elapsed clock absolute so a seek into a later lap retains its phase. */
@@ -474,6 +524,18 @@ export class StepSequence extends EventTarget {
     this.pages = pages.at(-1) === this.sources ? undefined : pages
     this.changed()
   }
+  /** What the generators play once their queued pages have turned. */
+  private queuedSources() {
+    const next = this.sources.map(state => {
+      const p = state.active ? state.patches[state.active] : undefined
+      const delta = p && generators[state.active!]!.advance?.(p, 0)
+      return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
+    })
+    return next.every((state, i) => state === this.sources[i]) ? undefined : next
+  }
+  get recallQueued() {
+    return !this.pages && !!this.queuedSources()
+  }
   private beforeRecall: { bars: number; sources: GeneratorState[] } | undefined
   /** Read this cycle with any queued change starting in the next bar. Run
    * the whole score through the devices so held notes keep their releases. */
@@ -485,16 +547,14 @@ export class StepSequence extends EventTarget {
     return projected ? projected.value : read()
   }
   /** Preview the recalled patch, leaving the first preserveBars bars alone.
-   * A following cycle gets the recalled patch from its opening downbeat. */
+   * A following cycle gets the recalled patch from its opening downbeat. It also
+   * drops the older page of bars that were played before the last recall. */
   nextLap<T>(read: () => T, preserveBars = 0): T | undefined {
     if (this.pages) return
+    const played = this.played
     const current = this.sources
-    const next = current.map(state => {
-      const p = state.active ? state.patches[state.active] : undefined
-      const delta = p && generators[state.active!]!.advance?.(p, 0)
-      return delta ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...delta } } } : state
-    })
-    if (next.every((state, i) => state === current[i])) return
+    const next = this.queuedSources() ?? (played && !preserveBars ? current : undefined)
+    if (!next) return
     // Previewing a recall must use the queued patch throughout the graph
     // without replacing the current plan or moving its held voice slots.
     const currentPlan = this.eventPlan
@@ -505,11 +565,13 @@ export class StepSequence extends EventTarget {
     this.sendSlots = sends.map(slots => new Map(slots))
     this.sources = next
     this.beforeRecall = preserveBars ? { bars: preserveBars, sources: current } : undefined
+    if (!preserveBars) this.played = undefined
     this.eventPlan = undefined
     try {
       return read()
     } finally {
       this.sources = current
+      this.played = played
       this.beforeRecall = previous
       this.eventPlan = currentPlan
       this.feedSlots = feeds
@@ -551,11 +613,14 @@ export class StepSequence extends EventTarget {
     if (to !== Infinity) integer(to, 0, Number.MAX_SAFE_INTEGER)
     const late = this.delayedLaps()
     const paged = this.lastPage
-    const steady = Math.max(paged, ...late)
+    // A cycle that a recall has divided differs from all that follow.
+    const divided = this.dividedLap
+    const split = divided === undefined || divided < from ? -1 : divided
+    const steady = Math.max(paged, split + 1, ...late)
     const last = Math.max(from, Math.min(to, steady))
     let current: { lap: T } | undefined
     for (let lap = from; lap <= last; lap++) {
-      if (!current || lap <= paged || late.has(lap)) {
+      if (!current || lap <= paged || late.has(lap) || lap === split || lap === split + 1) {
         const previous = this.lap
         this.lap = lap >= steady ? Infinity : lap
         try {
@@ -572,8 +637,9 @@ export class StepSequence extends EventTarget {
     return this.pages ? Math.ceil(this.pages.length / this.bars) - 1 : 0
   }
   private pageAt(bar: number) {
+    if (!this.pages) return Number.isFinite(this.lap) ? this.playedAt(this.lap * this.bars + bar) : undefined
     const lap = Math.min(this.lap, this.lastPage)
-    return this.pages?.[Math.min(lap * this.bars + bar, this.pages.length - 1)]
+    return this.pages[Math.min(lap * this.bars + bar, this.pages.length - 1)]
   }
   /** Laps completed before this moment. */
   lapNumber(seconds: number) {
@@ -584,6 +650,18 @@ export class StepSequence extends EventTarget {
   }
   protected generatorOnset(t: number) {
     return t
+  }
+  /** When a sixteenth of the song sounds, with swing. Counts from 0. */
+  stepTime(step: number) {
+    const bar = Math.floor(step / this.length)
+    return ((bar * this.length + this.generatorOnset(step - bar * this.length)) * 15) / this.tempo
+  }
+  /** The sixteenth of the song that sounds at this moment. Undoes stepTime. */
+  stepAt(seconds: number) {
+    const span = (this.length * 15) / this.tempo
+    const bar = Math.max(0, Math.round((seconds - this.barTime(seconds)) / span))
+    // Undoing the swing can end just short of the step it started from.
+    return bar * this.length + Math.min(this.length - 1, Math.floor(this.generatorPosition(seconds) + 1e-6))
   }
   private chains = channelNumbers.map(() => emptyMidiChain())
   private racks = channelNumbers.map(() => defaultMidiEffects())
@@ -751,6 +829,9 @@ export class StepSequence extends EventTarget {
   private held = new Map<number, Partial<Record<MidiDial, number>>>()
   private bpm = 120
   private span = 16
+  // Only a beat length that differs from what the bar implies. It changes how
+  // the bar is counted and shown, never which steps sound or when.
+  private beat: BeatUnit | undefined
   private revision = 0
   private previewEdits = 0
   private recallEdits = 0
@@ -778,6 +859,27 @@ export class StepSequence extends EventTarget {
     const steps = phraseLength(source)
     const bars = (this.passes * steps) / gcd(this.passes * this.span, steps)
     return bars <= 16 ? bars : this.passes
+  }
+  /** How the bar is counted. Without a choice its length decides: 16 is 4/4. */
+  get signature(): TimeSignature {
+    const { beat, span } = this
+    return beat === undefined ? impliedSignature(span) : { beats: span / beatSteps(beat), unit: beat }
+  }
+  /** The chosen beat length, when it says more than the length of the bar. */
+  get chosenBeat(): BeatUnit | undefined {
+    return this.beat
+  }
+  /** Set the length of the bar and of its beats. From 3/4 to 6/8 only the count
+   * changes, so a playing song goes on undisturbed. */
+  setSignature(beats: number, unit: number) {
+    const next = checkedSignature(beats, unit)
+    const length = signatureSteps(next)
+    const beat = impliedSignature(length).unit === next.unit ? undefined : next.unit
+    if (length !== this.span) return this.retime(this.bpm, length, beat)
+    if (beat === this.beat) return
+    this.beat = beat
+    this.previewEdits++
+    this.dispatchEvent(new Event('signature'))
   }
   get seconds() {
     return (this.span * this.bars * 15) / this.bpm
@@ -828,6 +930,7 @@ export class StepSequence extends EventTarget {
     this.instrumentChannels.delete(n)
     this.previousRoutes = undefined
     this.beforeRecall = undefined
+    this.played = undefined
     this.delayed = undefined
     for (const slots of [...this.feedSlots, ...this.sendSlots]) slots.clear()
     this.routes = this.routes.map((route, index) => {
@@ -941,14 +1044,23 @@ export class StepSequence extends EventTarget {
     this.names = source.names.slice()
     this.bpm = source.bpm
     this.span = source.span
+    const recounted = this.beat !== source.beat
+    this.beat = source.beat
     this.held.clear()
     this.pages = undefined
+    this.played = undefined
     this.changed()
+    if (recounted) this.dispatchEvent(new Event('signature'))
   }
+  /** A new length goes back to the signature that it implies. */
   clock(tempo: number, length = this.span) {
+    this.retime(tempo, length, length === this.span ? this.beat : undefined)
+  }
+  private retime(tempo: number, length: number, beat: BeatUnit | undefined) {
     integer(tempo, 30, 300)
     this.passes = this.cycle(integer(length, 1, voiceCount))
     this.span = length
+    this.beat = beat
     this.bpm = tempo
     this.changed()
   }
@@ -1156,6 +1268,7 @@ export class StepSequence extends EventTarget {
       version: this.version,
       tempo: this.tempo,
       length: this.length,
+      signature: this.signature,
       seconds: this.seconds,
       bars: this.bars,
       parameters: midiDials,

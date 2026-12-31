@@ -88,7 +88,9 @@ async function moveEmbeddedWindow(page, desk) {
   await panel.evaluate(element => element.restorePosition(.5, .5))
   const restored = await panel.boundingBox()
   near(restored.x, narrow.x + (narrow.width - restored.width) / 2, 'Restore horizontal position')
-  near(restored.y, narrow.y + (floor + 8 - narrow.y - restored.height) / 2, 'Restore vertical position')
+  // A narrow desk has a taller transport.
+  const lower = (await desk.locator('music-dock').boundingBox()).y
+  near(restored.y, narrow.y + (lower - narrow.y - restored.height) / 2, 'Restore vertical position')
   await resize(room.width)
   await handle.press('Home')
   const home = await panel.boundingBox()

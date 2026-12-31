@@ -1,6 +1,5 @@
 import '@waterfallsim/studio/ui/face-picker'
-import { isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
-import { trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import { removalUndo, trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
@@ -49,7 +48,8 @@ import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
+import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
+import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
@@ -60,6 +60,13 @@ import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
+import {
+  resetSends,
+  returnControls,
+  returnStrips,
+  sendsOf,
+  stripState,
+} from '@waterfallmusic/sdk/return-strips'
 import glass from './music.svg' with { type: 'text' }
 import tile from './music-tile.svg' with { type: 'text' }
 import falls from './mixer-falls.webp'
@@ -108,7 +115,7 @@ export function createWorkstation(
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
   const exporter = exportApp(project, save)
-  const mixer: MusicMixer = {
+  const mixer = {
     ...clips,
     get selectedTrack() {
       return clips.selectedTrack
@@ -126,12 +133,13 @@ export function createWorkstation(
       return clips.tracks.every(strip => !strip.busy)
     },
     togglePlayback: transport.togglePlayback,
+    playOn: transport.playOn,
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
       save((await encode()).blob)
     },
-  }
+  } satisfies MusicMixer & PlayOn
   const sampleWF33 = () => {
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
@@ -216,6 +224,13 @@ export function createWorkstation(
       return (await stripChain.value?.revealSetting('strip:' + effect, field)) ?? false
     },
   }
+  // Hidden returns keep sounding. The next desk shows them again.
+  let returnsShown = true
+  const showReturns = (on: boolean) => {
+    if (returnsShown === on) return
+    returnsShown = on
+    shell.requestUpdate()
+  }
   const readTick = () => sequence.generatorPosition(transport.position)
   const editRack = (event: CustomEvent<{ constellation: Rack }>) => {
     // Rack edits belong to the song, outside the Studio settings listener.
@@ -281,6 +296,9 @@ export function createWorkstation(
                 dryStart: !project.instruments.legacy,
                 input: sources.map(source => source.title).join(' + '),
                 summary,
+                sends: sendsOf(project, id),
+                reset: resetSends(project, id),
+                status: (now: Settings) => stripState(project, id, now) || summary || 'Empty',
               },
             ] as const
           }),
@@ -290,10 +308,11 @@ export function createWorkstation(
           void sound.value?.selectSource(id)
         }
         return html`<sound-mixer style=${bay} ${ref(sound)} externalTransport .stripRack=${stripRack} .haptics=${!!project.audio.haptics} .audioStrips=${strips}
-         .stripOwner=${(id: ChannelId) => (isReturn(id) || strips.has(id) ? project.trackId(id) : undefined)}
-        .trackActions=${(track: string) => {
+        .returnStrips=${returnsShown ? returnStrips(project) : new Map()}
+        .stripOwner=${(id: TrackId) => (project.hasStrip(id) ? project.trackId(id) : undefined)}
+        .trackActions=${(track: TrackId) => {
           const bus = project.tracks.audio.find(id => id === track)
-          return trackControls(
+          return html`${trackControls(
             'audio',
             strips.size,
             audioTrackLimit,
@@ -302,12 +321,16 @@ export function createWorkstation(
             () => {
               if (bus) project.removeAudioTrack(bus)
             },
-            {
-              label: project.removedTrack,
-              problem: project.undoProblem,
-              run: () => project.undoRemoveTrack(),
-            },
-          )
+          )}${returnControls(project, {
+            shown: returnsShown,
+            show: showReturns,
+            selected: track,
+            select: id => void sound.value?.selectSource(id),
+          })}${removalUndo({
+            label: project.removedTrack,
+            problem: project.undoProblem,
+            run: () => project.undoRemoveTrack(),
+          })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
@@ -373,6 +396,7 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

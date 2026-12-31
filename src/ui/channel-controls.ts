@@ -2,22 +2,31 @@ import { css, html, LitElement } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
 import { emit } from '@waterfallsim/studio/ui/events'
+import type { SendMode } from '@waterfallsim/studio/scene/mixer'
 
 export type ChannelRename = { channel: number; name: string }
 
-/** The host owns track identity, routing and lifecycle. Both mixers use the same controls. */
+export type RemovalUndo = { label: string | undefined; problem?: string | undefined; run: () => void }
+
+/** The host owns track identity, routing and lifecycle. Both mixers use the same controls.
+ * Without `add` there is no room for another one, whatever the count says. */
 export function trackControls(
-  kind: 'audio' | 'MIDI', count: number, capacity: number, selected: string | undefined,
-  add: () => void, remove: () => void,
-  undo?: { label: string | undefined; problem?: string | undefined; run: () => void },
+  kind: 'audio' | 'MIDI' | 'return', count: number, capacity: number, selected: string | undefined,
+  add: (() => void) | undefined, remove: () => void, undo?: RemovalUndo,
 ) {
-  return html`<button type="button" aria-label=${'Add ' + kind + ' track'} title=${'Add ' + kind + ' track'}
-      ?disabled=${count >= capacity} @click=${add}>+</button>
-    <span aria-live="polite" aria-label=${kind + ' tracks'}>${count}/${capacity}</span>
-    <button type="button" aria-label=${'Remove ' + kind + ' track'}
-      title=${selected ? 'Remove ' + selected : 'Select a ' + kind + ' track to remove'}
+  const one = kind === 'return' ? kind : kind + ' track'
+  return html`<button type="button" aria-label=${'Add ' + one} title=${'Add ' + one}
+      ?disabled=${!add || count >= capacity} @click=${add}>+</button>
+    <span aria-live="polite" aria-label=${one + 's'}>${count}/${capacity}</span>
+    <button type="button" aria-label=${'Remove ' + one}
+      title=${selected ? 'Remove ' + selected : 'Select a ' + one + ' to remove'}
       ?disabled=${!selected} @click=${remove}>−</button>
-    ${undo?.label ? html`<button type="button" class="undo-remove" title=${'Bring back ' + undo.label + ' with its settings and connections'}
+    ${removalUndo(undo)}`
+}
+
+/** One button for the last thing removed, whatever kind it was. */
+export function removalUndo(undo?: RemovalUndo) {
+  return html`${undo?.label ? html`<button type="button" class="undo-remove" title=${'Bring back ' + undo.label + ' with its settings and connections'}
       @click=${undo.run}>Undo remove ${undo.label}</button>` : null}
     ${undo?.problem ? html`<span class="undo-problem" role="alert">${undo.problem}</span>` : null}`
 }
@@ -30,9 +39,12 @@ export const firstTrack = (kind: 'audio' | 'MIDI', add: () => void) =>
 export class MixerChannelName extends LitElement {
   static override properties = {
     kind: {}, channel: { type: Number }, value: {}, placeholder: {}, fallback: { reflect: true },
+    label: {},
   }
   declare kind: string
   declare channel: number
+  /** What the name belongs to, when that is not a numbered channel. */
+  declare label?: string | undefined
   declare value: string
   declare placeholder?: string
   /** The name to show while `value` is empty. It is never sent as a rename.
@@ -91,7 +103,7 @@ export class MixerChannelName extends LitElement {
     input.blur()
   }
   protected override render() {
-    const label = this.kind + ' channel ' + this.channel
+    const label = this.label ?? this.kind + ' channel ' + this.channel
     return html`<input part="field" type="text" maxlength="32" spellcheck="false"
       aria-label=${label + ' name'} placeholder=${this.placeholder ?? 'Name'}
       title=${this.fallback ? this.shown + ' · Rename' : this.value || 'Rename ' + label} .value=${this.editing ?? this.shown}
@@ -158,6 +170,41 @@ export class MixerChannelMonitor extends LitElement {
   }
 }
 customElements.define('mixer-channel-monitor', MixerChannelMonitor)
+
+/** Where the sends to one return start: before the level, pan and mute of a channel,
+ * or behind them. An older song can still start them behind pan alone. */
+export class MixerSendMode extends LitElement {
+  static override properties = { label: {}, mode: {} }
+  declare label: string
+  declare mode: SendMode
+  static override styles = css`
+    :host { display: grid; gap: 2px; min-width: 0; font: 600 10px/1.2 system-ui, sans-serif; }
+    button {
+      width: 100%;
+      min-height: 26px;
+      padding: 0 3px;
+      color: var(--route-ink, inherit);
+      font: 600 11px/1.2 system-ui, sans-serif;
+      background: var(--route-field, #222522);
+      border: 1px solid var(--route-line, #121b21);
+      border-radius: 3px;
+      cursor: pointer;
+    }
+    button[aria-pressed=true] { color: #10191d; background: #ffc781; }
+    button:hover { border-color: #91ebd7; }
+    button:focus-visible { outline: 2px solid #ffd791; }
+    @media (pointer: coarse) { button { min-height: 32px; } }
+  `
+  protected override render() {
+    const pre = this.mode === 'pre'
+    return html`Sends ${toggleButton({
+      text: pre ? 'Pre' : this.mode === 'post' ? 'Post' : 'Post Pan',
+      label: this.label + ' Pre', pressed: pre,
+      hint: pre ? 'Before pan, level and mute' : this.mode === 'post' ? 'After pan, level and mute' : 'After pan and mute, before level',
+    }, () => emit<SendMode>(this, 'send-mode-change', pre ? 'post' : 'pre'))}`
+  }
+}
+customElements.define('mixer-send-mode', MixerSendMode)
 
 export function channelArm(label: string, armed: boolean, change: (armed: boolean) => void) {
   return toggleButton({

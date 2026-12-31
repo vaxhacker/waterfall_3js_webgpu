@@ -3,7 +3,6 @@ import { avenue } from '@waterfallmusic/sdk/avenue'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { returnOn } from '@waterfallmusic/sdk/returns'
 import {
   addableDevices,
   addDevice,
@@ -25,9 +24,10 @@ export function placeExists(project: MusicProject, place: ChainPlace) {
 
 export function placeLabel(project: MusicProject, place: ChainPlace) {
   if (typeof place === 'number') return channelHeading(project, place)
-  if (place === 'Master' || isReturn(place)) return trackName(place)
-  // Return C and D play on a strip that they borrow.
-  return returnOn(project.lentReturns, place) ? project.audioLabel(place) : stripHeading(project, place)
+  if (place === 'Master') return trackName(place)
+  const id = project.returns.find(id => project.returnChannel(id) === place)
+  if (id) return project.returnLabel(id)
+  return isReturn(place) ? trackName(place) : stripHeading(project, place)
 }
 
 export const canBypass = (device: TrackDevice) => device.canBypass !== false

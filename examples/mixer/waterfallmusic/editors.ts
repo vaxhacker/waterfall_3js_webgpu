@@ -10,6 +10,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { editedPattern, heldPattern, holdPattern } from '@waterfallmusic/sdk/pattern-slot'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { channelNumbers, patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
 import '@waterfallsim/studio/ui/px24-studio'
@@ -259,11 +260,12 @@ export class MidiSteps extends SequencePanel {
  <strong>STEP</strong><div class="steps">${row.map((s, j) => html`<button aria-label=${'Step ' + (j + 1)} aria-pressed=${i === j + 1} ?data-hit=${s.velocity} @click=${() => focus(j)}>${j + 1}</button>`)}</div>
  ${rows.map(([label, key, min, max, initial, tip]) => {
    const offset = key === 'note' ? 60 : 0
+   const beat = beatSteps(song.signature.unit)
    return html`<button class="reset" title=${'Reset ' + label + ' · ' + tip} aria-label=${'Reset ' + label}
    @click=${() => write(pattern.steps.map((s, j) => (j < song.length ? { ...s, [key]: initial + offset } : s)))}>${label}</button>
    ${row.map((s, j) => {
      const value = (s[key] ?? initial) - offset
-     return html`<span class=${'cell' + (j % 4 === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip}
+     return html`<span class=${'cell' + (j % beat === 0 ? ' beat' : '') + (i === j + 1 ? ' selected' : '') + (value !== initial ? ' accent' : '')} title=${tip}
      @focusin=${() => focus(j)}>${number(label + ' step ' + (j + 1), value, min, max, tip, v => song.setStep(t, j + 1, { [key]: v + offset }, slot))}</span>`
    })}`
  })}

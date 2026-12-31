@@ -49,7 +49,7 @@ import {
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
@@ -999,9 +999,9 @@ function samplerRow(project: MusicProject, channel: number): TrackDevice {
       undoable(
         project,
         [channel],
-        () => bank.route({ channel: 0 }),
+        () => bank.place(0),
         () => {
-          if (!bank.routing.channel) bank.route({ channel })
+          if (!bank.routing.channel) bank.place(channel)
         },
       ),
   })
@@ -1086,9 +1086,8 @@ function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
 /** The other tracks whose sound passes through this strip, straight or by way
  * of another one. */
 function sharing(project: MusicProject, channel: number, bus: Bus) {
-  const { submix, stripFeeds, tracks } = project
-  const reaches = (n: number) => stripsOf(project, n).some(id => stripReaches(submix, stripFeeds, id, bus))
-  return tracks.midi.filter(n => n !== channel && reaches(n))
+  const reaches = (n: number) => stripsOf(project, n).some(id => project.reaches(id, bus))
+  return project.tracks.midi.filter(n => n !== channel && reaches(n))
 }
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {
@@ -1249,7 +1248,7 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const id = idOf(entry)
   if (entry === px) setLayer(project, writer(project, channel), true)
   else if (entry === wf33) placeWf33(project, channel)
-  else if (entry === sampler) project.sampler.route({ channel })
+  else if (entry === sampler) project.sampler.place(channel)
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     // One generator plays on a track. The one before it keeps its settings.
@@ -1336,7 +1335,7 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   const output = findOutput(project, channel)
   project.batch(() => {
     install(project, channel, entry)
-    if (entry.kind === 'instrument') giveOutput(project, channel, output)
+    if (entry.kind === 'instrument') project.connectFirstOutput(channel, output.to)
   })
   return uid
 }

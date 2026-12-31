@@ -57,6 +57,8 @@ export class SoftKey extends LitElement {
       color: var(--key-ink, #d9f3ee);
       cursor: pointer;
       -webkit-tap-highlight-color: transparent;
+      /* Two quick taps are two taps, not a zoom. */
+      touch-action: manipulation;
       transition:
         color 0.15s,
         background 0.15s;
