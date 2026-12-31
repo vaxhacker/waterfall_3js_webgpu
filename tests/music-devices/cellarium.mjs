@@ -523,7 +523,7 @@ test("Manual holds preserve the visible generation and rearm from the original g
 			rows(p, "seed"),
 			Math.floor(tick) % 2 ? vertical : horizontal,
 		);
-		press("Run");
+		assert.equal(p.run, 1, "Next keeps the music going");
 		assert.deepEqual(
 			notes(p),
 			notes({ ...patch, ...board(7, vertical, "live") }),
