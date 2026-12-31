@@ -48,7 +48,7 @@ export const series: Record<string, Surface> = {
         </div>
         ${p.power}
       </div>
-      ${p.inlet}${p.notice}
+      ${p.inlet}
       ${p.art}
       ${p.performance}
       <div style="display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0">

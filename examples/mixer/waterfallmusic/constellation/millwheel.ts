@@ -24,12 +24,14 @@ export const divisions = [
   ['1/32 triplet', 8],
   ['1/64', 6],
   ['1/64 triplet', 4],
-  ['Bar ÷ steps', 16],
+  ['16 ÷ steps', 16],
 ] as const
 export const barDivision = divisions.length - 1
 
-// Bar mode measures a sixteenth in length units, so one step is always
-// 16 units. Even 7, 10 or 13 steps land exactly on the next downbeat.
+// Bar mode measures a sixteenth in length units. The host supplies
+// the number of sixteenths per bar, or a standalone frame uses 16.
+const stepUnits = (p: Patch, barSteps: number) =>
+  p.division === barDivision ? barSteps : divisions[p.division!]![1]
 const tickUnits = (p: Patch) => (p.division === barDivision ? p.length! : units)
 
 export const slots = Array.from({ length: 16 }, (_, i) => i)
@@ -128,21 +130,21 @@ export function target(p: Patch, index: number, rate: number) {
   return { hz, q: resonance(res, !!p.bandRange), db, compensation: 1 / Math.sqrt(Math.max(1, low)) }
 }
 
-export function position(p: Patch, tick: number) {
+export function position(p: Patch, tick: number, barSteps = 16) {
   const time = Math.max(0, tick)
-  const elapsed = (p.reset ? time % 16 : time) * tickUnits(p)
-  const phase = elapsed / divisions[p.division!]![1]
+  const elapsed = (p.division === barDivision ? time % barSteps : p.reset ? time % 16 : time) * tickUnits(p)
+  const phase = elapsed / stepUnits(p, barSteps)
   const step = Math.floor(phase + 1e-9)
   return { index: step % p.length!, fraction: Math.max(0, phase - step) }
 }
 
 /** All boundaries inside one sixteenth, plus the opening value so that a seek,
  * a skipped pulse or a live edit is picked up even during a whole-note hold. */
-export function steps(p: Patch, tick: number) {
+export function steps(p: Patch, tick: number, barSteps = 16) {
   const width = tickUnits(p)
-  const start = (p.reset ? tick % 16 : tick) * width
-  const span = divisions[p.division!]![1]
-  const result = [{ index: position(p, tick).index, offset: 0 }]
+  const start = (p.division === barDivision ? tick % barSteps : p.reset ? tick % 16 : tick) * width
+  const span = stepUnits(p, barSteps)
+  const result = [{ index: position(p, tick, barSteps).index, offset: 0 }]
   for (let offset = span - (start % span); offset < width; offset += span) {
     result.push({ index: ((start + offset) / span) % p.length!, offset: offset / width })
   }
@@ -180,18 +182,17 @@ function automate(param: AudioParam, log: boolean) {
   const queue: Ramp[] = []
   const ramp = (v: number, at: number) =>
     log ? param.exponentialRampToValueAtTime(v, at) : param.linearRampToValueAtTime(v, at)
-  return (to: number, at: number, duration: number, now: number) => {
-    // A reduction in swing can pull the next pulse over the previous
-    // pulse's last subdivisions. At most six subdivisions need revisiting.
-    while (queue.length > 7 || (queue.length > 1 && queue[1]!.start < now)) queue.shift()
+  return (to: number | undefined, at: number, duration: number, now: number) => {
+    // Retain the active ramp and all future subdivisions for live edits.
+    while (queue.length > 1 && queue[1]!.start < now) queue.shift()
     const rewind = queue.length > 0 && queue.at(-1)!.start >= at
     if (rewind) {
       param.cancelScheduledValues(at)
       while (queue.length && queue.at(-1)!.start >= at) queue.pop()
     }
     const last = queue.at(-1)
-    if (last?.to === to) {
-      if (rewind && last.end >= at) ramp(to, last.end)
+    if (to === undefined || last?.to === to) {
+      if (rewind && last && last.end >= at) ramp(last.to, last.end)
       return
     }
     const from = last ? glideValue(last, at, log) : to
@@ -252,13 +253,28 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     compensate(compensation, time, glide, now)
   }
   let gain: number | undefined
+  let slopeSetting: number | undefined, rangeSetting: number | undefined
+  const queued: { time: number; index: number }[] = []
+  function prune(now: number) {
+    while (queued.length > 1 && queued[1]!.time <= now) queued.shift()
+  }
   let even: Frame | undefined
   let skew = 0
   return {
     input: channels.input,
     update(p) {
       const now = ctx.currentTime
+      prune(now)
       if (gain === undefined) tune(p, 0, now, now)
+      else if (slopeSetting !== p.stages || rangeSetting !== p.bandRange) {
+        // Retune the sounding step before the stage fade, then restore
+        // any subdivisions already queued inside this host pulse.
+        const index = queued[0] && queued[0].time <= now ? queued[0].index : 0
+        tune(p, index, now, now)
+        for (const event of queued) if (event.time > now) tune(p, event.index, event.time, now)
+      }
+      slopeSetting = p.stages
+      rangeSetting = p.bandRange
       channels.update(p)
       filter(p.mode ?? 0)
       slope(p.stages === 2 ? 1 : 0)
@@ -276,11 +292,19 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (step % 2 === 0) even = frame
       else if (even && even.step + 1 === step)
         skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = seconds * (step % 2 ? 1 - skew : 1 + skew)
+      const span = p.division === barDivision ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
       const now = ctx.currentTime
-      for (const { index, offset } of steps(p, step)) {
-        tune(p, index, Math.max(now, time + offset * span), now)
+      prune(now)
+      for (const { index, offset } of steps(p, step, frame.barSteps)) {
+        const at = Math.max(now, time + offset * span)
+        queued.push({ time: at, index })
+        tune(p, index, at, now)
       }
+    },
+    cancelPulses(from) {
+      while (queued.length && queued.at(-1)!.time >= from) queued.pop()
+      for (const param of [lowHz, secondHz, bandHz, lowQ, secondQ, bandQ, compensate])
+        param(undefined, from, 0, ctx.currentTime)
     },
     close() {
       channels.close()
@@ -315,6 +339,10 @@ export const device: Module = {
   patterns: true,
   tone: ['stereo', 'division', 'glide', 'trim'],
   id: 'millwheel',
+  panelDial(d, _patch, _root, _rate, barSteps) {
+    if (d.key !== 'division' || !barSteps) return d
+    return { ...d, choices: divisions.map(([name], i) => (i === barDivision ? 'Bar ÷ steps' : name)) }
+  },
   title: 'Millwheel Meltdown',
   kind: 'effect',
   accent: '#ffb558',

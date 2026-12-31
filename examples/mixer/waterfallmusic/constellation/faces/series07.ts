@@ -56,7 +56,7 @@ export const series: Record<string, Surface> = {
         </div>
         ${p.power}
       </div>
-      ${p.inlet}${p.notice}
+      ${p.inlet}
       ${p.art}
       <style>
         .s07-resort > [data-style="dial"] {--accent:#c5acff;--light:#ebdafa;--hull:#29253d}
@@ -80,7 +80,7 @@ export const series: Record<string, Surface> = {
             <path d="M23 4V17M48 11V17M86 11V17" stroke="#ffb37899" stroke-dasharray="2 2"/>
           </svg>
         </div>
-        ${p.dials('attack decay sustain release', 'rail')}
+        ${p.dials('attack decay sustain release curve', 'rail')}
       </section>
       <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;--accent:#83e7dc;--light:#cefff5;
         padding-top:6px;border-top:2px solid #fd9a83;box-shadow:0 -3px #ba75bd,0 -5px #805da2">

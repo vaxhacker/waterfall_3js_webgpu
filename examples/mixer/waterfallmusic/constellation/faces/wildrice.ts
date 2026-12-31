@@ -229,7 +229,7 @@ export const face: Draw = state => {
     background:repeating-linear-gradient(132deg,#ffffff06 0 3px,transparent 3px 9px),
     linear-gradient(145deg,#4e9f94,#135860 77%);border-radius:16px;border:2px solid #86c5aa;
     box-shadow:inset 0 2px #fff6,inset 0 -4px #0d4446;user-select:none">
-    ${cooker(state, p.windowMs)}
+    ${cooker(state, p.delay ? 2000 : p.windowMs)}
     <div style="flex:1.9 1 228px;min-width:0;background:linear-gradient(165deg,#fff1be,#d69863);
       padding:9px 10px 13px;border-radius:13px;box-shadow:inset 0 2px #fff9,0 4px #593a2e,0 6px 6px #0005;
       color:${ink};font:bold 12px/1.3 system-ui">
@@ -244,7 +244,7 @@ export const face: Draw = state => {
       }
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:6px 0 8px">
         <span>Speed ${Number(p.grainsPerSecond.toFixed(3))} grains/s</span>
-        <span>${p.delay ? `Grain ${p.sizeMs} ms` : `Scan ${Number(p.scan.toFixed(3))}×`}</span>
+        <span>${p.delay ? `Grain ${p.sizeMs} ms · Fade ${p.fadeMs} ms` : `Scan ${Number(p.scan.toFixed(3))}×`}</span>
       </div>
       <div style="display:flex;gap:8px">
         ${p.delay ? rocker(state, 'mess', 'Mess', 'Delay modulation') : rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}

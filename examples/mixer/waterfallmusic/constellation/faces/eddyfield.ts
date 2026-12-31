@@ -136,9 +136,9 @@ function plate(state: Face, field: Current, position: number) {
     <div style="width:100%;max-width:320px;padding:6px 5px 8px;display:grid;align-items:center;
       grid-template-columns:1.1fr 1fr 1fr;gap:5px;border-radius:9px;background:#662719;box-shadow:0 2px 3px #591d18a8">
       <button type="button" style=${key} @click=${() => change(retime(p, tick, {}, true))}>Restart</button>
-      <button type="button" aria-pressed=${!!p.sync} title="Sample at each division" style=${litKey(p.sync!)}
+      <button type="button" ?disabled=${!!p.hold} aria-pressed=${!!p.sync} title="Sample at each division" style=${litKey(p.sync!)}
         @click=${() => toggle('sync')}>Sync</button>
-      <select aria-label="Division" style=${key + 'color-scheme:light;padding:2px'}
+      <select aria-label="Division" ?disabled=${!!p.hold} style=${key + 'color-scheme:light;padding:2px'}
         @change=${(e: Event) => change(retime(p, tick, { division: (e.currentTarget as HTMLSelectElement).selectedIndex }))}>
         ${divisions.map((name, i) => html`<option .selected=${p.division === i}>${name}</option>`)}
       </select>

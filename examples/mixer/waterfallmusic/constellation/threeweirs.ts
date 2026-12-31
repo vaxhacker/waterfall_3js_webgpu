@@ -30,21 +30,32 @@ export const freeRate: Dial = {
   choices: ['Song', 'Free'],
   hidden: true,
 }
-export const freeTempo = {
-  key: 'freeTempo',
-  label: 'Free tempo',
-  min: 5,
-  max: 500,
+export const advanceMs = {
+  key: 'advanceMs',
+  label: 'Advance',
+  min: 30,
+  max: 3000,
   step: 1,
-  unit: ' BPM',
-  value: 120,
-  legacyValue: 120,
+  unit: ' ms',
+  value: 125,
+  legacyValue: 125,
   added: true,
   hidden: true,
-}
+} satisfies Dial
 const dials: Dial[] = [
   freeRate,
-  freeTempo,
+  advanceMs,
+  {
+    key: 'output',
+    label: 'Output',
+    min: 0,
+    max: 1,
+    step: 0.01,
+    unit: '×',
+    value: 0.4,
+    legacyValue: 0.4,
+    added: true,
+  },
   {
     key: 'clock',
     label: 'Launch grid',
@@ -89,7 +100,11 @@ type Command =
  * The free grid starts at punch-in. In the original song-rate mode
  * held takes keep running without a grid. */
 export function threeWeirs(rate: number) {
-  const mod = (n: number, size: number) => n - Math.floor(n / size) * size
+  const mod = (n: number, size: number) => {
+    const wrapped = n - Math.floor(n / size) * size
+    // A tiny negative remainder can round up to the first invalid index.
+    return wrapped === size ? 0 : wrapped
+  }
   const samples = (ms: number) => Math.round((ms * rate) / 1000)
   const smooth = 1 - Math.exp(-1 / (0.003 * rate))
   const splice = 1 - Math.exp(-1 / (0.0009 * rate))
@@ -105,6 +120,8 @@ export function threeWeirs(rate: number) {
     extraStep = 0,
     started = false,
     host = false
+  let output = 0.4,
+    trim = 0.4
   let wetTarget = 0,
     dryTarget = 0
 
@@ -174,9 +191,8 @@ export function threeWeirs(rate: number) {
     }
     function set(p: Patch) {
       const value = (field: string) => p[field + index]!
-      // A sixteenth lasts 15/BPM seconds. Keep fractional frames and
-      // preserve progress through the step across a live tape-rate edit.
-      const framesPerStep = mode === 2 && p.freeRate ? (15 * rate) / p.freeTempo! : 0
+      // Preserve fractional progress through a live tape-rate edit.
+      const framesPerStep = mode === 2 && p.freeRate ? (rate * (p.advanceMs ?? 125)) / 1000 : 0
       if (framesPerStep !== freeFrames) {
         if (framesPerStep && freeFrames) free *= framesPerStep / freeFrames
         else free = freeStep = 0
@@ -266,6 +282,8 @@ export function threeWeirs(rate: number) {
         joinR *= 1 - splice
         a += joinL
         b += joinR
+        if (!Number.isFinite(a)) a = joinL = 0
+        if (!Number.isFinite(b)) b = joinR = 0
         left = a
         right = b
         head += (speed * clipRate) / rate
@@ -336,6 +354,8 @@ export function threeWeirs(rate: number) {
     } else {
       const p = message.patch
       mode = p.clock!
+      trim = p.output ?? 0.4
+      if (!started) output = trim
       limit = Math.max(1, samples(p.limit!))
       dryTarget = p.dry! / 100
       wetTarget = p.wet! / 100
@@ -382,8 +402,9 @@ export function threeWeirs(rate: number) {
       const a = l?.[k] ?? 0,
         b = r?.[k] ?? a
       for (const deck of decks) deck.run(a, b)
-      outL[k] = Math.tanh(busL * 0.4)
-      outR[k] = Math.tanh(busR * 0.4)
+      output += (trim - output) * smooth
+      outL[k] = Math.tanh(busL * output)
+      outR[k] = Math.tanh(busR * output)
     }
   }
   return { send, render, read: () => decks.map(d => d.read()), save: () => decks.map(d => d.save()) }
@@ -479,7 +500,8 @@ function register(make: typeof threeWeirs) {
   }
   registerProcessor('waterfall-threeweirs', Reels)
 }
-const install = audioModule(() => `(${register.toString()})(${threeWeirs.toString()})`)
+export const reelSource = () => `(${register.toString()})(${threeWeirs.toString()})`
+const install = audioModule(reelSource)
 
 type Panel = {
   readings: Reading[]
@@ -706,7 +728,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
 export const device: Module = {
   routable: ['dry', 'wet', ...reels.flatMap(i => ['speed', 'pan', 'level'].map(key => key + i))],
-  tone: ['clock', 'dry', 'wet'],
+  tone: ['clock', 'dry', 'wet', 'output'],
   id: 'threeweirs',
   title: 'Three Weirs Circus',
   accent: '#ffd282',

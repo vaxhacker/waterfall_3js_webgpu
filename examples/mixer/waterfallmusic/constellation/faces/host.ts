@@ -1,3 +1,5 @@
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
@@ -7,7 +9,22 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 
-type MusicSettings = Settings & { constellation?: Rack }
+type MusicSettings = Settings & {
+  constellation?: Rack
+  barSteps?: number
+  root?: number
+  sampleRate?: number
+}
+/** These are readouts from the song and output device, never patch fields. */
+export function panelSettings(project: MusicProject): MusicSettings {
+  return {
+    ...project.settings,
+    constellation: project.constellation,
+    barSteps: project.sequence.length,
+    root: project.live.audioRoot * (project.receiver.tuning / standardA),
+    sampleRate: project.audio.sampleRate,
+  }
+}
 /** The strip that an instrument plays into. Null when it plays into none. */
 type Output = { readonly bus: Bus; readonly title: string } | null
 
@@ -67,6 +84,9 @@ export function mount(id: Id) {
           running: !!this.running,
           tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
           tempo: this.settings.audioTempo,
+          ...(this.settings.barSteps && { barSteps: this.settings.barSteps }),
+          root: this.settings.root ?? this.settings.audioRoot,
+          sampleRate: this.settings.sampleRate || 44100,
           editor: this.editor ?? true,
           alert,
         },

@@ -115,7 +115,6 @@ export const series: Record<string, Surface> = {
         ${p.power}
       </div>
       ${p.inlet}
-      ${p.notice}
       <div class="s10c-bank" role="group" aria-label="Capture">
         ${p.dials('engine window delayWindow freeze', 'slide')}
         ${p.dials('speed scan spacing', 'dial')}

@@ -26,6 +26,8 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'
+import { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
@@ -179,6 +181,13 @@ function shapeFor({ entry, settings }: TrackDevice): Shape {
         skip: model.viewKey,
         check: patch => patchFor(model, patch as Patch),
       })
+  }
+  const spec = bank === 'constellation' && Object.hasOwn(constellation, id) ? constellation[id] : undefined
+  if (spec) {
+    // Use the same missing-key values as a song, before matching or loading.
+    // The host omits routing fields from a modulator's portable settings.
+    const dials = spec.dials.filter(d => fields.includes(d.key))
+    return music({ check: patch => readDevicePatch({ ...spec, dials }, patch) })
   }
   if (bank === 'strip') {
     const shape = stripShape(id as RackEffect, fields)

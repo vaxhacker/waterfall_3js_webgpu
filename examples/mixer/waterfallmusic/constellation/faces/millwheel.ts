@@ -1,5 +1,6 @@
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
+import { ref } from 'lit/directives/ref.js'
 import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
@@ -65,8 +66,8 @@ const keycap =
   'font:bold clamp(11px,2.6cqi,14px) system-ui;padding:0 2px;border-radius:4px;height:34px;' +
   'background:linear-gradient(#514440,#2f2527);box-shadow:inset 0 1px #ffedc13d,0 2px #0d090c;border-color:#826552;color:#ffe5bc'
 
-function foundry({ patch: p, tick, change }: Face) {
-  const { index, fraction } = position(p, tick)
+function foundry({ patch: p, tick, change, barSteps }: Face) {
+  const { index, fraction } = position(p, tick, barSteps)
   return html`<div style="display:grid;grid-template-columns:minmax(84px,1fr) minmax(0,1.3fr) minmax(68px,1fr);
       gap:2px;align-items:center;padding:5px;background:repeating-linear-gradient(0deg,#0001 0 2px,transparent 2px 4px),
       radial-gradient(ellipse at bottom,#a44421 0%,#472b26 42%,#271d20 88%);border-bottom:2px solid #0a090a">
@@ -193,15 +194,16 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
 
   // Keep the temporary inspection readout local to the focused lane. Selecting
   // a parked step should neither start it playing nor mark a program as edited.
-  const inspect = (row: HTMLElement, text: string) => {
+  const inspect = (row: HTMLElement, text: string, step?: number) => {
     const output = row.parentElement!.querySelector('output')!
+    if (step !== undefined) output.dataset.step = String(step)
     output.textContent = text
     output.hidden = !text
   }
   const focus = (i: number, cell: HTMLElement) => {
     const row = cell.parentElement!
     for (const child of row.children) (child as HTMLElement).tabIndex = child === cell ? 0 : -1
-    inspect(row, read(i, p[lane + i]!))
+    inspect(row, read(i, p[lane + i]!), i)
   }
   const key = (e: KeyboardEvent, i: number) => {
     const cell = e.currentTarget as HTMLElement
@@ -265,7 +267,12 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
       justify-content:space-between;padding:0 7px;font:bold clamp(11px,2.8cqi,14px) monospace;`}>
       <span style="letter-spacing:1.25px">${label.toUpperCase()}</span>
       <span>${read(index, p[lane + index]!)}</span>
-      <output hidden style="position:absolute;right:7px;width:14ch;text-align:right;background:#302328;color:#fff3c9"></output>
+      <output hidden ${ref(element => {
+        if (!element || element.hasAttribute('hidden')) return
+        const step = Number(element.getAttribute('data-step'))
+        const value = p[lane + step]
+        if (value !== undefined) element.textContent = read(step, value)
+      })} style="position:absolute;right:7px;width:14ch;text-align:right;background:#302328;color:#fff3c9"></output>
     </div>
     <svg viewBox="0 0 512 100" preserveAspectRatio="none" aria-hidden="true"
       style="display:block;width:100%;height:clamp(76px,18cqi,105px)">
@@ -314,7 +321,7 @@ function track({ patch: p, change }: Face, lane: Lane, index: number) {
 
 export const face: Draw = state => {
   const { patch: p, change } = state
-  const { index } = position(p, state.tick)
+  const { index } = position(p, state.tick, state.barSteps)
   const options = [p.mode ? rangeDial : slopeDial]
   if (p.division !== barDivision) options.push(resetDial)
   return html`<div style="border:1px solid #805947;border-radius:5px;overflow:hidden;user-select:none">
