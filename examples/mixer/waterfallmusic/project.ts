@@ -514,7 +514,7 @@ export class MusicProject extends EventTarget {
         this.clearInputUndo()
         this.replaceSubmix(paths, false, this.modes, feeds)
         this.renameAudio(index, '')
-        this.tune(blank)
+        this.tune(blank, { keepClock: true })
         after = this.settings
         cleared = this.receiver.authored
         this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
@@ -534,9 +534,9 @@ export class MusicProject extends EventTarget {
           for (const slot of takes) if (this.clipOutputs[slot] === 'off') this.clipOutputs[slot] = bus
           this.refreshInputs()
           this.renameAudio(index, name)
-          // Every edit sets the LFO clock again. With none since, return to the scene itself.
+          // With no edit since, return to the scene itself.
           if (alike(this.receiver.authored, cleared)) this.receiver.setScene(scene)
-          else this.tune(stripReturn(this.settings, before, after, blank, bus))
+          else this.tune(stripReturn(this.settings, before, after, blank, bus), { keepClock: true })
           this.announceRoutes('clip-route', 'audio-route', 'gate-change')
         }
       },
@@ -969,11 +969,13 @@ export class MusicProject extends EventTarget {
   }
   /** When the host has staged its own MIDI program edits it can commit the
    * underlying patch without writing back to the active channel. */
-  tune(patch: Partial<Settings>, { updateProgram = true } = {}) {
+  tune(patch: Partial<Settings>, { updateProgram = true, keepClock = false } = {}) {
     patch = musicPatch(patch)
     const tempo = patch.audioTempo
     const s = this.settings
-    const next = retune(s, applyPatch(s, patch), this.at, this.chain)
+    // Removing and restoring a device or strip must not resample the song's modulation clock.
+    const edited = applyPatch(s, patch)
+    const next = keepClock ? edited : retune(s, edited, this.at, this.chain)
     this.batch(() => {
       // The selected MIDI program is a live overlay. Turning a different dial
       // must not overwrite the sound to restore when the overlay is removed.
