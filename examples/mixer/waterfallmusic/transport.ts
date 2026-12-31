@@ -32,7 +32,7 @@ import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { openRenderStops, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
@@ -1744,6 +1744,7 @@ async function render(
     const first = alone ? { ...whole, ...alone.closed } : whole
     const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    const stops = openRenderStops(ctx)
     const clock = song.inserts.clock(ctx)
     clock.wait = (strip, index) => mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     clock.foldTail = wrap
@@ -1852,14 +1853,24 @@ async function render(
       const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
+      // It also stops in between where a device has a change to make. The song itself moves
+      // on only at the boundaries, or its lanes would sound different.
       const drive = async () => {
         let frame = block
-        if (frame >= ctx.length) return
-        let next = ctx.suspend(frame / ctx.sampleRate)
-        while (frame < ctx.length) {
+        let stop = stops.before(frame)
+        if (stop >= ctx.length) return
+        let next = ctx.suspend(stop / ctx.sampleRate)
+        while (stop < ctx.length) {
           await next
           try {
             signal?.throwIfAborted()
+            if (stop < frame) {
+              stops.run()
+              await ready()
+              stop = stops.before(frame)
+              if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
+              continue
+            }
             if (wrap && frame > frames) {
               for (const [pair, meter] of meters.entries()) {
                 if (tails[pair] || frame <= frames + skips[pair]!) continue
@@ -1868,13 +1879,16 @@ async function render(
               if (tails.every(Boolean)) return close()
             }
             const now = update()
+            // The new settings came first, so that nothing old is made here.
+            stops.run()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
             await ready()
             // A lane can open its first moving band here.
             await readyToMove(ctx, () => rackEQs(now))
             report(Math.min(frame, frames) / rate)
             frame += block
-            if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
+            stop = stops.before(frame)
+            if (stop < ctx.length) next = ctx.suspend(stop / ctx.sampleRate)
           } catch (error) {
             close()
             throw error
