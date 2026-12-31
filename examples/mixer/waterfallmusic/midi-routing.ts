@@ -175,22 +175,43 @@ function hardwareRows(project: MusicProject, n: number, out: MidiOutput): DropRo
         : undefined,
   }))
 }
-/** Send the notes of a track to the port of a row. A single port needs no second choice. */
-async function playInto(out: MidiOutput, n: number, row: string) {
-  let port: string | undefined = row.slice(portRow.length)
-  if (row === findPorts) {
-    await out.connect()
-    if (out.error) return
-    const ports = out.ports()
-    if (!ports.length) throw Error('No MIDI output found.')
-    if (ports.length > 1) return
-    port = ports[0]!.id
+// The one open request belongs to the strip which made it, even if its
+// menu was redrawn while the browser waited for permission or for a port.
+const opening = new WeakMap<MidiOutput, { channel: number }>()
+async function playInto(project: MusicProject, out: MidiOutput, n: number, row: string) {
+  const request = { channel: n }
+  const track = project.trackId(n)
+  opening.set(out, request)
+  const current = () =>
+    opening.get(out) === request && project.tracks.midi.includes(n) && project.trackId(n) === track
+  let port = row.slice(portRow.length)
+  try {
+    if (row === findPorts) {
+      await out.connect()
+      if (!current() || out.error || !out.hasAccess) return false
+      const ports = out.ports()
+      if (!ports.length) throw Error('No MIDI output found.')
+      if (ports.length > 1) return false
+      port = ports[0]!.id
+    }
+    if (out.selected !== port) await out.select(port)
+    if (!current() || out.selected !== port) return false
+    out.arm(n, true)
+    return true
+  } finally {
+    if (opening.get(out) === request) {
+      opening.delete(out)
+      // A deleted track may have lent its channel number to a new one.
+      if (out.selected === port && !out.describe().armed.length) void out.select()
+    }
   }
-  if (out.selected !== port) await out.select(port)
-  if (out.selected === port) out.arm(n, true)
 }
 /** Take a track off the hardware. The last one lets go of the port. */
 function leavePort(out: MidiOutput, n: number) {
+  if (opening.get(out)?.channel === n) {
+    opening.delete(out)
+    if (out.pending) void out.select()
+  }
   const { armed, connected } = out.describe()
   // What went wrong with the hardware is over once another target is chosen.
   if (out.error && !connected) return out.disconnect()
@@ -253,12 +274,14 @@ function midiOutput(
     const titles = channelTitles(project)
     const route = sequence.routing(n)
     delete route.take
+    const reselect = !!out && opening.get(out)?.channel === n
     return [
-      { id: '0', label: 'No Output' },
+      { id: '0', label: 'No Output', reselect },
       ...project.tracks.midi
         .filter(i => i !== n)
         .map(i => ({
           id: String(i),
+          reselect,
           group: 'MIDI channels',
           label: numbered(i, titles.get(i)!),
           blocked: i === to ? undefined : loop(sequence.routeLoop(n, { ...route, to: i })),
@@ -271,8 +294,9 @@ function midiOutput(
     const next = Number(id)
     const hardware = Number.isNaN(next)
     try {
-      if (out && hardware) await playInto(out, n, id)
-      else if (out) leavePort(out, n)
+      if (hardware) {
+        if (!out || !(await playInto(project, out, n, id))) return
+      } else if (out) leavePort(out, n)
     } catch (error) {
       return edit(() => {
         throw error
