@@ -24,11 +24,12 @@ const { outputFiles } = await build({
       import * as transport from '@waterfallmusic/sdk/transport'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { MusicProject } from '@waterfallmusic/sdk/project'
+      import { musicOutput } from '@waterfallmusic/sdk/output'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -231,14 +232,15 @@ try {
       // A busy page can lose a block. Every sample is recorded beside its own number.
       const size = Math.round((seconds + 0.6) * rate)
       const heard = {}
-      let context, last = 0
-      // Every start builds a new mixer. Attach before its first note, 55 ms ahead.
+      let context, last = 0, lead
+      // Every start builds a new mixer. Install the taps on its first playing notification.
       transport.addEventListener('change', () => {
         if (!transport.playing || context) return
         context = p.audio.context
         const numbers = context.createBufferSource()
-        numbers.buffer = context.createBuffer(1, size + 1, context.sampleRate)
-        numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i })
+        numbers.buffer = context.createBuffer(1, size, context.sampleRate)
+        // Zero means that this frame never reached the recorder.
+        numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i + 1 })
         for (const bus of ['Wf33', 'Grains', 'Bells']) {
           const data = new Float32Array(size), known = new Uint8Array(size)
           heard[bus] = { data, known }
@@ -258,13 +260,28 @@ try {
           numbers.connect(pair, 0, 1)
           pair.connect(node).connect(context.destination)
         }
-        numbers.start()
+        // Building the mixer can take longer than the 55 ms of preroll. If the
+        // music has begun, the counter must join it in progress too. Otherwise
+        // the correct offset is negative and the search matches a later wave.
+        const now = context.currentTime
+        lead = Math.round((transport.clock.start - now) * context.sampleRate)
+        const elapsed = Math.max(0, Math.round(0.055 * context.sampleRate) - lead)
+        numbers.start(now, elapsed / context.sampleRate)
       })
-      await transport.play()
+      // A sample-by-sample comparison needs the export rate even on a 44.1 kHz device.
+      const previous = kit.musicOutput.value.rate
+      kit.musicOutput.set({ rate })
+      // Restoring Auto while playing replaces the context, disconnecting all
+      // three recording taps before the first batch of samples arrives.
+      try {
+        await transport.play()
+        await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
+      } finally {
+        transport.stop()
+        kit.musicOutput.set({ rate: previous })
+      }
       const live = context.sampleRate
-      await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
-      transport.stop()
-      const report = { live }
+      const report = { live, lead }
       for (const [bus, { data, known }] of Object.entries(heard)) {
         const file = left(await kit.renderSong(p, seconds, { bus, stage: 'mixer' }, { start }))
         const zero = left(await kit.renderSong(p, start + seconds, { bus, stage: 'mixer' }, {})).slice(Math.round(start * rate))
@@ -365,8 +382,12 @@ try {
       const samples = new AudioBuffer({ length: 12000, numberOfChannels: 1, sampleRate: rate })
       for (const i of places) samples.getChannelData(0)[i] = .25
       const strip = p.addAudioTrack()
-      p.clips.loadBuffer(0, samples)
-      p.routeClip(0, strip)
+      // The clip deck only previews takes. Play the impulses at the pad's root pitch.
+      p.sampler.loadBuffer(1, samples)
+      p.sampler.route({ channel: 2, keyPad: 1 })
+      p.routeAudio(2, strip)
+      p.sequence.setChannel(2, { volume: 127, expression: 127, pan: 64 })
+      p.sequence.setStep(2, 1, { note: 60, velocity: 127 })
       const levels = buffer => places.map(i => buffer.getChannelData(0)[i])
       const stems = []
       try {
@@ -587,11 +608,8 @@ try {
     await toolbar.focus()
     await page.keyboard.press('Enter')
     await panel.waitFor()
-    await page.waitForFunction(() => {
-      const find = root => root?.activeElement ? find(root.activeElement.shadowRoot) ?? root.activeElement : undefined
-      return find(document)?.textContent.trim() === 'Export'
-    })
-    assert.ok(await focused(start))
+    // The shared key puts the label on the focused button and the text in its slot.
+    await start.and(page.locator(':focus')).waitFor()
     if (shots) await page.screenshot({ path: join(shots, '1440-export.png') })
     const main = await saved(() => page.keyboard.press('Enter'))
     assert.equal(main.name, 'waterfallmusic.wav')
@@ -717,7 +735,7 @@ try {
       if (shots) await phone.screenshot({ path: join(shots, width + (forced ? '-forced' : '') + '-export.png') })
       const layout = await view.evaluate(host => {
         const box = host.getBoundingClientRect()
-        const controls = [...host.shadowRoot.querySelectorAll('button,music-dropdown,input[type=number],.checks label')]
+        const controls = [...host.shadowRoot.querySelectorAll('button,music-key,music-dropdown,input[type=number],.checks label')]
         return {
           overflow: host.scrollWidth - host.clientWidth,
           outside: controls.filter(node => {

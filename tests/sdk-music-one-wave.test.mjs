@@ -192,6 +192,23 @@ test('loop and wavetable sustain beyond the sample trim, and warp follows host t
   }
 })
 
+test('One Wave display tracks reflected loops and leaves every output frame unchanged', () => {
+  const player = new EventTarget()
+  const base = { ...sample, mode: 1, end: 10, loopStart: 10, loopEnd: 50, pingPong: 1, seam: 0 }
+  for (const warp of [0, 1, 2, 3, 4]) {
+    const patch = { ...base, warp, warpBeats: 0.8125, warpRatio: 100, warpStyle: 4 }
+    const run = { seconds: 0.4, rate: 24000, notes: [hit] }
+    assert.deepEqual(play(patch, { ...run, player }), play(patch, run))
+    const head = t => oneWave.face({
+      patch, tempo: 120, notes: run.notes, length: 4, player, channel: 1, now: () => t * 8,
+      audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+    })
+    assert.ok(head(0.1).source < head(0.2).source)
+    assert.ok(head(0.3).source < head(0.2).source)
+    assert.ok(head(0.3).source > 10)
+  }
+})
+
 test('Music loop and print use the same strip, patch, sound, mute and bypass', () => {
   const sequence = new StepSequence()
   sequence.clock(240, 2)

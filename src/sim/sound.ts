@@ -3,7 +3,7 @@ import type { MonitoredVoice, VoiceId } from '@waterfallsim/studio/scene/voice'
 import type {ChannelId, TrackId} from '@waterfallsim/studio/scene/insert-design'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
-import { choosePlayback, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
+import { choosePlayback, chooseSpeaker, outputFailed, startOutput } from '@waterfallsim/studio/scene/audio-output'
 import { playbackContext, playbackStats, watchBlends } from '@waterfallsim/studio/scene/audio-playback'
 import type { AudioChoice } from '@waterfallsim/studio/scene/audio-preferences'
 import { prepareRooms } from '@waterfallsim/studio/scene/reverb-tail'
@@ -296,6 +296,8 @@ export class FallsAudio {
     if (this.studio) {
       // A reused mixer may still have a separate stream route.
       if (!this.enabled) this.studio.levels.route(undefined, false)
+      // The speaker can have been chosen, or plugged in again, since it opened.
+      if (choice) chooseSpeaker(this.studio.ctx, choice.speaker?.id)
       return startOutput(this.studio.ctx, start.signal)
     }
     const ctx = playbackContext(choice)

@@ -4127,10 +4127,11 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         color: var(--lamp, var(--ab-dim));
       }
       .ab-shell-select :is(select, music-dropdown) {
+        /* Keep the longest option inside the chord field on narrow screens. */
+        display: flex;
         --drop-focus: var(--ab-white);
         --drop-arrow: 0px;
         appearance: none;
-        display: block;
         width: 100%;
         min-width: 0;
         height: 34px;
