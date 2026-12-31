@@ -12,6 +12,7 @@ import { routingChecks } from './sdk-routing-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
+import { mixerScrollBarChecks } from './sdk-music-mixer-browser.mjs'
 import { documentChecks } from './sdk-music-documents.mjs'
 import { samplerChecks } from './sdk-sampler-browser.mjs'
 import { checkHostedTransport, musicSessionChecks, musicTimingChecks, musicMidiOutputChecks } from './sdk-music-browser.mjs'
@@ -1191,6 +1192,7 @@ export async function checkStudioBrowser(folder) {
   })
   try {
     await checkHostedMusic(browser,folder)
+    await mixerScrollBarChecks(pathToFileURL(resolve(folder, 'local', 'waterfallmusic.html')).href)
     await studioAutomationChecks(browser, resolve(folder,'local'))
     const page = await browser.newPage({ offline: true })
     const errors = []
