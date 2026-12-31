@@ -36,6 +36,8 @@ const dials: Dial[] = [
   dial('spacing', 'Echo gap', 2, 12, 0.25, 'steps', 0.25),
   dial('arc', 'Curvature', 0, 100, -100, '%'),
   select('snap', 'Value snap', ['Off', 'Quarters', 'Eighths', 'Sixteenths']),
+  // What becomes of events on the track that move a target as well.
+  { ...select('takeover', 'Track events', ['Mix', 'Replace']), advanced: true, added: true },
   ...anchors.map(i => ({
     ...dial('point' + i, 'Point ' + i, initial[i]!, 100, i > 0 && i < 8 ? -1 : 0, '%'),
     advanced: true,
@@ -119,9 +121,12 @@ function process(values: Patch, s: Score) {
     )
     .map(n => ({ ...n, length: Math.min(n.length, s.length - n.at) }))
     .sort((a, b) => a.at - b.at)
-  const controls = s.controls.slice(0, 1024)
   const sends = targets(p)
   const onsets = attacks(notes)
+  // From the first strike on the curve owns its controllers, or two writers
+  // would pull them back and forth.
+  const taken = p.takeover && onsets[0] ? onsets[0].at : Infinity
+  const controls = s.controls.slice(0, 1024).filter(c => c.at < taken || !sends.has(c.cc))
   const nodes = points(p)
   const budget = Math.floor((1024 - controls.length) / Math.max(1, sends.size))
   if (!onsets.length || !sends.size || !budget) return { notes, controls }
@@ -473,19 +478,33 @@ export const device: Device = {
   surface: '#063041',
   help: 'Draw a controller contour for each note attack. A target of −1 disconnects its CC. The strongest simultaneous note starts the contour.',
   dials,
+  start: { takeover: 1 },
   presets: [
-    { name: 'Foam line', patch: {} },
+    { name: 'Foam line', patch: { takeover: 1 } },
     {
       name: 'Surface tension',
-      patch: { ...layout([12, -1, 95, -1, -1, -1, 62, -1, 12]), mode: 1, sustain: 6, arc: -45 },
+      patch: { ...layout([12, -1, 95, -1, -1, -1, 62, -1, 12]), mode: 1, sustain: 6, arc: -45, takeover: 1 },
     },
     {
       name: 'Wavelets',
-      patch: { ...layout([10, 80, 30, 85, 30, 98, 40, 72, 10]), loop: 1, duration: 2, velocity: 0 },
+      patch: {
+        ...layout([10, 80, 30, 85, 30, 98, 40, 72, 10]),
+        loop: 1,
+        duration: 2,
+        velocity: 0,
+        takeover: 1,
+      },
     },
     {
       name: 'Undercut',
-      patch: { ...layout([50, -1, -1, -1, 0, -1, 95, -1, 50]), mode: 2, arc: 40, echo: 40, spacing: 1 },
+      patch: {
+        ...layout([50, -1, -1, -1, 0, -1, 95, -1, 50]),
+        mode: 2,
+        arc: 40,
+        echo: 40,
+        spacing: 1,
+        takeover: 1,
+      },
     },
     {
       name: 'Drift',
@@ -496,6 +515,7 @@ export const device: Device = {
         loop: 1,
         jitter: 52,
         smooth: 48,
+        takeover: 1,
       },
     },
     {
@@ -506,6 +526,7 @@ export const device: Device = {
         amount2: -70,
         echo: 48,
         spacing: 2,
+        takeover: 1,
       },
     },
   ],
