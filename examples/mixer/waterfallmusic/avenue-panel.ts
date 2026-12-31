@@ -199,6 +199,7 @@ export class MusicAvenue extends LitElement {
     return html`<article>
       <div class="tools">
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
+        ${this.button('rounded', 'Rounded Tone')}
         ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
         ${this.auditions()}
       </div>

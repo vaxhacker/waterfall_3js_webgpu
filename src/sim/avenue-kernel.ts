@@ -57,6 +57,7 @@ export function avenueCore(
       },
       remaining: () => left,
       silent: () => !left && !value,
+      full: () => !left && value === 1,
       step() {
         if (left) value = --left ? value + (goal - value) / (left + 1) : goal
         return value
@@ -140,6 +141,19 @@ export function avenueCore(
     const [a0, a1, a2] = kind === 4 ? factor(g, 1) : factor(1, g)
     return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
   }
+  // A broad, one-pole shelf. Fit the squared magnitudes at DC and Nyquist
+  // using sin²(w/2) as the frequency variable. Both spectral factors are
+  // minimum phase. The high corner may sit beyond the audible band.
+  function roundShelf(high: boolean, corner: number, gain: number) {
+    const g = amp(gain)
+    const square = (corner / 2) ** 2
+    const dc = Math.sqrt(square * (high ? g : 1))
+    const top = Math.sqrt((2 * dc / pi) ** 2 + (high ? 1 : g))
+    const numDC = high ? dc : g * dc
+    const numTop = Math.sqrt((2 * numDC / pi) ** 2 + (high ? g * g : g))
+    const scale = 1 / (dc + top)
+    return [(numDC + numTop) * scale, (numDC - numTop) * scale, 0, (dc - top) * scale, 0]
+  }
   function section() {
     let b0 = 1,
       b1 = 0,
@@ -164,8 +178,10 @@ export function avenueCore(
       a1 = goal[3]!
       a2 = goal[4]!
     }
-    function set(kind: number, hz: number, gain = 0, q = 0.70710678, jump = false) {
+    function set(kind: number, hz: number, gain = 0, q = 0.70710678, jump = false, rounded = false) {
       if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
+      if (rounded && (kind === 0 || kind === 4))
+        return aim(roundShelf(kind === 4, 2 * pi * hz / sr, gain), jump)
       const w = 2 * pi * Math.min(0.475, hz / sr)
       if (!quality && w > 0.6 * pi && (kind === 0 || kind === 4))
         return aim(upperShelf(kind, w, gain), jump)
@@ -246,14 +262,14 @@ export function avenueCore(
   function fadedSection() {
     const filter = section(), wet = smooth(0)
     return {
-      set(shape: number, hz: number, gain = 0, q?: number) {
+      set(shape: number, hz: number, gain = 0, q?: number, rounded = false, start = false) {
         // Zero Hz bypasses the high and low passes. For EQ, zero dB is flat.
         const on = shape === 5 || shape === 6 ? hz : gain
-        const fresh = !glide || wet.silent()
-        wet.set(on ? 1 : 0)
+        const fresh = start || !glide || wet.silent()
+        wet.set(on ? 1 : 0, start ? 0 : glide)
         if (!on) return
         if (fresh) filter.reset()
-        filter.set(shape, hz, gain, q, fresh)
+        filter.set(shape, hz, gain, q, fresh, rounded)
       },
       run(x: number) {
         const mix = wet.step()
@@ -311,6 +327,9 @@ export function avenueCore(
     const val = (k: string) => frame[letter + k]!
     const tapeHigh = section(),
       tapeLow = section(),
+      toneLow = section(),
+      toneHigh = section(),
+      shade = smooth(0),
       bass = fadedSection(),
       high = fadedSection(),
       bell = fadedSection(),
@@ -318,6 +337,7 @@ export function avenueCore(
       keyBell = fadedSection(),
       keyLowPass = keyFilter(6)
     const bands = Array.from({ length: 4 }, fadedSection),
+      broad = Array.from({ length: 4 }, fadedSection),
       audition = Array.from({ length: 4 }, section)
     const solos = Array.from({ length: 4 }, () => smooth(0)),
       chain = smooth(1),
@@ -375,6 +395,20 @@ export function avenueCore(
     }
     function setup() {
       tape(val('tape'))
+      const rounded = !!frame.rounded
+      const wake = rounded ? shade.silent() : shade.full()
+      if (rounded) {
+        // Model the finite bandwidth of a powered tone stage. These are
+        // analog corners, before the bilinear transform at the engine rate.
+        const low = pi * 2.8 / sr, high = pi * 104000 / sr
+        toneLow.firstOrder(1 / (1 + low), -1 / (1 + low), (1 - low) / (1 + low))
+        toneHigh.firstOrder(high / (1 + high), high / (1 + high), (1 - high) / (1 + high))
+        if (shade.silent()) {
+          toneLow.reset()
+          toneHigh.reset()
+        }
+      }
+      shade.set(+rounded)
       input.set(amp(val('trim') + (left ? -1 : 1) * frame.balance!) * (val('pole') ? -1 : 1))
       out.set(amp(val('fader')))
       setTurn(left ? 1 : 0, frame.phase === 0)
@@ -386,14 +420,21 @@ export function avenueCore(
       for (let b = 0; b < 4; b++) {
         const hz = bank.centers[b]![val(`hz${b}`)]!,
           shape = val(`shape${b}`),
-          width = widths[shape]!,
           enabled = val(`on${b}`),
           gain = enabled ? val(`gain${b}`) : 0,
           soloed = enabled && val(`solo${b}`)
-        const band = bands[b]!, monitor = audition[b]!, level = solos[b]!
-        band.set(shape, hz, gain, width)
-        if (resume) band.reset()
-        monitor.set(shape === 0 ? 6 : shape === 4 ? 5 : 7, hz, 0, width)
+        // Small moves leave more room for the adjacent bands. As the
+        // gain increases, widen the bells and move the shelves inward.
+        const focus = rounded ? 1 + 0.46 / (1 + (Math.abs(gain) / 3.1) ** 5) : 1
+        const width = rounded && shape > 0 && shape < 4 ? 0.425 * 2 ** (shape - 1) * focus : widths[shape]!
+        const corner = !rounded ? hz
+          : shape === 0 ? hz * 0.875 / focus
+          : shape === 4 ? hz * 1.25 * focus * (1 + 3.3 * (hz / sr) ** 2)
+          : hz
+        const band = (rounded ? broad : bands)[b]!, monitor = audition[b]!, level = solos[b]!
+        band.set(shape, corner, gain, width, rounded, wake)
+        if (resume || wake) band.reset()
+        monitor.set(shape === 0 ? 6 : shape === 4 ? 5 : 7, Math.min(corner, 0.475 * sr), 0, width)
         if (soloed && level.silent()) monitor.reset()
         level.set(soloed ? amp(gain) / solo : 0)
       }
@@ -429,15 +470,20 @@ export function avenueCore(
       listen.set(val('listen'))
     }
     function tone(x: number) {
-      const whole = chain.step()
-      let result = x
-      if (whole) for (let b = 0; b < 4; b++) result = bands[b]!.run(result)
-      result *= whole
+      // Crossfade independent filter histories when changing voicing.
+      // Only the selected bank runs once the transition ends.
+      const whole = chain.step(), amount = shade.step()
+      let plain = x, round = x, solo = 0
+      if (whole && amount < 1) for (let b = 0; b < 4; b++) plain = bands[b]!.run(plain)
+      if (whole && amount) for (let b = 0; b < 4; b++) round = broad[b]!.run(round)
       for (let b = 0; b < 4; b++) {
         const level = solos[b]!.step()
-        if (level) result += audition[b]!.run(x) * level
+        if (level) solo += audition[b]!.run(x) * level
       }
-      return result
+      const result = plain * whole + solo
+      if (!amount) return result
+      const coloured = toneHigh.run(toneLow.run(round * whole + solo))
+      return amount === 1 ? coloured : result + amount * (coloured - result)
     }
     // Two cascaded all-pass paths form a wide-band quadrature pair. The switch
     // fades between them and the direct sound.
@@ -504,7 +550,10 @@ export function avenueCore(
           quadrature.fill(0)
           prev.fill(0)
         } else if (stage === 1) {
+          toneLow.reset()
+          toneHigh.reset()
           for (const band of bands) band.reset()
+          for (const band of broad) band.reset()
           for (const filter of audition) filter.reset()
         } else if (stage === 2) {
           head = tail = clock = gain = 0

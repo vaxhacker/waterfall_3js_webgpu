@@ -267,6 +267,8 @@ Choose **Slice Print** for the track processor. Each column reads from the track
 
 Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
 
+Switch on **Tone** and try **Rounded Tone** with a 2 dB Low boost at 724 Hz. The shelves slope more gradually, the bells widen as you turn up the boost or cut, and the very top rolls off slightly even with the four gains at zero. Switch Rounded Tone off to return to the original curves. Existing songs open with their original sound.
+
 Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
 
 ### DRUMWELT

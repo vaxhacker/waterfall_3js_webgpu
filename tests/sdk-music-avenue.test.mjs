@@ -110,6 +110,23 @@ test('Factory and User programs belong to a single Avenue insert and never chang
   assert.equal(row(one).settings.read().Ltrim, 0, 'a replacement owns its sound')
 })
 
+test('An old song gains only the default Tone voicing and rejects unrecognized fields', t => {
+  const { project, docs, row } = desk(t)
+  addStripDevice(project, 'Master', key)
+  row('Master').settings.write({ ToneOn: 1, Lgain1: 2 })
+  const file = JSON.parse(docs.save())
+  const track = file.settings.avenue.Master
+  delete track.patch.rounded
+  const opened = desk(t)
+  opened.docs.load(JSON.stringify(file))
+  assert.deepEqual(opened.row('Master').settings.read(), row('Master').settings.read())
+  track.other = 1
+  assert.throws(() => opened.docs.load(JSON.stringify(file)))
+  delete track.other
+  track.patch.other = 0
+  assert.throws(() => opened.docs.load(JSON.stringify(file)))
+})
+
 test('Avenue survives save, reopen and track undo, and its offline frame drives the Studio kernel', t => {
   const { project, docs, row } = desk(t)
   const bus = project.addAudioTrack()
@@ -261,6 +278,11 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
     await ready()
   }
   const read = () => row().settings.read()
+  const before = read()
+  await click('Rounded Tone')
+  assert.deepEqual({ ...read() }, { ...before, rounded: 1 })
+  await click('Rounded Tone')
+  assert.deepEqual({ ...read() }, { ...before })
   const seen = new Set()
   const check = async (name, selector) => {
     const element = root.querySelector(selector)

@@ -79,7 +79,7 @@ test('Avenue scene and share round trip, no changes to unassigned strips', async
     s = m.preset(0)
   assert.ok(!m.sceneJSON(s, cam, sim, 0).includes('"avenue"'))
   const avenue = {
-    Master: { name: 'Print', patch: m.avenueProgram('Cobalt lacquer') },
+    Master: { name: 'Print', patch: { ...m.avenueProgram('Cobalt lacquer'), rounded: 1 } },
     Bells: { name: 'Dry', patch: patch() },
   }
   const saved = m.sceneJSON({ ...s, avenue }, cam, sim, 0)
@@ -436,7 +436,7 @@ test('The serialized Avenue worklet runs the default kernel without listening op
   const actual = pair(), expected = pair()
   for (let block = 0; block < 20; block++) {
     if (block === 5) {
-      const edit = { ...p, quality: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
+      const edit = { ...p, quality: 1, rounded: 1, style: 2, Rsc: 1, RlpOn: 1, Rlp: 5000 }
       processor.port.onmessage({ data: edit })
       kernel.update(edit)
     }
@@ -724,4 +724,50 @@ test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut
       }
     }
   }
+})
+
+test('Rounded Tone opens old patches at their original voicing and keeps validation strict', () => {
+  const original = m.avenueProgram('Cobalt lacquer')
+  const { rounded, ...legacy } = original
+  assert.equal(rounded, 0)
+  const restore = patch => m.readAvenue({ Master: { name: 'Print', patch } }).Master.patch
+  assert.deepEqual(restore(legacy), original)
+  assert.deepEqual(restore({ ...legacy, rounded: 1 }), { ...original, rounded: 1 })
+  const { Lgain0, ...missing } = legacy
+  for (const broken of [missing, { ...missing, rounded: 1 }, { ...legacy, fake: 1 }, { ...legacy, rounded: 0.5 }])
+    assert.throws(() => restore(broken))
+  assert.deepEqual(render(legacy), render(original))
+  assert.deepEqual(render({ rounded: 1 }), render({}))
+})
+
+test('Rounded Tone uses gradual shelves, a wider bell at higher gain and a gentle top roll-off', () => {
+  const p = { ToneOn: 1, rounded: 1 }
+  const zero = response(p, 32768)
+  near(zero(1000), 0, 0.005, 'midband')
+  near(zero(16000), -0.27, 0.04, 'top')
+  const low = response({ ...p, Lgain1: 2, Lhz1: 4, Lshape1: 0 }, 32768)
+  near(low(724), 0.55, 0.09, 'light shelf')
+  const top = response({ ...p, Lgain3: 10, Lhz3: 4 }, 32768)
+  assert.ok(top(16000) > 2.2 && top(16000) < 3)
+  for (const shape of [1, 2, 3]) {
+    const bell = Lgain1 => response({ ...p, Lgain1, Lhz1: 1, Lshape1: shape }, 32768)
+    const quiet = bell(2), loud = bell(8), dip = bell(-8)
+    near(loud(256), 8, 0.01, 'peak')
+    assert.ok((quiet(362) - zero(362)) / 2 < (loud(362) - zero(362)) / 8)
+    for (const hz of [64, 256, 512, 8000]) near(loud(hz) + dip(hz), 2 * zero(hz), 0.001, 'reciprocal')
+  }
+})
+
+test('Rounded Tone can switch voicing under signal in Live and Full at production rates', () => {
+  for (const rate of [44100, 48000, 96000, 192000])
+    for (const quality of [0, 1])
+      for (const rounded of [0, 1]) {
+        const p = { ToneOn: 1, Lhz0: 0, Lgain0: 8, Lhz3: 4, Lgain3: 8, quality, rounded }
+        const { l, r } = play(p, { rate, hz: 64, count: 32768, edit: { rounded: 1 - rounded } })
+        assert.ok(l.every(v => Number.isFinite(v) && Math.abs(v) < 2))
+        assert.ok(r.every(v => Number.isFinite(v) && Math.abs(v) < 1))
+        let jump = 0
+        for (let i = 8192; i < 16384; i++) jump = Math.max(jump, Math.abs(l[i] - l[i - 1]))
+        assert.ok(jump < 0.04, JSON.stringify({ rate, quality, rounded, jump }))
+      }
 })

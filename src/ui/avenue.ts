@@ -289,6 +289,7 @@ export class AvenueStudio extends LitElement {
      <button @click=${this.save}>Save patch</button><button @click=${() => this.renderRoot.querySelector<HTMLInputElement>('#load')?.click()}>Load patch</button>
      <input hidden type="file" id="load" accept=".json" @change=${this.load}>
      ${this.button('quality', p.quality ? 'Full' : 'Live', '', 'speed')}${this.button('mono', p.mono ? 'Mono' : 'Stereo', '', 'speed')}
+     ${this.button('rounded', 'Rounded Tone', '', 'speed')}
      <button aria-pressed=${this.bridge} @click=${() => {
        this.bridge = !this.bridge
        this.requestUpdate()
