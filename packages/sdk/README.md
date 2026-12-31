@@ -49,6 +49,7 @@ the individual part share one implementation. For example, importing
 | `audio/eq` | `audio/eq/bands`, `audio/eq/graph`, `audio/eq/presets`, `audio/eq/plot`, `audio/eq/mastering-path` |
 | `audio/nodes` | `audio/decibels`, `audio/envelope`, `audio/spectrum`, `audio/stereo-stats` |
 | `audio/mastering` | `audio/fourier`, `audio/mastering-worklet`, `audio/module` |
+| `audio/eq-match` | Average a playing channel, compare two averages and fit EQ bands |
 | `presets` | Named snapshots, JSON storage and change notifications |
 | `search` | Studio catalog search, diacritic folding and exact hashtag matches |
 | `dom` | Single module |

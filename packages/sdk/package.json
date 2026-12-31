@@ -39,6 +39,10 @@
       "types": "./types/audio/eq/presets.d.ts",
       "import": "./audio/eq/presets.js"
     },
+    "./audio/eq-match": {
+      "types": "./types/audio/eq-match.d.ts",
+      "import": "./audio/eq-match.js"
+    },
     "./audio/fourier": {
       "types": "./types/audio/fourier.d.ts",
       "import": "./audio/fourier.js"

@@ -16,6 +16,7 @@ const entries = {
   'audio/eq/mastering-path': ['src/sim/mastering-path.ts', ...sdk('audio/mastering'), ...sdk('audio/mastering-worklet'), ...sdk('audio/module')],
   'audio/mastering-worklet': ['src/audio/mastering-worklet.ts'],
   'audio/mastering': ['src/audio/mastering.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
+  'audio/eq-match': ['src/audio/eq-match.ts', ...sdk('audio/decibels'), ...sdk('audio/mastering')],
   'audio/stereo-stats': ['src/audio/stereo-stats.ts'],
   'audio/spectrum': ['src/audio/spectrum.ts', ...sdk('audio/decibels'), ...sdk('audio/fourier')],
   'audio/fourier': ['src/audio/fourier.ts'],
