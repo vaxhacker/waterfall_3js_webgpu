@@ -55,7 +55,8 @@ test('ownership is supplied by the host and never accepted in a slot', () => {
     assert.equal(ownerRole(id), role)
     for (const owner of [0, 1, 16, -1, 1.5, 17, '1', NaN, null, undefined])
       assert.throws(() => readRack({ [id]: { ...slot, owner } }), TypeError)
-    assert.equal(outputChannel(id, slot, 4), role === 'autonomous' ? 4 : 0)
+    // An older song can own a note instrument that has no channel yet.
+    assert.equal(outputChannel(id, slot, 4), spec.kind === 'instrument' ? 4 : 0)
     if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
   }
   assert.deepEqual(counts, { autonomous: 13, modulator: 17 })

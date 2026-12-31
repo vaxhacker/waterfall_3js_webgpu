@@ -121,6 +121,71 @@ test('song validation rejects conflicting or incomplete ownership before swappin
   }
 })
 
+// Builds between cf8ce67547 and 929278f02b saved these as pattern instruments
+// on a track, before they learned to play the track's notes.
+const once = [
+  'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence', 'ripplewell', 'watershed',
+  'rainradarbox', 'junglegymbox', 'notemotelbox',
+]
+/** Such a song: the slots have no channel, the list has the track. */
+function patternSong({ p, song }) {
+  p.setConstellation(Object.fromEntries(once.map(id => [id, { ...fresh(id), on: true }])))
+  const placed = once.map((id, i) => ({ id: i + 1, key: 'constellation:' + id, track: 1 + (i % 2) }))
+  return { ...song(), version: 4, devices: { next: once.length + 1, placed } }
+}
+
+test('a song with a pattern on a track opens the same after its instrument learned to play notes', t => {
+  const d = desk(t)
+  const { p, docs, row, song } = d
+  p.routeAudio(1, 'Bells')
+  p.routeAudio(2, 'Falls')
+  const saved = patternSong(d)
+  docs.load(JSON.stringify(saved))
+  assert.deepEqual(song(), saved)
+  const heard = [...p.audioInputSources().values()].flat()
+  for (const { id, key, track } of saved.devices.placed) {
+    const model = key.slice('constellation:'.length)
+    const { title } = constellation[model]
+    assert.equal(row(key, track).id, id)
+    assert.equal(p.constellation[model].channel, undefined, title + ' would drop its pattern for the notes')
+    assert.deepEqual(heard.filter(s => s.label === title).map(s => s.channel), [track], title)
+    assert.ok(!songDevices(p).some(s => s.uid === key), title)
+  }
+  // A channel in the slot as well would put one instrument in two places.
+  const both = structuredClone(saved)
+  both.constellation.floodbell.channel = 2
+  assert.throws(() => docs.load(JSON.stringify(both)), /placement/)
+})
+
+test('a pattern from such a song leaves its old place when it moves to the notes of a track', t => {
+  const d = desk(t)
+  const { p, docs, row, song } = d
+  docs.load(JSON.stringify(patternSong(d)))
+  const key = 'constellation:floodbell'
+  const back = row(key).remove()
+  assert.equal(row(key), undefined)
+  assert.equal(p.constellation.floodbell.on, false)
+  back()
+  assert.equal(row(key).id, 1)
+  assert.equal(p.constellation.floodbell.on, true)
+
+  const late = row(key).remove()
+  addDevice(p, 2, key)
+  late()
+  assert.equal(p.constellation.floodbell.channel, 2)
+  assert.equal(row(key), undefined, 'undo took it back from its new track')
+
+  const eight = 'constellation:eightings'
+  addDevice(p, 1, eight)
+  assert.equal(p.constellation.eightings.channel, 1)
+  assert.equal(row(eight, 2), undefined)
+  assert.equal(trackDevices(p, 1).filter(r => r.entry.key === eight).length, 1)
+  const after = song()
+  assert.ok(!after.devices.placed.some(r => r.key === key || r.key === eight))
+  docs.load(JSON.stringify(after))
+  assert.deepEqual(song(), after)
+})
+
 test('an exhausted id counter refuses a new device before powering it up', t => {
   const { p, song, docs } = desk(t)
   addDevice(p, 1, first)

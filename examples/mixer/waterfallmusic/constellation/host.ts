@@ -437,7 +437,7 @@ export function createRack(
         voice.pan = pan
       }
       // Note velocity already includes the receiving channel's CC7 and CC11.
-      const scale = !spec.midi && track ? track.gain : 1
+      const scale = !slot.channel && track ? track.gain : 1
       voice.output.gain.setTargetAtTime((slot.level / 100) * scale, ctx.currentTime, 0.012)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo)
     }
