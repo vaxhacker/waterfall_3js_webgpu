@@ -367,11 +367,12 @@ function own(patch: Readonly<Record<string, unknown>>, keys: readonly string[]):
   return mine
 }
 
-/** What a patch holds for this Studio device, words and lists included. */
-const kept = (patch: object, keys: readonly string[]): DevicePatch =>
-  Object.fromEntries(
-    Object.entries(patch).filter(([key, value]) => value !== undefined && keys.includes(key)),
-  )
+/** What a patch holds for this Studio device, words and lists included. The
+ * whole scene has thousands of settings, and a titlebar reads this as it draws. */
+const kept = (patch: object, keys: readonly string[]): DevicePatch => {
+  const all = patch as DevicePatch
+  return Object.fromEntries(keys.flatMap(key => (all[key] === undefined ? [] : [[key, all[key]]])))
+}
 
 type Factory<P extends DevicePatch = Patch> = DeviceSettings<P>['factory']
 const factories = new Map<string, Factory<DevicePatch>>()
