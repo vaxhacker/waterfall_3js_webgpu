@@ -14,6 +14,7 @@ const { outputFiles } = await build({
     contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
+        "export { takeOff, removedDevice } from '@waterfallmusic/sdk/device-removal'",
         "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
@@ -72,5 +73,5 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
-  exportPlan,
+  exportPlan, takeOff, removedDevice,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

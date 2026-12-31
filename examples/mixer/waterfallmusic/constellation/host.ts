@@ -9,7 +9,7 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
-import type { Frame, NoteGrid, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Attack, Frame, NoteGrid, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 /** One pulse of the host clock, in absolute seconds. Attacks before `from` have
  * passed, and nothing sounds at or after `to`. */
@@ -22,6 +22,11 @@ export interface Pulse {
   seconds: number
   root: number
   notes?: NoteGrid | undefined
+  /** At a jump the note window can differ from the swung pulse. */
+  attack?(at: number): number | undefined
+  /** A jump releases the old keys and picks up those held at the new position. */
+  release?: number
+  chase?(hit: Attack): { time: number; duration: number } | undefined
   from?: number
   to?: number
 }
@@ -48,7 +53,7 @@ export function prepareNotes(
   ctx: BaseAudioContext,
   rack: Rack,
   windows: ReadonlyMap<Id, Float32Array>,
-  { step, time, seconds, root, notes, to = Infinity }: Pulse,
+  { step, time, seconds, root, notes, attack, to = Infinity }: Pulse,
   allowance: Allowance,
   done?: (id: Id, note: number, sound: Sound) => void,
 ) {
@@ -58,7 +63,7 @@ export function prepareNotes(
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
     for (const { at, note } of notes.channels.get(slot.channel) ?? []) {
-      if (Math.floor(at) !== step % notes.length) continue
+      if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
       patches ??= routed(rack, step, windows, notes)
       const patch = patches[id] ?? slot.patch
       const frame = { step, time, seconds, root }
@@ -252,14 +257,23 @@ export function createRack(
           send,
           ...more,
         })
-      const phase = notes && step % notes.length
-      const hits =
-        s.channel && notes && spec.midi
-          ? (notes.channels.get(s.channel) ?? [])
-              .filter(hit => Math.floor(hit.at) === phase)
-              .map(hit => ({ ...hit, time: time + (hit.at - phase!) * seconds }))
-              .filter(hit => hit.time >= from - epsilon && hit.time < to)
-          : undefined
+      let hits: (Attack & { time: number })[] | undefined
+      if (s.channel && notes && spec.midi) {
+        const phase = step % notes.length
+        hits = []
+        for (const hit of notes.channels.get(s.channel) ?? []) {
+          const at = pulse.attack
+            ? pulse.attack(hit.at)
+            : Math.floor(hit.at) === phase
+              ? time + (hit.at - phase) * seconds
+              : undefined
+          if (at !== undefined && at >= from - epsilon && at < to) hits.push({ ...hit, time: at })
+          else if (spec.sustains && pulse.chase) {
+            const key = pulse.chase(hit)
+            if (key && key.time >= from - epsilon && key.time < to) hits.push({ ...hit, ...key })
+          }
+        }
+      }
       // Part of this step has gone by. Only its remaining notes can start.
       if (late && !hits?.length) continue
       const start = Math.max(time, from)
@@ -272,8 +286,9 @@ export function createRack(
       )
       for (const { note, velocity, time: at, duration } of hits ?? []) {
         // Other devices do not hear a length, so a new one is no news to them.
-        const held = spec.sustains ? duration : undefined
-        const own = { patch, frame: { step, time: Math.max(at, start), seconds, root } }
+        let held = spec.sustains ? duration : undefined
+        if (held !== undefined && pulse.release !== undefined) held = Math.min(held, pulse.release - at)
+        const own = { patch, frame: { step, time: Math.max(at, from), seconds, root } }
         add(
           at,
           ['note', root, patch, note, velocity, held],
@@ -442,6 +457,16 @@ export function createRack(
   }
   return {
     update,
+    loading() {
+      const pending: Promise<void>[] = []
+      for (const { unit } of live.values()) if (unit.ready) pending.push(unit.ready)
+      if (pending.length) return Promise.all(pending)
+    },
+    /** A removed track has no output for its tails. Its number may be reused. */
+    drop(node: AudioNode) {
+      for (const voice of live.values()) if (voice.target === node) retire(voice)
+      for (const voice of tails) if (voice.target === node) release(voice)
+    },
     feeds(node: AudioNode) {
       for (const voice of live.values()) if (voice.target === node) return true
       for (const voice of tails) if (voice.target === node) return true

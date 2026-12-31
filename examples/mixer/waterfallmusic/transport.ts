@@ -3,13 +3,31 @@ import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/au
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
-import { mixerBuses, mixKey, stripReaches, type Bus, type Submix } from '@waterfallsim/studio/scene/mixer'
+import {
+  directOutputs,
+  mixerBuses,
+  mixKey,
+  reachesChannel,
+  stripReaches,
+  type Bus,
+  type StripFeeds,
+  type Submix,
+} from '@waterfallsim/studio/scene/mixer'
+import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
-import { isStudioReturn, returnGraph, returnOn, studioReturns, withSends } from '@waterfallmusic/sdk/returns'
+import {
+  isStudioReturn,
+  readReturns,
+  returnGraph,
+  returnOn,
+  studioReturns,
+  withSends,
+  type ReturnId,
+} from '@waterfallmusic/sdk/returns'
 import { Metronome } from '@waterfallmusic/sdk/metronome'
 import { loopTakes, playTake } from '@waterfallmusic/sdk/loop-audio'
 import {
@@ -404,7 +422,8 @@ function startParts(
             for (const source of sources) source.disconnect()
           }
           const now = ctx.currentTime
-          const end = crossed ? Math.min(stop, now + crossing) : now
+          // An unplayed downbeat must not start under the fade.
+          const end = crossed && now > start ? Math.min(stop, now + crossing) : now
           for (const source of sources) source.stop(end)
           if (end <= now) return drop()
           fadeOut(gate.gain, now, end - now)
@@ -648,6 +667,16 @@ export class MusicTransport extends EventTarget {
   setLoopRange(range?: StepRange) {
     let next = range && checkedRange(range)
     if (next && !next.start && next.length >= this.songSteps) next = undefined
+    this.chooseRange(next)
+  }
+  /** A saved range may cover the whole song only because it got shorter. */
+  restorePosition(range?: StepRange) {
+    const next = range && checkedRange(range)
+    this.stopPoint = undefined
+    this.taps.reset()
+    this.chooseRange(next)
+  }
+  private chooseRange(next?: StepRange) {
     if (next?.start === this.wish?.start && next?.length === this.wish?.length) return
     const before = this.loopRange
     this.wish = next
@@ -701,7 +730,7 @@ export class MusicTransport extends EventTarget {
       this.activePatch = patch
       // Read the clock after a render, which can take longer than the lead.
       this.takeOver(this.rendered!, Math.max(this.clock.start, ctx.currentTime + swapLead), true)
-    }
+    } else this.invalidateNotes() // Even a pending fader edit must now replace the loop.
     this.midi.schedule(this.clock, ctx.currentTime)
     this.gates?.schedule()
     this.rack?.pump(ctx.currentTime, true)
@@ -824,6 +853,7 @@ export class MusicTransport extends EventTarget {
     const was = this.barLength
     this.barLength = length
     if (!this.wish || this.wish.start % was || this.wish.length % was) return
+    if (!Number.isSafeInteger(((this.wish.start + this.wish.length) / was) * length)) return
     this.wish = { start: (this.wish.start / was) * length, length: (this.wish.length / was) * length }
   }
   private keepRender(parts: ReturnType<typeof renderParts>) {
@@ -1104,19 +1134,47 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
   let returns = song.returnLanes
-  // A return that plays into this strip is mixed into it too, with all that feeds it.
-  const others = song.returns.filter(id => !song.reaches(song.returnChannel(id), bus, {}))
+  // The cycle check omits delayed sends between returns. A stem needs those paths too.
+  const graph = returnGraph(returns)
+  const lanes = song.returns
+  const sends = (from: Bus | ReturnId) =>
+    lanes.filter(to => song.sendLevel(from, to) > -60).map(to => song.returnChannel(to))
+  const next = (id: ChannelId, feeds: StripFeeds = {}) => {
+    const out = directOutputs(id, song.submix, feeds, graph, sends)
+    const lane = lanes.find(to => song.returnChannel(to) === id)
+    return lane ? [...out, ...sends(lane)] : out
+  }
+  // Listen to the selected strip's inputs without printing other monitors of its output.
+  const feeds = song.activeStripFeeds()
+  const feedsStrip = (id: ChannelId) => reachesChannel(id, bus, node => next(node, feeds))
+  const others = lanes.filter(id => !feedsStrip(song.returnChannel(id)))
+  for (const id of lanes) {
+    if (others.includes(id) || reachesChannel(bus, song.returnChannel(id), next)) continue
+    // This return is an input. Keep only its branches that go through the strip.
+    const target = song.returnOutput(id)
+    if (target === 'main' || (target !== 'sends' && !feedsStrip(target)))
+      returns = readReturns({ ...returns, [id]: { ...returns[id], to: 'sends' } })
+    for (const to of others)
+      if (song.sendEnabled(id, to)) returns = withSends(returns, id, { [to]: undefined })
+  }
+  const downstream: Bus[] = []
   for (const { id } of mixerBuses) {
     // The returns stay open for the strip that plays. Only the sends of the others close.
     if (returnOn(returns, id)) continue
-    if (stripReaches(song.submix, {}, id, bus) || song.reaches(bus, id, {})) continue
-    paths[id] = 'sends'
+    if (stripReaches(song.submix, {}, id, bus)) continue
+    if (reachesChannel(bus, id, next)) {
+      downstream.push(id)
+      continue
+    }
+    // A group can feed this strip through a return even when its dry output must close.
+    const group = paths[id]
+    if (!group || group === 'sends' || !feedsStrip(group)) paths[id] = 'sends'
     for (const to of others) {
       if (isStudioReturn(to)) closed[mixKey(id, studioReturns[to])] = -60
       else returns = withSends(returns, id, { [to]: -60 })
     }
   }
-  return { paths, closed, returns }
+  return { paths, closed, returns, downstream }
 }
 
 const block = 1024
@@ -1211,28 +1269,49 @@ async function render(
   // Count the work in seconds of sound, for the passes read and those mixed.
   let done = 0
   let total = 1
-  const report = (now = 0) => progress?.(Math.min(1, (done + now) / total))
+  const report = (now = 0) => {
+    progress?.(Math.min(1, (done + now) / total))
+    signal?.throwIfAborted()
+  }
 
   async function mixPass(parts: ReturnType<typeof renderParts>, { taps, only }: Pass, pass: number) {
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
-    const mix = new SoundMixer(
-      ctx,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      undefined,
-      song.instruments.patch,
-    )
     const alone = only && onlyStrip(song, only)
+    // The group must process the track, without adding its own instruments or clips.
+    const isolated: Partial<Record<Bus, GainNode>> = {}
+    const feeds = { ...song.activeStripFeeds() }
+    for (const id of alone?.downstream ?? []) {
+      isolated[id] = ctx.createGain()
+      delete feeds[id]
+    }
+    const mix = new SoundMixer(ctx, undefined, undefined, undefined, undefined, undefined, inputs =>
+      song.instruments.patch({ ...inputs, ...isolated }),
+    )
+    const sources = {
+      input: (id: Bus) => isolated[id] ?? mix.input(id),
+      tap: mix.tap?.bind(mix),
+    }
     const returns = returnGraph(alone?.returns ?? song.returnLanes)
-    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds(), returns)
+    mix.submix(alone?.paths ?? song.submix, song.sendModes, feeds, returns)
     const origin = 0 - start
     const releases: (() => void)[] = []
+    // Only the current read needs waking. Closing the mixer then releases its recordings.
+    let interrupt: (() => void) | undefined
+    const cancel = () => interrupt?.()
+    const ready = (recording?: Promise<void>) => {
+      signal?.throwIfAborted()
+      const pending = recording ? Promise.all([mix.ready, recording]) : mix.ready
+      if (!signal || !pending) return pending
+      return new Promise<unknown>((resolve, reject) => {
+        interrupt = () => reject(signal.reason)
+        pending.then(resolve, reject)
+      })
+    }
     let open = true
     const close = () => {
       if (!open) return
       open = false
+      signal?.removeEventListener('abort', cancel)
       for (const release of releases) release()
       mix.close()
     }
@@ -1250,6 +1329,7 @@ async function render(
       recordings?.schedule()
     }
     try {
+      signal?.addEventListener('abort', cancel)
       update()
       const outlets = taps.map(({ bus, stage }) => {
         const tap = mix.tap(bus, stage)
@@ -1275,14 +1355,14 @@ async function render(
       }
       const meters = wrap ? (outlets.length ? outlets : [mix.output]).map(node => peakReader(ctx, node)) : []
       for (const meter of meters) releases.push(meter.disconnect)
-      gates = new MidiGates(song, mix, ctx, origin, 0, seconds)
+      gates = new MidiGates(song, sources, ctx, origin, 0, seconds)
       releases.push(() => gates!.close())
-      releases.push(startParts(mix, ctx, parts, 0, { origin, start: 0, end: seconds }, undefined, wrap))
-      rack = startRack(song, mix, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
+      releases.push(startParts(sources, ctx, parts, 0, { origin, start: 0, end: seconds }, undefined, wrap))
+      rack = startRack(song, sources, ctx, 0, origin, seconds, wrap ? Infinity : seconds)
       releases.push(rack.close)
-      recordings = clips(mix, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)
+      recordings = clips(sources, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)
       releases.push(recordings.close)
-      await mix.ready
+      await ready(rack.ready)
       const following = followTail()
       let tail: Tail | undefined
       // Install the next boundary while still suspended. Offline rendering can
@@ -1293,25 +1373,26 @@ async function render(
         let next = ctx.suspend(frame / ctx.sampleRate)
         while (frame < ctx.length) {
           await next
-          if (wrap && frame >= frames) {
-            const level = Math.max(...meters.flatMap(meter => [...meter.peaks()]))
-            tail = following.read(level, frame + block >= ctx.length)
-          }
-          if (signal?.aborted || tail) {
-            // An offline context cannot end early. Without sources it takes no time.
-            close()
-            await ctx.resume()
+          try {
             signal?.throwIfAborted()
-            return
+            if (wrap && frame >= frames) {
+              const level = Math.max(...meters.flatMap(meter => [...meter.peaks()]))
+              tail = following.read(level, frame + block >= ctx.length)
+              if (tail) return close()
+            }
+            update()
+            // SCRIPTURE and APOLLO request their next recording as the song runs.
+            await ready()
+            report(Math.min(frame, frames) / rate)
+            frame += block
+            if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
+          } catch (error) {
+            close()
+            throw error
+          } finally {
+            // An offline context cannot end early. Let it finish without sources.
+            await ctx.resume()
           }
-          update()
-          // SCRIPTURE and APOLLO ask for their next recording while the song runs.
-          // Playback has seconds to load it. Here those seconds pass at once.
-          await mix.ready
-          report(Math.min(frame, frames) / rate)
-          frame += block
-          if (frame < ctx.length) next = ctx.suspend(frame / ctx.sampleRate)
-          await ctx.resume()
         }
       }
       const pumping = drive()
@@ -1320,8 +1401,10 @@ async function render(
       endless ||= !!tail?.audible
       done += seconds
       report()
-      for (let pair = 0; pair < Math.max(1, taps.length); pair++)
+      for (let pair = 0; pair < Math.max(1, taps.length); pair++) {
         each(wrap || taps.length > 1 ? takePair(raw, pair, frames, tail) : raw, pass, pair)
+        signal?.throwIfAborted()
+      }
     } finally {
       close()
     }

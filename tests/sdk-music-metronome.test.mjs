@@ -299,6 +299,16 @@ test('taps are averaged, one wild tap is ignored and a pause starts over', () =>
   assert.equal(run([0, 2400, 4800, 7200]).at(-1), 30)
 })
 
+test('a fast sixteenth is still a tap, and a new beat starts a new count', t => {
+  const { s, transport } = desk(t)
+  s.setSignature(7, 16)
+  for (let i = 0; i < 7; i++) transport.tap(i * 75)
+  assert.equal(s.tempo, 200)
+  s.setSignature(7, 8)
+  transport.tap(525)
+  assert.equal(s.tempo, 200)
+})
+
 test('tapping sets the tempo once it is steady, counting the beat of the signature', async t => {
   const { s, transport } = desk(t)
   s.clock(100, 16)

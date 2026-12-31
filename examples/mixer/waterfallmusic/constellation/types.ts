@@ -28,6 +28,8 @@ export type Frame = {
   root: number
 }
 export interface Processor {
+  /** Local recordings needed before the first offline pulse. */
+  readonly ready?: Promise<void> | undefined
   /** Bus input is already connected by the host for effects. */
   input?: AudioNode
   /** `duration` reaches a device that sustains. It is missing when the host

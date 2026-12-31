@@ -84,6 +84,17 @@ test('a plain archive checks the encoded name and file count before writing 16-b
   await assert.rejects(zip(Array(65536).fill(file)), RangeError)
 })
 
+test('a non-finite frame cannot silence the normalized WAV or escape into a float file', async () => {
+  const buffer = sound([.25, NaN, -.5], [Infinity, .125, -Infinity])
+  const full = peakLevel(buffer)
+  const pcm = await bytes(wave(buffer, 0, { full }).blob)
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => pcm.readInt16LE(44 + 2 * i)),
+    [16384, 0, 0, 8192, -32768, 0])
+  const real = await bytes(wave(buffer, 0, { bits: 32 }).blob)
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => real.readFloatLE(58 + 4 * i)),
+    [.25, 0, 0, .125, -.5, 0])
+})
+
 test('an archive of tracks opens with the system unzip', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'export-'))
   t.after(() => rm(folder, { recursive: true }))

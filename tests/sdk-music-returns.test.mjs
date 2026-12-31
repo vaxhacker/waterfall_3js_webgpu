@@ -440,6 +440,59 @@ test('a track exported alone keeps what a return plays into it', t => {
   assert.equal(p.sendLevel(c, 'C'), -9, 'The song keeps its sends')
 })
 
+test('a mixed stem keeps a return that reaches its track through another return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  p.routeReturn('A', 'sends')
+  p.setSend(a, 'A', -3)
+  p.setSend('A', 'C', -6)
+  p.routeReturn('C', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.paths[a], 'sends')
+  assert.equal(alone.closed[mixKey(a, 'TapeA')], undefined)
+  assert.equal(alone.closed[mixKey(a, 'TapeB')], -60)
+  assert.equal(onlyStrip(p, a).paths[b], undefined, 'the returns still reach Main through b')
+})
+
+test('a mixed stem keeps the group feeding its return and closes the other sends', t => {
+  const { p, strips: [a, b, group] } = desk(t)
+  p.routeStrip(a, group)
+  p.setSend(group, 'A', -3)
+  p.setSend(a, 'B', -6)
+  p.routeReturn('A', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.paths[a], group)
+  assert.equal(alone.paths[group], 'sends')
+  assert.equal(alone.closed[mixKey(a, 'TapeB')], -60)
+})
+
+test('a mixed stem takes only the path through the selected strip from an upstream return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  p.setSend(a, 'A', -3)
+  p.setSend('A', 'C', -6)
+  p.setSend('A', 'B', -9)
+  p.routeReturn('C', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.closed[mixKey(a, 'TapeA')], undefined)
+  assert.equal(alone.returns.A?.to, 'sends')
+  assert.equal(alone.returns.C.sends.A, -6)
+  assert.equal(alone.returns.B?.sends?.A, undefined)
+  assert.equal(p.returnOutput('A'), 'main')
+  assert.equal(p.sendLevel('A', 'B'), -9)
+})
+
+test('a mixed stem keeps the input to a monitored group only while listening', t => {
+  const { p, strips: [a, group, b] } = desk(t)
+  p.routeStrip(a, group)
+  for (const mode of ['in', 'off']) {
+    p.listenTo(b, group, 'post', mode)
+    const alone = onlyStrip(p, b)
+    assert.equal(alone.paths[a], mode === 'in' ? group : 'sends')
+    assert.equal(alone.paths[group], 'sends')
+  }
+})
+
 test('undo of a route waits until it can no longer feed back', t => {
   const { p, strips: [a, b] } = desk(t)
   p.addReturn()
