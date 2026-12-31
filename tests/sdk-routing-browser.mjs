@@ -122,10 +122,11 @@ async function audioTapChecks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
     sequence.setChannel(1, { mute: true })
-    // One click per side, on a sampler pad of its own track.
+    // Keep both clicks quiet. The fixed soft clipper on the way to Main
+    // would change the gain ratios of louder peaks before we measure them.
     const clicks = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
-    clicks.getChannelData(0)[4800] = 0.25
-    clicks.getChannelData(1)[9600] = -0.125
+    clicks.getChannelData(0)[4800] = 0.04
+    clicks.getChannelData(1)[9600] = -0.02
     project.sampler.loadBuffer(1, clicks)
     project.sampler.route({ channel: 3, keyPad: 1 })
     project.routeAudio(3, 'Field')
