@@ -331,14 +331,15 @@ p {
   }
 }
 /* A phone gets two rows: Play, Stop, the clock, tempo and More, then Rewind,
- * the ruler, Loop and volume. The empty blocks break the rows. */
+ * the ruler, Loop and volume. The empty blocks break the rows. Each one is a
+ * row of its own, so there are two gaps between the rows that show. */
 @container transport (width < 700px) {
   section {
     display: flex;
     flex-wrap: wrap;
     --row: 44px;
     --second-row: 38px;
-    --bar-gap: 3px 4px;
+    --bar-gap: 2px 4px;
     --bar-pad: 3px 4px;
     --key-width: 44px;
     --play-width: 56px;

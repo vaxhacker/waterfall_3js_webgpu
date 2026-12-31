@@ -321,6 +321,9 @@ export class MusicKnob extends LitElement {
       background: var(--knob-field, #b9c6b6);
       border-color: var(--focus);
     }
+    [type="number"]:focus + small {
+      margin-left: 1px;
+    }
     @container style(--knob-layout: stacked) {
       .knob {
         justify-items: center;
