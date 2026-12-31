@@ -55,6 +55,8 @@ function compared(a: Bank, b: Bank, rate: number, engine: number) {
   // The parts of a steep band stand beside its middle, where all of them together do most.
   const all = turned.flat(), middles = Array.from(new Set(all.map(({ hz, around = hz }) => around)))
   const places = new Set([...spread, ...all.map(({ hz }) => hz), ...middles.flatMap(hz => beside.map(x => x * hz))])
+  // Near half the rate those parts move closer together: they keep their distance from the middle only on the analog scale.
+  for (const { hz, around } of all) if (around) places.add(rate / Math.PI * Math.atan(Math.tan(Math.PI * Math.min(.49, around / rate)) * hz / around))
   const angles = Array.from(places, hz => sine(hz, rate))
   const side = (which: 0 | 1) => through(turned.map(pair => sectionCoefficients(pair[which], rate, engine)), angles)
   return [side(0), side(1)] as const
@@ -148,15 +150,13 @@ function course(first: Still, rate: number, engine: number) {
 const restingBank = ({ moving, spectral }: Plan['lanes'][0]) => [...moving, ...spectral]
   .filter(({ gain }) => gain).flatMap(band => movingSections(band, band.gain * band.scale))
 
-/** Seconds until the resting filters of moving bands, and all bells, shelves and
- * notches that cut beside them, have built up so far that all of them together
- * miss less than 1 dB. A new path starts with empty ones. A deep narrow cut in
- * the bass lets its note through until then, and a band that is up at the same
- * place would make that note louder by as much. At most a quarter of a second. */
+/** Seconds until the resting filters of moving bands and all still ones beside
+ * them have built up so far that together they miss less than 1 dB. A new path
+ * starts with empty ones. A low cut or a deep narrow dip lets the bass through
+ * until then, and a band that is up at the same place would make it louder by as
+ * much. At most a quarter of a second. */
 function settling(plan: Plan, rate: number) {
-  const cuts = [...plan.common, ...plan.lanes.flatMap(({ filters }) => filters)].filter(({ type, gain }) =>
-    type === 'notch' || (gain < 0 && type !== 'highpass' && type !== 'lowpass'))
-  const sections = [...plan.lanes.flatMap(restingBank), ...cuts]
+  const sections = [...plan.lanes.flatMap(restingBank), ...plan.common, ...plan.lanes.flatMap(({ filters }) => filters)]
   let longest = 0
   for (const section of sections) {
     const filter = sectionCoefficients(section, rate, plan.engine), [, , , a0, a1, a2] = filter, root = a1 * a1 - 4 * a0 * a2
@@ -322,14 +322,16 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
      * can play at once, before a new path is there for the rest. None when the
      * filter of a moving band turns as well, or a still one goes too far. */
     ahead(next: Plan): Plan | undefined {
-      if (!moving || !isMovingPlan(next) || !near(next) ||
+      if (!moving || !near(next) ||
         !paths.every((_, i) => sameBank(restingBank(plan.lanes[i]!), restingBank(next.lanes[i]!), () => false))) return
       const [first, second] = next.lanes, [one, two] = plan.lanes
       return { ...next, common: plan.common, lanes: [{ ...first, filters: one.filters }, { ...second, filters: two.filters }] }
     },
-    matches(next: Plan) {
+    /** Whether this path can play these settings. One that is about to take over
+     * may also bring its last moving band to rest, and hand over later. */
+    matches(next: Plan, resting = false) {
       if (plan.engine !== next.engine || plan.oversample !== next.oversample || plan.spectral !== next.spectral ||
-        !!moving !== isMovingPlan(next) || !!moving?.frames !== isSpectralPlan(next) || plan.mode !== next.mode) return false
+        (isMovingPlan(next) ? !moving : !!moving && !resting) || !!moving?.frames !== isSpectralPlan(next) || plan.mode !== next.mode) return false
       // The filters of Classic glide to a new setting. Beside moving bands the
       // still ones do too, but only while the movement stays the same. A band
       // that opens would be heard together with one that still makes room for
@@ -542,6 +544,8 @@ export function createEqualizer<B extends EQBus>(
   }
   let opened = -1
   let seconds = 0
+  // When the path that waits begins to take over.
+  let turn = 0
   let pending: (() => void) | undefined
   let queued = false
   const targets = new WeakMap<AudioParam, number>()
@@ -581,7 +585,7 @@ export function createEqualizer<B extends EQBus>(
   function finish() {
     const plan = draft!
     if (!design()) return
-    if (pending && fits(plan)) active!.update(plan, false)
+    if (pending && fits(plan)) amend(plan)
     else play(plan)
     if (pending) {
       queued = true
@@ -591,8 +595,18 @@ export function createEqualizer<B extends EQBus>(
   /** Whether a path that is about to take over can have this movement now. The
    * one that still plays may listen to the same bands. */
   function fits(plan: Plan) {
-    return !!active?.matches(plan) && (!active.moving || active.moving.plays(plan) ||
+    return !!active?.matches(plan, !!pending) && (!active.moving || active.moving.plays(plan) ||
       retiring.every(({ path }) => path.moving !== active!.moving || path.near(plan)))
+  }
+  /** Give new settings to the path that is about to take over. Without a delay
+   * its Mix and Trim stand outside of it, in the fade that is still to come. */
+  function amend(plan: Plan) {
+    if (!seconds) {
+      const start = Math.max(turn, ctx.currentTime + lead)
+      fade(active!.level, plan.wet, start, false)
+      fade(direct.gain, plan.dry, start, false)
+    }
+    active!.update(plan, false)
   }
   /** Movement alone needs no new path. A step of a pattern would be over before
    * a filter in the bass has built up. */
@@ -601,7 +615,7 @@ export function createEqualizer<B extends EQBus>(
     // What was being designed belongs to settings that are gone. It would play
     // until the new path is there, even if it has been taken back.
     if (!part || !fits(part)) discardDraft()
-    else if (active?.moving && (!live || drafted(part))) active.update(part, false)
+    else if (active?.moving && (!live || drafted(part))) amend(part)
   }
   /** What plays next makes an older plan pointless. It must not come back later. */
   function discardDraft() {
@@ -616,11 +630,16 @@ export function createEqualizer<B extends EQBus>(
       return true
     }
     if (draft) {
-      if (!spent) draft = plan
+      // Nothing plays an older plan while a path waits for its turn, so go on
+      // with the newest. A band that was taken back must not come out after all.
+      if (!spent || pending) draft = plan
       return false
     }
     draft = plan
-    return design()
+    // There is time until then. Leave the edit itself quick.
+    if (!pending) return design()
+    drafting = setTimeout(finish, 0)
+    return false
   }
   let ready: Promise<void> | undefined
   let loading: Promise<void> | undefined
@@ -711,6 +730,7 @@ export function createEqualizer<B extends EQBus>(
     const fill = !first && replace ? wait + warm : 0
     const start = ctx.currentTime + lead + fill
     if (fill) {
+      turn = start
       const previous = active
       const before = targets.get(direct.gain)
       const cancel = atAudioTime(ctx, start + .024, () => {

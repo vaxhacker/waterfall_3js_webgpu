@@ -602,6 +602,31 @@ test('a filter of Classic glides, whatever the other lane does with the same one
   eq.disconnect()
 })
 
+test('the last band that stops lets go at once, also while a new path builds up', async () => {
+  // A cut of 12 dB went on for a quarter of a second after its Range was 0, longer than the step of a pattern.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 1, audioEqBType: notch, audioEqBHz: 70, audioEqBQ: 8,
+    audioEqCHz: 1000, audioEqCRange: -12, audioEqCThreshold: -90, audioEqCAttack: 0, audioEqCRelease: 0, audioEqFGain: 1,
+  }
+  const desk = studio(rate, biquad)
+  delete desk.ctx.startRendering
+  desk.ctx.currentTime = 1
+  designMoving(eqPlan('audio', settings), rate)
+  const eq = createEqualizer(desk.ctx, 'audio')
+  eq.update(settings)
+  await eq.ready
+  const x = sine(.096, .1, 1000), hear = () => level(desk.play(eq.input, eq.output, [x, x])[0], 1000, .06, .03)
+  for (let i = 0; i < 5; i++) hear()
+  eq.update({ ...settings, audioEqFGain: 1.5 })
+  assert.ok(hear() < -31)
+  eq.update({ ...settings, audioEqFGain: 1.5, audioEqCRange: 0 })
+  assert.ok(hear() > -21, 'the cut stayed')
+  // And it is back for the next step.
+  eq.update({ ...settings, audioEqFGain: 1.5 })
+  assert.ok(hear() < -31, 'the cut never came back')
+  eq.disconnect()
+})
+
 test('a movement never meets the filters that a path on its way out still has', async () => {
   // C made room for D, but B kept the new path waiting. Until then the old one
   // played C and D together, 21 dB too loud.
@@ -640,6 +665,8 @@ test('a filter that turns takes no one else\'s bands along', async () => {
     ['a steep bell that moves', 48000, 1000, { audioEqEngine: 1, audioEqCType: 21, audioEqCHz: 930, audioEqCQ: 12, audioEqCGain: -18 }, { audioEqCHz: 1000 }],
     // They stand beside its middle, where nobody looked.
     ['a steep bell that gets deeper', 48000, 15000, { audioEqEngine: 1, audioEqAdaptive: 1, audioEqCType: 21, audioEqCHz: 15000, audioEqCQ: 12, audioEqCGain: -8 }, { audioEqCGain: -18 }],
+    // Near half the rate the analog places of its sections lie beside the real ones. It passed for 2 dB and was 12.
+    ['the steepest bell close to the top', 48000, 16964, { audioEqEngine: 1, audioEqAdaptive: 1, audioEqCType: 23, audioEqCHz: 16516, audioEqCQ: 3, audioEqCGain: -24 }, { audioEqCHz: 16600 }],
     // 16 kHz is above this rate, and the matched curve still plays the part of it below.
     ['a matched bell from above the top', 16000, 7500, { audioEqEngine: 5, audioEqCHz: 16000, audioEqCQ: 2, audioEqCGain: -18 }, { audioEqCHz: 8000 }],
   ]
@@ -672,32 +699,39 @@ test('a filter that turns takes no one else\'s bands along', async () => {
 test('an edit that was taken back during a change of path never plays', async t => {
   // A boost was still being designed. It came 34 ms after Undo and stayed for
   // almost half a second, because the Undo turned another band as well.
-  const settings = {
+  const common = {
     ...outputEQDefaults, audioEqEngine: 5, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 24, audioEqBRange: -3, audioEqBThreshold: 0,
-    audioEqCType: 23, audioEqCHz: 1100, audioEqCQ: 1.13, audioEqCRange: -18, audioEqCThreshold: -50,
-    audioEqEType: 23, audioEqEHz: 5100, audioEqEQ: 1.13, audioEqERange: -18, audioEqEThreshold: -50, audioEqFGain: 1,
+    audioEqCType: 23, audioEqCQ: 1.13, audioEqCRange: -18, audioEqCThreshold: -50,
+    audioEqEType: 23, audioEqEQ: 1.13, audioEqERange: -18, audioEqEThreshold: -50, audioEqFGain: 1,
   }
   // Every look at the clock takes twenty milliseconds, so one band fills a turn.
   let clock = performance.now()
   t.mock.method(performance, 'now', () => clock += 20)
-  const desk = studio(rate, biquad)
-  delete desk.ctx.startRendering
-  desk.ctx.currentTime = 1
-  designMoving(eqPlan('audio', settings), rate)
-  const eq = createEqualizer(desk.ctx, 'audio')
-  eq.update(settings)
-  await eq.ready
-  const quiet = new Float32Array(.4 * rate)
-  desk.play(eq.input, eq.output, [quiet, quiet])
-  const turned = { ...settings, audioEqFGain: 1.5 }, boost = { ...turned, audioEqCRange: 12, audioEqERange: 12 }
-  eq.update(turned)
-  eq.update(boost)
-  assert.equal(designMoving(eqPlan('audio', boost), rate, 0), false)
-  eq.update(settings)
-  await new Promise(resolve => setTimeout(resolve, 300))
-  const ranges = desk.created.filter(node => node.name === dynamicProcessor).flatMap(node => node.sent).filter(data => data.lanes).map(data => data.lanes[0][C].range)
-  assert.ok(!ranges.includes(12), ranges.join())
-  eq.disconnect()
+  // Undo alone, and an edit that takes the boost back but needs a new design as well.
+  // Designs are kept, so each one is about another place.
+  for (const [hz, back] of [[1100, {}], [1130, { audioEqFGain: 1.5, audioEqEHz: 5230 }]]) {
+    const settings = { ...common, audioEqCHz: hz, audioEqEHz: hz + 4000 }
+    const desk = studio(rate, biquad)
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    designMoving(eqPlan('audio', settings), rate)
+    const eq = createEqualizer(desk.ctx, 'audio')
+    eq.update(settings)
+    await eq.ready
+    const quiet = new Float32Array(.4 * rate)
+    desk.play(eq.input, eq.output, [quiet, quiet])
+    const turned = { ...settings, audioEqFGain: 1.5 }, boost = { ...turned, audioEqCRange: 12, audioEqERange: 12 }
+    eq.update(turned)
+    eq.update(boost)
+    assert.equal(designMoving(eqPlan('audio', boost), rate, 0), false)
+    // The first part of the design is through by now.
+    await new Promise(resolve => setTimeout(resolve, 0))
+    eq.update({ ...settings, ...back })
+    await new Promise(resolve => setTimeout(resolve, 300))
+    const ranges = desk.created.filter(node => node.name === dynamicProcessor).flatMap(node => node.sent).filter(data => data.lanes).map(data => data.lanes[0][C].range)
+    assert.ok(!ranges.includes(12), ranges.join())
+    eq.disconnect()
+  }
 })
 
 test('nothing that turns with a band, or has yet to build up, leaves it too loud', async t => {
@@ -709,7 +743,12 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
   const opens = { audioEqDRange: 24, audioEqTrim: -24 }, room = { audioEqCHz: 50, audioEqCQ: 20, audioEqCGain: -24, audioEqDHz: 50, audioEqDQ: 20, audioEqDRange: 24 }
   // Settings, then edits that each hold for so many steps of 16 ms. All of them add up.
   const drag = Array.from({ length: 20 }, (_, i) => [{ audioEqFGain: 1 + i / 20 }, i < 19 ? 1 : 40])
+  const later = { ...slow, ...shut, audioEqBType: notch, audioEqBHz: 70, audioEqFGain: 1 }, lowCut = filterChoices.findIndex(([name]) => name === 'Low cut · 48 dB/oct')
   const cases = [
+    // The new path knew the Trim, but was still to come in at the old level.
+    ['Trim while a new path is on its way, then a band', { audioEqEngine: 1, ...later }, [[{ audioEqFGain: 5 }, 4], [{ audioEqTrim: -18 }, 4], [{ audioEqDRange: 24 }, 40]]],
+    ['Mix in the same place', { audioEqEngine: 5, ...later }, [[{ audioEqFGain: 5 }, 4], [{ audioEqMix: 5 }, 4], [{ audioEqDRange: 24 }, 40]]],
+    ['a low cut while another dial is dragged', { audioEqEngine: 1, ...shut, audioEqCType: lowCut, audioEqCHz: 80, audioEqDHz: 50, audioEqDQ: 3, audioEqDGain: .5, audioEqDRange: 18, audioEqFGain: 1 }, drag, { hz: 50 }],
     ['Trim that waits for a new path', { audioEqEngine: 1, ...slow, ...shut, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 2], [opens, 40]]],
     ['the same with matched curves', { audioEqEngine: 5, ...slow, ...shut, audioEqFGain: 1 }, [[{ audioEqFGain: 1.5 }, 2], [opens, 40]]],
     ['Trim in Firefox, a tenth of a second late', { audioEqEngine: 1, ...shut }, [[opens, 40]], { ahead: true }],
