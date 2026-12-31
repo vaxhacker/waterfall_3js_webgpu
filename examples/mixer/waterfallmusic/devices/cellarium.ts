@@ -1091,47 +1091,6 @@ function bank(state: Face, key: Bank, hits: number[]) {
 
 // Face.change edits a saved patch. A button strike must happen once, even
 // while stopped, and must never be added to the sequencer or the export.
-// Use a short, self-closing local audition, like the sampler's pad preview.
-function audition(p: Patch, state: Face, hits: number[], pulse: number) {
-  if (p.mute || !p.level || typeof AudioContext === 'undefined') return
-  const notes = strikeStep(p, hits, 0, pulse * 0.62)
-  if (!notes.length) return
-  const context = new AudioContext()
-  const close = () => {
-    if (context.state !== 'closed') void context.close()
-  }
-  try {
-    const rate = context.sampleRate
-    const seconds = clamp((pulse * 15) / state.tempo, 0.12, 1)
-    const buffer = context.createBuffer(2, Math.ceil(seconds * rate), rate)
-    render(
-      { ...p, run: 1 },
-      {
-        notes,
-        controls: [],
-        channel: state.channel,
-        tempo: state.tempo,
-        length: pulse,
-        rate,
-        root: 440,
-        scheduled: true,
-        sources: [],
-        left: buffer.getChannelData(0),
-        right: buffer.getChannelData(1),
-      },
-    )
-    const source = context.createBufferSource()
-    source.buffer = buffer
-    source.connect(context.destination)
-    source.onended = close
-    source.start()
-    if (context.state === 'suspended') void context.resume().catch(close)
-  } catch (error) {
-    close()
-    throw error
-  }
-}
-
 function face(state: Face) {
   const { patch: p, html, change } = state
   const editor = read(p, 'seed')
@@ -1179,18 +1138,9 @@ function face(state: Face) {
   }
   const next = () => {
     const shown = snap()
-    if (p.strike) {
-      const heldAge = Math.min(2431, p.heldAge! + 1)
-      let hits: number[]
-      if (shown.playing) hits = births({ ...p, heldAge }, board, shown.index, count)
-      else {
-        const live = growth(p, 'live')
-        const prior = shown.age ? live(shown.age - 1) : shown.grid
-        hits = increases(p, live(heldAge), shown.grid, prior)
-      }
-      change({ heldAge })
-      audition(p, state, hits, pulse)
-    } else if (!shown.playing) park(true)
+    // One generation on. While the clock runs, the next strikes follow it.
+    if (p.strike) change({ heldAge: Math.min(2431, p.heldAge! + 1) })
+    else if (!shown.playing) park(true)
     else if (p.copy === 0) change(store(growth(p, 'live')(1), 'live'))
     else change({ offset: Math.min(127, p.offset! + 1) })
   }

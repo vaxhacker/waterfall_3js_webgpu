@@ -234,7 +234,7 @@ export const cycleOf = (d: Device, patch: Patch) =>
   Math.max(1, Math.min(16, Math.round(d.cycle?.(patch) ?? 1) || 1))
 /** A pattern reads as many bars at once as it plays before repeating. */
 const barsAtOnce = (d: Device, patch: Patch, bars: number) =>
-  d.process && (d.cycle || byBar.has(d)) ? Math.min(bars, cycleOf(d, patch)) : bars
+  d.process && (d.cycle || byBar.has(d)) && !d.whole?.(patch) ? Math.min(bars, cycleOf(d, patch)) : bars
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   return processSpan(d, patch, score, score.length)
@@ -252,7 +252,9 @@ function processSpan(d: Device, patch: Patch, score: Score, end: number): Score 
     for (let i = 0; i < bars; i += span) {
       const slice = barScore(score, i, Math.min(span, bars - i))
       const start = (i * score.length) / bars
-      const until = d.kind === 'transform' ? end - start : slice.length
+      // A generator that runs past the bar line may also hold its notes over it.
+      const over = d.kind === 'transform' || cycleOf(d, patch) > 1
+      const until = over ? end - start : slice.length
       const bar = processSpan(d, patch, { ...slice, until }, until)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })

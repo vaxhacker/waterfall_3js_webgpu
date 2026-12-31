@@ -588,10 +588,9 @@ export const device: Device = {
   face,
   start: { ...alive },
   wraps: p => !!p.repeats,
-  // A released key can still be moving a ramp. The host passes held
-  // notes between slices, but no released notes or controller history.
-  // Request a continuous score for interrupted ramps.
-  cycle: p => (p.repeats && (p.rise || p.fall) ? 16 : soundBars(p)),
+  cycle: soundBars,
+  // A released key can still be moving a ramp when the next bar begins.
+  whole: p => !!p.repeats,
   presets: [
     { name: 'Rising gust', patch: { ...alive } },
     { name: 'Steady air', patch: { ...alive, input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },

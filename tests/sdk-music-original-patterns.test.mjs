@@ -842,22 +842,10 @@ test('Cellarium reserves room for the final bars of an overloaded board', () => 
   const counts = Array.from({ length: 16 }, (_, i) => notes.filter(h => Math.floor(h.at / 24) === i).length)
   assert.deepEqual(counts, Array(16).fill(512))
 })
-test('Next auditions a single step with Run off and on, leaving the clock alone', () => {
+test('Next goes one generation on, stopped or running, and makes no sound outside the mixer', () => {
   const saved = globalThis.AudioContext
-  const buffers = []
-  class Audio {
-    sampleRate = 12000
-    createBuffer(channels, n) {
-      const data = Array.from({ length: channels }, () => new Float32Array(n))
-      return { getChannelData: i => data[i] }
-    }
-    createBufferSource() {
-      return { connect() {}, start() { buffers.push(this.buffer); this.onended?.() } }
-    }
-    async resume() {}
-    async close() {}
-  }
-  globalThis.AudioContext = Audio
+  let opened = 0
+  globalThis.AudioContext = class { constructor() { opened++ } }
   try {
     const next = (p, tick) => {
       let press
@@ -872,18 +860,14 @@ test('Next auditions a single step with Run off and on, leaving the clock alone'
       const p = { ...startFor(cellarium), ...cells(7, ['', '', '', '  xxx']), copy: 0, step: 3, wrapX: 100, wrapY: 0, run }
       next(p, tick)
       assert.equal(p.run, run)
-      assert.equal(buffers.length, run + 1)
-      const side = buffers.at(-1).getChannelData(0)
-      assert.ok(peak(side) > 0.01)
-      assert.equal(Math.abs(side.at(-1)), 0)
+      assert.equal(p.heldAge, 1)
     }
-    // Next just after the final generation must hear generation one,
-    // with the same attacking lanes as the next step of the running clock.
+    // After the last generation comes the first one, on the next step of the running clock.
     const p = { ...startFor(cellarium), ...cells(8, [' x', '  x', 'xxx']), copy: 2, length: 16, wrapX: 397, wrapY: 0 }
     const clock = rhythm(p, 2)
     next(p, 0)
-    assert.equal(buffers.length, 3)
     assert.deepEqual(rhythm(p, 2), clock.map(row => row.map(step => (step + 31) % 32).sort((a,b) => a-b)))
+    assert.equal(opened, 0)
   } finally {
     if (saved) globalThis.AudioContext = saved
     else delete globalThis.AudioContext
