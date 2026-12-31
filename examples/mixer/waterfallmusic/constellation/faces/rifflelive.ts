@@ -3,7 +3,14 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { registerSliceScope } from '@waterfallmusic/sdk/slice-scope'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
 import { registerStepRules } from '@waterfallmusic/sdk/step-rules'
-import { diceModes, editedCells, lanes, laneNames, setLink, resetLane } from '@waterfallmusic/sdk/devices/riffle-state'
+import {
+  diceModes,
+  editedCells,
+  lanes,
+  laneNames,
+  setLink,
+  resetLane,
+} from '@waterfallmusic/sdk/devices/riffle-state'
 import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import { readTrace } from '@waterfallmusic/sdk/constellation/rifflelive'
