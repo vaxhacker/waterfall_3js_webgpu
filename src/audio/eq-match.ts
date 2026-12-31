@@ -176,15 +176,19 @@ export function matchCurve(
     return flat
   }
   const change = from.map((value, i) => weight[i] ? to[i]! - value : 0)
-  // The median keeps the untouched part of a spectrum at zero when a few
-  // regions differ. A mean would shift everything and need more bands.
+  // The middle of all differences keeps the untouched part of a spectrum at
+  // zero when a few regions differ. A mean would shift everything and need
+  // more bands. A plain median would jump from one region to the other when
+  // two weigh the same, so average the middle fifth of the weight.
   const order = Array.from(change.keys()).filter(i => weight[i]).sort((i, j) => change[i]! - change[j]!)
-  let below = 0, level = 0
+  const from40 = .4 * heard, to60 = .6 * heard
+  let below = 0, middle = 0
   for (const i of order) {
-    below += weight[i]!
-    level = change[i]!
-    if (below >= heard / 2) break
+    const above = below + weight[i]!
+    middle += change[i]! * Math.max(0, Math.min(above, to60) - Math.max(below, from40))
+    below = above
   }
+  const level = middle / (to60 - from40)
   const amount = clamp(strength, 0, 100) / 100, most = clamp(limit, 0, 24)
   for (let i = 0; i < points; i++)
     if (weight[i]) db[i] = clamp(change[i]! - level, -most, most) * weight[i]! * amount

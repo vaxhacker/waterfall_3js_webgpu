@@ -206,6 +206,25 @@ test('strength scales the curve and the limit holds', () => {
   assert.ok(largest(ring.db) > 3 && largest(ring.db) < 8, `${largest(ring.db)} dB`)
 })
 
+test('a hair more level never flips the balance between two regions', () => {
+  // Bass and treble with nothing between them, and a reference with 12 dB less treble. As the reference
+  // gets quieter its treble fades out of the count, so the weight moves from one region to the other.
+  const source = levels(hz => hz < 40 || hz > 250 && hz < 820 || hz > 16000 ? -Infinity : -40 - 10 * Math.log10(hz / 100))
+  const curve = all => matchCurve(source, source.map((db, i) => db + all - (hzAt(i) > 500 ? 12 : 0)))
+  const at = hz => Math.round(Math.log2(hz / 20) * 12)
+  let last, low = Infinity, high = -Infinity
+  for (let all = 0; all > -40; all -= .1) {
+    const { db } = curve(all)
+    assert.ok(db[at(80)] >= -.01 && db[at(4000)] <= .01, 'bass never down, treble never up')
+    if (last) for (const hz of [80, 4000])
+      assert.ok(Math.abs(db[at(hz)] - last[at(hz)]) < .5, `${hz} Hz at ${all.toFixed(1)} dB: ${last[at(hz)].toFixed(2)} to ${db[at(hz)].toFixed(2)}`)
+    low = Math.min(low, db[at(80)])
+    high = Math.max(high, db[at(80)])
+    last = db
+  }
+  assert.ok(low < 1 && high > 11, 'the weight does move over: ' + low.toFixed(2) + ' to ' + high.toFixed(2))
+})
+
 test('a few bands are enough for a simple curve', () => {
   const hz = Array.from({ length: 121 }, (_, i) => 20 * 1000 ** (i / 120))
   for (const band of [
