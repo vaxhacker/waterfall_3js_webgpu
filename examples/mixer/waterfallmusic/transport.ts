@@ -24,11 +24,11 @@ import {
   type StripFeeds,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { channelSeconds, mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
-import { effectOrder, hostedOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, insertOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
-import { deviceKeys, isReturn, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import { deviceKeys, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
@@ -1163,6 +1163,10 @@ export class MusicTransport extends EventTarget {
     this.pass = this.passAt(this.start)
     // The device, not the next paint or timer, silences the complete mix.
     audio.playbackWindow(this.start, end)
+    const frame = this.project.frame(this.offset, false, true)
+    const routing = songRouting(this.project)
+    this.project.inserts.clock(ctx).wait = (strip, index) =>
+      mixWait(frame, routing, strip, index, ctx.sampleRate, !!ctx.audioWorklet)
     this.project.update(this.offset, 0, origin)
     if (ticket !== this.ticket) return
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
@@ -1399,6 +1403,10 @@ export function onlyStrip(song: MusicProject, bus: Bus, printed?: ReadonlySet<Bu
   return { paths, closed, returns, downstream }
 }
 
+/** What the mixer plugs together, as its submix takes it. */
+const songRouting = (song: MusicProject) =>
+  [song.submix, song.sendModes, song.stripFeeds, returnGraph(song.returnLanes)] as const
+
 /** Patch a render from its frozen song, including the active monitor taps. */
 function exportRouting(song: MusicProject, only?: Bus, printed?: ReadonlySet<Bus>) {
   const alone = only && onlyStrip(song, only, printed)
@@ -1479,15 +1487,49 @@ interface Pass {
   only?: Bus
 }
 
+type Frame = ReturnType<MusicProject['frame']>
+type Routing = ReturnType<typeof songRouting>
+/** The waits of the two stages in front of the main strip, in seconds. The strips of
+ * a group have waits of their own. */
+function stageTiming(frame: Frame, [paths, , feeds, returns]: Routing, hz: number, worklets: boolean) {
+  const base = mixTiming(frame, undefined, hz, worklets, returns)
+  const group = groupTiming(frame, base, hz, worklets, paths, feeds, returns)
+  return { group, stage: group?.timing ?? base }
+}
+
+/** Seconds that the mixer adds to the song ahead of a place in the chain of a strip.
+ * These are the stages in front of the strip and the Studio effects before that place.
+ * The Constellation effects before it are not in here. */
+export function mixWait(
+  frame: Frame,
+  routing: Routing,
+  id: TrackId,
+  index: number,
+  hz: number,
+  worklets: boolean,
+) {
+  const { group, stage } = stageTiming(frame, routing, hz, worklets)
+  const chain = insertOrder(effectOrder(frame, id), hostedOrder(frame, id))
+  const ahead = chain.slice(0, index).filter(effect => typeof effect === 'string')
+  const devices = rackSeconds(frame, deviceKeys(id), ahead, hz, worklets)
+  if (id === 'Master') return stage.sources + stage.returns + devices
+  const returning = isReturn(id) || !!routing[3][id]
+  const before = group ? group.pre(id) : returning ? stage.sources : 0
+  if (!ahead.includes('Glue')) return before + devices
+  // Strips wait for the slowest one beside them. Glue holds what is left of that wait.
+  const whole = returning
+    ? (group?.wait(id) ?? stage.returns)
+    : group
+      ? group.post(id) - group.pre(id)
+      : stage.sources
+  return before + devices + Math.max(0, whole - channelSeconds(frame, id, hz, worklets))
+}
+
 /** OfflineAudioContext needs its size before we can build the graph. Reserve
  * the serial stage delays, then read the actual taps once the worklets open. */
-function renderDelay(
-  frame: ReturnType<MusicProject['frame']>,
-  [paths, , feeds, returns]: ReturnType<typeof exportRouting>['routing'],
-) {
+function renderDelay(frame: Frame, routing: Routing) {
   const worklets = typeof AudioWorkletNode !== 'undefined'
-  const base = mixTiming(frame, undefined, rate, worklets, returns)
-  const stage = groupTiming(frame, base, rate, worklets, paths, feeds, returns)?.timing ?? base
+  const { stage } = stageTiming(frame, routing, rate, worklets)
   const master = rackSeconds(frame, deviceKeys('Master'), effectOrder(frame, 'Master'), rate, worklets)
   const limiter = worklets && frame.audioLimiterBypass < 0.5 ? limiterAhead : 0
   const last = worklets ? avenueSeconds(frame.avenue?.Master?.patch, rate) : 0
@@ -1559,9 +1601,12 @@ async function render(
   ) {
     const { taps, only } = pass
     const { alone, routing } = exportRouting(song, only, printed)
-    const first = song.frame(start, true, true)
-    const reserve = renderDelay(alone ? { ...first, ...alone.closed } : first, routing)
+    const whole = song.frame(start, true, true)
+    const first = alone ? { ...whole, ...alone.closed } : whole
+    const reserve = renderDelay(first, routing)
     const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
+    song.inserts.clock(ctx).wait = (strip, index) =>
+      mixWait(first, routing, strip, index, rate, !!ctx.audioWorklet)
     // The group must process the track, without adding its own instruments.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()

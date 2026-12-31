@@ -115,13 +115,17 @@ type Plan = ReturnType<typeof ricePlan>
 
 /** A mono ring, two interpolating reads per voice, one renderer for live and offline.
  * Manual freezes the writer. Delay loops the entire two seconds in place
- * so its sliding taps keep moving through the frozen recording. */
+ * so its sliding taps keep moving through the frozen recording.
+ * With Freeze on it keeps the first 18 ms of the song that reach it while it is on.
+ * Playing has a lead before the song and an export has none, so nothing moves
+ * until there is something to record. */
 export function riceKernel(sampleRate: number, output = streamOutput) {
   const leftOut = output(sampleRate),
     rightOut = output(sampleRate)
   const ms = sampleRate / 1000
   const ring = new Float32Array(Math.round(2000 * ms))
   const warmup = Math.round(18 * ms)
+  const firstSeed = 0x7c341e
   const glide = 1 - Math.exp(-1 / (4 * ms))
   const dc = 1 - Math.exp((-2 * Math.PI * 12) / sampleRate)
   let write = 0,
@@ -138,7 +142,9 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     grain = 0,
     phase = 0,
     increment = 0
-  let seed = 0x7c341e
+  let seed = firstSeed
+  // Frames of the song that have come in since the device was last on, up to 18 ms.
+  let heard = 0
   // Up to 64 starts/s × 500 ms. One spare slot covers the boundary sample.
   const voices = Array.from({ length: 33 }, () => ({
     age: 0,
@@ -230,22 +236,50 @@ export function riceKernel(sampleRate: number, output = streamOutput) {
     return Math.abs(p.waveDepth) * (a + (b - a) * (x - k))
   }
 
-  function process(p: Plan, mono: Float32Array | undefined, left: Float32Array, right: Float32Array) {
+  /** Start the grains again and fade out what sounds. */
+  function restart() {
+    if (filled) {
+      leftOut.switchMode()
+      rightOut.switchMode()
+    }
+    count = cursor = grain = voice = phase = increment = 0
+    clock = 1
+    seam = -1
+  }
+  /** Be as new, without the recording from before the song. */
+  function renew() {
+    restart()
+    ring.fill(0)
+    write = filled = wet = dry = meanL = meanR = 0
+    seed = firstSeed
+  }
+
+  /** `wait` is how many frames after the start of this block the song arrives. It is
+   * Infinity while the device is off. */
+  function process(
+    p: Plan,
+    mono: Float32Array | undefined,
+    left: Float32Array,
+    right: Float32Array,
+    wait = 0,
+  ) {
     if (delay !== p.delay) {
-      if (filled) {
-        leftOut.switchMode()
-        rightOut.switchMode()
-      }
+      restart()
       delay = p.delay
-      count = cursor = grain = voice = phase = increment = 0
-      clock = 1
-      seam = -1
     }
     const window = Math.round(ms * p.windowMs)
     for (let i = 0; i < left.length; i++) {
+      const open = i >= wait
+      if (!open && !filled && (p.frozen || !mono?.[i])) {
+        left[i] = right[i] = 0
+        continue
+      }
+      if (open && p.frozen && !heard && filled) renew()
       // Freeze first lets the opening 18 ms in. It stops at that very sample, also
       // inside a block: a page and an export render blocks of different sizes.
-      const moving = !p.frozen || filled < warmup ? 1 : 0
+      const moving = !p.frozen || (open && heard < warmup) ? 1 : 0
+      if (open) heard = Math.min(warmup, heard + 1)
+      else if (!p.frozen) heard = 0
       if (delay && !moving) {
         if (seam < 0) seam = write
         if (++write === ring.length) write = 0
@@ -330,11 +364,17 @@ registerProcessor('wf-wildrice', class extends AudioWorkletProcessor {
     super()
     this.dsp = makeCooker(sampleRate, ${streamOutput.toString()})
     this.plan = options.processorOptions
-    this.port.onmessage = ({ data }) => { this.plan = data }
+    // When the song arrives, in seconds of the audio clock.
+    this.from = this.plan.from ?? 0
+    this.port.onmessage = ({ data }) => {
+      if (typeof data === 'number') this.from = data
+      else this.plan = data
+    }
   }
   process(inputs, outputs) {
     if (!this.plan) return false
-    this.dsp.process(this.plan, inputs[0][0], outputs[0][0], outputs[0][1])
+    const wait = Math.round((this.from - currentTime) * sampleRate)
+    this.dsp.process(this.plan, inputs[0][0], outputs[0][0], outputs[0][1], wait)
     return true
   }
 })`
@@ -350,12 +390,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let live: AudioWorkletNode | undefined
   let script: ScriptProcessorNode | undefined
   let closed = false
+  let from = 0
   function offline() {
     if (closed) return
     const dsp = riceKernel(ctx.sampleRate)
     script = ctx.createScriptProcessor(512, 1, 2)
-    script.onaudioprocess = ({ inputBuffer: x, outputBuffer: y }) =>
-      dsp.process(plan, x.getChannelData(0), y.getChannelData(0), y.getChannelData(1))
+    script.onaudioprocess = ({ inputBuffer: x, outputBuffer: y, playbackTime }) => {
+      const wait = Math.round((from - (playbackTime - x.duration)) * ctx.sampleRate)
+      dsp.process(plan, x.getChannelData(0), y.getChannelData(0), y.getChannelData(1), wait)
+    }
     input.connect(script)
     script.connect(output)
   }
@@ -366,7 +409,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       const node = new AudioWorkletNode(ctx, 'wf-wildrice', {
         outputChannelCount: [2],
-        processorOptions: plan,
+        processorOptions: { ...plan, from },
       })
       input.connect(node)
       node.connect(output)
@@ -380,6 +423,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       last = { ...p }
       plan = ricePlan(p)
       live?.port.postMessage(plan)
+    },
+    hear(time) {
+      from = time
+      if (!closed) live?.port.postMessage(from)
     },
     pulse() {
       /* The sample clock drives continuous capture, even between host pulses. */

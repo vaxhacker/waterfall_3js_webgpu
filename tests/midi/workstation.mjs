@@ -78,7 +78,7 @@ export const {
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
-  exportPlan, HistoryTree,
+  exportPlan, mixWait, returnGraph, HistoryTree,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 /** A graph with enough Web Audio to follow a signal from a strip to Main. */

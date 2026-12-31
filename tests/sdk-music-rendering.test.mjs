@@ -2097,6 +2097,120 @@ test('a strip effect goes on through a step that is told to it again on the way'
   }
 })
 
+test('Wild Rice freezes the first 18 ms of the song that reach it while it is on', async t => {
+  const seconds = .5
+  /** Hear the start of the song from its first frame on. All places are in frames: the
+   * lead of the audio clock, a rest before the first note, and the edits of the device. */
+  const play = async ({ engine = 0, on = true, freeze = 1, lead = 0, sieve = false, rest = 0, edits = {} }) => {
+    const song = new music.MusicProject()
+    // Switched off, Ice Sieve still holds the song back by 1024 frames.
+    const icesieve = { ...fresh('icesieve'), on: false, index: 0 }
+    const state = { on, freeze }
+    const set = edit => {
+      Object.assign(state, edit)
+      const patch = { ...fresh('wildrice').patch, engine, freeze: state.freeze }
+      const wildrice = { ...fresh('wildrice'), level: 100, on: state.on, index: Number(sieve), patch }
+      song.setConstellation(sieve ? { icesieve, wildrice } : { wildrice })
+    }
+    set({})
+    const { ctx } = millGraph(!lead)
+    const run = runWorklets(t, ctx)
+    const stage = song.inserts.order.Master.at(-1).create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, lead / rate, lead / rate, 4)
+    await stage.ready
+    const first = lead + (sieve ? 1024 : 0)
+    const input = new Float32Array(Math.ceil((first + seconds * rate) / 128) * 128)
+    for (let i = first + rest; i < input.length; i++) input[i] = .6 * Math.sin((i - first - rest) * 2 * Math.PI * 110 / rate)
+    // Its input is closed while the device is off.
+    const places = Object.keys(edits).map(Number)
+    places.forEach((from, i) => { if (!edits[from].on) input.fill(0, from, places[i + 1]) })
+    if (!on) input.fill(0, 0, places[0])
+    const heard = run(0, input, now => {
+      const edit = edits[Math.round(now * rate)]
+      if (!edit) return
+      set(edit)
+      rack.pump(now, true)
+      stage.update(true)
+    })
+    stage.close()
+    rack.close()
+    song.close()
+    return heard.slice(first, first + seconds * rate)
+  }
+  const loud = heard => heard.reduce((max, x) => Math.max(max, Math.abs(x)), 0)
+  for (const engine of [0, 1]) {
+    // An export starts with the song. Playing has a lead of 55 ms.
+    const exported = await play({ engine })
+    // Delay loops its two seconds, so that these 18 ms are quiet grains in it.
+    assert.ok(loud(exported) > .03, 'engine ' + engine)
+    assert.deepEqual(await play({ engine, lead: 2640 }), exported, 'lead, engine ' + engine)
+    assert.deepEqual(await play({ engine, sieve: true }), exported, 'Ice Sieve, engine ' + engine)
+    assert.deepEqual(await play({ engine, lead: 2640, sieve: true }), exported, 'both, engine ' + engine)
+    // A song that begins with a rest of 100 ms has nothing else to freeze.
+    assert.equal(loud(await play({ engine, lead: 2640, rest: 4800 })), 0, 'rest, engine ' + engine)
+    assert.ok(loud(await play({ engine, lead: 2640, rest: 432 })) > .02, 'short rest, engine ' + engine)
+    // Live grains are the same in the file as well.
+    assert.deepEqual(await play({ engine, freeze: 0, lead: 2640 }), await play({ engine, freeze: 0 }), 'live, engine ' + engine)
+    const edited = async (...args) => (await play(...args)).slice(64 * 128)
+    // Switched on within a note, for the first time or after a while without Freeze.
+    assert.ok(loud(await edited({ engine, on: false, edits: { [64 * 128]: { on: true } } })) > .03, 'on, engine ' + engine)
+    const later = { [32 * 128]: { on: false }, [64 * 128]: { on: true, freeze: 1 } }
+    assert.ok(loud(await edited({ engine, freeze: 0, edits: later })) > .03, 'again, engine ' + engine)
+    // What it froze stays when it goes off and on.
+    const away = { [32 * 128]: { on: false }, [64 * 128]: { on: true } }
+    assert.deepEqual(await edited({ engine, edits: away }), exported.slice(64 * 128), 'kept, engine ' + engine)
+  }
+})
+
+test('Play and an export tell the effects when the song starts and how long the mixer holds it', async t => {
+  const { song, transport, run } = desk(t, music)
+  const clocks = new Set()
+  const { clock } = StripProcessors.prototype
+  t.mock.method(StripProcessors.prototype, 'clock', function (ctx) {
+    const found = clock.call(this, ctx)
+    clocks.add(found)
+    return found
+  })
+  // Ice Sieve takes 1024 frames, and without worklets one block of its script more.
+  const icesieve = { ...fresh('icesieve', song.addAudioTrack()), on: true, index: 0 }
+  song.setConstellation({ icesieve, wildrice: { ...fresh('wildrice', 'Master'), on: true, index: 0 } })
+  const held = 1024 + devices.icesieve.bufferFrames
+  const check = start => {
+    assert.equal(clocks.size, 1)
+    const [{ start: from, wait }] = clocks
+    assert.equal(from, start)
+    assert.equal(Math.round(wait('Master', 0) * rate), held)
+    assert.equal(wait(icesieve.strip, 0), 0)
+    clocks.clear()
+  }
+  await transport.play()
+  assert.equal(transport.error, '')
+  check(transport.start)
+  // A new tempo goes on with the song that has been heard already.
+  const { start } = transport
+  run(.3)
+  song.sequence.clock(90)
+  for (let i = 0; i < 6; i++) await null
+  assert.ok(transport.start > start)
+  check(start)
+  transport.stop()
+  const g = millGraph(true)
+  globalThis.OfflineAudioContext = class {
+    constructor(_, length) {
+      Object.assign(this, g.ctx, {
+        length, close() {}, submix() {}, updateScene() {}, schedule() {},
+        async suspend(at) { this.currentTime = at },
+        async resume() {},
+        async startRendering() { return new Sound({ length }) },
+      })
+    }
+  }
+  clocks.clear()
+  await music.renderSong(song, .02)
+  check(0)
+})
+
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
  * or as a script processor. Only the first reel sounds, at the speed it was recorded. */
 function weirsStage(song, record1, { worklet, offline }) {
