@@ -53,7 +53,7 @@ export const chainShelves: Shelves = {
     lightlog: 'notes controllers log',
   },
   Drums: {
-    legowelt: 'drums pads sampler legowelt',
+    legowelt: 'drums sampler legowelt',
     pulseforge: 'drums rhythm techno',
     etchbox: 'drums bass acid',
     rushcut: 'drums breaks',

@@ -544,10 +544,11 @@ test('effects have one plain folder per type', () => {
   for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
   assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
   // Every other word for a type leads somewhere in the picker.
-  const devices = indexDevices(addableDevices('strip'))
+  const strip = indexDevices(addableDevices('strip')), track = indexDevices(addableDevices('track'))
   for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
     const look = { query, tags: new Set(), place: 'all' }
-    const { rows, near } = findDevices(devices, look, { favorites: new Set(), recent: [] })
+    // No strip takes a device that plays hats.
+    const { rows, near } = findDevices(query === 'hihat' ? track : strip, look, { favorites: new Set(), recent: [] })
     assert.ok(rows.length && !near, query)
   }
 })

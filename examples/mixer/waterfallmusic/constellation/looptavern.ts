@@ -408,7 +408,7 @@ export const device: Module = {
       },
     },
     {
-      name: 'House band, first set',
+      name: 'House band opener',
       patch: {
         ...initial,
         sourceCard: breakCard(2),
@@ -422,7 +422,7 @@ export const device: Module = {
       },
     },
     {
-      name: 'House band, last set',
+      name: 'House band closer',
       patch: {
         ...initial,
         sourceCard: breakCard(8),

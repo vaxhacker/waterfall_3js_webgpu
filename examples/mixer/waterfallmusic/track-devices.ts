@@ -103,6 +103,8 @@ export interface Program {
   readonly name: string
   /** Factory programs are locked. User programs can be renamed and deleted. */
   readonly bank: 'Factory' | 'User'
+  /** What a factory preset sounds like, from preset-tags.ts. The user's own have none. */
+  readonly tags?: readonly string[]
 }
 
 /** Every device has the same presets: one factory bank, one user bank. */
