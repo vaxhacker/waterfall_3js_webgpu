@@ -591,7 +591,7 @@ function render(p: Patch, f: AudioFrame) {
       const moving = oscillator(v, bankScene, p, r)
       const slot = Math.round(moving.values.sample!)
       if (!v.host && !bank.has(slot)) bank.set(slot, kit(slot))
-      const source = v.host ? f.sources[slot - 1] : bank.get(slot)
+      const source = v.host ? f.sources[(slot - 1) % 16] : bank.get(slot)
       if (!source?.left.length || !source.right.length || !(source.rate > 0)) return []
       return [{ source, moving }]
     })

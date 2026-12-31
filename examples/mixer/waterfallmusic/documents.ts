@@ -8,9 +8,11 @@ import {
   checkedSubmix,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { restoreVersions, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { classicWaveKeys, initialWave } from '@waterfallmusic/sdk/devices/one-model'
 import { readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { generate, generators, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
   everyTrack,
@@ -56,6 +58,7 @@ import { readJSON } from '@waterfallsim/studio/ui/json-files'
 /** Arrays start at track/channel 1. Keep all 24 cells, including rests and
  * steps outside the current loop. Inputs are bus IDs, never port IDs. */
 interface SongData {
+  soundVersion?: number
   format: 'WaterfallMusic'
   tempo: number
   length: number
@@ -242,6 +245,7 @@ function readSong(text: string) {
   }
   if (
     !fields(song, [
+      ...(Object.hasOwn(song, soundVersion.key) ? [soundVersion.key] : []),
       ...(Object.hasOwn(song, 'trackLayout') ? ['trackLayout'] : []),
       ...(Object.hasOwn(song, 'mixer') ? ['mixer'] : []),
       ...(song.version === 3 ? ['clipOutputs', 'legacySources'] : []),
@@ -274,6 +278,9 @@ function readSong(text: string) {
     song.concertA > highestA
   )
     throw RangeError('Invalid loop or tuning.')
+  if (song.soundVersion === undefined) song.soundVersion = soundVersion.legacyValue
+  if (song.soundVersion !== 0 && song.soundVersion !== soundVersion.value)
+    throw RangeError('Invalid sound version.')
   const gates = readLegacyGates(song.inputs)
   if (
     !Array.isArray(song.chains) ||
@@ -341,13 +348,17 @@ function readSong(text: string) {
     const wave = chain?.patches?.onewave
     if (wave && fields(wave, classicWaveKeys) && wave.warp! <= 3 && wave.warpStyle! <= 2)
       Object.assign(wave, { ...initialWave, ...wave })
+    restoreVersions(chain, chain.order, id => deviceBank.get(id))
     sequence.setChain(n, chain)
     checkDestination(song.audioTo[n - 1]!)
     const saved = song.tracks[n - 1]!
     // A v1 desk predating MIDI Effects wrote the same track without a rack.
     if (song.version === 1 && !Object.hasOwn(saved, 'effects')) saved.effects = defaultMidiEffects()
     const { steps: cells, bank, pattern, effects, generator, layers, ...track } = saved
-    if (generator) sequence.setGenerator(n, generator)
+    if (generator) {
+      restoreVersions(generator, generator.active ? [generator.active] : [], id => generators[id])
+      sequence.setGenerator(n, generator)
+    }
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
@@ -533,6 +544,7 @@ export class MusicDocuments extends EventTarget {
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
     return {
       format: 'WaterfallMusic',
+      soundVersion: this.project.soundVersion,
       trackLayout: this.project.tracks,
       ...(mixer ? { mixer } : {}),
       ...routes,
@@ -592,6 +604,7 @@ export class MusicDocuments extends EventTarget {
       project.hold({})
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
       project.instruments.legacy = song.legacySources
+      project.soundVersion = song.soundVersion ?? soundVersion.legacyValue
       for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })

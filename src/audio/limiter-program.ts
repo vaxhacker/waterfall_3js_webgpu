@@ -177,6 +177,8 @@ export function createLimiterProgram(rate: number) {
     // following the reference through automation down to zero and back.
     const el = analyze ? left.shape(a * gl, width) : 0
     const er = analyze ? right.shape(b * gr, width) : 0
+    result.mainL = gl
+    result.mainR = gr
     result.left = l * gain * gl * (1 + el)
     result.right = r * gain * gr * (1 + er)
     result.levelDb = levelDb
@@ -186,6 +188,6 @@ export function createLimiterProgram(rate: number) {
     const ratio = Math.max(left.exposure, right.exposure)
     result.exposureDb = ratio > 1e-12 ? .5 * Math.log(ratio) / db : -120
   }
-  const result = { tick, configure, left: 0, right: 0, levelDb: 0, mainDb: 0, enhancementDb: 0, exposureDb: -120 }
+  const result = { tick, configure, left: 0, right: 0, mainL: 1, mainR: 1, levelDb: 0, mainDb: 0, enhancementDb: 0, exposureDb: -120 }
   return result
 }

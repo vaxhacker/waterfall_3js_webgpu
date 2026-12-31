@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { held, preparedSample, sampleDial, samplePitch } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -126,6 +127,7 @@ const global = [
   dial('attack', 'Fade in', 2, 240, 18, ' ms'),
 ]
 const dials: Dial[] = [
+  soundVersion,
   ...global,
   hidden('edit', 'Selected path', 1, 8, 1),
   hidden('solo', 'Solo path', 0, 8, 0),
@@ -251,7 +253,7 @@ export function grains(signal: Float32Array, out: Float32Array, scan: Scan, pitc
 
 /** Phase vocoder. Analyze a pair of local frames in one FFT. Even on a stationary
  * or reversing path the phase increment comes from one forward hop at the chosen pitch. */
-export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitch: number) {
+export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitch: number, lock = false) {
   const re = new Float64Array(size),
     im = new Float64Array(size)
   const pair = new Float32Array((half + 1) * 4)
@@ -275,14 +277,26 @@ export function vocode(signal: Float32Array, out: Float32Array, scan: Scan, pitc
         d = pair[j + 3]!
       // Rotate the current spectrum by the phase difference between the previous
       // synthesis frame and the local predecessor. Unit magnitude keeps the new envelope.
-      const x = real[k]! * c + imag[k]! * d,
-        y = imag[k]! * c - real[k]! * d
+      let x = real[k]! * c + imag[k]! * d
+      let y = imag[k]! * c - real[k]! * d
+      if (lock) {
+        // Neighbouring bins of a moving partial share its phase correction.
+        for (let i = Math.max(1, k - 1); i <= Math.min(half - 1, k + 1); i++) {
+          if (i === k) continue
+          const u = pair[i * 4 + 2]!,
+            v = pair[i * 4 + 3]!
+          x += real[i]! * u + imag[i]! * v
+          y += imag[i]! * u - real[i]! * v
+        }
+      }
       const m = Math.sqrt(x * x + y * y)
-      real[k] = m > 1e-10 ? (a * x - b * y) / m : a
-      imag[k] = m > 1e-10 ? (a * y + b * x) / m : b
-      re[k] = re[size - k] = real[k]!
-      im[k] = -imag[k]!
-      im[size - k] = imag[k]!
+      re[k] = re[size - k] = m > 1e-10 ? (a * x - b * y) / m : a
+      im[size - k] = m > 1e-10 ? (a * y + b * x) / m : b
+      im[k] = -im[size - k]!
+    }
+    for (let k = 1; k < half; k++) {
+      real[k] = re[k]!
+      imag[k] = im[size - k]!
     }
     // Inverse via conjugation. Four overlapping squared Hann windows sum to 3/2.
     transform(re, im)
@@ -305,6 +319,7 @@ function makeReader(ctx: BaseAudioContext) {
     const slot = 2 * n + Number(motion.reverse)
     const key = [
       p.sourceCard,
+      p.soundVersion,
       length,
       pitch,
       motion.start,
@@ -318,7 +333,7 @@ function makeReader(ctx: BaseAudioContext) {
     const buffer = ctx.createBuffer(1, length, rate)
     const out = buffer.getChannelData(0)
     const scan = (t: number) => location(points, motion, t).x
-    if (mode) vocode(signal, out, scan, pitch)
+    if (mode) vocode(signal, out, scan, pitch, !!p.soundVersion)
     else grains(signal, out, scan, pitch, (width * rate) / 1000)
     cache.set(slot, { key, buffer })
     return buffer

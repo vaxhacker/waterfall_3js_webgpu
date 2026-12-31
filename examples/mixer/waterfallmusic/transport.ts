@@ -653,6 +653,7 @@ export async function renderSong(
   // Older songs can hold more strips than a new song may open.
   song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
+  song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(
     ctx,

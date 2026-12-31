@@ -214,7 +214,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
 function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
-  if (bars > 1 && byBar.has(d)) {
+  if (bars > 1 && byBar.has(d) && !d.wholeCycle?.(patch)) {
     const notes: Hit[] = []
     const controls: Control[] = []
     for (let i = 0; i < bars; i++) {
