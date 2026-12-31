@@ -610,6 +610,14 @@ test('the shipped recordings are all found', () => {
     assert.ok(list.filter(r => r.family === family).length >= count, family)
 })
 
+test('a tour needs a measurable raw input for every sound', () => {
+  // The only nonzero sample disappears in the opening fade.
+  const l = new Float32Array(rate)
+  l[0] = 1
+  const sound = { name: 'missing', family: 'drum', x: { l, r: l, stop: rate } }
+  assert.throws(() => layout([sound], rate), /missing.*raw/)
+})
+
 test('the tour names the right sound, leaves a wire alone and catches a device that sticks or dies', () => {
   const sounds = ['kick', 'acid', 'bell'].map(name => ({
       name,

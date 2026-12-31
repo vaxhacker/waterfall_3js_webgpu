@@ -219,6 +219,9 @@ test('a report needs every device, sound and bend, and says what is missing', ()
     ],
   )
   assert.deepEqual(packed.devices[0].findings, ['hums'])
+  // A bend may be silent. A missing raw input means the sound was never tested.
+  const blank = [table[0], table[1], 'warm/1\towl\t\t0']
+  assert.throws(() => make([full], blank), /warm\/1.*owl.*raw/)
   // JSON turns non-finite numbers into null, which the page uses for silence.
   for (const gain of ['NaN', 'Infinity', ' ', 'bad', '1e308']) {
     const damaged = [...table.slice(0, 2), 'warm/1\towl\t2.5\t' + gain]
