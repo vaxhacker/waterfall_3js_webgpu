@@ -95,6 +95,8 @@ update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
   after each edit. To connect a modulator and a target, share one rack and
   redraw both panels on each change. Program history belongs to the host.
   Set `transport.titled` when your own titlebar has the power and the programs.
+  Give `transport.scene` another object for another song, so Undo program cannot
+  bring back the settings of the last one.
 - `control`, `parameters` and `programs` expose the same field and preset
   templates for a custom layout. They use `deviceStyles`.
 

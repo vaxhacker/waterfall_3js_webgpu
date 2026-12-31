@@ -24,7 +24,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 const {
-  programSource, forgetPrograms, DevicePrograms,
+  programSource, DevicePrograms,
   AppPresetLibrary, libraries, availableEffects, bindingDefault, deviceKeys, eqFields, insertOwners, insertPatch, instruments, instrumentIds, defaults,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -44,7 +44,6 @@ globalThis.StorageEvent ??= class extends Event {
 }
 let storage
 beforeEach(() => {
-  forgetPrograms()
   storage = globalThis.localStorage = memory()
 })
 
@@ -74,7 +73,7 @@ function fake(key, state) {
       Object.assign(state, patch)
     },
   }
-  const device = { uid: '3:' + key, entry: { key, title: key }, channel: 3, bypassed: false, settings }
+  const device = { uid: '3:' + key, entry: { key, title: key }, channel: 3, bypassed: false, project: { scene: {} }, settings }
   return { state, find: () => device, source: () => programSource(device), read: settings.read, write: settings.write }
 }
 /** The dials of an effect on an audio strip, by the names every strip shares. */

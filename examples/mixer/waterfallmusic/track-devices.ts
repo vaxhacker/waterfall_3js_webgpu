@@ -111,6 +111,8 @@ export interface TrackDevice {
    * has the same uid on every track that plays into the strip. */
   readonly uid: string
   readonly entry: CatalogEntry
+  /** Where it is from. The loaded preset is remembered for its current song. */
+  readonly project?: Pick<MusicProject, 'scene'>
   /** The MIDI channel. 0 in stripDevices(), where no track is meant. */
   readonly channel: number
   /** The audio strip, return or Master that an effect sits on. */
@@ -375,6 +377,13 @@ const kept = (patch: object, keys: readonly string[]): DevicePatch => {
   return Object.fromEntries(keys.flatMap(key => (all[key] === undefined ? [] : [[key, all[key]]])))
 }
 
+/** Nobody can change this object or anything inside it. */
+function lock<T>(value: T): T {
+  if (value === null || typeof value !== 'object') return value
+  for (const part of Object.values(value)) lock(part)
+  return Object.freeze(value)
+}
+
 type Factory<P extends DevicePatch = Patch> = DeviceSettings<P>['factory']
 const factories = new Map<string, Factory<DevicePatch>>()
 /** Some banks take a while to resolve. Each is read once, when somebody asks.
@@ -396,7 +405,8 @@ function settingsOf<P extends DevicePatch>(
       if (!list) {
         const named = presets()
         const plain = named.some(({ name }) => name.toLowerCase() === 'default')
-        list = plain ? named : [{ name: 'Default', patch: initial() }, ...named]
+        // A copy, because the numbers of a preset can come from WaterfallSim's own list.
+        list = lock(structuredClone(plain ? named : [{ name: 'Default', patch: initial() }, ...named]))
         factories.set(id, list)
       }
       return list
@@ -961,7 +971,7 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
  * These are the same devices, with the same uids, as on the tracks that play
  * into the strip. The song keeps one rack per strip. */
 export function stripDevices(project: MusicProject, bus: TrackId): readonly TrackDevice[] {
-  return stripThere(project, bus) ? stripRows(project, bus) : []
+  return stripThere(project, bus) ? stripRows(project, bus).map(device => ({ ...device, project })) : []
 }
 
 /** The devices on a track, in the order the signal takes.
@@ -1014,7 +1024,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
       stripRows(project, bus, channel, sharing(project, channel, bus)),
     ),
     ...rack.filter(({ entry }) => entry.kind === 'modulator'),
-  ]
+  ].map(device => ({ ...device, project }))
 }
 
 // ── Adding ──────────────────────────────────────────────────────────────

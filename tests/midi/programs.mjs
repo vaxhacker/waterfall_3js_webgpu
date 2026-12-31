@@ -9,14 +9,14 @@ const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'u
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['project', 'track-devices', 'programs'].map(name => "export * from '@waterfallmusic/sdk/" + name + "'").join('\n'),
+    contents: ['project', 'transport', 'documents', 'track-devices', 'programs'].map(name => "export * from '@waterfallmusic/sdk/" + name + "'").join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'empty' },
 })
 export const {
-  MusicProject, catalog, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
+  MusicProject, MusicTransport, MusicDocuments, catalog, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 export const prefix = 'waterfallmusic.presets.v1.'
@@ -38,7 +38,6 @@ export const useStorage = storage => Object.defineProperty(globalThis, 'localSto
 })
 export let storage
 beforeEach(() => {
-  forgetPrograms()
   storage = memory()
   useStorage(storage)
 })
@@ -83,7 +82,7 @@ export const sweep = (part, parts) => test('every device on a track starts on De
       assert.deepEqual(d.source().current(), { id, edited: false }, title + ' · ' + name)
       programs++
     }
-    forgetPrograms(d.find().uid)
+    forgetPrograms(d.find())
     // Whatever was loaded before, Default goes all the way back. It may leave a mixer level alone.
     const { factory } = d.find().settings
     const start = factory.find(({ name }) => name === 'Default')?.patch ?? initial

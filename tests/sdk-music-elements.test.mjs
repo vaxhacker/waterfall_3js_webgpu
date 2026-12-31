@@ -195,6 +195,38 @@ test('program undo stays in its editor and restores the previous patch without c
   assert.equal(undo(a), undefined)
 })
 
+test('a face forgets its program undo when it shows another song', t => {
+  const { api, roots: [a] } = fixture(t)
+  const song = transpose => {
+    const slot = api.fresh('darwin')
+    return { darwin: { ...slot, patch: { ...slot.patch, transpose } } }
+  }
+  let rack = song(5), scene = {}
+  const draw = () => api.render(api.devicePanel(rack, 'darwin', next => { rack = next; draw() }, { scene }), a)
+  const button = name => [...a.querySelectorAll('.patches button')].find(b => b.textContent === name)
+  draw()
+  button('Reset').click()
+  // Playing, or a new input channel, is still the same song.
+  rack = { darwin: { ...rack.darwin, channel: 6 } }
+  draw()
+  button('Undo program').click()
+  assert.equal(rack.darwin.patch.transpose, 5)
+  button('Reset').click()
+  assert.ok(button('Undo program'))
+  // A host that does not say so still shows another patch.
+  rack = song(-9)
+  draw()
+  assert.equal(button('Undo program'), undefined)
+  // The next song can have the same settings.
+  rack = song(5)
+  draw()
+  button('Reset').click()
+  rack = structuredClone(rack)
+  scene = {}
+  draw()
+  assert.equal(button('Undo program'), undefined)
+})
+
 test('routed dials identify their sender and drop the label when disconnected', t => {
   const { api, roots: [a] } = fixture(t)
   const source = api.fresh('cascade8')

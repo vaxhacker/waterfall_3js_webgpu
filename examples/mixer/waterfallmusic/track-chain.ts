@@ -273,7 +273,7 @@ export class MusicTrackChain extends SequencePanel {
     const { uid, entry } = device
     const out = !!windows?.isOut(place, uid)
     const restore: unknown = device.remove()
-    forgetPrograms(uid)
+    forgetPrograms(device)
     if (typeof restore !== 'function') return
     const forget = () => {
       if (removals.get(project) !== removal) return

@@ -25,12 +25,14 @@ export function mount(id: Id) {
       running: { type: Boolean },
       readTick: { attribute: false },
       titled: { type: Boolean },
+      scene: { attribute: false },
     }
     declare editor?: boolean
     declare settings: MusicSettings
     declare running?: boolean
     declare readTick?: () => number | undefined
     declare titled?: boolean
+    declare scene?: object
     constructor() {
       super()
       new VisibleMeter(this, 50, () => !!this.running && !!this.deviceSlot.on)
@@ -66,6 +68,7 @@ export function mount(id: Id) {
           tempo: this.settings.audioTempo,
           editor: this.editor ?? true,
           titled: !!this.titled,
+          scene: this.scene,
           alert,
         },
       )
@@ -85,9 +88,11 @@ export function devicePanel(
     readTick?: () => number | undefined
     /** The titlebar around it shows the power and the presets. */
     titled?: boolean
+    /** Another object for another song. The editor then forgets its undo. */
+    scene?: object
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled}></${tag}>`
+    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}></${tag}>`
 }

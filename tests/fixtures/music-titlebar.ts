@@ -106,7 +106,7 @@ class TitlebarDesk extends LitElement {
         @break-out=${() => this.mark(this.out, d.uid, true)}
         @remove-device=${() => {
           d.remove()
-          forgetPrograms(d.uid)
+          forgetPrograms(d)
         }}
         @move-device=${(e: CustomEvent<number>) => d.moveTo?.(e.detail)}
         @step-program=${(e: CustomEvent<1 | -1>) => view?.step(e.detail)}
