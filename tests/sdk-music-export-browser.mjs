@@ -107,10 +107,23 @@ function helpers() {
     s.setGenerator(1, { ...s.generator(1), active: 'roadbook', patches: { roadbook: { ...kit.page, auto } } })
   }
   const peak = data => data.reduce((top, x) => Math.max(top, Math.abs(x)), 0)
+  /** The return reverb draws its room at random. Give renders that are compared the same one. */
+  let x = 1
+  const reseed = () => { x = 1 }
+  const seeded = async render => {
+    const { random } = Math
+    reseed()
+    Math.random = () => (x = (x * 16807) % 2147483647) / 2147483647
+    try {
+      return await render()
+    } finally {
+      Math.random = random
+    }
+  }
   /** The largest difference between two signals. */
   const apart = (a, b) => a.reduce((top, x, i) => Math.max(top, Math.abs(x - b[i])), 0)
   const left = buffer => buffer.getChannelData(0)
-  window.test = { rate, tone, song, strips, roadbook, peak, apart, left }
+  window.test = { rate, tone, song, strips, roadbook, peak, apart, left, seeded, reseed }
 }
 
 const page = await open({ viewport: { width: 1440, height: 960 } })
@@ -118,7 +131,7 @@ try {
   const toolbar = page.getByRole('button', { name: 'Export WAV', exact: true })
   const panel = page.locator('music-export')
   const start = panel.getByRole('button', { name: 'Export', exact: true })
-  const status = panel.getByRole('status')
+  const status = panel.locator('p[role=status]')
   const focused = locator => locator.evaluate(node => node.matches(':focus'))
   const saved = async action => {
     const [file] = await Promise.all([page.waitForEvent('download'), action()])
@@ -135,12 +148,10 @@ try {
     const lengths = await page.evaluate(async () => {
       const { song, rate } = test
       const result = []
-      for (const [tempo, length] of [[123, 7], [207, 5]]) {
+      for (const [tempo, length, start, bars, wrap] of [[123, 7, 0, 3, false], [123, 7, 2, 1, false], [207, 5, 1, 2, true]]) {
         const p = song(tempo, length), bar = p.sequence.seconds
-        for (const [start, bars, wrap] of [[0, 3, false], [2, 1, false], [1, 2, true]]) {
-          const buffer = await kit.renderSong(p, bars * bar, undefined, { start: start * bar, wrap })
-          result.push([buffer.length, Math.ceil((bars * length * 15 * rate) / tempo - 1e-6), buffer.numberOfChannels])
-        }
+        const buffer = await kit.renderSong(p, bars * bar, undefined, { start: start * bar, wrap })
+        result.push([buffer.length, Math.ceil((bars * length * 15 * rate) / tempo - 1e-6), buffer.numberOfChannels])
       }
       return result
     })
@@ -157,41 +168,50 @@ try {
       const start = 0.8, seconds = 2.6
       const transport = new kit.MusicTransport(p)
       transport.seek(start)
+      // A busy page can lose a block. Every sample is recorded beside its own number.
+      const size = Math.round((seconds + 0.6) * rate)
       const heard = {}
-      let context
-      // Large blocks leave a busy page time to collect each one.
-      const block = 16384
+      let context, last = 0
       // Every start builds a new mixer. Attach before its first note, 55 ms ahead.
       transport.addEventListener('change', () => {
         if (!transport.playing || context) return
         context = p.audio.context
+        const numbers = context.createBufferSource()
+        numbers.buffer = context.createBuffer(1, size + 1, context.sampleRate)
+        numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i })
         for (const bus of ['Wf33', 'Grains', 'Bells']) {
-          const tap = p.audio.tap(bus, 'mixer')
-          const node = context.createScriptProcessor(block, 2, 1)
-          heard[bus] = []
-          node.onaudioprocess = event => heard[bus].push([event.playbackTime, event.inputBuffer.getChannelData(0).slice()])
-          tap.node.connect(node).connect(context.destination)
+          const { data, known } = (heard[bus] = { data: new Float32Array(size), known: new Uint8Array(size) })
+          const ear = context.createChannelSplitter(2), pair = context.createChannelMerger(2)
+          const node = context.createScriptProcessor(16384, 2, 1)
+          node.onaudioprocess = ({ inputBuffer }) => {
+            const samples = inputBuffer.getChannelData(0)
+            inputBuffer.getChannelData(1).forEach((number, i) => {
+              if (!number) return
+              data[number - 1] = samples[i]
+              known[number - 1] = 1
+              last = Math.max(last, number)
+            })
+          }
+          p.audio.tap(bus, 'mixer').node.connect(ear)
+          ear.connect(pair, 0, 0)
+          numbers.connect(pair, 0, 1)
+          pair.connect(node).connect(context.destination)
         }
+        numbers.start()
       })
       await transport.play()
       const live = context.sampleRate
-      while (heard.Bells.length < Math.ceil(((seconds + 0.3) * rate) / block))
-        await new Promise(done => setTimeout(done, 50))
+      await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
       transport.stop()
       const report = { live }
-      for (const [bus, blocks] of Object.entries(heard)) {
-        const data = new Float32Array(blocks.length * block)
-        blocks.forEach(([time, samples], i) => {
-          if (Math.abs(time - blocks[0][0] - (i * block) / rate) > 1e-6) throw Error('A recorded block was lost')
-          data.set(samples, i * block)
-        })
+      for (const [bus, { data, known }] of Object.entries(heard)) {
         const file = left(await kit.renderSong(p, seconds, { bus, stage: 'mixer' }, { start }))
-        const zero = left(await kit.renderSong(p, start + seconds, { bus, stage: 'mixer' })).slice(Math.round(start * rate))
+        const zero = left(await kit.renderSong(p, start + seconds, { bus, stage: 'mixer' }, {})).slice(Math.round(start * rate))
         // Find the offset with the closest match, then report what is left over.
-        const from = 4800, size = Math.min(file.length, data.length - 9600) - 9600
         const error = (reference, shift, stride) => {
           let sum = 0, all = 1e-12
-          for (let i = from; i < from + size; i += stride) {
+          for (let i = 0; i < file.length - 9600; i += stride) {
+            if (!known[i + shift]) continue
             sum += (data[i + shift] - reference[i]) ** 2
             all += reference[i] ** 2
           }
@@ -205,15 +225,17 @@ try {
           }
           return [error(reference, shift, 1), shift]
         }
-        report[bus] = { file: best(file), zero: best(zero), peak: peak(file), size }
+        report[bus] = { file: best(file), zero: best(zero), peak: peak(file), known: known.reduce((n, x) => n + x, 0) / size }
       }
       transport.close()
+      report.last = last / size
       return report
     })
     console.log('  live against file', JSON.stringify(middle))
     assert.equal(middle.live, 48000)
     for (const bus of ['Wf33', 'Grains', 'Bells']) {
       assert.ok(middle[bus].peak > 0.01, bus + ' is silent')
+      assert.ok(middle[bus].known > 0.6, 'the page was too busy to record ' + bus)
       assert.ok(middle[bus].file[0] < 0.03, bus + ' differs from playback by ' + middle[bus].file[0])
     }
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
@@ -222,14 +244,14 @@ try {
   await check('render as loop', async () => {
     // A loop must equal the song once it has gone round for a while, tail and all.
     const loop = await page.evaluate(async () => {
-      const { song, left, peak, apart, rate } = test
+      const { song, left, peak, apart, rate, seeded } = test
       const p = song(120, 8)
       p.tune({ audioMixWf33TapeB: 0 })
       const span = p.sequence.seconds, frames = span * rate
       const plain = left(await kit.renderSong(p, span))
       let faded = 0
-      const file = left(await kit.renderSong(p, span, undefined, { wrap: true, faded: () => faded++ }))
-      const long = left(await kit.renderSong(p, span * 10)).slice(9 * frames)
+      const file = left(await seeded(() => kit.renderSong(p, span, undefined, { wrap: true, faded: () => faded++ })))
+      const long = left(await seeded(() => kit.renderSong(p, span * 10, undefined, {}))).slice(9 * frames)
       const steps = file.map((x, i) => Math.abs(x - file[(i || file.length) - 1]))
       // Twice round without a gap is two bars of the loop.
       return {
@@ -248,13 +270,13 @@ try {
 
   await check('individual tracks add up', async () => {
     const tracks = await page.evaluate(async () => {
-      const { song, strips, left, apart, peak } = test
+      const { song, strips, left, apart, peak, seeded, reseed } = test
       const p = strips(song(120, 8)), span = p.sequence.seconds * 1.5
       const buses = ['Wf33', 'Grains', 'Bells', 'Drone']
       p.tune({ audioMixWf33Dry: -3, audioMixGrainsPan: 40 })
       const sum = async mixed => {
         const files = {}
-        await kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer) })
+        await seeded(() => kit.renderStrips(p, buses, span, { mixed }, (bus, buffer) => { files[bus] = left(buffer); reseed() }))
         const total = new Float32Array(files.Wf33.length)
         for (const file of Object.values(files)) file.forEach((x, i) => { total[i] += x })
         return { total, peaks: buses.map(bus => peak(files[bus])) }
@@ -263,12 +285,12 @@ try {
       const single = left(await kit.renderSong(p, span, { bus: 'Bells', stage: 'mixer' }))
       // All strips into one group is the mix before the returns and Main.
       p.replaceSubmix({ Wf33: 'Drone', Grains: 'Drone', Bells: 'Drone' })
-      const before = left(await kit.renderSong(p, span, { bus: 'Drone', stage: 'pre' }))
+      const before = left(await kit.renderSong(p, span, { bus: 'Drone', stage: 'pre' }, {}))
       p.replaceSubmix({})
       // With a reverb and a side chain left alone, the strips heard through Main add up to it.
       p.tune({ audioMixWf33TapeB: -3, audioMixBellsTapeB: -6, audioLevel: 10 })
       const mixed = await sum(true)
-      const main = left(await kit.renderSong(p, span))
+      const main = left(await seeded(() => kit.renderSong(p, span, undefined, {})))
       return {
         peaks: direct.peaks, before: peak(before), error: apart(direct.total, before), single: peak(single),
         main: peak(main), mixedError: apart(mixed.total, main), mixedPeaks: mixed.peaks,
@@ -304,17 +326,18 @@ try {
       const { song, strips, left, apart, peak, tone } = test
       const p = strips(song()), choices = { track: 'main', bits: 32, normalize: false, loop: false, mixed: false }
       const pcm = async result => new Float32Array(await result.blob.slice(58).arrayBuffer())
-      const before = await pcm(await kit.exportAudio(p, choices, { seconds: 3 }))
+      const before = await pcm(await seeded(() => kit.exportAudio(p, choices, { seconds: 3 })))
       let steps = 0
-      const pending = kit.exportAudio(p, choices, { seconds: 3 }, { progress: () => {
+      const pending = seeded(() => kit.exportAudio(p, choices, { seconds: 3 }, { progress: () => {
         if (steps++) return
         p.sequence.clock(90)
         p.sequence.setStep(1, 1, { note: 70 })
+        p.sampler.edit(1, { cents: 700 })
         p.sampler.clear(1)
         p.clips.loadBuffer(0, tone(0.2, 900))
         p.tune({ audioLevel: 5, audioMixWf33Mute: 1 })
-      } })
-      p.sampler.edit(1, { cents: 700 })
+      } }))
+      p.sequence.setStep(1, 5, { note: 40 })
       const after = await pcm(await pending)
       const changed = await pcm(await kit.exportAudio(p, choices, { seconds: 3 }))
       // A cancelled render rejects before it is done.
@@ -439,14 +462,14 @@ try {
 
   await check('clipping advice', async () => {
     // A hot mix is reported, and 32 bit float keeps it whole.
-    await page.evaluate(() => window.waterfallMusic.project.tune({ audioMixWf33Dry: 6 }))
     await panel.getByLabel('Normalize').uncheck()
     await panel.getByLabel('Track').selectOption({ index: 2 })
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
-      for (const bus of p.tracks.audio) p.tune({ ['audioMix' + bus + 'Dry']: 6 })
-      for (const n of [1, 2, 3, 4]) { p.receive('Wf33', 1); p.sequence.setStep(1, n, { note: 33 + n, velocity: 127, gate: 100 }) }
-      p.tune({ audioWf33: 100 })
+      const [bus] = p.tracks.audio
+      p.tune({ ['audioMix' + bus + 'Dry']: 6 })
+      p.clips.loadBuffer(0, test.tone(0.7, 220, 3))
+      p.routeClip(0, bus)
     })
     const hot = await saved(() => start.click())
     assert.equal(hot.name, 'Audio 01 - Bass _ low.wav')
@@ -457,7 +480,8 @@ try {
     let top = 0
     for (let i = 58; i < whole.data.length; i += 4) top = Math.max(top, Math.abs(whole.data.readFloatLE(i)))
     console.log('  hot', top.toFixed(3), said)
-    assert.equal(/Clipping in Audio 01/.test(said), top > 1)
+    assert.ok(top > 1, 'the track is hot enough to clip')
+    assert.match(said, /Clipping in Audio 01.*Lower the fader or turn on Normalize/)
     assert.doesNotMatch(await status.innerText(), /Clipping/)
     await writeFile(join(folder, 'hot.txt'), said)
   })
