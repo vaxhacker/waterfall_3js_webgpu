@@ -539,6 +539,16 @@ test('a filter of Classic that is still on its way never meets a movement that b
     ['a step that has arrived', { audioEqCGain: 12 }, [[{ audioEqCGain: -12 }, 9600]], false, true],
     ['small steps that add up', { audioEqCGain: 10 }, [7.5, 5, 2.5, 1].map(audioEqCGain => [{ audioEqCGain }, 768]), true, true],
     ['one small step', { audioEqCGain: 10 }, [[{ audioEqCGain: 7.5 }, 768]], false, true],
+    // Each step began, but none is where it was asked to go.
+    ['a step there and back', { audioEqCGain: -12 }, [[{ audioEqCGain: 12 }, 2304], [{ audioEqCGain: -12 }, 768]], true, true],
+    ['a notch that moves a little', { audioEqCType: notch, audioEqCHz: 2400, audioEqCQ: 2 }, [[{ audioEqCHz: 2700 }, 768]], true],
+    ['a notch that has arrived', { audioEqCType: notch, audioEqCHz: 2400, audioEqCQ: 2 }, [[{ audioEqCHz: 2700 }, 5376]], false],
+    // Near the top of the rate a filter gets narrower.
+    ['a bell in the treble', { audioEqCHz: 16000, audioEqCQ: 2, audioEqCGain: -24 }, [[{ audioEqCHz: 18000 }, 768]], true],
+    ['the same bell further down', { audioEqCHz: 1600, audioEqCQ: 2, audioEqCGain: -24 }, [[{ audioEqCHz: 1650 }, 768]], false],
+    // Half as much of either would be close enough.
+    ['two cuts that move together', { audioEqHighCut: 8000, audioEqCType: 6, audioEqCHz: 8000 },
+      [[{ audioEqHighCut: 6400, audioEqCHz: 6400 }, 768]], true],
   ]
   const own = Object.getOwnPropertyDescriptor(globalThis, 'AudioParam')
   t.after(() => { if (own) Object.defineProperty(globalThis, 'AudioParam', own); else delete globalThis.AudioParam })
@@ -557,7 +567,8 @@ test('a filter of Classic that is still on its way never meets a movement that b
     hear(x.length)
     made = 0
     for (const [patch, frames] of steps) {
-      eq.update(now = { ...now, ...patch })
+      now = { ...now, ...patch }
+      eq.update(now)
       hear(frames)
     }
     assert.equal(made, 0, label + ' glides')
@@ -613,8 +624,35 @@ test('a movement never meets the filters that a path on its way out still has', 
   }
 })
 
+test('a steep bell that moves takes no one else\'s bands along', async () => {
+  // Its sections keep their width elsewhere. The new path shared the bands of the
+  // old one, and D played with a bell of 24 dB per octave that was still there.
+  const x = sine(.32, .2, 1000), piece = x.subarray(0, 768), peak = sound => Math.max(...sound.map(Math.abs))
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 1, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+    audioEqCType: 21, audioEqCHz: 930, audioEqCQ: 12, audioEqCGain: -18, audioEqDHz: 1000, audioEqDRange: 24, audioEqDThreshold: 0, audioEqDAttack: 0,
+  }
+  const turned = { ...settings, audioEqCHz: 1000 }, desk = studio(rate, biquad)
+  delete desk.ctx.startRendering
+  desk.ctx.currentTime = 1
+  designMoving(eqPlan('audio', settings), rate)
+  const eq = createEqualizer(desk.ctx, 'audio'), hear = sound => desk.play(eq.input, eq.output, [sound, sound])[0]
+  eq.update(settings)
+  await eq.ready
+  hear(x)
+  const before = peak(hear(x).slice(-2400)), out = []
+  eq.update(turned)
+  for (let i = 0; i < 8; i++) out.push(peak(hear(piece)))
+  eq.update({ ...turned, audioEqDThreshold: -90 })
+  for (let i = 0; i < 32; i++) out.push(peak(hear(piece)))
+  const over = db(Math.max(...out) / Math.max(before, out.at(-1)))
+  assert.ok(over < 1, over + ' dB')
+  eq.disconnect()
+})
+
 test('an edit during a change of path waits for its design like any other', async () => {
-  // Three steps of a steep band froze the page for 76 ms.
+  // Three steps of a steep band froze the page for 76 ms. When none was designed
+  // meanwhile, a step of a pattern was over before anyone heard it.
   const settings = {
     ...outputEQDefaults, audioEqEngine: 5, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
     audioEqCType: 23, audioEqCHz: 1000, audioEqCQ: 1.17, audioEqCRange: -18, audioEqCThreshold: -50, audioEqFGain: 1,
@@ -626,11 +664,19 @@ test('an edit during a change of path waits for its design like any other', asyn
   const eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
   await eq.ready
-  desk.ctx.currentTime = 2
-  eq.update({ ...settings, audioEqFGain: 1.5 })
-  const next = { ...settings, audioEqFGain: 1.5, audioEqCHz: 1010 }
-  eq.update(next)
-  assert.equal(designMoving(eqPlan('audio', next), rate, 0), false)
+  // The first path has to be there, and the clock stands still from here on.
+  const quiet = new Float32Array(.4 * rate)
+  desk.play(eq.input, eq.output, [quiet, quiet])
+  const stopped = desk.ctx.currentTime, turned = { ...settings, audioEqFGain: 1.5 }
+  eq.update(turned)
+  const steps = [-19, -22, -25].map(audioEqCRange => ({ ...turned, audioEqCRange })), last = eqPlan('audio', steps.at(-1))
+  for (const step of steps) eq.update(step)
+  assert.equal(designMoving(last, rate, 0), false)
+  const mover = desk.created.findLast(node => node.name === dynamicProcessor), range = () => mover.sent.findLast(data => data.lanes)?.lanes[0][C].range
+  assert.notEqual(range(), -25)
+  for (let i = 0; i < 200 && range() !== -25; i++) await new Promise(resolve => setTimeout(resolve, 10))
+  assert.equal(range(), -25)
+  assert.equal(desk.ctx.currentTime, stopped)
   eq.disconnect()
 })
 

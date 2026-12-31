@@ -754,6 +754,36 @@ test('a small turn of Range leaves a band as quick as it was', () => {
   for (const next of [-11.9, -12.1, -14]) assert.ok(moved(next) < moved(-12) + .1, next + ': ' + moved(next))
 })
 
+test('a Range that opens a little lets go as slowly as it did', () => {
+  // With a slow attack and release the movement of a hit goes on after the hit.
+  // A tenth of a dB more Range, together with a higher Threshold, cut it short by 8 dB.
+  const hit = sine(.004, 1000, () => .2), quiet = sine(.012, 1000, () => .2)
+  const moved = range => {
+    const swing = (audioEqCRange, audioEqCThreshold) => setup({ audioEqCHz: 1000, audioEqCRange, audioEqCThreshold, audioEqCAttack: 100, audioEqCRelease: 100 })
+    const kernel = dynamicKernel(rate, swing(-23.9, -60))
+    render(kernel, [hit, hit])
+    kernel.update(swing(range, 0))
+    render(kernel, [quiet, quiet])
+    return kernel.read()[0][0]
+  }
+  assert.ok(moved(-23.9) < -8, moved(-23.9) + ' dB')
+  close(moved(-24), moved(-23.9), .05, 'a tenth further')
+})
+
+test('a kernel without whole bands remembers that it slept', () => {
+  // Beside spectral bands alone there is no band that could say so.
+  const none = dynamicKernel(rate, { mode: 0, lanes: [[], []] }), wide = setup({ audioEqCHz: 3000, audioEqCRange: 24, audioEqCThreshold: -90, audioEqCAttack: 0 })
+  const piece = sine(.004, 3000, () => .1), silence = new Float32Array(rate)
+  const next = sound => {
+    render(none, [sound, sound])
+    const kernel = dynamicKernel(rate, wide, none.state())
+    render(kernel, [piece, piece])
+    return kernel.read()[0][0]
+  }
+  assert.ok(next(piece) < 8, 'beside sound it opens from nothing')
+  assert.ok(next(silence) > 15, 'after a silence it is open')
+})
+
 test('a Range that opens in silence is open for the next sound, also in the next kernel', () => {
   const hit = { audioEqCHz: 3000, audioEqCThreshold: -90, audioEqCAttack: 0 }, x = sine(.16, 3000, () => .03), silence = new Float32Array(rate)
   const alone = dynamicKernel(rate, setup({ ...hit, audioEqCRange: .1 })), wide = setup({ ...hit, audioEqCRange: 24 }), piece = sine(.004, 3000, () => .1)
