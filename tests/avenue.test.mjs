@@ -726,17 +726,14 @@ test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut
   }
 })
 
-test('Rounded Tone opens old patches at their original voicing and keeps validation strict', () => {
+test('Rounded Tone is off in a program and changes nothing until Tone is on', () => {
   const original = m.avenueProgram('Cobalt lacquer')
-  const { rounded, ...legacy } = original
-  assert.equal(rounded, 0)
+  assert.equal(original.rounded, 0)
   const restore = patch => m.readAvenue({ Master: { name: 'Print', patch } }).Master.patch
-  assert.deepEqual(restore(legacy), original)
-  assert.deepEqual(restore({ ...legacy, rounded: 1 }), { ...original, rounded: 1 })
-  const { Lgain0, ...missing } = legacy
-  for (const broken of [missing, { ...missing, rounded: 1 }, { ...legacy, fake: 1 }, { ...legacy, rounded: 0.5 }])
+  assert.deepEqual(restore({ ...original, rounded: 1 }), { ...original, rounded: 1 })
+  const { rounded, ...short } = original
+  for (const broken of [short, { ...original, fake: 1 }, { ...original, rounded: 0.5 }])
     assert.throws(() => restore(broken))
-  assert.deepEqual(render(legacy), render(original))
   assert.deepEqual(render({ rounded: 1 }), render({}))
 })
 

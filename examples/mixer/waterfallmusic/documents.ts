@@ -220,17 +220,6 @@ function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
   const clean = readAppPatch(patch, allowed)
-  // Legacy Avenue tracks have no voicing switch. Compare their original
-  // fields strictly, allowing only the default introduced by readAvenue.
-  if (clean.avenue && patch.avenue) {
-    const avenue = { ...patch.avenue }
-    for (const id of Object.keys(avenue) as (keyof typeof avenue)[]) {
-      const unit = avenue[id]!
-      if (!Object.hasOwn(unit.patch, 'rounded'))
-        avenue[id] = { ...unit, patch: { ...unit.patch, rounded: 0 } }
-    }
-    patch = { ...patch, avenue }
-  }
   // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
   if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
