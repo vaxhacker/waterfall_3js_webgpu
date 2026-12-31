@@ -1,0 +1,463 @@
+:host {
+  display: block;
+  min-width: 0;
+  container: transport / inline-size;
+  /* The same case, LCD and keys as the MIDI Mixer. */
+  --case: #33373c;
+  --lcd: #b9c6b6;
+  --lcd-ink: #16211c;
+  --key: linear-gradient(#d9dbd7, #a9ada9);
+  --key-ink: #1b2022;
+  --lit: #7ce6cd;
+}
+section {
+  display: grid;
+  grid-template: "keys lcd tempo tuning volume export" auto / auto minmax(0, 1fr) auto auto auto auto;
+  align-items: center;
+  gap: 8px 16px;
+  padding: 7px 12px;
+  border: 1px solid #0b0d0e;
+  border-radius: 9px;
+  background: linear-gradient(#50565c, var(--case) 22%, #25282b);
+  box-shadow:
+    inset 0 1px #ffffff40,
+    inset 0 -1px #0006,
+    0 6px 22px #000b;
+}
+.keys,
+.tempo,
+.tuning {
+  display: flex;
+  align-items: center;
+}
+.keys {
+  grid-area: keys;
+  gap: 4px;
+}
+.play {
+  --key-width: 74px;
+}
+.lcd {
+  grid-area: lcd;
+  container: lcd / inline-size;
+  box-sizing: border-box;
+  height: 54px;
+}
+/* A reflective display. Its backlight is on while the song runs. */
+.lcd,
+.clock,
+music-ruler {
+  color: var(--lcd-ink);
+}
+.lcd {
+  padding: 3px 9px 3px 12px;
+  background: var(--screen);
+  border: 1px solid #0b0d0e;
+  border-radius: 5px;
+  box-shadow: var(--screen-edge);
+  --screen: linear-gradient(#a5b3a2, #b9c6b6 30%);
+  --screen-edge: inset 0 2px 5px #0009, 0 1px #ffffff2e;
+}
+.lcd:is([data-state="playing"], [data-state="starting"]) {
+  --lcd: #c4f6d6;
+  --screen: linear-gradient(#a8ecc4, #d3fbe0 35%, #bdf4d1);
+  --screen-edge: inset 0 2px 5px #0007, 0 0 12px #7ce6cd59;
+}
+.screen {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  height: 100%;
+}
+.clock {
+  flex: none;
+}
+.state {
+  display: flex;
+  gap: 8px;
+  font:
+    700 10px / 14px ui-monospace,
+    monospace;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.state b {
+  min-width: 8ch;
+}
+/* Reverse video, as the mixer marks its cursor. */
+.lcd:not([data-state="stopped"]) .state b {
+  color: var(--lcd);
+  background: var(--lcd-ink);
+  border-radius: 2px;
+  padding-inline: 4px;
+  margin-inline-start: -4px;
+}
+output {
+  display: flex;
+  align-items: baseline;
+  contain: strict;
+  width: 170px;
+  height: 27px;
+  font:
+    700 23px / 27px ui-monospace,
+    monospace;
+  letter-spacing: -0.02em;
+  white-space: pre;
+}
+.seconds {
+  font-size: 13px;
+  letter-spacing: 0;
+}
+music-ruler {
+  flex: 1;
+}
+.tempo {
+  grid-area: tempo;
+  gap: 12px;
+}
+.tempo music-knob {
+  --knob-glow: #ffc781;
+}
+.tuning {
+  grid-area: tuning;
+  gap: 12px;
+  padding-left: 16px;
+  border-left: 1px solid #0b0d0e;
+  box-shadow: inset 1px 0 #ffffff1c;
+}
+.heading {
+  display: none;
+  font:
+    700 10px / 1 ui-monospace,
+    monospace;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  color: #aeb6ba;
+}
+.tuning,
+.swing {
+  --knob-size: 36px;
+}
+music-knob {
+  --dial-travel: 270;
+}
+.volume {
+  grid-area: volume;
+  --knob-size: 48px;
+}
+stereo-meter {
+  width: 112px;
+  margin-top: 2px;
+  --stereo-compact: 5px;
+  --aqua: var(--lit);
+}
+.export {
+  grid-area: export;
+  --key-width: 118px;
+}
+.more {
+  grid-area: more;
+  display: none;
+  --key-width: 84px;
+}
+.with-rest {
+  display: none;
+}
+p {
+  margin: 0 0 5px;
+  padding: 7px 12px;
+  color: #ffd9b8;
+  background: #2a1d17;
+  border: 1px solid #a8673c;
+  border-radius: 6px;
+}
+/* The clock stands on the ruler where they do not fit side by side. */
+@container lcd (width < 360px) {
+  .screen {
+    display: block;
+  }
+  .clock {
+    display: flex;
+    flex-direction: row-reverse;
+    justify-content: space-between;
+    align-items: center;
+    height: 21px;
+  }
+  .state {
+    gap: 5px;
+    letter-spacing: 0.02em;
+  }
+  .state b {
+    min-width: 0;
+  }
+  output {
+    width: 8ch;
+    height: 20px;
+    font-size: 18px;
+    line-height: 20px;
+  }
+  .seconds {
+    display: none;
+  }
+  music-ruler {
+    --ruler-height: 25px;
+  }
+}
+@container lcd (width < 200px) {
+  .state span {
+    display: none;
+  }
+}
+/* A drawer opens above the bar, so Play and the drawer's own key stay put. */
+@container transport (width < 1180px) {
+  section {
+    grid-template: "keys lcd tempo volume more export" auto / auto minmax(0, 1fr) auto auto auto auto;
+    gap: 8px 12px;
+  }
+  section[data-more] {
+    grid-template-areas: "tuning tuning tuning tuning tuning tuning" "keys lcd tempo volume more export";
+  }
+  section:not([data-more]) .tuning {
+    display: none;
+  }
+  .more {
+    display: block;
+  }
+  .tuning {
+    justify-self: end;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+  .heading {
+    display: block;
+    margin-right: 6px;
+  }
+  .keys {
+    --key-width: 42px;
+  }
+  .play {
+    --key-width: 62px;
+  }
+  .export {
+    --key-width: 108px;
+  }
+  stereo-meter {
+    width: 72px;
+  }
+}
+@container transport (width < 940px) {
+  section {
+    grid-template: "keys lcd bpm volume more" auto / auto minmax(0, 1fr) auto auto auto;
+  }
+  section[data-more] {
+    grid-template-areas: "swing tuning tuning export export" "keys lcd bpm volume more";
+  }
+  section:not([data-more]) :is(.swing, .export) {
+    display: none;
+  }
+  .tempo {
+    display: contents;
+  }
+  .bpm {
+    grid-area: bpm;
+  }
+  .swing {
+    grid-area: swing;
+  }
+  .tuning {
+    justify-self: start;
+  }
+  .export {
+    justify-self: end;
+  }
+  .more {
+    --key-width: 70px;
+  }
+  .only-tuning,
+  .heading {
+    display: none;
+  }
+  .with-rest {
+    display: inline;
+  }
+  stereo-meter {
+    width: 60px;
+  }
+}
+/* Room for a finger on the ruler. */
+@media (pointer: coarse) {
+  @container transport (width >= 700px) {
+    .lcd {
+      height: 62px;
+    }
+  }
+  @container lcd (width < 360px) {
+    music-ruler {
+      --ruler-height: 33px;
+    }
+  }
+}
+/* A phone gets two rows: Play, Stop, the clock, tempo and More, then Rewind,
+ * the ruler, Loop and volume. The empty blocks break the rows. */
+@container transport (width < 700px) {
+  section {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 4px;
+    padding: 3px 4px;
+  }
+  section::before,
+  section::after {
+    content: "";
+    flex: 0 0 100%;
+  }
+  section::before {
+    order: 2;
+  }
+  section::after {
+    order: 8;
+  }
+  section:not([data-more])::before {
+    display: none;
+  }
+  .keys,
+  .lcd,
+  .screen,
+  .tuning {
+    display: contents;
+  }
+  .swing,
+  .tuning music-knob,
+  .export {
+    order: 1;
+  }
+  .play {
+    order: 3;
+    --key-width: 56px;
+  }
+  .keys music-key:nth-child(3) {
+    order: 4;
+  }
+  .clock {
+    order: 5;
+  }
+  .bpm {
+    order: 6;
+    --knob-size: 40px;
+  }
+  .more {
+    order: 7;
+    --key-width: 46px;
+    --key-stack: column;
+    --key-gap: 0px;
+    --key-shape: 18px;
+  }
+  .keys music-key:nth-child(1) {
+    order: 9;
+  }
+  music-ruler {
+    order: 10;
+  }
+  .keys music-key:nth-child(4) {
+    order: 11;
+  }
+  .volume {
+    order: 12;
+    --knob-size: 38px;
+    --knob-text: 14px;
+  }
+  .keys {
+    --key-width: 44px;
+    --key-height: 44px;
+  }
+  .more {
+    --key-height: 44px;
+  }
+  .keys music-key:is(:nth-child(1), :nth-child(4)) {
+    --key-height: 38px;
+  }
+  .clock,
+  music-ruler {
+    box-sizing: border-box;
+    flex: 1 1 0;
+    min-width: 0;
+    background: var(--screen);
+    border: 1px solid #0b0d0e;
+    border-radius: 5px;
+    box-shadow: var(--screen-edge);
+  }
+  .clock {
+    display: grid;
+    align-content: center;
+    justify-content: center;
+    height: 44px;
+  }
+  .state {
+    font-size: 10px;
+    line-height: 13px;
+    letter-spacing: 0.04em;
+  }
+  .state span,
+  .seconds {
+    display: none;
+  }
+  output {
+    width: 8ch;
+    height: 20px;
+    font-size: 17px;
+    line-height: 20px;
+  }
+  music-ruler {
+    padding: 1px 0 2px;
+    --ruler-height: 38px;
+  }
+  stereo-meter {
+    width: 100%;
+    margin-top: 1px;
+    --stereo-compact: 3px;
+  }
+  .swing,
+  .tuning music-knob {
+    flex: 1 1 0;
+    --knob-layout: stacked;
+  }
+  .export {
+    align-self: center;
+    --key-width: 74px;
+    --key-height: 60px;
+    --key-stack: column;
+    --key-gap: 2px;
+  }
+}
+@container transport (width < 330px) {
+  .play {
+    --key-width: 48px;
+  }
+  .keys,
+  .more {
+    --key-width: 40px;
+  }
+  .bpm,
+  .volume {
+    --knob-size: 34px;
+  }
+  output {
+    font-size: 15px;
+  }
+}
+@container transport (width < 290px) {
+  .bpm {
+    --knob-size: 0px;
+  }
+  .keys,
+  .more {
+    --key-width: 36px;
+  }
+}
+@media (forced-colors: active) {
+  .lcd,
+  .clock {
+    border: 1px solid CanvasText;
+  }
+}

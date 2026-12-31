@@ -20,9 +20,9 @@ The page remembers these preferences in browser storage when available. They sta
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. Then choose **+ Add audio track** under **Audio To**.
 2. **PX-24XXL** comes first in the chain of the track. Select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
-3. In the toolbar at the bottom, make sure **Loop** is on and press Play. Space pauses or resumes. S stops and rewinds. The toolbar stays on screen whichever windows are open. **Volume** there sets the overall level, the same one as **Master** in Audio Mixer. On a phone, the button with the tempo opens the song position, tuning and export.
+3. In the toolbar at the bottom, make sure **Loop** is on and press Play. Space pauses or resumes. S stops and rewinds. The toolbar stays on screen whichever windows are open. **Volume** there sets the overall level, the same one as **Master** in Audio Mixer. Drag a knob or use the arrow keys. Click its number to type one, and double-click the knob to reset it. Drag along the bars in the display to move through the song. A narrow window keeps the pitch controls under **Tuning**. A phone keeps swing, tuning and export under **More**.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
-5. To keep the sound, choose **Export WAV** in the bottom toolbar for the whole song. For a single pattern, use [Print audio](#print-a-pattern).
+5. To keep the sound, choose **Export WAV** in the bottom toolbar for the whole song. On a phone it is under **More**. For a single pattern, use [Print audio](#print-a-pattern).
 
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
 

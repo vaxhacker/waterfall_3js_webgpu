@@ -411,6 +411,7 @@
 		"waterfallmusic/panel-key.ts",
 		"waterfallmusic/value-knob.ts",
 		"waterfallmusic/time-ruler.ts",
+		"waterfallmusic/transport.css",
 		"waterfallmusic/device-browser.ts",
 		"waterfallmusic/device-browser.css",
 		"waterfallmusic/device-finder.ts",
