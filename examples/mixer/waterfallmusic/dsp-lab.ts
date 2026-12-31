@@ -185,7 +185,11 @@ function snapshot(
   )
   const frame = { ...settings, ...musicProcessing, hostedChains: processors.order }
   const root = settings.audioRoot * (project.receiver.tuning / standardA)
-  const tempo = project.sequence.tempo
+  const { tempo, length: barSteps, bars } = project.sequence
+  const swing = settings.audioSwing / 100
+  // Match the song scheduler's sixteenths, including the restart at each bar.
+  // Only the isolated processors hear them. No instrument notes or song events.
+  const at = (step: number) => (step + ((step % barSteps) % 2) * swing) * (15 / tempo)
   const hasRoom = effectOrder(settings, id).includes('Reverb')
   return (cancel, warn) => {
     const spaces = hasRoom ? measurementRooms(cancel) : undefined
@@ -227,6 +231,18 @@ function snapshot(
       }
       try {
         rack.update(frame)
+        // Offline worklets collect their initial commands during construction.
+        if (frame.hostedChains[id]?.length) {
+          for (let step = 0, time = 0; time < left.length / rate; step++) {
+            const next = at(step + 1)
+            clock.pulse(
+              { step, time, seconds: next - time, barSteps, loopSteps: barSteps * bars, swing, root },
+              {},
+              0,
+            )
+            time = next
+          }
+        }
         await rack.ready
         cancel.throwIfAborted()
         spaces?.check()

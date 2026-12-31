@@ -279,8 +279,13 @@ async function checkStripWorklets(window, factory, select) {
 		configurable: true,
 		value: "null",
 	});
+	const cues = [];
 	window.AudioWorkletNode = class {
 		constructor(ctx, name, options) {
+			if (name === "wf-riffle") {
+				for (const command of options.processorOptions.initial)
+					if ("at" in command) cues.push(command);
+			}
 			Object.assign(this, wire(ctx, {
 				port: port(),
 				instance: new (types.get(name))(options),
@@ -358,6 +363,18 @@ async function checkStripWorklets(window, factory, select) {
 		Number.isFinite(gain) && Math.abs(gain) > 0.1,
 		"Cobalt must change the returned level",
 	);
+	// A hosted effect must get its beat cues before the first offline sample.
+	const riffle = await select("constellation:rifflelive");
+	await riffle.path(new window.AbortController().signal)(signal);
+	assert.ok(cues.length > 1, "missing step clock");
+	assert.equal(cues[0].at, 0);
+	for (const [step, cue] of cues.entries()) {
+		assert.equal(cue.step, step);
+		assert.ok(cue.at < signal.left.length);
+		const next = cue.at + Math.round(cue.seconds * rate);
+		if (cues[step + 1]) near(cues[step + 1].at, next, 1);
+		else assert.ok(next >= signal.left.length - 1);
+	}
 	// A dry fallback would give a valid-looking response for a failed insert.
 	let failAtStart = true;
 	let stopped = false;
@@ -441,8 +458,9 @@ test("the desktop lab compares offline probes without touching the project or st
 		"Cobalt lacquer",
 	);
 	await checkStripWorklets(window, host.factory, async (effect) => {
-		await pick("strip:" + effect);
-		assert.equal(host.factory.key, "strip:" + effect);
+		const key = effect.includes(":") ? effect : "strip:" + effect;
+		await pick(key);
+		assert.equal(host.factory.key, key);
 		return host.factory;
 	});
 	assert.equal(desk.documents.save(), before);
