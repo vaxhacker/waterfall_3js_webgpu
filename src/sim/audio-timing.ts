@@ -2,7 +2,7 @@ import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { channelIds, deviceKeys, isReturn, type Binding, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
 import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 
@@ -47,13 +47,17 @@ export const alignmentFade = .008
 // the converter must also wait for the end of that internal fade.
 export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSeconds + alignmentFade)
 
-export function mixTiming(s: TimingState, floor = immediate, rate = 48000, worklets = true): MixTiming {
+export function mixTiming(
+  s: TimingState, floor = immediate, rate = 48000, worklets = true,
+  /** Strips that a host uses as further parallel returns. */
+  parallel: Readonly<Partial<Record<ChannelId, unknown>>> = {},
+): MixTiming {
   let { sources, returns } = floor
   for (const { id, key, aux } of stages) {
     const order = effectOrder(s, id)
     // Serial delays add. Parallel strips all wait for the longest.
     const wait = rackSeconds(s, key, order, rate, worklets)
-    if (aux) returns = Math.max(returns, wait)
+    if (aux || parallel[id]) returns = Math.max(returns, wait)
     else sources = Math.max(sources, wait)
   }
   return sources === floor.sources && returns === floor.returns ? floor : { sources, returns }
