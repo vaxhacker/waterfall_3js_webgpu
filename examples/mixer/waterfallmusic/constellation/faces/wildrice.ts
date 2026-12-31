@@ -245,10 +245,19 @@ export const face: Draw = state => {
       color:${ink};font:bold 12px/1.3 system-ui">
       ${
         p.frozen
-          ? html`<button type="button" aria-pressed=${p.firstSound}
-        style="${cap};background:#fff4d6;color:${ink};font:inherit;padding:6px;margin-bottom:8px"
-        @click=${() => state.change({ freeze: p.firstSound ? 1 : 2 })}>
-        On reload · 18 ms from ${p.firstSound ? 'first sound' : 'song start'}</button>`
+          ? keyButton(
+              html,
+              {
+                label: 'Capture from first sound on reload',
+                pressed: p.firstSound,
+                hint: p.firstSound
+                  ? 'On reload, capture 18 ms from the first sound. Click to start at the song opening.'
+                  : 'On reload, capture 18 ms from the song opening. Click to wait for the first sound.',
+                style: `${cap};background:#fff4d6;color:${ink};font:inherit;padding:6px;margin-bottom:8px`,
+              },
+              p.firstSound ? 'First sound' : 'Song start',
+              () => state.change({ freeze: p.firstSound ? 1 : 2 }),
+            )
           : null
       }
       ${
