@@ -353,9 +353,13 @@ export function strikeKey(p: Patch, key: number) {
 }
 
 interface Voice {
+  at: number
   lane: number
+  launch?: number | undefined
+  stolen?: number | undefined
+  resume: () => void
   end: number
-  retire: (at: number) => void
+  retire: (at: number, permanent?: boolean) => void
   close: () => void
 }
 export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
@@ -374,7 +378,7 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
     const time = f.time + (keyed ? 0 : motion.delay * f.seconds)
     const duration = (p['duration' + n]! * 15) / tempo
     const end = time + duration
-    const current = [...voices].filter(v => v.lane === n && v.end > time)
+    const current = [...voices].filter(v => v.lane === n && v.stolen === undefined && v.end > time)
     const limit = p['limit' + n]!
     for (let i = 0; i <= current.length - limit; i++) current[i]!.retire(time)
     const src = ctx.createBufferSource()
@@ -421,11 +425,21 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
       voices.delete(voice)
     }
     const voice: Voice = {
+      at: time,
       lane: n,
       end,
-      retire(at) {
+      launch: keyed ? ordinal : undefined,
+      resume() {
+        gate.gain.cancelScheduledValues(voice.stolen!)
+        voice.stolen = undefined
+        src.stop(end)
+      },
+      retire(at, permanent) {
         if (voice.end <= at) return
-        voice.end = at
+        if (permanent) {
+          voice.end = at
+          voice.stolen = undefined
+        } else voice.stolen = at
         gate.gain.setTargetAtTime(0, at, 0.002)
         src.stop(Math.min(end, at + 0.014))
       },
@@ -457,13 +471,22 @@ export function createTrailGlass(ctx: BaseAudioContext, output: AudioNode) {
   }
   const processor: Processor & { noteOn: typeof noteOn } = {
     noteOn,
+    recall(now) {
+      for (const v of voices) {
+        if (v.at >= now - 1e-9) {
+          // Replaying an edit must draw the same direction and start point.
+          if (v.launch !== undefined) strikes[v.lane - 1] = Math.min(strikes[v.lane - 1]!, v.launch)
+          v.close()
+        } else if ((v.stolen ?? -1) >= now - 1e-9) v.resume()
+      }
+    },
     update(p, root, bpm) {
       if (closed) return
       if (Number.isFinite(bpm)) tempo = clamp(bpm, 30, 300)
       const switched = card !== p.sourceCard
       if (switched) reader.clear()
       card = p.sourceCard
-      for (const v of voices) if (switched || !audible(p, v.lane)) v.retire(ctx.currentTime)
+      for (const v of voices) if (switched || !audible(p, v.lane)) v.retire(ctx.currentTime, true)
       const strike = p.strike!
       if (
         !switched &&

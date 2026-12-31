@@ -1,3 +1,4 @@
+import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
   chordGuard,
@@ -704,7 +705,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
         while (at + elapsed < Math.min(to, until) - 1e-9) {
           const next = at + elapsed
           const p = patchAt?.(next) ?? base
-          const own = { ...p, key: p.key! + note - ownKey, velocity }
+          const bend = gestureAt(f.gesture, 'bend', elapsed / Math.max(0.001, duration)) ?? 0
+          const own = { ...p, key: p.key! + note - ownKey + bend, velocity }
           const g = grain(own, (age + elapsed) / sixteenth, f.step * 4096 + note * 97 + 31 * count)
           // The first reader is at its peak when the key goes down.
           const early = !count++

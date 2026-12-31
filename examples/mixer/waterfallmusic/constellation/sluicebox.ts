@@ -526,8 +526,8 @@ export function createSluicebox(ctx: BaseAudioContext, output: AudioNode): Proce
       .catch(offline)
   return {
     input,
-    update(p) {
-      if (!closed) owner = p
+    update(p, _root, _tempo, original = p) {
+      if (!closed) owner = original
     },
     pulse(p, frame) {
       if (closed) return

@@ -117,10 +117,10 @@ function walk(p: Patch, h: number, length: number): WindowStep[] {
   return windows
 }
 
-function generate(p: Patch, length: number) {
-  const result: Hit[] = []
-  for (const h of range(4)) {
-    if (!p[`on${h}`] || !p[`level${h}`]) continue
+function parts(p: Patch, length: number) {
+  return range(4).map(h => {
+    const result: Hit[] = []
+    if (!p[`on${h}`] || !p[`level${h}`]) return result
     let held: Hit | undefined
     let index = 0
     for (const w of walk(p, h, length)) {
@@ -139,8 +139,14 @@ function generate(p: Patch, length: number) {
         held.length = w.end - held.at
       }
     }
-  }
-  return result.sort((a, b) => a.at - b.at || a.note - b.note)
+    return result
+  })
+}
+
+function generate(p: Patch, length: number) {
+  return parts(p, length)
+    .flat()
+    .sort((a, b) => a.at - b.at || a.note - b.note)
 }
 
 function fill(p: Patch): Patch {
@@ -371,6 +377,7 @@ export const generator: Generator = {
   dials,
   face,
   generate,
+  parts,
   presets: [
     { name: 'Glass terraces', patch: { ...base } },
     {

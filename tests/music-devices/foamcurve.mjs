@@ -1,3 +1,4 @@
+import { drawnKeys } from "../music-key.mjs";
 import assert from "node:assert/strict";
 import { pathToFileURL } from "node:url";
 const { device: d } = await import(
@@ -138,7 +139,7 @@ const edit = (p = {}) => {
 		});
 		return { strings, values };
 	};
-	d.face({
+	const view = d.face({
 		...score(),
 		html: tag,
 		svg: tag,
@@ -146,11 +147,11 @@ const edit = (p = {}) => {
 		patch: p,
 		tick: 0,
 	});
-	const clicks = actions.filter((a) => a.event === "click=").map((a) => a.v);
+	const keys = drawnKeys(view);
 	const draw = actions.find((a) => a.event === "pointerdown=").v;
 	return {
-		click: (i) => {
-			clicks[i]();
+		click: (name) => {
+			keys.find(k => k.name.startsWith(name)).press();
 			return patch;
 		},
 		draw: () => {
@@ -175,10 +176,10 @@ const edit = (p = {}) => {
 };
 assert.deepEqual(edit().draw(), { point2: 39 });
 assert.deepEqual(edit({ snap: 1 }).draw(), { point2: 50 });
-assert.deepEqual(edit().click(2), { point2: 50 });
-assert.deepEqual(edit({ sustain: 1 }).click(1), { point1: -1, sustain: 0 });
-assert.deepEqual(edit({ sustain: 1 }).click(10), { sustain: 2, point2: 50 });
-assert.equal(edit().click(16).point1, -1);
+assert.deepEqual(edit().click("Point 2 "), { point2: 50 });
+assert.deepEqual(edit({ sustain: 1 }).click("Point 1 "), { point1: -1, sustain: 0 });
+assert.deepEqual(edit({ sustain: 1 }).click("Hold at point 2"), { sustain: 2, point2: 50 });
+assert.equal(edit().click("Clear").point1, -1);
 console.log(
 	d.title,
 	"passed",
@@ -194,7 +195,7 @@ function pointKey(index,key,values={},shiftKey=false) {
   let edit
   const handlers=[]
   const tag=(parts,...args)=>{
-    args.forEach((v,i)=>{if(parts[i].endsWith('@keydown=')) handlers.push(v)})
+    args.forEach((v,i)=>{if(typeof v==='function' && parts[i].endsWith('@keydown=')) handlers.push(v)})
   }
   d.face({...score(),html:tag,svg:tag,patch:values,tick:0,change:next=>{edit=next}})
   assert.equal(handlers.length,9)

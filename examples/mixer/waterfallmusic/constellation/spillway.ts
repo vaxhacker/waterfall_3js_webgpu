@@ -1,5 +1,5 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { pulseQueue } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import { pulseQueue, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const divisions = [
@@ -120,8 +120,12 @@ export function gateShape(p: Patch, lane: Lane, i: number) {
   return { rise: rise / scale, fall: fall / scale, level: p[lane + i]! / 100 }
 }
 
-export function timing(p: Patch, seconds: number) {
-  const delay = Math.min(6, p.delayMode ? p.delayMs! / 1000 : seconds * divisions[p.division!]![1])
+export function timing(p: Patch, seconds: number, frame?: Frame) {
+  const steps = p.division === divisions.length - 1 ? (frame?.barSteps ?? 16) : divisions[p.division!]![1]
+  const delay = Math.min(
+    6,
+    p.delayMode ? p.delayMs! / 1000 : frame ? pulseSpan(frame, steps) : seconds * steps,
+  )
   const width = p.spanMode ? p.windowMs! / 1000 : delay * spans[p.span!]![1]
   return { delay, width: Math.max(0.005, Math.min(2, width)) }
 }
@@ -139,7 +143,7 @@ function laneCue(p: Patch, lane: Lane, step: number) {
 
 export function spillwayCue(p: Patch, frame: Frame) {
   return {
-    ...timing(p, frame.seconds),
+    ...timing(p, frame.seconds, frame),
     step: frame.step,
     time: frame.time,
     /** When the step began, in seconds. The effect can come in later. */

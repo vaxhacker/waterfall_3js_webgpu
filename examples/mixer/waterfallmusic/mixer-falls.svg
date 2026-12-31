@@ -1,75 +1,44 @@
-<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 500 174">
-  <title>Waterfall Co. • twin cascades</title>
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 -9 510 199">
+  <title>Waterfall Audio Ltd. · Bronze cataract</title>
   <defs>
-    <linearGradient id="brass" x2="0" y2="1">
-      <stop stop-color="#ffe1a1"/><stop offset=".55" stop-color="#ffad6d"/><stop offset="1" stop-color="#cf6841"/>
+    <linearGradient id="alloy" x2=".26" y2="1">
+      <stop stop-color="#927861"/><stop offset=".23" stop-color="#e8c5a0"/>
+      <stop offset=".45" stop-color="#957358"/><stop offset=".7" stop-color="#684c38"/><stop offset="1" stop-color="#d2b092"/>
     </linearGradient>
-    <linearGradient id="glacier" x2=".14" y2="1">
-      <stop stop-color="#fff3cd"/><stop offset=".25" stop-color="#b6f7e5"/><stop offset=".7" stop-color="#5fccbf"/><stop offset="1" stop-color="#defaea"/>
+    <linearGradient id="stream">
+      <stop stop-color="#ab8866"/><stop offset=".16" stop-color="#e7c59e"/>
+      <stop offset=".33" stop-color="#9f7855"/><stop offset=".45" stop-color="#d7b691"/>
+      <stop offset=".68" stop-color="#86654c"/><stop offset=".86" stop-color="#b99874"/><stop offset="1" stop-color="#74563e"/>
     </linearGradient>
-    <linearGradient id="edge">
-      <stop stop-color="#7dd7be" stop-opacity="0"/><stop offset=".33" stop-color="#7dd7be"/>
-      <stop offset=".67" stop-color="#7dd7be"/><stop offset="1" stop-color="#7dd7be" stop-opacity="0"/>
-    </linearGradient>
-    <path id="pine" d="M0 0l-3 11 2-1-5 10 4-2-6 10 6-2-8 12 8-3-1 8h6l-1-8 8 3-8-12 6 2-6-10 4 2-5-10 2 1Z"/>
-    <g id="spruce">
-      <use xlink:href="#pine" fill="#142d32"/>
-      <path d="m0 0-3 11 2-1-5 10 4-2-6 10 6-2-8 12 9-6-4 1 6-10-4 1 4-9-3 1 2-9Z" fill="#a6d9bb"/>
+    <path id="fir" d="M0 0l-4 12 3-1-6 10 4-2-6 11 7-2v7h4v-7l7 2-6-11 4 2-6-10 3 1Z"/>
+    <g id="bank">
+      <path d="M14 115h56l32-17 12 1 24-15 26 6 33-18 21 3-19 10 5 7-17 9 6 15-18 4 9 15-31-1-36-15Z"/>
+      <path d="M43 128h56l28-1 34 12 19 2-39 6-42-12H43ZM13 136h22v3H13ZM67 143h32v3H67Z"/>
+      <use xlink:href="#fir" transform="translate(99 73) scale(.8)"/>
+      <use xlink:href="#fir" transform="translate(119 49) scale(1.36)"/>
+      <use xlink:href="#fir" transform="translate(141 40) scale(1.44)"/>
+      <use xlink:href="#fir" transform="translate(157 59) scale(.96)"/>
     </g>
-    <g id="bars" fill="#c99e6c">
-      <path d="M0 0h7v2H0zm11 0h7v2h-7zm11 0h7v2h-7zm11 0h7v2h-7zm11 0h7v2h-7zm11 0h7v2h-7z"/>
-      <path d="M27 7h35v1H27zM42-6h20v1H42z" opacity=".6"/>
+    <g id="ranges">
+      <path d="M31 98h43l50-34 37 8 48-39 21 13 18-14 47 27 19-11 29 21 33-5 58 34h45" fill="none" stroke-width="3"/>
+      <path d="m176 67 33-25 18 12-17-5-6 10-5-4Zm66-24 7-6 28 19-21-6-5 5Z" stroke="none"/>
+      <path d="M32 106h57m332 0h57M169 56a98 98 0 0 1 172 0M158 49a112 112 0 0 1 194 0" fill="none" stroke-width="1.5"/>
+      <use xlink:href="#bank"/><use xlink:href="#bank" transform="translate(510 0) scale(-1 1)"/>
+    </g>
+    <path id="silk" d="M194 70q21-9 50-6t67 3q-19 7-13 28t15 32l23 18H170q29-10 36-31t10-30q2-12-22-14Z"/>
+    <g id="pool" stroke-linecap="round" fill="none">
+      <path d="M37 153h87m11 0h56m10 0h71m12 0h52m10 0h117M97 162h77m20 0h46m9 0h83m11 0h66M156 171h66m14 0h112m-142 9h98" stroke-width="3"/>
+      <path d="M123 144q11-14 27-4 10-23 34-6 16-11 30 5m68-1q20-12 36-4 15-18 35 3 20-5 30 7" stroke-width="4"/>
     </g>
   </defs>
-  <!-- Graduations on either side of the sun and the two ridges. -->
-  <g fill="none" stroke="#cbad7e">
-    <path d="M170 79a80 80 0 0 1 160 0" stroke-dasharray="1 4" opacity=".5"/>
-    <path d="M195 47a63 63 0 0 1 110 0" opacity=".68"/>
-    <path d="m250 4 0 8m-5-4h10M207 21l3 4m83-4-3 4"/>
+  <use xlink:href="#ranges" y="3" stroke="#1b130f" fill="#1b130f"/>
+  <use xlink:href="#ranges" stroke="#b69573" fill="url(#alloy)"/>
+  <path fill="#3a291f" d="m77 115 58-20 10 4-14 3 29 12-40-7Zm63-25 23 5 34-17-23 16-9 9Zm290 25-58-20-10 4 14 3-29 12 40-7Zm-63-25-23 5-34-17 23 16 9 9Z"/>
+  <use xlink:href="#silk" y="2.5" fill="#1b130f" stroke="#211913" stroke-width="3"/>
+  <use xlink:href="#silk" fill="url(#stream)"/>
+  <g fill="none" stroke="#533b2a" stroke-linecap="round">
+    <path d="M204 70q26-2 19 24t-20 36m20-62q16 1 9 30t-19 41m24-70q9 3 5 27t-12 37m25-62q-4 7-3 27v41m11-63q-5 28 3 55m10-59q-11 17 4 67m8-67q-11 16-2 38t16 25m-9-59q-5 27 18 53" stroke-width="2.6"/>
+    <path d="M222 71q12 5-8 47m32-40q0 28-8 53m51-41q1 14 10 33" stroke="#f9dab3" stroke-width="2"/>
   </g>
-  <circle cx="250" cy="75" r="48" fill="url(#brass)"/>
-  <path stroke="#4e5044" stroke-width="1.5" d="M200 52h100m-101 5h102m-104 6h106m-107 7h108"/>
-  <path fill="#597572" d="m92 94 49-22 30 2 25-19 17 7 21-16 11 9 13-2 15 14 23-22 16 5 37 30 63 12-6 33H96Z"/>
-  <path fill="#e6d4a6" d="m171 74 25-19 17 7-15-3-10 10 1-6Zm42-12 21-16 11 9-11-5-7 9 1-4Zm59 5 24-22 16 5 27 22-27-18-10 5 2-6-8-5-7 11-2-3Z"/>
-  <path fill="#213f43" d="m113 92 43-24 28 6 12-5 18 7 18-17 21 13 17-4 11 5 21-15 38 19 49 8 29 43H73Z"/>
-  <g>
-    <use xlink:href="#spruce" transform="translate(166 46) scale(.8)"/>
-    <use xlink:href="#spruce" transform="translate(181 30) scale(1.23)"/>
-    <use xlink:href="#spruce" transform="translate(193 50) scale(.66)"/>
-    <use xlink:href="#spruce" transform="translate(158 59) scale(.57)"/>
-    <use xlink:href="#spruce" transform="translate(306 44) scale(.78)"/>
-    <use xlink:href="#spruce" transform="translate(320 35) scale(1.2)"/>
-    <use xlink:href="#spruce" transform="translate(338 51) scale(.84)"/>
-    <use xlink:href="#spruce" transform="translate(350 47) scale(1.1)"/>
-  </g>
-  <!-- Stepped rock shelves with two inks on their cut faces. -->
-  <path fill="#11262e" stroke="#76ae9f" d="m66 133 19-13 29-2-11-11 24-6-3-10 23-7 4-11 36-2 16 6 13-7h34l40 5 14-6 43 10 32 4-2 12 28 5-7 15 32 18Z"/>
-  <path fill="#396064" d="m71 131 14-11 36-1-14-11 34-5-14-11 20-8 4-11 36-2 21 8-24-2-36 10 33-2-4 4-29 4 3 15-31 2 10 7 12 2-27 5Zm224-55 9-7 43 10 32 4-9 6-32-4-26-8 4 9-10 3 42-1-11 6-25 1-6 13 20-5 44-3 32 1-17 9 2 7 21 6-55 3 6-8-15-10-28 4-3 8-27 4Z"/>
-  <path fill="none" stroke="#adccac" stroke-linejoin="round" d="m84 121 28-5m-5-9 32-5-9-10 20-6 1-12 33-3m-18 25 27-6 3-11 11-2m115 12 17-1 11-5 24 2m-54 14 22-2 11-6 17 2m-4 18 16-5 16-2"/>
-  <path fill="none" stroke="#668e82" d="m81 131 33-7m5-12 23-3m-9-13 11-2m-12 32 32-4 12-10 8-2m-31-12 7-1m161 5 15-2m-8 8 24-2 6 7m14 9 10-4m8 3 13 4"/>
-  <!-- Three curtains of water break over the lower shelf. -->
-  <path fill="#28797b" d="M190 137q16-21 22-63l4-5h79q-3 38 34 68Z"/>
-  <path fill="url(#glacier)" d="M193 135c16-19 15-50 22-61l-13-2 9-4h80l10 6-12-1c3 25 14 50 32 62h-33c-17-25-10-44-18-63h-7c7 16-2 46 13 63h-65c7-14 9-40 10-51-4 16-9 37-20 51Z"/>
-  <path fill="#327d7d" d="m213 72 28-1q-6 27-14 41l7-37Zm32 1c0 26-12 39-11 57 8-21 14-34 11-57m7 4q10 43-6 57 18-10 6-57m26-4q6 37 24 54c-10-18-15-32-17-52Z"/>
-  <g fill="none" stroke="#e6ffed" stroke-linecap="round">
-    <path stroke-width="2" d="M213 74q-4 22-12 37m30-35c-4 20-2 32-15 49m32-53c2 11 1 21-3 34m12-31q6 23 3 41m10-39q6 40 15 48m6-50c5 4 6 20 14 30"/>
-    <path d="m208 82-5 15m17-24-9 30m16-25q-1 20-13 41m24-41-3 14m24 22 3 9m9-40 6 28m22-15 4 10M201 66h55m11 0h31"/>
-  </g>
-  <path fill="#203c40" d="m106 143 31-21 33-3 8-14 31-3 20 7-7 8-28 4 6 9 21 10Zm162-2 8-15 22-7 12-19 25-4 17 19 21 4 17 20Z"/>
-  <path fill="#72988b" d="m141 122 29-3 8-14 31-3 20 7-31-2-12 5-3-4-8 11 17-1-22 9Zm137 4 21-7 11-19 25-4 13 15-16-10-16 3-12 13 7 4-17-1Z"/>
-  <path fill="#b7eeda" d="m181 120 9-7 29-3 13 3c-14 7-12 17-13 27h-27q12-12 15-23l-6 1-6 9-18 9 14-16Z"/>
-  <path fill="#48928f" d="m214 114 11-1-9 6-11 18 7-18-15-3Z"/>
-  <path fill="#6eae9e" d="m62 145 43-12 37 4 25-11 15 7 13-4 30 4 17-9 27 2 17 9 43-11 15 6 15-3 13 11 43 5Z"/>
-  <path fill="#d5f3d6" d="m139 140 20-6 21 4 11-5 9 2 18-4 8 1 8-7 5 3 9-5 5 4 9-3 9 7 19 3 14-5 8 4 16 1 18 5-81-2 6-4-14 4-76 1Z"/>
-  <path fill="none" stroke="url(#edge)" stroke-width="2.5" d="M25 145h450M81 151h119m13 0h101m14 0h97m-305 6h57m18 0h86m25 0h54m-187 6h62m8 0h78m-108 6h59"/>
-  <path fill="#e9c794" d="m71 142 27-10 23 2-18 1-6 4Zm214 3 35-5 33 3-39 1-11 2Zm61-10 9-7 16 3 10 6-19-4Zm-143 14 19-4 50 2-50 2Zm4 7 47-2-14 3Z"/>
-  <path fill="#182d31" d="m78 137 30-7 21 8 8-5 27-1 16 10H72Zm229 5 22-13 13-3 19 6 12 10Zm53-3 18-12 31-3 24 18Z"/>
-  <path fill="#a5b7a0" d="m89 134 19-4 21 8-23-4-18 4Zm43 3 5-4 27-1 9 6-22-4Zm186 0 15-10 9-1 14 5-18-2Zm49-2 11-8 31-3 15 12-19-8-24 3Z"/>
-  <g fill="#caf8de">
-    <circle cx="205" cy="96" r="1.3"/><circle cx="200" cy="102" r="1"/><circle cx="226" cy="124" r="1.7"/>
-    <circle cx="235" cy="120" r="1"/><circle cx="282" cy="112" r="1.3"/><circle cx="290" cy="120" r="1.8"/>
-    <circle cx="304" cy="117" r="1"/><circle cx="179" cy="124" r="1.5"/><circle cx="262" cy="118" r="1.5"/>
-  </g>
-  <use xlink:href="#bars" transform="translate(8 97)"/>
-  <use xlink:href="#bars" transform="translate(492 97) scale(-1 1)"/>
+  <use xlink:href="#pool" y="2" stroke="#241912"/><use xlink:href="#pool" stroke="#b79572"/>
 </svg>

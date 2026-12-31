@@ -142,8 +142,12 @@ export function pulseInstrument(
         source.stop(time + seconds)
       }
       function pulse(p: Patch, frame: Frame) {
-        const step = frame.step % length
-        for (const hit of pattern.generate(p, length)) {
+        // The key pattern follows the complete song unless the user asks
+        // for a restart on every musical bar. Drum banks own fixed phrases.
+        const bar = !drums && p.reset === 1
+        const span = drums ? length : ((bar ? frame.barSteps : frame.loopSteps) ?? length)
+        const step = frame.step % span
+        for (const hit of pattern.generate(bar ? { ...p, reset: 0 } : p, span)) {
           if (Math.floor(hit.at) !== step) continue
           const time = frame.time + (hit.at - step) * frame.seconds
           const seconds = Math.max(0.002, hit.length * frame.seconds)
@@ -158,7 +162,7 @@ export function pulseInstrument(
         /** Drums play the pad of the key to its end. Keys send the note through
          * the cycles at this step and hold it until its note-off, unless the
          * duration cycle sets a length. Note 45 is the shared root. */
-        trigger(p, { step, time, seconds, root }, note, velocity, duration = seconds) {
+        trigger(p, { step, time, seconds, root, barSteps, loopSteps }, note, velocity, duration = seconds) {
           if (!Number.isInteger(note) || note < 0 || note > 127) return
           if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
           if (drums) {
@@ -167,8 +171,10 @@ export function pulseInstrument(
             const { source, gain } = voice(p, time, seconds, 127, { pad, key: true })
             return notes.play(source, { at: time, seconds, velocity }, gain)
           }
-          const input = [{ at: step % length, note, velocity, length: duration / seconds }]
-          for (const hit of pattern.generate({ ...p, advance: 1 }, Number.MAX_SAFE_INTEGER, input)) {
+          const span = (p.reset === 1 ? barSteps : loopSteps) ?? length
+          const input = [{ at: step % span, note, velocity, length: duration / seconds }]
+          const patch = { ...p, advance: 1, reset: p.reset === 1 ? 0 : p.reset! }
+          for (const hit of pattern.generate(patch, Number.MAX_SAFE_INTEGER, input)) {
             const hz = root * 2 ** ((hit.note - 45) / 12)
             const length = Math.max(0.01, hit.length * seconds)
             const { source, gain } = voice(p, time, length, 127, { hz, key: true })

@@ -575,3 +575,25 @@ test('a control leaves the panel while its mode does not use it, and keeps its v
   assert.deepEqual(labels(), ['Test Mode', 'Test Free time'])
   assert.equal(patch.free, 7)
 })
+
+test('Cascade Eight shows a supplied MIDI attack and drum receivers identify pad mode', t => {
+  const { api, roots: [root] } = fixture(t)
+  for (const id of ['cascade8', 'rainradarbox', 'junglegymbox']) {
+    const slot = { ...api.fresh(id), channel: 3, on: true }
+    if (id === 'cascade8') slot.patch.noteSource = 1
+    const draw = noteEvent => api.render(api.devicePanel({ [id]: slot }, id, () => {}, {
+      running: true, tick: 12.5, noteEvent,
+    }), root)
+    draw({ note: 65, velocity: 93, at: 12.25 })
+    if (id === 'cascade8') {
+      assert.match(root.textContent, /MIDI 65/)
+      draw()
+      assert.match(root.textContent, /Note start preview/)
+    } else {
+      assert.match(root.textContent, /MIDI pads/)
+      slot.channel = 0
+      draw()
+      assert.doesNotMatch(root.textContent, /MIDI pads/)
+    }
+  }
+})

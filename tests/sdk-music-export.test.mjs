@@ -17,6 +17,7 @@ const { outputFiles } = await build({
       export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
+      export { clipBytes, partsBytes } from '@waterfallmusic/sdk/generators/clip'
       export { exportAudio, exportMidi } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -38,7 +39,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, exportMidi, generators, generatorDefaults, devices, fresh } = await import(
+const { clipBytes, partsBytes, addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, exportMidi, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -606,4 +607,71 @@ test('solo prints and paired stems fold the tail after their own compensated bar
     })
     assert.deepEqual(heard, buses)
   }
+})
+
+function readMidiTracks(data) {
+  const b=Buffer.from(data),tracks=[]
+  let i=14
+  function size() {
+    let length=0, v
+    do {v=b[i++]; length=128*length+(v&127)} while(v&128)
+    return length
+  }
+  while(i<b.length) {
+    assert.equal(b.toString('ascii',i,i+4),'MTrk')
+    const end=i+8+b.readUInt32BE(i+4)
+    i+=8
+    let tick=0
+    const events=[]
+    while(i<end) {
+      tick+=size()
+      const status=b[i++]
+      if(status===255) {
+        i++
+        const n=size()
+        i+=n
+      } else {
+        const length=status>>4===13 ? 1 : 2
+        events.push([tick,status,...b.subarray(i,i+length)])
+        i+=length
+      }
+    }
+    assert.equal(i,end)
+    tracks.push({tick,events})
+  }
+  assert.equal(b.readUInt16BE(10),tracks.length)
+  return tracks
+}
+
+test('rounded MIDI starts coalesce per key and a retrigger releases the earlier gate first', () => {
+  const key={at:0,length:2,note:60,velocity:80}
+  const bytes=clipBytes([key,{...key,at:.000418,velocity:90},{...key,at:1}],4,120)
+  assert.deepEqual(readMidiTracks(bytes),[{tick:480,events:[[0,144,60,90],[120,128,60,0],[120,144,60,80],[360,128,60,0]]}])
+  const parts=partsBytes([[key],[],[key]],4,120,16)
+  assert.equal(parts[9],1)
+  const tracks=readMidiTracks(parts)
+  assert.deepEqual(tracks.map(t=>t.tick),[480,480,480,480])
+  assert.deepEqual(tracks.map(t=>t.events[0]?.[1]),[undefined,159,undefined,145])
+})
+
+test('track MIDI files can include automation, channel pressure and resets without sending strip setup', async t => {
+  const {song}=desk(t),s=song.sequence
+  s.clock(120,16)
+  s.setStep(2,2,{note:60,velocity:100,gate:100})
+  s.editChain(2,{add:'conduit'})
+  s.editChain(2,{configure:'conduit',patch:{bend:200,pressure:93,wheel:64}})
+  const events=async enabled=>readMidiTracks(await exportMidi(song,2,enabled).blob.arrayBuffer())[0].events
+  const moves=s.messages().filter(m=>m.automation&&(m.bytes[0]&15)===1)
+    .map(m=>[Math.round(m.seconds*960),...m.bytes])
+  assert.equal(moves.length,7)
+  assert.deepEqual((await events(true)).filter(row=>row[1]>=176),moves)
+  assert.deepEqual(await events(false),[[120,145,60,100],[240,129,60,0]])
+})
+
+test('the exported MIDI off event preserves explicit key-up velocity',async t=>{
+  const {song}=desk(t),s=song.sequence
+  s.clock(120,16)
+  s.setNotes(1,{length:16,notes:[{at:0,length:3,note:61,velocity:80,releaseVelocity:47}]})
+  const tracks=readMidiTracks(await exportMidi(song,1).blob.arrayBuffer())
+  assert.deepEqual(tracks[0].events,[[0,144,61,80],[360,128,61,47]])
 })

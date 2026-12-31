@@ -600,6 +600,12 @@ test('A recorded motion is heard in full, at every motion rate and up to 16 bars
         assert.ok(rms(x, 8 * 6000, 24 * 6000) < 0.002)
       }
     }
+  const wide = panel(t, plain({ v0: 60, oscA: 1, repeats: 1, lane: 31, speed: 3 }), { length: 24 })
+  wide.drag(wide.find(rec), gesture(384))
+  assert.equal(wide.state.patch.len31 + wide.state.patch.more31, 384 * 4)
+  assert.equal(device.cycle(wide.state.patch, 24), 16)
+  wide.paint({}, { length: 384, bars: 16, tick: 192 })
+  assert.ok(wide.reading(31) > 95)
   // A take ends after 16 bars. What came later is not squeezed in.
   const ui = panel(t, plain({ v0: 60, oscA: 1, repeats: 1, lane: 31 }))
   ui.drag(ui.find(rec), gesture(400))

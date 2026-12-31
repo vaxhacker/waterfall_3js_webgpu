@@ -1,3 +1,4 @@
+import { strikeCapacity } from '@waterfallmusic/sdk/constellation/voices'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import { held, preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 
@@ -154,6 +155,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
   sum.curve = Float32Array.from({ length: 1025 }, (_, i) => 0.72 * Math.tanh((i - 512) / 380))
   sum.connect(output)
   const active = new Map<AudioBufferSourceNode, () => void>()
+  const capacity = strikeCapacity(ctx, 72)
   let mirror: { source: AudioBuffer; buffer: AudioBuffer } | undefined
   let last: Patch | undefined
   let previous = -1,
@@ -166,10 +168,10 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
 
   function launch(p: Patch, f: Frame, offset: number, ordinal: number, note: number, velocity: number) {
     if (closed || !Number.isFinite(velocity) || !Number.isFinite(note) || velocity <= 0) return
-    if (active.size >= 72 && !('startRendering' in ctx)) return
     const tick = f.step + (f.seconds > 0 ? offset / f.seconds : 0)
     const g = grain(p, tick, ordinal, note, velocity)
     const when = Math.max(ctx.currentTime, f.time + offset + g.delay)
+    if (!capacity.take(f.time + offset, when, when + g.duration)) return
     const card = preparedBuffer(ctx, p.sourceCard!)
     const start = (g.position * (card.length - 1)) / card.sampleRate
     const originalHz = 440 * 2 ** ((preparedSample(p.sourceCard!).root - 69) / 12)
@@ -219,6 +221,7 @@ export function createMill(ctx: BaseAudioContext, output: AudioNode): Mill {
     launch(p, f, 0, 0, note, velocity)
   }
   return {
+    recall: capacity.recall,
     trigger,
     update(p, root, tempo) {
       if (closed) return

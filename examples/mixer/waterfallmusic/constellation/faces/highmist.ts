@@ -226,7 +226,7 @@ function plot(state: Face) {
     ${
       p.freeze
         ? html`<div role="status" style="color:#97f6ff;font:12px system-ui;margin-bottom:6px">
-      Input frozen · ${!bins || !p.wet ? 'Wet trace unavailable' : bins.wet.some(v => v > 0) ? 'Tail held' : 'Wet trace silent'}
+      Freeze · On reload, capture the first 50 ms of sound · ${!bins || !p.wet ? 'Wet trace unavailable' : bins.wet.some(v => v > 0) ? 'Tail held' : 'Wet trace silent'}
     </div>`
         : null
     }

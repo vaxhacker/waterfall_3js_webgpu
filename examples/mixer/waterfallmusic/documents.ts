@@ -13,7 +13,7 @@ import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
 import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
+import { generatorPreview, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
   holds,
@@ -517,7 +517,7 @@ function summary(
       continue
     }
     const source = sequence.generator(n)
-    if (source.active) count += generate(source, sequence.length).length
+    if (source.active) count += generatorPreview(sequence, n, source).notes.length
     if (!source.active || source.layer)
       count += sequence
         .steps(n)

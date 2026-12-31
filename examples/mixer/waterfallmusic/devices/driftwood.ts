@@ -1,4 +1,5 @@
 import type { Device, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 type LaneHit = Hit & { curves?: { bend?: number[] } }
 type Link = { source: LaneHit; target?: Hit }
@@ -7,8 +8,7 @@ const raw = (h: Hit) => (Number.isFinite(h.bend) ? h.bend! : 0)
 
 // Group coincident onsets before linking them. The input list remains untouched.
 function links(s: Score, p: Patch) {
-  const ordered = s.notes
-    .slice(0, 512)
+  const ordered = inputNotes(s)
     .filter(
       n =>
         n.at >= 0 &&
@@ -22,7 +22,7 @@ function links(s: Score, p: Patch) {
         n.velocity > 0 &&
         n.velocity < 128,
     )
-    .map(n => ({ ...n, length: Math.min(n.length, s.length - n.at) }))
+    .map(n => ({ ...n, length: Math.min(n.length, (s.until ?? s.length) - n.at) }))
     .sort((a, b) => a.at - b.at || a.note - b.note)
   const groups: Hit[][] = []
   for (const n of ordered) {
@@ -77,7 +77,7 @@ function crossing(p: Patch, i: number, count: number) {
 function process(p: Patch, s: Score) {
   const pairs = links(s, p)
   const notes: LaneHit[] = []
-  let budget = 512 - pairs.length
+  let budget = noteLimit(s) - pairs.length
   for (const pair of pairs) {
     const h = pair.source
     const delta = displacement(pair, p)
@@ -118,6 +118,9 @@ export const device: Device = {
   id: 'driftwood',
   title: 'Driftwood',
   kind: 'transform',
+  // Both outputs follow the same next onset, including across a bar.
+  // In Keys mode the crossings can themselves start in that later bar.
+  whole: () => true,
   accent: '#ffd28c',
   surface: '#261e1b',
   help: 'Link each onset to the next. Bend writes a pitch curve with a mean for single-value receivers. Keys plays separate steps.',
@@ -160,7 +163,7 @@ export const device: Device = {
         : current
           ? displacement(current, p)
           : Math.min(p.range!, (interval * p.reach!) / 100)
-    let budget = 512 - pairs.length
+    let budget = noteLimit(state) - pairs.length
     if (p.delivery && p.start! < 100) {
       for (const route of routes) {
         if (route === current) break

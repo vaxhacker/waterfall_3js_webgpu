@@ -412,9 +412,9 @@ export function createPool(ctx: BaseAudioContext, output: AudioNode): Processor 
   }
 
   return {
-    update(p, _root, tempo) {
+    update(p, _root, tempo, original = p) {
       if (closed) return
-      patch = p
+      patch = original
       if (p.room === lastRoom && p.echo === lastEcho && tempo === lastTempo) return
       const initial = lastTempo < 0
       lastRoom = p.room!

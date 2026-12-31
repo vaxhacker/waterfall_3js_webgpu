@@ -33,12 +33,23 @@ export function normalize(sample: number, trim: number) {
 const latch = Symbol('sounding')
 type Tap = Float32Array & { [latch]?: { interval: number; level: boolean; readings: Map<number, number> } }
 
+// Each lookahead pulse needs an immutable PCM snapshot. Keep the reference
+// to the original analyser for its latch, including a first read on a copy.
+const parent = Symbol('source window')
+type WindowCopy = Tap & { [parent]?: Tap }
+export function copyWindow(samples: Float32Array) {
+  const copy: WindowCopy = samples.slice()
+  copy[parent] = samples
+  return copy
+}
+
 function heldSample(samples: Tap | undefined, index: number, interval: number, level: boolean) {
   if (!samples?.length) return 0
-  let state = samples[latch]
+  const tap = (samples as WindowCopy)[parent] ?? samples
+  let state = tap[latch]
   if (!state || state.interval !== interval || state.level !== level) {
     state = { interval, level, readings: new Map() }
-    if (Object.isExtensible(samples)) samples[latch] = state
+    if (Object.isExtensible(tap)) tap[latch] = state
   }
   const readings = state.readings
   const held = readings.get(index)

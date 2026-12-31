@@ -1,4 +1,5 @@
-import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { bendKey, pulseSpan } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import type { Dial, Gesture, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { voicePool, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 // One row per note, starting at 36. Each voice has three resonances (Hz),
@@ -204,6 +205,7 @@ function sing(
   bank: Buffers,
   loudness = 1,
   at = start,
+  gesture?: Gesture,
 ) {
   const extended = !bank.loop && !!p.length
   const amp = ctx.createGain()
@@ -248,6 +250,7 @@ function sing(
       source.loopEnd = length - bank.intro
     }
     source.playbackRate.value = Math.abs(speed)
+    bendKey(source.detune, gesture, time, gate + start - at, time - at)
     source.connect(splice).connect(amp)
     splice.gain.setValueAtTime(0, time)
     splice.gain.linearRampToValueAtTime(1, time + 0.003)
@@ -356,6 +359,37 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     pad.connect(chords).connect(output)
   }
 
+  // A queued wheel sweep belongs to this key alone. Removing the key
+  // withdraws it without cancelling automation on the other singers.
+  function mouth(p: Patch, at: number, gesture?: Gesture): AudioNode {
+    const wheel = gesture?.cc?.[1]
+    const moves = gesture?.controls?.filter(move => move.cc === 1) ?? []
+    if (wheel === undefined && !moves.length) return dc
+    const input = ctx.createBiquadFilter()
+    const filter = ctx.createBiquadFilter()
+    const gain = ctx.createGain()
+    input.type = 'highpass'
+    input.frequency.value = 24
+    input.Q.value = -3
+    filter.type = 'lowpass'
+    input.connect(filter).connect(gain).connect(chords!)
+    const open = (value: number, time: number) => {
+      const { hz, q } = filterSettings({ ...p, wheel: value }, ctx.sampleRate)
+      filter.Q.value = q
+      const level = hz === 0 ? 0 : 10 ** (-Math.max(0, q) / 20)
+      if (time === at) {
+        filter.frequency.value = hz
+        gain.gain.value = level
+      } else {
+        filter.frequency.setTargetAtTime(hz, time, 0.009)
+        gain.gain.setTargetAtTime(level, time, 0.009)
+      }
+    }
+    open(wheel ?? p.wheel!, at)
+    for (const move of moves) open(move.value, at + move.at)
+    return input
+  }
+
   function sound(p: Patch, note: number, root: number, key = note) {
     let buffers = bank.get(key)
     if (buffers?.root !== root || buffers.length !== p.length || buffers.slide !== p.slide) {
@@ -409,7 +443,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     /** Note 45 is the shared root. The steps give the words and the key gives
      * the tune, held until the note-off. The mouth opens no higher than 1200 Hz,
      * so notes above that sing an octave down. */
-    trigger(p, { step, time, seconds, root }, note, velocity, duration) {
+    trigger(p, frame, note, velocity, duration) {
+      const { step, time, root } = frame
       if (closed) return
       if (!Number.isInteger(note) || note < 0 || note > 127) return
       if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
@@ -417,13 +452,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       guard()
       let hz = root * 2 ** ((note - 45) / 12)
       while (hz > 1200) hz /= 2
-      const gate = Math.max(0.002, duration ?? subdivision(p) * seconds)
+      const gate = Math.max(0.002, duration ?? pulseSpan(frame, subdivision(p)))
       const at = Math.max(time, ctx.currentTime)
+      const channel = mouth(p, at, frame.gesture)
       const say = (word: number, wait: number) => {
         if (!shape(word)) return
         const buffers = sound(p, word, hz, word + 128 * (note + 1))
         notes.room(at + wait)
-        notes.add(sing(ctx, dc, p, at + wait, gate - wait, buffers, velocity / 127, at))
+        notes.add(sing(ctx, channel, p, at + wait, gate - wait, buffers, velocity / 127, at, frame.gesture))
       }
       const { sound: word, tone } = syllable(p, step)
       say(word, 0)
@@ -444,11 +480,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       return () => {}
     },
     lastSound: () => Math.max(0, ...singers().map(v => v.end)),
-    pulse(p, { step, root, seconds, time }) {
+    pulse(p, frame) {
+      const { step, root, time } = frame
       if (closed) return
       if (!previous) update(p, root)
       const event = phrase(p, step)
-      if (event) play(p, event.note, root, time, event.ticks * seconds)
+      if (event) play(p, event.note, root, time, pulseSpan(frame, event.ticks))
     },
     close() {
       if (closed) return

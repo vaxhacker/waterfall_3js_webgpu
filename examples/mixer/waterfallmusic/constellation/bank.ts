@@ -1,5 +1,6 @@
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
+import { gestureAt } from '@waterfallmusic/sdk/constellation/pulse-queue'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
 import * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'
 import * as junglegym from '@waterfallmusic/sdk/constellation/junglegym'
@@ -67,7 +68,7 @@ import { device as fogparlor } from '@waterfallmusic/sdk/constellation/fogparlor
 import { device as knobcreek } from '@waterfallmusic/sdk/constellation/knobcreek'
 import { device as spincycle } from '@waterfallmusic/sdk/constellation/spincycle'
 import { device as cascade8 } from '@waterfallmusic/sdk/constellation/cascade8'
-import type { Attack, Dial, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { Attack, Dial, Gesture, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 
 // A pulse on these instruments creates independent, withdrawable sources.
 // Streaming processors keep their clock and receive edits through update().
@@ -234,15 +235,50 @@ export function fresh(id: Id, strip: TrackId = 'Master', index = 0): Slot {
 export const destinations = new Map<string, { name: string; id: Id; dial: Dial }>()
 for (const id of ids) {
   const m = devices[id]!
-  if (m.kind === 'modulator') continue
   for (const dial of m.dials) {
-    if (dial.actionOnly || dial.hidden || dial.choices || dial.max === dial.min) continue
+    if (dial.actionOnly || dial.choices || dial.max === dial.min) continue
+    if ((m.kind === 'modulator' || dial.hidden) && !m.routable?.includes(dial.key)) continue
     destinations.set(id + '/' + dial.key, {
       name: m.title + ' · ' + dial.label,
       id,
       dial,
     })
   }
+}
+
+// Instruments with outputs read their own patch as before. A control wired
+// into a modulator, however, must arrive before it calculates its own outputs.
+// Reject cycles even if one link is muted, so enabling a slot is always safe.
+function routeOrder(rack: Rack) {
+  const ordered: Id[] = []
+  const visiting = new Set<Id>()
+  const done = new Set<Id>()
+  function visit(id: Id) {
+    if (done.has(id)) return
+    if (visiting.has(id)) throw TypeError('Circular modulation route through ' + id)
+    visiting.add(id)
+    for (const name of rack[id]?.destinations ?? []) {
+      const target = destinations.get(name)
+      if (target && devices[target.id]?.kind === 'modulator') visit(target.id)
+    }
+    visiting.delete(id)
+    done.add(id)
+    ordered.push(id)
+  }
+  for (const id of Object.keys(rack)) if (devices[id]?.modulate) visit(id)
+  return ordered.reverse()
+}
+
+/** Targets that would feed an output back into its source. */
+export function feedbackTargets(rack: Rack, source: Id) {
+  const blocked = new Set<Id>()
+  if (devices[source]?.kind !== 'modulator') return blocked
+  blocked.add(source)
+  for (const id of routeOrder(rack).reverse()) {
+    if (devices[id]?.kind !== 'modulator') continue
+    if (rack[id]?.destinations?.some(key => blocked.has(destinations.get(key)?.id ?? ''))) blocked.add(id)
+  }
+  return blocked
 }
 
 // A song may come through the SDK as an object. Only read own data fields,
@@ -338,6 +374,7 @@ export function readRack(value: unknown): Rack | null {
       patch: readDevicePatch(spec, slot.patch),
     }
   }
+  routeOrder(result)
   return result
 }
 
@@ -364,22 +401,81 @@ export function latestAttack(
   }
 }
 
+// Follow the same last-note priority as the voice. When the newest note
+// ends, a longer key underneath resumes at its original envelope phase.
+function playingKey(grid: NoteGrid | undefined, channel: number, tick: number, from = 0) {
+  if (!grid || !(grid.length > 0)) return
+  let last: Attack | undefined
+  const start = Math.floor(tick / grid.length) * grid.length
+  for (let pass = 0; pass < 2; pass++) {
+    const lap = start - pass * grid.length
+    if (lap < 0) break
+    const row = (pass ? (grid.before ?? grid.channels) : grid.channels).get(channel) ?? []
+    for (let i = row.length - 1; i >= 0; i--) {
+      const hit = row[i]!
+      const at = lap + hit.at
+      if (at < from - 1e-8) return last
+      if (at > tick + 1e-8) continue
+      if (!grid.stepTime || !hit.duration) return { ...hit, at }
+      const elapsed = Math.max(0, grid.stepTime(tick) - grid.stepTime(at))
+      if (elapsed < hit.duration) return { ...hit, at, elapsed }
+      last ??= { ...hit, at, elapsed }
+    }
+  }
+  return last
+}
+
+// An instrument running its own pattern can still hear its track's two
+// control axes and the bend of the last key that is down at each pulse.
+export function trackGesture(
+  grid: NoteGrid | undefined,
+  channel: number,
+  step: number,
+  seconds: number,
+): Gesture | undefined {
+  if (!grid || !channel || !grid.length) return
+  const gesture: Gesture = {}
+  const key = playingKey(grid, channel, step)
+  if (key?.gesture && (key.elapsed ?? 0) < (key.duration ?? Infinity)) {
+    const bend = gestureAt(key.gesture, 'bend', (key.elapsed ?? 0) / (key.duration || 1))
+    if (bend !== undefined) gesture.bend = bend
+  }
+  const phase = step % grid.length
+  for (const { at, cc, value } of grid.controls?.get(channel) ?? []) {
+    if (at >= phase + 1) break
+    if (at <= phase) {
+      gesture.cc ??= {}
+      gesture.cc[cc] = value
+    } else {
+      gesture.controls ??= []
+      gesture.controls.push({ at: (at - phase) * seconds, cc, value })
+    }
+  }
+  return gesture
+}
+
 export function routed(
   rack: Rack,
   tick: number,
   windows?: ReadonlyMap<Id, Float32Array>,
   grid?: NoteGrid,
   triggerFrom?: number,
+  barSteps = grid?.barSteps,
 ) {
   const patches: Partial<Record<Id, Patch>> = {}
-  for (const id of ids) {
+  for (const id of routeOrder(rack)) {
     const slot = rack[id]
-    const mod = devices[id]!.modulate
+    const spec = devices[id]!
+    const mod = spec.modulate
     if (!slot?.on || !mod || !slot.level) continue
     // A trigger switched from Clock to MIDI on the face starts on channel 1.
-    const attack = slot.patch.noteSource
-      ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter, triggerFrom)
-      : undefined
+    const controls = spec.kind === 'modulator' ? (patches[id] ?? slot.patch) : slot.patch
+    const attack =
+      spec.keyEnvelopes && slot.channel
+        ? playingKey(grid, slot.channel, tick, triggerFrom)
+        : slot.patch.noteSource
+          ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter, triggerFrom)
+          : undefined
     slot.destinations?.forEach((name, index) => {
       const target = destinations.get(name)
       if (!target) return
@@ -387,7 +483,7 @@ export function routed(
       if (!original?.on) return
       const { min, max, step, key } = target.dial
       const current = (original.patch[key]! - min) / (max - min)
-      const raw = mod(slot.patch, tick, index, windows?.get(id), current, attack)
+      const raw = mod(controls, tick, index, windows?.get(id), current, attack, barSteps)
       if (!Number.isFinite(raw)) return
       // A receiver waiting for its first note returns the original value.
       // Do not snap a saved fractional edit to the nearest UI tick.

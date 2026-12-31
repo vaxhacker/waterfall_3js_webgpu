@@ -1,5 +1,6 @@
 import type { Control, Device, Dial, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
+
 const sockets = 'ABCDEFGHIJKLM'
 const names: Record<number, string> = {
   1: 'Wheel',
@@ -70,8 +71,17 @@ function process(p: Patch, score: Score) {
     .slice(0, 1024)
     .map(c => ({ ...c }))
   const notes = score.notes.slice(0, 512).map(n => {
-    const event = { ...n, length: Math.min(n.length, score.length - n.at) }
+    const event = { ...n, length: Math.min(n.length, (score.until ?? score.length) - n.at) }
     if (p.enabled && n.at >= p.start!) {
+      // An explicit snapshot replaces only its own axes. Otherwise the
+      // previous contour would win every sample over the new scalar.
+      if (n.curves && (p.bend || p.pressure! >= 0)) {
+        const curves = { ...n.curves }
+        if (p.bend) delete curves.bend
+        if (p.pressure! >= 0) delete curves.pressure
+        if (Object.keys(curves).length) event.curves = curves
+        else delete event.curves
+      }
       if (p.bend) event.bend = p.bend * 0.01
       if (p.pressure! >= 0) event.pressure = p.pressure!
     }
