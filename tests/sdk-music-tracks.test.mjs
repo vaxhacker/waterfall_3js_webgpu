@@ -881,6 +881,15 @@ test('no song grows past 16 audio channels by itself', t => {
   assert.equal(p.tracks.audio.length, 15)
 })
 
+test('a refused seventeenth strip leaves the first instrument free to connect', t => {
+  const p = empty(t)
+  for (const id of slots) p.routeStrip(id, 'sends')
+  assert.throws(() => p.routeAudio(1, spare), /16\/16 audio tracks are in use/)
+  addDevice(p, 1, 'chain:glassfin')
+  assert.equal(p.audioTo(1), slots[0])
+  assert.equal(p.tracks.audio.length, 16)
+})
+
 test('with all 16 audio channels in use, a new instrument shares one instead of staying silent', t => {
   for (const [attach, to] of [
     [p => p.sequence.editChain(1, { add: 'glassfin' }), bus => bus === slots[0]],
