@@ -363,6 +363,11 @@ async function checkStripWorklets(window, factory, select) {
 		Number.isFinite(gain) && Math.abs(gain) > 0.1,
 		"Cobalt must change the returned level",
 	);
+	const calibrated = await factory.path(new window.AbortController().signal, undefined, {
+		classic: { lowQ: 0.4 }, original: { liftDb: 9 },
+	})(signal);
+	assert.notEqual(a.levels(calibrated).rmsDb, a.levels(wet).rmsDb);
+	assert.equal(a.levels(await read()).rmsDb, a.levels(wet).rmsDb);
 	// A hosted effect must get its beat cues before the first offline sample.
 	const riffle = await select("constellation:rifflelive");
 	await riffle.path(new window.AbortController().signal)(signal);
@@ -457,6 +462,39 @@ test("the desktop lab compares offline probes without touching the project or st
 		root.querySelectorAll("music-dropdown")[2].value,
 		"Cobalt lacquer",
 	);
+	await click("Tuning");
+	const editor = root.querySelector("dsp-tuning-editor");
+	await editor.updateComplete;
+	const field = editor.shadowRoot.querySelector('dsp-parameter');
+	await field.updateComplete;
+	const slider = field.shadowRoot.querySelector("input[type=range]");
+	const numeric = field.shadowRoot.querySelector("input[type=number]");
+	const initial = editor.values.rounded.focus;
+	slider.value = "0.71";
+	slider.dispatchEvent(new window.Event("input"));
+	await host.updateComplete;
+	await editor.updateComplete;
+	await field.updateComplete;
+	assert.equal(numeric.valueAsNumber, 0.71);
+	numeric.value = "0.623456789";
+	numeric.dispatchEvent(new window.Event("change"));
+	await host.updateComplete;
+	await editor.updateComplete;
+	assert.equal(editor.values.rounded.focus, 0.623456789);
+	assert.equal(editor.schema.defaults.rounded.focus, initial);
+	assert.equal(desk.documents.save(), before);
+	const group = editor.shadowRoot.querySelector("select");
+	group.value = "limitTimes";
+	group.dispatchEvent(new window.Event("change"));
+	await editor.updateComplete;
+	assert.equal(editor.shadowRoot.querySelectorAll("dsp-parameter").length, 12);
+	const reset = [...editor.shadowRoot.querySelectorAll("button")].find(v => v.textContent === "Reset all");
+	reset.click();
+	await host.updateComplete;
+	await editor.updateComplete;
+	assert.equal(editor.values.rounded.focus, initial);
+	await click("Results");
+	assert.ok(editor.hidden);
 	await checkStripWorklets(window, host.factory, async (effect) => {
 		const key = effect.includes(":") ? effect : "strip:" + effect;
 		await pick(key);

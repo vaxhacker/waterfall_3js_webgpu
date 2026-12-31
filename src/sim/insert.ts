@@ -150,7 +150,7 @@ const warmup = 0.038
 const transfer = 0.016
 export function createInsert(
   id: TrackId, source: AudioNode, sink: AudioNode, key?: KeyReader, parallelInput?: AudioNode,
-  library?: SpaceLibrary, sharedMaster = false,
+  library?: SpaceLibrary, sharedMaster = false, mountAvenue = avenueInsert,
 ) {
   let avenue: ReturnType<typeof avenueInsert> | undefined
   let destination = sink
@@ -233,7 +233,7 @@ export function createInsert(
     if (!avenue && open && patch?.power) {
       // Until its first use a strip has no nodes for it. Then every path that
       // plays or fades moves behind it, and so do the later ones.
-      avenue = avenueInsert(sink)
+      avenue = mountAvenue(sink)
       destination = avenue.input
       wire?.disconnect(sink)
       wire?.connect(destination)

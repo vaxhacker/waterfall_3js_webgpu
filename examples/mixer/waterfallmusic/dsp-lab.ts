@@ -5,6 +5,9 @@ import { soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
+import { avenueTuning, type AvenueTuning } from '@waterfallsim/studio/scene/avenue-tuning'
+import { tunedAvenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
+import '@waterfallsim/studio/ui/dsp-tuning'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { placeLabel } from '@waterfallmusic/sdk/chain-place'
@@ -66,9 +69,48 @@ const devices = (): readonly CatalogEntry[] => [
   },
 ]
 
+// Known, symmetric test settings keep a bypassed module from hiding an edit.
+// These live only on the lab's temporary strip.
+const eqBands = {
+  ToneOn: 1,
+  Lgain0: 3,
+  Rgain0: 3,
+  Lgain1: -2,
+  Rgain1: -2,
+  Lgain2: 2,
+  Rgain2: 2,
+  Lgain3: 3,
+  Rgain3: 3,
+}
+const detector = { LimiterOn: 1, Lmix: 100, Rmix: 100, Lratio: 75, Rratio: 75 }
+const setups = [
+  { id: 'program', label: 'Factory program', patch: {} },
+  { id: 'rounded', label: 'Rounded Tone', patch: { ...eqBands, rounded: 1 } },
+  { id: 'classic', label: 'Classic Tone', patch: eqBands },
+  { id: 'original', label: 'Original · 75', patch: { ...detector, style: 0 } },
+  { id: 'modern', label: 'Modern · 75', patch: { ...detector, style: 1 } },
+  { id: 'limit', label: 'Limit · 75', patch: { ...detector, style: 2 } },
+  {
+    id: 'filter',
+    label: 'Filter · presence',
+    patch: {
+      FilterOn: 1,
+      LhighPass: 2,
+      RhighPass: 2,
+      LlowPass: 2,
+      RlowPass: 2,
+      Llift: 3,
+      Rlift: 3,
+    },
+  },
+  { id: 'tape', label: 'Tape · 7½', patch: { InputOn: 1, Ltape: 0, Rtape: 0 } },
+]
+
 // Use the regular add and patch paths. Closing this temporary project leaves
 // just the strip snapshot, with no link back to playback or the user's song.
-export function factoryStrip(key: string, program = '') {
+export function factoryStrip(key: string, program = '', setupId = 'program') {
+  const setup = setups.find(item => item.id === setupId)
+  if (!setup || (setup.id !== 'program' && key !== 'strip:Avenue')) throw Error('Unknown test setup.')
   const test = new MusicProject()
   try {
     const id = addStripDevice(test, 'Master', key)
@@ -79,7 +121,9 @@ export function factoryStrip(key: string, program = '') {
       p => !model || (p.name !== 'Default' && p.patch.model === model),
     )
     if (model && bank.length !== 1) throw Error('Cannot find the matching EQ+ example.')
-    if (program) {
+    if (key === 'strip:Avenue' && setup.id !== 'program') {
+      row.settings!.write(setup.patch)
+    } else if (program) {
       const preset = bank.find(p => p.name === program)
       if (!preset) throw Error('Unknown factory program.')
       row.settings!.write(preset.patch)
@@ -89,6 +133,7 @@ export function factoryStrip(key: string, program = '') {
       title: catalog().find(device => device.key === key)?.title ?? row.entry.title,
       names: bank.map(p => p.name),
       program,
+      setup,
       path: snapshot(test, 'Master'),
     }
   } finally {
@@ -174,7 +219,7 @@ function checkInsertWorklets(rack: ReturnType<typeof createInsert>) {
 function snapshot(
   project: MusicProject,
   id: TrackId,
-): (cancel: AbortSignal, warn?: (text: string) => void) => OfflinePath {
+): (cancel: AbortSignal, warn?: (text: string) => void, tuning?: AvenueTuning) => OfflinePath {
   // Snapshot hosted slots separately. Their audio factories close over the
   // rack, so never share the live clock or copy the callbacks themselves.
   const settings = structuredClone(project.settings)
@@ -194,7 +239,8 @@ function snapshot(
   const at = (step: number) => (step + ((step % barSteps) % 2) * swing) * (15 / tempo)
   const plans = rackEQs(frame, [id])
   const hasRoom = effectOrder(settings, id).includes('Reverb')
-  return (cancel, warn) => {
+  return (cancel, warn, tuning) => {
+    const mount = tuning && tuning !== avenueTuning.defaults ? tunedAvenueInsert(tuning) : undefined
     const spaces = hasRoom ? measurementRooms(cancel) : undefined
     return async ({ left, right, rate }) => {
       cancel.throwIfAborted()
@@ -223,6 +269,7 @@ function snapshot(
         undefined,
         spaces?.forRate(ctx),
         id === 'Master',
+        mount,
       )
       function checkEffects() {
         if (frame.avenue?.[id]?.patch.power && !rack.avenue?.processing)
@@ -302,6 +349,7 @@ export class MusicDspLab extends LitElement {
     mixerStyles,
     css`
     :host{background:var(--case);font:13px/1.4 system-ui,sans-serif;font-variant-numeric:tabular-nums;min-width:0}
+    dsp-tuning-editor[hidden]{display:none}
     .lab{display:grid;gap:10px;padding:12px;min-width:0;grid-template-columns:minmax(0,1fr)}
     .controls,.bar,nav,.key{display:flex;flex-wrap:wrap;align-items:end;gap:7px}
     label{display:grid;flex:1 1 142px;min-width:0;font-weight:bold;gap:3px}
@@ -341,6 +389,12 @@ export class MusicDspLab extends LitElement {
   declare project: MusicProject
   private source: Source = 'Master'
   private factory?: ReturnType<typeof factoryStrip>
+  private tuning = avenueTuning.defaults
+  private revision = 0
+  private editing = false
+  private get avenue() {
+    return this.source === 'factory' && this.factory?.key === 'strip:Avenue'
+  }
   private readonly entries = devices()
   private mode: Mode = 'response'
   private current: Reading | undefined
@@ -383,12 +437,18 @@ export class MusicDspLab extends LitElement {
     const job = new AbortController()
     this.job = job
     this.notice = 'Measuring offline…'
+    this.editing = false
     this.failed = false
     this.requestUpdate()
     try {
       const name =
         source === 'factory'
-          ? this.factory!.title + ' · ' + (this.factory!.program || 'As added')
+          ? this.factory!.title +
+            ' · ' +
+            (this.factory!.setup.id === 'program'
+              ? this.factory!.program || 'As added'
+              : this.factory!.setup.label) +
+            (this.avenue ? ' · ' + this.profileLabel() : '')
           : source === 'output'
             ? 'Main mix'
             : source === 'Master'
@@ -409,7 +469,7 @@ export class MusicDspLab extends LitElement {
       } else {
         const strip =
           source === 'factory'
-            ? this.factory!.path(job.signal, warn)
+            ? this.factory!.path(job.signal, warn, this.avenue ? this.tuning : undefined)
             : source === 'limiter'
               ? isolatedLimiter({ ...project.settings, ...musicProcessing }, job.signal)
               : snapshot(project, source)(job.signal, warn)
@@ -529,10 +589,49 @@ export class MusicDspLab extends LitElement {
     </div>`
   }
 
-  private chooseDevice(key: string, program = '') {
+  private profileLabel() {
+    return this.tuning === avenueTuning.defaults ? 'Stock' : 'Edit ' + this.revision
+  }
+
+  private calibration() {
+    const row = this.factory!
+    return html`<div class="controls">
+      <label>Avenue setup${rowMenu(
+        html,
+        { label: 'Avenue setup', disabled: !!this.job },
+        setups,
+        row.setup.id,
+        id => this.chooseDevice(row.key, row.program, id),
+      )}</label>
+      ${(['Results', 'Tuning'] as const).map(view =>
+        keyButton(
+          html,
+          { label: view, pressed: this.editing === (view === 'Tuning'), disabled: !!this.job },
+          view,
+          () => {
+            this.editing = view === 'Tuning'
+            this.requestUpdate()
+          },
+        ),
+      )}
+    </div>
+    <div class="source"><span>${this.profileLabel()} · Applies to lab measurements only</span></div>
+    <dsp-tuning-editor ?hidden=${!this.editing} .schema=${avenueTuning} .values=${this.tuning}
+      .group=${row.setup.id === 'program' ? undefined : row.setup.id}
+      @tuning-change=${(e: CustomEvent<AvenueTuning>) => {
+        if (this.job) return
+        const next = avenueTuning.create(e.detail)
+        if (next === this.tuning) return
+        this.tuning = next
+        this.revision++
+        this.requestUpdate()
+      }}></dsp-tuning-editor>`
+  }
+
+  private chooseDevice(key: string, program = '', setup = 'program') {
     try {
       if (isolated.has(key)) {
-        this.factory = factoryStrip(key, program)
+        this.factory = factoryStrip(key, program, setup)
         this.source = 'factory'
       } else {
         this.source = key === 'master:limiter' ? 'limiter' : 'output'
@@ -548,6 +647,7 @@ export class MusicDspLab extends LitElement {
 
   protected override render() {
     const { source, mode, current, job } = this
+    const showResult = current && !(this.avenue && this.editing)
     const reference = this.pinned ? 'Replace reference' : 'Pin reference'
     const tracks = new Set([
       ...this.project.tracks.audio,
@@ -583,7 +683,7 @@ export class MusicDspLab extends LitElement {
               )}</label>`
         }
         ${
-          source === 'factory' && this.factory?.names.length
+          source === 'factory' && this.factory?.names.length && this.factory.setup.id === 'program'
             ? html`
           <label>Factory program${rowMenu(
             html,
@@ -617,9 +717,10 @@ export class MusicDspLab extends LitElement {
                 : 'Inserts · pre-fader')
         }</span>
       </div>
-      ${current ? this.screen(current) : nothing}
+      ${this.avenue ? this.calibration() : nothing}
+      ${showResult ? this.screen(current) : nothing}
       ${
-        current
+        showResult
           ? html`<div class="bar">
         ${keyButton(
           html,

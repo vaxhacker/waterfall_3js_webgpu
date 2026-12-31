@@ -1,15 +1,19 @@
 import { centers, presence, lowPass, highPass, orders, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 import { baseHalfBand, halfBand } from '@waterfallsim/studio/scene/half-band'
+import { avenueTuning, type AvenueChanges } from '@waterfallsim/studio/scene/avenue-tuning'
 
-export const avenueTable = { centers, presence, lowPass, highPass, orders }
+export const avenueTable = { centers, presence, lowPass, highPass, orders, tuning: avenueTuning.defaults }
+export function avenueBank(changes?: AvenueChanges) {
+  return changes === undefined ? avenueTable : { ...avenueTable, tuning: avenueTuning.create(changes) }
+}
 /** Offline listening comparisons only. The strip worklet supplies no trials. */
 type AvenueTrial = Readonly<{
   times?: boolean
   colour?: 0.92 | 1.8 | 3
   automaticTrim?: boolean
 }>
-export function avenueKernel(rate: number, first: AvenuePatch, trial?: AvenueTrial) {
-  return avenueCore(rate, first, avenueTable, halfBand, baseHalfBand, trial)
+export function avenueKernel(rate: number, first: AvenuePatch, options?: AvenueTrial & { tuning?: AvenueChanges }) {
+  return avenueCore(rate, first, avenueBank(options?.tuning), halfBand, baseHalfBand, options)
 }
 
 /** Self-contained for the existing strip worklet source factory. All channel,
@@ -33,16 +37,20 @@ export function avenueCore(
     // those after a change of engine, apply at once.
     glide = 0
   const meter = new Float32Array(15)
-  // As in meter-kernel.ts, two equal poles reach 99% in 300 ms.
-  const vuRise = 1 - Math.exp(-6.63835 / (0.3 * rate)),
-    peakFall = 10 ** (-1 / (1.5 * rate)),
-    avg = 1 - Math.exp(-1 / (0.3 * rate))
+  const { rounded: voice, classic, filter: eq, tape: flux, timing, meters } = bank.tuning
+  const styles = [bank.tuning.original, bank.tuning.modern, bank.tuning.limit]
+  const recoveryTimes = [bank.tuning.originalTimes, bank.tuning.modernTimes, bank.tuning.limitTimes]
+  const holdSeconds = timing.holdMs / 1000
+  // Two equal poles reach 99% in the specified rise time.
+  const vuRise = 1 - Math.exp(-6.63835 / (meters.vuMs / 1000 * rate)),
+    peakFall = 10 ** (-1 / (meters.peakMs / 1000 * rate)),
+    avg = 1 - Math.exp(-1 / (meters.phaseMs / 1000 * rate))
   const pair = [0, 0]
   const names = ['Input', 'Tone', 'Limiter', 'Filter']
   let order: number[] = []
-  const widths = [0.71, 0.38, 0.95, 3.5, 0.71]
+  const widths = [classic.lowQ, classic.bluntQ, classic.mediumQ, classic.sharpQ, classic.highQ]
   // Allocate once for the higher of the two engine rates.
-  const holdSize = 2 ** Math.ceil(Math.log2(0.012 * (rate < 80000 ? 2 * rate : rate) + 2))
+  const holdSize = 2 ** Math.ceil(Math.log2(holdSeconds * (rate < 80000 ? 2 * rate : rate) + 2))
   let holdFrames = 0
   /** A level that travels to each new value in a straight line. */
   function smooth(value: number) {
@@ -178,7 +186,7 @@ export function avenueCore(
       a1 = goal[3]!
       a2 = goal[4]!
     }
-    function set(kind: number, hz: number, gain = 0, q = 0.70710678, jump = false, rounded = false) {
+    function set(kind: number, hz: number, gain = 0, q = eq.passQ, jump = false, rounded = false) {
       if (!hz || (!gain && kind <= 4)) return aim([1, 0, 0, 0, 0], jump)
       if (rounded && (kind === 0 || kind === 4))
         return aim(roundShelf(kind === 4, 2 * pi * hz / sr, gain), jump)
@@ -358,6 +366,7 @@ export function avenueCore(
       threshold = 0,
       knee = 0,
       slope = 0,
+      cap = Infinity,
       colour = 0
     function tape(position: number) {
       if (position === 2) {
@@ -367,18 +376,18 @@ export function avenueCore(
       }
       // IEC 60094-1 flux ratio. Match (1 + s Tz)/(1 + s Tp) at DC and Nyquist.
       const toIEC = position < 2,
-        iec = position === 0 || position === 4 ? 70e-6 : 35e-6,
-        zero = toIEC ? 50e-6 : iec,
-        pole = toIEC ? iec : 50e-6,
+        iec = position === 0 || position === 4 ? flux.slowUs / 1e6 : flux.fastUs / 1e6,
+        zero = toIEC ? flux.nabUs / 1e6 : iec,
+        pole = toIEC ? iec : flux.nabUs / 1e6,
         a = Math.exp(-1 / (sr * pole)),
         top = Math.hypot(1, pi * sr * zero) / Math.hypot(1, pi * sr * pole),
         b0 = (1 - a + top * (1 + a)) / 2
       tapeHigh.firstOrder(b0, 1 - a - b0, a)
-      // Inverting NAB's 3180 µs corner needs an 8 Hz floor to bound DC gain.
-      const c = Math.exp(-1 / (sr * 3180e-6))
+      // Bound DC gain when inverting the NAB low corner.
+      const c = Math.exp(-1 / (sr * (flux.bassUs / 1e6)))
       if (toIEC) tapeLow.firstOrder((1 + c) / 2, -(1 + c) / 2, c)
       else {
-        const d = Math.exp((-2 * pi * 8) / sr),
+        const d = Math.exp((-2 * pi * flux.floorHz) / sr),
           scale = (1 + d) / (1 + c)
         tapeLow.firstOrder(scale, -c * scale, d)
       }
@@ -400,7 +409,7 @@ export function avenueCore(
       if (rounded) {
         // Model the finite bandwidth of a powered tone stage. These are
         // analog corners, before the bilinear transform at the engine rate.
-        const low = pi * 2.8 / sr, high = pi * 104000 / sr
+        const low = pi * voice.lowHz / sr, high = pi * voice.highHz / sr
         toneLow.firstOrder(1 / (1 + low), -1 / (1 + low), (1 - low) / (1 + low))
         toneHigh.firstOrder(high / (1 + high), high / (1 + high), (1 - high) / (1 + high))
         if (shade.silent()) {
@@ -425,11 +434,11 @@ export function avenueCore(
           soloed = enabled && val(`solo${b}`)
         // Small moves leave more room for the adjacent bands. As the
         // gain increases, widen the bells and move the shelves inward.
-        const focus = rounded ? 1 + 0.46 / (1 + (Math.abs(gain) / 3.1) ** 5) : 1
-        const width = rounded && shape > 0 && shape < 4 ? 0.425 * 2 ** (shape - 1) * focus : widths[shape]!
+        const focus = rounded ? 1 + voice.focus / (1 + (Math.abs(gain) / voice.pivotDb) ** voice.exponent) : 1
+        const width = rounded && shape > 0 && shape < 4 ? voice.bellQ * voice.spacing ** (shape - 1) * focus : widths[shape]!
         const corner = !rounded ? hz
-          : shape === 0 ? hz * 0.875 / focus
-          : shape === 4 ? hz * 1.25 * focus * (1 + 3.3 * (hz / sr) ** 2)
+          : shape === 0 ? hz * voice.lowScale / focus
+          : shape === 4 ? hz * voice.highScale * focus * (1 + voice.bend * (hz / sr) ** 2)
           : hz
         const band = (rounded ? broad : bands)[b]!, monitor = audition[b]!, level = solos[b]!
         band.set(shape, corner, gain, width, rounded, wake)
@@ -445,32 +454,34 @@ export function avenueCore(
       }
       bass.set(5, bank.highPass[val('highPass')]!)
       high.set(6, bank.lowPass[val('lowPass')]!)
-      bell.set(2, bank.presence[val('presence')]!, val('lift'), 0.95)
+      bell.set(2, bank.presence[val('presence')]!, val('lift'), eq.presenceQ)
       const sc = val('sc')
       keyHighPass.setup(sc && val('hpOn'), val('hp'))
-      keyBell.set(2, val('bell'), sc && val('bellOn') ? val('boost') : 0, 1)
+      keyBell.set(2, val('bell'), sc && val('bellOn') ? val('boost') : 0, eq.keyQ)
       keyLowPass.setup(sc && val('lpOn'), val('lp'))
       // ST has one detector. Its ratio also sets the lift on both sides.
-      const speed = (frame.LimiterMode ? val('recovery') : frame.Lrecovery!) - 1
-      const style = frame.style!
+      const position = (frame.LimiterMode ? val('recovery') : frame.Lrecovery!) as 1 | 2 | 3 | 4 | 5 | 6
+      const style = frame.style!, response = styles[style]!
       // Chandler TG1 (Mix, 1 Feb 2003). Interpret the quoted times as
       // single-pole time constants for this comparison.
       const fixed = trial?.times && style !== 1,
-        rise = fixed ? (style === 0 ? 0.047 : 0.008) : [0.003, 0.009, 0.0007][style]! * 1.5 ** speed,
+        rise = fixed ? (style === 0 ? 0.047 : 0.008) : recoveryTimes[style]![`attack${position}Us`] / 1e6,
         fall = fixed
-          ? (style === 0 ? [0.25, 0.5, 1.2, 2.5, 5, 10] : [0.05, 0.1, 0.25, 0.5, 1, 2])[speed]!
-          : [0.055, 0.095, 0.038][style]! * 1.75 ** speed
+          ? (style === 0 ? [0.25, 0.5, 1.2, 2.5, 5, 10] : [0.05, 0.1, 0.25, 0.5, 1, 2])[position - 1]!
+          : recoveryTimes[style]![`release${position}Ms`] / 1000
       attack = 1 - Math.exp(-1 / (sr * rise))
       recovery = 1 - Math.exp(-1 / (sr * fall))
-      const intensity = (frame.LimiterMode ? val('ratio') : frame.Lratio!) / 100
-      threshold = style === 1 ? -19 : style === 0 ? -15 : -8
-      knee = style === 2 ? 1 : style === 0 ? 6 : 12
-      slope = intensity * (style === 2 ? 6 / 7 : 0.5)
+      const ratio = frame.LimiterMode ? val('ratio') : frame.Lratio!
+      const intensity = (ratio - response.start) / (100 - response.start)
+      threshold = response.thresholdDb + (1 - intensity) * response.travelDb
+      knee = response.kneeDb
+      slope = intensity ** response.slopeExponent * response.slope
+      cap = response.ceilingDb ? intensity * response.ceilingDb : Infinity
       wet.set(val('mix') / 100)
       trim.set(amp(val('make')))
       // Presswerk's half-makeup rule applied to our own curve at 0 dBFS.
-      lift.set(trial?.automaticTrim ? (-threshold * slope) / 2 : intensity * (style === 2 ? 1 : 3))
-      drive.set(style === 1 ? 0 : style === 0 ? 0.72 : 1.12)
+      lift.set(trial?.automaticTrim ? (-threshold * slope) / 2 : intensity ** response.liftExponent * response.liftDb)
+      drive.set(response.drive)
       colour = style === 1 ? 0 : trial?.colour ?? 0
       listen.set(val('listen'))
     }
@@ -524,9 +535,10 @@ export function avenueCore(
     }
     function reduce(det: number) {
       const over = db(hold(Math.abs(det))) - threshold
-      const target =
+      const target = Math.min(cap,
         slope *
-        (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee))
+        (over <= -knee / 2 ? 0 : over >= knee / 2 ? over : (over + knee / 2) ** 2 / (2 * knee)),
+      )
       gain += (target - gain) * (target > gain ? attack : recovery)
       return gain
     }
@@ -579,7 +591,7 @@ export function avenueCore(
       output: (x: number) => out.step() * x,
     }
   }
-  // Corners of the two all-pass paths, as multiples of a 20 Hz corner on the
+  // Corners of the two all-pass paths, as multiples of the phase anchor on the
   // warped scale of the filter. The sides stay within 4.2 degrees of a right
   // angle from 20 Hz to 20 kHz, even in Live at 44.1 kHz.
   const corners = [0.65577, 10.859, 127.93, 1541.6, 3.0953, 37.302, 439.44, 7276.8]
@@ -596,7 +608,7 @@ export function avenueCore(
   const modes = new Uint8Array(4),
     active = new Uint8Array(4),
     power = Array.from({ length: 4 }, () => smooth(0))
-  const fade = Math.round(0.012 * rate),
+  const fade = Math.round(timing.fadeMs / 1000 * rate),
     mono = smooth(first.mono!),
     output = smooth(1)
   let pending: AvenuePatch | undefined
@@ -631,7 +643,7 @@ export function avenueCore(
     quality = !!p.quality
     twice = quality && rate < 80000
     sr = twice ? rate * 2 : rate
-    holdFrames = Math.round(0.012 * sr)
+    holdFrames = Math.round(holdSeconds * sr)
     mono.set(p.mono!, fade)
     output.set(1, fade)
     for (let i = 0; i < 4; i++) {
@@ -660,12 +672,12 @@ export function avenueCore(
     ][p.monitor!]!
     for (const [i, gain] of view.entries()) gain.set(monitor[i]!)
     for (const [i, corner] of corners.entries()) {
-      const k = corner * Math.tan((pi * 20) / sr)
+      const k = corner * Math.tan((pi * timing.phaseHz) / sr)
       coeff[i] = (k - 1) / (k + 1)
     }
     l.setup()
     r.setup()
-    glide = Math.round(0.012 * sr)
+    glide = Math.round(timing.glideMs / 1000 * sr)
   }
   apply(first)
   let reductionL = 0,
@@ -735,7 +747,7 @@ export function avenueCore(
   function levels(k: number) {
     // Gain reduction is already in dB. It keeps its own envelope.
     const reduction = k === 5,
-      fall = reduction ? Math.exp(-1 / (0.45 * rate)) : peakFall
+      fall = reduction ? Math.exp(-1 / (meters.reductionMs / 1000 * rate)) : peakFall
     let peakL = 0, peakR = 0, meanL = 0, meanR = 0, vuL = 0, vuR = 0
     let ll = 0, rr = 0, lr = 0
     function sample(x: number, y: number) {

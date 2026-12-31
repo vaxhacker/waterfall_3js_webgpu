@@ -52,6 +52,12 @@ Open **Browse devices** to search by device, folder or tag. Choose an insert to 
 
 Use **Pin reference**, change the settings or source and measure again. **Spectrum** overlays averaged 8,192-point Hann spectra with at least 50% overlap. Harmonic and intermodulation readings below −140 dBc show the display floor. **Envelope** overlays RMS traces for equal durations. Meters report sample and estimated true peaks, integrated loudness, stereo RMS, crest, correlation, side energy and the count of samples outside ±1. A dash means there is no reading. Suggested trim aims for equal RMS with 1 dB of true-peak headroom. It never moves a fader. Closing the window clears the readings.
 
+### Compare Avenue tunings
+
+In **Browse devices**, select **Waterfall Avenue**. Pick **Rounded Tone** in **Avenue setup** and measure **Stepped tones**. Pin the stock result. In **Tuning**, change the low shelf multiplier and measure again. Compare the traces in **Spectrum**. For a compressor test, select **Original · 75** and **Level steps**. The three compressor setups use ratio 75, recovery 3 and full wet mix. The **Factory program** setup restores the selected program.
+
+**Save profile** keeps every group in a separate JSON file. **Load profile** checks the processor, format version, keys and ranges before applying any changes. Reset one value, the selected group or the whole profile. The lab keeps the current edit when switching devices. Closing the lab discards unsaved edits. The song, live strips and WAV export keep their existing sound. See [Avenue tuning](../../../docs/audio/AVENUE-TUNING.md) for the DSP and Lit interfaces.
+
 ## First session
 
 1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Press **Add device**, type `WF-33` and press Enter. It gets an audio track of its own, shown under **Audio To**.

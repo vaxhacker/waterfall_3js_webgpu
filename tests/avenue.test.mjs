@@ -10,7 +10,7 @@ const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
     contents:
-      ['avenue', 'avenue-insert', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share', 'strip-reset']
+      ['avenue', 'avenue-insert', 'avenue-tuning', 'dsp-tuning', 'settings', 'config', 'modulation', 'camera', 'dynamics', 'share', 'strip-reset']
         .map(name => `export * from './src/sim/${name}'`)
         .join('\n') + "\nexport { avenueKernel } from './src/sim/avenue-kernel'\nexport { mixTiming } from './src/sim/audio-timing'\nexport { createInsert } from './src/sim/insert'",
   },
@@ -769,4 +769,134 @@ test('Rounded Tone can switch voicing under signal in Live and Full at productio
         for (let i = 8192; i < 16384; i++) jump = Math.max(jump, Math.abs(l[i] - l[i - 1]))
         assert.ok(jump < 0.04, JSON.stringify({ rate, quality, rounded, jump }))
       }
+})
+
+test('DSP tuning snapshots keep full precision and reject incomplete or foreign profiles', () => {
+  const t = m.avenueTuning
+  const changes = { rounded: { pivotDb: 2.0987654321 }, limit: { slope: 0.73 } }
+  const values = t.create(changes)
+  changes.rounded.pivotDb = 8
+  assert.equal(values.rounded.pivotDb, 2.0987654321)
+  assert.equal(t.defaults.rounded.pivotDb, 3.1)
+  assert.equal(values.limit.kneeDb, 1)
+  assert.deepEqual(t.read(t.write(values)), values)
+  assert.equal(t.read(t.write()), t.defaults)
+  assert.throws(() => { values.original.kneeDb = 0 }, TypeError)
+  assert.throws(() => { t.groups.original.parameters.kneeDb.initial = 0 }, TypeError)
+  assert.deepEqual(t.banks.rounded.defaults, t.defaults.rounded)
+  assert.equal(t.banks.original.controls.thresholdDb[4], 'dBFS')
+  const shared = m.defineTuning('other', 1, { voice: t.groups.rounded })
+  assert.deepEqual(shared.create({ voice: values.rounded }).voice, values.rounded)
+  assert.throws(() => t.read(shared.write()), /Expected/)
+  for (const edit of [
+    { id: 'other' }, { version: 2 }, { values: {} }, { values: { ...values, original: {} } },
+    { random: 1 }, { values: { ...values, typo: {} } },
+  ]) assert.throws(() => t.read(JSON.stringify({ ...JSON.parse(t.write()), ...edit })))
+  for (const change of [
+    null, [], { limit: [] }, { original: null }, { constructor: {} }, JSON.parse('{"__proto__":{}}'),
+    { classic: { medium: 1 } }, { timing: { holdMs: Infinity } }, { rounded: { exponent: NaN } },
+    { original: { kneeDb: '10' } }, { meters: { vuMs: -1 } }, { limitTimes: { release6Ms: 0 } },
+  ]) {
+    assert.throws(() => t.create(change))
+    assert.throws(() => m.avenueSource(change))
+  }
+})
+
+test('Avenue and the serialized worklet share each calibration across a routing edit', () => {
+  const t = m.avenueTuning
+  const profile = t.read(t.write({
+    rounded: { focus: 0.83, highHz: 48000 }, filter: { presenceQ: 2 },
+    limit: { liftDb: 4, drive: 0, kneeDb: 15, thresholdDb: -32, ceilingDb: 8 },
+    limitTimes: { attack4Us: 220, release4Ms: 366 }, timing: { holdMs: 85, fadeMs: 7 },
+  }))
+  const p = patch({ ...limiting, ToneOn: 1, rounded: 1, Lgain3: 4, style: 2, Lrecovery: 4, FilterOn: 1, Llift: 3 })
+  for (const rate of [44100, 48000, 96000, 192000]) {
+    let Processor
+    runInNewContext(m.avenueSource(profile), {
+      sampleRate: rate, currentTime: 0, AudioWorkletProcessor: class { port = {} },
+      registerProcessor(_, ctor) { Processor = ctor },
+    })
+    const node = new Processor({ processorOptions: p })
+    const unit = m.avenueKernel(rate, p, { tuning: profile })
+    const pair = () => [new Float32Array(128), new Float32Array(128)]
+    const actual = pair(), expected = pair()
+    for (let block = 0; block < 180; block++) {
+      if (block === 22) {
+        const edit = { ...p, order: 4, quality: 1 }
+        node.port.onmessage({ data: edit })
+        unit.update(edit)
+      }
+      const input = Float32Array.from({ length: 128 }, (_, i) => Math.sin(i * 0.08) * (block <= 50 ? 0.82 : 0.02))
+      node.process([[input, input]], [actual])
+      unit.process(0, input, input, ...expected)
+      assert.deepEqual(actual, expected)
+      assert(actual.every(channel => channel.every(Number.isFinite)))
+    }
+  }
+})
+
+test('Avenue tunings are local to one processor, one stage and the selected recovery', () => {
+  const input = frame()
+  const options = { tuning: { rounded: { highHz: 20000 }, modernTimes: { attack3Us: 100 } } }
+  const play = (p, opts) => render(p, input, 48000, opts).l
+  for (const [p, active] of [
+    [{ ToneOn: 1, Lgain0: 6 }, false],
+    [{ ToneOn: 1, rounded: 1, Lgain0: 6 }, true],
+    [{ ...limiting, style: 1, Lrecovery: 3 }, true],
+    [{ ...limiting, style: 1, Lrecovery: 4 }, false],
+    [{ ...limiting, style: 2, Lrecovery: 3 }, false],
+  ]) {
+    const stock = play(p)
+    if (active) assert.notDeepEqual(play(p, options), stock)
+    else assert.deepEqual(play(p, options), stock)
+    assert.deepEqual(play(p, { tuning: m.avenueTuning.defaults }), stock)
+    assert.deepEqual(play(p), stock)
+  }
+})
+
+test('Every tuning dial affects the selected audio or meter path and accepts both endpoints', () => {
+  const t = m.avenueTuning
+  // Exercise release tails, phase, unequal sides, a dial ramp and a mono fade.
+  const l = Float32Array.from({ length: 4096 }, (_, i) => (i < 768 ? 0.9 : 0.005) * Math.sin(0.19 * i))
+  const r = l.map((x, i) => x * 0.37 * Math.cos(i * 0.04))
+  function trace(p, tuning) {
+    const unit = m.avenueKernel(48000, p, { tuning })
+    const a = new Float32Array(l.length), b = new Float32Array(l.length)
+    for (let i = 0; i < l.length; i += 128) {
+      if (i === 256) unit.update({ ...p, Lgain0: 1, mono: 1 })
+      const part = x => x.subarray(i, i + 128)
+      unit.process(i / 48000, part(l), part(r), part(a), part(b))
+    }
+    assert([a, b, unit.meter].every(v => v.every(Number.isFinite)))
+    assert(a.some(v => v !== 0) && b.some(v => v !== 0))
+    return { a, b, meter: unit.meter }
+  }
+  for (const [group, { parameters }] of Object.entries(t.groups)) {
+    const style = group.startsWith('limit') ? 2 : group.startsWith('modern') ? 1 : 0
+    for (const [field, spec] of Object.entries(parameters)) {
+      const label = group + '.' + field
+      const p = patch({
+        ...limiting, style, Lratio: 65, Lrecovery: Number(field.match(/\d/)?.[0] ?? 1),
+        InputOn: 1, Ltape: 0, Rtape: 3, phase: 0, FilterOn: 1, LhighPass: 1, LlowPass: 2,
+        Lsc: 1, LbellOn: 1, Lboost: 4, Llift: 3, ToneOn: 1, Lshape2: field === 'sharpQ' ? 3 : 1,
+        Lgain0: 3, Lgain1: 2, Lgain2: -3, Lgain3: 3, rounded: +(group === 'rounded'),
+      })
+      const endpoints = [spec.min, spec.max].map(value => {
+        const tuning = t.read(t.write({ [group]: { [field]: value } }))
+        assert.equal(tuning[group][field], value)
+        return trace(p, tuning)
+      })
+      const [low, high] = endpoints
+      if (group === 'meters') {
+        assert.deepEqual(low.a, high.a, label)
+        assert.deepEqual(low.b, high.b, label)
+        assert.notDeepEqual(low.meter, high.meter, label)
+      } else {
+        // A high cap and a disabled cap may both leave this probe untouched.
+        const other = field === 'ceilingDb' ? trace(p, { [group]: { ceilingDb: 1 } }) : high
+        assert(low.a.some((v, i) => v !== other.a[i] || low.b[i] !== other.b[i]), label)
+      }
+      for (const v of [spec.min - 1, spec.max + 1]) assert.throws(() => t.create({ [group]: { [field]: v } }))
+    }
+  }
 })
