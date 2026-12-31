@@ -558,7 +558,6 @@ test('a take opens on the track that plays it', async t => {
   assert.equal(mixer.channel, 1)
   await click(mixer, 'Show Take 02, the note source')
   assert.equal(mixer.channel, 2)
-  assert.ok(mixer.shadowRoot.querySelector('.takes').open)
 })
 
 test('only the latest request reveals its note source', async t => {

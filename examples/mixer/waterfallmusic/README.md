@@ -127,18 +127,16 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 | Monitor  | When the selected input plays                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces local playback, including a printed take, even when unarmed.                                                  |
+| In       | Replaces local playback, even when unarmed.                                                                           |
 | Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
-| Off      | Plays the local pattern. An armed input remains available to print.                                                    |
+| Off      | Plays the local pattern.                                                                                              |
 | No Input | Clears the input and its arm. The local pattern stays available.                                                       |
 
-**Arm** here enables internal capture. It does not grant MIDI OUT access. **Undo** restores one MIDI routing or take edit, including a primary move or layer change, while retaining later mute or level edits.
+**Arm** does not grant MIDI OUT access. **Undo** restores one MIDI routing edit, including a primary move or layer change, while retaining later mute or level edits.
 
-### Print and inspect notes
+### Inspect and export notes
 
-Select the channel and expand **MIDI take** below its rack. Choose **Pre FX**, **After Track FX** or **Armed input**, then **Print MIDI**. This captures one pattern as editable, possibly overlapping notes. Pick a note to edit pitch, velocity, onset or duration. **Use take** selects the printed pattern and bypasses the track rack. **Monitor In** lets you hear the input through the track rack while keeping that take. Switch to Auto or Off to hear the selected take again. Channel processing still runs. Turn it off to return to the original. Printing from a channel captures the effects already applied there. Give the destination a neutral chain to avoid applying those effects twice.
-
-When two or more inputs are armed, **Print all armed inputs** captures the same pass for all of them. If a track has a take, has no input notes or exceeds 512 notes, the whole operation stops before it changes the song. Use a single-track print to explicitly replace an existing take. A printed take holds up to 512 notes across the whole cycle. MIDI takes hold notes and timing. To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
+To export a phrase, open **MIDI Monitor**, select a single track or channel and tap, then choose **Export MIDI**. The format 0 file contains notes and tempo at 480 PPQ. It leaves out setup messages, controller curves and per-note expression.
 
 ## Route and print audio
 
@@ -343,6 +341,7 @@ The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles not
 - Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` now lists only independent windows.
 - For decoded rack samples, replace `pcm[i]` from `@waterfallmusic/sdk/devices/recordings` with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz. The new `rackTakes` strings use a packed format.
 - In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` in place of `reelNames`. Use `held(i)` to find the corresponding source after the eight synthesized voices.
+- `@waterfallmusic/sdk/take-editor` is gone with the panel it drew. Songs keep their takes and play them. `StepSequence` still reads, prints and clears them.
 - See [What a song keeps](#what-a-song-keeps) before saving over a 1.28 file.
 
 ### Hosting a desk

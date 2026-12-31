@@ -24,7 +24,6 @@ import {
   midiFields,
 } from '@waterfallmusic/sdk/sequence'
 import { StripFocus } from '@waterfallmusic/sdk/strip-focus'
-import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import { type MusicTrackChain, undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { effectCount } from '@waterfallmusic/sdk/track-devices'
@@ -284,11 +283,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.select(channel!)
     await this.updateComplete
     if (this.selected !== channel) return
-    if (kind === 'take') {
-      const takes = this.renderRoot.querySelector<HTMLDetailsElement>('.takes')
-      if (takes) takes.open = true
-      takes?.scrollIntoView({ block: 'nearest' })
-    } else if (kind !== 'track') {
+    if (kind !== 'track' && kind !== 'take') {
       await this.chain.value?.updateComplete
       const chain = this.chain.value
       if (chain && this.selected === channel && chain.channel === channel) chain.openSource(source)
@@ -402,11 +397,7 @@ export class MidiChannelMixer extends SequencePanel {
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
         .windows=${this.windows} .context=${this.context} .input=${this.input} .apart=${this.chainSize.roomy}
-        @open-note-source=${this.openSource}></music-track-chain><details class="takes">
-        <summary>MIDI take · ${this.heading(n)}</summary>
-        ${takeEditor(this.sequence, n)}
-        ${this.sequence.armedInputs.length > 1 ? html`<button type="button" @click=${() => this.editRoute(() => this.sequence.printArmedInputs())}>Print all armed inputs</button>` : nothing}
-      </details>${sends}</div>${this.chainSize.chainLine()}</div>`
+        @open-note-source=${this.openSource}></music-track-chain>${sends}</div>${this.chainSize.chainLine()}</div>`
           : sends
       }
     </article>`
