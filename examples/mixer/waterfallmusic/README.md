@@ -99,13 +99,25 @@ out.disconnect();
 
 For a custom transport, create `MidiQueue(destination, sequence, clock, channels)` with a dedicated sender and a set of 1-based channels. The clock contains the absolute audio time of score zero (`origin`), the audible `start` and the exclusive `end` (Infinity while looping). Call `schedule(context.currentTime)` at least once per 120 ms, ideally every 16 ms. Call `stop()` before replacing the schedule or closing the port. With a `LoopClock` in `loop` the queue follows a loop range and its jumps.
 
+## History and Explorer
+
+Use the two arrows beside **Apps** to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
+
+**Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback. Local Undo buttons make steps too.
+
+History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, metronome, desktop and picker state and changes to the user preset library stay out of History.
+
+**Apps → Explorer** opens `music-explorer`. Expand a track to see its devices in signal order. Select a row to edit it. Search by track, device or control name. Enter or a double click brings up the mixer track or device window. A shared effect appears once on the audio strip that owns it.
+
+Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(id)` to travel, `line.at` to read the current step and `children()` to list versions. Synchronous changes in one turn form one edit. Call `look()` between separate commands in a turn or use `begin()` and `end()` around a longer gesture.
+
 ## Sample the current pattern
 
 Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
 
 In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
 
-**Song Files** accepts complete WaterfallMusic songs in JSON. Music rejects file drops and has no external audio, sample folder or preset bank import. WAV and MIDI export remain available. The **Clips**, **Equalizer** and **History** windows belong to the separate Duet example.
+**Song Files** accepts complete WaterfallMusic songs in JSON. Music rejects file drops and has no external audio, sample folder or preset bank import. WAV and MIDI export remain available. **Clips** and **Equalizer** belong to the separate Duet example.
 
 ## Shape notes with MIDI Effects
 
@@ -127,9 +139,9 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 | Monitor  | When the selected input plays                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces local playback, even when unarmed.                                                                           |
+| In       | Replaces local playback, even when unarmed.                                                                            |
 | Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
-| Off      | Plays the local pattern.                                                                                              |
+| Off      | Plays the local pattern.                                                                                               |
 | No Input | Clears the input and its arm. The local pattern stays available.                                                       |
 
 **Arm** does not grant MIDI OUT access. **Undo** restores one MIDI routing edit, including a primary move or layer change, while retaining later mute or level edits.

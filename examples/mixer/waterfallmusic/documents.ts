@@ -27,7 +27,7 @@ import {
   type MusicTracks,
   readTrackLayout,
 } from '@waterfallmusic/sdk/project'
-import { withoutEffects, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
 import {
   type MidiChain,
   emptyMidiChain,
@@ -110,7 +110,7 @@ type SongVersion =
     })
 
 export type MusicSong = SongData & SongVersion
-type LoadedSong = Extract<MusicSong, { version: 3 | 4 }>
+export type LoadedSong = Extract<MusicSong, { version: 3 | 4 }>
 
 const limit = 8 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
@@ -148,7 +148,6 @@ function readLegacyGates(inputs: SongData['inputs']) {
 // A file from 1.28 or earlier may hold a scene effect this desk no longer has.
 // Read it, so that the song opens, and leave the effect out.
 const allowed = new Set<string>(settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo'))
-const patchKeys = settingNames.filter(key => allowed.has(key) && !Object.hasOwn(withoutSceneEffects, key))
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -163,15 +162,6 @@ function fields(value: unknown, keys: readonly string[]) {
   )
 }
 
-// Readers can normalize older Studio formats. A new song must round-trip
-// exactly, regardless of the property order chosen by another SDK host.
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (!object(a) || !object(b) || Array.isArray(a) !== Array.isArray(b)) return false
-  const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]))
-}
-
 function savedGenerator(generator: GeneratorState) {
   return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
@@ -180,8 +170,8 @@ function savedRouting(
   sequence: Px24XXL,
   submix: Submix = {},
   sendModes = legacySends,
+  routing = channelNumbers.map(n => sequence.routing(n)),
 ): Extract<SongVersion, { version: 1 | 2 }> {
-  const routing = channelNumbers.map(n => sequence.routing(n))
   if (!same(sendModes, legacySends))
     return { version: 2, routing, sendModes, ...(Object.keys(submix).length ? { submix } : {}) }
   if (Object.keys(submix).length) return { version: 2, routing, submix }
@@ -195,34 +185,47 @@ function savedBank(sequence: Px24XXL, track: number) {
   return bank ? { bank } : {}
 }
 
-function score(sequence: Px24XXL) {
+function scoreRow(sequence: Px24XXL, n: number) {
+  const layers = sequence.layerChannels(n)
   return {
-    tempo: sequence.tempo,
-    length: sequence.length,
-    channels: channelNumbers.map(n => sequence.channel(n, false)),
-    chains: channelNumbers.map(n => sequence.chain(n)),
-    // A fresh pattern and a reloaded one have different property order.
-    // Emit both through Studio's reader to keep repeated saves byte-stable.
-    tracks: channelNumbers.map(n => ({
+    channel: sequence.channel(n, false),
+    chain: sequence.chain(n),
+    routing: sequence.routing(n),
+    track: {
       ...sequence.track(n),
-      ...(sequence.layerChannels(n).length ? { layers: sequence.layerChannels(n) } : {}),
+      ...(layers.length ? { layers } : {}),
       steps: sequence.steps(n),
       ...savedBank(sequence, n),
       effects: sequence.effects(n),
       ...savedGenerator(sequence.generator(n)),
+      // Canonical property order for fresh and reloaded patterns.
       pattern: readPattern(sequence.pattern(n))!,
-    })),
+    },
+  }
+}
+type ScoreRow = ReturnType<typeof scoreRow>
+
+function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
+  const rows = channelNumbers.map(n => {
+    if (!cache) return scoreRow(sequence, n)
+    const key = sequence.rowKey(n)
+    const row = cache.get(key) ?? scoreRow(sequence, n)
+    cache.set(key, row)
+    return row
+  })
+  return {
+    tempo: sequence.tempo,
+    length: sequence.length,
+    channels: rows.map(row => row.channel),
+    chains: rows.map(row => row.chain),
+    tracks: rows.map(row => row.track),
+    routing: rows.map(row => row.routing),
   }
 }
 
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
     throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
-}
-
-function savedPatch(patch: Partial<Settings>) {
-  const changes = patchKeys.filter(key => Object.hasOwn(patch, key) && !same(patch[key], defaults[key]))
-  return Object.fromEntries(changes.map(key => [key, patch[key]]))
 }
 
 function checkedPatch(patch: Partial<Settings>) {
@@ -264,7 +267,7 @@ function checkedSongReturns(song: LoadedSong) {
   return returns
 }
 
-function readSong(text: string) {
+function readSong(text: string, revision = false) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
@@ -477,7 +480,9 @@ function readSong(text: string) {
   }
   // The desk drops links to effects it does not have. Drop them here too, so an
   // opened song and its own file compare as equal.
-  song.settings = savedPatch(withoutEffects({ ...defaults, ...checkedPatch(song.settings) }))
+  const patch = checkedPatch(song.settings)
+  // Internal steps have already passed the desk's scene-effect filter.
+  song.settings = revision ? patch : savedPatch(withoutEffects({ ...defaults, ...patch }))
   return { song, sequence, gates }
 }
 
@@ -590,7 +595,11 @@ export class MusicDocuments extends EventTarget {
     )
   }
 
-  private snapshot(): MusicSong {
+  // A fader move can share the entire score. The document revision counts
+  // inactive patterns and generator edits too, but never controller holds.
+  private readonly rows = new WeakMap<object, ScoreRow>()
+  private written: { version: number; score: ReturnType<typeof score> } | undefined
+  private snapshot(history = false): LoadedSong {
     const { sequence, receiver, constellation, placements } = this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
@@ -600,14 +609,23 @@ export class MusicDocuments extends EventTarget {
       midiNames.some(Boolean) || names.some(Boolean)
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
-    const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
+    if (this.written?.version !== sequence.version) {
+      this.written = {
+        version: sequence.version,
+        score: score(sequence, this.rows),
+      }
+    }
+    const { submix, sendModes } = this.project
+    const { routing, ...music } = this.written.score
+    const settings = receiver.songPatch()
+    if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
       soundVersion: this.project.soundVersion,
       trackLayout: this.project.tracks,
       ...(mixer ? { mixer } : {}),
-      ...routes,
+      ...savedRouting(sequence, submix, sendModes, routing),
       ...(devices ? { version: 4 as const, devices } : { version: 3 as const }),
       legacySources: this.project.instruments.legacy,
       ...(Object.keys(constellation).length ? { constellation } : {}),
@@ -616,8 +634,8 @@ export class MusicDocuments extends EventTarget {
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
-      routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
-      ...score(sequence),
+      routing,
+      ...music,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
@@ -626,8 +644,78 @@ export class MusicDocuments extends EventTarget {
         ...Object.fromEntries(buses.map(id => [id, this.project.channel(id)])),
         ...this.legacyGates,
       } as MusicSong['inputs'],
-      settings: checkedPatch(savedPatch(receiver.authored)),
+      settings: history ? settings : checkedPatch(settings),
     }
+  }
+
+  /** Same projection as Save, without encoding or revalidating live edits.
+   * The main level belongs to the listener, including on a different branch. */
+  historySong() {
+    return this.snapshot(true)
+  }
+
+  /** Validate the complete destination off the desk. Only a fully prepared
+   * step can touch the playing project. Keep the window visit alive. */
+  prepareRevision(
+    target: LoadedSong,
+    state: ReturnType<MusicProject['editState']>,
+    crossedOpen: boolean,
+    local: () => void,
+  ) {
+    const { song, sequence, gates } = readSong(JSON.stringify(target), true)
+    if ((song.version !== 3 && song.version !== 4) || !song.trackLayout || !same(song, target))
+      throw TypeError('Invalid song revision')
+    const { project, transport } = this
+    const { receiver } = project
+    const tracks = song.trackLayout
+    const current = this.historySong()
+    // Swap back must still have the other song after Undo crosses an Open.
+    // Keep its existing single slot and publish it only on a successful jump.
+    const swap = crossedOpen ? this.save() : undefined
+    const scoreChanged =
+      !same(current.tracks, song.tracks) ||
+      !same(current.channels, song.channels) ||
+      !same(current.chains, song.chains) ||
+      !same(current.routing, song.routing) ||
+      current.tempo !== song.tempo ||
+      current.length !== song.length ||
+      current.beatUnit !== song.beatUnit ||
+      !same(current.mixer?.midiNames, song.mixer?.midiNames)
+    const settings = !same(current.settings, song.settings)
+    return () =>
+      transport.revise(song.loop, song.loopRange, () =>
+        project.revisit(
+          tracks,
+          song.mixer?.names,
+          song.audioTo!,
+          song.clipOutputs,
+          song.submix ?? {},
+          song.sendModes ?? legacySends,
+          song.stripFeeds ?? {},
+          song.returns ?? {},
+          state,
+          () => {
+            project.instruments.legacy = song.legacySources
+            project.soundVersion = song.soundVersion ?? soundVersion.legacyValue
+            if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
+              project.placements.restore(undefined, true)
+              project.setConstellation(song.constellation ?? {})
+              project.placements.restore(song.devices, true)
+            }
+            if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
+            if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
+            for (const bus of buses) {
+              const channel = song.inputs[bus]
+              if (project.channel(bus) !== channel) project.receive(bus, channel)
+            }
+            this.legacyGates = gates
+            if (scoreChanged) project.sequence.replaceFrom(sequence)
+            else project.sequence.hold([])
+            local()
+            if (swap !== undefined) this.previous = swap
+          },
+        ),
+      )
   }
 
   save(): string {
@@ -660,6 +748,7 @@ export class MusicDocuments extends EventTarget {
     if (same(current, song)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
+    this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
       // The checked song decides its own tracks. Its parts can go in while every address is open.

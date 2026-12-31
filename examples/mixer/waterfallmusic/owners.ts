@@ -164,10 +164,13 @@ export class DeviceOwners {
     return id
   }
 
-  restore(list?: DeviceList) {
+  /** `continuing` keeps this visit, so windows and presets stay with their devices. */
+  restore(list?: DeviceList, continuing = false) {
     const state = list ? readDevices(list, this.project.tracks.midi, this.project.constellation) : empty
-    this.visit = ++session
-    this.local.clear()
+    if (!continuing) {
+      this.visit = ++session
+      this.local.clear()
+    }
     this.write(state.placed, state.next)
   }
 

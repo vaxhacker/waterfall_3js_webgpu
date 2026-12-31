@@ -155,8 +155,8 @@ export async function hostChecks(page) {
           !local(h).querySelector('[slot=mixer],[slot=eq],[slot=history],#position')),
         roots: local(a) !== local(b),
         apps: new Set(apps).size === apps.length &&
-          ['mixer','steps','midi','bindings','wf33','documents','notes'].every(id => apps.includes(id)) &&
-          !['clips','eq','history'].some(id => apps.includes(id)),
+          ['mixer','steps','midi','bindings','wf33','documents','notes','history','explorer'].every(id => apps.includes(id)) &&
+          !['clips','eq'].some(id => apps.includes(id)),
         once: !['steps','wf33','sampler','agate','midi-effects'].some(id => windows.includes(id)) &&
           !windows.some(id => id.startsWith('generate-')),
         constellation: apps.filter(id => id.startsWith('constellation-')).length === 66,

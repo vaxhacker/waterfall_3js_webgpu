@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual as equal } from 'node:util'
 import { brotliDecompressSync } from 'node:zlib'
 import {
-  HistoryTree, MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
+  MusicDocuments, MusicHistory, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
   forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram, studioApp,
 } from './workstation.mjs'
 
@@ -687,7 +687,6 @@ function check(state, action, roll, replay) {
   state.previousRemoval = !error && undo ? { saved, undo } : undefined
   const taken = [...slots(p), ...p.returns, ...lent(p)]
   state.removed = state.removed.filter(place => !taken.includes(place))
-  state.history?.record(before, song, now)
   state.saved = now
   state.rows = next
   if (replay === false) return
@@ -742,69 +741,60 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   return true
 }
 
-// Keep an independent byte-for-byte copy beside each reversible edit. The
-// history stores just the song sections changed by that edit, in both directions.
-function songHistory(docs, empty) {
-  const tree = new HistoryTree()
-  const cursor = { at: 0, tip: 0, floor: 0 }
-  const saved = [empty]
-  const record = (before, after, text) => {
-    if (saved[cursor.at] === text) return
-    const fields = [...new Set([...Object.keys(before), ...Object.keys(after)])]
-    const changes = fields.filter(key => !equal(before[key], after[key])).map(key => ({
-      key, back: before[key], ahead: after[key],
-    }))
-    const id = saved.push(text) - 1
-    tree.set(id, { id, parent: cursor.at, changes })
-    cursor.at = cursor.tip = id
+// The oracle is the file writer at the time of each edit, including the
+// intermediate song of a reopen. Never derive expectations from a delta.
+function branches(history, docs, saved, roll) {
+  const verify = () => identical(saved.get(history.line.at), docs.save(), 'History at ' + history.line.at)
+  const go = id => {
+    if (history.line.at !== id && !history.go(id)) throw Error('Refused history step ' + id)
+    verify()
   }
-  function step(direction, expected) {
-    const id = tree[direction](cursor)
-    if (id !== expected) throw Error('Wrong ' + direction + ' step ' + id + ', expected ' + expected)
-    const edit = tree.get(direction === 'back' ? cursor.at : id)
-    const song = JSON.parse(docs.save())
-    for (const change of edit.changes) song[change.key] = change[direction]
-    docs.load(JSON.stringify(song))
-    identical(saved[id], docs.save(), direction + ' to step ' + id + ' changed')
-    cursor.at = id
+  const tips = [history.line.at]
+  const trail = [...saved.keys()]
+  const { sequence } = docs.project
+  for (let version = 0; version < 2; version++) {
+    go(trail[roll(Math.max(1, trail.length - 1))])
+    const tracks = docs.project.tracks.midi
+    const n = tracks[roll(tracks.length)] ?? 1
+    sequence.setChannel(n, { pan: (sequence.channel(n).pan + 1 + roll(127)) % 128 })
+    history.look()
+    sequence.clock(sequence.tempo === 300 ? 299 : sequence.tempo + 1)
+    history.look()
+    // The apps have no place on a track. Their switches are in the song too.
+    for (const id of [version ? 'octopus' : 'lfo', 'sensor']) {
+      const app = studioApp(docs.project, id)
+      app.setBypassed(!app.bypassed)
+      history.look()
+    }
+    tips.push(history.line.at)
   }
-  function walk(roll) {
-    const main = tree.trail(cursor.tip).reverse()
-    // Fork twice in the original take. Keep both forks while revisiting
-    // the first take, so redo must select the right child at each fork.
-    const tips = [cursor.tip]
-    const rewind = () => {
-      for (const id of tree.trail(cursor.at).slice(1)) step('back', id)
+  for (const tip of tips) {
+    go(tip)
+    const path = history.trail(tip)
+    for (const id of path.slice(1)) {
+      if (!history.undo() || history.line.at !== id) throw Error('Undo missed ' + id)
+      verify()
     }
-    for (const app of ['lfo', 'octopus']) {
-      rewind()
-      cursor.tip = tips[0]
-      for (const id of main.slice(1, 1 + roll(Math.max(1, main.length - 1)))) step('ahead', id)
-      for (const id of [app, 'sensor']) {
-        const before = JSON.parse(docs.save())
-        const control = studioApp(docs.project, id)
-        control.setBypassed(!control.bypassed)
-        const now = docs.save()
-        record(before, JSON.parse(now), now)
-      }
-      tips.push(cursor.tip)
+    if (history.undo()) throw Error('Undo passed the start')
+    for (const id of path.reverse().slice(1)) {
+      if (!history.redo() || history.line.at !== id) throw Error('Redo missed ' + id)
+      verify()
     }
-    for (const tip of tips.reverse()) {
-      rewind()
-      cursor.tip = tip
-      for (const id of tree.trail(tip).reverse().slice(1)) step('ahead', id)
-    }
-    return tips.length
+    if (tip && history.redo()) throw Error('Redo left its version')
   }
-  return { record, walk }
+  return tips.length
 }
 
 function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
+  const history = new MusicHistory(docs)
+  const saved = new Map([[0, empty]])
+  history.addEventListener('change', () => {
+    if (!saved.has(history.line.at)) saved.set(history.line.at, docs.save())
+  })
   otherSong(mirror.project)
   const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
-  if (!replay) state.history = songHistory(docs, empty)
   let walking = false
   p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = []
@@ -823,14 +813,17 @@ function run(seed, count, replay, target) {
       if (replay && !possible(state, action)) return { actions }
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
+      history.look()
+      identical(state.saved, saved.get(history.line.at), 'Missing edit')
     }
     walking = true
-    return { actions, branches: state.history?.walk(roll) }
+    return { actions, branches: branches(history, docs, saved, roll) }
   } catch (error) {
     return { actions, error, walking, target: state.probe }
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
+    history.close()
     close(mirror)
     close(docs)
   }

@@ -35,7 +35,11 @@ export class DuetDesktop extends LitElement {
     desktop-window:not([floating]) { top: 86px; }
     #desktop-mixer:not([floating]) { left: clamp(8px, 3%, 100% - var(--window-width) - 8px); }
     :is(#desktop-eq, #desktop-history):not([floating]) { left: max(8px, 97% - var(--window-width)); }
-    #desktop-history:not([floating]) { top: 160px; }
+    :host(:not([data-music])) #desktop-history:not([floating]) { top: 160px; }
+    nav history-buttons {
+      --key:36px; --book-line:transparent; --book-ink:currentColor;
+      --book-accent:var(--aqua); --book-tint:var(--ui-hover); --book-sans:inherit;
+    }
     :is(#desktop-bindings,#desktop-midi,#desktop-steps,#desktop-wf33):not([floating]) { left: max(8px, (100% - var(--window-width)) / 2); }
     :host([data-music]) {color-scheme:dark}
     :host([data-music]) nav button:not(.trigger) {padding:0 8px;font-size:13px}
@@ -115,6 +119,7 @@ export class DuetDesktop extends LitElement {
     }
     @container desk (width < 425px) {
       nav button[data-id=agate] {display:none}
+      nav:has(history-buttons) button[data-id=wallpaper] {display:none}
     }
     @container desk (width < 360px) {
       nav button[data-id=bindings] {display:none}
@@ -161,6 +166,7 @@ export class DuetDesktop extends LitElement {
     .pictures p button {text-decoration:underline;min-height:36px}
     .patch [aria-pressed=true] {background:#95f0cf;color:#102a27}
     .patch input[type=number]{max-width:64px}
+    @media(max-width:424px){nav:has(history-buttons) button[data-id=wallpaper] {display:none}}
     @media(max-width:840px){nav button[data-id=octopus], nav button[data-id=lfo],nav button[data-id=notes]{display:none}}
     @media(max-width:650px){nav b{display:none}}
     @media (max-width: 359px) {

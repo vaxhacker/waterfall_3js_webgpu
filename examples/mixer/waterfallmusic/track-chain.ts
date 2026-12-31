@@ -159,7 +159,9 @@ export class MusicTrackChain extends SequencePanel {
     super()
     new VisibleMeter(this, 40, () => !!this.levels, this.tick, undefined, sampleTogether)
   }
+  private revisiting = false
   private readonly renew = () => {
+    this.revisiting ||= !!this.project?.revisiting
     this.stale = true
     this.requestUpdate()
   }
@@ -204,6 +206,7 @@ export class MusicTrackChain extends SequencePanel {
     if (!this.stale && !changed.has('channel') && !changed.has('bus')) return
     this.stale = false
     this.notice()
+    this.revisiting = false
     this.out = this.windows?.elsewhere(this.place, this.windowed) ?? new Map()
     const { project, channel, transport } = this
     if (this.bus || !placeExists(project, channel)) return
@@ -235,7 +238,7 @@ export class MusicTrackChain extends SequencePanel {
     const uids = this.devices.map(viewKey)
     const known = seen.get(this.place)
     seen.set(this.place, new Set(uids))
-    if (!known || !uids.some(uid => !known.has(uid))) return
+    if (this.revisiting || !known || !uids.some(uid => !known.has(uid))) return
     for (const uid of uids)
       if (!known.has(uid)) folded.delete(uid)
       else if (!this.roomy && !kept.has(uid)) folded.add(uid)

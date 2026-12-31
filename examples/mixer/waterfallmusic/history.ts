@@ -1,0 +1,344 @@
+// One branching history per desk. The project events only tell us *when*
+// to look. The file writer decides *what* was edited, including edits from
+// scripts, controller bindings and the individual Undo buttons.
+import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
+import type { LoadedSong, MusicDocuments } from '@waterfallmusic/sdk/documents'
+import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
+import { offerRemoval, removalOffer } from '@waterfallmusic/sdk/device-removal'
+import { sameFields } from '@waterfallmusic/sdk/receiver'
+import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
+import { songTitle } from '@waterfallmusic/sdk/song-title'
+
+/** Parts of the session that need to travel with a song edit, but must
+ * never appear in a song file. Internal takes share immutable samples. */
+function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
+  return {
+    state: project.editState(),
+    removal: removalOffer(project),
+    pads: project.sampler.rememberPads(),
+    prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
+    mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
+  }
+}
+type Local = ReturnType<typeof localState>
+type LocalChange = { before: Local; after: Local }
+
+export interface SongStep extends HistoryStep {
+  readonly at: number
+  readonly name: string
+  readonly track: string
+  readonly opened: boolean
+  readonly change: Change | undefined
+}
+interface Entry extends SongStep {
+  readonly local: LocalChange | undefined
+  readonly bytes: number
+}
+
+// Allow roughly 64 MiB of differences, independent of the number of steps.
+// Include object overhead as well as the text of paths and values. Sample
+// data is charged once, however many edits share the same recording.
+const allowance = 64 * 1024 * 1024
+function cost(change: Change | undefined, local: LocalChange | undefined) {
+  const data = change ? 4 * JSON.stringify(change).length : 0
+  // A removed track's local Undo can retain several Studio patches.
+  const removed = local?.after.state.removed.filter(track => !local.before.state.removed.includes(track))
+  const stored = removed?.reduce(
+    (size, track) => size + (typeof track.slot === 'number' ? 4096 : 4 * 1024 * 1024),
+    0,
+  )
+  // Local Undo positions retain one reference per previous strip edit.
+  const strips = local?.after.mixes.reduce(
+    (size, mix, i) => size + (mix !== local.before.mixes[i] ? 8 * mix.length + 1024 : 0),
+    0,
+  )
+  return 256 + data + (local ? 2048 : 0) + (stored ?? 0) + (strips ?? 0)
+}
+
+function differentPads(a: Local, b: Local) {
+  const left = a.pads.current,
+    right = b.pads.current
+  if (left === right) return false
+  // Compare the identity of a recording, never walk its PCM frames.
+  return left.pads.some((pad, i) => pad?.source !== right.pads[i]?.source) || !sameFields(left, right)
+}
+
+export class MusicHistory extends EventTarget {
+  readonly began = Date.now()
+  readonly line: HistoryCursor = { at: 0, tip: 0, floor: 0 }
+  private readonly steps = new HistoryTree<Entry>()
+  private readonly scope = new AbortController()
+  private readonly samples = new Map<object, number>()
+  private seen: LoadedSong
+  private local: Local
+  private serial = 0
+  private bytes = 0
+  private queued = false
+  private applying = false
+  private held = false
+  private program: string | undefined
+
+  constructor(
+    private readonly documents: MusicDocuments,
+    private readonly mixer?: MusicMixer,
+    private readonly limit = allowance,
+  ) {
+    super()
+    this.seen = documents.historySong()
+    this.local = localState(documents, mixer)
+    const { project, transport } = documents
+    const { signal } = this.scope
+    const watch = (source: EventTarget, ...events: string[]) => {
+      for (const event of events) source.addEventListener(event, this.queue)
+      signal.addEventListener(
+        'abort',
+        () => {
+          for (const event of events) source.removeEventListener(event, this.queue)
+        },
+        { once: true },
+      )
+    }
+    watch(project, 'change', 'tracks', 'audio-name')
+    watch(project.sequence, 'channel-name', 'pattern-edit', 'generator-patch', 'signature')
+    watch(transport, 'change')
+    watch(project.clips.events, 'clips-change', 'clip-mix')
+    project.addEventListener(
+      'device-program',
+      event => {
+        if (this.queued) this.program = (event as CustomEvent<string>).detail
+      },
+      { signal },
+    )
+    documents.addEventListener('before-open', this.beforeOpen, { signal })
+    documents.addEventListener('change', this.opened, { signal })
+  }
+
+  private readonly beforeOpen = () => this.look()
+  private readonly opened = () => this.look(true)
+  close() {
+    this.scope.abort()
+    this.bytes = 0
+    this.steps.clear()
+    this.samples.clear()
+  }
+  get size() {
+    return this.steps.size
+  }
+  get canUndo() {
+    return this.back() !== undefined
+  }
+  get canRedo() {
+    return this.line.at !== this.line.tip
+  }
+  get memory() {
+    return this.bytes
+  }
+  step(id: number): SongStep | undefined {
+    return this.steps.get(id)
+  }
+  caption(id: number) {
+    const step = this.step(id)
+    return step ? step.name + ' · ' + step.track : 'Start'
+  }
+  trail(id: number) {
+    return this.steps.trail(id)
+  }
+  children(): ReadonlyMap<number, readonly SongStep[]> {
+    return this.steps.children()
+  }
+  back() {
+    return this.steps.back(this.line)
+  }
+  ahead() {
+    return this.steps.ahead(this.line)
+  }
+
+  /** A pointer or repeating key may make hundreds of changes. Wait for
+   * release, including a final rollback from a cancelled drag. */
+  begin() {
+    if (this.queued) this.look()
+    this.held = true
+  }
+  end() {
+    this.held = false
+    if (this.queued) this.look()
+  }
+  private readonly queue = () => {
+    if (this.applying || this.queued) return
+    this.queued = true
+    if (!this.held)
+      queueMicrotask(() => {
+        if (this.queued && !this.held) this.look()
+      })
+  }
+
+  /** Synchronous boundary for hosts making several edits in one turn. */
+  look(opened = false) {
+    if (this.applying || this.scope.signal.aborted) return false
+    this.queued = false
+    const program = this.program
+    this.program = undefined
+    const song = this.documents.historySong()
+    const next = localState(this.documents, this.mixer)
+    const before = this.local
+    const change = difference(this.seen, song)
+    const pads = differentPads(before, next)
+    const print = next.prints.findIndex((take, i) => take.buffer !== before.prints[i]?.buffer)
+    const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
+    const takes = pads || print >= 0 || mix >= 0
+    if (!change && !takes) return false
+    const local =
+      takes ||
+      next.pads !== before.pads ||
+      before.removal !== next.removal ||
+      !sameFields(before.state, next.state)
+        ? { before, after: next }
+        : undefined
+    const words = songTitle(this.seen, song, change, opened, pads, print)
+    if (!change && mix >= 0) {
+      const { current } = next.mixes[mix]!
+      const old = before.mixes[mix]!.current
+      const key = (['level', 'pan', 'muted', 'solo'] as const).find(k => old[k] !== current[k])
+      words.name = key ? { level: 'Level', pan: 'Pan', muted: 'Mute', solo: 'Solo' }[key] : 'EQ'
+      words.track = 'Track ' + (mix + 1)
+    }
+    if (program && !opened) words.name = program
+    const id = ++this.serial
+    this.keep({
+      id,
+      parent: this.line.at,
+      at: Date.now(),
+      ...words,
+      opened,
+      change,
+      local,
+      bytes: cost(change, local),
+    })
+    this.line.at = this.line.tip = id
+    this.seen = song
+    this.local = next
+    this.prune()
+    this.dispatchEvent(new Event('change'))
+    return true
+  }
+
+  undo() {
+    this.look()
+    return this.go(this.back())
+  }
+  redo() {
+    this.look()
+    return this.go(this.ahead())
+  }
+
+  /** Cross the common ancestor once, then validate only the destination.
+   * Nothing intermediate reaches listeners, device windows or the mixer. */
+  go(id: number | undefined) {
+    if (id === undefined || (id !== 0 && !this.steps.has(id)) || this.applying || this.scope.signal.aborted)
+      return false
+    if (this.queued) this.look()
+    if (this.line.at === id || (id && !this.steps.has(id))) return false
+    const from = this.trail(this.line.at)
+    const to = this.trail(id)
+    while (from.length && from.at(-1) === to.at(-1)) {
+      from.pop()
+      to.pop()
+    }
+    let song = this.seen
+    let local = this.local
+    let crossedOpen = false
+    const cross = (at: number, side: Direction) => {
+      const step = this.steps.get(at)!
+      crossedOpen ||= step.opened
+      if (step.change) song = changed(song, step.change, side) as LoadedSong
+      if (step.local) local = step.local[side]
+    }
+    let apply: () => boolean
+    try {
+      for (const at of from) cross(at, 'before')
+      for (const at of to.reverse()) cross(at, 'after')
+      apply = this.documents.prepareRevision(song, local.state, crossedOpen, () => {
+        const { project } = this.documents
+        if (local.pads !== this.local.pads) local.pads.restore()
+        offerRemoval(project, local.removal)
+        for (const [i, take] of local.prints.entries())
+          if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
+        for (const [i, strip] of local.mixes.entries()) if (strip !== this.local.mixes[i]) strip.restore()
+      })
+    } catch {
+      return false
+    }
+    this.applying = true
+    try {
+      if (!apply()) return false
+      this.steps.go(this.line, id)
+      this.seen = song
+      this.local = localState(this.documents, this.mixer)
+    } finally {
+      this.applying = false
+    }
+    this.dispatchEvent(new Event('change'))
+    return true
+  }
+
+  private account(step: Entry, count: 1 | -1) {
+    this.bytes += count * step.bytes
+    if (!step.local) return
+    const include = (source: object, bytes: number) => {
+      const before = this.samples.get(source) ?? 0
+      if (!before) this.bytes += bytes
+      if (before + count) this.samples.set(source, before + count)
+      else {
+        this.samples.delete(source)
+        this.bytes -= bytes
+      }
+    }
+    for (const side of [step.local.before, step.local.after]) {
+      for (const source of side.pads.sources) include(source, source.channels.length * source.frames * 4)
+      for (const { buffer } of side.prints)
+        if (buffer) include(buffer, buffer.length * buffer.numberOfChannels * 4)
+    }
+  }
+  private keep(step: Entry) {
+    this.steps.set(step.id, step)
+    this.account(step, 1)
+  }
+  private drop(step: Entry) {
+    this.steps.delete(step.id)
+    this.account(step, -1)
+  }
+  /** As in Studio, old runs become coarser before any branch is lost.
+   * Preserve the start, every fork and the current gesture. */
+  private prune() {
+    while (this.bytes > this.limit && this.steps.size > 1) {
+      const children = this.children()
+      const old = [...this.steps.values()].find(step => children.get(step.id)?.length === 1)
+      const next = old && this.steps.get(children.get(old.id)![0]!.id)
+      if (!old || !next) {
+        const end = [...this.steps.values()].find(step => step.id !== this.line.at && !children.has(step.id))
+        if (end) {
+          this.drop(end)
+          continue
+        }
+        break
+      }
+      const change =
+        old.change && next.change ? together(old.change, next.change) : (old.change ?? next.change)
+      const local =
+        old.local && next.local
+          ? { before: old.local.before, after: next.local.after }
+          : (old.local ?? next.local)
+      this.drop(old)
+      this.drop(next)
+      this.keep({
+        ...next,
+        name: 'Earlier edits',
+        opened: old.opened || next.opened,
+        parent: old.parent,
+        change,
+        local,
+        bytes: cost(change, local),
+      })
+    }
+  }
+}
