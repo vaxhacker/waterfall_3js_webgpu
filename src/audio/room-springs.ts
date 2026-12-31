@@ -1,9 +1,14 @@
 import type { delayLine } from '@waterfallsim/studio/audio/delay-line'
+import type { tapeRate } from '@waterfallsim/studio/audio/tape-rate'
 import type { dispersion } from '@waterfallsim/studio/audio/room-diffusion'
 
 /** Three parallel round trips, each with a different coil spacing,
  * suspension loss, reflection polarity and stereo pickup position. */
-export function springTank(rate: number, line: typeof delayLine, scatter: typeof dispersion) {
+export function springTank(rate: number, line: typeof delayLine, scatter: typeof dispersion,
+  bank?: ReturnType<typeof tapeRate>, outputDelay = 0) {
+  // Read early for the drive and the caller's output filter. Put these
+  // frames back in the return loop to preserve the round-trip period.
+  const advance = (bank?.delay ?? 0) + outputDelay
   const pole = (hz: number) => -Math.expm1(-2 * Math.PI * hz / rate)
   const slew = -Math.expm1(-32 / (.035 * rate))
   const pickupHP = pole(82)
@@ -13,6 +18,8 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
   const paths = [31.6, 37.8, 43.2].map((ms, k) => {
     const period = Math.round(ms * rate * .001), ring = line(period + .002 * rate, 1)
     const spacing = Math.max(2, Math.round(rate / (2 * (4000 + k * 410)))), stages = 39 + k * 8
+    const preamp = bank?.channel(), feedback = new Float64Array(advance)
+    let at = 0
     const coil = scatter(stages, spacing, .63 + .06 * k)
     const sendHP = pole(125 + k * 55), frequency = (1.9 + .43 * k) * 2 * Math.PI / rate
     const cycles = (period + spacing * stages * .3) / (rate * (1 - .09 * k))
@@ -30,15 +37,28 @@ export function springTank(rate: number, line: typeof delayLine, scatter: typeof
     function step(x: number) {
       lf += sendHP * (x - lf)
       hf += drive * (x - lf - hf)
-      const value = coil(ring.read(period - offset))
+      const value = coil(ring.read(period - offset - advance))
       offset += delta
-      memory += roll * (value - memory)
-      ring.push(Math.tanh(hf * 1.65) / 1.65 + decay * memory)
+      let reflected = value
+      if (advance) {
+        reflected = feedback[at]!
+        feedback[at] = value
+        if (++at === advance) at = 0
+      }
+      memory += roll * (reflected - memory)
+      if (preamp && bank) {
+        preamp.push(hf)
+        for (let i = 0; i < bank.factor; i++) preamp.store(i, Math.tanh(preamp.sample(i) * 1.65))
+        ring.push(preamp.read() / 1.65 + decay * memory)
+      } else ring.push(Math.tanh(hf * 1.65) / 1.65 + decay * memory)
       low += pickupHP * (value - low)
       high += pickup * (value - low - high)
       return high
     }
     function clear() {
+      preamp?.clear()
+      feedback.fill(0)
+      at = 0
       ring.clear()
       coil.clear()
       memory = lf = hf = low = high = 0

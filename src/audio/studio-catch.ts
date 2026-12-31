@@ -15,6 +15,7 @@ export function studioCatch(rate: number, ahead: number, parts: {
   const audio = new Float64Array(size), caught = new Float64Array(size)
   const main = new Float64Array(size).fill(1)
   const maxHold = Math.round(.05 * rate)
+  const bassHold = Math.round(.013 * rate)
   const peak = parts.window(first, maxHold)
   const short = peak.attack(Math.floor(first / 3)), smooth = peak.attack(first)
   const recon = parts.window(last, maxHold), curve = parts.curve()
@@ -32,7 +33,14 @@ export function studioCatch(rate: number, ahead: number, parts: {
     factor = quality
     curve.configure(0, factor, last, true)
   }
-  function tick(x: number, ceiling: number, mode: number, hold: number, program?: number) {
+  function tick(x: number, ceiling: number, mode: number, hold: number, program?: number, steady = false) {
+    // Keep React clipping and the short recovery on isolated tips. On a
+    // sustained overload, bridge bass crests in both detectors and fade
+    // React into the short predictor instead of shaving every cycle.
+    if (program !== undefined && steady) {
+      hold = Math.max(hold, bassHold)
+      if (!mode) mode = 1
+    }
     audio[frame & mask] = x
     const y = audio[(frame - first) & mask]!
     // Hold the total cut. Pay only the part still missing at the delayed sample.

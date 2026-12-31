@@ -251,8 +251,8 @@ export function createPeakLimiter(rate: number, immediate = true, seconds = .001
         morph[frame & mask] = studio
         const mix = morph[read]!
         program.tick(drivenL, drivenR, roof)
-        const a = catchL.tick(program.left, roof, mode, hold, s.soundVersion ? program.mainL : undefined)
-        const b = catchR.tick(program.right, roof, mode, hold, s.soundVersion ? program.mainR : undefined)
+        const a = catchL.tick(program.left, roof, mode, hold, s.soundVersion ? program.mainL : undefined, program.steadyL)
+        const b = catchR.tick(program.right, roof, mode, hold, s.soundVersion ? program.mainR : undefined, program.steadyR)
         outL = outL * (1 - mix) + mix * a
         outR = outR * (1 - mix) + mix * b
         const gainL = delayL[read] ? Math.abs(a / delayL[read]!) : 1
