@@ -25,14 +25,16 @@ const choice = (key: string, label: string, choices: string[], value = 0): Dial 
   value,
   step: 1,
 })
+// The longest cycle, 16 bars of 24 steps. Both marks are places in it.
+const longest = 384
 const dials: Dial[] = [
   { ...choice('page', 'View', pages), advanced: true },
   choice('spelling', 'Names', ['Sharps', 'Flats']),
   choice('show', 'Log filter', ['All events', 'Notes', 'Controllers', 'Expression']),
   choice('units', 'Event time', ['Steps', 'Milliseconds']),
   { key: 'rows', label: 'Log rows', min: 3, max: 16, value: 7, step: 1 },
-  { key: 'hold', label: 'Freeze at', min: -1, max: 24, step: 0.001, unit: 'steps', value: -1 },
-  { key: 'since', label: 'Clear through', min: -1, max: 24, step: 0.001, unit: 'steps', value: -1 },
+  { key: 'hold', label: 'Freeze at', min: -1, max: longest, step: 0.001, unit: 'steps', value: -1 },
+  { key: 'since', label: 'Clear through', min: -1, max: longest, step: 0.001, unit: 'steps', value: -1 },
 ]
 function chord(held: readonly Hit[], names: string[]) {
   const keys = [...new Set(held.map(h => h.note % 12))]
@@ -67,7 +69,7 @@ function face(f: Face) {
   const name = (n: number) => names[n % 12]! + (Math.floor(n / 12) - 1)
   const frozen = p.hold! >= 0
   const tick = Math.min(f.length, Math.max(0, frozen ? p.hold! : f.tick))
-  const position = (t: number) => Math.round(Math.min(24, f.length, Math.max(0, t)) * 1000) / 1000
+  const position = (t: number) => Math.round(Math.min(longest, f.length, Math.max(0, t)) * 1000) / 1000
   const capture = () => {
     const current = frozen ? tick : (f.now?.() ?? tick)
     return position(current < 0 ? tick : current)
