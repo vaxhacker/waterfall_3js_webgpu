@@ -50,11 +50,12 @@ export interface DynamicPast {
   down: number
   rise: number
   fall: number
-  /** A new range that still opens, from 1 to 0, and the movement it opened from. */
-  opening: number
-  origin: number
-  /** Its range, as far as 30 dB allow. */
+  /** Its range, as far as 30 dB allow, the one before, and how much of that is left. */
   span: number
+  was: number
+  opening: number
+  /** Whether its kernel was at rest, after a silence. */
+  asleep: boolean
   /** The level that Auto has learned, for how many frames, and the loudest moment. */
   learned: number
   seed: number
@@ -308,10 +309,11 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     let excess = 0
     let loud = 0, fade = 0
     let rms = 0, attack = 0, release = 0, seedFrames = 0, span = 0
-    // A dial that opens the band further glides from where the movement was,
-    // however fast the attack, for another band may still be on its way back.
-    // The attack runs meanwhile, so the slower of the two decides.
-    let opening = 0, origin = 0
+    // A range that a dial opens further fades over from the one before, however
+    // fast the attack, for another band may still be on its way back. The attack
+    // runs meanwhile, so the slower of the two decides. What the old range
+    // allowed is there as fast as ever.
+    let opening = 0, was = 0
     function configure() {
       rms = coefficient(Math.max(.002, 1 / band.hz))
       attack = coefficient(band.attack)
@@ -328,8 +330,13 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       down = Math.min(down, least)
       fall = Math.min(fall, least)
       if (span === last) return
-      opening = 1
-      origin = rise - fall
+      if (!opening) was = last
+      if (span * last <= 0) {
+        was = 0
+        opening = span ? 1 : 0
+      } else if (Math.abs(span) > Math.abs(last)) opening = 1 - (1 - opening) * (last - was) / (span - was)
+      // What sticks out of a smaller range glides back, see excess.
+      else if (Math.abs(was) >= Math.abs(span)) opening = 0
     }
     /** A wider band hears more of what a narrow one had stored up. */
     function widen(damping: number) {
@@ -347,7 +354,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       if (heard * heard < .5) for (let j = 0; j < memory.length; j++) memory[j] = memory[j]! * (j % 3 < 2 ? heard : heard * heard)
     }
     if (before) {
-      ;({ up, down, rise, fall, seed, loud, learned: baseline } = before)
+      ;({ up, down, rise, fall, seed, loud, span, was, opening, learned: baseline } = before)
       // Linked ears and single lanes do not hear the same.
       if (before.memory.length === memory.length) {
         memory.set(before.memory)
@@ -356,10 +363,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       }
     }
     configure()
-    // Beside bands that play already a new one opens from nothing. One that
-    // moves on from another kernel does so from where it was there.
-    if (!past) opening = 0
-    else if (before && before.span === span) ({ opening, origin } = before)
+    // Beside bands that play already a new one opens from nothing.
+    if (!playing) opening = 0
     if (before?.filters) voice.adopt(before.filters, rise - fall)
 
     function trigger(x: number, j: number) {
@@ -376,6 +381,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       return memory[j + 2]!
     }
 
+    /** Where a level this far over the threshold takes a band with this range. */
+    const reached = (range: number, excess: number) => range && -range * Math.expm1(-2 * excess / (3 * Math.abs(range)))
     function movement(left: number, right: number) {
       if (opening) opening = opening > 1e-6 ? opening * (1 - glide) : 0
       power = trigger(left, 0)
@@ -397,14 +404,15 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       const over = level - threshold
       // A 6 dB knee into 3:1, easing into the full range.
       const excess = over < 3 ? (over + 3) * (over + 3) / 12 : over
-      const target = span && over > -3 && (!auto || (seed && audible))
-        ? -span * Math.expm1(-2 * excess / (3 * Math.abs(span))) : 0
+      const open = over > -3 && (!auto || (seed && audible))
+      const target = open ? reached(span, excess) : 0
       // Boost and cut have their own memory. A range that changes sign while
       // the band is out cannot jump straight to the other side.
       const boost = Math.max(0, target), cut = Math.max(0, -target)
       up = Math.max(boost, up + release * (boost - up))
       down = Math.max(cut, down + release * (cut - down))
-      const high = up + opening * (Math.max(0, origin) - up), low = down + opening * (Math.max(0, -origin) - down)
+      const old = open && opening ? reached(was, excess) : 0
+      const high = up + opening * (Math.max(0, old) - up), low = down + opening * (Math.max(0, -old) - down)
       rise = Math.min(rise + attack * (up - rise), Math.max(rise, high))
       fall = Math.min(fall + attack * (down - fall), Math.max(fall, low))
       return rise - fall
@@ -418,11 +426,6 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       voice = undefined
     }
     return {
-      /** Open from nothing, next to whatever plays already. */
-      enter() {
-        opening = 1
-        origin = 0
-      },
       leave: () => leave(),
       get gone() { return !voice && !leaving.length },
       set(next: DynamicBand) {
@@ -447,8 +450,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         }
       },
       read: () => [(rise - fall + excess) * band.scale, level, threshold] as DynamicReading,
-      state: (): DynamicPast => ({
-        up, down, rise, fall, span, opening, origin, learned: baseline, seed, loud,
+      state: (asleep: boolean): DynamicPast => ({
+        up, down, rise, fall, span, was, opening, asleep, learned: baseline, seed, loud,
         hz: band.hz, damping: band.trigger[1], memory, filters: voice?.filters,
       }),
       get resting() {
@@ -479,6 +482,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
 
   const linked = !setup.mode
   type Strip = ReturnType<typeof strip>
+  // Whether bands are heard already. In silence a new range is simply open.
+  let playing = !!past && !past.some(bands => bands.some(band => band?.asleep))
   // With a past the bands carry on where another kernel is.
   const lanes = setup.lanes.map((bands, lane) => Array.from(bands, (band, i) => band && strip(band, linked ? 2 : 1, past?.[lane]?.[i])))
   // Bands that no longer move, until their last movement has faded.
@@ -486,7 +491,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
   const heard = [new Float64Array(size), new Float64Array(size)]
   const sound = [new Float64Array(size), new Float64Array(size)]
   const inputs = linked ? [heard] : heard.map(lane => [lane]), outputs = linked ? [sound] : sound.map(lane => [lane])
-  let awake = !!past
+  let awake = playing
+  playing = true
   return {
     /** New settings. A band keeps its history by its place in the list, and an
      * empty place has no movement. Another mode needs a new kernel. */
@@ -500,9 +506,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
           else if (band) {
             // One that was here before has not listened since. It begins anew
             // while its old filters are still on their way out.
-            const entered = strip(band, linked ? 2 : 1)
-            entered.enter()
-            bands[i] = entered
+            bands[i] = strip(band, linked ? 2 : 1)
           } else if (old) {
             old.leave()
             ending.push({ lane, place: i, band: old })
@@ -517,7 +521,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
       }
     },
     /** For each lane and place what it has heard so far. Copy it before the next sound. */
-    state: () => lanes.map(bands => Array.from(bands, band => band?.state())),
+    state: () => lanes.map(bands => Array.from(bands, band => band?.state(!awake))),
     /** One reading for each place, first those of one lane, then of the other. */
     read: () => lanes.flatMap(bands => Array.from(bands, band => band?.read())),
     process(input: readonly Float32Array[] | undefined, output: readonly Float32Array[]) {

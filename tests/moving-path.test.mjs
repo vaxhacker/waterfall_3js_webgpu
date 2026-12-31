@@ -518,7 +518,7 @@ test('next to a moving band Classic glides only what stands still', async () => 
     ['the movement alone', { audioEqDRange: 12 }, false],
     ['a still band alone', { audioEqFGain: 1.5 }, false],
     ['another band', { audioEqEGain: 3 }, true],
-    ['a large step of a still band', { audioEqFGain: 12 }, false, 1536],
+    ['a large step of a still band', { audioEqFGain: 12 }, false, 768],
     ['the movement right after it', { audioEqDRange: 24 }, true],
     ['a small step', { audioEqFGain: 11 }, false, 1536],
     ['the movement right after that', { audioEqDRange: 12 }, false],
@@ -526,6 +526,111 @@ test('next to a moving band Classic glides only what stands still', async () => 
     // E goes and B comes: as many filters as before, but each band moves up one place.
     ['a still band in its place', { audioEqEGain: 0, audioEqBGain: 1 }, true],
   ]) assert.equal(turned(patch, frames), path, label)
+  eq.disconnect()
+})
+
+test('a filter of Classic that is still on its way never meets a movement that begins', async t => {
+  // C, and a movement of D that follows it after so many frames. True is a new path.
+  const cases = [
+    ['a narrow bell that moves less than a quarter octave', { audioEqCHz: 5100, audioEqCQ: 12, audioEqCGain: -18 }, [[{ audioEqCHz: 6000 }, 768]], true],
+    ['a wide one', { audioEqCHz: 5100, audioEqCGain: -18 }, [[{ audioEqCHz: 6000 }, 768]], false],
+    // Firefox is asked for each glide a tenth of a second ahead.
+    ['a step that has not begun yet', { audioEqCGain: 12 }, [[{ audioEqCGain: -12 }, 5376]], true, true],
+    ['a step that has arrived', { audioEqCGain: 12 }, [[{ audioEqCGain: -12 }, 9600]], false, true],
+    ['small steps that add up', { audioEqCGain: 10 }, [7.5, 5, 2.5, 1].map(audioEqCGain => [{ audioEqCGain }, 768]), true, true],
+    ['one small step', { audioEqCGain: 10 }, [[{ audioEqCGain: 7.5 }, 768]], false, true],
+  ]
+  const own = Object.getOwnPropertyDescriptor(globalThis, 'AudioParam')
+  t.after(() => { if (own) Object.defineProperty(globalThis, 'AudioParam', own); else delete globalThis.AudioParam })
+  for (const [label, from, steps, path, ahead] of cases) {
+    if (ahead) globalThis.AudioParam = class {}
+    else delete globalThis.AudioParam
+    const start = { ...outputEQDefaults, audioEqCHz: 1000, audioEqDHz: 1000, audioEqDRange: 24, audioEqDThreshold: 0, ...from }
+    const desk = studio(rate, biquad), make = desk.ctx.createBiquadFilter, x = sine(.256, .1, 1000)
+    if (ahead) delete desk.ctx.startRendering
+    let made = 0, now = start
+    desk.ctx.createBiquadFilter = () => { made++; return make() }
+    const eq = createEqualizer(desk.ctx, 'audio')
+    eq.update(start)
+    await eq.ready
+    const hear = frames => desk.play(eq.input, eq.output, [x.subarray(0, frames), x.subarray(0, frames)])
+    hear(x.length)
+    made = 0
+    for (const [patch, frames] of steps) {
+      eq.update(now = { ...now, ...patch })
+      hear(frames)
+    }
+    assert.equal(made, 0, label + ' glides')
+    eq.update({ ...now, audioEqDThreshold: -90 })
+    assert.equal(made > 0, path, label)
+    eq.disconnect()
+  }
+})
+
+test('a filter of Classic glides, whatever the other lane does with the same one', async () => {
+  // F of the right ear moves and is the same filter at rest. The left one got a
+  // new path for it, and a resonant low cut rang 47 dB too loud.
+  const settings = { ...outputEQDefaults, audioEqMode: 2, audioEqFGain: 1, audioEqSideFGain: 1, audioEqSideFRange: -3, audioEqSideFThreshold: 0 }
+  const { ctx, eq, hear } = await opened(settings), x = sine(.128, .1, 1000), make = ctx.createBiquadFilter
+  let made = 0
+  ctx.createBiquadFilter = () => { made++; return make() }
+  hear([x, x])
+  eq.update({ ...settings, audioEqFGain: 1.1 })
+  assert.equal(made, 0)
+  // On the right it does belong to the movement.
+  eq.update({ ...settings, audioEqFGain: 1.1, audioEqSideFGain: 1.1 })
+  assert.ok(made > 0)
+  eq.disconnect()
+})
+
+test('a movement never meets the filters that a path on its way out still has', async () => {
+  // C made room for D, but B kept the new path waiting. Until then the old one
+  // played C and D together, 21 dB too loud.
+  const x = sine(.32, .2, 1000), piece = x.subarray(0, 768), peak = sound => Math.max(...sound.map(Math.abs))
+  for (const engine of [0, 1, 5]) {
+    const settings = {
+      ...outputEQDefaults, audioEqEngine: engine, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+      audioEqCHz: 1000, audioEqCQ: 1, audioEqCGain: 12, audioEqDHz: 1000, audioEqDRange: .1, audioEqDThreshold: -90, audioEqDAttack: 0,
+    }
+    // Classic glides on its own. A shelf that comes gives it a new path as well.
+    const turned = { ...settings, audioEqCGain: -12, audioEqFGain: engine ? 0 : 1 }, opens = { ...turned, audioEqDRange: 24 }
+    const desk = studio(rate, biquad)
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    for (const next of [settings, turned, opens]) designMoving(eqPlan('audio', next), rate)
+    const eq = createEqualizer(desk.ctx, 'audio'), hear = sound => desk.play(eq.input, eq.output, [sound, sound])[0]
+    eq.update(settings)
+    await eq.ready
+    hear(x)
+    const before = peak(hear(x).slice(-2400)), out = []
+    eq.update(turned)
+    for (let i = 0; i < 8; i++) out.push(peak(hear(piece)))
+    eq.update(opens)
+    for (let i = 0; i < 32; i++) out.push(peak(hear(piece)))
+    const over = db(Math.max(...out) / Math.max(before, out.at(-1)))
+    assert.ok(over < 1, engine + ': ' + over + ' dB')
+    eq.disconnect()
+  }
+})
+
+test('an edit during a change of path waits for its design like any other', async () => {
+  // Three steps of a steep band froze the page for 76 ms.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 5, audioEqBHz: 50, audioEqBQ: 8, audioEqBGain: 1, audioEqBRange: -3, audioEqBThreshold: 0,
+    audioEqCType: 23, audioEqCHz: 1000, audioEqCQ: 1.17, audioEqCRange: -18, audioEqCThreshold: -50, audioEqFGain: 1,
+  }
+  const desk = studio(rate, biquad)
+  delete desk.ctx.startRendering
+  desk.ctx.currentTime = 1
+  designMoving(eqPlan('audio', settings), rate)
+  const eq = createEqualizer(desk.ctx, 'audio')
+  eq.update(settings)
+  await eq.ready
+  desk.ctx.currentTime = 2
+  eq.update({ ...settings, audioEqFGain: 1.5 })
+  const next = { ...settings, audioEqFGain: 1.5, audioEqCHz: 1010 }
+  eq.update(next)
+  assert.equal(designMoving(eqPlan('audio', next), rate, 0), false)
   eq.disconnect()
 })
 

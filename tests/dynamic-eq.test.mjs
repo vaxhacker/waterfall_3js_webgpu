@@ -740,6 +740,32 @@ test('two cuts that take turns hold the sound down', () => {
   assert.ok(over < 4, over + ' dB')
 })
 
+test('a small turn of Range leaves a band as quick as it was', () => {
+  // The whole movement once began anew, and a hit came through 10 dB louder.
+  const quiet = sine(.16, 3000, () => .001), hit = sine(.004, 3000, () => .5)
+  const moved = next => {
+    const swing = audioEqCRange => setup({ audioEqCHz: 3000, audioEqCRange, audioEqCThreshold: -48, audioEqCAttack: 0 })
+    const kernel = dynamicKernel(rate, swing(-12))
+    render(kernel, [quiet, quiet])
+    kernel.update(swing(next))
+    render(kernel, [hit, hit])
+    return kernel.read()[0][0]
+  }
+  for (const next of [-11.9, -12.1, -14]) assert.ok(moved(next) < moved(-12) + .1, next + ': ' + moved(next))
+})
+
+test('a Range that opens in silence is open for the next sound, also in the next kernel', () => {
+  const hit = { audioEqCHz: 3000, audioEqCThreshold: -90, audioEqCAttack: 0 }, x = sine(.16, 3000, () => .03), silence = new Float32Array(rate)
+  const alone = dynamicKernel(rate, setup({ ...hit, audioEqCRange: .1 })), wide = setup({ ...hit, audioEqCRange: 24 }), piece = sine(.004, 3000, () => .1)
+  render(alone, [x, x])
+  render(alone, [silence, silence])
+  const handed = dynamicKernel(rate, wide, alone.state())
+  alone.update(wide)
+  for (const kernel of [alone, handed]) render(kernel, [piece, piece])
+  assert.ok(handed.read()[0][0] > 15, handed.read()[0][0] + ' dB')
+  close(handed.read()[0][0], alone.read()[0][0], .01, 'like an edit in one kernel')
+})
+
 test('a Range that opens goes on opening in the next kernel', () => {
   // An edit elsewhere in the same moment brought the whole boost at once, 13 dB too early.
   const hit = { audioEqCHz: 3000, audioEqCThreshold: -90, audioEqCAttack: 0 }
