@@ -7,6 +7,7 @@ import { policy } from '../../build/sdk-check.mjs'
 // so the controller, project, renderer and song reader see the same classes.
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
     contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
@@ -25,7 +26,7 @@ const { outputFiles } = await build({
       .join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  alias: sdkAlias,
   bundle: true, write: false, platform: 'node', format: 'esm',
   loader: { '.css': 'text' },
   footer: { js: '//# sourceURL=midi-workstation.js' },
@@ -36,6 +37,6 @@ export const {
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, mixerBuses, availableEffects, vintageUnits, appDirectory, findDevices,
-  indexDevices, synonyms, busAudible, canBypass, canMoveTo,
+  indexDevices, synonyms, busAudible, canBypass, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

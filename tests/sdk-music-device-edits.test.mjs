@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { build } from 'esbuild'
+import { JSDOM } from 'jsdom'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
-  catalog, devicesOn, laneOf, mixerBuses, noteSources, trackDevices,
+  catalog, constellation, deviceOutput, devicesOn, sdkAlias, laneOf, mixerBuses, noteSources, players, silence,
+  stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -99,6 +103,59 @@ test('no drag leaves an effect without a sound to work on', t => {
   assert.deepEqual(keys(project, 1), ['px', 'chain:amp', 'chain:cabinet', 'chain:glassfin'])
   assert.deepEqual(places('amp'), [2])
   assert.deepEqual(places('glassfin'), [0, 1])
+})
+
+test('a bypassed instrument keeps its name and its strip, whichever bank it is from', t => {
+  for (const [id, { midi, kind, title }] of Object.entries(constellation)) {
+    if (!midi || kind !== 'instrument') continue
+    const { project, s } = desk(t, 2)
+    addDevice(project, 1, 'constellation:' + id)
+    const bus = project.audioTo(1)
+    const name = stripTitle(project, bus)
+    s.setRouting(1, { to: 2 })
+    s.setStep(1, 1, { velocity: 90 })
+    on(project, 1, 'constellation:' + id).setBypassed(true)
+    assert.deepEqual(players(project, 1), [{ title, bypassed: true }], id)
+    assert.equal(stripTitle(project, bus), name)
+    s.setRouting(1, {})
+    assert.equal(silence(project, 1), title + ' bypassed')
+    on(project, 1, 'constellation:' + id).setBypassed(false)
+    assert.deepEqual(players(project, 1), [{ title, bypassed: false }], id)
+  }
+})
+
+test('an instrument that plays into another strip warns about that strip alone', async t => {
+  const id = Object.keys(constellation).find(id => constellation[id].midi && constellation[id].kind === 'instrument')
+  const { outputFiles } = await build({
+    stdin: {
+      contents: "export { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'; export { render } from 'lit'",
+      resolveDir: resolve('examples/mixer'),
+    },
+    alias: sdkAlias, bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'faces',
+    loader: { '.css': 'text' },
+  })
+  const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
+  t.after(() => window.close())
+  window.eval('window.IntersectionObserver = window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }')
+  window.eval(outputFiles[0].text + ';window.faces = faces')
+  const { project } = desk(t, 1)
+  addDevice(project, 1, 'constellation:' + id)
+  const warning = async output => {
+    const settings = { ...project.settings, constellation: project.constellation }
+    const main = window.document.querySelector('main')
+    window.faces.render(window.faces.devicePanel(id, { settings, output }), main)
+    await main.firstElementChild.updateComplete
+    return main.firstElementChild.shadowRoot.querySelector('.warning')?.textContent.trim() ?? ''
+  }
+  const bus = project.audioTo(1)
+  assert.notEqual(bus, 'Synth')
+  project.tune({ audioMixSynthMute: 1 })
+  assert.equal(await warning(deviceOutput(project, 1)), '')
+  assert.equal(await warning(undefined), 'Synth muted or soloed out', 'Without a track it plays there')
+  project.tune({ audioMixSynthMute: 0, ['audioMix' + bus + 'Mute']: 1 })
+  assert.equal(await warning(deviceOutput(project, 1)), stripTitle(project, bus) + ' muted or soloed out')
+  project.routeAudio(1, 'off')
+  assert.equal(await warning(deviceOutput(project, 1)), '')
 })
 
 test('one rule says whose steps a track shows, takes and opens', t => {

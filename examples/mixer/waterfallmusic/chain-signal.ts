@@ -3,7 +3,7 @@ import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
-import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, players, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
@@ -99,11 +99,8 @@ export function silence(project: MusicProject, n: number, external = false): str
   const heard = listeners(project, n)
   if (external || (!heard.length && sequence.routing(n).to)) return
   if (!heard.length) {
-    const off = bypassed.filter(id => {
-      const device = deviceBank.get(id)
-      return device?.render && device.kind !== 'effect'
-    })
-    return off.length ? off.map(titleOf).join(' and ') + ' bypassed' : 'No instrument'
+    const off = players(project, n).map(({ title }) => title)
+    return off.length ? off.join(' and ') + ' bypassed' : 'No instrument'
   }
   if (!part.volume) return 'Volume is at zero'
   if (!part.expression) return 'Expression is at zero'

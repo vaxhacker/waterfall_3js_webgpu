@@ -5,6 +5,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -129,13 +130,14 @@ const views: Record<string, View> = {
   generator: (id, { project, transport, device }) =>
     html`<music-generator titled .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
-  constellation: (id, { project, transport }) =>
+  constellation: (id, { project, transport, device }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
       settings: { ...project.settings, constellation: project.constellation },
+      output: deviceOutput(project, device.channel),
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
