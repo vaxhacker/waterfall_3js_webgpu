@@ -552,9 +552,9 @@ export class MusicTrackChain extends SequencePanel {
     const { project, windows, bus } = this
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
-    // The source opens the Piano Roll already.
-    const own = project.sequence.sourceOn(this.channel) ?? this.channel
-    const drawn = sources.some(({ track }) => track === own)
+    // The source opens the Piano Roll already. A strip has no notes, and no channel.
+    const own = bus ? undefined : (project.sequence.sourceOn(this.channel) ?? this.channel)
+    const drawn = sources.some(({ track }) => track !== undefined && track === own)
     return html`<div class="rackbar">
       ${this.windowed ? nothing : html`<h2>${bus && !this.app ? placeLabel(project, bus) : 'Device chain'}</h2>`}
       <div class="from">${sources.length ? html`<span>Notes from</span>` : nothing}${sources.map(source =>
