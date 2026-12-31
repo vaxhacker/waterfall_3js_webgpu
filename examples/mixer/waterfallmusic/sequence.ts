@@ -1152,7 +1152,12 @@ export class StepSequence extends EventTarget {
   }
   private retime(tempo: number, length: number, beat: BeatUnit | undefined) {
     integer(tempo, 30, 300)
-    this.passes = this.cycle(integer(length, 1, voiceCount))
+    integer(length, 1, voiceCount)
+    // A song has at most 16 bars. In shorter ones the end of a long roll would
+    // never play, so the change is refused as a whole and no note is cut.
+    if (length < this.span && this.routes.some(({ take }) => take?.active && take.length > 16 * length))
+      throw RangeError('Choose a bar long enough to play every drawn note in 16 bars.')
+    this.passes = this.cycle(length)
     this.span = length
     this.beat = beat
     this.bpm = tempo
