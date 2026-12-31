@@ -897,13 +897,14 @@ test('Render as loop carries only the chosen bar of a longer score', async t => 
     for (const selected of [0, 1]) {
       await api.renderSong(song, bar, undefined, { start: selected * bar, wrap: true })
       const file = files.at(-1)
-      assert.equal(peak(file.listen(bus, 0, bar)[0]) > 0.01, selected === shift)
+      // The delay takes the step into the next bar, or from the last one into the first.
+      assert.equal(peak(file.listen(bus, 0, bar)[0]) > 0.01, selected !== shift)
       assert.equal(peak(file.listen(bus, bar, 3 * bar)[0]), 0)
     }
   }
 })
 
-test('a generator fed by PX takes its delayed steps from the selected bar', async t => {
+test('a generator fed by PX gets a delayed step in the bar where it lands', async t => {
   const { s, song } = desk(t)
   const files = offlineDesk(t)
   s.clock(300, 16)
@@ -915,7 +916,7 @@ test('a generator fed by PX takes its delayed steps from the selected bar', asyn
   for (const start of [0, bar]) {
     await api.renderSong(song, bar, undefined, { start, wrap: true })
     const samples = files.at(-1).listen(song.destination(2, 'Synth'), 0, bar)[0]
-    assert.equal(peak(samples) > 0.01, start === 0)
+    assert.equal(peak(samples) > 0.01, start === bar)
   }
 })
 

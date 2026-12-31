@@ -27,6 +27,8 @@ test('Riffle keeps the working edit and the other nine patterns with their track
   for (let i = 0; i < 2; i++) addDevice(project, project.addMidiTrack(), key)
   project.sequence.clock(137, 13)
   const other = effect(project, 2).settings.read()
+  assert.deepEqual(readLane(other, 'left'), [1, 2, 3, 2, 5, 6, 8, 7])
+  assert.deepEqual(readLane(other, 'right'), readLane(other, 'left'))
   const { read, write, factory } = effect(project).settings
   for (const { patch } of factory) {
     write(patch)

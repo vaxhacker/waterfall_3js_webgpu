@@ -112,6 +112,11 @@ try {
     await stop
   })
   await page.waitForFunction(() => window.el.measure.reading().levels?.time >= 3.15)
+  // Whole seconds of loudness that a held Master reading reports to the achievements.
+  await page.evaluate(() => {
+    window.held = []
+    document.addEventListener('master-reading-held', e => window.held.push(e.detail))
+  })
   await hold.click()
   const heldAt = await host.evaluate(el => el.frozen.loud.at(-1).time)
   const peak = await page.evaluate(async () => {
@@ -159,6 +164,7 @@ try {
     if (['Levels','Loudness','Stereo field','Waveform','Waterfall'].includes(name)) await shot(name.replace(' ','-'))
     await checkSize(245)
   }
+  assert.deepEqual(await page.evaluate(() => window.held), [6], 'only Loudness reports a held Master reading')
   const widths = [900,830,640,591,490,390,320,270,245]
   for (const name of ['Levels','Loudness','Waterfall']) {
     await view.selectOption(name)

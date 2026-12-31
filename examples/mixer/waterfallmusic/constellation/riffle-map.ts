@@ -65,7 +65,7 @@ const factory = { ...defaults(settings), ...shiftOff, pitchOn: 0, shiftOn: 0, sm
 const keep = (p: Patch) =>
   Object.fromEntries(settings.map(d => [d.key, p[d.key] ?? factory[d.key]!])) as Patch
 const initial = keep({
-  ...print.start,
+  ...defaults(print.dials),
   ...shiftOff,
   pitchOn: 0,
   shiftOn: 0,
@@ -96,9 +96,9 @@ const shared = [
   ),
 ]
 export const dials: Dial[] = [
+  field('slot', 'Pattern', 1, 10, 1),
   ...settings.map(d => ({ ...d, value: initial[d.key]! })),
   field('lane', 'Lane', 0, 9, 0),
-  field('slot', 'Pattern', 1, 10, 1),
   field('copyFrom', 'Copy address', 0, 10, 0),
   field('rules', 'Rules view', 0, 1, 0),
   field('scope', 'Waveform views', 0, stereoScope | gridWaveform, stereoScope),
@@ -118,10 +118,47 @@ export function samePlayback(a: Patch, b: Patch) {
 }
 
 export const presets = [
-  ...print.presets.map(({ name, patch }) => ({
-    name,
-    patch: { ...keep(patch), pitchMin: -24, pitchMax: 24, shiftMin: -1000, beats: 4 >> patch.division! },
-  })),
+  ...print.presets.map(({ name, patch }) => {
+    // Store the musical values on the live grid, whose vertical scale and
+    // pan law differ from the track effect. All four use whole semitones
+    // and multiples of 40 Hz. Pan goes from right at the bottom to left at the top.
+    const live = {
+      ...keep(patch),
+      beats: 4 >> patch.division!,
+      rows5: 21,
+      rows9: 21,
+      rows6: 25,
+      pitchMin: -12,
+      pitchMax: 12,
+      rows7: 13,
+      shiftMin: -240,
+      shiftMax: 240,
+      rows8: 21,
+      panMin: -32,
+      panMax: 32,
+    }
+    return {
+      name,
+      patch: {
+        ...live,
+        ...writeRows(
+          live,
+          6,
+          readLane(patch, 'pitch').map(v => v + 12),
+        ),
+        ...writeRows(
+          live,
+          7,
+          readLane(patch, 'shift').map(v => v / 40 + 6),
+        ),
+        ...writeRows(
+          live,
+          8,
+          readLane(patch, 'pan').map(v => 10 - Math.round((Math.asin(v / 100) * 100) / Math.PI / 3.2)),
+        ),
+      },
+    }
+  }),
   {
     name: 'Backspin',
     patch: {
@@ -186,6 +223,38 @@ export function rangeFor(p: Patch, id: Lane): [number, number] {
     return [p[id + 'Min']!, p[id + 'Max']!]
   const { min, max } = laneRange(id, p.steps!)
   return [min, max]
+}
+/** A bipolar pitch or shift grid has a true zero even with an even row count.
+ * Preserve both end stops and give the nearest interior row to zero. */
+export function laneScale(p: Patch, i: number) {
+  const [lo, hi] = rangeFor(p, lanes[i]!)
+  const last = rowCount(p, i) - 1
+  const values = Array.from({ length: last + 1 }, (_, r) => lo + ((hi - lo) * r) / last)
+  if ((i === 6 || i === 7) && lo * hi < 0 && last >= 2) {
+    values[Math.max(1, Math.min(last - 1, Math.round((-lo * last) / (hi - lo))))] = 0
+  }
+  return values
+}
+export function nearestRow(scale: number[], value: number) {
+  return scale.reduce(
+    (best, next, r) => (Math.abs(next - value) < Math.abs(scale[best]! - value) ? r : best),
+    0,
+  )
+}
+/** Preserve pitches and offsets, including the hidden steps, when resizing a lane. */
+export function resizeLane(p: Patch, i: number, key: string, value: number) {
+  const edit = { [key]: value }
+  if (i !== 6 && i !== 7) return edit
+  const old = { ...p, steps: 32 }
+  const next = { ...old, ...edit }
+  const [lo, hi] = rangeFor(next, lanes[i]!)
+  if (lo * hi < 0 && rowCount(next, i) === 2) {
+    next['rows' + i] = edit['rows' + i] = 3
+  }
+  const before = laneScale(old, i)
+  const after = laneScale(next, i)
+  const row = rowsFor(old, i).map(r => nearestRow(after, before[r]!))
+  return { ...edit, ...writeRows(next, i, row) }
 }
 export function masks(p: Patch, i: number) {
   const all = 2 ** rowCount(p, i) - 1
@@ -257,6 +326,7 @@ export function livePlan(input: Patch) {
       row: rowsFor(p, i),
       limit: rowCount(p, i),
       bounds: rangeFor(p, id),
+      scale: laneScale(p, i),
       mask: masks(p, i),
       auto: !!p['auto' + i],
       mode: p['mode' + i]!,

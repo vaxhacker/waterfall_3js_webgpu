@@ -12,9 +12,15 @@ concurrency:
 
 jobs:
   sdk:
-    name: Public imports and clean SDK builds
+    # Each part packs and installs the SDK for itself, so they run side by side. In one job
+    # they took 27 to 36 minutes, depending on the machine, and ran into its limit.
+    name: Public imports and clean SDK builds / ${{ matrix.part }}
     runs-on: ubuntu-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [core, desktops, donut]
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -25,14 +31,19 @@ jobs:
           package-manager-cache: false
       - run: npm ci --ignore-scripts
       - name: Check example formatting and lint
+        if: matrix.part == 'core'
         run: npm run check:examples && ./node_modules/.bin/biome lint --diagnostic-level=error examples
       - name: Reject every private implementation import
+        if: matrix.part == 'core'
         run: npm run check:sdk
       - name: Test five Core installs, desktop and touch controls, and offline audio
+        if: matrix.part == 'core'
         run: npm run test:sdk -- --browser
       - name: Exercise installed desktop SDKs, offline apps, touch input and video cleanup
+        if: matrix.part == 'desktops'
         run: npm run test:sdk:studio -- --check --browser
       - name: Build the installed Donut numerical example and desktop and exercise them offline
+        if: matrix.part == 'donut'
         run: npm run sdk:donut -- --browser
 
   simulator:

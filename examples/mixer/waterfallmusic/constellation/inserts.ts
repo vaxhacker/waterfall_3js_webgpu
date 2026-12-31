@@ -30,6 +30,8 @@ export class InsertClock {
   root = 0
   tempo = 0
   beats: Beat[] = []
+  /** Offline mixing adds the ringing end to the opening of this file. */
+  foldTail = false
   /** When the song started on this audio clock, in seconds. */
   start: number | undefined
   /** Seconds that the mixer adds ahead of a place in the chain of a strip. The other
@@ -174,6 +176,7 @@ function mount(
   const unit: StreamPlayer = devices[id]!.create!(ctx, envelope)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   const place = read()?.strip
+  if (clock.foldTail) unit.foldTail?.()
   if (place && clock.passes(place)) unit.passOnly?.()
   input.connect(feed).connect(unit.input)
 

@@ -80,11 +80,19 @@ button {
     inset 8px 0 7px -6px #0006,
     2px 2px 3px #0005;
   font-size: 13px;
+  line-height: 1.1;
   text-align: left;
   transition: margin 0.14s ease-out;
 }
 button:hover {
   margin-right: 3px;
+}
+/* Leave room for a two-line title next to its counter. */
+@container notebook (width > 640px) {
+  button {
+    min-height: max-content;
+    padding-block: 2px;
+  }
 }
 /* The chosen divider lies on the page, with no line between them. */
 button[aria-selected='true'] {

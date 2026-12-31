@@ -55,7 +55,7 @@ export class SliceScope extends LitElement {
   :host{display:grid;min-width:0;gap:1px;background:#071015;color:var(--signal,#70ebd5);border:1px solid #314656;border-radius:6px;overflow:hidden}
   div{display:grid;grid-template-columns:60px 1fr;align-items:center}
   div+div{color:var(--hot,#ffb471)}
-  span{font:700 10px ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-align:center}
+  span{font:700 11px ui-monospace,monospace;letter-spacing:.05em;text-transform:uppercase;text-align:center}
   svg{display:block;width:100%;height:36px}
  `
 }

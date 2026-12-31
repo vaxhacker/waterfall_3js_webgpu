@@ -136,7 +136,7 @@ export function render(p: Patch, frame: AudioFrame) {
     const input = output.slice()
     const edge = (i: number) => Math.round((i * input.length) / (cycles * steps))
     for (let cycle = 0; cycle < cycles; cycle++) {
-      const previous = cycle ? cycle - 1 : frame.loop ? cycles - 1 : 0
+      const previous = Math.max(0, cycle - 1)
       for (const [i, slice] of slices.entries()) {
         const before = slices[(i + steps - 1) % steps] ?? slice
         const after = slices[(i + 1) % steps] ?? slice

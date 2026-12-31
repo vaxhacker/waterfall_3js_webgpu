@@ -153,9 +153,17 @@ async function everyFace() {
       await button(editor, 'Step 16').click()
       assert.equal(await editor.locator('.parameters input:visible').count(), 7)
       assert.ok(await editor.getByLabel('Pitch step 16', { exact: true }).isVisible())
-      for (const [name, control] of [['Patterns', 'Follow'], ['Track', 'Length'], ['Lanes', 'Enable automation lanes'], ['Steps', 'Step 16']]) {
-        await editor.locator('.pages').getByText(name, { exact: true }).click()
-        assert.ok(await editor.getByRole(name === 'Track' ? 'spinbutton' : 'button', { name: control, exact: true }).isVisible(), control)
+      // One page: the notes, then the patterns, the track and the clock of the lanes.
+      const parts = [
+        editor.locator('article[slot=performance] .steps'), button(editor, 'Follow'), editor.getByLabel('Note patterns'),
+        editor.locator('.row').getByLabel('Length', { exact: true }), button(editor, 'Enable automation lanes'),
+        editor.getByLabel('Pattern presets'),
+      ]
+      let above = 0
+      for (const [i, part] of parts.entries()) {
+        const box = await part.boundingBox()
+        assert.ok(box && box.height > 0 && box.y > above, 'part ' + i + ' stands below the one before')
+        above = box.y
       }
     }
     const uid = await chain.locator('rack-device').evaluateAll((rows, id) => rows.find(row => row.dataset.device === id)?.dataset.uid, key.slice(key.indexOf(':') + 1))
@@ -179,7 +187,7 @@ async function everyFace() {
 }
 
 // The compact face is a different view of the same editor. Reach every step,
-// use each page, and verify the same values in the detached instrument.
+// use every part, and verify the same values in the detached instrument.
 async function pxControls() {
   for (const touch of [false, true]) {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
@@ -192,22 +200,15 @@ async function pxControls() {
         await tab.keyboard.press('Enter')
       }
     }
-    const page = async name => {
-      const key = button(editor.locator('.pages'), name)
-      await press(key)
-      assert.equal(await key.getAttribute('aria-pressed'), 'true')
-    }
     const edit = async (field, value) => {
       await field.fill(String(value))
       await field.press('Enter')
       await settle(tab)
       assert.equal(await field.inputValue(), String(value))
     }
-    await page('Track')
     const fields = editor.locator('.row input:visible')
     assert.equal(await fields.count(), 6)
     await edit(editor.locator('.row').getByLabel('Length', { exact: true }), 24)
-    await page('Steps')
     const velocity = editor.getByRole('slider', { name: 'Velocity step 1', exact: true })
     await velocity.press('ArrowLeft')
     assert.equal(await button(editor, 'Step 24').getAttribute('aria-pressed'), 'true')
@@ -227,15 +228,14 @@ async function pxControls() {
     assert.equal(await editor.locator('.parameters .reset:visible').count(), 7)
     assert.ok(await button(editor, 'Rest').isVisible())
     await shot('px-steps-' + (touch ? 'phone' : 'desktop'))
-    await page('Patterns')
+    const notes = editor.locator('article[slot=performance]')
     const patterns = editor.locator('[aria-label="Note patterns"]')
     assert.equal(await patterns.locator('button:visible').count(), 17)
-    await press(button(editor.locator('article[slot=performance]'), 'Copy'))
+    await press(button(notes, 'Copy'))
     assert.equal(await button(patterns, 'Pattern 2').getAttribute('aria-pressed'), 'true')
     await press(button(editor, 'Launch 02'))
-    await press(button(editor, 'Rotate right'))
-    await press(button(editor, 'Rotate left'))
-    await page('Lanes')
+    await press(button(notes, 'Rotate right'))
+    await press(button(notes, 'Rotate left'))
     await press(button(editor, 'Enable automation lanes'))
     const bank = editor.locator('[aria-label="Pattern presets"]')
     assert.equal(await bank.locator('preset-strip button[aria-label$=" preset"]').count(), 8)
@@ -257,7 +257,6 @@ async function pxControls() {
     await press(button(editor, 'Edit lane A'))
     await press(button(editor.locator('.commands'), 'Paste'))
     await shot('px-lanes-' + (touch ? 'phone' : 'desktop'))
-    await page('Steps')
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
@@ -336,18 +335,16 @@ async function pxLaneWindow() {
     const px = row('px')
     const editor = px.locator('midi-step-editor')
     const press = async key => { if (touch) await key.tap(); else await key.click() }
-    const page = name => press(button(editor.locator('.pages'), name))
     const read = () => tab.evaluate(() => window.waterfallMusic.project.sequence.pattern(1).lanes)
-    await page('Lanes')
     await press(button(editor, 'Enable automation lanes'))
     await press(button(editor, 'Edit lane B'))
     await press(button(editor.locator('.commands'), 'Copy'))
     const lanes = await read()
     await press(editor.locator('preset-strip button[aria-label$=" preset"]').last())
     await press(button(editor, 'Edit lane B'))
-    await page('Patterns')
-    assert.equal(await button(editor, 'Rotate right').count(), 1, 'only note rotation is visible')
-    assert.equal(await editor.locator('.matrix:visible').count(), 0)
+    // The notes and the selected lane each have their own rotation.
+    assert.equal(await button(editor.locator('article[slot=performance]'), 'Rotate right').count(), 1)
+    assert.equal(await button(editor.locator('.commands'), 'Rotate right').count(), 1)
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
@@ -806,6 +803,34 @@ async function smallScreens() {
 }
 
 /** A device can be used at once, and the strips above it as well. */
+/** What was just added is what a person wants to see, not only its title bar. */
+async function addedInView() {
+  for (const [width, height] of [[1440, 900], [1920, 1080], [360, 844]]) {
+    const { tab, row, add, shot } = await open(width, height, width < 500)
+    for (const [key, id] of [['wf33', 'wf33'], ['strip:Glue', 'Glue']]) {
+      await add(key)
+      await settle(tab)
+      const seen = await row(id).evaluate(device => {
+        const { top, bottom, height } = device.getBoundingClientRect()
+        // Every scrolled area around the device can cut it, and the transport lies over the window.
+        let from = 0, to = window.find('music-dock')[0].getBoundingClientRect().top
+        for (let at = device.parentNode; at; at = at.assignedSlot ?? at.parentNode ?? at.host)
+          if (at instanceof Element && getComputedStyle(at).overflowY !== 'visible') {
+            const box = at.getBoundingClientRect()
+            from = Math.max(from, box.top)
+            to = Math.min(to, box.bottom)
+          }
+        return { height, room: to - from, shown: Math.min(bottom, to) - Math.max(top, from), above: from - top }
+      })
+      const at = id + ' at ' + width + ' ' + JSON.stringify(seen)
+      assert.ok(seen.shown >= Math.min(seen.height, seen.room) - 12, at)
+      assert.ok(seen.above <= 12, 'its title bar is in view: ' + at)
+    }
+    await shot('added-' + width)
+    await tab.context().close()
+  }
+}
+
 async function roomForDevice() {
   for (const [width, height] of [[1440, 900], [1440, 960], [1920, 1080]]) {
     const at = width + 'x' + height
@@ -980,7 +1005,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

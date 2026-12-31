@@ -953,6 +953,7 @@ function face(state: Face) {
       .sr-strip output {text-align:left}
       .sr-brand {margin:2px auto 4px}
       .sr-menu {flex-wrap:wrap}
+      .sr-menu :is(select, music-dropdown) {flex:1 0 100%}
       .sr-lcdline {font-size:11px}
     }
     @container (width < 320px) {

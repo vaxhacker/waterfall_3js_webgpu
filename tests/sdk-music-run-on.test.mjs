@@ -887,3 +887,27 @@ test('the page that a panel shows starts no new render', () => {
   render(song)
   assert.equal(glide.renders, renders + 1)
 })
+
+test('a note device keeps every downbeat at every whole tempo', () => {
+  // 15 / tempo seconds a step do not always add up to whole bars. At 122 BPM bar 4 came out
+  // a hair early, its downbeat was lost, and Timing after the device stopped the song.
+  const song = (tempo, ...chain) => {
+    const s = new StepSequence()
+    s.clock(tempo, 16)
+    s.setNotes(1, {
+      length: 64,
+      notes: [0, 16, 32, 48].map(at => ({ at, length: 4, note: 60, velocity: 100 })),
+    })
+    for (const id of chain) s.editChain(1, { add: id })
+    return s.tap(1, 'channel')
+  }
+  for (const id of ['driftwood', 'irisdrop', 'tidegate']) {
+    const usual = song(120, id).length
+    const lost = []
+    for (let tempo = 60; tempo <= 180; tempo++) {
+      if (song(tempo, id).length !== usual) lost.push(tempo)
+      assert.doesNotThrow(() => song(tempo, id, 'timing'), `${id} and Timing at ${tempo} BPM`)
+    }
+    assert.deepEqual(lost, [], `${id} loses notes at these tempos`)
+  }
+})

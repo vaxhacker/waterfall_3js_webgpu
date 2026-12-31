@@ -424,11 +424,12 @@ export function processChain(chain: MidiChain, source: Score, before?: string): 
   const tick = 15 / source.tempo
   const { part } = source
   const bar = source.length / (source.bars ?? 1)
-  // Seconds do not always divide into whole sixteenths. In a file of chosen bars the song can
-  // begin again on any bar line, and a device drops a note that lies a hair before its start.
+  // Seconds do not always divide into whole sixteenths. At 122 BPM the downbeat of bar 4 comes
+  // out a hair before its line. A device then has it in the bar before, almost without length,
+  // and the note is lost. So a note this close to a bar line is on it.
   const onLine = (at: number) => {
     const line = Math.round(at / bar) * bar
-    return part && Math.abs(at - line) < 1e-9 ? line : at
+    return Math.abs(at - line) < 1e-9 ? line : at
   }
   const notes = source.notes.map(hit => ({ ...hit, at: onLine(hit.at) }))
   let score = { ...source, notes: notes.sort((a, b) => a.at - b.at) } as Score

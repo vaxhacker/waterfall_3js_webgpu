@@ -601,7 +601,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Shore break: dirty hard; Low current: bass deep dirty; Salt spray: bright dirty;
     Wire bridge: dirty strange; Razor foam: bright dirty hard; Flood gate: hard short;
     Stereo silt: dirty wide; Glass canyon: bright strange wide; Undercut: dark dirty;
-    Upper octave: bright high; Single chute: dirty hard; Clear water: clean warm`,
+    Upper octave: bright high; Single chute: dirty hard; Clear water: clean warm;
+    Solid floor: clean deep warm; Strike: dirty hard punch; Side light: bright wide`,
   'chain:pedal': `
     Default, Copper wire: bright dirty; Bottle green: clean soft warm; Switchback: dirty hard;
     Torn paper: dirty hard wild`,
@@ -644,7 +645,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     1176 · Smack: fast hard punch; G Bus · Bind: clean glue punch; Distressor · Crush: crush dirty hard`,
   'strip:Gate': `
     Default, Clean pauses: clean short; Tight drums: punch short; Cut the room: hard short;
-    Step back: slow soft`,
+    Step back: slow soft; Soft shoreline: calm slow soft; Close voice: clean voice; Wide spray: short wide`,
   'strip:Peak': 'Default: clean glue',
   'constellation:icesieve': `
     Default, Club soda: strange thin; Peach frost: bright high strange; Root float: deep dirty`,

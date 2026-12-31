@@ -11,9 +11,11 @@
     "three": "0.187.0"
   },
   "exports": {
+    "./achievements/audio-engineer": "./achievements/audio-engineer.ts",
     "./achievements/catalog": "./achievements/catalog.ts",
     "./achievements/controller": "./achievements/controller.ts",
     "./achievements/crafts": "./achievements/crafts.ts",
+    "./achievements/engineer-track": "./achievements/engineer-track.ts",
     "./achievements/flight": "./achievements/flight.ts",
     "./achievements/foreman": "./achievements/foreman.ts",
     "./achievements/progress": "./achievements/progress.ts",

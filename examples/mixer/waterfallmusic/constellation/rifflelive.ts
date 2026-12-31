@@ -100,6 +100,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       previous = p
       send({ plan: livePlan(p), tempo: bpm })
     },
+    foldTail() {
+      send({ foldTail: true })
+    },
     transportStopped() {
       send({ reset: true })
       delete meter.value
@@ -108,7 +111,12 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       send({ reset: true, keepHeld: true })
     },
     pulse(_p, frame) {
-      send({ at: Math.round(frame.time * ctx.sampleRate), step: frame.step, seconds: frame.seconds })
+      const { time, late = 0, step, seconds, swing = 0, barSteps = 16 } = frame
+      const offset = (step % barSteps) % 2 ? swing : 0
+      send({ at: Math.round((time - late) * ctx.sampleRate), step, seconds, offset })
+    },
+    cancelPulses(from) {
+      if (!closed) send({ cancelFrom: Math.round(from * ctx.sampleRate) })
     },
     close() {
       closed = true

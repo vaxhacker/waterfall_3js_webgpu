@@ -90,6 +90,78 @@ test('the top keys, field shortcuts, held gestures and a searchable history on t
   assert.match(view.querySelector('step-details').shadowRoot.textContent, /MIDI 1/)
 })
 
+test('the desk keeps both versions after repeated Undo and leaves appearance out of the song', async t => {
+  const { desk, p, s, shell, h, window, key, settle, search } = mounted(t)
+  await settle()
+  const root = shell.shadowRoot
+  const menu = root.querySelector('instrument-menu')
+  window.HTMLElement.prototype.scrollTo = () => {}
+  for (const [query, id] of [['undo', 'history'], ['branches', 'history'], ['UX settings', 'interface']]) {
+    menu.filter(query)
+    assert.ok(menu.results.ids.includes(id), query)
+    assert.ok(!menu.extensions.some(item => item.id === id))
+  }
+  menu.filter('')
+  const launch = async id => {
+    root.querySelector('nav button[data-id="' + id + '"]').click()
+    await settle()
+    assert.equal(desk.desktop.active, id)
+  }
+  await launch('history')
+  const view = root.querySelector('music-history').shadowRoot
+  assert.equal(view.querySelector('music-dropdown'), null)
+  const edit = action => {
+    action()
+    assert.ok(h.look())
+    return h.line.at
+  }
+  const save = () => desk.documents.save()
+  edit(() => p.addMidiTrack())
+  edit(() => s.setChannel(1, { pan: 15 }))
+  const first = edit(() => s.renameChannel(1, 'Keys'))
+  const keys = save()
+  h.undo()
+  h.undo()
+  edit(() => s.setChannel(1, { pan: 75 }))
+  const second = edit(() => s.renameChannel(1, 'Lead'))
+  const lead = save()
+  const input = await search(view, 'Lead')
+  const picker = view.querySelector('music-dropdown')
+  const field = picker.shadowRoot.querySelector('.field')
+  field.click()
+  await settle()
+  const rows = picker.shadowRoot.querySelectorAll('[role=option]')
+  assert.deepEqual(Array.from(rows, row => row.dataset.id), [String(first), String(second)])
+  rows[0].click()
+  await settle()
+  assert.equal(input.value, '')
+  assert.ok(save() === keys)
+  h.undo()
+  h.undo()
+  await settle()
+  assert.equal(picker.value, '')
+  assert.equal(picker.text, 'Go to branch')
+  h.redo()
+  h.redo()
+  await settle()
+  assert.ok(save() === keys)
+  key(field, 'ArrowDown')
+  await settle()
+  assert.ok(save() === lead)
+  await launch('interface')
+  const panel = root.querySelector('interface-studio')
+  panel.dispatchEvent(new window.CustomEvent('tune', { detail: { glassOpacity: 81 } }))
+  await settle()
+  assert.equal(shell.style.getPropertyValue('--opacity'), '0.81')
+  assert.equal(h.size, second)
+  assert.equal(h.line.at, second)
+  assert.ok(save() === lead)
+  h.go(first)
+  await settle()
+  assert.equal(panel.settings.glassOpacity, 81)
+  assert.ok(save() === keys)
+})
+
 test('Explorer edits the playing track and its effect, searches dials, opens devices and follows Undo', async t => {
   const { api, desk, p, s, h, app, search, settle, event, key, window } = mounted(t)
   p.addMidiTrack()

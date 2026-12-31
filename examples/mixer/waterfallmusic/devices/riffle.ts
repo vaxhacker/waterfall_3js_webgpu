@@ -13,6 +13,18 @@ function pattern(settings: Patch, rows: Partial<Record<Lane, number[]>>) {
   return patch
 }
 
+// The host reads the initial pattern from the dial values. Keep the neutral
+// grid in riffle-state for Reset and for building independent presets.
+const initial = pattern(
+  { tail: 0 },
+  {
+    left: [1, 2, 3, 2, 5, 6, 8, 7],
+    leftDir: [0, 0, 0, 1, 0, 0, 0, 0],
+    stutter: [1, 1, 1, 1, 1, 1, 1, 3],
+    gate: [100, 100, 85, 100, 100, 75, 100, 90],
+  },
+)
+
 export const device: Device = {
   id: 'riffle',
   title: 'Slice Print',
@@ -22,16 +34,7 @@ export const device: Device = {
   help: 'Each column plays a slice of the incoming sound. Unlink the sides for two orders. Stutter repeats the attack or the end of the previous pass. Freeze holds one column while the other lanes run.',
   panelOnly: true,
   viewKey: 'lane',
-  dials: riffleDials,
-  start: pattern(
-    { tail: 0 },
-    {
-      left: [1, 2, 3, 2, 5, 6, 8, 7],
-      leftDir: [0, 0, 0, 1, 0, 0, 0, 0],
-      stutter: [1, 1, 1, 1, 1, 1, 1, 3],
-      gate: [100, 100, 85, 100, 100, 75, 100, 90],
-    },
-  ),
+  dials: riffleDials.map(d => ({ ...d, value: initial[d.key]! })),
   presets: [
     {
       name: 'Passing trains',

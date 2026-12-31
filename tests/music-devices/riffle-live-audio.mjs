@@ -136,3 +136,29 @@ test('Straight through preserves attacks at the start of every slice', () => {
   kernel.process(input, input, output, new Float32Array(size * 2), 0)
   match(output.subarray(size), input.subarray(0, size))
 })
+
+test('Moving all eight offbeats on a 16-step grid applies swing exactly once', () => {
+  const rate = 48000, tick = 6000, bar = 16 * tick
+  const patch = { ...neutral, steps: 16, beats: 4 }
+  const order = Array.from({ length: 16 }, (_, i) => i % 2 ? i ^ 2 : i)
+  const plan = livePlan({ ...patch, ...writeRows(patch, 0, order) })
+  for (const swing of [.2, .5]) {
+    const frame = n => Math.round((n + (n % 2) * swing) * tick)
+    const input = new Float32Array(3 * bar)
+    const output = new Float32Array(input.length)
+    const kernel = captureKernel(rate, roll)
+    kernel.command({ plan, tempo: 120 })
+    for (let i = 0; i < 48; i++) {
+      const at = frame(i)
+      input.fill((i % 16 + 1) / 32, at, at + 40)
+      kernel.command({ at, step: i % 16, seconds: (frame(i + 1) - at) / rate })
+    }
+    kernel.process(input, input, output, output.slice(), 0)
+    for (const [step, from] of order.entries()) {
+      const at = frame(32 + step)
+      assert.equal(output[at], (from + 1) / 32)
+      assert.equal(output[at - 1], 0)
+    }
+    assert.equal(output.subarray(2 * bar).filter(x => x !== 0).length, 16 * 40)
+  }
+})

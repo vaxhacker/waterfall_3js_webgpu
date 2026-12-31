@@ -244,7 +244,6 @@ export function face(state: Face) {
       <div class="rf-edit">
         <div role="group" aria-label=${laneNames[lane]}>
           <strong>${laneNames[lane]}</strong>
-          ${lane === 'leftDir' || lane === 'rightDir' ? html`<span>0 Forward · 1 Reverse · 2 Mute</span>` : null}
           ${fx ? toggle(p[on] ? 'On' : 'Off', !!p[on], () => ({ [on]: p[on] ? 0 : 1 }), `${laneNames[lane]} enabled`) : null}
           ${
             lane === 'stutter'

@@ -342,6 +342,73 @@ test('WF-33 goes on with a held key and does not strike it again', async t => {
   }
 })
 
+test('a delay takes a step into the bar where the song has it', () => {
+  // The last step of the first bar, at 170 BPM. A tenth of a second is longer than a step there.
+  const late = set => () => {
+    const s = new api.StepSequence()
+    s.clock(170, 16)
+    s.setStep(1, 16, { note: 60, velocity: 100, gate: 50, bar: 2, shift: 0 })
+    s.setStep(1, 5, { note: 64, velocity: 80, gate: 50, bar: 2, shift: 1 })
+    set(s)
+    assert.equal(s.bars, 2)
+    return s
+  }
+  const whole = 240 / 170
+  const notes = s => s.tap(1, 'channel').map(({ start, end, note }) => [start, end, note])
+    .sort((a, b) => a[0] - b[0])
+  // The notes with the start of a bar as their zero.
+  const from = (list, zero) => list.map(([start, end, note]) => [tidy(start - zero), tidy(end - zero), note])
+  for (const set of [s => s.setTrackDelay(1, 100), s => s.setStep(1, 16, { ...s.steps(1)[15], delayMs: 100 })]) {
+    const song = notes(late(set)())
+    assert.equal(song.length, 2)
+    for (const bar of [0, 1]) {
+      const file = late(set)()
+      assert.equal(file.loopBars(bar * whole, whole), 0)
+      const due = song.filter(([start]) => Math.floor(start / whole) === bar)
+      assert.equal(due.length, bar ? 2 : 0)
+      assert.deepEqual(from(notes(file), 0), from(due, bar * whole), 'bar ' + (bar + 1))
+    }
+    // From the second bar on through the start of the song. Another channel that listens
+    // keeps the notes of both rounds apart by their voices.
+    const file = late(set)()
+    file.setRouting(2, { ...file.routing(2), feed: { source: 1, stage: 'channel' } })
+    assert.equal(file.loopBars(whole, 3 * whole), 0)
+    assert.deepEqual(notes(file).map(([start]) => Math.floor(start / whole)), [0, 0, 2, 2])
+    assert.equal(file.tap(2, 'channel').length, 4)
+  }
+})
+
+test('steps with any delay keep to the song in any bars', () => {
+  // The same patterns on every run.
+  let seed = 31122026
+  const random = n => {
+    seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
+    return Math.floor((seed / 2 ** 32) * n)
+  }
+  let moved = 0
+  for (let n = 0; n < 60; n++) {
+    const steps = Array.from({ length: 5 }, () => [1 + random(16), {
+      note: 48 + random(24), velocity: 40 + random(80), gate: 25 + random(75), delayMs: random(400),
+      bar: 4, shift: random(4),
+    }])
+    const delay = random(3) * 60
+    const make = () => {
+      const s = new api.StepSequence()
+      s.clock(120, 16)
+      // One step of its own keeps the song at four bars.
+      s.setStep(2, 1, { velocity: 90, bar: 4 })
+      for (const [at, step] of steps) s.setStep(1, at, step)
+      s.setTrackDelay(1, delay)
+      assert.equal(s.bars, 4)
+      return s
+    }
+    moved += make().tap(1, 'channel').length
+    const first = random(4), count = 1 + random(4 - first)
+    if (count < 4) sameBars(make, first, count, 'song ' + n)
+  }
+  assert.ok(moved > 200, moved + ' notes')
+})
+
 test('a device that leaves an input key in place keeps its actual note-off across internal bar lines', () => {
   const patches = {
     ionbath: { trigger: 1 }, strataforge: { input: 1 }, stitchpool: { density: 0 },
