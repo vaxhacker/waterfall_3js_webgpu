@@ -45,6 +45,8 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     frames = 0,
     lastFrames = 0,
     size = 0
+  // The pass being written began in its middle, so its head is silence.
+  let headless = false
   let at = 0,
     exact = 1,
     carry = 0,
@@ -151,6 +153,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
     count = 0
     writing = 0
     reading = past = -1
+    headless = false
     at = frames = lastFrames = 0
     slot = segment = active = -1
     clock = -Infinity
@@ -224,7 +227,12 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
   }
   function complete(plan: Plan) {
     count++
-    if (reading < 0 || (!plan.lock && plan.hold < 0)) {
+    const held = plan.lock || plan.hold >= 0
+    if (reading < 0 && held && headless) {
+      // Hold and Freeze would keep that silence for good. The input goes on
+      // sounding until the next pass is there in full.
+      past = -1
+    } else if (reading < 0 || !held) {
       past = reading
       lastFrames = frames
       reading = writing
@@ -234,6 +242,7 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
       // Discard only the completed write. Do not replace the pinned read page.
       past = -1
     }
+    headless = false
     traces[writing]!.fill(0)
     offsets[writing]!.fill(0)
     at = 0
@@ -443,6 +452,8 @@ export function captureKernel(rate: number, dice: typeof roll, report?: (t: Trac
           const boundary = Math.round(((clockStep + (cue.offset ?? 0)) * size) / pulses)
           at = (boundary + frame - cue.at) % size
           if (at) for (const channel of pages[writing]!) channel.fill(0, 0, at)
+          // A worklet that is some samples late misses nothing that counts.
+          headless = at * pulses * 2 > size
         }
         // The song can wrap a short loop inside a longer capture. Follow
         // consecutive pulses, keeping the recording and playback in phase.
