@@ -1,6 +1,6 @@
 import { html, LitElement, type PropertyValues } from 'lit'
-import '@waterfallsim/studio/ui/heat-map'
-import type { HeatCell, HeatMap } from '@waterfallsim/studio/ui/heat-map'
+import './heat-map'
+import type { HeatCell, HeatMap } from './heat-map'
 import styles from './page.css'
 
 export interface Tour {

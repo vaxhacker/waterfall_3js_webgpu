@@ -66,7 +66,7 @@ Every instrument in [apps.ts](../../src/ui/apps.ts) has a [`defineApp`](../../sr
 | [GPU timer](../../src/gpu/timer.ts) | 1 | 48 | nothing |
 | [Color scope](../../src/gpu/color-scope.ts) | 1 | 124 | Three.js |
 | [Tiled photo renderer](../../src/gpu/photo.ts) | 7 | 614 | pass in the name it writes into the file |
-| Interface kit: [table](../../src/ui/row-table.ts), [heat map](../../src/ui/heat-map.ts), [tree](../../src/ui/tree-view.ts), [span slider](../../src/ui/span-slider.ts), [search field](../../src/ui/search-field.ts), [color plane](../../src/ui/color-plane.ts), [action menu](../../src/ui/action-menu.ts), [hold](../../src/ui/hold-action.ts), [meter clock](../../src/ui/visible-meter.ts) | 1–7 each | 115–500 each | Lit, and icons passed in |
+| Interface kit: [table](../../src/ui/row-table.ts), [tree](../../src/ui/tree-view.ts), [span slider](../../src/ui/span-slider.ts), [search field](../../src/ui/search-field.ts), [color plane](../../src/ui/color-plane.ts), [action menu](../../src/ui/action-menu.ts), [hold](../../src/ui/hold-action.ts), [meter clock](../../src/ui/visible-meter.ts) | 1–7 each | 115–500 each | Lit, and icons passed in |
 | [Effects chain](../../src/sim/insert.ts): tape, EQ, compressor, reverb | 42 | 6,565 | an `AudioContext` |
 
 ### Free since this change

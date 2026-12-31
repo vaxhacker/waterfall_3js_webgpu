@@ -1,4 +1,5 @@
-// The shared charts in a DOM: what an owner gives them, and what they draw.
+// The shared charts and TheSquirts' heat map in a DOM: what an owner gives them, and
+// what they draw.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { Script } from 'node:vm'
@@ -11,7 +12,7 @@ const { outputFiles } = await build({
     resolveDir: 'src/ui',
     contents: `export * from './reference/graph-plot'
       export * from './reference/column-chart'
-      export * from './heat-map'
+      export * from '../../tests/the-squirts/page/heat-map'
       export * from './choice-keys'`,
   },
   absWorkingDir: process.cwd(),
