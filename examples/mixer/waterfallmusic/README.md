@@ -312,6 +312,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices              |
 | `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                       |
 | `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
+| `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                 |
+| `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                  |
 | `@waterfallmusic/sdk/device-tags`                                  | Folder, tags and help of each device, and `tagged(entries)`, which `catalog()` uses                                        |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms`: Factory and User presets for every track device                       |
