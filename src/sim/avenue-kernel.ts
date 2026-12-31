@@ -433,7 +433,12 @@ export function avenueCore(
           : hz
         const band = (rounded ? broad : bands)[b]!, monitor = audition[b]!, level = solos[b]!
         band.set(shape, corner, gain, width, rounded, wake)
-        if (resume || wake) band.reset()
+        // Both banks stop during solo. A simultaneous voicing change
+        // crossfades through the old bank as well as the selected one.
+        if (resume) {
+          bands[b]!.reset()
+          broad[b]!.reset()
+        } else if (wake) band.reset()
         monitor.set(shape === 0 ? 6 : shape === 4 ? 5 : 7, Math.min(corner, 0.475 * sr), 0, width)
         if (soloed && level.silent()) monitor.reset()
         level.set(soloed ? amp(gain) / solo : 0)

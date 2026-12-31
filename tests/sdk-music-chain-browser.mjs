@@ -1015,10 +1015,39 @@ async function dragAcross() {
   await tab.context().close()
 }
 
+// A form-associated key receives its own disabled attribute back from Chrome
+// while Lit is drawing. A disabled fieldset is an independent reason to stay off.
+async function reenableControls() {
+  const { tab } = await open(1440, 960)
+  const failures = await tab.evaluate(async () => {
+    const group = document.body.appendChild(document.createElement('fieldset'))
+    const errors = []
+    try {
+      for (const tag of ['music-dropdown', 'music-key']) {
+        const host = group.appendChild(document.createElement(tag))
+        await host.updateComplete
+        for (const [own, parent] of [[true, false], [false, false], [true, true], [false, true], [false, false]]) {
+          group.disabled = parent
+          host.disabled = own
+          await host.updateComplete
+          const field = host.shadowRoot.querySelector('button')
+          if (host.matches(':disabled') !== (own || parent) || field.disabled !== (own || parent))
+            errors.push({ tag, own, parent, button: field.disabled })
+        }
+      }
+    } finally {
+      group.remove()
+    }
+    return errors
+  })
+  assert.deepEqual(failures, [])
+  await tab.context().close()
+}
+
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
+  for (const check of [reenableControls, emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxStroke, pxTouch, pxLaneWindow, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, addedInView, roomForDevice, resizing, dragAcross, floatingRoom, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

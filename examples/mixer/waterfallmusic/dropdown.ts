@@ -289,6 +289,13 @@ export class MusicDropdown extends LitElement {
   formDisabledCallback(off: boolean) {
     this.barred = off
   }
+  // Chrome calls formDisabledCallback while Lit reflects disabled, after
+  // render() has already read barred. Use the final state of both flags.
+  protected override updated() {
+    const off = this.disabled || this.barred
+    const field = this.field
+    if (field.disabled !== off) field.disabled = off
+  }
   protected override willUpdate() {
     if (this.disabled || this.barred) this.close(false)
   }
@@ -479,7 +486,7 @@ export class MusicDropdown extends LitElement {
   }
 
   protected override render() {
-    const { label, text, hint, more, fit, disabled } = this
+    const { label, text, hint, more, fit } = this
     const groups: DropRow[][] = []
     for (const row of this.open ? this.read() : []) {
       const last = groups.at(-1)
@@ -489,7 +496,7 @@ export class MusicDropdown extends LitElement {
     return html`${fit === undefined ? nothing : html`<span class="size" data-text=${fit}></span>`}
       <button type="button" class="field" part="field" popovertarget="menu" role="combobox"
         aria-label=${label} aria-haspopup="listbox" aria-expanded=${this.open} aria-controls="menu"
-        ?disabled=${disabled || this.barred} title=${hint ?? text} @keydown=${focusedKey(this.fieldKey)}
+        title=${hint ?? text} @keydown=${focusedKey(this.fieldKey)}
         @click=${(event: Event) => {
           // The popover target keeps a second press from opening the menu again.
           event.preventDefault()

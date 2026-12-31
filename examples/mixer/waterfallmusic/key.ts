@@ -145,6 +145,9 @@ export class MusicKey extends LitElement {
     super.disconnectedCallback()
   }
   protected override updated() {
+    // The reflected attribute can change barred during this very update.
+    const button = this.button
+    if (button.disabled !== this.off) button.disabled = this.off
     // A key that goes off loses the focus without a word.
     if (this.off) this.rest()
   }
@@ -171,9 +174,9 @@ export class MusicKey extends LitElement {
   }
 
   protected override render() {
-    const { label, hint, pressed, current, off } = this
+    const { label, hint, pressed, current } = this
     return html`<span aria-hidden="true"><slot></slot></span><button type="button" aria-label=${label}
-      title=${hint ?? nothing} aria-pressed=${pressed ?? nothing} aria-current=${current ?? nothing} ?disabled=${off}
+      title=${hint ?? nothing} aria-pressed=${pressed ?? nothing} aria-current=${current ?? nothing}
       @focus=${this.ring} @blur=${this.lift} @keydown=${this.press} @keyup=${this.lift}></button>`
   }
 }
