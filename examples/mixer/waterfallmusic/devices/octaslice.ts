@@ -97,7 +97,8 @@ function unpack(p: Patch, keys: string[], base: number, word: number) {
 const sceneKey = (scene: number, g: number) => 'bank' + scene + 'Word' + g
 const trackKey = (slot: number, g: number) => 'take' + slot + 'Word' + g
 // Every scene has 25 registers for the pattern and its lanes, then these 48.
-// They hold the same three packed lane groups for each noncentral gate position.
+// They hold the same three packed lane groups for each noncentral gate position,
+// where -1 turns the center row and 0 is silence.
 const alternateWords = slots
   .filter(i => i !== 8)
   .flatMap(slot =>
@@ -146,9 +147,7 @@ function savedScene(p: Patch, to: number) {
       0,
     )
   }
-  // Zero means a live rotation of the center row, and 1 is an explicitly
-  // silent word.
-  for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]! + 1
+  for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]!
   return out
 }
 function recall(lib: LoopLibrary, p: Patch, index: number) {
@@ -172,7 +171,7 @@ function recall(lib: LoopLibrary, p: Patch, index: number) {
       word = Math.floor(word / (hi - lo + 1))
     }
   }
-  for (const { key, stored } of sceneWords[index]!) result[key] = Math.max(-1, p[stored]! - 1)
+  for (const { key, stored } of sceneWords[index]!) result[key] = p[stored]!
   for (const key of ['poly', 'trim', 'trackPlay', 'motionPlay']) result[key] = Number(!!result[key])
   result.smooth = clamp(result.smooth!, 0, 20)
   result.length = clamp(result.length!, 1, 16)
@@ -360,7 +359,9 @@ function parameters(lib: LoopLibrary) {
     main('blend', 'Gesture mix', 73),
     main('punch', 'Punch', 23),
     main('level', 'Output', 78),
-    ...sceneWords.flatMap(words => words.map(({ stored, label, size }) => dial(stored, label, -1, size, -1))),
+    ...sceneWords.flatMap(words =>
+      words.map(({ stored, label, size }) => dial(stored, label, -1, size - 1, -1)),
+    ),
   ]
   return fields
 }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
-  catalog, constellation, devicesOn, laneOf, mixerBuses, noteSources, players,
+  catalog, constellation, deviceBank, devicesOn, laneOf, mixerBuses, noteSources, players,
   songDevices, stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -375,4 +375,38 @@ test('PX has a switch while a generator plays beside or over its steps', t => {
   assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [false, false])
   s.setStep(1, 1, { velocity: 0 })
   assert.equal(canBypass(px()), false, 'Without steps it would only disappear')
+})
+
+test('a pad deck recalls each grid of a scene as its register says', () => {
+  const html = (strings, ...values) => ({ strings, values })
+  const visit = part =>
+    Array.isArray(part) ? part.flatMap(visit) : part?.strings ? [part, ...part.values.flatMap(visit)] : []
+  for (const id of ['octaslice', 'cracklebank']) {
+    const d = deviceBank.get(id)
+    const click = (patch, label) => {
+      const next = { ...patch }
+      const face = d.face({
+        html, svg: html, patch, tick: -1, now: () => -1, channel: 1, tempo: 120, notes: [], controls: [], length: 16,
+        change: values => Object.assign(next, values),
+      })
+      for (const { strings, values } of visit(face)) {
+        const i = strings.findIndex((text, i) =>
+          text.endsWith('@click=') && (values.includes(label) || strings[i + 1]?.startsWith('>' + label + '<')))
+        if (i < 0) continue
+        values[i]({ detail: 0, currentTarget: {} })
+        return next
+      }
+      assert.fail('No button ' + label)
+    }
+    const live = d.dials.find(f => f.label === 'Grid 10 register 01')
+    const stored = d.dials.find(f => f.label === 'Scene 02 Grid 10 register 01')
+    assert.deepEqual([stored.min, stored.max], [live.min, live.max])
+    const start = { ...Object.fromEntries(d.dials.map(f => [f.key, f.value])), gates0: 1, target: 1 }
+    const saved = click(start, 'Store scene')
+    // -1 turns the row in the middle, 0 is silence, and 1 is the first step of the first lane.
+    for (const value of [-1, 0, 1, live.max]) {
+      assert.equal(click({ ...saved, [stored.key]: value }, 'Edit scene 02')[live.key], value, id + ' ' + value)
+      assert.equal(click({ ...start, [live.key]: value }, 'Store scene')[stored.key], value, id + ' stores ' + value)
+    }
+  }
 })
