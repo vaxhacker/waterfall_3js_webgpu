@@ -72,6 +72,10 @@ for presets, `scene/dynamics` for simulation, `graphics/renderer` for rendering
 and `controls/input-dispatcher` for input routing. Check the export maps
 when upgrading the packages together.
 
+If your 1.28 host builds a complete `Settings` object by hand, add
+`avenue: null` to leave all strips unassigned. Hosts that start from
+`defaults` in `@waterfallsim/studio/scene/settings` already have that value.
+
 ## Offer WaterfallScript and WebMCP
 
 The simulator imports `offerTools` from `@waterfallsim/studio/automation/register`

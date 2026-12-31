@@ -39,6 +39,7 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private currentBank: RecipeBank<T> | undefined
   private unwatch: (() => void) | undefined
   private readonly titled = new TitledFace(this)
+  private hiddenByTitle = false
   declare private saved: Recipe<T>[] | undefined
 
   set bank(bank: RecipeBank<T>) {
@@ -100,7 +101,9 @@ export class PresetPicker<T extends object = Settings> extends LitElement {
   private items: Recipe<T>[] = []
   private groups = new Map<string, Recipe<T>[]>()
   protected override willUpdate(changes: PropertyValues) {
-    this.hidden = this.titled.on
+    // Restore only a picker we hid ourselves.
+    if (this.titled.on && !this.hidden) this.hidden = this.hiddenByTitle = true
+    else if (!this.titled.on && this.hiddenByTitle) this.hidden = this.hiddenByTitle = false
     if (changes.has('subject') || changes.has('instant') || changes.has('scene')) this.pending = this.applied = undefined
     const preserve = preservedKeys(this.currentBank, this.settings)
     if (!changes.has('saved') && !changes.has('recipes') && !changes.has('base') && preserve === this.preserve && !changes.has('hint'))

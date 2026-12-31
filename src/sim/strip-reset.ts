@@ -41,6 +41,7 @@ export function resetChannels(s: Settings, id?: ChannelId): Partial<Settings> {
     vintageEQ: keepOthers(s.vintageEQ, ids),
     vintageFX: keepOthers(s.vintageFX, ids),
   }
+  if (ids.some(channel => s.avenue?.[channel])) patch.avenue = keepOthers(s.avenue, ids)
   anchorReset(s, patch)
   return patch
 }

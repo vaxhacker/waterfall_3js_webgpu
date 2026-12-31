@@ -101,7 +101,7 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 ## Sample the current pattern
 
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. Stop in MIDI Mixer also ends a pad audition.
+Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
 
 In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
 
@@ -174,7 +174,9 @@ Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignm
 
 Placing a pattern instrument or a modulator without a MIDI input saves the song as version 4. Its `devices` list records the order, track and permanent number of each placement. The patch, power, level and connections stay in `constellation`. Studio keeps its routes in `settings` and saves bypass as `off` on the placement. Removing the last placement returns the song to version 3. Earlier builds cannot open version 4.
 
-Loading a version 1 or 2 song retains its original source connections. Older builds cannot read version 3. Save a separate copy if you still need the original.
+Loading a version 1 or 2 song retains its original source connections. Keep the original if you still use an earlier build. Even a version 3 song saved here has a `soundVersion` field that WaterfallMusic 1.28 cannot read.
+
+WaterfallMusic drops PUREMOODS and BEAT DEVIL settings and their controller mappings. Both effects remain in WaterfallSim.
 
 ## Write a part in Millrace
 
@@ -224,6 +226,12 @@ Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](ht
 The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **DX200 bass**.
 
 Break Deck has sixteen recorded drum breaks. Set **Reels** to **Breaks** or pick a preset. Chop Marina, Loop Tavern and the other instruments with a source menu list them too, with twelve repeating sequences such as **Magic JD** and **Rowing Beat**.
+
+#### Recording credits
+
+The rack’s sixteen takes and six sets of spectral frames come from 21 instrument and drum samples by [Legowelt](https://www.legowelt.org/samples/). The other 248 takes use Legowelt’s Drumnibus, Drum Wizardry, Electribe ER-1, Yamaha DX200, PSS-795, SY35 and DX, Quasimidi Sirius, Kawai K4, Korg Mono/Poly, E-mu Vintage Pro, Alpha Juno, Juno-106, Jupiter-8, JD-800, Matrix 1000 and Prophet 600 packs and **Legowelt and Elektrovolt’s Roland JV-2080** pack. [The take list](devices/pad-recordings.ts) gives the source names. The original WAV files stay outside the package.
+
+[Cabinet measurements](guitar/CAPTURES.md) lists the five Jester Dyne Productions impulse responses, their sources and CC0 dedication.
 
 ### Connect two Constellation slots
 
@@ -325,6 +333,15 @@ Bottom toolbar → Export WAV → whole song, a span of bars or single tracks
 The KEYBINDINGZ adapter requests input only, with SysEx disabled. It handles note velocities, note-offs, CC, program changes, polyphonic and channel pressure, both halves of the pitch wheel and Start, Continue and Stop. Transport commands use the first channel address for the slot. The input adapter ignores timing clock, active sensing and SysEx. No permission request runs at startup. Releasing an input on unplug drops its hold immediately and keeps the last absolute setting. Saving a gamepad program leaves MIDI bindings intact.
 
 ## Use from another application
+
+### Upgrading from 1.28
+
+- Open devices with `desk.launcher.open(name)`. Use `desk.launcher.apps` for the names available to scripts and mappings. `desk.desktop.apps` now lists only independent windows.
+- For decoded rack samples, replace `pcm[i]` from `@waterfallmusic/sdk/devices/recordings` with `recording(i + 1).left` from `@waterfallmusic/sdk/devices/tape`. This gives normalized float samples at 32 kHz. The new `rackTakes` strings use a packed format.
+- In `@waterfallmusic/sdk/constellation/legowelt`, use `heldNames` in place of `reelNames`. Use `held(i)` to find the corresponding source after the eight synthesized voices.
+- See [What a song keeps](#what-a-song-keeps) before saving over a 1.28 file.
+
+### Hosting a desk
 
 Choose the smallest part your application needs.
 
@@ -482,7 +499,7 @@ receiver.receive(3);
 console.log(sequence.messages());
 ```
 
-Every app and every device that goes on a track has an `@open.<id>` command. Use `controls.describe()` to discover the available targets. `@studio` covers the audio mixer, instruments and modulation. MIDI channels use `@midi1` through `@midi16`.
+Each name in `desk.launcher.apps` has an `@open.<id>` command. Use **Add device** for chain devices without a launcher name. Use `controls.describe()` to discover the available targets. `@studio` covers the audio mixer, instruments and modulation. MIDI channels use `@midi1` through `@midi16`.
 
 Channels, ports, steps and tracks start at 1. Wire status bytes use zero-based channel bits. Program values are 0–127. WF-33 understands programs 0–3. Other programs retain the local patch. Rendering rounds attacks to the nearest 32-sample kernel block at 48 kHz and includes a 1.5 second release tail.
 

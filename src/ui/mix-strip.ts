@@ -56,9 +56,9 @@ export type AudioStripLabel = {
   /** What the line above the level says, from the settings that play now. */
   status?: (settings: Settings) => string
 }
-/** Everything a strip shows. The functions beside it follow the same project. */
+/** Only changes to what the strip shows need a render. */
 const shown = (info?: AudioStripLabel) => info && JSON.stringify([
-  info.name, info.input, info.summary, info.title, info.letter, info.ownName, info.sends,
+  info.name, info.input, info.summary, info.title, info.letter, info.ownName, !!info.rename, info.sends,
 ])
 type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
@@ -170,13 +170,15 @@ export class MixStrip extends SettingsPanel {
   /** A send to any return of the host. One with a setting is edited like those above. */
   private sendTo(send: StripSend, row = false) {
     const { param } = send
+    // A host can replace the callbacks without changing the face.
+    const current = () => this.audioStrip?.sends?.find(item => item.id === send.id)
     return html`<pad-dial ?compact=${!row} ?row=${row} class=${'send-' + send.id} .label=${this.audioStrip!.name + ' Send ' + send.id}
       caption=${row ? send.caption : send.id} .hint=${send.blocked ?? send.label} unit=" dB"
       .min=${-60} .max=${send.max} .step=${.1} .initial=${-60}
       .value=${param ? (this.base ?? this.settings)[param] : send.value ?? -60} .off=${!!send.off} .disabled=${!!send.blocked}
       @focusin=${() => { if (param) this.route(param) }}
-      @dial-enable=${() => send.enable?.()}
-      @dial-value=${(e: CustomEvent<number>) => param ? this.tune({ [param]: e.detail }) : send.set?.(e.detail)}></pad-dial>`
+      @dial-enable=${() => current()?.enable?.()}
+      @dial-value=${(e: CustomEvent<number>) => param ? this.tune({ [param]: e.detail }) : current()?.set?.(e.detail)}></pad-dial>`
   }
   /** Beside the signal chain a send with a setting has a full fader, with typing and routes. */
   private wideSends(sends: readonly StripSend[]) {
@@ -268,7 +270,7 @@ export class MixStrip extends SettingsPanel {
       <mixer-channel-name .label=${'Return '+info.letter} .value=${info.ownName ?? ''} .fallback=${info.title}
         @focusin=${()=>emit(this,'select-track',id)} @channel-name-change=${(e:CustomEvent<ChannelRename>)=>{
           e.stopPropagation()
-          info.rename?.(e.detail.name)
+          this.audioStrip?.rename?.(e.detail.name)
         }}></mixer-channel-name>` : this.channelNumber ? html`
       <mixer-channel-name kind="Audio" .channel=${this.channelNumber} .value=${this.channelName}
         .fallback=${this.audioStrip?.title} placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}

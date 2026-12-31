@@ -15,7 +15,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['controllers', 'metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -78,6 +78,27 @@ const hand = ({ window }, target) => {
   return { pointer, key, send, type }
 }
 const tempo = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
+
+test('Shift+Space respects a host popup and blocked controls', t => {
+  const tab = page(t)
+  let plays = 0, popup = null, blocked = false
+  const controls = tab.sdk.createMusicControllers({ playOn: () => plays++ }, () => {})
+  const disconnect = controls.connect({ popup: () => popup, blocked: () => blocked })
+  const press = () => hand(tab, tab.window.document.body).key('keydown', ' ', { shiftKey: true })
+  try {
+    press()
+    assert.equal(plays, 1)
+    popup = 'help'
+    press()
+    assert.equal(plays, 1, 'help is open')
+    popup = null
+    blocked = true
+    press()
+    assert.equal(plays, 1, 'controls are blocked')
+  } finally {
+    disconnect()
+  }
+})
 
 test('a number reports each step of a drag and one result when the hand lets go', async t => {
   const tab = page(t)

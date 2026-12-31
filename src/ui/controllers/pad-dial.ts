@@ -106,7 +106,7 @@ export class PadDial extends LitElement {
     return html`<label title=${`${this.hint} · ${display}`}><span class="caption">${this.caption ?? this.label}</span>
       <div>${picture ? html`<img alt="" draggable="false" src=${picture}>`
         : html`<canvas width="144" height="144" aria-hidden="true"></canvas>`}
-        ${this.off ? html`<button type="button" aria-label=${'Enable ' + this.label} @click=${() => emit(this, 'dial-enable', null)}></button>`
+        ${this.off ? html`<button type="button" ?disabled=${this.disabled} aria-label=${'Enable ' + this.label} @click=${() => emit(this, 'dial-enable', null)}></button>`
         : html`<input aria-label=${this.label} type="range" ?disabled=${this.disabled} min=${this.min} max=${this.max} step=${this.step ?? 1}
           aria-valuetext=${display} .value=${String(this.value)}
           @wheel=${(e: WheelEvent) => this.drag.wheel(e)}

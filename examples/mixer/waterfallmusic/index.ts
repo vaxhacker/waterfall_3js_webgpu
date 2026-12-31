@@ -182,6 +182,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
     const channel = /^@midi(\d+)\./.exec(id)?.[1]
     return !song || !channel || song.hasTrack(Number(channel))
   }
+  const onTracks = (values: ReadonlyMap<HostKey, number>) =>
+    values.size ? new Map([...values].filter(([id]) => onDesk(id))) : values
   if (song) {
     for (const name of [
       'steps',
@@ -320,7 +322,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       if (onDesk(id)) invoke(id)
     },
     read,
-    apply: (changes, offsets) => apply(new Map([...changes].filter(([id]) => onDesk(id))), offsets),
+    apply: (changes, offsets) => apply(onTracks(changes), onTracks(offsets)),
     presets: factory,
     // Without a score there is nothing to put in their place. Leave them saved.
     ...(song && { retired }),
@@ -387,7 +389,8 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const disconnect = connectControllers(devices, options)
       const forget = mix.playOn
         ? inputDispatcher.register('preview', event => {
-            if (!isPlayOn(event) || options?.modal?.() || devices.learn || devices.testing) return
+            if (!isPlayOn(event) || devices.learn || devices.testing) return
+            if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
             event.preventDefault()
             // A held key would stop what it has just started.
             if (!event.repeat) host.invoke('@transport.playOn')

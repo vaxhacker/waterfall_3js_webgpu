@@ -61,6 +61,8 @@ export function sketch(buffer, windows) {
     out[w * (2 * signs + 2) + 2 * signs] = l2
     out[w * (2 * signs + 2) + 2 * signs + 1] = r2
   }
+  // A NaN residual would otherwise look like a zero difference.
+  if (!out.every(Number.isFinite)) throw Error('Non-finite audio in song')
   return [...out]
 }
 

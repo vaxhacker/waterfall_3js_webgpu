@@ -23,6 +23,7 @@ export function peakLevel(buffer: AudioBuffer) {
 
 // Stereo PCM, 16-bit by default. Keep the levels as mixed, clamping peaks to full scale.
 export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }: WaveOptions = {}) {
+  if (full === 0) full = 1
   let clipped = false
   const float = bits === 32
   const frame = bits / 4

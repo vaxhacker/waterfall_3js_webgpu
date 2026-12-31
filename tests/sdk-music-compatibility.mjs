@@ -15,6 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { parseArgs } from 'node:util'
 import { brotliCompressSync, brotliDecompressSync, constants } from 'node:zlib'
 import { build } from 'esbuild'
+import { cpuLanes } from './cores.mjs'
 import { compareSketch, same, songFacts } from './music-compatibility/measure.mjs'
 
 const here = file => fileURLToPath(new URL(file, import.meta.url))
@@ -103,7 +104,8 @@ function readFacts(file, songs, processes) {
     child.on('error', failed)
     child.on('exit', code => code ? failed(Error('A measuring process stopped with code ' + code)) : done())
   })
-  return Promise.all(Array.from({ length: processes }, run)).then(() => ({ bank, results }))
+  const length = Math.min(processes, cpuLanes(), songs.length)
+  return Promise.all(Array.from({ length }, run)).then(() => ({ bank, results }))
 }
 
 /** Render complete songs with the export of each checkout, two at a time in one browser. */
