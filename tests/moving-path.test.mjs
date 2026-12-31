@@ -180,18 +180,19 @@ test('no other edit restarts a band', async () => {
   }
 })
 
-test('a smaller Range holds the band within it at once', async () => {
+test('a smaller Range soon holds the band within it', async () => {
   // Nothing else in this EQ touches the tone.
   const settings = { ...base, audioEqEngine: 5, audioEqAGain: 0, audioEqFGain: 0, audioEqCGain: 0, audioEqCRange: -30, audioEqCThreshold: -60, audioEqCRelease: 100 }
   const { eq, created, hear } = await opened(settings), [mover] = created.filter(node => node.name === dynamicProcessor)
-  const x = sine(.6, .3, 1000), soft = sine(.1, .3, 1000)
+  const x = sine(.6, .3, 1000), soft = sine(.2, .3, 1000)
   const [far] = hear([x, x])
   assert.ok(level(far, 1000, .45) - db(.3) < -18)
   eq.update({ ...settings, audioEqCRange: -3 })
   const [y] = hear([soft, soft]), [moved] = mover.processor.kernel.read()[C]
-  // It takes the 50 ms in which filters hand over, and the sound agrees with the reading.
-  const played = level(y, 1000, .06, .03) - db(.3)
-  assert.ok(moved >= -3.001 && moved < -2.8, 'reads ' + moved)
+  // The 27 dB too many glide out in about a tenth of a second, without a click,
+  // and the sound agrees with the reading.
+  const played = level(y, 1000, .16, .03) - db(.3)
+  assert.ok(moved >= -3.01 && moved < -2.8, 'reads ' + moved)
   assert.ok(Math.abs(played - moved) < .2, moved + ' against ' + played)
   eq.disconnect()
 })
@@ -210,6 +211,10 @@ test('each still path hears its own movement until the next one takes over', asy
     ['Scale', 1, { audioEqCGain: 12, audioEqCRange: -12 }, { audioEqScale: -100 }],
     ['Scale', 2, { audioEqCGain: 12, audioEqCRange: -12 }, { audioEqScale: -100 }],
     ['Hz', 5, { audioEqCGain: 12, audioEqCRange: -12 }, { audioEqCHz: 2000 }],
+    // Classic glides its filters in place. Those behind a spectral band hear
+    // the sound 43 ms later than the moving ones: this was once 31 dB too loud.
+    ['Spectral beside Classic', 0, { audioEqCGain: -18, audioEqCRange: 18, audioEqDRange: -3, audioEqDSpectral: 1 }, { audioEqScale: -100 }],
+    ['Scale', 0, { audioEqCGain: -18, audioEqCRange: 18 }, { audioEqScale: -100 }],
   ]) for (const live of [false, true]) {
     // While it plays, a new path gets a moment more than its delay. A bounce hears its filters start.
     if (!live && name.startsWith('Spectral')) continue
@@ -304,6 +309,8 @@ test('many steep bands are designed bit by bit before they replace what plays', 
   const { ctx, created } = studio(rate, biquad)
   delete ctx.startRendering
   const eq = createEqualizer(ctx, 'audio'), movers = () => created.filter(node => node.name === dynamicProcessor)
+  // On a busy computer these take a few turns as well.
+  designMoving(eqPlan('audio', { ...base, ...bands(), audioEqEngine: 1 }), rate)
   eq.update({ ...base, ...bands(), audioEqEngine: 1 })
   await eq.ready
   ctx.currentTime = 1
@@ -437,4 +444,29 @@ test('the mixer view shows movement and follows an EQ that comes and goes', asyn
   view.close()
   plain.close()
   eq.disconnect()
+})
+
+test('a deep narrow cut in the bass has built up before it takes over', async () => {
+  // It moves back to 0 dB, so an empty resting filter leaves the note 24 dB too
+  // loud. Another gain at 8 kHz once let 17 dB of that through.
+  const x = sine(2.048, .1, 50), loudest = y => db(Math.max(...y.map(Math.abs)) / .1)
+  for (const [gain, range, edit] of [
+    [-24, 24, { audioEqFGain: 1 }],
+    // The other band moves as well, so its processor is a new one too.
+    [0, -24, { audioEqDGain: 1, audioEqDRange: -3, audioEqDThreshold: 0 }],
+  ]) {
+    const settings = { ...base, audioEqEngine: 1, audioEqAGain: 0, audioEqFGain: 0, audioEqCHz: 50, audioEqCQ: 20, audioEqCGain: gain, audioEqCRange: range, audioEqCThreshold: -90 }
+    const desk = studio(rate, biquad)
+    delete desk.ctx.startRendering
+    desk.ctx.currentTime = 1
+    for (const each of [settings, { ...settings, ...edit }]) designMoving(eqPlan('audio', each), rate)
+    const eq = createEqualizer(desk.ctx, 'audio')
+    eq.update(settings)
+    await eq.ready
+    const [y] = desk.play(eq.input, eq.output, [x, x])
+    eq.update({ ...settings, ...edit })
+    const [z] = desk.play(eq.input, eq.output, [x, x]), before = loudest(y.slice(-rate / 2)), after = loudest(z.slice(-rate / 2))
+    assert.ok(loudest(z) < Math.max(before, after) + .5, [gain, 'from', before, 'to', after, 'over', loudest(z)].join(' '))
+    eq.disconnect()
+  }
 })

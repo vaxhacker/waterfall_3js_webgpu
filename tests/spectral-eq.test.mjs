@@ -384,3 +384,18 @@ test('a cut that becomes a boost does not play its movement as a boost', () => {
   assert.ok(Math.max(...spectralEQ(rate, [{ ...cut, range: -12 }], old.state()).state()[0].share) > .3)
   assert.equal(Math.max(...spectralEQ(rate, [boost], old.state()).state()[0].share), 0)
 })
+
+test('a wider range leaves each frequency as far out as it was', () => {
+  // The kernel kept shares of the range. Half a decibel became thirty at once,
+  // and a tone at -20 dB came out at +7.
+  const x = sine(rate, 1000, .1), small = { hz: 1000, q: 1, shape: 'peaking', range: .5, threshold: -26, attack: .05, release: .1 }
+  const settled = tone(render(spectralEQ(rate, [{ ...small, range: 30 }]), [x])[0], 1000, rate / 2, rate) - db(.1)
+  for (const handed of [false, true]) {
+    const old = spectralEQ(rate, [small]), wide = { ...small, range: 30 }
+    render(old, [x])
+    if (!handed) old.update([wide])
+    const [y] = render(handed ? spectralEQ(rate, [wide], old.state()) : old, [x])
+    const loudest = db(Math.max(...y.slice(rate / 100).map(Math.abs)) / .1)
+    assert.ok(loudest < settled + .3, [handed, loudest, settled].join(' '))
+  }
+})

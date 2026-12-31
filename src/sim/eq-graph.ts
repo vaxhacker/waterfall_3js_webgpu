@@ -1,8 +1,8 @@
-import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { isLinearPhase, masterCoefficients, masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
-import { eqDelay, eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']
@@ -15,6 +15,22 @@ function sameBank(a: Bank, b: Bank, fixed: boolean) {
     return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
       (analog === next.analog || !!analog?.every((v, k) => v === next.analog?.[k]))))
   })
+}
+
+/** Seconds until the resting filters of moving bands have built up, to a
+ * thousandth. A new path starts with empty ones. A deep narrow cut in the bass
+ * lets its note through until then, and the movement that belongs to it would
+ * make that note louder by as much. At most a quarter of a second. */
+function settling(plan: Plan, rate: number) {
+  let radius = 0
+  for (const { moving, spectral } of plan.lanes) for (const band of [...moving, ...spectral]) {
+    if (!band.gain) continue
+    for (const section of movingSections(band, band.gain * band.scale)) {
+      const [, , , a0, a1, a2] = masterCoefficients(section, rate), root = a1 * a1 - 4 * a0 * a2
+      radius = Math.max(radius, root < 0 ? Math.sqrt(a2 / a0) : (Math.abs(a1) + Math.sqrt(root)) / (2 * a0))
+    }
+  }
+  return radius ? Math.min(.25, Math.log(1000) / -Math.log(radius) / rate) : 0
 }
 
 function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
@@ -144,12 +160,15 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
 
   return {
     matches(next: Plan) {
+      // A moving band and its filter at rest have to turn together. Those of Web
+      // Audio glide on their own clock, so Classic gets a new path here as well.
+      const fixed = !!plan.engine || !!moving
       return (
         plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
         !!moving === isMovingPlan(next) && !!moving?.frames === isSpectralPlan(next) &&
         plan.mode === next.mode &&
-        sameBank(plan.common, next.common, !!plan.engine) &&
-        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, !!plan.engine))
+        sameBank(plan.common, next.common, fixed) &&
+        paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, fixed))
       )
     },
     update(next: Plan, initial: boolean) {
@@ -475,8 +494,9 @@ export function createEqualizer<B extends EQBus>(
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering
     // before counting its own delay. Latency changes follow the mix clock.
-    const warm = sameDelay && (plan.engine || isMovingPlan(plan)) && live
-      ? Math.max(.012, (ctx as AudioContext).baseLatency || 0) : 0
+    const moves = isMovingPlan(plan)
+    const warm = sameDelay && (plan.engine || moves) && live
+      ? Math.max(.012, (ctx as AudioContext).baseLatency || 0, moves && replace ? settling(plan, ctx.sampleRate) : 0) : 0
     const fill = !first && replace ? wait + warm : 0
     const start = ctx.currentTime + lead + fill
     if (fill) {

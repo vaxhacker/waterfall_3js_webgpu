@@ -105,8 +105,10 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
     const numbers = [hz, q, pairs, range, attack, release, tilt, width, threshold === 'auto' ? 0 : threshold]
     const before = unit.range
     unit.range = numbers.every(Number.isFinite) ? Math.min(30, Math.max(-30, range)) : 0
-    // A cut that becomes a boost starts from rest.
-    if (unit.range * before < 0) unit.share.fill(0)
+    // Each bin stays as far out as it is, in dB. A cut that becomes a boost starts from rest.
+    if (unit.range && unit.range !== before) {
+      for (let k = 0; k <= half; k++) unit.share[k] = Math.max(0, Math.min(1, unit.share[k]! * before / unit.range))
+    }
     if (!unit.range) {
       unit.move = 0
       unit.share.fill(0)
@@ -359,7 +361,7 @@ function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], to
     const { range = 0, share } = past?.[i] ?? {}
     if (!share || !(unit.range * range > 0)) return
     for (let k = unit.from; k <= unit.to; k++) if (share[k]) {
-      unit.share[k] = share[k]!
+      unit.share[k] = Math.min(1, share[k]! * range / unit.range)
       unit.open = true
     }
   })

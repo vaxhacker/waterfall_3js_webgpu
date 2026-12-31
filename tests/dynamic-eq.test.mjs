@@ -550,3 +550,45 @@ test('a table over the gains a band can reach plays as one over them all', () =>
   const [b] = render(dynamicKernel(rate, { mode: 0, lanes: [[{ ...band, table }], []] }), [x, x])
   for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-4, i + ': ' + a[i] + ' and ' + b[i])
 })
+
+test('a band that jumps to the bass does not bring the level of the treble', () => {
+  // The bass is 7 dB below its threshold. It once rose by 12.9 dB, because its
+  // slow detector still held the level of the loud treble.
+  const x = Float32Array.from({ length: rate }, (_, n) => .5 * Math.sin(2 * Math.PI * 4000 * n / rate) + .005 * Math.sin(2 * Math.PI * 60 * n / rate))
+  const form = { shape: 0, gain: 0, q: 4, range: 24, engine: 1, adaptive: false }
+  const treble = band(rate, { ...form, hz: 4000, threshold: 0 }), bass = band(rate, { ...form, hz: 60, threshold: -38 })
+  for (const handed of [false, true]) {
+    const old = dynamicKernel(rate, treble)
+    render(old, [x, x])
+    if (!handed) old.update(bass)
+    const kernel = handed ? dynamicKernel(rate, bass, old.state()) : old
+    for (let at = 0; at < rate / 4; at += 1200) {
+      render(kernel, [x.subarray(at, at + 1200), x.subarray(at, at + 1200)])
+      close(kernel.read()[0][0], 0, .1, 'moved')
+    }
+  }
+})
+
+test('a small turn of Range keeps the filters of a narrow bass band', () => {
+  // The range became smaller than the movement by a hair. New filters took over,
+  // and the note was up to 6.9 dB too loud until they had built up.
+  const x = sine(1, 40, () => .2), form = { shape: 0, hz: 40, gain: 0, q: 20, threshold: -90, engine: 1, adaptive: false }
+  const kernel = dynamicKernel(rate, band(rate, { ...form, range: -10 }))
+  render(kernel, [x, x])
+  const [before] = render(kernel, [x, x]), out = level(before, 40, .5, .4)
+  kernel.update(band(rate, { ...form, range: -9.9 }))
+  const [after] = render(kernel, [x, x])
+  for (const at of [0, .05, .1, .2, .4]) close(level(after, 40, at, .05), out, .3, at + ' s')
+})
+
+test('another kernel takes over the filters of a narrow bass band', () => {
+  // Empty ones let the note through for a tenth of a second.
+  const x = sine(1, 50, () => .1), form = { shape: 0, hz: 50, gain: 0, q: 20, range: -24, threshold: -90, engine: 1, adaptive: false }
+  const old = dynamicKernel(rate, band(rate, form))
+  render(old, [x, x])
+  const [before] = render(old, [x, x]), out = level(before, 50, .5, .4)
+  for (const gain of [0, .5]) {
+    const [after] = render(dynamicKernel(rate, band(rate, { ...form, gain }), old.state()), [x, x])
+    assert.ok(level(after, 50, 0, .04) < out + 1.5, [gain, level(after, 50, 0, .04), out].join(' '))
+  }
+})
