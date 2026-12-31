@@ -178,26 +178,38 @@ function hardwareRows(project: MusicProject, n: number, out: MidiOutput): DropRo
 // The one open request belongs to the strip which made it, even if its
 // menu was redrawn while the browser waited for permission or for a port.
 const opening = new WeakMap<MidiOutput, { channel: number }>()
-async function playInto(project: MusicProject, out: MidiOutput, n: number, row: string) {
+async function playInto(
+  project: MusicProject,
+  out: MidiOutput,
+  n: number,
+  row: string,
+  commit: () => void,
+) {
   const request = { channel: n }
   const track = project.trackId(n)
+  const { to } = project.sequence.routing(n)
   opening.set(out, request)
+  // Undo and scripts can change the destination without going through leavePort.
   const current = () =>
-    opening.get(out) === request && project.tracks.midi.includes(n) && project.trackId(n) === track
+    opening.get(out) === request &&
+    project.tracks.midi.includes(n) &&
+    project.trackId(n) === track &&
+    project.sequence.routing(n).to === to
   let port = row.slice(portRow.length)
   try {
     if (row === findPorts) {
       await out.connect()
-      if (!current() || out.error || !out.hasAccess) return false
+      if (!current() || out.error || !out.hasAccess) return
       const ports = out.ports()
       if (!ports.length) throw Error('No MIDI output found.')
-      if (ports.length > 1) return false
+      if (ports.length > 1) return
       port = ports[0]!.id
     }
     if (out.selected !== port) await out.select(port)
-    if (!current() || out.selected !== port) return false
+    if (!current() || out.selected !== port) return
     out.arm(n, true)
-    return true
+    // Clear the old send in this turn, before another edit can replace it.
+    if (current() && out.describe().armed.includes(n)) commit()
   } finally {
     if (opening.get(out) === request) {
       opening.delete(out)
@@ -292,24 +304,25 @@ function midiOutput(
   }
   const choose = async ({ detail: { id } }: CustomEvent<RouteChoice>) => {
     const next = Number(id)
-    const hardware = Number.isNaN(next)
+    const commit = () =>
+      edit(() => {
+        const route = sequence.routing(n)
+        if (next) route.to = next
+        else delete route.to
+        sequence.setRouting(n, route)
+      })
     try {
-      if (hardware) {
-        if (!out || !(await playInto(project, out, n, id))) return
-      } else if (out) leavePort(out, n)
+      if (Number.isNaN(next)) {
+        if (out) await playInto(project, out, n, id, commit)
+      } else {
+        if (out) leavePort(out, n)
+        commit()
+      }
     } catch (error) {
-      return edit(() => {
+      edit(() => {
         throw error
       })
     }
-    // Still on its old target while the browser asks, or with several ports to choose from.
-    if (hardware && !out?.describe().armed.includes(n)) return
-    edit(() => {
-      const route = sequence.routing(n)
-      if (next) route.to = next
-      else delete route.to
-      sequence.setRouting(n, route)
-    })
   }
   return html`<music-route-menu caption="MIDI To" .label=${label + ' MIDI To'} .rows=${rows}
     .value=${port ? portRow + port.id : String(to ?? 0)} .text=${port?.name ?? (to ? titles.get(to)! : 'No Output')}

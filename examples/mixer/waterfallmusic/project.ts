@@ -389,7 +389,7 @@ export class MusicProject extends EventTarget {
     this.layout = readTrackLayout(tracks)
     if (opening) {
       this.visit = opening
-      this.opened++
+      this.opened = ++this.nextOwner
       this.wf33Program = undefined
       // An instrumentless track can still connect its first instrument automatically.
       const playing = this.withInstrument()
@@ -495,8 +495,9 @@ export class MusicProject extends EventTarget {
     this.registerAudio(bus)
     return bus
   }
-  // Counts the tracks that have used a slot, so a saved link never reaches
-  // a newer track that happens to have the same number.
+  // History restores the identities it recorded, but never rewinds the
+  // allocator. A sibling branch can use the same slot for a different track.
+  private nextOwner = 0
   private readonly owners = new Map<Slot | TrackId, number>()
   private opened = 0
   /** Tells the track that has this number now from a later one that takes it,
@@ -505,7 +506,7 @@ export class MusicProject extends EventTarget {
     return this.opened + ':' + (this.owners.get(slot) ?? 0)
   }
   private claim(slot: Slot | TrackId) {
-    this.owners.set(slot, (this.owners.get(slot) ?? 0) + 1)
+    this.owners.set(slot, ++this.nextOwner)
   }
   private announceRoutes(...events: string[]) {
     for (const event of events) this.dispatchEvent(new Event(event))
