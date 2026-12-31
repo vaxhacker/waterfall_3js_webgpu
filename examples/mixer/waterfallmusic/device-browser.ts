@@ -232,7 +232,7 @@ export class MusicDeviceBrowser extends LitElement {
       this.unfold(start.key)
       this.step = start.key === aimed ? 'device' : 'tree'
     } else if (asked || !this.walk().includes(this.active)) {
-      const free = this.asking ? undefined : rows.find(row => !this.blocked(row.key))
+      const free = this.look.query.trim() ? undefined : rows.find(row => !this.blocked(row.key))
       this.active = (free ?? rows[0])?.key ?? ''
       if (this.active) this.unfold(this.active)
     }

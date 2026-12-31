@@ -554,6 +554,20 @@ test('the story comes after the picture and the presets, and only where there is
   assert.equal(find('.lore'), undefined)
 })
 
+test('a tag starts from the first device that can be added, words from the best answer', async t => {
+  const fit = key => key === 'chain:orbitloom' ? { state: 'blocked', reason: 'Already on this track' } : undefined
+  const { all, find, settle, rows, type, active } = await mount(t, { fit })
+  find('.more').click()
+  await settle()
+  all('[role=toolbar] button').find(b => b.value === 'Generator').click()
+  await settle()
+  assert.deepEqual(rows(), ['chain:orbitloom', 'chain:pulseforge'])
+  assert.equal(active(), 'chain:pulseforge')
+  assert.equal(find('.add').disabled, false)
+  await type('orbit')
+  assert.equal(active(), 'chain:orbitloom')
+})
+
 test('tags combine, never lead nowhere, and one press clears them', async t => {
   const { all, find, settle, rows, status, type, key, added } = await mount(t)
   const chips = (more = '') => all('[role=toolbar] button' + more)
