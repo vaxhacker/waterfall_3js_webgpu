@@ -274,10 +274,10 @@ export class EqPlot extends LitElement {
     return zoomSteps.find(step => step && extent <= step) ?? maxSpan
   }
   private canEditQ(point: TonePoint) {
-    return slopeQ(point.shape ?? 0, this.mastering) !== 'fixed'
+    return slopeQ(point.shape ?? 0, !!this.mastering) !== 'fixed'
   }
   private limitedQ(point: TonePoint) {
-    return slopeQ(point.shape ?? 0, this.mastering) === 'limited'
+    return slopeQ(point.shape ?? 0, !!this.mastering) === 'limited'
   }
   private get canHunt() {
     return this.mastering && this.scope && !this.bypass && !this.huntDisabled
