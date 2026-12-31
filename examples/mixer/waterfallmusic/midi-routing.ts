@@ -178,13 +178,7 @@ function hardwareRows(project: MusicProject, n: number, out: MidiOutput): DropRo
 // The one open request belongs to the strip which made it, even if its
 // menu was redrawn while the browser waited for permission or for a port.
 const opening = new WeakMap<MidiOutput, { channel: number }>()
-async function playInto(
-  project: MusicProject,
-  out: MidiOutput,
-  n: number,
-  row: string,
-  commit: () => void,
-) {
+async function playInto(project: MusicProject, out: MidiOutput, n: number, row: string, commit: () => void) {
   const request = { channel: n }
   const track = project.trackId(n)
   const { to } = project.sequence.routing(n)

@@ -1069,7 +1069,9 @@ export function renderWave(
       // When a short key releases over a held key, resume tracing the
       // older voice on the first output frame after the release.
       const release =
-        trace?.frames && voice && reader.voices.length > 1 ? cursor + Math.ceil(voice.rest / factor) : Infinity
+        trace?.frames && voice && reader.voices.length > 1
+          ? cursor + Math.ceil(voice.rest / factor)
+          : Infinity
       const end = Math.min(until, next, release)
       if (oversampled) oversampled(end)
       else reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
