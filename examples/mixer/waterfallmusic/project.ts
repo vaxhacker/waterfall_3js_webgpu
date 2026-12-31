@@ -21,11 +21,11 @@ import {
 } from '@waterfallsim/studio/scene/px24'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
-import { applyPatch } from '@waterfallsim/studio/scene/recipe'
+import { patchView } from '@waterfallsim/studio/scene/recipe'
 import {
   modulate,
   respectSourcePower,
-  retune,
+  retuneEdit,
   sequenceFrame,
   type ChainSignal,
   type MappingEdit,
@@ -145,6 +145,9 @@ export class Px24XXL extends StepSequence {
     this.changed()
   }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
+  protected override rowParts(i: number) {
+    return [...super.rowParts(i), this.patterns[i]]
+  }
   override replaceFrom(source: StepSequence, edited?: Iterable<number>) {
     if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
@@ -387,6 +390,89 @@ export class MusicProject extends EventTarget {
     if (!this.layout.midi.includes(this.sequence.selectedChannel))
       this.sequence.selectChannel(this.layout.midi[0] ?? 1)
     this.tracksChanged()
+  }
+
+  /** The local Undo buttons and automatic first output belong to the version
+   * being edited. None of this bookkeeping goes in a song file. */
+  editState() {
+    return {
+      opened: this.opened,
+      owners: [...this.owners],
+      unrouted: [...this.unrouted],
+      removed: this.removed.slice(),
+      input: this.previousInput,
+      submix: this.lastPaths,
+      wiring: this.sequence.routingUndo(),
+    }
+  }
+  private retracing = false
+  get revisiting() {
+    return this.retracing
+  }
+  /** Install a checked revision on the existing desk. The final graph can be
+   * valid even if connecting one of its edges to the old graph would loop. */
+  revisit(
+    tracks: MusicTracks,
+    names: readonly string[] | undefined,
+    outputs: readonly AudioDestination[],
+    clips: [ClipDestination, ClipDestination],
+    paths: Submix,
+    modes: SendModes,
+    feeds: StripFeeds,
+    lanes: ReturnLanes,
+    state: ReturnType<MusicProject['editState']>,
+    apply: () => void,
+  ) {
+    const was = this.layout
+    const layoutChanged = !alike(tracks, was)
+    // Repatch first. The graph checks all edges before it touches any node.
+    if (
+      !alike(paths, this.paths) ||
+      !alike(modes, this.modes) ||
+      !alike(feeds, this.feeds) ||
+      !alike(clips, this.clipOutputs) ||
+      !alike(lanes, this.lanes)
+    ) {
+      try {
+        this.audio.submix(paths, modes, this.activeStripFeeds(feeds, clips), returnGraph(lanes))
+      } catch {
+        // The running mixer can refuse a connection, e.g. during capture.
+        return false
+      }
+    }
+    this.retracing = true
+    try {
+      this.batch(() => {
+        if (layoutChanged) this.layout = tracks
+        this.names = audioSlots.map((_, i) => names?.[i] ?? '')
+        this.destinations = outputs.slice()
+        this.clipOutputs = [...clips]
+        this.paths = paths
+        this.modes = modes
+        this.feeds = feeds
+        this.lanes = lanes
+        this.opened = state.opened
+        this.owners.clear()
+        for (const [slot, owner] of state.owners) this.owners.set(slot, owner)
+        this.unrouted.clear()
+        for (const n of state.unrouted) this.unrouted.add(n)
+        this.removed = state.removed.slice()
+        this.previousInput = state.input
+        this.lastPaths = state.submix
+        this.undoIssue = undefined
+        this.hold({})
+        apply()
+        this.sequence.restoreRoutingUndo(state.wiring)
+        if (layoutChanged) this.setTracks(tracks)
+        for (const n of was.midi)
+          if (!tracks.midi.includes(n))
+            this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
+        this.announceRoutes('audio-name', 'audio-route', 'gate-change', 'clip-route')
+      })
+    } finally {
+      this.retracing = false
+    }
+    return true
   }
   addMidiTrack() {
     const n = channelNumbers.find(id => !this.layout.midi.includes(id))
@@ -1064,16 +1150,14 @@ export class MusicProject extends EventTarget {
       }
     this.replaceSubmix(this.paths, true, this.modes, next)
   }
-  // A tap without a monitor field always listens. Direct Audio To routes never depend on arm.
-  activeStripFeeds(feeds = this.feeds): StripFeeds {
+  // A tap without a monitor field always listens. New audio inputs start
+  // Off. Direct Audio To routes never depend on arm.
+  activeStripFeeds(feeds = this.feeds, clips = this.clipOutputs): StripFeeds {
     return Object.fromEntries(
       Object.entries(feeds).filter(([id, feed]) => {
         if (feed.monitor === 'off') return false
         if (feed.monitor !== 'auto') return true
-        return (
-          feed.armed &&
-          !this.clipOutputs.some((bus, slot) => bus === id && this.clips.clipBuffer(slot as 0 | 1))
-        )
+        return feed.armed && !clips.some((bus, slot) => bus === id && this.clips.clipBuffer(slot as 0 | 1))
       }),
     )
   }
@@ -1421,7 +1505,7 @@ export class MusicProject extends EventTarget {
     return this.cached
   }
   get performance() {
-    return { ...performancePatch(this.settings, this.placements.placed), ...this.offsets }
+    return { ...performancePatch(this.settings, this.placements.resting), ...this.offsets }
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1466,29 +1550,35 @@ export class MusicProject extends EventTarget {
     // Parking or restoring a send synchronously publishes the sequence edit
     // through this same handler. A second project notification would repeat it.
     if (version === this.sequence.performanceVersion) this.dispatchEvent(new Event('change'))
-    for (const n of assigned) this.connectFirstOutput(n)
+    if (!this.retracing) for (const n of assigned) this.connectFirstOutput(n)
   }
   /** When the host has staged its own MIDI program edits it can commit the
    * underlying patch without writing back to the active channel. */
   tune(patch: Partial<Settings>, { updateProgram = true, keepClock = false } = {}) {
     patch = musicPatch(patch)
     const tempo = patch.audioTempo
-    const s = this.settings
+    // A bypass mask needs a materialized patch. An ordinary drag can use
+    // the existing view or read through the receiver's private frame.
+    const s = this.cached ?? (this.placements.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
-    const playing = performancePatch(s, this.placements.placed)
+    const playing = performancePatch(s, this.placements.resting)
+    const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
-    if (!patch.octopus && this.placements.find('studio:octopus')?.off)
+    if (!patch.octopus && this.placements.resting.some(row => row.key === 'studio:octopus'))
       patch = { ...patch, octopus: s.octopus }
-    const edited = applyPatch(s, patch)
-    const next = keepClock ? edited : retune(playing, edited, this.at, this.chain)
+    // The Studio edit frame owns every derived change too (including
+    // linked tape decks and macros). Keep the main fader out of song time.
+    const edited = patchView(s, patch)
+    const next = keepClock || volume ? edited : retuneEdit(playing, edited, this.at, this.chain)
+    const timing = next.audioSwing !== s.audioSwing
     this.batch(() => {
       // The selected MIDI program is a live overlay. Turning a different dial
       // must not overwrite the sound to restore when the overlay is removed.
       if (patch.audioWf33Sound === undefined) next.audioWf33Sound = this.receiver.authoredSound
-      this.receiver.setScene(next)
+      this.receiver.editScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
-      else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
+      else if (timing) this.sequence.timingChanged()
       if (updateProgram && this.receiver.followsProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })

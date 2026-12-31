@@ -379,6 +379,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   limiter.connect(output)
   const live = new Map<AudioBufferSourceNode, () => void>()
   let frozen: Ice | undefined, view: Reading | undefined, current: Patch | undefined
+  let loading: Promise<void> | undefined
   let lastFrame = Math.round(ctx.currentTime * ctx.sampleRate)
   let revision = 0,
     closed = false,
@@ -424,7 +425,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (!keepCurrent) frozen = view = undefined
       if (p.take && p.kept && !keepCurrent) {
         const key = p.kept
-        void localTake(key)
+        loading = localTake(key)
           .then(ice => {
             if (
               closed ||
@@ -591,6 +592,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
   return {
     input,
+    get ready() {
+      return loading
+    },
     update,
     trigger(p, f, note, velocity, duration = f.seconds) {
       if (closed) return

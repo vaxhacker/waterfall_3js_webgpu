@@ -1,6 +1,6 @@
 import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
 import { avenue } from '@waterfallmusic/sdk/avenue'
-import { devicesOn, parseKey } from '@waterfallmusic/sdk/chain-place'
+import { devicesOn, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -66,12 +66,16 @@ export class DeviceLauncher {
   /** The device that a name means now. */
   find(name: string): TrackDevice | undefined {
     const { project } = this
-    const { midi } = project.tracks
-    const on = (channel: number) =>
-      devicesOn(project, channel).find(({ entry }) => windowName(entry.key) === name)
+    const on = (place: ChainPlace) =>
+      devicesOn(project, place).find(({ entry }) => windowName(entry.key) === name)
     const here = on(project.sequence.selectedChannel)
     if (here) return here
-    const others = midi.flatMap(channel => on(channel) ?? [])
+    // Count a shared strip once. Returns and Main need no MIDI track.
+    const { midi, audio } = project.tracks
+    const places: readonly ChainPlace[] = names.get(name)?.at.startsWith('strip:')
+      ? [...audio, ...project.returns.map(id => project.returnChannel(id)), 'Master']
+      : midi
+    const others = places.flatMap(place => on(place) ?? [])
     return others.length === 1 ? others[0] : undefined
   }
 
@@ -79,9 +83,9 @@ export class DeviceLauncher {
   async open(name: string, ready?: DesktopReady) {
     const device = names.has(name) ? this.find(name) : undefined
     if (device) {
-      const { channel, uid } = device
-      const shown = this.windows.open(channel, uid, ready && ((_, current) => ready(current)))
-      this.opened.set(name, this.windows.idOf(channel, uid)!)
+      const { bus, channel, uid } = device
+      const shown = this.windows.open(bus ?? channel, uid, ready && ((_, current) => ready(current)))
+      this.opened.set(name, this.windows.idOf(bus ?? channel, uid)!)
       return shown
     }
     const missing = names.get(name)
@@ -100,7 +104,7 @@ export class DeviceLauncher {
     // for all 230 names at once, so skip those without any window.
     if (!this.windows.keys.some(key => windowName(key) === name)) return undefined
     const device = this.find(name)
-    return device && this.windows.idOf(device.channel, device.uid)
+    return device && this.windows.idOf(device.bus ?? device.channel, device.uid)
   }
   isOpen(name: string) {
     const id = this.window(name)

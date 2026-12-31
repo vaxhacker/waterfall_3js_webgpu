@@ -22,6 +22,8 @@ export interface TreeNode {
   /** The node has a body, supplied by the owner in the slot named `id`. */
   readonly filled?: boolean | undefined
   readonly children?: readonly TreeNode[] | undefined
+  /** Lets a lazy folder draw its arrow before reading its children. */
+  readonly hasChildren?: boolean | undefined
 }
 const fold = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase()
 
@@ -66,6 +68,7 @@ interface Row {
  *
  * @fires toggle-node {id, open}
  * @fires choose-node id
+ * @fires activate-node id, when Enter and double click have a separate action
  * @fires focus-node id, when the keyboard moves to a row. A focus event from
  *   one row to the next does not leave this element.
  */
@@ -75,6 +78,7 @@ export class TreeView extends LitElement {
     expanded: { attribute: false },
     label: {},
     picks: { type: Boolean, reflect: true },
+    activates: { type: Boolean },
     selected: {},
     symbol: { attribute: false },
     detail: { attribute: false },
@@ -88,6 +92,8 @@ export class TreeView extends LitElement {
   /** Names the tree for assistive technology. */
   declare label: string
   declare picks: boolean
+  /** A picker can give Enter and double click a second action. */
+  declare activates: boolean
   declare selected: string
   /** Draws an icon for a row. */
   declare symbol?: (node: TreeNode) => unknown
@@ -113,14 +119,14 @@ export class TreeView extends LitElement {
     this.picks = false
   }
 
-  private opens({ filled, children }: TreeNode) {
-    return !!children?.length || (!this.picks && !!filled)
+  private opens(node: TreeNode) {
+    return (node.hasChildren ?? !!node.children?.length) || (!this.picks && !!node.filled)
   }
   /** Rows in open branches from top to bottom. */
   private rows(nodes = this.nodes, parent = '', found: Row[] = []) {
     for (const node of nodes) {
       found.push({ node, parent })
-      if (node.children && this.expanded.has(node.id)) this.rows(node.children, node.id, found)
+      if (this.expanded.has(node.id) && node.children) this.rows(node.children, node.id, found)
     }
     return found
   }
@@ -224,7 +230,8 @@ export class TreeView extends LitElement {
       for (const other of rows)
         if (other.parent === parent && this.opens(other.node) && !this.expanded.has(other.node.id))
           emit(this, 'toggle-node', { id: other.node.id, open: true })
-    } else if ((e.key === 'Enter' && !e.shiftKey) || (e.key === ' ' && !this.typing(e))) this.activate(node)
+    } else if (e.key === 'Enter' && !e.shiftKey && this.picks && this.activates) emit(this, 'activate-node', node.id)
+    else if ((e.key === 'Enter' && !e.shiftKey) || (e.key === ' ' && !this.typing(e))) this.activate(node)
     else if (e.key.length === 1 && (/[\p{L}\p{N}]/u.test(e.key) || e.key === ' ')) go(this.typeahead(e, rows.map((r) => r.node), at))
     else return
     e.preventDefault()
@@ -261,9 +268,10 @@ export class TreeView extends LitElement {
   }
   private branch(nodes: readonly TreeNode[], level: number, path: string, built: ReadonlySet<TreeNode>): unknown {
     return repeat(nodes.filter((node) => built.has(node)), ({ id }) => id, (node, i) => {
-      const { id, label, note, count, dim, tip, filled, children } = node
+      const { id, label, note, count, dim, tip, filled } = node
       const folder = this.opens(node)
       const open = folder && this.expanded.has(id)
+      const children = open ? node.children : undefined
       // A place in the tree, so it stays unique if a label is there twice.
       const key = `${path}-${i}`
       const decor = this.decorate?.(node)
@@ -275,7 +283,11 @@ export class TreeView extends LitElement {
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action && decor?.actionKey ? decor.actionKey : nothing}
           aria-disabled=${dim === 'off' ? 'true' : nothing} tabindex=${id === this.active ? 0 : -1}>
         <div class="row" ?data-marked=${decor?.marked} data-dim=${dim ?? nothing} title=${tip ?? nothing} draggable=${decor?.drag && !decor.editor ? 'true' : nothing} @click=${(e: Event) => this.press(e, node)}
-          @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>
+          @dblclick=${(e: Event) => {
+            if (!this.picks || (e.target as Element).closest('.twist, .action')) return
+            if (this.activates) emit(this, 'activate-node', node.id)
+            else this.toggle(node)
+          }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
           ${decor?.editor ?? html`<span class="label" id=${key} title=${this.picks ? (tip ? `${label} · ${tip}` : label) : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>`}
           ${action ? html`<span class="action">${action}</span>` : nothing}

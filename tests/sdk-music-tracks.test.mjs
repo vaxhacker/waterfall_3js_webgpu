@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
   constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, songDevices, stripDevices,
-  synonyms, trackDevices, vintageUnits,
+  studioApp, synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -42,7 +42,7 @@ test('the catalog describes every device of every bank once', () => {
     ...effects.map(id => 'strip:' + id),
     ...vintageUnits.map(unit => 'strip:EQ+:' + unit.id),
     ...Object.keys(constellation).map(id => 'constellation:' + id),
-    ...[...studio, 'lfo', 'octopus', 'sensor'].map(id => 'studio:' + id),
+    ...studio.map(id => 'studio:' + id),
   ]
   assert.deepEqual(rows.map(r => r.key).sort(), expected.sort())
   for (const row of rows) {
@@ -204,7 +204,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 3 + 30 + effects.length + 15)
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -337,9 +337,6 @@ test('songDevices names everything that cannot live on a track, and why', t => {
       setOn(false)
     }
   }
-  const lfo = () => songDevices(project).find(d => d.entry.key === 'studio:lfo')
-  project.connect('audioBells', 1, true)
-  assert.equal(lfo().on, true)
 
   // One that could be on a track but plays by itself is in sight too.
   for (const id of [...listening, 'cascade8']) {
@@ -463,7 +460,6 @@ function everything(project) {
     }
   })
   project.setConstellation(rack)
-  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, 2, 'studio:' + id)
   Object.entries(constellation).forEach(([id, { midi, kind }], i) => {
     if (!midi && kind !== 'effect') addDevice(project, (i % 16) + 1, 'constellation:' + id)
   })
@@ -740,8 +736,7 @@ test('a rack that nobody has arranged stays as it is until somebody edits it', t
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
-  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, n, 'studio:' + id)
-  const song = id => on(project, n, 'studio:' + id).settings
+  const song = id => studioApp(project, id).settings
   const lfo = song('lfo').read()
   assert.equal(typeof lfo.shapeA, 'string')
   assert.equal(typeof lfo.loopA, 'boolean')
@@ -765,8 +760,9 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   const missing = apps.map(([id]) => id).filter(id => !entry('studio:' + id) && id !== 'wf33')
   assert.deepEqual(missing.sort(), [
     'avenue', // A fixed insert on the audio strip.
-    'beatdevil', // Shane took both of these out of Music.
+    'beatdevil',
     'puremoods',
+    'lfo', 'octopus', 'sensor', // Song-wide apps.
     'input', // Chooses what the sensor hears.
     'mixer', // Its strips are the audio tracks, its effects are in the catalog.
     'px24', // PX-24XXL is its larger version.

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, audioNodes, checkedMixRouting, checkedReturns, createMixer, defaults, mixKey, mixTiming,
   loopCeiling, loopKnee, loopLimit, mixerBuses, onlyStrip, resetSends, returnSendTop, returnState, returnStrips,
   sendsOf, spareStrips, stripState,
 } from './midi/workstation.mjs'
@@ -151,6 +151,17 @@ function refusesDamage(p, docs, a, b) {
   }
   assert.doesNotThrow(() => docs.load(before))
 }
+
+test('the Studio routing tuple only includes returns if the host passes them', () => {
+  const modes = { TapeA: 'legacy', TapeB: 'legacy' }
+  assert.deepEqual(checkedMixRouting(true, {}, modes, {}), [{}, modes, {}])
+  assert.deepEqual(checkedMixRouting(true, {}, modes, {}, {}), [{}, modes, {}, {}])
+})
+
+test('returns reject malformed send tables', () => {
+  assert.throws(() => checkedReturns({ TapeA: { levels: [] } }, {}, {}), TypeError)
+  assert.throws(() => checkedReturns({ TapeA: { levels: {}, sends: { TapeB: -6 } } }, {}, {}), TypeError)
+})
 
 test('nothing can be routed into or out of a lent strip', t => {
   const { p, strips: [a, b] } = desk(t)
@@ -428,6 +439,59 @@ test('a track exported alone keeps what a return plays into it', t => {
   assert.equal(p.sendLevel(c, 'C'), -9, 'The song keeps its sends')
 })
 
+test('a mixed stem keeps a return that reaches its track through another return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  p.routeReturn('A', 'sends')
+  p.setSend(a, 'A', -3)
+  p.setSend('A', 'C', -6)
+  p.routeReturn('C', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.paths[a], 'sends')
+  assert.equal(alone.closed[mixKey(a, 'TapeA')], undefined)
+  assert.equal(alone.closed[mixKey(a, 'TapeB')], -60)
+  assert.equal(onlyStrip(p, a).paths[b], undefined, 'the returns still reach Main through b')
+})
+
+test('a mixed stem keeps the group feeding its return and closes the other sends', t => {
+  const { p, strips: [a, b, group] } = desk(t)
+  p.routeStrip(a, group)
+  p.setSend(group, 'A', -3)
+  p.setSend(a, 'B', -6)
+  p.routeReturn('A', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.paths[a], group)
+  assert.equal(alone.paths[group], 'sends')
+  assert.equal(alone.closed[mixKey(a, 'TapeB')], -60)
+})
+
+test('a mixed stem takes only the path through the selected strip from an upstream return', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  p.setSend(a, 'A', -3)
+  p.setSend('A', 'C', -6)
+  p.setSend('A', 'B', -9)
+  p.routeReturn('C', b)
+  const alone = onlyStrip(p, b)
+  assert.equal(alone.closed[mixKey(a, 'TapeA')], undefined)
+  assert.equal(alone.returns.A?.to, 'sends')
+  assert.equal(alone.returns.C.sends.A, -6)
+  assert.equal(alone.returns.B?.sends?.A, undefined)
+  assert.equal(p.returnOutput('A'), 'main')
+  assert.equal(p.sendLevel('A', 'B'), -9)
+})
+
+test('a mixed stem keeps the input to a monitored group only while listening', t => {
+  const { p, strips: [a, group, b] } = desk(t)
+  p.routeStrip(a, group)
+  for (const mode of ['in', 'off']) {
+    p.listenTo(b, group, 'post', mode)
+    const alone = onlyStrip(p, b)
+    assert.equal(alone.paths[a], mode === 'in' ? group : 'sends')
+    assert.equal(alone.paths[group], 'sends')
+  }
+})
+
 test('undo of a route waits until it can no longer feed back', t => {
   const { p, strips: [a, b] } = desk(t)
   p.addReturn()
@@ -539,6 +603,18 @@ test('the mixer shows a send for every return, and clearing them can be undone',
   p.addReturn()
   back()
   assert.equal(p.sendLevel(a, 'C'), -60)
+})
+
+test('undoing Clear sends skips removed tracks and sends disabled since the clear', t => {
+  const { p, strips: [a, b] } = desk(t)
+  p.addReturn()
+  for (const from of [a, b, 'B']) p.setSend(from, 'C', -12)
+  const undo = returnStrips(p).get(p.returnChannel('C')).clearSends()
+  p.removeAudioTrack(a)
+  p.enableSend('B', 'C', false)
+  undo()
+  assert.equal(p.sendLevel(b, 'C'), -12)
+  assert.equal(p.sendEnabled('B', 'C'), false)
 })
 
 test('the strip of a return that has gone still draws once', t => {
@@ -727,6 +803,34 @@ test('automation cannot open a send that would feed back', () => {
   mixer.submix({}, undefined, {}, {})
   mixer.update(s)
   near(sent('Drone'), amp(-6), 'open again')
+  mixer.close()
+})
+
+test('lending a strip disconnects the old track sends before a return can play back through it', () => {
+  const { mixer, main, tape } = graph()
+  const [c] = spareStrips
+  tape.a.input.connect(tape.a.post)
+  mixer.update({ ...defaults, [mixKey(c, 'TapeA')]: 0 })
+  near(gainTo(mixer.strip(c).post, tape.a.input), 1, 'track sends to A')
+  mixer.submix({}, undefined, {}, {
+    TapeA: { levels: {}, to: 'Falls' },
+    [c]: { mode: 'post', levels: { Falls: -6 } },
+  })
+  mixer.update({ ...defaults })
+  gainTo(tape.a.input, main)
+  mixer.close()
+})
+
+test('closing a send lets the next one play in the other direction', () => {
+  const { mixer, a, b } = graph()
+  const s = { ...defaults }
+  for (const { id } of mixerBuses) for (const to of ['TapeA', 'TapeB']) s[mixKey(id, to)] = -60
+  mixer.submix({}, undefined, {}, { TapeA: { levels: {}, to: 'Drone' }, TapeB: { levels: {}, to: 'Falls' } })
+  for (const [from, to] of [['Falls', 'TapeA'], ['Drone', 'TapeB'], ['Falls', 'TapeA']]) {
+    mixer.update({ ...s, [mixKey(from, to)]: 0 })
+    near(gainTo(mixer.strip(from).post, to === 'TapeA' ? a : b), 1, from + ' to ' + to)
+    mixer.update(s)
+  }
   mixer.close()
 })
 

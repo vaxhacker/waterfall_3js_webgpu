@@ -4,7 +4,15 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
+import { sketch } from './music-compatibility/measure.mjs'
 import { source } from './the-squirts/probes.mjs'
+
+test('a non-finite sample cannot pass the song compatibility comparison', () => {
+  for (const value of [NaN, Infinity, -Infinity]) {
+    const buffer = { length: 2, numberOfChannels: 2, getChannelData: side => [0, side ? value : 0] }
+    assert.throws(() => sketch(buffer, 1), /non-finite/i)
+  }
+})
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))

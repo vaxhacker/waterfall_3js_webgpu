@@ -48,7 +48,8 @@ export class RouteView {
     delete this.parent
   }
   get used(): boolean { return this.local ?? this.parent?.used ?? this.sparse }
-  private get starts(): boolean { return this.parent?.starts ?? this.sparse }
+  /** This desk starts with the used rows only. */
+  get starts(): boolean { return this.parent?.starts ?? this.sparse }
   private apply() {
     this.host.toggleAttribute('data-used-only', this.used)
     this.changed?.(this.used)

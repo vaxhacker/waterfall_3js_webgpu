@@ -134,7 +134,7 @@ button[data-illustrated] {
   font: 600 13px/1.2 var(--desk-font, system-ui);
   text-align: start;
 }
-button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; overflow-wrap: anywhere; }
+button[data-illustrated] span { flex: 1; white-space: normal; overflow: visible; overflow-wrap: var(--face-wrap, anywhere); }
 button[data-illustrated] svg:first-child {
   width: min(var(--menu-picture-width, 30%), 63px);
   height: 41px;
@@ -409,4 +409,10 @@ button[data-illustrated] svg:first-child {
 @media (pointer: coarse) {
   :host([compact]) { --trace-size: 36px; }
   :host([compact]) #picker [role=option] { min-height: 40px; }
+}
+@container device-column (width >= 0px) {
+  .group { font-size: 11px; }
+  @media (pointer: coarse) {
+    #picker [role=option], :host([compact]) #picker [role=option] { min-height: 44px; }
+  }
 }

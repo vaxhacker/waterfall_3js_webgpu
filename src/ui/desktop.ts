@@ -46,6 +46,8 @@ export interface DesktopApp {
   group?: string
   /** Windows that share a name here also share the size a person gave one of them. */
   size?: string
+  /** Optional controls beside the name, outside the scrolling face. */
+  titlebar?(): TemplateResult
   view(): TemplateResult
   closed?(): void
 }
@@ -159,16 +161,18 @@ export class Desktop {
       if (!this.opened.has(id)) return null
       const raise = () => this.raise(id)
       return html`<desktop-window id=${'desktop-' + id} class="desktop-app" .heading=${title}
-        ?data-guest=${guest} data-size=${size ?? nothing}
+        ?data-guest=${guest} ?data-titled=${!!app.titlebar} data-size=${size ?? nothing}
         style=${styleMap({ '--desktop-width': width + 'px', '--desktop-slot': String(slot) })}
         ?hidden=${hidden} ?front=${this.front === id}
         @pointerdown=${raise} @focusin=${raise} @dismiss=${() => this.close(id)}>
         <span slot="wordmark">${icon(glyph, 17)} ${title}</span>
+        ${app.titlebar ? html`<span slot="titlebar">${app.titlebar()}</span>` : nothing}
         ${app.view()}<size-grip></size-grip>
       </desktop-window>`
     }
     return [
-      repeat(this.guests.values(), ({ app }) => app.id, ({ app, slot }) => frame(app, slot, true)),
+      // A closed guest can be replaced under the same id before the next render.
+      repeat(this.guests.values(), ({ app }) => app, ({ app, slot }) => frame(app, slot, true)),
       ...this.entries.map((app, slot) => frame(app, slot)),
     ]
   }

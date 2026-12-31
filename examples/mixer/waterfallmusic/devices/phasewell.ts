@@ -1292,7 +1292,7 @@ function face(f: Face) {
       content:""; position:absolute; height:5px; top:-2px; left:-5%; right:-5%; border-radius:2px;
       background:linear-gradient(#fff9dd,#f7c580); box-shadow:0 0 5px #ffe187,0 2px #1a3c1c;
     }
-    .pwDeck :is(button,input,select):focus-visible { outline:3px solid #175e59; outline-offset:1px }
+    .pwDeck :is(button,input,select,music-dropdown):focus-visible { outline:3px solid #175e59; outline-offset:1px }
     .pwDeck [role="slider"]:focus-visible { outline:2px solid #fff4bc; outline-offset:-2px }
     @container (width < 550px) {
       .pwDeck .pwMain { grid-template-columns:minmax(0,1fr) }

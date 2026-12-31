@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -323,14 +323,14 @@ export function insertPath(
   }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
-    ? reader(headKeys.map(name => tapeKey(id, name)), tape.defaults)
-    : reader(deckFields, tape.defaults, deviceKeys(id)))
+    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, soundVersion: 0 })
+    : reader(deckFields, { ...tape.defaults, soundVersion: 0 }, deviceKeys(id)))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, soundVersion: 0 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
-  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
+  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, soundVersion: 0 }, keys)
   const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, fromFirstSample: false }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const allowTape = deck && hostEnabled(id, 'Tape')
@@ -402,8 +402,10 @@ export function insertPath(
   // alignment tap. Glue owns the residual delay even when bypassed.
   // Reserve the requested clock while its module loads so the warming
   // path starts with the final residual tap. Fall back if loading fails.
-  let clock = 0
-  const intrinsic = () => (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0)
+  const tow = colors.find(stage => stage.name === 'UNDERTOW')
+  let clock = 0, towClock = 0, tapeClock = 0
+  const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (deck?.unavailable ? 0 : tapeClock)
+  const intrinsic = () => (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
   function align(wait: number, prime = false) {
@@ -451,6 +453,8 @@ export function insertPath(
       deferred = first || eq.processing || eq.seconds || eq.observed || needsEQ(s) ? undefined : s
       if (!deferred) eq.update(readEQ(s))
     }
+    towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
+    tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
     if (wait !== undefined) wait = remainder(wait)
     alignment?.move(wait ?? 0, stageWait)
@@ -471,6 +475,7 @@ export function insertPath(
     }
     if (dub && readDub) {
       const before = dub.ready, frame = readDub(s)
+      frame.soundVersion = s.soundVersion ?? 0
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
@@ -486,13 +491,21 @@ export function insertPath(
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
+      frame.soundVersion = s.soundVersion ?? 0
       warmth.update(frame, open)
       if (direct && !before && warmth.ready) void warmth.ready.then(route)
     }
     for (const stage of colors) {
       const before = stage.unit.ready
       stage.update(s, open, stepped(loudness))
-      if (direct && !before && stage.unit.ready) void stage.unit.ready.then(route)
+      if (!before && stage.unit.ready && (direct || stage === tow && towClock)) {
+        const prime = first
+        void stage.unit.ready.then(() => {
+          if (closed) return
+          if (stage === tow && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
+          if (direct) route()
+        })
+      }
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
@@ -522,8 +535,17 @@ export function insertPath(
       const wet = open && allowTape(s) ? (keys.audioTapeMix ? s[keys.audioTapeMix] ?? 100 : 100) : 0
       if (wet || tapeOn) {
         if (!wet) release = true
-        deck.update(readTape(s), wet)
-        if (bypass && !tapeOn && wet) void deck.ready?.then(route)
+        const frame = readTape(s)
+        frame.soundVersion = s.soundVersion ?? 0
+        deck.update(frame, wet)
+        if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
+          const prime = first
+          void deck.ready.then(() => {
+            if (closed) return
+            if (deck?.unavailable && tapeClock && id !== 'Master') align(stageWait, prime)
+            if (bypass) route()
+          })
+        }
         tapeOn = wet > 0
       }
     }
@@ -573,14 +595,19 @@ export function insertPath(
   return {
     get order() { return order },
     get eq() { return eq },
-    get requestedClock() { return clock },
+    get requestedClock() { return clock + towClock + tapeClock },
+    get clockReady() {
+      const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
+      const c = tapeClock ? deck?.ready : undefined
+      return b || c ? Promise.all([a, b, c]) : a
+    },
     get stageWait() { return stageWait },
     holdAlignment() {
       const previous = (compressor ?? alignment)?.previousSeconds
       if (previous !== undefined) align(previous + intrinsic(), true)
     },
     get seconds() {
-      return (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0)
+      return (compressor?.seconds ?? alignment?.seconds ?? 0) + (sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
     },
     boards, missingBoard, moveEQ, tap, update, align, close, processing, tone, echoWarmup, deck, compressor, sampler, reverb, hole, resonator, dub, vent, warmth, gate: door, colors,
     level: output.gain,

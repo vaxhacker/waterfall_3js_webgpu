@@ -287,6 +287,9 @@ export class MusicDropdown extends LitElement {
   formDisabledCallback(off: boolean) {
     this.barred = off
   }
+  protected override willUpdate() {
+    if (this.disabled || this.barred) this.close(false)
+  }
   override disconnectedCallback() {
     this.closed()
     super.disconnectedCallback()
@@ -296,7 +299,7 @@ export class MusicDropdown extends LitElement {
   }
 
   private async show() {
-    if (this.open) return
+    if (this.open || this.disabled || this.barred) return
     this.open = true
     this.menu.showPopover()
     this.watching = new AbortController()
@@ -306,6 +309,7 @@ export class MusicDropdown extends LitElement {
     this.place()
     const { options } = this
     this.focusOption(options.find(option => option.ariaSelected === 'true') ?? options[0])
+    if (signal.aborted) return
     this.paint()
     const timer = window.setInterval(this.paint, 40)
     signal.addEventListener('abort', () => window.clearInterval(timer))
@@ -314,7 +318,7 @@ export class MusicDropdown extends LitElement {
     window.visualViewport?.addEventListener('scroll', this.place, { signal })
     watchScroll(this, this.place, signal)
     const sight = new IntersectionObserver(([field]) => {
-      if (!field!.isIntersecting) this.close(false)
+      if (!signal.aborted && !field!.isIntersecting) this.close(false)
     })
     sight.observe(this.field)
     signal.addEventListener('abort', () => sight.disconnect())
@@ -390,7 +394,7 @@ export class MusicDropdown extends LitElement {
     option?.scrollIntoView({ block: 'nearest' })
   }
   private pick(row: DropRow) {
-    if (row.blocked) return
+    if (!this.open || this.disabled || this.barred || row.blocked) return
     this.close()
     if (row.id !== this.value || row.on !== undefined) emit(this, 'drop-choose', row.id)
   }

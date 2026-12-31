@@ -64,7 +64,6 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
     'constellation:',
     'eddyfield compassrose wavebuoys loadeddice fourshores manymouths longrapids cairn bendbank gyre spawning knobcreek spincycle wetheaven',
   ],
-  ['movesControls', 'studio:', 'lfo octopus sensor'],
   ['movesControls hearsSound', 'constellation:', 'headwater sounding tracefossil'],
   ['processesAudio', 'chain:', 'stillroom bufferbend slipgate turnstile pedal amp cabinet frostmill'],
   [

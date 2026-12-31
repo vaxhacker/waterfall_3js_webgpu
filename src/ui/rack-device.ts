@@ -45,6 +45,7 @@ export class RackDevice extends LitElement {
   static override properties = {
     offset: { type: Number },
     length: { type: Number },
+    moveGroup: { attribute: false },
     heading: {}, track: {}, stage: {}, reader: { attribute: false },
     number: { type: Number },
     folded: { type: Boolean, reflect: true },
@@ -60,6 +61,8 @@ export class RackDevice extends LitElement {
   private readonly routeView = new RouteView(this)
   declare offset?: number
   declare length?: number
+  /** Offsets restart in each group, even when the rows share a parent. */
+  declare moveGroup?: string
   declare heading: string
   declare track?: MeterId
   declare stage?: MeterStage
@@ -88,10 +91,10 @@ export class RackDevice extends LitElement {
   }
 
   /** The devices it can trade places with. A list can hold more than one kind,
-   * told apart by `data-group`. */
+   * told apart by `data-group` and `moveGroup`. */
   private rows() {
     return Array.from(this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device'))
-      .filter(row => row.dataset.group === this.dataset.group)
+      .filter(row => row.dataset.group === this.dataset.group && row.moveGroup === this.moveGroup)
   }
   /** What scrolls when the pointer nears its edge. */
   private pane() {

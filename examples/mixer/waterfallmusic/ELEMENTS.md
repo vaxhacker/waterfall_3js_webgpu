@@ -28,6 +28,11 @@ send has a setting in `param`, or a `value` and `set`. With `off` a press calls
 `enable`. The reason in `blocked` disables the dial. `returnStrips(project)` and
 `sendsOf(project, id)` from `@waterfallmusic/sdk/return-strips` build both.
 
+## Song windows
+
+- `music-history` from `@waterfallmusic/sdk/history-window` takes the desk's `.history` and shows its searchable steps and branches.
+- `music-explorer` from `@waterfallmusic/sdk/explorer` takes `.project` and a `.visit(place, uid?)` callback to open a mixer track or device. Host it inside the desk's Studio `tune` and mapping event handlers.
+
 ## Two independent instruments
 
 Give each panel a shadow root so its SVG references and styles stay local.
@@ -113,6 +118,11 @@ Use `rackPanel` and `rackStyles` for a channel instrument, MIDI processor,
 monitor or audio effect. These are the same controls the mixer uses. This
 example hosts Abyssal Engine in a silent editor. Use separate shadow roots
 and state for additional instances.
+
+A host with its own power and preset bar can mark the wrapper with
+`data-titled` and set `container: device-column / inline-size` on it.
+The shared face styles fit the available width. Set `--resting-controls`
+to `grid` to inspect inactive banks alongside the modulation keys.
 
 ```ts
 import { adoptStyles, render } from "lit";
@@ -245,8 +255,10 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 | `place-field`  | The same digits as bars, beats and sixteenths to drag or type. Sends `place-input` on the way and `place-change` once for each edit                                                                   |
 | `drag-number`  | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit                                                                                |
 | `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                                                                                     |
+| `program-bar`  | Preset picker, arrows and bank actions. LFO Studio, Octopus and Sens0R pair it with a `soft-key` for power in the window titlebar.                                                                    |
 | `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
 | `still-glass`  | Frosted glass over the picture behind the page                                                                                                                                                        |
+| `column-stack` | Things one under the other, and with `split` a second column for those with `slot="side"`. With `apart` it stands beside an outer element                                                             |
 | `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
 
 `level`, `pulse`, `levels`, `position` and the `value` of `slide-digits` and
@@ -284,8 +296,10 @@ list.rows = () => [
 ];
 list.addEventListener("drop-choose", (event) => {
 	const id = (event as CustomEvent<string>).detail;
-	// Apply it, then set value and text.
+	list.value = id;
+	list.text = id === "1" ? "Drums" : "No Input";
 });
+document.body.append(list);
 ```
 
 `rows` runs only while the list is open. A line parts one `group` from the next.
@@ -307,11 +321,16 @@ Every list in a Music panel comes from `@waterfallmusic/sdk/choice`. Do not
 write a `<select>` in a panel. `choiceMenu` takes a dial as it is:
 
 ```ts
-import { choiceMenu, rowMenu } from "@waterfallmusic/sdk/choice";
+import { html, render } from "lit";
+import { choiceMenu } from "@waterfallmusic/sdk/choice";
 import "@waterfallmusic/sdk/dropdown";
 
 const wave = { label: "Wave", choices: ["Sine", "Saw"], setting: "wave" };
-choiceMenu(html, wave, patch.wave, (wave) => change({ wave }));
+const host = document.body.appendChild(document.createElement("div"));
+function draw(value: number) {
+	render(choiceMenu(html, wave, value, draw), host);
+}
+draw(0);
 ```
 
 Choices count up from `min` in steps of `step`, and `reserved` values are left
@@ -355,6 +374,10 @@ Keep the existing selector as a fallback for unregistered hosts and lists
 without a full set of pictures.
 
 ```ts
+import { html } from "lit";
+import { illustratedDial } from "@waterfallmusic/sdk/elements";
+import { choiceMenu } from "@waterfallmusic/sdk/choice";
+
 const field = {
 	key: "filter",
 	label: "Filter",

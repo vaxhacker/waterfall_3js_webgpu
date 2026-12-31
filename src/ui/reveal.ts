@@ -1,3 +1,4 @@
+import { revealBank } from '@waterfallsim/studio/ui/concealed'
 import type { LitElement } from 'lit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { settingLabel } from '@waterfallsim/studio/ui/catalog'
@@ -109,6 +110,7 @@ export async function revealSetting(panel: LitElement, field: Field, option?: st
   }
   const slider = await visit(panel)
   if (!slider || overtaken(panel)) return false
+  revealBank(slider)
   for (let el: Element | null = slider; el && el !== panel; ) {
     if (el instanceof HTMLDetailsElement) el.open = true
     if (el.localName === 'settings-details') {

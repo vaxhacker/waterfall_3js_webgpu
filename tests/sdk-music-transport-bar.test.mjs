@@ -15,7 +15,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['controllers', 'metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -78,6 +78,27 @@ const hand = ({ window }, target) => {
   return { pointer, key, send, type }
 }
 const tempo = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
+
+test('Shift+Space respects a host popup and blocked controls', t => {
+  const tab = page(t)
+  let plays = 0, popup = null, blocked = false
+  const controls = tab.sdk.createMusicControllers({ playOn: () => plays++ }, () => {})
+  const disconnect = controls.connect({ popup: () => popup, blocked: () => blocked })
+  const press = () => hand(tab, tab.window.document.body).key('keydown', ' ', { shiftKey: true })
+  try {
+    press()
+    assert.equal(plays, 1)
+    popup = 'help'
+    press()
+    assert.equal(plays, 1, 'help is open')
+    popup = null
+    blocked = true
+    press()
+    assert.equal(plays, 1, 'controls are blocked')
+  } finally {
+    disconnect()
+  }
+})
 
 test('a number reports each step of a drag and one result when the hand lets go', async t => {
   const tab = page(t)
@@ -170,6 +191,32 @@ test('a click on a highlighted number keeps the highlight, and it can still be d
   assert.equal(left, 1)
 })
 
+test('only the pointer dragging the number can turn or release it', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const events = tab.heard(number, 'number-input', 'number-change')
+  const label = number.shadowRoot.querySelector('label')
+  const { pointer } = hand(tab, label)
+  pointer('pointerdown', 100, 100)
+  for (const type of ['pointermove', 'pointerdown', 'pointerup'])
+    label.dispatchEvent(new tab.window.PointerEvent(type, { pointerId: 2, clientX: 10, clientY: 10 }))
+  pointer('pointermove', 100, 91)
+  pointer('pointerup', 100, 91)
+  assert.deepEqual(events, [['input', 123], ['change', 123]])
+})
+
+test('reset ends a typed edit so leaving the field cannot undo it', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', { ...tempo, value: 90 })
+  const events = tab.heard(number, 'number-change')
+  const field = number.shadowRoot.querySelector('input')
+  field.focus()
+  hand(tab, field).type('95')
+  hand(tab, field).send('dblclick')
+  field.blur()
+  assert.deepEqual(events, [['change', 120]])
+})
+
 test('a turn of the wheel ends by itself, so a new tempo is heard without leaving the number', async t => {
   const tab = page(t)
   const number = await tab.mount('drag-number', tempo)
@@ -220,6 +267,16 @@ test('the song slider numbers beats, bars or groups of bars, and never lets them
     assert.deepEqual([labels.slice(0, names.length), count], [names, ticks], bars + ' bars of ' + beats)
     assert.ok(labels.length <= 25 && count <= 130)
   }
+})
+
+test('a narrow single bar keeps space for its beat numbers in 24/16', async t => {
+  const { mount, resize } = page(t)
+  const slider = await mount('song-slider', { bars: 1, beats: 24, steps: 1 })
+  await resize(slider, 260)
+  const labels = drawn(slider)[0]
+  assert.ok(labels.length > 1)
+  assert.equal(labels[0], '1.1')
+  assert.ok(labels.length <= 6, 'at least 40 pixels per number')
 })
 
 test('the song slider steps by beats and bars, follows a drag and ignores the song meanwhile', async t => {

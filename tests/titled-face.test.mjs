@@ -14,7 +14,10 @@ const { outputFiles } = await build({
     contents: `import '@waterfallsim/studio/ui/device-strip'
       import '@waterfallsim/studio/ui/equalizer'
       import '@waterfallsim/studio/ui/leaky-pipe-studio'
+      import '@waterfallsim/studio/ui/mix-strip'
       import '@waterfallsim/studio/ui/pan-ford'
+      import '@waterfallsim/studio/ui/space-pad'
+      import '@waterfallsim/studio/ui/wf2080-studio'
       import '@waterfallsim/studio/ui/vintage-panel'
       export { closestAround } from '@waterfallsim/studio/ui/titled-face'
       export { defaults } from '@waterfallsim/studio/scene/settings'`,
@@ -29,6 +32,8 @@ function desk(t) {
   const dom = new JSDOM('<!doctype html><body><main></main><section data-titled></section></body>', { runScripts: 'outside-only', pretendToBeVisual: true, url: 'http://localhost/' })
   const { window } = dom
   t.after(() => window.close())
+  // Every canvas in this DOM stays blank.
+  window.HTMLCanvasElement.prototype.getContext = () => null
   const idle = class { observe() {} unobserve() {} disconnect() {} }
   Object.assign(window, { IntersectionObserver: idle, ResizeObserver: idle, matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }) })
   const { closestAround, defaults } = new Script(outputFiles[0].text + '\nstudio').runInContext(dom.getInternalVMContext())
@@ -46,6 +51,57 @@ function desk(t) {
   return { closestAround, defaults, document, plain, titled, mount }
 }
 const has = (face, selector) => !!face.shadowRoot.querySelector(selector)
+
+test('a strip with the same labels edits the current host sends and name', async t => {
+  const { defaults, document, plain, mount } = desk(t)
+  const window = document.defaultView
+  const edits = []
+  const info = owner => ({
+    name: 'Hall', input: 'Track 1', letter: 'A',
+    rename: name => edits.push([owner, name]),
+    sends: [
+      { id: 'C', label: 'Room', caption: 'Room', value: -6, max: 0, set: db => edits.push([owner, db]) },
+      { id: 'D', label: 'Echo', caption: 'Echo', value: -60, max: 0, off: true, enable: () => edits.push([owner, 'on']) },
+    ],
+  })
+  const strip = await mount(plain, 'mix-strip', { track: 'TapeA', settings: defaults, audioStrip: info(1) })
+  strip.audioStrip = info(2)
+  await strip.updateComplete
+  const send = (selector, type, detail) => strip.shadowRoot.querySelector(selector).dispatchEvent(new window.CustomEvent(type, { detail }))
+  send('.send-C', 'dial-value', -8)
+  send('.send-D', 'dial-enable')
+  send('mixer-channel-name', 'channel-name-change', { name: 'Church' })
+  assert.deepEqual(edits, [[2, -8], [2, 'on'], [2, 'Church']])
+})
+
+test('Escape never saves a default channel name that changed during editing', async t => {
+  const { plain, mount, document } = desk(t)
+  const field = await mount(plain, 'mixer-channel-name', { kind: 'MIDI', channel: 1, value: '', fallback: 'Bass' })
+  const input = field.shadowRoot.querySelector('input')
+  const names = []
+  field.addEventListener('channel-name-change', event => names.push(event.detail.name))
+  input.focus()
+  input.value = 'Draft'
+  field.fallback = 'Keys'
+  await field.updateComplete
+  assert.equal(input.value, 'Draft')
+  input.dispatchEvent(new document.defaultView.KeyboardEvent('keydown', { key: 'Escape' }))
+  assert.equal(input.value, 'Keys')
+  assert.deepEqual(names, [])
+})
+
+test('a disabled dial cannot be switched on', async t => {
+  const { plain, mount } = desk(t)
+  const dial = await mount(plain, 'pad-dial', { label: 'Send', min: -60, max: 0, value: -60, off: true, disabled: true })
+  let enabled = 0
+  dial.addEventListener('dial-enable', () => enabled++)
+  dial.shadowRoot.querySelector('button').click()
+  assert.equal(enabled, 0)
+  dial.disabled = false
+  await dial.updateComplete
+  dial.shadowRoot.querySelector('button').click()
+  assert.equal(enabled, 1)
+})
 
 test('a strip under a titlebar keeps only its own controls, and gets the rest back when it moves', async t => {
   const { closestAround, defaults, document, plain, titled, mount } = desk(t)
@@ -81,12 +137,15 @@ test('a list of presets hides under a titlebar', async t => {
   const two = await mount(titled, 'preset-picker', props)
   assert.equal(two.hidden, true)
   assert.equal(has(two, 'button, select, input'), false)
+  plain.append(two.getRootNode().host)
+  await two.updateComplete
+  assert.equal(two.hidden, false)
+  const hidden = await mount(plain, 'preset-picker', { ...props, hidden: true })
+  assert.equal(hidden.hidden, true, 'the host can hide its own picker')
 })
 
 test('the Equalizer keeps its name, mode and undo under a titlebar. A host without files has no file buttons', async t => {
   const { defaults, document, plain, titled, mount } = desk(t)
-  // Every canvas in this DOM stays blank.
-  document.defaultView.HTMLCanvasElement.prototype.getContext = () => null
   const props = { bus: 'audio', track: 'Falls', settings: { ...defaults } }
   const buttons = face => [...face.shadowRoot.querySelectorAll('button')].map(el => el.textContent.trim())
   const parts = face => ['device-power', 'preset-picker', '.identity', '#mode', '.history'].map(part => has(face, part))
@@ -132,4 +191,58 @@ test('EQ+ leaves its switch and Try sound to the titlebar. A vintage stage keeps
   stage.opened = true
   await stage.updateComplete
   assert.deepEqual(labels(stage).slice(0, 2), ['Switch in', 'Try sound'])
+})
+
+test('a PAN•FORD jump exposes the inactive clock without changing the echo', async t => {
+  const { defaults, document, titled, mount } = desk(t)
+  const settings = { ...defaults, audioPanFordTail: 1, audioPanFordSync: 1 }
+  const face = await mount(titled, 'pan-ford-studio', { settings })
+  const seconds = face.shadowRoot.querySelector('[data-cell=audioPanFordTime]')
+  const beats = face.shadowRoot.querySelector('[data-cell=audioPanFordBeats]')
+  let target
+  document.defaultView.Element.prototype.scrollIntoView = function() { target = this }
+  assert.ok(seconds.hasAttribute('data-rest') && !beats.hasAttribute('data-rest'))
+  face.openSetting('audioPanFordTime')
+  await face.updateComplete
+  assert.equal(target, seconds)
+  assert.ok(!seconds.hasAttribute('data-rest') && seconds.hasAttribute('inert'))
+  assert.equal(settings.audioPanFordSync, 1)
+  face.settings = { ...settings, audioPanFordSync: 0 }
+  await face.updateComplete
+  assert.ok(beats.hasAttribute('data-rest') && !seconds.hasAttribute('inert'))
+})
+
+test('WF-2080 layer keys show the matching waveform under a titlebar and retain their numbers elsewhere', async t => {
+  const { defaults, plain, titled, mount } = desk(t)
+  const props = { settings: { ...defaults } }
+  const one = await mount(plain, 'wf2080-studio', props)
+  const two = await mount(titled, 'wf2080-studio', props)
+  const keys = face => [...face.shadowRoot.querySelectorAll('.layers .pad')]
+  assert.deepEqual(keys(one).map(el => el.textContent.trim()), ['1', '2', '3', '4'])
+  const labels = keys(one).map(el => el.getAttribute('aria-label'))
+  assert.deepEqual(keys(two).map(el => el.getAttribute('aria-label')), labels)
+  assert.deepEqual(keys(two).map(el => el.textContent.trim()),
+    labels.map(name => name.replace('Layer ', '').replace(', ', ' · ')))
+})
+
+test('the pad title leaves the full XY range below it for both effects', async t => {
+  const { defaults, document, plain, titled, mount } = desk(t)
+  document.defaultView.Path2D = class {}
+  const canvas = new Proxy({ createRadialGradient: () => ({ addColorStop() {} }) }, {
+    get: (object, key) => object[key] ?? (() => {}),
+  })
+  for (const effect of ['SPACEDUB', 'Comb']) {
+    const props = { settings: { ...defaults }, effect, track: 'Falls' }
+    const original = await mount(plain, 'space-pad', props)
+    const framed = await mount(titled, 'space-pad', props)
+    // 44 CSS px of lettering above an unchanged 136 px playing surface.
+    framed.style.setProperty('--pad-inset', '44px')
+    original.draw(canvas, 600, 136)
+    framed.draw(canvas, 600, 180)
+    const play = original.drag(300, 60, 600, 136)
+    const move = framed.drag(300, 104, 600, 180)
+    for (const y of [12, 57, 102]) assert.deepEqual(move(300, y + 44), play(300, y))
+    assert.notDeepEqual(move(300, 56), move(300, 146))
+    assert.equal(framed.drag(50, 10, 600, 180)(50, 10), undefined)
+  }
 })

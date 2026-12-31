@@ -41,7 +41,7 @@ export class DragNumber extends LitElement {
   declare private draft: number | undefined
   /** The value before the hand came. */
   private begun = 0
-  private from: { x: number; y: number; value: number; moved: boolean } | undefined
+  private from: { id: number; x: number; y: number; value: number; moved: boolean } | undefined
   private typing = false
   private wheeled: number | undefined
 
@@ -51,6 +51,12 @@ export class DragNumber extends LitElement {
     this.value = this.min = 0
     this.max = 100
     this.step = 1
+  }
+  override disconnectedCallback() {
+    window.clearTimeout(this.wheeled)
+    this.typing = false
+    this.from = this.draft = undefined
+    super.disconnectedCallback()
   }
   private get field() {
     return this.renderRoot.querySelector('input')!
@@ -81,23 +87,24 @@ export class DragNumber extends LitElement {
   private readonly down = (event: PointerEvent) => {
     // While digits are being typed, a click sets the cursor between them. At any other
     // time the browser would only drop the highlight, and the next digit would join the number.
-    if (event.button || this.typing) return
+    if (event.button || this.typing || this.from) return
     event.preventDefault()
-    this.from = { x: event.clientX, y: event.clientY, value: this.value, moved: false }
+    this.from = { id: event.pointerId, x: event.clientX, y: event.clientY, value: this.value, moved: false }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)
   }
   private readonly move = (event: PointerEvent) => {
     const { from } = this
-    if (!from) return
+    if (!from || event.pointerId !== from.id) return
     const way = from.y - event.clientY + (event.clientX - from.x) / 2
     if (Math.abs(way) > 3) from.moved = true
     if (from.moved) this.turn(from.value + Math.round(way / 3) * this.step)
   }
   private readonly up = (event: PointerEvent) => {
     const { from } = this
+    if (!from || event.pointerId !== from.id) return
     this.from = undefined
-    if (from?.moved) this.commit()
-    else if (from && event.type === 'pointerup') {
+    if (from.moved) this.commit()
+    else if (event.type === 'pointerup') {
       this.field.focus()
       this.field.select()
     }
@@ -171,6 +178,7 @@ export class DragNumber extends LitElement {
     return html`<label @pointerdown=${this.down} @pointermove=${this.move} @pointerup=${this.up} @pointercancel=${this.up} @wheel=${this.wheel}
       @dblclick=${() => {
         if (reset === undefined) return
+        this.typing = false
         this.turn(reset)
         this.commit()
       }}>

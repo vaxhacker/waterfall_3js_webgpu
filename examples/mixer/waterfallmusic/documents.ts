@@ -20,7 +20,7 @@ import {
   type MusicTracks,
   readTrackLayout,
 } from '@waterfallmusic/sdk/project'
-import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { patchKeys, sameFields as same, savedPatch } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain, MidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -133,10 +133,6 @@ const optional = [
 ] as const satisfies readonly (keyof MusicSong)[]
 
 // The sequencer owns both clocks, including the tempos outside Studio's dial range.
-// This desk does not have the scene effects of WaterfallSim.
-const patchKeys = settingNames.filter(
-  key => key !== 'tempo' && key !== 'audioTempo' && !Object.hasOwn(withoutSceneEffects, key),
-)
 const allowed = new Set<string>(patchKeys)
 
 function object(value: unknown): value is Record<string, unknown> {
@@ -152,14 +148,6 @@ function fields(value: unknown, keys: readonly string[]) {
   )
 }
 
-// A song must round-trip exactly, regardless of the property order chosen by another SDK host.
-function same(a: unknown, b: unknown): boolean {
-  if (a === b) return true
-  if (!object(a) || !object(b) || Array.isArray(a) !== Array.isArray(b)) return false
-  const keys = Object.keys(a)
-  return keys.length === Object.keys(b).length && keys.every(k => Object.hasOwn(b, k) && same(a[k], b[k]))
-}
-
 function savedGenerator(generator: GeneratorState) {
   return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
@@ -171,34 +159,47 @@ function savedBank(sequence: Px24XXL, track: number) {
   return bank ? { bank } : {}
 }
 
-function score(sequence: Px24XXL) {
+function scoreRow(sequence: Px24XXL, n: number) {
+  const layers = sequence.layerChannels(n)
   return {
-    tempo: sequence.tempo,
-    length: sequence.length,
-    channels: channelNumbers.map(n => sequence.channel(n, false)),
-    chains: channelNumbers.map(n => sequence.chain(n)),
-    // A fresh pattern and a reloaded one have different property order.
-    // Emit both through Studio's reader to keep repeated saves byte-stable.
-    tracks: channelNumbers.map(n => ({
+    channel: sequence.channel(n, false),
+    chain: sequence.chain(n),
+    routing: sequence.routing(n),
+    track: {
       ...sequence.track(n),
-      ...(sequence.layerChannels(n).length ? { layers: sequence.layerChannels(n) } : {}),
+      ...(layers.length ? { layers } : {}),
       steps: sequence.steps(n),
       ...savedBank(sequence, n),
       effects: sequence.effects(n),
       ...savedGenerator(sequence.generator(n)),
+      // Canonical property order for fresh and reloaded patterns.
       pattern: readPattern(sequence.pattern(n))!,
-    })),
+    },
+  }
+}
+type ScoreRow = ReturnType<typeof scoreRow>
+
+function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
+  const rows = channelNumbers.map(n => {
+    if (!cache) return scoreRow(sequence, n)
+    const key = sequence.rowKey(n)
+    const row = cache.get(key) ?? scoreRow(sequence, n)
+    cache.set(key, row)
+    return row
+  })
+  return {
+    tempo: sequence.tempo,
+    length: sequence.length,
+    channels: rows.map(row => row.channel),
+    chains: rows.map(row => row.chain),
+    tracks: rows.map(row => row.track),
+    routing: rows.map(row => row.routing),
   }
 }
 
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
     throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
-}
-
-function savedPatch(patch: Partial<Settings>) {
-  const changes = patchKeys.filter(key => Object.hasOwn(patch, key) && !same(patch[key], defaults[key]))
-  return Object.fromEntries(changes.map(key => [key, patch[key]]))
 }
 
 function checkedPatch(patch: Partial<Settings>) {
@@ -234,7 +235,7 @@ function checkedSongReturns(song: MusicSong) {
   return returns
 }
 
-function readSong(text: string) {
+function readSong(text: string, revision = false) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
@@ -372,8 +373,10 @@ function readSong(text: string) {
   if (song.trackLayout.audio.length > audioTrackLimit)
     throw RangeError(`Expected up to ${audioTrackLimit} audio tracks.`)
   if (song.returns !== undefined) song.returns = checkedSongReturns(song)
-  // A setting that is there with its default compares as equal to one that is left out.
-  song.settings = savedPatch(checkedPatch(song.settings))
+  // A setting that is there with its default compares as equal to one that is
+  // left out. A step of History has already left those out.
+  const patch = checkedPatch(song.settings)
+  song.settings = revision ? patch : savedPatch(patch)
   return { song, sequence }
 }
 
@@ -482,7 +485,11 @@ export class MusicDocuments extends EventTarget {
     )
   }
 
-  private snapshot(): MusicSong {
+  // A fader move can share the entire score. The document revision counts
+  // inactive patterns and generator edits too, but never controller holds.
+  private readonly rows = new WeakMap<object, ScoreRow>()
+  private written: { version: number; score: ReturnType<typeof score> } | undefined
+  private snapshot(history = false): MusicSong {
     const { sequence, receiver, constellation, placements, submix, stripFeeds } = this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
@@ -492,6 +499,14 @@ export class MusicDocuments extends EventTarget {
       midiNames.some(Boolean) || names.some(Boolean)
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
+    if (this.written?.version !== sequence.version) {
+      this.written = {
+        version: sequence.version,
+        score: score(sequence, this.rows),
+      }
+    }
+    const settings = receiver.songPatch()
+    if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
@@ -507,15 +522,80 @@ export class MusicDocuments extends EventTarget {
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
-      routing: routes(sequence),
-      ...score(sequence),
+      ...this.written.score,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
       concertA: receiver.tuning,
       inputs: Object.fromEntries(buses.map(id => [id, this.project.channel(id)])) as MusicSong['inputs'],
-      settings: checkedPatch(savedPatch(receiver.authored)),
+      settings: history ? settings : checkedPatch(settings),
     }
+  }
+
+  /** Same projection as Save, without encoding or revalidating live edits.
+   * The main level belongs to the listener, including on a different branch. */
+  historySong() {
+    return this.snapshot(true)
+  }
+
+  /** Validate the complete destination off the desk. Only a fully prepared
+   * step can touch the playing project. Keep the window visit alive. */
+  prepareRevision(
+    target: MusicSong,
+    state: ReturnType<MusicProject['editState']>,
+    crossedOpen: boolean,
+    local: () => void,
+  ) {
+    const { song, sequence } = readSong(JSON.stringify(target), true)
+    if (!same(song, target)) throw TypeError('Invalid song revision')
+    const { project, transport } = this
+    const { receiver } = project
+    const tracks = song.trackLayout
+    const current = this.historySong()
+    // Swap back must still have the other song after Undo crosses an Open.
+    // Keep its existing single slot and publish it only on a successful jump.
+    const swap = crossedOpen ? this.save() : undefined
+    const scoreChanged =
+      !same(current.tracks, song.tracks) ||
+      !same(current.channels, song.channels) ||
+      !same(current.chains, song.chains) ||
+      !same(current.routing, song.routing) ||
+      current.tempo !== song.tempo ||
+      current.length !== song.length ||
+      current.beatUnit !== song.beatUnit ||
+      !same(current.mixer?.midiNames, song.mixer?.midiNames)
+    const settings = !same(current.settings, song.settings)
+    return () =>
+      transport.revise(song.loop, song.loopRange, () =>
+        project.revisit(
+          tracks,
+          song.mixer?.names,
+          song.audioTo,
+          song.clipOutputs,
+          song.submix ?? {},
+          song.sendModes,
+          song.stripFeeds ?? {},
+          song.returns ?? {},
+          state,
+          () => {
+            if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
+              project.placements.restore(undefined, true)
+              project.setConstellation(song.constellation ?? {})
+              project.placements.restore(song.devices, true)
+            }
+            if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
+            if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
+            for (const bus of buses) {
+              const channel = song.inputs[bus]
+              if (project.channel(bus) !== channel) project.receive(bus, channel)
+            }
+            if (scoreChanged) project.sequence.replaceFrom(sequence)
+            else project.sequence.hold([])
+            local()
+            if (swap !== undefined) this.previous = swap
+          },
+        ),
+      )
   }
 
   save(): string {
@@ -532,6 +612,7 @@ export class MusicDocuments extends EventTarget {
     if (same(current, song)) return
     const previous = JSON.stringify(current)
     checkSize(previous)
+    this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
       // The checked song decides its own tracks. Its parts can go in while every address is open.
@@ -559,8 +640,7 @@ export class MusicDocuments extends EventTarget {
       project.restoreTracks(song.trackLayout)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
-    transport.setLoopRange(song.loopRange)
-    transport.stopPoint = undefined
+    transport.restorePosition(song.loopRange)
     this.previous = previous
     this.dispatchEvent(new Event('change'))
   }

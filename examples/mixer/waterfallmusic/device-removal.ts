@@ -17,7 +17,29 @@ interface Windows {
   open(place: ChainPlace, uid: string): Promise<void>
 }
 
-const removals = new WeakMap<MusicProject, Removal & { readonly stop: AbortController; back(): boolean }>()
+interface PendingRemoval extends Removal {
+  back(): boolean
+  current(): boolean
+}
+const removals = new WeakMap<MusicProject, PendingRemoval>()
+const watching = new WeakMap<MusicProject, AbortController>()
+/** The offer belongs to one branch. Only the visible one needs a listener. */
+export const removalOffer = (project: MusicProject) => removals.get(project)
+export function offerRemoval(project: MusicProject, removal?: PendingRemoval) {
+  if (removal === removals.get(project)) return
+  forgetRemoval(project)
+  if (!removal) return
+  const stop = new AbortController()
+  watching.set(project, stop)
+  removals.set(project, removal)
+  project.addEventListener(
+    'tracks',
+    () => {
+      if (!removal.current()) forgetRemoval(project)
+    },
+    { signal: stop.signal },
+  )
+}
 /** Undefined too while the same device is back already, added by hand. */
 export function removedDevice(project: MusicProject): Removal | undefined {
   const removal = removals.get(project)
@@ -26,7 +48,8 @@ export function removedDevice(project: MusicProject): Removal | undefined {
 
 /** Give up the way back, and stop watching the song for it. */
 export function forgetRemoval(project: MusicProject) {
-  removals.get(project)?.stop.abort()
+  watching.get(project)?.abort()
+  watching.delete(project)
   removals.delete(project)
 }
 
@@ -41,18 +64,20 @@ export function takeOff(
   const { uid, entry, bus, channel } = device
   // An effect belongs to its strip, wherever the track goes meanwhile.
   const place = bus ?? channel
+  const there = placeExists(project, place)
   const out = !!windows?.isOut(place, uid)
   const track = project.trackId(place)
   const restore = device.remove()
-  forgetPrograms(device)
-  forgetRemoval(project)
-  const stop = new AbortController()
-  const back = () => devicesOn(project, place).some(device => device.uid === uid)
-  removals.set(project, {
+  const programs = forgetPrograms(device)
+  // A legacy strip may only be visible through the MIDI track that plays it.
+  const back = () => devicesOn(project, there ? place : channel).some(device => device.uid === uid)
+  offerRemoval(project, {
     title: entry.title,
-    stop,
     back,
+    // It returns to this track only. The others can come and go.
+    current: () => placeExists(project, place) === there && project.trackId(place) === track,
     undo() {
+      if (removals.get(project) !== this || !this.current() || back()) return
       try {
         restore()
       } catch (error) {
@@ -62,12 +87,10 @@ export function takeOff(
       }
       refused?.('')
       forgetRemoval(project)
-      if (out && back()) void windows?.open(place, uid)
+      if (back()) {
+        programs()
+        if (out) void windows?.open(place, uid)
+      }
     },
   })
-  // It returns to this track only. The others can come and go.
-  const check = () => {
-    if (!placeExists(project, place) || project.trackId(place) !== track) forgetRemoval(project)
-  }
-  project.addEventListener('tracks', check, { signal: stop.signal })
 }

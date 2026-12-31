@@ -112,6 +112,7 @@ export async function measureDevices(rate) {
   const rule = workstation.match(/^const sceneOnly[\s\S]*?^export const musicInstruments[\s\S]*?^\)$/m)?.[0]
   if (!rule) throw Error('The list of Studio windows moved out of workstation.ts')
   const { api } = await bundle(`
+    import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
     import { instrumentIds, instruments, type InstrumentId } from '@waterfallsim/studio/ui/instrument-catalog'
     import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
     export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
@@ -143,10 +144,7 @@ export async function measureDevices(rate) {
     const initial = api.rackDefaults(d)
     add('constellation:' + id, rackFacts(d, initial), d.presets.map(({ name, patch }) => ({ name, facts: rackFacts(d, { ...initial, ...patch }) })))
   }
-  for (const id of api.musicInstruments) {
-    if (['lfo', 'octopus', 'sensor'].includes(id)) add('studio:' + id, ['movesControls'])
-    else if (id !== 'wf33' && api.gated.includes(id)) add('studio:' + id, ['needsNotes', 'makesSound'])
-  }
+  for (const id of api.gated) if (id !== 'wf33') add('studio:' + id, ['needsNotes', 'makesSound'])
   return { rows, api }
 }
 

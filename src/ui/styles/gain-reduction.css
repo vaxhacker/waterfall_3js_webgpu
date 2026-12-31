@@ -7,3 +7,7 @@ needle-gauge {
 output { display:flex; align-items:center; flex-wrap:wrap; gap:4px; justify-content:space-between; }
 b { color:var(--ring); font:600 13px ui-monospace,monospace; }
 small { display:var(--rack-context, inline); font-size:var(--ui-detail); color:#cedeeb; }
+@container device-column (width >= 0px) {
+  output { justify-content: space-evenly; }
+  b { font-size: 12px; }
+}

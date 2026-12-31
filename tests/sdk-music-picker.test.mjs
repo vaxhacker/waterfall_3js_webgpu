@@ -393,6 +393,34 @@ test('one Tab stop and the arrows reach every preset', async t => {
   assert.equal(find('.choices').getAttribute('aria-label'), 'Factory presets')
 })
 
+test('a preset found after its device is already selected still goes with it', async t => {
+  const { type, settle, find, added, active } = await mount(t, {
+    entries: [{ ...drift, help: 'Made for suspended rain.' }],
+    programs: () => bank,
+  })
+  await type('suspended rain')
+  assert.equal(active(), drift.key)
+  await settle(350)
+  find('.add').click()
+  assert.deepEqual(added, [{ key: drift.key, program: 'f1' }])
+})
+
+test('taking out the picker pauses its bank reads and putting it back resumes them', async t => {
+  const { window } = page(t)
+  const view = window.document.createElement('music-device-browser')
+  const read = []
+  Object.assign(view, { entries: [drift], names: key => { read.push(key); return bank } })
+  const main = window.document.querySelector('main')
+  main.append(view)
+  view.remove()
+  await view.updateComplete
+  await new Promise(done => setTimeout(done, 250))
+  assert.deepEqual(read, [])
+  main.append(view)
+  await new Promise(done => setTimeout(done, 250))
+  assert.deepEqual(read, [drift.key])
+})
+
 test('the search finds presets too, after names and tags', async t => {
   const { type, active, rows, row, settle, status, preset, find, added, key, tree } = await mount(t, {
     entries: [drift, device('chain:other', 'Other', 'instrument', 'Synths', { help: 'Made for rain.' }), ...fixture()],
@@ -706,4 +734,14 @@ test('a picker that opens again right after it closed keeps its devices', async 
   assert.equal(browser(), null)
   await key.show()
   assert.ok(dialog.open && browser())
+  dialog.close()
+  const again = key.show('wf33')
+  report()
+  await again
+  assert.ok(dialog.open && browser(), 'reopened before the browser reported its own close')
+  key.remove()
+  assert.equal(dialog.open, false)
+  // An outstanding launch can reach the opener just after the track has gone.
+  await key.show('wf33')
+  assert.equal(dialog.open, false)
 })

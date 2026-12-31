@@ -340,7 +340,6 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
   },
   modulator: {
     'Cycles and waves': {
-      'studio:lfo': ['lfo', 'random'],
       'constellation:gyre': ['lfo', 'rhythm'],
       'constellation:compassrose': ['lfo', 'rhythm'],
       'constellation:spincycle': ['lfo', 'rhythm'],
@@ -359,7 +358,6 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'constellation:wetheaven': ['random', 'steps', 'macro'],
     },
     'Macros and snapshots': {
-      'studio:octopus': ['macro', 'utility'],
       'constellation:fourshores': ['macro', 'random'],
       'constellation:cairn': ['macro', 'random', 'steps'],
       'constellation:spawning': ['macro', 'random'],
@@ -368,7 +366,6 @@ export const deviceFolders: Record<TaggedKind, Record<string, Record<string, rea
       'constellation:sounding': ['sidechain', 'random'],
       'constellation:tracefossil': ['sidechain', 'lfo'],
       'constellation:headwater': ['sidechain', 'lfo', 'steps'],
-      'studio:sensor': ['sidechain', 'utility'],
     },
   },
 }
@@ -574,9 +571,6 @@ const help: Record<string, string> = {
   'constellation:junglegymbox': 'Plays built-in drums with a fixed backbeat, ghost hits and fills.',
   'constellation:notemotelbox':
     'Plays a built-in sound with four cycles for pitch, length, accent and rests.',
-  'studio:lfo': 'Four oscillators and envelopes that move the controls you assign.',
-  'studio:octopus': 'Moves eight controls from one dial, each with its own range and direction.',
-  'studio:sensor': 'Moves controls from the level, bass, mids or highs of a sound.',
   'studio:drums': 'Plays a kick, snare and hi-hat beat with broken fills.',
   'studio:infinity': 'Loops a drum break from any of its slices.',
   'studio:agate': 'Spaces hits evenly around three rings that you can rotate.',

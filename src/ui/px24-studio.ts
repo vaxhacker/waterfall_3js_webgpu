@@ -20,6 +20,7 @@ import type { StepEdit, StepValues } from '@waterfallsim/studio/ui/step-values'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import landscape from './samples/mono-lake.inline.webp'
 import styles from './styles/px24.css'
+import column from './styles/column-face.css'
 
 const plateStyle = `--landscape:url("${landscape}")`
 const labels = ['A', 'B']
@@ -35,7 +36,7 @@ const audio = (key: Parameter) => key.startsWith('audio')
 const starter = initialPattern()
 
 class PX24Studio extends LitElement {
-  static override styles = styles
+  static override styles = [styles, column]
   static override properties = {
     model: { type: String }, subtitle: { type: String }, externalTransport: { type: Boolean },
     editVisit: { attribute: false },
@@ -119,7 +120,7 @@ class PX24Studio extends LitElement {
     const current = px24Presets.find(program => matchesProgram(p, program))
     return html`<section class="bank" aria-label="Pattern presets">
       <div><strong>Presets</strong>
-        <span>${current?.description ?? 'Custom pattern · Save the scene to keep your edits.'}</span>
+        <span class="face-note">${current?.description ?? 'Custom pattern · Save the scene to keep your edits.'}</span>
         <button ?disabled=${!original} title="Bring back the pattern from before you started trying presets."
           @click=${() => {
             if (!original || visit !== (this.editVisit ?? this)) return
@@ -334,7 +335,7 @@ class PX24Studio extends LitElement {
       </header>
       <slot name="performance"></slot>
       ${this.presets()}
-      <div class="matrix">
+      <div class="matrix" ?data-rest=${!p.on && !this.mapping && this.query === undefined}>
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${status}</strong>
           <div>${Array.from({ length: steps }, (_, i) => html`<span>${pad(i + 1)}</span>`)}</div>
         </div>
@@ -346,7 +347,7 @@ class PX24Studio extends LitElement {
           <path fill="currentColor" d="M1 2h13v13l-4 4V6H1zm16 0h4v16l-4 4zm7 0h11v4h-7v5l-4 4z"/>
           <path fill="currentColor" d="M1 24v-3h10l3-3v4l-2 2zm17 0 4-4h13v4z"/>
         </svg>WATERFALL</b>
-        <span>Map a control or select a destination to search. Layer combines steps with LFO and SC.</span>
+        <span class="face-note">Map a control or select a destination to search. Layer combines steps with LFO and SC.</span>
       </footer>
     </article>`
   }

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { play } from './midi/monkey.mjs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, stripDevices, trackDevices, vintageUnits,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, removedDevice, stripDevices, takeOff, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -73,6 +73,17 @@ test('WF-33 removal undo leaves the modulation clock, local sound and MIDI progr
   }
 })
 
+test('removing WF-33 after a scripted move preserves the receiving track’s program', t => {
+  const docs = desk(t), p = docs.project
+  const one = p.addMidiTrack(), two = p.addMidiTrack()
+  p.tune({ audioWf33Sound: 2 })
+  p.sequence.setChannel(two, { program: 2 })
+  addDevice(p, one, 'wf33')
+  p.receive('Wf33', two)
+  trackDevices(p, two).find(d => d.entry.key === 'wf33').remove()
+  assert.equal(p.sequence.channel(two).program, 2)
+})
+
 test('undo restores the saved order of audio sends and monitored inputs', t => {
   const docs = desk(t), p = docs.project
   const [a, b, c] = Array.from({ length: 3 }, () => p.addAudioTrack())
@@ -127,6 +138,7 @@ test('an impatient musician can keep editing, saving, reopening and undoing', t 
   let actions = 0
   for (let i = 0; i < seeds; i++) {
     const result = play(start + i, steps)
+    assert.equal(result.branches, 3)
     for (const [op] of result.actions) coverage.add(op)
     actions += result.actions.length
     if (seeds > 3 && (i + 1) % 5 === 0) console.log('Through seed', start + i, '·', actions, 'actions')

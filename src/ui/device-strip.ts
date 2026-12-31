@@ -28,7 +28,7 @@ export class DeviceStrip extends LitElement {
   protected override render(){
     const bare = this.titled.on
     return html`<div class="header" ?data-bare=${bare}>
-      <div class="power">
+      <div class="power" ?data-unused=${!this.settings.routes[this.field]}>
         ${bare ? bypassLabel(!!this.settings.routes[this.field]) : effectPower(this)}
         <slot name="modulation"></slot>
       </div>

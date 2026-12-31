@@ -1,5 +1,12 @@
 import '@waterfallsim/studio/ui/face-picker'
 import { removalUndo, trackControls, type ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import { icon } from '@waterfallsim/studio/ui/icons'
+import type { ProgramBar } from '@waterfallsim/studio/ui/program-bar'
+import '@waterfallsim/studio/ui/program-bar'
+import '@waterfallmusic/sdk/soft-key'
+import { DevicePrograms } from '@waterfallmusic/sdk/programs'
+import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
+import { studioApp } from '@waterfallmusic/sdk/track-devices'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel, panelSettings } from '@waterfallmusic/sdk/constellation/faces/host'
@@ -9,10 +16,15 @@ import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { MusicHistory } from '@waterfallmusic/sdk/history'
+import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
+import { historyInput } from '@waterfallmusic/sdk/history-input'
+import { explorerApp } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
+import { keyed } from 'lit/directives/keyed.js'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { mainName } from '@waterfallmusic/sdk/chain-place'
 import '@waterfallsim/studio/ui/instrument-menu'
@@ -39,7 +51,7 @@ import { appIcon } from '@waterfallsim/studio/ui/app-activity'
 import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
 import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
 import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
-import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { channels, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
@@ -62,6 +74,7 @@ import { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { audioStripRouting, audioStripActions } from '@waterfallmusic/sdk/audio-print'
+import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import {
   resetSends,
   returnControls,
@@ -74,13 +87,13 @@ import tile from './music-tile.svg' with { type: 'text' }
 import falls from './mixer-falls.webp'
 
 // Strips are installed over the falls, as in MIDI Mixer.
-const bay = `box-sizing:border-box;padding:9px;--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
+const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar device-column;--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
 
 // Two scene-wide processors and the standalone console. Avenue lives on strips here.
 const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil', 'avenue']
 export const musicInstruments = instrumentIds.filter(
   id =>
-    (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&
+    (instruments[id].group === 'Sound' || studioModulators.some(app => app === id)) &&
     !sceneOnly.includes(id),
 )
 // What goes on a track opens there. The others keep a window of their own.
@@ -89,6 +102,25 @@ const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(sou
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
 export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
+
+// The same controls and program actions as a rack titlebar, without a
+// second window frame, track number or removal button.
+function appControls(banks: DevicePrograms, app: ReturnType<typeof studioApp>) {
+  const { program, programs, actions, load, step, act } = banks.view(app)!
+  const { title } = app.entry
+  const options = programs.map(({ id, name, bank }) => ({ id, label: name, group: bank }))
+  return html`<soft-key .label=${title + ' power'} .pressed=${!app.bypassed}
+      @click=${() => app.setBypassed(!app.bypassed)}>${icon('power', 17)}</soft-key>
+    <program-bar relative style="flex:1" .label=${'Preset of ' + title}
+      .value=${program.id} .placeholder=${program.name} .note=${program.edited ? 'edited' : undefined}
+      .notice=${program.notice} .options=${options} .actions=${actions}
+      @step-program=${(e: CustomEvent<1 | -1>) => step(e.detail)}
+      @choose=${(e: CustomEvent<string>) => load(e.detail)}
+      @act=${(e: CustomEvent<string>) => {
+        const bar = e.currentTarget as ProgramBar
+        void act(e.detail, { askProgram: request => bar.ask(request) })
+      }}></program-bar>`
+}
 
 export function createWorkstation(
   shell: DuetDesktop,
@@ -99,12 +131,12 @@ export function createWorkstation(
   attachControllers = true,
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
-  const { sequence, receiver, audio, chain, scene } = project
+  const { sequence, receiver, audio, chain } = project
   // A face has more room for its own controls without the rows nobody uses.
   new RouteView(shell, undefined, true)
   const mapping = new ClickMapping(
     shell,
-    () => scene,
+    () => project.scene,
     () => project.settings,
     patch => project.tune(patch),
     () => chain.mode,
@@ -115,6 +147,7 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  const history = new MusicHistory(documents, clips)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
@@ -164,7 +197,7 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['midi', 'mixer', 'notes', 'bindings', 'interface', 'wallpaper']
+  shell.shortcuts = ['midi', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...ownWindow])
   shell.artworkFor = id => (available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined)
   shell.menu =
@@ -175,11 +208,11 @@ export function createWorkstation(
     @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
     @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
-    @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>`
+    @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>${historyKeys(history)}`
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
-      <music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
+      ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
@@ -215,6 +248,7 @@ export function createWorkstation(
   // same picker, presets and windows.
   const mixerApp = { id: 'mixer', title: 'Audio Mixer' } as const
   const stripRack: StripRack = {
+    reset: track => ({ avenue: withoutAvenue(project.settings.avenue, track) }),
     render: (track: TrackId) =>
       html`<music-track-chain ${ref(stripChain)} style="margin-block-start:10px" .project=${project} .transport=${transport} .bus=${track}
         .windows=${windows} .app=${mixerApp} .context=${context}></music-track-chain>`,
@@ -238,6 +272,17 @@ export function createWorkstation(
   }
   desktop.install(
     documentsApp(documents),
+    historyApp(history),
+    explorerApp(project, (place, uid) => {
+      if (uid) void windows.open(place, uid)
+      else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
+      else {
+        if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
+        void shell.launch('mixer', async () => {
+          await sound.value?.selectSource(place)
+        })
+      }
+    }),
     exporter.app,
     musicScriptApp(script, () => shell.requestUpdate()),
     {
@@ -331,7 +376,7 @@ export function createWorkstation(
             run: () => project.undoRemoveTrack(),
           })}`
         }} .channelNames=${project.audioNames} @add-track=${addAudioTrack}
-        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
+        @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${project.scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
           <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
         </sound-mixer>`
@@ -343,7 +388,7 @@ export function createWorkstation(
       icon: 'sliders',
       width: 840,
       view: () =>
-        html`<side-chain ${ref(input)} .owner=${scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
+        html`<side-chain ${ref(input)} .owner=${project.scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
     },
     ...constellationIds
       .filter(id => !deviceNames.has('constellation-' + id))
@@ -370,11 +415,15 @@ export function createWorkstation(
   )
   const appearance = installAppearance(shell, pictures, attachControllers)
   const { wallpaper } = appearance
+  const banks = new DevicePrograms(shell)
   for (const id of ownWindow) {
+    const modulator = studioModulators.find(app => app === id)
+    const app = modulator && studioApp(project, modulator)
     desktop.install({
       id,
       title: instruments[id].title,
-      icon: 'sound',
+      icon: app ? 'sliders' : 'sound',
+      ...(app && { titlebar: () => appControls(banks, app) }),
       width: id === 'spectra' ? 1010 : 890,
       view: () => panel(id),
     })
@@ -396,6 +445,8 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  historyInput(shell, history, attachControllers, scope.signal)
+  history.addEventListener('change', refresh, { signal: scope.signal })
   if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
@@ -445,9 +496,14 @@ export function createWorkstation(
     receive(key => project.live[key]),
   )
   listen<Partial<Settings>>('tune', patch => project.tune(patch))
-  listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) =>
-    project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit)),
-  )
+  listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {
+    // The fifth socket asks for the matrix. Sens0R commits the connection.
+    if (bit === 16) return void openInput({ target: key })
+    const on = !((project.settings.routes[key] ?? 0) & bit)
+    project.connect(key, bit, on)
+    const channel = channels.find((_, i) => bit === 1 << i)
+    if (on && channel) void openInstrument({ app: 'lfo', field: `depth${channel}` })
+  })
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
@@ -492,6 +548,11 @@ export function createWorkstation(
       if (view) await revealInstrument(view, app, field, () => project.settings, current)
     })
   }
+  // A setting link may name just the destination field.
+  listen<Field>('open-apps', field => {
+    const app = instrumentFor(field, project.settings)
+    if (app && studioModulators.some(id => id === app)) void openInstrument({ app, field })
+  })
   const openMixer = async (key: Field | null) => {
     if (scope.signal.aborted) return
     await shell.launch('mixer', async () => {
@@ -512,6 +573,7 @@ export function createWorkstation(
     if (scope.signal.aborted) return
     revoke?.()
     automation.close()
+    history.close()
     windows.close()
     forgetRemoval(project)
     disconnect()
@@ -548,6 +610,7 @@ export function createWorkstation(
     script,
     automation,
     documents,
+    history,
     sequence,
     receiver,
     transport,

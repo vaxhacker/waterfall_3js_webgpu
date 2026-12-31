@@ -25,6 +25,7 @@ export interface WarmFrame extends Record<WarmKey, number> {
   /** How loud the sound arrives beside a volume of 55, 1 when it is not said. On
    * Master the volume comes first, and turning it down must not cool the sound. */
   loudness?: number
+  soundVersion?: number
 }
 export const warmFields = Object.keys(audiowarmer.defaults) as WarmKey[]
 

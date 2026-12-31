@@ -17,12 +17,15 @@ export interface WaveOptions {
 /** The highest sample on either side. */
 export function peakLevel(buffer: AudioBuffer) {
   let peak = 0
-  for (const side of [0, 1]) for (const x of buffer.getChannelData(side)) peak = Math.max(peak, Math.abs(x))
+  // One bad sample must not spoil the scale for the entire file.
+  for (const side of [0, 1])
+    for (const x of buffer.getChannelData(side)) if (Number.isFinite(x)) peak = Math.max(peak, Math.abs(x))
   return peak
 }
 
 // Stereo PCM, 16-bit by default. Keep the levels as mixed, clamping peaks to full scale.
 export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }: WaveOptions = {}) {
+  if (full === 0) full = 1
   let clipped = false
   const float = bits === 32
   const frame = bits / 4
@@ -55,7 +58,7 @@ export function wave(buffer: AudioBuffer, lead: number, { bits = 16, full = 1 }:
     const input = buffer.getChannelData(channel).subarray(lead)
     let offset = head + (frame / 2) * channel
     for (const sample of input) {
-      const value = sample / full
+      const value = Number.isFinite(sample) ? sample / full : 0
       if (float) view.setFloat32(offset, value, true)
       else {
         if (value > 1 || value < -1) clipped = true

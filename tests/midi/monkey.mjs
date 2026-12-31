@@ -1,7 +1,7 @@
 import { isDeepStrictEqual as equal } from 'node:util'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
-  forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram,
+  MusicDocuments, MusicHistory, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
+  forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram, studioApp,
 } from './workstation.mjs'
 
 const buses = mixerBuses.map(b => b.id)
@@ -9,6 +9,7 @@ const number = bus => buses.indexOf(bus) + 1
 const midi = place => typeof place === 'number'
 const owner = d => d.bus ?? d.channel
 const slots = p => [...p.tracks.midi, ...p.tracks.audio]
+const apps = ['lfo', 'sensor', 'octopus']
 const letters = ['A', 'B', 'C', 'D']
 const sends = { A: 'TapeA', B: 'TapeB' }
 /** The strips that returns C and D borrow. */
@@ -105,11 +106,10 @@ function opening(seed, roll) {
     case 4:
     case 5: {
       const same = choices.filter(d => {
-        if (seed % 12 === 5) return d.kind === 'modulator' && d.key.startsWith('studio:')
         if (!d.key.startsWith('constellation:')) return false
         // The ones that hear notes stand apart from those with a pattern of their own.
         const heard = constellation[d.key.slice(14)].midi
-        return seed % 6 === 4 ? d.tags.includes('generator') && !heard : d.kind === 'modulator' && d.key !== 'constellation:cascade8'
+        return seed % 6 === 4 ? d.tags.includes('generator') && !heard : d.kind === 'modulator' && !heard
       })
       const a = pick(same).key, b = pick(same.filter(d => d.key !== a)).key
       const uid = n + ':' + a
@@ -163,6 +163,7 @@ function choose(state, roll) {
   const slot = n && pick([s.playingSlot(n), 0, 1, 2, 3, 16])
   const armed = () => !!roll(2)
   const action = [() => ['midi'], () => ['audio'], () => ['open', roll(finished.length)]]
+  action.push(() => ['power', undefined, pick(apps)])
   const { returns } = p
   if (returns.length < 4) action.push(() => ['return'])
   if (returns.length) {
@@ -422,6 +423,10 @@ function edit(state, [op, at, key, value, ...rest]) {
       state.undo = undefined
       return
     case 'move': return d.moveTo(value)
+    case 'power': {
+      const app = studioApp(p, key)
+      return app.setBypassed(!app.bypassed)
+    }
     case 'bypass': return d.setBypassed(!d.bypassed)
     case 'step': return stepProgram(programSource(d), value)
     case 'save': return programSource(d).save(value)
@@ -474,8 +479,14 @@ function inventory(p, rows, song) {
     if (active) need(channel, 'generator:' + active, n)
     for (const id of song.chains[n - 1].order) need(n, 'chain:' + id)
   }
-  const placed = new Map()
+  const placed = new Map(), loose = new Set()
+  for (const app of apps) {
+    const key = 'studio:' + app
+    const off = song.devices?.placed.some(row => row.key === key && row.off) ?? false
+    if (singles.has(key) || studioApp(p, app).bypassed !== off) throw Error('Wrong app state ' + key)
+  }
   for (const { id, key, track } of song.devices?.placed ?? []) {
+    if (apps.some(app => key === 'studio:' + app)) continue
     if (placed.has(key) || id >= song.devices.next || rows.find(d => d.id === id)?.entry.key !== key)
       throw Error('Wrong device identity for ' + key)
     placed.set(key, track)
@@ -483,9 +494,9 @@ function inventory(p, rows, song) {
   }
   need(song.samplerChannel, 'sampler')
   need(song.inputs.Wf33, 'wf33')
-  for (const { key, kind } of choices) {
+  for (const { key } of choices) {
     const [bank, id] = key.split(':')
-    if (bank === 'studio' && kind !== 'modulator') need(song.inputs[instruments[id].bus], key)
+    if (bank === 'studio') need(song.inputs[instruments[id].bus], key)
     if (bank === 'constellation') {
       const slot = song.constellation?.[id]
       if (slot && 'owner' in slot) throw Error('Duplicate ownership ' + key)
@@ -759,11 +770,61 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   return true
 }
 
+// The oracle is the file writer at the time of each edit, including the
+// intermediate song of a reopen. Never derive expectations from a delta.
+function branches(history, docs, saved, roll) {
+  const verify = () => identical(saved.get(history.line.at), docs.save(), 'History at ' + history.line.at)
+  const go = id => {
+    if (history.line.at !== id && !history.go(id)) throw Error('Refused history step ' + id)
+    verify()
+  }
+  const tips = [history.line.at]
+  const trail = [...saved.keys()]
+  const { sequence } = docs.project
+  for (let version = 0; version < 2; version++) {
+    go(trail[roll(Math.max(1, trail.length - 1))])
+    const tracks = docs.project.tracks.midi
+    const n = tracks[roll(tracks.length)] ?? 1
+    sequence.setChannel(n, { pan: (sequence.channel(n).pan + 1 + roll(127)) % 128 })
+    history.look()
+    sequence.clock(sequence.tempo === 300 ? 299 : sequence.tempo + 1)
+    history.look()
+    // The apps have no place on a track. Their switches are in the song too.
+    for (const id of [version ? 'octopus' : 'lfo', 'sensor']) {
+      const app = studioApp(docs.project, id)
+      app.setBypassed(!app.bypassed)
+      history.look()
+    }
+    tips.push(history.line.at)
+  }
+  for (const tip of tips) {
+    go(tip)
+    const path = history.trail(tip)
+    for (const id of path.slice(1)) {
+      if (!history.undo() || history.line.at !== id) throw Error('Undo missed ' + id)
+      verify()
+    }
+    if (history.undo()) throw Error('Undo passed the start')
+    for (const id of path.reverse().slice(1)) {
+      if (!history.redo() || history.line.at !== id) throw Error('Redo missed ' + id)
+      verify()
+    }
+    if (tip && history.redo()) throw Error('Redo left its version')
+  }
+  return tips.length
+}
+
 function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
+  const history = new MusicHistory(docs)
+  const saved = new Map([[0, empty]])
+  history.addEventListener('change', () => {
+    if (!saved.has(history.line.at)) saved.set(history.line.at, docs.save())
+  })
   otherSong(mirror.project)
-  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [] }
+  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
+  let walking = false
   p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = []
   const first = start(seed, roll)
@@ -781,13 +842,17 @@ function run(seed, count, replay, target) {
       if (replay && !possible(state, action)) return { actions }
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
+      history.look()
+      identical(state.saved, saved.get(history.line.at), 'Missing edit')
     }
-    return { actions }
+    walking = true
+    return { actions, branches: branches(history, docs, saved, roll) }
   } catch (error) {
-    return { actions, error, target: state.probe }
+    return { actions, error, walking, target: state.probe }
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
+    history.close()
     close(mirror)
     close(docs)
   }
@@ -811,7 +876,7 @@ function shortest(seed, { actions, error, target }) {
 export function play(seed, count) {
   const result = run(seed, count)
   if (result.error) {
-    const actions = shortest(seed, result)
+    const actions = result.walking ? result.actions : shortest(seed, result)
     throw Error('MUSIC_MONKEY_SEED=' + seed + ' MUSIC_MONKEY_STEPS=' + count + ' · ' + result.error.message + '\n' +
       actions.map(a => JSON.stringify(a)).join('\n'), { cause: result.error })
   }

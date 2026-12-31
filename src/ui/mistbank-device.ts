@@ -5,6 +5,7 @@ import {
 import { MeteredInsert } from '@waterfallsim/studio/ui/insert-status'
 import '@waterfallsim/studio/ui/studio-meter'
 import { valveBank } from '@waterfallsim/studio/ui/valve-bank'
+import column from './styles/column-face.css'
 import chassis from './styles/valve-bank.css'
 import panel from './styles/studio-inserts.css'
 
@@ -60,7 +61,7 @@ function roomDiagrams(audioTempo: number) {
 
 class MistbankDevice extends MeteredInsert<MistbankKey> {
   static override properties = { ...super.properties, locked: { state: true } }
-  static override styles = [...super.styles, chassis, panel]
+  static override styles = [...super.styles, chassis, panel, column]
   declare private locked?: boolean
   private rooms?: { tempo: number, diagrams: ReturnType<typeof roomDiagrams> }
   protected readonly design = mistbank
@@ -110,7 +111,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
         </div>
         <studio-meter effect="MISTBANK" .active=${this.active} .status=${this.status} .sample=${this.sample}></studio-meter>
       </div>
-      <div class="dials four">
+      <div class="dials four dial-bank rest-dials" ?data-rest=${Math.round(s[k.audioMistClock]) !== 0}>
         ${this.knob('audioMistPre', 'Free delay')}
         ${this.indexed(k.audioMistClock, 'Pre-delay clock')}
         ${this.indexed(k.audioMistFeel, 'Note timing')}
@@ -120,7 +121,7 @@ class MistbankDevice extends MeteredInsert<MistbankKey> {
       ${valveBank([{ label: 'SEND', model: s[k.audioMistValve], drive: s[k.audioMistGrid] }],
         s[k.audioMistCathode], s[k.audioMistSag], this.valveReader,
         this.indexed(k.audioMistValve, 'Valve'), ...this.knobs('audioMistGrid', 'audioMistCathode', 'audioMistSag'))}
-      <div class="dials five">
+      <div class="dials five dial-bank">
         ${this.knobs('audioMistDuck', 'audioMistSpeed', 'audioMistCurve', 'audioMistMix', 'audioMistOutput')}
       </div>
     </section>`

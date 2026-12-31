@@ -69,6 +69,10 @@ class LaneSelector extends LitElement {
         border: var(--ui-stroke);
       }
       select.split { color: var(--aqua); }
+      @container device-column (width >= 0px) {
+        :host([detector]) label { display: grid; gap: 4px; text-align: center; font: 600 12px/1.3 system-ui; }
+        :host([detector]) select { min-height: max(32px, var(--face-key, 24px)); }
+      }
     `,
     pickers,
   ]

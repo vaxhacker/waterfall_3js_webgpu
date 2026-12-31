@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
+import { reference } from './limiter-reference.mjs'
 import { db, modules, rate, tone } from './music-dsp.mjs'
 
 const { design, kernel } = await modules({
@@ -90,5 +91,63 @@ test('the limiter worklet takes the option of its host, and Classic sounds the s
     assert.deepEqual(render(x, { ...patch, ...counted }, true), once)
     if (audioLimiterAlgorithm) assert.notDeepEqual(once, plain)
     else assert.deepEqual(once, plain)
+  }
+})
+
+test('Studio keeps short transient shoulders but stops modulating held bass in each program', t => {
+  // A rising bass note takes Dense attack through its slow RMS leveler.
+  // Window the settled measurement to reject that slow gain ramp.
+  const x = tone(100, rate, 1)
+  for (let i = 0; i < rate / 2; i++) x[i] *= 10 ** (-2 / 20)
+  const h3 = output => {
+    const a = output.subarray(-rate / 4)
+    function power(hz) {
+      let re = 0, im = 0
+      for (let i = 0; i < a.length; i++) {
+        const v = a[i] * (1 - Math.cos(2 * Math.PI * i / a.length))
+        const angle = 2 * Math.PI * hz * i / rate
+        re += v * Math.cos(angle)
+        im += v * Math.sin(angle)
+      }
+      return Math.hypot(re, im)
+    }
+    return db(power(300) / power(100))
+  }
+  for (const { name, patch } of design.limiterPresets.filter(p => p.patch.audioLimiterAlgorithm === 3)) {
+    const old = render(x, patch)
+    const current = render(x, { ...patch, soundVersion: 1 })
+    t.diagnostic(`${name} at 100 Hz, H3 in dBc ${h3(old)}, ${h3(current)}`)
+    assert.ok(h3(current) < -75, name)
+    if (patch.audioLimiterTransient !== 2) assert.ok(h3(old) > -60, name)
+    assert.ok(reference(64)(current) <= 10 ** (patch.audioLimiterCeiling / 20) + 1e-6)
+    const hit = new Float32Array(2400).fill(.02)
+    hit[127] = 1
+    const short = { ...patch, soundVersion: 1 }
+    const before = delay + 127 - 6
+    const clip = render(hit, { ...short, audioLimiterTransient: 0 })
+    const predict = render(hit, { ...short, audioLimiterTransient: 1 })
+    assert.ok(clip[before] > predict[before], name)
+  }
+})
+
+test('no program adds a second deep cut after a loud entry at 1× or 4×', () => {
+  // RMS over whole cycles, shifted by lookahead. An enabled leveler may
+  // intentionally play the attack louder than the settled passage.
+  const at = 4800
+  const x = tone(1000, at + 14400, .8)
+  for (let i = 0; i < at; i++) x[i] *= .03 / .8
+  for (const { name, patch } of design.limiterPresets) {
+    for (const audioLimiterOversample of [0, 2]) {
+      const y = render(x, { ...patch, audioLimiterOversample, soundVersion: 1 })
+      const power = ms => {
+        const start = at + delay + 48 * ms
+        let sum = 0
+        for (let i = start; i < start + 96; i++) sum += y[i] * y[i]
+        return Math.sqrt(sum)
+      }
+      let low = Infinity
+      for (let ms = 4; ms < 120; ms++) low = Math.min(low, power(ms))
+      assert.ok(db(power(290) / low) < .5, `${name} at ${1 << audioLimiterOversample}×`)
+    }
   }
 })

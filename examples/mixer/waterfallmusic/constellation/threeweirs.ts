@@ -440,6 +440,7 @@ function library(slot: number, files?: Take[], replace = false) {
     if (!Number.isInteger(slot) || slot < 1 || slot > 99) throw Error('Invalid set')
     const request = indexedDB.open('waterfallsim.threeweirs.pcm', 1)
     request.onupgradeneeded = () => request.result.createObjectStore('sets')
+    request.onblocked = () => reject(new Error('Storage busy'))
     request.onerror = () => reject(request.error)
     request.onsuccess = () => {
       const db = request.result
@@ -531,6 +532,7 @@ const parked = new WeakMap<BaseAudioContext, Take[]>()
 export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
   let patch: Patch | undefined
+  let loading: Promise<void> | undefined
   let closed = false,
     busy = false,
     replace = 0,
@@ -680,6 +682,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
   return {
     input,
+    get ready() {
+      return loading
+    },
     update(p, _root, tempo) {
       if (closed) return
       const first = !patch
@@ -702,7 +707,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           type: 'restore',
           takes: takes.map((t, i) => (p['record' + (i + 1)] || !t.left.length ? null : t)),
         })
-      if (first && p.slot) void load(p.slot)
+      if (first && p.slot) loading = load(p.slot)
     },
     pulse(_p, frame) {
       send({ type: 'pulse', frame })

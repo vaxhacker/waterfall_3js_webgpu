@@ -2,7 +2,9 @@ import assert from 'node:assert/strict'
 import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
+import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
+import { deferred } from './deferred.mjs'
 import { ownElements } from './midi/shared-process.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
@@ -11,9 +13,10 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, studioApp, trackDevices } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+      export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
     `,
@@ -34,7 +37,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, trackDevices, MusicProject, MusicTransport, renderSong, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -118,6 +121,143 @@ function desk(t) {
   return { song, transport, ctx }
 }
 
+function twoStems(t) {
+  const { song } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  addDevice(song, song.addMidiTrack(), 'constellation:foreverfalls')
+  t.mock.method(devices.foreverfalls, 'create', () => ({ update() {}, pulse() {}, close() {} }))
+  song.setSend(a, 'A', -3)
+  song.routeReturn('A', b)
+  const passes = []
+  globalThis.OfflineAudioContext = class extends Clock {
+    submix(paths) { passes.push(paths) }
+    async startRendering() {
+      return { length: 1, sampleRate: this.sampleRate, getChannelData: () => Float32Array.of(.25) }
+    }
+  }
+  return { passes, render: signal => exportAudio(song, { track: 'all', mixed: true, bits: 16 }, { seconds: .01 }, { signal }) }
+}
+
+test('All individual tracks includes a strip fed only by a return', async t => {
+  const { passes, render } = twoStems(t)
+  const file = await render()
+  assert.equal(passes.length, 2)
+  assert.equal(file.name, 'waterfallmusic-tracks.zip')
+})
+
+test('cancelling the archive stops reading the remaining WAV files', async t => {
+  const { render } = twoStems(t)
+  const abort = new AbortController()
+  const read = Blob.prototype.arrayBuffer
+  let files = 0
+  t.mock.method(Blob.prototype, 'arrayBuffer', function () {
+    if (this.type === 'audio/wav') {
+      files++
+      abort.abort()
+    }
+    return read.call(this)
+  })
+  await assert.rejects(render(abort.signal), { name: 'AbortError' })
+  assert.equal(files, 1)
+})
+
+function recordingStore(t, result) {
+  const { indexedDB } = globalThis
+  t.after(() => { if (indexedDB) globalThis.indexedDB = indexedDB; else delete globalThis.indexedDB })
+  let read = false
+  globalThis.indexedDB = {
+    open() {
+      const tx = { objectStore: () => ({ get: () => ({ result }) }) }
+      const request = { result: { transaction: () => tx, close() {} } }
+      void setImmediate().then(() => {
+        request.onsuccess()
+        read = true
+        tx.oncomplete()
+      })
+      return request
+    },
+  }
+  return () => read
+}
+
+test('an export hears the saved Three Weirs tape set from the first block', async t => {
+  const { song } = desk(t)
+  const rack = fresh('threeweirs')
+  song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
+  const samples = new Float32Array(1024).fill(.25)
+  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+  globalThis.OfflineAudioContext = class extends Clock {
+    tap() { return { node: this.createGain(), close() {} } }
+    createScriptProcessor() {
+      this.processor = this.createGain()
+      return this.processor
+    }
+    async startRendering() {
+      const left = new Float32Array(512)
+      this.processor.onaudioprocess({
+        inputBuffer: { length: 512, getChannelData: () => new Float32Array(512) },
+        outputBuffer: { getChannelData: side => side ? new Float32Array(512) : left },
+      })
+      return left
+    }
+  }
+  const left = await renderSong(song, .02)
+  assert.ok(left.some(x => Math.abs(x) > .001))
+})
+
+test('Glacier Mill checks for a saved take before rendering even the first grain', async t => {
+  const { song } = desk(t)
+  const rack = fresh('glaciermill')
+  song.setConstellation({ glaciermill: { ...rack, on: true, patch: { ...rack.patch, take: 1, kept: 1 } } })
+  const read = recordingStore(t)
+  const grains = []
+  globalThis.OfflineAudioContext = class extends Clock {
+    createChannelSplitter() { return this.createGain() }
+    createAnalyser() { return this.createGain() }
+    createWaveShaper() { return this.createGain() }
+    createBiquadFilter() { return { ...this.createGain(), Q: {}, frequency: { setValueCurveAtTime() {} } } }
+    createBuffer(_, length) {
+      grains.push(read())
+      return { getChannelData: () => new Float32Array(length) }
+    }
+    createBufferSource() { return { ...this.createGain(), start() {}, stop() {} } }
+  }
+  await renderSong(song, .02)
+  assert.ok(grains.length)
+  assert.ok(grains.every(Boolean))
+})
+
+test('cancelling a render releases the mixer while a recording is still loading', async t => {
+  const { song } = desk(t)
+  const abort = new AbortController()
+  const loading = deferred(), read = deferred()
+  const closed = t.mock.method(Clock.prototype, 'close')
+  globalThis.OfflineAudioContext = class extends Clock {
+    get ready() {
+      if (!this.currentTime) return Promise.resolve()
+      loading.resolve()
+      return read.promise
+    }
+  }
+  const rendering = renderSong(song, .1, undefined, { signal: abort.signal })
+  const stopped = assert.rejects(rendering, { name: 'AbortError' })
+  await loading.promise
+  abort.abort()
+  await setImmediate()
+  const released = closed.mock.callCount()
+  read.resolve()
+  await stopped
+  assert.equal(released, 1)
+})
+
+test('aborting from the final progress callback still cancels the render', async t => {
+  const { song } = desk(t)
+  const abort = new AbortController()
+  await assert.rejects(renderSong(song, .01, undefined, {
+    signal: abort.signal, progress: done => { if (done === 1) abort.abort() },
+  }), { name: 'AbortError' })
+})
+
 test('export opens on the next Play downbeat after Stop, then turns only later pages', async t => {
   const { song, transport, ctx } = desk(t)
   const s = song.sequence
@@ -191,9 +331,7 @@ test('a muted modulator track moves a different track by the same amount in Play
 
 test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
   const { song, transport, ctx } = desk(t)
-  song.addMidiTrack()
-  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(song, 1, 'studio:' + id)
-  const at = key => trackDevices(song, 1).find(d => d.entry.key === 'studio:' + key)
+  const at = id => studioApp(song, id)
   const pan = 'audioMixFallsPan'
   song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
   for (const bit of [1, 16]) song.connect('audioBells', bit, true)

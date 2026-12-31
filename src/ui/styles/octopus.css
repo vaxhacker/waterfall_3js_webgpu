@@ -202,7 +202,7 @@ flow-slider, parameter-picker, sidechain-fields, .restore, .signal { margin-top:
 .travel span:where(:nth-child(2)) { background: #62d0c312; }
 .travel span:where(:nth-child(2)) b { color: var(--aqua); }
 .reconnect { margin-bottom: 8px; }
-p, footer { color: var(--ui-muted); font-size: 12px; }
+p, footer { display: var(--panel-help, block); color: var(--ui-muted); font-size: 12px; }
 p { margin: 6px 0 10px; }
 p:last-child { margin-bottom: 0; }
 p[role=status] { color: var(--gold); }

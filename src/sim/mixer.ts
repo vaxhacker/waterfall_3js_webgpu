@@ -142,9 +142,10 @@ export function checkedReturns(value: StripReturns, paths: Submix, feeds: StripF
   for (const id of ids) {
     const lane = value[id]
     const own = isReturn(id)
-    if (!(own || isStrip(id)) || !lane || typeof lane !== 'object' ||
+    if (!(own || isStrip(id)) || !lane || typeof lane !== 'object' || Array.isArray(lane) ||
+        Object.keys(lane).some(key => !['mode', 'levels', 'to'].includes(key)) ||
         (own ? lane.mode !== undefined : lane.mode !== 'pre' && lane.mode !== 'post') ||
-        !lane.levels || typeof lane.levels !== 'object') throw TypeError('Invalid return')
+        !lane.levels || typeof lane.levels !== 'object' || Array.isArray(lane.levels)) throw TypeError('Invalid return')
     if (!own && (paths[id] || feeds[id] || Object.values(paths).includes(id) || Object.values(feeds).some(feed => feed.bus === id)))
       throw RangeError('A return strip only receives sends')
     for (const [from, db] of Object.entries(lane.levels)) {
@@ -172,14 +173,19 @@ export function checkedReturns(value: StripReturns, paths: Submix, feeds: StripF
 
 // Validate before saving on a stopped player too. Otherwise an unsupported
 // tap could leave a device that fails to reopen on every subsequent start.
+export function checkedMixRouting(stripOutputs: boolean, value: Submix, sends: SendModes, feeds: StripFeeds):
+  readonly [Submix, SendModes, StripFeeds]
 export function checkedMixRouting(stripOutputs: boolean, value: Submix, sends: SendModes, feeds: StripFeeds,
-  returns: StripReturns = noReturns) {
+  returns: StripReturns): readonly [Submix, SendModes, StripFeeds, StripReturns]
+export function checkedMixRouting(stripOutputs: boolean, value: Submix, sends: SendModes, feeds: StripFeeds,
+  returns?: StripReturns) {
   const next = checkedSubmix(value)
   const inputs = checkedStripFeeds(feeds, next)
   const modes = checkedSends(sends)
   if (!stripOutputs && Object.keys(inputs).length) throw RangeError('Strip inputs require strip outputs')
   if (!stripOutputs && (modes.TapeA === 'pre' || modes.TapeB === 'pre'))
     throw RangeError('Pre sends require strip outputs')
+  if (returns === undefined) return [next, modes, inputs] as const
   const lanes = checkedReturns(returns, next, inputs)
   if (!stripOutputs && lanes !== noReturns) throw RangeError('Extra returns require strip outputs')
   return [next, modes, inputs, lanes] as const
@@ -486,7 +492,7 @@ export function createMixer(
       const active = (which === 'pre' ? selected : open) && db > -60
       if (active && input && !level) {
         // Automation can open a send that the host itself would refuse. It stays shut.
-        if (closesLoop(id, to)) return false
+        if (closesLoop(id, to, s)) return false
         level = gain(0)
         level.connect(input)
       }
@@ -508,6 +514,7 @@ export function createMixer(
       return active
     }
     return Object.assign(update, {
+      read,
       wired: () => !!level,
       close() {
         if (level) wire?.disconnect(level)
@@ -616,14 +623,20 @@ export function createMixer(
   const modeOf = (id: ChannelId) => isReturn(id) ? modes[id] : returns[id]?.mode
   /** Would a direct send from this strip come back to it? Return sends never do,
    * because they go through a limiter and a delay. */
-  function closesLoop(from: ChannelId, to: ChannelId) {
+  function closesLoop(from: ChannelId, to: ChannelId, s?: MixerSettings) {
     if (isReturn(from) || returns[from]) return false
     if (!Object.values(returns).some(lane => lane.to)) return false
+    // Web Audio counts a wire at zero gain as part of a loop. Release a
+    // closed send before another one connects in the opposite direction.
+    const connected = (send: Send) => {
+      if (s && send.wired() && send.read(s) <= -60) send.close()
+      return send.wired()
+    }
     const wired = (id: Bus): ChannelId[] => {
       const { a, b, sends } = strips.find(strip => strip.id === id)!
       return [
-        ...(a.wired() ? ['TapeA' as const] : []), ...(b.wired() ? ['TapeB' as const] : []),
-        ...[...sends].flatMap(([to, send]) => send.wired() ? to : []),
+        ...(connected(a) ? ['TapeA' as const] : []), ...(connected(b) ? ['TapeB' as const] : []),
+        ...[...sends].flatMap(([to, send]) => connected(send) ? to : []),
       ]
     }
     return reachesChannel(to, from, id => directOutputs(id, paths, feeds, returns, wired))
@@ -792,7 +805,7 @@ export function createMixer(
     // An open send can now lead back to its own strip. Cut it before anything connects.
     for (const { id, a, b, sends } of strips) {
       for (const [to, send] of [['TapeA', a], ['TapeB', b], ...sends] as const)
-        if (send.wired() && closesLoop(id, to)) send.close()
+        if (send.wired() && (returns[id] || closesLoop(id, to))) send.close()
     }
     for (const { id, output, main } of changed) {
       const target = destination(next[id], main)

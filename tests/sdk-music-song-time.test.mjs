@@ -65,6 +65,31 @@ test('a chosen beat and a loop range come back, and go with the song that had th
   assert.equal(docs.save(), text)
 })
 
+test('a range from the first bar survives reopening while the song is shorter', t => {
+  const { s, docs, transport } = desk(t)
+  s.setStep(1, 1, { velocity: 80, bar: 4 })
+  const range = { start: 0, length: 32 }
+  transport.setLoopRange(range)
+  s.setStep(1, 1, { velocity: 0 })
+  const text = docs.save()
+  transport.setLoopRange()
+  docs.load(text)
+  assert.deepEqual(transport.chosenRange, range)
+  s.setStep(1, 1, { velocity: 80 })
+  assert.deepEqual(transport.loopRange, range)
+})
+
+test('a new song starts a fresh set of tempo taps', t => {
+  const { s, docs, transport } = desk(t)
+  s.clock(90)
+  const text = docs.save()
+  s.clock(110)
+  for (const at of [0, 500, 1000]) transport.tap(at)
+  docs.load(text)
+  transport.tap(1500)
+  assert.equal(s.tempo, 90)
+})
+
 test('a range that the song has outgrown is kept, not cut', t => {
   const { s, docs, transport } = desk(t)
   s.clock(120, 16)
@@ -94,6 +119,8 @@ test('a wrong field is refused before the song on the desk is touched', t => {
     { loopRange: { start: -1, length: 4 } },
     { loopRange: { start: 0, length: 0 } },
     { loopRange: { start: 0.5, length: 4 } },
+    { loopRange: { start: 1e308, length: 4 } },
+    { loopRange: { start: 1, length: 1e308 } },
     { loopRange: { start: 0, length: 4, end: 4 } },
     { loopRange: null },
     { loopStart: 0 },

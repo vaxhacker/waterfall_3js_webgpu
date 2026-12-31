@@ -14,6 +14,8 @@ const { outputFiles } = await build({
     contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
+        "export { MusicHistory } from '@waterfallmusic/sdk/history'",
+        "export { takeOff, removedDevice } from '@waterfallmusic/sdk/device-removal'",
         "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
@@ -21,7 +23,7 @@ const { outputFiles } = await build({
         "export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
-        "export { busAudible, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { busAudible, checkedMixRouting, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
         "export { loopCeiling, loopKnee, loopLimit, returnSendTop } from '@waterfallsim/studio/scene/return-loop'",
         "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
         "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
@@ -61,10 +63,11 @@ export function exportPlan(project: MusicProject, only?: Bus) {
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
+  MusicHistory, studioApp, takeOff, removedDevice, savedPatch,
   addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
-  spareStrips, createMixer, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
+  spareStrips, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, blendSeam, renderOn, renderParts, catalog, trackDevices, effectCount, addDevice, noteSources, ownSound, silence, ChainLevels, deviceNames, devicesOn, placeExists,

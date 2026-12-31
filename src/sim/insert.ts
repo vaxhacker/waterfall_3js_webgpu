@@ -3,7 +3,7 @@ import { avenueInsert } from '@waterfallsim/studio/scene/avenue-insert'
 import { eqProbe, hostEnabled } from '@waterfallsim/studio/scene/processor-routing'
 import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { alignmentFade, alignmentFill, atAudioTime, converterSeconds, eqSeconds, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
@@ -226,7 +226,7 @@ export function createInsert(
     fade.cancel()
     if (!keep) fade.path.close()
   }
-  // The EQ or converter and the compensating tap must change together.
+  // The filters and the compensating tap must change together.
   // A separate path keeps the old pair playing while the new pair fills.
   function changesDelay(path: Path, order: Order, s: InsertFrame, clock: number) {
     return path.requestedClock !== clock ||
@@ -332,7 +332,7 @@ export function createInsert(
         // update() below starts the worklet. Start the history clock only
         // after it connects, even on the first asynchronous module load.
         fade.afterUpdate = () => {
-          const ready = next.sampler?.ready
+          const ready = next.clockReady
           if (ready) void ready.then(() => {
             if (pending === fade) schedule()
           })
@@ -361,7 +361,7 @@ export function createInsert(
       return
     }
     if (latestFlat) expand()
-    const clock = open && ctx.audioWorklet && order.includes('Converter') ? converterSeconds(s, keys, ctx.sampleRate) : 0
+    const clock = open && ctx.audioWorklet ? workletSeconds(s, keys, order, ctx.sampleRate) : 0
     let path = active
     const retiming = path && wait !== undefined && ctx.currentTime > 0 && changesDelay(path, order, s, clock)
     if (pending?.afterFade) delete pending.afterFade

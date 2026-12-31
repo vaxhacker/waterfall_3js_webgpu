@@ -27,7 +27,7 @@
   font-size: 11px;
 }
 .patch { gap:7px; }
-.patch p { margin:auto; line-height:1.5; color:#cfdfdf; }
+.patch p { display: var(--panel-help, block); margin:auto; line-height:1.5; color:#cfdfdf; }
 .list { overflow:auto; max-height:148px; scrollbar-width:thin; }
 .route {
   display:grid; width:100%; grid-template-columns:14px minmax(0,1fr) auto;

@@ -12,7 +12,7 @@ import type { PatchedStrip } from '@waterfallsim/studio/ui/mixer'
 import type { StripSend } from '@waterfallsim/studio/ui/mix-strip'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
-import { audioLevel, audioRows } from '@waterfallmusic/sdk/midi-routing'
+import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import {
   isStudioReturn,
@@ -66,7 +66,11 @@ function closeSends(
   return () =>
     project.batch(() => {
       for (const { from, to, db, owners: was } of open) {
-        const here = project.returns.includes(to) && (!isLetter(from) || project.returns.includes(from))
+        const here =
+          project.returns.includes(to) &&
+          (isLetter(from)
+            ? project.returns.includes(from) && project.sendEnabled(from, to)
+            : project.tracks.audio.includes(from))
         const same = here && owners(project, from, to) === was
         if (same && project.sendLevel(from, to) === -60 && project.canSend(from, to))
           project.setSend(from, to, db)
@@ -144,7 +148,7 @@ function returnRouting(project: MusicProject) {
           project.routeReturn(id, detail.id as ReturnOutput | 'main')}></music-route-menu>
     </div>`
   }
-  const dependencies = [project, project.tracks, project.returnLanes, project.sendModes, ...titles.values()]
+  const dependencies = [...audioPaths(project), project.sendModes, ...titles.values()]
   return (id: ReturnId) => html`${guard([...dependencies, id], () => controls(id))}`
 }
 
@@ -166,10 +170,10 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
   const routing = returnRouting(project)
   return new Map(
     project.returns.map(id => {
-      // The mixer closes and restores the tracks' sends to A and B by itself.
-      const senders = [...(isStudioReturn(id) ? [] : project.tracks.audio), ...project.returns]
+      // Even A and B need to check both ends again on Undo.
+      const senders = [...project.tracks.audio, ...project.returns]
       const open = senders.some(from => project.sendLevel(from, id) > -60)
-      const all = [...project.tracks.audio, ...project.returns].map(from => [from, id] as const)
+      const all = senders.map(from => [from, id] as const)
       const strip: PatchedStrip = {
         name: 'Return ' + id,
         title: project.returnLabel(id),

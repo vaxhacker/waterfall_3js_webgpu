@@ -175,11 +175,13 @@ export class MusicDeviceBrowser extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     shelf.read()
+    if (this.hasUpdated && !this.presets) this.readBanks()
     this.requestUpdate()
   }
   override disconnectedCallback() {
     window.clearTimeout(this.drawing)
     window.clearTimeout(this.reading)
+    this.aim = ''
     super.disconnectedCallback()
   }
 
@@ -220,6 +222,7 @@ export class MusicDeviceBrowser extends LitElement {
     if (aimed) this.look = everything
     const asked = changes.has('look')
     if (asked) this.closed.clear()
+    const previous = this.found.presets
     this.found = findDevices(this.devices, this.look, shelf, this.presets)
     this.nodes = this.branches()
     const { rows } = this.found
@@ -237,14 +240,18 @@ export class MusicDeviceBrowser extends LitElement {
       if (this.active) this.unfold(this.active)
     }
     // Other words can lead to the same device by another preset, or by its name.
-    const other = asked && this.found.presets.get(keyOf(this.active))?.id !== this.program
-    if (this.active !== this.aim || other) this.settleOn(this.active)
+    const key = keyOf(this.active)
+    // A bank can arrive after the help text already matched this device.
+    const match = this.found.presets.get(key)?.id
+    const other = match !== this.program && (asked || (!this.program && match && !previous.has(key)))
+    if (this.isConnected && (this.active !== this.aim || other)) this.settleOn(this.active)
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
    * at a time and leave the window free to answer in between. The rows show how
    * many presets they have as soon as that is known. */
   private readBanks() {
     window.clearTimeout(this.reading)
+    if (!this.isConnected) return
     const keys = this.devices.map(({ entry }) => entry.key)
     const banks = new Map<string, readonly Program[]>()
     let shown = performance.now()
@@ -663,6 +670,7 @@ export class MusicAddDevice extends LitElement {
     this.open = false
   }
   override disconnectedCallback() {
+    if (this.hasUpdated && this.panel.open) this.panel.close()
     this.closed()
     super.disconnectedCallback()
   }
@@ -682,6 +690,8 @@ export class MusicAddDevice extends LitElement {
   /** Open the picker, at a device by its key or at a folder such as
    * `midi/Melodies`. */
   async show(at?: string) {
+    if (!this.isConnected) return
+    this.reported()
     this.at = at
     if (this.open) return
     this.open = true
@@ -698,6 +708,15 @@ export class MusicAddDevice extends LitElement {
     if (signal.aborted) return
     this.browser?.reveal()
     this.browser?.focus({ preventScroll: true })
+  }
+  /** A launcher can close only the picker it opened. */
+  closer() {
+    const { watching, at } = this
+    const key = new WeakRef(this)
+    return () => {
+      const picker = key.deref()
+      if (watching && picker?.watching === watching && picker.at === at) picker.close()
+    }
   }
   close() {
     if (this.panel.open) this.panel.close()

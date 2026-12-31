@@ -45,7 +45,13 @@ const epsilon = 1e-7
 
 export function checkedRange(range: StepRange): StepRange {
   const { start, length } = range
-  if (!Number.isInteger(start) || start < 0 || !Number.isInteger(length) || length < 1)
+  if (
+    !Number.isSafeInteger(start) ||
+    start < 0 ||
+    !Number.isSafeInteger(length) ||
+    length < 1 ||
+    !Number.isSafeInteger(start + length)
+  )
     throw RangeError('Choose a loop start and length in whole sixteenths.')
   return { start, length }
 }

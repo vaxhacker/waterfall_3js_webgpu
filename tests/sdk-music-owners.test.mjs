@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, silence, songDevices, trackDevices,
+  devicesOn, fresh, players, programSource, silence, songDevices, studioApp, trackDevices,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -254,178 +254,163 @@ test('modulators and pattern instruments have separate positions on the same tra
   assert.equal(docs.save(), file)
 })
 
-const lfo = 'studio:lfo', sensor = 'studio:sensor', octopus = 'studio:octopus'
-const arm = (key, high = 50) => ({ key, low: -50, high, at: 50, home: 0, curve: 1 })
+const apps = ['lfo', 'sensor', 'octopus']
+const arm = key => ({ key, low: -50, high: 50, at: 50, home: 0, curve: 1 })
 const pan = 'audioMixFallsPan', otherPan = 'audioMixBellsPan'
 const mixed = (...lanes) => ({
   mode: 'Mix', bypass: false, solo: -1,
   sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
 })
 
-browserTest(() => {})('three Studio modulators share the picker, presets, placement and undo', t => {
-  const { p, docs, row, song } = desk(t)
-  for (const key of [lfo, sensor, octopus]) {
-    addDevice(p, 1, key)
-    const d = row(key)
-    assert.equal(d.entry.kind, 'modulator')
-    assert.ok(d.entry.tags.length && d.entry.folder !== 'More')
-    const source = programSource(d)
-    const original = source.save('Original')
-    const start = d.settings.read()
-    for (const item of source.list().filter(item => item.bank === 'Factory')) {
-      source.load(item.id)
-      assert.deepEqual(source.current(), { id: item.id, edited: false }, `${key} · ${item.id}`)
-    }
-    source.load(original.id)
-    assert.deepEqual(d.settings.read(), start)
-    d.setBypassed(true)
-    addDevice(p, 2, key)
-    assert.equal(row(key), undefined)
-    assert.equal(row(key, 2).id, d.id)
-    assert.equal(row(key, 2).bypassed, true)
-    assert.ok(!songDevices(p).some(d => d.uid === key))
-    assert.throws(() => addDevice(p, 2, key), /already on/)
+test('a v4 song keeps its Studio switches, never a track or a chain entry for them', t => {
+  const { p, docs, song, row } = desk(t)
+  p.connect('audioBells', 1, true)
+  p.connect('audioBells', 16, true)
+  const gyre = 'constellation:gyre', headwater = 'constellation:headwater'
+  addDevice(p, 2, gyre)
+  addDevice(p, 2, headwater)
+  const legacy = song()
+  legacy.devices = {
+    next: 6,
+    placed: [
+      legacy.devices.placed[0],
+      { id: 3, key: 'studio:sensor', track: 2, off: true },
+      { id: 4, key: 'studio:lfo', track: 2 },
+      legacy.devices.placed[1],
+      { id: 5, key: 'studio:octopus', track: 2, off: true },
+    ],
   }
-  assert.equal(p.audioTo(2), 'off')
-  row(octopus, 2).moveTo(0)
-  assert.deepEqual(song().devices.placed.map(d => [d.key, d.off]), [[octopus, true], [lfo, true], [sensor, true]])
-  const file = docs.save()
-  const copy = desk(t)
-  copy.docs.load(file)
-  assert.equal(copy.docs.save(), file)
-  assert.ok(copy.row(sensor, 2).bypassed)
+  const file = JSON.stringify(legacy)
+  docs.load(file)
+  assert.equal(docs.save(), file)
+  assert.deepEqual(apps.map(id => studioApp(p, id).bypassed), [false, true, true])
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.deepEqual(p.placements.placed.map(d => d.key), [gyre, headwater])
+  for (const id of apps) {
+    const key = 'studio:' + id
+    assert.ok(!addable(1).some(d => d.key === key))
+    assert.ok(!songDevices(p).some(d => d.uid === key))
+    assert.ok(!row(key, 2))
+    assert.throws(() => addDevice(p, 1, key), /Unknown device/)
+    assert.throws(() => p.placements.place(key, 1))
+  }
+  assert.equal(row(headwater, 2).index, 1)
+  row(headwater, 2).moveTo(0)
+  assert.deepEqual(song().devices.placed.map(d => d.id), [2, 3, 4, 1, 5])
+  row(headwater, 2).moveTo(1)
   p.removeMidiTrack(2)
-  assert.ok(!('devices' in song()))
+  assert.deepEqual(p.settings.routes, { audioBells: 17 })
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.deepEqual(song().devices.placed.map(d => d.track), [1, 1, 1])
+  const other = desk(t)
+  other.docs.load(docs.save())
+  assert.equal(other.docs.save(), docs.save())
   assert.ok(p.undoRemoveTrack())
   assert.equal(docs.save(), file)
   for (const off of [false, 0, 1, null, 'true']) {
     const bad = song()
-    bad.devices.placed[0].off = off
+    bad.devices.placed[1].off = off
     assert.throws(() => docs.load(JSON.stringify(bad)))
     assert.equal(docs.save(), file)
   }
 })
 
-test('LFO Studio and Sens0R rest just their own edges, including an Octopus mix', t => {
-  const { p, row, docs } = desk(t)
+test('an app can rest on an empty desk and survive the last track going away', t => {
+  const { p, docs, song } = desk(t)
+  p.removeMidiTrack(1)
+  const lfo = studioApp(p, 'lfo')
+  p.connect('audioBells', 1, true)
+  lfo.setBypassed(true)
+  assert.deepEqual(song().devices.placed, [{ id: 1, key: 'studio:lfo', track: 2, off: true }])
+  p.removeMidiTrack(2)
+  const sensor = studioApp(p, 'sensor')
+  sensor.setBypassed(true)
+  assert.deepEqual(p.tracks.midi, [])
+  assert.deepEqual(p.placements.placed, [])
+  assert.deepEqual(p.performance.routes, {})
+  const file = docs.save()
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  assert.deepEqual(other.p.tracks.midi, [])
+  assert.deepEqual(other.p.performance.routes, {})
+  lfo.setBypassed(false)
+  sensor.setBypassed(false)
+  assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.equal(song().version, 3)
+  assert.equal(song().devices, undefined)
+})
+
+test('1.28 routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
+  const { p, docs, song } = desk(t)
   p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
+  p.connect(otherPan, 1, true)
   const authored = p.settings
-  const empty = docs.save()
-  const expected = p.frame(.25).audioBells
-  p.sequence.setChannel(1, { mute: true })
-  addDevice(p, 1, lfo)
-  addDevice(p, 1, sensor)
-  assert.equal(p.frame(.25).audioBells, expected)
-  const active = docs.save()
-  row(lfo).setBypassed(true)
+  const initial = docs.save()
+  const expected = p.frame(.2)[otherPan]
+  assert.notEqual(expected, 0)
+  const lfo = studioApp(p, 'lfo'), sensor = studioApp(p, 'sensor')
+  lfo.setBypassed(true)
   assert.deepEqual(p.performance.routes, { audioBells: 16 })
-  assert.equal(p.frame(.25, true).audioBells, 0)
+  assert.equal(p.frame(.2, true)[otherPan], 0)
   assert.equal(p.performance.octopus.mix.sources[0].mute, true)
-  row(sensor).setBypassed(true)
+  sensor.setBypassed(true)
   assert.deepEqual(p.performance.routes, {})
   assert.deepEqual(p.performance.octopus.mix.sources.map(s => s.mute), [true, true, false])
   assert.deepEqual(p.settings.routes, authored.routes)
   assert.deepEqual(p.settings.routeAmounts, authored.routeAmounts)
   assert.deepEqual(p.settings.octopus, authored.octopus)
-  row(lfo).setBypassed(false)
-  assert.deepEqual(p.performance.routes, { audioBells: 15 })
-  row(sensor).setBypassed(false)
-  assert.equal(docs.save(), active)
-  const undo = row(lfo).remove()
-  assert.deepEqual(p.settings.routes, { audioBells: 16 })
-  assert.ok(p.settings.octopus.mix.sources.every(s => s.lane !== 'A' || s.mute))
-  undo()
-  assert.equal(docs.save(), active)
-  docs.load(empty)
-  assert.equal(docs.save(), empty)
-  assert.equal(p.frame(.25).audioBells, expected)
-  for (const key of [lfo, sensor, octopus]) assert.ok(songDevices(p).find(d => d.uid === key).on)
+  lfo.setBypassed(false)
+  assert.deepEqual(p.performance.routes, { audioBells: 15, [otherPan]: 1 })
+  sensor.setBypassed(false)
+  assert.equal(docs.save(), initial)
+  lfo.setBypassed(true)
+  docs.load(initial)
+  assert.equal(docs.save(), initial)
+  assert.equal(p.frame(.2)[otherPan], expected)
+  assert.ok(apps.every(id => !studioApp(p, id).bypassed))
+  assert.ok(!p.placements.saved)
 })
 
-test('route undo keeps newer amount, lane, range and mask edits on the same destination', t => {
-  const { p, docs, row } = desk(t)
-  for (const key of [sensor, lfo]) addDevice(p, 1, key)
-  for (const key of ['audioBells', 'audioChoir', 'audioRoar'])
-    for (const bit of [1, 2, 16]) p.route({ key, bit, amount: .54 })
-  p.update(.18, .01)
-  const file = docs.save()
-  p.removeMidiTrack(1)
-  assert.deepEqual(p.settings.routes, {})
-  assert.ok(p.undoRemoveTrack())
-  assert.equal(docs.save(), file)
-  const undo = row(lfo).remove()
-  assert.equal(p.settings.routes.audioBells, 16)
-  p.route({ key: 'audioBells', bit: 1, amount: -.3 })
-  p.connect('audioBells', 1, false)
-  p.connect('audioChoir', 16, false)
-  p.route({ key: 'audioRoar', bit: 2, amount: .54, range: { min: 5, max: 10, scale: 50, curve: 1 } })
-  p.connect('audioRoar', 2, false)
-  undo()
-  assert.deepEqual(p.settings.routes, { audioBells: 18, audioChoir: 3, audioRoar: 17 })
-  assert.equal(p.settings.routeAmounts.audioBells[1], -.3)
-  const sensorBack = row(sensor).remove()
-  p.route({ key: 'audioRoar', bit: 16, amount: .54, lane: 2 })
-  p.connect('audioRoar', 16, false)
-  sensorBack()
-  assert.deepEqual(p.settings.routes, { audioBells: 18, audioChoir: 3, audioRoar: 1 })
-  assert.equal(p.settings.chainLanes.audioRoar, 2)
-})
-
-test('Octopus bypass covers hand edits and playback, and undo returns untouched arms only', t => {
-  const { p, row, docs } = desk(t)
+test('Octopus bypass covers hand edits and playback without changing the arms', t => {
+  const { p } = desk(t)
   const original = { source: 'octopusInput', targets: [arm(pan), arm(otherPan)] }
   p.tune({ octopus: original })
   p.connect('octopusInput', 1, true)
-  addDevice(p, 1, octopus)
+  const app = studioApp(p, 'octopus')
   assert.notEqual(p.frame(.2)[pan], 0)
-  row(octopus).setBypassed(true)
+  app.setBypassed(true)
   assert.equal(p.frame(.2)[pan], 0)
   p.tune({ octopusInput: 75 })
   assert.equal(p.settings[pan], 0)
   assert.deepEqual(p.settings.octopus, original)
-  row(octopus).setBypassed(false)
-  const before = docs.save()
-  const back = row(octopus).remove()
-  assert.deepEqual(p.settings.octopus.targets, [])
-  back()
-  assert.equal(docs.save(), before)
-  const undo = row(octopus).remove()
-  p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan, 35), arm('audioMixDrumsPan')] } })
-  undo()
-  assert.deepEqual(p.settings.octopus.targets, [arm(pan, 35), arm(otherPan), arm('audioMixDrumsPan')])
-  p.removeMidiTrack(1)
-  p.tune({ octopus: { source: 'audioBells', targets: [] } })
-  assert.ok(p.undoRemoveTrack())
-  assert.deepEqual(p.settings.octopus, { source: 'audioBells', targets: [] })
+  app.setBypassed(false)
+  assert.deepEqual(p.performance.octopus, original)
+  assert.notEqual(p.frame(.2)[pan], 0)
 })
 
-test('each Studio modulator has named Factory choices beside Default', t => {
-  const { p, row } = desk(t)
-  for (const key of [lfo, sensor, octopus]) {
-    addDevice(p, 1, key)
-    const list = programSource(row(key)).list().filter(d => d.bank === 'Factory')
-    assert.equal(list[0].name, 'Default')
-    assert.ok(list.length > 1, key)
+browserTest(() => {})('the app banks keep old user presets, named factory choices and the song clock', t => {
+  const { p } = desk(t)
+  p.sequence.clock(133)
+  p.tune({ audioSwing: 23 })
+  for (const id of apps) {
+    const app = studioApp(p, id)
+    const source = programSource(app)
+    const original = source.save('Original')
+    const start = app.settings.read()
+    const factory = source.list().filter(item => item.bank === 'Factory')
+    assert.equal(factory[0].name, 'Default')
+    assert.ok(factory.length > 1)
+    for (const item of factory) {
+      source.load(item.id)
+      assert.deepEqual(source.current(), { id: item.id, edited: false }, item.id)
+      assert.deepEqual([p.sequence.tempo, p.settings.audioSwing], [133, 23])
+    }
+    programSource(studioApp(p, id)).load(original.id)
+    assert.deepEqual(app.settings.read(), start)
+    assert.ok(!p.placements.saved)
   }
-})
-
-test('undo of a source restores unedited mixer inputs and leaves newer rows alone', t => {
-  const { p, row } = desk(t)
-  const mix = mixed('A', 'B', 'Manual')
-  p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix } })
-  assert.ok(songDevices(p).find(d => d.uid === lfo)?.on)
-  addDevice(p, 1, lfo)
-  const undo = row(lfo).remove()
-  const now = structuredClone(p.settings.octopus)
-  now.mix.sources[1].weight = 39
-  now.mix.sources[2].manual = 22
-  p.tune({ octopus: now })
-  undo()
-  const [a, b, manual] = p.settings.octopus.mix.sources
-  assert.equal(a.mute, false)
-  assert.deepEqual(b, { ...mix.sources[1], mute: true, weight: 39 })
-  assert.equal(manual.manual, 22)
 })
 
 for (const id of ['foreverfalls', 'headwater']) {

@@ -426,14 +426,6 @@ mixer-channel-name::part(field) {
 .switches button:nth-child(3)[aria-pressed="true"] {
   background: #ff9989;
 }
-.takes {
-  margin-block: 8px;
-  color: #d8e3e5;
-}
-.takes summary {
-  padding: 6px;
-  cursor: pointer;
-}
 article > [role="alert"] {
   padding: 6px;
   color: #ffbdac;
@@ -716,7 +708,6 @@ main > .empty {
     min-width: 44px;
     padding-inline: 6px;
   }
-  .takes button,
   .output button,
   .output music-dropdown {
     min-height: 44px;
@@ -728,9 +719,6 @@ main > .empty {
     .track-controls button,
     .bank button {
       min-height: 44px;
-    }
-    .takes summary {
-      padding-block: 13px;
     }
   }
 }
@@ -793,10 +781,15 @@ article {
   article:has(music-track-chain[beside]) > :is(header, main) {
     container-type: inline-size;
   }
-  /* One line of keys, so the strips keep the height for their faders. */
-  article:has(music-track-chain[beside]) .legend {
-    display: none;
-  }
+}
+/* One line of keys, so the strips keep the height for their faders. The header is
+   a container of its own then, so the width above cannot be asked here. */
+article:has(music-track-chain[beside]) .legend {
+  display: none;
+}
+article:has(music-track-chain[beside]) .receivers {
+  flex-basis: 160px;
+  order: 0;
 }
 .bay {
   display: flex;

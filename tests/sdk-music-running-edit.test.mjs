@@ -69,6 +69,31 @@ test('a one bar song becomes four bars in the second bar, without a gap', async 
   near(releases[1], 2.25, 1e-3, 'the held note ends when it always did')
 })
 
+test('a note removed just before the first downbeat never starts under the crossfade', async t => {
+  const { s, transport, run, clicks, struck } = desk(t)
+  s.setStep(1, 1, { velocity: 100 })
+  await transport.play()
+  run(transport.start - .035)
+  s.setStep(1, 1, { velocity: 0 })
+  run(transport.start + .1)
+  assert.deepEqual(struck(), [])
+  assert.deepEqual(clicks(.1), [])
+})
+
+test('moving the loop during a mixer edit moves the rendered notes as well as MIDI', async t => {
+  const { s, song, transport, run, clicks, struck } = desk(t)
+  s.setStep(1, 1, { velocity: 80 })
+  await transport.play()
+  const { start } = transport
+  run(start + 0.2)
+  song.tune({ audioLevel: 10 })
+  transport.setLoopRange({ start: 0, length: 4 })
+  run(start + 1.2)
+  const due = [[0, 80], [0.5, 80], [1, 80]]
+  agree(struck(), due, 'MIDI')
+  agree(clicks(1.2), due, 'sound')
+})
+
 test('a cycle that gets shorter keeps the place in the bar', async t => {
   const { s, transport, run, struck, clicks } = desk(t)
   s.clock(120, 16)

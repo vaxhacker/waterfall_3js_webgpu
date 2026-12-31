@@ -60,20 +60,27 @@ type View = (
 
 // A face compares its callback to know when to draw again, and a long gesture
 // can outlive the device. Keep one per device and look the device up on use.
-const edits = new WeakMap<MusicProject, Map<string, Face['change']>>()
+interface Editor {
+  owner: string
+  change: Face['change']
+}
+const edits = new WeakMap<MusicProject, Map<string, Editor>>()
 function editor(project: MusicProject, { uid, channel }: TrackDevice): Face['change'] {
-  const saved = edits.get(project) ?? new Map<string, Face['change']>()
+  const saved = edits.get(project) ?? new Map<string, Editor>()
   edits.set(project, saved)
-  const change: Face['change'] =
-    saved.get(uid) ??
-    ((values, expected) => {
-      const settings = devicesOn(project, channel).find(device => device.uid === uid)?.settings
-      if (!settings) return
-      const now = settings.read()
-      if (expected && Object.entries(expected).some(([key, value]) => now[key] !== value)) return
-      settings.write(values)
-    })
-  saved.set(uid, change)
+  const owner = project.trackId(channel)
+  const known = saved.get(uid)
+  if (known?.owner === owner) return known.change
+  const change: Face['change'] = (values, expected) => {
+    // Releasing a held preview can reach us after another song has opened.
+    if (project.trackId(channel) !== owner) return
+    const settings = devicesOn(project, channel).find(device => device.uid === uid)?.settings
+    if (!settings) return
+    const now = settings.read()
+    if (expected && Object.entries(expected).some(([key, value]) => now[key] !== value)) return
+    settings.write(values)
+  }
+  saved.set(uid, { owner, change })
   return change
 }
 
@@ -172,7 +179,7 @@ const views: Record<string, View> = {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {
       const meter = transport.playing && !device.bypassed ? project.audio.avenueMeter(track) : undefined
-      return html`<music-avenue .device=${device} .owner=${project.tracks}
+      return html`<music-avenue .device=${device} .owner=${project.scene}
         .levels=${meter?.state === 'active' ? meter.values : undefined}></music-avenue>`
     }
     const effect = id as RackEffect
@@ -237,7 +244,7 @@ export function previewDevice(
   const channel = typeof place === 'number' ? place : 1
   if (key === avenue.key) {
     const device = devicesOn(project, place).find(device => device.entry.key === key)
-    return html`<music-avenue inert .device=${device} .owner=${project.tracks}></music-avenue>`
+    return html`<music-avenue inert .device=${device} .owner=${project.scene}></music-avenue>`
   }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place

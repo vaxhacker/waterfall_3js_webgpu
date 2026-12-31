@@ -740,6 +740,25 @@ test('removing a receiver takes back future attacks and lets its ringing voice f
   assert.deepEqual(closed, ['darwin'])
 })
 
+test('a ringing receiver never follows a replacement MIDI track with the same number', t => {
+  const f = fixture(t)
+  const { song, s, play, players } = f
+  s.setStep(1, 1, { velocity: 100 })
+  song.routeAudio(1, 'Bells')
+  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  const rack = play(0, 0, 2)
+  const path = () => signal(f, players[0])?.bus
+  assert.equal(path(), 'Bells')
+  rack.at(.1)
+  song.removeMidiTrack(1)
+  rack.at(.11)
+  assert.equal(path(), undefined)
+  assert.equal(song.addMidiTrack(), 1)
+  song.routeAudio(1, 'Drone')
+  rack.at(.12)
+  assert.equal(path(), undefined)
+})
+
 test('a rack channel volume edit leaves a different channel’s rendered part running', async t => {
   const { song, s, start, until, players } = live(t)
   const rendered = () => players.filter(player => player.buffer)

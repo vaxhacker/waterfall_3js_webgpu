@@ -1,5 +1,5 @@
 import { pickOption } from './music-dropdown.mjs'
-import { fillTracks, openDevice } from './sdk-music-tracks.mjs'
+import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 export async function checkHostedTransport(page) {
@@ -14,10 +14,6 @@ export async function checkHostedTransport(page) {
 
 // Regression coverage for public hosts which do not use the sample toolbar.
 export async function musicSessionChecks(page) {
-  // Sensor Studio sits on a track. A mapped control opens it there.
-  await page.evaluate(()=>{window.waterfallMusic.project.addMidiTrack()})
-  await openDevice(page,'sensor')
-  await page.evaluate(()=>window.waterfallMusic.launcher.close('sensor'))
   const state=await page.evaluate(async()=>{
     const {project,receiver,transport:t,sequence:s,controls}=window.waterfallMusic
     // Hosts can cancel in the synchronous starting notification, before

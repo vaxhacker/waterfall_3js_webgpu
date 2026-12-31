@@ -135,6 +135,25 @@ test('Down goes into one strip, Up and Escape come back out', async t => {
   }
 })
 
+test('the name keeps the arrows for composition', t => {
+  const { root, number, find, press } = mixer(t)
+  number(2).focus()
+  press('ArrowDown')
+  press('ArrowUp', { isComposing: true })
+  assert.equal(root.activeElement, find(2, 'mixer-channel-name'))
+})
+
+test('leaving a name cannot pull focus back from another panel', async t => {
+  const { number, press, document } = mixer(t)
+  const next = document.querySelector('#after')
+  number(2).focus()
+  press('ArrowDown')
+  press('Enter')
+  next.focus()
+  await delay(5)
+  assert.equal(document.activeElement, next)
+})
+
 test('A pointer reaches every strip and changes no keys', async t => {
   const { window, root, press, find, stops } = mixer(t)
   const click = el => {

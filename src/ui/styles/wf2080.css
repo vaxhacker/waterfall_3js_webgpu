@@ -475,3 +475,62 @@ button { font: inherit; color: inherit; cursor: pointer; }
 @media (forced-colors: active) {
   .cap, .sound[aria-pressed='true'], .pad[aria-pressed='true'] { forced-color-adjust: none; }
 }
+
+/* Use the room below Value for four named layer keys. The narrowest
+   desktop case is 578 CSS px with 404 for the original display. */
+@container device-column (width >= 0px) {
+  instrument-sides { --route-inset: max(28px, 50% - 296px); }
+  article:not([data-phone]) .main { grid-template-rows: 48px 146px 112px 67px; }
+  article:not([data-phone]) .value { --round: 82px; padding-top: 7px; }
+  .layers { gap: 5px; }
+  article:not([data-phone]) .layers {
+    width: min(124px, 100% - 10px);
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .layers .pad {
+    white-space: nowrap;
+    font: 600 12px/1.2 var(--desk-font);
+    color: #dce4e8;
+    height: max(32px, var(--face-key));
+  }
+  .layers .pad[aria-pressed=true] { color: #ffda9b; }
+  /* A border keeps the percentage hit targets relative to the canvas.
+     A padded containing box displaced the last slider by almost half a row. */
+  article .glass { --x: 0px; --y: 0px; padding: 0; border: solid transparent; border-width: 14px 12px; }
+  article[data-phone] .glass { border-width: 9px; }
+  .layer flow-slider::part(label), .layer flow-slider::part(value) { white-space: nowrap; }
+  /* Match the four invisible ranges to their painted rows even when the
+     separate layer keys grow for touch. */
+  article .layer flow-slider::part(track) { min-height: 0; }
+  .main header { padding-inline: 9px 192px; gap: 12px; }
+  .main header maker-mark { display: none; }
+  .main header em { white-space: nowrap; font-size: 13px; }
+  .main h1 span { font-size: 11px; }
+  .pages .key { align-content: center; }
+  .fader flow-slider::part(label) { font-size: 11px; white-space: normal; }
+  .fader flow-slider::part(value) { --value-size: 12px; --value-pad: 1px 0; }
+  .fader { --input-width: 100%; }
+  article[data-phone] .layers { width: calc(100% - 8px); grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  [data-phone] .volume { --round: 44px; }
+  @media (pointer: coarse) {
+    /* Keep the exact-value key clear of the bottom of the fader travel. */
+    .fader { height: 226px; }
+    [data-phone] .fader { height: 206px; }
+    article:not([data-phone]) .main { height: 439px; grid-template-rows: 48px 174px 84px 133px; }
+  }
+}
+@container device-column (width < 560px) {
+  .main header { padding-right: 110px; }
+  [data-phone] .main {
+    grid-template: 48px 56px auto auto auto auto / 1fr 1fr;
+    grid-template-areas: 'head head' 'sounds sounds' 'glass glass' 'pages pages' 'volume value' 'layers layers';
+  }
+  article[data-phone] .layers { margin-top: 8px; }
+}
+@container device-column (width < 460px) {
+  .main header em, .main h1 span { display: none; }
+  .main h1 svg { width: min(126px, 100cqi); }
+  [data-phone] .layers .pad { font-size: 11px; }
+  [data-phone] .controls { padding-inline: 4px; }
+  [data-phone] .fader flow-slider::part(value) { --value-size: 11px; }
+}

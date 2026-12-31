@@ -199,7 +199,8 @@ async function windowsWhilePlaying() {
   assert.deepEqual(await guests(), ['Glassfin · CH 01 · Bass'])
   assert.equal(await tab.evaluate(() => window.find('[data-model="glassfin"]').length), 1)
   await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(1))
-  await button(mixer, 'Open the device chain in its own window').click()
+  // The window of Glassfin covers this key, so it takes the keyboard.
+  await button(mixer, 'Open the device chain in its own window').press('Enter')
   await settle(tab)
   assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Glassfin · CH 01 · Bass'])
   assert.equal(await tab.evaluate(() => window.find('eq-studio').length), 1, 'The chain is in its window only')
@@ -326,7 +327,7 @@ async function audioSide() {
   })
   const before = await threshold()
   await row('EQ').getByRole('button', { name: /^Fold / }).click()
-  await row('Glue').getByRole('button', { name: /^Expand / }).click()
+  assert.equal(await row('Glue').getByRole('button', { name: /^Fold / }).count(), 1, 'It stayed open beside the mixer')
   const dial = chain.locator('master-compressor').getByRole('slider').first()
   await dial.focus()
   await dial.press('ArrowUp')
@@ -512,7 +513,7 @@ async function resizing() {
     await settle(tab)
     return { x: now.x - at.x, y: now.y - at.y }
   }
-  const article = mixer.locator('article'), side = chain.locator('column-stack .side')
+  const article = mixer.locator('article').first(), side = chain.locator('column-stack .side')
   const full = await box(chain)
   // The first open device stands under the strips. The rest stand beside the
   // whole mixer, as tall as it is, and every device has about the same width.

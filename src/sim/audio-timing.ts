@@ -2,16 +2,17 @@ import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
-import { channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
+import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
 import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
+import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
 
 /** The dry bus runs alongside two parallel aux returns. The
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null }
+export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null; soundVersion?: number }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
@@ -32,13 +33,43 @@ export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
     s[key.audioConverterBank], s[key.audioConverterWideHz], s[key.audioConverterValve]) / rate : 0
 }
 
+// Round the resampler's low-frequency group delay (2.73 frames plus
+// 1.06 at 4x). The crossovers' own phase stays part of the effect.
+export function undertowSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.soundVersion || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
+      (s[key.audioTowMix] ?? bindingDefault(key.audioTowMix)) <= 0) return 0
+  return (towFactor(rate, s.soundVersion) === 4 ? 4 : 3) / rate
+}
+
+// Match the deck's fixed dry offset. The motor, azimuth and flanger
+// intentionally move relative to this point. DAT has its own clock.
+export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.soundVersion || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
+      (key.audioTapeMix && (s[key.audioTapeMix] ?? 100) <= 0) || Math.round(s[key.audioTapeMachine] ?? 0) === 6) return 0
+  const quality = s[key.audioTapeQuality] ?? 0
+  const profile = s[key.audioTapeProfile] ?? 0
+  const lifted = (s[key.audioTapeMediumOff] ?? 0) >= .5
+  // Both FIR wings plus one frame for interpolation. The magnetic
+  // substage takes eight frames at twice the host rate.
+  const deck = quality >= 1.5 ? 65 : quality >= .5 ? 33 : 8
+  const head = !lifted && profile >= .5 ? 16 : 0
+  const magnet = rate < 80000 && quality < .5 && !lifted && profile < 1.5 ? 4 : 0
+  return (deck + head + magnet) / rate
+}
+
+export function workletSeconds(s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number) {
+  return (order.includes('Converter') ? converterSeconds(s, key, rate) : 0) +
+    (order.includes('Tape') ? tapeSeconds(s, key, rate) : 0) +
+    (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0)
+}
+
 /** The common Master is behind the two parallel stages but it must also
  * prime its entire serial chain before swapping a live rack. */
 export function rackSeconds(
   s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number, worklets: boolean,
 ) {
   const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
-  const clock = worklets && order.includes('Converter') ? converterSeconds(s, key, rate) : 0
+  const clock = worklets ? workletSeconds(s, key, order, rate) : 0
   const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
   return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + clock
 }

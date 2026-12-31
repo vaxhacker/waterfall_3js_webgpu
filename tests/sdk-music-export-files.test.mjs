@@ -72,6 +72,29 @@ test('wave writes 16 bit by default, 24 bit whole numbers and 32 bit float', asy
   assert.equal(level.readInt16LE(44 + 14), -32768)
 })
 
+test('normalizing silence keeps the floating point samples at zero', async () => {
+  const silent = sound([0])
+  const file = await bytes(wave(silent, 0, { bits: 32, full: peakLevel(silent) }).blob)
+  assert.deepEqual([file.readFloatLE(58), file.readFloatLE(62)], [0, 0])
+})
+
+test('a plain archive checks the encoded name and file count before writing 16-bit fields', async () => {
+  const file = { name: 'a', blob: new Blob([]) }
+  await assert.rejects(zip([{ ...file, name: 'ü'.repeat(32768) }]), RangeError)
+  await assert.rejects(zip(Array(65536).fill(file)), RangeError)
+})
+
+test('a non-finite frame cannot silence the normalized WAV or escape into a float file', async () => {
+  const buffer = sound([.25, NaN, -.5], [Infinity, .125, -Infinity])
+  const full = peakLevel(buffer)
+  const pcm = await bytes(wave(buffer, 0, { full }).blob)
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => pcm.readInt16LE(44 + 2 * i)),
+    [16384, 0, 0, 8192, -32768, 0])
+  const real = await bytes(wave(buffer, 0, { bits: 32 }).blob)
+  assert.deepEqual(Array.from({ length: 6 }, (_, i) => real.readFloatLE(58 + 4 * i)),
+    [.25, 0, 0, .125, -.5, 0])
+})
+
 test('an archive of tracks opens with the system unzip', async t => {
   const folder = await mkdtemp(join(tmpdir(), 'export-'))
   t.after(() => rm(folder, { recursive: true }))

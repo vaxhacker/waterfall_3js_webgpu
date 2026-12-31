@@ -12,6 +12,7 @@ import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 interface View {
   place: ChainPlace
   owner: string
+  readonly key: string | undefined
   readonly deviceId?: number
   /** Undefined for a whole chain. */
   uid: string | undefined
@@ -72,6 +73,9 @@ export class DeviceWindows extends EventTarget {
   private readonly prune = () => {
     const { project } = this.transport
     for (const [id, view] of [...this.views]) {
+      // A history jump can cross a file open or move a device off a track
+      // that disappears. Follow its surviving address before pruning.
+      if (project.revisiting) view.owner = project.trackId(view.place)
       if (view.owner !== project.trackId(view.place)) {
         this.shell.desktop.close(id)
         continue
@@ -103,7 +107,7 @@ export class DeviceWindows extends EventTarget {
   }
   /** The devices that have a window, by catalog key. */
   get keys() {
-    return [...this.views.values()].flatMap(({ uid }) => uid?.replace(/^\d+:/, '') ?? [])
+    return [...this.views.values()].flatMap(({ key }) => key ?? [])
   }
   /** Is this device, or without one the whole chain, in a window? */
   isOut(place: ChainPlace, uid?: string) {
@@ -168,6 +172,7 @@ export class DeviceWindows extends EventTarget {
     const view: View = {
       place,
       owner: project.trackId(place),
+      key: entry?.key,
       uid,
       chain,
       ...(device?.id && device.id > 0 ? { deviceId: device.id } : {}),

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { createMusicControllers, StepSequence } from './midi/workstation.mjs'
+import { createMusicControllers, MusicProject, StepSequence } from './midi/workstation.mjs'
 
 const key = 'waterfallmusic.bindings.v1'
 const sceneKey = 'waterfallsim.bindings.v2'
@@ -61,6 +61,23 @@ test('unrecognized links lock saves, and a host can provide a destination of its
     assert.equal(next.saveState, 'unreadable')
     assert.equal(raw(), before)
   }
+})
+
+test('a mapped hold reaches only the MIDI tracks that exist', t => {
+  const project = new MusicProject()
+  t.after(() => project.close())
+  const { sequence } = project
+  project.addMidiTrack()
+  const { devices } = createMusicControllers({}, () => {}, sequence, project)
+  const volume = n => sequence.channel(n).volume
+  const before = [volume(1), volume(2)]
+  devices.host.apply(new Map(), new Map([['@midi1.volume', -1], ['@midi2.volume', -1]]))
+  assert.equal(volume(1), 0)
+  assert.equal(volume(2), before[1])
+  project.addMidiTrack()
+  assert.equal(volume(2), before[1], 'a new strip must not inherit a previous hold')
+  devices.host.apply(new Map(), new Map())
+  assert.equal(volume(1), before[0])
 })
 
 test('a restored stop command still requires focus in MIDI Mixer', t => {

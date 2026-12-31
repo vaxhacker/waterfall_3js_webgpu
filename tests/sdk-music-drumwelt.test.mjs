@@ -220,6 +220,48 @@ test('the same single stereo part returns after song reopen and remove undo, and
   assert.deepEqual(render(project), [])
 })
 
+test('a short pad preview cannot release the next held note', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, rack } = await panel(t, 1, key)
+  const face = rack.querySelector('legowelt-drum')
+  await face.updateComplete
+  const pad = face.shadowRoot.querySelector('[data-pad="5"]')
+  const released = []
+  face.input.up = key => released.push(key)
+  pad.click()
+  window.dispatchEvent(new window.Event('blur'))
+  pad.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
+  await new Promise(done => setTimeout(done, 270))
+  assert.deepEqual(released, [])
+  pad.dispatchEvent(new window.KeyboardEvent('keyup', { key: 'Enter' }))
+  assert.equal(released.length, 1)
+})
+
+test('dragging the waveform cannot trim another pad under a second finger', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, rack, row, chain } = await panel(t, 1, key)
+  const face = rack.querySelector('legowelt-drum')
+  await face.updateComplete
+  const scope = face.shadowRoot.querySelector('.scope')
+  scope.getBoundingClientRect = () => ({ left: 0, width: 100 })
+  scope.setPointerCapture = () => {}
+  scope.hasPointerCapture = () => true
+  const drag = async (type, x, button = 0) => {
+    scope.dispatchEvent(Object.assign(new window.MouseEvent(type, { clientX: x, button }), { pointerId: 1 }))
+    await chain.updateComplete
+    await face.updateComplete
+  }
+  const before = row().settings.read()
+  await drag('pointerdown', 20)
+  assert.equal(row().settings.read()['p0.start'], 20)
+  face.shadowRoot.querySelector('[data-pad="5"]').click()
+  await face.updateComplete
+  await drag('pointermove', 30)
+  assert.equal(row().settings.read()['p5.start'], before['p5.start'])
+  await drag('pointerdown', 40, 2)
+  assert.equal(row().settings.read()['p5.start'], before['p5.start'])
+})
+
 test('the preview and rack show a waterfall pad face with just the host program bar', async t => {
   model()
   const { panel } = await import('./midi/device-panel.mjs')
