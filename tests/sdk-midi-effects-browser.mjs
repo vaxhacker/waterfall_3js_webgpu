@@ -418,9 +418,13 @@ export async function channelDeviceChecks(page) {
   assert.equal(await current(),'Glassfin')
   const target=await audio.value()
   const face=mixer.locator('[data-model="glassfin"]')
-  const program=face.getByLabel('Glassfin program')
-  await program.selectOption('2')
+  // The titlebar has the presets. The face has no second menu for them.
+  const next=mixer.locator('rack-device[data-device="glassfin"]').getByRole('button',{name:/^Next preset/i})
+  assert.equal(await face.getByLabel('Glassfin program').count(),0)
+  const start=await chain()
+  await next.click()
   const active=await chain()
+  assert.notDeepEqual(active.patches,start.patches)
   await play(page,3,'device:glassfin',false)
   assert.equal(await current(),'Glassfin')
   assert.equal(await audio.value(),target,'Bypass must not turn Audio To into MIDI To')
@@ -431,14 +435,14 @@ export async function channelDeviceChecks(page) {
   await bypass.click()
   assert.equal(await current(),'Glassfin')
   assert.deepEqual(await chain(),active)
-  const next=await page.evaluate(()=>{
+  const recalled=await page.evaluate(()=>{
     const {sequence,documents,project}=window.waterfallMusic
     const before=documents.save()
     sequence.editChain(3,{remove:'glassfin'})
     documents.load(before)
     return [sequence.chain(3),sequence.chain(4).order,project.routedStrips().includes(project.audioTo(3))]
   })
-  assert.deepEqual(next,[active,[],true])
+  assert.deepEqual(recalled,[active,[],true])
   assert.ok(await face.evaluate(el=>{
     const box=el.parentElement
     const css=getComputedStyle(box)

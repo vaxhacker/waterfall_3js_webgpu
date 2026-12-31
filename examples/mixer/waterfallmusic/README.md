@@ -160,8 +160,8 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 | Kind           | What it does                                                                                             |
 | -------------- | -------------------------------------------------------------------------------------------------------- |
-| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.   |
-| **Instrument** | Turns the notes of the track into sound. Try **One Wave**, **WF-33** or **Sampler**.                       |
+| **MIDI**       | Writes or changes notes. PX-24XXL, 32 generators such as **Millrace**, and tools such as **Transpose**.  |
+| **Instrument** | Turns the notes of the track into sound. Try **One Wave**, **WF-33** or **Sampler**.                     |
 | **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 

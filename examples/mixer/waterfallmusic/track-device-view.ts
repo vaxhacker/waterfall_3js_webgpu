@@ -120,14 +120,14 @@ const views: Record<string, View> = {
       sequence.score(device.channel, id),
       device.settings.read(),
       editor(project, device),
-      { tick: Math.max(0, now()), now },
+      { tick: Math.max(0, now()), now, titled: true },
     )
   },
   px: (_, { project, transport, device }) =>
     html`<midi-step-editor .sequence=${project.sequence} .project=${project} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></midi-step-editor>`,
   generator: (id, { project, transport, device }) =>
-    html`<music-generator .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
+    html`<music-generator titled .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
   constellation: (id, { project, transport }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {

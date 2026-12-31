@@ -67,6 +67,7 @@ export class GeneratorPanel extends SequencePanel {
     model: { attribute: false },
     channel: { attribute: false },
     track: { attribute: false },
+    titled: { type: Boolean },
   }
   declare transport: MusicTransport
   declare model: GeneratorId
@@ -74,6 +75,8 @@ export class GeneratorPanel extends SequencePanel {
   declare channel?: number | undefined
   /** The PX track to show, when more than one plays on the channel. */
   declare track?: number | undefined
+  /** The titlebar around it shows the power and the presets. */
+  declare titled?: boolean
   private preview?: {
     sequence: StepSequence
     version: number
@@ -210,9 +213,13 @@ export class GeneratorPanel extends SequencePanel {
     return html`<article style=${'--accent:' + spec.accent}>
       <div class="generator-strip">
         <span>${heading}</span>
-        <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
+        ${
+          this.titled
+            ? null
+            : html`<button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
           @click=${toggle}>
-          ${active ? 'On' : 'Enable'}</button>
+          ${active ? 'On' : 'Enable'}</button>`
+        }
       </div>
       <div class="scope">${spec.face({ html, svg, illustratedDial, patch, change, tick, length: sequence.length, notes })}</div>
       <div class="status">${
@@ -222,7 +229,7 @@ export class GeneratorPanel extends SequencePanel {
       </div>
       ${detail}
       <div class="parameters">${parameters(spec.dials, patch, change)}</div>
-      ${programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
+      ${this.titled ? null : programs(spec.presets, patch, v => change({ ...generatorDefaults(spec), ...v }))}
       <div class="switches">${actions}</div>
     </article>`
   }
