@@ -1,3 +1,4 @@
+import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -997,12 +998,13 @@ export const device: Device = {
   accent: '#ff9c54',
   surface: '#292c2e',
   help: 'Draw five patterns over a bar of drums or a built-in pad. Hold Q on the waveform or play a note for a pitched roll. Release to drop back into the running beat.',
-  dials,
+  dials: [...dials, soundVersion],
   presets,
   face: state => face({ ...state, patch: settings(state.patch) }),
   render(patch, frame) {
     const p = settings(patch)
     play(p, frame)
     effects(p, frame)
+    endLoop(patch, frame)
   },
 }

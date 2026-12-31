@@ -5,6 +5,7 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -318,6 +319,7 @@ function stripReturn(now: Settings, before: Settings, after: Settings, blank: Pa
 }
 
 export class MusicProject extends EventTarget {
+  soundVersion = soundVersion.value
   private layout = readTrackLayout({ midi: [], audio: [] })
   /** Stable addresses. A hole after deletion never changes another channel's routes. */
   get tracks(): MusicTracks {
@@ -1027,7 +1029,7 @@ export class MusicProject extends EventTarget {
     // WF-33 is supplied via the external strip input. Never double its score
     // with the simulator's autonomous voice.
     this.liveFrame = out
-    return { ...out, audioWf33: 0 }
+    return { ...out, audioWf33: 0, soundVersion: this.soundVersion }
   }
   update(seconds: number, dt: number, origin?: number) {
     this.at = seconds

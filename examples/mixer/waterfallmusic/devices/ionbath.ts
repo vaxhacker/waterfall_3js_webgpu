@@ -1,3 +1,4 @@
+import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -338,6 +339,10 @@ function room(p: Patch, f: AudioFrame) {
   const lengths = [0.023, 0.0311, 0.0393, 0.0449].map(t => Math.ceil(t * f.rate * (0.48 + size)))
   const lines = lengths.map(n => new Float32Array(n))
   const feedback = 0.45 + 0.46 * size
+  // Change injection polarity and taps without moving the reflections.
+  const gains = p.soundVersion ? [0.55, -0.55, -0.55, -0.55] : [0.55, 0.55, 0.55, 0.55]
+  const l = p.soundVersion ? 3 : 2,
+    r = 5 - l
   const damp = 0.86 - depth * 0.5
   const heard = new Float64Array(4)
   const pre = new Float32Array(Math.ceil(f.rate * (0.002 + depth * 0.051)))
@@ -355,10 +360,10 @@ function room(p: Patch, f: AudioFrame) {
     // Orthogonal reflection across the diagonal couples four delay lines.
     for (let j = 0; j < 4; j++) {
       const line = lines[j]!
-      line[i % line.length] = send * 0.55 + (sum * 0.5 - heard[j]!) * feedback
+      line[i % line.length] = send * gains[j]! + (sum * 0.5 - heard[j]!) * feedback
     }
-    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[2]!)
-    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[3]!)
+    f.left[i] = raw * (1 - mix) + mix * (heard[0]! + heard[l]!)
+    f.right[i] = raw * (1 - mix) + mix * (heard[1]! + heard[r]!)
   }
 }
 function output(p: Patch, f: AudioFrame) {
@@ -404,6 +409,7 @@ function render(p: Patch, f: AudioFrame) {
   if (p.space && p.wet) room(p, f)
   else f.right.set(f.left)
   output(p, f)
+  endLoop(p, f)
 }
 
 const presets: Device['presets'] = [
@@ -823,7 +829,7 @@ export const device: Device = {
   surface: '#28243f',
   accent: '#baa8ff',
   help: 'Tap a pulse to cycle its strength. Gold hits keep the selected sample. Random draws forward through the range and wraps at 127. Rec writes effect positions at the playhead or the selected cell while stopped.',
-  dials,
+  dials: [...dials, soundVersion],
   presets,
   process,
   render,

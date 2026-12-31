@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -171,6 +172,7 @@ function schedule(p: Patch, s: Score) {
       counts[i] = (fire ? (i < 6 ? 0 : target) : count) + (i < 6 ? 1 : -1)
       return fire
     })
+    const previousAcid = last[2]
     const widths: number[] = []
     const gates = rows.map((key, lane) => {
       const src = p[key + 'Src']!
@@ -215,7 +217,11 @@ function schedule(p: Patch, s: Score) {
       if (!strength) continue
       // Split can retrigger a lane before its own clock advances.
       const prior = previous[lane]
-      if (prior) prior.length = Math.min(prior.length, at - prior.at)
+      // A slide ties consecutive acid gates, even with Gate below 100%. Leave rests alone.
+      if (prior) {
+        const tie = p.soundVersion && lane === 2 && slide && prior.at === previousAcid
+        prior.length = tie ? at - prior.at : Math.min(prior.length, at - prior.at)
+      }
       const hit: Hit = {
         note: lane === 0 ? pitch : lane === 1 ? 42 : lane === 2 ? pitch + 36 : 37,
         at,
@@ -299,7 +305,26 @@ function pan(p: Patch, key: string) {
   return [trim * Math.min(1, 1 - pos), trim * Math.min(1, 1 + pos)] as const
 }
 
-function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number, stop: number) {
+interface Slide {
+  a: number
+  b: number
+  env: number
+  port: number
+  age: number
+  vcf: ReturnType<typeof filter>
+  lfo: ReturnType<typeof oscillator>
+}
+
+function strike(
+  p: Patch,
+  f: AudioFrame,
+  h: Hit,
+  lane: number,
+  previous: number,
+  stop: number,
+  slide?: Slide,
+  linked = false,
+): Slide | undefined {
   const key = voices[lane]!
   const { left, right, rate, root } = f
   const t0 = (h.at * 15) / f.tempo
@@ -326,8 +351,8 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
   const count =
     Math.min(left.length, Math.round((stop * rate * 15) / f.tempo), start + Math.ceil(duration * rate)) -
     start
-  const lfo = oscillator(p, lane === 1 ? 'metal' : 'morph', t0, rate)
-  const vcf = filter(rate, lane === 1 ? 0.94 : 1.6 * 0.06 ** (p.res! / 100), lane === 1)
+  const lfo = slide?.lfo ?? oscillator(p, lane === 1 ? 'metal' : 'morph', t0, rate)
+  const vcf = slide?.vcf ?? filter(rate, lane === 1 ? 0.94 : 1.6 * 0.06 ** (p.res! / 100), lane === 1)
   const ratioA = 2 ** (p.oscA! / 12) / rate
   const ratioB = 2 ** (p.oscB! / 12) / rate
   const hat = (p.hatTone! * 2 ** ((h.note - 42) / 12)) / rate
@@ -345,13 +370,14 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
     seed ^= seed << 5
     return seed / 2147483648
   }
-  let a = 0,
-    b = 0.23,
+  const age = slide?.age ?? 0
+  let a = slide?.a ?? 0,
+    b = slide?.b ?? 0.23,
     c = 0.63,
-    env = 1,
+    env = slide?.env ?? 1,
     grit = 1,
     fall = 1,
-    port = glide,
+    port = glide + (slide?.port ?? 0),
     amp = 1
   for (let j = 0; j < count; j++) {
     let mid = 0,
@@ -385,7 +411,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
       a = (a + da) % 1
       b = (b + db) % 1
       const cut =
-        j % 8
+        (age + j) % 8
           ? 0
           : p.cut! * 2 ** ((p.sweep! * env + 13 * accent * Math.sqrt(env) + 0.25 * (h.note - 72)) / 12)
       const low = vcf(rawA + rawB, cut)
@@ -403,7 +429,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
       const amount = lane === 0 ? Math.min(1, 2 * mix) : 0.78
       mid = (1 - amount * 0.72) * mid + amount * readTake(take, j * step) * env
     }
-    const gain = vel * amp * Math.min(1, (count - j - 1) * fade, j * fade * 4)
+    const gain = vel * amp * Math.min(1, linked ? 1 : (count - j - 1) * fade, (age + j) * fade * 4)
     const i = start + j
     left[i] = left[i]! + gain * l * (mid + side * width)
     right[i] = right[i]! + gain * r * (mid - side * width)
@@ -413,6 +439,7 @@ function strike(p: Patch, f: AudioFrame, h: Hit, lane: number, previous: number,
     fall *= sweep
     port *= glideSpeed
   }
+  if (linked) return { a, b, env, port, age: age + count, vcf, lfo }
 }
 
 function render(p: Patch, f: AudioFrame) {
@@ -424,8 +451,16 @@ function render(p: Patch, f: AudioFrame) {
   for (const [lane, key] of voices.entries()) {
     if (p[key + 'Mute'] || !p[key + 'Level']) continue
     const line = notes.filter(h => (h.lane ?? 2) === lane)
+    let slide: Slide | undefined
     for (const [i, h] of line.entries()) {
-      strike(p, f, h, lane, line[i - 1]?.note ?? h.note, line[i + 1]?.at ?? f.length)
+      const next = line[i + 1]
+      const linked = !!(
+        p.soundVersion &&
+        lane === 2 &&
+        next?.articulation?.includes('glide') &&
+        next.at <= h.at + h.length + 1e-9
+      )
+      slide = strike(p, f, h, lane, line[i - 1]?.note ?? h.note, next?.at ?? f.length, slide, linked)
     }
   }
   for (let i = 0; i < f.left.length; i++) {
@@ -757,7 +792,7 @@ export const device: Device = {
   accent: '#c3ff28',
   surface: '#252b2d',
   help: 'Kick and hat meet on the outer and inner rings. Split sends extra hits to the hat or rim. The pitch row drives the kick and acid together.',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
     { name: 'Aluminium Run', patch: {} },
     {

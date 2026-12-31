@@ -49,6 +49,6 @@ export interface Generator {
   /** The next loop of a pattern that moves on by itself. A bounce reads this
    * ahead of time. A recall that a player has queued does not belong here. */
   turn?: (patch: Patch) => Patch | undefined
-  generate: (patch: Patch, length: number, input?: readonly Hit[]) => Hit[]
+  generate: (patch: Patch, length: number, input?: readonly Hit[], bar?: number) => Hit[]
   face: (state: Face) => TemplateResult
 }

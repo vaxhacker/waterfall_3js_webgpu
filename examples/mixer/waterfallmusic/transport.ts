@@ -593,6 +593,7 @@ export async function renderSong(
   const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
   const song = new MusicProject()
   song.instruments.legacy = project.instruments.legacy
+  song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const mix = new SoundMixer(
     ctx,

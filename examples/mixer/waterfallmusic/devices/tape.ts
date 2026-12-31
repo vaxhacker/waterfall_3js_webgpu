@@ -19,6 +19,9 @@ export function recording(pad: number): Source {
   return take
 }
 
+// The sustained recording on pad 16 is centred at 157 Hz.
+export const pad16Tune = (440 * 2 ** (-9 / 12)) / 157
+
 // One-shot read in source frames. Beyond the tail a drum stays silent.
 export function readTake(take: Source, position: number) {
   const i = Math.floor(position)

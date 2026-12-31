@@ -43,7 +43,7 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
-export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { effectChains?: EffectChains; avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null }
+export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & { soundVersion?: number; effectChains?: EffectChains; avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null }
 
 // Bind parameter addresses once. Project into a small reusable object, never
 // copy the simulation frame. Old strips can supply just their original dials.
@@ -323,7 +323,7 @@ export function insertPath(
   const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1 }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
   const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1 }, keys)
-  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1 }, keys)
+  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, soundVersion: 0 }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const allowTape = deck && hostEnabled(id, 'Tape')
   const allowGlue = compressor && hostEnabled(id, 'Glue')
@@ -478,6 +478,7 @@ export function insertPath(
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
+      frame.soundVersion = s.soundVersion ?? 0
       frame.loudness = stepped(loudness)
       door.update(frame, open)
       if (direct && !before && door.ready) void door.ready.then(route)
