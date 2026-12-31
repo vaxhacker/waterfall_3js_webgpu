@@ -7,6 +7,7 @@ import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
 import { policy } from '../build/sdk-check.mjs'
+import { mixerPage } from '../build/host.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -63,6 +64,62 @@ test('public Lit entry leaves the desktop, custom element registry and document 
   assert.equal(window.document.head.childElementCount, 0)
   assert.deepEqual(listeners, [])
   assert.throws(() => api.devicePanel({}, '__proto__', () => {}), /Unknown Constellation device/)
+})
+
+test('opening components register on demand and keep each host’s artwork and status separate', async t => {
+  const { api, roots, window } = fixture(t)
+  const { document, customElements } = window
+  for (const tag of ['music-opening', 'music-waveform']) assert.equal(customElements.get(tag), undefined)
+  api.registerMusicOpening()
+  api.registerMusicOpening()
+  const [a, b] = roots.map(root => {
+    const screen = document.createElement('music-opening')
+    root.append(screen)
+    return screen
+  })
+  a.innerHTML = '<span slot="title">My studio</span><i slot="artwork"></i>Opening song'
+  await Promise.all([a.updateComplete, b.updateComplete])
+  const first = a.shadowRoot, second = b.shadowRoot
+  assert.equal(first.querySelector('slot[name=title]').assignedElements()[0].textContent, 'My studio')
+  assert.equal(first.querySelector('slot[name=artwork]').assignedElements()[0].tagName, 'I')
+  assert.equal(first.querySelector('[role=status] slot').assignedNodes()[0].textContent, 'Opening song')
+  assert.equal(second.querySelector('h1').textContent, 'WaterfallMusic')
+  assert.equal(second.querySelector('[role=status]').textContent, 'Opening studio…')
+  const wave = first.querySelector('music-waveform')
+  wave.peaks = [0, 1]
+  await wave.updateComplete
+  assert.equal(wave.shadowRoot.querySelectorAll('path').length, 3)
+  assert.ok(second.querySelector('music-waveform').shadowRoot.querySelectorAll('path').length > 3)
+})
+
+test('the Music page paints before the catalog and waits for the desktop’s first render', async t => {
+  const html = await mixerPage('waterfallmusic')
+  for (const name of ['mixer', 'duet']) assert.doesNotMatch(await mixerPage(name), /music-opening/)
+  const start = async desk => {
+    const dom = new JSDOM(html, { runScripts: 'outside-only' })
+    const { window } = dom
+    t.after(() => window.close())
+    const { document } = window
+    const [entry, pictures] = document.scripts
+    assert.equal(pictures.id, 'desktop-pictures')
+    assert.ok(entry.textContent.length < 32 * 1024, 'Keep instruments out of the opening script')
+    new Script(entry.textContent).runInContext(dom.getInternalVMContext())
+    const screen = document.querySelector('music-opening')
+    assert.ok(screen.compareDocumentPosition(entry) & window.Node.DOCUMENT_POSITION_FOLLOWING)
+    window.waterfallMusic = desk
+    await screen.updateComplete
+    await new Promise(resolve => setImmediate(resolve))
+    return screen
+  }
+  let ready
+  const updateComplete = new Promise(resolve => { ready = resolve })
+  const opening = await start({ shell: { updateComplete } })
+  assert.ok(opening.isConnected)
+  assert.equal(opening.shadowRoot.querySelector('h1').textContent, 'WaterfallMusic')
+  ready(false) // Lit has rendered and already queued another update.
+  await new Promise(resolve => setImmediate(resolve))
+  assert.ok(!opening.isConnected)
+  assert.match((await start()).textContent, /Reload/)
 })
 
 test('two copies of Falls Forever edit independent snapshots and show independent playheads', t => {
