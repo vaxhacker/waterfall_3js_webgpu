@@ -1,5 +1,9 @@
 import type { LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
-import { limiterAhead, limiterKernel, type LimiterOptions } from '@waterfallsim/studio/scene/limiter-processor'
+import {
+  limiterAhead,
+  limiterKernel,
+  type LimiterOptions,
+} from '@waterfallsim/studio/scene/limiter-processor'
 import { decibels, delta, levels, sampleAt, type StereoSignal } from '@waterfallmusic/sdk/dsp-analysis'
 
 /** A host supplies a fresh offline path per call. No signal is routed to speakers. */
@@ -20,7 +24,13 @@ export function isolatedLimiter(settings: LimiterDesign & LimiterOptions, cancel
         cancel.throwIfAborted()
       }
       const end = i + 128
-      dsp.process(frame, left.subarray(i, end), right.subarray(i, end), l.subarray(i, end), r.subarray(i, end))
+      dsp.process(
+        frame,
+        left.subarray(i, end),
+        right.subarray(i, end),
+        l.subarray(i, end),
+        r.subarray(i, end),
+      )
     }
     return { left: l, right: r, rate, latencyFrames: Math.round(limiterAhead * rate) }
   }
@@ -64,7 +74,10 @@ async function alignment(path: OfflinePath, declared?: number) {
     }
   }
   const threshold = Math.max(1e-6, peak * 0.1)
-  const latencyFrames = Math.max(0, arrivals.findIndex(value => value >= threshold))
+  const latencyFrames = Math.max(
+    0,
+    arrivals.findIndex(value => value >= threshold),
+  )
   return { latencyFrames, estimated: true }
 }
 
@@ -175,7 +188,13 @@ export async function bursts(path: OfflinePath) {
       return null
     }
     const recovery = first(end, end + 900, false)
-    return { duration, cut, attack: first(at, end, true), recovery, unfinished: mid !== null && recovery === null }
+    return {
+      duration,
+      cut,
+      attack: first(at, end, true),
+      recovery,
+      unfinished: mid !== null && recovery === null,
+    }
   })
   return { signal, changes, gain, estimated, latencyFrames: delay, delayMs: (delay * 1000) / rate }
 }

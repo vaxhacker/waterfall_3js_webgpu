@@ -11,13 +11,26 @@ import '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/device-browser'
 import type { DeviceFitting } from '@waterfallmusic/sdk/device-fit'
 import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
-import { addableDevices, addStripDevice, catalog, stripDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+import {
+  addableDevices,
+  addStripDevice,
+  catalog,
+  stripDevices,
+  type CatalogEntry,
+} from '@waterfallmusic/sdk/track-devices'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { musicProcessing, MusicProject } from '@waterfallmusic/sdk/project'
 import { renderSong } from '@waterfallmusic/sdk/transport'
 import { analyzeSignal, compareLevels, type StereoSignal } from '@waterfallmusic/sdk/dsp-analysis'
-import { response, bursts, impulses, modulation, isolatedLimiter, type OfflinePath } from '@waterfallmusic/sdk/dsp-probes'
+import {
+  response,
+  bursts,
+  impulses,
+  modulation,
+  isolatedLimiter,
+  type OfflinePath,
+} from '@waterfallmusic/sdk/dsp-probes'
 
 const tests = { response, bursts, impulses, modulation }
 const modes = {
@@ -57,7 +70,9 @@ export function factoryStrip(key: string, program = '') {
     const row = stripDevices(test, 'Master').find(d => d.uid === id)
     if (!row || row.bypassed) throw Error('Cannot prepare the insert.')
     const model = key.startsWith('strip:EQ+:') ? key.split(':')[2] : undefined
-    const bank = (row.settings?.factory ?? []).filter(p => !model || (p.name !== 'Default' && p.patch.model === model))
+    const bank = (row.settings?.factory ?? []).filter(
+      p => !model || (p.name !== 'Default' && p.patch.model === model),
+    )
     if (model && bank.length !== 1) throw Error('Cannot find the matching EQ+ example.')
     if (program) {
       const preset = bank.find(p => p.name === program)
@@ -83,7 +98,7 @@ type Reading = ReturnType<typeof analyzeSignal> & {
 const read = (v: number | null, unit = '', digits = 2) => (v === null ? '—' : v.toFixed(digits) + unit)
 // Hide numerical cancellation below the display floor. A dash remains
 // reserved for an unmeasured product (for example above Nyquist).
-const distortion = (db: number | null) => db !== null && db < -140 ? '< −140' : read(db, '', 1)
+const distortion = (db: number | null) => (db !== null && db < -140 ? '< −140' : read(db, '', 1))
 const stereo = (buffer: AudioBuffer): StereoSignal => ({
   left: buffer.getChannelData(0),
   right: buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0),
@@ -96,13 +111,20 @@ export function isolatedStrip(project: MusicProject, id: TrackId, cancel: AbortS
   return snapshot(project, id)(cancel)
 }
 
-function snapshot(project: MusicProject, id: TrackId): (cancel: AbortSignal, warn?: (text: string) => void) => OfflinePath {
+function snapshot(
+  project: MusicProject,
+  id: TrackId,
+): (cancel: AbortSignal, warn?: (text: string) => void) => OfflinePath {
   // Snapshot hosted slots separately. Their audio factories close over the
   // rack, so never share the live clock or copy the callbacks themselves.
   const settings = structuredClone(project.settings)
   const slots = structuredClone(project.constellation)
   const scene = project.scene
-  const processors = new StripProcessors(() => slots, undefined, () => scene)
+  const processors = new StripProcessors(
+    () => slots,
+    undefined,
+    () => scene,
+  )
   const frame = { ...settings, ...musicProcessing, hostedChains: processors.order }
   const root = settings.audioRoot * (project.receiver.tuning / standardA)
   const tempo = project.sequence.tempo
@@ -267,7 +289,9 @@ export class MusicDspLab extends LitElement {
                 ? 'Main limiter (on)'
                 : placeLabel(project, source)
       let warning = ''
-      const warn = (text: string) => { warning = text }
+      const warn = (text: string) => {
+        warning = text
+      }
       let next: Reading
       if (source === 'output') {
         const duration = Math.min(12, project.sequence.seconds)
@@ -416,7 +440,10 @@ export class MusicDspLab extends LitElement {
   protected override render() {
     const { source, mode, current, job } = this
     const reference = this.pinned ? 'Replace reference' : 'Pin reference'
-    const tracks = new Set([...this.project.tracks.audio, ...this.project.returns.map(id => this.project.returnChannel(id))])
+    const tracks = new Set([
+      ...this.project.tracks.audio,
+      ...this.project.returns.map(id => this.project.returnChannel(id)),
+    ])
     const sources = [
       { id: 'Master', label: 'Main inserts' },
       ...(this.factory ? [{ id: 'factory', label: this.factory.title }] : []),
@@ -458,9 +485,11 @@ export class MusicDspLab extends LitElement {
           )}</label>`
             : nothing
         }
-        ${job
-          ? keyButton(html, { label: 'Cancel', class: 'primary' }, 'Cancel', () => this.cancel())
-          : keyButton(html, { label: 'Measure', class: 'primary' }, 'Measure', () => void this.run())}
+        ${
+          job
+            ? keyButton(html, { label: 'Cancel', class: 'primary' }, 'Cancel', () => this.cancel())
+            : keyButton(html, { label: 'Measure', class: 'primary' }, 'Measure', () => void this.run())
+        }
       </div>
       <div class="source">
         <music-add-device .entries=${this.entries} .fit=${measurementFit} target="DSP Lab" .label=${'Browse devices · ' + this.entries.length}
@@ -468,24 +497,44 @@ export class MusicDspLab extends LitElement {
             event.stopPropagation()
             if (!this.job) this.chooseDevice(event.detail.key)
           }}></music-add-device>
-        <span role=${this.failed ? 'alert' : 'status'}>${this.notice || (
-          source === 'factory' ? 'Isolated insert' : source === 'output' ? 'Main mix · up to 12 s'
-            : source === 'limiter' ? 'Isolated main limiter' : 'Inserts · pre-fader'
-        )}</span>
+        <span role=${this.failed ? 'alert' : 'status'}>${
+          this.notice ||
+          (source === 'factory'
+            ? 'Isolated insert'
+            : source === 'output'
+              ? 'Main mix · up to 12 s'
+              : source === 'limiter'
+                ? 'Isolated main limiter'
+                : 'Inserts · pre-fader')
+        }</span>
       </div>
       ${current ? this.screen(current) : nothing}
-      ${current ? html`<div class="bar">
-        ${keyButton(html, {
-          label: reference, disabled: !!job || current === this.pinned,
-        }, reference, () => {
-          this.pinned = current
-          this.requestUpdate()
-        })}
-        ${this.pinned ? keyButton(html, { label: 'Clear reference', disabled: !!job }, 'Clear reference', () => {
-          this.pinned = undefined
-          this.requestUpdate()
-        }) : nothing}
-      </div>` : nothing}
+      ${
+        current
+          ? html`<div class="bar">
+        ${keyButton(
+          html,
+          {
+            label: reference,
+            disabled: !!job || current === this.pinned,
+          },
+          reference,
+          () => {
+            this.pinned = current
+            this.requestUpdate()
+          },
+        )}
+        ${
+          this.pinned
+            ? keyButton(html, { label: 'Clear reference', disabled: !!job }, 'Clear reference', () => {
+                this.pinned = undefined
+                this.requestUpdate()
+              })
+            : nothing
+        }
+      </div>`
+          : nothing
+      }
     </div>`
   }
 }
