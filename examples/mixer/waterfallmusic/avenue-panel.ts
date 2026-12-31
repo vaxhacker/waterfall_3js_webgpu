@@ -32,7 +32,8 @@ export class MusicAvenue extends LitElement {
   static override styles = [
     AvenueStudio.styles,
     css`
-    .tools :is(select, music-dropdown) { flex: 2 }
+    /* A width of its own puts it on the next line of a phone, where it can be read. */
+    .tools music-dropdown { flex: 2 1 200px }
     music-dropdown {
       background: #243642; border: 1px solid #607583; border-radius: 3px; padding: 5px 8px;
       box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold)
