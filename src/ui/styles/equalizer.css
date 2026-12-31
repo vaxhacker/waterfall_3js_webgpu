@@ -149,15 +149,15 @@ section.expanded { --eq-height: clamp(260px, 37vh, 410px); }
 .dials flow-slider { padding-block: 7px; }
 .dials flow-slider::part(sockets) { padding-inline: 4px; gap: 2px; }
 parameter-routes::part(sockets) { gap: 2px; }
-/* Adaptive Q occupies one dial slot. Keep the switch and its routes in that slot. */
-.dials .toggle-row {
+/* Adaptive Q and Spectral occupy one dial slot each. Keep the switch and its routes in that slot. */
+:is(.dials, .band-dials) .toggle-row {
   flex-direction: column;
   justify-content: flex-end;
   min-width: 0;
   gap: 6px;
   padding: 7px 4px;
 }
-.dials .toggle-row .toggle {
+:is(.dials, .band-dials) .toggle-row .toggle {
   flex: 1;
   flex-direction: column;
   justify-content: flex-start;
@@ -170,10 +170,10 @@ parameter-routes::part(sockets) { gap: 2px; }
   border-color: transparent;
   box-shadow: none;
 }
-.dials .toggle-row .toggle:is(:hover, :focus-visible) { color: var(--aqua); filter: brightness(1.3); }
-.dials .toggle-row parameter-routes { width: min(100%, 144px); }
-.dials .toggle-row parameter-routes::part(sockets) { flex-wrap: nowrap; gap: 2px; }
-.dials .toggle-row parameter-routes::part(socket) { flex: 0 1 19px; min-width: 0; }
+:is(.dials, .band-dials) .toggle-row .toggle:is(:hover, :focus-visible) { color: var(--aqua); filter: brightness(1.3); }
+:is(.dials, .band-dials) .toggle-row parameter-routes { width: min(100%, 144px); }
+:is(.dials, .band-dials) .toggle-row parameter-routes::part(sockets) { flex-wrap: nowrap; gap: 2px; }
+:is(.dials, .band-dials) .toggle-row parameter-routes::part(socket) { flex: 0 1 19px; min-width: 0; }
 @container (width <= 950px) {
   header { gap: 8px; grid-template-columns: 19% 119px minmax(112px, 1fr) 124px auto auto; }
   .case { --knob: 41px; padding-inline: 11px; }

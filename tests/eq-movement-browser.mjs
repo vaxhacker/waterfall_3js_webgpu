@@ -132,6 +132,13 @@ export async function checkEqMovement(page) {
         .filter(node => node.scrollWidth > node.clientWidth + 1).map(node => [node.className || node.localName, node.clientWidth, node.scrollWidth])
     }, width)
     assert.deepEqual(overflow, [], 'width ' + width + ' ' + JSON.stringify(overflow))
+    // The switch once shrank to nothing, with its own route sockets on top.
+    const [label, below, fits] = await eq.evaluate(el => {
+      const row = el.shadowRoot.querySelector('.band-dials .toggle-row'), button = row.querySelector('button')
+      const { bottom, width } = button.getBoundingClientRect()
+      return [width, row.querySelector('parameter-routes').getBoundingClientRect().top - bottom, button.scrollWidth <= button.clientWidth + 1]
+    })
+    assert.ok(label > 40 && below >= 0 && fits, 'Spectral at width ' + width + ': ' + [label, below, fits])
     if (width === 390) await eq.screenshot({ path: '.cache/eq-moving-narrow.png' })
   }
   await eq.evaluate(el => el.style.removeProperty('width'))
