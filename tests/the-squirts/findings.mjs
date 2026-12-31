@@ -3,7 +3,7 @@
 // How far below its settled gain a device may dip after a hit. Automatic
 // level matching settles slowly by design, so it gets more room.
 const dips = { limiter: 2, glue: 6, warm: 6 }
-export function findings(device, exact, sounds, flips) {
+export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
     say = (kind, size, text) => out.push({ id: device.id, name: device.name, kind, size, text })
@@ -73,6 +73,34 @@ export function findings(device, exact, sounds, flips) {
         'flip-peak',
         peak - hot.peak,
         `peaks ${(peak - hot.peak).toFixed(1)} dB higher while sounds flip than on any sound alone`,
+      )
+  }
+  // The tour, every sound raw and bent. See tour.mjs.
+  if (tour?.error) say('failed', 99, `fails on the tour: ${tour.error}`)
+  else if (tour) {
+    const [top] = tour.loudest,
+      ceiling = device.settings?.audioLimiterCeiling,
+      where = `${top.sound}, ${top.bend}${top.alone < top.peak - 1 ? `, and at ${top.alone.toFixed(1)} dB when that plays alone` : ''}`
+    if (device.family === 'limiter' && top.peak > ceiling + 0.02)
+      say(
+        'tour-ceiling',
+        top.peak - ceiling,
+        `lets samples ${(top.peak - ceiling).toFixed(2)} dB over the ceiling on ${where}`,
+      )
+    // Sounds go in at -1.9 dB, so this is 8 dB more than the loudest input.
+    if (device.family !== 'limiter' && top.peak > 6)
+      say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
+    if (tour.silent.length)
+      say(
+        'tour-silent',
+        tour.silent.length,
+        `goes silent ${tour.silent.length} times on the tour, first on ${tour.silent[0]}`,
+      )
+    if (Math.abs(tour.comeback) > 0.5)
+      say(
+        'tour-stuck',
+        Math.abs(tour.comeback),
+        `plays ${Math.abs(tour.comeback).toFixed(1)} dB ${tour.comeback > 0 ? 'louder' : 'quieter'} 2.5 seconds after the tour than after a rest`,
       )
   }
   for (const s of sounds.filter(s => s.error)) say('failed', 99, `fails on ${s.sound}: ${s.error}`)

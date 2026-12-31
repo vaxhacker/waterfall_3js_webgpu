@@ -1,11 +1,14 @@
 // Prove TheSquirts' exact readings on boxes whose answers are known on paper.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { bend, bendNames } from './the-squirts/bends.mjs'
 import { hear, ladder, read, signals, truePeak } from './the-squirts/exact.mjs'
 import { findings } from './the-squirts/findings.mjs'
 import { flip, flipping, pairing } from './the-squirts/flips.mjs'
 import { play } from './the-squirts/gear.mjs'
+import { recordings } from './the-squirts/recordings.mjs'
 import { bank, names, render } from './the-squirts/sounds.mjs'
+import { layout, ride as tour, sum } from './the-squirts/tour.mjs'
 
 const rate = 48000,
   tones = signals(rate),
@@ -206,5 +209,130 @@ test('rapid flipping leaves a wire alone and catches a device that sticks or blo
         patterns,
       ),
     /nonfinite/,
+  )
+})
+
+// None of the tour tests decode a recording, so they also run without ffmpeg.
+test('every bend is finite, repeatable and as loud as its sound', () => {
+  const x = render('acid', { rate }),
+    n = 0.3 * rate
+  for (const kind of bendNames) {
+    const y = bend(kind, x, n, rate)
+    let peak = 0
+    for (let i = 0; i < n; i++) peak = Math.max(peak, Math.abs(y.l[i]), Math.abs(y.r[i]))
+    assert.ok([...y.l, ...y.r].every(Number.isFinite), kind)
+    // The fades at the ends may take a little off the top.
+    assert.ok(peak > 0.6 && peak <= 0.8001, `${kind} peaks at ${peak}`)
+    assert.deepEqual(bend(kind, x, n, rate), y, kind)
+  }
+  // A rising ramp has to come out falling.
+  const ramp = Float32Array.from({ length: n }, (_, i) => i / n),
+    back = bend('backwards', { l: ramp, r: ramp, stop: n }, n, rate)
+  assert.ok(back.l[n / 4] > back.l[n / 2] && back.l[n / 2] > back.l[(3 * n) / 4])
+})
+
+test('the shipped recordings are all found', () => {
+  const list = recordings(),
+    families = new Set(list.map(r => r.family))
+  assert.equal(new Set(list.map(r => r.name)).size, list.length)
+  for (const family of ['drum', 'room', 'water', 'field', 'bird', 'voice', 'radio'])
+    assert.ok(families.has(family), family)
+})
+
+test('the tour names the right sound, leaves a wire alone and catches a device that sticks or dies', () => {
+  const sounds = ['kick', 'acid', 'bell'].map(name => ({
+      name,
+      family: bank[name].family,
+      x: render(name, { rate }),
+    })),
+    track = layout(sounds, rate, { raw: 0.4, bent: 0.1 }),
+    device = { id: 'box/1', name: 'Box', family: 'warm' }
+  // Boxes in the shape of a real device: `gain` sees the frame it is on.
+  const box = gain => () => (l, r, a, b, at) => {
+    for (let i = 0; i < l.length; i++) {
+      a[i] = l[i] * gain(at + i)
+      b[i] = r[i] * gain(at + i)
+    }
+  }
+  const wire = sum(
+    tour(
+      box(() => 1),
+      rate,
+      track,
+    ),
+  )
+  assert.equal(wire.comeback, 0)
+  assert.ok(Object.values(wire.shift).every(v => Math.abs(v) < 0.001))
+  assert.deepEqual(findings(device, {}, [], undefined, wire), [])
+  // Four times louder during one stop only. That stop has to be the loudest.
+  const stop = track.stops.find(s => s.sound === 'acid' && s.bend === 'spin'),
+    spike = tour(
+      box(i => (i >= stop.at && i < stop.at + stop.n ? 4 : 1)),
+      rate,
+      track,
+    )
+  const top = sum(spike).loudest[0]
+  assert.deepEqual([top.sound, top.bend], ['acid', 'spin'])
+  close(spike.stops[track.stops.indexOf(stop)].gain, 12.04, 0.01, 'gain of one stop')
+  // The same through 300 frames of delay, which must not move the blame.
+  const held = [new Float32Array(300), new Float32Array(300)]
+  const slow = tour(
+    () => (l, r, a, b, at) => {
+      const gain = i => (i >= stop.at && i < stop.at + stop.n ? 4 : 1)
+      for (const [side, x, y] of [
+        [0, l, a],
+        [1, r, b],
+      ])
+        for (let i = 0; i < x.length; i++) {
+          const p = (at + i) % 300
+          y[i] = held[side][p]
+          held[side][p] = x[i] * gain(at + i)
+        }
+    },
+    rate,
+    track,
+    300,
+  )
+  close(slow.stops[track.stops.indexOf(stop)].gain, 12.04, 0.01, 'gain of one delayed stop')
+  // Half as loud for good after 0.8 s of sound. A rest does not bring it back.
+  const worn = () => {
+    let loud = 0
+    return (l, r, a, b) => {
+      for (let i = 0; i < l.length; i++) {
+        if (l[i]) loud++
+        a[i] = l[i] * (loud > 0.8 * rate ? 0.5 : 1)
+        b[i] = r[i] * (loud > 0.8 * rate ? 0.5 : 1)
+      }
+    }
+  }
+  const stuck = sum(tour(worn, rate, track))
+  close(stuck.comeback, -6.02, 0.05, 'comeback')
+  assert.deepEqual(
+    findings(device, {}, [], undefined, stuck).map(f => f.kind),
+    ['tour-stuck'],
+  )
+  // A bad sample hides in the rest after the tour. It still has to be found.
+  const last = track.stops.at(-1)
+  assert.throws(
+    () =>
+      tour(
+        box(i => (i > last.at + last.n + rate ? Number.NaN : 1)),
+        rate,
+        track,
+      ),
+    /after bell, selfFm/,
+  )
+  assert.throws(
+    () =>
+      tour(
+        box(i => (i > stop.at ? Number.NaN : 1)),
+        rate,
+        track,
+      ),
+    /on acid, spin/,
+  )
+  assert.deepEqual(
+    findings(device, {}, [], undefined, { error: 'nonfinite sample' }).map(f => f.kind),
+    ['failed'],
   )
 })

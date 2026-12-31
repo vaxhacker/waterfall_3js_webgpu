@@ -1,15 +1,16 @@
-// The deep test: exact readings and the whole sound bank through each device.
+// The deep test: exact readings and every sound we have through each device.
 //   node tests/the-squirts/deep.mjs --out .cache/deep-devices [--only limiter] [--rate 48000] [--jobs 3]
-// --flips runs only the rapid switching between sounds.
+// --flips runs only the rapid switching between sounds, --tour only the tour.
 import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { parseArgs } from 'node:util'
 import { isMainThread, parentPort, Worker, workerData } from 'node:worker_threads'
+import { bendNames } from './bends.mjs'
 import { hear, read, signals } from './exact.mjs'
 import { findings } from './findings.mjs'
 import { flip, flipping, pairing } from './flips.mjs'
 import { delay, gear, play } from './gear.mjs'
-import { bank, names, render } from './sounds.mjs'
+import { everySound, layout, ride, sum } from './tour.mjs'
 
 // Sounds are made once, in memory that every worker reads.
 const share = x => {
@@ -21,37 +22,55 @@ const share = x => {
   return { l: copy(x.l), r: copy(x.r), stop: x.stop }
 }
 const shareAll = set => Object.fromEntries(Object.entries(set).map(([name, x]) => [name, share(x)]))
-// Everything that gets played. With --flips the tones and single sounds stay empty.
-function stimuli(rate, flipsOnly) {
-  const flipped = flipping(rate),
+// Everything that gets played. With --flips or --tour the rest stays empty.
+function stimuli(rate, { flips, tour }) {
+  const all = !flips && !tour,
+    every = everySound(rate),
+    // Real recordings and music flip. Test signals do not.
+    flipped = flipping(
+      rate,
+      1973,
+      every.filter(s => s.family !== 'test').map(s => s.x),
+    ),
     paired = pairing(rate)
   return {
-    tones: flipsOnly ? {} : shareAll(signals(rate)),
-    sounds: flipsOnly ? {} : shareAll(Object.fromEntries(names.map(name => [name, render(name, { rate })]))),
-    patterns: {
+    tones: all ? shareAll(signals(rate)) : {},
+    sounds: all ? every.map(({ name, family, x }) => ({ name, family, x: share(x) })) : [],
+    // The track is already in shared memory. See layout().
+    track: all || tour ? layout(every, rate) : null,
+    patterns: (all || flips) && {
       flipped: { ...flipped, x: share(flipped.x), still: share(flipped.still) },
       paired: { ...paired, x: share(paired.x) },
     },
   }
 }
 
-export function examine(device, rate, { tones, sounds: heard, patterns }) {
+export function examine(device, rate, { tones, sounds: heard, patterns, track }) {
   const late = delay(device.make, rate),
     exact = {},
     sounds = []
   for (const [name, x] of Object.entries(tones)) exact[name] = read(name, x, play(device.make(rate), x, late), rate)
-  for (const [sound, x] of Object.entries(heard)) {
+  for (const { name: sound, family, x } of heard) {
     try {
-      sounds.push({ sound, family: bank[sound].family, ...hear(x, play(device.make(rate), x, late)) })
+      sounds.push({ sound, family, ...hear(x, play(device.make(rate), x, late)) })
     } catch (error) {
-      sounds.push({ sound, family: bank[sound].family, error: error.message })
+      sounds.push({ sound, family, error: error.message })
     }
   }
-  let flips
+  let flips, tour, stops
   try {
-    flips = flip(x => play(device.make(rate), x, late), patterns)
+    if (patterns) flips = flip(x => play(device.make(rate), x, late), patterns)
   } catch (error) {
     flips = { error: error.message }
+  }
+  try {
+    if (track) {
+      const result = ride(device.make, rate, track, late)
+      stops = result.stops
+      tour = sum(result)
+    }
+  } catch (error) {
+    tour = { error: error.message }
   }
   return {
     id: device.id,
@@ -62,7 +81,10 @@ export function examine(device, rate, { tones, sounds: heard, patterns }) {
     exact,
     sounds,
     flips,
-    findings: findings(device, exact, sounds, flips),
+    tour,
+    // Every stop of the tour. The runner moves these to their own file.
+    stops,
+    findings: findings(device, exact, sounds, flips, tour),
   }
 }
 
@@ -87,6 +109,7 @@ if (!isMainThread && workerData?.squirts) {
       rate: { type: 'string', default: '48000' },
       jobs: { type: 'string', default: '3' },
       flips: { type: 'boolean', default: false },
+      tour: { type: 'boolean', default: false },
     },
   })
   const rate = Number(values.rate),
@@ -97,7 +120,7 @@ if (!isMainThread && workerData?.squirts) {
     order = [...queue],
     done = new Map()
   if (!queue.length) throw Error(`No device starts with ${values.only}`)
-  const shared = { squirts: true, rate, stimuli: stimuli(rate, values.flips) }
+  const shared = { squirts: true, rate, stimuli: stimuli(rate, values) }
   // A worker asks for its next device as soon as it finishes one, so a slow device
   // does not hold up the rest. Results keep the original order whatever finishes first.
   await Promise.all(
@@ -120,6 +143,17 @@ if (!isMainThread && workerData?.squirts) {
   const failed = results.filter(r => r.failure),
     found = results.flatMap(r => r.findings ?? [])
   mkdirSync(values.out, { recursive: true })
+  // One row per device and sound, one column per bend: the gain in dB.
+  if (shared.stimuli.track) {
+    const rows = [['device', 'sound', ...bendNames].join('\t')]
+    for (const { id, stops } of results.filter(r => r.stops))
+      for (let i = 0; i < stops.length; i += bendNames.length)
+        rows.push(
+          [id, stops[i].sound, ...stops.slice(i, i + bendNames.length).map(s => s.gain?.toFixed(1) ?? '')].join('\t'),
+        )
+    writeFileSync(join(values.out, 'tour.tsv'), rows.join('\n') + '\n')
+  }
+  for (const r of results) delete r.stops
   writeFileSync(join(values.out, 'devices.jsonl'), results.map(r => JSON.stringify(r)).join('\n') + '\n')
   writeFileSync(
     join(values.out, 'findings.txt'),
@@ -128,7 +162,7 @@ if (!isMainThread && workerData?.squirts) {
   for (const f of found) console.log(`${f.id.padEnd(12)} ${f.name}: ${f.text}`)
   for (const r of failed) console.error(`${r.id} did not run: ${r.failure}`)
   console.log(
-    `${results.length - failed.length} devices, ${values.flips ? 'flips only' : `${names.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
+    `${results.length - failed.length} devices, ${[values.flips && 'flips only', values.tour && 'tour only'].filter(Boolean).join(' and ') || `${shared.stimuli.sounds.length} sounds each`}, ${found.length} findings, ${failed.length} failures`,
   )
   if (failed.length) process.exitCode = 1
 }

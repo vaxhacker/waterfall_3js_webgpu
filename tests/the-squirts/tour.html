@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width">
+<title>TheSquirts · Tour</title>
+<style>
+*{box-sizing:border-box}body{background:#10171c;color:#e7e9e5;font:15px system-ui;margin:auto;max-width:1220px;padding:0 clamp(12px,3vw,42px) 40px}
+header{position:sticky;top:0;z-index:2;background:#10171c;padding:16px 0 12px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 20px}
+h1{font-size:26px;letter-spacing:-.03em;margin:0}audio{flex:1 1 300px;height:40px}
+#now{font:15px monospace;color:#95e4ca;min-width:16em}
+table{border-collapse:separate;border-spacing:2px;width:100%}th{font:12px monospace;color:#b9ccd3;text-align:left;padding:2px 8px 2px 0;white-space:nowrap}
+td{padding:0}td button{width:100%;min-width:34px;height:24px;border:0;border-radius:3px;background:#243340;cursor:pointer}
+td button:hover,td button:focus-visible{outline:2px solid #e7e9e5}td button.done{background:#277c87}td button[aria-current=true]{background:#f8a553}
+#grid{overflow-x:auto}
+</style>
+<header><h1 id="title">Tour</h1><audio id="audio" controls src="__AUDIO__"></audio><output id="now"></output></header>
+<div id="grid"><table><thead><tr id="bends"><th></th></tr></thead><tbody id="sounds"></tbody></table></div>
+<script type="application/json" id="data">"__TOUR__"</script>
+<script>
+// One row per sound, one column per bend. Press any cell to play from there.
+const el = id => document.getElementById(id)
+const { title, bends, sounds, at } = JSON.parse(el('data').textContent)
+const audio = el('audio'), cells = []
+el('title').textContent = 'Tour · ' + title
+const cell = (tag, text) => Object.assign(document.createElement(tag), { textContent: text })
+for (const name of bends) el('bends').append(cell('th', name))
+for (const [i, name] of sounds.entries()) {
+  const row = document.createElement('tr')
+  row.append(cell('th', name))
+  for (const [j, bend] of bends.entries()) {
+    const button = document.createElement('button'), k = i * bends.length + j
+    button.ariaLabel = name + ', ' + bend
+    button.onclick = () => { audio.currentTime = at[k] + 0.001; audio.play() }
+    cells.push(button)
+    const td = document.createElement('td')
+    td.append(button)
+    row.append(td)
+  }
+  el('sounds').append(row)
+}
+let current = -1
+// Follow the audio clock, also after somebody drags the position.
+function follow() {
+  let low = 0, high = at.length - 1
+  while (low < high) { const middle = (low + high + 1) >> 1; if (at[middle] <= audio.currentTime) low = middle; else high = middle - 1 }
+  if (low !== current) {
+    if (cells[current]) { cells[current].ariaCurrent = null; cells[current].className = 'done' }
+    current = low
+    cells[low].ariaCurrent = 'true'
+    el('now').textContent = sounds[Math.floor(low / bends.length)] + ' · ' + bends[low % bends.length]
+    if (!audio.paused) cells[low].scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
+  requestAnimationFrame(follow)
+}
+follow()
+</script>
+</html>

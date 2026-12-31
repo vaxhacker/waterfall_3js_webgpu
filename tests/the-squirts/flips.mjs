@@ -42,12 +42,17 @@ function slices(rate, from, visit) {
   return at
 }
 
-/** Every sound in a shuffled order. Each picks up where it last stopped, so
+/** The sounds that flip when no others are given. Test signals stay out: a
+ * jump between two of those says nothing about music. */
+const generated = rate => names.filter(name => bank[name].family !== 'test').map(name => render(name, { rate }))
+
+/** Every sound in a shuffled order. `deck` holds rendered sounds, such as the
+ * real recordings. Each picks up where it last stopped, so
  * the later, faster turns still move through the whole sound. A breakbeat
  * plays before the flipping and again after a rest. */
-export function flipping(rate, seed = 1973) {
+export function flipping(rate, seed = 1973, given = generated(rate)) {
   const rng = random(seed),
-    deck = names.filter(name => bank[name].family !== 'test')
+    deck = [...given]
   for (let i = deck.length - 1; i > 0; i--) {
     const j = Math.floor(rng() * (i + 1)),
       held = deck[i]
@@ -55,7 +60,7 @@ export function flipping(rate, seed = 1973) {
     deck[j] = held
   }
   // Every sound keeps its own place, `at`, between turns.
-  const sounds = deck.map(name => ({ ...render(name, { rate }), at: 0 }))
+  const sounds = deck.map(sound => ({ ...sound, at: 0 }))
   const beat = render('breakbeat', { rate }),
     n = min(beat.stop, round(opening * rate))
   // Frames where the flipping starts, where it stops, and where the beat returns.

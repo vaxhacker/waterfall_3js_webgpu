@@ -91,7 +91,7 @@ The adapters restore the dry wire for the three processors that emit a differenc
 
 ## Find out what a device really does
 
-The probes above show that a response changed. The deep test says what the device does. It sends 72 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words.
+The probes above show that a response changed. The deep test says what the device does. It sends every recording that ships with WaterfallSim, 62 generated sounds and a set of test tones through each device from a fresh start and lists faults in plain words. Reading the recordings needs `ffmpeg`.
 
 ```sh
 npm run audio:deep -- --out .cache/deep-devices
@@ -117,7 +117,27 @@ The test also flips between the sounds, from 250 ms each down to 3 ms. It report
 npm run audio:deep -- --flips --out .cache/flips
 ```
 
-`sounds.mjs` computes every sound, so there are no recordings to load. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
+## Take the tour
+
+The tour plays all 166 sounds in one unbroken stream: each one raw, then bent eleven ways. The recordings are drum hits, water, weather, birds, readings, Apollo radio and rooms. Generated sounds that only imitate one of those stay out.
+
+| Bend | What happens |
+| --- | --- |
+| wobble, dive, backwards | tape speed goes up and down, falls three octaves, or runs in reverse |
+| chop | one slice repeats, from 100 ms down to 6 ms |
+| ring, selfFm | multiplied by a rising tone, or shifted in time by its own shape |
+| sweep, tremolo, spin | a sharp filter opens and closes, the level gates, the sound circles the head |
+| surge, crush | jumps of up to 40 dB, or 4 kHz and about 4 bits |
+
+```sh
+npm run audio:deep -- --tour --out .cache/tour
+node tests/the-squirts/listen-tour.mjs .cache/tour.html
+node tests/the-squirts/listen-tour.mjs .cache/tour-warm.html --through warm/1
+```
+
+The first command measures. `tour.tsv` has the gain for every device, sound and bend. A device must stay finite, and the opening sound must come back at the level it has after silence. The other two write a page to listen to, dry or through one device. Press any cell to play from there. The page contains the recordings, so keep it out of the repository.
+
+`recordings.mjs` finds the recordings by folder, so new ones join by themselves. `sounds.mjs` computes the rest. `node --test tests/squirts-exact.test.mjs` proves each reading on a box whose answer is known on paper. Change a reading only together with its proof.
 
 ## Judge blind
 
