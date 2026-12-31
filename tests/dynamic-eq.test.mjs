@@ -1,0 +1,254 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { runInNewContext } from 'node:vm'
+import { build } from 'esbuild'
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export * from './src/audio/dynamic-eq'
+    export { masterCoefficients, movingCoefficients } from './src/audio/mastering'
+    export { autoThreshold, eqDelay, eqPlan, filterChoices, movingFields, movingSections, outputEQDefaults } from './src/sim/equalizer'
+  ` },
+  bundle: true, write: false, format: 'esm', target: 'es2022', minify: true,
+})
+const {
+  autoThreshold, dynamicKernel, dynamicProcessor, dynamicSource, dynamicTable, eqDelay, eqPlan, filterChoices,
+  masterCoefficients, movingCoefficients, movingFields, movingSections, outputEQDefaults, sectionTerms,
+} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+const rate = 48000
+const db = ratio => 20 * Math.log10(ratio)
+const close = (actual, expected, tolerance, label = '') =>
+  assert.ok(Math.abs(actual - expected) <= tolerance, `${label} ${actual} should be within ${tolerance} of ${expected}`)
+const shapeOf = label => filterChoices.findIndex(([name]) => name === label)
+
+/** One moving band on slot C, described by its dials. */
+const scene = patch => ({ ...outputEQDefaults, audioEqEngine: 5, audioEqCHz: 1000, audioEqCQ: 1, audioEqCRange: -12, ...patch })
+function setup(patch) {
+  const plan = eqPlan('audio', scene(patch))
+  const lane = bands => bands.map(band => ({
+    ...band,
+    table: dynamicTable(gain => movingSections(band, gain).map(p => movingCoefficients(p, rate, plan.engine, plan.oversample))),
+    trigger: masterCoefficients({ type: 'bandpass', hz: band.hz, q: band.q, gain: 0 }, rate),
+  }))
+  return { mode: plan.mode, lanes: [lane(plan.lanes[0].moving), lane(plan.lanes[1].moving)] }
+}
+const sine = (seconds, hz, amplitude) =>
+  Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) => amplitude(i / rate) * Math.sin(2 * Math.PI * hz * i / rate))
+function render(kernel, input, block = 128) {
+  const output = [new Float32Array(input[0].length), new Float32Array(input[0].length)]
+  for (let i = 0; i < input[0].length; i += block)
+    kernel.process(input.map(x => x.subarray(i, i + block)), output.map(x => x.subarray(i, i + block)))
+  return output
+}
+/** Amplitude of one frequency over a stretch of time, in dB. */
+function level(x, hz, from, seconds) {
+  const start = Math.round(from * rate), n = Math.round(seconds * hz) / hz * rate
+  let re = 0, im = 0
+  for (let i = 0; i < n; i++) {
+    re += x[start + i] * Math.cos(2 * Math.PI * hz * i / rate)
+    im += x[start + i] * Math.sin(2 * Math.PI * hz * i / rate)
+  }
+  return db(2 * Math.hypot(re, im) / n)
+}
+const biquad = ([b0, b1, b2, , a1, a2], hz) => {
+  const w = 2 * Math.PI * hz / rate
+  return 10 * Math.log10(((b0 + b1 * Math.cos(w) + b2 * Math.cos(2 * w)) ** 2 + (b1 * Math.sin(w) + b2 * Math.sin(2 * w)) ** 2) /
+    ((1 + a1 * Math.cos(w) + a2 * Math.cos(2 * w)) ** 2 + (a1 * Math.sin(w) + a2 * Math.sin(2 * w)) ** 2))
+}
+
+test('a section keeps its response when it is rewritten for a moving gain', () => {
+  for (const type of ['peaking', 'lowshelf', 'highshelf']) for (const hz of [30, 1000, 15000]) for (const gain of [-24, 6, 24]) {
+    const section = masterCoefficients({ type, hz, q: 1, gain }, rate)
+    const [g, k, direct, mid, low] = sectionTerms(section)
+    // Run it as the audio thread does and compare impulse responses.
+    let a = 0, b = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0
+    for (let i = 0; i < 400; i++) {
+      const x = i ? 0 : 1
+      const m = (a + g * (x - b)) / (1 + g * (g + k)), l = b + g * m
+      a = 2 * m - a
+      b = 2 * l - b
+      const y = section[0] * x + section[1] * x1 + section[2] * x2 - section[4] * y1 - section[5] * y2
+      x2 = x1; x1 = x; y2 = y1; y1 = y
+      close(direct * x + mid * m + low * l, y, 1e-9, type)
+    }
+  }
+})
+
+test('below its threshold a moving band is the still band, for every shape and engine', () => {
+  const shapes = filterChoices.flatMap(([label, type], i) => type === 'peaking' || type.endsWith('shelf') ? [[label, i]] : [])
+  for (const [label, shape] of shapes) for (const [engine, gain, hz] of [[0, 9, 300], [5, -13.1, 5000], [5, 0, 1000]]) {
+    const patch = { audioEqEngine: engine, audioEqCType: shape, audioEqCHz: hz, audioEqCGain: gain, audioEqCThreshold: 0 }
+    const kernel = dynamicKernel(rate, setup(patch))
+    const [band] = eqPlan('audio', scene(patch)).lanes[0].moving
+    for (const probe of [hz / 2, hz, hz * 1.5]) {
+      const x = sine(.35, probe, () => .01), [left, right] = render(kernel, [x, x])
+      const expected = gain ? movingSections(band, gain).reduce((sum, p) => sum + biquad(movingCoefficients(p, rate, engine, false), probe), 0) : 0
+      close(level(left, probe, .2, .1) + 40, expected, .02, [label, engine, gain, probe].join(' '))
+      assert.deepEqual(left, right)
+    }
+  }
+})
+
+test('a loud band moves by its range, through a knee, and a quiet one stays', () => {
+  const run = (amplitude, patch) => {
+    const kernel = dynamicKernel(rate, setup({ audioEqCThreshold: -30, ...patch }))
+    const x = sine(1.2, 1000, () => 10 ** (amplitude / 20)), [y] = render(kernel, [x, x])
+    return [level(y, 1000, 1, .1) - amplitude, kernel.read()[0]]
+  }
+  // 6 dB over the threshold a 3:1 band wants 4 dB. Easing toward 12 dB leaves 3.4.
+  const eased = over => -12 * (1 - Math.exp(-2 * over / 36))
+  for (const over of [6, 12, 24]) close(run(-30 + over, {})[0], eased(over), .25, 'over ' + over)
+  close(run(-30, {})[0], eased(.75), .1, 'at the threshold')
+  close(run(-40, {})[0], 0, .02, 'below')
+  // It can move up as well, and the resting gain comes on top.
+  close(run(-6, { audioEqCRange: 12, audioEqCGain: 3 })[0], 3 - eased(24), .25, 'up')
+  const [, [moved, heard, threshold]] = run(-6, {})
+  close(moved, eased(24), .2)
+  close(heard, -6, .1)
+  assert.equal(threshold, -30)
+})
+
+test('gain and range together stay within 30 dB', () => {
+  for (const [gain, range, end] of [[24, 30, 30], [-24, -30, -30], [24, -30, -6]]) {
+    const kernel = dynamicKernel(rate, setup({ audioEqCGain: gain, audioEqCRange: range, audioEqCThreshold: -90 }))
+    const x = sine(1, 1000, () => .2), [y] = render(kernel, [x, x])
+    // 76 dB over the threshold the ease is complete to within a hair.
+    close(level(y, 1000, .8, .1) - db(.2), end, 6, [gain, range].join(' '))
+    assert.ok(Math.abs(level(y, 1000, .8, .1) - db(.2)) <= 30.05)
+  }
+})
+
+test('attack and release follow their dials and the band', () => {
+  const plan = patch => eqPlan('audio', scene(patch)).lanes[0].moving[0]
+  close(plan({ audioEqCHz: 100 }).attack, .015, 1e-9)
+  close(plan({ audioEqCHz: 100 }).release, .1, 1e-9)
+  close(plan({ audioEqCHz: 100, audioEqCAttack: 75, audioEqCRelease: 25 }).attack, .03, 1e-9)
+  close(plan({ audioEqCHz: 100, audioEqCAttack: 75, audioEqCRelease: 25 }).release, .05, 1e-9)
+  // A burst of loud sound, then quiet at the same frequency.
+  const timed = (attack, release) => {
+    const kernel = dynamicKernel(rate, setup({ audioEqCHz: 2000, audioEqCThreshold: -40, audioEqCAttack: attack, audioEqCRelease: release }))
+    const moves = [], block = 48, x = sine(2, 2000, t => t < 1 ? .5 : .002), out = [new Float32Array(block), new Float32Array(block)]
+    for (let i = 0; i < x.length; i += block) {
+      kernel.process([x.subarray(i, i + block)], out)
+      moves.push(kernel.read()[0][0])
+    }
+    const full = moves[999]
+    const reached = moves.findIndex(v => v < full * .632), back = moves.findIndex((v, i) => i > 1000 && v > full * .368) - 1000
+    return [reached, back, full]
+  }
+  const [fast, soon, full] = timed(0, 0), [slow, late] = timed(100, 100)
+  assert.ok(full < -8, 'moves ' + full)
+  assert.ok(slow > 2.5 * fast, [fast, slow].join(' '))
+  assert.ok(late > 4 * soon, [soon, late].join(' '))
+})
+
+test('a jump in level bends the gain and never clicks', () => {
+  // Everything a moving gain adds lies near the tone. Listen far away from it.
+  const x = sine(1.5, 200, t => t > .5 && t < 1 ? .7 : .05)
+  const residue = patch => {
+    const [y] = render(dynamicKernel(rate, setup({ audioEqCHz: 200, ...patch })), [x, x])
+    let peak = 0
+    for (let i = 4; i < y.length; i++) {
+      const edge = Math.abs(i / rate - .5) < .01 || Math.abs(i / rate - 1) < .01
+      if (!edge) peak = Math.max(peak, Math.abs(y[i] - 4 * y[i - 1] + 6 * y[i - 2] - 4 * y[i - 3] + y[i - 4]))
+    }
+    return peak
+  }
+  const still = residue({ audioEqCThreshold: 0, audioEqCRange: -.1 }), moving = residue({ audioEqCThreshold: -40, audioEqCRange: -24 })
+  assert.ok(moving < still + 1e-5, [still, moving].join(' '))
+})
+
+test('a dragged dial glides, and the envelope carries on', () => {
+  const first = setup({ audioEqCThreshold: -30 }), kernel = dynamicKernel(rate, first)
+  const x = sine(1, 1000, () => .3), y = new Float32Array(x.length)
+  let before
+  for (let i = 0, step = 0; i < x.length; i += 128, step++) {
+    if (step === 200) before = kernel.read()[0][0]
+    // A new frequency brings a new table, a new gain only a new target.
+    if (step >= 200 && step < 230) kernel.update(setup({ audioEqCThreshold: -30, audioEqCHz: 1000 + (step - 199) * 10, audioEqCGain: (step - 199) / 10 }))
+    if (step === 200) close(kernel.read()[0][0], before, 1e-9, 'an edit must not restart the envelope')
+    kernel.process([x.subarray(i, i + 128)], [y.subarray(i, i + 128)])
+  }
+  let peak = 0
+  for (let i = 1000; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i] - 2 * Math.cos(2 * Math.PI * 1000 / rate) * y[i - 1] + y[i - 2]))
+  assert.ok(peak < 2e-3, 'step ' + peak)
+  assert.throws(() => kernel.update(setup({ audioEqMode: 1 })), RangeError)
+  assert.throws(() => kernel.update(setup({ audioEqCRange: 0 })), RangeError)
+})
+
+test('Stereo links both ears, Mid/Side and Left/Right keep their lanes apart', () => {
+  const loud = sine(.8, 1000, () => .5), quiet = sine(.8, 1000, () => .005)
+  const [left, right] = render(dynamicKernel(rate, setup({ audioEqCThreshold: -40 })), [loud, quiet])
+  const drop = level(left, 1000, .6, .1) - db(.5)
+  assert.ok(drop < -8)
+  close(level(right, 1000, .6, .1) - db(.005), drop, 1e-3)
+
+  const apart = { audioEqMode: 2, audioEqCThreshold: -40, audioEqSideCHz: 1000, audioEqSideCRange: -12, audioEqSideCThreshold: -40 }
+  const lanes = render(dynamicKernel(rate, setup(apart)), [loud, quiet])
+  close(level(lanes[0], 1000, .6, .1) - db(.5), drop, .01)
+  close(level(lanes[1], 1000, .6, .1) - db(.005), 0, .02)
+
+  // The output holds Mid and Side. The graph behind it decodes them.
+  const [mid, side] = render(dynamicKernel(rate, setup({ ...apart, audioEqMode: 1, audioEqCRange: 0 })), [loud, quiet])
+  for (let i = 0; i < 500; i++) close(mid[i], (loud[i] + quiet[i]) / 2, 1e-7)
+  assert.ok(level(side, 1000, .6, .1) - db(.2475) < -8)
+})
+
+test('the threshold can follow the level, and silence costs nothing', () => {
+  const kernel = dynamicKernel(rate, setup({ audioEqCThreshold: autoThreshold }))
+  // A steady tone becomes the norm. A burst of 15 dB more stands out.
+  const x = sine(4, 1000, t => t > 3 && t < 3.2 ? .25 : .25 / 10 ** .75), [y] = render(kernel, [x, x])
+  assert.ok(Math.abs(level(y, 1000, 2.8, .1) - db(.25) + 15) < .5, 'steady ' + (level(y, 1000, 2.8, .1) - db(.25) + 15))
+  assert.ok(level(y, 1000, 3.1, .05) - db(.25) < -4, 'burst ' + (level(y, 1000, 3.1, .05) - db(.25)))
+  const silence = new Float32Array(rate * 4)
+  const [tail] = render(kernel, [silence, silence])
+  assert.ok(tail.subarray(rate * 3).every(v => v === 0))
+  const [moved, heard] = kernel.read()[0]
+  assert.equal(Math.abs(moved), 0)
+  assert.ok(heard <= -300)
+  // Broken input cannot get stuck in the filter.
+  const broken = Float32Array.from({ length: 256 }, (_, i) => i % 3 ? .1 : i % 2 ? NaN : Infinity)
+  for (const v of render(kernel, [broken, broken])[0]) assert.ok(Number.isFinite(v))
+})
+
+test('Range at zero leaves the plan of an EQ as it was', () => {
+  const plain = patch => eqPlan('audio', { ...outputEQDefaults, audioEqCGain: 5, audioEqFGain: -3, ...patch })
+  for (const engine of [0, 1, 3, 5, 9]) {
+    const off = plain({ audioEqEngine: engine }), dormant = plain({ audioEqEngine: engine,
+      audioEqCThreshold: -40, audioEqCAttack: 2, audioEqCRelease: 90, audioEqCSpectral: 1 })
+    assert.deepEqual(dormant, off)
+    assert.equal(off.lanes[0].moving.length + off.lanes[0].spectral.length, 0)
+    assert.equal(off.lanes[0].resting, off.lanes[0].filters)
+  }
+  assert.deepEqual([...movingFields], ['Range', 'Threshold', 'Attack', 'Release', 'Spectral'])
+  // A moving band leaves the still filters. A cut or notch has no gain to move.
+  const moving = plain({ audioEqCRange: 6 })
+  assert.deepEqual(moving.lanes[0].filters, plain({ audioEqCGain: 0 }).lanes[0].filters)
+  assert.deepEqual(moving.lanes[0].resting, plain({}).lanes[0].filters)
+  assert.equal(plain({ audioEqCType: shapeOf('Notch'), audioEqCRange: 6 }).lanes[0].moving.length, 0)
+  assert.equal(eqDelay(moving, rate), 0)
+  assert.ok(eqDelay(plain({ audioEqCRange: 6, audioEqCSpectral: 1 }), rate) > 0)
+})
+
+test('the worklet runs from its own source and reports only while watched', () => {
+  let Processor
+  const sent = [], scope = {
+    sampleRate: rate, currentTime: 0, Math, Float64Array, Float32Array, Number, RangeError, Infinity, NaN,
+    AudioWorkletProcessor: class { port = { postMessage: v => sent.push(v) } },
+    registerProcessor(name, value) { assert.equal(name, dynamicProcessor); Processor = value },
+  }
+  runInNewContext(dynamicSource(), scope)
+  const patch = { audioEqCThreshold: -30 }, node = new Processor({ processorOptions: { setup: setup(patch) } })
+  const kernel = dynamicKernel(rate, setup(patch)), x = sine(.1, 1000, () => .4)
+  const [expected] = render(kernel, [x, x]), y = [new Float32Array(x.length), new Float32Array(x.length)]
+  for (let i = 0; i < x.length; i += 128) {
+    if (i === 1280) node.port.onmessage({ data: true })
+    assert.equal(node.process([[x.subarray(i, i + 128), x.subarray(i, i + 128)]], [y.map(c => c.subarray(i, i + 128))]), true)
+    if (i < 1280) assert.equal(sent.length, 0)
+  }
+  assert.deepEqual(y[0], expected)
+  assert.equal(sent.length, 1)
+  node.port.onmessage({ data: 'close' })
+  assert.equal(node.process([[]], [y]), false)
+})

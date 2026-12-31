@@ -133,6 +133,16 @@ test('relative EQ routes keep their old travel, including both returns and the i
     }
   }
   assert.equal(seen.size, (tracks.length + 1) * 48 + tracks.length)
+  // The two steeper cuts of 1.2x swept eleven shapes. Newer slopes sweep all.
+  for (const key of ['audioEqCType', 'chainEqCType', 'audioFxFallsEqCType']) {
+    for (const base of [9, 10]) for (const delta of [-1, -.5, -.1, .1, 1])
+      assert.equal(m.shifted(key, base, delta), Math.max(0, Math.min(10, Math.round(base + 10 * delta))), key + base + delta)
+    assert.equal(m.shifted(key, 20, -1), 0)
+    assert.equal(m.shifted(key, 20, 1), 29)
+  }
+  assert.equal(m.shifted('audioEqEngine', 2, .5), 4)
+  assert.equal(m.shifted('audioEqEngine', 0, 1), 4)
+  assert.equal(m.shifted('audioEqEngine', 7, 1), 9)
 })
 
 test('a mapped EQ can reach the new stops without rounding a resting morph', () => {
@@ -249,7 +259,7 @@ test('Filter solo applies a subset of the authored curve independently of region
 
 // Routing a complete table through every strip must also work when
 // controls are absent from the factory patch or hidden on the editor.
-test('each strip keeps all 91 authored EQ settings through CSV, without copying routing or other effects', () => {
+test('each strip keeps all 171 authored EQ settings through CSV, without copying routing or other effects', () => {
   const curve = { ...m.outputEQDefaults, audioEqEngine: 3, audioEqMode: 0, audioEqOversample: 1,
     audioEqTrim: -2.05, audioEqWidth: 148, audioEqScale: -83, audioEqAdaptive: 1,
     audioEqLowCut: 31, audioEqHighCut: 17100, audioEqMix: 72, audioEqBypass: 1 }
@@ -260,8 +270,13 @@ test('each strip keeps all 91 authored EQ settings through CSV, without copying 
     curve[band + 'Hz'] = 31 + i * 1200
     curve[band + 'Gain'] = (i - 8) * 1.37
     curve[band + 'Q'] = .05 + i * 1.29
+    curve[band + 'Range'] = i - 7.5
+    curve[band + 'Threshold'] = i % 3 ? -5.5 * i : .1
+    curve[band + 'Attack'] = 6 * i
+    curve[band + 'Release'] = 100 - 6 * i
+    curve[band + 'Spectral'] = i % 2
   }
-  assert.equal(Object.keys(curve).length, 91)
+  assert.equal(Object.keys(curve).length, 171)
   const used = new Set()
   const csv = m.writeEQCurve(curve)
   for (const id of tracks) {
@@ -282,7 +297,7 @@ test('each strip keeps all 91 authored EQ settings through CSV, without copying 
     settings[m.deviceKeys(id).audioEqSideGGain]++
     assert.ok(!snapshot.matches(settings))
   }
-  assert.equal(used.size, tracks.length * 91)
+  assert.equal(used.size, tracks.length * 171)
 })
 
 test('adaptive Q follows scaled gain and stays local to active bells', () => {
@@ -362,8 +377,9 @@ test('a sharp steep cut near the top is the boost turned over', () => {
   const bells = slopes.filter(({ type }) => type === 'peaking')
   for (const choice of bells) for (const hz of [12000, 16000]) for (const q of [3, 10]) {
     const [cut, boost] = [-24, 24].map(gain => m.eqCurve('audio', slopeScene(5, choice, hz, gain, q), spread, 48000))
-    cut.forEach((v, i) => assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, -24)) < 1.5, [choice.label, hz, q, spread[i], v].join(' ')))
-    boost.forEach((v, i) => assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, 24)) < 1.5, [choice.label, hz, q, spread[i], v].join(' ')))
+    for (const [gain, curve] of [[-24, cut], [24, boost]]) curve.forEach((v, i) => {
+      assert.ok(Math.abs(v - slopeDb(choice, spread[i] / hz, q, gain)) < 1.5, [choice.label, hz, q, gain, spread[i], v].join(' '))
+    })
   }
 })
 

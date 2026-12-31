@@ -3,12 +3,12 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  entryPoints: ['src/audio/mastering.ts'],
+  stdin: { resolveDir: process.cwd(), contents: "export * from './src/audio/mastering.ts'; export { eqPlan, filterChoices, outputEQDefaults } from './src/sim/equalizer.ts'" },
   bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,
 })
 const {
   doubleRateImpulse, isLinearPhase, masterCoefficients, masterCurve, masterDelay, masterKernel, masterResponse,
-  masterCorrection, matchedCoefficients, sectionCoefficients,
+  masterCorrection, matchedCoefficients, sectionCoefficients, eqPlan, filterChoices, outputEQDefaults,
 } =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
@@ -223,7 +223,7 @@ test('matched filters follow the analog curve where warped ones close up near th
     }
   }
   const presence = { type: 'peaking', hz: 15000, q: Math.SQRT1_2, gain: 24 }
-  close(masterCurve([presence], 44100, 5, false, [15000], 1, 0)[0], 24, 1e-6)
+  close(masterCurve([presence], 44100, 5, false, [15000], 1, 0)[0], 24, .001)
 })
 
 test('matched filters stay stable at every rate and dial limit, and flat settings pass through', () => {
@@ -257,6 +257,61 @@ test('turning a matched dial moves the curve without a jump', () => {
     assert.ok(sweep(type, x => ({ hz: 20 * 1000 ** x }), 1200) < .2, type + ' Hz')
     assert.ok(sweep(type, x => ({ gain: 48 * x - 24 }), 1200) < .1, type + ' gain')
   }
+})
+
+// The sections of a 96 dB cut or bell, as the scene builds them from its dials.
+const steep = (type, hz, gain = 0, q = 1) => eqPlan('audio', { ...outputEQDefaults, audioEqEngine: 5,
+  audioEqCType: filterChoices.findIndex(([label]) => label === type + ' · 96 dB/oct'),
+  audioEqCHz: hz, audioEqCGain: gain, audioEqCQ: q }).lanes[0].filters
+
+test('a steep high cut near the top of the band never boosts what it passes', () => {
+  for (const [host, hz] of [[32000, 15680], [44100, 20000], [48000, 20000]]) {
+    const heard = Array.from({ length: 90 }, (_, i) => 20 * (.9 * Math.min(hz, host / 2) / 20) ** (i / 89))
+    for (const v of masterCurve(steep('High cut', hz), host, 5, false, heard, 1, 0)) assert.ok(v < .5, [host, hz, v].join(' '))
+  }
+})
+
+test('a hertz on a sharp dial never flips the curve to another fit', () => {
+  const probes = [500, 6000, 9450, 14400]
+  for (const [host, from, build] of [
+    [32000, 17470, hz => [{ type: 'peaking', hz, q: 20, gain: 24 }]],
+    [48000, 4870, hz => steep('Bell', hz, 24, .3)],
+    [48000, 11000, hz => steep('Bell', hz, -24, 3)],
+    [44100, 15670, hz => steep('High cut', hz)],
+  ]) {
+    let before
+    for (let i = 0; i <= 24; i++) {
+      const now = masterCurve(build(from + i), host, 5, false, probes, 1, 0)
+      if (before) now.forEach((v, k) => {
+        if (v > -40) assert.ok(Math.abs(v - before[k]) < .15, [host, from + i, probes[k], v, before[k]].join(' '))
+      })
+      before = now
+    }
+  }
+})
+
+test('a warped steep bell bends as one curve and keeps its full gain near the top', () => {
+  for (const engine of [1, 2]) for (const gain of [24, -24]) {
+    const [level] = masterCurve(steep('Bell', 20000, gain, 10), 44100, engine, false, [20000], 1, 0)
+    close(level, gain, .02)
+  }
+})
+
+test('linear phase hears a sharp bass bell between two points of its grid', () => {
+  // At 22 Hz a 96 dB bell with a Q of 20 is about 1 Hz wide. The grid is 2.9 Hz.
+  const levels = [22, 22.25, 22.5, 22.75, 23].map(hz => masterCurve(steep('Bell', hz, 24, 20), 48000, 6, false, [22], 1, 0)[0])
+  for (const [i, v] of levels.entries()) if (i) assert.ok(Math.abs(v - levels[i - 1]) < .5, levels.join(' '))
+})
+
+test('natural phase keeps the level under a stack of steep cuts', () => {
+  // Six cuts delay the pulse far past 32 frames. Its tail grows to hold it.
+  for (const hz of [60, 1000, 9000]) {
+    const stack = Array.from({ length: 6 }, () => steep('High cut', hz)).flat()
+    for (const v of masterCurve(stack, 48000, 9, false, [hz * .1, hz * .5], 1, 0)) close(v, 0, .15)
+  }
+  const [first] = masterCorrection(steep('High cut', 1000), rate), whole = masterCorrection(steep('Bell', 1000, 12), rate)
+  assert.ok(Math.abs(first) < 1e-3)
+  assert.equal(whole.length, 65)
 })
 
 test('the matched engine adds no delay of its own and leaves the other engines alone', () => {

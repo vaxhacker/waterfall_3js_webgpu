@@ -24,6 +24,12 @@
       "@waterfallsim/sdk/audio/eq/graph": [
         "./src/sim/eq-graph.ts"
       ],
+      "@waterfallsim/sdk/audio/eq/moving-path": [
+        "./src/sim/moving-path.ts"
+      ],
+      "@waterfallsim/sdk/audio/dynamic-eq": [
+        "./src/audio/dynamic-eq.ts"
+      ],
       "@waterfallsim/sdk/audio/eq/mastering-path": [
         "./src/sim/mastering-path.ts"
       ],

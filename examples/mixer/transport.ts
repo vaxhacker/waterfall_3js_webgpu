@@ -1,6 +1,5 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
-import { createEqualizer, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
-import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { createEqualizer, eqDelay, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { wave } from '@waterfallmusic/sdk/wave'
 
@@ -51,7 +50,9 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return {
       source,
       input: eq.input,
-      seconds: eq.seconds,
+      get seconds() { return eq.seconds },
+      // A moving band changes the delay once its processor has loaded.
+      ready: eq.ready,
       update() {
         const before = eq.seconds
         eq.update(strip.settings)
@@ -237,6 +238,8 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       // The cursor follows the audible signal. Start slower processors first
       // and keep them connected until the last sample reaches the output.
       const tracks = [...voices.values()]
+      await Promise.all(tracks.map(track => track.ready))
+      if (revision !== request) return
       startTime = ctx.currentTime + 0.05 + Math.max(...tracks.map(track => track.seconds))
       for (const track of tracks) track.source.start(startTime - track.seconds, offset)
       const duration = Math.max(...tracks.map(track => track.source.buffer!.duration))
@@ -263,12 +266,13 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       ...strips.map(strip => {
         if (!strip.buffer) return 0
         const plan = eqPlan('audio', strip.settings)
-        return plan.wet ? masterDelay(48000, plan.engine, plan.oversample) : 0
+        return plan.wet ? eqDelay(plan, 48000) : 0
       }),
     )
     const ctx = new OfflineAudioContext(2, frames + lead, 48000)
     const tracks = strips.flatMap(strip => (strip.buffer ? [connect(ctx, strip, strip.buffer)] : []))
     try {
+      await Promise.all(tracks.map(track => track.ready))
       for (const track of tracks) track.source.start(lead / ctx.sampleRate - track.seconds)
       return wave(await ctx.startRendering(), lead)
     } finally {

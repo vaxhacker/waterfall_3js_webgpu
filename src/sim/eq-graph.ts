@@ -1,7 +1,8 @@
 import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { isMovingPlan, movingKey, movingPath, movingReady, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
-import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
+import { eqDelay, eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 type Bank = Plan['common']
@@ -9,14 +10,14 @@ type Bank = Plan['common']
 // Identical shapes keep their history on every knob movement. Topology
 // changes get a separate, short crossfade rather than a live type switch.
 function sameBank(a: Bank, b: Bank, fixed: boolean) {
-  return a.length === b.length && a.every(({ type, hz, q, gain, analog }, i) => {
+  return a.length === b.length && a.every(({ type, hz, q, gain, analog, around }, i) => {
     const next = b[i]!
-    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain &&
+    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
       (analog === next.analog || !!analog?.every((v, k) => v === next.analog?.[k]))))
   })
 }
 
-function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
+function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
   const ctx = input.context
   const { gain, set, filter, initialize } = audioNodes(ctx)
   const entry = gain(1)
@@ -63,11 +64,30 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
 
   // A mastering lane combines the two common cuts and its eight bands
   // before windowing. Cascading separate long kernels would add their delays.
-  const common = cascade(entry, plan.engine ? [] : plan.common)
+  function source() {
+    if (moving) return moving.output.connect(track(gain(1)))
+    const late = eqDelay(plan, ctx.sampleRate) - masterDelay(ctx.sampleRate, plan.engine, plan.oversample)
+    // Spectral bands that are soloed away still hold their place in time.
+    return late > 0 ? entry.connect(track(holding(late))) : entry
+  }
+  function track<T extends AudioNode>(node: T) {
+    nodes.push(node)
+    return node
+  }
+  function holding(frames: number) {
+    const delay = ctx.createDelay(frames / ctx.sampleRate + .001)
+    delay.channelCountMode = 'explicit'
+    delay.channelCount = 2
+    delay.delayTime.value = frames / ctx.sampleRate
+    return delay
+  }
+  const start = source()
+  const common = cascade(start, plan.engine ? [] : plan.common)
   function split() {
     if (!plan.mode) return [common.end]
     const split = ctx.createChannelSplitter(2)
-    const ms = plan.mode === 1
+    // The moving bands have already split Mid from Side.
+    const ms = plan.mode === 1 && !moving
     const primary = gain(ms ? 0.5 : 1)
     const secondary = gain(ms ? 0.5 : 1)
     nodes.push(split, primary, secondary)
@@ -97,17 +117,13 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
   })
   // Keep the delayed dry signal inside its owning path so an engine
   // transition never mixes the new response with the previous dry tap.
-  const frames = masterDelay(ctx.sampleRate, plan.engine, plan.oversample)
+  const frames = eqDelay(plan, ctx.sampleRate)
   const wet = frames ? gain(plan.wet) : level
   const dry = frames ? gain(plan.dry) : undefined
   if (dry) {
-    const delay = ctx.createDelay(frames / ctx.sampleRate + .001)
-    delay.channelCountMode = 'explicit'
-    delay.channelCount = 2
-    delay.delayTime.value = frames / ctx.sampleRate
-    entry.connect(delay).connect(dry).connect(level)
+    entry.connect(track(holding(frames))).connect(dry).connect(level)
     wet.connect(level)
-    nodes.push(delay, dry, wet)
+    nodes.push(dry, wet)
   }
   if (plan.mode) {
     const merge = ctx.createChannelMerger(2)
@@ -129,7 +145,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
   return {
     matches(next: Plan) {
       return (
-        plan.engine === next.engine && plan.oversample === next.oversample &&
+        plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
+        moving?.key === (isMovingPlan(next) ? movingKey(next) : undefined) &&
         plan.mode === next.mode &&
         sameBank(plan.common, next.common, !!plan.engine) &&
         paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, !!plan.engine))
@@ -143,6 +160,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
         set(dry.gain, next.dry, .004)
         set(wet.gain, next.wet, .004)
       }
+      moving?.update(next)
       common.update(next.common, initial)
       for (let i = 0; i < paths.length; i++) {
         const { bank, fader } = paths[i]!
@@ -152,9 +170,10 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan) {
         else set(fader.gain, channel.level, 0.006)
       }
     },
-    level: level.gain,
+    level: level.gain, moving,
     disconnect() {
       input.disconnect(entry)
+      moving?.output.disconnect(start)
       for (const { bank } of paths) bank.close?.()
       for (const node of nodes) node.disconnect()
     },
@@ -207,7 +226,11 @@ export interface EQScope {
   open(pre: boolean): ReturnType<typeof plotReader>
   tap(pre: boolean): { node: AudioNode; close(): void }
   monitor(solo?: EQSolo): void
+  /** How far each moving band is out right now, in dB, its level and its
+   * threshold. Filled while a view is open. */
+  readonly moves: ReadonlyMap<string, readonly [number, number, number]>
 }
+const still: EQScope['moves'] = new Map()
 
 // Own the entire wet branch. The permanent, unity dry wire is the only
 // signal path when flat or bypassed. An input instance feeds detection only.
@@ -222,7 +245,32 @@ export function createEqualizer<B extends EQBus>(
   input.channelCount = 2
   input.connect(direct).connect(output)
 
+  // Moving bands outlive the still path behind them. Each one closes with the
+  // last path that listens to it.
+  const movers = new Map<ReturnType<typeof movingPath>, number>()
+  function discard(path: ReturnType<typeof wetPath>) {
+    path.disconnect()
+    const { moving } = path
+    if (!moving) return
+    const left = movers.get(moving)! - 1
+    if (left) movers.set(moving, left)
+    else {
+      movers.delete(moving)
+      moving.close()
+    }
+  }
+  function create(plan: Plan) {
+    if (!isMovingPlan(plan)) return wetPath(input, output, plan)
+    const key = movingKey(plan)
+    const moving = [...movers.keys()].find(item => item.key === key) ?? movingPath(input, plan)
+    movers.set(moving, (movers.get(moving) ?? 0) + 1)
+    moving.watch(readers.size > 0)
+    return wetPath(input, output, plan, moving)
+  }
   const readers = new Set<{ close(): void }>()
+  function watch() {
+    for (const moving of movers.keys()) moving.watch(readers.size > 0)
+  }
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
   const retiring: { at: number; path: ReturnType<typeof wetPath> }[] = []
@@ -230,7 +278,7 @@ export function createEqualizer<B extends EQBus>(
   function collect() {
     let next = retiring[0]
     while (next && next.at <= ctx.currentTime) {
-      next.path.disconnect()
+      discard(next.path)
       retiring.shift()
       next = retiring[0]
     }
@@ -257,6 +305,7 @@ export function createEqualizer<B extends EQBus>(
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
   let ready: Promise<void> | undefined
+  let loading: Promise<void> | undefined
   let processing = false
   let solo: EQSolo | undefined
   let closed = false
@@ -277,9 +326,22 @@ export function createEqualizer<B extends EQBus>(
       }
     }
     if (!changed) return
-    const plan = eqPlan(bus, s, solo)
+    let plan = eqPlan(bus, s, solo)
     if (plan.engine && !isLinearPhase(plan.engine) && plan.wet) ready ??= prepareMinimum(ctx)
-    const wait = plan.wet ? masterDelay(ctx.sampleRate, plan.engine, plan.oversample) / ctx.sampleRate : 0
+    if (isMovingPlan(plan) && !movingReady(ctx, plan)) {
+      // Play the same curve at rest and hand over when the processor loads.
+      if (!loading) {
+        const load = prepareMoving(ctx, plan)
+        loading = load?.then(loaded => {
+          loading = undefined
+          if (loaded && !closed && latest) update(latest, true)
+        })
+        if (loading) ready = Promise.all([ready, loading]).then(() => {})
+      }
+      const rest = (lane: Plan['lanes'][0]) => ({ ...lane, filters: lane.resting, moving: [], spectral: [] })
+      plan = { ...plan, lanes: [rest(plan.lanes[0]), rest(plan.lanes[1])] }
+    }
+    const wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
     // A knob drag can send dozens of kernel edits during one Max delay.
     // Finish the current handoff, then apply just the most recent frame.
     // A bypass or latency change must follow the mixer clock immediately.
@@ -300,14 +362,14 @@ export function createEqualizer<B extends EQBus>(
     // Flat delayed audio still needs a clock, but it must not open a
     // parallel return and add a second dry copy to the mix.
     const shaped = !!(plan.wet && (plan.common.length ||
-      plan.lanes.some(lane => lane.filters.length || (plan.mode && lane.level !== 1))))
+      plan.lanes.some(lane => lane.filters.length || lane.moving.length || lane.spectral.length || (plan.mode && lane.level !== 1))))
     const process = !!wait || shaped
     processing = shaped || Math.abs(plan.dry + plan.wet - 1) > 1e-8
     const replace = process && !active?.matches(plan)
     // Build the silent replacement before scheduling the old path out.
     // Kernel design and connecting two lanes can span an output callback.
     // A start measured before construction can mute the only ready path.
-    const replacement = replace ? wetPath(input, output, plan) : undefined
+    const replacement = replace ? create(plan) : undefined
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering
     // before counting its own delay. Latency changes follow the mix clock.
@@ -331,7 +393,7 @@ export function createEqualizer<B extends EQBus>(
       pending = () => {
         cancel()
         if (ctx.currentTime >= start) return
-        active?.disconnect()
+        if (active) discard(active)
         active = previous
         direct.gain.cancelScheduledValues(start)
         if (before !== undefined) targets.set(direct.gain, before)
@@ -346,7 +408,7 @@ export function createEqualizer<B extends EQBus>(
     if (active && (!process || replace)) {
       // A suspended clock can still receive edits. Discard an unplayed
       // replacement instead of queuing more fades at the same time.
-      if (first || (!fill && opened === now)) active.disconnect()
+      if (first || (!fill && opened === now)) discard(active)
       else {
         fade(active.level, 0, start, false)
         retiring.push({ path: active, at: start + .064 })
@@ -368,24 +430,33 @@ export function createEqualizer<B extends EQBus>(
   }
   const scope: EQScope = {
     sampleRate: ctx.sampleRate,
+    get moves() { return active?.moving?.readings ?? still },
     tap(pre) {
       const source = pre ? input : output
       const node = ctx.createGain()
       const tap = { node, close() {
         if (!readers.delete(tap)) return
+        watch()
         source.disconnect(node)
         node.disconnect()
       } }
       if (!closed) {
         source.connect(node)
         readers.add(tap)
+        watch()
       }
       return tap
     },
     open(pre) {
-      const reader = plotReader(pre ? input : output, () => readers.delete(reader))
+      const reader = plotReader(pre ? input : output, () => {
+        readers.delete(reader)
+        watch()
+      })
       if (closed) reader.close()
-      else readers.add(reader)
+      else {
+        readers.add(reader)
+        watch()
+      }
       return reader
     },
     monitor(next) {
@@ -403,9 +474,9 @@ export function createEqualizer<B extends EQBus>(
     release?.()
     pending?.()
     for (const reader of readers) reader.close()
-    for (const { path } of retiring) path.disconnect()
+    for (const { path } of retiring) discard(path)
     retiring.length = 0
-    active?.disconnect()
+    if (active) discard(active)
     for (const node of [input, direct, output]) node.disconnect()
   }
   return {

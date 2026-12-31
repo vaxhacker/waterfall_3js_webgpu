@@ -27,6 +27,14 @@
       "types": "./types/audio/eq/graph.d.ts",
       "import": "./audio/eq/graph.js"
     },
+    "./audio/eq/moving-path": {
+      "types": "./types/audio/eq/moving-path.d.ts",
+      "import": "./audio/eq/moving-path.js"
+    },
+    "./audio/dynamic-eq": {
+      "types": "./types/audio/dynamic-eq.d.ts",
+      "import": "./audio/dynamic-eq.js"
+    },
     "./audio/eq/mastering-path": {
       "types": "./types/audio/eq/mastering-path.d.ts",
       "import": "./audio/eq/mastering-path.js"

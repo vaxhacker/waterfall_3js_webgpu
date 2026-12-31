@@ -1,0 +1,174 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { build } from 'esbuild'
+import { studio } from './moving-graph.mjs'
+
+const { outputFiles } = await build({
+  stdin: { resolveDir: process.cwd(), contents: `
+    export { createEqualizer } from './src/sim/eq-graph'
+    export { autoThreshold, eqCurve, eqDelay, eqPlan, outputEQDefaults } from './src/sim/equalizer'
+    export { dynamicProcessor } from './src/audio/dynamic-eq'
+    export { spectralProcessor } from './src/audio/spectral-eq'
+  ` },
+  bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
+})
+const { autoThreshold, createEqualizer, dynamicProcessor, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralProcessor } =
+  await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+
+const rate = 48000
+// Filters of the Web Audio specification, written out from its text.
+const biquad = (type, hz, gain, q) => {
+  const w = 2 * Math.PI * hz / rate, c = Math.cos(w), s = Math.sin(w), A = 10 ** (gain / 40)
+  const resonance = type === 'highpass' || type === 'lowpass' ? 10 ** (q / 20) : q
+  const alpha = s / (2 * resonance), shelf = 2 * Math.sqrt(A) * s / Math.SQRT2
+  const [b0, b1, b2, a0, a1, a2] = {
+    lowpass: [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + alpha, -2 * c, 1 - alpha],
+    highpass: [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + alpha, -2 * c, 1 - alpha],
+    peaking: [1 + alpha * A, -2 * c, 1 - alpha * A, 1 + alpha / A, -2 * c, 1 - alpha / A],
+    lowshelf: [A * (A + 1 - (A - 1) * c + shelf), 2 * A * (A - 1 - (A + 1) * c), A * (A + 1 - (A - 1) * c - shelf),
+      A + 1 + (A - 1) * c + shelf, -2 * (A - 1 + (A + 1) * c), A + 1 + (A - 1) * c - shelf],
+    highshelf: [A * (A + 1 + (A - 1) * c + shelf), -2 * A * (A - 1 + (A + 1) * c), A * (A + 1 + (A - 1) * c - shelf),
+      A + 1 - (A - 1) * c + shelf, 2 * (A - 1 - (A + 1) * c), A + 1 - (A - 1) * c - shelf],
+  }[type]
+  return [b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0]
+}
+
+const db = x => 20 * Math.log10(x)
+const sine = (seconds, amplitude, ...tones) => Float32Array.from({ length: Math.round(seconds * rate) }, (_, i) =>
+  tones.reduce((sum, hz) => sum + (typeof amplitude === 'function' ? amplitude(i / rate) : amplitude) * Math.sin(2 * Math.PI * hz * i / rate), 0))
+function level(x, hz, from, seconds = .1) {
+  const start = Math.round(from * rate), n = Math.round(seconds * rate)
+  let re = 0, im = 0
+  for (let i = 0; i < n; i++) {
+    re += x[start + i] * Math.cos(2 * Math.PI * hz * i / rate)
+    im += x[start + i] * Math.sin(2 * Math.PI * hz * i / rate)
+  }
+  return db(2 * Math.hypot(re, im) / n)
+}
+const base = {
+  ...outputEQDefaults, audioEqAGain: 3, audioEqAHz: 120, audioEqCHz: 1000, audioEqCQ: 1, audioEqCGain: 6,
+  audioEqFGain: -4, audioEqFHz: 6000,
+}
+// Resting: a threshold nothing in these sounds can reach.
+const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
+async function opened(settings) {
+  const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
+  eq.update(settings)
+  await eq.ready
+  return { ...desk, eq, hear: input => desk.play(eq.input, eq.output, input) }
+}
+
+test('a resting moving band plays the curve on screen, with every engine, mode and mix', async () => {
+  const tones = [200, 1000, 5000], x = sine(.4, .01, ...tones), silent = new Float32Array(x.length)
+  for (const [engine, mode, mix, extra] of [
+    [0, 0, 100, {}], [0, 1, 40, {}], [1, 0, 40, {}], [1, 2, 100, {}], [5, 1, 40, {}], [5, 0, 100, { audioEqOversample: 1 }],
+    [9, 0, 40, {}], [9, 1, 100, {}], [2, 0, 40, {}], [6, 2, 60, {}],
+    [5, 0, 40, { audioEqCSpectral: 1 }], [9, 1, 40, { audioEqCSpectral: 1 }], [0, 2, 40, { audioEqCSpectral: 1 }],
+  ]) {
+    const settings = { ...base, ...moving, audioEqEngine: engine, audioEqMode: mode, audioEqMix: mix,
+      audioEqSideCHz: 1000, audioEqSideCGain: -5, audioEqSideCRange: 8, audioEqSideCThreshold: 0, ...extra }
+    const { eq, hear } = await opened(settings)
+    // Left alone, or the same in both ears for Mid.
+    const out = hear(mode === 1 ? [x, x] : [x, silent])
+    const label = [engine, mode, mix, JSON.stringify(extra)].join(' ')
+    const expected = eqCurve('audio', settings, tones, rate, 0)
+    tones.forEach((hz, i) => {
+      const got = level(out[0], hz, .25) - db(.01)
+      assert.ok(Math.abs(got - expected[i]) < .06, `${label}: ${hz} Hz plays ${got}, shows ${expected[i]}`)
+    })
+    if (mode === 1) assert.ok(out[0].every((v, i) => Math.abs(v - out[1][i]) < 1e-6), label + ': Mid leaks into Side')
+    if (mode === 2) assert.ok(out[1].every(v => Math.abs(v) < 1e-6), label + ': Left leaks into Right')
+    assert.equal(Math.round(eq.seconds * rate), eqDelay(eqPlan('audio', settings), rate), label)
+    eq.disconnect()
+  }
+})
+
+test('Mid and Side move apart from each other', async () => {
+  const x = sine(.6, .2, 1000)
+  const { eq, hear } = await opened({ ...base, audioEqMode: 1, audioEqEngine: 5, audioEqCGain: 0,
+    audioEqSideCHz: 1000, audioEqSideCQ: 1, audioEqSideCRange: -12, audioEqSideCThreshold: -50, audioEqAGain: 0, audioEqFGain: 0 })
+  const mono = hear([x, x])
+  assert.ok(Math.abs(level(mono[0], 1000, .4) - db(.2)) < .05)
+  const wide = hear([x, x.map(v => -v)])
+  assert.ok(level(wide[0], 1000, .4) - db(.2) < -8, 'Side moved ' + (level(wide[0], 1000, .4) - db(.2)))
+  eq.disconnect()
+})
+
+test('until the processor loads a band rests, then it moves without a second copy of the sound', async () => {
+  const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
+  const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
+  eq.update(settings)
+  assert.equal(desk.created.length, 0)
+  const x = sine(.4, .2, 1000)
+  const before = desk.play(eq.input, eq.output, [x, x])
+  assert.ok(Math.abs(level(before[0], 1000, .25) - db(.2) - eqCurve('audio', settings, [1000], rate, 0)[0]) < .05)
+  await eq.ready
+  assert.equal(desk.created.filter(node => node.name === dynamicProcessor).length, 1)
+  const after = desk.play(eq.input, eq.output, [x, x])
+  const moved = level(after[0], 1000, .25) - level(before[0], 1000, .25)
+  assert.ok(moved < -8 && moved > -12.1, 'moved ' + moved)
+  eq.disconnect()
+})
+
+test('turning a still dial keeps the envelope, and every processor closes in the end', async () => {
+  const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
+  const { eq, created, hear } = await opened(settings)
+  const movers = () => created.filter(node => node.name === dynamicProcessor)
+  const x = sine(.4, .2, 1000)
+  hear([x, x])
+  eq.update({ ...settings, audioEqHGain: 5 })
+  hear([x, x])
+  eq.update({ ...settings, audioEqHGain: 5, audioEqCGain: 2, audioEqCHz: 1100 })
+  const out = hear([x, x])
+  assert.equal(movers().length, 1)
+  assert.ok(out[0].every(Number.isFinite))
+  // A second moving band needs a new processor. The first leaves after its fade.
+  eq.update({ ...settings, audioEqEGain: 1, audioEqERange: 6 })
+  hear([x, x])
+  assert.equal(movers().length, 2)
+  assert.deepEqual(movers().map(node => node.sent.includes('close')), [true, false])
+  eq.disconnect()
+  assert.ok(created.every(node => node.sent.includes('close')))
+})
+
+test('readings arrive only while a view is open', async () => {
+  const { eq, hear } = await opened({ ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 })
+  const x = sine(.3, .2, 1000)
+  hear([x, x])
+  assert.equal(eq.scope.moves.size, 0)
+  const view = eq.scope.open(true)
+  hear([x, x])
+  const [moved, heard, threshold] = eq.scope.moves.get('C')
+  assert.ok(moved < -8, 'moved ' + moved)
+  assert.ok(Math.abs(heard - db(.2)) < .3, 'heard ' + heard)
+  assert.equal(threshold, -50)
+  view.close()
+  assert.equal(eq.scope.moves.size, 0)
+  eq.disconnect()
+})
+
+test('a spectral band takes down a tone that sticks out and holds its place in time', async () => {
+  // One tone 25 dB out of a bed of noise. The bed beside it has to stay.
+  let seed = 7
+  const noise = Float32Array.from({ length: Math.round(1.6 * rate) }, () => {
+    seed = Math.imul(seed, 48271) % 2147483647
+    return .06 * seed / 2 ** 31
+  })
+  const both = noise.map((v, i) => v + .1 * Math.sin(2 * Math.PI * 1000 * i / rate))
+  const settings = { ...base, audioEqAGain: 0, audioEqCGain: 0, audioEqFGain: 0, audioEqEngine: 5, audioEqCQ: .5,
+    audioEqCRange: -12, audioEqCSpectral: 1, audioEqCThreshold: autoThreshold }
+  const { eq, created, hear } = await opened(settings)
+  assert.ok(created.some(node => node.name === spectralProcessor))
+  const [y] = hear([both, both])
+  const change = hz => level(y, hz, 1, .5) - level(both, hz, 1, .5)
+  assert.ok(change(1000) < -5, 'peak ' + change(1000))
+  // Tones this close share the noise, so weigh many of them.
+  const beside = [600, 640, 680, 720, 760, 1300, 1360, 1420, 1480, 1540].map(change)
+  const mean = beside.reduce((sum, v) => sum + v, 0) / beside.length
+  assert.ok(Math.abs(mean) < 1.5, 'beside ' + mean)
+  // Soloing another band away from it must not shift the sound in time.
+  const wait = eq.seconds
+  eq.scope.monitor({ lane: 0, filters: [5] })
+  assert.equal(eq.seconds, wait)
+  eq.disconnect()
+})

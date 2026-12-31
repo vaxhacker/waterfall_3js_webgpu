@@ -61,9 +61,9 @@ export function masteringLane(
   function native() {
     let even = source
     let odd: AudioNode | undefined
-    for (const section of sections) {
+    for (const [i, section] of sections.entries()) {
       if (!doubled) {
-        const [b0, b1, b2, a0, a1, a2] = sectionCoefficients(section, rate, engine)
+        const [b0, b1, b2, a0, a1, a2] = coefficients()[i]!
         even = combine(recursive(even, [b0, b1, b2], [a0, a1, a2]), undefined, scale)
         continue
       }
@@ -81,14 +81,16 @@ export function masteringLane(
     return doubled ? decimate(even, odd) : even
   }
 
+  // Natural phase needs the same filters twice. Fit them once.
+  let fitted: ReturnType<typeof sectionCoefficients>[] | undefined
+  const coefficients = () => fitted ??= sections.map(point => sectionCoefficients(point, rate, engine, doubled))
   let processor: AudioWorkletNode | undefined
   function render() {
     if (isLinearPhase(engine)) return convolve(source, masterKernel(sections, rate, engine, doubled))
     if (!sections.length || !installed.has(ctx)) return native()
-    const coefficients = sections.map(point => sectionCoefficients(point, rate, engine, doubled))
     try {
       processor = new AudioWorkletNode(ctx, masteringProcessor, {
-        processorOptions: { sections: coefficients, doubled },
+        processorOptions: { sections: coefficients(), doubled },
         numberOfOutputs: doubled ? 2 : 1,
         outputChannelCount: doubled ? [channels, channels] : [channels],
         channelCount: channels, channelCountMode: 'explicit',
@@ -102,7 +104,7 @@ export function masteringLane(
   // One short filter completes the phase of the whole cascade.
   const end = render()
   return {
-    end: engine === naturalEngine ? convolve(end, masterCorrection(sections, rate)) : end,
+    end: engine === naturalEngine ? convolve(end, masterCorrection(sections, rate, coefficients())) : end,
     update() {},
     close() {
       processor?.port.postMessage('close')

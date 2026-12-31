@@ -5,14 +5,19 @@ import { fourier } from '@waterfallsim/sdk/audio/fourier'
 export type Analog = readonly [b: number, c: number, d: number, e: number, f: number, g: number]
 /** A steep slope is a row of sections that no single Web Audio type can
  * describe. Those carry their own analog polynomial. */
-export type MasterSection = { type: BiquadFilterType; hz: number; q: number; gain: number; analog?: Analog }
-type Biquad = readonly [number, number, number, number, number, number]
+export type MasterSection = {
+  type: BiquadFilterType; hz: number; q: number; gain: number; analog?: Analog
+  /** The corner of the whole slope. Warping bends every section around it, or
+   * the parts of a steep bell near the top would drift apart. */
+  around?: number
+}
+export type Biquad = readonly [number, number, number, number, number, number]
 
 /** Prewarp each analog prototype at its own corner, then substitute
  * s = (1 - z⁻¹)/(1 + z⁻¹). Coefficients are in Web Audio IIR order.
  * The shelf damping uses Q directly so boosts and cuts stay reciprocal. */
-export function masterCoefficients({ type, hz, q, gain, analog }: MasterSection, rate: number): Biquad {
-  const k = Math.tan(Math.PI * Math.min(0.49, hz / rate))
+export function masterCoefficients({ type, hz, q, gain, analog, around = hz }: MasterSection, rate: number): Biquad {
+  const k = Math.tan(Math.PI * Math.min(0.49, around / rate)) * (analog ? hz / around : 1)
   const k2 = k * k
   if (analog) {
     const [b, c, d, e, f, g] = analog
@@ -81,23 +86,28 @@ function prototype({ type, q, gain, analog }: MasterSection): Analog {
   }
 }
 
-// Gaussian elimination with row pivoting. A singular system leaves
-// non-finite values, which the caller rejects with the unstable designs.
-function solve(rows: number[][]) {
-  const n = rows.length
+// Gaussian elimination with row pivoting, in place. A dragged dial refits
+// every section, so all of them share one block of memory. A singular system
+// leaves non-finite values, which are rejected with the unstable designs.
+const system = new Float64Array(30), answer = new Float64Array(5)
+function solve(n: number) {
+  const width = n + 1, end = n * width
   for (let i = 0; i < n; i++) {
-    let pivot = i
-    for (let j = i + 1; j < n; j++) if (Math.abs(rows[j]![i]!) > Math.abs(rows[pivot]![i]!)) pivot = j
-    const row = rows[pivot]!
-    rows[pivot] = rows[i]!
-    rows[i] = row
-    for (let j = 0; j < n; j++) {
-      if (j === i) continue
-      const other = rows[j]!, factor = other[i]! / row[i]!
-      for (let k = i; k <= n; k++) other[k] = other[k]! - factor * row[k]!
+    const top = i * width
+    let pivot = top
+    for (let j = top + width; j < end; j += width) if (Math.abs(system[j + i]!) > Math.abs(system[pivot + i]!)) pivot = j
+    if (pivot !== top) for (let k = i; k <= n; k++) {
+      const swap = system[pivot + k]!
+      system[pivot + k] = system[top + k]!
+      system[top + k] = swap
+    }
+    for (let j = 0; j < end; j += width) {
+      if (j === top) continue
+      const factor = system[j + i]! / system[top + i]!
+      for (let k = i + 1; k <= n; k++) system[j + k] = system[j + k]! - factor * system[top + k]!
     }
   }
-  return rows.map((row, i) => row[n]! / row[i]!)
+  for (let i = 0; i < n; i++) answer[i] = system[i * width + n]! / system[i * width + i]!
 }
 
 // The minimum-phase polynomial whose power is c + p s + q s².
@@ -107,147 +117,194 @@ function polynomial(c: number, p: number, q: number) {
   return [first, (low - high) / 2, q / (16 * first)] as const
 }
 
+// Where a candidate is compared with the curve: quarter octaves around the
+// corner, then the pole and the zero at their own widths, or a sharp one
+// would slip between them.
+const quarters = Array.from({ length: 19 }, (_, i) => 2 ** ((i - 12) / 4))
+const widths = [0, .25, -.25, .5, -.5, 1, -1, 2, -2]
+const places = new Float64Array(quarters.length + 2 * widths.length + 2), levels = new Float64Array(places.length)
+
 /** Fit a biquad to the analog curve instead of warping the frequency axis.
  * With s = sin²(πf / rate) the power of any biquad is a ratio of two
  * quadratics, so chosen points on the curve give a small linear system.
- * Fall back when no stable filter passes through them. */
-export function matchedCoefficients(point: MasterSection, rate: number, flipped = false): Biquad {
-  const { type, hz, q } = point
+ * No one choice of points suits every curve and corner. Mix the stable ones,
+ * each by how closely it follows, so that a turning dial never switches. */
+export function matchedCoefficients(point: MasterSection, rate: number): Biquad {
+  const { type, hz } = point
   if (type === 'allpass') return masterCoefficients(point, rate)
-  const analog = prototype(point), nyquist = rate / 2
-  const inside = hz <= .98 * nyquist
-  const center = inside ? hz : .98 * nyquist
-  const upper = (center + nyquist) / 2
-  const sine = (f: number) => Math.sin(Math.PI * f / rate) ** 2
+  const nyquist = rate / 2, analog = prototype(point)
+  const [b, c, d, e, f, g] = analog
+  const single = !b && !e
+  const fits: Biquad[] = candidates(type, hz, analog, rate)
+  if (!single && b && d && !point.type.endsWith('pass') && type !== 'notch') {
+    // A cut is a boost turned over, whose curve is easier to follow. Its
+    // corner is where the zero was.
+    const w = Math.sqrt(d / b)
+    for (const [b0, b1, b2, , a1, a2] of candidates(type, hz * w, [e * w * w, f * w, g, b * w * w, c * w, d], rate)) {
+      if (Math.abs(b2) < b0 && Math.abs(b1) < b0 + b2) fits.push([1 / b0, a1 / b0, a2 / b0, 1, b1 / b0, b2 / b0])
+    }
+  }
+  if (fits.length < 2) return fits[0] ?? masterCoefficients(point, rate)
+
+  const corner = Math.min(hz, .98 * nyquist), dip = b && d ? Math.min(hz * Math.sqrt(d / b), .98 * nyquist) : corner
+  const damping = single ? 1 : f / Math.sqrt(e * g), notching = b && d ? c / Math.sqrt(b * d) : damping
+  let count = 0
+  // Above 21 kHz nobody hears the difference. Do not trade it for the rest.
+  const ceiling = Math.min(.95 * nyquist, 21000)
+  function look(at: number) {
+    const hertz = Math.min(at, ceiling), x = (hertz / hz) ** 2
+    places[count] = Math.sin(Math.PI * hertz / rate) ** 2
+    levels[count++] = ((d - b * x) ** 2 + c * c * x) / ((g - e * x) ** 2 + f * f * x)
+  }
+  for (const step of quarters) look(corner * step)
+  // A low band still has to come down the right distance at the top.
+  look((corner + nyquist) / 2)
+  look(ceiling)
+  for (const step of widths) look(corner * 2 ** (step * damping))
+  for (const step of widths) look(dip * 2 ** (step * notching))
+  // What lies 60 dB down cannot be heard next to what passes.
+  let floor = 0
+  for (let i = 0; i < count; i++) floor = Math.max(floor, levels[i]!)
+  floor *= 1e-6
+  const total = [0, 0, 0, 1, 0, 0] as [number, number, number, number, number, number]
+  let sum = 0
+  for (const fit of fits) {
+    const [b0, b1, b2, , a1, a2] = fit
+    const top = (b0 + b1 + b2) ** 2, below = (1 + a1 + a2) ** 2
+    const t1 = 4 * (b0 * b1 + 4 * b0 * b2 + b1 * b2), t2 = 16 * b0 * b2
+    const u1 = 4 * (a1 + 4 * a2 + a1 * a2), u2 = 16 * a2
+    let worst = 1
+    for (let i = 0; i < count; i++) {
+      const s = places[i]!, ratio = ((top - s * (t1 - t2 * s)) / (below - s * (u1 - u2 * s)) + floor) / (levels[i]! + floor)
+      worst = Math.max(worst, ratio, 1 / ratio)
+    }
+    const weight = (Math.log(worst) + .002) ** -8
+    if (!Number.isFinite(weight)) continue
+    sum += weight
+    for (const i of [0, 1, 2, 4, 5] as const) total[i] += weight * fit[i]
+  }
+  if (!sum) return masterCoefficients(point, rate)
+  for (const i of [0, 1, 2, 4, 5] as const) total[i] /= sum
+  return total
+}
+
+function candidates(type: BiquadFilterType, hz: number, analog: Analog, rate: number) {
+  const [b, c, d, e, f, g] = analog
+  const nyquist = rate / 2, inside = hz <= .98 * nyquist
+  const center = inside ? hz : .98 * nyquist, upper = (center + nyquist) / 2
+  const sine = (at: number) => Math.sin(Math.PI * at / rate) ** 2
   const unit = sine(center)
-  function power(f: number) {
-    const [b, c, d, e, g, h] = analog, x = (f / hz) ** 2
-    return ((d - b * x) ** 2 + c * c * x) / ((h - e * x) ** 2 + g * g * x)
+  function power(at: number) {
+    const x = (at / hz) ** 2
+    return ((d - b * x) ** 2 + c * c * x) / ((g - e * x) ** 2 + f * f * x)
   }
   // Keep the exact zeros of cuts and notches. Fit only what remains.
-  const single = !analog[0] && !analog[3]
-  const notch = type === 'notch' && inside
-  const zero = type === 'highpass' || notch
-  function terms(t: number) {
-    if (single) return zero ? [t] : [1, t]
-    return zero ? [notch ? (1 - t) ** 2 : t * t] : type === 'bandpass' ? [t, t * t] : [1, t, t * t]
+  const single = !b && !e, notch = type === 'notch' && inside, zero = type === 'highpass' || notch
+  const count = single ? zero ? 1 : 2 : zero ? 1 : type === 'bandpass' ? 2 : 3
+  function terms(at: number, t: number) {
+    if (count === 1) system[at] = single ? t : notch ? (1 - t) ** 2 : t * t
+    else if (single) {
+      system[at] = 1
+      system[at + 1] = t
+    } else {
+      if (count === 3) system[at] = 1
+      system[at + count - 2] = t
+      system[at + count - 1] = t * t
+    }
   }
-  const count = terms(0).length
-  function numerator(x: number[]) {
+  function numerator(): readonly [number, number, number] {
+    const [x, y, z] = answer as unknown as readonly [number, number, number]
     if (single) {
       if (zero) {
-        const g = Math.sqrt(x[0]! / (4 * unit))
-        return [g, -g, 0] as const
+        const level = Math.sqrt(x / (4 * unit))
+        return [level, -level, 0]
       }
-      const low = Math.sqrt(x[0]!), high = Math.sqrt(x[0]! + x[1]! / unit)
-      return [(low + high) / 2, (low - high) / 2, 0] as const
+      const low = Math.sqrt(x), high = Math.sqrt(x + y / unit)
+      return [(low + high) / 2, (low - high) / 2, 0]
     }
     if (zero) {
-      const g = Math.sqrt(x[0]!) / (4 * unit)
-      return [g, -2 * (notch ? 1 - 2 * unit : 1) * g, g] as const
+      const level = Math.sqrt(x) / (4 * unit)
+      return [level, -2 * (notch ? 1 - 2 * unit : 1) * level, level]
     }
-    const [c, p, r] = count === 2 ? [0, x[0]!, x[1]!] : [x[0]!, x[1]!, x[2]!]
-    return polynomial(c, p / unit, r / unit / unit)
+    return count === 2 ? polynomial(0, x / unit, y / unit / unit) : polynomial(x, y / unit, z / unit / unit)
   }
-  function stable(b: readonly [number, number, number], a1: number, a2: number): Biquad | undefined {
-    if (Math.abs(a2) < 1 && Math.abs(a1) < 1 + a2 && b.every(Number.isFinite)) return [...b, 1, a1, a2]
-    return
+  const list: Biquad[] = []
+  function stable(b0: number, b1: number, b2: number, a1: number, a2: number) {
+    if (Math.abs(a2) < 1 && Math.abs(a1) < 1 + a2 && Number.isFinite(b0 + b1 + b2)) list.push([b0, b1, b2, 1, a1, a2])
   }
   // Poles and zeros both follow the curve. A peak also needs a level top.
-  function fit(points: number[], peak = false) {
-    const rows = points.map(f => {
-      const t = sine(f) / unit, m = power(f)
-      return single ? [...terms(t), -m * t, m] : [...terms(t), -m * t, -m * t * t, m]
+  function fit(points: readonly number[], peak = false) {
+    const n = count + (single ? 1 : 2), width = n + 1
+    points.forEach((at, i) => {
+      const t = sine(at) / unit, m = power(at), row = i * width
+      terms(row, t)
+      system[row + count] = -m * t
+      if (!single) system[row + count + 1] = -m * t * t
+      system[row + n] = m
     })
     if (peak) {
-      const m = power(center)
-      rows.push([...(count === 2 ? [1, 2] : [0, 1, 2]), -m, -2 * m, 0])
+      const row = points.length * width, m = power(center)
+      if (count === 3) system[row] = 0
+      system[row + count - 2] = 1
+      system[row + count - 1] = 2
+      system[row + count] = -m
+      system[row + count + 1] = -2 * m
+      system[row + n] = 0
     }
-    const x = solve(rows)
-    const [a0, a1, a2] = polynomial(1, x[count]! / unit, single ? 0 : x[count + 1]! / unit / unit)
-    const [b0, b1, b2] = numerator(x)
-    return stable([b0 / a0, b1 / a0, b2 / a0], a1 / a0, a2 / a0)
+    solve(n)
+    const [a0, a1, a2] = polynomial(1, answer[count]! / unit, single ? 0 : answer[count + 1]! / unit / unit)
+    const [b0, b1, b2] = numerator()
+    stable(b0 / a0, b1 / a0, b2 / a0, a1 / a0, a2 / a0)
   }
-  // Sample the analog poles directly and fit only the zeros. This holds a
-  // sharp resonance near the top, where the free fit can wander.
-  function ring(points: number[]) {
-    const [, , , e, f, g] = analog
-    const w = 2 * Math.PI * hz / rate * Math.sqrt(g / e), k = f / Math.sqrt(e * g) / 2
-    const bend = Math.sqrt(Math.abs(1 - k * k)) * w
-    const a1 = k < 1 ? -2 * Math.exp(-k * w) * Math.cos(bend) : -Math.exp(bend - k * w) - Math.exp(-bend - k * w)
-    const a2 = Math.exp(-2 * k * w)
-    const rows = points.map(p => {
-      const s = sine(p)
-      const poles = (1 + a1 + a2) ** 2 - 4 * s * (a1 + 4 * a2 + a1 * a2) + 16 * a2 * s * s
-      return [...terms(s / unit), power(p) * poles]
+  // Take the analog poles as they are and fit only the zeros. This holds a
+  // sharp resonance near the top, where the free fit can wander. A pole past
+  // the top would fold back down, so stop just short of it.
+  function ring(points: readonly number[]) {
+    const w = Math.min(.985 * Math.PI, 2 * Math.PI * hz / rate * (single ? g / f : Math.sqrt(g / e)))
+    let a1 = -Math.exp(-w), a2 = 0
+    if (!single) {
+      const k = f / Math.sqrt(e * g) / 2, bend = Math.sqrt(Math.abs(1 - k * k)) * w
+      a1 = k < 1 ? -2 * Math.exp(-k * w) * Math.cos(bend) : -Math.exp(bend - k * w) - Math.exp(-bend - k * w)
+      a2 = Math.exp(-2 * k * w)
+    }
+    const width = count + 1
+    points.forEach((at, i) => {
+      const s = sine(at), row = i * width
+      terms(row, s / unit)
+      system[row + count] = power(at) * ((1 + a1 + a2) ** 2 - 4 * s * (a1 + 4 * a2 + a1 * a2) + 16 * a2 * s * s)
     })
-    return stable(numerator(solve(rows)), a1, a2)
+    solve(count)
+    const [b0, b1, b2] = numerator()
+    stable(b0, b1, b2, a1, a2)
   }
-  function gentle() {
-    const [, , , , f, g] = analog
-    const a1 = -Math.exp(-2 * Math.PI * hz / rate * g / f)
-    const rows = (zero ? [center] : [0, center]).map(p => {
-      const s = sine(p)
-      return [...terms(s / unit), power(p) * ((1 + a1) ** 2 - 4 * a1 * s)]
-    })
-    return fit(zero ? [center, center / 4] : [0, center, upper]) ?? stable(numerator(solve(rows)), a1, 0)
-  }
-  const wide = () => fit([0, center, center / 2, upper, center / 4]) ??
-    ring([0, center, center / 2]) ?? ring([0, center, upper])
-  // One part of a steep bell can be a sharp notch beside a broad pole. Its
-  // inverse is then the easier curve, and stays stable when turned over.
-  // Score each candidate on the curve and keep the closest.
-  function closest() {
-    // The inverse sits at its own pole, so a cut is exactly the boost undone.
-    const w = Math.sqrt(analog[2] / analog[0])
-    const inverse = !flipped && ([analog[3] * w * w, analog[4] * w, analog[5],
-      analog[0] * w * w, analog[1] * w, analog[2]] as const)
-    const other = inverse && matchedCoefficients({ ...point, hz: hz * w, analog: inverse }, rate, true)
-    const scale = other ? 1 / other[0] : 0
-    const turned = other && stable([scale, other[4] * scale, other[5] * scale], other[1] * scale, other[2] * scale)
-    const dip = Math.min(.98 * nyquist, hz * w)
-    const candidates = [
-      wide(), turned || undefined,
-      fit([0, center, dip, upper, center / 2]), fit([0, center, dip, (center + dip) / 2, upper]),
-      fit([0, center, .8 * center, upper, center / 2]),
-    ]
-    // Look around the pole and the zero at their own widths. Quarter octaves
-    // alone would step over a sharp one.
-    const widths = [0, .25, -.25, .5, -.5, 1, -1, 2, -2]
-    const damping = analog[4] / Math.sqrt(analog[3] * analog[5]), notching = analog[1] / Math.sqrt(analog[0] * analog[2])
-    const places = [
-      ...Array.from({ length: 19 }, (_, i) => center * 2 ** ((i - 12) / 4)),
-      ...widths.map(x => center * 2 ** (x * damping)), ...widths.map(x => dip * 2 ** (x * notching)),
-    ].map(place => Math.min(place, nyquist * .95))
-    let best: Biquad | undefined, least = Infinity
-    for (const terms of candidates) {
-      if (!terms) continue
-      const response = digitalResponse([terms])
-      let worst = 0
-      for (const f of places) {
-        const { x, y } = response(2 * Math.PI * f / rate)
-        worst = Math.max(worst, Math.abs(Math.log((x * x + y * y) / power(f))))
-      }
-      if (worst < least) {
-        least = worst
-        best = terms
-      }
+  const half = center / 2, quarter = center / 4
+  if (single) {
+    fit(zero ? [center, quarter] : [0, center, upper])
+    ring(zero ? [center] : [0, center])
+  } else if (type === 'highpass') {
+    fit([center, half, quarter])
+    ring([center])
+  } else if (notch) {
+    fit([0, half, upper])
+    ring([0])
+  } else if (type === 'bandpass') {
+    if (inside) fit([center, half, upper], true)
+    fit([center, half, upper, quarter])
+    ring([center, half])
+    ring([center, upper])
+  } else {
+    const dip = b && d ? Math.min(.98 * nyquist, hz * Math.sqrt(d / b)) : center
+    if (type === 'peaking' && inside) fit([0, center, half, upper], true)
+    fit([0, center, half, upper, quarter])
+    fit([0, center, .8 * center, upper, half])
+    if (dip !== center) {
+      fit([0, center, dip, upper, half])
+      fit([0, center, dip, (center + dip) / 2, upper])
     }
-    return best
+    ring([0, center, half])
+    ring([0, center, upper])
   }
-  function match() {
-    if (single) return gentle()
-    if (point.analog) return closest()
-    switch (type) {
-      case 'lowpass': return ring([0, center, upper]) ?? wide()
-      case 'highpass': return (q <= 1.5 ? fit([center, center / 2, center / 4]) : undefined) ?? ring([center])
-      case 'notch': return inside ? fit([0, center / 2, upper]) ?? ring([0]) : wide()
-      case 'bandpass': return (inside ? fit([center, center / 2, upper], true) : undefined) ?? ring([center, center / 2])
-      case 'peaking': return inside ? fit([0, center, center / 2, upper], true) : wide()
-      default: return wide()
-    }
-  }
-  return match() ?? masterCoefficients(point, rate)
+  return list
 }
 
 /** One section at the rate where it runs. Every engine reads this. */
@@ -419,51 +476,77 @@ function digitalResponse(cascade: readonly Biquad[]) {
 /** Natural phase. The matched cascade is right except near the top, so one
  * short filter for the whole EQ adds the analog magnitude and phase that is
  * still missing there. Its delay does not depend on the number of bands. */
-export function masterCorrection(sections: readonly MasterSection[], rate: number) {
-  const taps = new Float32Array(2 * correctionRadius + 1)
-  taps[correctionRadius] = 1
-  if (!sections.length) return taps
+export function masterCorrection(
+  sections: readonly MasterSection[], rate: number,
+  filters: readonly Biquad[] = sections.map(point => matchedCoefficients(point, rate)),
+) {
+  if (!sections.length) {
+    const taps = new Float32Array(2 * correctionRadius + 1)
+    taps[correctionRadius] = 1
+    return taps
+  }
   const n = 512
   const target = analogResponse(sections)
-  const matched = digitalResponse(sections.map(point => matchedCoefficients(point, rate)))
-  const re = new Float64Array(n), im = new Float64Array(n)
-  for (let k = 0; k <= n / 2; k++) {
-    // Step off DC and exact zeros, where both responses vanish together.
-    const cycles = Math.max(k, .01) / n * (1 - 1e-7)
+  const matched = digitalResponse(filters)
+  // What the matched filters still lack at one point of the grid.
+  function missing(bin: number) {
+    const cycles = bin / n
     const [x, y] = target(cycles * rate)
     const { x: r, y: t } = matched(2 * Math.PI * cycles)
     const size = r * r + t * t
-    const p = (x * r + y * t) / size, q = (y * r - x * t) / size, level = Math.hypot(p, q)
-    // Below about -70 dB there is nothing to hear and the ratio runs away.
-    // Return its level to one there, or the short window would smear it into
-    // the passband. A sudden change of phase would do the same, so keep that.
-    const ease = level > 0 && Number.isFinite(level) ? level ** (size / (size + 1e-7)) / level : 0
-    const u = ease ? p * ease : 1, v = ease ? q * ease : 0
+    return { size, x: (x * r + y * t) / size, y: (y * r - x * t) / size }
+  }
+  const re = new Float64Array(n), im = new Float64Array(n)
+  // Above the last bin that can be heard, more than 70 dB down, the ratio of
+  // two silences runs away. Carry on from there with the same delay.
+  let edge = n / 2
+  while (edge && !(missing(edge * (1 - 1e-7)).size > 1e-7)) edge--
+  let phase = 0, slope = 0
+  if (edge < n / 2) {
+    const near = missing(edge + .01), here = missing(edge + .02)
+    phase = Math.atan2(near.y, near.x)
+    slope = Math.atan2(here.y * near.x - here.x * near.y, here.x * near.x + here.y * near.y) / .01
+  }
+  for (let k = 0; k <= n / 2; k++) {
+    let u = 1, v = 0
+    if (k > edge) {
+      u = Math.cos(phase + slope * (k - edge - .01))
+      v = Math.sin(phase + slope * (k - edge - .01))
+    } else {
+      // Step off DC and exact zeros, where both responses vanish together.
+      const { size, x, y } = missing(Math.max(k, .01) * (1 - 1e-7)), level = Math.hypot(x, y)
+      // Ease the level back to one where little is left. The phase stays.
+      const ease = level > 0 && Number.isFinite(level) ? level ** (size / (size + 1e-7)) / level : 0
+      if (ease) {
+        u = x * ease
+        v = y * ease
+      }
+    }
     // A real filter has no phase at either end. Keep the level there.
-    const edge = k === 0 || k === n / 2
     // The conjugate runs our forward transform backwards.
     re[k] = u
-    im[k] = edge ? 0 : -v
-    if (!edge) {
+    if (k && k < n / 2) {
+      im[k] = -v
       re[n - k] = u
       im[n - k] = v
     }
   }
   transform(n)(re, im)
-  // Many stacked cuts move the pulse by several frames. Put the window over
-  // it, or an off-center pulse loses level at every frequency.
+  // Every steep high cut makes the pulse about one frame later. Put the window
+  // over it and let the tail grow. Only the start is tied to the delay.
   let energy = 0, moment = 0
-  for (let i = -correctionRadius; i <= correctionRadius; i++) {
+  for (let i = -n / 4; i < 3 * n / 4; i++) {
     const e = re[i & (n - 1)]! ** 2
     energy += e
     moment += i * e
   }
-  const middle = energy ? moment / energy : 0, reach = correctionRadius + 1 - Math.abs(middle)
-  const norm = bessel(6)
-  for (let i = -correctionRadius; i <= correctionRadius; i++) {
+  const middle = energy ? Math.max(-correctionRadius, moment / energy) : 0
+  const reach = correctionRadius + 1 + Math.min(0, middle)
+  const last = Math.min(3 * n / 4 - 1, correctionRadius + Math.max(0, Math.round(middle)))
+  const taps = new Float32Array(correctionRadius + last + 1), norm = bessel(6)
+  for (let i = -correctionRadius; i <= last; i++) {
     const x = (i - middle) / reach
     if (Math.abs(x) < 1) taps[correctionRadius + i] = re[i & (n - 1)]! / n * bessel(6 * Math.sqrt(1 - x * x)) / norm
-    else taps[correctionRadius + i] = 0
   }
   return taps
 }
@@ -487,9 +570,25 @@ function design(sections: readonly MasterSection[], rate: number, engine: number
   if (followsAnalog(engine)) {
     const target = analogResponse(sections)
     re = new Float64Array(n)
+    const step = rate / n, parts = 32
+    const level = (at: number) => {
+      const [x, y] = target(at)
+      return Math.hypot(x, y)
+    }
+    // A low, sharp band can fall between two bins and vanish. Average the
+    // curve over every bin close to one, as a filter of this length does.
+    const sharp = sections.flatMap(point => {
+      const [b, c, d, e, f, g] = prototype(point)
+      const width = point.hz * Math.min(e && g ? f / Math.sqrt(e * g) : 1, b && d ? c / Math.sqrt(b * d) : 1)
+      return width < 4 * step ? [[point.hz - 8 * step, point.hz + 8 * step] as const] : []
+    })
     for (let i = 0; i <= n / 2; i++) {
-      const [x, y] = target(i * rate / n)
-      re[i] = re[(n - i) % n] = Math.hypot(x, y) / n
+      const at = i * step
+      let value = 0
+      if (i && sharp.some(([low, high]) => at > low && at < high)) {
+        for (let k = 0; k < parts; k++) value += level(at + ((k + .5) / parts - .5) * step) / parts
+      } else value = level(at)
+      re[i] = re[(n - i) % n] = value / n
     }
   } else {
     re = impulse(sections, rate, n, doubled)
@@ -586,17 +685,46 @@ export function masterCurve(
 
 export function masterResponse(
   sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
-  wet: number, dry: number,
+  wet: number, dry: number, moving: readonly MasterSection[] = [],
 ): (hz: number) => number {
-  const db = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
-  if (!wet || !sections.length) return () => db(1, 0)
+  const level = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
+  if (!wet || !(sections.length || moving.length)) return () => level(1, 0)
+  if (moving.length) {
+    // Moving bands run ahead of the engine in minimum phase. Weigh the two
+    // before the dry sound joins, so phase still counts.
+    const still = complexResponse(sections, rate, engine, oversample)
+    const ahead = digitalResponse(moving.map(point => movingCoefficients(point, rate, engine, oversample)))
+    return hz => {
+      const a = still(hz), b = ahead(2 * Math.PI * Math.min(.5, hz / rate))
+      return level(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
+    }
+  }
+  const response = complexResponse(sections, rate, engine, oversample)
+  return hz => {
+    const { x, y } = response(hz)
+    return level(x, y)
+  }
+}
+
+/** A moving band solves its filter at the mix rate. It keeps the curve of its
+ * engine, except that 2x engines use the matched one, which is what they aim
+ * for. A steep band is warped: its matched fits do not join up over a sweep. */
+export function movingCoefficients(point: MasterSection, rate: number, engine: number, doubled: boolean): Biquad {
+  return !point.analog && (followsAnalog(engine) || (doubled && canOversample(engine)))
+    ? matchedCoefficients(point, rate) : masterCoefficients(point, rate)
+}
+
+function complexResponse(
+  sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
+): (hz: number) => { x: number; y: number } {
+  if (!sections.length) return () => ({ x: 1, y: 0 })
   if (isLinearPhase(engine)) {
     const item = kernel(sections, rate, engine, oversample)
     item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
     const bins = item.spectrum
     return hz => {
       const x = bins.length * Math.min(0.5, hz / rate)
-      return db(interpolate(bins, x), 0)
+      return { x: interpolate(bins, x), y: 0 }
     }
   }
   const response = digitalResponse(sections.map(point => sectionCoefficients(point, rate, engine, oversample)))
@@ -611,18 +739,15 @@ export function masterResponse(
         q -= natural[i]! * Math.sin(w * (i - correctionRadius))
       }
       const { x, y } = response(w)
-      return db(x * p - y * q, x * q + y * p)
+      return { x: x * p - y * q, y: x * q + y * p }
     }
-    if (!oversample) {
-      const { x, y } = response(w)
-      return db(x, y)
-    }
+    if (!oversample) return response(w)
     // Downsampling folds the filtered image into the baseband. The
     // symmetric converter's two weights add to one after delay removal.
     const h = converter(rate), center = radius(rate)
     let k = .5
     for (let i = 1; i < center; i += 2) k += h[center + i]! * Math.cos(w * i / 2)
     const base = response(w / 2), image = response(w / 2 + Math.PI)
-    return db(k * base.x + (1 - k) * image.x, k * base.y + (1 - k) * image.y)
+    return { x: k * base.x + (1 - k) * image.x, y: k * base.y + (1 - k) * image.y }
   }
 }

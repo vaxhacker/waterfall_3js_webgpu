@@ -1,4 +1,6 @@
 import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
+import { bandID, bands, eqKey, hasSpectral } from '@waterfallsim/sdk/audio/eq/bands'
 import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
@@ -16,9 +18,15 @@ const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id
 // This is also the time a replacement rack needs to prime its kernel.
 // A flat delayed EQ still reserves its dry tap, including during automation.
 export function eqSeconds(s: TimingState, key: KeyMap, rate: number) {
-  const engine = Math.round(s[key.audioEqEngine] ?? 0)
-  if (!engine || (s[key.audioEqBypass] ?? 0) >= .5 || (s[key.audioEqMix] ?? 100) <= 0) return 0
-  return masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) / rate
+  const engine = Math.round(s[key.audioEqEngine] ?? 0), spectral = waits(s, key)
+  if (!(engine || spectral) || (s[key.audioEqBypass] ?? 0) >= .5 || (s[key.audioEqMix] ?? 100) <= 0) return 0
+  return (masterDelay(rate, engine, (s[key.audioEqOversample] ?? 0) >= .5) + (spectral ? spectralDelay(rate) : 0)) / rate
+}
+
+// Most strips have no spectral band. Look at the switches before the rest.
+const spectralSwitches = bands.flatMap(({ id }) => [eqKey('audio', `${id}Spectral`), eqKey('audio', `${bandID(1, id)}Spectral`)])
+function waits(s: TimingState, key: KeyMap) {
+  return spectralSwitches.some(field => (s[key[field]] ?? 0) >= .5) && hasSpectral(field => s[key[eqKey('audio', field)]])
 }
 
 export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
@@ -38,7 +46,7 @@ export function rackSeconds(
 ) {
   const glue = worklets && (s[key.audioGlueMix] ?? 0) > 0 && (s[key.audioGlueBypass] ?? 0) < .5 && order.includes('Glue')
   const clock = worklets && order.includes('Converter') ? converterSeconds(s, key, rate) : 0
-  const eq = s[key.audioEqEngine] && order.includes('EQ') ? eqSeconds(s, key, rate) : 0
+  const eq = order.includes('EQ') ? eqSeconds(s, key, rate) : 0
   return eq + (glue ? aheadSeconds(s[key.audioGlueLookahead]) : 0) + clock
 }
 
