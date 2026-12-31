@@ -179,3 +179,17 @@ button[aria-pressed="true"].off { color: var(--curve); background: #18222c; }
   font-variant-numeric: tabular-nums;
 }
 [data-hunt] button[aria-pressed="true"] { background: var(--reference); border-color: var(--reference); }
+
+/* Keep the marks small enough to distinguish neighbouring frequencies.
+   The larger hit area is transparent. */
+@container device-column (width >= 0px) {
+  .scale, .db, :host([studio]) button { font-size: 11px; }
+  :host([studio]) button::after {
+    content: '';
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: var(--face-key);
+    height: var(--face-key);
+    transform: translate(-50%, -50%);
+  }
+}

@@ -1,5 +1,6 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { modes, noiseAt, outputs, position, scaled } from '@waterfallmusic/sdk/constellation/sounding'
 
@@ -203,7 +204,7 @@ function lane(state: Face, i: number) {
         style=${`text-align:center;line-height:22px;color:#142020;background:${color};width:22px;border-radius:50%;box-shadow:0 1px 1px black`}>
         ${i + 1}
       </b>
-      ${indexedSelect({ label: title + ' mode' }, modes, mode, v => change({ ['mode' + i]: v }))}
+      ${choiceMenu(html, { label: title + ' mode', choices: modes }, mode, v => change({ ['mode' + i]: v }))}
       <output aria-label=${title + ' scaled sample'}
         style=${`min-width:60px;text-align:center;font:14px monospace;background:#0a1716;color:${color};border-radius:3px;padding:4px 0`}>
         ${mode === 3 ? 'Off' : reading === undefined ? '—' : (['', '+', '×'][mode]! + reading.toFixed(3))}

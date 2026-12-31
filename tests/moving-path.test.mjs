@@ -732,7 +732,8 @@ test('nothing that turns with a band, or has yet to build up, leaves it too loud
     designMoving(eqPlan('audio', now), rate)
     for (const [patch] of edits) designMoving(eqPlan('audio', { ...now, ...patch }), rate)
     const eq = createEqualizer(desk.ctx, 'audio'), hear = frames => {
-      const sound = x.subarray(at, at += frames)
+      const sound = x.subarray(at, at + frames)
+      at += frames
       return desk.play(eq.input, eq.output, [sound, sound])[0]
     }
     eq.update(now)

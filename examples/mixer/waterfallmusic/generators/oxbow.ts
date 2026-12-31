@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const slots = [0, 1, 2, 3, 4, 5, 6, 7]
@@ -295,18 +296,21 @@ const well =
 
 function sourceEditor({ html, patch: p, change }: Face, now: OxbowFrame) {
   const bank = banks.findIndex(b => b.degrees.every((n, i) => p[`degree${i}`] === n))
-  const load = (e: Event) => {
-    const selected = banks[Number((e.currentTarget as HTMLSelectElement).value)]
-    if (selected) change(pitchSet(selected.degrees))
-  }
   return html`
     <div style="${well};flex:1.2 1 238px">
       <div style="${strip};margin-bottom:6px">
         <span style="${caption}">Source</span>
-        <select aria-label="Factory note set" @change=${load} style="${selectStyle};flex:1;width:auto;max-width:163px">
-          <option value="-1" .selected=${bank < 0} disabled>Custom</option>
-          ${banks.map((b, i) => html`<option value=${i} .selected=${bank === i}>${b.name}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: 'Factory note set',
+            style: selectStyle + ';flex:1;width:auto;max-width:163px',
+            placeholder: 'Custom',
+            choices: banks.map(b => b.name),
+          },
+          bank,
+          i => change(pitchSet(banks[i]!.degrees)),
+        )}
       </div>
       <div role="group" aria-label="Eight source pitches" style=${octet}>
         ${slots.map(i => {
@@ -401,10 +405,9 @@ function weights({ html, patch: p, change }: Face, now: OxbowFrame) {
 function taps({ html, patch: p, change }: Face) {
   const active = heads.filter(h => p[`rate${h}`]).length
   const pick = (key: string, label: string, items: string[], offset: number) => html`
-    <select aria-label=${label} style=${selectStyle}
-      @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${items.map((option, i) => html`<option value=${i + offset} .selected=${p[key] === i + offset}>${option}</option>`)}
-    </select>`
+    ${choiceMenu(html, { label, style: selectStyle, min: offset, choices: items }, p[key]!, n =>
+      change({ [key]: n }),
+    )}`
   return html`
     <section aria-label="Extra taps" style="${well};padding:2px 9px">
       <div style="line-height:34px;color:${cream}">

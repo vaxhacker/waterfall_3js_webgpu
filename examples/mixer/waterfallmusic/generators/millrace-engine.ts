@@ -53,6 +53,8 @@ export const dials = [
   fields('hasCopy', 'Second take', 0, 1),
   fields('side', 'Current take', 0, 1),
 ]
+/** The take that plays, without the last edit and the other take. */
+export const sound = live.map(({ key }) => key)
 const copy = (p: Patch, from = '', to = ''): Patch =>
   Object.fromEntries(live.map(({ key }) => [to + key, p[from + key]!]))
 // History and the other take never contain snapshots of each other.

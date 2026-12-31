@@ -13,7 +13,7 @@ const result = await build({
   bundle: true, write: false, platform: 'node', format: 'esm',
 })
 const {
-  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
+  StepSequence, deviceBank, inputNotes, noteLimit, processDevice, defaultsFor, patchFor, startFor, applyMidiEffects, curveVelocity, defaultMidiEffects, editMidiEffects,
 } = await import('data:text/javascript;base64,' + Buffer.from(result.outputFiles[0].contents).toString('base64'))
 
 const hit = Object.freeze({ note: 60, velocity: 64, start: 0.125, end: 0.25 })
@@ -91,6 +91,37 @@ test('a timing shift preserves release-before-retrigger order on adjacent steps'
   assert.equal(release.seconds,next.seconds)
   assert.equal(release.bytes[0],0x80)
   assert.equal(next.bytes[0],0x90)
+})
+
+test('an instrument that can play by itself does so when it is added', () => {
+  const starters = [...deviceBank.values()].filter(d => d.start)
+  assert.deepEqual(starters.map(d => d.id).sort(), ['brackish', 'cirrusbay', 'driftbank'])
+  // The app hands every instrument its sixteen built-in sounds.
+  const tone = Float32Array.from({ length: 12000 }, (_, i) => Math.sin(i / 9) * 0.5)
+  const sources = Array.from({ length: 16 }, (_, i) => ({ id: 'sound' + i, rate: 12000, left: tone, right: tone }))
+  const peak = (d, patch, notes = []) => {
+    const left = new Float32Array(24000), right = new Float32Array(24000)
+    d.render(patch, { rate: 12000, root: 440, length: 16, tempo: 120, channel: 1, notes, controls: [], sources, left, right })
+    return { peak: Math.max(...left.map(Math.abs)), left }
+  }
+  for (const d of starters) {
+    const sequence = new StepSequence()
+    sequence.editChain(1, { add: d.id })
+    const added = sequence.chain(1).patches[d.id]
+    assert.deepEqual(added, startFor(d), d.id)
+    assert.ok(d.continuous(added), d.id)
+    assert.deepEqual(added, patchFor(d, d.presets[0].patch), d.id + ' starts on its first program')
+    assert.ok(peak(d, added).peak > 0.01, d.id + ' sounds without notes')
+    assert.equal(peak(d, defaultsFor(d)).peak, 0, d.id + ' waits for notes in keyed mode')
+  }
+  // Keys steer the pitch of a drone and do not restart it.
+  const cirrus = deviceBank.get('cirrusbay')
+  const alone = peak(cirrus, startFor(cirrus)).left
+  const steered = peak(cirrus, startFor(cirrus), [{ at: 8, length: 2, note: 72, velocity: 100 }]).left
+  assert.deepEqual(steered.slice(0, 11000), alone.slice(0, 11000))
+  assert.notDeepEqual(steered.slice(13000), alone.slice(13000))
+  assert.ok(steered.slice(20000).some(v => Math.abs(v) > 0.01))
+  for (const d of deviceBank.values()) if (!d.start) assert.deepEqual(startFor(d), defaultsFor(d), d.id)
 })
 
 test('invalid edits fail atomically, including patches sent while bypassed', () => {

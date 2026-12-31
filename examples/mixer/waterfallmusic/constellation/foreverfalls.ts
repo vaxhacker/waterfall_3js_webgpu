@@ -20,7 +20,6 @@ export const device: Module = {
             max: toneNames.length,
             step: 1,
             value: 0,
-            legacyValue: 0,
             choices: ['Sine', ...toneNames],
           },
         ]

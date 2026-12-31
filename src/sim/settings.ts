@@ -109,8 +109,7 @@ import type { GrainLane } from '@waterfallsim/studio/scene/grain-score'
 import type { SceneLane } from '@waterfallsim/studio/scene/scene-signals'
 import { studioAdditions, studioBanks, withStudioEffects } from '@waterfallsim/studio/scene/studio-additions'
 import { insertDefaults, insertControls, isAddedInsert, type AddedInsertKey, isMoving, isSpaceInsert, masteringKeys, movingKeys, type MovingKey, type SpaceInsertKey } from '@waterfallsim/studio/scene/insert-design'
-import { coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
-import { cliffSurfaceSettings } from '@waterfallsim/studio/scene/lake-cliff'
+import { cliffSurfaceSettings, coastSettings } from '@waterfallsim/studio/scene/lake-cliff'
 import { horseSettings } from '@waterfallsim/studio/scene/placed-horses'
 import { mistfallSettings } from '@waterfallsim/studio/scene/mistfall'
 import { stereoizer } from '@waterfallsim/studio/scene/stereoizer-design'
@@ -254,6 +253,8 @@ const movingBank = {
   controls: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(dialTable, key)])) as Pick<typeof dialTable, MovingKey>,
   defaults: Object.fromEntries(Array.from(movingKeys).map(key => [key, Reflect.get(audioTable, key)])) as Pick<typeof audioTable, MovingKey>,
 }
+// Avenue follows them, ahead of any later group.
+const avenueBank = { controls: {}, defaults: { avenue: null } }
 const storedGroups = [
   ...settingGroups.slice(0, afterOctopus),
   { controls: studioControls, defaults: studioDefaults },
@@ -271,6 +272,7 @@ const storedGroups = [
   sensorBank,
   ...settingGroups.slice(afterCoast, afterCliffs),
   movingBank,
+  avenueBank,
   ...settingGroups.slice(afterCliffs),
 ]
 const audioGroups = withStudioEffects(storedGroups, studioDefaults, {
@@ -292,7 +294,7 @@ function orderedGroups<P extends 'controls' | 'defaults', T extends object, U ex
       return { ...group.defaults, octopus: emptyOctopus, explorerFolders: emptyFolders }
     return group[part]
   })
-  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P]
+  return Object.assign({}, ...groups) as (P extends 'controls' ? typeof groupControls : typeof groupDefaults & { octopus: Octopus; explorerFolders: Folders }) & T & typeof pipe & U & (typeof storedVintage)[P] & (typeof stereoizer)[P] & (typeof limiterExtension)[P] & (typeof colony)[P] & (typeof studio123)[P] & (typeof machineBank)[P] & (typeof sensorBank)[P] & (typeof avenueBank)[P]
 }
 // The Sun columns dial belongs with the light controls in the UI. Its saved
 // position follows all 1.16 settings, including every Leaky Pipe insert.
@@ -641,6 +643,7 @@ export type ChainLane = 1 | 2 | 3 | SceneLane | GrainLane | DrumLane
 export type Settings = Record<Parameter, number> & Omit<typeof groupDefaults, Parameter> & GradeSettings & VintageBanks &
   Record<`shape${Channel}`, (typeof shapes)[number]> &
   Record<`${'sync' | 'loop' | 'envelope'}${Channel}`, boolean> & {
+    avenue: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
     px24: Pattern | null
     // An explicit stop of routed Falls. Older zero-based automation can still play.
     fallsOff: true | null

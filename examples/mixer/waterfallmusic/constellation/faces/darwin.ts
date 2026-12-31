@@ -125,10 +125,7 @@ export const face: Draw = state => {
   const full = parents.length === 8
   const mask = 'pins' + Math.floor(selected / 8)
   const pin = () => change({ [mask]: p[mask]! ^ (1 << (selected % 8)) })
-  const start = (random: boolean) => {
-    const source = random ? 'random fish' : 'variations of ' + label(selected)
-    if (confirm(`Replace all generations with eight ${source}?`)) change(seedPool(p, random))
-  }
+  const start = (random: boolean) => change(seedPool(p, random))
   return html`
     <div class="darwin-tank">
       <div class="darwin-line">

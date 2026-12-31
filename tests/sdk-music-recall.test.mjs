@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
+import { audioTrackLimit, mixerBuses, songHistory, MusicDocuments, MusicProject, MusicTransport, createMusicControllers, renderSong } from './midi/workstation.mjs'
 
 function desk(t) {
   const project = new MusicProject()
@@ -12,78 +12,38 @@ function desk(t) {
   return new MusicDocuments(project, transport)
 }
 
-function legacy(docs, version) {
-  const song = JSON.parse(docs.save())
-  song.version = version
-  song.inputs.Wf33 = 1
-  song.inputs['rack:glasslake'] = 0
-  delete song.constellation
-  delete song.clipOutputs
-  delete song.legacySources
-  if (version === 1) {
-    for (const field of ['routing', 'chains', 'audioTo', 'samplerChannel']) delete song[field]
-    for (const track of song.tracks) delete track.effects
-  } else {
-    song.routing[2] = { to: 5 }
-    song.samplerChannel = 7
-  }
-  return JSON.stringify(song)
-}
-
-for (const version of [1, 2]) {
-  test(`reopening the same v${version} file preserves position, holds and the only Swap back copy`, t => {
-    const docs = desk(t)
-    const { project, transport } = docs
-    const { sequence } = project
-    const file = legacy(docs, version)
-    sequence.setStep(1, 1, { note: 76, velocity: 91 })
-    const first = docs.save()
-    docs.load(file)
-    const migrated = docs.save()
-    assert.equal(project.sampler.routing.channel, version === 1 ? 10 : 7)
-    assert.equal(JSON.parse(migrated).inputs['rack:glasslake'], 0)
-    if (version === 2) assert.equal(sequence.routing(3).to, 5)
-    transport.seek(0.2)
-    sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
-    const state = transport.describe()
-    let changes = 0
-    for (const target of [docs, project, sequence, transport])
-      target.addEventListener('change', () => changes++)
-    docs.load(file)
-    assert.equal(changes, 0)
-    assert.deepEqual(transport.describe(), state)
-    assert.equal(sequence.channel(16).volume, 11)
-    docs.revert()
-    assert.equal(docs.save(), first)
-    docs.revert()
-    assert.equal(docs.save(), migrated)
-    sequence.setStep(1, 2, { velocity: 88 })
-    const edited = docs.save()
-    docs.load(file)
-    assert.equal(docs.save(), migrated)
-    docs.revert()
-    assert.equal(docs.save(), edited)
-  })
-}
-
-test('legacy clip outputs cannot be edited into an unreadable save or swap', t => {
+test('reopening the same file preserves position, holds and the only Swap back copy', t => {
   const docs = desk(t)
-  const { project } = docs
-  project.routeClip(0, 'off')
-  project.routeClip(1, 'Synth')
-  const modern = docs.save()
-  docs.load(legacy(docs, 1))
-  const old = docs.save()
-  assert.deepEqual(JSON.parse(old).clipOutputs, ['Field', 'Grains'])
-  assert.throws(() => project.routeClip(0, 'off'), RangeError)
-  assert.throws(() => project.routeClip(1, 'Field'), RangeError)
-  assert.equal(project.canUndoInput, false)
-  assert.equal(docs.save(), old)
-  docs.inspect(old)
+  const { project, transport } = docs
+  const { sequence } = project
+  project.sampler.place(7)
+  sequence.setRouting(3, { to: 5 })
+  const file = docs.save()
+  sequence.setStep(1, 1, { note: 76, velocity: 91 })
+  const first = docs.save()
+  docs.load(file)
+  assert.equal(project.sampler.routing.channel, 7)
+  assert.equal(sequence.routing(3).to, 5)
+  transport.seek(0.2)
+  sequence.hold([{ channel: 16, field: 'volume', value: 11 }])
+  const state = transport.describe()
+  let changes = 0
+  for (const target of [docs, project, sequence, transport])
+    target.addEventListener('change', () => changes++)
+  docs.load(file)
+  assert.equal(changes, 0)
+  assert.deepEqual(transport.describe(), state)
+  assert.equal(sequence.channel(16).volume, 11)
   docs.revert()
-  assert.equal(docs.save(), modern)
+  assert.equal(docs.save(), first)
   docs.revert()
-  assert.equal(docs.save(), old)
+  assert.equal(docs.save(), file)
+  sequence.setStep(1, 2, { velocity: 88 })
+  const edited = docs.save()
+  docs.load(file)
+  assert.equal(docs.save(), file)
+  docs.revert()
+  assert.equal(docs.save(), edited)
 })
 
 test('an inactive default generator keeps Layer steps across desks', t => {
@@ -96,7 +56,8 @@ test('an inactive default generator keeps Layer steps across desks', t => {
   const other = desk(t)
   other.load(docs.save())
   const copy = other.project.sequence
-  assert.deepEqual(copy.generator(1), { active: null, patches: {}, layer: true })
+  assert.deepEqual(copy.generator(1), sequence.generator(1))
+  assert.ok(copy.generator(1).patches.catchwater)
   copy.setGenerator(1, { ...copy.generator(1), active: 'catchwater' })
   assert.deepEqual(copy.messages(), layered)
   assert.ok(layered.some(({ bytes }) => bytes[0] === 0x90 && bytes[1] === 114))
@@ -120,7 +81,7 @@ function rack() {
   }
 }
 
-test('the Music rack is detached from callers and Studio, clears on older songs and swaps back', t => {
+test('the Music rack is detached from callers and Studio, clears on an empty song and swaps back', t => {
   const docs = desk(t)
   const { project } = docs
   const blank = docs.save()
@@ -146,12 +107,10 @@ test('the Music rack is detached from callers and Studio, clears on older songs 
   const other = desk(t)
   other.load(song)
   assert.equal(other.save(), song)
-  for (const file of [blank, legacy(docs, 1), legacy(docs, 2)]) {
-    other.load(file)
-    assert.deepEqual(other.project.constellation, {})
-    other.revert()
-    assert.equal(other.save(), song)
-  }
+  other.load(blank)
+  assert.deepEqual(other.project.constellation, {})
+  other.revert()
+  assert.equal(other.save(), song)
 })
 
 test('malformed rack data is rejected before changing the desk, transport or swap', t => {
@@ -180,7 +139,6 @@ test('malformed rack data is rejected before changing the desk, transport or swa
     assert.throws(() => { docs.project.constellation = value })
     reject({ ...JSON.parse(song), constellation: value })
   }
-  reject({ ...JSON.parse(legacy(docs, 1)), constellation: rack() })
   reject({ ...JSON.parse(blank), settings: { constellation: rack() } })
   assert.equal(changes, 0)
   assert.deepEqual(docs.transport.describe(), state)
@@ -189,7 +147,7 @@ test('malformed rack data is rejected before changing the desk, transport or swa
   assert.equal(docs.save(), song)
 })
 
-test('One Wave songs written before free stretch reopen with neutral defaults on the same strip', t => {
+test('One Wave checks every stretch control and recalls all six styles', t => {
   const source = desk(t)
   const target = desk(t)
   const { sequence } = source.project
@@ -199,18 +157,13 @@ test('One Wave songs written before free stretch reopen with neutral defaults on
     patch: { tone: 3, mode: 1, warp: 2, warpBeats: 1.5, warpStyle: 2, warpAnchor: 21.3, grainMs: 25 },
   })
   const current = JSON.parse(source.save())
-  const previous = structuredClone(current)
-  const old = previous.chains[3].patches.onewave
-  for (const k of ['warpRatio', 'warpQuality', 'warpProtect', 'warpRepeats', 'warpGate',
-    'warpDensity', 'warpSpray', 'warpDrift', 'warpReverse']) delete old[k]
-  assert.equal(Object.keys(old).length, 115)
-  target.inspect(JSON.stringify(previous))
-  target.load(JSON.stringify(previous))
+  target.load(source.save())
   assert.deepEqual(JSON.parse(target.save()), current)
   const before = target.save()
-  for (const bad of [{ warpRatio: 75 }, { warp: 4 }, { warpStyle: 3 }, { missing: 1 }]) {
-    const broken = structuredClone(previous)
-    Object.assign(broken.chains[3].patches.onewave, bad)
+  for (const field of ['warpRatio', 'warpQuality', 'warpProtect', 'warpRepeats', 'warpGate',
+    'warpDensity', 'warpSpray', 'warpDrift', 'warpReverse']) {
+    const broken = structuredClone(current)
+    delete broken.chains[3].patches.onewave[field]
     assert.throws(() => target.load(JSON.stringify(broken)))
     assert.equal(target.save(), before)
   }
@@ -260,7 +213,6 @@ test('optional mixer tracks start empty, keep addresses and release attached rou
   assert.equal(p.audioTo(3), c)
   assert.equal(p.submix[a], undefined)
   assert.equal(p.stripFeeds[c], undefined)
-  assert.equal(p.canUndoSubmix, false)
   assert.deepEqual(p.tracks, {midi:[1,3], audio:[a,c]})
   const sparse = docs.save()
   docs.load(empty)
@@ -288,11 +240,309 @@ test('track limits and malformed layouts are checked before replacing live state
     assert.throws(() => docs.load(JSON.stringify({...JSON.parse(original),trackLayout})))
     assert.equal(docs.save(),original)
   }
-  const legacy = JSON.parse(original)
-  delete legacy.trackLayout
-  docs.load(JSON.stringify(legacy))
-  assert.equal(p.tracks.midi.length,16)
-  assert.equal(p.tracks.audio.length,31)
+  for (const trackLayout of [undefined, { midi: [1], audio: mixerBuses.map(b => b.id) }]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...JSON.parse(original), trackLayout })))
+    assert.equal(docs.save(), original)
+  }
+  while (p.tracks.midi.length < 16) p.addMidiTrack()
+  while (p.tracks.audio.length < audioTrackLimit) p.addAudioTrack()
   assert.throws(() => p.addAudioTrack(), RangeError)
   assert.throws(() => p.addMidiTrack(), RangeError)
 })
+
+test('no edit goes past the audio track limit, and a refused one changes nothing', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  p.addMidiTrack()
+  const strips = Array.from({ length: audioTrackLimit }, () => p.addAudioTrack())
+  const [x, y] = mixerBuses.map(b => b.id).filter(id => !strips.includes(id))
+  const number = id => mixerBuses.findIndex(b => b.id === id) + 1
+  const full = /16\/16 audio tracks are in use/
+  const refused = {
+    routeAudio: () => p.routeAudio(1, x),
+    renameAudio: () => p.renameAudio(number(x), 'Extra'),
+    'routeStrip from': () => p.routeStrip(x, 'sends'),
+    'routeStrip to': () => p.routeStrip(strips[0], x),
+    'listenTo from': () => p.listenTo(strips[0], x),
+    'listenTo to': () => p.listenTo(x, strips[0]),
+    replaceSubmix: () => p.replaceSubmix({ [strips[0]]: strips[1], [x]: y }),
+  }
+  for (const [name, edit] of Object.entries(refused)) {
+    const before = docs.save()
+    assert.throws(edit, full, name)
+    assert.equal(docs.save(), before, name)
+  }
+  // One place is free. An edit that needs two takes neither.
+  const history = songHistory(t, docs)
+  p.removeAudioTrack(strips[15])
+  const before = docs.save()
+  assert.throws(() => p.replaceSubmix({ [x]: y }), /15\/16 audio tracks are in use/)
+  assert.equal(docs.save(), before)
+  history.look()
+  p.routeAudio(1, x)
+  assert.equal(p.tracks.audio.length, 16)
+  history.undo()
+  assert.equal(docs.save(), before)
+  history.undo()
+  assert.equal(p.tracks.audio.length, 16)
+})
+
+test('notes and instruments open a silent MIDI track when every strip is in use', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  for (let n = 16; n <= 31; n++) p.renameAudio(n, 'Strip ' + n)
+  p.receive('Wf33', 5)
+  p.sequence.setStep(6, 1, { note: 60, velocity: 90 })
+  p.sequence.setStep(16, 1, { note: 60, velocity: 90 })
+  assert.deepEqual(p.tracks.midi, [5, 6, 16])
+  assert.equal(p.audioTo(5), 'off')
+  assert.equal(p.audioTo(6), 'off')
+  assert.equal(p.audioTo(16), mixerBuses[15].id)
+  assert.equal(p.tracks.audio.length, audioTrackLimit)
+  const text = docs.save()
+  const other = desk(t)
+  other.load(text)
+  assert.equal(other.save(), text)
+})
+
+test('a full desk keeps its tracks through reload, undo and export', async t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const ids = Array.from({ length: audioTrackLimit }, () => p.addAudioTrack())
+  p.renameAudio(audioTrackLimit, 'Last')
+  p.routeAudio(p.addMidiTrack(), ids.at(-1))
+  p.routeStrip(ids.at(-1), ids[0])
+  p.listenTo(ids[3], ids[2])
+  const text = docs.save()
+  const history = songHistory(t, docs)
+  p.removeAudioTrack(ids[3])
+  history.look()
+  p.removeAudioTrack(ids.at(-1))
+  assert.ok(history.undo())
+  assert.ok(history.undo())
+  assert.equal(docs.save(), text)
+  const other = desk(t)
+  other.load(text)
+  assert.equal(other.save(), text)
+  const real = globalThis.OfflineAudioContext
+  globalThis.OfflineAudioContext = fakeContext()
+  try {
+    await assert.rejects(renderSong(other.project, 1), /The render starts here/)
+  } finally {
+    globalThis.OfflineAudioContext = real
+  }
+})
+
+test('a current song cannot load a seventeenth audio track', t => {
+  const docs = desk(t)
+  docs.project.addMidiTrack()
+  const before = docs.save()
+  const song = JSON.parse(before)
+  song.trackLayout.audio = mixerBuses.slice(0, audioTrackLimit + 1).map(b => b.id)
+  assert.throws(() => docs.load(JSON.stringify(song)), /tracks/)
+  assert.equal(docs.save(), before)
+  const { project } = docs
+  const scene = project.scene
+  assert.throws(() => project.restoreTracks(song.trackLayout), /tracks/)
+  assert.equal(project.scene, scene)
+  assert.equal(docs.save(), before)
+  song.trackLayout.audio.shift()
+  docs.load(JSON.stringify(song))
+  assert.deepEqual(docs.project.tracks.audio, song.trackLayout.audio)
+})
+
+test('undo brings a removed MIDI track back with its notes, devices and connections', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const s = p.sequence
+  p.addAudioTrack()
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  s.renameChannel(2, 'Bass')
+  s.setStep(2, 1, { note: 41, velocity: 99 })
+  s.setChannel(2, { volume: 73, pan: 20 })
+  s.editChain(2, { add: 'timing' })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(3, { feed: { source: 2, stage: 'post' } })
+  p.receive('Wf33', 2)
+  p.sampler.route({ channel: 2 })
+  p.receiveConstellation(p.constellationReceivers()[0].id, 2)
+  p.routeTrigger(p.constellationTriggers()[0].id, 2)
+  p.routeAudio(2, p.tracks.audio[0], false)
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(2)
+  assert.notEqual(docs.save(), before)
+  history.undo()
+  assert.equal(docs.save(), before)
+  assert.equal(history.undo(), false)
+})
+
+test('undo brings a removed audio track back with its mix, name and connections', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const [a, b, c] = [p.addAudioTrack(), p.addAudioTrack(), p.addAudioTrack()]
+  p.addMidiTrack()
+  p.renameAudio(2, 'Drum bus')
+  p.tune({ [`audioMix${b}Dry`]: -12, [`audioMix${b}Pan`]: 30, [`audioMix${b}TapeA`]: -20 })
+  p.routeStrip(a, b)
+  p.listenTo(c, b)
+  p.routeAudio(1, b)
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeAudioTrack(b)
+  history.undo()
+  assert.equal(docs.save(), before)
+})
+
+test('undo steps back through several removals and reusing a slot', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const s = p.sequence
+  const bus = p.addAudioTrack()
+  p.tune({ audioMixFallsPan: 10 })
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  for (const n of [1, 2, 3]) {
+    s.setStep(n, 1, { note: 40 + n, velocity: 90 })
+    p.routeAudio(n, bus, false)
+  }
+  const before = docs.save()
+  const history = songHistory(t, docs)
+  p.removeMidiTrack(1)
+  history.look()
+  p.removeAudioTrack(bus)
+  history.look()
+  p.removeMidiTrack(3)
+  for (let i = 0; i < 3; i++) history.undo()
+  assert.equal(docs.save(), before)
+
+  p.removeMidiTrack(1)
+  history.look()
+  p.removeMidiTrack(2)
+  history.look()
+  assert.equal(p.addMidiTrack(), 1)
+  s.setStep(1, 1, { note: 77, velocity: 50 })
+  history.undo()
+  assert.deepEqual(p.tracks.midi, [3])
+  history.undo()
+  assert.equal(s.steps(2)[0].note, 42)
+  history.undo()
+  assert.equal(docs.save(), before)
+})
+
+test('undo restores the routing without creating a loop', t => {
+  const { project: p } = desk(t)
+  const s = p.sequence
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
+  s.setStep(2, 1, { note: 50, velocity: 80 })
+  s.setRouting(1, { to: 2 })
+  s.setRouting(2, { to: 3 })
+  const history = songHistory(t, p)
+  p.removeMidiTrack(2)
+  history.look()
+  s.setRouting(3, { to: 1 })
+  history.undo()
+  history.undo()
+  assert.deepEqual(p.tracks.midi, [1, 2, 3])
+  assert.equal(s.steps(2)[0].note, 50)
+  assert.deepEqual(s.routing(1), { to: 2 })
+  assert.doesNotThrow(() => s.messages())
+})
+
+test('mapped keys and sticks work existing tracks and never add one', t => {
+  const { project: p } = desk(t)
+  const s = p.sequence
+  const mix = { togglePlayback() {}, stop() {}, seek() {}, position: 0 }
+  const controls = createMusicControllers(mix, () => {}, s, p)
+  const empty = JSON.stringify(s.describe())
+  const press = key => {
+    controls.devices.press({ key })
+    controls.devices.release({ key })
+  }
+  press('1')
+  press('2')
+  assert.deepEqual(p.tracks.midi, [])
+  assert.equal(JSON.stringify(s.describe()), empty)
+  // The adapter needs no project to know which tracks exist.
+  const adapter = createMusicControllers(mix, () => {}, s)
+  adapter.devices.press({ key: '1' })
+  assert.deepEqual(p.tracks.midi, [])
+  p.addMidiTrack()
+  press('1')
+  assert.equal(s.channel(1).mute, true)
+  // A host that names a channel means it.
+  controls.set('@midi3.volume', 12)
+  assert.equal(s.channel(3).volume, 12)
+  assert.deepEqual(p.tracks.midi, [1, 3])
+})
+
+test('Music rejects scene effects in files and controller edits', t => {
+  const docs = desk(t)
+  const { project: p } = docs
+  const clean = docs.save()
+  const song = JSON.parse(clean)
+  song.settings = { ...song.settings, audioMood: 5, audioBeatDevil: 2 }
+  assert.throws(() => docs.load(JSON.stringify(song)))
+  assert.equal(p.settings.audioMood, 0)
+  assert.equal(p.settings.audioBeatDevil, 0)
+  assert.equal(p.frame(0).audioMood, 0)
+  assert.equal(docs.save(), clean)
+  assert.throws(() => p.tune({ audioMood: 3 }), /audioMood is a WaterfallSim scene effect/)
+  assert.throws(() => p.hold({ audioBeatDevil: 1 }), /audioBeatDevil is a WaterfallSim scene effect/)
+  // An SDK host can hand back every sound setting that it read, both still Off.
+  const sound = Object.fromEntries(Object.entries(p.settings).filter(([key]) => key.startsWith('audio')))
+  assert.equal(sound.audioMood, 0)
+  assert.doesNotThrow(() => p.tune(sound))
+  const mix = { togglePlayback() {}, stop() {}, seek() {}, position: 0 }
+  const controls = createMusicControllers(mix, () => {}, p.sequence, p)
+  for (const key of ['audioMood', 'audioBeatDevil'])
+    assert.throws(() => controls.set('@studio.' + key, 1))
+})
+
+test('invalid links and absent instrument tracks leave Swap back untouched', t => {
+  const file = desk(t)
+  file.project.addAudioTrack()
+  file.project.addMidiTrack()
+  file.project.receive('Wf33', 1)
+  const arm = key => ({ key, low: 0, high: 1, at: 50, home: 0, curve: 1 })
+  const macros = Array.from({ length: 8 }, (_, i) => ({ label: 'Macro ' + i, targets: i ? [] : [arm('audioMood'), arm('audioMixFallsPan')] }))
+  const invalid = {
+    'a route to a removed effect': { settings: { routes: { audioMood: 1, audioMixFallsPan: 1 } } },
+    'a removed effect that is on': { settings: { audioMood: 1 } },
+    'an Octopus arm on a removed effect': { settings: { octopus: { source: 'octopusInput', targets: [arm('audioMood')] } } },
+    'a removed effect as the Octopus input': { settings: { octopus: { source: 'audioBeatDevil', targets: [arm('audioMixFallsPan')] } } },
+    'a macro on a removed effect': { settings: { macroMap: macros } },
+    'a track missing from the layout': { trackLayout: { midi: [], audio: [] } },
+    'no layout': { trackLayout: undefined },
+  }
+  for (const [name, change] of Object.entries(invalid)) {
+    const docs = desk(t)
+    docs.project.addMidiTrack()
+    docs.project.sequence.setStep(1, 1, { note: 61, velocity: 99 })
+    const mine = docs.save()
+    const song = JSON.parse(file.save())
+    const text = JSON.stringify({ ...song, ...change, settings: { ...song.settings, ...change.settings } })
+    const opened = file.save()
+    docs.load(opened)
+    assert.throws(() => docs.load(text), undefined, name)
+    assert.equal(docs.save(), opened, name)
+    docs.revert()
+    assert.equal(docs.save(), mine, name)
+    docs.revert()
+    assert.equal(docs.save(), opened, name)
+  }
+})
+
+function fakeContext() {
+  const node = () =>
+    new Proxy(function () {}, {
+      get: (_, key) =>
+        key === Symbol.toPrimitive ? () => 0 : key === 'then' ? undefined : key === Symbol.iterator ? undefined : node(),
+      set: () => true,
+      apply: () => node(),
+      construct: () => node(),
+    })
+  return function (_channels, length, sampleRate) {
+    const own = { length, sampleRate, currentTime: 0, startRendering: () => Promise.reject(Error('The render starts here')) }
+    return new Proxy(own, { get: (_, key) => (key in own ? own[key] : node()), set: () => true })
+  }
+}

@@ -23,6 +23,29 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
+/** One player to start. Times are absolute, offsets are seconds in the buffer. */
+export interface LoopTake {
+  readonly buffer: AudioBuffer
+  readonly at: number
+  readonly offset: number
+  readonly loop?: { readonly from: number; readonly to: number }
+  readonly until?: number
+}
+/** Start one of them. The caller connects it and closes it. */
+export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
+  // The first player of a strip has its buffer already. A browser takes only one.
+  if (source.buffer !== take.buffer) source.buffer = take.buffer
+  if (take.loop) {
+    source.loop = true
+    source.loopStart = take.loop.from
+    source.loopEnd = take.loop.to
+  }
+  source.start(take.at, take.offset)
+  if (take.until !== undefined) source.stop(take.until)
+}
+
+/** How long one clip player takes to hand over to the next, in seconds. */
+const joinSeconds = 0.005
 /** Seconds to fade between two chains that play the same clip. */
 const swap = 0.01
 
@@ -36,11 +59,17 @@ function lateness({ settings }: Strip, rate: number) {
 }
 
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
-/** Independent playback, EQ and buffers for one project. */
-export function createClipDeck({ allowFileImport = true } = {}) {
+/** Independent playback, EQ and buffers for one project. A host with its own
+ * audio settings supplies `open` and `resume`, so clips play through the same
+ * output. `active` turns false once this playback has been replaced. */
+export function createClipDeck({
+  allowFileImport = true,
+  strips = [newStrip(), newStrip()] as readonly [Strip, Strip],
+  open = () => new AudioContext({ sampleRate: 48000 }),
+  resume = (ctx: AudioContext, _active: () => boolean) => ctx.resume(),
+} = {}) {
   let filesAllowed = allowFileImport
   const events = new EventTarget()
-  const strips = [newStrip(), newStrip()] as const
   let device: AudioContext | undefined
   function playbackContext() {
     return device
@@ -141,7 +170,8 @@ export function createClipDeck({ allowFileImport = true } = {}) {
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. */
+   * subscribe to subsequent fader edits. A song that repeats only a part of
+   * itself passes `cut`, which says what to play of each clip from a moment on. */
   function patchClips(
     ctx: BaseAudioContext,
     destinations: readonly [AudioNode, AudioNode],
@@ -149,8 +179,9 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     offset: number,
     live: boolean,
     cycle = 0,
+    cut?: (buffer: AudioBuffer, at: number) => LoopTake[],
   ) {
-    const origin = when - offset
+    let origin = when - offset
     const ports = strips.flatMap((strip, i) => {
       const buffer = strip.buffer
       return buffer && !strip.printed ? [port(strip, buffer, destinations[i]!)] : []
@@ -165,52 +196,112 @@ export function createClipDeck({ allowFileImport = true } = {}) {
      * filled. There are never more than these two, however often it changes. */
     function port(strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
       const mix = fade(ctx, strip, destination)
-      function open(level: number) {
+      function link(level: number) {
         const gate = ctx.createGain()
         gate.gain.value = level
         gate.connect(mix.input)
         const path = chain(ctx, strip, buffer, gate),
           late = lateness(strip, ctx.sampleRate)
-        const sources = new Set<AudioBufferSourceNode>()
+        // Every player that is running or booked. Live ones have a gain of their own,
+        // so that one can hand over to the next without a click.
+        const players = new Map<
+          AudioBufferSourceNode,
+          { edge: GainNode | undefined; at: number; leaving: boolean }
+        >()
         let first: AudioBufferSourceNode | undefined = path.source
+        // When players last handed over, and from when on the next ones are heard.
+        let joined = -Infinity,
+          opens = -Infinity
+        /** Connect a player that starts at this time. */
+        function keep(source: AudioBufferSourceNode, at: number) {
+          const edge = live ? ctx.createGain() : undefined
+          if (edge) {
+            source.disconnect()
+            source.connect(edge).connect(path.input)
+            if (Math.abs(at - joined) < 1e-6) {
+              edge.gain.value = 0
+              edge.gain.setValueAtTime(0, at)
+              edge.gain.linearRampToValueAtTime(1, at + joinSeconds)
+            }
+          } else source.connect(path.input)
+          players.set(source, { edge, at, leaving: false })
+          source.onended = () => {
+            players.delete(source)
+            source.disconnect()
+            edge?.disconnect()
+          }
+        }
+        /** Play this so that it is heard at its time. A late strip starts early. If
+         * the time for that has passed, it joins further in and is still on the beat. */
+        function start({ buffer: sound, at: heard, offset, loop, until }: LoopTake) {
+          const due = heard - late,
+            at = Math.max(ctx.currentTime, due)
+          let place = offset + at - due
+          if (loop && place >= loop.to) place = loop.from + ((place - loop.from) % (loop.to - loop.from))
+          const end = until === undefined ? Infinity : until - late
+          if (end <= at || (!loop && place >= sound.duration)) return
+          const source = first && sound === buffer ? first : ctx.createBufferSource()
+          if (source === first) first = undefined
+          keep(source, at)
+          playTake(source, {
+            buffer: sound,
+            at,
+            offset: place,
+            ...(loop && { loop }),
+            ...(end < Infinity && { until: end }),
+          })
+        }
         return {
           path,
           gate,
           late,
+          /** One pass of the whole song. */
           cue(lap: number) {
-            const start = origin + lap * cycle
-            // A late strip starts early. If the time for that has passed, it joins
-            // further into the clip and is still on the beat.
-            const at = Math.max(ctx.currentTime, Math.max(when, start) + wait - late)
-            const place = Math.max(0, at - (start + wait - late))
-            if (place >= buffer.duration) return
-            const source = first ?? ctx.createBufferSource()
-            if (!first) {
-              source.buffer = buffer
-              source.connect(path.input)
+            const begins = origin + lap * cycle,
+              at = Math.max(when, opens, begins)
+            start({ buffer, at: at + wait, offset: at - begins })
+          },
+          /** The part of the song that repeats, from this moment on. */
+          repeat(at: number) {
+            for (const take of cut?.(buffer, at) ?? []) start(take)
+          },
+          /** Let everything that plays end at this moment, and say from when on the
+           * next players are heard. A late strip can need until after it. */
+          leave(heard: number) {
+            let at = Math.max(ctx.currentTime, heard - late)
+            // A drag can replace the next player before its fade has even begun.
+            if (at < joined + joinSeconds) at = joined > ctx.currentTime ? joined : joined + joinSeconds
+            for (const [node, player] of players) {
+              if (player.leaving) continue
+              player.leaving = true
+              const { edge } = player
+              if (player.at >= at) {
+                node.stop()
+                continue
+              }
+              edge?.gain.setValueAtTime(1, at)
+              edge?.gain.linearRampToValueAtTime(0, at + joinSeconds)
+              node.stop(at + joinSeconds)
             }
-            first = undefined
-            sources.add(source)
-            source.onended = () => {
-              sources.delete(source)
-              source.disconnect()
-            }
-            source.start(at, place)
+            joined = at
+            opens = at + late
+            return opens
           },
           close() {
-            for (const source of sources) {
+            for (const [source, { edge }] of players) {
               source.onended = null
               source.stop()
               source.disconnect()
+              edge?.disconnect()
             }
-            sources.clear()
+            players.clear()
             path.release()
             gate.disconnect()
           },
         }
       }
-      let voice = open(1),
-        coming: ReturnType<typeof open> | undefined
+      let voice = link(1),
+        coming: ReturnType<typeof link> | undefined
       /** When the coming chain is first heard, and how to call that off. */
       let from = Infinity,
         cancel: (() => void) | undefined
@@ -219,12 +310,13 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       let laps: number[] = []
       const over = (lap: number) => origin + lap * cycle + wait + buffer.duration
       function change() {
-        const next = open(0)
+        const next = link(0)
         coming = next
         from = Infinity
         const begin = () => {
           if (coming !== next) return
-          for (const lap of laps) next.cue(lap)
+          if (cut) next.repeat(ctx.currentTime + next.late)
+          else for (const lap of laps) next.cue(lap)
           // Its first sound arrives after its delay. Give the filters a moment too.
           from = ctx.currentTime + next.path.seconds + 0.03
           const to = from + swap
@@ -249,7 +341,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
               voice.close()
               voice = next
               coming = undefined
-              follow()
+              settle()
             },
             destination,
           )
@@ -258,7 +350,8 @@ export function createClipDeck({ allowFileImport = true } = {}) {
         if (next.path.seconds < next.late) void next.path.ready?.then(begin)
         else begin()
       }
-      function follow() {
+      /** Bring the chain that plays to the settings of the strip. */
+      function settle() {
         const late = lateness(strip, ctx.sampleRate),
           now = ctx.currentTime
         if (coming && coming.late !== late) {
@@ -275,6 +368,8 @@ export function createClipDeck({ allowFileImport = true } = {}) {
         else if (late === voice.late) voice.path.update()
         else change()
       }
+      /** Until its processor has loaded the coming chain has no place in time. */
+      const chains = () => (coming && from < Infinity ? [voice, coming] : [voice])
       const item = {
         strip,
         get late() {
@@ -283,12 +378,21 @@ export function createClipDeck({ allowFileImport = true } = {}) {
         ready: voice.path.ready,
         cue(lap: number) {
           laps = [...laps.filter(old => over(old) > ctx.currentTime), lap]
-          voice.cue(lap)
-          // Until its processor has loaded it has no place in time.
-          if (from < Infinity) coming?.cue(lap)
+          for (const each of chains()) each.cue(lap)
+        },
+        repeat(at: number) {
+          for (const each of chains()) each.repeat(at)
+        },
+        /** Go on with another part of the song, or with whole passes again. */
+        follow(at: number) {
+          laps = []
+          for (const each of chains()) {
+            const heard = each.leave(at)
+            if (cut) each.repeat(heard)
+          }
         },
         update() {
-          follow()
+          settle()
           mix.update()
         },
         close() {
@@ -307,7 +411,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     // silence until the next downbeat, even when another clip is longer.
     let lap = 0
     function schedule() {
-      if (!ports.length) return
+      if (!ports.length || cut) return
       if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
       // The next pass is ready almost half a second before its first strip starts.
       const until = ctx.currentTime + 0.45 + lead(ctx.sampleRate)
@@ -316,10 +420,27 @@ export function createClipDeck({ allowFileImport = true } = {}) {
         lap++
       }
     }
-    schedule()
+    if (cut) for (const { repeat } of ports) repeat(when)
+    else schedule()
     return {
       schedule,
       ready: Promise.all(ports.map(({ ready }) => ready)).then(() => {}),
+      /** Go on from this moment with a part of the song, or with whole laps of
+       * `cycle` seconds that count from `origin`. */
+      follow(at: number, next: { cut: NonNullable<typeof cut> } | { origin: number; cycle: number }) {
+        if ('cut' in next) {
+          cut = next.cut
+          for (const { follow } of ports) follow(at)
+          return
+        }
+        cut = undefined
+        when = at
+        origin = next.origin
+        cycle = next.cycle
+        lap = Math.max(0, Math.floor((at - origin) / cycle))
+        for (const { follow } of ports) follow(at)
+        schedule()
+      },
       close() {
         for (const port of ports) port.close()
       },
@@ -377,6 +498,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return strips[track].printed ? undefined : strips[track].buffer
   }
 
+  /** The clips and their channel settings as they are now. Another deck can
+   * play them without following later edits here. */
+  function takes(): readonly [Strip, Strip] {
+    return [{ ...strips[0] }, { ...strips[1] }]
+  }
+
   function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
     const strip = strips[track]
     strip.load++
@@ -422,10 +549,10 @@ export function createClipDeck({ allowFileImport = true } = {}) {
       throw Error('No audio after the cursor')
     events.dispatchEvent(new Event('preview'))
     const request = revision
-    const ctx = new AudioContext({ sampleRate: 48000 })
+    const ctx = open()
     device = ctx
     try {
-      await ctx.resume()
+      await resume(ctx, () => revision === request)
       if (revision !== request) return
       const heard = () =>
         strips.flatMap(strip =>
@@ -502,6 +629,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     refuseFiles,
     loadBuffer,
     clipBuffer,
+    takes,
     clearClip,
     elapsed,
     stop,

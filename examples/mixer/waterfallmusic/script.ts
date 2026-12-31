@@ -81,6 +81,7 @@ export class MusicScript {
     let tuning: number | undefined
     let changed = false
     let copy: Px24XXL | undefined
+    const edited = new Set<number>()
     let action: (() => void) | undefined
     function schedule(fn: () => void) {
       if (action) throw Error('Choose one transport command per submission')
@@ -89,7 +90,7 @@ export class MusicScript {
     }
     function score(write: boolean) {
       if (write && !copy) {
-        copy = new Px24XXL()
+        copy = new Px24XXL(undefined, n => edited.add(n))
         copy.replaceFrom(project.sequence)
       }
       if (write) changed = true
@@ -186,7 +187,11 @@ export class MusicScript {
             if (key === 'audioTempo') score(true).clock(n)
             else {
               edits[key] = n
-              if (key === 'audioWf33Sound' && wfChannel) score(true).setChannel(wfChannel, { program: n })
+              // A program of another device on the channel stays.
+              if (key === 'audioWf33Sound' && wfChannel) {
+                const { program } = score(false).channel(wfChannel, false)
+                if (program < wf33Sounds.length) score(true).setChannel(wfChannel, { program: n })
+              }
             }
             return n
           }
@@ -283,7 +288,7 @@ export class MusicScript {
       musicPatch(edits)
       extensions.commit()
       project.batch(() => {
-        if (changed && copy) project.sequence.replaceFrom(copy)
+        if (changed && copy) project.sequence.replaceFrom(copy, edited)
         for (const [bus, channel] of inputs) project.receive(bus, channel)
         if (Object.keys(edits).length) project.tune(edits, { updateProgram: false })
         if (tuning !== undefined) project.receiver.tuneA(tuning)
@@ -348,7 +353,7 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
         example =>
           html`<button @click=${() => {
             draft = example
-            refresh()
+            submit()
           }}>${example}</button>`,
       )}</div>
       <div class="prompt"><textarea spellcheck="false" rows="3" maxlength="8192" aria-label="WaterfallScript input"
@@ -356,7 +361,6 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
           draft = (e.target as HTMLTextAreaElement).value
         }} @keydown=${key}></textarea>
       <button class="run" @click=${submit}>Run</button></div>
-      <small>Enter runs · Shift + Enter adds a line · ↑ ↓ recalls input</small>
       <div class="results" aria-live="polite">${entries.map(
         item => html`<article><code>${item.source}</code>
         <pre ?data-error=${item.error}>${item.answer}</pre></article>`,

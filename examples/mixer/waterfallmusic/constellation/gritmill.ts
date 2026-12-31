@@ -1,5 +1,5 @@
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
-import { preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedBuffer, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const slots = [0, 1, 2, 3, 4, 5, 6, 7] as const
 export const heads = ['Manual', 'Sync', 'Keys']
@@ -31,7 +31,7 @@ function pattern(notes: number[], velocities: number[]) {
 }
 const first = pattern([36, 54, 42, 68, 47, 39, 62, 51], [119, 65, 92, 54, 105, 78, 50, 82])
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Recording', 0),
+  sampleDial('sourceCard', 'Recording', held(0)),
   dial('mode', 'Trig mode', 0, 1, 0, '', true),
   { ...dial('scan', 'Read head', 0, 2, 1, '', true), choices: heads },
   { ...dial('position', 'Start offset', 0, 999, 0, '', true), display: v => (v / 10).toFixed(1) + '%' },
@@ -301,7 +301,7 @@ export const device: Module = {
       name: 'Soda crackers',
       patch: {
         ...initial,
-        sourceCard: 3,
+        sourceCard: held(3),
         mode: 1,
         scan: 2,
         pitchA: 12,
@@ -321,7 +321,7 @@ export const device: Module = {
       name: 'Soft sift',
       patch: {
         ...initial,
-        sourceCard: 5,
+        sourceCard: held(5),
         scan: 0,
         position: 74,
         scatter: 6,
@@ -343,7 +343,7 @@ export const device: Module = {
       name: 'Salt shaker',
       patch: {
         ...initial,
-        sourceCard: 7,
+        sourceCard: held(7),
         scan: 1,
         beats: 2,
         hop: 84,

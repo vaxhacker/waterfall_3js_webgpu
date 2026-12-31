@@ -13,6 +13,7 @@ import {
   type StepSequence,
 } from '@waterfallmusic/sdk/sequence'
 export { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import {
   hostTarget,
   route,
@@ -24,20 +25,25 @@ import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devi
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
 import { assignedRange } from '@waterfallsim/studio/scene/route-value'
-import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
+import { connectControllers, inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import type { mountClips } from '@waterfallmusic/sdk/clips'
 
 // Internal print destinations share the clip deck, never its Duet windows.
 export type MusicMixer = ReturnType<typeof mountClips>
+/** A desk that can go on from where playback last stopped. */
+export interface PlayOn {
+  playOn(): void
+}
 export type MusicWindow =
   | 'mixer'
   | 'bindings'
   | 'steps'
   | 'midi'
   | 'wf33'
-  | 'notes'
+  | 'roll'
   | 'agate'
+  | 'sensor'
   | 'octopus'
   | 'lfo'
   | 'script'
@@ -49,7 +55,9 @@ type Action = () => void
 // The two former clip strips exposed these commands, 21 indexed EQ
 // programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
 function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history)$/.test(id)) return true
+  if (/^@open\.(?:clips|eq|history|notes|puremoods|beatdevil)$/.test(id)) return true
+  if (id.startsWith('@studio.') && Object.hasOwn(withoutSceneEffects, id.slice('@studio.'.length)))
+    return true
   const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
   if (!field) return false
   return (
@@ -122,15 +130,29 @@ export const musicParameters = Object.freeze(
   (Object.keys(parameters) as Parameter[]).filter(key => {
     if (!key.startsWith('audio') && !key.startsWith('chain') && key !== 'octopusInput' && !banks.has(key))
       return false
+    if (Object.hasOwn(withoutSceneEffects, key)) return false
     const [title, min, max, step] = parameters[key]
     return !!title && min < max && step > 0 && /^[a-z0-9]+$/i.test(key)
   }),
 )
 
+/** Shift+Space, outside a field that takes text or opens with Space. The saved key
+ * names of Studio do not tell it from Space, so it cannot be a mapped key. */
+function isPlayOn(event: KeyboardEvent) {
+  if (event.key !== ' ' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
+  const path = event.composedPath().filter(node => node instanceof HTMLElement)
+  const [field] = path
+  return !(
+    path.some(node => node.isContentEditable || node.matches('dialog[open], [popover]')) ||
+    field?.matches('textarea, select, summary') ||
+    (field instanceof HTMLInputElement && field.type !== 'range')
+  )
+}
+
 /** A host can supply its own mixer and window commands. No DOM traversal,
  * browser event synthesis or access to a simulator instance is needed. */
 export function createMusicControllers<App extends string = MusicWindow>(
-  mix: MusicMixer,
+  mix: MusicMixer & Partial<PlayOn>,
   open: (id: MusicWindow | App) => void,
   song?: StepSequence,
   project?: MusicProject,
@@ -145,23 +167,33 @@ export function createMusicControllers<App extends string = MusicWindow>(
     actions.set(key, action)
   }
   add('@transport.playPause', 'Play / pause', () => mix.togglePlayback())
+  if (mix.playOn) add('@transport.playOn', 'Play from the last stop', () => mix.playOn!())
   add('@transport.stop', 'Stop and rewind', () => mix.stop())
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
   add('@transport.forward', 'Cue one second later', () => mix.seek(mix.position + 1))
   for (const name of ['mixer', 'bindings'] as const)
-    add(`@open.${name}`, 'Open ' + { mixer: 'Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
+    add(`@open.${name}`, 'Open ' + { mixer: 'Audio Mixer', bindings: 'KEYBINDINGZ' }[name], () => open(name))
   for (const { id, title } of apps) {
     if (!/^[a-z][a-z0-9-]*$/i.test(id)) throw RangeError('Invalid application ID')
     add(`@open.${id}`, 'Open ' + title, () => open(id))
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
+  // A mapped key or stick works the tracks on the desk. It never adds one.
+  // A host that calls invoke or set names its channel on purpose, so it can.
+  const onDesk = (id: HostKey) => {
+    const channel = /^@midi(\d+)\./.exec(id)?.[1]
+    return !song || !channel || song.hasTrack(Number(channel))
+  }
+  const onTracks = (values: ReadonlyMap<HostKey, number>) =>
+    values.size ? new Map([...values].filter(([id]) => onDesk(id))) : values
   if (song) {
     for (const name of [
       'steps',
       'midi',
       'wf33',
-      'notes',
+      'roll',
       'agate',
+      'sensor',
       'octopus',
       'lfo',
       'script',
@@ -176,8 +208,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
             steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
-            notes: 'MIDI Monitor',
+            roll: 'Piano Roll',
             agate: 'Agate',
+            sensor: 'Sens0R',
             octopus: 'Octopus',
             lfo: 'LFO Studio',
             script: 'WaterfallScript',
@@ -234,7 +267,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
       const held = []
       for (const [id, amount] of offsets) {
         const part = midi.get(id)
-        if (part)
+        if (part && onDesk(id))
           held.push({ ...part, value: Math.max(0, Math.min(127, Math.round(read(id) + 127 * amount))) })
       }
       song.hold(held)
@@ -293,10 +326,10 @@ export function createMusicControllers<App extends string = MusicWindow>(
     dials,
     invoke(id) {
       if (id.startsWith('@transport.') && !transportActive()) return
-      invoke(id)
+      if (onDesk(id)) invoke(id)
     },
     read,
-    apply,
+    apply: (changes, offsets) => apply(onTracks(changes), onTracks(offsets)),
     presets: factory,
     // Without a score there is nothing to put in their place. Leave them saved.
     ...(song && { retired }),
@@ -360,7 +393,22 @@ export function createMusicControllers<App extends string = MusicWindow>(
         throw RangeError('Value outside dial range or step')
       apply(new Map([[id, x]]), new Map())
     },
-    connect: (options?: Parameters<typeof connectControllers>[1]) => connectControllers(devices, options),
+    connect(options?: Parameters<typeof connectControllers>[1]) {
+      const disconnect = connectControllers(devices, options)
+      const forget = mix.playOn
+        ? inputDispatcher.register('preview', event => {
+            if (!isPlayOn(event) || devices.learn || devices.testing) return
+            if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
+            event.preventDefault()
+            // A held key would stop what it has just started.
+            if (!event.repeat) host.invoke('@transport.playOn')
+          })
+        : undefined
+      return () => {
+        forget?.()
+        disconnect()
+      }
+    },
   }
 }
 export type MusicControllers = ReturnType<typeof createMusicControllers>

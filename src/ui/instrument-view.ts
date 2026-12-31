@@ -45,7 +45,7 @@ export class InstrumentView extends AudioPanel {
     scriptHost: { attribute: false },
     loupe: { attribute: false },
     history: { attribute: false }, sessions: { attribute: false }, moving: {},
-    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, app: {},
+    owner: {attribute:false}, sceneName: {}, noHdr: {attribute:false}, readOpenApps: {attribute:false}, readOpened: {attribute:false}, standalone: {type:Boolean}, stripElsewhere: {type:Boolean,attribute:'strip-elsewhere'}, app: {},
     base: { attribute: false },
     origin: { attribute: false },
     audio: { attribute: false },
@@ -94,6 +94,9 @@ export class InstrumentView extends AudioPanel {
   /** Stands for the scene or tour that was opened last. */
   declare readOpened?: () => object
   declare standalone?: boolean
+  /** The host routes this sound itself, so the app's own mixer strip may not
+   * carry it. Leave the strip and its effects to the host's mixer. */
+  declare stripElsewhere?: boolean
   /** The embedding host may disable vibration sends on the inline channel. */
   declare haptics?: boolean
   declare chainOpen?: boolean
@@ -191,7 +194,7 @@ export class InstrumentView extends AudioPanel {
   }
   async showChannel(inMixer = false) {
     const track = this.spec.bus
-    if (!this.standalone || !track) return
+    if (!this.standalone || this.stripElsewhere || !track) return
     if (inMixer || this.spec.console) {
       emit(this, 'open-mixer', mixKey(track, 'Dry'))
       return
@@ -211,7 +214,7 @@ export class InstrumentView extends AudioPanel {
       ? html`<p role="alert">${this.spec.title} could not load. Check the connection, then reload the page.</p>`
       : html`<p role="status">Opening ${this.spec.title}…</p>`
     const track=this.spec.bus
-    if (!this.standalone || !track) return this.instrument()
+    if (!this.standalone || this.stripElsewhere || !track) return this.instrument()
     if (this.spec.console) return html`<div class="console-face">${this.instrument()}</div>`
     const jump = html`<button type="button" class="channel-jump" @click=${() => this.showChannel()}>
       <span>${trackName(track)}</span>
@@ -249,6 +252,7 @@ export class InstrumentView extends AudioPanel {
         case 'readTick': inputs.readTick = this.audio?.readTick; break
         case 'readClock': inputs.readClock = this.readBeamClock; break
         case 'camera': inputs.camera = this.rig?.camera; break
+        case 'avenueMeter': inputs.avenueMeter = this.audio?.avenueMeter; break
         case 'readField': inputs.readField = this.sourceAudio?.readField; break
         case 'doused': inputs.doused = !!this.doused; break
         case 'windowLive': inputs.live = this.standalone ? this.settings : undefined; break

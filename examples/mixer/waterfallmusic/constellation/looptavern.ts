@@ -1,9 +1,15 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import {
+  breakCard,
+  held,
+  loopCard,
+  preparedSample,
+  sampleDial,
+} from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Tape', 0),
+  sampleDial('sourceCard', 'Tape', held(0)),
   { key: 'speed', label: 'Card speed', min: 25, max: 200, step: 1, value: 100, unit: '%' },
   { key: 'head', label: 'Head delay', min: 0.25, max: 4, step: 0.25, value: 1, unit: ' steps' },
   { key: 'feedback', label: 'Dub feedback', min: 0, max: 85, step: 1, value: 42, unit: '%' },
@@ -367,7 +373,7 @@ export const device: Module = {
       name: 'Velvet stairs',
       patch: {
         ...initial,
-        sourceCard: 2,
+        sourceCard: held(2),
         speed: 50,
         head: 2,
         feedback: 61,
@@ -382,7 +388,7 @@ export const device: Module = {
       name: 'Last ferry',
       patch: {
         ...initial,
-        sourceCard: 5,
+        sourceCard: held(5),
         speed: 75,
         reverse: 1,
         head: 1.5,
@@ -396,7 +402,7 @@ export const device: Module = {
       name: 'Counter service',
       patch: {
         ...initial,
-        sourceCard: 6,
+        sourceCard: held(6),
         speed: 150,
         span: 9,
         head: 0.75,
@@ -405,6 +411,78 @@ export const device: Module = {
         wear: 18,
         drive: 22,
         blend: 39,
+      },
+    },
+    {
+      name: 'House band opener',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(2),
+        span: 100,
+        head: 0.75,
+        feedback: 18,
+        wow: 8,
+        wear: 30,
+        drive: 40,
+        blend: 16,
+      },
+    },
+    {
+      name: 'House band closer',
+      patch: {
+        ...initial,
+        sourceCard: breakCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 55,
+        wow: 38,
+        wear: 78,
+        drive: 66,
+        blend: 40,
+      },
+    },
+    {
+      name: 'Border radio',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(1),
+        span: 100,
+        head: 1.5,
+        feedback: 38,
+        wow: 26,
+        wear: 64,
+        drive: 30,
+        blend: 28,
+      },
+    },
+    {
+      name: 'Rental tape',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(8),
+        speed: 75,
+        span: 100,
+        head: 3,
+        feedback: 60,
+        wow: 45,
+        wear: 85,
+        drive: 58,
+        blend: 45,
+      },
+    },
+    {
+      name: 'Regatta morning',
+      patch: {
+        ...initial,
+        sourceCard: loopCard(7),
+        span: 100,
+        head: 2,
+        feedback: 30,
+        wow: 6,
+        wear: 14,
+        drive: 18,
+        blend: 24,
       },
     },
   ],

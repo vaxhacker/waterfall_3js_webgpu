@@ -213,6 +213,9 @@ function validate(s: Scene) {
       valid(!!deck && Object.keys(deck).length === deckKeys.length && deckKeys.every(key => Object.hasOwn(deck,key)))
       validate({ ...s, ...deck, mix: null })
     }
+    // Probe and pin bounds above must describe the chart the instruments read.
+    const chart = transition(m)
+    if (chart) valid(s.shapeId === chart.source)
   }
   const terms = validateTerms(s.terms)
   const shelf = validateTerms(s.shelf)

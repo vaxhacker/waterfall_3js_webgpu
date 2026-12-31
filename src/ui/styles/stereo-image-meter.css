@@ -38,3 +38,11 @@ meter::-moz-meter-bar { background: var(--aqua, #96f3dc); }
   background: white;
 }
 .scale { color: #b3c6cb; }
+
+/* Pair L/R peaks with Mid/Side RMS. The phase ruler uses the whole width. */
+@container device-column (width >= 520px) {
+  :host { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 20px; font-size: 12px; }
+  header, footer, .axis, .scale { grid-column: 1 / -1; }
+  .rail { grid-template-columns: 4ch minmax(0, 1fr) 6ch; }
+  .rail:nth-of-type(2) { grid-area: 3 / 1; }
+}

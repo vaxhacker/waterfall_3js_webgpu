@@ -265,10 +265,46 @@ function createPass() {
   }
 }
 
+/** Deep orbits can lose neighbouring coordinates in a 32-bit fragment. Use the
+ * double-precision reader there even when a GPU is available. Music and drift
+ * move the view across that limit, so stay with the reader until the view has
+ * been clear of it for a while. A view that keeps coming back waits longer each
+ * time. A new orbit, depth or zoom is judged afresh. The wait is in real time.
+ * Reduced motion and slow devices draw few frames, or none with a time step. */
+export class DepthGate {
+  private view = ''
+  private until = 0
+  private wait = 0
+  fine(
+    f: Pick<ReturnType<typeof orbitFrame>, 'scale' | 'centerX' | 'centerY'>,
+    scene: Scene,
+    now = performance.now(),
+  ) {
+    const view = [scene.fractal, scene.depth, scene.zoom].join()
+    if (view !== this.view) this.rest()
+    this.view = view
+    if (f.scale < Math.max(1, Math.abs(f.centerX), Math.abs(f.centerY)) * 2 ** -22) {
+      if (now >= this.until) this.wait = Math.min(longest, this.wait * 2 || settle)
+      this.until = now + this.wait
+    }
+    return now < this.until
+  }
+  rest() {
+    this.until = -Infinity
+    this.wait = 0
+  }
+}
+const settle = 12_000
+const longest = 96_000
+
 export class OrbitPass {
+  private readonly gate = new DepthGate()
   private pass: ReturnType<typeof createPass>
   private failed = false
   private rejected = 0
+  rest() {
+    this.gate.rest()
+  }
   clear() {
     this.pass?.clear()
   }
@@ -277,9 +313,7 @@ export class OrbitPass {
     const edge = Math.max(ctx.canvas.width, ctx.canvas.height)
     if (this.rejected && edge >= this.rejected) return false
     const f = orbitFrame(ctx.canvas.height, o, scene, m, t)
-    // Deep orbits can lose neighbouring coordinates in a 32-bit fragment.
-    // Use the double-precision reader there even when a GPU is available.
-    if (f.scale < Math.max(1, Math.abs(f.centerX), Math.abs(f.centerY)) * 2 ** -22) return false
+    if (this.gate.fine(f, scene)) return false
     try {
       this.pass ??= createPass()
       if (!this.pass || !this.pass.draw(ctx.canvas, o, scene, f, t, dt, m)) {

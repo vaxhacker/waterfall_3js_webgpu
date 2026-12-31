@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
 const clamp = (x: number, low = 0, high = 1) => Math.max(low, Math.min(x, high))
@@ -1977,7 +1978,7 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
         flex: 1 1 234px;
         max-width: 300px;
       }
-      .ab-motion-unit .ab-motion-tools :is(button, select),
+      .ab-motion-unit .ab-motion-tools :is(button, select, music-dropdown),
       .ab-motion-unit .ab-motion-rec {
         margin: 0;
         border: 1px solid #060c11;
@@ -1998,7 +1999,8 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           0 1px 2px #0009,
           0 2px #ffffff24;
       }
-      .ab-motion-unit .ab-motion-tools :is(select, [aria-pressed='true']) {
+      .ab-motion-unit .ab-motion-tools :is(select, music-dropdown, [aria-pressed='true']) {
+        --drop-focus: var(--ab-gold);
         font: bold 11px/1 monospace;
         color: var(--ab-ice);
         background: var(--ab-ink);
@@ -2009,14 +2011,14 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
       .ab-motion-unit .ab-motion-tools [aria-pressed='true'] {
         text-shadow: 0 0 6px #66e8ebac;
       }
-      .ab-motion-unit .ab-motion-tools :is(button, select):hover,
+      .ab-motion-unit .ab-motion-tools :is(button, select, music-dropdown):hover,
       .ab-motion-unit .ab-motion-rec:hover {
         border-color: var(--ab-dim);
       }
       .ab-motion-unit .ab-motion-tools button:active {
         transform: translateY(1px);
       }
-      .ab-motion-unit :is(button, select):focus-visible {
+      .ab-motion-unit :is(button, select, music-dropdown):focus-visible {
         outline: 2px solid var(--ab-gold);
         outline-offset: 1px;
       }
@@ -2202,17 +2204,16 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
         >
           Loop
         </button>
-        <select
-          data-key=${len}
-          aria-label=${name + ' loop length in sixteenths'}
-          title="Loop length in sixteenths"
-          @change=${(e: Event) => s.change({ [len]: Number((e.currentTarget as HTMLSelectElement).value) }, p)}
-        >
-          ${Array.from(
-            { length: 65 },
-            (_, n) => html`<option value=${n} .selected=${n === length}>${n ? n + '/16' : 'Hold'}</option>`,
-          )}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: name + ' loop length in sixteenths',
+            hint: 'Loop length in sixteenths',
+            choices: Array.from({ length: 65 }, (_, n) => (n ? n + '/16' : 'Hold')),
+          },
+          length,
+          n => s.change({ [len]: n }, p),
+        )}
         <button type="button" aria-label=${'Reverse ' + name + ' motion'} @click=${() => replace(false)}>
           Reverse
         </button>
@@ -2274,17 +2275,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
   const { html, patch: p, change } = s
   function select(key: string, name: string, choices: readonly string[], base = 0) {
     return html`<div class="ab-shell-select">
-      <select
-        aria-label=${name}
-        title=${name}
-        data-key=${key}
-        @change=${(e: Event) => {
-          const field = e.currentTarget as HTMLSelectElement
-          if (field.selectedIndex >= 0) change({ [key]: Number(field.value) }, p)
-        }}
-      >
-        ${choices.map((choice, i) => html`<option value=${base + i} .selected=${p[key] === base + i}>${choice}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: name, choices, min: base }, p[key]!, n => change({ [key]: n }, p))}
     </div>`
   }
 
@@ -2449,7 +2440,9 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         pointer-events: none;
         color: var(--lamp, var(--ab-dim));
       }
-      .ab-shell-select select {
+      .ab-shell-select :is(select, music-dropdown) {
+        --drop-focus: var(--ab-white);
+        --drop-arrow: 0px;
         appearance: none;
         display: block;
         width: 100%;
@@ -2572,11 +2565,11 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         box-shadow: 0 0 8px color-mix(in srgb, var(--lamp) 55%, transparent);
       }
       .ab-panel .ab-shell-latch:hover,
-      .ab-shell-select select:hover {
+      .ab-shell-select :is(select, music-dropdown):hover {
         border-color: var(--lamp, var(--ab-ice));
       }
       .ab-panel .ab-shell-latch:focus-visible,
-      .ab-shell-select select:focus-visible {
+      .ab-shell-select :is(select, music-dropdown):focus-visible {
         outline: 2px solid var(--ab-white);
         outline-offset: 1px;
       }
@@ -2608,7 +2601,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         .ab-shell-voicing {
           gap: 4px;
         }
-        .ab-shell-voicing select {
+        .ab-shell-voicing :is(select, music-dropdown) {
           padding: 0 13px 0 4px;
           font-size: 11px;
         }
@@ -2625,13 +2618,14 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           padding-left: 3px;
           font-size: 12px;
         }
-        .ab-shell-source select {
+        .ab-shell-source :is(select, music-dropdown) {
           padding-left: 4px;
           font-size: 11px;
         }
       }
       @media (forced-colors: active) {
-        .ab-shell-select select {
+        .ab-shell-select :is(select, music-dropdown) {
+          --drop-arrow: initial;
           appearance: auto;
           padding-inline: 0;
         }
@@ -2699,7 +2693,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         accent-color: var(--ab-ice);
         touch-action: pan-y;
       }
-      .ab-shell-extra select {
+      .ab-shell-extra :is(select, music-dropdown) {
         height: 32px;
       }
       @container ab-panel (width < 766px) {

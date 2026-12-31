@@ -217,19 +217,19 @@ export class InsertLibrary {
           ?disabled=${!this.library || (action !== 'Save' && !this.selected) || (action !== 'Delete' && !this.name.trim())}>
           ${this.confirm === action ? 'Confirm ' : ''}${action}
         </button>`)}
-      <button type="button" ?disabled=${!this.library || !this.rows.length} @click=${() => this.exportBank()}
+      ${allowFiles ? html`<button type="button" ?disabled=${!this.library || !this.rows.length} @click=${() => this.exportBank()}
         data-tip="Download all your saved presets in a JSON bank.">Export bank</button>
-      ${allowFiles ? html`<button type="button" ?disabled=${!this.library} @click=${() => this.picker.value?.click()}
+      <button type="button" ?disabled=${!this.library} @click=${() => this.picker.value?.click()}
         data-tip="Add presets from a JSON bank. Existing names keep their settings.">Import bank</button>
       <input type="file" accept=".json,application/json" hidden ${ref(this.picker)}
         @change=${(e: Event) => void this.importBank(e.currentTarget as HTMLInputElement)}>` : nothing}
-      ${this.curve ? html`
+      ${this.curve && allowFiles ? html`
         <button type="button" @click=${() => this.exportCurve(track, settings)}
           data-tip="Download both curves and the current EQ controls as editable CSV.">Export CSV</button>
-        ${allowFiles ? html`<button type="button" @click=${() => this.curvePicker.value?.click()}
+        <button type="button" @click=${() => this.curvePicker.value?.click()}
           data-tip="Apply a complete EQ table to this strip. Undo restores the previous settings.">Open CSV</button>
         <input type="file" accept=".csv,text/csv" hidden ${ref(this.curvePicker)}
-          @change=${(e: Event) => void this.openCurve(e.currentTarget as HTMLInputElement, track, recall)}>` : nothing}` : nothing}
+          @change=${(e: Event) => void this.openCurve(e.currentTarget as HTMLInputElement, track, recall)}>` : nothing}
       <small role="status">${this.message}</small>
     </div>`
   }

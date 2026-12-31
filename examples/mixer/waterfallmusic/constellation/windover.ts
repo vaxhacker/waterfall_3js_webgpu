@@ -3,6 +3,7 @@ import {
   preparedSample,
   sampleNames,
   toneNames,
+  tunedCount,
 } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -29,7 +30,7 @@ export const waveNames = [
   'Reed',
   'Sine',
   ...substitutes.map(({ name }, i) => toneNames[i] ?? name),
-  ...sampleNames.slice(0, 8).map(name => name + ' cycle'),
+  ...sampleNames.slice(0, tunedCount).map(name => name + ' cycle'),
 ]
 const measured: number[][] = []
 

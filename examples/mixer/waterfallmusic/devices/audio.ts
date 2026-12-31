@@ -1,3 +1,4 @@
+import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -35,24 +36,75 @@ function remember(slots: Map<string, Render>, slot: string, render: Render) {
 
 /** An effect starts every pass from rest, which would cut into a note still
  * ringing through it. Bring both ends of the repeating pass to the level
- * where the first pass stops, over 8 ms. For a single repeating buffer,
- * bring only the residual tail to zero, preserving the attack. */
-function join(first: Stereo, next?: Stereo) {
-  const count = Math.round(rate * 0.008)
+ * where the first pass stops, over 8 ms. */
+function join(first: Stereo, next: Stereo) {
   for (const side of ['left', 'right'] as const) {
-    const pass = (next ?? first)[side]
-    const level = next ? first[side].at(-1)! : 0
+    const pass = next[side]
+    const level = first[side].at(-1)!
     const end = pass.length - 1
-    const head = next ? level - pass[0]! : 0,
+    const head = level - pass[0]!,
       tail = level - pass[end]!
-    for (let i = 0; i < count; i++) {
-      const u = i / count
-      const ease = (1 - u) ** 2 * (1 + 2 * u)
-      pass[i] = pass[i]! + head * ease
-      pass[end - i] = pass[end - i]! + tail * ease
+    for (let i = 0; i < seam; i++) {
+      pass[i] = pass[i]! + head * ease(i)
+      pass[end - i] = pass[end - i]! + tail * ease(i)
     }
   }
 }
+
+/** Eight milliseconds in samples at the render rate. */
+const seam = Math.round(rate * 0.008)
+/** Runs from 1 at the loop to 0 where the seam ends. */
+const ease = (i: number, count = seam) => (1 - i / count) ** 2 * (1 + (2 * i) / count)
+
+// Half a wave at 20 Hz. Even a bass note reaches a peak in this window.
+const halfWave = Math.round(rate * 0.025)
+
+/** Bring the louder edge down to the quieter one, or both to zero when
+ * their signs differ. Neither edge can get louder. */
+function settle(pass: Float32Array, cut = Infinity) {
+  const end = pass.length - 1
+  const first = pass[0]!
+  if (pass[end]) {
+    const kept = Math.max(0, Math.min(1, first / pass[end]))
+    for (let i = 0; i < seam; i++) pass[end - i] = pass[end - i]! * (1 - (1 - kept) * ease(i))
+  }
+  if (!first) return
+  const level = Math.abs(first)
+  const drop = Math.min(cut, level - Math.abs(pass[end]!))
+  let steepest = 0
+  for (let i = 0; i < seam; i++) steepest = Math.max(steepest, Math.abs(pass[i + 1]! - pass[i]!))
+  if (drop <= steepest) return
+  // The cubic's peak slope is 1.5. Match the ordinary change per sample
+  // up to the 8 ms limit, including a flat opening with zero slope.
+  // Give a rising attack at least 0.125 ms (six samples) to reach full gain.
+  const count = Math.max(6, Math.min(seam, Math.ceil((1.5 * drop) / steepest)))
+  for (let i = 0; i < count; i++) pass[i] = pass[i]! * (1 - (drop / level) * ease(i, count))
+}
+
+/** An instrument starts each pass from rest, but a WF-33 or Sampler part can be
+ * cut to the length of the loop. That sound bends no more at the seam than it
+ * does on both sides, and a fade would only put a hole in it. */
+function runsOn(pass: Float32Array) {
+  const { length } = pass
+  const bend = (i: number) => pass[(i + 1) % length]! - 2 * pass[i]! + pass[(i || length) - 1]!
+  const usual = (from: number) => {
+    let sum = 0
+    for (let i = from; i < from + seam; i++) sum += bend(i) ** 2
+    return Math.sqrt(sum / seam)
+  }
+  const most = 3 * Math.min(usual(1), usual(length - 1 - seam))
+  return Math.abs(bend(length - 1)) <= most && Math.abs(bend(0)) <= most
+}
+
+// Preserve a trimmed sample's attack after silence. Only fade as much of
+// the opening as the preceding sound can account for.
+function settleReceiver(pass: Float32Array) {
+  if (runsOn(pass)) return
+  let cut = 0
+  for (const x of pass.subarray(-halfWave)) cut = Math.max(cut, Math.abs(x))
+  settle(pass, cut)
+}
+
 /** Keep one signal per original bus through the effect chain. With Audio To
  * set to Instrument, receivers on the same MIDI channel keep their own faders. */
 export function renderDevices(
@@ -68,22 +120,29 @@ export function renderDevices(
     const part = sequence.channel(channel)
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
-    // A completely dry insert must not force a new loop join or sum the dry buses.
+    // Skip bypassed inserts before deciding which part gets the final fade.
     const processors = chain.order.filter(id => {
       const patch = chain.patches?.[id]
       if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
       if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
       return !guitarBypassed(id, patch)
     })
+    const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
+    // A dry sampler buffer ends at the loop. WF-33 has a separate release.
+    if (loop && last < 0)
+      for (const part of parts)
+        if (part.channel === channel && part.source === 'Grains')
+          for (const side of [0, 1]) settleReceiver(part.buffer.getChannelData(side))
     if (!processors.length) continue
     const score = sequence.score(channel)
     const gain = (part.expression * part.volume) / (127 * 127)
-    const pan = (part.pan - 64) / (part.pan < 64 ? 64 : 63)
+    const placed = midiPan(part.pan)
     rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
     const length = Math.ceil(rate * sequence.seconds)
     // Only Synth has instruments that can carry tails into the next lap.
     // Other buses keep their own buffers, faders and one-pass effect state.
-    const rings = loop && processors.some(id => deviceBank.get(id)!.rings)
+    const carries = (id: string) => !!deviceBank.get(id)!.rings
+    const rings = loop && processors.some(carries)
     const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
     const signal = (source: Bus) => {
       let output = signals.get(source)
@@ -100,7 +159,7 @@ export function renderDevices(
       }
       return output
     }
-    if (processors.some(id => deviceBank.get(id)!.kind === 'effect')) {
+    if (last >= 0) {
       for (let index = parts.length - 1; index >= 0; index--) {
         const item = parts[index]!
         if (item.channel !== channel) continue
@@ -118,26 +177,36 @@ export function renderDevices(
     }
     const frame = { ...score, scheduled: true, loop, rate, root: song.receiver.tuning, sources: rackSounds }
     let ringing = false
-    for (const id of processors) {
+    // Only Synth mixes ringing instruments. Other buses stay dry until their last effect.
+    for (const [index, id] of processors.entries()) {
       const d = deviceBank.get(id)!
+      const ends = loop && (rings || index >= last)
       const params = chain.patches?.[id] ?? defaultsFor(d)
       if (d.kind === 'effect') {
-        for (const { passes } of signals.values()) {
+        for (const [source, { passes }] of signals) {
           for (const pass of passes) d.render!(params, { ...frame, ...pass })
-          if (loop && (ringing || passes.length === 1)) join(passes[0]!, passes[1])
+          if (ringing && passes[1]) join(passes[0]!, passes[1])
+          else if (source === 'Synth' ? ends : loop && index === last)
+            for (const { left, right } of passes)
+              for (const side of [left, right]) {
+                if (source === 'Synth') settle(side)
+                else settleReceiver(side)
+              }
         }
         continue
       }
-      const both = loop && !!d.rings
+      const both = loop && carries(id)
       ringing ||= both
       const slot = channel + '/' + id
-      const key = JSON.stringify([params, score, frame.root, loop])
+      const key = JSON.stringify([params, score, frame.root, loop, ends])
       let dry = cache.get(slot)
       if (dry?.key !== key) {
         const blank = (): Stereo => ({ left: new Float32Array(length), right: new Float32Array(length) })
         const pass = blank()
         const opening = both ? blank() : undefined
         d.render!(params, { ...frame, ...pass, ...(opening && { opening }) })
+        // Only a device that rings carries its tail past the seam. Others stop there.
+        if (ends && !opening) for (const side of [pass.left, pass.right]) settle(side)
         const passes = opening ? [opening, pass] : [pass]
         dry = { key, passes, bytes: passes.length * (pass.left.byteLength + pass.right.byteLength) }
         remember(cache, slot, dry)
@@ -145,8 +214,10 @@ export function renderDevices(
       for (const [n, { left, right }] of signal('Synth').passes.entries()) {
         const input = dry.passes[n] ?? dry.passes[0]!
         for (let i = 0; i < left.length; i++) {
-          left[i] = left[i]! + input.left[i]! * gain * Math.min(1, 1 - pan)
-          right[i] = right[i]! + input.right[i]! * gain * Math.min(1, 1 + pan)
+          const l = input.left[i]! * gain
+          const r = input.right[i]! * gain
+          left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
+          right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
         }
       }
     }

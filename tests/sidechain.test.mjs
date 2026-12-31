@@ -18,6 +18,7 @@ const { outputFiles } = await build({
       export { CameraRig } from './src/sim/camera'
       export { sceneJSON, restoreScene, validateSettings } from './src/sim/config'
       export { Simulation, halfHeight } from './src/sim/dynamics'
+      export { copyValues } from './src/sim/frames'
       export { defaults, presets, preset, controls, copySettings, draftFrame, materializeFrame } from './src/sim/settings'
       export { compressorRecipes } from './src/sim/input-compressor'
       export { visualizers } from './src/sim/visualizer'
@@ -46,6 +47,7 @@ const {
   logarithmicDial,
   predict, newConnection, projectRoute, signalName,
   controls,
+  copyValues,
   ChainFollower,
   InputCheck,
   Sidechain,
@@ -443,6 +445,18 @@ test('Mix listens only when enabled, filters track modulation and disconnect kee
     false,
   )
   assert.deepEqual([chain.mode, chain.level, chain.input, chain.value], [undefined, 0, 0, 0])
+})
+
+test('a desk that hears only its own mix follows it from the first sound, with nothing to choose', () => {
+  let current
+  const s = { ...defaults, chainPeak: 100, chainGain: 0, chainAttack: 1, chainRelease: 20 }
+  const chain = new Sidechain(() => current?.source)
+  chain.hearMix()
+  assert.deepEqual([chain.mode, chain.input], ['Mix', 0])
+  current = new TestContext()
+  chain.tick(s, 0.1)
+  current.checkGraph()
+  close(chain.input, 0.5)
 })
 
 test('Mix releases stale blocks on suspension and attaches once to a replacement output', async () => {
@@ -858,7 +872,7 @@ test('music responses reach every scene, survive save and keep low-level noise o
     const s = preset(index)
     for (const recipe of musicResponses) {
       const row = new MusicAudition().apply(s, recipe)
-      const next = { ...s, ...row }
+      const next = Object.assign(copyValues(s), row)
       const idle = modulate(next, 0.4, 0),
         active = modulate(next, 0.4, 0.55)
       const moves = Object.keys(recipe.suggestions).filter((k) => Math.abs(idle[k] - active[k]) > 0.001)
@@ -969,9 +983,11 @@ test('sidechain previews match live motion on all logarithmic destinations', () 
   for (const key of Object.keys(controls).filter(logarithmicDial)) {
     const [, min, max] = controls[key]
     for (const amount of [.18, -.18]) for (const range of [undefined, { min, max, curve: 2, scale: 1 }]) {
-      const s = { ...defaults, [key]: Math.sqrt(min * max), sceneDepth: 60, routes: { [key]: 16 },
+      const s = Object.assign(copyValues(defaults), {
+        [key]: Math.sqrt(min * max), sceneDepth: 60, routes: { [key]: 16 },
         routeAmounts: { [key]: { 16: amount } }, routeRanges: range ? { [key]: { 16: range } } : {},
-        chainLanes: { [key]: 5 } }
+        chainLanes: { [key]: 5 },
+      })
       const preview = predict(s, key, 5, amount, range)
       const profile = projectRoute(s, key, 5, amount, range)
       for (const [signal, value] of [[0, preview.quiet], [.18, profile(.3)], [.39, profile(.65)], [.6, preview.peak]]) {

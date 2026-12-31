@@ -1,33 +1,120 @@
 import {
   devices,
   ids,
+  outputChannel,
   routed,
   rhythmLevel,
+  withdrawable,
   type Id,
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
-import type { Processor, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
+import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
+import type { Attack, Frame, NoteGrid, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
-/** Voices feed the Synth strip. Parallel wet returns use Grains, which
- * deliberately cannot be selected as a source. No tap points at Master. */
+/** One pulse of the host clock, in absolute seconds. Attacks before `from` have
+ * passed, and nothing sounds at or after `to`. */
+export interface Pulse {
+  step: number
+  /** Which pulse of the performance this is. The step alone can come up twice
+   * within the lookahead when a loop is only one or two steps long. */
+  count?: number
+  time: number
+  seconds: number
+  root: number
+  notes?: NoteGrid | undefined
+  /** At a jump the note window can differ from the swung pulse. */
+  attack?(at: number): number | undefined
+  /** A jump releases the old keys and picks up those held at the new position. */
+  release?: number
+  chase?(hit: Attack): { time: number; duration: number } | undefined
+  from?: number
+  to?: number
+}
+
+/** Asked before each piece of slow work in a tick. False puts it off. */
+export interface Allowance {
+  take(): boolean
+}
+
+/** How far ahead, in pulses, notes are made ready. */
+export const horizon = 8
+// Two ticks. A note this close to its start does not wait for another one.
+const soon = 0.032
+
+// The same instant, reached by two different sums.
+const epsilon = 1e-9
+
+/** A key as a device plays it. */
+type Sound = { patch: Patch; frame: Frame }
+
+/** Make the notes of a coming pulse ready, for the devices that render them.
+ * Returns false when the tick has no time left for one of them. */
+export function prepareNotes(
+  ctx: BaseAudioContext,
+  rack: Rack,
+  windows: ReadonlyMap<Id, Float32Array>,
+  { step, time, seconds, root, notes, attack, to = Infinity }: Pulse,
+  allowance: Allowance,
+  done?: (id: Id, note: number, sound: Sound) => void,
+) {
+  if (!notes || time >= to) return true
+  let patches: ReturnType<typeof routed> | undefined
+  for (const [id, slot] of Object.entries(rack)) {
+    const { midi, prepare } = devices[id]!
+    if (!prepare || !midi || !slot?.on || !slot.channel) continue
+    for (const { at, note } of notes.channels.get(slot.channel) ?? []) {
+      if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
+      patches ??= routed(rack, step, windows, notes)
+      const patch = patches[id] ?? slot.patch
+      const frame = { step, time, seconds, root }
+      if (prepare(ctx, patch, frame, note, true)) {
+        if (!allowance.take()) return false
+        prepare(ctx, patch, frame, note)
+      }
+      done?.(id, note, { patch, frame })
+    }
+  }
+  return true
+}
+
+export interface RackOutput {
+  node: AudioNode
+  gain: number
+  pan: number
+}
+
+type Source = NonNullable<Slot['source']>
+
+/** Unassigned voices feed Synth. Strip effects listen to this clock but
+ * take audio only from the rack in which the mixer mounted them. */
 export function createRack(
   ctx: BaseAudioContext,
-  strips: Record<Slot['source'] | 'Grains', AudioNode>,
-  // Real mixer callers supply a post-fader tap, isolated from the wet return.
-  fromStrip: (id: Slot['source'], beforeDry?: boolean) => AudioNode = id => strips[id],
+  strips: Record<Source, AudioNode>,
+  // Sensors and armed recording instruments use independent mixer taps.
+  fromStrip: (id: Source, beforeDry?: boolean) => AudioNode = id => strips[id],
+  trackOutput?: (channel: number) => RackOutput,
+  ownerOf?: (id: Id) => number,
+  inserts?: InsertClock,
 ) {
   type Voice = {
+    id: Id
     connected: boolean
     envelope: GainNode
     output: GainNode
+    target: AudioNode
     balance?: StereoPannerNode
     pan?: number
     unit: Processor
-    source: Slot['source']
+    playing: Set<AudioScheduledSourceNode>
+    /** Plays the notes of a channel instead of its own pattern. */
+    follows: boolean
+    /** What was ready last for each key, on a device that prepares its notes. */
+    last: Map<number, Sound>
   }
   const live = new Map<Id, Voice>()
-  const taps = new Map<Id, { node: AnalyserNode; source: Slot['source']; pre: boolean; input: AudioNode }>()
+  const tails = new Set<Voice>()
+  const taps = new Map<Id, { node: AnalyserNode; source: Source; pre: boolean; input: AudioNode }>()
   const windows = new Map<Id, Float32Array<ArrayBuffer>>()
   function listen(next: Rack | null) {
     for (const [id, tap] of taps) {
@@ -35,13 +122,14 @@ export function createRack(
       if (!slot?.on || slot.source !== tap.source || !!slot.patch.beforeDry !== tap.pre) {
         tap.input.disconnect(tap.node)
         windows.delete(id)
+        for (const { heard } of ahead) heard.delete(id)
         taps.delete(id)
       }
     }
     if (!next) return
     for (const id of ids) {
       const slot = next[id]
-      if (!devices[id]!.sense || !slot?.on || taps.has(id)) continue
+      if (!devices[id]!.sense || !slot?.on || !slot.source || taps.has(id)) continue
       const node = ctx.createAnalyser()
       node.fftSize = 2048
       // The analyser is a terminal tap. Never add another route to the output.
@@ -51,17 +139,233 @@ export function createRack(
       taps.set(id, { node, source: slot.source, pre, input })
       windows.set(id, new Float32Array(node.fftSize))
     }
-    for (const [id, tap] of taps) tap.node.getFloatTimeDomainData(windows.get(id)!)
+    for (const [id, tap] of taps) {
+      const samples = windows.get(id)!
+      tap.node.getFloatTimeDomainData(samples)
+      // Freeze the first reading from a new tap for each pending pulse.
+      for (const { heard } of ahead) if (!heard.has(id)) heard.set(id, samples.slice())
+    }
   }
   let rack: Rack | null = null
   let grid: NoteGrid | undefined
-  function release(id: Id, voice: Voice) {
-    live.delete(id)
-    if (voice.connected && voice.unit.input) fromStrip(voice.source).disconnect(voice.unit.input)
+  type Windows = Map<Id, Float32Array>
+  type Call = {
+    voice: Voice
+    time: number
+    facts: string
+    level: boolean
+    sources: AudioScheduledSourceNode[]
+    /** Which key it plays, and with which sound, on a device that prepares. */
+    note?: number
+    sound?: Sound
+    send(sound?: Sound): void
+  }
+  let ahead: { count: number; heard: Windows; calls: Call[] }[] = []
+  // Notes that still have to be rendered. One waits here until it is ready, or
+  // until its key comes again, so an edit never costs a chord one of its notes.
+  let waiting: Call[] = []
+  let allowance: Allowance | undefined
+  // The first pulse whose notes may still need work.
+  let ready = 0
+
+  // Attacks can share a cache, a nonlinear output and ringing tails.
+  // Keep the one-shots of each attack so we can withdraw just that attack.
+  // Bind native Web Audio methods to the real context and never patch it.
+  let writing: Call | undefined
+  const noteContext = new Proxy(ctx, {
+    get(target, key) {
+      if (key === 'createBufferSource' || key === 'createOscillator')
+        return () => {
+          const source = target[key]()
+          writing?.sources.push(source)
+          return source
+        }
+      const value: unknown = Reflect.get(target, key, target)
+      return typeof value === 'function' ? value.bind(target) : value
+    },
+  })
+  /** Slow work waits for its turn. Better in time with the sound from before a
+   * turn of a dial than late. */
+  function send(call: Call) {
+    const { note, sound, voice, time } = call
+    const missing = ({ patch, frame }: Sound) => devices[voice.id]!.prepare!(ctx, patch, frame, note!, true)
+    if (!allowance || !sound || !missing(sound) || allowance.take()) return play(call, sound)
+    const last = voice.last.get(note!)
+    if (last && time < ctx.currentTime + soon && !missing(last)) return play(call, last)
+    wait(call)
+  }
+  /** A key that comes again takes the place of the one that waits. */
+  function wait(call: Call) {
+    const older = waiting.findIndex(
+      ({ voice, note, time }) => voice === call.voice && note === call.note && time < call.time - epsilon,
+    )
+    if (older < 0) waiting.push(call)
+    else waiting[older] = call
+  }
+  function play(call: Call, sound?: Sound) {
+    if (sound) call.voice.last.set(call.note!, sound)
+    writing = call
+    try {
+      call.send(sound)
+    } finally {
+      writing = undefined
+    }
+    const { voice } = call
+    for (const source of call.sources) {
+      if (!source.addEventListener) continue
+      voice.playing.add(source)
+      source.addEventListener(
+        'ended',
+        () => {
+          voice.playing.delete(source)
+          if (!voice.playing.size && tails.has(voice)) release(voice)
+        },
+        { once: true },
+      )
+    }
+  }
+  // Notes that share voices need more than the end of their sources to be undone.
+  const flexible = ({ follows, unit }: Voice) => follows && !!unit.recall
+  function cancel(call: Call) {
+    waiting = waiting.filter(other => other !== call)
+    for (const source of call.sources.splice(0)) {
+      call.voice.playing.delete(source)
+      source.stop()
+      source.disconnect()
+    }
+  }
+
+  /** What a pulse tells each voice. Reading it again gives the same facts
+   * until an edit changes something that the voice would play. */
+  function read(pulse: Pulse, heard: Windows) {
+    const calls: Call[] = []
+    if (!rack) return calls
+    const { step, time, seconds, root, notes = grid, from = time, to = Infinity } = pulse
+    const late = from > time + epsilon
+    // Compare modulators that follow audio on the same few samples.
+    const patches = routed(rack, step, heard, notes)
+    for (const [id, voice] of live) {
+      const s = rack[id]
+      if (!s?.on) continue
+      const { unit, envelope } = voice
+      const spec = devices[id]!
+      const patch = patches[id] ?? s.patch
+      const add = (at: number, facts: unknown[], send: Call['send'], more?: Partial<Call>) =>
+        calls.push({
+          voice,
+          time: at,
+          facts: JSON.stringify([id, step, at, seconds, ...facts]),
+          level: false,
+          sources: [],
+          send,
+          ...more,
+        })
+      let hits: (Attack & { time: number })[] | undefined
+      if (s.channel && notes && spec.midi) {
+        const phase = step % notes.length
+        hits = []
+        for (const hit of notes.channels.get(s.channel) ?? []) {
+          const at = pulse.attack
+            ? pulse.attack(hit.at)
+            : Math.floor(hit.at) === phase
+              ? time + (hit.at - phase) * seconds
+              : undefined
+          if (at !== undefined && at >= from - epsilon && at < to) hits.push({ ...hit, time: at })
+          else if (spec.sustains && pulse.chase) {
+            const key = pulse.chase(hit)
+            if (key && key.time >= from - epsilon && key.time < to) hits.push({ ...hit, ...key })
+          }
+        }
+      }
+      // Part of this step has gone by. Only its remaining notes can start.
+      if (late && !hits?.length) continue
+      const start = Math.max(time, from)
+      const level = rhythmLevel(s, step)
+      add(
+        time,
+        ['level', level],
+        () => envelope.gain.setTargetAtTime(level, start, Math.min(0.008, seconds / 8)),
+        { level: true },
+      )
+      for (const { note, velocity, time: at, duration } of hits ?? []) {
+        // Other devices do not hear a length, so a new one is no news to them.
+        let held = spec.sustains ? duration : undefined
+        if (held !== undefined && pulse.release !== undefined) held = Math.min(held, pulse.release - at)
+        const own = { patch, frame: { step, time: Math.max(at, from), seconds, root } }
+        add(
+          at,
+          ['note', root, patch, note, velocity, held],
+          (sound = own) => {
+            // One that had to wait begins at once. Count it as begun, so that an
+            // edit in the same instant leaves it alone.
+            const time = spec.prepare
+              ? Math.max(own.frame.time, ctx.currentTime - 2 * epsilon)
+              : own.frame.time
+            const frame = { ...sound.frame, time }
+            unit.trigger?.(sound.patch, frame, note, velocity, held)
+            unit.noteOn?.(sound.patch, note, velocity, frame, held)
+            unit.latch?.(note, velocity)
+          },
+          spec.prepare && { note, sound: own },
+        )
+      }
+      if (!hits || !(unit.trigger || unit.noteOn)) {
+        const facts = withdrawable(spec) ? ['pulse', root, patch, hits?.at(-1)?.note] : ['pulse']
+        add(time, facts, () => unit.pulse(patch, { step, time: start, seconds, root }))
+      }
+    }
+    return calls
+  }
+  function changes(now: number, pulses: readonly Pulse[]) {
+    const coming = (call: Call) => call.time >= now - epsilon
+    const voices = new Set(live.values())
+    // A chord can contain the same pitch and velocity more than once.
+    const pending = new Map<string, Call[]>()
+    for (const { calls } of ahead) {
+      for (const call of calls) {
+        if (!coming(call) || !voices.has(call.voice)) continue
+        const list = pending.get(call.facts) ?? []
+        list.push(call)
+        pending.set(call.facts, list)
+      }
+    }
+    const added = new Set<Call>()
+    const next = pulses.map(pulse => {
+      const { count = pulse.step } = pulse
+      const heard = ahead.find(sent => sent.count === count)?.heard ?? snapshot()
+      const calls = read(pulse, heard)
+        .filter(coming)
+        .map(call => {
+          const queued = pending.get(call.facts)?.pop()
+          if (queued) return queued
+          added.add(call)
+          return call
+        })
+      return { count, heard, calls }
+    })
+    return { next, added, removed: [...pending.values()].flat() }
+  }
+  const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, window.slice()]))
+  function release(voice: Voice) {
+    tails.delete(voice)
+    if (voice.connected && voice.unit.input) fromStrip('Falls').disconnect(voice.unit.input)
     voice.envelope.disconnect()
     voice.output.disconnect()
     voice.balance?.disconnect()
     voice.unit.close()
+  }
+  function retire(voice: Voice) {
+    live.delete(voice.id)
+    const now = ctx.currentTime
+    // A pattern can still have pending strikes within a pulse that has begun.
+    voice.unit.recall?.(now)
+    for (const { calls } of ahead)
+      for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
+    waiting = waiting.filter(call => call.voice !== voice)
+    if (!voice.playing.size) return release(voice)
+    // Removing a layer retires its output after the last struck note.
+    voice.envelope.gain.cancelScheduledValues(now)
+    tails.add(voice)
   }
   function update(
     next: Rack | null | undefined,
@@ -73,45 +377,67 @@ export function createRack(
     grid = notes
     if (!next && !rack) return
     rack = next ?? null
-    for (const [id, voice] of live) if (!rack?.[id]?.on) release(id, voice)
+    for (const [id, voice] of live) if (!rack?.[id]?.on) retire(voice)
     listen(rack)
-    if (!rack) return
+    if (!rack) {
+      inserts?.stop()
+      return
+    }
     const patches = routed(rack, tick, windows, grid)
+    inserts?.update(patches, root, tempo)
     for (const id of ids) {
       const spec = devices[id]!
       const slot = rack[id]
-      if (!slot?.on || !spec.create) continue
+      if (!slot?.on || spec.kind === 'effect' || !spec.create) continue
+      const channel = outputChannel(id, slot, ownerOf?.(id))
+      const track = channel ? trackOutput?.(channel) : undefined
+      const target = track?.node ?? strips.Synth
       let voice = live.get(id)
+      // A drone of the pattern would never hear its last pulse, and a held note
+      // would sound on under the pattern. Start the device over.
+      const follows = !!(spec.midi && slot.channel && grid)
+      if (voice?.unit.recall && voice.follows !== follows) {
+        retire(voice)
+        voice = undefined
+      }
       if (!voice) {
         const output = ctx.createGain()
         output.gain.value = 0
         const envelope = ctx.createGain()
         envelope.connect(output)
-        const unit = spec.create(ctx, envelope)
-        // A sampling instrument can listen to Falls without feeding Synth back into itself.
-        const source = spec.kind === 'effect' ? slot.source : 'Falls'
+        const unit = spec.create(follows || withdrawable(spec) ? noteContext : ctx, envelope)
+        // The scheduler checks the capture path before attaching a tap.
         const connected = !!unit.input && (spec.capture?.(slot.patch) ?? true)
-        if (connected && unit.input) fromStrip(source).connect(unit.input)
-        output.connect(spec.kind === 'effect' ? strips.Grains : strips.Synth)
-        voice = { connected, envelope, output, unit, source }
+        if (connected && unit.input) fromStrip('Falls').connect(unit.input)
+        output.connect(target)
+        voice = {
+          id,
+          connected,
+          envelope,
+          output,
+          target,
+          unit,
+          playing: new Set(),
+          follows,
+          last: new Map(),
+        }
         live.set(id, voice)
-      }
-      if (spec.kind === 'effect' && voice.source !== slot.source && voice.unit.input) {
-        fromStrip(voice.source).disconnect(voice.unit.input)
-        fromStrip(slot.source).connect(voice.unit.input)
-        voice.source = slot.source
+      } else if (voice.target !== target) {
+        voice.output.disconnect(voice.target)
+        voice.output.connect(target)
+        voice.target = target
       }
       if (spec.capture && voice.unit.input) {
         const armed = spec.capture(slot.patch)
         if (armed !== voice.connected) {
-          if (armed) fromStrip(voice.source).connect(voice.unit.input)
-          else fromStrip(voice.source).disconnect(voice.unit.input)
+          if (armed) fromStrip('Falls').connect(voice.unit.input)
+          else fromStrip('Falls').disconnect(voice.unit.input)
           voice.connected = armed
         }
       }
-      // Pan the individual receiver before voices meet at Synth. Keep the
+      // Pan the individual receiver before voices meet at the strip. Keep the
       // native signal path until a channel actually moves away from centre.
-      const pan = spec.midi && slot.channel ? (grid?.pan?.get(slot.channel) ?? 0) : 0
+      const pan = track?.pan ?? (channel ? (grid?.pan?.get(channel) ?? 0) : 0)
       if (pan && !voice.balance) {
         voice.balance = ctx.createStereoPanner()
         voice.balance.channelCountMode = 'explicit'
@@ -124,39 +450,104 @@ export function createRack(
         voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)
         voice.pan = pan
       }
-      const gain = voice.output.gain
-      gain.setTargetAtTime(slot.level / 100, ctx.currentTime, 0.012)
+      // Note velocity already includes the receiving channel's CC7 and CC11.
+      const scale = !slot.channel && track ? track.gain : 1
+      voice.output.gain.setTargetAtTime((slot.level / 100) * scale, ctx.currentTime, 0.012)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo)
     }
   }
   return {
     update,
-    pulse(step: number, time: number, seconds: number, root: number) {
-      if (!rack || !live.size) return
-      const patches = routed(rack, step, windows, grid)
-      for (const [id, v] of live) {
-        const s = rack[id]
-        if (s?.on) {
-          v.envelope.gain.setTargetAtTime(rhythmLevel(s, step), time, Math.min(0.008, seconds / 8))
-          const patch = patches[id] ?? s.patch
-          if (s.channel && grid && devices[id]!.midi) {
-            const phase = step % grid.length
-            for (const hit of grid.channels.get(s.channel) ?? []) {
-              if (Math.floor(hit.at) !== phase) continue
-              const frame = { step, time: time + (hit.at - phase) * seconds, seconds, root }
-              v.unit.trigger?.(patch, frame, hit.note, hit.velocity)
-              v.unit.noteOn?.(patch, hit.note, hit.velocity, frame)
-              v.unit.latch?.(hit.note, hit.velocity)
-            }
-            if (v.unit.trigger || v.unit.noteOn) continue
-          }
-          v.unit.pulse(patch, { step, time, seconds, root })
-        }
+    loading() {
+      const pending: Promise<void>[] = []
+      for (const { unit } of live.values()) if (unit.ready) pending.push(unit.ready)
+      if (pending.length) return Promise.all(pending)
+    },
+    /** A removed track has no output for its tails. Its number may be reused. */
+    drop(node: AudioNode) {
+      for (const voice of live.values()) if (voice.target === node) retire(voice)
+      for (const voice of tails) if (voice.target === node) release(voice)
+    },
+    feeds(node: AudioNode) {
+      for (const voice of live.values()) if (voice.target === node) return true
+      for (const voice of tails) if (voice.target === node) return true
+      return false
+    },
+    pulse(step: number, time: number, seconds: number, root: number, rest?: Omit<Pulse, keyof Frame>) {
+      if (!rack || (!live.size && !inserts?.listeners.size)) return
+      const heard = snapshot()
+      if (inserts?.listeners.size) {
+        const start = Math.max(time, rest?.from ?? time)
+        if (start < (rest?.to ?? Infinity))
+          inserts.pulse(
+            { step, time: start, seconds, root },
+            routed(rack, step, heard, rest?.notes ?? grid),
+            ctx.currentTime,
+          )
       }
+      if (!live.size) return
+      const calls = read({ step, time, seconds, root, ...rest }, heard)
+      for (const call of calls) send(call)
+      ahead = ahead.filter(({ calls }) => calls.some(call => call.time >= ctx.currentTime - epsilon))
+      ahead.push({ count: rest?.count ?? step, heard, calls })
+    },
+    /** Whether the rack, as it is now, would send exactly what is still on
+     * its way. A new strip level is no reason to take back an attack. */
+    settled(now: number, pulses: readonly Pulse[]) {
+      const { added, removed } = changes(now, pulses)
+      return !added.size && !removed.length
+    },
+    refill(now: number, pulses: readonly Pulse[]) {
+      const { next, added, removed } = changes(now, pulses)
+      const levels = new Set<Voice>()
+      // A device that recalls its notes hears all those to come again, in order.
+      const recalled = new Set<Voice>()
+      for (const call of [...removed, ...added])
+        if (!call.level && flexible(call.voice)) recalled.add(call.voice)
+      for (const voice of recalled) voice.unit.recall!(now)
+      const again = ({ level, voice }: Call) => (level ? levels : recalled).has(voice)
+      for (const call of removed) {
+        if (call.level) levels.add(call.voice)
+        cancel(call)
+      }
+      for (const voice of levels) voice.envelope.gain.cancelScheduledValues(now)
+      const sent = next.flatMap(({ calls }) => calls).filter(call => added.has(call) || again(call))
+      for (const call of sent) cancel(call)
+      for (const call of sent) send(call)
+      ahead = next
+    },
+    /** Begin a tick with a limit on slow work. A host that never calls this has
+     * every note on time and pays for it. */
+    limit(next: Allowance) {
+      allowance = next
+    },
+    /** Rendering can hold up the page until a pulse has passed. Its notes on the
+     * devices that render then wait like others, so a chord comes late, not never. */
+    recover(pulse: Pulse, now: number) {
+      for (const call of read(pulse, windows)) if (call.sound && call.time < now - epsilon) wait(call)
+    },
+    /** Send the notes that waited for their turn, if it is theirs now. */
+    resume() {
+      const queue = waiting
+      waiting = []
+      for (const call of queue) send(call)
+    },
+    /** Spend what is left of the tick on the notes of the coming pulses. */
+    prepare(next: number, pulse: (step: number) => Pulse, edited = false) {
+      if (!rack || !allowance || waiting.length) return
+      ready = edited ? next : Math.max(ready, next)
+      const done = (id: Id, note: number, sound: Sound) => live.get(id)?.last.set(note, sound)
+      while (ready < next + horizon && prepareNotes(ctx, rack, windows, pulse(ready), allowance, done))
+        ready++
     },
     stop() {
-      for (const [id, voice] of live) release(id, voice)
+      inserts?.stop()
+      for (const voice of live.values()) release(voice)
+      live.clear()
+      for (const voice of tails) release(voice)
       listen(null)
+      ahead = []
+      waiting = []
       grid = undefined
       rack = null
     },

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const indices = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -423,12 +424,6 @@ function ingredients({ html, patch: p, change }: Face) {
 }
 
 function snapshots({ html, patch: p, change, tick, length }: Face) {
-  const select = (e: Event) => {
-    const target = e.currentTarget as HTMLSelectElement
-    const edits = chooseSnapshot(p, Number(target.value), tick, length)
-    target.value = String(edits.cue)
-    change(edits)
-  }
   const name = slots[p.loaded! - 1] ?? ''
   const edited = name && voice.some(d => p[d.key] !== p[name + d.key])
   return html`<div style="${rack};display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:7px">
@@ -449,10 +444,16 @@ function snapshots({ html, patch: p, change, tick, length }: Face) {
       <button type="button" style=${keycap(!!p.quantize)} aria-pressed=${!!p.quantize}
         title="Recall at phrase end"
         @click=${() => change({ quantize: p.quantize ? 0 : 1, ...(p.cue ? recall(p, p.cue) : {}) })}>Quantize</button>
-      <select style=${keycap()} aria-label="Snapshot selector" @change=${select}>
-        <option value="0" .selected=${!p.cue}>${p.cue ? 'Cancel' : p.quantize ? 'Queue…' : 'Recall…'}</option>
-        ${slots.map((s, i) => html`<option value=${i + 1} .selected=${p.cue === i + 1}>${s}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: 'Snapshot selector',
+          style: keycap(),
+          choices: [p.cue ? 'Cancel' : p.quantize ? 'Queue…' : 'Recall…', ...slots],
+        },
+        p.cue!,
+        n => change(chooseSnapshot(p, n, tick, length)),
+      )}
     </div>
     <div style="width:100%;text-align:center" role="status">${
       p.store
@@ -483,12 +484,9 @@ function face(state: Face) {
   const lane = p.lane!
   const select = (label: string, key: string, options: string[], min = 0) => html`
     <label style="display:grid;gap:2px;min-width:0">${label}
-      <select aria-label=${label} style=${keycap()} @change=${(e: Event) => {
-        const value = Number((e.currentTarget as HTMLSelectElement).value)
-        change(key === 'count' ? { count: value, selected: Math.min(step, value - 1) } : { [key]: value })
-      }}>
-        ${options.map((name, i) => html`<option value=${min + i} .selected=${p[key] === min + i}>${name}</option>`)}
-      </select>
+      ${choiceMenu(html, { label, style: keycap(), min, choices: options }, p[key]!, value =>
+        change(key === 'count' ? { count: value, selected: Math.min(step, value - 1) } : { [key]: value }),
+      )}
     </label>`
   const slider = (label: string, key: string, min: number, max: number) => html`
     <label style="display:grid;min-width:0">
@@ -590,6 +588,7 @@ export const generator: Generator = {
   accent: '#ff9f73',
   help: 'Tap a drop to edit it. Height shows velocity and opacity shows chance. Drag up or down to change the selected lane. Hold sustains across skips.',
   dials,
+  sound: [...division, ...editor, ...voice].map(d => d.key),
   presets: ['Cherry pop', 'Lime twist', 'Berry bounce', 'Peach fizz'].map((name, i) => ({
     name,
     patch: { ...base, ...recipes[i]!, loaded: i + 1 },

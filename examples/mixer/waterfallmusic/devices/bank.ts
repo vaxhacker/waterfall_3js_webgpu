@@ -1,5 +1,6 @@
 import { device as abyssal } from '@waterfallmusic/sdk/devices/abyssal'
 import { oneWave } from '@waterfallmusic/sdk/devices/one-wave'
+import { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { device as pulseforge } from '@waterfallmusic/sdk/devices/pulseforge'
 import { device as etchbox } from '@waterfallmusic/sdk/devices/etchbox'
@@ -147,6 +148,7 @@ const installed: Device[] = [
   lightlog,
   oneWave,
   abyssal,
+  pads,
 ]
 export const deviceBank: ReadonlyMap<string, Device> = new Map(installed.map(d => [d.id, d]))
 if (deviceBank.size !== installed.length) throw Error('Duplicate device identifier')
@@ -154,6 +156,8 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
+/** The settings of a device that somebody just added or reset. */
+export const startFor = (d: Device): Patch => ({ ...defaultsFor(d), ...d.start })
 // Cache dial definitions for large patches with hundreds of gesture points.
 const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {
@@ -212,7 +216,7 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
 function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
-  if (bars > 1 && byBar.has(d)) {
+  if (bars > 1 && byBar.has(d) && !d.wholeCycle) {
     const notes: Hit[] = []
     const controls: Control[] = []
     for (let i = 0; i < bars; i++) {

@@ -1,0 +1,751 @@
+import assert from 'node:assert/strict'
+import { getEventListeners } from 'node:events'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
+import { test } from 'node:test'
+import { createContext, Script } from 'node:vm'
+import { build } from 'esbuild'
+
+// The real MusicTransport, MusicProject, sampler and output lifecycle, reacting
+// to Audio Settings on a model of a browser whose clock and speaker the test
+// moves by hand. Only the mixer's own sound graph is left out.
+const stubs = {
+  'sound-studio': 'export const createStudio = 0, grainPitch = 0, grainShape = 0, joinLoop = 0, soundLibrary = 0',
+  'sound-morph': `export class SoundMixer {
+    strips = {}
+    timing = { sources: 0, master: 0, returns: 0 }
+    levels = { route() {}, jog: { recordScene() {} }, playbackWindow: (start, end) => { this.ctx.start = start; this.ctx.end = end } }
+    constructor(ctx) { this.ctx = ctx; this.output = ctx.createGain() }
+    input(bus) { return this.strips[bus] ??= this.ctx.createGain() }
+    schedule() {} settleBlend() {} retire() {} silence() {} close() {} updateScene() {} cancelTransition() {} submix() {}
+  }`,
+}
+const studio = createRequire(resolve('src/package.json'))
+const { outputFiles } = await build({
+  stdin: { resolveDir: resolve('examples/mixer'), contents: `
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { musicOutput } from '@waterfallmusic/sdk/output'
+    export { playbackContext } from '@waterfallsim/studio/scene/audio-playback'
+    export { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
+    export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+    export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
+    export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
+    export { padNote } from '@waterfallmusic/sdk/devices/pad-voice'
+  ` },
+  // The sampler brings its panel along. Lit's Node build defines it without a page.
+  bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
+  loader: { '.css': 'text', '.svg': 'text', '.webp': 'empty', '.bin': 'empty', '.wgsl': 'text' },
+  plugins: [{ name: 'music', setup(b) {
+    b.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: studio.resolve(path) }))
+    b.onLoad({ filter: /sim\/sound-(studio|morph)\.ts$/ }, ({ path }) => ({ contents: stubs[/sound-\w+(?=\.ts$)/.exec(path)[0]] }))
+  } }],
+})
+const script = new Script(`${outputFiles[0].text}\napp`)
+const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(done => setImmediate(done)) }
+const headphones = { id: 'headphones', label: 'Headphones' }
+
+/** One browser page. `device` is the rate of the sound card in Hz. `refuse`
+ * throws for options the browser rejects. `gate` holds back speaker changes. */
+function world(t, { device = 48000 } = {}) {
+  const made = [], timers = new Map(), store = new Map(), page = { refuse() {}, gate: undefined, missing: new Set() }
+  const param = () => ({ value: 1, setTargetAtTime() {}, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {} })
+  class AudioBuffer {
+    constructor({ length, sampleRate = 48000, numberOfChannels = 1 }) {
+      Object.assign(this, { length, sampleRate, numberOfChannels, duration: length / sampleRate })
+      this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+    }
+    getChannelData(i) { return this.data[i] }
+  }
+  class AudioContext extends EventTarget {
+    state = 'suspended'; currentTime = 0; sinkId = ''; destination = {}; sources = []
+    constructor(options = {}) {
+      super()
+      page.refuse(options)
+      this.options = options
+      this.sampleRate = options.sampleRate ?? device
+      made.push(this)
+      // Chrome starts a new output by itself once the page has been clicked.
+      setImmediate(async () => {
+        await page.starting
+        if (this.state === 'suspended') this.run()
+      })
+    }
+    run() { this.state = 'running'; this.dispatchEvent(new Event('statechange')) }
+    async resume() {
+      await page.starting
+      if (this.state === 'suspended') this.run()
+    }
+    async suspend() { this.state = 'suspended' }
+    async close() { this.state = 'closed'; this.dispatchEvent(new Event('statechange')) }
+    async setSinkId(id) {
+      await page.gate
+      if (page.missing.has(id)) throw new DOMException('gone', 'NotFoundError')
+      this.sinkId = id
+    }
+    createGain() { return { context: this, gain: param(), pan: param(), connect: node => node, disconnect() {} } }
+    createAnalyser() { return { ...this.createGain(), getFloatTimeDomainData() {} } }
+    createConstantSource() { return { ...this.createGain(), offset: param(), start() {}, stop() {} } }
+    createStereoPanner() { return this.createGain() }
+    createBuffer(numberOfChannels, length, sampleRate) { return new AudioBuffer({ numberOfChannels, length, sampleRate }) }
+    createBufferSource() {
+      const source = { ...this.createGain(), start: (when = 0, offset = 0) => { Object.assign(source, { when, offset, from: this.sinkId || 'default' }) }, stop() {} }
+      this.sources.push(source)
+      return source
+    }
+  }
+  const window = Object.assign(new EventTarget(), {
+    setInterval(run, ms) { timers.set(run, ms); return run }, setTimeout, clearTimeout,
+  })
+  const mediaDevices = { selectAudioOutput: async () => ({ deviceId: 'pad', label: 'Pad' }) }
+  const context = createContext({
+    AudioContext, AudioBuffer, EventTarget, Event, CustomEvent, DOMException, AbortController, console, structuredClone, performance,
+    TextEncoder, TextDecoder, atob, btoa, URL, crypto, window, setTimeout, clearTimeout, queueMicrotask,
+    clearInterval: run => timers.delete(run),
+    navigator: { hardwareConcurrency: 32, mediaDevices },
+    localStorage: { getItem: key => store.get(key) ?? null, setItem: (key, value) => store.set(key, value) },
+  })
+  const app = script.runInContext(context)
+  // Only after loading. Lit takes any document it finds for a real one.
+  context.document = Object.assign(new EventTarget(), { hidden: false })
+  const listeners = () => ['change', 'speaker'].map(type => getEventListeners(app.musicOutput, type).length)
+  const listening = listeners()
+  const project = new app.MusicProject(), transport = new app.MusicTransport(project)
+  t.after(() => {
+    transport.close()
+    assert.deepEqual(listeners(), listening, 'a closed transport must stop listening')
+    assert.equal(made.filter(ctx => ctx.state !== 'closed').length, 0, 'no output may stay open')
+  })
+  return {
+    ...app, page, media: mediaDevices, made,
+    buffer: seconds => new AudioBuffer({ length: seconds * 48000 }), timers, store, project, transport,
+    get ctx() { return project.audio.context },
+    /** The speakers in use when each sound of an output was started. */
+    from: ctx => ctx.sources.filter(source => source.from).map(source => source.from),
+    /** Move the audio clock to this many seconds after the song started sounding. */
+    at(seconds) { project.audio.context.currentTime = project.audio.context.start + seconds },
+    /** A short constant sample on pad 1, played by channel 1. */
+    pad() {
+      const hit = new AudioBuffer({ length: 4800 })
+      hit.getChannelData(0).fill(0.5)
+      project.sampler.loadBuffer(1, hit)
+      project.sampler.route({ channel: 1 })
+    },
+    /** The sampler's level this long after the output in use began the song. */
+    level(seconds) {
+      const [source] = project.audio.context.sources, { loopStart, loopEnd, buffer } = source
+      let at = source.offset + seconds
+      if (at >= loopEnd) at = loopStart + (at - loopStart) % (loopEnd - loopStart)
+      return buffer.getChannelData(0)[Math.round(at * buffer.sampleRate)]
+    },
+  }
+}
+
+test('a new buffer or rate reopens a playing song at the same place', async t => {
+  const w = world(t)
+  await w.transport.play()
+  const first = w.ctx
+  w.at(0.825)
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.notEqual(w.ctx, first)
+  assert.equal(first.state, 'closed')
+  assert.deepEqual([w.transport.playing, w.transport.error, +w.transport.position.toFixed(6)], [true, '', 0.825])
+  assert.equal(w.ctx.options.latencyHint, 512 / 48000)
+})
+
+test('changes while stopped or paused open nothing and apply to the next Play', async t => {
+  const w = world(t)
+  w.musicOutput.set({ rate: 44100 })
+  assert.equal(w.made.length, 0)
+  await w.transport.play()
+  assert.equal(w.ctx.sampleRate, 44100)
+  w.at(0.5)
+  w.transport.pause()
+  w.musicOutput.set({ rate: 48000, buffer: 256 })
+  await settle()
+  assert.deepEqual([w.made.length, w.transport.describe().state, w.transport.position], [1, 'paused', 0.5])
+  await w.transport.play()
+  assert.equal(w.ctx.sampleRate, 48000)
+})
+
+test('Play applies a new rate or buffer even if the host already opened sound', async t => {
+  for (const choice of [{ rate: 44100 }, { buffer: 1024 }]) {
+    const w = world(t)
+    await w.project.audio.resume()
+    const first = w.ctx
+    w.musicOutput.set(choice)
+    assert.equal(w.ctx, first, 'leave the idle host alone until Play')
+    await w.transport.play()
+    assert.equal(first.state, 'closed')
+    assert.equal(w.ctx.sampleRate, choice.rate ?? 48000)
+    if (choice.buffer) assert.equal(w.ctx.options.latencyHint, choice.buffer / 48000)
+    assert.ok(w.transport.playing)
+  }
+})
+
+test('a speaker change alone keeps the open output on the next Play', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const first = w.ctx
+  w.musicOutput.set({ speaker: headphones })
+  await w.transport.play()
+  assert.equal(w.ctx, first)
+  assert.equal(first.sinkId, 'headphones')
+})
+
+test('quick changes during startup leave one output, and Pause still wins', async t => {
+  const w = world(t)
+  const start = w.transport.play()
+  w.musicOutput.set({ buffer: 512 })
+  w.musicOutput.set({ rate: 44100 })
+  await start
+  await settle()
+  assert.deepEqual([w.transport.playing, w.ctx.sampleRate, w.made.filter(ctx => ctx.state !== 'closed').length], [true, 44100, 1])
+  w.musicOutput.set({ buffer: 1024 })
+  w.transport.pause()
+  await settle()
+  assert.deepEqual([w.transport.describe().state, w.made.filter(ctx => ctx.state !== 'closed').length], ['paused', 0])
+})
+
+test('nothing is heard before the saved speaker is in use', async t => {
+  const w = world(t), hold = () => { let open; w.page.gate = new Promise(done => { open = done }); return open }
+  w.pad()
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  w.musicOutput.set({ speaker: headphones })
+  let open = hold()
+  const song = w.transport.play()
+  await settle()
+  assert.deepEqual([w.transport.starting, w.ctx.state, w.from(w.ctx)], [true, 'running', []])
+  open()
+  await song
+  assert.ok(w.from(w.ctx).length)
+  assert.ok(w.from(w.ctx).every(speaker => speaker === 'headphones'))
+  w.transport.stop()
+
+  for (const [name, play, stop] of [
+    ['pad', () => w.project.sampler.audition(1), () => w.project.sampler.stopAudition()],
+    ['clip', () => w.project.clips.play(0, () => {}), () => w.project.clips.stop()],
+  ]) {
+    open = hold()
+    const preview = play(), ctx = w.made.at(-1)
+    await settle()
+    assert.deepEqual(w.from(ctx), [], name)
+    open()
+    await preview
+    assert.deepEqual(w.from(ctx), ['headphones'], name)
+    stop()
+  }
+})
+
+test('a speaker chosen while the output starts is waited for too', async t => {
+  const w = world(t)
+  w.pad()
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  for (const [name, play, stop] of [
+    ['song', () => w.transport.play(), () => w.transport.stop()],
+    ['pad', () => w.project.sampler.audition(1), () => w.project.sampler.stopAudition()],
+  ]) {
+    let running, open
+    w.musicOutput.set({ speaker: undefined })
+    w.page.starting = new Promise(done => { running = done })
+    w.page.gate = undefined
+    const playing = play(), ctx = w.made.at(-1)
+    // The output is on its way, still to the default speaker.
+    await settle()
+    w.page.gate = new Promise(done => { open = done })
+    w.musicOutput.set({ speaker: headphones })
+    running()
+    await settle()
+    assert.deepEqual(w.from(ctx), [], name)
+    open()
+    await playing
+    assert.ok(w.from(ctx).length, name)
+    assert.ok(w.from(ctx).every(speaker => speaker === 'headphones'), name)
+    stop()
+  }
+})
+
+test('previews that are playing move to a new speaker, with or without a song', async t => {
+  const w = world(t)
+  w.pad()
+  await w.project.sampler.audition(1)
+  const pad = w.made.at(-1)
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(pad.sinkId, 'headphones')
+  w.musicOutput.set({ speaker: undefined })
+  await settle()
+  assert.equal(pad.sinkId, '')
+
+  // Only a choice of speaker tries one that refused before.
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  w.page.missing.clear()
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.equal(pad.sinkId, '')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(pad.sinkId, 'headphones')
+  w.project.sampler.stopAudition()
+})
+
+test('Stop still works while the speaker never answers', async t => {
+  const w = world(t)
+  w.pad()
+  w.page.gate = new Promise(() => {})
+  w.musicOutput.set({ speaker: headphones })
+  const start = w.transport.play()
+  await settle()
+  w.transport.stop()
+  await start
+  assert.deepEqual([w.transport.describe().state, w.made[0].state, w.from(w.made[0])], ['stopped', 'closed', []])
+})
+
+test('another speaker takes over without reopening the song', async t => {
+  const w = world(t)
+  await w.transport.play()
+  const { ctx } = w
+  w.at(0.4)
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.deepEqual([w.ctx === ctx, ctx.sinkId, w.made.length], [true, 'headphones', 1])
+  // The newest of several quick choices wins, whatever becomes of the others.
+  w.page.missing.add('gone')
+  w.musicOutput.set({ speaker: { id: 'gone', label: 'Gone' } })
+  w.musicOutput.set({ speaker: { id: 'desk', label: 'Desk' } })
+  await settle()
+  assert.equal(ctx.sinkId, 'desk')
+  w.musicOutput.set({ speaker: { id: 'gone', label: 'Gone' } })
+  await settle()
+  assert.deepEqual([ctx.sinkId, w.transport.playing], ['', true], 'a missing one leaves the system default')
+})
+
+test('a refused size or rate falls back to Auto and the song goes on', async t => {
+  const w = world(t)
+  for (const [refused, choice] of [
+    [o => o.sampleRate === 44100, { rate: 44100 }],
+    [o => o.latencyHint === 0, { rate: undefined, buffer: 128 }],
+  ]) for (const Failure of [TypeError, class extends DOMException { constructor() { super('no', 'NotSupportedError') } }]) {
+    w.page.refuse = options => { if (refused(options)) throw new Failure('no') }
+    w.musicOutput.set({ rate: undefined, buffer: undefined })
+    await w.transport.play()
+    await settle()
+    w.transport.seek(0.5)
+    await settle()
+    w.musicOutput.set(choice)
+    await settle()
+    assert.deepEqual([w.transport.playing, w.transport.error, w.transport.position], [true, '', 0.5])
+    assert.deepEqual([w.ctx.options.latencyHint, w.ctx.sampleRate], [0.024, 48000])
+  }
+})
+
+test('a change just after the end does not start a finished song again', async t => {
+  const w = world(t)
+  w.transport.loop = false
+  await w.transport.play()
+  w.ctx.currentTime = w.ctx.end + 0.005
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.deepEqual([w.transport.describe().state, w.made.length], ['stopped', 1])
+})
+
+test('a loop keeps the note that was delayed past its end', async t => {
+  const w = world(t)
+  w.pad()
+  const { sequence } = w.project
+  // The last sixteenth, a quarter of a second late, lands in the next pass.
+  sequence.setStep(1, 16, { note: 36, velocity: 96, delayMs: 250, gate: 100 })
+  await w.transport.play()
+  const span = sequence.seconds
+  const expected = w.level(span + 0.15)
+  assert.ok(expected > 0.1)
+  // Twice, so the count of finished passes has to add up.
+  for (const buffer of [512, 1024]) {
+    w.at(buffer === 512 ? span + 0.05 : span)
+    w.musicOutput.set({ buffer })
+    await settle()
+    assert.ok(Math.abs(w.transport.position - 0.05) < 1e-9)
+    assert.equal(w.level(0.1), expected)
+  }
+  // A seek starts over: the note has not played yet, so it can't be late.
+  w.transport.seek(0.05)
+  await settle()
+  assert.equal(w.level(0.1), 0)
+})
+
+test('ringing notes carry on through a new output and the edits after it', async t => {
+  /** The loudest sample in the tenth of a second after `from`, in a voice's own time. */
+  const peak = ({ buffer, offset, loopStart, loopEnd }, from) => {
+    let top = 0
+    for (let i = 0; i < 4800; i++) {
+      let at = offset + from + i / 48000
+      if (at >= loopEnd) at = loopStart + (at - loopStart) % (loopEnd - loopStart)
+      top = Math.max(top, Math.abs(buffer.getChannelData(0)[Math.round(at * 48000)] ?? 0))
+    }
+    return top
+  }
+  // A longer clip lets the pattern repeat inside one pass of the song.
+  for (const [clip, loop] of [[0, true], [4, true], [4, false]]) {
+    const w = world(t), { project, transport } = w, { sequence } = project, name = `${clip} s clip, loop ${loop}`
+    const voice = () => w.ctx.sources.findLast(({ loopStart }) => loopStart > 0)
+    sequence.setStep(1, 16, { note: 60, velocity: 110, gate: 100 })
+    sequence.editChain(1, { add: 'glassfin' })
+    if (clip) project.clips.loadBuffer(0, w.buffer(clip))
+    transport.loop = loop
+    await transport.play()
+    assert.equal(transport.error, '')
+    const ringing = peak(voice(), sequence.seconds + 0.05)
+    assert.ok(ringing > 0.001, name + ': the note rings into the next pass')
+    assert.ok(peak(voice(), 0.05) < ringing / 100, name + ': the first pass has nothing before it')
+    w.at(sequence.seconds + 0.05)
+    w.musicOutput.set({ buffer: 1024 })
+    await settle()
+    assert.ok(Math.abs(peak(voice(), 0) - ringing) < ringing / 100, name + ': reopened')
+
+    // An edit elsewhere leaves the notes that sound alone, 32 ms later.
+    const reopened = voice(), later = peak(reopened, 0.02)
+    w.at(0.02)
+    sequence.setTrack(9, { transpose: 1 })
+    await new Promise(done => setTimeout(done, 60))
+    assert.equal(voice(), reopened, name + ': edited elsewhere')
+    // An edit of the same track renders them again. This note is too soft to count.
+    sequence.setStep(1, 9, { note: 60, velocity: 1, gate: 5 })
+    await new Promise(done => setTimeout(done, 60))
+    assert.notEqual(voice(), reopened)
+    assert.ok(Math.abs(peak(voice(), 0) - later) < later / 100, name + ': edited')
+
+    // A seek opens clean, as it always did.
+    transport.seek(0.05)
+    await settle()
+    assert.ok(peak(voice(), 0) < ringing / 100, name + ': after a seek')
+    transport.stop()
+  }
+})
+
+test('a part that repeats stays in place and keeps repeating', async t => {
+  const w = world(t)
+  w.pad()
+  const { sequence } = w.project, sixteenth = 15 / sequence.tempo
+  // Only step 5 sounds. The part from 5 to 8 repeats after the first run.
+  sequence.setStep(1, 5, { note: 36, velocity: 96, gate: 100 })
+  w.transport.setLoopRange({ start: 4, length: 4 })
+  await w.transport.play()
+  /** The sampler's level at this place of a pass, whichever player has it. */
+  const heard = seconds => {
+    const at = w.ctx.start + seconds
+    const source = w.ctx.sources.findLast(({ buffer, when }) => buffer && when <= at + 1e-9)
+    let place = source.offset + at - source.when
+    if (source.loop && place >= source.loopEnd)
+      place = source.loopStart + (place - source.loopStart) % (source.loopEnd - source.loopStart)
+    return source.buffer.getChannelData(0)[Math.round(place * 48000)]
+  }
+  // Two jumps on, and then once more in the new output.
+  let gone = 17 * sixteenth
+  for (const buffer of [512, 1024]) {
+    w.at(gone)
+    assert.ok(Math.abs(w.transport.position - 5 * sixteenth) < 1e-9, 'before ' + buffer)
+    w.musicOutput.set({ buffer })
+    await settle()
+    assert.deepEqual([w.transport.playing, w.transport.error], [true, ''])
+    assert.ok(Math.abs(w.transport.position - 5 * sixteenth) < 1e-9, 'after ' + buffer)
+    // Step 5 comes back after three more, and again after four.
+    for (const steps of [3, 7]) assert.ok(heard(steps * sixteenth + 0.02) > 0.1, 'step 5 in ' + steps)
+    assert.equal(heard(1.5 * sixteenth), 0)
+    w.at(4 * sixteenth)
+    assert.ok(Math.abs(w.transport.position - 5 * sixteenth) < 1e-9, 'it jumped')
+    gone = 4 * sixteenth
+  }
+  // The whole song again, from there on.
+  w.transport.setLoopRange()
+  w.at(8 * sixteenth)
+  assert.ok(Math.abs(w.transport.position - 9 * sixteenth) < 1e-9)
+})
+
+test('the song can get another tempo or loop range right after a new output', async t => {
+  const w = world(t), { sequence } = w.project
+  await w.transport.play()
+  const span = sequence.seconds
+  w.at(2 * span + 0.25)
+  w.musicOutput.set({ buffer: 512 })
+  // Chosen while the output opens, so finished passes no longer count. Six steps
+  // do not fit into them a whole number of times.
+  w.transport.setLoopRange({ start: 0, length: 6 })
+  await settle()
+  assert.deepEqual([w.transport.playing, +w.transport.position.toFixed(6)], [true, 0.25])
+  w.transport.setLoopRange()
+  w.at(span + 0.5)
+  w.musicOutput.set({ buffer: 1024 })
+  await settle()
+  const place = w.transport.position, { tempo } = sequence
+  assert.ok(place < span)
+  // An undo replaces the score under the running clock. The passes at the old
+  // tempo are no whole number of new ones.
+  assert.ok(w.transport.revise(true, undefined, () => { sequence.clock(tempo * 1.25, 16); return true }))
+  assert.ok(Math.abs(w.transport.position - place / 1.25) < 1e-9)
+  w.at(0.1)
+  assert.ok(Math.abs(w.transport.position - place / 1.25 - 0.1) < 1e-9)
+})
+
+test('bars played before a page turned keep their notes in a new output', async t => {
+  const w = world(t), { sequence } = w.project
+  sequence.clock(120, 16)
+  // Four bars, of which the second one starts another page.
+  sequence.setStep(2, 1, { velocity: 1, bar: 4 })
+  assert.equal(sequence.bars, 4)
+  const patch = { ...w.generatorDefaults(w.generators.onedrop), cue: 2, armed: 8, boundary: 16 }
+  await w.transport.play()
+  w.at(1)
+  sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+  for (const seconds of [1.99, 2.01]) {
+    w.at(seconds)
+    for (const [run, ms] of w.timers) if (ms === 16) run()
+  }
+  assert.ok(sequence.hasPlayedBars(), 'the page turned in the middle of the song')
+  const notes = () => JSON.stringify(sequence.laps(() => sequence.messages())[0])
+  const before = notes()
+  w.at(2.5)
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.ok(Math.abs(w.transport.position - 2.5) < 1e-9)
+  assert.equal(notes(), before)
+  // Pause and Play start over, on the page in view.
+  w.transport.pause()
+  await w.transport.play()
+  assert.notEqual(notes(), before)
+})
+
+test('the pads of a device play through the chosen speaker', async t => {
+  const w = world(t), events = new EventTarget()
+  const dials = Object.fromEntries(w.pads.dials.map(({ key, value }) => [key, value]))
+  const patch = { ...dials, ...w.pads.presets[0].patch }, note = w.padNote(patch, 0)
+  const face = { patch, tempo: 120, channel: 1, audition: { events, root: 440 } }
+  w.musicOutput.set({ speaker: headphones })
+  let open
+  w.page.gate = new Promise(done => { open = done })
+  const input = new w.PadInput()
+  // Let go before the speaker is ready: the strike is still heard.
+  input.down(face, note, 100, 'a', () => {})
+  input.up('a')
+  await settle()
+  const ctx = w.made.at(-1)
+  assert.deepEqual(w.from(ctx), [])
+  open()
+  await settle()
+  assert.deepEqual([...new Set(w.from(ctx))], ['headphones'])
+  input.stop()
+  assert.equal(ctx.state, 'closed')
+  // On the system default a strike sounds at once.
+  w.page.gate = undefined
+  w.musicOutput.set({ speaker: undefined })
+  input.down(face, note, 100, 'c', () => {})
+  assert.deepEqual([...new Set(w.from(w.made.at(-1)))], ['default'])
+  input.stop()
+  w.musicOutput.set({ speaker: headphones })
+  // Stopped while it waits, it stays silent.
+  w.page.gate = new Promise(done => { open = done })
+  input.down(face, note, 100, 'b', () => {})
+  input.stop()
+  open()
+  await settle()
+  assert.deepEqual(w.from(w.made.at(-1)), [])
+})
+
+test('notes and clips stay together when the clock moves during a change', async t => {
+  const w = world(t)
+  await w.transport.play()
+  const { ctx } = w, span = w.project.sequence.seconds
+  let now = ctx.start + span - 0.001
+  // Every look at the clock is one 128-frame block later.
+  Object.defineProperty(ctx, 'currentTime', { get: () => now += 128 / 48000 })
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  const { origin, start } = w.transport.clock, phase = w.project.sequence.patternTime(start - origin)
+  assert.ok(Math.abs(phase - w.transport.offset) < 1e-9, `${phase} and ${w.transport.offset}`)
+})
+
+test('dropouts at a chosen size stay out of what Auto remembers', async t => {
+  const w = world(t)
+  const lose = () => {
+    w.ctx.playbackStats = { totalDuration: 1, underrunDuration: 0, underrunEvents: 0 }
+    const watch = [...w.timers].filter(([, ms]) => ms === 2000).map(([run]) => run)
+    assert.ok(watch.length)
+    for (const run of watch) run()
+    w.ctx.playbackStats = { totalDuration: 3, underrunDuration: 0.2, underrunEvents: 2 }
+    w.ctx.currentTime += 2
+    for (const run of watch) run()
+  }
+  /** Seconds WaterfallSim, on the same site, asks for next. */
+  const next = () => { const ctx = w.playbackContext(); void ctx.close(); return ctx.options.latencyHint }
+  w.musicOutput.set({ buffer: 128 })
+  await w.transport.play()
+  lose()
+  assert.equal(next(), 0.024)
+  w.transport.stop()
+  w.musicOutput.set({ buffer: undefined })
+  await w.transport.play()
+  lose()
+  assert.equal(next(), 0.08, 'Auto still learns from its own')
+})
+
+test('previews on Auto open just as they did without settings', async t => {
+  const w = world(t, { device: 44100 })
+  w.pad()
+  await w.project.sampler.audition(1)
+  assert.deepEqual({ ...w.made.at(-1).options }, {})
+  w.project.sampler.stopAudition()
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  await w.project.clips.play(0, () => {})
+  assert.deepEqual({ ...w.made.at(-1).options }, { sampleRate: 48000 })
+  w.project.clips.stop()
+  w.musicOutput.set({ rate: 44100, buffer: 1024 })
+  await w.project.clips.play(0, () => {})
+  assert.deepEqual({ ...w.made.at(-1).options }, { sampleRate: 44100, latencyHint: 1024 / 44100 })
+  w.project.clips.stop()
+})
+
+test('a late answer from the controller speaker list never undoes a newer choice', async t => {
+  const w = world(t)
+  await w.transport.play()
+  let answer
+  w.media.selectAudioOutput = () => new Promise(done => { answer = done })
+  const pick = w.choosePlayback(w.ctx, false, w.musicOutput)
+  w.musicOutput.set({ speaker: headphones })
+  answer({ deviceId: 'pad', label: 'Pad' })
+  await pick
+  await settle()
+  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['headphones', 'headphones'])
+})
+
+test('controller speakers keep to the same order as the panel', async t => {
+  const w = world(t), pick = useDefault => w.choosePlayback(w.ctx, useDefault, w.musicOutput, () => w.ctx)
+  let open, answer
+  w.pad()
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  // Chosen while the song starts and slow to answer: nothing plays before it.
+  w.page.starting = new Promise(done => { answer = done })
+  const song = w.transport.play()
+  await settle()
+  w.page.gate = new Promise(done => { open = done })
+  const first = pick(false)
+  await settle()
+  answer()
+  await settle()
+  assert.deepEqual(w.from(w.ctx), [])
+  open()
+  assert.equal(await first, 'Playing through Pad')
+  await song
+  assert.ok(w.from(w.ctx).length && w.from(w.ctx).every(speaker => speaker === 'pad'))
+
+  // Opening the list again and closing it does not undo the switch before.
+  w.page.gate = new Promise(done => { open = done })
+  const back = pick(true)
+  w.media.selectAudioOutput = async () => { throw new DOMException('closed', 'NotAllowedError') }
+  assert.equal(await pick(false), 'Speaker selection cancelled.')
+  open()
+  await back
+  assert.deepEqual([w.musicOutput.value.speaker, w.ctx.sinkId], [undefined, ''])
+
+  // A new rate opens another output while the list is still open.
+  w.page.gate = undefined
+  w.media.selectAudioOutput = () => new Promise(done => { answer = done })
+  const old = w.ctx, late = pick(false)
+  w.musicOutput.set({ rate: 44100 })
+  await settle()
+  assert.notEqual(w.ctx, old)
+  answer({ deviceId: 'pad', label: 'Pad' })
+  await late
+  await settle()
+  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['pad', 'pad'])
+
+  // One that refuses leaves the system default playing, also on an output that
+  // opened while the list was on screen.
+  const failed = 'Could not switch speakers. Check the audio device.'
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  w.page.missing.add('pad')
+  const refused = pick(false)
+  w.musicOutput.set({ rate: 48000 })
+  await settle()
+  answer({ deviceId: 'pad', label: 'Pad' })
+  assert.equal(await refused, failed)
+  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['pad', ''])
+
+  // Choosing it again once it is back tries it again.
+  w.page.missing.clear()
+  w.media.selectAudioOutput = async () => ({ deviceId: 'pad', label: 'Pad' })
+  assert.equal(await pick(false), 'Playing through Pad')
+  assert.equal(w.ctx.sinkId, 'pad')
+
+  // The answer is about the output that plays in the end.
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  w.page.gate = new Promise(done => { open = done })
+  const moved = pick(false)
+  await settle()
+  w.page.missing.add('pad')
+  w.musicOutput.set({ rate: 44100 })
+  open()
+  assert.equal(await moved, failed)
+  assert.equal(w.ctx.sinkId, '')
+
+  // A switch that never ends goes with the output it was for.
+  w.page.missing.clear()
+  w.page.gate = undefined
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  w.page.gate = new Promise(() => {})
+  const stuck = pick(false)
+  await settle()
+  w.page.gate = undefined
+  w.musicOutput.set({ rate: 48000 })
+  assert.equal(await stuck, 'Playing through Pad')
+
+  // Back to the default works after it refused once.
+  w.page.missing.clear()
+  w.page.gate = undefined
+  await pick(false)
+  w.page.missing.add('')
+  assert.equal(await pick(true), failed)
+  assert.equal(w.ctx.sinkId, 'pad')
+  w.page.missing.clear()
+  assert.equal(await pick(true), 'Using the system default.')
+  assert.equal(w.ctx.sinkId, '')
+
+  // A newer choice in the panel wins over a switch that is still under way.
+  w.page.gate = new Promise(done => { open = done })
+  const slow = pick(true)
+  w.musicOutput.set({ speaker: headphones })
+  open()
+  assert.equal(await slow, 'Speaker selection cancelled.')
+  await settle()
+  assert.deepEqual([w.musicOutput.value.speaker.id, w.ctx.sinkId], ['headphones', 'headphones'])
+})
+
+test('an open output without a song still follows the speaker', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const { ctx } = w
+  w.musicOutput.set({ speaker: headphones, buffer: 512 })
+  await settle()
+  assert.deepEqual([w.ctx === ctx, ctx.sinkId, w.made.length], [true, 'headphones', 1])
+  w.project.audio.close()
+})
+
+test('a speaker picked for a controller is the same choice', async t => {
+  const w = world(t)
+  const pick = useDefault => w.choosePlayback(w.ctx, useDefault, w.musicOutput)
+  w.musicOutput.set({ speaker: headphones })
+  await w.transport.play()
+  await pick(true)
+  assert.equal(w.musicOutput.value.speaker, undefined)
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.equal(w.ctx.sinkId, '', 'the next output must not go back to the headphones')
+  await pick(false)
+  w.musicOutput.set({ buffer: 1024 })
+  await settle()
+  assert.equal(w.ctx.sinkId, 'pad')
+})

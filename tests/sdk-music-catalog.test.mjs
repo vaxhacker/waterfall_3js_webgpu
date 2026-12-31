@@ -4,7 +4,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
-import { MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
+import { MusicDocuments, MusicProject, MusicTransport, addDevice } from './midi/workstation.mjs'
 
 // Keep this list independent of the bank. Replacing a missing device with a new
 // one must fail even if the total count and the number of faces stay the same.
@@ -173,7 +173,8 @@ test('factory programs start from the dial defaults and expose only eligible mod
     assert.equal(slot.on, false, id)
     assert.ok(spec.dials.length && spec.presets.length, id)
     assert.deepEqual(Object.keys(slot.patch).sort(), spec.dials.map(d => d.key).sort(), id)
-    assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
+    if (spec.kind === 'effect') assert.equal(slot.destinations, undefined, id)
+    else assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
     for (const dial of spec.dials) {
       assert.equal(slot.patch[dial.key], dial.value, id + '/' + dial.key)
       const key = id + '/' + dial.key
@@ -211,6 +212,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   const source = desk(t)
   const target = desk(t)
   const sequence = source.project.sequence
+  for (let i = 0; i < 4; i++) source.project.addMidiTrack()
   sequence.editChain(4, { add: 'millwheel' })
   sequence.editChain(4, { configure: 'millwheel', patch: { steps: 7, division: 1 } })
   const original = sequence.chain(4)
@@ -219,7 +221,9 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   const rack = {}
   for (const [pr, id] of Object.entries(pluggo)) {
     assert.ok(bank.ids.includes(id), '#' + pr + ' ' + id)
-    rack[id] = { ...bank.fresh(id), on: true, level: Number(pr) % 100 }
+    addDevice(source.project, 1, 'constellation:' + id)
+    const slot = structuredClone(source.project.constellation[id])
+    rack[id] = { ...slot, on: true, level: Number(pr) % 100 }
   }
   assert.equal(Object.keys(rack).length, 14)
   Object.assign(rack.millwheel.patch, { length: 11, division: 12, cut0: 357 })

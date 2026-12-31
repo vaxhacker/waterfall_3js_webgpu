@@ -27,6 +27,15 @@ export function warmKernel(
   const pole = (hz: number, at: number) => -Math.expm1(-2 * Math.PI * hz / at)
   const handEase = ease(.022), matchEase = ease(.003), window = ease(1.5), needleUp = ease(.03), needleDown = ease(.18)
   const slowUp = ease(.2)
+  // A peak memory with a 100 ms time constant keeps individual cycles
+  // from restarting the level match. The compressor has its own memory.
+  // For the first two low-band attack times, average over about 1 ms
+  // and slew the gain in half that time. Then restore the long average.
+  const remember = 1 - ease(.1), entryEase = ease(.0005), forgetHit = 1 - ease(.001)
+  const entryFrames = Math.round(.018 * rate)
+  const recoverFrames = Math.round(.25 * rate), forgetSlowly = 1 - ease(.012)
+  let recent = 0, entry = 0, up = 0, down = 0, recovery = 0
+  const trackEntries = !!initial.highQualityAudio
   const lowPole = pole(110, rate), highPole = pole(5000, rate), weigh = pole(120, rate)
   const weighFast = pole(120, fast), settlePole = pole(6, fast)
   // Lows, middles, highs and the whole. Lows need a slower grip, or they distort.
@@ -350,6 +359,44 @@ export function warmKernel(
     carried = aim / (plain * (1 + aim))
   }
 
+  // The averages of Original HD shrink with the other two. After a change of
+  // model it goes on from their ratio.
+  function forgetBy(part: number) {
+    now.dry *= part
+    now.wet *= part
+    now.fair *= part
+    now.sent *= part
+  }
+  // The 1.5 s average includes the quiet passage that Heat lifted.
+  // After a 12 dB step, give that history just one span's weight,
+  // scaling both powers together so the current ratio doesn't jump.
+  function matchPower(peak: number, energy: number, frames: number) {
+    // Confirm the rise for 1.5 ms to ignore isolated spikes. Allow
+    // 6 ms for a bass zero crossing, half that for a >20 dB drop.
+    const rising = now.dry > 1e-10 && peak > Math.max(.001, 4 * recent)
+    up = rising ? up + frames : 0
+    down = peak < .25 * recent ? down + (peak < .1 * recent ? 2 : 1) * frames : 0
+    if (up >= .0015 * rate || down >= .006 * rate) {
+      forgetBy(window)
+      // Track the compressor's release for a quarter second on the
+      // way back down, or the loud gain lifts the next quiet phrase.
+      recovery = down ? recoverFrames : 0
+      entry = entryFrames
+      recent = peak
+      up = down = 0
+    } else {
+      if (!rising) recent = Math.max(peak, recent * remember)
+      entry = Math.max(0, entry - frames)
+      recovery = Math.max(0, recovery - frames)
+    }
+    if (!entry && !recovery) return now.power
+    const decay = entry ? forgetHit : forgetSlowly
+    forgetBy(decay)
+    // In the short window, the interpolator's two frames of lag
+    // account for about one eighth of a 16-frame span.
+    return .125 * now.power + .875 * energy
+  }
+
   function clear() {
     for (const ear of ears) {
       ear.low = ear.high = ear.weight = ear.weightWet = ear.rest = 0
@@ -362,7 +409,7 @@ export function warmKernel(
       for (const way of ear.ways) way.fill(0)
       for (const way of [ear.wetNarrow, ear.wetWide, ear.dryNarrow, ear.dryWide]) way.clear()
     }
-    now.power = 0
+    now.power = recent = entry = up = down = recovery = 0
     splitLive = dryLive = false
     quiet = true
     model = to = requested
@@ -548,7 +595,7 @@ export function warmKernel(
       if (now.dry > 0) {
         let aim = wanted
         if (smooth && now.sent > 0) aim += clean * (Math.sqrt(now.fair / same * Math.min(4, Math.max(.25, now.dry / now.sent))) - wanted)
-        now.match += (Math.min(4, Math.max(.01, aim)) - now.match) * matchEase
+        now.match += (Math.min(4, Math.max(.01, aim)) - now.match) * (entry > 0 ? entryEase : matchEase)
       }
       else {
         now.match = guess
@@ -668,7 +715,10 @@ export function warmKernel(
         if (faded >= fadeSamples) model = to
       }
       // The warm sound comes a few samples late, so it is compared with the original of one span ago.
-      now.dry += (now.power - now.dry) * window
+      // Original HD follows an entry by itself, from averages that have to stay whole.
+      if (smooth) entry = up = down = recovery = 0
+      const dry = trackEntries && !smooth ? matchPower(whole, power / some, some) : now.power
+      now.dry += (dry - now.dry) * window
       now.power = power / some
       now.wet += (wetSum / many - now.wet) * window
       if (now.dry > 0) {

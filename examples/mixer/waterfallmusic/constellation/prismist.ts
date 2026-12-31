@@ -144,8 +144,10 @@ export function prismKernel(rate: number, fft: typeof fourier, curve: typeof del
   ) {
     if (!size) return
     for (let i = 0; i < a.length; i++) {
-      left[hop + cursor] = l?.[i] ?? 0
-      right[hop + cursor] = r?.[i] ?? l?.[i] ?? 0
+      const x = l?.[i] ?? 0,
+        y = r?.[i] ?? x
+      left[hop + cursor] = Number.isFinite(x) ? x : 0
+      right[hop + cursor] = Number.isFinite(y) ? y : 0
       a[i] = outL[cursor]!
       b[i] = outR[cursor]!
       if (++cursor === hop) {
@@ -213,20 +215,20 @@ const create: NonNullable<Module['create']> = (ctx, output) => {
     input.connect(offline)
     offline.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
-        if (last) live.port.postMessage({ patch: last, tempo: bpm })
-        for (const p of pending.splice(0)) live.port.postMessage(p)
-        input.connect(live)
-        live.connect(output)
-      })
-      .catch(fallback)
+    ready = load(ctx).then(() => {
+      if (closed) return
+      live = new AudioWorkletNode(ctx, 'wf-prismist', { outputChannelCount: [2] })
+      if (last) live.port.postMessage({ patch: last, tempo: bpm })
+      for (const p of pending.splice(0)) live.port.postMessage(p)
+      input.connect(live)
+      live.connect(output)
+    })
   return {
     input,
+    ready,
     update(p, _root, tempo) {
       if (last && bpm === tempo && device.dials.every(d => p[d.key] === last?.[d.key])) return
       last = { ...p }
@@ -276,6 +278,8 @@ export const device: Module = {
   id: 'prismist',
   title: 'Prismist',
   kind: 'effect',
+  bufferFrames: 1024,
+  latency: p => 256 << p.size!,
   accent: '#61dafa',
   help: 'A spectral delay spreads echoes across frequency bands and freezes a short slice of history.',
   dials: [

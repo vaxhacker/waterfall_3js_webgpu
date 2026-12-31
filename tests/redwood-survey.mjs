@@ -4,28 +4,48 @@ import { redwoodLanes } from './test-plan.mjs'
 
 /** How far the folds of a foot reach at most, as woodAt in foot.ts. */
 const reach = ({ radius, column }, flare) => radius * (1 + flare * (column ? .6 : .72))
+
+function behind(eye, [x, y, z], trunks, flare, trunkAt) {
+  const dx = x - eye.x, dy = y - eye.y, dz = z - eye.z, length2 = dx * dx + dz * dz
+  for (const tree of trunks) {
+    const t = ((tree.x - eye.x) * dx + (tree.z - eye.z) * dz) / length2
+    if (t <= 0 || t >= 1) continue
+    const h = eye.y + t * dy - tree.y
+    if (h > tree.length) continue
+    const height = Math.max(0, h), middle = trunkAt(tree, height)
+    const wide = middle.radius * (1 + flare * .45 * Math.exp(-height / tree.radius / 1.4))
+    if (Math.hypot(eye.x + t * dx - middle.x, eye.z + t * dz - middle.z) < wide) return true
+  }
+  return false
+}
+
 /** The share of the falls behind trunks when a scene opens, wide and on a phone, along the path of the water. */
 function hidden({ CameraRig, draftFrame, inPicture, trunkAt }, s, terrain, wood, falls) {
   const still = Object.assign(draftFrame(s), { intro: 0, breath: 0 })
+  let lastEye, trunks
+  const blocked = []
   return [16 / 9, 9 / 19.5].map((aspect) => {
     const rig = new CameraRig(), { camera } = rig
     rig.frame(s)
     rig.update(aspect, s.fov, 0, still, terrain)
     camera.updateMatrixWorld()
-    const eye = camera.position, trunks = wood.filter(({ x, z }) => Math.hypot(x - eye.x, z - eye.z) < 60)
-    const water = falls.filter((place) => {
+    // Each crop has its own visible water samples. Where they overlap,
+    // the ray to a sample is identical if the eye has not moved.
+    const eye = camera.position
+    if (!lastEye || !eye.equals(lastEye)) {
+      lastEye = eye
+      trunks = wood.filter(({ x, z }) => Math.hypot(x - eye.x, z - eye.z) < 60)
+      blocked.length = 0
+    }
+    let water = 0, covered = 0
+    for (const [i, place] of falls.entries()) {
       const at = inPicture(camera, ...place)
-      return at && at.x > 0 && at.x < 1 && at.y > 0 && at.y < 1
-    })
-    const behind = ([x, y, z]) => trunks.some((tree) => {
-      const dx = x - eye.x, dz = z - eye.z, t = ((tree.x - eye.x) * dx + (tree.z - eye.z) * dz) / (dx * dx + dz * dz)
-      if (t <= 0 || t >= 1) return false
-      const h = eye.y + t * (y - eye.y) - tree.y, middle = trunkAt(tree, Math.max(0, h))
-      if (h > tree.length) return false
-      const wide = middle.radius * (1 + s.redwoodFlare * .45 * Math.exp(-Math.max(0, h) / tree.radius / 1.4))
-      return Math.hypot(eye.x + t * dx - middle.x, eye.z + t * dz - middle.z) < wide
-    })
-    return water.filter(behind).length / (water.length || 1)
+      if (!(at && at.x > 0 && at.x < 1 && at.y > 0 && at.y < 1)) continue
+      water++
+      blocked[i] ??= behind(eye, place, trunks, s.redwoodFlare, trunkAt)
+      if (blocked[i]) covered++
+    }
+    return covered / (water || 1)
   })
 }
 

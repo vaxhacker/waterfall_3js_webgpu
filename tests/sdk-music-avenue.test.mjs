@@ -1,0 +1,251 @@
+import assert from 'node:assert/strict'
+import {
+  MusicHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
+  catalog, deviceNames, devicesOn, stripDevices, trackDevices,
+  programSource, programsFor,
+  test,
+} from './midi/programs.mjs'
+
+const key = 'strip:Avenue'
+const names = ['Default', 'Flat transfer', 'Cobalt lacquer', 'Open windows', 'Night pressing']
+function desk(t) {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  const docs = new MusicDocuments(project, transport)
+  const row = place => devicesOn(project, place).find(d => d.entry.key === key)
+  return { project, docs, row }
+}
+
+test('Avenue is one effect in the picker, fixed after the movable rack on every strip', t => {
+  const { project, row } = desk(t)
+  const found = catalog().filter(d => d.title === 'Waterfall Avenue')
+  assert.deepEqual(found.map(d => [d.key, d.kind]), [[key, 'effect']])
+  assert.equal(deviceNames.get('avenue').at, key)
+  assert.ok(found[0].tags.includes('mastering'))
+  const one = project.addMidiTrack()
+  const uid = addDevice(project, one, key)
+  const bus = project.audioTo(one)
+  const two = project.addMidiTrack()
+  project.routeAudio(two, bus)
+  assert.equal(row(two).uid, uid)
+  assert.deepEqual(row(one).shared, [two])
+  assert.equal(trackDevices(project, one).at(-1).uid, uid)
+  for (const place of [one, bus, 'TapeA', 'TapeB', 'Master']) {
+    assert.ok(addable(place).includes(found[0]))
+    if (place !== one && place !== bus) addStripDevice(project, place, key)
+    assert.deepEqual(programsFor(place, key).map(p => p.name), names)
+    if (place === one) continue
+    assert.throws(() => addStripDevice(project, place, key), /already on this audio strip/)
+    for (const id of ['Gate', 'Drive']) addStripDevice(project, place, 'strip:' + id)
+    const chain = () => stripDevices(project, place)
+    const fixed = chain().at(-1)
+    assert.equal(fixed.entry.key, key)
+    assert.equal(fixed.index, undefined)
+    assert.equal(fixed.moveTo, undefined)
+    assert.equal(canMoveTo(fixed, 0), false)
+    const drive = chain().at(-2)
+    assert.equal(canMoveTo(drive, chain().length - 1), false)
+    assert.throws(() => drive.moveTo(chain().length - 1), RangeError)
+    drive.moveTo(0)
+    assert.equal(chain()[0].uid, drive.uid)
+    assert.equal(chain().at(-1).uid, fixed.uid)
+    assert.ok(!project.settings.effectChains[place].includes('Avenue'))
+  }
+})
+
+test('undo puts Avenue back on the same return, never on a closed or replacement return', t => {
+  const { project, row, docs } = desk(t)
+  project.addReturn()
+  project.addReturn()
+  for (const id of project.returns.toReversed()) {
+    const bus = project.returnChannel(id)
+    addStripDevice(project, bus, key)
+    const before = docs.save()
+    const back = row(bus).remove()
+    back()
+    assert.ok(docs.save() === before, id + ' lost Avenue')
+    const again = row(bus).remove()
+    project.removeReturn(id)
+    again()
+    assert.equal(project.settings.avenue?.[bus], undefined)
+    project.addReturn()
+    again()
+    assert.equal(row(bus), undefined)
+  }
+})
+
+test('Factory and User programs belong to a single Avenue insert and never change power or clock', t => {
+  const { project, row, docs } = desk(t)
+  const one = project.addMidiTrack()
+  addDevice(project, one, key)
+  addStripDevice(project, 'Master', key)
+  const source = programSource(row(one))
+  assert.deepEqual(source.list().filter(p => p.bank === 'Factory').map(p => p.name), names)
+  const other = row('Master').settings.read()
+  const tempo = project.sequence.tempo
+  row(one).setBypassed(true)
+  for (const name of names) {
+    source.load('factory:' + name)
+    assert.deepEqual(source.current(), { id: 'factory:' + name, edited: false })
+    assert.equal(row(one).bypassed, true)
+    assert.ok(!('power' in row(one).settings.read()))
+  }
+  row(one).settings.write({ Ltrim: -7, audioTempo: 45, power: 1 })
+  assert.equal(row(one).bypassed, true)
+  assert.equal(project.sequence.tempo, tempo)
+  assert.deepEqual(row('Master').settings.read(), other)
+  const mine = source.save('Left')
+  programSource(row('Master')).load(mine.id)
+  assert.equal(row('Master').settings.read().Ltrim, -7)
+  assert.equal(row('Master').bypassed, false)
+  const before = docs.save()
+  assert.throws(() => row(one).settings.write({ Ltrim: 99 }), RangeError)
+  assert.equal(docs.save(), before)
+  const undo = row(one).remove()
+  assert.equal(row(one), undefined)
+  row('Master').settings.write({ Rtrim: -4 })
+  undo()
+  assert.equal(row(one).settings.read().Ltrim, -7)
+  assert.equal(row(one).bypassed, true)
+  assert.equal(row('Master').settings.read().Rtrim, -4)
+  const again = row(one).remove()
+  addDevice(project, one, key)
+  again()
+  assert.equal(row(one).settings.read().Ltrim, 0, 'a replacement owns its sound')
+})
+
+test('Avenue survives save, reopen and track undo, and its offline frame drives the Studio kernel', t => {
+  const { project, docs, row } = desk(t)
+  const bus = project.addAudioTrack()
+  assert.equal(JSON.parse(docs.save()).settings.avenue, undefined)
+  for (const place of [bus, 'TapeA', 'TapeB', 'Master']) addStripDevice(project, place, key)
+  row(bus).settings.write({ InputOn: 1, Lpole: 1, swap: 1 })
+  row('TapeB').setBypassed(true)
+  programSource(row('TapeA')).load('factory:Cobalt lacquer')
+  const file = docs.save()
+  const opened = desk(t)
+  opened.docs.load(file)
+  assert.equal(opened.docs.save(), file)
+  assert.equal(opened.row('TapeB').bypassed, true)
+  assert.equal(opened.row('TapeA').settings.read().ToneOn, 1)
+  const offline = opened.project.frame(0, true, true)
+  assert.deepEqual(offline.avenue, opened.project.frame(0, false, true).avenue)
+  const unit = avenueKernel(48000, offline.avenue[bus].patch)
+  const l = new Float32Array(128).fill(.125), r = new Float32Array(128).fill(.25)
+  const outL = new Float32Array(128), outR = new Float32Array(128)
+  unit.process(0, l, r, outL, outR)
+  assert.deepEqual(outL, r)
+  assert.deepEqual(outR, l.map(x => -x))
+  row('Master').settings.write({ monitor: 4 })
+  const history = new MusicHistory(docs)
+  t.after(() => history.close())
+  project.removeAudioTrack(bus)
+  assert.equal(project.settings.avenue[bus], undefined, 'no effect parked on a vacant track')
+  assert.ok(history.undo())
+  assert.equal(row(bus).settings.read().Lpole, 1)
+  assert.equal(row('Master').settings.read().monitor, 4)
+  for (const place of [bus, 'TapeA', 'TapeB', 'Master']) row(place).remove()
+  assert.equal(JSON.parse(docs.save()).settings.avenue, undefined)
+})
+
+function workletNode(t) {
+  const ctx = { currentTime: 0, sampleRate: 48000, state: 'running', audioWorklet: { addModule: async () => {} } }
+  const param = () => {
+    const set = v => (p.value = v)
+    const p = { value: 0, setValueAtTime: set, setTargetAtTime: set, linearRampToValueAtTime: set, cancelScheduledValues() {} }
+    return p
+  }
+  class Node {
+    context = ctx
+    to = new Set()
+    port = { postMessage() {}, close() {} }
+    connect(other) { this.to.add(other); return other }
+    disconnect(other) { if (other) this.to.delete(other); else this.to.clear() }
+  }
+  ctx.createGain = () => Object.assign(new Node(), { gain: param() })
+  ctx.createDelay = () => Object.assign(new Node(), { delayTime: param() })
+  const old = globalThis.AudioWorkletNode
+  globalThis.AudioWorkletNode = Node
+  t.after(() => { globalThis.AudioWorkletNode = old })
+  return Node
+}
+
+for (const letter of ['C', 'D']) test('Avenue alone opens return ' + letter, async t => {
+  const { project, row } = desk(t)
+  const Node = workletNode(t)
+  project.addReturn()
+  project.addReturn()
+  const id = project.returnChannel(letter)
+  addStripDevice(project, id, key)
+  row(id).settings.write({ InputOn: 1, Ltrim: -6 })
+  const insert = createInsert(id, new Node(), new Node())
+  t.after(() => insert.close())
+  for (let i = 0; i < 2; i++) {
+    insert.update(project.frame(0, true, true), 0, true, false)
+    if (!i) assert.equal(insert.processing, false, 'waiting for the worklet adds no dry copy')
+    await insert.ready
+    assert.equal(insert.avenue.processing, true)
+  }
+  assert.equal(insert.processing, true, 'the mixer can open the return level')
+  row(id).setBypassed(true)
+  insert.update(project.frame(0, true, true), 0, true, false)
+  assert.equal(insert.processing, false, 'bypass closes the return again')
+})
+
+// With the echo/room bypassed and no movable effects, a return has to open
+// its direct send for Avenue only once the worklet can process the sound.
+test('Avenue can be the only effect on a return without leaking a bypassed send', async t => {
+  const { project, row } = desk(t)
+  const Node = workletNode(t)
+  const send = new Node()
+  const insert = createInsert('TapeB', new Node(), new Node(), undefined, send)
+  t.after(() => insert.close())
+  const update = (frame, parallel = true) => insert.update({ ...frame, effectChains: { TapeB: [] } }, 0, true, parallel)
+  const direct = () => [...send.to][0].gain.value
+  addStripDevice(project, 'TapeB', key)
+  row('TapeB').settings.write({ InputOn: 1, Ltrim: -6 })
+  update(project.frame(0, true, true))
+  assert.equal(direct(), 0)
+  await insert.ready
+  assert.ok(insert.avenue.processing)
+  assert.equal(direct(), 1)
+  update(project.frame(0), false)
+  assert.equal(direct(), 0, 'a wet return never gets a second copy')
+  update(project.settings)
+  assert.equal(direct(), 0, 'an ordinary WaterfallSim frame keeps its existing wiring')
+  update(project.frame(0))
+  assert.equal(direct(), 1)
+  row('TapeB').setBypassed(true)
+  update(project.frame(0))
+  assert.equal(direct(), 0)
+})
+
+test('the picker and the fixed device show the Avenue console inside one titlebar', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, preview, row, rack, chain, project } = await panel(t, 'TapeB', key)
+  assert.ok(rack.shadowRoot.querySelector('program-bar'))
+  assert.equal(rack.shadowRoot.querySelector('.grip'), null)
+  for (const host of [preview, rack]) {
+    const face = host.querySelector('music-avenue')
+    await face.updateComplete
+    const root = face.shadowRoot
+    assert.equal(root.querySelector('input[type=file],program-bar,[aria-label="Avenue strip"],[aria-label="Avenue program"]'), null)
+    for (const name of ['Input', 'Tone', 'Filter', 'Limiter', 'Output'])
+      assert.ok(root.querySelector('[aria-label="' + name + ' module"]'), name)
+    if (host === preview) continue
+    const input = root.querySelector('[aria-label="L Input value"]')
+    input.value = '5'
+    input.dispatchEvent(new window.Event('change'))
+    await chain.updateComplete
+    await face.updateComplete
+    assert.equal(row().settings.read().Rtrim, 5, 'linked controls')
+    const undo = [...root.querySelectorAll('button')].find(el => el.textContent === 'Undo')
+    project.addAudioTrack()
+    await chain.updateComplete
+    await face.updateComplete
+    assert.ok(!undo.disabled, 'adding another track keeps this device’s Undo')
+    undo.click()
+    assert.equal(row().settings.read().Rtrim, 0)
+  }
+})

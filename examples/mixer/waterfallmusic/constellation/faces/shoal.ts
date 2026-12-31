@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { Directive, directive, type ChildPart } from 'lit/directive.js'
@@ -196,11 +197,8 @@ function key(label: string, active: boolean, action: () => void, title: string) 
 }
 
 function selector(label: string, values: string[], index: number, change: (value: number) => void) {
-  return html`<select aria-label=${label} title=${label}
-    style=${board + 'width:100%;padding:3px 5px;background:#0d252f;color:#ccfff2;border-color:#547377;'}
-    @change=${(e: Event) => change((e.currentTarget as HTMLSelectElement).selectedIndex)}>
-    ${values.map((name, i) => html`<option .selected=${i === index}>${name}</option>`)}
-  </select>`
+  const style = board + 'width:100%;padding:3px 5px;background:#0d252f;color:#ccfff2;border-color:#547377;'
+  return choiceMenu(html, { label, style, choices: values }, index, change)
 }
 
 function slider(

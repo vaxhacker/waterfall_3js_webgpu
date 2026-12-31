@@ -12,8 +12,15 @@ export interface Dial {
   choices?: string[]
   /** Stored state that the instrument face normally edits directly. */
   advanced?: boolean
-  /** Values the panel never offers. A saved one reads as the minimum, Off. */
+  hidden?: boolean
+  /** Values the panel never offers. Raw edits map these to Off. */
   reserved?: readonly number[]
+}
+export function inputLevel(samples?: Float32Array) {
+  if (!samples?.length) return 0
+  let power = 0
+  for (const x of samples) if (Number.isFinite(x)) power += x * x
+  return Math.sqrt(power / samples.length)
 }
 /** Volume, pan and expression belong to the channel strip. No device may drive them. */
 export const stripControllers: readonly number[] = [7, 10, 11]
@@ -91,20 +98,38 @@ export interface AudioFrame extends Score {
   opening?: Stereo
   sources: readonly Source[]
 }
+/** A restarting instrument has no tail buffer. Ease only the end of a looping pass. */
+export function endLoop(frame: AudioFrame) {
+  if (!frame.loop) return
+  const count = Math.min(frame.left.length, Math.round(frame.rate * 0.002))
+  for (let i = 0; i < count; i++) {
+    const u = i / count
+    const gain = u * u * (3 - 2 * u)
+    for (const side of [frame.left, frame.right]) {
+      const j = side.length - 1 - i
+      side[j] = side[j]! * gain
+    }
+  }
+}
 export interface Face extends Score {
   illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
   patch: Patch
   change: (values: Patch, expected?: Patch) => void
+  /** A playable face may audition notes at concert pitch until stop-preview. */
+  audition?: { root: number; events: EventTarget } | undefined
   /** Sample transport position at gesture time. Stopped is -1. */
   now?: () => number
   tick: number
+  /** The titlebar around it shows the power and the presets. */
+  titled?: boolean | undefined
 }
 export interface Device {
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
+  wholeCycle?: boolean
   /** A continuous instrument may sound without incoming notes. */
   continuous?: (patch: Patch) => boolean
   help: string
@@ -116,6 +141,8 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
+  /** Settings applied on add and reset, relative to the dial defaults. */
+  start?: Patch
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void

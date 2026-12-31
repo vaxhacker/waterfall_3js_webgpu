@@ -367,6 +367,11 @@ export function takeOut(terms: Term[], k: number, axis: Axis = 'u'): { left: Ter
   return { left, taken };
 }
 
+/** Shelve terms under ids of their own. The surface they came from can be applied again. */
+export function shelve(shelf: Term[], taken: Term[], newId: () => string): Term[] {
+  return [...shelf, ...taken.map((t) => ({ ...t, id: newId() }))];
+}
+
 /** Put terms back: each one's amount is added to a term with the same two numbers, or it comes back
  *  as a term of its own (with the id `newId` gives). */
 export function putBack(terms: Term[], back: Pick<Term, 'n' | 'm' | 'amount'>[], newId: () => string): Term[] {

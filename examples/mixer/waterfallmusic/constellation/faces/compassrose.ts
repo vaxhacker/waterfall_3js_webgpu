@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -195,10 +196,7 @@ function compass({ patch: p, change }: Face, reading: Reading) {
 
 function select({ patch: p, tick, change }: Face, key: string) {
   const d = dial(key)
-  return html`<select style=${choice} aria-label=${d.label}
-    @change=${(e: Event) => change(retime(p, tick, { [key]: Number((e.currentTarget as HTMLSelectElement).value) }))}>
-    ${d.choices!.map((s, i) => html`<option value=${i} .selected=${p[key] === i}>${s}</option>`)}
-  </select>`
+  return choiceMenu(html, { ...d, style: choice }, p[key]!, n => change(retime(p, tick, { [key]: n })))
 }
 
 function slider({ patch: p, change }: Face, key: string, label: string, field?: Field) {
@@ -382,17 +380,23 @@ function sockets({ patch: p, change, targets }: Face, field: Field) {
       const selected = targets[dest - 1]?.name
       return html`<label style="display:grid;grid-template-columns:minmax(0,1fr);min-width:0;gap:3px;align-content:start">
         <span style=${legend}>Socket ${slot.toUpperCase()}</span>
-        <select style=${choice} aria-label=${dial(key).label}
-          @change=${(e: Event) => change(assign(p, key, Number((e.currentTarget as HTMLSelectElement).value)))}>
-          ${destinations.map((label, j) => {
-            const source = field.sources[j]
-            const suffix =
-              source === undefined || dest === j
-                ? ''
-                : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
-            return html`<option value=${j} .selected=${dest === j}>${label + suffix}</option>`
-          })}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: dial(key).label,
+            style: choice,
+            choices: destinations.map((label, j) => {
+              const source = field.sources[j]
+              const suffix =
+                source === undefined || dest === j
+                  ? ''
+                  : ' · Replaces lane ' + (source + 1) + (p['a' + source] === j ? ' A' : ' B')
+              return label + suffix
+            }),
+          },
+          dest,
+          n => change(assign(p, key, n)),
+        )}
         ${selected ? html`<span style="overflow-wrap:anywhere;color:#b6ded4;font-size:12px">${selected}</span>` : null}
       </label>`
     })}

@@ -16,7 +16,9 @@ import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { needleScale } from '@waterfallsim/studio/ui/needle-gauge'
 import '@waterfallsim/studio/ui/device-strip'
 import '@waterfallsim/studio/ui/chain-lane'
+import { TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import styles from './styles/compressor.css'
+import column from './styles/column-face.css'
 import meterStyles from './styles/gain-reduction.css'
 
 const showTime = (ms: number) => ms < 1 ? Math.round(ms * 1000) + ' µs' : +ms.toFixed(2) + ' ms'
@@ -67,7 +69,8 @@ const programs=(track:TrackId)=>gluePresets.map(({patch,...info})=>({...info,pat
  * supplies an envelope, never the raw input track. */
 export class MasterCompressor extends SettingsPanel {
   static override properties={track:{},running:{type:Boolean},base:{attribute:false}}
-  static override styles=[...super.styles,styles]
+  static override styles=[...super.styles,styles,column]
+  private readonly titled = new TitledFace(this)
   declare base?: Settings
   protected override get writtenDials() { return this.base ?? super.writtenDials }
   declare track:TrackId
@@ -149,7 +152,7 @@ export class MasterCompressor extends SettingsPanel {
           <span>Pulse · ${peak.toFixed(1)} dB</span>
           <b>Compare circuits</b>
         </button>
-        <div class="voice">
+        <div class="voice face-note">
           <strong>${name}${live && live !== name ? ' · Live ' + live : ''}</strong>
           <span>${note}</span>
           <small data-tip="Nominal circuit timing before the detector and automatic recovery.">
@@ -158,7 +161,7 @@ export class MasterCompressor extends SettingsPanel {
         </div>
         <div class="color-stage" ?data-idle=${live === 'Clean'}>
           ${this.dial(k.audioGlueColor, 'Color')}
-          ${live === 'Clean' ? html`<small>Stored · Clean skips Color</small>` : nothing}
+          ${live === 'Clean' ? html`<small class="face-note">Stored · Clean skips Color</small>` : nothing}
         </div>
       </div>
       ${this.comparing ? html`<glue-bench .dials=${this.snapshot} @dismiss=${this.toggleComparison}
@@ -190,7 +193,7 @@ export class MasterCompressor extends SettingsPanel {
     const active=s[k.audioGlueMix]>0 && s[k.audioGlueBypass]<0.5
     const source=detectorLanes[Math.round(s[k.audioGlueSource])]??-1
     const savedSource=detectorLanes[Math.round(this.writtenDials[k.audioGlueSource])]??-1
-    return html`
+    const strip = html`
       <device-strip label="Glue" .field=${k.audioGlueBypass} .mix=${k.audioGlueMix} .subject=${trackName(this.track)+' Glue'}
         hint="Compress this strip. Off keeps the settings and passes the original through. Turning on at zero mix restores 100%."
         .settings=${this.writtenDials} .recipes=${this.presets}>
@@ -203,11 +206,15 @@ export class MasterCompressor extends SettingsPanel {
             }}></chain-lane>
           ${this.routing(k.audioGlueSource,'Glue detector')}
         </div>
-      </device-strip>
-      <section class="chassis" aria-label=${trackName(this.track)+' compressor'}>
+      </device-strip>`
+    // Without a preset picker the key fits beside the two circuit menus.
+    return html`
+      ${this.titled.on ? nothing : strip}
+      <section class="chassis stack-choices" aria-label=${trackName(this.track)+' compressor'}>
         ${this.circuit()}
+        ${this.titled.on ? strip : nothing}
         <div class="instruments">
-          <div class="bank detector">
+          <div class="bank detector dial-bank">
             ${this.dial(k.audioGlueThreshold,'Threshold')}
             ${this.dial(k.audioGlueRatio,'Ratio')}
             ${this.dial(k.audioGlueKnee,'Knee')}
@@ -215,7 +222,7 @@ export class MasterCompressor extends SettingsPanel {
           </div>
           <div class="meter">
             <glue-gauge .track=${this.track} .running=${this.running !== false} .enabled=${active}></glue-gauge>
-            <div class="legend">${this.describe(source)}</div>
+            <div class="legend face-note">${this.describe(source)}</div>
           </div>
           <div class="bank time">
             ${this.dial(k.audioGlueAttack,'Attack')}

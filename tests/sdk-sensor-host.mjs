@@ -46,7 +46,6 @@ async function scopedPickers(page) {
 export async function sensorHostChecks(page) {
   const sensor = page.locator('sensor-studio')
   const matrix = sensor.locator('.matrix input-targets')
-  const input = page.locator('#desktop-input side-chain')
   const button = (host,name) => host.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.project.describe())
   const original = await model()
@@ -54,15 +53,16 @@ export async function sensorHostChecks(page) {
   const active = await page.evaluate(async()=>{
     const h = window.waterfallMusic
     await h.openInput({picture:null})
-    return h.desktop.active
+    return h.launcher.active
   })
   assert.equal(active,'sensor')
   await matrix.waitFor({state:'attached'})
-  assert.match(await sensor.getByRole('status').filter({hasText:/connected audio/}).innerText(),/no water, scene or picture readings/)
+  assert.equal(await sensor.getByRole('status').filter({hasText:/connected audio/}).count(),0)
   assert.equal(await sensor.locator('sensor-screen,picture-sampler,pickup-meter,.connect').count(),0)
   assert.equal(await sensor.getByRole('tab').count(),0)
   assert.equal(await matrix.getByRole('button',{name:/^(Scene|Synesthesia|Water pickup|Contacts)$/}).count(),0)
-  await button(matrix,'Drums & grains').waitFor()
+  // It opens on the mix, which is what the sidechain hears here.
+  await button(matrix,'Drums & grains').click()
   await button(matrix,'Kick').click()
   await button(matrix,'Map Kick').waitFor()
   await button(matrix,'Grain burst').click()
@@ -87,7 +87,7 @@ export async function sensorHostChecks(page) {
   })
   await button(inline,'Change source').waitFor()
   assert.deepEqual(await model(),changed)
-  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
 
   // A standalone socket must read the resolved value from its own host.
   const live = await page.evaluate(async()=>{
@@ -111,31 +111,16 @@ export async function sensorHostChecks(page) {
   assert.equal(live.markers.length,2)
   assert.ok(live.markers.every(pos=>pos.endsWith('%')))
 
+  // The desk has no window for an outside source. Every way there leads to Sens0R.
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
-    h.desktop.close('sensor')
+    h.launcher.close('sensor')
     await h.openInput(null)
   })
-  const choices = input.getByRole('combobox',{name:'Choose source'})
-  await choices.waitFor()
-  assert.equal(await input.getByRole('button', { name: /Mixer.*Playback/ }).count(), 0)
-  assert.deepEqual(await choices.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),
-    ['Tab','Mic','Mix'])
-  assert.equal(await input.locator('input[type=file]').count(),0)
-  await input.getByRole('tab',{name:'Response',exact:true}).click()
-  const response = input.getByRole('combobox',{name:'Response preset'})
-  await response.waitFor()
-  assert.equal(await response.locator('optgroup').count(),1)
-  assert.ok(await response.locator('option').count()>1)
-  await response.selectOption({index:1})
-  assert.equal(await input.getByRole('combobox',{name:'Response scope'}).count(),0)
-  assert.equal(await input.getByRole('button',{name:/^Play /}).count(),0)
+  await matrix.waitFor({state:'attached'})
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.launcher.active),'sensor')
+  assert.ok(!await page.evaluate(()=>window.waterfallMusic.launcher.apps.some(({id})=>id==='input'||id==='scrubz')))
   assert.deepEqual(await model(),changed)
-  await page.evaluate(async()=>{
-    const h=window.waterfallMusic
-    await h.openInput('chainDepth')
-    h.desktop.close('input')
-  })
   await page.reload()
-  console.log('Passed scoped Sens0R sources, score mappings, Input choices, live destination and simulator defaults')
+  console.log('Passed scoped Sens0R sources, score mappings, live destination and simulator defaults')
 }

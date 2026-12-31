@@ -3,6 +3,7 @@ mix-source, .picker, .empty { margin: 0 12px; border-top: var(--edge); }
 mix-source[dimmed] { opacity: .66; }
 .picker, .empty { display: grid; gap: 10px; padding: 12px 0; }
 .picker strong { margin-right: auto; }
+.empty > :is(strong, small), .result > small { display: var(--panel-help, inline); }
 .empty { padding: 16px 0 20px; }
 .result {
   background: linear-gradient(120deg,#1c292b,#1d2429);

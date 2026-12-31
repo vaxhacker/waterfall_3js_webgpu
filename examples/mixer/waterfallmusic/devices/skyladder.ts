@@ -1,3 +1,4 @@
+import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const patterns = [
@@ -155,7 +156,7 @@ function run(p: Patch, score: Score) {
   const beat = beatLengths[p.beats!]!
   const limit = score.length
   const edges: Edge[] = []
-  for (const [id, input] of score.notes.slice(0, 512).entries()) {
+  for (const [id, input] of inputNotes(score).entries()) {
     if (
       !(
         input.at >= 0 &&
@@ -192,7 +193,7 @@ function run(p: Patch, score: Score) {
   if (key === 12) key = (edges[0]?.input.note ?? 0) % 12
   // At most 1024 input edges, 24 beat boundaries and 600 pulses on the
   // longest host loop at the shortest supported free interval.
-  for (let count = 0; count < 2048 && notes.length < 512; count++) {
+  for (let count = 0; count < 2048 * (score.bars ?? 1) && notes.length < noteLimit(score); count++) {
     const at = Math.min(pulse, edges[edge]?.at ?? Infinity, beatAt)
     if (at >= limit - eps) break
     const empty = held.size === 0
@@ -237,7 +238,7 @@ function run(p: Patch, score: Score) {
     const index = (phase + p.offset!) % width
     const shift = (pass % (p.climbs! + 1)) * p.distance!
     const emit = (input: Hit) => {
-      if (notes.length >= 512) return
+      if (notes.length >= noteLimit(score)) return
       const note = transpose(input.note, shift, key, p.mode!)
       if (note < 0 || note > 127) return
       const t = p.ramp ? Math.min(1, (Math.max(0, at - glide) * 15000) / (score.tempo * p.decay!)) : 0
@@ -420,6 +421,7 @@ export const device: Device = {
   accent: '#85dbfc',
   help: 'Play held notes in the chosen order. Latch toggles a key each time it arrives. Distance moves each extension by semitones or scale degrees. Zero passes keeps climbing until release. Gold markers show restarts.',
   dials,
+  wholeCycle: true,
   face,
   process: (values, score) => ({ notes: run(read(values), score).notes }),
   presets: [

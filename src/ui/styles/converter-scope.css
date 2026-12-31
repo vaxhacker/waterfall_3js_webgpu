@@ -81,3 +81,8 @@ path { vector-effect: non-scaling-stroke; }
   .trace, .dots, .edge { stroke: Highlight; }
   .original { stroke: CanvasText; }
 }
+
+@container device-column (width >= 0px) {
+  .ticks, .readout { font-size: 11px; }
+  .heading { flex-wrap: wrap; gap: 3px; }
+}

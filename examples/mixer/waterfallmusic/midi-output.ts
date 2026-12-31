@@ -1,4 +1,5 @@
 import { channelNumbers, type MidiEvent, type StepSequence } from '@waterfallmusic/sdk/sequence'
+import { type LoopClock, songTime, soundingLap, soundingLaps } from '@waterfallmusic/sdk/loop-clock'
 
 type Bytes = MidiEvent['bytes']
 type Packet = { key: string; bytes: Bytes }
@@ -15,6 +16,8 @@ export interface MidiClock {
   origin: number
   start: number
   end: number
+  /** The part of the song that repeats. Without it the whole song does. */
+  loop?: LoopClock | undefined
 }
 
 function apply(state: State, { key, bytes }: Packet) {
@@ -26,12 +29,12 @@ function release(key: string, bytes: Bytes): Packet {
 }
 const onLap = <T>(laps: T[], lap: number) => laps[Math.min(lap, laps.length - 1)]!
 const timed = (e: MidiEvent) => e.voice !== undefined || !!e.automation
-function packet(event: MidiEvent, lap: number): Packet {
+function packet(event: MidiEvent, id: number): Packet {
   const { voice, bytes } = event
   // Two identical pitches can belong to separate tracks. Include the lap
   // so a stalled tab can't mistake last bar's note for this bar's attack.
   const key =
-    voice === undefined ? [bytes[0], bytes[0] >> 4 === 11 ? bytes[1] : ''].join(':') : lap + '/' + voice
+    voice === undefined ? [bytes[0], bytes[0] >> 4 === 11 ? bytes[1] : ''].join(':') : id + '/' + voice
   return { key, bytes }
 }
 
@@ -41,8 +44,11 @@ export class MidiQueue {
   private heard: State = new Map()
   private future: { at: number; message: Packet }[] = []
   private planned: State = new Map()
+  // When each sounding note was struck, on the audio clock.
+  private struck = new Map<string, number>()
   private through = -Infinity
   private revision = -1
+  private loopVersion = 0
   // One list per lap until every delayed note has come round. The last repeats.
   private events: MidiEvent[][] = []
   private lastTime = 0
@@ -63,12 +69,17 @@ export class MidiQueue {
       throw RangeError('Invalid MIDI clock')
     for (const channel of channels) score.channel(channel)
   }
+  private delivered(message: Packet) {
+    apply(this.heard, message)
+    // Until delivery a queued release can still be cancelled by an edit.
+    if (message.bytes[0] >> 4 === 8) this.struck.delete(message.key)
+  }
   private settle(now: number) {
     let count = 0
     for (const event of this.future) {
       if (event.at > now) break
       if (!this.port.clear) this.port.send(event.message.bytes)
-      apply(this.heard, event.message)
+      this.delivered(event.message)
       count++
     }
     if (count) this.future.splice(0, count)
@@ -124,6 +135,7 @@ export class MidiQueue {
     for (const bytes of this.heard.values()) this.silence(bytes)
     this.heard.clear()
     this.planned.clear()
+    this.struck.clear()
     this.through = -Infinity
   }
   invalidate() {
@@ -135,7 +147,11 @@ export class MidiQueue {
   disarm(channel: number, now = performance.now()) {
     const matches = (bytes: Bytes) => (bytes[0] & 15) + 1 === channel
     if (this.port.clear) this.settle(now)
-    const keep = this.future.filter(({ message }) => !matches(message.bytes))
+    const keep = this.future.filter(({ message }) => {
+      if (!matches(message.bytes)) return true
+      this.struck.delete(message.key)
+      return false
+    })
     if (this.port.clear && keep.length !== this.future.length) {
       this.port.clear()
       for (const { message, at } of keep) this.port.send(message.bytes, at)
@@ -146,75 +162,114 @@ export class MidiQueue {
       if (!matches(bytes)) continue
       this.silence(bytes)
       this.heard.delete(key)
+      this.struck.delete(key)
     }
     for (const [key, bytes] of this.planned) if (matches(bytes)) this.planned.delete(key)
+  }
+  /** The bars of a cycle get other numbers when it becomes longer. A note that
+   * is held across that edit is still the same note, struck at the same time.
+   * So is one that is held over a jump between two equal bars. */
+  private rename(desired: State, attacks: ReadonlyMap<string, number>) {
+    for (const [key, bytes] of [...this.planned]) {
+      const at = this.struck.get(key)
+      if (at === undefined || bytes[0] >> 4 !== 9 || desired.has(key)) continue
+      for (const [name, time] of attacks) {
+        const next = desired.get(name)
+        if (!next || this.planned.has(name) || Math.abs(time - at) > 1e-6) continue
+        if (next[0] !== bytes[0] || next[1] !== bytes[1]) continue
+        for (const state of [this.planned, this.heard]) if (state.delete(key)) state.set(name, bytes)
+        for (const { message } of this.future) if (message.key === key) message.key = name
+        break
+      }
+    }
   }
   private wire() {
     return this.score.laps(() => this.score.messages().filter(e => this.channels.has((e.bytes[0] & 15) + 1)))
   }
   schedule(seconds: number, now = performance.now()) {
-    const { start, end, origin } = this.clock
+    const { start, end, loop } = this.clock
     if (!Number.isFinite(seconds) || !Number.isFinite(now)) throw RangeError('Invalid MIDI time')
     if (seconds >= end) return this.stop(now)
     if (this.port.clear || this.through >= seconds) this.settle(now)
     const until = Math.min(end, seconds + 0.12)
     if (until < start) return
-    const span = this.score.seconds
     const send = (message: Packet, time: number) => {
       const at = Math.max(this.lastTime, now + (time - seconds) * 1000)
       if (this.port.clear) this.port.send(message.bytes, at)
       else if (at <= now) this.port.send(message.bytes)
       this.lastTime = at
       apply(this.planned, message)
-      if (at <= now) apply(this.heard, message)
+      if (at <= now) this.delivered(message)
       else this.future.push({ at, message })
     }
-    if (this.through + epsilon < seconds || this.revision !== this.score.scheduleVersion) {
-      this.cancel(now)
-      this.revision = this.score.scheduleVersion
-      this.through = Math.max(start, seconds)
-      const laps = this.score.currentLap(this.through - origin, () => this.wire())
-      this.events = laps.map(messages => messages.filter(timed))
-      const phase = this.score.patternTime(this.through - origin)
-      const lap = Math.round((this.through - origin - phase) / span)
+    // Bring the port to the state that the score has at this moment. Seek into
+    // a held chord, silence a muted part, or replace a pending note. A
+    // controller edit alone must leave sounding notes untouched.
+    const settleOn = (events: MidiEvent[], id: number, base: number, phase: number, time: number) => {
       const desired: State = new Map()
-      for (const event of onLap(laps, lap)) {
+      const attacks = new Map<string, number>()
+      for (const event of events) {
         if (event.seconds > phase + epsilon) break
-        apply(desired, packet(event, lap))
+        const message = packet(event, id)
+        apply(desired, message)
+        if (event.bytes[0] >> 4 === 9) attacks.set(message.key, base + event.seconds)
       }
-      // Seek into a held chord, silence a muted part, or replace a pending
-      // note. A controller edit alone must leave sounding notes untouched.
-      for (const [key, bytes] of this.heard) {
+      this.rename(desired, attacks)
+      for (const [key, bytes] of [...this.planned]) {
         const next = desired.get(key)
         if (bytes[0] >> 4 === 9 && (!next || next[0] !== bytes[0] || next[1] !== bytes[1]))
-          send(release(key, bytes), this.through)
+          send(release(key, bytes), time)
         else if (!next && bytes[0] >> 4 !== 9) {
           const rest = this.neutral(bytes)
-          if (rest) send({ key, bytes: rest }, this.through)
+          if (rest) send({ key, bytes: rest }, time)
         }
       }
       for (const [key, bytes] of desired) {
         const old = this.planned.get(key)
-        if (!old || (bytes[0] >> 4 !== 9 && bytes.some((n, i) => n !== old[i])))
-          send({ key, bytes }, this.through)
+        if (!old || (bytes[0] >> 4 !== 9 && bytes.some((n, i) => n !== old[i]))) send({ key, bytes }, time)
       }
+      for (const [key, at] of attacks) this.struck.set(key, at)
+      for (const key of this.struck.keys()) if (!this.planned.has(key)) this.struck.delete(key)
+    }
+    const heard = soundingLap(this.clock, this.score, Math.max(start, seconds))
+    if (
+      this.through + epsilon < seconds ||
+      this.revision !== this.score.scheduleVersion ||
+      this.loopVersion !== (loop?.version ?? 0)
+    ) {
+      this.cancel(now)
+      this.revision = this.score.scheduleVersion
+      this.loopVersion = loop?.version ?? 0
+      this.through = Math.max(start, seconds)
+      const place = songTime(this.clock, this.score, this.through)
+      this.events = this.score.currentLap(place, () => this.wire())
+      const { id, lap, base } = heard
+      settleOn(onLap(this.events, lap), id, base, this.score.patternTime(place), this.through)
     }
     if (until <= this.through) return this.wait()
     // Adjacent windows are (previous, next]. Include the old lap's final
     // release before a new lap's downbeat, even in a one-cell pattern.
-    const first = Math.floor((this.through - origin + epsilon) / span)
-    if (!Number.isSafeInteger(first)) throw RangeError('MIDI time out of range')
-    const current = Math.floor((Math.max(start, seconds) - origin + epsilon) / span)
-    for (let lap = first; origin + lap * span <= until + epsilon; lap++) {
-      const base = origin + lap * span
+    for (const { id, lap, base, from, to, opens, ends } of soundingLaps(
+      this.clock,
+      this.score,
+      this.through,
+      until,
+    )) {
       // Lookahead past the loop end already belongs to a recall queued for it.
-      const next = lap > current ? this.score.nextLap(() => this.wire()) : undefined
-      for (const event of onLap(next ?? this.events, lap)) {
-        if (!timed(event)) continue
-        const time = base + Math.min(span, event.seconds)
+      const next = id > heard.id ? this.score.nextLap(() => this.wire()) : undefined
+      const events = onLap(next ?? this.events, lap)
+      // At a jump nothing of the last run may hang on. A note that was struck
+      // before the loop start and lasts beyond it sounds from there.
+      if (opens && base + from > this.through + epsilon) settleOn(events, id, base, from, base + from)
+      for (const event of events) {
+        if (!timed(event) || (opens && event.seconds <= from + epsilon)) continue
+        if (ends && event.seconds >= to - epsilon) break
+        const time = base + Math.min(to, event.seconds)
         if (time <= this.through + epsilon) continue
         if (time > until + epsilon || time >= end - epsilon) break
-        send(packet(event, lap), time)
+        const message = packet(event, id)
+        if (event.bytes[0] >> 4 === 9) this.struck.set(message.key, base + event.seconds)
+        send(message, time)
       }
     }
     if (until === end) {
@@ -359,7 +414,13 @@ export class MidiOutput extends EventTarget {
     if (!this.port || !this.channels.size) return
     try {
       const old = this.queue?.clock
-      if (!old || old.start !== clock.start || old.end !== clock.end || old.origin !== clock.origin) {
+      if (
+        !old ||
+        old.start !== clock.start ||
+        old.end !== clock.end ||
+        old.origin !== clock.origin ||
+        old.loop !== clock.loop
+      ) {
         this.stop()
         this.queue = new MidiQueue(this.port, this.score, clock, this.channels, this.failure)
       }

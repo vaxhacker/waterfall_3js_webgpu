@@ -1,4 +1,5 @@
 import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { bufferNotes, strikeStore } from '@waterfallmusic/sdk/constellation/voices'
 
 export type Well = 'a' | 'b'
 export const seeds = 16
@@ -320,8 +321,37 @@ const defaults: Patch = {
   fm: 0,
 }
 
+/** The phrase resting on its root, for notes that bring their own pitch. */
+const level = melody(Array<number>(8).fill(intervals.indexOf(0)))
+
 function dial(key: string, label: string, min: number, max: number, hidden = false): Dial {
   return { key, label, min, max, hidden, value: defaults[key] ?? 0, step: 1 }
+}
+
+const strikeLength = (context: BaseAudioContext, patch: Patch, seconds: number) =>
+  Math.max(
+    2,
+    Math.round(Math.min(5, (seconds * (patch.pulse ?? 4) * (patch.span ?? 100)) / 100) * context.sampleRate),
+  )
+
+function render(context: BaseAudioContext, patch: Patch, frame: Frame, length: number) {
+  const buffer = context.createBuffer(1, length, context.sampleRate)
+  renderNote(buffer.getChannelData(0), patch, frame, context.sampleRate)
+  return buffer
+}
+
+const strikes = strikeStore()
+/** What a note of a channel plays. Note 45 is the shared root. Whole
+ * microseconds let a repeated note find its strike again. */
+function noteStrike(context: BaseAudioContext, base: Patch, frame: Frame, note: number) {
+  const patch = { ...base, ...level }
+  const root = frame.root * 2 ** ((note - 45) / 12)
+  const length = strikeLength(context, patch, Math.round(frame.seconds * 1e6) / 1e6)
+  const key = [context.sampleRate, length, root, ...device.dials.map(d => patch[d.key])].join()
+  return {
+    missing: !strikes.has(key),
+    get: () => strikes.get(key, () => render(context, patch, { ...frame, root }, length)),
+  }
 }
 
 function controls(well: Well) {
@@ -340,6 +370,7 @@ export const device: Module = {
   id: 'ripplewell',
   title: 'Ripple Well',
   kind: 'instrument',
+  midi: true,
   accent: '#ffb951',
   tone: [
     'mix',
@@ -366,15 +397,13 @@ export const device: Module = {
     ...Array.from({ length: 8 }, (_, i) => dial(`note${i}`, `Pitch ${i + 1}`, 0, intervals.length - 1, true)),
     {
       ...dial('steps', 'Amplitude steps', 0, 16),
-      legacyValue: 0,
       display: n => (n ? 2 * n + 1 + ' levels' : 'Off'),
     },
     {
       ...dial('peaks', 'Peak shape', -100, 100),
-      legacyValue: 0,
       display: n => (n ? Math.abs(n) + (n < 0 ? '% wide' : '% narrow') : 'Natural'),
     },
-    { ...dial('fm', 'B → A FM', 0, 100), legacyValue: 0, unit: '%' },
+    { ...dial('fm', 'B → A FM', 0, 100), unit: '%' },
   ],
   presets: [
     { name: 'Amber pools', patch: defaults },
@@ -420,28 +449,42 @@ export const device: Module = {
       },
     },
   ],
+  prepare(context, patch, frame, note, ask) {
+    const { missing, get } = noteStrike(context, patch, frame, note)
+    if (missing && !ask) get()
+    return missing
+  },
   create(context, output) {
     const voices = new Set<AudioBufferSourceNode>()
+    const notes = bufferNotes(context, output)
+
+    function strike(patch: Patch, frame: Frame) {
+      const source = context.createBufferSource()
+      source.buffer = render(context, patch, frame, strikeLength(context, patch, frame.seconds))
+      source.connect(output)
+      source.onended = () => {
+        source.disconnect()
+        voices.delete(source)
+      }
+      voices.add(source)
+      source.start(frame.time)
+    }
     return {
+      /** Note 45 is the shared root. Pulse and Length set how long it rings. */
+      trigger(patch, frame, note, velocity) {
+        if (!Number.isInteger(note) || note < 0 || note > 127) return
+        if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+        const source = context.createBufferSource()
+        const buffer = noteStrike(context, patch, frame, note).get()
+        source.buffer = buffer
+        notes.play(source, { at: frame.time, seconds: buffer.duration, velocity })
+      },
+      recall: notes.recall,
       update() {
         // Each strike snapshots the modulated patch supplied by the transport.
       },
       pulse(patch, frame) {
-        const period = patch.pulse ?? 4
-        if (frame.step % period !== 0) return
-        const duration = Math.min(5, (frame.seconds * period * (patch.span ?? 100)) / 100)
-        const count = Math.max(2, Math.round(duration * context.sampleRate))
-        const buffer = context.createBuffer(1, count, context.sampleRate)
-        renderNote(buffer.getChannelData(0), patch, frame, context.sampleRate)
-        const source = context.createBufferSource()
-        source.buffer = buffer
-        source.connect(output)
-        source.onended = () => {
-          source.disconnect()
-          voices.delete(source)
-        }
-        voices.add(source)
-        source.start(frame.time)
+        if (frame.step % (patch.pulse ?? 4) === 0) strike(patch, frame)
       },
       close() {
         for (const source of voices) {
@@ -449,6 +492,7 @@ export const device: Module = {
           source.stop()
           source.disconnect()
         }
+        notes.close()
         voices.clear()
       },
     }

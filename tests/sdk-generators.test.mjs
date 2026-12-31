@@ -37,7 +37,7 @@ const loadPlayback = () => (playback ??= api(
   "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
-const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
+const { deviceBank, startFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
@@ -71,7 +71,8 @@ for (const [id, spec] of Object.entries(generators)) {
         assert.deepEqual(generate(state, length), hits)
         if (length === 24 && !Object.keys(patch).length) assert.ok(hits.length)
         const wire = s.messages().filter(e => e.voice !== undefined)
-        assert.equal(wire.length, hits.length * 2)
+        const bars = Array.from({ length: s.bars }, (_, bar) => generate(state, length, undefined, bar))
+        assert.equal(wire.length, bars.flat().length * 2)
         const open = new Set()
         for (const { seconds, voice, bytes } of wire) {
           assert.ok(seconds >= 0 && seconds <= s.seconds + 1e-9)
@@ -99,7 +100,7 @@ test('Music rack programs round trip on their own strips and reject invalid edit
     const empty = sequence.chain(1)
     assert.deepEqual(empty.order, [], id)
     sequence.editChain(4, { add: id })
-    const defaults = defaultsFor(spec)
+    const defaults = startFor(spec)
     assert.deepEqual(sequence.chain(4).patches[id], defaults, id)
     for (const { name, patch } of spec.presets) {
       sequence.editChain(4, { configure: id, patch: { ...defaults, ...patch } })
@@ -426,7 +427,7 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       }
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
-        sequence, update: quiet, frame: () => ({}), gateRouting: () => new Map(), destination: (_, source) => source,
+        sequence, update: quiet, frame: () => ({}), placements: { placed: [] }, inserts: { clock: () => ({ update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
         instruments: { source: node => node }, clipTo: () => 'off',
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
         clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, lead: () => 0, plans: () => [], patchClips: () => ({ close: quiet, schedule: quiet, ready: undefined }) },
@@ -715,16 +716,15 @@ test('Millrace exports the preview on a single channel with every strum, release
     }
 })
 
-test('printing sixteen bars of Millrace preserves the take when switching to live PX input', () => {
+test('sixteen bars of Millrace become the notes of another track and stay when the source changes', () => {
   const s = new StepSequence()
   s.clock(120, 24)
   s.setGenerator(1, { active: 'millrace', patches: { millrace: { ...millrace, role: 1, density: 0 } } })
   s.setStep(4, 1, { bar: 16, shift: 15, velocity: 96 })
-  const feed = { source: 1, stage: 'channel', armed: true, monitor: 'off', onStrip: true }
-  s.setRouting(2, { feed })
-  s.printTrack(2, 'input')
-  assert.equal(s.routing(2).take.length, 384)
-  s.activateTake(2, true)
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', onStrip: true } })
+  s.setNotes(2, s.written(2))
+  // Millrace plays the same bar sixteen times here, so it is written once.
+  assert.equal(s.routing(2).take.length, 24)
   const keys = channel => s.messages().filter(e => e.bytes[0] === 143 + channel).map(e => e.bytes[1])
   const original = keys(1)
   assert.ok(original.length > 0)
@@ -732,8 +732,6 @@ test('printing sixteen bars of Millrace preserves the take when switching to liv
   s.setGenerator(1, { active: null, patches: {} })
   s.setStep(1, 1, { note: 73, velocity: 82 })
   assert.deepEqual(keys(2), original)
-  s.setRouting(2, { ...s.routing(2), feed: { ...feed, monitor: 'in' } })
+  s.setNotes(2, undefined)
   assert.deepEqual(keys(2), Array(16).fill(73))
-  s.setRouting(2, { ...s.routing(2), feed })
-  assert.deepEqual(keys(2), original)
 })

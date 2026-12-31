@@ -251,6 +251,8 @@ export class Workshop {
   private listeners = new Set<Listener>()
   private draft: Design | undefined
   private owner: symbol | undefined
+  /** Where the current run of grouped edits began. */
+  private start: { group: string; value: Folio } | undefined
   private disposed = false
   constructor(design: Design = opening, pins: readonly Design[] = []) {
     this.history = new DocumentHistory(readFolio({ design, pins }))
@@ -295,9 +297,18 @@ export class Workshop {
       if (refresh) this.emit()
       return false
     }
-    this.history.edit(next, group)
+    if (group === undefined) this.start = undefined
+    else if (this.start?.group !== group) this.start = { group, value: this.saved }
+    // A run that comes back to where it began leaves no step behind.
+    const { value } = this.start ?? {}
+    const back = value && value.pins === next.pins && sameDesign(value.design, next.design)
+    this.history.edit(back ? value : next, group)
     this.emit()
     return true
+  }
+  private step(kind: 'commit' | 'undo' | 'redo') {
+    this.start = undefined
+    this.history[kind]()
   }
   private replace(design: Design, group?: string) {
     return this.change(sameDesign(design, this.saved.design) ? this.saved : folio(design, this.pins), group)
@@ -314,7 +325,7 @@ export class Workshop {
   beginGesture(): Gesture | undefined {
     if (this.disposed) throw Error('This workshop has closed')
     if (this.previewing) return undefined
-    this.history.commit()
+    this.step('commit')
     const token = Symbol('preview')
     this.owner = token
     const active = () => this.owner === token
@@ -345,13 +356,13 @@ export class Workshop {
     if (this.disposed) throw Error('This workshop has closed')
     const next = update(this.saved.design, patch)
     if (this.draft && sameDesign(next, this.draft)) return
-    this.history.commit()
+    this.step('commit')
     this.draft = next
     this.emit()
   }
   commit() {
     if (this.owner !== undefined) return
-    this.history.commit()
+    this.step('commit')
     if (this.draft) this.replace(this.draft)
   }
   cancel() {
@@ -365,14 +376,14 @@ export class Workshop {
     if (this.disposed) throw Error('This workshop has closed')
     this.owner = undefined
     this.draft = undefined
-    this.history.undo()
+    this.step('undo')
     this.emit()
   }
   redo() {
     if (this.disposed) throw Error('This workshop has closed')
     this.owner = undefined
     this.draft = undefined
-    this.history.redo()
+    this.step('redo')
     this.emit()
   }
   pin() {

@@ -1,4 +1,5 @@
-import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Frame, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import { bufferNotes } from '@waterfallmusic/sdk/constellation/voices'
 import { preparedSample, sampleNames } from '@waterfallmusic/sdk/constellation/legowelt'
 
 export const sources = ['Original strike', ...sampleNames]
@@ -196,7 +197,7 @@ function unpack(code: number): Feature {
   return { edge: value(0), breath: value(1), body: value(2) }
 }
 function memory(key: string, label: string, max: number): Dial {
-  return { key, label, max, min: 0, step: 1, value: 0, legacyValue: 0, hidden: true }
+  return { key, label, max, min: 0, step: 1, value: 0, hidden: true }
 }
 const training = [
   memory('passes', 'Full training passes', limit),
@@ -349,6 +350,7 @@ export const device: Module = {
   id: 'confluence',
   title: 'Confluence',
   kind: 'instrument',
+  midi: true,
   accent: '#ffb951',
   tone: ['span', 'attack', 'motion', 'width'],
   help: 'Train maps of 48 strikes by timbre or envelope, then play clocked paths and shifting clouds.',
@@ -368,6 +370,12 @@ export const device: Module = {
     ...training,
   ],
   presets,
+  // The first note of all synthesizes the strikes and trains the map.
+  prepare(_ctx, _patch, _frame, _note, ask) {
+    const missing = !cache
+    if (!ask) library()
+    return missing
+  },
   create(ctx, output) {
     const buffers = new Map<number, AudioBuffer>()
     function buffer(reverse: boolean, card: number) {
@@ -382,46 +390,67 @@ export const device: Module = {
       return result
     }
     const voices = new Set<AudioBufferSourceNode>()
+    const notes = bufferNotes(ctx, output)
+
+    function play(p: Patch, { step, time, seconds, root }: Frame, velocity?: number) {
+      const { slice, pulse, cell, interval } = position(p, step)
+      const reverse = p.motion === 1 || (p.motion === 2 && pulse % 2 === 1)
+      const sample = buffer(reverse, slice.card)
+      const ratio = root / (slice.card ? cut(slice.card).pitch : reference)
+      // A key keeps its pitch all the way down.
+      const speed = velocity ? ratio : Math.max(0.1, ratio)
+      const full = length / rate
+      const duration = Math.min((full * (p.span ?? 85)) / (100 * speed), seconds * interval * 1.42)
+      // Reverse the same window, including its transient, even for short notes.
+      const startAt = slice.card ? 0 : slice.id * full
+      const offset = reverse ? sample.length / rate - startAt - duration * speed : startAt
+      const voice = ctx.createBufferSource()
+      const gain = ctx.createGain()
+      const pan = ctx.createStereoPanner()
+      voice.buffer = sample
+      voice.playbackRate.value = speed
+      pan.pan.value = (((2 * point(cell).x) / (columns - 1) - 1) * (p.width ?? 0)) / 100
+      const rise = Math.min((p.attack ?? 4) / 1000, duration * 0.32)
+      gain.gain.setValueAtTime(0, time)
+      gain.gain.linearRampToValueAtTime(0.24, time + rise)
+      gain.gain.setValueAtTime(0.24, time + duration * 0.86)
+      gain.gain.linearRampToValueAtTime(0, time + duration)
+      if (velocity)
+        return notes.play(
+          voice,
+          { at: time, seconds: duration, velocity, offset: Math.max(0, offset) },
+          gain,
+          pan,
+        )
+      voice.connect(gain).connect(pan).connect(output)
+      voices.add(voice)
+      voice.onended = () => {
+        voices.delete(voice)
+        voice.disconnect()
+        gain.disconnect()
+        pan.disconnect()
+      }
+      voice.start(time, Math.max(0, offset))
+      voice.stop(time + duration)
+    }
     return {
+      /** Note 45 is the shared root. The path still picks which strike sounds. */
+      trigger(p, frame, note, velocity) {
+        if (!Number.isInteger(note) || note < 0 || note > 127) return
+        if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+        play(p, { ...frame, root: frame.root * 2 ** ((note - 45) / 12) }, velocity)
+      },
+      recall: notes.recall,
       update() {},
-      pulse(p, { step, time, seconds, root }) {
-        if (step % 2 ** (p.speed ?? 1)) return
-        const { slice, pulse, cell, interval } = position(p, step)
-        const reverse = p.motion === 1 || (p.motion === 2 && pulse % 2 === 1)
-        const sample = buffer(reverse, slice.card)
-        const speed = Math.max(0.1, root / (slice.card ? cut(slice.card).pitch : reference))
-        const full = length / rate
-        const duration = Math.min((full * (p.span ?? 85)) / (100 * speed), seconds * interval * 1.42)
-        // Reverse the same window, including its transient, even for short notes.
-        const startAt = slice.card ? 0 : slice.id * full
-        const offset = reverse ? sample.length / rate - startAt - duration * speed : startAt
-        const voice = ctx.createBufferSource()
-        const gain = ctx.createGain()
-        const pan = ctx.createStereoPanner()
-        voice.buffer = sample
-        voice.playbackRate.value = speed
-        pan.pan.value = (((2 * point(cell).x) / (columns - 1) - 1) * (p.width ?? 0)) / 100
-        const rise = Math.min((p.attack ?? 4) / 1000, duration * 0.32)
-        gain.gain.setValueAtTime(0, time)
-        gain.gain.linearRampToValueAtTime(0.24, time + rise)
-        gain.gain.setValueAtTime(0.24, time + duration * 0.86)
-        gain.gain.linearRampToValueAtTime(0, time + duration)
-        voice.connect(gain).connect(pan).connect(output)
-        voices.add(voice)
-        voice.onended = () => {
-          voices.delete(voice)
-          voice.disconnect()
-          gain.disconnect()
-          pan.disconnect()
-        }
-        voice.start(time, Math.max(0, offset))
-        voice.stop(time + duration)
+      pulse(p, frame) {
+        if (frame.step % 2 ** (p.speed ?? 1) === 0) play(p, frame)
       },
       close() {
         for (const voice of voices) {
           voice.stop()
           voice.disconnect()
         }
+        notes.close()
         voices.clear()
         buffers.clear()
       },

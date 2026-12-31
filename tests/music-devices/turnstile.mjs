@@ -150,6 +150,7 @@ const cloud = { ...base, cellA: 1, speed: 0, grain: 40 };
 assert.notEqual(run(cloud)[50], dry[0]);
 assert.notEqual(run(cloud)[50], run({ ...cloud, grainTune: 12 })[50]);
 for (const d0 of d.dials) {
+	if (d0.hidden) continue;
 	const test =
 		d0.key === "capture"
 			? (v) => run({ trigger: 1, capture: v }, ramp, [on(60, 0, 16)])

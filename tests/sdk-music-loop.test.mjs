@@ -1,0 +1,691 @@
+// The loop range, the count of a bar and the cursor, up to the samples and the
+// MIDI bytes that leave the desk.
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+import { bundle, desk as open, Device, rate, Sound } from './transport/sound-desk.mjs'
+
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
+  export { StepSequence } from '@waterfallmusic/sdk/sequence'
+  export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+  export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+  export { MidiGates } from '@waterfallmusic/sdk/gates'
+  export * from '@waterfallmusic/sdk/loop-clock'
+  export * from '@waterfallmusic/sdk/loop-audio'
+  export * from '@waterfallmusic/sdk/time-signature'
+`)
+// The pure cuts need no desk, only somewhere to put their samples.
+globalThis.AudioBuffer = Sound
+const desk = t => open(t, api)
+const near = (a, b, tolerance, label) =>
+  assert.ok(Math.abs(a - b) <= tolerance, `${label ?? ''} ${a} differs from ${b}`)
+/** Two lists of [seconds, level] agree within one sample or so. */
+function agree(heard, due, label) {
+  assert.deepEqual(
+    heard.map(([, level]) => Math.round(level)),
+    due.map(([, level]) => level),
+    label,
+  )
+  for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
+}
+
+test('a place counts bars, beats and sixteenths', () => {
+  const { placeAt, impliedSignature } = api
+  const common = { length: 16, unit: 4 }
+  assert.deepEqual(placeAt(0, common), [1, 1, 1])
+  assert.deepEqual(placeAt(37, common), [3, 2, 2])
+  assert.deepEqual(placeAt(13, { length: 14, unit: 8 }), [1, 7, 2])
+  const names = Object.fromEntries(
+    [1, 6, 12, 13, 14, 16, 20, 24].map(n => {
+      const { beats, unit } = impliedSignature(n)
+      return [n, beats + '/' + unit]
+    }),
+  )
+  assert.deepEqual(names, {
+    1: '1/16',
+    6: '3/8',
+    12: '3/4',
+    13: '13/16',
+    14: '7/8',
+    16: '4/4',
+    20: '5/4',
+    24: '6/4',
+  })
+})
+
+test('the length of a bar says how it is counted', () => {
+  const s = new api.StepSequence()
+  s.clock(140, 12)
+  assert.deepEqual(s.signature, { beats: 3, unit: 4 })
+  const copy = new api.StepSequence()
+  copy.replaceFrom(s)
+  assert.deepEqual([copy.length, copy.signature], [12, { beats: 3, unit: 4 }])
+  s.clock(90)
+  assert.deepEqual([s.length, s.signature], [12, { beats: 3, unit: 4 }], 'a tempo keeps it')
+  s.clock(90, 14)
+  assert.deepEqual(s.signature, { beats: 7, unit: 8 })
+})
+
+test('the cursor goes to a sixteenth, with swing and in every bar', async t => {
+  const { s, song, transport, run } = desk(t)
+  s.setStep(1, 1, { velocity: 90, bar: 4 })
+  assert.equal(s.bars, 4)
+  for (const [tempo, length, swing] of [
+    [120, 16, 0],
+    [97, 13, 33],
+    [300, 7, 50],
+    [131, 24, 17],
+  ]) {
+    s.clock(tempo, length)
+    song.tune({ audioSwing: swing })
+    for (let step = 0; step < length * 4; step++) {
+      transport.cue(step)
+      assert.equal(transport.place, step, `${tempo}/${length}/${swing}`)
+    }
+    transport.cue(length * 4 + 9)
+    assert.equal(transport.place, length * 4 - 1)
+    transport.cue(-3)
+    assert.equal(transport.place, 0)
+  }
+  song.tune({ audioSwing: 0 })
+  s.clock(120, 16)
+  await transport.play()
+  run(0.3)
+  transport.cue(20)
+  await null
+  await null
+  assert.equal(transport.playing, true, transport.error)
+  assert.equal(transport.place, 20)
+})
+
+test('Shift+Space goes on from where playback last stopped', async t => {
+  const { transport, run } = desk(t)
+  await transport.play()
+  run(transport.start + 0.7)
+  transport.stop()
+  assert.equal(transport.position, 0)
+  transport.playOn()
+  near(transport.position, 0.7, 1e-9)
+  await null
+  await null
+  run(transport.start + 0.2)
+  transport.playOn()
+  assert.equal(transport.playing, false)
+  near(transport.position, 0.9, 1e-9)
+  transport.cue(0)
+  transport.playOn()
+  near(transport.position, 0.9, 1e-9, 'the cursor moved, the stop point did not')
+})
+
+test('the loop clock runs up to the range, jumps, and follows a change without losing its place', () => {
+  const { LoopClock, fittedRange } = api
+  const clock = new LoopClock({ start: 16, length: 8 }, 64, 4)
+  const at = (list, c = clock) => list.map(n => c.at(n))
+  assert.deepEqual(at([4, 20, 23.5, 24, 31.5, 32, 40]), [4, 20, 23.5, 16, 23.5, 16, 16])
+  assert.deepEqual(
+    at([50, 63, 64, 71.5, 72], new LoopClock({ start: 16, length: 8 }, 64, 50)),
+    [50, 63, 16, 23.5, 16],
+    'a start behind the range plays the song out first',
+  )
+  // 4 to 24, then 16 to 24. At 26 the song is at 18.
+  clock.change({ start: 16, length: 16 }, 26)
+  assert.deepEqual(at([26, 39, 40, 55, 56]), [18, 31, 16, 31, 16])
+  clock.change(undefined, 41)
+  assert.equal(clock.jumps, false)
+  assert.deepEqual(at([41, 87, 88, 152]), [17, 63, 0, 0])
+  const whole = new LoopClock(undefined, 16, 0)
+  whole.change(undefined, 40, 64)
+  assert.equal(whole.straight, true)
+  whole.change({ start: 32, length: 16 }, 170)
+  assert.deepEqual(at([170, 175.5, 176, 192], whole), [42, 47.5, 32, 32])
+  // The song loses its last bars while bar 3 plays: go on at the same beat.
+  whole.change(undefined, 180, 16)
+  assert.deepEqual(at([180, 191, 192], whole), [4, 15, 0])
+  assert.deepEqual(fittedRange({ start: 32, length: 32 }, 48), {
+    start: 32,
+    length: 16,
+  })
+  assert.equal(fittedRange({ start: 32, length: 32 }, 16), undefined)
+  assert.equal(fittedRange({ start: 0, length: 32 }, 16), undefined)
+})
+
+/** Four bars that can be told apart: every bar starts with 40 and ends with 100,
+ * bar 2 has a 60 on beat 2 and bar 3 an 80 on beat 3. */
+function fourBars(s) {
+  s.setStep(1, 1, { note: 60, velocity: 40, gate: 20 })
+  s.setStep(1, 5, { note: 62, velocity: 60, gate: 20, bar: 4, shift: 1 })
+  s.setStep(1, 9, { note: 64, velocity: 80, gate: 20, bar: 4, shift: 2 })
+  s.setStep(1, 16, { note: 65, velocity: 100, gate: 20 })
+  assert.equal(s.bars, 4)
+}
+const row = [
+  [0, 40],
+  [15, 100],
+  [16, 40],
+  [20, 60],
+  [31, 100],
+  [32, 40],
+  [40, 80],
+  [47, 100],
+  [48, 40],
+  [63, 100],
+]
+/** The attacks of a list of [from, to] in steps, played one after the other. */
+function expected(runs, tick, until) {
+  const out = []
+  let elapsed = 0
+  for (const [from, to] of runs) {
+    for (const [step, level] of row)
+      if (step >= from && step < to && (elapsed + step - from) * tick < until - 1e-6)
+        out.push([(elapsed + step - from) * tick, level])
+    elapsed += to - from
+  }
+  return out
+}
+
+test('sound and MIDI jump together, wherever Play starts', async t => {
+  const { s, transport, run, struck, clicks, place, ctx } = desk(t)
+  for (const [tempo, start, length, from] of [
+    [120, 16, 24, 0],
+    [137, 20, 21, 25],
+    [97, 16, 16, 50],
+    [300, 40, 1, 40],
+    [220, 0, 48, 12],
+  ]) {
+    s.clock(tempo, 16)
+    fourBars(s)
+    const tick = 15 / tempo
+    transport.setLoopRange({ start, length })
+    assert.deepEqual(transport.loopRange, { start, length })
+    transport.cue(from)
+    await transport.play()
+    assert.equal(transport.error, '')
+    const until = 90 * tick
+    run(transport.start + until + 0.001)
+    const end = start + length
+    const runs = [[from, from < end ? end : 64], ...Array(95).fill([start, end])]
+    const due = expected(runs, tick, until)
+    const label = JSON.stringify([tempo, start, length, from])
+    agree(
+      struck().filter(([at]) => at < until - 1e-6),
+      due,
+      'MIDI ' + label,
+    )
+    agree(clicks(until), due, 'sound ' + label)
+    // The right side of the test tone says where in the song it is.
+    let elapsed = 0
+    for (const [a, b] of runs.slice(0, 4)) {
+      const middle = (elapsed + (b - a) / 2) * tick
+      if (middle < until) near(place(middle), (a + (b - a) / 2) * tick, 2 / rate, 'place ' + label)
+      elapsed += b - a
+    }
+    // One player repeats by itself, so a tab that sleeps keeps the loop.
+    const looping = ctx.players.filter(p => p.loop && p.end > ctx.currentTime)
+    assert.equal(looping.length, 1, label)
+    near(looping[0].loopEnd - looping[0].loopStart, length * tick, 1e-12, label)
+    transport.stop()
+    ctx.players.length = 0
+    transport.midi.port.clear()
+    ctx.currentTime += 1
+  }
+})
+
+test('a new range takes over while the song plays, with no attack lost or doubled', async t => {
+  const { s, transport, run, struck, clicks, ctx } = desk(t)
+  s.clock(120, 16)
+  fourBars(s)
+  const tick = 15 / 120
+  await transport.play()
+  const at = step => transport.start + step * tick
+  run(at(18))
+  const before = ctx.players.length
+  // At step 18 the song is in bar 2. Loop bars 2 and 3.
+  transport.setLoopRange({ start: 16, length: 32 })
+  assert.equal(ctx.players.length, before + 1, 'one player takes over')
+  run(at(60))
+  near(transport.position, 28 * tick, 1e-6, '48 to 60 is 16 to 28')
+  // Shorten it to bar 2, whose end is 4 steps ahead, then drop it at 72.
+  transport.setLoopRange({ start: 16, length: 16 })
+  run(at(72.5))
+  transport.setLoopRange()
+  assert.deepEqual(transport.loopRange, { start: 0, length: 64 })
+  run(at(150))
+  near(transport.position, 38 * tick, 1e-6, '72.5 was 24.5, and the whole song has 64')
+  const until = 149.5 * tick
+  const due = expected(
+    [
+      [0, 48],
+      [16, 32],
+      [16, 64],
+      [0, 64],
+    ],
+    tick,
+    until,
+  )
+  agree(clicks(until), due, 'sound')
+  agree(
+    struck().filter(([time]) => time < until),
+    due,
+    'MIDI',
+  )
+  assert.equal(transport.playing, true)
+})
+
+test('a note held over the loop start sounds from there, and none hangs', async t => {
+  const { s, transport, run, midi } = desk(t)
+  s.clock(120, 16)
+  // From step 13 for eight steps, so over the loop start at 16.
+  s.setStep(1, 13, { note: 50, velocity: 90, gate: 100, time: 2 })
+  s.setStep(1, 9, { note: 70, velocity: 80, gate: 100, time: 6 })
+  transport.setLoopRange({ start: 12, length: 3 })
+  await transport.play()
+  const tick = 15 / 120
+  run(transport.start + 21 * tick + 0.001)
+  transport.stop()
+  const held = new Map()
+  const notes = []
+  for (const {
+    bytes: [status, note, velocity],
+    at,
+  } of midi()) {
+    const step = Math.round(((at - transport.start) / tick) * 100) / 100
+    if (status === 0x90 && velocity) {
+      assert.ok(!held.has(note), 'a second attack without a release')
+      held.set(note, step)
+    } else if (status === 0x80 || !velocity) {
+      if (held.has(note)) notes.push([note, held.get(note), step])
+      held.delete(note)
+    }
+  }
+  assert.equal(held.size, 0, 'nothing hangs after Stop')
+  // Up to 15, then 12 to 15 again and again. Note 70 is held from 8 to 14.
+  assert.deepEqual(notes.filter(([note]) => note === 70).slice(0, 3), [
+    [70, 8, 14],
+    [70, 15, 17],
+    [70, 18, 20],
+  ])
+  assert.deepEqual(notes.filter(([note]) => note === 50).slice(0, 3), [
+    [50, 12, 14],
+    [50, 15, 17],
+    [50, 18, 20],
+  ])
+})
+
+test('the seam has no click, and an attack on the loop start keeps its edge', () => {
+  const tick = 0.125
+  const sound = new Sound({ length: 8 * rate })
+  const [left, right] = sound.sides
+  const tone = 2 * Math.PI * 101.3
+  for (let i = 0; i < left.length; i++) left[i] = Math.sin((tone * i) / rate)
+  right[2 * rate] = 1
+  for (const [start, length, from] of [
+    [16, 13, 0],
+    [16, 1, 16],
+    [3, 7, 40],
+    [0, 5, 2],
+  ]) {
+    const loop = new api.LoopClock({ start, length }, 64, from)
+    const takes = api.loopTakes({ buffer: sound }, { origin: 0, loop }, tick, from * tick)
+    const out = [[], []]
+    for (const { buffer, at, offset, loop: again, until = (from + 60) * tick } of takes)
+      for (let time = at; time < until - 1e-9; time += 1 / rate) {
+        let place = offset + time - at
+        if (again && place >= again.to - 1e-9)
+          place = again.from + ((place - again.from + 1e-9) % (again.to - again.from))
+        for (const [i, side] of out.entries()) side.push(buffer.getChannelData(i)[Math.round(place * rate)])
+      }
+    let step = 0
+    for (let i = 1; i < out[0].length; i++) step = Math.max(step, Math.abs(out[0][i] - out[0][i - 1]))
+    // The tone itself moves by up to 0.0133 from frame to frame, and the 5 ms
+    // crossfade between two phases of it adds at most 2 / 240.
+    assert.ok(step < 0.0133 + 2 / 240 + 1e-3, `${start}+${length}: a step of ${step}`)
+    if (start === 16) assert.ok(out[1].filter(level => level === 1).length >= 3, 'full edge every time')
+  }
+})
+
+test('a loop reads the first pass, not the wrapped tail, and goes on in the repeating one', () => {
+  // Three patterns long: a clean opening pass, then one that repeats.
+  const span = 1000.5 / rate
+  const sound = new Sound({ length: 2002, numberOfChannels: 1 })
+  sound.sides[0].forEach((_, i, side) => {
+    side[i] = i
+  })
+  const repeat = { from: 1000 / rate, to: 1000 / rate + span }
+  const { buffer, base } = api.cutLoop({ buffer: sound, repeat }, 0, 3800 / rate, 0)
+  assert.equal(base, 0)
+  const heard = [0, 999, 1000, 1999, 2000, 2001, 3000].map(i => buffer.sides[0][i])
+  assert.deepEqual(heard, [0, 999, 1000, 1999, 2000, 1000, 1999])
+})
+
+test('a recording follows the range and comes back with the whole song', async t => {
+  const { s, song, transport, run, ctx } = desk(t)
+  s.clock(120, 16)
+  const tick = 15 / 120
+  // Three bars and a half, so the song is four patterns long. Its level is the
+  // place in the recording, in seconds.
+  const take = new Sound({ length: 7 * rate })
+  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = i / rate
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  assert.equal(transport.songSteps, 64)
+  transport.setLoopRange({ start: 20, length: 10 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  const at = step => transport.start + step * tick
+  // A clip strip starts at half its level.
+  const heard = step => (ctx.listen('Bells', at(step), at(step) + 1 / rate)[0][0] / tick) * 2
+  run(at(35))
+  for (const [elapsed, place] of [
+    [1, 1],
+    [29.5, 29.5],
+    [30.5, 20.5],
+    [34, 24],
+  ])
+    near(heard(elapsed), place, 1e-3, 'at ' + elapsed)
+  transport.setLoopRange()
+  run(at(100))
+  for (const [elapsed, place] of [
+    [36, 26],
+    [55, 45],
+    [66.2, 0],
+    [76, 2],
+  ])
+    near(heard(elapsed), place, 1e-3, 'at ' + elapsed)
+  // A hand-over between two players of the same place is not to be heard.
+  const [seam] = ctx.listen('Bells', at(35), at(35.5))
+  const slope = seam.reduce((most, level, i) => (i ? Math.max(most, Math.abs(level - seam[i - 1])) : most), 0)
+  assert.ok(slope < 3 / rate, 'a step of ' + slope)
+})
+
+test('a recording behind a late EQ is on the beat in every range, also when the delay changes', async t => {
+  const { s, song, transport, run, ctx } = desk(t)
+  s.clock(120, 16)
+  const tick = 15 / 120
+  const late = 2048
+  const take = new Sound({ length: 7 * rate })
+  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = i / rate
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  const slow = frames => song.clips.setStrip(0, { audioEqEngine: frames ? 6 : 0, frames }, .5, 0, false)
+  slow(late)
+  transport.setLoopRange({ start: 20, length: 10 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.ok(transport.start >= .055 + late / rate - 1e-9, 'time to start early')
+  const at = step => transport.start + step * tick
+  // What goes into the EQ now is heard this much later.
+  const heard = (step, frames = late) => {
+    const time = at(step) - frames / rate
+    return (ctx.listen('Bells', time, time + 1 / rate)[0][0] / tick) * 2
+  }
+  const all = (places, frames) => {
+    for (const [elapsed, place] of places) near(heard(elapsed, frames), place, 1e-3, 'at ' + elapsed)
+  }
+  run(at(35))
+  all([[1, 1], [29.5, 29.5], [30.5, 20.5], [34, 24]])
+  // Moved to the end of the song while it plays.
+  transport.setLoopRange({ start: 24, length: 8 })
+  run(at(41))
+  all([[36, 26], [40.5, 30.5]])
+  // The delay goes away in the middle of a range. One chain hands over to the other.
+  const running = () => ctx.players.filter(player => player.begin < Infinity && player.end === Infinity).length
+  const before = running()
+  slow(0)
+  run(at(60))
+  all([[43, 25], [49.5, 31.5], [50.5, 24.5], [59, 25]], 0)
+  assert.equal(running(), before, 'the old chain has ended')
+  // And it comes back while the whole song plays.
+  transport.setLoopRange()
+  run(at(62))
+  slow(late)
+  run(at(120))
+  const place = heard(70)
+  all([[71, place + 1], [80, place + 10]])
+})
+
+test('moving a loop again before the handover never doubles a recording', async t => {
+  const { song, transport, run, ctx } = desk(t)
+  const take = new Sound({ length: 3 * rate })
+  for (const side of take.sides) side.fill(1)
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  await transport.play()
+  const now = transport.start + .2
+  run(now)
+  transport.setLoopRange({ start: 1, length: 7 })
+  transport.setLoopRange({ start: 2, length: 6 })
+  run(now + .016)
+  transport.setLoopRange({ start: 3, length: 5 })
+  run(now + .05)
+  const [levels] = ctx.listen('Bells', now, now + .05)
+  near(Math.max(...levels), .5, 1e-6)
+  near(Math.min(...levels), .5, 1e-6)
+})
+
+test('the rack reads the same place, with swing and a loop of two steps', async t => {
+  const { s, song, transport, run } = desk(t)
+  s.clock(120, 16)
+  fourBars(s)
+  const tick = 15 / 120
+  const pulses = [],
+    notes = []
+  const create = (_, output) => ({
+    update() {},
+    close() {},
+    pulse(_patch, { step, time }) {
+      pulses.push([step, time])
+    },
+    trigger(_patch, { step, time }, _note, velocity) {
+      notes.push([step, time, velocity])
+    },
+  })
+  t.mock.method(api.devices.foreverfalls, 'create', create)
+  t.mock.method(api.devices.darwin, 'create', create)
+  const slot = id => ({ ...api.fresh(id), on: true, level: 100 })
+  song.setConstellation({
+    foreverfalls: slot('foreverfalls'),
+    darwin: { ...slot('darwin'), channel: 1 },
+  })
+  // Swung, so that odd steps are late, and the range starts on one.
+  song.tune({ audioSwing: 30 })
+  transport.setLoopRange({ start: 31, length: 2 })
+  await transport.play()
+  assert.equal(transport.error, '')
+  run(transport.start + 45 * tick)
+  const place = elapsed => (elapsed < 33 ? elapsed : 31 + ((elapsed - 33) % 2))
+  const due = Array.from({ length: 45 }, (_, i) => [place(i), (i + (place(i) % 2 ? 0.3 : 0)) * tick])
+  assert.deepEqual(
+    pulses.slice(0, 45).map(([step]) => step),
+    due.map(([step]) => step),
+  )
+  for (const [i, [, time]] of pulses.slice(0, 45).entries()) near(time - transport.start, due[i][1], 1e-9)
+  const looped = notes.filter(([, time]) => time > transport.start + 32.5 * tick)
+  assert.deepEqual(
+    looped.slice(0, 4).map(([step, , velocity]) => [step, velocity]),
+    [
+      [31, 100],
+      [32, 40],
+      [31, 100],
+      [32, 40],
+    ],
+  )
+})
+
+test('a sustaining rack releases at a jump and picks up the keys held at the loop start', async t => {
+  const { s, song, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 90, gate: 100, time: 2 })
+  s.setStep(1, 3, { note: 64, velocity: 90, gate: 100, time: 4 })
+  const heard = []
+  t.mock.method(api.devices.eightings, 'create', () => ({
+    update() {}, close() {}, pulse() {},
+    trigger(_patch, { time }, note, _velocity, duration) {
+      heard.push([note, Math.round((time - transport.start) * 8), Math.round(duration * 8)])
+    },
+  }))
+  song.setConstellation({ eightings: { ...api.fresh('eightings'), on: true, channel: 1 } })
+  transport.setLoopRange({ start: 1, length: 2 })
+  await transport.play()
+  run(transport.start + .8)
+  assert.deepEqual(heard.slice(0, 6), [
+    [60, 0, 2], [64, 2, 1], [60, 3, 1], [64, 4, 1], [60, 5, 1], [64, 6, 1],
+  ])
+})
+
+for (const [start, delayMs] of [[0, 60], [0, 150], [1, 150]]) {
+  test(`rack and MIDI keep the same ${delayMs} ms delay around step ${start} of a swung loop`, async t => {
+    const { s, song, transport, run, struck } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { velocity: 90, delayMs, gate: 10 })
+    song.tune({ audioSwing: 50 })
+    const heard = []
+    t.mock.method(api.devices.darwin, 'create', () => ({
+      update() {},
+      close() {},
+      pulse() {},
+      trigger(_patch, { time }) {
+        heard.push(Math.round((time - transport.start) * 1000))
+      },
+    }))
+    song.setConstellation({ darwin: { ...api.fresh('darwin'), on: true, channel: 1 } })
+    transport.setLoopRange({ start, length: 1 })
+    await transport.play()
+    run(transport.start + 0.51)
+    const due = struck().map(([time]) => Math.round(time * 1000)).filter(ms => ms < 500)
+    assert.deepEqual(heard.filter(ms => ms < 500), due)
+  })
+}
+
+test('strip gates open and close with the loop', async t => {
+  const { s, song, ctx } = desk(t)
+  s.clock(120, 16)
+  fourBars(s)
+  const tick = 15 / 120
+  const { MidiGates, LoopClock } = api
+  const steps = []
+  const gain = {
+    cancelScheduledValues() {},
+    setValueAtTime(level, time) {
+      steps.push([time / tick, level])
+    },
+  }
+  t.mock.method(song.instruments, 'connect', () => gain)
+  song.receive('Drums', 1)
+  const loop = new LoopClock({ start: 12, length: 8 }, 64, 0)
+  const gates = new MidiGates(song, ctx, ctx, 0, 0, Infinity, loop)
+  while (ctx.currentTime < 40 * tick) {
+    ctx.currentTime += 0.1
+    gates.schedule()
+  }
+  const opened = steps
+    .filter(([time, level]) => level > 0 && time < 40)
+    .map(([time, level]) => [Math.round(time * 100) / 100, Math.round(level * 127)])
+  // Bar 1 begins with 40, step 15 has 100, bar 2 begins with 40 and the range ends at 20.
+  assert.deepEqual(opened, [
+    [0, 40],
+    [15, 100],
+    [16, 40],
+    [23, 100],
+    [24, 40],
+    [31, 100],
+    [32, 40],
+    [39, 100],
+  ])
+  gates.close()
+})
+
+test('exporting one track through a group leaves out the recording on the group itself', async t => {
+  const { song } = desk(t)
+  song.receive('Wf33', 0)
+  const a = song.addAudioTrack(), group = song.addAudioTrack()
+  song.routeStrip(a, group)
+  for (const [i, bus] of [a, group].entries()) {
+    const take = new Sound({ length: rate })
+    for (const side of take.sides) side.fill(i ? .8 : .2)
+    song.clips.loadBuffer(i, take)
+    song.routeClip(i, bus)
+  }
+  const direct = []
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(channels, length) {
+      super()
+      this.length = length
+    }
+    schedule() {}
+    async startRendering() {
+      // Both inputs feed Main through the group. Measure them before summing.
+      const read = bus => Math.round(100 * this.listen(bus, .005, .005 + 1 / rate)[0][0])
+      direct.push([read(a), read(group)])
+    }
+  }
+  await api.renderStrips(song, [a, group], .01, { mixed: true }, () => {})
+  assert.deepEqual(direct, [[10, 0], [10, 40]])
+})
+
+test('an export is the same whatever loops, ticks and plays on the desk', async t => {
+  const { s, song, transport, run } = desk(t)
+  // The mixer is plain wires here and reads no faders. Working them out for every
+  // block of the export would take most of the time.
+  t.mock.method(api.MusicProject.prototype, 'frame', () => ({}))
+  /** What an offline device was told to play: its length in frames, and for each
+   * player its times, its cut and the first frames of its clicks. */
+  const files = []
+  class Offline extends Device {
+    constructor(channels, length) {
+      super()
+      this.length = length
+      // The mixer is plain wires here, so Main is the loudspeaker.
+      this.output = this.destination
+      files.push(this)
+    }
+    createChannelSplitter() {
+      return this.node()
+    }
+    createAnalyser() {
+      return this.node({ fftSize: 2048, getFloatTimeDomainData: samples => samples.fill(0) })
+    }
+    schedule() {}
+    async suspend(at) {
+      this.currentTime = at
+    }
+    async startRendering() {
+      return new Sound({ length: this.length })
+    }
+  }
+  const attacks = ({ sides: [clicks] }) => clicks.reduce((all, level, i) => (level && !clicks[i - 1] ? [...all, [i, level]] : all), [])
+  const read = async () => {
+    files.length = 0
+    globalThis.OfflineAudioContext = Offline
+    const length = api.songLength(song)
+    // The whole song as a loop, and two bars from its middle.
+    await api.renderSong(song, length, undefined, { wrap: true })
+    await api.renderSong(song, 1.6, undefined, { start: 0.8 })
+    return files.map(ctx => [
+      ctx.length,
+      ctx.players.map(({ begin, end, offset, loop, loopStart, loopEnd, buffer }) => [
+        begin, end, offset, loop, loopStart, loopEnd, buffer.length, attacks(buffer),
+      ]),
+    ])
+  }
+  // The fastest tempo keeps the renders short: a bar lasts 0.8 s.
+  s.clock(300, 16)
+  s.setStep(1, 5, { velocity: 90 })
+  transport.setLoopRange({ start: 4, length: 6 })
+  await transport.play()
+  run(transport.start + 1.2)
+  // The song grows to four bars while a part of its first one repeats.
+  s.setStep(1, 9, { velocity: 70, bar: 4 })
+  run(transport.start + 2)
+  assert.ok(transport.playing && transport.position < 0.51)
+  const busy = await read()
+  assert.ok(transport.playing, 'The song plays on')
+  transport.stop()
+  transport.setLoopRange()
+  transport.loop = false
+  const idle = await read()
+  assert.deepEqual(busy, idle)
+  // A loop is rendered with 60 s of room for what still rings after its end.
+  assert.deepEqual(busy.map(([length]) => length / rate), [4 * 0.8 + 60, 1.6], 'All four bars')
+  for (const [, players] of busy) assert.ok(players.some(player => player.at(-1).length), 'It has notes')
+})

@@ -37,7 +37,7 @@ export class DonutRenderer {
     const e = this.engine
     const p = this.previous
     if (!e.ok) return
-    if (!p || s.shapeId!==p.shapeId || p.mix?.motion!==s.mix?.motion || p.mix?.b!==s.mix?.b || !!transition(p.mix)!==!!transition(s.mix) || surveyFor(s)!==surveyFor(p) || this.selection!==selected) {
+    if (!p || s.shapeId!==p.shapeId || p.mix?.motion!==s.mix?.motion || p.mix?.b!==s.mix?.b || p.mix?.a.deck.shapeId!==s.mix?.a.deck.shapeId || !!transition(p.mix)!==!!transition(s.mix) || surveyFor(s)!==surveyFor(p) || this.selection!==selected) {
       this.selection = selected
       e.setAnnotations(selected===null ? null : pinOverlay(s,selected))
     }

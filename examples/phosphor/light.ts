@@ -309,6 +309,10 @@ export class Light {
   }
   private revision = 0
   private mix = 0
+  /** Nothing will move until the next change. Draw that at its sharpest. */
+  rest() {
+    this.video.rest()
+  }
   draw(scene: Scene, levels: Motion, dt: number, reduced: boolean, input: VideoInput, trace?: Float32Array) {
     const { ctx, echo, glow } = this
     const { canvas } = ctx

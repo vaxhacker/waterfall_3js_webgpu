@@ -217,18 +217,15 @@ test('Music loop and print use the same strip, patch, sound, mute and bypass', (
   assert.equal(render(true).length, 0)
 })
 
-test('existing 115-field patches keep their sound and get neutral stretch settings', () => {
-  const classic = Object.fromEntries(oneWave.dials.slice(0, 115).map(d => [d.key, d.value]))
-  Object.assign(classic, { mode: 1, warp: 2, warpStyle: 1, warpAnchor: 21.3, grainMs: 25 })
-  const full = patchFor(oneWave, classic)
-  assert.deepEqual(full, { ...initialWave, ...classic })
-  assert.equal(full.warpRatio, 100)
-  assert.deepEqual(play(classic), play(full))
+test('One Wave edits keep stretch neutral by default and check its ranges', () => {
+  const patch = { mode: 1, warp: 2, warpStyle: 1, warpAnchor: 21.3, grainMs: 25 }
   const sequence = new StepSequence()
   sequence.editChain(1, { add: 'onewave' })
-  const saved = sequence.chain(1)
-  sequence.setChain(1, { ...saved, patches: { ...saved.patches, onewave: classic } })
-  assert.deepEqual(sequence.chain(1).patches.onewave, full)
+  sequence.editChain(1, { configure: 'onewave', patch })
+  const full = sequence.chain(1).patches.onewave
+  assert.deepEqual(full, { ...initialWave, ...patch })
+  assert.equal(full.warpRatio, 100)
+  assert.deepEqual(play(full), play(patchFor(oneWave, patch)))
   for (const invalid of [{ warp: 5 }, { warpStyle: 6 }, { warpRatio: 801 }, { warpDensity: 1 }])
     assert.throws(() => patchFor(oneWave, invalid), RangeError)
 })
