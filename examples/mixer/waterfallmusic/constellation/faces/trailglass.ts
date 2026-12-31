@@ -379,7 +379,6 @@ function drawing(state: Face, paths: Point[][]) {
         html,
         {
           label: 'Selected point',
-          hint: 'Select point for arrow keys',
           style: select,
           disabled: empty,
           choices: empty ? ['Empty'] : points.map((_, i) => `Pt ${i + 1}/${points.length}`),

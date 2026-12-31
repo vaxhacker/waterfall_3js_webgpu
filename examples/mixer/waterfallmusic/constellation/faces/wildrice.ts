@@ -31,7 +31,6 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
     html,
     {
       label: hold ? 'Resume recording' : 'Freeze recording',
-      hint: hold ? 'Resume recording fresh input' : 'Hold the latest recording',
       pressed: hold,
       style: `flex:1 1 144px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;
       flex-direction:column;background:transparent;border:none;box-shadow:none;gap:2px`,
@@ -211,13 +210,12 @@ function graph({ patch: p, change }: Face) {
   </svg>`
 }
 
-function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string, hint: string) {
+function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string) {
   const on = !!patch[key]
   return keyButton(
     html,
     {
       label: name,
-      hint,
       pressed: on,
       style: `${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
       padding:5px 2px;font:bold 12px/1.15 system-ui;color:${ink};white-space:normal;
@@ -259,8 +257,8 @@ export const face: Draw = state => {
         <span>${p.delay ? `Grain ${p.sizeMs} ms · Fade ${p.fadeMs} ms` : `Scan ${Number(p.scan.toFixed(3))}×`}</span>
       </div>
       <div style="display:flex;gap:8px">
-        ${p.delay ? rocker(state, 'mess', 'Mess', 'Delay modulation') : rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}
-        ${mess ? (p.delay ? rocker(state, 'offset', 'Offset', 'Add the original delay') : rocker(state, 'offset', 'Scale depth', 'Use Mod amount in place of full depth')) : null}
+        ${p.delay ? rocker(state, 'mess', 'Mess') : rocker(state, 'mess', 'Pitch envelope')}
+        ${mess ? (p.delay ? rocker(state, 'offset', 'Offset') : rocker(state, 'offset', 'Scale depth')) : null}
       </div>
     </div>
   </div>`

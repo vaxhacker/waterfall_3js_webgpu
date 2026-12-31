@@ -231,7 +231,6 @@ export const face: Draw = state => {
         html,
         {
           label: 'Reseed',
-          hint: 'Roll a new seed',
           style: `padding:2px 0 4px;color:#ffe5a7;font:bold 12px system-ui;letter-spacing:.07em;
           border-radius:10px;border-color:#ffc272;
           background:radial-gradient(ellipse at center,#b62756,#510823);box-shadow:0 3px #320a17,inset 0 1px 2px #fff5`,

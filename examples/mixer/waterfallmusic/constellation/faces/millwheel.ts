@@ -112,7 +112,7 @@ function foundry({ patch: p, tick, change, barSteps }: Face) {
             html,
             {
               label,
-              hint: p.length === 1 ? 'Shifting needs at least two steps' : label,
+              hint: label,
               disabled: p.length === 1,
               style: keycap + ';font-size:20px;opacity:' + (p.length === 1 ? 0.5 : 1),
             },

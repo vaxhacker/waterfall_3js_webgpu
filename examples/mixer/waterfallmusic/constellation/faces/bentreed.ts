@@ -224,19 +224,11 @@ function readout({ patch: p, tick }: Face) {
 }
 
 function keys({ patch: p, change }: Face) {
-  const key = (
-    label: string,
-    description: string,
-    action: () => void,
-    tone: string,
-    icon: string,
-    detail = '',
-  ) =>
+  const key = (label: string, action: () => void, tone: string, icon: string, detail = '') =>
     keyButton(
       html,
       {
         label: detail ? label + ' ' + detail : label,
-        hint: description,
         style: `display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:1px 5px;
       padding:5px 2px;min-height:39px;color:#321810;font:bold clamp(12px,2.6cqi,15px)/1.15 Georgia,serif;
       background:linear-gradient(#fff7,transparent 45%,#63310624 80%),${tone};
@@ -249,39 +241,12 @@ function keys({ patch: p, change }: Face) {
       action,
     )
   return html`<div style="display:grid;gap:7px;grid-template-columns:repeat(2,minmax(0,1fr))">
-    ${key(
-      'Mirror',
-      'Mirror positive inputs onto negative inputs',
-      () => change(mirror(p, 1)),
-      honey,
-      'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6',
-      'from +',
-    )}
-    ${key(
-      'Mirror',
-      'Mirror negative inputs onto positive inputs',
-      () => change(mirror(p, -1)),
-      jade,
-      'M2 18Q8 18 11 10Q14 2 20 2M1 7h6',
-      'from −',
-    )}
-    ${key('Smooth', 'Average neighboring points', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
-    ${key(
-      'Linear',
-      'Restore the diagonal, zero dB drive and unity output',
-      () => change(nullCurve()),
-      '#f6ce90',
-      'M3 18L19 2',
-      'Drive 0 dB',
-    )}
+    ${key('Mirror', () => change(mirror(p, 1)), honey, 'M2 18Q8 18 11 10Q14 2 20 2M15 13h6m-3-3v6', 'from +')}
+    ${key('Mirror', () => change(mirror(p, -1)), jade, 'M2 18Q8 18 11 10Q14 2 20 2M1 7h6', 'from −')}
+    ${key('Smooth', () => change(smooth(p)), '#f6ce90', 'M2 13Q6 2 11 10T20 7')}
+    ${key('Linear', () => change(nullCurve()), '#f6ce90', 'M3 18L19 2', 'Drive 0 dB')}
     <div style="grid-column:1/-1;display:grid">
-      ${key(
-        'Random',
-        'Randomize the curve within ±0.25',
-        () => change(randomize(p)),
-        '#f19b77',
-        'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6',
-      )}
+      ${key('Random', () => change(randomize(p)), '#f19b77', 'M3 3H19V17H3ZM7 7h.6m3.2 3h.6m3.2 3h.6')}
     </div>
   </div>`
 }

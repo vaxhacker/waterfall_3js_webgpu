@@ -183,17 +183,11 @@ function controls({ patch: p, change, tick }: Face) {
       )}
     </div>
     <div style=${column + ';right:6%'}>
-      ${keyButton(
-        html,
-        { label: 'Grab Falls', hint: 'Grab recent Falls audio', style: button(!!p.take) },
-        'Grab Falls',
-        () => change({ take: (p.take! % 65535) + 1, kept: 0 }),
+      ${keyButton(html, { label: 'Grab Falls', style: button(!!p.take) }, 'Grab Falls', () =>
+        change({ take: (p.take! % 65535) + 1, kept: 0 }),
       )}
-      ${keyButton(
-        html,
-        { label: 'Snow', hint: 'Seeded noise', pressed: !p.take, style: button(!p.take) },
-        'Snow',
-        () => change({ take: 0 }),
+      ${keyButton(html, { label: 'Snow', pressed: !p.take, style: button(!p.take) }, 'Snow', () =>
+        change({ take: 0 }),
       )}
     </div>
   </div>`
@@ -300,21 +294,10 @@ export const face: Draw = state => {
         )}
       </label>
       <span role="status" style="color:#a5d4da;margin-right:auto">${status}</span>
-      ${
-        p.kept && !p.take
-          ? keyButton(html, { label: 'Recall', hint: 'Recall local take' }, 'Recall', () =>
-              change({ take: 1 }),
-            )
-          : null
-      }
+      ${p.kept && !p.take ? keyButton(html, { label: 'Recall' }, 'Recall', () => change({ take: 1 })) : null}
       ${
         reading?.keep
-          ? html`${keyButton(
-              html,
-              { label: 'Keep', hint: 'Keep in local browser storage', style: 'padding:4px 7px' },
-              'Keep',
-              keep,
-            )}
+          ? html`${keyButton(html, { label: 'Keep', style: 'padding:4px 7px' }, 'Keep', keep)}
         <span role="status" style="color:#ffbcbe"></span>`
           : null
       }

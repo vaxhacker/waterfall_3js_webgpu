@@ -127,7 +127,6 @@ function plate(state: Face, field: Current, position: number) {
       {
         label: 'Hold',
         pressed: !!p.hold,
-        hint: 'Hold all five currents',
         style:
           'display:block;position:relative;width:100%;max-width:340px;padding:0;background:transparent;border:0;box-shadow:none',
       },
@@ -150,7 +149,6 @@ function plate(state: Face, field: Current, position: number) {
           label: 'Sync',
           disabled: !!p.hold,
           pressed: !!p.sync,
-          hint: 'Sample at each division',
           style: litKey(p.sync!),
         },
         'Sync',

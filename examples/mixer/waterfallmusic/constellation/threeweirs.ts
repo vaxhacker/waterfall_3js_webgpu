@@ -607,7 +607,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
     const slot = patch?.slot
     if (closed || !slot || ticket !== generation) return
     if (takes.some(t => !t.left.length)) {
-      status = 'Record a take on every reel first.'
+      status = 'A reel is empty.'
       busy = false
       return
     }
@@ -616,13 +616,13 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       if (ticket !== generation) return
       replace = 0
       belongTo(slot)
-      status = `Saved all three reels to set ${slot}.`
+      status = `Set ${slot} saved.`
     } catch (error) {
       if (ticket !== generation) return
       if (error instanceof DOMException && error.name === 'ConstraintError') {
         replace = slot
-        status = `Set ${slot} exists. Replace to overwrite it.`
-      } else status = 'Save failed. Check browser storage.'
+        status = `Replace set ${slot}?`
+      } else status = 'Save failed.'
     } finally {
       if (ticket === generation) busy = false
     }
@@ -638,7 +638,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
       if (closed || ticket !== generation) return
       if (!files || files.length !== 3) {
         belongTo(slot)
-        status = `No local set ${slot}. Existing takes kept.`
+        status = `Set ${slot} is empty.`
         return
       }
       const takes = files.map(take => restoreTake(take, ctx.sampleRate))
@@ -649,9 +649,9 @@ export function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
         locks[i] = record(patch!, i)
         keep(i, take)
       })
-      status = `Set ${slot} loaded. Reels held.`
+      status = `Set ${slot} loaded.`
     } catch {
-      if (ticket === generation) status = 'Cannot read this set. Existing takes kept.'
+      if (ticket === generation) status = 'Cannot read this set.'
     } finally {
       if (ticket === generation) busy = false
     }

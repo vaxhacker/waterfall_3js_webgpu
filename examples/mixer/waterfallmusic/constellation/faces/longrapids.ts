@@ -277,11 +277,8 @@ function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
         change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
       },
     )}
-    ${keyButton(
-      html,
-      { label: 'Chain', hint: 'Play reels A through D', pressed: !!p.chain, style: cap(!!p.chain) },
-      'Chain',
-      () => change({ chain: 1 - p.chain! }),
+    ${keyButton(html, { label: 'Chain', pressed: !!p.chain, style: cap(!!p.chain) }, 'Chain', () =>
+      change({ chain: 1 - p.chain! }),
     )}
   </div>`
 }
@@ -324,7 +321,7 @@ export const face: Draw = state => {
       </label>
       ${keyButton(
         html,
-        { label: 'Lock length', hint: 'Lock loop length', pressed: !!lock, style: cap(!!lock) + 'flex:1' },
+        { label: 'Lock length', pressed: !!lock, style: cap(!!lock) + 'flex:1' },
         'Lock length',
         () => change({ [bank + 'lock']: lock ? 0 : total(p, bank) }),
       )}
@@ -332,7 +329,6 @@ export const face: Draw = state => {
         html,
         {
           label: 'Digits',
-          hint: 'Numeric step values',
           pressed: !!p.digits,
           style: cap(!!p.digits) + 'flex:1',
         },
@@ -343,13 +339,13 @@ export const face: Draw = state => {
     <div style=${row}>
       ${(
         [
-          ['rollWidths', 'Roll time', 'Randomize step durations'],
-          ['equal', 'Even', 'Equalize durations'],
-          ['rollLevels', 'Roll levels', 'Randomize step levels'],
-          ['flat', 'Flat', 'Match the first level'],
+          ['rollWidths', 'Roll time'],
+          ['equal', 'Even'],
+          ['rollLevels', 'Roll levels'],
+          ['flat', 'Flat'],
         ] as const
-      ).map(([action, text, tip]) =>
-        keyButton(html, { label: text, hint: tip, style: key + 'flex:auto;padding:2px 4px' }, text, () =>
+      ).map(([action, text]) =>
+        keyButton(html, { label: text, style: key + 'flex:auto;padding:2px 4px' }, text, () =>
           change(revise(p, bank, action)),
         ),
       )}

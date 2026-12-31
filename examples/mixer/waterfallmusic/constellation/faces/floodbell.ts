@@ -161,7 +161,6 @@ export const face: Draw = ({ patch: p, change, tick }) => {
       html,
       {
         label: 'Strike the bell',
-        hint: 'Strike during playback',
         style:
           'display:block;width:100%;max-width:310px;margin:auto;padding:0;border-radius:7px;background:#0d1e34',
       },

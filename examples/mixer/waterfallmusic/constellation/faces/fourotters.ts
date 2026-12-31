@@ -202,10 +202,8 @@ function matrix({ patch, change }: Face) {
       ${pilots.map(i => html`${badge(i, true)}${pilots.map(j => socket(i, j))}`)}
     </div>
     <div style="display:grid;grid-template-columns:1fr 1.5fr;gap:5px;font-size:12px">
-      ${keyButton(html, { label: 'Route FM in a ring', hint: 'Four-way ring' }, 'Ring', () =>
-        change(routes([8, 1, 2, 4])),
-      )}
-      ${keyButton(html, { label: 'Clear all routes', hint: 'Clear all FM routes' }, 'Clear all routes', () =>
+      ${keyButton(html, { label: 'Route FM in a ring' }, 'Ring', () => change(routes([8, 1, 2, 4])))}
+      ${keyButton(html, { label: 'Clear all routes' }, 'Clear all routes', () =>
         change(routes([0, 0, 0, 0])),
       )}
     </div>

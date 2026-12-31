@@ -319,7 +319,6 @@ function transport({ patch: p, change, tick }: Face) {
       html,
       {
         label: 'Mapping mode',
-        hint: 'Mod follows manual changes. Map centers on half range.',
         style: jade + ';flex:1 1 144px',
       },
       [
