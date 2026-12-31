@@ -108,6 +108,39 @@ test('Rush Cut plays the harmonics of its saw and no false tones between them', 
   }
 })
 
+test('Rush Cut keeps an accent on its highest notes free of false tones', t => {
+  // The top 24 notes as hard as they go: an accent, the ×2 scale and all of it on one
+  // side. At note 126 the second harmonic lies at 23.7 kHz, right under half the rate. Its
+  // mirror image got into the last stage, and the two beat at 641 Hz, at -42 dB.
+  const rate = 48000, n = 8192
+  const window = Float64Array.from({ length: n }, (_, i) => Math.sin(Math.PI * i / n) ** 4)
+  let worst = -Infinity, where = ''
+  for (let note = 104; note < 128; note++) {
+    const hz = 440 * 2 ** ((note - 69) / 12)
+    const left = rushHat({ hatSource: 2, hatWave: 67, hatBoost: 1, hatPan: -100 }, { note, velocity: 118 })
+    const level = f => {
+      let re = 0, im = 0
+      for (let i = 0; i < n; i++) {
+        const x = left[2400 + i] * window[i]
+        re += x * Math.cos(2 * Math.PI * f * i / rate)
+        im += x * Math.sin(2 * Math.PI * f * i / rate)
+      }
+      return Math.hypot(re, im)
+    }
+    const main = level(hz)
+    for (let k = 2; k < 40; k++) {
+      const turned = k * hz % rate, at = Math.min(turned, rate - turned)
+      // Leave out what stays below half the rate, what lands on a real harmonic, and what
+      // is too low or too high to count.
+      if (k * hz < rate / 2 || at < 100 || at > 16000 || Math.abs(at / hz - Math.round(at / hz)) * hz < 60) continue
+      const heard = 20 * Math.log10(level(at) / main)
+      if (heard > worst) [worst, where] = [heard, `note ${note}, ${Math.round(at)} Hz`]
+    }
+  }
+  t.diagnostic(`Rush Cut false tone ${worst.toFixed(1)} dB at ${where}`)
+  assert.ok(worst < -55, `${worst} dB at ${where}`)
+})
+
 test('Rush Cut reads a pad with two equal channels like one with a single channel', () => {
   const left = Float32Array.from({ length: 48000 }, (_, i) => .5 * Math.sin(2 * Math.PI * 6000 * i / 48000))
   const pad = { id: 'pad-3', name: 'tone', rate: 48000, left }
@@ -138,4 +171,7 @@ test('Rush Cut takes the mean of its wave over a step, and the wave itself where
   // Linear modulation can hold the saw a millionth of a turn before its jump.
   assert.ok(rushcut.waveBetween(.499998569, .499998569, 2) > .999)
   assert.ok(rushcut.waveBetween(.500001, .500001, 2) < -.999)
+  // A step as small as that can still go over the jump. 2.167 parts of it lie before, 3.788 after.
+  const over = rushcut.waveBetween(5.499997833, 5.500003788, 2)
+  assert.ok(Math.abs(over - (2.167 - 3.788) / 5.955) < 1e-3, 'over the jump ' + over)
 })

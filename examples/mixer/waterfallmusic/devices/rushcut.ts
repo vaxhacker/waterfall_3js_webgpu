@@ -1,7 +1,7 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
-import { baseHalfBand, halfBand, upperHalfBand } from '@waterfallmusic/sdk/guitar/half-band'
+import { halfBand, halfBandWeights, upperHalfBand } from '@waterfallmusic/sdk/guitar/half-band'
 import type {
   AudioFrame,
   Device,
@@ -441,20 +441,33 @@ function waveAt(phase: number, amount: number) {
 }
 const foldAt = (level: number) => 1 - Math.abs(level + 1 - 4 * Math.floor((level + 1) / 4) - 2)
 /** The mean of a curve between two places, from its area. Two places closer than
- * 1e-5 are too close to divide by. There the curve itself is as good, and a saw that
- * modulation holds right before its jump stays on its own side of it. */
-function mean(area: (at: number) => number, curve: (at: number) => number, from: number, to: number) {
+ * `least` are too close to divide by. There the curve itself is as good. */
+function mean(
+  area: (at: number) => number,
+  curve: (at: number) => number,
+  from: number,
+  to: number,
+  least = 1e-5,
+) {
   const step = to - from
-  return Math.abs(step) < 1e-5 ? curve((from + to) / 2) : (area(to) - area(from)) / step
+  return Math.abs(step) < least ? curve((from + to) / 2) : (area(to) - area(from)) / step
 }
-/** The wave from one place in its turn to another, at a blend from 0 to 3. */
+/** The wave from one place in its turn to another, at a blend from 0 to 3. The saw
+ * jumps half a turn in. A small step over that jump still needs the area, or it would
+ * land on one side. A saw that modulation holds right before it stays on its own side. */
 export const waveBetween = (from: number, to: number, amount: number) =>
   mean(
     at => waveArea(at, amount),
     at => waveAt(at, amount),
     from,
     to,
+    Math.floor(from + 0.5) === Math.floor(to + 0.5) ? 1e-5 : 1e-11,
   )
+
+// The way to the rate of the host and into the last stage. Twelve weights pass 23.7 kHz
+// and stop 24.3 kHz at 48 kHz. With the usual eight, a harmonic right under half the
+// rate met its own mirror image in the last stage, and the two beat at a few 100 Hz.
+const lastHalfBand = halfBandWeights(12, 0.005)
 
 // The last stage bends the sum of all voices like tape. At twice the rate, and with
 // the mean of the curve again, an accent brings no false tones back.
@@ -463,7 +476,7 @@ const doubled = new Float64Array(span * 2),
   part = new Float64Array(span)
 const tanhArea = (u: number) => Math.abs(u) + Math.log1p(Math.exp(-2 * Math.abs(u))) - Math.LN2
 function saturate(sound: Float32Array) {
-  const path = halfBand(baseHalfBand)
+  const path = halfBand(lastHalfBand)
   let last = 0
   for (let start = 0; start < sound.length; start += span) {
     const count = Math.min(span, sound.length - start)
@@ -478,10 +491,9 @@ function saturate(sound: Float32Array) {
   }
 }
 
-// The oscillator and the folder run at 160 kHz or more, 64 host samples at a time.
+// The oscillator and the folder run at 320 kHz or more, 64 host samples at a time.
 // Devices render one after the other, so all hits can use the same buffers.
-const fine = new Float64Array(span * 4),
-  middle = new Float64Array(span * 2),
+const fine = new Float64Array(span * 8),
   tones = new Float64Array(span)
 
 function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, until: number, slot?: Source) {
@@ -530,9 +542,10 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
     mod = 0,
     position = 0,
     pressed = 0
-  const times = r < 80000 ? 4 : 2
-  const outer = halfBand(baseHalfBand),
-    inner = halfBand(upperHalfBand)
+  const times = r < 80000 ? 8 : 4
+  // One filter for each halving on the way down, the last one the steepest.
+  const steps = times === 8 ? [halfBand(upperHalfBand), halfBand(upperHalfBand)] : [halfBand(upperHalfBand)]
+  const last = halfBand(lastHalfBand)
   const drive = 1 + shape * 3
   /** Fill `tones` with the body of the next `count` samples, before its decay. */
   function strikeBody(first: number, count: number) {
@@ -557,8 +570,13 @@ function play(p: Patch, f: AudioFrame, h: Hit, lane: number, start: number, unti
         }
       }
     }
-    if (times === 4) inner.down(fine, count * 2, middle, 0)
-    outer.down(times === 4 ? middle : fine, count, tones, 0)
+    // Each step writes behind what it has read, so one buffer is enough.
+    let left = (count * times) / 2
+    for (const step of steps) {
+      step.down(fine, left, fine, 0)
+      left /= 2
+    }
+    last.down(fine, count, tones, 0)
   }
   let white = 0,
     low = 0,

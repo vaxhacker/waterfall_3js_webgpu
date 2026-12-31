@@ -8,7 +8,8 @@
  * nonlinearities and peak laws below are voicings, not component tolerances.
  *
  * With `everyStage` the transistor ladder bends where the circuit does, in all
- * four stages and at the feedback, and at full Peak it sings by itself.
+ * four stages and at the feedback, and at full Peak it sings by itself. `cap`
+ * then holds its Peak down as soon as the host asks, without the glide of the dial.
  * Otherwise it bends once, at its input, and stops just short of singing.
  */
 export function filterCircuit(rate: number, everyStage = false) {
@@ -142,10 +143,11 @@ export function filterCircuit(rate: number, everyStage = false) {
       return x + (shape === 7 ? -1 : 2 * q) * (4 - k) * bp / (1 + .75 * k)
     }
 
-    function tick(x: number, original: number, g: number, q: number, morph: number) {
+    function tick(x: number, original: number, g: number, q: number, morph: number, cap: number) {
       if (!machine) return original
       if (!shape) return x
-      if (machine === 3 && everyStage) return transistors(x, g, q)
+      // Notch and Bell never sing and keep their dial.
+      if (machine === 3 && everyStage) return transistors(x, g, shape > 6 ? q : Math.min(q, cap))
       if (machine === 3 || machine === 4) return ladder(x, g, q, machine === 4)
       const steep = shape === 2 || shape === 4 || shape === 6
       if (machine === 1) {
@@ -208,12 +210,12 @@ export function filterCircuit(rate: number, everyStage = false) {
       blend = 0
     }
   }
-  function tick(x: number, reference: number, g: number, q: number, morph: number) {
+  function tick(x: number, reference: number, g: number, q: number, morph: number, cap = 1) {
     peak += slew * (q - peak)
     position += slew * (morph - position)
-    const first = current.tick(x, reference, g, peak, position)
+    const first = current.tick(x, reference, g, peak, position, cap)
     if (blend === 1) return first
-    const other = next.tick(x, reference, g, peak, position)
+    const other = next.tick(x, reference, g, peak, position, cap)
     blend = Math.min(1, blend + fade)
     if (blend === 1) {
       const old = current

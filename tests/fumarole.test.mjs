@@ -549,3 +549,53 @@ test('a hit rings as long when its source ends and takes the input away', () => 
   assert.ok(silent > -60, silent + ' dB')
   assert.ok(Math.abs(silent - gone) < 1, `${silent} dB against ${gone} dB`)
 })
+
+test('one sample more or less never decides whether that ladder sings', () => {
+  // The same tone, begun one sample later. One of the two used to sing and the other to fall silent.
+  const tones = [0, 1].map(shift => {
+    const tone = Float32Array.from({ length: 144000 }, (_, i) => .00051 * Math.sin(2 * Math.PI * 125 * (i + shift) / 48000))
+    return dB(loudest(play(m.makeVents(48000, { ...ladder, audioVentHzA: 4000 }), tone)[0].subarray(-9600)))
+  })
+  assert.ok(Math.abs(tones[0] - tones[1]) < 3, tones.join(' dB and ') + ' dB')
+  // A hit of 4 ms, and a second one of 1 ms a second later, as the tail of the first one ends.
+  const hits = [65839, 65840].map(second => {
+    const sound = new Float32Array(second + 9600)
+    for (const [start, frames] of [[12800, 192], [second, 48]]) {
+      for (let i = 0; i < frames; i++) sound[start + i] = .1 * Math.cos(2 * Math.PI * 9000 * i / 48000)
+    }
+    const [out] = play(m.makeVents(48000, { ...ladder, audioVentHzA: 9000 }), sound)
+    return dB(loudest(out.subarray(second + 4800, second + 5280)))
+  })
+  assert.ok(Math.abs(hits[0] - hits[1]) < 3, hits.join(' dB and ') + ' dB')
+})
+
+test('a bass tail of that ladder does not swell again on its way down', () => {
+  // Two bands in a row, driven hard. Where the slow wave crosses zero the tail once
+  // passed for over, and the filter opened again and again. The lowest note is followed by
+  // real silence: two such bands lift even a tone at -120 dB until it can be measured.
+  for (const [hz, faint] of [[20, 0], [40, 0], [40, 1e-6], [48, 1e-6], [90, 1e-6]]) {
+    const sound = Float32Array.from({ length: 288000 }, (_, i) => (i < 24000 ? .5 : faint) * Math.sin(2 * Math.PI * hz * i / 48000))
+    const s = { ...ladder, audioVentHzA: hz, audioVentShapeA: 4, audioVentHzB: hz, audioVentShapeB: 4, audioVentPeakB: 100, audioVentDrive: 24 }
+    const [out] = play(m.makeVents(48000, s), sound)
+    let lowest = Infinity
+    // 50 ms hold a whole turn even at 20 Hz.
+    for (let at = 28800; at + 2400 <= out.length - out.length % 128; at += 2400) {
+      const level = dB(loudest(out.subarray(at, at + 2400)))
+      assert.ok(level < Math.max(lowest + 3, -70), `${hz} Hz: ${level} dB after ${lowest} dB, ${(at / 48000).toFixed(2)} s in`)
+      lowest = Math.min(lowest, level)
+    }
+  }
+})
+
+test('a hit finds that ladder open however quiet it was before', () => {
+  // Three seconds of a tone at -86 dB, 2 ms of nothing and then a hit of 4 ms.
+  const [after, alone] = [.00005, 0].map(before => {
+    const start = 144096, sound = new Float32Array(start + 14400)
+    for (let i = 0; i < 144000; i++) sound[i] = before * Math.sin(2 * Math.PI * 9000 * i / 48000)
+    for (let i = 0; i < 192; i++) sound[start + i] = .1 * Math.cos(2 * Math.PI * 9000 * i / 48000)
+    const [out] = play(m.makeVents(48000, { ...ladder, audioVentHzA: 9000 }), sound)
+    return dB(loudest(out.subarray(start + 9600, start + 10080)))
+  })
+  assert.ok(alone > -60, alone + ' dB')
+  assert.ok(Math.abs(after - alone) < 3, `${after} dB after a quiet tone, ${alone} dB after silence`)
+})
