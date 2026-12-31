@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { keyed } from 'lit/directives/keyed.js'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -87,10 +88,9 @@ function select(
   min = 0,
 ) {
   const key = id + i
-  return html`<select aria-label=${`Source ${letter(i)} ${label}`} title=${label} data-key=${key}
-    @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${choices.map((name, n) => html`<option value=${min + n} .selected=${min + n === patch[key]}>${name}</option>`)}
-  </select>`
+  return choiceMenu(html, { label: `Source ${letter(i)} ${label}`, min, choices }, patch[key]!, n =>
+    change({ [key]: n }),
+  )
 }
 
 function fader({ patch, change }: Face, key: string, label: string, min: number, valueText: string) {
@@ -293,11 +293,11 @@ export const surface: Surface = p => html`
         color:var(--accent);font:bold 20px/1 Georgia,serif
       }
       .wh-switches strong span {font:var(--digits)}
-      .wh-switches :is(select,button) {
+      .wh-switches :is(select, music-dropdown,button) {
         width:100%;font:var(--legend);color:#ecf5ff;background:#0c1a2f;
         border-color:#556d8b;min-height:32px;padding:3px 2px
       }
-      .wh-switches :is(select,button):hover {border-color:var(--accent)}
+      .wh-switches :is(select, music-dropdown,button):hover {border-color:var(--accent)}
       .wh-switches button {grid-column:1/-1;color:var(--accent);background:#172b45}
       .wh-switches[data-mode="0"] strong {grid-column:1/-1}
       .wh-switches[data-mode="1"] > :nth-child(2) {grid-column:2;grid-row:1}
@@ -382,7 +382,7 @@ export const surface: Surface = p => html`
         .wh-switches[data-mode="0"] :nth-child(5) {grid-column:2/-1}
         .wh-switches[data-mode="1"] > :nth-child(3) {grid-column:3;grid-row:1}
         .wh-switches[data-mode="1"] button {grid-column:1/-1}
-        .wh-switches[data-mode="2"] select {grid-column:2/-1}
+        .wh-switches[data-mode="2"] :is(select, music-dropdown) {grid-column:2/-1}
         .wh-row {grid-template-columns:repeat(6,minmax(0,1fr));gap:2px;font-size:11px}
         .wh-head span:first-child {display:none}
         .wh-dest {grid-column:1/-1;height:27px}

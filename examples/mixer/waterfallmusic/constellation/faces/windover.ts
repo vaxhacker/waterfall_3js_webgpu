@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -228,10 +229,11 @@ function playingArea(state: Face, point: Point) {
 }
 
 function waveStrip({ patch: p, change }: Face) {
-  const options = (start: number, end: number) =>
-    waveNames
-      .slice(start, end)
-      .map((name, i) => html`<option value=${start + i} .selected=${p.wave === start + i}>${name}</option>`)
+  const waves = waveNames.map((label, i) => ({
+    id: String(i),
+    label,
+    group: i < firstMeasured ? 'Classic waves' : 'Measured cycles',
+  }))
   const trace = waveform(p)
     .map((v, i) => i + ',' + (18 - 14 * v))
     .join(' ')
@@ -243,12 +245,16 @@ function waveStrip({ patch: p, change }: Face) {
         <path d="M0 18H127M32 0V36M64 0V36M96 0V36" stroke="#85bfaa" opacity=".32"/>
         <polyline points=${trace} stroke="#ffd387" fill="none" stroke-width="2" vector-effect="non-scaling-stroke"/>
       </svg>
-      <select aria-label="Waveform" title=${waveNames[p.wave!]}
-        style="min-width:0;max-width:100%;text-overflow:ellipsis;font-weight:700;background:${cream};color:${ink};font-size:12px;padding:3px"
-        @change=${(e: Event) => change({ wave: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        <optgroup label="Classic waves">${options(0, firstMeasured)}</optgroup>
-        <optgroup label="Measured cycles">${options(firstMeasured, waveNames.length)}</optgroup>
-      </select>
+      ${rowMenu(
+        html,
+        {
+          label: 'Waveform',
+          style: `min-width:0;max-width:100%;text-overflow:ellipsis;font-weight:700;background:${cream};color:${ink};font-size:12px;padding:3px`,
+        },
+        waves,
+        String(p.wave),
+        id => change({ wave: Number(id) }),
+      )}
     </div>`
 }
 
@@ -271,14 +277,16 @@ export const face: Draw = state => {
           <button type="button" style="${button}background:#aa3728"
             title=${p.loop ? 'Freeze at the current position' : 'Return the wheels to centre and follow the eight knots'}
             @click=${() => change(p.loop ? hold(point) : flyLoop())}>${p.loop ? 'Hold kite' : 'Fly loop'}</button>
-          <select aria-label="Recall knot and hold kite" title="Recall knot and hold kite"
-            style="background:#f8da96;color:${ink};border-color:${ink};padding:3px;font:bold 12px system-ui"
-            @change=${(e: Event) => {
-              const slot = Number((e.currentTarget as HTMLSelectElement).value)
-              change({ ...hold(knot(p, slot)), slot })
-            }}>
-            ${knots.map(i => html`<option value=${i} .selected=${p.slot === i}>Knot ${i + 1}</option>`)}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Recall knot and hold kite',
+              style: `background:#f8da96;color:${ink};border-color:${ink};padding:3px;font:bold 12px system-ui`,
+              choices: knots.map(i => 'Knot ' + (i + 1)),
+            },
+            p.slot!,
+            slot => change({ ...hold(knot(p, slot)), slot }),
+          )}
           <button type="button" title="Store the current pitch and swell here, then select the next knot"
             style="${button}background:${ink}" @click=${() => change(pin(p.slot!, point))}>Pin here</button>
         </div>
