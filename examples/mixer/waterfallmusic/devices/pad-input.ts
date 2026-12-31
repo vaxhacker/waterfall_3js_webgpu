@@ -81,7 +81,8 @@ export class PadInput {
     const { id, late } = strike
     const play = () => player.up(id)
     // Without a delay of its own it is due with the next block.
-    if (late || this.fresh.has(id)) this.waiting.add({ id, at: late ? performance.now() : 0, strike: false, play })
+    if (late || this.fresh.has(id))
+      this.waiting.add({ id, at: late ? performance.now() : 0, strike: false, play })
     else play()
   }
   /** Play what is due at the start of the next block. */
