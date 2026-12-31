@@ -1,16 +1,22 @@
+import type { ColumnSplitter } from '@waterfallsim/studio/ui/column-splitter'
 import { html, type ReactiveController, type ReactiveControllerHost } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
-import type { ColumnSplitter } from '@waterfallsim/studio/ui/column-splitter'
 import '@waterfallsim/studio/ui/column-splitter'
+import { twoColumns } from '@waterfallmusic/sdk/track-chain'
 
 const storageKey = 'waterfallmusic.chain-size.v1'
 const narrowest = 320
 const lowest = 150
 // The least of the chain that a drag leaves. The same number is in the CSS.
 const lowestChain = 200
+// The least width of a second column beside the mixer.
+const leastSide = 480
+// A chain as wide as the mixer, however wide that gets.
+const full = 9999
 
 interface Size {
-  /** The chain, in pixels. Without a width it fills the mixer. */
+  /** The chain, in pixels. Without a width it takes half of a wide mixer, and
+   * all of a narrow one. */
   readonly width?: number
   /** The channel strips above it. Without a height the chain keeps room for a
    * device and the strips take the rest. */
@@ -38,6 +44,8 @@ export class ChainSize implements ReactiveController {
   readonly bay = createRef<HTMLElement>()
   private readonly lines = { strips: createRef<ColumnSplitter>(), chain: createRef<ColumnSplitter>() }
   private size = saved()
+  /** The chain leaves room for a second column beside the mixer. */
+  roomy = false
   /** How far the window had scrolled when a drag split it. */
   private lost = 0
   private readonly observer = new ResizeObserver(() => this.measure())
@@ -67,8 +75,17 @@ export class ChainSize implements ReactiveController {
     // A drag counts from where it began, so its limit waits for the end.
     if (!strips.hasAttribute('dragging'))
       strips.max = main.offsetHeight + Math.max(0, bay.offsetHeight - lowestChain)
-    chain.max = Math.max(narrowest, bay.clientWidth - chain.offsetWidth)
-    chain.value = Math.min(this.size.width ?? Infinity, chain.max)
+    const wide = this.host.clientWidth
+    // Nothing is measured while the window is hidden.
+    if (!wide) return
+    const { paddingInlineStart } = getComputedStyle(this.lines.strips.value!.parentElement!)
+    const pane = (bay.firstElementChild as HTMLElement).offsetWidth
+    chain.max = Math.max(narrowest, wide - 2 * parseFloat(paddingInlineStart) - chain.offsetWidth)
+    chain.value = pane
+    const roomy = wide >= twoColumns && chain.max - pane >= leastSide
+    if (roomy === this.roomy) return
+    this.roomy = roomy
+    this.host.requestUpdate()
   }
   private apply() {
     const { width, strips } = this.size
@@ -82,7 +99,7 @@ export class ChainSize implements ReactiveController {
   private readonly setWidth = (event: CustomEvent<number>) => {
     const { width: _, ...rest } = this.size
     const { max } = event.currentTarget as ColumnSplitter
-    this.size = event.detail < max ? { ...rest, width: event.detail } : rest
+    this.size = { ...rest, width: event.detail < max ? event.detail : full }
     this.apply()
   }
   private readonly setStrips = (event: CustomEvent<number>) => {
@@ -131,7 +148,7 @@ export class ChainSize implements ReactiveController {
   /** The line at the side of the chain. */
   chainLine() {
     return html`<column-splitter id="chain-line" ${ref(this.lines.chain)} label="Width of the device chain" .min=${narrowest}
-      title="Drag to set the width. Double-click for the full width."
+      title="Drag to set the width. Double-click for the usual width."
       @resize-column=${this.setWidth} @resize-end=${this.save} @resize-reset=${() => this.reset('width')}></column-splitter>`
   }
 }

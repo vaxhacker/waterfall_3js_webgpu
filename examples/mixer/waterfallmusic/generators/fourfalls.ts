@@ -333,7 +333,7 @@ export const generator: Generator = {
   id: 'fourfalls',
   title: 'Four Falls',
   accent: mint,
-  help: 'Four playheads read a shared phrase. All four play the strip this track feeds.',
+  help: 'Four playheads read a shared phrase.',
   dials,
   face,
   generate,

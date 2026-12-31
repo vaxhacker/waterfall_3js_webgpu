@@ -194,6 +194,9 @@ export async function stripTouchChecks(page) {
       const low = strip.targets.filter(([, , h, route]) => h < 44 && !route).map(([name]) => name.replace('MIDI channel 2 ', ''))
       assert.deepEqual(low, ['name', 'Monitor In', 'Monitor Auto', 'Monitor Off', 'is empty, no instrument'], 'Low targets' + at)
       assert.deepEqual(strip.small, [], 'Labels' + at)
+      const header = await sizes(mixer.locator('header').first())
+      assert.ok(header.targets.length > 3)
+      assert.deepEqual(header.targets.filter(([, w, h]) => w < 32 || h < 32), [], 'Header' + at)
       // As tall as before the keys grew, so a phone still shows as much of it.
       if (width < 600) assert.ok(strip.height <= 545, 'Strip height' + at + ': ' + strip.height)
       for (const part of ['music-channel-strip', '.rackbar']) {

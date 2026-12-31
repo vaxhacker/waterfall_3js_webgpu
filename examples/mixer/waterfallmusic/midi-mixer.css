@@ -706,7 +706,9 @@ main > .empty {
   min-height: 30px;
 }
 @media (pointer: coarse) {
-  header button {
+  header button,
+  .track-controls button,
+  .bank button {
     min-height: 32px;
   }
   .track-controls button,
@@ -716,7 +718,7 @@ main > .empty {
   }
   .takes button,
   .output button,
-  .output select {
+  .output music-dropdown {
     min-height: 44px;
     font-size: 12px;
   }
@@ -765,7 +767,37 @@ main > .empty {
     letter-spacing: 0;
   }
 }
-/* The chain and what it leaves open. The falls show beside a narrow chain. */
+/* The chain and what it leaves open. The falls show beside a narrow chain.
+   `--column` is the width of the mixer's own column of devices. */
+article {
+  --column: var(--chain-width, 100%);
+}
+/* From here a second column has room beside the mixer, and every device has the
+   same width whether that column is there or not. twoColumns in track-chain.ts
+   is the same number. 25 px are the padding of the case and the line. */
+@container (width >= 1160px) {
+  article {
+    --column: var(--chain-width, calc((100cqw - 25px) / 2));
+  }
+  /* The chain puts its second column into this space, from the top of the mixer
+     to its end. The mixer takes all the height it can get. */
+  article:has(music-track-chain[beside]) {
+    --side-inset: 8px;
+    --side-width: calc(100cqw - 25px - var(--column));
+    --page: 100dvh;
+    position: relative;
+    min-height: max(400px, var(--room));
+    padding-inline-end: calc(8px + var(--side-width));
+  }
+  /* What is left of the mixer decides how many strips it shows. */
+  article:has(music-track-chain[beside]) > :is(header, main) {
+    container-type: inline-size;
+  }
+  /* One line of keys, so the strips keep the height for their faders. */
+  article:has(music-track-chain[beside]) .legend {
+    display: none;
+  }
+}
 .bay {
   display: flex;
   min-width: 0;
@@ -773,7 +805,7 @@ main > .empty {
   background: #17302f var(--falls) 62% 60% / cover;
 }
 .pane {
-  flex: 0 1 var(--chain-width, 100%);
+  flex: 0 1 var(--column);
   min-width: 0;
   border-radius: 6px;
   background: #26292d;

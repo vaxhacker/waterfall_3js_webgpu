@@ -146,23 +146,19 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
-/* More room makes more columns. The signal runs to the right, then down. */
-.group {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 560px), 1fr));
-  align-items: start;
-  gap: 6px;
-  min-width: 0;
-  border-radius: 3px;
-  /* An open device can leave room beside it. */
+/* The second column stands beside the whole mixer. That is out of this view, so
+   nothing between the two may be a containing block, as a container can be. */
+:host([beside]),
+:host([beside]) .rack {
+  container-type: normal;
+}
+column-stack {
+  scrollbar-color: #658592 #0f1a1f;
+}
+/* The falls show where no device stands. */
+column-stack::part(side) {
+  border-radius: 6px;
   background: #17302f var(--falls) 62% 46% / cover;
-}
-.group:empty {
-  display: none;
-}
-/* Two columns would cut it off. */
-rack-device[data-wide]:not([folded]) {
-  grid-column: 1 / -1;
 }
 .shared {
   font: 600 12px / 1.3 monospace;
@@ -216,7 +212,7 @@ rack-device[data-wide]:not([folded]) {
 music-add-device {
   max-width: 100%;
 }
-/* Beside another device, leave the name of this one its room. */
+/* In a narrow column, leave the name of a device its room. */
 @container studio-chain (width < 760px) {
   .state {
     gap: 6px;

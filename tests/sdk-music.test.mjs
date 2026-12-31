@@ -1506,7 +1506,8 @@ async function studio(t){
     getChannelData(i){return this.data[i]}
   }
   const param=()=>({setValueAtTime(){},linearRampToValueAtTime(){},cancelScheduledValues(){}})
-  const open=(edit,loop=true)=>{
+  // Sound version 0 is a song from 1.28 or older. New songs have the default.
+  const open=(edit,loop=true,version)=>{
     const context={currentTime:1,sources:[]}
     const node=()=>({context,gain:param(),pan:param(),connect:n=>n,disconnect(){}})
     Object.assign(context,{createGain:node,createStereoPanner:node,createBufferSource(){
@@ -1515,6 +1516,7 @@ async function studio(t){
       return source
     }})
     const project=new sdk.MusicProject()
+    if(version!==undefined)project.soundVersion=version
     project.receive('Wf33',1)
     const strips=new Proxy({},{get:(all,id)=>all[id]??=node()})
     for(const id of ['Synth','Wf33','Grains','Field'])strips[id]
@@ -1528,12 +1530,18 @@ async function studio(t){
     edit(project.sequence)
     return {
       project,transport,context,
+      // The transport reports a failed start and never throws it.
+      async play(){
+        await transport.play()
+        assert.equal(transport.error,'')
+        assert.ok(transport.playing)
+      },
       // Run the edit timer at a chosen moment of the song.
       at(seconds){context.currentTime=transport.start+seconds;for(const f of timers.splice(0))f()},
-      hear(seconds){
+      hear(seconds,side=0){
         const out=new Float64Array(seconds*rate)
         for(const s of context.sources)if(!s.buffer.synth){
-          const data=s.buffer.getChannelData(0), end=Math.min(data.length,s.loopEnd*rate)
+          const data=s.buffer.getChannelData(side), end=Math.min(data.length,s.loopEnd*rate)
           let i=Math.round(s.offset*rate)
           const stop=Math.min(out.length,Math.round((s.end-transport.start)*rate))
           for(let n=Math.round((s.when-transport.start)*rate);n<stop;n++){
@@ -1548,8 +1556,11 @@ async function studio(t){
   return {sdk,open,rate}
 }
 const furthest=(a,b)=>a.reduce((most,v,i)=>Math.max(most,Math.abs(v-b[i])),0)
+const loudest=a=>a.reduce((most,v)=>Math.max(most,Math.abs(v)),0)
 // The step into sample i is no larger than the ones on either side of it.
-function smooth(a,i,label){
+// Silence is smooth too, so both passes have to sound.
+function smooth(a,i,label,pass=96000){
+  for(const lap of [a.subarray(i-pass,i),a.subarray(i,i+pass)])assert.ok(loudest(lap)>.001,label+' has a silent pass')
   const step=n=>Math.abs(a[n]-a[n-1])
   let most=0
   for(let n=i-480;n<=i+480;n++)if(n!==i)most=Math.max(most,step(n))
@@ -1577,28 +1588,30 @@ test('the first pass opens clean and every later pass carries the tail of the on
         s.editChain(1,{configure:id,patch:{...sdk.defaultsFor(device),...patch}})
       }
       const once=open(play,false)
-      await once.transport.play()
+      await once.play()
       assert.ok(once.context.sources.every(s=>!s.loopStart),label+' has one kind of pass without a loop')
-      const single=once.hear(2).subarray(0,early)
       const loop=open(play)
-      await loop.transport.play()
-      const heard=loop.hear(6)
-      const lap=n=>heard.subarray(n*pass,(n+1)*pass)
-      assert.equal(furthest(lap(0).subarray(0,early),single),0,label+' opens clean')
-      assert.equal(furthest(lap(1),lap(2)),0,label+' settles')
-      for(const n of [1,2])smooth(heard,n*pass,label+' join '+n)
-      const tail=furthest(lap(1).subarray(0,early),single)
-      if(tail>most)[most,edit,song]=[tail,play,heard]
+      await loop.play()
+      for(const side of [1,0]){
+        const single=once.hear(2,side).subarray(0,early)
+        const heard=loop.hear(6,side)
+        const lap=n=>heard.subarray(n*pass,(n+1)*pass)
+        assert.equal(furthest(lap(0).subarray(0,early),single),0,label+' opens clean')
+        assert.equal(furthest(lap(1),lap(2)),0,label+' settles')
+        for(const n of [1,2])smooth(heard,n*pass,label+' side '+side+' join '+n)
+        const tail=furthest(lap(1).subarray(0,early),single)
+        if(!side&&tail>most)[most,edit,song]=[tail,play,heard]
+      }
     }
     assert.ok(most>.01,id+' rings on')
 
     const cued=open(edit)
     cued.transport.seek(1.25)
-    await cued.transport.play()
+    await cued.play()
     assert.equal(furthest(cued.hear(4),song.subarray(1.25*rate)),0,id+' joins at the first downbeat after a seek')
     for(const seconds of [1.5,2,3.5]){
       const edited=open(edit)
-      await edited.transport.play()
+      await edited.play()
       // An unrelated track changes, so the same sources play on.
       edited.project.sequence.setTrack(9,{transpose:1})
       edited.at(seconds)
@@ -1630,16 +1643,183 @@ test('an effect that restarts on each pass leaves no step under a ringing note',
     seen.push(left.length)
     for(const a of [left,right]){let y=0;for(let i=0;i<a.length;i++)a[i]=y+=.02*(a[i]-y)}
   }})
-  const {transport,hear}=open(s=>{
-    s.setStep(1,16,{note:57,velocity:112,gate:100})
-    s.editChain(1,{add:id})
-    s.editChain(1,{add:'lag'})
+  for(const version of [0,1]){
+    seen.length=0
+    const {play,hear,context}=open(s=>{
+      s.setStep(1,16,{note:57,velocity:112,gate:100})
+      s.editChain(1,{add:id})
+      s.editChain(1,{add:'lag'})
+    },true,version)
+    await play()
+    // The independent WF-33 strip receives its own effect pass.
+    assert.deepEqual(seen,[2*rate,2*rate,2*rate])
+    const ringing=context.sources.find(s=>s.loopStart)
+    for(const side of [0,1]){
+      assert.ok(loudest(ringing.buffer.getChannelData(side))>.01,'The note sounds beside the WF-33')
+      const song=hear(6,side)
+      for(const n of [1,2])smooth(song,n*2*rate,'version '+version+' side '+side+' join '+n)
+    }
+  }
+})
+
+// Without a loop the pass ends untouched, so it shows what the seam changed.
+async function besideOnePass({open,rate},edit,label){
+  const pass=2*rate
+  const once=open(edit,false),loop=open(edit)
+  await once.play()
+  await loop.play()
+  return [0,1].map(side=>{
+    const single=once.hear(2,side),heard=loop.hear(6,side)
+    for(const n of [1,2])smooth(heard,n*pass,label+' side '+side+' join '+n)
+    const lap=heard.subarray(pass,2*pass)
+    // The last 8 ms may only get quieter. Everything else after the first sample stays.
+    assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
+    assert.equal(furthest(lap.subarray(1,-384),single.subarray(1,-384)),0,label+' changes away from the seam')
+    return {single,lap}
   })
-  await transport.play()
-  // The independent WF-33 strip receives its own effect pass.
-  assert.deepEqual(seen,[2*rate,2*rate,2*rate])
-  const song=hear(6)
-  for(const n of [1,2])smooth(song,n*2*rate,'join '+n)
+}
+
+test('an instrument that stops at the loop fades out instead of clicking into the repeat',async t=>{
+  const desk=await studio(t)
+  const loud=[]
+  let faded=0
+  // Spectra Veil only stops at the loop in songs from before it could ring.
+  for(const [id,soundVersion] of [['breakdeck',0],['breakdeck',1],['spectraveil',0],['stonejar']]){
+    const device=desk.sdk.deviceBank.get(id)
+    assert.ok(!(typeof device.rings==='function'?device.rings({soundVersion}):device.rings))
+    for(const preset of device.presets){
+      const {name}=preset,label=[id,name,soundVersion].join(' ')
+      const patch={...preset.patch,...(soundVersion!==undefined&&{soundVersion})}
+      const sides=await besideOnePass(desk,s=>{
+        s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
+        s.editChain(1,{add:id})
+        s.editChain(1,{configure:id,patch})
+      },label)
+      for(const {single,lap} of sides){
+        if(Math.abs(single.at(-1))>.01){
+          faded++
+          assert.ok(Math.abs(lap.at(-1)-lap[0])<1e-4,label+' comes down to the first sample')
+        }
+        if(lap[0]!==single[0])loud.push(name)
+        assert.equal(loudest(lap.subarray(0,240)),loudest(single.subarray(0,240)),label+' keeps its attack')
+      }
+    }
+  }
+  assert.ok(faded>4,'Held notes reach the loop')
+  assert.deepEqual([...new Set(loud)],['Kiln dust'],'Only this one starts at full height')
+})
+
+// An effect that keeps the last 8 ms it heard and plays everything at half level.
+function half(t,sdk,id='half'){
+  const heard=[]
+  sdk.deviceBank.set(id,{id,title:'Half',kind:'effect',dials:[],presets:[],render(_,{left,right}){
+    heard.push(left.slice(-384))
+    for(const a of [left,right])for(let i=0;i<a.length;i++)a[i]*=.5
+  }})
+  t.after(()=>sdk.deviceBank.delete(id))
+  return heard
+}
+
+test('songs from 1.28 and older keep the loop they were saved with',async t=>{
+  const desk=await studio(t)
+  const {rate,sdk}=desk
+  const second=(half(t,sdk),half(t,sdk,'second'))
+  // Their only correction: after every effect, the last sample goes to zero
+  // and pulls the 384 before it (8 ms at 48 kHz) along by the same offset.
+  const corrected=pass=>{
+    const out=Float32Array.from(pass),end=out.length-1,offset=-out[end]
+    for(let i=0;i<384;i++){const u=i/384;out[end-i]+=offset*((1-u)**2*(1+2*u))}
+    return out
+  }
+  const wave=new globalThis.AudioBuffer({length:2*rate,numberOfChannels:2})
+  Object.assign(wave,{sampleRate:rate,numberOfChannels:2})
+  for(const data of wave.data)for(let i=0;i<data.length;i++)data[i]=.5*Math.cos(2*Math.PI*110.2*i/rate)
+  const passes=async(edit,pad)=>{
+    const [once,loop]=[false,true].map(looped=>desk.open(edit,looped,0))
+    for(const {project} of [once,loop]){
+      project.receive('Wf33',0)
+      if(!pad)continue
+      project.sampler.loadBuffer(1,wave)
+      project.sampler.route({channel:1,keyPad:1})
+    }
+    await once.play()
+    await loop.play()
+    return [0,1].map(side=>[once.hear(2,side),loop.hear(4,side).subarray(2*rate)])
+  }
+  const held=(...ids)=>s=>{
+    s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
+    for(const add of ids)s.editChain(1,{add})
+  }
+  for(const id of ['breakdeck','spectraveil','stonejar']){
+    let cut=0
+    for(const {name,patch} of sdk.deviceBank.get(id).presets){
+      const edit=s=>{held(id)(s);s.editChain(1,{configure:id,patch:{...patch,...(id!=='stonejar'&&{soundVersion:0})}})}
+      for(const [single,lap] of await passes(edit)){
+        assert.ok(loudest(single)>.001,name+' plays')
+        assert.equal(furthest(lap,single),0,name+' stops as it did')
+        cut=Math.max(cut,Math.abs(single.at(-1)))
+      }
+    }
+    if(id!=='stonejar')assert.ok(cut>.01,id+' is cut mid-wave')
+  }
+  for(const [single,lap] of await passes(held('half'),true)){
+    assert.ok(Math.abs(single.at(-1))>.01,'The pad is cut mid-wave')
+    assert.equal(furthest(lap,corrected(single)),0,'An effect corrects its last 8 ms')
+  }
+  second.length=0
+  await passes(held('half','second'),true)
+  const [untouched,joined]=second
+  assert.ok(Math.abs(untouched.at(-1))>.01)
+  assert.deepEqual(joined,corrected(untouched),'The next effect hears the correction')
+})
+
+test('an effect hears a note to the end of the loop and fades it once',async t=>{
+  const desk=await studio(t)
+  const heard=half(t,desk.sdk)
+  const {patch}=desk.sdk.deviceBank.get('spectraveil').presets.find(p=>p.name==='Pale current')
+  const sides=await besideOnePass({...desk,open(edit,loop){
+    const player=desk.open(edit,loop)
+    player.project.receive('Wf33',0)
+    return player
+  }},s=>{
+    s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
+    for(const add of ['spectraveil','half'])s.editChain(1,{add})
+    s.editChain(1,{configure:'spectraveil',patch:{...patch,soundVersion:0}})
+  },'Pale current')
+  const [once,looped]=heard
+  assert.equal(heard.length,2)
+  assert.ok(Math.abs(once.at(-1))>.05,'The note is cut mid-wave')
+  assert.deepEqual(looped,once)
+  for(const {single,lap} of sides){
+    assert.ok(Math.abs(single.at(-1))>.02)
+    assert.ok(Math.abs(lap.at(-1)-lap[0])<1e-4)
+  }
+})
+
+test('an effect fades a pad that stops at the loop and leaves one cut to length alone',async t=>{
+  const desk=await studio(t)
+  half(t,desk.sdk)
+  const {rate}=desk
+  // 220 whole waves of 110 Hz fill the pass. A little more pitch leaves a step.
+  for(const [label,pitch,phase,whole] of [['from its crest',110,Math.PI/2,true],['from zero',110,0,true],['cut anywhere',110.2,Math.PI/2,false]]){
+    const wave=new globalThis.AudioBuffer({length:2*rate,numberOfChannels:2})
+    Object.assign(wave,{sampleRate:rate,numberOfChannels:2})
+    for(const data of wave.data)for(let i=0;i<data.length;i++)data[i]=.5*Math.sin(2*Math.PI*pitch*i/rate+phase)
+    const sides=await besideOnePass({...desk,open(edit,loop){
+      const player=desk.open(edit,loop)
+      player.project.receive('Wf33',0)
+      player.project.sampler.loadBuffer(1,wave)
+      player.project.sampler.route({channel:1,keyPad:1})
+      return player
+    }},s=>{
+      s.setStep(1,1,{note:60,velocity:127,gate:100,time:16})
+      s.editChain(1,{add:'half'})
+    },label)
+    for(const {single,lap} of sides){
+      assert.ok(loudest(single)>.1,label+' plays')
+      assert.equal(furthest(lap,single)===0,whole,label)
+    }
+  }
 })
 
 test('a soloed receiver prints its monitored source while the sender remains inaudible', () => {

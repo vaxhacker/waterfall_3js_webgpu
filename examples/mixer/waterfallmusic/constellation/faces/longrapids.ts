@@ -204,7 +204,7 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
         'appearance:none;color:#0c2224;border-radius:4px;font:bold 12px monospace;background:' +
         paint(i)
       return html`<div style="min-width:0;display:grid;gap:3px;position:relative">
-        <span aria-hidden="true" style="position:absolute;inset:4px 0 auto;text-align:center;pointer-events:none;
+        <span aria-hidden="true" style="position:absolute;z-index:1;inset:4px 0 auto;text-align:center;pointer-events:none;
           font:bold 12px/1 monospace;color:${ink}">${i + 1}</span>
         ${choiceMenu(
           html,

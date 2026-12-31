@@ -110,7 +110,12 @@ async function emptyChain() {
 /** A long chain stays short: the new device is open and the rest fold, except
  * what a person opened. */
 async function foldOnAdd() {
-  const { tab, add, folded } = await open(1440, 960)
+  // Two columns have room for every device, so none folds another.
+  const roomy = await open(1440, 960)
+  await roomy.add('chain:pitch', 'chain:timing')
+  assert.deepEqual(await roomy.folded(), [['1:px', false], ['1:chain:pitch', false], ['1:chain:timing', false]])
+  await roomy.tab.context().close()
+  const { tab, add, folded } = await open(1100, 960)
   await add('chain:pitch', 'chain:timing', 'chain:glassfin')
   assert.deepEqual(await folded(), [
     ['1:px', true], ['1:chain:pitch', true], ['1:chain:timing', true], ['1:chain:glassfin', false],
@@ -507,15 +512,27 @@ async function resizing() {
     await settle(tab)
     return { x: now.x - at.x, y: now.y - at.y }
   }
-  const columns = () => chain.locator('.group').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  const article = mixer.locator('article'), side = chain.locator('column-stack .side')
   const full = await box(chain)
-  assert.equal(await columns(), 2, 'A wide chain has two columns')
+  // The first open device stands under the strips. The rest stand beside the
+  // whole mixer, as tall as it is, and every device has about the same width.
+  const beside = async () => {
+    const [whole, column] = [await box(article), await box(side)]
+    assert.ok(Math.abs(column.y - whole.y - 8) <= 1 && Math.abs(column.height - whole.height + 16) <= 1, JSON.stringify([whole, column]))
+    assert.ok(column.x >= (await box(main)).x + (await box(main)).width, 'It covers no channel strip')
+    const rows = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => [row.slot, row.getBoundingClientRect().left]))
+    assert.deepEqual(rows.map(([slot]) => slot), ['', ...rows.slice(1).map(() => 'side')])
+    assert.equal(new Set(rows.map(([, left]) => left)).size, 2, 'Each column has one device beside no other')
+  }
+  await beside()
+  const widths = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => row.getBoundingClientRect().width))
+  assert.ok(Math.max(...widths) - Math.min(...widths) <= 30, 'One width for all of them ' + widths)
   const down = await drag(height, 0, -120)
   assert.ok(Math.abs(down.y + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(down))
-  const side = await drag(width, -700, 0)
-  assert.ok(Math.abs(side.x + 700) <= 2, 'The line follows the pointer ' + JSON.stringify(side))
-  assert.equal(await columns(), 1, 'A narrow chain has one column')
-  assert.ok(Math.abs((await box(chain)).width - full.width + 700) <= 16)
+  const across = await drag(width, -120, 0)
+  assert.ok(Math.abs(across.x + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(across))
+  await beside()
+  assert.ok(Math.abs((await box(chain)).width - full.width + 120) <= 16)
   await shot('resized')
   // Strips scroll inside their part, and every key can still be reached.
   await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
@@ -531,6 +548,14 @@ async function resizing() {
   assert.match(kept, /"width":\d+/)
   assert.match(kept, /"strips":\d+/)
   assert.ok(await tab.evaluate(() => window.editors.length > 2 && window.editors.every(el => el.isConnected)), 'No editor was mounted again')
+  // A chain that takes the room of the second column has only one.
+  await width.press('End')
+  await settle(tab)
+  assert.equal(await chain.getAttribute('beside'), null)
+  assert.equal(await side.isVisible(), false)
+  assert.ok((await box(chain)).width > full.width * 1.8)
+  assert.ok(await tab.evaluate(() => window.editors.every(el => el.isConnected)), 'Changing columns mounts no editor again')
+  await tab.evaluate(kept => localStorage.setItem('waterfallmusic.chain-size.v1', kept), kept)
   // Another mixer opens with the same size.
   await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
   await settle(tab)
@@ -544,18 +569,18 @@ async function resizing() {
   await tab.evaluate(() => window.waterfallMusic.windows.open(1))
   await settle(tab)
   const guest = tab.locator('desktop-window[data-guest]')
-  const split = () => guest.locator('.group').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
-  assert.equal(await split(), 1)
+  const split = () => guest.locator('column-stack .side').isVisible()
+  assert.equal(await split(), false)
   const small = await box(guest)
   const grip = await box(guest.locator('size-grip'))
   await tab.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
   await tab.mouse.down()
-  await tab.mouse.move(grip.x + 320, grip.y - 90, { steps: 9 })
+  await tab.mouse.move(small.x + 1220, grip.y - 90, { steps: 9 })
   await tab.mouse.up()
   await settle(tab)
   const large = await box(guest)
   assert.ok(large.width > small.width + 200 && large.height < small.height - 40, JSON.stringify([small, large]))
-  assert.equal(await split(), 2, 'A wide window has two columns')
+  assert.equal(await split(), true, 'A wide window has two columns')
   await shot('chain-window-wide')
   await tab.evaluate(() => window.waterfallMusic.desktop.close('chain-1'))
   await settle(tab)
@@ -564,8 +589,8 @@ async function resizing() {
   await tab.context().close()
 }
 
-/** With two columns the signal runs right, then down. A device can be dropped
- * beside another one as well as under it. */
+/** The signal runs down the first column, then down the second. A device can be
+ * dropped on one in the other column. */
 async function dragAcross() {
   const { tab, chain, add } = await open(1440, 960)
   await add('chain:pitch', 'chain:timing', 'chain:velocity', 'chain:length')
@@ -574,25 +599,31 @@ async function dragAcross() {
     await el.updateComplete
   })
   const row = id => chain.locator(`rack-device[data-uid="1:chain:${id}"]`)
-  await row('pitch').scrollIntoViewIfNeeded()
-  const boxes = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => { const { x, y } = row.getBoundingClientRect(); return [x, y] }))
+  await chain.evaluate(async el => {
+    el.renderRoot.querySelector('rack-device').dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+    el.renderRoot.querySelector('[data-uid="1:chain:pitch"]').dispatchEvent(new CustomEvent('fold-device', { detail: false }))
+    await el.updateComplete
+  })
+  await settle(tab)
+  const columns = () => chain.locator('rack-device').evaluateAll(rows => rows.map(row => [row.dataset.device, row.slot]))
+  const boxes = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => { const { x, y } = row.getBoundingClientRect(); return [Math.round(x), y] }))
   for (let i = 1; i < boxes.length; i++) {
     const [x, y] = boxes[i], [px, py] = boxes[i - 1]
-    assert.ok(y > py || (y === py && x > px), 'Reading order is signal order')
+    assert.ok(x > px || (x === px && y > py), 'Reading order is signal order')
   }
-  assert.equal(boxes[0][1], boxes[1][1], 'Two stand side by side')
   const order = () => tab.evaluate(() => window.waterfallMusic.sequence.chain(1).order)
   assert.deepEqual(await order(), ['pitch', 'timing', 'velocity', 'length'])
-  // The first row holds PX and Transpose. Timing and Velocity share the second.
-  const from = await row('timing').boundingBox(), to = await row('velocity').boundingBox()
-  assert.equal(from.y, to.y)
-  await tab.mouse.move(from.x + from.width / 3, from.y + from.height / 2)
+  assert.deepEqual((await columns()).map(([, slot]) => slot), ['', '', 'side', 'side', 'side'])
+  // Transpose stands under the strips, Velocity beside the mixer.
+  await row('pitch').scrollIntoViewIfNeeded()
+  const bar = await row('pitch').locator('.grip').boundingBox(), onto = await row('velocity').boundingBox()
+  await tab.mouse.move(bar.x + bar.width / 2, bar.y + bar.height / 2)
   await tab.mouse.down()
-  await tab.mouse.move(to.x + to.width / 3, to.y + to.height / 2, { steps: 8 })
+  await tab.mouse.move(onto.x + onto.width / 3, onto.y + onto.height * 0.75, { steps: 8 })
   assert.equal(await row('velocity').getAttribute('data-placement'), 'after')
   await tab.mouse.up()
   await settle(tab)
-  assert.deepEqual(await order(), ['pitch', 'velocity', 'timing', 'length'])
+  assert.deepEqual(await order(), ['timing', 'velocity', 'pitch', 'length'])
   await tab.context().close()
 }
 

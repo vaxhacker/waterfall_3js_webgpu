@@ -18,6 +18,7 @@ export async function musicPanelChecks(page) {
   await abyssalChecks(page)
   await illustratedRigChecks(page)
   await triggerChecks(page)
+  await inputNameChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, launcher, project, transport } = window.waterfallMusic
     desktop.close('midi')
@@ -111,6 +112,26 @@ export async function wavePanelChecks(page) {
     const { sequence } = window.waterfallMusic
     for (const n of [3, 4]) sequence.editChain(n, {remove:'onewave'})
   })
+}
+
+// An effect lists its input by the name on the Audio Mixer strip.
+async function inputNameChecks(page) {
+  const saved = await page.evaluate(() => {
+    const { desktop, documents, project } = window.waterfallMusic
+    const song = documents.save()
+    project.renameAudio(29, 'Lead')
+    void desktop.open('constellation-millwheel')
+    return song
+  })
+  const input = page.locator('[data-instrument="millwheel"]').getByLabel('Input strip', { exact: true })
+  await input.waitFor()
+  assert.equal(await picked(input), 'Lead')
+  await pickOption(input, 'Audio 10')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.project.constellation.millwheel.source), 'Drums')
+  await page.evaluate(song => {
+    window.waterfallMusic.desktop.close('constellation-millwheel')
+    window.waterfallMusic.documents.load(song)
+  }, saved)
 }
 
 // A modulation trigger listens without taking the channel's audio destination.

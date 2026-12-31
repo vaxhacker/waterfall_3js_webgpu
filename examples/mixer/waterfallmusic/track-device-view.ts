@@ -11,7 +11,7 @@ import {
   devicePanel as constellationPanel,
   panelSettings,
 } from '@waterfallmusic/sdk/constellation/faces/host'
-import { deviceOutput } from '@waterfallmusic/sdk/channel-title'
+import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { defaultsFor, deviceBank, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -118,8 +118,8 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
 }
 
 /** Studio draws these panels. The mark tells them that a titlebar shows the presets. */
-function studioView(id: string, { studio }: DeviceContext) {
-  return studio ? html`<div data-titled>${studio(id)}</div>` : nothing
+function studioView(id: string, { studio }: DeviceContext, picture?: MusicProject) {
+  return studio ? html`<div data-titled>${studio(id, picture)}</div>` : nothing
 }
 
 const views: Record<string, View> = {
@@ -154,14 +154,14 @@ const views: Record<string, View> = {
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
   'midi-effects': (_, { project, device }) =>
     html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
-  constellation: (id, { project, transport, device }) =>
+  constellation: (id, { project, transport }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
       settings: panelSettings(project),
-      output: deviceOutput(project, device.channel),
+      ...deviceStrips(project, id as Id),
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
@@ -244,12 +244,13 @@ export function previewDevice(
     const track = to === 'source' || to === 'off' ? 'Master' : to
     // A circuit inside an effect shows the effect.
     const [effect] = id.split(':') as [RackEffect]
-    return html`${effectFace(track, effect, effectView(project, 'preview', true))}`
+    return html`<div data-titled>${effectFace(track, effect, effectView(project, 'preview', true))}</div>`
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
       titled: true,
       settings: panelSettings(project),
+      ...deviceStrips(project, id as Id),
     })}`
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}
@@ -259,7 +260,7 @@ export function previewDevice(
       .channel=${channel}></midi-step-editor>`
   if (bank === 'sampler')
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
-  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, project) ?? nothing
+  if (bank === 'wf33' || bank === 'studio') return studioView(id || bank, context, project)
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]

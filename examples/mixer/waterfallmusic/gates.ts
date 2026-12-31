@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
 import type { MidiEvent } from '@waterfallmusic/sdk/sequence'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -75,7 +76,15 @@ export class InstrumentInputs {
     if (!path) throw Error('Missing clip input')
     return path.source
   }
-  connect(strip: GainNode, destination: GainNode | undefined, pan?: number) {
+  /** In a new song a mono instrument fills both ears before its pan, like every
+   * other instrument. In 1.28 it was 3 dB quieter, or 6 dB on one side, and a
+   * song with sound version 0 keeps that. */
+  connect(
+    strip: GainNode,
+    destination: GainNode | undefined,
+    pan?: number,
+    version: number = soundVersion.value,
+  ) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
     if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
@@ -88,7 +97,10 @@ export class InstrumentInputs {
         path.source.connect(path.pan).connect(destination)
       } else if (destination && this.legacy) path.source.connect(destination)
     }
-    if (path.pan && pan !== undefined) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
+    if (path.pan && pan !== undefined) {
+      path.pan.channelCountMode = version ? 'explicit' : 'clamped-max'
+      path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
+    }
     return path.source.gain
   }
 }
@@ -157,7 +169,8 @@ export class MidiGates {
         const bus = this.project.destination(ch, id)
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
-        const gain = this.project.instruments.connect(strip, destination, sequence.channel(ch).pan)
+        const { pan } = sequence.channel(ch)
+        const gain = this.project.instruments.connect(strip, destination, pan, this.project.soundVersion)
         const edges = cache.get(ch) ?? {
           current: laps.map(messages => gateEnvelope(ch, messages)),
           next: upcoming?.map(messages => gateEnvelope(ch, messages)),

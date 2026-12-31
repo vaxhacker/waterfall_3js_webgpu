@@ -31,7 +31,7 @@ export async function millraceChecks(page) {
   assert.equal(await toolbar.count(), 1)
   assert.equal(await toolbar.isVisible(), true)
   const panel = deviceWindow(page).locator('music-generator')
-  const source = panel.getByRole('combobox', { name: 'Pattern source', exact: true })
+  const source = face.getByRole('combobox', { name: 'Pattern source', exact: true })
   assert.equal(await panel.locator('.generator-strip,.routing,music-toolbar,[role=toolbar]').count(), 0)
   assert.equal(await panel.getByLabel(/Generator track|Generator send channel|Generator MIDI To|Generator Audio To/).count(), 0)
   assert.equal(await panel.getByRole('button', { name: /^(generator|enable|on|play|pause|stop|rewind|loop)( mix)?$/i }).count(), 0)

@@ -41,12 +41,13 @@ import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
 import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
 import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
+import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
-import { stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
@@ -99,6 +100,8 @@ export function createWorkstation(
 ) {
   if (project.clips !== clips.deck) throw Error('The print deck must belong to this project')
   const { sequence, receiver, audio, chain, scene } = project
+  // A face has more room for its own controls without the rows nobody uses.
+  new RouteView(shell, undefined, true)
   const mapping = new ClickMapping(
     shell,
     () => scene,
@@ -365,6 +368,7 @@ export function createWorkstation(
               running: transport.playing,
               readTick,
               scene: project.scene,
+              ...deviceStrips(project, id),
             })}</div>`,
         }
       }),

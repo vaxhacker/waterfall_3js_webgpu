@@ -233,7 +233,7 @@ export const device: Module = {
   id: 'eddyfield',
   active: (key, p) => (p.engine ? key !== 'coupling' && key !== 'viscosity' : key !== 'force'),
   title: 'Eddy Spaghetti',
-  help: 'Five currents stir four outputs. Sync steps on the beat grid. Hold keeps the last values.',
+  help: 'Five currents stir four outputs, freely or on the beat.',
   accent: '#ffb76a',
   kind: 'modulator',
   modulate,

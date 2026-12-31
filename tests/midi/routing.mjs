@@ -211,3 +211,80 @@ test('the scheduled MIDI pan belongs to the source and leaves shared strip pan a
   assert.equal(pans[0].pan.value, 1)
   gates.close()
 })
+
+// Carry a constant voice through the nodes by the Web Audio channel rules.
+// Gates keep their schedule in parameter() and pass the voice at full level.
+function levels() {
+  const node = (channels, shape = ears => ears) => {
+    const inputs = new Set()
+    const self = {
+      channelCount: 2,
+      channelCountMode: 'max',
+      gain: parameter(),
+      connect(to) { to.inputs.add(self); return to },
+      disconnect() { for (const to of all) to.inputs.delete(self) },
+      inputs,
+      read() {
+        if (channels) return channels
+        const signals = [...inputs].map(input => input.read())
+        const width = self.channelCountMode === 'explicit' ? self.channelCount : Math.max(1, ...signals.map(s => s.length))
+        const ears = Array.from({ length: width }, (_, ear) =>
+          signals.reduce((sum, s) => sum + (s.length === 1 ? s[0] : s[ear]), 0))
+        return shape(ears)
+      },
+    }
+    all.push(self)
+    return self
+  }
+  const all = []
+  const context = {
+    currentTime: 0,
+    createGain: () => Object.assign(node(), { context }),
+    createStereoPanner() {
+      const pan = { value: 0 }
+      return Object.assign(node(undefined, ears => {
+        const { value } = pan
+        const angle = (ears.length === 1 ? (value + 1) / 2 : value <= 0 ? value + 1 : value) * Math.PI / 2
+        const near = Math.cos(angle)
+        const far = Math.sin(angle)
+        const [left, right] = ears
+        if (ears.length === 1) return [left * near, left * far]
+        return value <= 0 ? [left + right * near, right * far] : [left * near, right + left * far]
+      }), { pan })
+    },
+  }
+  return { context, voice: (...channels) => node(channels) }
+}
+
+test('a mono instrument on a MIDI channel fills both ears, except in songs from 1.28 and older', t => {
+  const project = desk(t)
+  project.receive('Didgeridoo', 2)
+  project.routeAudio(2, 'Falls')
+  const { context, voice } = levels()
+  // Audio strips take stereo, so a mono voice fills both ears.
+  const strip = () => Object.assign(context.createGain(), { channelCountMode: 'explicit' })
+  const strips = { Falls: strip(), Didgeridoo: strip() }
+  const taps = project.instruments.patch(strips)
+  const mono = voice(1)
+  mono.connect(taps.Didgeridoo)
+  const gates = new MidiGates(project, { input: id => strips[id] }, context, 0)
+  const heard = (pan, version) => {
+    // Opening another song changes the version of a desk that is already wired.
+    project.soundVersion = version
+    project.sequence.setChannel(2, { pan })
+    gates.schedule()
+    return strips.Falls.read().map(level => Number(level.toFixed(9)))
+  }
+  const half = Number(Math.SQRT1_2.toFixed(9))
+  assert.equal(project.soundVersion, 1, 'A new song')
+  for (let i = 0; i < 2; i++) {
+    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 1)), [[1, 1], [2, 0], [0, 2]])
+    assert.deepEqual([64, 0, 127].map(pan => heard(pan, 0)), [[half, half], [1, 0], [0, 1]])
+  }
+  assert.deepEqual(strips.Didgeridoo.read(), [0, 0])
+  // Stereo instruments pan alike in every song.
+  mono.disconnect()
+  voice(1, .5).connect(taps.Didgeridoo)
+  for (const pan of [64, 0, 127, 30]) assert.deepEqual(heard(pan, 1), heard(pan, 0))
+  gates.close()
+})

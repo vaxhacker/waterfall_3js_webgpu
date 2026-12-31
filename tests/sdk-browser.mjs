@@ -1070,7 +1070,13 @@ async function musicControls(page, mobile) {
   const devices = controller.getByRole('button')
   const mute = () => page.evaluate(() => window.waterfallMusic.sequence.channel(1).mute)
   const level = () => page.evaluate(() => window.waterfallMusic.sequence.channel(1).volume)
-  await button('KEYBINDINGZ').click()
+  // The toolbar of a phone has room for the first shortcuts only. Apps has the rest.
+  if (mobile) {
+    await button('Apps').click()
+    const search = page.getByRole('combobox', { name: 'Find an app' })
+    await search.fill('KEYBINDINGZ')
+    await search.press('Enter')
+  } else await button('KEYBINDINGZ').click()
   await controller.locator('input-mirror').waitFor()
   await controller.locator('controller-list').waitFor()
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth))

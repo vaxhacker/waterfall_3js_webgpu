@@ -161,6 +161,12 @@ export class SlideDigits extends LitElement {
       border-radius: 50%;
       background: var(--digits-last, currentColor);
     }
+    @media (forced-colors: active) {
+      .dot {
+        forced-color-adjust: none;
+        background: CanvasText;
+      }
+    }
   `
 }
 
