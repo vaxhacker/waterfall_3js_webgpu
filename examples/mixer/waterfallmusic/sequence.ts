@@ -203,6 +203,12 @@ function localVoice({ padOverride, kitOverride }: LocalVoice): LocalVoice | unde
   if (kitOverride !== undefined) out.kitOverride = integer(kitOverride, 1, Number.MAX_SAFE_INTEGER)
   return out
 }
+/** A change to check before it is made: another pattern on a track, or other routes. */
+interface CycleEdit {
+  track?: number
+  pattern?: NotePattern
+  routes?: readonly TrackRouting[]
+}
 interface EventPlan {
   revision: number
   lap: number
@@ -766,18 +772,14 @@ export class StepSequence extends EventTarget {
     return structuredClone(this.routes[address(track)]!)
   }
   replaceRouting(routes: readonly TrackRouting[]) {
-    const next = validateRouting(
-      routes,
-      this.outputs.map(t => t.channel),
-      this.layers,
-    )
-    this.routes = next
+    this.connect(routes)
     this.changed()
   }
   setRouting(track: number, route: TrackRouting) {
     const candidate = this.routes.slice()
     candidate[address(track)] = route
-    this.commitRouting(candidate)
+    this.connect(candidate)
+    this.changed()
     this.useTrack(track)
     if (route.to) this.useTrack(route.to)
     if (route.feed) this.useTrack(route.feed.source)
@@ -801,14 +803,15 @@ export class StepSequence extends EventTarget {
       return stops.filter((n, i) => n !== stops[i - 1])
     }
   }
-  private commitRouting(candidate: TrackRouting[]) {
+  private connect(candidate: readonly TrackRouting[]) {
     const next = validateRouting(
       candidate,
       this.outputs.map(t => t.channel),
       this.layers,
     )
+    // Steps that lose the drawn notes over them count again, and may not fit.
+    this.passes = this.cycle(this.span, { routes: next })
     this.routes = next
-    this.changed()
   }
   /** The notes a track plays now, before its transpose, velocity and devices.
    * Its own notes when it has some, otherwise what its pattern, its generator or
@@ -875,7 +878,7 @@ export class StepSequence extends EventTarget {
     const i = address(track)
     if (!written && !this.routes[i]!.take) return
     const { take: _, ...route } = this.routes[i]!
-    this.routes = validateRouting(
+    this.connect(
       this.routes.with(
         i,
         written
@@ -885,8 +888,6 @@ export class StepSequence extends EventTarget {
             }
           : route,
       ),
-      this.outputs.map(t => t.channel),
-      this.layers,
     )
     this.useTrack(track)
     this.changed()
@@ -974,7 +975,7 @@ export class StepSequence extends EventTarget {
   /** The bars before the patterns, their devices and their generators repeat. */
   private get patternBars() {
     // Fit the whole generator phrase when it can share the bounded PX cycle.
-    const source = this.sources.find(phraseLength)
+    const source = this.sources.find((state, i) => phraseLength(state) && !this.routes[i]!.take?.active)
     if (!source) return this.passes
     const steps = phraseLength(source)
     const bars = (this.passes * steps) / gcd(this.passes * this.span, steps)
@@ -1275,10 +1276,12 @@ export class StepSequence extends EventTarget {
   }
   // All local instruments pre-render a complete cycle. Reject an unbounded
   // product of coprime periods before changing a cell or the running bank.
-  private stepCycle(length: number, track?: number, replacement?: NotePattern) {
+  // Steps under drawn notes never play, so they have no say in it.
+  private stepCycle(length: number, { track, pattern, routes = this.routes }: CycleEdit = {}) {
     let bars = 1
     for (const n of channelNumbers) {
-      const p = n === track ? replacement! : this.row(n, this.playingSlot(n))
+      if (routes[n - 1]!.take?.active) continue
+      const p = n === track ? pattern! : this.row(n, this.playingSlot(n))
       for (let i = 0; i < length; i++) {
         const step = p.steps[i]!
         if (!step.velocity || !step.bar) continue
@@ -1292,8 +1295,8 @@ export class StepSequence extends EventTarget {
   get stepBars() {
     return this.stepCycle(this.span)
   }
-  private cycle(length: number, track?: number, replacement?: NotePattern) {
-    let bars = this.stepCycle(length, track, replacement)
+  private cycle(length: number, edit?: CycleEdit) {
+    let bars = this.stepCycle(length, edit)
     // A device that asks for more than fits starts over at the end of the
     // cycle. It must never refuse a pattern edit on another track. Short
     // cycles go first, so the order of tracks and devices does not matter.
@@ -1306,13 +1309,13 @@ export class StepSequence extends EventTarget {
   launch(track: number, slot: number) {
     const candidate = this.row(track, slot)
     if (this.playingSlot(track) === slot) return
-    this.passes = this.cycle(this.span, track, candidate)
+    this.passes = this.cycle(this.span, { track, pattern: candidate })
     this.banks[track - 1]!.playing = slot
     this.changed()
   }
   private writePattern(track: number, slot: number, next: NotePattern) {
     const live = slot === this.playingSlot(track)
-    if (live) this.passes = this.cycle(this.span, track, next)
+    if (live) this.passes = this.cycle(this.span, { track, pattern: next })
     this.banks[track - 1]!.slots.set(slot, next)
     this.useTrack(track)
     if (live) this.changed()

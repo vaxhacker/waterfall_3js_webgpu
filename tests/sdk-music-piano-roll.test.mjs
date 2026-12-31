@@ -465,3 +465,45 @@ test('swing stays out of the roll, and the first edit keeps it to the millisecon
     assert.deepEqual([...s.written(1).notes].map(hit => hit.at), [1, 2])
   }
 })
+
+test('a pattern under drawn notes neither stretches the song nor blocks another track', () => {
+  const s = new StepSequence()
+  const seven = { velocity: 100, note: 62, bar: 7, shift: 0 }
+  s.setNotes(1, { length: 16, notes: [n(0, 60)] })
+  s.setStep(1, 1, seven)
+  assert.deepEqual([s.bars, heard(s)], [1, [[0, 1, 60, 100]]], 'A hidden step of every seventh bar')
+  s.setGenerator(1, { active: 'junglegym', patches: {} })
+  assert.equal(s.bars, 1, 'A hidden phrase of several bars')
+  s.setGenerator(1, { active: null, patches: {} })
+  s.setStep(2, 1, { velocity: 100, note: 64, bar: 3, shift: 0 })
+  assert.equal(s.bars, 3, 'Only what plays counts')
+  // Without the drawn notes the song would need 21 bars. It has at most 16, so they stay.
+  const before = [s.written(1), s.bars, s.tap(2, 'pre')]
+  assert.throws(() => s.setNotes(1, undefined), RangeError)
+  assert.throws(() => s.setRouting(1, {}), RangeError)
+  assert.throws(() => s.replaceRouting(Array.from({ length: 16 }, () => ({}))), RangeError)
+  assert.deepEqual([s.written(1), s.bars, s.tap(2, 'pre')], before)
+  s.setStep(2, 1, { bar: 1 })
+  s.setNotes(1, undefined)
+  assert.deepEqual([s.bars, heard(s)], [7, [[0, 0.85, 62, 100]]], 'The pattern is back with its own bars')
+  s.setNotes(1, { length: 16, notes: [] })
+  assert.equal(s.bars, 1)
+  // A device on the track plays the drawn notes, so its bars still count. Choice 2 is four bars.
+  s.setChain(1, { ...s.chain(1), order: ['orbitrain'], patches: { orbitrain: { repeats: 2 } } })
+  assert.equal(s.bars, 4)
+})
+
+test('a song with a pattern under drawn notes can be opened again', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  while (project.tracks.midi.length < 2) project.addMidiTrack()
+  s.setNotes(1, { length: 16, notes: [n(0, 60)] })
+  s.setStep(1, 1, { velocity: 100, note: 62, bar: 7, shift: 0 })
+  s.setStep(2, 1, { velocity: 100, note: 64, bar: 3, shift: 0 })
+  const file = documents.save()
+  s.setNotes(1, { length: 32, notes: [] })
+  documents.load(file)
+  assert.equal(documents.save(), file)
+  assert.equal(s.bars, 3)
+})

@@ -340,6 +340,14 @@ function readSong(text: string) {
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
     sequence.setTrack(n, track)
     if (layers !== undefined) sequence.setLayers(n, layers)
+  }
+  // A channel tap depends on every track's final output assignment. Validate
+  // the full graph here, before stopping playback or updating swap history.
+  // The steps go in after it, because those under drawn notes add no bars.
+  sequence.replaceRouting(song.routing)
+  if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
+  for (const n of channelNumbers) {
+    const { steps: cells, bank, pattern } = song.tracks[n - 1]!
     sequence.setPattern(n, pattern)
     // The running pattern shares the original steps field. Validate the active
     // slot and all other slots on the detached score before touching playback.
@@ -368,10 +376,6 @@ function readSong(text: string) {
     !same(checked.tracks, song.tracks)
   )
     throw TypeError('Incomplete or unexpected MIDI or PX-24XXL fields.')
-  // A channel tap depends on every track's final output assignment. Validate
-  // the full graph here, before stopping playback or updating swap history.
-  sequence.replaceRouting(song.routing)
-  if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
