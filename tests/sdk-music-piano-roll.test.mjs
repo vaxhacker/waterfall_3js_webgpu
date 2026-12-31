@@ -299,6 +299,29 @@ test('notes drawn over an input play in its place, once and on the same channel'
   assert.deepEqual([on2(), s.tap(3, 'channel').length], [[61], 0])
 })
 
+test('drawn notes play and the chosen input is not heard, however it is connected', () => {
+  // Keep this through every merge: a take beats a feed, and it stays on its own strip.
+  for (const onStrip of [true, false]) for (const to of [2, undefined]) for (const stage of ['pre', 'post', 'channel-pre', 'channel']) {
+    const s = new StepSequence()
+    const name = `${stage}, ${onStrip ? 'on the strip' : 'on the track'}, MIDI To ${to ?? 'nowhere'}`
+    const on = channel => s.tap(channel, 'channel').map(hit => hit.note)
+    s.setStep(1, 1, { velocity: 100, note: 60 })
+    if (to) s.setRouting(1, { to })
+    s.setRouting(2, { feed: { source: 1, stage, monitor: 'in', armed: false, ...(onStrip ? { onStrip } : {}) } })
+    assert.ok(on(2).includes(60), name + ': the input plays')
+    // Only a tap of the whole channel is the same connection as its MIDI To.
+    const sent = to && stage !== 'channel' ? [60] : []
+    s.setNotes(2, { length: 16, notes: [n(4, 67)] })
+    assert.deepEqual(on(2).toSorted(), [...sent, 67], name + ': the drawn notes are in its place')
+    assert.ok(s.routing(2).feed, name + ': the input stays chosen')
+    // What the hidden pattern holds changes nothing.
+    s.setStep(2, 5, { velocity: 100, note: 72 })
+    assert.deepEqual(on(2).toSorted(), [...sent, 67], name + ': the hidden pattern stays silent')
+    s.setNotes(2, undefined)
+    assert.ok(on(2).includes(60) && !on(2).includes(67), name + ': the input is back')
+  }
+})
+
 test('undoing a route leaves notes that a song file can hold', () => {
   const s = new StepSequence()
   s.setRouting(1, { to: 3 })
