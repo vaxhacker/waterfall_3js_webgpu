@@ -259,8 +259,7 @@ function stripEntries(): CatalogEntry[] {
 }
 
 function rackEntries(): CatalogEntry[] {
-  return Object.entries(constellation).map(([id, { title, help, kind, midi }]) => {
-    const own = kind === 'instrument' && !midi
+  return Object.entries(constellation).map(([id, { title, help, kind }]) => {
     return {
       key: rackKey(id),
       title,

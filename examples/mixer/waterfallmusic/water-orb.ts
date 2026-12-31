@@ -88,7 +88,7 @@ export class WaterOrb extends LitElement {
     this.still.removeEventListener('change', this.motion)
     super.disconnectedCallback()
   }
-  private part(name: string) {
+  private layer(name: string) {
     return this.renderRoot.querySelector<HTMLElement>('.' + name)!
   }
 
@@ -100,19 +100,19 @@ export class WaterOrb extends LitElement {
     const now = performance.now()
     if (on && !calm) this.swing += Math.min(0.1, (now - this.drawn) / 1000)
     this.drawn = now
-    const light = this.part('light').style
-    const wave = this.part('wave').style
+    const light = this.layer('light').style
+    const wave = this.layer('wave').style
     if (calm) {
       light.opacity = on ? '.85' : '.34'
       wave.opacity = '0'
-      this.part('world').style.transform = this.part('shimmer').style.transform = light.transform = ''
+      this.layer('world').style.transform = this.layer('shimmer').style.transform = light.transform = ''
       return
     }
     const s = Math.sin(this.swing * 1.8)
     const c = Math.cos(this.swing * 1.26)
-    this.part('world').style.transform =
+    this.layer('world').style.transform =
       `rotate(${(s * 5).toFixed(2)}deg) scale(${(1 + loud * 0.045).toFixed(4)})`
-    this.part('shimmer').style.transform =
+    this.layer('shimmer').style.transform =
       `rotate(${(-c * 8).toFixed(2)}deg) translateY(${(s * 5).toFixed(2)}%)`
     light.opacity = (on ? 0.5 + loud * 0.62 : 0.34 + loud * 0.5).toFixed(3)
     light.transform = `scale(${(0.92 + loud * 0.3).toFixed(3)})`
@@ -137,8 +137,8 @@ export class WaterOrb extends LitElement {
     const key = [picture, size, devicePixelRatio, ...tint].join()
     if (key === this.painted) return
     this.painted = key
-    refract(this.part('world') as HTMLCanvasElement, image, size * 1.1, tint)
-    refract(this.part('shimmer') as HTMLCanvasElement, image, size * 1.18, [
+    refract(this.layer('world') as HTMLCanvasElement, image, size * 1.1, tint)
+    refract(this.layer('shimmer') as HTMLCanvasElement, image, size * 1.18, [
       tint[2]!,
       tint[2]!,
       tint[2]!,
