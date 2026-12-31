@@ -346,6 +346,25 @@ test('a second pattern on a track opens itself and not the first one', async t =
   assert.deepEqual(uids(), ['1:px', '1:px@2', 1])
 })
 
+test('the header of the MIDI Mixer says every name once', async t => {
+  const { project, api, sequence, desktop, settle, deep } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  api.addDevice(project, 1, 'wf33')
+  await desktop.open('midi')
+  const [mixer] = deep('midi-channel-mixer')
+  const says = async () => {
+    await settle()
+    return deep('.receivers', mixer)[0].textContent.replace(/\s+/g, ' ').trim()
+  }
+  assert.equal(await says(), 'CH 01 · WF-33 → Audio FX')
+  assert.equal(deep('.receivers button', mixer)[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
+  sequence.renameChannel(1, 'Bass')
+  assert.equal(await says(), 'CH 01 · Bass WF-33 → Audio FX', 'The strip is named after the channel')
+  project.renameAudio(api.mixerBuses.findIndex(({ id }) => id === strip) + 1, 'Drums')
+  assert.equal(await says(), 'CH 01 · Bass WF-33 → Drums · Audio FX')
+})
+
 test('Audio FX shows the strip in the chain and opens no other app', async t => {
   const { project, api, desktop, windows, settle, deep, click } = await desk(t)
   const strip = project.addAudioTrack()
@@ -466,4 +485,28 @@ test('the fixed devices of the returns and Master have the same bar and stay', a
     assert.deepEqual(rows.map(row => [row.heading, row.windowed, row.removable]), names.map(name => [name, true, false]))
     assert.ok(!rows.some(row => row.shadowRoot.querySelector('[aria-label^=Remove]')))
   }
+})
+
+test('without a rack of the host the shared mixer keeps its own', async t => {
+  const { window, project, api, desktop, settle, deep } = await desk(t)
+  const strip = project.addAudioTrack()
+  api.addTo(project, strip, 'strip:EQ')
+  await desktop.open('mixer')
+  await settle()
+  const [hosted] = deep('sound-mixer')
+  const plain = window.document.createElement('sound-mixer')
+  for (const key of hosted.constructor.elementProperties.keys())
+    if (typeof key === 'string' && !['stripRack', 'track'].includes(key) && hosted[key] !== undefined) plain[key] = hosted[key]
+  window.document.body.append(plain)
+  await plain.selectSource(strip)
+  await settle()
+  assert.equal(deep('music-track-chain', plain).length, 0)
+  assert.equal(deep('.channel-heading', plain).length, 1)
+  assert.equal(deep('rack-add', plain).length, 1)
+  assert.deepEqual(deep('rack-device', plain).map(row => [row.dataset.device, !!row.windowed]), [['EQ', false]])
+  await plain.selectSource('Master')
+  await settle()
+  const fixed = deep('rack-device', plain).filter(row => ['Stereoizer', 'Limiter'].includes(row.heading))
+  assert.deepEqual(fixed.map(row => [!!row.windowed, row.removable, typeof row.number]), [[false, undefined, 'number'], [false, undefined, 'number']])
+  plain.remove()
 })

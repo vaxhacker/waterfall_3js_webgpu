@@ -13,6 +13,23 @@ export async function fillTracks(page) {
   })
 }
 
+/** The windows that hold one device or a whole chain. */
+export const deviceWindow = page => page.locator('desktop-window[data-guest]')
+
+/** Open a device by its name, on the selected track or on the only track that has
+ * it. For a device on no track the picker opens at it, and a person presses Add. */
+export async function openDevice(page, name) {
+  const open = () => page.evaluate(async name => {
+    const { launcher } = window.waterfallMusic
+    await launcher.open(name)
+    return launcher.isOpen(name)
+  }, name)
+  if (await open()) return
+  await page.locator('music-device-browser button.add').click()
+  assert.ok(await open(), name + ' did not open on its track')
+}
+export const closeDevice = (page, name) => page.evaluate(name => window.waterfallMusic.launcher.close(name), name)
+
 export async function emptyTrackChecks(page) {
   const midi = page.locator('midi-channel-mixer')
   const audio = page.locator('sound-mixer')

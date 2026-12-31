@@ -1,5 +1,5 @@
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
-import { fillTracks, emptyTrackChecks } from './sdk-music-tracks.mjs'
+import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
 /** Run against a freshly opened installed WaterfallMusic workstation. */
@@ -7,7 +7,6 @@ export async function midiEffectsChecks(page) {
   await fillTracks(page)
   const viewport = page.viewportSize()
   const rack = page.locator('midi-effects-panel')
-  const button = name => rack.getByRole('button', { name, exact: true })
   const select = n => page.evaluate(n=>window.waterfallMusic.sequence.selectChannel(n),n)
   const number = name => rack.getByRole('spinbutton', { name, exact:true })
   const slider = name => rack.getByRole('slider', { name, exact:true })
@@ -15,8 +14,9 @@ export async function midiEffectsChecks(page) {
     await number(name).fill(String(value))
     await number(name).press('Enter')
   }
-  const open = () => page.evaluate(() => window.waterfallMusic.desktop.open('midi-effects'))
-  const close = () => page.evaluate(() => window.waterfallMusic.desktop.close('midi-effects'))
+  const open = () => openDevice(page, 'midi-effects')
+  const close = () => closeDevice(page, 'midi-effects')
+  const bar = name => deviceWindow(page).getByRole('button', { name, exact: true })
   const read = n => page.evaluate(track => window.waterfallMusic.sequence.effects(track), n)
   const wire = () => page.evaluate(() => window.waterfallMusic.sequence.messages().filter(e => e.voice !== undefined))
   const snapshot = () => page.evaluate(() => {
@@ -34,12 +34,12 @@ export async function midiEffectsChecks(page) {
   const original = await snapshot()
   const dry = await wire()
   const revision = () => page.evaluate(() => window.waterfallMusic.sequence.version)
+  // Older songs carry this rack. It is on the track while it changes something.
+  await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
-  assert.equal(await rack.getByRole('button',{name:/^Effects track /}).count(),0)
-  assert.match(await rack.getByRole('status').innerText(), /MIDI CH 16/)
+  assert.equal(await rack.getByRole('button').count(),0,'The titlebar has the bypass and the bin')
   assert.equal(await revision(),beforeOpen)
-  assert.deepEqual(await wire(),dry)
 
   await set('Low note',60)
   await set('High note',60)
@@ -58,14 +58,14 @@ export async function midiEffectsChecks(page) {
   assert.ok(Math.abs(processed[0].seconds-0.15)<1e-10)
   assert.ok(Math.abs(processed[1].seconds-0.2125)<1e-10)
   assert.deepEqual(await snapshot(),original)
-  const bypass = button('Bypass MIDI effects')
+  const bypass = bar('MIDI Effects power')
   await bypass.click()
-  assert.equal(await bypass.getAttribute('aria-pressed'),'true')
+  assert.equal(await bypass.getAttribute('aria-pressed'),'false')
   assert.deepEqual(await wire(),dry)
   assert.deepEqual(await read(16),{...edited,bypass:true})
   await select(1)
   assert.deepEqual(await read(1),pristine)
-  assert.equal(await number('Offset ms').inputValue(),'0')
+  assert.equal(await number('Offset ms').inputValue(),'25','The window stays with its track')
   await select(16)
   assert.equal(await number('Offset ms').inputValue(),'25')
   await bypass.click()
@@ -95,7 +95,8 @@ export async function midiEffectsChecks(page) {
       await page.setViewportSize(viewport)
     }
   }
-  await button('Reset channel effects').click()
+  await bar('Remove MIDI Effects').click()
+  await rack.waitFor({state:'detached'})
   assert.deepEqual(await read(16),pristine)
   assert.deepEqual(await wire(),dry)
   assert.deepEqual(await snapshot(),original)
@@ -302,12 +303,12 @@ export async function stripRoutingChecks(page) {
   assert.equal(await audio(16).value(), await page.evaluate(() => window.waterfallMusic.project.tracks.audio[15]))
   await mixer.getByRole('button',{name:'Select MIDI channel 3',exact:true}).click()
   await audio(3).choose('Drone')
-  await page.evaluate(() => window.waterfallMusic.desktop.open('generate-catchwater'))
+  await openDevice(page, 'generate-catchwater')
   const panel = page.locator('music-generator')
-  await panel.getByText('CH 03 · WF-33',{exact:true}).waitFor()
+  await panel.waitFor()
   assert.equal(await panel.getByLabel(/Generator track|Generator send channel|Generator MIDI To|Generator Audio To/).count(),0)
   assert.equal(await panel.locator('.plate,.casting,.topline strong').count(),0)
-  await panel.getByRole('button',{name:'Generator',exact:true}).click()
+  assert.equal(await panel.getByRole('button',{name:'Generator',exact:true}).count(),0)
   await panel.getByRole('button',{name:'Layer steps',exact:true}).click()
   const result = await page.evaluate(() => {
     const {documents,sequence,project,transport} = window.waterfallMusic
@@ -337,12 +338,9 @@ export async function stripRoutingChecks(page) {
   assert.equal(result.sampler,16)
   assert.equal(result.gate,0)
   assert.equal(result.bus,'Drone')
-  await page.evaluate(async () => {
-    const {desktop}=window.waterfallMusic
-    desktop.close('generate-catchwater')
-    await desktop.open('generate-catchwater')
-  })
-  await panel.getByText('CH 03 · WF-33',{exact:true}).waitFor()
+  await closeDevice(page, 'generate-catchwater')
+  await openDevice(page, 'generate-catchwater')
+  await panel.waitFor()
   assert.equal(await audio(3).value(),'Drone')
   console.log('Passed first launch, 16 MIDI and audio selectors, generator send, layered recall and rack processing')
 }
@@ -355,18 +353,18 @@ export async function instrumentGateChecks(page) {
   await audio(4).choose('Drone')
   await play(page,5,'Apollo')
   await audio(5).choose('Drone')
-  await page.evaluate(() => window.waterfallMusic.desktop.open('agate'))
+  await openDevice(page, 'agate')
   // The strip that carries it is in Audio Mixer. The one Agate has in WaterfallSim would be another.
   const agate = page.locator('instrument-view').filter({has:page.locator('rhythm-studio')})
   await agate.waitFor()
   assert.equal(await agate.locator('mix-strip').count(),0)
-  const gate = page.locator('#desktop-agate').getByLabel('Receive channel',{exact:true})
+  const gate = deviceWindow(page).getByLabel('Receive channel',{exact:true})
   assert.equal(await gate.count(),0)
   assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('Rings')),4)
   await play(page,3,'Rings')
   assert.equal(await page.evaluate(() => window.waterfallMusic.project.channel('Rings')),3)
   await play(page,4,'Rings')
-  await page.evaluate(() => window.waterfallMusic.desktop.close('agate'))
+  await closeDevice(page, 'agate')
   assert.equal(await audio(4).value(),'Drone')
   await page.evaluate(() => window.waterfallMusic.project.tune({audioEuclid:70}))
   const result = await page.evaluate(async () => {
@@ -502,19 +500,23 @@ export async function networkChecks(page) {
   const send = n => routeMenu(mixer,'MIDI channel '+n+' MIDI To')
   const desk = page.locator('music-toolbar')
   await close('midi')
-  const ids = await page.evaluate(() => window.waterfallMusic.desktop.apps
+  const ids = await page.evaluate(() => window.waterfallMusic.launcher.apps
     .filter(app => app.id.startsWith('generate-')).map(app => app.id))
   assert.equal(ids.length,32)
   assert.ok(ids.includes('generate-millrace'))
+  const song = await page.evaluate(() => window.waterfallMusic.documents.save())
   for (const id of ids) {
-    await open(id)
+    // Each one takes the place of the one before it, on the first track.
+    await openDevice(page, id)
+    await close('midi')
     const face = page.locator('music-generator')
     await face.waitFor()
     assert.equal(await desk.count(),1,id)
     assert.equal(await face.getByLabel(/Generator (track|send channel|Instrument|MIDI To|Audio To)/).count(),0,id)
     assert.equal(await face.getByRole('button',{name:/^(Play|Pause|Stop)( mix)?$/}).count(),0,id)
-    await close(id)
+    await closeDevice(page, id)
   }
+  await page.evaluate(song => window.waterfallMusic.documents.load(song), song)
   await open('mixer')
   const audio = page.locator('sound-mixer')
   await audio.waitFor()
@@ -523,10 +525,9 @@ export async function networkChecks(page) {
   assert.equal(await audio.getByRole('button',{name:/^(Play|Pause|Stop)( mix)?$/}).count(),0)
   await close('mixer')
   const id = 'generate-millrace'
-  await open(id)
-  const face = page.locator('music-generator')
-  await face.getByLabel('Pattern source',{exact:true}).selectOption('phrase')
-  const label = await page.evaluate(id => window.waterfallMusic.desktop.apps.find(a=>a.id===id).title,id)
+  await openDevice(page, id)
+  assert.equal(await page.locator('music-generator').getByLabel('Pattern source',{exact:true}).inputValue(),'phrase')
+  const label = await page.evaluate(id => window.waterfallMusic.launcher.apps.find(a=>a.id===id).title,id)
   assert.equal(await page.evaluate(()=>window.waterfallMusic.transport.describe().state),'stopped')
   await open('midi')
   assert.equal(await button('Routing').count(),0)

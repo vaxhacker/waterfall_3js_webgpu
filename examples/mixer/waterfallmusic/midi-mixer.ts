@@ -188,7 +188,7 @@ export class MidiChannelMixer extends SequencePanel {
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? this.inputControls(project, n, feed) : nothing}
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings) : nothing}
-      ${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}
+      <div class="knobs">${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
           title="Input velocity · Output velocity after MIDI effects">
@@ -316,6 +316,11 @@ export class MidiChannelMixer extends SequencePanel {
             .map(({ title }) => title)
             .join(' + ')
         : ''
+    const sends = this.output ? this.sends(this.output) : nothing
+    // A channel, its instrument and its strip often share a name. Say it once.
+    const title = this.titles?.get(n)
+    const output = project ? audioLabel(project, n) : ''
+    const strip = output === title || output === attached ? '' : output + ' · '
     // WaterfallMusic keeps its transport on the desktop. The transport slot
     // is for SDK hosts that place their own in the mixer.
     return html`<article style=${`--falls:url("${falls}")`}>
@@ -355,12 +360,12 @@ export class MidiChannelMixer extends SequencePanel {
           project && this.channels.length
             ? html`<div class="receivers">
           <span title=${this.heading(n)}>${this.heading(n)}</span>
-          <b title=${attached}>${attached || 'No instrument'}</b>
+          ${attached === title ? nothing : html`<b title=${attached}>${attached || 'No instrument'}</b>`}
           <i class=${attached ? nothing : 'idle'} aria-hidden="true">→</i>
           <button type="button" class=${attached ? nothing : 'idle'} ?disabled=${!attached || project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
-            title=${audioLabel(project, n) + ' · Audio FX'}
+            title=${output + ' · Audio FX'} aria-label=${output + ' · Audio FX'}
             @click=${() => this.showEffects(project.audioTo(n))}>
-            ${audioLabel(project, n)} · Audio FX
+            ${strip}Audio FX
           </button>
         </div>`
             : nothing
@@ -382,19 +387,13 @@ export class MidiChannelMixer extends SequencePanel {
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
         .windows=${this.windows} .context=${this.context} .input=${this.input}
-        @open-note-source=${this.openSource}></music-track-chain></div>${this.chainSize.chainLine()}</div>`
-          : nothing
-      }
-      ${
-        project && this.channels.length
-          ? html`<details class="takes">
+        @open-note-source=${this.openSource}></music-track-chain><details class="takes">
         <summary>MIDI take · ${this.heading(n)}</summary>
         ${takeEditor(this.sequence, n)}
         ${this.sequence.armedInputs.length > 1 ? html`<button type="button" @click=${() => this.editRoute(() => this.sequence.printArmedInputs())}>Print all armed inputs</button>` : nothing}
-      </details>`
-          : nothing
+      </details>${sends}</div>${this.chainSize.chainLine()}</div>`
+          : sends
       }
-      ${this.output ? this.sends(this.output) : nothing}
     </article>`
   }
   private sends(out: MidiOutput) {

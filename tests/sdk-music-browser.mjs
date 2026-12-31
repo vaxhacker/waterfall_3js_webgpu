@@ -164,11 +164,11 @@ async function printPanelChecks(page) {
 
 async function musicScriptChecks(page) {
   const result = await page.evaluate(async () => {
-    const { script, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const { script, launcher, project, sequence, transport, controls, receiver } = window.waterfallMusic
     const run = code => script.run(code)
     const read = () => JSON.stringify([project.describe(), transport.describe()])
     const catalog=controls.describe()
-    for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
+    for(const {id} of launcher.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
     run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')

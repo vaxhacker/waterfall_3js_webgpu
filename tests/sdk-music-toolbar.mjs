@@ -81,9 +81,9 @@ export async function toolbarChecks(page) {
   }
   const viewport = page.viewportSize()
   await page.evaluate(async () => {
-    const { desktop,sequence } = window.waterfallMusic
+    const { launcher,sequence } = window.waterfallMusic
     sequence.clock(120,16)
-    await desktop.open('steps')
+    await launcher.open('steps')
   })
   await panel.waitFor()
   assert.equal(await panel.locator('.ruler strong').textContent(),'Lanes off')

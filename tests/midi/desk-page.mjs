@@ -17,7 +17,8 @@ const { outputFiles } = await build({
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { deviceNames } from '@waterfallmusic/sdk/device-launcher'
-      export { insertOwners } from '@waterfallsim/studio/scene/insert-design'`,
+      export { insertOwners } from '@waterfallsim/studio/scene/insert-design'
+      export { mixerBuses } from '@waterfallsim/studio/scene/mixer'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   plugins: [litStyles],

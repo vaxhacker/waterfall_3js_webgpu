@@ -105,8 +105,8 @@ export class DeviceLauncher {
   /** The name of the front window, if it has one. */
   get active() {
     const { active } = this.shell.desktop
-    const names = active === undefined ? [] : [...deviceNames.keys()]
-    return names.find(name => this.window(name) === active) ?? active
+    const known = active === undefined ? [] : [...names.keys()]
+    return known.find(name => this.window(name) === active) ?? active
   }
   close(name: string) {
     if (this.picker?.name === name) {
