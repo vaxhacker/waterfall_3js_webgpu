@@ -216,7 +216,7 @@ function kit(rate, seed) {
     const c = 1 - exp((-TAU * hz) / rate)
     return x => (y += c * (x - y))
   }
-  // Band-limited saw and pulse, so that aliasing in a result belongs to the plugin and not to the probe.
+  // Band-limited saw and pulse, so that aliasing in a result belongs to the device and not to the sound.
   const blep = (t, d) => {
     if (t < d) {
       const u = t / d
