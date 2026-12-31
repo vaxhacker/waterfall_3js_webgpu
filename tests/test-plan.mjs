@@ -169,7 +169,10 @@ export function distribute(files, processes) {
 export async function cpuPlan(entries, processes, shard, batchSize) {
   if (!entries.length || entries.some(entry => !/^tests\/[-\w./]+\.mjs$/.test(entry)) || new Set(entries).size !== entries.length)
     throw Error('Specify each CPU test entry once')
-  const plans = await Promise.all(entries.map(entry => testPlan(entry, processes, batchSize)))
+  // Shards must deal the same ordered jobs even if a runner can use only
+  // one core. Plan with CI's two lanes, then runJobs applies the local limit.
+  const lanes = shard ? 2 : processes
+  const plans = await Promise.all(entries.map(entry => testPlan(entry, lanes, batchSize)))
   const owners = new Set()
   for (const { together, alone } of plans) {
     // A name filter can split one file across several jobs within its group.
