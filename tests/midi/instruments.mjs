@@ -80,7 +80,9 @@ test('WF-33 applies held volume, expression and pan to the PCM and restores the 
     hold(controls)
     const rendered = stereo(receiver.render())
     assert.ok(silent(rendered[1 - ear]))
-    sameSamples(rendered[ear], reference[ear].map(x => x / 2), ear)
+    // Both sides move into the one that is left, at half level.
+    for (const [i, value] of rendered[ear].entries())
+      assert.ok(Math.abs(value - (reference[0][i] + reference[1][i]) / 2) < 1e-6, 'Frame ' + i)
   }
   hold({ expression: 0 })
   assert.ok(stereo(receiver.render()).every(silent))
@@ -149,7 +151,8 @@ test('sampler rounds absolute MIDI FX edges and isolates the top pad on channel 
   const expected = new Float32Array(10511)
   const output = sampler.render(sequence)
   sameSamples(output.getChannelData(0), expected, 0)
-  expected.fill(0.5 * 64 * 90 * 80 / 127 ** 3, 5303, 5330)
+  // A mono pad plays on both sides. Hard right adds them, as on a strip.
+  expected.fill(Math.fround(0.5 * 64 * 90 * 80 / 127 ** 3) * 2, 5303, 5330)
   sameSamples(output.getChannelData(1), expected, 1)
 
   sampler.edit(16, { gate: false })

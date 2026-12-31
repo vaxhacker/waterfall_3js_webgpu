@@ -14,6 +14,7 @@ import {
   type MappingEdit,
 } from '@waterfallsim/studio/scene/modulation'
 import { ChainFollower } from '@waterfallsim/studio/scene/input-detector'
+import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
@@ -284,7 +285,7 @@ export class Wf33Receiver extends EventTarget {
     }
     let next = 0
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const balance = (pan - 64) / (pan < 64 ? 64 : 63)
+    const placed = midiPan(pan)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800
@@ -320,8 +321,10 @@ export class Wf33Receiver extends EventTarget {
       synth.process(left.subarray(i, i + block), right.subarray(i, i + block))
       for (let j = i; j < i + block; j++) {
         const fade = Math.min(1, (length - 1 - j) / 480)
-        left[j] = left[j]! * level * gain * fade * Math.min(1, 1 - balance)
-        right[j] = right[j]! * level * gain * fade * Math.min(1, 1 + balance)
+        const l = left[j]! * level * gain * fade
+        const r = right[j]! * level * gain * fade
+        left[j] = l * placed.left[0] + r * placed.right[0]
+        right[j] = l * placed.left[1] + r * placed.right[1]
       }
     }
     if (expressionChanges) applyExpression(buffer, expression, expressionChanges)
