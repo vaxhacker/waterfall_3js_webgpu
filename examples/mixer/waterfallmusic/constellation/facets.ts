@@ -1,4 +1,5 @@
-import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const models = ['Analog', 'Bell', 'Reed', 'Organ']
 export const sources = ['Amp', 'Env 2', 'Env 3', 'LFO 1', 'LFO 2']
@@ -207,7 +208,7 @@ export function noise(samples: Float32Array, pink: boolean) {
   }
 }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+function create(ctx: BaseAudioContext, output: AudioNode): StreamPlayer {
   const nodes: AudioNode[] = []
   function keep<T extends AudioNode>(node: T) {
     nodes.push(node)
@@ -433,6 +434,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       held = kept
       follow(latest.p, latest.root, now, now)
     },
+    // Its oscillators never stop, so the host cannot hear a note end.
+    lastSound: () => plan.at(-1)?.to ?? 0,
     pulse(p, { step, time, seconds, root }) {
       if (closed) return
       if (!timbre) update(p, root, 15 / seconds)

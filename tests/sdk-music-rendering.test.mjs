@@ -652,6 +652,42 @@ test('Gurgle Choir keeps a vowel of its pattern through many edits of the next s
   rack.stop()
 })
 
+test('notes that ring stay on their strip when the note input of an instrument changes', () => {
+  for (const id of ids.filter(id => devices[id].midi && devices[id].create && devices[id].kind !== 'effect')) {
+    const { ctx, nodes, advance } = graph(true)
+    const [first, second] = [1, 2].map(() => ({ node: ctx.createGain(), gain: 1, pan: 0 }))
+    const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
+      channel => channel === 1 ? first : second)
+    const key = at => [{ at, note: 48, velocity: 100, duration: 1.5 }]
+    const notes = { length: 16, channels: new Map([[1, key(0)], [2, key(2)]]) }
+    const update = channel => rack.update({ [id]: { ...fresh(id), on: true, channel } }, 0, 110, 120, notes)
+    const on = strip => nodes.filter(n => n.started && !n.ended && n.startTime <= ctx.currentTime && reaches(n, strip.node))
+    update(1)
+    rack.pulse(0, 0, .125, 110)
+    advance(.05)
+    const ringing = on(first).filter(n => n.endTime > .06)
+    assert.ok(ringing.length, id + ' sounds')
+    update(2)
+    assert.deepEqual(ringing.filter(n => !on(first).includes(n)), [], id + ' keeps its old notes')
+    assert.ok(!ringing.some(n => on(second).includes(n)), id + ' took them along')
+    // Tin Harp plays its own steps on the key, and some of them rest.
+    let heard = 0
+    for (let step = 2; step < 6; step++) {
+      rack.pulse(step, step / 8, .125, 110)
+      advance(step / 8 + .05)
+      heard += on(second).length
+    }
+    assert.ok(heard, id + ' plays the new input')
+    // Each old note ends, and then nothing of the first input is left.
+    for (let time = 1; time < 60 && rack.feeds(first.node); time += .5) {
+      advance(time)
+      update(2)
+    }
+    assert.ok(!rack.feeds(first.node), id + ' never ends')
+    rack.stop()
+  }
+})
+
 test('Music Constellation notemotelbox runs the notes of its channel through its cycles', () => {
   const patch = {
     ...fresh('notemotelbox').patch, ...plain.notemotelbox, division: 0, transpose: 2,
@@ -1041,6 +1077,11 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     const pattern = left()
     run(8, 9, 3, silence)
     assert.deepEqual(stays(pattern, .8), [], id + ' still runs its pattern')
+    // Its oscillators run until it is closed, after the key. The test below hears that.
+    if (id === 'facets') {
+      rack.stop()
+      continue
+    }
     run(9, 16, 3, notes)
     const held = left()
     assert.ok(held.length, id + ' plays the channel')
@@ -1055,6 +1096,29 @@ test('Music Constellation lets go of its pattern when a slot starts to follow a 
     assert.ok(left().every(n => n.endTime < 13), id + ' holds a key without its device')
     rack.stop()
   }
+})
+
+test('Faucet Facets plays its key to the end of the release after it is switched off', () => {
+  const { ctx, nodes, advance } = graph(true)
+  const out = ctx.createGain()
+  const rack = createRack(ctx, { Synth: out })
+  const slot = { ...fresh('facets'), on: true, channel: 1 }
+  const notes = { length: 16, channels: new Map([[1, [{ at: 0, note: 57, velocity: 100, duration: .5 }]]]) }
+  rack.update({ facets: slot }, 0, 110, 120, notes)
+  rack.pulse(0, 0, .125, 110)
+  // The last ramp of its level is the end of the release.
+  const levels = nodes.filter(n => n.kind === 'Gain').map(n => n.gain.events).find(e => e.length > 50)
+  const { time: end } = levels.at(-1)
+  assert.ok(end >= .5 && end < 2, end + ' s')
+  const sounds = () => nodes.some(n => n.kind === 'Oscillator' && !n.ended && reaches(n, out))
+  for (const time of [.1, .4, end - .01]) {
+    advance(time)
+    rack.update({}, 0, 110, 120, notes)
+    assert.ok(sounds() && rack.feeds(out), 'cut off by ' + time)
+  }
+  advance(end + .01)
+  rack.update({}, 0, 110, 120, notes)
+  assert.ok(!sounds() && !rack.feeds(out))
 })
 
 test('Music Constellation renders a strike once, before its note or with it', () => {

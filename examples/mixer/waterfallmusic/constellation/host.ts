@@ -471,14 +471,11 @@ export function createRack(
       const track = channel ? trackOutput?.(channel) : undefined
       const target = track?.node ?? strips.Synth
       let voice = live.get(id)
-      // A drone of the pattern would never hear its last pulse, and a held note
-      // would sound on under the pattern. Start the device over.
+      // Notes that ring belong to the strip they were played on. A drone of the
+      // pattern would never hear its last pulse. Another input starts the device over.
       const follows = !!(spec.midi && slot.channel && grid)
       const input = follows ? slot.channel! : 0
-      if (
-        voice?.unit.recall &&
-        (!!voice.channel !== follows || (voice.unit.releaseKeys && voice.channel !== input))
-      ) {
+      if (voice && voice.channel !== input) {
         retire(voice)
         voice = undefined
       }
