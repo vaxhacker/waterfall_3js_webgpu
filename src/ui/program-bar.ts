@@ -33,6 +33,7 @@ export class ProgramBar extends LitElement {
     notice: {},
     options: { attribute: false },
     actions: { attribute: false },
+    relative: { type: Boolean, reflect: true },
     request: { state: true },
     draft: { state: true },
   }
@@ -48,6 +49,9 @@ export class ProgramBar extends LitElement {
   /** A message in place of the name. */
   declare notice?: string | undefined
   declare actions?: readonly Action[]
+  /** The owner knows what comes next. The keys stay for a list of one, and
+   * report `step-program` with -1 or 1 in place of `choose`. */
+  declare relative?: boolean
   declare private request: NameRequest | undefined
   declare private draft: string
   private answer: ((name?: string) => void) | undefined
@@ -83,7 +87,7 @@ export class ProgramBar extends LitElement {
   private step(by: 1 | -1) {
     const { options, value } = this
     const at = options.findIndex(({ id }) => id === value)
-    return options[at < 0 && by < 0 ? options.length - 1 : (at + by + options.length) % options.length]!
+    return options[at < 0 && by < 0 ? options.length - 1 : (at + by + options.length) % options.length]
   }
 
   private naming(request: NameRequest) {
@@ -113,10 +117,10 @@ export class ProgramBar extends LitElement {
     if (request) return this.naming(request)
     const subject = label.charAt(0).toLowerCase() + label.slice(1)
     const stepper = (by: 1 | -1) => html`<button type="button" class="key"
-      aria-label=${`${by > 0 ? 'Next' : 'Previous'} ${subject}`} aria-description=${this.step(by).label}
-      data-tip=${this.step(by).label}
-      @click=${() => emit(this, 'choose', this.step(by).id)}>${icon(by > 0 ? 'right' : 'left', 16)}</button>`
-    const several = options.length > 1
+      aria-label=${`${by > 0 ? 'Next' : 'Previous'} ${subject}`} aria-description=${this.step(by)?.label ?? nothing}
+      data-tip=${this.step(by)?.label ?? nothing}
+      @click=${() => this.relative ? emit(this, 'step-program', by) : emit(this, 'choose', this.step(by)?.id)}>${icon(by > 0 ? 'right' : 'left', 16)}</button>`
+    const several = options.length > 1 || this.relative
     const { actions = [] } = this
     return html`<div class="unit wide">
         ${several ? stepper(-1) : nothing}
