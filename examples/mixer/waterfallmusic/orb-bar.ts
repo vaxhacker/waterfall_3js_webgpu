@@ -1,5 +1,6 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { SoftKey } from '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/still-glass'
@@ -48,6 +49,13 @@ export class OrbBar extends LitElement {
   close() {
     this.panel.value?.hidePopover()
   }
+  /** The page gives Escape to the window in front. An open panel is nearer. */
+  private readonly escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this.panel.value?.matches(':popover-open')) return
+    event.preventDefault()
+    event.stopPropagation()
+    this.close()
+  }
   /** The panel lies on top of the page, so it has to be told where the bar is. */
   private readonly place = () => {
     const panel = this.panel.value
@@ -79,7 +87,7 @@ export class OrbBar extends LitElement {
     const feel = html`<slot name="feel"></slot>`
     const beat = html`<div class="beat"><slot name="beat"></slot></div>`
     const output = html`<slot name="output"></slot>`
-    return html`<section role="toolbar" class=${this.room} aria-label=${this.label}>
+    return html`<section role="toolbar" class=${this.room} aria-label=${this.label} @keydown=${inputDispatcher.focused(this.escape)}>
       <still-glass .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>

@@ -385,6 +385,11 @@ export class SongSlider extends LitElement {
         cursor: ew-resize;
         touch-action: none;
       }
+      /* The thumb of the browser stays behind while the focus is here. A press on
+         it would count as the start of a drag and leave the song where it is. */
+      input::-webkit-slider-thumb {
+        pointer-events: none;
+      }
       /* It carries the cap across the whole travel. A percentage of its own
          width is a place on the slot, so nothing has to be measured. */
       .carrier {

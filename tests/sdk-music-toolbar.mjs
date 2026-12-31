@@ -259,6 +259,11 @@ async function songChecks(page,toolbar,field,drawer) {
   await page.keyboard.press('Escape')
   await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
   assert.deepEqual(await windows(),open)
+  // The same with the focus still on the key that opened it.
+  await drawer(true)
+  await page.keyboard.press('Escape')
+  await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
+  assert.deepEqual(await windows(),open)
   // Half a second between two taps is 120.
   await read(m => m.sequence.clock(90))
   await field('Beats in a bar')
@@ -399,7 +404,7 @@ export async function toolbarChecks(page) {
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
   // Half a second at 120 beats a minute is one beat.
   assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).inputValue(),'1')
-  assert.deepEqual(await toolbar.locator('slide-digits').evaluateAll(all=>all.map(el=>el.value)),['1.2.1','0:00.5'])
+  assert.deepEqual(await Promise.all(['place-field slide-digits','.time'].map(name=>toolbar.locator(name).evaluate(el=>el.value))),['1.2.1','0:00.5'])
   assert.equal(await disconnect.isVisible(),true)
   await disconnect.click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
