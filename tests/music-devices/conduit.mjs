@@ -138,12 +138,20 @@ assert.deepEqual(
 );
 assert.deepEqual(run({ start: 17 }, []).controls, []);
 const changes = [];
-const h = handlers(face(changes, { controls: [cc(0, 71, 42)] }));
+const view = face(changes, { controls: [cc(0, 71, 42)] });
+const h = handlers(view);
 const head = { dataset: { bank: "1" }, querySelectorAll: () => [] };
 h[1]({ currentTarget: { dataset: { bank: "2" }, closest: () => head } });
 assert.equal(head.dataset.bank, "2");
 assert.equal(changes.length, 0);
-h[4]();
+// Find Learn B by its accessible name. Paging and the toggle have their own handlers.
+function learn(v, name) {
+  if (Array.isArray(v)) return v.map(x => learn(x,name)).find(Boolean)
+  if (!v?.strings) return
+  if (v.values.includes(name)) return v.values[v.strings.findIndex(s => s.endsWith('@click='))]
+  return learn(v.values,name)
+}
+learn(view, 'Learn CC for socket B')();
 assert.deepEqual(changes, [{ addressB: 71, valueB: 42 }]);
 console.log(
 	d.title,

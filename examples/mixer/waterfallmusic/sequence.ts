@@ -8,7 +8,7 @@ import {
   type MidiTake,
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
-import { songEnd } from '@waterfallmusic/sdk/devices/types'
+import { songEnd, stripControllers, type Control } from '@waterfallmusic/sdk/devices/types'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { needsStrikes, readStrikes, type LapScore } from '@waterfallmusic/sdk/devices/bank'
 import {
@@ -62,6 +62,8 @@ export interface Step {
   shift?: number
   time?: number
   delayMs?: number
+  /** Omitted until a key-up velocity is assigned. */
+  releaseVelocity?: number
 }
 export interface NotePattern {
   /** Middle C is neutral. Stored MIDI notes double as offsets around 60. */
@@ -89,7 +91,37 @@ export type LocalVoice = Pick<GeneratorHit, 'padOverride' | 'kitOverride'>
 export interface SequenceScore extends Score {
   notes: readonly (Hit & LocalVoice)[]
 }
+type Gesture = Pick<Hit, 'bend' | 'pressure' | 'timbre' | 'curves' | 'channelSlide' | 'releaseVelocity'>
+/** Copy only performance fields across the channel boundary, never a processor's
+ * lane, private voice ID or pattern state. */
+function gestureOf(hit: Hit): Gesture | undefined {
+  const { bend, pressure, timbre, curves, channelSlide, releaseVelocity } = hit
+  if (
+    bend === undefined &&
+    pressure === undefined &&
+    timbre === undefined &&
+    !curves &&
+    releaseVelocity === undefined
+  )
+    return
+  return {
+    ...(bend !== undefined && { bend }),
+    ...(pressure !== undefined && { pressure }),
+    ...(timbre !== undefined && { timbre }),
+    ...(curves && { curves }),
+    ...(channelSlide && { channelSlide }),
+    ...(releaseVelocity !== undefined && { releaseVelocity }),
+  }
+}
+// The roll keeps note gestures. Controller ownership stays on the source channel.
+function rollGesture(gesture?: Gesture) {
+  if (!gesture) return
+  const { channelSlide: _, ...own } = gesture
+  return own
+}
 export interface MidiEvent extends LocalVoice {
+  /** Local receivers can read the whole gesture without decoding the channel wheel. */
+  gesture?: Gesture
   seconds: number
   bytes: [number, number] | [number, number, number]
   /** Match the release to the right voice even when two tracks hit the same key. */
@@ -103,7 +135,7 @@ export interface MidiEvent extends LocalVoice {
 /** MIDI 1 channel expression follows the latest attacking note. When it
  * ends, resume the previous held note and release to neutral at rest.
  * The pitch wheel assumes the common two-semitone receiver range. */
-function expression(
+export function expression(
   { notes, bars = 1 }: Pick<Score, 'notes' | 'bars'>,
   channel: number,
   tick: number,
@@ -111,7 +143,9 @@ function expression(
 ) {
   const seven = (v: number) => Math.max(0, Math.min(127, Math.round(v)))
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
-    const touched = notes.filter(h => h[axis] !== undefined || h.curves?.[axis]?.length)
+    const touched = notes.filter(
+      h => !(axis === 'timbre' && h.channelSlide) && (h[axis] !== undefined || h.curves?.[axis]?.length),
+    )
     if (!touched.length) continue
     const times = new Set<number>()
     // Bound dense chords and do not emit duplicate controller values.
@@ -121,7 +155,9 @@ function expression(
       const count = Math.min(
         h.curves?.[axis]?.length || 1,
         budget,
-        Math.max(1, Math.ceil(h.length * tick * 100)),
+        // Four or more samples per period even for the fastest 1/128
+        // setting at 180 BPM. The per-bar cap still bounds dense chords.
+        Math.max(1, Math.ceil(h.length * tick * 400)),
       )
       for (let i = 0; i < count; i++) times.add(h.at + (h.length * i) / count)
     }
@@ -129,10 +165,13 @@ function expression(
     for (const at of [...times].sort((a, b) => a - b)) {
       const hit = touched.findLast(h => h.at <= at && at < h.at + h.length)
       const curve = hit?.curves?.[axis]
-      const v =
-        hit && curve?.length
-          ? curve[Math.min(curve.length - 1, Math.floor((curve.length * (at - hit.at)) / hit.length))]!
-          : (hit?.[axis] ?? (axis === 'timbre' ? 64 : 0))
+      let v = hit?.[axis] ?? (axis === 'timbre' ? 64 : 0)
+      if (hit && curve?.length) {
+        const pos = Math.min(curve.length - 1, ((at - hit.at) * (curve.length - 1)) / hit.length)
+        const index = Math.floor(pos)
+        const start = curve[index]!
+        v = start + (curve[Math.ceil(pos)]! - start) * (pos - index)
+      }
       if (!Number.isFinite(v)) continue
       const value = axis === 'bend' ? Math.max(0, Math.min(16383, Math.round(8192 + 4096 * v))) : seven(v)
       if (value === previous) continue
@@ -175,7 +214,17 @@ export interface WrittenNotes {
 }
 /** One copy serves every reader, so nobody may change it. */
 const frozen = (length: number, notes: WrittenNotes['notes']): WrittenNotes =>
-  Object.freeze({ length, notes: Object.freeze(notes.map(hit => Object.freeze({ ...hit }))) })
+  Object.freeze({
+    length,
+    notes: Object.freeze(
+      notes.map(hit => {
+        if (!hit.curves) return Object.freeze({ ...hit })
+        const curves = structuredClone(hit.curves)
+        for (const line of Object.values(curves)) Object.freeze(line)
+        return Object.freeze({ ...hit, curves: Object.freeze(curves) })
+      }),
+    ),
+  })
 
 /** A song has at most 16 bars. In shorter ones the end of a long roll would
  * never play, so the edit is refused as a whole and no note is cut. */
@@ -204,22 +253,44 @@ function voiceAddress(used: Set<number>, lane: number, at: number, pitch: number
 }
 const origin = Symbol('lane voice')
 type OwnedHit = Hit & LocalVoice & { [origin]?: number }
-type Voiced = TapNote & LocalVoice & { voice: number }
+type Voiced = TapNote & LocalVoice & { voice: number; gesture?: Gesture }
 /** End a note where the file ends. What bends it keeps its pace, so the rest of that goes too. */
 function cutHit<T extends Hit>(hit: T, end: number): T {
   if (hit.at + hit.length <= end) return hit
   const length = end - hit.at
-  const share = length / hit.length
+  return { ...hit, length, ...cutCurves(hit, length / hit.length) }
+}
+
+// Curves have evenly spaced points, including the end. Interpolate the cut
+// even when it lands between the first two points of a long ramp.
+function cutCurves(hit: Gesture, share: number): Gesture {
+  if (!hit.curves || share >= 1) return {}
   const curves: NonNullable<Hit['curves']> = {}
   for (const axis of ['bend', 'pressure', 'timbre'] as const) {
-    const curve = hit.curves?.[axis]
-    if (curve) curves[axis] = curve.slice(0, Math.ceil(curve.length * share))
+    const line = hit.curves[axis]
+    if (!line?.length) continue
+    const end = (line.length - 1) * Math.max(0, share)
+    const spans = Math.ceil(end)
+    curves[axis] = Array.from({ length: spans + 1 }, (_, i) => {
+      const x = i === spans ? end : (i * end) / spans
+      const j = Math.floor(x)
+      return line[j]! + (line[Math.ceil(x)]! - line[j]!) * (x - j)
+    })
   }
-  return { ...hit, length, ...(hit.curves && { curves }) }
+  return { curves }
 }
+
+function cutVoice<T extends TapNote & { gesture?: Gesture }>(hit: T, end: number): T {
+  if (hit.end <= end) return hit
+  if (!hit.gesture?.curves) return { ...hit, end }
+  const share = (end - hit.start) / (hit.end - hit.start)
+  return { ...hit, end, gesture: { ...hit.gesture, ...cutCurves(hit.gesture, share) } }
+}
+type DrivenRow = { input: GeneratorHit[]; notes: GeneratorHit[] }
 interface Lane {
   pre: Voiced[]
   post: Voiced[]
+  controls?: readonly Control[]
 }
 function localVoice({ padOverride, kitOverride }: LocalVoice): LocalVoice | undefined {
   if (padOverride === undefined && kitOverride === undefined) return
@@ -241,6 +312,7 @@ interface EventPlan {
   soloTracks?: Set<number>
   tracks: Map<number, Lane>
   inputs: Map<number, Voiced[]>
+  controllers: Map<number, readonly Control[]>
   outputs: Map<number, { notes: Voiced[]; score: Score | undefined }>
   dropped: Map<number, number>
   /** What each track plays as written, for the piano roll. */
@@ -322,12 +394,16 @@ function merge<T extends object>(current: T, patch: Partial<T>) {
   return { ...current, ...patch }
 }
 function editCell(cell: Step, patch: Partial<Step>): Step {
-  const next = merge<Required<Step>>({ bar: 1, shift: 0, time: 1, delayMs: 0, ...cell }, patch)
+  const next = merge<Required<Step>>(
+    { releaseVelocity: -1, bar: 1, shift: 0, time: 1, delayMs: 0, ...cell },
+    patch,
+  )
   const result: Step = {
     note: integer(next.note, 0, 127),
     velocity: integer(next.velocity, 0, 127),
     gate: integer(next.gate, 1, 100),
   }
+  if (integer(next.releaseVelocity, -1, 127) >= 0) result.releaseVelocity = next.releaseVelocity
   if (integer(next.bar, 1, 16) !== 1) result.bar = next.bar
   if (integer(next.shift, 0, 16)) result.shift = next.shift
   if (integer(next.time, 1, 31) !== 1) result.time = next.time
@@ -876,7 +952,14 @@ export class StepSequence extends EventTarget {
       .map((hit, i) => {
         const { start, end, note, velocity } = hit
         const at = tidy(this.unswung(start / tick))
-        return { at, length: tidy(this.unswung(end / tick) - at), note, velocity, lap: first[i]! }
+        return {
+          at,
+          length: tidy(this.unswung(end / tick) - at),
+          note,
+          velocity,
+          ...rollGesture(hit.gesture),
+          lap: first[i]!,
+        }
       })
       .filter(hit => hit.length > 0)
       // Some devices ask which of two notes came first, so a chord keeps its order.
@@ -907,6 +990,11 @@ export class StepSequence extends EventTarget {
             near(hit.length, first.length) &&
             hit.note === first.note &&
             hit.velocity === first.velocity &&
+            hit.releaseVelocity === first.releaseVelocity &&
+            hit.pressure === first.pressure &&
+            hit.timbre === first.timbre &&
+            hit.bend === first.bend &&
+            (hit.curves === first.curves || JSON.stringify(hit.curves) === JSON.stringify(first.curves)) &&
             hit.at + hit.length < from + span + 1e-5
           )
         }) &&
@@ -1059,6 +1147,7 @@ export class StepSequence extends EventTarget {
   private sustained?: {
     laps: number
     inputs: Record<string, readonly Hit[]>
+    controls: Record<string, readonly Control[]>
     output: Hit[]
     past: Voiced[]
     track: Hit[]
@@ -1091,7 +1180,7 @@ export class StepSequence extends EventTarget {
   private heard<T extends TapNote>(notes: T[]): T[] {
     if (!this.selection) return notes
     const { seconds } = this
-    return notes.map(hit => (hit.end > seconds ? { ...hit, end: seconds } : hit))
+    return notes.map(hit => cutVoice(hit, seconds))
   }
   private heardScore(score: Score): Score {
     if (!this.selection || !score.part) return score
@@ -1140,13 +1229,15 @@ export class StepSequence extends EventTarget {
         const start = hit.start - from * tick
         const end = Math.min(most * tick, release(hit) - from * tick)
         // A number below zero belongs to no voice of the chosen bars.
-        return start < -1e-9 ? [{ ...hit, voice: -1 - i, start, end }] : []
+        return start < -1e-9 ? [{ ...cutVoice(hit, end + from * tick), voice: -1 - i, start, end }] : []
       })
-      const whole = this.scoreInput(n, input)
+      const whole = this.scoreInput(n, input, plan)
       // A device can make new notes from these. They are voices of their own.
       const own = whole.notes.map(({ [origin]: _, ...hit }: OwnedHit) => hit)
+      const controls: Record<string, readonly Control[]> = {}
       return {
-        inputs: chainInputs(this.chains[n - 1]!, { ...whole, notes: own }),
+        inputs: chainInputs(this.chains[n - 1]!, { ...whole, notes: own }, controls),
+        controls,
         laps: laps.findLastIndex(lap => lap[n - 1] !== laps.at(-1)![n - 1]) + 1,
         output: still(score?.notes),
         past,
@@ -1426,7 +1517,15 @@ export class StepSequence extends EventTarget {
       p.baseNote !== 60 ||
       p.durationMs !== 0 ||
       p.steps.some(
-        s => s.velocity || s.note !== 60 || s.gate !== 85 || s.bar || s.shift || s.time || s.delayMs,
+        s =>
+          s.velocity ||
+          s.note !== 60 ||
+          s.gate !== 85 ||
+          s.bar ||
+          s.shift ||
+          s.time ||
+          s.delayMs ||
+          s.releaseVelocity !== undefined,
       )
     )
   }
@@ -1665,13 +1764,14 @@ export class StepSequence extends EventTarget {
       level: number,
       start: number,
       end: number,
-      local?: LocalVoice,
+      local?: LocalVoice & { gesture?: Gesture },
     ) => {
       const note = key + track.transpose
       const velocity = Math.min(127, Math.round((level * track.velocityScale) / 100))
       if (!velocity || note < 0 || note > 127 || end <= start) return
       const hit: Voiced = { voice, note, velocity, start, end }
       if (local) Object.assign(hit, localVoice(local))
+      if (local?.gesture) hit.gesture = local.gesture
       notes.push(hit)
     }
     if (take?.active) {
@@ -1686,13 +1786,22 @@ export class StepSequence extends EventTarget {
         const last = first + count * this.length
         const moved = (bar - opens) * this.length
         for (let from = first - (first % take.length); from < last; from += take.length)
-          for (const { at: offset, length, note, velocity, late = 0 } of take.notes) {
+          for (const written of take.notes) {
+            const { at: offset, length, note, velocity, late = 0 } = written
             const at = from + offset
             if (at < first || at >= last || this.lap * turns + from / take.length < late) continue
             const start = moved + at
             const end = moved + Math.min(cycle * this.length, at + length)
             const voice = voiceAddress(used, i, start, note)
-            add(voice, note, velocity, this.swung(start) * tick, this.swung(end) * tick)
+            const gesture = gestureOf(written)
+            add(
+              voice,
+              note,
+              velocity,
+              this.swung(start) * tick,
+              this.swung(end) * tick,
+              gesture ? { gesture } : undefined,
+            )
           }
         bar += count
       }
@@ -1740,7 +1849,17 @@ export class StepSequence extends EventTarget {
       }
     }
     for (const { voice, late, step, note, start, end } of this.grid(i + 1)) {
-      if (late <= this.lap) add(voice, note, step.velocity, start, end)
+      if (late <= this.lap)
+        add(
+          voice,
+          note,
+          step.velocity,
+          start,
+          end,
+          step.releaseVelocity === undefined
+            ? undefined
+            : { gesture: { releaseVelocity: step.releaseVelocity } },
+        )
     }
     return notes
   }
@@ -1757,6 +1876,19 @@ export class StepSequence extends EventTarget {
     })
     post.push(...this.movedIn(this.sustained?.[i]?.track, 2 * channelNumbers.length + i, change))
     const lane: Lane = { pre, post }
+    // prepared has already realized the requested tap. Keep timed automation
+    // independent of note count, including on a controller-only input.
+    const { feed } = this.routes[i]!
+    if (feed && this.enabled(track, true) && this.hearsInput(track)) {
+      const { source, stage } = feed
+      const controls =
+        stage === 'channel'
+          ? !this.parts[source - 1]!.mute && plan.outputs.get(source)?.score?.controls
+          : stage === 'channel-pre'
+            ? plan.controllers.get(source)
+            : plan.tracks.get(source)?.controls
+      if (controls && controls.length) lane.controls = controls
+    }
     plan.tracks.set(track, lane)
     return lane
   }
@@ -1875,6 +2007,11 @@ export class StepSequence extends EventTarget {
     // the monitored lane's transpose and effects, even during sender solo.
     const shared = this.sharedInput(n)
     const monitored = this.hearsInput(n) ? shared : undefined
+    const controls: Control[] = []
+    const collect = (events?: readonly Control[]) => {
+      if (!events) return
+      for (const c of events) if (!stripControllers.includes(c.cc)) controls.push(c)
+    }
     const input = channelNumbers.flatMap(track => {
       const i = track - 1
       if (through && !(i + 1 === n && monitored && through.has(monitored) && this.sendTo(monitored) === n))
@@ -1882,7 +2019,9 @@ export class StepSequence extends EventTarget {
       // A mixer input belongs to the receiving strip even when its local PX
       // pattern is assigned elsewhere. Preserve PX-level subscriptions.
       if (this.primary(track) !== n && !this.layers[i]!.includes(n)) return []
-      const notes = this.lane(track, plan).post
+      const lane = this.lane(track, plan)
+      collect(lane.controls)
+      const notes = lane.post
       if (!monitored || track !== n) return notes
       // Keep the MIDI To identity across input edits, even when the
       // listener was connected first. Pitch and timing still come from FX.
@@ -1891,13 +2030,25 @@ export class StepSequence extends EventTarget {
     })
     for (const source of channelNumbers) {
       if (source === shared || this.sendTo(source) !== n || (through && !through.has(source))) continue
-      const notes = this.processed(source, plan).notes
+      const { notes, score } = this.processed(source, plan)
+      collect(score?.controls)
       input.push(...this.copies(notes, this.sendSlots[source - 1]!, sendBase, source - 1, plan))
+    }
+    if (controls.length) {
+      // Allow each bar its own budget, even on a bus with several senders.
+      const count = Array<number>(this.bars).fill(0)
+      const events = controls
+        .sort((a, b) => a.at - b.at)
+        .filter(c => {
+          const bar = Math.floor(c.at / this.length)
+          return bar >= 0 && bar < count.length && ++count[bar]! <= 1024
+        })
+      plan.controllers.set(n, events)
     }
     plan.inputs.set(n, input)
     return input
   }
-  private scoreInput(n: number, input: Voiced[]): LapScore {
+  private scoreInput(n: number, input: Voiced[], plan: EventPlan): LapScore {
     const tick = 15 / this.tempo
     const notes = input.map(hit => ({
       at: hit.start / tick,
@@ -1905,6 +2056,7 @@ export class StepSequence extends EventTarget {
       note: hit.note,
       velocity: hit.velocity,
       ...localVoice(hit),
+      ...hit.gesture,
       [origin]: hit.voice,
     }))
     return {
@@ -1913,7 +2065,8 @@ export class StepSequence extends EventTarget {
       bars: this.bars,
       tempo: this.tempo,
       channel: n,
-      controls: [],
+      controls: plan.controllers.get(n) ?? [],
+      expression: this.parts[n - 1]!.expression,
       ...(this.lap !== Infinity && this.delayed?.inputs
         ? { [readStrikes]: this.delayed.inputs.read(n, this.lap, this.planning) }
         : {}),
@@ -1923,6 +2076,7 @@ export class StepSequence extends EventTarget {
           cycle: this.selection.cycle,
           laps: this.sustained![n - 1]!.laps,
           song: this.sustained![n - 1]!.inputs,
+          controls: this.sustained![n - 1]!.controls,
         },
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
@@ -1937,8 +2091,12 @@ export class StepSequence extends EventTarget {
     const input = this.merged(n, plan)
     const notes: Voiced[] = []
     let score: Score | undefined
-    if (chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))) {
-      score = processChain(chain, this.scoreInput(n, input))
+    if (
+      plan.controllers.has(n) ||
+      input.some(h => h.gesture) ||
+      chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
+    ) {
+      score = processChain(chain, this.scoreInput(n, input, plan))
       if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       const tick = 15 / this.tempo
       const clock = this.clockOfSong
@@ -1954,8 +2112,18 @@ export class StepSequence extends EventTarget {
         assigned.add(voice)
         const start = hit.at * tick,
           end = Math.min(songEnd(clock, hit.at) * tick, (hit.at + hit.length) * tick)
-        if (end > start)
-          notes.push({ start, end, note: hit.note, velocity: hit.velocity, voice, ...localVoice(hit) })
+        if (end > start) {
+          const gesture = gestureOf(hit)
+          notes.push({
+            start,
+            end,
+            note: hit.note,
+            velocity: hit.velocity,
+            voice,
+            ...localVoice(hit),
+            ...(gesture && { gesture }),
+          })
+        }
       })
     } else {
       // Work in seconds, one hit at a time, to retain exact retrigger ties.
@@ -1982,6 +2150,7 @@ export class StepSequence extends EventTarget {
         soloPath: this.soloPath(),
         tracks: new Map(),
         inputs: new Map(),
+        controllers: new Map(),
         outputs: new Map(),
         dropped: new Map(),
         written: new Map(),
@@ -2020,6 +2189,7 @@ export class StepSequence extends EventTarget {
         end: hit.end,
         note: hit.note,
         velocity: hit.velocity,
+        ...(hit.gesture?.releaseVelocity !== undefined && { releaseVelocity: hit.gesture.releaseVelocity }),
         ...localVoice(hit),
       }))
       .sort((a, b) => a.start - b.start)
@@ -2035,7 +2205,7 @@ export class StepSequence extends EventTarget {
     const score = before === undefined ? this.processed(n, plan).score : undefined
     return structuredClone(
       this.heardScore(
-        score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan)), before),
+        score ?? processChain(this.chains[i]!, this.scoreInput(n, this.merged(n, plan), plan), before),
       ),
     )
   }
@@ -2070,9 +2240,10 @@ export class StepSequence extends EventTarget {
             voice,
             bytes: [0x90 | channel, note, velocity],
             ...localVoice(hit),
+            ...(hit.gesture && { gesture: structuredClone(hit.gesture) }),
             ...(age && { age }),
           },
-          { seconds: release(hit), voice, bytes: [0x80 | channel, note, 0] },
+          { seconds: release(hit), voice, bytes: [0x80 | channel, note, hit.gesture?.releaseVelocity ?? 0] },
         )
       }
       if (output?.score) {

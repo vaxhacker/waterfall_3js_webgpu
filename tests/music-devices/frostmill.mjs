@@ -339,8 +339,8 @@ for (const [read, key, spot, up] of [
 		controls: [],
 		change: (patch) => Object.assign(changed, patch),
 	});
-	const handlers = face.values.filter((v) => typeof v === "function");
-	handlers[2]({
+	const event = name => face.values[face.strings.findIndex(s => s.endsWith("@" + name + "="))];
+	event("pointerdown")({
 		type: "pointerdown",
 		button: 0,
 		isPrimary: true,
@@ -359,7 +359,7 @@ for (const [read, key, spot, up] of [
 		},
 	});
 	assert.deepEqual(changed, { hold: 1, positionA: 50, [key]: spot });
-	handlers[4]({ key: "ArrowUp", preventDefault() {}, stopPropagation() {} });
+	event("keydown")({ key: "ArrowUp", preventDefault() {}, stopPropagation() {} });
 	assert.equal(changed[key], up);
 }
 console.log({

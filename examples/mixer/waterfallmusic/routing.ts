@@ -7,6 +7,7 @@ export interface MidiFeed {
 }
 /** Paired edges in seconds from the beginning of the current pattern. */
 export interface TapNote {
+  releaseVelocity?: number
   start: number
   end: number
   note: number
@@ -16,6 +17,11 @@ export interface TapNote {
  * past the end of its pattern. It counts the turns of the roll before the first one
  * with this note, because by then its step has not played yet. */
 export interface TakeNote {
+  releaseVelocity?: number
+  bend?: number
+  pressure?: number
+  timbre?: number
+  curves?: Partial<Record<'bend' | 'pressure' | 'timbre', number[]>>
   at: number
   length: number
   note: number
@@ -70,7 +76,7 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
 }
 
 /** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
- * about 5 MB, and a song file takes 8. */
+ * about 5 MB before expression, and a song file takes 16. */
 export const mostNotes = 16 * 256
 /** The latest first turn of a note. Sixteen tracks that listen to each other and
  * delay by the most, 626 ms each, are late by 200 of the shortest bars, 50 ms. */
@@ -83,11 +89,35 @@ function readTake(take: MidiTake): MidiTake {
   if (!integer(length, 1, 24 * 16)) throw RangeError('Invalid length of the track notes')
   if (typeof active !== 'boolean') throw TypeError('Invalid switch of the track notes')
   if (!list(notes, mostNotes)) throw RangeError(`A track holds up to ${mostNotes} notes`)
+  // Keep rich expression bounded, even when sixteen rolls play together.
+  let points = 0
+  const axes = ['bend', 'pressure', 'timbre'] as const
+  const valid = (axis: string, n: number) =>
+    Number.isFinite(n) && (axis === 'bend' ? Math.abs(n) <= 128 : n >= 0 && n <= 127)
   const copy = notes.map(hit => {
     const delayed = !!hit && Object.hasOwn(hit, 'late')
-    if (!fields(hit, ['at', 'length', 'note', 'velocity', ...(delayed ? ['late'] : [])]))
+    if (
+      !fields(hit, ['at', 'length', 'note', 'velocity', 'late', 'releaseVelocity', ...axes, 'curves'], true)
+    )
       throw TypeError('Invalid track note')
     const { at, length: duration, note, velocity, late } = hit
+    if (Object.hasOwn(hit, 'releaseVelocity') && !integer(hit.releaseVelocity!, 0, 127))
+      throw RangeError('Invalid release velocity')
+    for (const axis of axes)
+      if (Object.hasOwn(hit, axis) && !valid(axis, hit[axis]!)) throw RangeError('Invalid note expression')
+    const curves: TakeNote['curves'] = {}
+    if (Object.hasOwn(hit, 'curves')) {
+      if (!fields(hit.curves, [...axes], true)) throw TypeError('Invalid expression curves')
+      for (const axis of axes) {
+        if (!Object.hasOwn(hit.curves!, axis)) continue
+        const line = hit.curves![axis]!
+        if (!list(line, 1025) || !line.length || !line.every(v => valid(axis, v)))
+          throw RangeError('Invalid expression curve')
+        points += line.length
+        if (points > 16384) throw RangeError('A roll holds up to 16384 expression points')
+        curves[axis] = [...line]
+      }
+    }
     if (delayed && !integer(late!, 1, latestTurn)) throw RangeError('Invalid first turn of a track note')
     if (!integer(note, 0, 127) || !integer(velocity, 1, 127))
       throw RangeError('Invalid MIDI note or velocity')
@@ -101,7 +131,7 @@ function readTake(take: MidiTake): MidiTake {
       at + duration > length + 4 * Number.EPSILON * length
     )
       throw RangeError('A note must start and end inside its loop')
-    return { at, length: Math.min(duration, length - at), note, velocity, ...(late ? { late } : {}) }
+    return { ...hit, length: Math.min(duration, length - at), ...(hit.curves && { curves }) }
   })
   return { length, notes: copy, active }
 }

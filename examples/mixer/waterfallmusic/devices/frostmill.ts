@@ -1,5 +1,4 @@
 import { keyButton } from '@waterfallmusic/sdk/choice'
-import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
   between,
   fitGrain,
@@ -11,11 +10,13 @@ import {
   travelPath,
 } from '@waterfallmusic/sdk/devices/driftbank'
 import type { Device, Dial, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 const letters = 'ABCDEFGH'
-// The original's read point stands still for up to four seconds, and its longest
-// grain lasts one.
-const longestStand = 4
+// The free-time delay and its stationary read ramp share eight seconds.
+const free = (p: Patch) => !!(p.read && p.freeTime)
+const historySeconds = (p: Patch, step: number) => (free(p) ? p.historyMs! / 1000 : p.memory! * step)
+const standSeconds = (p: Patch) => (p.read ? ((free(p) ? 8 - p.historyMs! / 1000 : 4) * p.steady!) / 100 : 0)
 const longestGrain = 1
 // The choice of Read region after Cycle and the eight regions.
 const morphing = 9
@@ -182,14 +183,13 @@ function wait(p: Patch, { tempo, length }: Score, all: boolean) {
   // A Share of the history sounds from the start, as it is taken from what has
   // been recorded by then. A capture sounds as soon as it is complete.
   const start = !p.read ? 0 : p.freeze ? step * length * p.capture! * 0.01 : Infinity
-  const memory = step * p.memory!
+  const memory = historySeconds(p, step)
   const longest = activeRegions(p).map(letter => {
     const position = p['position' + letter]!
-    // Both the memory and grid are in sixteenths. Round before scatter,
-    // exactly as at launch. A tap at zero has no delay to fill.
-    const back = Math.min(1, ((p.read ? position : 100 - position) + p.sweep!) / 100) * p.memory!
-    const delay = (p.snap ? Math.round(back) : back) * step
-    const stand = p.read ? (longestStand * p.steady!) / 100 : 0
+    // Only snap to sixteenths if requested, in either history unit.
+    const back = Math.min(1, ((p.read ? position : 100 - position) + p.sweep!) / 100) * memory
+    const delay = p.snap ? Math.round(back / step) * step : back
+    const stand = standSeconds(p)
     if (!delay && !stand) return 0
     const lookback = Math.min(memory, delay + (memory * p.scatter!) / 100) + stand
     return all ? tail(lookback, p.freeze ? 0 : p['recycle' + letter]!) : Math.min(start, lookback)
@@ -246,7 +246,8 @@ const render: NonNullable<Device['render']> = (p, f) => {
   const morphed = p.hold === morphing
   const mixed = !!p.travel || morphed
   let place = morphed ? p.morph! - 1 : 0
-  const standing = delayed ? Math.round(p.steady! * 0.01 * longestStand * rate) : 0
+  const standing = Math.round(standSeconds(p) * rate)
+  const reach = Math.max(1, Math.round(historySeconds(p, 15 / f.tempo) * rate))
   // Until this frame a held key freezes.
   let heldTo = 0
   // Where a freeze ends, old and new sound meet in the memory. A run that plays
@@ -264,7 +265,6 @@ const render: NonNullable<Device['render']> = (p, f) => {
   /** Count back in frames. While rolling, wait for the requested recording.
    * After Freeze fit the delay and the whole grain to the captured part. */
   function launchBack(i: number, beat: number, s: (typeof bank)[number], frozen: boolean) {
-    const reach = Math.round(step * p.memory!)
     const scan = ((beat / 4) % 1) * 2 - 1
     const range = delayed && !frozen ? reach : Math.min(written, reach)
     const x = clamp((s.position + (delayed ? -scan : scan) * p.sweep!) * 0.01, 0, 1)
@@ -376,7 +376,7 @@ const render: NonNullable<Device['render']> = (p, f) => {
         const duration = Math.max(2, Math.round(s.size * 0.001 * rate))
         const speed = 2 ** (clamp(s.shift + p.transpose! + shift + p.waver! * random(), -36, 36) / 12)
         const pan = p.width! * 0.01 * random()
-        const start = Math.max(0, written - Math.max(1, Math.round(step * p.memory!)))
+        const start = Math.max(0, written - reach)
         const scan = ((beat / 4) % 1) * 2 - 1
         const x = clamp((s.position + scan * p.sweep! + p.scatter! * random()) * 0.01, 0, 1)
         const extent = written - 1 - start
@@ -439,10 +439,12 @@ const dials: Dial[] = [
   // Share takes a position as a share of what is recorded so far, 0 the oldest.
   // Delay takes it as a time ago, 0 the newest and 100 % the whole History.
   menu('read', 'Read', 1, 'Share', 'Delay'),
+  menu('freeTime', 'History units', 0, 'Steps', 'Milliseconds'),
   dial('memory', 'History', 32, 1, 64, 'steps'),
+  dial('historyMs', 'History', 4000, 40, 4000, 'ms'),
   // Beat rounds the time ago to whole sixteenths.
   menu('snap', 'Delay snap', 1, 'Off', 'Beat'),
-  // For Delay. The read point stands still for up to four seconds.
+  // Stand still consumes the history remaining behind the delay.
   { ...dial('steady', 'Stand still', 0, 0, 100, '%'), advanced: true },
   dial('count', 'Regions', 4, 1, 8),
   { ...menu('hold', 'Read region', 0, 'Cycle', ...letters, 'Morph'), advanced: true },
@@ -505,7 +507,9 @@ const dials: Dial[] = [
 
 const moving = (p: Patch) => p.hold !== morphing && (!p.hold || p.keys === 1)
 showWhen(dials, 'capture', p => !!p.freeze)
-showWhen(dials, 'steady', p => !!p.read)
+showWhen(dials, 'steady freeTime', p => !!p.read)
+showWhen(dials, 'memory', p => !free(p))
+showWhen(dials, 'historyMs', free)
 showWhen(dials, 'morph', p => p.hold === morphing)
 showWhen(dials, 'count', p => !p.hold)
 showWhen(dials, 'travel', moving)
@@ -680,11 +684,13 @@ export const device: Device = {
     const cy = (size: number) => 124 - ((size - low) * 108) / (high - low)
     const x = cx(s.position),
       y = cy(tall(s))
-    // Sixteenths ago.
-    const ago = s.position * 0.01 * p.memory!
-    const history = delayed
-      ? (p.snap ? Math.round(ago) : Number(ago.toFixed(1))) + ' steps ago'
-      : s.position + '% history'
+    const step = 15 / tempo
+    const ago = s.position * 0.01 * (free(p) ? p.historyMs! / (1000 * step) : p.memory!)
+    const history = !delayed
+      ? s.position + '% history'
+      : free(p) && !p.snap
+        ? Math.round(ago * step * 1000) + ' ms ago'
+        : (p.snap ? Math.round(ago) : Number(ago.toFixed(1))) + ' steps ago'
     function move(pos: number, size: number, target = active) {
       const region = letters[target]!
       change({
@@ -837,7 +843,7 @@ export const device: Device = {
     </style>
     <section class="frostmill" aria-label="Frost Mill grain editor">
       <div class="fm-top">
-       <div><div class="fm-title">Ice field</div><div class="fm-status">${locked ? 'Frozen' : p.freeze ? 'Capture' : 'Rolling'} · ${p.freeze ? p.capture! + '%' : p.memory! + ' steps'}</div></div>
+       <div><div class="fm-title">Ice field</div><div class="fm-status">${locked ? 'Frozen' : p.freeze ? 'Capture' : 'Rolling'} · ${p.freeze ? p.capture! + '%' : free(p) ? p.historyMs! + ' ms' : p.memory! + ' steps'}</div></div>
        ${keyButton(html, { label: 'Freeze', pressed: !!p.freeze }, 'Freeze', () => change({ freeze: p.freeze ? 0 : 1 }))}
        ${keyButton(html, { label: 'Cycle · ' + p.count, pressed: !p.hold }, html`Cycle · ${p.count}`, () => change({ hold: 0 }))}
        ${keyButton(html, { label: 'Morph', pressed: p.hold === morphing }, 'Morph', () => change(p.hold === morphing ? { hold: 0 } : { hold: morphing, morph: active + 1 }))}

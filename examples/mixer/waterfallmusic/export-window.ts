@@ -42,22 +42,27 @@ const fileName = (label: string, type: 'wav' | 'mid' = 'wav') =>
 
 /** The notes of one MIDI track as they reach its instrument, after every note
  * device. The file holds the pattern once, at the tempo of the song. */
-export function exportMidi(project: MusicProject, channel: number) {
+export function exportMidi(project: MusicProject, channel: number, controllers = true) {
   const { sequence } = project
   const { length, bars, tempo } = sequence
   const label = channelTitle(project, channel)
   // Steps are sixteenths here and seconds in the sequence.
   const step = 15 / tempo
   const steps = length * bars
-  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity }) => ({
+  const notes = sequence.tap(channel, 'channel').map(({ start, end, note, velocity, releaseVelocity }) => ({
     // A note that was delayed past the end sounds at the start of the next round.
     at: (start / step) % steps,
     length: (end - start) / step,
     note,
     velocity,
+    ...(releaseVelocity !== undefined && { releaseVelocity }),
   }))
-  if (!notes.length) throw Error(label + ' is silent here. No file was saved.')
-  const bytes = clipBytes(notes, steps, tempo, channel)
+  // Export performance gestures, never a hardware choice or strip setup.
+  const moves = controllers
+    ? sequence.messages().filter(e => e.automation && (e.bytes[0] & 15) === channel - 1)
+    : []
+  if (!notes.length && !moves.length) throw Error(label + ' is silent here. No file was saved.')
+  const bytes = clipBytes(notes, steps, tempo, channel, moves)
   return { name: fileName(label, 'mid'), blob: new Blob([bytes], { type: 'audio/midi' }) }
 }
 

@@ -116,7 +116,7 @@ function attacks(notes: Hit[]) {
 }
 function process(values: Patch, s: Score) {
   const p = settings(values)
-  const until = (p.takeover && s.until) || s.length
+  const until = s.until ?? s.length
   const notes = s.notes
     .slice(0, 512)
     .filter(
@@ -133,7 +133,7 @@ function process(values: Patch, s: Score) {
     .sort((a, b) => a.at - b.at)
   const sends = targets(p)
   // A held input resumes its contour at its real age without another note-on.
-  const held = p.takeover && s.held ? attacks([...s.held].sort((a, b) => a.at - b.at)).slice(-1) : []
+  const held = s.held ? attacks([...s.held].sort((a, b) => a.at - b.at)).slice(-1) : []
   const onsets = [...held, ...attacks(notes)]
   // From the first strike on the curve owns its controllers, or two writers
   // would pull them back and forth. That goes on in bars without a strike.
@@ -215,6 +215,10 @@ function process(values: Patch, s: Score) {
     }
   }
   if (p.takeover && !last.size) return { notes, controls: given }
+  // Preserve local per-note slide. The channel stream now has a single
+  // explicit owner, including when its value stays constant for the note.
+  if (p.takeover && last.has(74))
+    for (const h of notes) if (h.timbre !== undefined || h.curves?.timbre) h.channelSlide = true
   return {
     notes,
     controls: controls.sort((a, b) => a.at - b.at),
@@ -248,8 +252,7 @@ function face(state: Face) {
     .filter((_, i) => i % 2 === 0)
     .map(([x, y]) => ((x * 100) / 276).toFixed(3) + '% ' + ((y * 100) / 122).toFixed(3) + '%')
     .join(',')
-  const active =
-    attacks(events.notes).findLast(h => h.at <= tick) ?? (p.takeover ? state.held?.at(-1) : undefined)
+  const active = attacks(events.notes).findLast(h => h.at <= tick) ?? state.held?.at(-1)
   const play = active ? phase(p, tick - active.at, active.length, period) : -1
   const steps = [100, 4, 8, 16][p.snap!]!
   const edit = (index: number, value: number) => {

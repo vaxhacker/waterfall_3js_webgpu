@@ -1,20 +1,41 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
+import { defaultsFor, deviceView, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
-import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
-import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
-import { html, svg } from 'lit'
-import { guard } from 'lit/directives/guard.js'
-import { rangeInput } from '@waterfallsim/sdk/controls'
-import { patchFor, deviceView, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
+import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
+import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
+import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
+import { rangeInput } from '@waterfallsim/sdk/controls'
+import { html, svg } from 'lit'
+import { guard } from 'lit/directives/guard.js'
 
 // A transport tick changes the playhead without changing the programs.
 // Validate each factory bank once, including the larger scene memories.
 const banks = new WeakMap<Device, Patch[]>()
+
+// Redrawing the monitor must not encode an entire performance every
+// frame. A delayed or recalled first lap can differ from the steady one.
+const monitored = new WeakMap<
+  StepSequence,
+  {
+    revision: number
+    lap: number
+    packets: ReturnType<NonNullable<Face['outputMessages']>>
+  }
+>()
+export function monitorOutput(sequence: StepSequence, position?: number) {
+  const revision = sequence.scheduleVersion
+  const lap = position === undefined ? Infinity : sequence.heardLap(position)
+  const cached = monitored.get(sequence)
+  if (cached?.revision === revision && cached.lap === lap) return cached.packets
+  const read = () => sequence.messages().map(({ seconds, bytes }) => ({ seconds, bytes }))
+  const packets = lap === Infinity ? read() : sequence.laps(read, lap, lap)[0]!
+  monitored.set(sequence, { revision, lap, packets })
+  return packets
+}
 
 /** The host owns accessible numeric controls. Devices supply their own
  * interactive instrument face and can use the same change callback. */
@@ -33,7 +54,9 @@ export function devicePanel(
       return
     sequence.editChain(n, { configure: d.id, patch: values })
   }
-  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence)
+  return drawPanel(d, sequence.score(n, d.id), patch, change, tick, now, sequence, false, {
+    outputMessages: () => monitorOutput(sequence),
+  })
 }
 
 /** Mount a channel device in an independent host. The supplied snapshot
@@ -50,9 +73,13 @@ export function rackPanel(
     titled,
     audition,
     player,
-  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<Face, 'audition' | 'player'> = {},
+    outputMessages,
+  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<
+    Face,
+    'audition' | 'player' | 'outputMessages'
+  > = {},
 ) {
-  const own = { audition, player }
+  const own = { audition, player, outputMessages }
   return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
 }
 
@@ -66,7 +93,7 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
-  desk: Pick<Face, 'audition' | 'player'> = {},
+  desk: Pick<Face, 'audition' | 'player' | 'outputMessages'> = {},
 ) {
   const n = score.channel
   // The guitar face owns its power and program selector where no titlebar has them.

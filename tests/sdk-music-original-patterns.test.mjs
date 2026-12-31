@@ -1736,3 +1736,177 @@ test('A later Windsock slice cannot announce its own future note', () => {
   })
   assert.deepEqual(out.controls, [...controls, { at: 28, cc: 21, value: 100 }])
 })
+
+test('Conduit and Bay Light replace one axis without speeding up companion curves', () => {
+  const h = { ...hit(15, 4), curves: { pressure: [120, 15], bend: [0, 2] } }
+  const [fixed] = live('conduit', { pressure: 10 }, [h], { bars: 2 }).notes
+  assert.equal(fixed.length, 4)
+  assert.equal(fixed.pressure, 10)
+  assert.equal(fixed.curves?.pressure, undefined)
+  assert.deepEqual(fixed.curves.bend, [0, 2])
+  const children = live('baylight', { delivery: 1, target: 0, amount: 0, base: 0 }, [h], { bars: 2 }).notes
+  assert.ok(children.length > 1)
+  assert.equal(children.at(-1).at + children.at(-1).length, 19)
+  assert.equal(children[0].curves.pressure[0], 120)
+  assert.equal(children.at(-1).curves.pressure.at(-1), 15)
+  for (const [i, n] of children.entries()) {
+    assert.equal(n.curves?.bend, undefined)
+    assert.equal(n.bend, 0)
+    if (i) assert.equal(children[i - 1].curves.pressure.at(-1), n.curves.pressure[0])
+  }
+})
+
+test('Bay Light slide steps and Foam Curve replacement send one CC74 stream', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100, time: 3, gate: 100 })
+  s.editChain(1, { add: 'baylight' })
+  const patch = {
+    target: 1,
+    delivery: 1,
+    base: 50,
+    amount: 40,
+    shift: 0,
+    attack: 0,
+    decay: 0,
+    speed: 3,
+  }
+  s.editChain(1, { configure: 'baylight', patch })
+  const wire = () =>
+    s
+      .messages()
+      .filter(m => m.bytes[0] === 176 && m.bytes[1] === 74)
+      .map(m => m.bytes[2])
+  const channel = () =>
+    s
+      .score(1)
+      .controls.filter(c => c.cc === 74)
+      .map(c => c.value)
+  const stepped = channel()
+  assert.ok(stepped.length > 2)
+  assert.equal(stepped.at(-1), 64)
+  assert.deepEqual(wire(), stepped)
+  s.editChain(1, { add: 'foamcurve' })
+  const replace = { takeover: 1, cc1: 74, depth: 0, offset: 100, smooth: 0 }
+  s.editChain(1, { configure: 'foamcurve', patch: replace })
+  assert.ok(s.score(1).notes[0].curves.timbre.length > 2)
+  assert.deepEqual(wire(), [127])
+  s.editChain(1, { configure: 'foamcurve', patch: { takeover: 0 } })
+  assert.equal(channel().length, stepped.length + 1)
+  assert.deepEqual(wire(), channel())
+  s.editChain(1, { bypass: 'foamcurve', off: true })
+  assert.deepEqual(wire(), stepped)
+  s.editChain(1, { configure: 'baylight', patch: { delivery: 0 } })
+  assert.ok(wire().length > 2)
+  s.editChain(1, { configure: 'foamcurve', patch: replace })
+  s.editChain(1, { bypass: 'foamcurve', off: false })
+  assert.deepEqual(wire(), [127])
+  s.editChain(1, { add: 'ribbonbend' })
+  assert.deepEqual(wire(), [127], 'local remapping leaves the explicit stream in control')
+})
+
+test('Foam Curve Mix follows a held key through the bar line, including the release', () => {
+  const p = { takeover: 0, loop: 1, duration: 4, smooth: 0 }
+  const reference = live('foamcurve', p, [hit(0, 4)]).controls
+  const mixed = live('foamcurve', p, [hit(14, 4)], { bars: 2 }).controls
+  for (const t of [1.9999, 2, 3, 3.99, 4])
+    assert.equal(held(mixed, 74, t + 14), held(reference, 74, t))
+})
+
+test('Windsock reads strip expression and independently smooths velocity through key-up', () => {
+  const s = new StepSequence()
+  s.editChain(1, { add: 'windsock' })
+  s.editChain(1, { configure: 'windsock', patch: { ...straight, input1: 5 } })
+  for (const expression of [12, 95]) {
+    s.setChannel(1, { expression })
+    const sent = s.messages().filter(m => m.bytes[0] === 176 && m.bytes[1] === 21)
+    assert.deepEqual(
+      sent.map(m => m.bytes[2]),
+      [expression],
+    )
+    const listen = controls =>
+      live('windsock', { ...straight, input1: 5 }, [], { controls, expression }).controls
+    assert.deepEqual(listen([]), [{ at: 0, cc: 21, value: expression }])
+    assert.equal(held(listen([{ at: 0, cc: 11, value: 74 }]), 21, 0), 74)
+  }
+  const p = {
+    ...straight,
+    repeats: 0,
+    holdVelocity: 0,
+    slew: 1,
+    rise1: 125,
+    input2: 0,
+    target2: 23,
+    glide: 2,
+  }
+  const run = notes => live('windsock', p, notes, { first: true }).controls
+  const pair = run([hit(0, 8, 127)])
+  assert.equal(held(pair, 22, 0), 127)
+  assert.equal(held(pair, 21, 0), 0)
+  assert.equal(held(pair, 21, 0.5), Math.round(-127 * Math.expm1(-0.5)))
+  const at125 = Math.round(-127 * Math.expm1(-1))
+  assert.equal(held(pair, 21, 1), at125)
+  const slow = live('windsock', p, [hit(0, 8, 127)], { tempo: 90, first: true }).controls
+  assert.equal(held(slow, 21, 0.75), at125)
+  assert.equal(held(pair, 21, 6), 127)
+  assert.equal(held(pair, 21, 8), 0)
+  assert.equal(held(run([hit(0, 1, 127), hit(1, 1, 80)]), 22, 1), 80)
+})
+
+test('Tide Glass retriggers a shared envelope or clocks it without keys', () => {
+  const p = {
+    attack: 1,
+    decay: 0,
+    sustain: 100,
+    release: 1,
+    amount: 100,
+    velocity: 0,
+    mode: 2,
+    wrap: 0,
+  }
+  const read = (trigger, notes = []) => {
+    const out = live('tideglass', { ...p, trigger, interval: 4 }, notes)
+    assert.deepEqual(out.notes, notes)
+    return at => held(out.controls, 20, at)
+  }
+  for (const notes of [
+    [hit(0, 3), hit(2, 4)],
+    [hit(0, 6), hit(2, 1)],
+  ]) {
+    const retrigger = read(1, notes)
+    assert.equal(read(0, notes)(2), 127)
+    assert.equal(retrigger(2), 0)
+    assert.equal(retrigger(3), 127)
+    assert.equal(retrigger(3.5), 64)
+    assert.equal(retrigger(4), 0)
+  }
+  assert.equal(read(0)(1), undefined)
+  const sync = read(2)
+  assert.deepEqual([1, 3, 5].map(sync), [127, 0, 127])
+  assert.deepEqual([1, 3, 5].map(read(3)), [127, 127, 127])
+})
+
+test('Rock Echo can restart a key after one delay, cap gates and keep neutral slide centered', () => {
+  const p = {
+    steps: 3,
+    pitch: -2,
+    strength: 100,
+    width: 100,
+    feedback: 100,
+    repeats: 4,
+    wrap: 0,
+  }
+  const run = (patch, notes) => live('rockecho', { ...p, ...patch }, notes).notes
+  const second = (at, patch = { retrigger: 1 }) =>
+    run(patch, [hit(0), hit(at)]).some(n => n.at === 6 && n.note === 56)
+  assert.equal(second(4, {}), true)
+  assert.equal(second(4), false)
+  assert.equal(second(2), true)
+  const lap = run({ retrigger: 1, wrap: 1 }, [hit(2), hit(14)])
+  assert.ok(!lap.some(h => h.note === 56 && h.at === 4))
+  const n = { ...hit(0, 8), timbre: 64, curves: { pressure: [0, 120] } }
+  const echoes = run({ gateLimit: 1, centerSlide: 1, timbre: 0 }, [n])
+  assert.ok(echoes.every(h => h.length <= 3 && h.timbre === 64))
+  assert.ok(echoes[0].curves.pressure.at(-1) < 120)
+  assert.ok(echoes[0].pressure > 0 && echoes[0].pressure < 60)
+})

@@ -13,7 +13,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
 import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
-import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
+import { monitorOutput, rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
@@ -151,6 +151,7 @@ const views: Record<string, View> = {
         now,
         titled: true,
         player: project.clips.events,
+        outputMessages: () => monitorOutput(sequence, transport.playing ? transport.position : undefined),
         audition:
           !device.bypassed && sequence.channelAudible(device.channel)
             ? { root: project.receiver.tuning, events: project.clips.events }
