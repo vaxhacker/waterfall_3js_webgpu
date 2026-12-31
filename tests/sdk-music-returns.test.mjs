@@ -289,7 +289,9 @@ test('one strip feeds four returns at once, before or after its fader', () => {
   }
   mixer.submix({}, { TapeA: 'post', TapeB: 'pre' }, {}, returns)
   const read = () => [a, b, mixer.inputs[c], mixer.inputs[d]].map(node => gainTo(from.post, node))
-  const expect = (levels, label) => read().forEach((gain, i) => near(gain, levels[i], label + ' ' + 'ABCD'[i]))
+  const expect = (levels, label) => {
+    for (const [i, gain] of read().entries()) near(gain, levels[i], label + ' ' + 'ABCD'[i])
+  }
   mixer.update(s)
   expect([amp(-9), amp(-9), amp(-18), amp(-15)], 'open')
   near(gainTo(from.post, main), amp(-6), 'dry')
