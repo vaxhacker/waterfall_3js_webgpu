@@ -435,6 +435,33 @@ test('The serialized Avenue worklet runs the default kernel without listening op
     assert.deepEqual(actual, expected)
   }
 })
+test('On Master the volume slider leaves the compression alone', () => {
+  let Processor
+  runInNewContext(m.avenueSource(), {
+    sampleRate: 48000, currentTime: 0,
+    AudioWorkletProcessor: class { port = {} },
+    registerProcessor(_, ctor) { Processor = ctor },
+  })
+  // What the console takes off a steady tone, with the volume in front of it.
+  const reduction = (volume, told = volume) => {
+    const run = extra => {
+      const unit = new Processor({ processorOptions: { ...patch(limiting), ...extra, loudness: told } })
+      const l = new Float32Array(128), r = new Float32Array(128)
+      let sum = 0
+      for (let block = 0; block < 400; block++) {
+        const x = Float32Array.from({ length: 128 }, (_, i) => volume * 0.5 * Math.sin((2 * Math.PI * 400 * (block * 128 + i)) / 48000))
+        unit.process([[x, x]], [[l, r]])
+        if (block >= 300) for (const v of l) sum += v * v
+      }
+      return sum
+    }
+    return 10 * Math.log10(run({ LimiterOn: 0 }) / run({}))
+  }
+  const reference = reduction(1)
+  assert.ok(Math.abs(reference) > 1, 'The limiter works at all: ' + reference)
+  for (const volume of [0.05, 0.4, 3.2]) near(reduction(volume), reference, 0.01, 'volume ' + volume)
+  assert.ok(Math.abs(reduction(0.05, 1) - reference) > 1, 'Without the volume it would follow the slider')
+})
 test('Moving a dial or pressing a button during a tone does not click', () => {
   for (const quality of [0, 1])
     for (const edit of [

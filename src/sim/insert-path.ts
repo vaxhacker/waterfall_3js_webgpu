@@ -68,7 +68,7 @@ function reader<K extends Port, T extends Record<K, number>>(
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way
 // around unity spans 10^(±1/80), so .972 and 1.029 both send 1. The .001 floor is
 // −60 dB.
-const stepped = (loudness: number) => 10 ** (Math.round(40 * Math.log10(Math.max(.001, loudness))) / 40)
+export const stepped = (loudness: number) => 10 ** (Math.round(40 * Math.log10(Math.max(.001, loudness))) / 40)
 
 type ColorStage = ReturnType<typeof colorInsert>
 
