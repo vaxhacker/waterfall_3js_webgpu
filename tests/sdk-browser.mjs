@@ -10,6 +10,7 @@ import { hostChecks } from './sdk-music-host-browser.mjs'
 import { musicAppearanceChecks } from './sdk-music-appearance.mjs'
 import { millraceChecks } from './sdk-millrace-browser.mjs'
 import { routingChecks } from './sdk-routing-browser.mjs'
+import { pianoRollChecks } from './sdk-music-piano-roll-browser.mjs'
 import { timedCCChecks } from './sdk-cc-browser.mjs'
 import { generatorTimingChecks } from './sdk-generator-timing-browser.mjs'
 import { midiEffectsChecks, channelChainChecks, stripRoutingChecks, channelNameChecks, networkChecks, instrumentGateChecks, channelDeviceChecks } from './sdk-midi-effects-browser.mjs'
@@ -1375,6 +1376,8 @@ export async function checkStudioBrowser(folder) {
       await networkChecks(page)
       await open('waterfallmusic')
       await routingChecks(page, mobile)
+      await open('waterfallmusic')
+      await pianoRollChecks(page, mobile)
       if (!mobile) {
         await open('waterfallmusic')
         await generatorTimingChecks(page)
