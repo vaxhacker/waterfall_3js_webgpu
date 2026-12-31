@@ -29,6 +29,7 @@ const studies = [
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
   'sdk-music-chain-browser', // The device chain and its windows on a real desk, with optional pictures.
   'sdk-music-export-browser', // The Export window: files, progress, cancel and what the exported audio holds.
+  'sdk-music-notes-audio', // Notes on the Constellation instruments, rendered and measured in muted Chrome.
   'sdk-music-returns-browser', // Four returns with real effects, live and in exports.
   'sdk-music-picker-browser', // The same for the device picker.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',

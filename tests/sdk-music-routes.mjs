@@ -97,16 +97,15 @@ export async function routeMenuChecks(page) {
   assert.equal((await focused()).label, 'Select MIDI channel 3')
   assert.equal(await selected(), 1, 'Focus alone must not select a strip')
   await key('Home')
-  await key('Tab')
+  await key('ArrowDown')
   assert.equal((await focused()).label, 'MIDI channel 1 name')
-  await key('Shift+Tab')
+  await key('ArrowUp')
   await key('End')
   await key('Enter')
   assert.equal(await selected(), 4)
-  const reachable = await mixer.locator('.strip').evaluateAll(strips => strips.map(strip =>
+  const reachable = await mixer.locator('.strips > .strip').evaluateAll(strips => strips.map(strip =>
     [...strip.querySelectorAll('button, input, music-route-menu, mixer-channel-name')].filter(el => el.tabIndex >= 0 && !el.disabled).length))
-  assert.deepEqual(reachable.slice(0, 3), [0, 0, 0], 'Tab must pass the strips that are not selected')
-  assert.ok(reachable[3] > 4)
+  assert.deepEqual(reachable, [0, 0, 0, 1], 'Tab must stop once for the whole row')
 
   // Keyboard only: open, find by typing, choose, change the tap, look at a loop.
   await mixer.getByRole('button', { name: 'Select MIDI channel 2', exact: true }).click()

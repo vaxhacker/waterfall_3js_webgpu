@@ -204,42 +204,48 @@ root.append(editor);
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
 
-## Keys, knobs and a ruler
+## Orb, slider, numbers and keys
 
-Three elements for any panel. Each takes properties, sends events and keeps
-no state of its own. The transport bar is made of them.
+The transport bar is made of nine elements. None of them knows a song, so any
+panel can use them. Each takes properties and sends events. The owner keeps
+the value.
 
 ```ts
 import { html } from "lit";
-import "@waterfallmusic/sdk/panel-key";
-import "@waterfallmusic/sdk/value-knob";
-import "@waterfallmusic/sdk/time-ruler";
+import { mark } from "@waterfallmusic/sdk/pen-marks";
+import "@waterfallmusic/sdk/drag-number";
+import "@waterfallmusic/sdk/soft-key";
 
 const panel = (cutoff: number, set: (value: number) => void) => html`
-	<music-key label="Reset" shape="repeat" @click=${() => set(1000)}></music-key>
-	<music-knob
-		label="Cutoff"
-		unit="Hz"
+	<soft-key .label=${"Reset"} @click=${() => set(1000)}>${mark("rewind")}</soft-key>
+	<drag-number
+		.label=${"Cutoff"}
+		.unit=${"Hz"}
 		.min=${20}
 		.max=${8000}
 		.reset=${1000}
 		.value=${cutoff}
-		@knob-input=${(e: CustomEvent<number>) => set(e.detail)}
-	></music-knob>
+		@number-input=${(e: CustomEvent<number>) => set(e.detail)}
+	></drag-number>
 `;
 ```
 
-- `music-key` shows a `shape`, the text inside it, or both. `play`, `pause`,
-  `stop` and `start` are solid. Any other name comes from the shared icons.
-  `pressed` is for a key that stays on, `expanded` for one that opens something.
-- `music-knob` sends `knob-input` for each new number and `knob-change` once,
-  when the hand lets go. Use the second one for an edit that is costly.
-- `music-ruler` needs a `duration` and the length of a `bar`, in seconds. Call
-  `show(seconds, text, running)` from your clock. It sends `ruler-seek`.
+| Element        | What it is                                                                                                             |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `water-orb`    | A button in a ball of water for anything that is on or off. Sends `orb-toggle`                                         |
+| `song-slider`  | The A/B fader with `bars` and `beats` on its slot. Sends `scrub` while the hand moves it and `seek` when it lets go    |
+| `slide-digits` | A running number, such as a clock or a counter                                                                         |
+| `drag-number`  | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit |
+| `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                      |
+| `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `opens` for one that opens a popover         |
+| `still-glass`  | Frosted glass over the picture behind the page                                                                         |
+| `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                 |
 
-Size and color them with CSS variables that start with `--key-`, `--knob-` and
-`--ruler-`. The comment above each class lists them.
-The transport bar keeps its whole look in the first block of `transport.css`.
+`level`, `pulse`, `levels`, `position` and the `value` of `slide-digits` may be
+set on every frame. They move or fade what is there and lay nothing out.
+Use `number-change` for an edit that is costly, as a new tempo is.
+
+Size and color them with CSS variables. The comment above each class lists them.
 
 ## Routing and undo
 
@@ -276,7 +282,7 @@ list.addEventListener("drop-choose", (event) => {
 `level` returns one or two values from 0 to 1 and is read at most 25 times a
 second. Leave it out, or return undefined, when there is nothing to measure. A
 `blocked` row stays in the list, cannot be chosen and gives its reason as a
-tooltip and to screen readers. Set `on` for a row that is connected besides
+tooltip and to screen readers. Use `true` when no reason is needed. Set `on` for a row that is connected besides
 `value`. It gets a × and choosing it sends its id, so the host can unplug it.
 `more` shows how many of those there are.
 
@@ -284,6 +290,36 @@ The list keeps clear of a `music-dock` and becomes a sheet on a phone. Colours
 follow `--drop-ink`, `--drop-field`, `--drop-field-over`, `--drop-line`,
 `--drop-lit`, `--drop-focus`, `--drop-menu`, `--drop-menu-ink`, `--drop-rule`,
 `--drop-cursor-ink` and `--drop-level`.
+
+### A setting with choices
+
+Every list in a Music panel comes from `@waterfallmusic/sdk/choice`. Do not
+write a `<select>` in a panel. `choiceMenu` takes a dial as it is:
+
+```ts
+import { choiceMenu, rowMenu } from "@waterfallmusic/sdk/choice";
+import "@waterfallmusic/sdk/dropdown";
+
+const wave = { label: "Wave", choices: ["Sine", "Saw"], setting: "wave" };
+choiceMenu(html, wave, patch.wave, (wave) => change({ wave }));
+```
+
+Choices count up from `min` in steps of `step`, and `reserved` values are left
+out. `placeholder` shows while the value is none of them. Use `rowMenu` with
+rows for groups, blocked rows or ids that are not numbers, and `keptMenu` for a
+list that only a button reads.
+
+These lists set `fit`, which lays the field out like a native select: the
+panel's own CSS gives the element its width, border, padding, font and colours,
+and it is as wide as its longest label. The open list keeps the shared look.
+`--drop-focus` colours the focus ring and `--drop-arrow: 0px` removes the
+arrow. The arrow keys on the closed field step through the choices. Enter,
+Space or Alt with Down opens the list. `disabled`, a `fieldset` and a `label` work as they do for a native
+select.
+
+The host passes its own `html`, so a device bank still loads without Lit. A
+host that has not registered `music-dropdown` gets a native select. Style both
+with `:is(select, music-dropdown)`.
 
 `<music-route-menu>` from `@waterfallmusic/sdk/route-menu` puts a caption above
 one of these. With `points` and a current `point`, a second list below it says
@@ -316,10 +352,10 @@ const field = {
 };
 const draw = (value: number, change: (value: number) => void) =>
 	illustratedDial(field, value, change) ??
-	indexedSelect({ label: field.label }, field.choices, value, change);
+	choiceMenu(html, field, value, change);
 ```
 
-The host imports `indexedSelect` from `@waterfallsim/sdk/controls`. The picture
+`choiceMenu` comes from `@waterfallmusic/sdk/choice`. The picture
 menu uses the dial's minimum and step to recover numeric codes, with defaults
 of 0 and 1. Share immutable options across renders. Supply the current value
 and edit callback on every render. For sparse codes use `illustratedMenu`

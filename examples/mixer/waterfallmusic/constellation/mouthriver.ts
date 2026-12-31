@@ -1,4 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { voicePool } from '@waterfallmusic/sdk/constellation/voices'
 
 // One row per note, starting at 36. Each voice has three resonances (Hz),
 // a breath mix and a duration (ms). Zero duration means a looping vowel.
@@ -54,6 +55,18 @@ export function phrase(p: Patch, step: number) {
   let count = 1
   while (count < cells.length && readCell(p, (index + count) % cells.length) === hold) count++
   return { note, ticks: count * subdivision(p) }
+}
+
+const vowel = (note: number) => shape(note)?.[5] === 0
+
+/** What a note of a channel sings: the sound of the step under it, looking
+ * back past holds and rests, then the last vowel, so that a consonant also
+ * carries the tune. A row without vowels sings "ahh". */
+export function syllable(p: Patch, step: number) {
+  const index = position(p, step)
+  const row = cells.map((_, i) => readCell(p, (index - i + cells.length) % cells.length))
+  const tone = row.find(vowel) ?? 40
+  return { sound: row.find(shape) ?? tone, tone }
 }
 
 const rate = 24000
@@ -152,14 +165,17 @@ function sing(
   start: number,
   gate: number,
   bank: Buffers,
+  loudness = 1,
+  at = start,
 ) {
   const { rise, end, level } = envelope(p, gate)
   const amp = ctx.createGain()
   const trim = ctx.createGain()
   amp.connect(trim).connect(output)
   amp.gain.setValueAtTime(0, start)
-  amp.gain.linearRampToValueAtTime(0.115 * level, start + rise)
-  amp.gain.setValueAtTime(0.115 * level, start + gate)
+  const peak = 0.115 * level * loudness
+  amp.gain.linearRampToValueAtTime(peak, start + rise)
+  amp.gain.setValueAtTime(peak, start + gate)
   amp.gain.linearRampToValueAtTime(0, start + end)
 
   const length = bank.forward.duration
@@ -168,6 +184,7 @@ function sing(
   let changed = start
   let speed = p.bend!
   let backwards = speed < 0
+  let retired = 0
 
   function read(time: number) {
     const source = ctx.createBufferSource()
@@ -189,6 +206,7 @@ function sing(
 
   let head = read(start)
   return {
+    at,
     end: start + end,
     bend(next: number, now: number) {
       const time = Math.max(now, start)
@@ -210,10 +228,16 @@ function sing(
         head.source.playbackRate.setValueAtTime(Math.abs(speed), time)
       }
     },
-    retire(time: number) {
+    yield(time: number) {
+      retired = time
       trim.gain.setValueAtTime(1, time)
       trim.gain.linearRampToValueAtTime(0, time + 0.005)
-      head.source.stop(time + 0.005)
+      // A note that has not begun stays silent.
+      head.source.stop(time > start ? time + 0.005 : start)
+    },
+    resume() {
+      trim.gain.cancelScheduledValues(retired)
+      head.source.stop(start + end)
     },
     close() {
       trim.disconnect()
@@ -233,22 +257,47 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   dc.frequency.value = 24
   dc.Q.value = -3
   dc.connect(low).connect(pad).connect(output)
-  let voices: ReturnType<typeof sing>[] = []
+  type Singer = ReturnType<typeof sing>
+  // The pattern sings with eight voices and counts them by the clock.
+  let voices: Singer[] = []
+  // Those that gave way, for Stop to reach.
+  let retired: Singer[] = []
+  const notes = voicePool<Singer>(ctx, 16)
   let previous: Patch | undefined
   let closed = false
+  let chords: WaveShaperNode | undefined
+
+  // A chord can lift the filter's peak past full scale. Bend only that.
+  function guard() {
+    if (chords) return
+    chords = ctx.createWaveShaper()
+    chords.curve = Float32Array.from({ length: 4097 }, (_, i) => 0.94 * Math.tanh((i - 2048) / 1925))
+    pad.disconnect()
+    pad.connect(chords).connect(output)
+  }
+
+  function sound(note: number, root: number, key = note) {
+    let buffers = bank.get(key)
+    if (buffers?.root !== root) {
+      buffers = makeBuffers(ctx, note, root)
+      bank.set(key, buffers)
+      // A melody needs each sound at many pitches.
+      if (bank.size > 64) bank.delete(bank.keys().next().value!)
+    }
+    return buffers
+  }
 
   function play(p: Patch, note: number, root: number, time: number, gate: number) {
     if (!shape(note)) return
-    let buffers = bank.get(note)
-    if (buffers?.root !== root) {
-      buffers = makeBuffers(ctx, note, root)
-      bank.set(note, buffers)
-    }
+    const buffers = sound(note, root)
     const start = Math.max(time, ctx.currentTime)
     voices = voices.filter(v => v.end > ctx.currentTime)
     if (voices.length >= 8) {
       const oldest = voices.shift()!
-      if (oldest.end > start) oldest.retire(start)
+      if (oldest.end > start) {
+        oldest.yield(start)
+        retired = [...retired.filter(v => v.end > ctx.currentTime), oldest]
+      }
     }
     voices.push(sing(ctx, dc, p, start, gate, buffers))
   }
@@ -268,7 +317,8 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
         else param.value = value
       }
     }
-    if (previous && p.bend !== previous.bend) for (const v of voices) v.bend(p.bend!, now)
+    if (previous && p.bend !== previous.bend)
+      for (const v of [...voices, ...notes.voices]) v.bend(p.bend!, now)
     // Only a press raises the counter and leaves the panel alone. A program,
     // an undo or another scene restores its saved counter silently.
     const before = previous
@@ -284,6 +334,33 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 
   return {
     update,
+    /** Note 45 is the shared root. The steps give the words and the key gives
+     * the tune, held until the note-off. The mouth opens no higher than 1200 Hz,
+     * so notes above that sing an octave down. */
+    trigger(p, { step, time, seconds, root }, note, velocity, duration) {
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      if (!previous) update(p, root)
+      guard()
+      let hz = root * 2 ** ((note - 45) / 12)
+      while (hz > 1200) hz /= 2
+      const gate = Math.max(0.002, duration ?? subdivision(p) * seconds)
+      const at = Math.max(time, ctx.currentTime)
+      const say = (word: number, wait: number) => {
+        if (!shape(word)) return
+        const buffers = sound(word, hz, word + 128 * (note + 1))
+        notes.room(at + wait)
+        notes.add(sing(ctx, dc, p, at + wait, gate - wait, buffers, velocity / 127, at))
+      }
+      const { sound: word, tone } = syllable(p, step)
+      say(word, 0)
+      if (word === tone) return
+      // The vowel opens while the consonant fades.
+      const wait = (shape(word)![5] * 0.0007) / Math.max(0.1, Math.abs(p.bend!))
+      if (gate > wait + 0.02) say(tone, wait)
+    },
+    recall: notes.recall,
     pulse(p, { step, root, seconds, time }) {
       if (closed) return
       if (!previous) update(p, root)
@@ -293,12 +370,15 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     close() {
       if (closed) return
       closed = true
-      for (const voice of voices) voice.close()
+      for (const voice of [...voices, ...retired]) voice.close()
+      notes.close()
       voices.length = 0
+      retired.length = 0
       bank.clear()
       dc.disconnect()
       low.disconnect()
       pad.disconnect()
+      chords?.disconnect()
     },
   }
 }
@@ -328,6 +408,8 @@ export const device: Module = {
   title: 'Gurgle Choir',
   accent: '#ffbd65',
   kind: 'instrument',
+  midi: true,
+  sustains: true,
   help: 'Pick a step, then give it a sound. Hold extends the previous step. Bend through zero to reverse the voices. The mod wheel opens the filter.',
   dials: [
     {

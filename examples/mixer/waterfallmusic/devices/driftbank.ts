@@ -2,6 +2,7 @@ import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { pad16Tune, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const slots = Array.from({ length: 8 }, (_, i) => i + 1)
 const reels = ['Tide glass', 'Silver reed', 'Clay rim', 'Arc wire', 'Rain veil']
@@ -579,9 +580,12 @@ function face(state: Face) {
   function select(key: string) {
     const d = dials.find(f => f.key === key)!
     return html`<label>${d.label}
-      <select aria-label=${'Drift Bank ' + d.label} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${(d.choices ?? slots).map((text, i) => html`<option value=${i + d.min} .selected=${i + d.min === p[key]}>${text}</option>`)}
-      </select></label>`
+      ${choiceMenu(
+        html,
+        { ...d, label: 'Drift Bank ' + d.label, choices: d.choices ?? slots.map(String) },
+        p[key]!,
+        n => change({ [key]: n }),
+      )}</label>`
   }
   function control(key: string, scene: boolean) {
     const k = scene ? key + edit : key
@@ -619,7 +623,7 @@ function face(state: Face) {
       min-width:0;text-transform:uppercase;font:700 10px/1.4 system-ui;letter-spacing:.1em;color:#effbf7;
       text-shadow:0 1px #001;
     }
-    .driftFace .dbTools select,.driftFace .dbTools button{
+    .driftFace .dbTools :is(select, music-dropdown),.driftFace .dbTools button{--drop-focus:#fff6cf;
       width:100%;min-width:0;border-radius:4px;height:34px;padding:0 4px;font-size:12px;
       border:1px solid #051516;box-shadow:inset 0 1px 3px #000b,0 1px #bdece96b;
       background:#10272b;color:var(--phosphor);
@@ -720,7 +724,7 @@ function face(state: Face) {
     }
     .driftFace output {color:var(--gilt);font:600 12px/1.3 ui-monospace,monospace}
     .driftFace input[type=range] {margin:0;padding:0;width:100%;min-width:0;height:27px;accent-color:var(--gilt);cursor:ew-resize}
-    .driftFace .dbFields select {
+    .driftFace .dbFields :is(select, music-dropdown) {--drop-focus:#fff6cf;
       width:100%;min-width:0;background:#0e2628;color:var(--phosphor);padding:4px;height:28px;
     }
     .driftFace .dbFields input[type=range] {
@@ -735,9 +739,9 @@ function face(state: Face) {
     .driftFace .dbFields input::-moz-range-thumb {
       width:12px;height:18px;background:linear-gradient(90deg,#886533,#f4db91 38%,#322912 39% 57%,#e9b854 58%,#a27333);
     }
-    .driftFace :is(button,select,input,.dbPlot):focus-visible {outline:2px solid #fff6cf;outline-offset:1px}
+    .driftFace :is(button,select, music-dropdown,input,.dbPlot):focus-visible {outline:2px solid #fff6cf;outline-offset:1px}
     .driftFace .dbPlot:focus-visible {outline-offset:-3px}
-    .driftFace :is(button,select):hover {border-color:var(--gilt)}
+    .driftFace :is(button,select, music-dropdown):hover {border-color:var(--gilt)}
     @container (width < 640px) {
       .driftFace .dbTools {grid-template-columns:1.4fr 1fr 1fr}
       .driftFace .dbFields {grid-template-columns:repeat(3,minmax(0,1fr))}

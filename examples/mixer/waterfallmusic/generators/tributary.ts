@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
@@ -283,9 +284,7 @@ function face({ html, svg, patch: p, change, tick, length, notes }: Face) {
     return html`<label style="font:11px system-ui;display:grid;gap:3px;min-width:0;color:#bfc9cd">${title}
       ${
         choices
-          ? html`<select style=${form} @change=${update}>
-        ${choices.map((c, i) => html`<option value=${i} .selected=${i === p[key]}>${c}</option>`)}
-      </select>`
+          ? choiceMenu(html, { label: title, style: form, choices }, p[key]!, n => change({ [key]: n }))
           : html`<input style=${form} type="number" min=${min} max=${max} step="1" .value=${String(p[key])} @change=${update}>`
       }
     </label>`

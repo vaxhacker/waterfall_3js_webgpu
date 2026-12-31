@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -37,7 +38,7 @@ const poly = (samples: number[], height: number) =>
   samples
     .map((y, i) => (i ? 'L' : 'M') + (320 * i) / (samples.length - 1) + ' ' + (height * (1 - y)).toFixed(2))
     .join('')
-const value = (e: Event) => Number((e.currentTarget as HTMLInputElement | HTMLSelectElement).value)
+const value = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
 const slot = (n: number) => ((n % size) + size) % size
 const clamp = (n: number) => Math.max(0, Math.min(1, n))
 
@@ -207,10 +208,16 @@ function trace({ patch: p, tick, change }: Face) {
 function select({ patch, change }: Face, name: string, text: string, options: string[]) {
   return html`<label style="display:grid;min-width:0;gap:3px">
     <span style="overflow-wrap:anywhere">${text}</span>
-    <select style="width:100%;min-height:36px;padding:3px;background:#080f16;text-overflow:ellipsis" aria-label=${text}
-      @change=${(e: Event) => change({ [name]: value(e) })}>
-      ${options.map((title, i) => html`<option value=${i} .selected=${patch[name] === i}>${title}</option>`)}
-    </select>
+    ${choiceMenu(
+      html,
+      {
+        label: text,
+        style: 'width:100%;min-height:36px;padding:3px;background:#080f16;text-overflow:ellipsis',
+        choices: options,
+      },
+      patch[name]!,
+      n => change({ [name]: n }),
+    )}
   </label>`
 }
 

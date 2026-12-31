@@ -1,6 +1,7 @@
 // Renders real songs in Chrome and compares the exported files with playback.
 // node tests/sdk-music-export-browser.mjs [folder for screenshots]
 import assert from 'node:assert/strict'
+import { pickOption } from './music-dropdown.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -418,12 +419,12 @@ try {
 
   await check('all tracks in one archive', async () => {
     assert.ok(await mixed.isDisabled())
-    await panel.getByLabel('Track').selectOption({ label: 'All individual tracks' })
+    await pickOption(panel.getByLabel('Track'), 'All individual tracks')
     assert.ok(await mixed.isEnabled())
     assert.equal(await mixed.isChecked(), false)
     await panel.getByLabel('Length in bars').fill('2')
     await panel.getByLabel('Length in bars').press('Tab')
-    await panel.getByLabel('Bit depth').selectOption({ label: '24 bit' })
+    await pickOption(panel.getByLabel('Bit depth'), '24 bit')
     await panel.getByLabel('Normalize').check()
     assert.match(await panel.getByLabel('Length in seconds').innerText(), /4\.00 s/)
     const zip = await saved(() => start.click())
@@ -484,7 +485,7 @@ try {
   await check('clipping advice', async () => {
     // A hot mix is reported, and 32 bit float keeps it whole.
     await panel.getByLabel('Normalize').uncheck()
-    await panel.getByLabel('Track').selectOption({ index: 2 })
+    await pickOption(panel.getByLabel('Track'), 2)
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
       const [bus] = p.tracks.audio
@@ -495,7 +496,7 @@ try {
     const hot = await saved(() => start.click())
     assert.equal(hot.name, 'Audio 01 - Bass _ low.wav')
     const said = await status.innerText()
-    await panel.getByLabel('Bit depth').selectOption({ label: '32 bit float' })
+    await pickOption(panel.getByLabel('Bit depth'), '32 bit float')
     const whole = await saved(() => start.click())
     assert.equal(whole.data.readUInt16LE(20), 3)
     let top = 0

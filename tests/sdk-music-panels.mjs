@@ -1,3 +1,4 @@
+import { picked, pickOption } from './music-dropdown.mjs'
 import { play, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
@@ -67,7 +68,8 @@ export async function wavePanelChecks(page) {
   await choose(3)
   await preset(mixer, 'onewave', 'Tine drop')
   await tone.waitFor()
-  assert.equal(await tone.inputValue(), '6')
+  assert.equal(await picked(tone), 'Tine')
+  assert.equal((await patch(3)).tone, 6)
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
   assert.equal(await face.getByLabel(/MIDI (From|To|channel)|Receive channel/).count(), 0)
   assert.equal(await face.getByLabel('One Wave program', {exact:true}).count(), 0)
@@ -98,7 +100,7 @@ export async function wavePanelChecks(page) {
   assert.equal(await band.locator('svg').count(), 1)
   await band.click()
   assert.deepEqual(await patch(3), {...beforeFilter, filterType:2})
-  await tone.selectOption('3')
+  await pickOption(tone, 3)
   const saved = await patch(3)
   assert.equal(saved.tone, 3)
   await choose(4)

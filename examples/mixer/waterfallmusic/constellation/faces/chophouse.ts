@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -231,14 +232,21 @@ function board(state: Face) {
 
 function sizeControls({ patch: p, change }: Face) {
   function size(key: 'length' | 'rows', label: string, max: number) {
-    const edit = (e: Event) => {
-      const count = Number((e.currentTarget as HTMLSelectElement).value)
+    const edit = (count: number) => {
       change(key === 'length' ? resize(p, count) : { rows: count })
     }
     return html`<label style="display:flex;align-items:center;flex-wrap:wrap;gap:4px;justify-content:center">
-      ${label}<select aria-label=${label} @change=${edit} style="${keycap()};color-scheme:light;padding:3px">
-        ${Array.from({ length: max }, (_, i) => html`<option .selected=${p[key] === i + 1} value=${i + 1}>${i + 1}</option>`)}
-      </select>
+      ${label}${choiceMenu(
+        html,
+        {
+          label,
+          style: keycap() + ';color-scheme:light;padding:3px',
+          min: 1,
+          choices: Array.from({ length: max }, (_, i) => String(i + 1)),
+        },
+        p[key]!,
+        edit,
+      )}
     </label>`
   }
   const half = p.length! > 1

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { callAt, flock, sensor, sensors } from '@waterfallmusic/sdk/constellation/murmur'
@@ -111,10 +112,17 @@ export const face: Draw = ({ patch: p, tick, change }) => {
           label,
         ]) => html`<label style="display:grid;min-width:0;flex:1 1 136px;gap:4px;background:#131a22;border-radius:5px;padding:6px">
         <span style="font:12px system-ui">${label}</span>
-        <select aria-label=${`${label} source`} style="width:100%;min-height:36px;color:#f3f4f5;background:#2d3640;border:1px solid #52606b;border-radius:4px;font:12px system-ui"
-          @change=${(e: Event) => change({ [key]: Number((e.target as HTMLSelectElement).value) })}>
-          ${sensors.map((name, i) => html`<option value=${i} .selected=${p[key] === i}>${name}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: label + ' source',
+            style:
+              'width:100%;min-height:36px;color:#f3f4f5;background:#2d3640;border:1px solid #52606b;border-radius:4px;font:12px system-ui',
+            choices: sensors,
+          },
+          p[key]!,
+          n => change({ [key]: n }),
+        )}
         <svg viewBox="0 0 140 20" width="100%" height="22" preserveAspectRatio="none" aria-hidden="true">
           ${birds.map((b, i) => {
             const h = 1 + 18 * sensor(b, p[key]!, birds.length)

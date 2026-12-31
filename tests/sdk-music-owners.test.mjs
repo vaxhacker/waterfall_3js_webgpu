@@ -21,7 +21,7 @@ const patterns = Object.keys(constellation).filter(id => !constellation[id].midi
 const first = 'constellation:foreverfalls'
 const second = 'constellation:glaciermill'
 
-test('24 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
+test('13 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
   const { p, transport, row, docs, song } = desk(t)
   const { sequence: s } = p
   s.clock(139, 12)
@@ -30,7 +30,7 @@ test('24 pattern instruments sit on a track without consuming its notes or chang
   s.setStep(1, 1, { note: 72, velocity: 100 })
   const notes = s.messages()
   const available = addable(1)
-  assert.equal(patterns.length, 24)
+  assert.equal(patterns.length, 13)
   for (const id of patterns) {
     const key = `constellation:${id}`
     const entry = available.find(d => d.key === key)
@@ -45,13 +45,13 @@ test('24 pattern instruments sit on a track without consuming its notes or chang
     assert.deepEqual(s.messages(), notes)
   }
   assert.equal(channelTitle(p, 1), constellation.foreverfalls.title)
-  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 24)
+  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 13)
   assert.equal(s.routing(1).to, 2)
   s.setStep(1, 1, { velocity: 0 })
   assert.equal(silence(p, 1), undefined)
   p.routeAudio(1, 'off')
   assert.equal(silence(p, 1), 'No audio output')
-  assert.equal(song().devices.placed.length, 24)
+  assert.equal(song().devices.placed.length, 13)
   const copy = desk(t)
   copy.docs.load(docs.save())
   assert.equal(copy.docs.save(), docs.save())

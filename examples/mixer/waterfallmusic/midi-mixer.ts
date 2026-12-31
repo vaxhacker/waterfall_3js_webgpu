@@ -1,9 +1,11 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
+import '@waterfallmusic/sdk/dropdown'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import { audioLabel, channelRouting, midiInput, routingStyles } from '@waterfallmusic/sdk/midi-routing'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
@@ -20,7 +22,7 @@ import { takeEditor } from '@waterfallmusic/sdk/take-editor'
 import { type MusicTrackChain, undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import {
   type ChannelRename,
@@ -174,7 +176,7 @@ export class MidiChannelMixer extends SequencePanel {
     const active = n === this.selected
     const chain = this.sequence.chain(n)
     const feed = this.sequence.routing(n).feed
-    return html`<section class="strip" aria-label=${name(n)} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
+    return html`<div class="strip" role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
       @show-chain=${() => {
         this.select(n)
         void this.updateComplete.then(() =>
@@ -186,7 +188,7 @@ export class MidiChannelMixer extends SequencePanel {
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? this.inputControls(project, n, feed) : nothing}
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings) : nothing}
-      <div class="knobs">${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div>
+      <div class="knobs"><div class="dials">${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
           title="Input velocity · Output velocity after MIDI effects">
@@ -209,7 +211,7 @@ export class MidiChannelMixer extends SequencePanel {
       <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
       ${feed ? channelArm(name(n), feed.armed, armed => this.setFeed(n, { ...feed, armed })) : nothing}
       </div>
-    </section>`
+    </div>`
   }
   private editRoute(edit: () => void) {
     this.routeError = ''
@@ -374,11 +376,11 @@ export class MidiChannelMixer extends SequencePanel {
       ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}
       <main ${ref(this.chainSize.strips)}>${
         this.channels.length
-          ? html`<div class="strips">${repeat(
+          ? html`<div role="grid" aria-label="MIDI tracks"><div class="strips" role="row">${repeat(
               this.channels,
               i => i,
               i => this.strip(i),
-            )}</div>`
+            )}</div></div>`
           : html`<div class="empty"><span>No MIDI tracks · Use + to add a track.</span></div>`
       }</main>
       ${
@@ -404,7 +406,7 @@ export class MidiChannelMixer extends SequencePanel {
       <strong>MIDI OUT <span>${out.error || (out.pending ? 'Connecting…' : connected ? (armed.length ? 'CH ' + armed.map(n => digits(n)).join(' · ') : 'Select channels') : 'Off')}</span></strong>
       <div class="ports">
         <button ?disabled=${out.pending} @click=${() => out.connect()}>${out.hasAccess ? 'Rescan outputs' : 'Connect MIDI output'}</button>
-        ${out.hasAccess && !out.pending ? (ports.length ? indexedSelect({ label: 'MIDI output port' }, ['Choose output', ...ports.map(p => p.name)], selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
+        ${out.hasAccess && !out.pending ? (ports.length ? choiceMenu(html, { label: 'MIDI output port', choices: ['Choose output', ...ports.map(p => p.name)] }, selected + 1, i => out.select(ports[i - 1]?.id)) : html`<span role="status">No outputs connected</span>`) : null}
         ${out.hasAccess || out.pending ? html`<button @click=${() => out.disconnect()}>Disconnect output</button>` : null}
       </div>
       ${

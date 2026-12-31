@@ -24,7 +24,11 @@ export type DeviceFacts = readonly DeviceFact[]
 const table: readonly (readonly [facts: string, bank: string, ids: string])[] = [
   ['needsNotes makesSound', '', 'wf33 sampler'],
   ['needsNotes makesSound', 'chain:', 'chalkline talus overtonemill glassfin onewave legowelt'],
-  ['needsNotes makesSound', 'constellation:', 'trailglass gritmill stackshack tinharp darwin'],
+  [
+    'needsNotes makesSound',
+    'constellation:',
+    'floodbell eightings foldwater mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp rainradarbox junglegymbox notemotelbox darwin',
+  ],
   [
     'needsNotes makesSound',
     'studio:',
@@ -51,9 +55,10 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'playsItself makesSound',
     'constellation:',
-    'foreverfalls glaciermill glasslake floodbell eightings foldwater beaconrock windover mouthriver murmur confluence ripplewell undertide watershed cinderpool sluicebox looptavern fogparlor rainradarbox junglegymbox notemotelbox chopmarina',
+    'foreverfalls glaciermill glasslake beaconrock windover murmur undertide cinderpool sluicebox looptavern fogparlor chopmarina',
   ],
-  ['playsItself movesControls makesSound', 'constellation:', 'slatequarry facets'],
+  ['playsItself movesControls makesSound', 'constellation:', 'slatequarry'],
+  ['needsNotes movesControls makesSound', 'constellation:', 'facets'],
   [
     'movesControls',
     'constellation:',
