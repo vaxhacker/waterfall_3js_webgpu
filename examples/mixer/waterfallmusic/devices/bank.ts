@@ -232,9 +232,14 @@ export function deviceView(
 /** The bars that a device plays before it repeats, from 1 to 16. */
 export const cycleOf = (d: Device, patch: Patch) =>
   Math.max(1, Math.min(16, Math.round(d.cycle?.(patch) ?? 1) || 1))
-/** A pattern reads as many bars at once as it plays before repeating. */
-const barsAtOnce = (d: Device, patch: Patch, bars: number) =>
-  d.process && (d.cycle || byBar.has(d)) && !d.whole?.(patch) ? Math.min(bars, cycleOf(d, patch)) : bars
+/** A pattern reads as many bars at once as it plays before repeating. What comes
+ * before a generator's run is that same run. A transform that wraps has the
+ * notes of other bars before it, so it reads them all. */
+function barsAtOnce(d: Device, patch: Patch, bars: number) {
+  const sliced = d.process && (d.cycle || byBar.has(d))
+  const whole = d.whole?.(patch) || (d.kind === 'transform' && d.wraps?.(patch))
+  return sliced && !whole ? Math.min(bars, cycleOf(d, patch)) : bars
+}
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   return processSpan(d, patch, score, score.length)

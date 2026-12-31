@@ -519,7 +519,8 @@ export class StepSequence extends EventTarget {
   private delayedLaps() {
     if (this.delayed?.revision !== this.revision) {
       const laps = new Set<number>()
-      if (this.chains.some(chainWraps)) laps.add(1)
+      // Nobody hears a muted channel, not even through Audio From or MIDI From.
+      if (this.chains.some((chain, i) => !this.parts[i]!.mute && chainWraps(chain))) laps.add(1)
       for (const n of channelNumbers) {
         if (!this.enabled(n, true)) continue
         for (const hit of this.grid(n)) if (hit.late) laps.add(hit.late)

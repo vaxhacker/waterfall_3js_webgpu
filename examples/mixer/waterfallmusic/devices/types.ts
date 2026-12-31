@@ -183,6 +183,8 @@ export interface Device {
    * first echo. When a pass is shorter, the host plays more of them unheard and
    * repeats a later one. Only for a device that carries its sound over the loop. */
   settles?: (patch: Patch) => number
+  /** Settings that never change the sound, such as the page that a panel shows. */
+  silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
   face: (state: Face) => TemplateResult

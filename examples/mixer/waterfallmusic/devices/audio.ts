@@ -103,7 +103,8 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
     const more = 1 / Math.sqrt(a * a + b * b + 2 * a * b * alike) - 1
     gains[i - from] = more
     for (const side of ['left', 'right'] as const) {
-      const mix = a * next[side][i]! + b * first[side][i + other]!
+      // As it is stored, so that the limit below holds to the last bit.
+      const mix = Math.fround(a * next[side][i]! + b * first[side][i + other]!)
       next[side][i] = mix
       const size = Math.abs(mix)
       if (size * (1 + more * share) > ceiling) share = Math.max(0, (ceiling / size - 1) / more)
@@ -117,51 +118,64 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
 /** Render the first pass and the one that repeats as one long run. An effect
  * finds its input in both, an instrument finds them silent. A device that needs
  * longer than a pass to settle plays some more between the two. Nobody hears
- * those. The first pass then leads into the settled sound. */
-export function renderOn(d: Device, patch: Patch, frame: AudioFrame, first: Stereo, seam: number) {
-  const { left, right, notes, controls, bars = 1 } = frame
+ * those. The first pass then leads into the settled sound. `earlier` are laps
+ * with other notes that play before all of these, and are heard. */
+export function renderOn(
+  d: Device,
+  patch: Patch,
+  frame: AudioFrame,
+  first: Stereo,
+  seam: number,
+  earlier: readonly AudioFrame[] = [],
+) {
+  const { bars = 1 } = frame
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
-  const later = (size * frame.tempo) / (15 * frame.rate)
   const wait = d.settles?.(patch) ?? 0
   const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
   const passes = Math.max(1, Math.min(most, Math.ceil((wait * frame.rate) / size)))
-  const each = <T extends { at: number }>(events: readonly T[]) =>
-    Array.from({ length: passes + 1 }, (_, n) =>
-      n ? events.map(e => ({ ...e, at: e.at + n * later })) : events,
-    ).flat()
-  const start = passes * size
-  const blank = () => new Float32Array(start + left.length)
-  const run = { left: blank(), right: blank() }
-  for (const side of ['left', 'right'] as const) {
-    run[side].set(first[side])
-    for (let n = 1; n < passes; n++) run[side].set(frame[side].subarray(0, size), n * size)
-    run[side].set(frame[side], start)
-  }
+  // The unheard passes sound like the ones that repeat, on whole frames.
+  const unheard = { left: frame.left.subarray(0, size), right: frame.right.subarray(0, size) }
+  const plan = [
+    ...earlier.map(lap => ({ score: lap as Score, sound: lap as Stereo })),
+    ...Array.from({ length: passes }, (_, n) => ({ score: frame as Score, sound: n ? unheard : first })),
+    { score: frame as Score, sound: frame as Stereo },
+  ]
+  const starts = [0]
+  for (const { sound } of plan) starts.push(starts.at(-1)! + sound.left.length)
+  const start = starts.at(-2)!
+  const run = { left: new Float32Array(starts.at(-1)!), right: new Float32Array(starts.at(-1)!) }
+  const perFrame = frame.tempo / (15 * frame.rate)
+  const each = <T extends { at: number }>(read: (score: Score) => readonly T[]) =>
+    plan.flatMap(({ score }, n) =>
+      n ? read(score).map(e => ({ ...e, at: e.at + starts[n]! * perFrame })) : read(score),
+    )
+  plan.forEach(({ sound }, n) => {
+    for (const side of ['left', 'right'] as const) run[side].set(sound[side], starts[n]!)
+  })
   d.render!(patch, {
     ...frame,
     ...run,
     open: true,
     pass: size,
-    length: passes * later + frame.length,
-    bars: bars * (passes + 1),
-    notes: each(notes),
-    controls: each(controls),
+    length: start * perFrame + frame.length,
+    bars: bars * plan.length,
+    notes: each(score => score.notes),
+    controls: each(score => score.controls),
   })
-  for (const [side, output] of [
-    ['left', left],
-    ['right', right],
-  ] as const) {
-    first[side].set(run[side].subarray(0, size))
-    output.set(run[side].subarray(start))
-  }
+  const span = (n: number) => ({
+    left: run.left.subarray(starts[n]!, starts[n + 1]!),
+    right: run.right.subarray(starts[n]!, starts[n + 1]!),
+  })
+  plan.forEach(({ sound }, n) => {
+    if (sound === unheard) return
+    const part = span(n)
+    for (const side of ['left', 'right'] as const) sound[side].set(part[side])
+  })
   const count = Math.round(seam * frame.rate)
   // Both passes end like the one before the repeating pass, and so lead into it.
-  const before =
-    passes > 1
-      ? { left: run.left.subarray(start - size, start), right: run.right.subarray(start - size, start) }
-      : first
+  const before = passes > 1 ? span(plan.length - 2) : first
   blendSeam(before, frame, count)
   if (before !== first) blendSeam(before, first, count)
 }
@@ -220,15 +234,59 @@ function tile(buffer: AudioBuffer, lead: number, own: number, rounds: number, lo
     const lay = (at: number, first: boolean) => {
       for (let i = 0; i < rounds; i++) {
         const source = first && !i ? from.subarray(0, lead) : from.subarray(lead)
-        const end = i + 1 < rounds ? starts[i + 1]! : at ? whole : opening || whole
-        to.set(source.subarray(0, end - starts[i]!), at + starts[i]!)
+        const start = at + starts[i]!
+        const end = at + (i + 1 < rounds ? starts[i + 1]! : at ? whole : opening || whole)
+        to.set(source.subarray(0, end - start), start)
+        // Rounding can leave one frame open. The pass that repeats begins there.
+        for (let k = start + source.length; k < end; k++) to[k] = from[lead]!
       }
     }
     if (lead) lay(0, true)
     if (loop || !lead) lay(opening, false)
   }
-  if (!loop) join({ left: long.getChannelData(0), right: long.getChannelData(1) })
+  if (!loop) fadeOut({ left: long.getChannelData(0), right: long.getChannelData(1) })
   return { buffer: long, lead: opening }
+}
+/** End a sound that nothing follows, over 8 ms. Turned down and never bent to
+ * zero, so it gets no louder on the way. */
+function fadeOut(sound: Stereo) {
+  const count = Math.round(rate * 0.008)
+  for (const side of [sound.left, sound.right])
+    for (let i = 0; i < Math.min(count, side.length); i++) {
+      const u = i / count
+      const end = side.length - 1 - i
+      side[end] = side[end]! * u * u * (3 - 2 * u)
+    }
+}
+
+/** What a channel gets in one lap: its notes and the sound that feeds its effects. */
+type Take = { score: Score; inputs: RenderedPart[] }
+/** The laps of a song before it repeats. A note can be delayed into a later lap,
+ * and a pattern can move one there, so the first laps have scores of their own.
+ * A device that carries its sound on must play them all in one go, so its
+ * channel only leaves its takes here, for renderLaps. */
+export interface Lap {
+  takes: Map<number, Take>
+  /** The place among the laps. The last one repeats. */
+  index: number
+  last: boolean
+}
+
+/** The devices of a channel that make or change sound. */
+function processorsOf(chain: MidiChain) {
+  // A completely dry insert must not force a new loop join or sum the dry buses.
+  return chain.order.filter(id => {
+    const patch = chain.patches?.[id]
+    if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
+    if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
+    return !guitarBypassed(id, patch)
+  })
+}
+const patchOf = (chain: MidiChain, id: string) => chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
+const cacheOf = (song: MusicProject) => {
+  const cache = renders.get(song) ?? new Map<string, Render>()
+  renders.set(song, cache)
+  return cache
 }
 
 /** Keep one signal per original bus through the effect chain. With Audio To
@@ -238,141 +296,202 @@ export function renderDevices(
   _sources: MusicProject,
   parts: RenderedPart[],
   loop = false,
+  lap?: Lap,
 ) {
   const { sequence } = song
-  const cache = renders.get(song) ?? new Map<string, Render>()
-  renders.set(song, cache)
   for (const channel of channelNumbers) {
-    const part = sequence.channel(channel)
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
-    // A completely dry insert must not force a new loop join or sum the dry buses.
-    const processors = chain.order.filter(id => {
-      const patch = chain.patches?.[id]
-      if (chain.bypassed.includes(id) || !deviceBank.get(id)?.render) return false
-      if (id === 'bufferbend' && patch?.mode === 0 && patch.amount === 0) return false
-      return !guitarBypassed(id, patch)
-    })
+    const processors = processorsOf(chain)
     if (!processors.length) continue
+    const { first: _, ...score } = sequence.score(channel)
+    const inputs: RenderedPart[] = []
     // An effect on a recording or a receiver hears the whole cycle.
     const fed = parts.some(item => item.channel === channel)
-    const { first, ...whole } = sequence.score(channel)
-    const score = fed ? whole : ownScore(whole, sequence.patternBars, chain)
-    const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
-    const seconds = sequence.seconds / rounds
-    const gain = (part.expression * part.volume) / (127 * 127)
-    const placed = midiPan(part.pan)
-    rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
-    const length = Math.ceil(rate * seconds)
-    const opens = Math.round(rate * seconds)
-    const patchOf = (id: string) => chain.patches?.[id] ?? defaultsFor(deviceBank.get(id)!)
-    // A channel that repeats within the cycle runs on there in an export too.
-    const cyclic = loop || rounds > 1
-    const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(id)) ?? 0) : 0)
-    // Only Synth has instruments that can carry tails into the next lap.
-    // Other buses need a first pass of their own when an effect runs on.
-    const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-    const rings = flows || processors.some(id => (cyclic && deviceBank.get(id)!.rings) || seamOf(id))
-    const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
-    const signal = (source: Bus) => {
-      let output = signals.get(source)
-      if (!output) {
-        const lead = rings && (flows || source === 'Synth') ? opens : 0
-        const buffer = new AudioBuffer({ length: lead + length, numberOfChannels: 2, sampleRate: rate })
-        const span = (from: number, to: number): Stereo => ({
-          left: buffer.getChannelData(0).subarray(from, to),
-          right: buffer.getChannelData(1).subarray(from, to),
-        })
-        const passes = lead ? [span(0, lead), span(lead, lead + length)] : [span(0, length)]
-        output = { buffer, passes, lead }
-        signals.set(source, output)
-      }
-      return output
-    }
-    if (processors.some(id => deviceBank.get(id)!.kind === 'effect')) {
-      for (let index = parts.length - 1; index >= 0; index--) {
-        const item = parts[index]!
-        if (item.channel !== channel) continue
-        const { passes } = signal(item.source)
-        for (const { left, right } of passes) {
-          const l = item.buffer.getChannelData(0)
-          const r = item.buffer.getChannelData(1)
-          for (let i = 0; i < Math.min(l.length, left.length); i++) {
-            left[i] = left[i]! + l[i]!
-            right[i] = right[i]! + r[i]!
-          }
-        }
-        parts.splice(index, 1)
-      }
-    }
-    const frame = {
-      ...score,
-      scheduled: true,
-      loop: cyclic,
-      rate,
-      root: song.receiver.tuning,
-      sources: rackSounds,
-    }
-    // The buses whose sound now runs on from the first pass into the next.
-    const ringing = new Set<Bus>()
-    const runs = processors.some(id => seamOf(id))
-    for (const id of processors) {
-      const d = deviceBank.get(id)!
-      const params = patchOf(id)
-      const seam = seamOf(id)
-      if (d.kind === 'effect') {
-        for (const [source, { passes }] of signals) {
-          if (seam) {
-            ringing.add(source)
-            renderOn(d, params, { ...frame, ...passes[1]! }, passes[0]!, seam)
-            continue
-          }
-          for (const pass of passes) d.render!(params, { ...frame, ...pass })
-          if (!cyclic) continue
-          if (passes.length === 1 || ringing.has(source)) join(passes[0]!, passes[1])
-          // Both passes start from rest here, and each has to end there too.
-          else if (runs) for (const pass of passes) join(pass)
-        }
-        continue
-      }
-      const both = seam > 0 || (cyclic && !!d.rings)
-      if (both) ringing.add('Synth')
-      // The first pass can have notes of its own. Keep both, so that a mix edit reuses both.
-      const slot = channel + '/' + id + (first ? '/first' : '')
-      const key = JSON.stringify([params, score, frame.root, cyclic])
-      let dry = cache.get(slot)
-      if (dry?.key !== key) {
-        const blank = (size: number): Stereo => ({
-          left: new Float32Array(size),
-          right: new Float32Array(size),
-        })
-        const pass = blank(length)
-        const opening = both ? blank(seam ? opens : length) : undefined
-        if (seam) renderOn(d, params, { ...frame, ...pass }, opening!, seam)
-        else d.render!(params, { ...frame, ...pass, ...(opening && { opening }) })
-        const passes = opening ? [opening, pass] : [pass]
-        dry = { key, passes, bytes: passes.length * (pass.left.byteLength + pass.right.byteLength) }
-        remember(cache, slot, dry)
-      }
-      for (const [n, { left, right }] of signal('Synth').passes.entries()) {
-        const input = dry.passes[n] ?? dry.passes[0]!
-        for (let i = 0; i < left.length; i++) {
-          const l = input.left[i]! * gain
-          const r = input.right[i]! * gain
-          left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
-          right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
-        }
-      }
-    }
-    for (const [source, signal] of signals) {
-      const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds, loop) : signal
-      if (
-        !buffer.getChannelData(0).every(Number.isFinite) ||
-        !buffer.getChannelData(1).every(Number.isFinite)
-      )
-        throw RangeError('Invalid samples on MIDI channel ' + channel)
-      parts.push({ channel, source, buffer, ...(lead ? { opening: lead / rate } : {}) })
-    }
+    if (processors.some(id => deviceBank.get(id)!.kind === 'effect'))
+      for (let index = parts.length - 1; index >= 0; index--)
+        if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
+    const take = { score, inputs }
+    if (lap && processors.some(id => deviceBank.get(id)!.carries?.(patchOf(chain, id))))
+      lap.takes.set(channel, take)
+    else parts.push(...renderChannel(song, channel, processors, [take], loop, fed, lap))
   }
   return parts
+}
+
+/** Play the channels that left their takes, each through all laps in one go. */
+export function renderLaps(song: MusicProject, laps: readonly Lap['takes'][]): RenderedPart[] {
+  return [...laps[0]!.keys()].flatMap(channel => {
+    const takes = laps.map(lap => lap.get(channel)!)
+    return renderChannel(song, channel, processorsOf(song.sequence.chain(channel)), takes, true, true)
+  })
+}
+
+function renderChannel(
+  song: MusicProject,
+  channel: number,
+  processors: readonly string[],
+  takes: readonly Take[],
+  loop: boolean,
+  fed: boolean,
+  lap?: Lap,
+): RenderedPart[] {
+  const { sequence } = song
+  const cache = cacheOf(song)
+  const part = sequence.channel(channel)
+  const chain = sequence.chain(channel)
+  // The last lap repeats. It alone can be shorter than the cycle of the song.
+  const several = takes.length > 1
+  const whole = takes.at(-1)!.score
+  const score = fed || several ? whole : ownScore(whole, sequence.patternBars, chain)
+  const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
+  const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
+  const seconds = sequence.seconds / rounds
+  const gain = (part.expression * part.volume) / (127 * 127)
+  const placed = midiPan(part.pan)
+  rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
+  const length = Math.ceil(rate * seconds)
+  // Every lap starts on a whole frame, the same one as in playback.
+  const starts = Array.from({ length: takes.length + 1 }, (_, i) => Math.round(i * seconds * rate))
+  // A channel that repeats within the cycle runs on there in an export too.
+  const cyclic = loop || rounds > 1
+  const seamOf = (id: string) => (cyclic ? (deviceBank.get(id)!.carries?.(patchOf(chain, id)) ?? 0) : 0)
+  // Only Synth has instruments that can carry tails into the next lap.
+  // Other buses need a first pass of their own when an effect runs on.
+  const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
+  const rings = flows || processors.some(id => (cyclic && deviceBank.get(id)!.rings) || seamOf(id))
+  const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
+  // One pass for each lap, and then the one that repeats.
+  const signal = (source: Bus) => {
+    let output = signals.get(source)
+    if (!output) {
+      const lead = several || (rings && (flows || source === 'Synth')) ? starts.at(-1)! : 0
+      const buffer = new AudioBuffer({ length: lead + length, numberOfChannels: 2, sampleRate: rate })
+      const span = (from: number, to: number): Stereo => ({
+        left: buffer.getChannelData(0).subarray(from, to),
+        right: buffer.getChannelData(1).subarray(from, to),
+      })
+      const passes = lead ? takes.map((_, i) => span(starts[i]!, starts[i + 1]!)) : []
+      passes.push(span(lead, lead + length))
+      output = { buffer, passes, lead }
+      signals.set(source, output)
+    }
+    return output
+  }
+  takes.forEach(({ inputs }, n) => {
+    for (const { source, buffer } of inputs) {
+      const { passes } = signal(source)
+      // The repeating pass hears the same as the last lap.
+      const heard = n < takes.length - 1 ? passes.slice(n, n + 1) : passes.slice(n)
+      for (const { left, right } of heard) {
+        const l = buffer.getChannelData(0)
+        const r = buffer.getChannelData(1)
+        for (let i = 0; i < Math.min(l.length, left.length); i++) {
+          left[i] = left[i]! + l[i]!
+          right[i] = right[i]! + r[i]!
+        }
+      }
+    }
+  })
+  const frames = scores.map(notes => ({
+    ...notes,
+    scheduled: true,
+    loop: cyclic,
+    rate,
+    root: song.receiver.tuning,
+    sources: rackSounds!,
+  }))
+  const frame = frames.at(-1)!
+  /** Render one device on, through its passes and into the one that repeats. */
+  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number) => {
+    const first = takes.length - 1
+    const earlier = frames.slice(0, first).map((lap, i) => ({ ...lap, ...passes[i]! }))
+    renderOn(d, params, { ...frame, ...passes[first + 1]! }, passes[first]!, seam, earlier)
+  }
+  // The buses whose sound now runs on from the first pass into the next.
+  const ringing = new Set<Bus>()
+  const runs = processors.some(id => seamOf(id))
+  for (const id of processors) {
+    const d = deviceBank.get(id)!
+    const params = patchOf(chain, id)
+    const seam = seamOf(id)
+    if (d.kind === 'effect') {
+      for (const [source, { passes }] of signals) {
+        if (seam) {
+          ringing.add(source)
+          runOn(d, params, passes, seam)
+          continue
+        }
+        passes.forEach((pass, n) => d.render!(params, { ...(frames[n] ?? frame), ...pass }))
+        if (!cyclic) continue
+        if (passes.length === 1) join(passes[0]!)
+        else if (ringing.has(source)) for (const pass of passes.slice(1)) join(passes[0]!, pass)
+        // All passes start from rest here, and each has to end there too.
+        else if (runs) for (const pass of passes) join(pass)
+      }
+      continue
+    }
+    const both = seam > 0 || (cyclic && !!d.rings)
+    if (both) ringing.add('Synth')
+    // A lap with notes of its own has its own place, so that a mix edit reuses them all.
+    const slot = channel + '/' + id + (lap && !lap.last ? '/' + lap.index : '')
+    const key = JSON.stringify([heard(d, params), scores, frame.root, cyclic])
+    let dry = cache.get(slot)
+    if (dry?.key !== key) {
+      const blank = (size: number): Stereo => ({
+        left: new Float32Array(size),
+        right: new Float32Array(size),
+      })
+      let passes: Stereo[]
+      if (seam) {
+        passes = [...takes.map((_, i) => blank(starts[i + 1]! - starts[i]!)), blank(length)]
+        runOn(d, params, passes, seam)
+      } else {
+        const played = frames.map((lap, i) => {
+          if (i && scores[i] === scores[i - 1]) return
+          const pass = blank(length)
+          const opening = both ? blank(length) : undefined
+          d.render!(params, { ...lap, ...pass, ...(opening && { opening }) })
+          return { pass, opening }
+        })
+        for (let i = 1; i < played.length; i++) played[i] ??= played[i - 1]
+        passes = played.map((lap, i) => tailed(lap!, played[i - 1]))
+        if (several || both) passes.push(played.at(-1)!.pass)
+      }
+      const bytes = passes.reduce((sum, pass) => sum + pass.left.byteLength + pass.right.byteLength, 0)
+      dry = { key, passes, bytes }
+      remember(cache, slot, dry)
+    }
+    for (const [n, { left, right }] of signal('Synth').passes.entries()) {
+      const input = dry.passes[n] ?? dry.passes[0]!
+      for (let i = 0; i < left.length; i++) {
+        const l = input.left[i]! * gain
+        const r = input.right[i]! * gain
+        left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
+        right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
+      }
+    }
+  }
+  return Array.from(signals, ([source, signal]) => {
+    const { buffer, lead } = rounds > 1 ? tile(signal.buffer, signal.lead, seconds, rounds, loop) : signal
+    if (!buffer.getChannelData(0).every(Number.isFinite) || !buffer.getChannelData(1).every(Number.isFinite))
+      throw RangeError('Invalid samples on MIDI channel ' + channel)
+    // The laps before the last one are not part of the opening. Playback knows them.
+    const opening = several ? lead - starts.at(-2)! : lead
+    return { channel, source, buffer, ...(opening ? { opening: opening / rate } : {}) }
+  })
+}
+/** A lap of an instrument that rings: its own notes, and what still rings from
+ * the lap before. An instrument that does not ring has no opening. */
+function tailed(lap: { pass: Stereo; opening: Stereo | undefined }, before?: typeof lap): Stereo {
+  const own = lap.opening ?? lap.pass
+  if (!before?.opening) return own
+  const add = (side: 'left' | 'right') =>
+    own[side].map((x, i) => x + before.pass[side][i]! - before.opening![side][i]!)
+  return { left: add('left'), right: add('right') }
+}
+/** The settings that a device renders with. */
+function heard(d: Device, patch: Patch) {
+  if (!d.silent?.length) return patch
+  return Object.fromEntries(Object.entries(patch).filter(([key]) => !d.silent!.includes(key)))
 }

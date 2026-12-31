@@ -588,7 +588,11 @@ export class MusicDocuments extends EventTarget {
     song.trackLayout = tracks
     const current = this.snapshot()
     // Compare both as they would be saved. The checked song has its newer controls filled in.
-    const saved = song.constellation ? { ...song, constellation: storedRack(song.constellation) } : song
+    const saved = {
+      ...song,
+      chains: song.chains.map(chain => chain && storedChain(chain)),
+      ...(song.constellation && { constellation: storedRack(song.constellation) }),
+    }
     if (same(current, saved)) return
     const previous = JSON.stringify(current)
     checkSize(previous)

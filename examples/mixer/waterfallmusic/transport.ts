@@ -1,5 +1,5 @@
 import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
-import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
+import { renderDevices, renderLaps, type Lap, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
@@ -115,7 +115,7 @@ function startGenerators(sequence: MusicProject['sequence'], offset: number, bou
 
 /** Render the two note receivers before reading the start clock. An expensive
  * patch must not consume the preroll or move a resumed part out of sync. */
-function renderLap(song: MusicProject, sources: MusicProject, loop: boolean) {
+function renderLap(song: MusicProject, sources: MusicProject, loop: boolean, lap?: Lap) {
   const rendered: RenderedPart[] = []
   if (song.receiver.channel) {
     rendered.push({
@@ -126,7 +126,7 @@ function renderLap(song: MusicProject, sources: MusicProject, loop: boolean) {
   }
   const sampler = sources.sampler.render(song.sequence)
   if (sampler) rendered.push({ source: 'Grains', channel: sources.sampler.routing.channel, buffer: sampler })
-  return renderDevices(song, sources, rendered, loop)
+  return renderDevices(song, sources, rendered, loop, lap)
 }
 const rate = 48000
 const lapFrame = (lap: number, seconds: number) => Math.round(lap * seconds * rate)
@@ -174,10 +174,31 @@ function joinLaps(laps: RenderedPart[][], seconds: number): RenderedPart[] {
   return [...joined.values()]
 }
 /** Render from one lap on. `to` is the last lap that can sound. */
-function renderParts(song: MusicProject, sources: MusicProject, loop: boolean, from = 0, to = Infinity) {
+export function renderParts(
+  song: MusicProject,
+  sources: MusicProject,
+  loop: boolean,
+  from = 0,
+  to = Infinity,
+) {
   const { sequence } = song
-  const laps = sequence.laps(() => renderLap(song, sources, loop), from, to)
-  return { song, score: sequence, from, last: laps.length - 1, voices: joinLaps(laps, sequence.seconds) }
+  // First see how many laps there are, and which of them are alike.
+  const plan = sequence.laps((): Lap['takes'] => new Map(), from, to)
+  const last = plan.length - 1
+  const own = [...new Set(plan)]
+  let index = 0
+  const laps = sequence.laps(
+    () => {
+      const takes = own[index]!
+      const lap = { takes, index, last: ++index === own.length }
+      return renderLap(song, sources, loop, last ? lap : undefined)
+    },
+    from,
+    to,
+  )
+  const voices = joinLaps(laps, sequence.seconds)
+  if (last) voices.push(...renderLaps(song, plan))
+  return { song, score: sequence, from, last, voices }
 }
 type PartRoute = {
   gate: GainNode
@@ -185,7 +206,7 @@ type PartRoute = {
   update(): void
   close(): void
 }
-type PlayingParts = { routes: Set<PartRoute>; from: number; last: number; hasRack: boolean }
+type PlayingParts = { routes: Set<PartRoute>; from: number; last: number }
 
 // A channel edit invalidates the score for all receivers. Keep playing a
 // matching render at its original sample position, including its tail.
@@ -222,13 +243,8 @@ function startParts(
   }
   try {
     const keep: PartRoute[] = []
-    // Only rack sessions need to compare the other receivers' buffers.
-    // Include the edit that removes the last active slot.
-    const hasRack = Object.values(song.constellation ?? {}).some(slot => slot?.on)
-    const previous =
-      running?.last === last && (running.hasRack || hasRack) && (!last || running.from === from)
-        ? [...running.routes]
-        : []
+    // An edit changes a few receivers, or only a panel. The others play on.
+    const previous = running?.last === last && (!last || running.from === from) ? [...running.routes] : []
     for (const part of parts.voices) {
       const { source: id, channel, buffer, opening = 0 } = part
       const match = previous.find(
@@ -287,7 +303,6 @@ function startParts(
       routes,
       from,
       last,
-      hasRack,
       muteAt(time?: number) {
         for (const { gate } of routes) {
           gate.gain.cancelScheduledValues(ctx.currentTime)

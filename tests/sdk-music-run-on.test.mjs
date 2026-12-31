@@ -9,6 +9,7 @@ import {
   renderDevices,
   blendSeam,
   renderOn,
+  renderParts,
   deviceBank,
   fresh,
 } from './midi/workstation.mjs'
@@ -93,7 +94,19 @@ const canon = {
   },
   seen: [],
 }
-for (const d of [drone, echo, late, canon]) deviceBank.set(d.id, d)
+// One click of 0.5 for each note.
+const ping = {
+  ...base,
+  id: 'test-ping',
+  kind: 'instrument',
+  render(_, f) {
+    for (const hit of f.notes) {
+      const i = Math.round((hit.at * 15 * f.rate) / f.tempo)
+      f.left[i] = f.right[i] = 0.5
+    }
+  },
+}
+for (const d of [drone, echo, late, canon, ping]) deviceBank.set(d.id, d)
 const songWith = (order, patches) => {
   const song = new MusicProject()
   song.sequence.setChain(1, { ...song.sequence.chain(1), order, patches })
@@ -414,4 +427,148 @@ test('a short pass gets as many unheard passes as a late sound needs', () => {
   assert.deepEqual(seen, [[100, 2100]])
   assert.equal(frame.left[0], 0.5)
   assert.ok(first.left.every(x => x === 0))
+})
+
+test('an echo over a bar line comes from the bar before it, whatever that holds', () => {
+  const s = new StepSequence()
+  const starts = () => s.laps(() => s.score(1).notes.map(e => e.at).sort((a, b) => a - b))
+  // Another track makes the song two bars long.
+  s.setStep(9, 1, { velocity: 100, bar: 2 })
+  s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 1 } } })
+  const only = at => s.setRouting(1, { take: { length: 32, active: true, notes: [{ at, length: 1, note: 64, velocity: 90 }] } })
+  only(14)
+  assert.deepEqual(starts(), [[14, 18], [14, 18]])
+  only(30)
+  assert.deepEqual(starts(), [[30], [2, 30]])
+})
+
+test('a muted track with a pattern that wraps adds no lap', () => {
+  const s = new StepSequence()
+  s.setStep(1, 15, { velocity: 100 })
+  s.setChain(1, { ...s.chain(1), order: ['test-canon'], patches: { 'test-canon': { repeats: 1 } } })
+  const laps = () => s.laps(() => 0).length
+  assert.equal(laps(), 2)
+  s.setChannel(1, { mute: true })
+  assert.equal(laps(), 1)
+  s.setChannel(1, { mute: false })
+  assert.equal(laps(), 2)
+})
+
+// A voice with a memory: each note glides from the last pitch, and the level follows the notes.
+// Rendered in two goes, neither the phase nor the level fits.
+const glide = {
+  ...base,
+  id: 'test-glide',
+  kind: 'instrument',
+  dials: [run, { ...run, key: 'page' }],
+  silent: ['page'],
+  cycle: bars,
+  carries: p => (p.repeats ? 0.1 : 0),
+  render(_, f) {
+    glide.renders++
+    const notes = [...f.notes].sort((a, b) => a.at - b.at)
+    let phase = 0, pitch = 110, level = 0, next = 0, goal = 110
+    for (let i = 0; i < f.left.length; i++) {
+      while (next < notes.length && notes[next].at * 15 * f.rate / f.tempo <= i) goal = 440 * 2 ** ((notes[next++].note - 69) / 12)
+      pitch += (goal - pitch) / 20000
+      level += ((next ? 0.95 : 0) - level) / 2000
+      phase += pitch / f.rate
+      f.left[i] = f.right[i] = level * Math.sin(2 * Math.PI * phase)
+    }
+  },
+  renders: 0,
+}
+deviceBank.set(glide.id, glide)
+const partsOf = (song, lap = 0) => renderParts(song, song, true, lap).voices
+
+test('a sound that runs on plays through all laps in one go', () => {
+  const song = songWith(['test-glide'], { 'test-glide': { repeats: 1 } })
+  const s = song.sequence
+  s.setStep(1, 5, { note: 60, velocity: 100 })
+  // Due after the loop point, so the first lap has one note and the others two.
+  s.setStep(1, 16, { note: 72, velocity: 100, delayMs: 125 })
+  assert.deepEqual(s.laps(() => s.score(1).notes.map(h => h.at)), [[4], [0, 4]])
+  const [part] = partsOf(song)
+  // Two laps, and then the one that repeats.
+  assert.equal(part.opening, 2)
+  assert.equal(part.buffer.length, 6 * rate)
+  const data = part.buffer.getChannelData(0)
+  // The same notes on one long line.
+  const whole = { left: new Float32Array(6 * rate), right: new Float32Array(6 * rate) }
+  const at = [4, 16, 20, 32, 36]
+  glide.render({}, { ...whole, rate, tempo: 120, notes: at.map((at, i) => ({ at, note: i % 2 ? 72 : 60 })) })
+  for (let i = 0; i < 5.8 * rate; i += 3)
+    if (Math.abs(data[i] - volume * whole.left[i]) > 1e-6) assert.fail('frame ' + i + ': ' + data[i])
+  // And once more around the loop.
+  const smooth = jump(data.slice(4 * rate))
+  assert.ok(jump(Float32Array.from([...data.slice(-50), ...data.slice(4 * rate, 4 * rate + 50)])) <= smooth * 1.01)
+  // A mix edit plays the same sound again without a render.
+  const { renders } = glide
+  s.setChannel(1, { pan: 20 })
+  partsOf(song)
+  assert.equal(glide.renders, renders)
+  // Playback that joins at the last lap needs no earlier one.
+  const [later] = partsOf(song, 1)
+  assert.equal(later.buffer.length, 4 * rate)
+})
+
+test('an effect that runs on hears each lap as it is played', () => {
+  const song = songWith(['test-ping', 'test-echo'], { 'test-ping': {}, 'test-echo': { repeats: 1 } })
+  const s = song.sequence
+  s.setStep(1, 5, { velocity: 100 })
+  s.setStep(1, 16, { velocity: 100, delayMs: 125 })
+  const [part] = partsOf(song)
+  const data = part.buffer.getChannelData(0)
+  const heard = []
+  for (let i = 1; i < data.length; i++) if (Math.abs(data[i]) > 0.01) heard.push([i / rate, Math.round(data[i] / volume * 100) / 100])
+  // Notes at 0.5 in the first lap, at 0 and 0.5 in the next, each with an echo half a second later.
+  assert.deepEqual(heard, [
+    [0.5, 0.5], [1, 0.25], [2, 0.5], [2.5, 0.75], [3, 0.25], [4, 0.5], [4.5, 0.75], [5, 0.25],
+  ])
+})
+
+test('a shorter track in an export ends with a fade that adds nothing', () => {
+  // At 157 beats a minute a bar is 73377 frames in one place and 73376 in another.
+  for (const tempo of [120, 122, 157, 163]) {
+    const song = songWith(['test-drone'], { 'test-drone': { repeats: 1 } })
+    const s = song.sequence
+    s.clock(tempo, 16)
+    s.setChain(2, { ...s.chain(2), order: ['test-drone'], patches: { 'test-drone': { repeats: 3 } } })
+    const data = render(song, [], false).find(part => part.channel === 1).buffer.getChannelData(0)
+    const top = data.reduce((top, v) => Math.max(top, Math.abs(v)), 0)
+    assert.ok(top <= 0.25 * volume + 1e-6, tempo + ': ' + top)
+    assert.ok(jump(data) <= jump(data, 1, rate) * 1.35, tempo + ': a step of ' + jump(data))
+    assert.ok(Math.abs(data.at(-1)) < 1e-6)
+  }
+})
+
+test('the page that a panel shows starts no new render', () => {
+  const song = songWith(['test-glide'], { 'test-glide': { repeats: 1 } })
+  const s = song.sequence
+  s.setStep(1, 5, { note: 60, velocity: 100 })
+  render(song)
+  const { renders } = glide
+  s.editChain(1, { configure: 'test-glide', patch: { page: 1 } })
+  render(song)
+  assert.equal(glide.renders, renders)
+  s.editChain(1, { configure: 'test-glide', patch: { repeats: 2 } })
+  render(song)
+  assert.equal(glide.renders, renders + 1)
+})
+
+test('loading the same song with an older value spelled out keeps Swap Back', () => {
+  const song = new MusicProject()
+  const documents = new MusicDocuments(song, new MusicTransport(song))
+  const s = song.sequence
+  s.setStep(1, 3, { velocity: 77 })
+  const before = documents.save()
+  s.setChain(1, { ...s.chain(1), order: ['test-drone'], patches: { 'test-drone': {} } })
+  const file = documents.save()
+  documents.load(before)
+  documents.load(file)
+  const spelled = JSON.parse(file)
+  spelled.chains[0].patches['test-drone'].repeats = 0
+  documents.load(JSON.stringify(spelled))
+  documents.revert()
+  assert.equal(documents.save(), before)
 })

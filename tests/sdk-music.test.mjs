@@ -1498,6 +1498,8 @@ async function studio(t){
   globalThis.AudioBuffer=class{
     constructor({length,numberOfChannels}){
       this.length=length
+      this.numberOfChannels=numberOfChannels
+      this.sampleRate=rate
       this.duration=length/rate
       this.data=Array.from({length:numberOfChannels},()=>new Float32Array(length))
     }
@@ -1596,11 +1598,25 @@ test('the first pass opens clean and every later pass carries the tail of the on
     for(const seconds of [1.5,2,3.5]){
       const edited=open(edit)
       await edited.transport.play()
-      // An unrelated track changes, so the sound must carry on as it was.
+      // An unrelated track changes, so the same sources play on.
       edited.project.sequence.setTrack(9,{transpose:1})
       edited.at(seconds)
-      assert.equal(edited.context.sources.length,4)
+      assert.equal(edited.context.sources.length,2)
       assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
+    }
+    // An edit of this channel starts both of its receivers anew, at the same place in the sound.
+    const turn=s=>s.setChannel(1,{pan:90})
+    const turned=open(s=>{edit(s);turn(s)})
+    await turned.transport.play()
+    const after=turned.hear(6)
+    for(const seconds of [1.5,2,3.5]){
+      const edited=open(edit)
+      await edited.transport.play()
+      turn(edited.project.sequence)
+      edited.at(seconds)
+      assert.equal(edited.context.sources.length,4)
+      const from=(seconds+.1)*rate
+      assert.equal(furthest(edited.hear(6).subarray(from),after.subarray(from)),0,id+' moves over at '+seconds+' s')
     }
   }
 })
