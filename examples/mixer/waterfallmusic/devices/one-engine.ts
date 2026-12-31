@@ -655,8 +655,7 @@ export interface WavePosition {
   source: number
 }
 
-function position(reader: Reader): WavePosition | undefined {
-  const v = reader.voices.findLast(v => v.rest > 0 && (v.mode !== 'sample' || v.pos < v.len))
+function position(reader: Reader, v: Voice | undefined): WavePosition | undefined {
   if (!v) return
   // After the handoff only the oscillator plays. It has no recording cursor.
   if (v.mode === 'wave' && (v.time >= v.hold + v.xfade || v.pos >= v.len * 0.98)) return
@@ -676,7 +675,7 @@ export function renderWave(
   patch: Patch,
   frame: AudioFrame,
   audio: WaveAudio,
-  trace?: { stride: number; points: (WavePosition | undefined)[] },
+  trace?: { stride: number; points: (WavePosition | undefined)[]; frames?: number[] },
 ): void {
   const { left, right, rate, root, tempo } = frame
   const notes = inputNotes(frame)
@@ -716,12 +715,22 @@ export function renderWave(
   let next = trace ? 0 : Infinity
   const advance = (until: number) => {
     while (cursor < until) {
-      if (trace && cursor === next) {
-        trace.points.push(position(reader))
-        next += Math.max(1, Math.round(trace.stride) || 1)
+      // A short strike can start and finish between two 50 Hz samples.
+      // These blocks already split at each event, so recording an extra
+      // position here never changes the audio renderer’s block boundaries.
+      const voice = trace && reader.voices.findLast(v => v.rest > 0 && (v.mode !== 'sample' || v.pos < v.len))
+      const age = voice?.time ?? 0
+      if (trace && (trace.frames || cursor === next)) {
+        trace.frames?.push(cursor)
+        trace.points.push(position(reader, voice))
       }
+      if (trace && cursor === next) next += Math.max(1, Math.round(trace.stride) || 1)
       const end = Math.min(until, next)
       reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
+      if (trace?.frames && voice && voice.time - age < end - cursor) {
+        trace.frames.push(cursor + voice.time - age)
+        trace.points.push(undefined)
+      }
       cursor = end
     }
   }
