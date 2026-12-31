@@ -8,7 +8,8 @@ import {
 import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
-import { audioTrackLimit, MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
+import { songStart } from '@waterfallmusic/sdk/receiver'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
@@ -610,10 +611,6 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
 }
 // The programs of the sensor also shape how fast it follows a sound.
 const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
-// A new song does not start on every default of Studio. Its LFOs are deeper, for
-// one. Read the values from a song that never plays.
-let blank: Settings | undefined
-const songStart = () => (blank ??= new MusicProject().settings)
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
   const { keys: all }: InstrumentSpec = instruments[id]
   const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
@@ -625,7 +622,7 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
     patch => project.tune(kept(patch, keys) as Partial<Settings>),
     () =>
       kept(
-        songStart(),
+        songStart,
         keys.filter(key => !levels.includes(key)),
       ),
     () => [

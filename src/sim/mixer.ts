@@ -88,16 +88,47 @@ export function checkedStripFeeds(value: StripFeeds, paths: Submix): StripFeeds 
   return Object.freeze(result)
 }
 
+/** A host can lend a spare strip to one more return. The strip keeps its own
+ * inserts, pan and level, hears nothing but these sends and joins the mix
+ * beside A and B. The simulator lends none. */
+export type ReturnSends = Readonly<{ mode: 'pre' | 'post'; levels: Readonly<Partial<Record<Bus, number>>> }>
+export type StripReturns = Readonly<Partial<Record<Bus, ReturnSends>>>
+export const noReturns: StripReturns = Object.freeze({})
+/** A return only receives sends, so no chain of returns and routes can feed back. */
+export function checkedReturns(value: StripReturns, paths: Submix, feeds: StripFeeds): StripReturns {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw TypeError('Invalid returns')
+  const ids = Object.keys(value) as Bus[]
+  if (!ids.length) return noReturns
+  const known = (id: string) => mixerBuses.some(bus => bus.id === id)
+  const result: Partial<Record<Bus, ReturnSends>> = {}
+  for (const id of ids) {
+    const lane = value[id]
+    if (!known(id) || !lane || typeof lane !== 'object' || (lane.mode !== 'pre' && lane.mode !== 'post') ||
+        !lane.levels || typeof lane.levels !== 'object') throw TypeError('Invalid return')
+    if (paths[id] || feeds[id] || Object.values(paths).includes(id) || Object.values(feeds).some(feed => feed.bus === id))
+      throw RangeError('A return strip only receives sends')
+    for (const [from, db] of Object.entries(lane.levels)) {
+      if (!known(from) || Object.hasOwn(value, from)) throw RangeError('Only audio strips can send to a return')
+      if (typeof db !== 'number' || !(db >= -60 && db <= 6)) throw RangeError('Send level must be -60 to 6 dB')
+    }
+    result[id] = Object.freeze({ mode: lane.mode, levels: Object.freeze({ ...lane.levels }) })
+  }
+  return Object.freeze(result)
+}
+
 // Validate before saving on a stopped player too. Otherwise an unsupported
 // tap could leave a device that fails to reopen on every subsequent start.
-export function checkedMixRouting(stripOutputs: boolean, value: Submix, sends: SendModes, feeds: StripFeeds) {
+export function checkedMixRouting(stripOutputs: boolean, value: Submix, sends: SendModes, feeds: StripFeeds,
+  returns: StripReturns = noReturns) {
   const next = checkedSubmix(value)
   const inputs = checkedStripFeeds(feeds, next)
   const modes = checkedSends(sends)
   if (!stripOutputs && Object.keys(inputs).length) throw RangeError('Strip inputs require strip outputs')
   if (!stripOutputs && (modes.TapeA === 'pre' || modes.TapeB === 'pre'))
     throw RangeError('Pre sends require strip outputs')
-  return [next, modes, inputs] as const
+  const lanes = checkedReturns(returns, next, inputs)
+  if (!stripOutputs && lanes !== noReturns) throw RangeError('Extra returns require strip outputs')
+  return [next, modes, inputs, lanes] as const
 }
 
 export type MeterId = Bus | TapeReturn | 'Master'
@@ -380,6 +411,7 @@ export function createMixer(
   dryTime.output.connect(direct)
   let timing: MixTiming = immediate
   let modes = legacySends
+  let returns = noReturns
   const strips = mixerBuses.map(({ id }) => {
     const entry = gain(1)
     // The previous master upmixed mono voices to both ears at full level.
@@ -403,20 +435,20 @@ export function createMixer(
     balance.connect(dry).connect(drySum)
     taps[id] = dry
     // A silent auxiliary consumes no per-strip nodes until its first send.
-    function auxiliary(which: TapeReturn, input?: AudioNode) {
-      const key = mixKey(id, which)
+    function auxiliary(mode: () => SendMode | undefined, read: (s: MixerSettings) => number, input?: AudioNode) {
       const fader = mixKey(id, 'Dry')
       let level: GainNode | undefined
       let wire: AudioNode | undefined
-      return (s: MixerSettings, open: boolean, selected: boolean) => {
-        const mode = modes[which]
-        const active = (mode === 'pre' ? selected : open) && s[key] > -60
+      const update = (s: MixerSettings, open: boolean, selected: boolean) => {
+        const which = mode()
+        const db = read(s)
+        const active = (which === 'pre' ? selected : open) && db > -60
         if (active && input && !level) {
           level = gain(0)
           level.connect(input)
         }
         if (level) {
-          const source = mode === 'pre' ? post! : balance
+          const source = which === 'pre' ? post! : balance
           if (wire !== source) {
             wire?.disconnect(level)
             source.connect(level)
@@ -424,15 +456,22 @@ export function createMixer(
           }
           // A return solo closes the direct output. Its post-fader send
           // must keep following the fader while that output is closed.
-          const scale = mode === 'post' ? busGain(s[fader]) : 1
-          adjust(level.gain, active ? busGain(s[key]) * scale : 0)
+          const scale = which === 'post' ? busGain(s[fader]) : 1
+          adjust(level.gain, active ? busGain(db) * scale : 0)
         }
         return active
       }
+      return Object.assign(update, { close() {
+        if (level) wire?.disconnect(level)
+        level?.disconnect()
+      } })
     }
+    const toA = mixKey(id, 'TapeA'), toB = mixKey(id, 'TapeB')
     return {
-      a: auxiliary('TapeA', tape?.a.input),
-      b: auxiliary('TapeB', sendB),
+      a: auxiliary(() => modes.TapeA, s => s[toA], tape?.a.input),
+      b: auxiliary(() => modes.TapeB, s => s[toB], sendB),
+      sends: new Map<Bus, ReturnType<typeof auxiliary>>(),
+      sendTo: (to: Bus) => auxiliary(() => returns[to]?.mode, () => returns[to]?.levels[id] ?? -60, inputs[to]),
       id,
       insert,
       post,
@@ -475,6 +514,7 @@ export function createMixer(
       if (strip.dryOpen) adjust(strip.dry, busGain(s[strip.dryKey]))
       if (modes.TapeA === 'post') strip.a(s, strip.sendOpen, false)
       if (modes.TapeB === 'post') strip.b(s, strip.sendOpen, false)
+      for (const [to, send] of strip.sends) if (returns[to]?.mode === 'post') send(s, strip.sendOpen, false)
     }
     latest = s
   }
@@ -495,15 +535,37 @@ export function createMixer(
   }
   let feeds: StripFeeds = {}
   const readers = new Map<Bus, () => void>()
-  function submix(value: Submix, sends = legacySends, listen: StripFeeds = {}) {
-    const [next, nextModes, nextFeeds] = checkedMixRouting(stripOutputs, value, sends, listen)
+  // The path to Main that a lent strip gets back.
+  const homes = new Map<Bus, AudioNode>()
+  function lend(next: StripReturns) {
+    for (const strip of strips) {
+      const { id, sends } = strip
+      if (next[id] && !homes.has(id)) {
+        homes.set(id, strip.main)
+        setMainPath(id, direct)
+      } else if (!next[id] && homes.has(id)) {
+        setMainPath(id, homes.get(id)!)
+        homes.delete(id)
+      }
+      for (const to of Object.keys(next) as Bus[]) {
+        if (to !== id && !next[id] && next[to]!.levels[id] !== undefined && !sends.has(to)) sends.set(to, strip.sendTo(to))
+      }
+    }
+  }
+  function submix(value: Submix, sends = legacySends, listen: StripFeeds = {}, lent = noReturns) {
+    const [next, nextModes, nextFeeds, nextReturns] = checkedMixRouting(stripOutputs, value, sends, listen, lent)
     // Detach all changed edges first. Reversing a valid route must never
     // briefly form a Web Audio feedback loop or remove independent taps.
     const changed = strips.filter(({ id }) => paths[id] !== next[id])
     const moved = strips.filter(({ id }) =>
       feeds[id]?.bus !== nextFeeds[id]?.bus || feeds[id]?.stage !== nextFeeds[id]?.stage)
-    if (!changed.length && !moved.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB) return
+    if (!changed.length && !moved.length && nextModes.TapeA === modes.TapeA && nextModes.TapeB === modes.TapeB && nextReturns === returns) return
     modes = nextModes
+    for (const { id, sends } of strips) for (const [to, send] of sends) {
+      if (nextReturns[to] && !nextReturns[id]) continue
+      send.close()
+      sends.delete(to)
+    }
     for (const { id } of moved) {
       readers.get(id)?.()
       readers.delete(id)
@@ -522,6 +584,8 @@ export function createMixer(
     }
     feeds = nextFeeds
     paths = next
+    lend(nextReturns)
+    returns = nextReturns
     routed = Object.keys(next).length > 0
     refresh()
   }
@@ -543,7 +607,7 @@ export function createMixer(
     }
     return keep
   }
-  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet), area?: AreaResponse) {
+  function update(s: MixerFrame, plan = mixTiming(s, immediate, ctx.sampleRate, !!ctx.audioWorklet, returns), area?: AreaResponse) {
     listener = area
     timing = plan
     // Both sends have already waited timing.sources. The dry sum bypasses both
@@ -551,22 +615,31 @@ export function createMixer(
     // processed sends.
     dryTime.move(timing.returns)
     latest = s
-    const solo = anySolo(s)
+    const soloed = (id: Bus) => s[mixKey(id, 'Solo')] >= 0.5
+    // A soloed return is no reason to silence the strips that feed it.
+    const solo = returns === noReturns ? anySolo(s) : strips.some(({ id }) => !returns[id] && soloed(id))
     const audible = routed && (only || solo) ? soloPath(s) : undefined
     const deck = 'audioTapeBypass' in s ? s : tapeDesign.defaults
-    const returnsOnly = !only && !!tape?.solo(deck)
+    const returnsOnly = !only && (!!tape?.solo(deck) || strips.some(({ id }) => returns[id] && soloed(id)))
     // A soloed return still needs audio flowing through submixes and
     // post-fader sends. Silence only the dry path to the main output.
     if (stripOutputs) adjust(drySum.gain, returnsOnly ? 0 : 1)
     let sentA = false,
       sentB = false
+    const fed = new Set<Bus>()
     for (const strip of strips) {
+      if (returns[strip.id]) continue
       const selected = audible ? audible.has(strip.id) :
         only ? only === strip.id : !solo || s[mixKey(strip.id, 'Solo')] >= 0.5
       const open = selected && s[mixKey(strip.id, 'Mute')] < 0.5
       const a = strip.a(s, open, selected)
       const b = strip.b(s, open, selected)
       strip.preSend = (a && modes.TapeA === 'pre') || (b && modes.TapeB === 'pre')
+      for (const [to, send] of strip.sends) {
+        if (!send(s, open, selected)) continue
+        fed.add(to)
+        strip.preSend ||= returns[to]!.mode === 'pre'
+      }
       strip.insert.update(s, timing.sources, open || strip.preSend || strip.postReaders > 0, false, area)
       if (a) sentA = true
       if (b) sentB = true
@@ -576,6 +649,21 @@ export function createMixer(
       adjust(strip.pan, s[strip.panKey] / 100)
     }
     tape?.update(deck, sentA, sentB, returnsOnly, timing.returns, area)
+    for (const strip of strips) {
+      if (!returns[strip.id]) continue
+      strip.a(s, false, false)
+      strip.b(s, false, false)
+      strip.sendOpen = strip.preSend = false
+      const open = fed.has(strip.id) && s[mixKey(strip.id, 'Mute')] < 0.5 && (!returnsOnly || soloed(strip.id))
+      strip.insert.update(s, timing.returns, open || strip.postReaders > 0, false, area)
+      // Like A and B, a return without an active effect adds no dry copy.
+      strip.dryOpen = open && strip.insert.processing
+      const level = strip.dryOpen ? busGain(s[strip.dryKey]) : 0
+      // An export loads its effects before the first sample. Keep that attack whole.
+      if (!ctx.currentTime) nodes.initialize(strip.dry, level)
+      else adjust(strip.dry, level)
+      adjust(strip.pan, s[strip.panKey] / 100)
+    }
     first = false
   }
   const processors = new Map<ChannelId, ReturnType<typeof createInsert>>(strips.map(strip=>[strip.id,strip.insert]))
@@ -597,14 +685,14 @@ export function createMixer(
     if (!source) return
     source.connect(node)
     if (stage === 'post' && ++strip.postReaders === 1 && latest && !strip.sendOpen && !strip.preSend)
-      strip.insert.update(latest, timing.sources, true, false, listener)
+      strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, true, false, listener)
     let attached = true
     return () => {
       if (!attached) return
       attached = false
       source.disconnect(node)
       if (stage === 'post' && --strip.postReaders === 0 && latest && !strip.sendOpen && !strip.preSend)
-        strip.insert.update(latest, timing.sources, false, false, listener)
+        strip.insert.update(latest, returns[id] ? timing.returns : timing.sources, returns[id] ? strip.dryOpen : false, false, listener)
     }
   }
   return { inputs, setMainPath, submix, update, updateDry, monitor, meterLevels, readTap, releaseTap: meters.release, spectrum, connectTap,
@@ -613,13 +701,17 @@ export function createMixer(
     /** For an instrument with its own echo: the strip behind its devices and
      * pan, and its fader. */
     strip: (id: Bus) => strips.find(strip => strip.id === id)!,
-    get ready(){return Promise.all(strips.map(strip=>strip.insert.ready))},
+    get ready(){
+      const loaded = Promise.all(strips.map(strip=>strip.insert.ready))
+      // A lent strip opens once its effects run. Do not wait for the next frame.
+      return returns === noReturns ? loaded : loaded.then(done => { refresh(); return done })
+    },
     get timing(){return timing},
     align(plan: MixTiming) {
       if (plan === timing) return
       timing = plan
       dryTime.move(plan.returns)
-      for (const strip of strips) strip.insert.align(plan.sources)
+      for (const strip of strips) strip.insert.align(returns[strip.id] ? plan.returns : plan.sources)
       tape?.a.insert.align(plan.returns)
       tape?.b.insert.align(plan.returns)
     },
