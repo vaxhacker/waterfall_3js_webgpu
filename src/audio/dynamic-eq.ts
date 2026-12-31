@@ -44,8 +44,9 @@ export interface DynamicSetup {
   lanes: readonly [readonly (DynamicBand | undefined)[], readonly (DynamicBand | undefined)[]]
 }
 /** What a band has heard: its movement up and down before and after its
- * attack, the level that Auto has learned, and for how many frames. */
-export type DynamicPast = readonly [number, number, number, number, number, number]
+ * attack, the level that Auto has learned and for how many frames, its loudest
+ * moment, the damping of its trigger, and the state of that filter. */
+export type DynamicPast = readonly number[]
 /** One reading for each band: its movement in dB, its level and its threshold. */
 export type DynamicReading = Three<number>
 
@@ -92,12 +93,16 @@ export function dynamicTable(sections: number, design: (section: number, gains: 
 
 /** Runs in the worklet from its own source text, so it only uses what is
  * declared inside. No allocation except when an edit arrives. */
-export function dynamicKernel(rate: number, setup: DynamicSetup) {
+export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly (readonly (DynamicPast | undefined)[])[]) {
   const steps = 4, half = 30 * steps, size = 128
   const coefficient = (seconds: number) => -Math.expm1(-1 / (rate * seconds))
-  // Long enough to hide a dragged dial, short against any attack.
-  const glide = coefficient(.005)
-  const blendFrames = Math.ceil(.005 * rate)
+  // Gain and Scale go as fast here as in the filters of Classic. If the still
+  // band and its movement did not travel together, both could be up at once.
+  const glide = coefficient(.018)
+  const blendFrames = Math.ceil(.02 * rate)
+  // Filters hand over at that speed too, and finish in a straight line after
+  // about 50 ms, so that a fast drag never piles them up.
+  const finish = 1 / (.09 * rate)
   const follow = coefficient(2)
   // The largest change of a term in one edit that its filter follows, as a logarithm.
   const slide = Math.log(1.25)
@@ -135,8 +140,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     const state = new Float64Array(4 * sections * ears)
     let gain = restGain, scale = restScale, toGain = gain, toScale = scale
     let blend = 0, tuned = NaN, rested = NaN, db = gain
-    // How much of the movement it plays, and where that goes.
-    let share = 1, toShare = 1
+    // How much of the movement it plays, and where that goes. Filters that
+    // leave hold on to the movement they had.
+    let share = 1, toShare = 1, held: number | undefined
     function tune(calm: number, now: number) {
       db = now
       if (calm === rested && now === tuned && !blend) return
@@ -183,14 +189,18 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
        * together, and that filter can be louder than both. A narrow one that
        * opens far would also let out everything it has stored. */
       near(next: DynamicTable) {
-        if (next.sections !== sections) return false
+        if (next === table) return true
+        // Its gain now has to be in the other table as well.
+        if (next.sections !== sections || Math.min(gain, db) < next.low - .01 || Math.max(gain, db) > next.high + .01) return false
         for (const [at, now] of [[gain, still], [db, terms]] as const) {
           look(next, at, trial)
           for (let i = 0; i < stride; i++) if (Math.abs(Math.log(trial[i]! / now[i]!)) > slide) return false
         }
         return true
       },
+      get table() { return table },
       slide(next: DynamicTable) {
+        if (next === table) return
         table = next
         from.set(terms)
         stillFrom.set(still)
@@ -200,13 +210,12 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         toGain = nextGain
         toScale = nextScale
       },
-      /** Take over the movement, or give it up, in the time of a blend. */
-      open(begin: number) {
-        share = begin
-        toShare = 1
+      /** Take over the movement bit by bit, or give it up. */
+      open() { share = 0 },
+      leave(moved: number) {
+        toShare = 0
+        held = moved * scale
       },
-      leave() { toShare = 0 },
-      get share() { return share },
       get gone() { return !toShare && !share },
       get settled() {
         if (blend || share !== toShare) return false
@@ -225,9 +234,9 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         for (let n = 0; n < frames; n++) {
           gain += glide * (toGain - gain)
           scale += glide * (toScale - scale)
-          if (share < toShare) share = Math.min(1, share + 1 / blendFrames)
-          else if (share > toShare) share = Math.max(0, share - 1 / blendFrames)
-          tune(gain, gain + moves[n]! * scale * share)
+          const left = toShare - share
+          if (left) share = Math.abs(left) <= finish ? toShare : share + Math.sign(left) * Math.max(finish, glide * Math.abs(left))
+          tune(gain, gain + (held ?? moves[n]! * scale) * share)
           if (blend) blend--
           for (let ear = 0; ear < ears; ear++) {
             let x = sound[ear]![n]!, j = 4 * sections * ear
@@ -255,7 +264,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
   }
 
   /** One band. It listens without a break, whatever happens to its filters. */
-  function strip(first: DynamicBand, ears: number) {
+  function strip(first: DynamicBand, ears: number, before?: DynamicPast) {
     if (!first.table) throw RangeError('A new band needs its table')
     type Shaper = ReturnType<typeof shaper>
     let band = first, voice: Shaper | undefined = shaper(first.table, ears, band.gain * band.scale, band.scale)
@@ -274,6 +283,29 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
       fade = Math.exp(-band.hz / rate)
       seedFrames = Math.ceil(rate * Math.max(.01, 2 / band.hz))
       span = Math.max(-30 - band.gain, Math.min(30 - band.gain, band.range))
+      // It cannot be further out than it can go now.
+      const most = Math.max(0, span), least = Math.max(0, -span)
+      up = Math.min(up, most)
+      rise = Math.min(rise, most)
+      down = Math.min(down, least)
+      fall = Math.min(fall, least)
+    }
+    /** A wider band hears more of what a narrow one had stored up. */
+    function widen(damping: number) {
+      const width = damping / band.trigger[1]
+      if (width < 1) for (let j = 0; j < memory.length; j++) if (j % 3 < 2) memory[j] = memory[j]! * width
+    }
+    if (before) {
+      const [a = 0, b = 0, c = 0, d = 0, learned = -300, frames = 0, peak = 0, damping = 0, ...rest] = before
+      up = a; down = b; rise = c; fall = d
+      baseline = learned
+      seed = frames
+      loud = peak
+      // Linked ears and single lanes do not hear the same.
+      if (rest.length === memory.length) {
+        memory.set(rest)
+        widen(damping)
+      }
     }
     configure()
 
@@ -324,42 +356,36 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     }
 
     /** The filters give up their movement right where they are. */
-    function leave() {
+    function leave(moved = rise - fall) {
       if (!voice) return
-      voice.leave()
+      voice.leave(moved)
       leaving.push(voice)
       voice = undefined
     }
     return {
-      leave,
+      leave: () => leave(),
       get gone() { return !voice && !leaving.length },
       set(next: DynamicBand) {
-        const gain = next.gain * next.scale
-        if (next.table && !voice?.near(next.table)) {
-          // Too far to slide. New filters take over at the new place.
-          leave()
-          voice = shaper(next.table, ears, gain, next.scale)
-          voice.open(0)
-        } else {
-          if (next.table) voice?.slide(next.table)
-          voice?.aim(gain, next.scale)
-        }
-        // A wider band hears more of what the narrow one had stored up.
-        const width = band.trigger[3] / next.trigger[3]
-        if (width < 1) for (let j = 0; j < memory.length; j++) if (j % 3 < 2) memory[j] = memory[j]! * width
+        const moved = rise - fall, damping = band.trigger[1]
         band = next
+        widen(damping)
         configure()
+        const gain = next.gain * next.scale, table = next.table ?? voice?.table
+        if (!table) return
+        if (voice?.near(table) && moved === rise - fall) {
+          voice.slide(table)
+          voice.aim(gain, next.scale)
+        } else {
+          // Too far to slide. New filters take over at the new place, with no more
+          // movement than the band can have there.
+          leave(moved)
+          voice = shaper(table, ears, gain, next.scale)
+          voice.open()
+        }
       },
       read: () => [(rise - fall) * band.scale, level, threshold] as DynamicReading,
       /** What it has heard so far, for the same band in another kernel. */
-      state: (): DynamicPast => [up, down, rise, fall, baseline, seed],
-      adopt(past: DynamicPast) {
-        const before = (rise - fall) * (voice?.share ?? 0)
-        ;[up, down, rise, fall, baseline, seed] = past
-        const now = rise - fall
-        // Go there from the movement that it already plays.
-        voice?.open(now ? Math.max(0, Math.min(1, before / now)) : 1)
-      },
+      state: (): DynamicPast => [up, down, rise, fall, baseline, seed, loud, band.trigger[1], ...memory],
       get resting() {
         return power <= 1e-24 && rise <= 1e-6 && fall <= 1e-6 && !leaving.length && !!voice?.settled
       },
@@ -384,13 +410,14 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
 
   const linked = !setup.mode
   type Strip = ReturnType<typeof strip>
-  const lanes = setup.lanes.map(bands => Array.from(bands, band => band && strip(band, linked ? 2 : 1)))
+  // With a past the bands carry on where another kernel is.
+  const lanes = setup.lanes.map((bands, lane) => Array.from(bands, (band, i) => band && strip(band, linked ? 2 : 1, past?.[lane]?.[i])))
   // Bands that no longer move, until their last movement has faded.
   let ending: { lane: number; band: Strip }[] = []
   const heard = [new Float64Array(size), new Float64Array(size)]
   const sound = [new Float64Array(size), new Float64Array(size)]
   const inputs = linked ? [heard] : heard.map(lane => [lane]), outputs = linked ? [sound] : sound.map(lane => [lane])
-  let awake = false
+  let awake = !!past
   return {
     /** New settings. A band keeps its history by its place in the list, and an
      * empty place has no movement. Another mode needs a new kernel. */
@@ -401,10 +428,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         for (let i = 0; i < Math.max(bands.length, wanted.length); i++) {
           const band = wanted[i], old = bands[i]
           if (band && old) old.set(band)
-          else if (band) {
-            // It has not moved anything yet, so there is nothing to fade.
-            bands[i] = strip(band, linked ? 2 : 1)
-          } else if (old) {
+          else if (band) bands[i] = strip(band, linked ? 2 : 1)
+          else if (old) {
             old.leave()
             ending.push({ lane, band: old })
             bands[i] = undefined
@@ -419,13 +444,6 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     },
     /** For each lane and place what it has heard so far. */
     state: () => lanes.map(bands => Array.from(bands, band => band?.state())),
-    /** Carry on where another kernel is, one with a different mode. */
-    adopt(past: readonly (readonly (DynamicPast | undefined)[])[]) {
-      for (const [lane, bands] of lanes.entries()) for (const [i, band] of bands.entries()) {
-        const before = past[lane]?.[i]
-        if (before) band?.adopt(before)
-      }
-    },
     /** One reading for each place, first those of one lane, then of the other. */
     read: () => lanes.flatMap(bands => Array.from(bands, band => band?.read())),
     process(input: readonly Float32Array[] | undefined, output: readonly Float32Array[]) {
@@ -468,18 +486,23 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
 export function dynamicSource() {
   return `
   const kernel = ${dynamicKernel.toString()}
+  // Every processor of a page can see the others here. A new one takes over
+  // what the bands of the one before have heard, without a break.
+  const kernels = new Map()
   registerProcessor('${dynamicProcessor}', class extends AudioWorkletProcessor {
     constructor({processorOptions}) {
       super()
-      this.kernel = kernel(sampleRate, processorOptions.setup)
+      const { setup, id, after } = processorOptions
+      this.kernel = kernel(sampleRate, setup, kernels.get(after)?.state())
+      if (id) kernels.set(id, this.kernel)
       this.open = true
       this.watched = false
       this.due = 0
       this.port.onmessage = ({data}) => {
-        if (data === 'close') this.open = false
-        else if (data === 'state') this.port.postMessage({ state: this.kernel.state() })
-        else if (typeof data === 'boolean') this.watched = data
-        else if (data.state) this.kernel.adopt(data.state)
+        if (data === 'close') {
+          this.open = false
+          kernels.delete(id)
+        } else if (typeof data === 'boolean') this.watched = data
         else this.kernel.update(data)
       }
     }

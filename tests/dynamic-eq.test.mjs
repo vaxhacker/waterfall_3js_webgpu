@@ -195,10 +195,10 @@ test('a dragged dial glides, and the envelope carries on', () => {
   for (let i = 1000; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i] - 2 * Math.cos(2 * Math.PI * 1000 / rate) * y[i - 1] + y[i - 2]))
   assert.ok(peak < 2e-3, 'step ' + peak)
   assert.throws(() => kernel.update(setup({ audioEqMode: 1 })), RangeError)
-  // Without a Range it lets go of the sound within a blend.
+  // Without a Range it lets go of the sound in 50 ms.
   kernel.update(setup({ audioEqCRange: 0 }))
   const [rest] = render(kernel, [x, x])
-  for (let i = rate / 100; i < x.length; i++) assert.equal(rest[i], x[i])
+  for (let i = rate / 20; i < x.length; i++) assert.equal(rest[i], x[i])
   assert.deepEqual(kernel.read(), [undefined])
   assert.throws(() => kernel.update({ mode: 0, lanes: [[{ ...first.lanes[0][0], table: undefined }], []] }), RangeError)
 })
@@ -382,6 +382,49 @@ test('a jump to a far frequency or width is never louder than both places', () =
     const most = Math.max(peak(x), peak(before.subarray(length >> 1)), peak(after.subarray(length >> 1)))
     const over = db(peak(after) / most)
     assert.ok(over < 3, [fs, JSON.stringify(first), JSON.stringify(to), over].join(' '))
+  }
+})
+
+test('a band moves on in any other shape', () => {
+  // A low shelf listens through a low pass, which has no middle term. The edit
+  // once divided by it, and the band heard nothing until the next silence.
+  const x = Float32Array.from({ length: 2 * rate }, (_, n) => [110, 1000, 7000].reduce((sum, hz) => sum + .1 * Math.sin(2 * Math.PI * hz * n / rate), 0))
+  const some = ['Bell', 'Low shelf', 'High shelf', 'Bell · 48 dB/oct', 'Low shelf · 48 dB/oct', 'High shelf · 6 dB/oct'].map(shapeOf)
+  for (const a of some) for (const b of some) {
+    const form = shape => band(rate, { shape, hz: 1000, q: 1, gain: 0, range: -18, threshold: -50, engine: 1 })
+    const kernel = dynamicKernel(rate, form(a)), fresh = dynamicKernel(rate, form(b))
+    render(kernel, [x, x])
+    kernel.update(form(b))
+    render(kernel, [x, x])
+    render(fresh, [x, x])
+    close(kernel.read()[0][0], fresh.read()[0][0], .05, filterChoices[a][0] + ' to ' + filterChoices[b][0])
+  }
+})
+
+test('a band that jumps far takes no more movement along than it can have there', () => {
+  // The 18 dB of a bell at 8 kHz once arrived in the bass.
+  const x = Float32Array.from({ length: rate }, (_, n) => .1 * Math.sin(2 * Math.PI * 100 * n / rate) + .1 * Math.sin(2 * Math.PI * 8000 * n / rate))
+  for (const shape of [0, shapeOf('Bell · 96 dB/oct')]) {
+    const kernel = dynamicKernel(rate, band(rate, { shape: 0, hz: 8000, q: 1, gain: 0, range: 18, threshold: -60, engine: 1 }))
+    const [before] = render(kernel, [x, x])
+    kernel.update(band(rate, { shape, hz: 100, q: 1, gain: 0, range: -6, threshold: -60, engine: 1 }))
+    const [after] = render(kernel, [x, x]), bass = [0, .02, .04, .06, .08, .1].map(at => level(after, 100, at, .02) - db(.1))
+    assert.ok(Math.max(...bass) < level(before, 100, .8, .1) - db(.1) + 1, bass.join(' '))
+    assert.ok(kernel.read()[0][0] < -5)
+  }
+})
+
+test('a new kernel carries on where another one is', () => {
+  const loud = sine(1, 1000, t => t < .8 ? .02 : .3), next = sine(.5, 1000, () => .3), patch = { audioEqCThreshold: autoThreshold, audioEqCRange: -18 }
+  const one = dynamicKernel(rate, setup(patch))
+  render(one, [loud, loud])
+  for (const change of [{}, { audioEqEngine: 1 }, { audioEqMode: 1 }, { audioEqCHz: 1050 }]) {
+    const two = dynamicKernel(rate, setup({ ...patch, ...change }), one.state()), fresh = dynamicKernel(rate, setup({ ...patch, ...change }))
+    const same = dynamicKernel(rate, setup(patch), one.state())
+    for (const kernel of [two, fresh, same]) render(kernel, [next, next])
+    assert.ok(same.read()[0][0] < -7)
+    close(two.read()[0][0], same.read()[0][0], .6, JSON.stringify(change))
+    assert.ok(fresh.read()[0][0] > -2, 'on its own it learns the loud level')
   }
 })
 

@@ -1,5 +1,5 @@
 import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
-import { isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
@@ -17,7 +17,7 @@ function sameBank(a: Bank, b: Bank, fixed: boolean) {
   })
 }
 
-function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<ReturnType<typeof movingPath>['open']>) {
+function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
   const ctx = input.context
   const { gain, set, filter, initialize } = audioNodes(ctx)
   const entry = gain(1)
@@ -170,7 +170,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         else set(fader.gain, channel.level, 0.006)
       }
     },
-    level: level.gain, moving, mode: plan.mode,
+    level: level.gain, moving,
     disconnect() {
       input.disconnect(entry)
       moving?.output.disconnect(start)
@@ -292,26 +292,29 @@ export function createEqualizer<B extends EQBus>(
   input.channelCount = 2
   input.connect(direct).connect(output)
 
-  // Moving bands outlive the still path behind them. There is one path of them
-  // for each mode, and it closes with the last still path that listens to it.
-  const movers = new Map<number, ReturnType<typeof movingPath>>()
+  // Still paths with the same moving bands share them, so turning another dial
+  // costs nothing here. Bands close with the last path that listens to them.
+  const movers = new Map<ReturnType<typeof movingPath>, number>()
   function discard(path: ReturnType<typeof wetPath>) {
     path.disconnect()
-    if (path.moving?.close()) movers.delete(path.mode)
+    const { moving } = path
+    if (!moving) return
+    const left = movers.get(moving)! - 1
+    if (left) movers.set(moving, left)
+    else {
+      movers.delete(moving)
+      moving.close()
+    }
   }
   function create(plan: Plan) {
     if (!isMovingPlan(plan)) return wetPath(input, output, plan)
-    let mover = movers.get(plan.mode)
-    if (mover) mover.update(plan)
-    else {
-      mover = movingPath(input, plan, [...movers.values()].at(-1))
-      mover.watch(view.size > 0)
-      movers.set(plan.mode, mover)
-    }
-    return wetPath(input, output, plan, mover.open(isSpectralPlan(plan)))
+    const before = active?.moving, moving = before?.plays(plan) ? before : movingPath(input, plan, before)
+    movers.set(moving, (movers.get(moving) ?? 0) + 1)
+    moving.watch(view.size > 0)
+    return wetPath(input, output, plan, moving)
   }
   const view = views(input, output, () => {
-    for (const mover of movers.values()) mover.watch(view.size > 0)
+    for (const moving of movers.keys()) moving.watch(view.size > 0)
   })
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
@@ -346,6 +349,51 @@ export function createEqualizer<B extends EQBus>(
   }
   let active: ReturnType<typeof wetPath> | undefined
   let latest: Tuning<B> | undefined
+  // Steep moving bands take tens of milliseconds to design. While it plays, do
+  // that ten milliseconds at a time and a third of the time at most, and leave
+  // the sound as it is until all of them are there. A plan that is half done
+  // comes before a newer one, or a route that never rests would never be heard.
+  const live = !('startRendering' in ctx)
+  let draft: Plan | undefined, drafting: ReturnType<typeof setTimeout> | undefined
+  let spent = 0, due = 0
+  function design() {
+    drafting = undefined
+    const from = performance.now()
+    if (from < due) {
+      drafting = setTimeout(finish, due - from)
+      return false
+    }
+    const done = designMoving(draft!, ctx.sampleRate, 10), now = performance.now()
+    spent += now - from
+    if (!done) {
+      drafting = setTimeout(finish, 0)
+      return false
+    }
+    due = now + Math.min(250, 2 * spent)
+    spent = 0
+    draft = undefined
+    return true
+  }
+  function finish() {
+    const plan = draft!
+    if (!design()) return
+    play(plan)
+    if (pending) queued = true
+    else if (latest) update(latest, true)
+  }
+  function drafted(plan: Plan) {
+    if (designMoving(plan, ctx.sampleRate, 0)) {
+      clearTimeout(drafting)
+      draft = undefined
+      return true
+    }
+    if (draft) {
+      if (!spent) draft = plan
+      return false
+    }
+    draft = plan
+    return design()
+  }
   let ready: Promise<void> | undefined
   let loading: Promise<void> | undefined
   let processing = false
@@ -393,6 +441,12 @@ export function createEqualizer<B extends EQBus>(
       queued = true
       return
     }
+    // A new delay cannot wait, because the mixer counts on it from now on.
+    if (live && !first && wait === seconds && !drafted(plan)) return
+    play(plan, first)
+  }
+  function play(plan: Plan, first = false) {
+    const now = ctx.currentTime, wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
     if (pending) {
       pending()
       pending = undefined
@@ -415,7 +469,7 @@ export function createEqualizer<B extends EQBus>(
     // Live devices pull several quanta at once. When the delay stays the
     // same, allow a whole callback for the new graph to begin rendering
     // before counting its own delay. Latency changes follow the mix clock.
-    const warm = sameDelay && plan.engine && !('startRendering' in ctx)
+    const warm = sameDelay && (plan.engine || isMovingPlan(plan)) && live
       ? Math.max(.012, (ctx as AudioContext).baseLatency || 0) : 0
     const fill = !first && replace ? wait + warm : 0
     const start = ctx.currentTime + lead + fill
@@ -488,6 +542,7 @@ export function createEqualizer<B extends EQBus>(
     closed = true
     release?.()
     pending?.()
+    clearTimeout(drafting)
     view.close()
     for (const { path } of retiring) discard(path)
     retiring.length = 0

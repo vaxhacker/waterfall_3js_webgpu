@@ -52,7 +52,7 @@ export function spectralMove(over: number, range: number) {
 // The audio thread has no imports. It receives these beside the kernel.
 const tools = { fourier, spectralDelay, spectralWeight, spectralMove }
 
-function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof tools) {
+function kernel(rate: number, initial: readonly (SpectralBand | undefined)[], tool: typeof tools, past?: readonly Float64Array[]) {
   const size = tool.spectralDelay(rate), half = size / 2, hop = size / 4, mask = size - 1
   const transform = tool.fourier(size)
   const window = Float64Array.from({ length: size }, (_, i) => .5 - .5 * Math.cos(2 * Math.PI * i / size))
@@ -141,7 +141,7 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
   }
 
   /** A band keeps its history by its place in the list. */
-  function update(bands: readonly SpectralBand[]) {
+  function update(bands: readonly (SpectralBand | undefined)[]) {
     while (slots.length < bands.length) slots.push(slot())
     slots.forEach((unit, i) => { tune(unit, bands[i] ?? off) })
     active = slots.some(unit => unit.range)
@@ -348,11 +348,22 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
   }
 
   update(initial)
-  return { update, process, read }
+  // Carry on where another kernel is.
+  slots.forEach((unit, i) => {
+    const share = past?.[i]
+    if (!share || !unit.range) return
+    for (let k = unit.from; k <= unit.to; k++) if (share[k]) {
+      unit.share[k] = share[k]!
+      unit.open = true
+    }
+  })
+  /** How far each band has moved in each bin, for another kernel. */
+  const state = () => slots.map(unit => unit.share)
+  return { update, process, read, state }
 }
 
 /** The processor itself, for tests, offline work and pages without audio modules. */
-export const spectralEQ = (rate: number, bands: readonly SpectralBand[]) => kernel(rate, bands, tools)
+export const spectralEQ = (rate: number, bands: readonly (SpectralBand | undefined)[], past?: readonly Float64Array[]) => kernel(rate, bands, tools, past)
 
 /** Create the node with processorOptions { bands }. Post a new list of bands
  * at any time, true or false to start and stop its readings, or 'close' when
@@ -362,15 +373,21 @@ export function spectralSource() {
   return `
   const tools = {${parts.join(',\n')}}
   const kernel = ${kernel.toString()}
+  // A new processor takes over from the one before, see dynamic-eq.ts.
+  const kernels = new Map()
   registerProcessor('${spectralProcessor}', class extends AudioWorkletProcessor {
     constructor({processorOptions}) {
       super()
-      this.eq = kernel(sampleRate, processorOptions.bands, tools)
+      const { bands, id, after } = processorOptions
+      this.eq = kernel(sampleRate, bands, tools, kernels.get(after)?.state())
+      if (id) kernels.set(id, this.eq)
       this.watched = false
       this.due = 0
       this.port.onmessage = ({data}) => {
-        if (data === 'close') this.eq = undefined
-        else if (typeof data === 'boolean') this.watched = data
+        if (data === 'close') {
+          this.eq = undefined
+          kernels.delete(id)
+        } else if (typeof data === 'boolean') this.watched = data
         else this.eq?.update(data)
       }
     }
