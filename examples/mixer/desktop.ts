@@ -47,12 +47,12 @@ export class DuetDesktop extends LitElement {
     :host([data-music]) nav button[data-open] {box-shadow:inset 0 -2px var(--aqua)}
     :host([data-music]) nav button[data-active] {background:color-mix(in srgb,var(--aqua) 13%,transparent)}
     :host([data-music]) nav .line {background:currentColor;opacity:.28}
-    :host([data-music]) nav button[data-id=interface] {margin-left:5px}
+    :host([data-music]) nav :is(instrument-menu,history-buttons,button[data-id=history]) {order:-1}
     @media (max-width: 1679px) {
       :host([data-music]) nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
     }
     @media (max-width: 1319px) {
-      :host([data-music]) nav button[data-id]:not([data-id=interface],[data-id=wallpaper]) span { display: none; }
+      :host([data-music]) nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=wallpaper]) span { display: none; }
     }
     @media (max-width: 1039px) {
       :host([data-music]) nav button:not(.trigger) span {display:none}
@@ -106,13 +106,14 @@ export class DuetDesktop extends LitElement {
       nav button:is([data-id=octopus],[data-id=notes],[data-id=lfo],[data-id=bindings]) span {display:none}
     }
     @container desk (width < 1320px) {
-      nav button[data-id]:not([data-id=interface],[data-id=wallpaper]) span {display:none}
+      nav button[data-id]:not([data-id=history],[data-id=interface],[data-id=wallpaper]) span {display:none}
     }
     @container desk (width < 1040px) {
       nav button:not(.trigger) span {display:none}
     }
     @container desk (width < 841px) {
       nav {top:9px;left:8px;padding:4px}
+      :host([data-music]) nav {max-width:calc(100% - 16px)}
       nav b, nav button[data-id=octopus], nav button[data-id=lfo], nav button[data-id=notes] {display:none}
       :host([data-embedded]) desktop-window:not([floating]) {--music-top:64px;--step:0px;top:64px}
       :host([data-embedded]) desktop-window[data-guest]:not([floating]) {--step:0px}
@@ -126,6 +127,7 @@ export class DuetDesktop extends LitElement {
     }
     @container desk (width < 360px) {
       nav button[data-id=bindings] {display:none}
+      :host([data-music]) nav button:not(.trigger) {padding-inline:4px}
     }
     :host([data-music]) .patch { display:flex;flex-wrap:wrap;gap:10px;align-items:center; padding:9px 14px; color:#f3fbfc; background:#16272be8; border-bottom:1px solid #ffffff21 }
     .music-script {color:#f3fbfc;display:grid;min-width:0;grid-template-columns:minmax(0,1fr);gap:12px;padding:14px;background:#102226}
@@ -178,6 +180,9 @@ export class DuetDesktop extends LitElement {
       nav button[data-id=agate] {display:none}
       :host([data-music]) nav button:not(.trigger) { padding-inline: 6px; }
     }
+    @media (max-width: 359px) {
+      :host([data-music]) nav button:not(.trigger) { padding-inline: 4px; }
+    }
     @media (min-width: 1120px) and (max-width: 1254px) {
       :host(:not([data-embedded])) #desktop-mixer:not([floating], [sized]) { left: 12px; width: min(760px, 100vw - 442px); }
       #desktop-eq:not([floating]) { left: max(8px, 100% - var(--window-width) - 12px); }
@@ -185,6 +190,7 @@ export class DuetDesktop extends LitElement {
     @media (max-width: 810px), (max-height: 550px) {
       :host([data-music]){--music-top:64px}
       nav { top: 9px; left: 8px; padding: 4px; }
+      :host([data-music]) nav {max-width:calc(100% - 16px)}
       nav button:not(.trigger) { padding: 0 9px; }
       nav span, nav b { display: none; }
       #launcher { top: 62px; left: 8px; max-height: calc(100dvh - 70px); }

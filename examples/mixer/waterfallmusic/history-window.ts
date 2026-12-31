@@ -4,12 +4,14 @@ import { css, html, LitElement, type PropertyValues } from 'lit'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import type { SheetColumn, SheetRow } from '@waterfallsim/studio/ui/sheet-rows'
-import { stepTime } from '@waterfallsim/studio/ui/step-words'
+import { amount, stepTime } from '@waterfallsim/studio/ui/step-words'
 import '@waterfallsim/studio/ui/search-field'
 import '@waterfallsim/studio/ui/step-sheet'
 import '@waterfallsim/studio/ui/step-details'
 import '@waterfallsim/studio/ui/step-timeline'
 import '@waterfallsim/studio/ui/reference/history-buttons'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/dropdown'
 import type { MusicHistory, SongStep } from '@waterfallmusic/sdk/history'
 import { leadField } from '@waterfallmusic/sdk/song-title'
 
@@ -65,6 +67,15 @@ export class MusicHistoryWindow extends LitElement {
       height: min(560px, var(--own-height, var(--window-height, 75dvh)) - 68px);
       grid-template-rows: auto auto minmax(106px, 1fr) minmax(64px, .47fr); gap: 10px;
     }
+    header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 6px 8px 0; }
+    search-field { flex: 1 1 124px; }
+    small { color: var(--ui-muted); font-size: var(--ui-detail); font-variant-numeric: tabular-nums; }
+    music-dropdown {
+      flex: 1 1 185px; min-width: 0; height: 34px; padding-inline: 6px;
+      border: var(--ui-stroke); border-radius: var(--ui-radius);
+      background: var(--desk-field-bg, #05131942); color: var(--desk-field-ink, inherit);
+      font: inherit; font-size: var(--ui-label); text-overflow: ellipsis;
+    }
     step-sheet, step-details { border-top: var(--ui-stroke); min-height: 0; }
     step-details { padding: 10px 6px; overflow: auto; }
   `,
@@ -114,10 +125,13 @@ export class MusicHistoryWindow extends LitElement {
       rows.push({ ...item, state })
     }
     add(row(history))
-    for (const siblings of history.children().values())
+    const children = history.children()
+    const branches: SheetRow[] = []
+    for (const siblings of children.values())
       for (const step of siblings) {
         const item = this.rows.get(step) ?? row(history, step)
         this.rows.set(step, item)
+        if (!children.has(step.id)) branches.push(item)
         add(item)
       }
     const facts: [string, string][] = [
@@ -127,13 +141,38 @@ export class MusicHistoryWindow extends LitElement {
       ['After', selected.after],
       ['From', at ? String(selected.from || 'Start') : ''],
     ]
-    return html`<search-field label="Search history" .value=${this.query}
-        @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
+    return html`<header>
+        <search-field label="Search history" .value=${this.query}
+          @search-change=${(e: CustomEvent<string>) => (this.query = e.detail)}></search-field>
+        <small>${amount(history.size, 'step')}${branches.length > 1 ? ' · ' + branches.length + ' branches' : ''}</small>
+        ${branches.length > 1 ? this.branchMenu(branches, selected) : null}
+      </header>
       <step-timeline .history=${history} .revision=${this.revision} .selected=${selected.id}
         @select-row=${this.visit} @choose-row=${this.visit}></step-timeline>
       <step-sheet .columns=${columns} .rows=${rows} .selected=${selected.id}
         @select-row=${this.visit} @choose-row=${this.visit}></step-sheet>
       <step-details .entry=${{ name: selected.name, facts }}></step-details>`
+  }
+
+  // List every endpoint, including those outside the current sheet search.
+  // An intermediate step is not the end of its Redo branch.
+  private branchMenu(branches: SheetRow[], selected: SheetRow) {
+    const choices = branches
+      .sort((a, b) => a.step - b.step)
+      .map(({ id, name, place, after }) => ({
+        id,
+        label: '#' + id + ' · ' + name,
+        detail: [place, after].filter(Boolean).join(' · '),
+      }))
+    return rowMenu(
+      html,
+      { label: 'History branch', placeholder: 'Go to branch' },
+      choices,
+      selected.id,
+      id => {
+        if (this.history.go(Number(id))) this.query = ''
+      },
+    )
   }
 }
 customElements.define('music-history', MusicHistoryWindow)

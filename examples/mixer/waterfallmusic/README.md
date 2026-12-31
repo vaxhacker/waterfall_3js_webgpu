@@ -110,7 +110,7 @@ For a custom transport, create `MidiQueue(destination, sequence, clock, channels
 
 Use the two arrows in the toolbar at the top to undo and redo. Ctrl or Cmd + Z goes back, Shift with the same keys goes forward, and Ctrl + Y also goes forward. A text field keeps its own shortcuts. One drag, held key or committed track name makes one step.
 
-**Apps → History** opens `music-history`. Search by track or edit and click a row or a dot on the timeline. Edit anywhere on the timeline to start a branch. Click the old branch to return to it. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
+Open **History** beside the undo arrows or find it in **Apps** by searching for “undo” or “branches”. Search by track or edit and click a row or a dot on the timeline. Undo a few edits and make a different change to start a branch. The branch menu lists the last edit of each version. Choose one to return to it. Undo and Redo now follow that branch. A jump releases held notes and keeps playback and surviving device windows open. Opening a file still stops playback.
 
 History lasts for this desk session. The desk keeps differences between songs and shares internal audio takes. There is no step count limit. Near the 64 MiB budget the oldest runs of edits combine into larger steps. If only forks remain, older inactive tips can expire. Main volume, desktop and picker state and changes to the user preset library stay out of History.
 
