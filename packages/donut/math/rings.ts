@@ -21,7 +21,7 @@
    equal to the offsets' length); Cross is g = a × b ÷ CROSS_DEG. A new spread is one entry in RULES
    (its g from a and b, its most and least, how fast it can change) and one in SPREAD_WORDS. */
 
-import { SPREAD, ringScale, type Shape, type ShapeFamily, type ShapeId } from '@waterfallsim/donut/math/shapes';
+import { SHAPES, SPREAD, ringScale, type Shape, type ShapeFamily, type ShapeId } from '@waterfallsim/donut/math/shapes';
 import { fmtNum, fmtCoord } from '@waterfallsim/donut/math/format';
 
 /** How each number is spread over the shape (SPEC 58, 60). */
@@ -39,10 +39,11 @@ const D = Math.PI / 180;
 export const shortWay = (x: number): number => x - 360 * Math.round(x / 360);
 
 const scales = new Map<ShapeId, number>();
-/** ringScale of a shape by id, worked out once. */
+/** ringScale of a shape by id, worked out once. A morph spreads its numbers over its first shape's own
+ *  positions, so it has that shape's scale. */
 export function ringK(shape: Pick<Shape, 'id' | 'family' | 'point'>): number {
   let k = scales.get(shape.id);
-  if (k === undefined) { k = ringScale(shape); scales.set(shape.id, k); }
+  if (k === undefined) { k = ringScale(SHAPES[shape.id]); scales.set(shape.id, k); }
   return k;
 }
 

@@ -2,7 +2,7 @@
    Positions are (u, v) in the shape's own coordinates. */
 
 import { directionOf, lengthOf, type Pair } from '@waterfallsim/donut/math/pair';
-import { pitsOf, roundFlips, wrapPosition, type ShapeInfo } from '@waterfallsim/donut/math/shapes';
+import { pitsOf, roundFlips, SHAPES, wrapPosition, type ShapeInfo } from '@waterfallsim/donut/math/shapes';
 import { storedPair, type Term } from '@waterfallsim/donut/math/sum';
 import { turnAlong, cyclesAlong, POSITIONS_CEILING } from '@waterfallsim/donut/math/analyse';
 import { POSITIONS_PER_CYCLE } from '@waterfallsim/donut/math/limits';
@@ -221,7 +221,8 @@ export function walkTurn(shape: ShapeInfo, terms: Term[], path: UV[]): Walk {
     if (d !== null) { prev = d; prevI = i; }
     cum.push(total);
   }
-  if (unresolved && !throughPit) noJoin = true;
+  // A morph's circle can leave a surface with edges, where there is no field: no turn there either.
+  if ((unresolved || Number.isNaN(total)) && !throughPit) noJoin = true;
   return { cum, total, throughPit, noJoin, pits, jumpInside, pinInside };
 }
 
@@ -356,8 +357,13 @@ export function circlePoint(shape: ShapeInfo, at: UV, size: number, f: number): 
       // this shape's own tube (the donut: radius 0.42, its middle 1 from the axis; the horn torus:
       // 0.71 and 0.71). Round the hole the radius is the distance from the axis here; at the horn
       // torus's point it is 0, so it is kept to at least a twentieth of the tube's.
-      const tr = shape.point(0, 90)[2], mid = shape.point(0, 0)[0] - tr;
-      const R = Math.max(0.05 * tr, mid + tr * Math.cos(at.v * D));
+      const sizes = (of: ShapeInfo) => {
+        const tr = of.point(0, 90)[2], mid = of.point(0, 0)[0] - tr;
+        return { tr, R: Math.max(0.05 * tr, mid + tr * Math.cos(at.v * D)) };
+      };
+      let { tr, R } = sizes(shape);
+      // On a morph either can come out as exactly 0, and nothing can be divided by it: the shape's own then.
+      if (!tr || !R) ({ tr, R } = sizes(SHAPES[shape.id]));
       return { u: at.u + (size * c) / R / D, v: at.v + (size * s) / tr / D };
     }
     case 'tube':

@@ -3,11 +3,13 @@ import { test } from 'node:test'
 import { build } from 'esbuild'
 
 const { outputFiles } = await build({
-  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
+  stdin: { contents: ['scene', 'math', 'math/deform', 'surface/deformation', 'math/measure', 'examples', 'math/fft', 'math/pins', 'gallery', 'navigation', 'morph', 'survey', 'guides', 'lessons', 'math/pull', 'math/analyse', 'math/rings', 'calculator', 'calculus', 'research', 'encyclopedia', 'sources'].map(id =>
     "export * from '@waterfallsim/donut/" + id + "'").join('\n'), resolveDir: process.cwd() + '/packages/donut' },
   bundle: true, write: false, format: 'esm', platform: 'neutral', target: 'es2022',
 })
+const bundle = 'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 const {
+  measureWalk, turnAlong, takeOut, shelve, newTermId, pinName,
   dropPin, surveyPatch, editPin, surveyFor, reorderPin, measurePins, surveyCSV, pinLimit,
   browsePresets, presetSections, surfaceLibrary, capture, presetScene, fft,
   DonutDocument, opening, recall, sample, position, readPoint, addNumber, encodeScene, decodeScene,
@@ -16,7 +18,7 @@ const {
   defaultMotion, easings, fronts, matches, toolExample, point3,
   startMix, mixScene, swapMix, blendRows, mixLayers, presetSlot, ruler, inspectPoint, arcReading, moveView, zoomView, homeView, CameraNavigation,
   pullIndex, compareSpectrum, calculate, integrate, differentiate, calculus, gridTrial, gridSurvey, seamSurvey, catalog, searchArticles, worked, presetTerms, studies, tableCsv, references, controlArticles,
-} = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
+} = await import(bundle)
 
 test('the WaterfallScript example reads the opening field without moving the probe', async () => {
   const result = await build({
@@ -639,4 +641,70 @@ test('the pinch example closes the inner radius continuously and the guided exam
     doc.undo()
     assert.deepEqual(doc.value,s)
   }
+})
+
+const morphing = (source, target, at, motion = {}) => {
+  const s = { ...opening(), ...position(source) }
+  const mix = startMix(s)
+  return mixScene(s, { ...mix, a: shapeSlot(mix.a, source), b: shapeSlot(mix.a, target), position: at, motion: { ...mix.motion, ...motion } })
+}
+
+test('reading a morph first leaves the scale of the shape itself alone', async () => {
+  const fresh = await import(bundle + '#scale')
+  const s = morphing('donut', 'sheet', .5)
+  const moving = fresh.ringK(fresh.sceneShape(s))
+  assert.ok(Math.abs(fresh.ringK(fresh.SHAPES.donut) - .42) < 1e-12)
+  assert.equal(moving, fresh.ringK(fresh.SHAPES.donut))
+})
+
+test('a circle that leaves a morphing surface finishes and has no turn', () => {
+  // Off the edge of a disc or a sheet a number that is not whole has no field. The walk halved for ever there.
+  let reads = 0
+  const missing = () => {
+    if (++reads > 1000) throw Error('still halving')
+    return { x: NaN, y: NaN }
+  }
+  assert.equal(turnAlong(missing, 0, 1, { x: 1, y: 0 }, { x: NaN, y: NaN }), null)
+  assert.equal(turnAlong(missing, 0, 1, { x: NaN, y: NaN }, { x: 1, y: 0 }), null)
+  for (const n of [2.5, 1.5]) {
+    const s = morphing('horn', 'disc', .5)
+    s.terms = s.mix.a.deck.terms = s.mix.b.deck.terms = addNumber(s.terms, n)
+    const { walk } = sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', { u: 64, v: 0 }, s.probe2, 'circle', .2))
+    // The panel prints the turn unless one of these is set.
+    assert.ok(walk.noJoin && !walk.throughPit)
+  }
+})
+
+test('a circle reads when a morph brings the measured tube or its distance from the axis to nothing', () => {
+  // The circle divides by the tube, read as the height at (0, 90), and by the distance from the axis at the probe.
+  const tube = morphing('donut', 'sheet', .5, { lift: -.21 })
+  const axis = { ...morphing('horn', 'disc', .5, { front: 'Along V', delay: 50, lift: -.5 }), probe: { u: 30, v: 0 } }
+  assert.equal(sceneShape(tube).point(0, 90)[2], 0)
+  assert.equal(sceneShape(axis).point(0, 0)[0], 0)
+  for (const s of [tube, axis]) {
+    assert.ok(Number.isFinite(arcReading(s, true).length))
+    const { route } = sample(s, () => measureWalk(sceneShape(s), s.terms, 'loop', s.probe, s.probe2, 'circle', .2))
+    assert.ok(route.points.every(p => Number.isFinite(p.u) && Number.isFinite(p.v)))
+  }
+})
+
+test('the same saved surface can be applied and taken out twice', () => {
+  const s = opening()
+  const n = s.terms.find(t => t.m === 0).n
+  const take = value => {
+    const { left, taken } = takeOut(value.terms, n)
+    assert.ok(taken.length)
+    return { ...value, terms: left, shelf: shelve(value.shelf, taken, newTermId) }
+  }
+  const once = take(s)
+  const twice = take({ ...once, terms: structuredClone(s.terms) })
+  assert.equal(decodeScene(encodeScene(twice)).shelf.length, twice.shelf.length)
+})
+
+test('a pasted pin name keeps its words', () => {
+  assert.equal(pinName('  inner\tring\r\n2 '), 'inner ring 2')
+  const s = { ...opening(), ...dropPin(opening(), { u: 10, v: 20 }) }
+  const id = surveyFor(s).pins[0].id
+  const named = { ...s, ...editPin(s, id, { name: pinName('inner\tring') }) }
+  assert.equal(surveyFor(decodeScene(encodeScene(named))).pins[0].name, 'inner ring')
 })

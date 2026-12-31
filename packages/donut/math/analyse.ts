@@ -280,6 +280,7 @@ export function turnAlong(f: (t: number) => Pair, t0: number, t1: number, a: Pai
   const da = directionOf(a), db = directionOf(b);
   if (da === null || db === null) return null;
   const d = ((((db - da) % 360) + 540) % 360) - 180;
+  if (Number.isNaN(d)) return null; // no field there: every half is NaN again, down to 2^30 of them
   if (Math.abs(d) <= 45 || depth >= 30) return d;
   const tm = (t0 + t1) / 2, m = f(tm);
   if (lengthOf(m) < 1e-12) return null;
