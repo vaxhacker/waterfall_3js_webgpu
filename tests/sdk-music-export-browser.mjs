@@ -24,11 +24,12 @@ const { outputFiles } = await build({
       import * as transport from '@waterfallmusic/sdk/transport'
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { MusicProject } from '@waterfallmusic/sdk/project'
+      import { musicOutput } from '@waterfallmusic/sdk/output'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
       import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, musicOutput, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -260,7 +261,14 @@ try {
         }
         numbers.start()
       })
-      await transport.play()
+      // A sample-by-sample comparison needs the export rate even on a 44.1 kHz device.
+      const previous = kit.musicOutput.value.rate
+      kit.musicOutput.set({ rate })
+      try {
+        await transport.play()
+      } finally {
+        kit.musicOutput.set({ rate: previous })
+      }
       const live = context.sampleRate
       await new Promise(done => setTimeout(done, (seconds + 1.5) * 1000))
       transport.stop()
@@ -365,8 +373,12 @@ try {
       const samples = new AudioBuffer({ length: 12000, numberOfChannels: 1, sampleRate: rate })
       for (const i of places) samples.getChannelData(0)[i] = .25
       const strip = p.addAudioTrack()
-      p.clips.loadBuffer(0, samples)
-      p.routeClip(0, strip)
+      // The clip deck only previews takes. Play the impulses at the pad's root pitch.
+      p.sampler.loadBuffer(1, samples)
+      p.sampler.route({ channel: 2, keyPad: 1 })
+      p.routeAudio(2, strip)
+      p.sequence.setChannel(2, { volume: 127, expression: 127, pan: 64 })
+      p.sequence.setStep(2, 1, { note: 60, velocity: 127 })
       const levels = buffer => places.map(i => buffer.getChannelData(0)[i])
       const stems = []
       try {
@@ -587,11 +599,8 @@ try {
     await toolbar.focus()
     await page.keyboard.press('Enter')
     await panel.waitFor()
-    await page.waitForFunction(() => {
-      const find = root => root?.activeElement ? find(root.activeElement.shadowRoot) ?? root.activeElement : undefined
-      return find(document)?.textContent.trim() === 'Export'
-    })
-    assert.ok(await focused(start))
+    // The shared key puts the label on the focused button and the text in its slot.
+    await start.and(page.locator(':focus')).waitFor()
     if (shots) await page.screenshot({ path: join(shots, '1440-export.png') })
     const main = await saved(() => page.keyboard.press('Enter'))
     assert.equal(main.name, 'waterfallmusic.wav')
@@ -717,7 +726,7 @@ try {
       if (shots) await phone.screenshot({ path: join(shots, width + (forced ? '-forced' : '') + '-export.png') })
       const layout = await view.evaluate(host => {
         const box = host.getBoundingClientRect()
-        const controls = [...host.shadowRoot.querySelectorAll('button,music-dropdown,input[type=number],.checks label')]
+        const controls = [...host.shadowRoot.querySelectorAll('button,music-key,music-dropdown,input[type=number],.checks label')]
         return {
           overflow: host.scrollWidth - host.clientWidth,
           outside: controls.filter(node => {
