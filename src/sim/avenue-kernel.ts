@@ -243,13 +243,15 @@ export function avenueCore(
   }
   // Glide to the dry wire at zero. Interpolating a resonant filter's
   // denominator to [1, 0, 0] while its state rings can punch a hole in bass.
-  function toneSection() {
+  function fadedSection() {
     const filter = section(), wet = smooth(0)
     return {
-      set(shape: number, hz: number, gain: number, q: number) {
+      set(shape: number, hz: number, gain = 0, q?: number) {
+        // Zero Hz bypasses the high and low passes. For EQ, zero dB is flat.
+        const on = shape === 5 || shape === 6 ? hz : gain
         const fresh = !glide || wet.silent()
-        wet.set(gain ? 1 : 0)
-        if (!gain) return
+        wet.set(on ? 1 : 0)
+        if (!on) return
         if (fresh) filter.reset()
         filter.set(shape, hz, gain, q, fresh)
       },
@@ -263,18 +265,18 @@ export function avenueCore(
     }
   }
   function keyFilter(kind: number) {
-    const filters = Array.from({ length: kind === 2 ? 1 : 4 }, section),
+    const filters = Array.from({ length: 4 }, section),
       mix = smooth(0)
-    function setup(on: number, hz: number, gain = 0) {
+    function setup(on: number, hz: number) {
       // Fade the filter itself on bypass. A live dial keeps its history.
       const fresh = !glide || mix.silent()
       mix.set(on)
       if (!on) return
       for (const [i, filter] of filters.entries()) {
         // The four conjugate pole pairs of an eighth-order Butterworth.
-        const q = kind === 2 ? 1 : 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
+        const q = 1 / (2 * Math.cos(((2 * i + 1) * pi) / 16))
         if (fresh) filter.reset()
-        filter.set(kind, hz, gain, q, fresh)
+        filter.set(kind, hz, 0, q, fresh)
       }
     }
     function run(x: number) {
@@ -309,17 +311,17 @@ export function avenueCore(
     const val = (k: string) => frame[letter + k]!
     const tapeHigh = section(),
       tapeLow = section(),
-      bass = section(),
-      high = section(),
-      bell = toneSection(),
+      bass = fadedSection(),
+      high = fadedSection(),
+      bell = fadedSection(),
       keyHighPass = keyFilter(5),
-      keyBell = keyFilter(2),
+      keyBell = fadedSection(),
       keyLowPass = keyFilter(6)
-    const bands = Array.from({ length: 4 }, toneSection),
+    const bands = Array.from({ length: 4 }, fadedSection),
       audition = Array.from({ length: 4 }, section)
     const solos = Array.from({ length: 4 }, () => smooth(0)),
       chain = smooth(1),
-      turns = [smooth(0), smooth(0)],
+      turns = [smooth(0), smooth(0)] as const,
       quadrature = new Float64Array(8),
       prev = new Float64Array(8)
     const left = letter === 'L'
@@ -361,29 +363,46 @@ export function avenueCore(
         tapeLow.firstOrder(scale, -c * scale, d)
       }
     }
+    // Inactive paths stop processing samples. Clear only the returning path,
+    // so that a switch reversed during a fade keeps its current history.
+    function setTurn(index: 0 | 1, on: boolean) {
+      const turn = turns[index]
+      if (on && turn.silent()) {
+        quadrature.fill(0, 4 * index, 4 * index + 4)
+        prev.fill(0, 4 * index, 4 * index + 4)
+      }
+      turn.set(+on)
+    }
     function setup() {
       tape(val('tape'))
       input.set(amp(val('trim') + (left ? -1 : 1) * frame.balance!) * (val('pole') ? -1 : 1))
       out.set(amp(val('fader')))
-      turns[left ? 1 : 0]!.set(+(frame.phase === 0))
-      turns[left ? 0 : 1]!.set(+(frame.phase === 2))
+      setTurn(left ? 1 : 0, frame.phase === 0)
+      setTurn(left ? 0 : 1, frame.phase === 2)
       let solo = 0
-      for (let b = 0; b < 4; b++) if (val('on' + b) && val('solo' + b)) solo++
+      for (let b = 0; b < 4; b++) if (val(`on${b}`) && val(`solo${b}`)) solo++
+      const resume = !solo && chain.silent()
       chain.set(solo ? 0 : 1)
       for (let b = 0; b < 4; b++) {
-        const hz = bank.centers[b]![val('hz' + b)]!,
-          shape = val('shape' + b)
-        const enabled = val('on' + b)
-        bands[b]!.set(shape, hz, enabled ? val('gain' + b) : 0, widths[shape]!)
-        solos[b]!.set(enabled && val('solo' + b) ? amp(val('gain' + b)) / solo : 0)
-        audition[b]!.set(shape === 0 ? 6 : shape === 4 ? 5 : 7, hz, 0, widths[shape]!)
+        const hz = bank.centers[b]![val(`hz${b}`)]!,
+          shape = val(`shape${b}`),
+          width = widths[shape]!,
+          enabled = val(`on${b}`),
+          gain = enabled ? val(`gain${b}`) : 0,
+          soloed = enabled && val(`solo${b}`)
+        const band = bands[b]!, monitor = audition[b]!, level = solos[b]!
+        band.set(shape, hz, gain, width)
+        if (resume) band.reset()
+        monitor.set(shape === 0 ? 6 : shape === 4 ? 5 : 7, hz, 0, width)
+        if (soloed && level.silent()) monitor.reset()
+        level.set(soloed ? amp(gain) / solo : 0)
       }
       bass.set(5, bank.highPass[val('highPass')]!)
       high.set(6, bank.lowPass[val('lowPass')]!)
       bell.set(2, bank.presence[val('presence')]!, val('lift'), 0.95)
       const sc = val('sc')
       keyHighPass.setup(sc && val('hpOn'), val('hp'))
-      keyBell.setup(sc && val('bellOn'), val('bell'), val('boost'))
+      keyBell.set(2, val('bell'), sc && val('bellOn') ? val('boost') : 0, 1)
       keyLowPass.setup(sc && val('lpOn'), val('lp'))
       // ST has one detector. Its ratio also sets the lift on both sides.
       const speed = (frame.LimiterMode ? val('recovery') : frame.Lrecovery!) - 1
@@ -423,8 +442,8 @@ export function avenueCore(
     // Two cascaded all-pass paths form a wide-band quadrature pair. The switch
     // fades between them and the direct sound.
     function shift(x: number) {
-      const a = turns[0]!.step(),
-        b = turns[1]!.step()
+      const a = turns[0].step(),
+        b = turns[1].step()
       if (!a && !b) return x
       return (1 - a - b) * x + (a ? a * path(x, 0) : 0) + (b ? b * path(x, 4) : 0)
     }

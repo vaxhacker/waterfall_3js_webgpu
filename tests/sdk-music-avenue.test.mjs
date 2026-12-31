@@ -306,6 +306,24 @@ test('Every Avenue rotary control, both sidechain banks and both output faders r
     await check(side + 'fader', 'input[aria-label="' + side + ' output"]')
   }
   assert.equal(seen.size, 58)
+  // A typed value may round to the existing step. The number, knob and
+  // underlying control must agree even when that edit has no effect.
+  const type = async (label, key, text, expected) => {
+    const field = root.querySelector(`input[aria-label="${label} value"]`)
+    field.value = text
+    field.dispatchEvent(new window.Event('change'))
+    await ready()
+    assert.equal(read()[key], expected)
+    assert.equal(field.valueAsNumber, expected)
+    assert.equal(Number(field.closest('.knob').querySelector('.rotor').getAttribute('aria-valuenow')), expected)
+  }
+  await type('R Band 1 gain', 'Rgain0', '0.02', 0)
+  await type('R Input', 'Rtrim', '0.18', 0.2)
+  await type('R Input', 'Rtrim', '0.19', 0.2)
+  await type('R Input', 'Rtrim', '', 0.2)
+  row().settings.write({ LimiterMode: 0, Lratio: 50, Rratio: 85 })
+  await ready()
+  await type('R Ratio', 'Lratio', '50.1', 50)
   row().settings.write({ ToneMode: 2, Lsolo0: 1, Rsolo2: 1, Llisten: 1, Rlisten: 1, Rgain2: 4 })
   await ready()
   const clear = root.querySelector('button.auditions')

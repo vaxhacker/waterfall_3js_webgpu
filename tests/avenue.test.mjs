@@ -636,6 +636,68 @@ test('Resetting a ringing bass boost to zero fades cleanly back to dry in both e
   }
 })
 
+test('Returning to a solo, the whole tone chain or a phase path cannot replay an old note', () => {
+  const rate = 48000
+  const bass = { ToneOn: 1, Lhz0: 0, Lshape0: 3, Lgain0: 10 }
+  const note = Float32Array.from({ length: rate / 2 }, (_, i) => 0.2 * Math.sin(2 * Math.PI * 32 * i / rate))
+  for (const quality of [0, 1]) {
+    for (const [initial, change] of [
+      [{ ...bass, Lsolo0: 1 }, { Lsolo0: 0 }],
+      [bass, { Lsolo1: 1 }],
+      [{ InputOn: 1, phase: 2 }, { phase: 1 }],
+      [{ InputOn: 1, phase: 2 }, { phase: 0 }],
+    ]) {
+      const p = patch({ quality, ...initial }), unit = m.avenueKernel(rate, p)
+      const l = new Float32Array(rate), r = new Float32Array(rate)
+      const feed = (t, length, x) => unit.process(t, x, x, l.subarray(0, length), r.subarray(0, length))
+      feed(0, note.length, note)
+      unit.update({ ...p, ...change })
+      feed(0.5, rate / 10, note)
+      feed(0.6, rate)
+      unit.update(p)
+      feed(1.6, rate / 5)
+      for (const side of [l, r]) {
+        const peak = Math.max(...side.subarray(0, rate / 5).map(Math.abs))
+        assert.ok(peak < 1e-6, JSON.stringify({ quality, initial, change, peak }))
+      }
+    }
+  }
+})
+
+test('Pass-filter bypass and sidechain bell reset stay near the endpoint levels', () => {
+  const rate = 48000
+  const key = {
+    LimiterOn: 1, Lsc: 1, Rsc: 1, Llisten: 1, Rlisten: 1,
+    LbellOn: 1, RbellOn: 1, Lbell: 100, Rbell: 100,
+  }
+  for (const quality of [0, 1]) {
+    for (const [hz, initial, change, gain] of [
+      [1000, { FilterOn: 1 }, { LhighPass: 1, RhighPass: 1 }, 0],
+      [1000, { FilterOn: 1, LhighPass: 1, RhighPass: 1 }, { LhighPass: 0, RhighPass: 0 }, 0],
+      [1000, { FilterOn: 1 }, { LlowPass: 5, RlowPass: 5 }, 0],
+      [100, { ...key, Lboost: 10, Rboost: 10 }, { Lboost: 0, Rboost: 0 }, 10],
+      [100, { ...key, Lboost: -10, Rboost: -10 }, { Lboost: 0, Rboost: 0 }, -10],
+    ]) {
+      const p = patch({ quality, ...initial }), unit = m.avenueKernel(rate, p)
+      // Quadrature input gives a level at every sample, including the fade.
+      const wave = fn => Float32Array.from({ length: rate / 5 }, (_, i) => 0.01 * fn(2 * Math.PI * hz * i / rate))
+      const x = wave(Math.sin), y = wave(Math.cos), l = new Float32Array(x.length), r = new Float32Array(x.length)
+      const level = i => db(100 * Math.hypot(l.at(i), r.at(i)))
+      unit.process(0, x, y, l, r)
+      near(level(-1), gain, 0.01, 'initial gain')
+      unit.update({ ...p, ...change })
+      unit.process(0.2, x, y, l, r)
+      near(level(-1), 0, 0.01, 'settled gain')
+      let excursion = 0
+      for (let i = 0; i < l.length; i++) {
+        const v = level(i)
+        excursion = Math.max(excursion, Math.min(gain, 0) - v, v - Math.max(gain, 0))
+      }
+      assert.ok(excursion < 0.15, JSON.stringify({ quality, initial, change, excursion }))
+    }
+  }
+})
+
 test('Live 16 kHz shelves preserve the lower octave, midpoint and reciprocal cut', () => {
   for (const rate of [44100, 48000]) {
     for (const shape of [0, 4]) for (const gain of [0.05, 3, 10]) {
