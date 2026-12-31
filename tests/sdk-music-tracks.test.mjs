@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
+  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
   constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, songDevices, stripDevices,
   studioApp, synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
@@ -219,7 +219,6 @@ test('every device that fits a track goes there, is heard, comes off without a t
     if (kind === 'instrument') {
       assert.ok(project.tracks.audio.includes(project.audioTo(n)), key)
       assert.ok(project.audioInputs().get(project.audioTo(n))?.length, key + ' feeds its strip')
-      assert.equal(project.canUndoInput, true)
     }
     const audio = project.tracks.audio
     const before = docs.save()
@@ -494,10 +493,11 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
     if (!row.offTrack && !/^generator:|^strip:EQ\+:/.test(row.key)) assert.ok(shown.has(row.key), row.key)
 })
 
-test('undoRemoveTrack restores every device of every track', t => {
+test('History restores every device of every track', t => {
   const { project, docs } = desk(t)
   everything(project)
   project.sequence.setTrack(16, { channel: 16 })
+  const history = songHistory(t, docs)
   for (const n of project.tracks.midi.slice()) {
     project.sequence.selectChannel(n)
     const before = docs.save()
@@ -505,30 +505,10 @@ test('undoRemoveTrack restores every device of every track', t => {
     project.removeMidiTrack(n)
     assert.deepEqual(trackDevices(project, n), [])
     assert.ok(!Object.values(project.constellation).some(slot => slot.channel === n), 'Nothing waits for the number')
-    project.undoRemoveTrack()
+    history.undo()
     assert.deepEqual(trackDevices(project, n).map(d => [d.uid, d.bypassed]), listed)
     assert.deepEqual(JSON.parse(docs.save()), JSON.parse(before))
   }
-})
-
-test('in a song from before the gates, a sound that leaves its track goes quiet', t => {
-  const { project, docs } = desk(t)
-  const song = JSON.parse(docs.save())
-  song.legacySources = true
-  song.clipOutputs = ['Field', 'Grains']
-  song.trackLayout = { midi: [1, 2], audio: mixerBuses.map(b => b.id) }
-  song.settings.audioBells = 33
-  docs.load(JSON.stringify(song))
-  const free = () => songDevices(project).find(d => d.entry.key === 'studio:bells')
-  assert.equal(free().reason, 'This older song plays it without a track.')
-  addDevice(project, 1, 'studio:bells')
-  assert.equal(free(), undefined)
-  assert.equal(project.settings.audioBells, 33)
-  const undo = on(project, 1, 'studio:bells').remove()
-  assert.equal(free(), undefined, 'It does not start to play by itself')
-  undo()
-  assert.equal(project.settings.audioBells, 33)
-  assert.equal(on(project, 1, 'studio:bells').entry.title, 'Belfry')
 })
 
 test('effects have one plain folder per type', () => {
@@ -813,16 +793,16 @@ test('the first instrument on a new channel connects it to its own audio channel
   assert.deepEqual(outputs(p, 2), ['off', []])
   let events = 0
   p.addEventListener('tracks', () => events++)
+  const history = songHistory(t, p)
   addDevice(p, 2, 'chain:glassfin')
   assert.deepEqual(outputs(p, 2), [slots[1], [slots[1]]], 'MIDI 02 belongs to Audio 02')
   assert.equal(events, 1)
   assert.equal(p.destination(2, 'Synth'), slots[1])
-  p.undoInput()
+  history.undo()
   assert.deepEqual(outputs(p, 2), ['off', []])
-  assert.equal(p.canUndoInput, false)
-  assert.ok(p.sequence.chain(2).order.includes('glassfin'), 'Undo takes the connection, not the device')
+  assert.ok(!p.sequence.chain(2).order.includes('glassfin'))
   addDevice(p, 2, 'chain:driftbank')
-  assert.deepEqual(outputs(p, 2), ['off', []], 'The next instrument ignored the undo')
+  assert.deepEqual(outputs(p, 2), [slots[1], [slots[1]]])
 })
 
 test('every kind of instrument connects a new channel, from every menu', t => {
@@ -837,9 +817,10 @@ test('every kind of instrument connects a new channel, from every menu', t => {
     const p = empty(t)
     p.sequence.setStep(1, 1, { note: 60, velocity: 90 })
     assert.deepEqual(outputs(p), ['off', []], name + ': notes alone need no output')
+    const history = songHistory(t, p)
     attach(p)
     assert.deepEqual(outputs(p), [slots[0], [slots[0]]], name)
-    p.undoInput()
+    history.undo()
     assert.deepEqual(outputs(p), ['off', []], name)
     // Later edits leave the refusal alone.
     p.sequence.setStep(1, 2, { note: 60, velocity: 90 })
@@ -853,23 +834,25 @@ test('an audio channel that is already there is used, and undo keeps it', t => {
   p.addAudioTrack()
   p.addAudioTrack()
   assert.equal(p.audioTo(2), 'off')
+  const history = songHistory(t, p)
   addDevice(p, 2, 'chain:glassfin')
   assert.deepEqual(outputs(p, 2), [slots[1], slots.slice(0, 2)])
-  p.undoInput()
+  history.undo()
   assert.deepEqual(outputs(p, 2), ['off', slots.slice(0, 2)])
 })
 
 test('a new channel gets an audio channel of its own when another one plays into the matching one', t => {
   const p = empty(t, 2)
   p.routeAudio(2, slots[0])
+  const history = songHistory(t, p)
   p.sequence.editChain(1, { add: 'glassfin' })
   assert.deepEqual(outputs(p), [slots[1], slots.slice(0, 2)])
   assert.equal(p.audioTo(2), slots[0])
-  p.undoInput()
+  history.undo()
   assert.deepEqual(outputs(p), ['off', slots.slice(0, 1)])
 })
 
-test('undo keeps an added audio channel that somebody has used since', t => {
+test('undo steps back through later uses of a new audio channel before removing it', t => {
   for (const use of [
     p => p.tune({ ['audioMix' + slots[0] + 'Dry']: -6 }),
     p => p.renameAudio(1, 'Bells'),
@@ -880,11 +863,14 @@ test('undo keeps an added audio channel that somebody has used since', t => {
     p => p.routeReturn('A', slots[0]),
   ]) {
     const p = empty(t)
+    const history = songHistory(t, p)
     addDevice(p, 1, 'chain:glassfin')
+    history.look()
     use(p)
-    p.undoInput()
-    assert.equal(p.audioTo(1), 'off')
-    assert.ok(p.tracks.audio.includes(slots[0]), String(use))
+    history.undo()
+    assert.deepEqual(outputs(p), [slots[0], [slots[0]]], String(use))
+    history.undo()
+    assert.deepEqual(outputs(p), ['off', []])
   }
 })
 
@@ -908,12 +894,14 @@ test('an output that somebody chose or turned off stays as it is', t => {
   // A removed channel comes back as it was, new or decided.
   const refused = empty(t)
   refused.routeAudio(1, 'off')
+  const chosenOff = songHistory(t, refused)
   refused.removeMidiTrack(1)
-  refused.undoRemoveTrack()
+  chosenOff.undo()
   assert.deepEqual(add(refused), ['off', []])
   const back = empty(t)
+  const automatic = songHistory(t, back)
   back.removeMidiTrack(1)
-  back.undoRemoveTrack()
+  automatic.undo()
   assert.deepEqual(add(back), [slots[0], [slots[0]]])
 })
 
@@ -962,10 +950,11 @@ test('with all 16 audio channels in use, a new instrument shares one instead of 
     const p = empty(t, 2)
     for (const id of slots) p.routeStrip(id, 'sends')
     p.routeAudio(2, slots[0])
+    const history = songHistory(t, p)
     attach(p)
     assert.ok(to(p.audioTo(1)), p.audioTo(1))
     assert.equal(p.tracks.audio.length, 16)
-    p.undoInput()
+    history.undo()
     assert.equal(p.audioTo(1), 'off')
     assert.equal(p.audioTo(2), slots[0])
     assert.equal(p.tracks.audio.length, 16, 'Undo leaves the shared audio channel')

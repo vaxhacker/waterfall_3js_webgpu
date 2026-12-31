@@ -18,7 +18,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
-import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
+import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
 import {
   isStudioReturn,
   readReturns,
@@ -130,7 +130,7 @@ function clips(
     const bus = song.clipTo(index)
     if (bus === 'off') return undefined
     const feed = song.stripFeeds[bus]
-    return feed && (feed.monitor ?? 'in') === 'in' ? undefined : input(mix, bus)
+    return feed ? undefined : input(mix, bus)
   }
   const outputs = ([0, 1] as const).map(index => routedOutput(sends[index], target(index)))
   const route = () => {
@@ -607,13 +607,6 @@ export class MusicTransport extends EventTarget {
     project.addEventListener('midi-track-removed', this.trackRemoved)
     this.metronome.addEventListener('change', this.tickOn)
   }
-  /** Whether a track is armed. The desk records in passes, not from Play, so for
-   * now this is what the count-in and "only while recording" go by. */
-  get armed() {
-    const { sequence, stripFeeds } = this.project
-    // A host can play a smaller project that has no strips.
-    return !!sequence.armedInputs.length || Object.values(stripFeeds ?? {}).some(feed => feed?.armed)
-  }
   /** Whether the bars before the song are being counted. */
   get countingIn() {
     const ctx = this.project.audio.context
@@ -625,7 +618,7 @@ export class MusicTransport extends EventTarget {
     const { sequence } = this.project
     const { tempo, length, bars, seconds, signature } = sequence
     const score = { tempo, length, bars, seconds, unit: signature.unit }
-    this.metronome.schedule(ctx, this.clock, score, this.armed, this.countIn)
+    this.metronome.schedule(ctx, this.clock, score, this.countIn)
   }
   /** Tap once for every beat of the signature. The tempo changes when the taps
    * are even, because it starts the song's clock again. `at` is the time of the
@@ -977,9 +970,9 @@ export class MusicTransport extends EventTarget {
     sequence.advanceGenerators(place, true)
     if (!loop?.jumps && !sequence.hasPlayedBars(sequence.lapNumber(place))) sequence.forgetPlayedBars()
   }
-  /** Start the song. With an armed track the chosen bars are counted first. */
+  /** Start the song. Count the chosen bars before each Play. */
   play() {
-    return this.begin(this.armed ? this.metronome.describe().countIn : 0)
+    return this.begin(this.metronome.describe().countIn)
   }
   private async begin(countIn: number) {
     if (this.closed || this.playing || this.starting) return
@@ -1186,8 +1179,7 @@ export function renderTap(project: MusicProject, source?: AudioTap) {
 /** Copy everything that sounds, so later edits cannot reach a render. */
 function snapshot(project: MusicProject) {
   const song = new MusicProject(createClipDeck({ allowFileImport: false, strips: project.clips.takes() }))
-  // Older songs can hold more strips than a new song may open.
-  song.restoreTracks(everyTrack)
+  song.prepareTracks()
   song.instruments.legacy = project.instruments.legacy
   song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
@@ -1196,8 +1188,7 @@ function snapshot(project: MusicProject) {
   song.constellation = structuredClone(data.constellation)
   song.placements.restore(data.devices)
   song.restoreReturns(project.returnLanes)
-  // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
-  song.replaceSubmix(data.submix, false, data.sendModes, project.activeStripFeeds())
+  song.replaceSubmix(data.submix, data.sendModes, project.stripFeeds)
   sequence.replaceFrom(project.sequence)
   song.sampler.replaceFrom(project.sampler)
   // A bounce includes held controller values. Saved projects omit them.
@@ -1226,7 +1217,7 @@ export function onlyStrip(song: MusicProject, bus: Bus) {
     return lane ? [...out, ...sends(lane)] : out
   }
   // Listen to the selected strip's inputs without printing other monitors of its output.
-  const feeds = song.activeStripFeeds()
+  const feeds = song.stripFeeds
   const feedsStrip = (id: ChannelId) => reachesChannel(id, bus, node => next(node, feeds))
   const others = lanes.filter(id => !feedsStrip(song.returnChannel(id)))
   for (const id of lanes) {
@@ -1360,7 +1351,7 @@ async function render(
     const alone = only && onlyStrip(song, only)
     // The group must process the track, without adding its own instruments or clips.
     const isolated: Partial<Record<Bus, GainNode>> = {}
-    const feeds = { ...song.activeStripFeeds() }
+    const feeds = { ...song.stripFeeds }
     for (const id of alone?.downstream ?? []) {
       isolated[id] = ctx.createGain()
       delete feeds[id]

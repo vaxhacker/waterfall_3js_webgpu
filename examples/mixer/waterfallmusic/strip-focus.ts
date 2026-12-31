@@ -1,7 +1,7 @@
 import type { LitElement, ReactiveController } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 
-const controls = 'button, input, select, mixer-channel-name, mixer-channel-monitor, music-route-menu'
+const controls = 'button, input, select, mixer-channel-name, music-route-menu'
 
 /** One tab stop for a row of strips. Arrow keys move along the row and Enter
  * selects, so focus alone changes nothing. Down goes into a strip. Tab then

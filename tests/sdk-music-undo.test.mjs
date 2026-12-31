@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { constellation, mixerBuses, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
+import { constellation, mixerBuses, songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, StepSequence } from './midi/workstation.mjs'
 
-// Bringing a removed track back must never cost anything done since.
+// Each step restores the complete song, including its links.
 function desk(t, midi = 0, audio = 0) {
   const project = new MusicProject()
   const transport = new MusicTransport(project)
@@ -19,36 +19,32 @@ function desk(t, midi = 0, audio = 0) {
   return { p: project, s: project.sequence, docs, transport, strips }
 }
 
-test('a track whose loop no longer fits stays removed, says why and can return later', t => {
+test('history keeps different loop lengths on separate branches', t => {
   const { p, s, docs } = desk(t, 2)
   s.setStep(1, 1, { note: 60, velocity: 90, bar: 5 })
+  const history = songHistory(t, docs)
   p.removeMidiTrack(1)
+  history.look()
   s.setStep(2, 1, { note: 62, velocity: 90, bar: 4 })
-  const before = docs.save()
-  assert.equal(p.undoRemoveTrack(), false)
-  assert.match(p.undoProblem, /^MIDI 01 · PX-24XXL cannot come back yet\. .*16 bars/)
-  assert.equal(docs.save(), before)
-  assert.equal(p.removedTrack, 'MIDI 01 · PX-24XXL')
-  s.setStep(2, 1, { note: 62, velocity: 90, bar: 1 })
-  assert.equal(p.undoRemoveTrack(), true)
-  assert.equal(p.undoProblem, undefined)
+  history.look()
+  const branch = history.line.at, before = docs.save()
+  assert.ok(history.go(0))
   assert.equal(s.steps(1)[0].bar, 5)
-  assert.doesNotThrow(() => docs.load(docs.save()))
+  s.setStep(1, 1, { velocity: 71 })
+  history.look()
+  assert.ok(history.go(branch))
+  assert.equal(docs.save(), before)
 })
 
 test('a listener that refills the slot at once keeps its own notes', t => {
   const { p, s } = desk(t, 1)
   s.setStep(1, 1, { note: 40, velocity: 90 })
-  const labels = []
-  p.addEventListener('tracks', () => labels.push(p.removedTrack))
   p.addEventListener('tracks', () => {
     if (p.tracks.midi.length) return
     p.addMidiTrack()
     s.setStep(1, 1, { note: 77, velocity: 90 })
   })
   p.removeMidiTrack(1)
-  assert.equal(labels[0], 'MIDI 01 · PX-24XXL', 'The removal is already on offer when listeners hear of it')
-  assert.equal(p.undoRemoveTrack(), false)
   assert.equal(s.steps(1)[0].note, 77)
 })
 
@@ -58,67 +54,27 @@ test('a script that writes into a removed slot owns it', t => {
   p.removeMidiTrack(1)
   new MusicScript(p, transport).run('step(1, 1, {note:77, velocity:90})')
   assert.deepEqual(p.tracks.midi, [1])
-  assert.equal(p.undoRemoveTrack(), false)
   assert.equal(s.steps(1)[0].note, 77)
 })
 
 test('layers come back in their order, with or without a change of main channel', t => {
   const { p, s, docs } = desk(t, 4)
+  const history = songHistory(t, p)
   s.setTrack(1, { ...s.track(1), channel: 2 })
   s.setLayers(1, [1])
   s.setLayers(4, [2, 3])
   const before = docs.save()
+  history.look()
   p.removeMidiTrack(2)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
-  p.removeMidiTrack(2)
-  s.setLayers(4, [3, 1])
-  p.undoRemoveTrack()
-  assert.deepEqual(s.layerChannels(4), [3, 1, 2], 'A later edit keeps its order')
-})
-
-test('links never reach a new track that took an old number', t => {
-  const { p, s, strips: [a, b, c] } = desk(t, 3, 4)
-  s.setRouting(1, { to: 2 })
-  p.routeAudio(3, b, false)
-  p.routeStrip(a, b)
-  p.removeMidiTrack(2)
-  p.removeMidiTrack(1)
-  assert.equal(p.addMidiTrack(), 1)
-  p.undoRemoveTrack()
-  assert.deepEqual(p.tracks.midi, [1, 2, 3])
-  assert.deepEqual(s.routing(1), {})
-  p.removeAudioTrack(b)
-  p.removeAudioTrack(a)
-  assert.equal(p.addAudioTrack(), a)
-  p.removeMidiTrack(3)
-  p.addMidiTrack()
-  p.undoRemoveTrack()
-  assert.ok(p.tracks.audio.includes(b) && p.tracks.audio.includes(c))
-  assert.deepEqual(p.submix, {})
-  assert.notEqual(p.audioTo(3), b)
-})
-
-test('one link that would feed back does not cost the others', t => {
-  const { p, s, strips: [a, b, c, d] } = desk(t, 4, 4)
-  p.routeStrip(a, b)
-  p.routeStrip(b, c)
-  p.routeStrip(d, b)
-  p.removeAudioTrack(b)
-  p.routeStrip(c, a)
-  p.undoRemoveTrack()
-  assert.deepEqual(p.submix, { [b]: c, [c]: a, [d]: b })
-  s.setRouting(1, { to: 2 })
-  s.setRouting(2, { to: 3 })
-  s.setRouting(4, { to: 2 })
-  p.removeMidiTrack(2)
-  s.setRouting(3, { to: 1 })
-  p.undoRemoveTrack()
-  assert.deepEqual([1, 2, 3, 4].map(n => s.routing(n).to), [undefined, 3, 1, 2])
+  assert.ok(history.redo())
+  assert.deepEqual(s.layerChannels(4), [3])
 })
 
 test('removing a track is not a step in the sampler history', t => {
   const { p, s } = desk(t, 1)
+  const history = songHistory(t, p)
   const { sampler } = p
   s.setStep(1, 1, { note: 40, velocity: 90 })
   sampler.route({ baseNote: 40 })
@@ -126,27 +82,37 @@ test('removing a track is not a step in the sampler history', t => {
   sampler.route({ baseNote: 50 })
   sampler.undo()
   assert.ok(sampler.canRedo)
+  history.look()
   p.removeMidiTrack(1)
   assert.equal(sampler.routing.channel, 0)
   assert.ok(sampler.canRedo)
+  history.look()
   sampler.redo()
   assert.deepEqual([sampler.routing.channel, sampler.routing.baseNote], [0, 50])
   assert.deepEqual(p.tracks.midi, [], 'Sampler history never recreates a removed track')
+  history.look()
   sampler.route({ keyPad: 2 })
-  assert.equal(p.undoRemoveTrack(), true)
-  assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 50, keyPad: 2 })
+  assert.ok(history.undo())
+  assert.equal(sampler.routing.keyPad, 0)
+  assert.ok(history.undo())
+  assert.equal(sampler.routing.channel, 0)
+  assert.ok(history.undo())
+  assert.equal(sampler.routing.channel, 1)
   assert.equal(s.steps(1)[0].note, 40)
 })
 
 test('the sampler never moves to a new track that took an old number', t => {
   const { p, docs } = desk(t, 1)
+  const history = songHistory(t, p)
   const { sampler } = p
   sampler.route({ channel: 1 })
+  history.look()
   p.removeMidiTrack(1)
   assert.equal(p.addMidiTrack(), 1)
   assert.equal(sampler.routing.channel, 0)
+  history.look()
   p.removeMidiTrack(1)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(sampler.routing.channel, 0, 'The track that returned never had the sampler')
   sampler.route({ channel: 1 })
   sampler.undo()
@@ -154,13 +120,15 @@ test('the sampler never moves to a new track that took an old number', t => {
   sampler.redo()
   assert.equal(sampler.routing.channel, 1)
   const before = docs.save()
+  history.look()
   p.removeMidiTrack(1)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
 })
 
 test('a song brings its own sampler input and leaves the pads alone', t => {
   const { p, docs } = desk(t, 1)
+  const history = songHistory(t, p)
   const { sampler } = p
   sampler.loadBuffer(1, { length: 4, sampleRate: 48000, numberOfChannels: 1, getChannelData: () => new Float32Array(4) })
   sampler.route({ channel: 1, baseNote: 48 })
@@ -169,10 +137,12 @@ test('a song brings its own sampler input and leaves the pads alone', t => {
   const other = desk(t, 2)
   other.s.setStep(1, 1, { note: 50, velocity: 90 })
   const mine = docs.save()
+  history.look()
   p.removeMidiTrack(1)
   docs.load(other.docs.save())
+  history.look()
   p.removeMidiTrack(1)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(sampler.routing.channel, 0)
   assert.equal(docs.save(), other.docs.save())
   assert.equal(sampler.routing.keyPad, 2)
@@ -223,102 +193,62 @@ test('opening a song is not a sampler edit', t => {
   assert.equal(sampler.routing.channel, 3)
 })
 
-test('a sampler switched off after its track was removed stays off', t => {
+test('a device goes off with its track and comes back as it was', t => {
   const { p } = desk(t, 1)
-  p.sampler.route({ channel: 1 })
-  p.removeMidiTrack(1)
-  p.sampler.route({ channel: 0 })
-  p.undoRemoveTrack()
-  assert.equal(p.sampler.routing.channel, 0)
-})
-
-test('a device goes off with its track and comes back as it was, unless somebody switched it since', t => {
-  const { p } = desk(t, 1)
+  const history = songHistory(t, p)
   const [{ id }] = p.constellationTriggers()
   p.routeTrigger(id, 1)
   p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on: true } })
-  const { channel: _, ...legacy } = p.constellation[id]
-  p.setConstellation({ ...p.constellation, [id]: legacy })
+  history.look()
   p.removeMidiTrack(1)
   assert.equal(p.constellation[id].on, false, 'Without its notes it would follow the clock')
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(p.constellation[id].on, true)
   assert.equal(p.constellationTriggers().find(slot => slot.id === id).channel, 1)
-  assert.equal('channel' in p.constellation[id], false, 'An older song keeps its shape')
-  const power = on => p.setConstellation({ ...p.constellation, [id]: { ...p.constellation[id], on } })
-  power(false)
-  p.removeMidiTrack(1)
-  power(true)
-  p.undoRemoveTrack()
-  assert.equal(p.constellation[id].on, true)
 })
 
 test('a strip leaves nothing behind, and brings back its own effects only', t => {
   const { p, docs, strips: [a, b] } = desk(t, 0, 2)
+  const history = songHistory(t, p)
   p.tune({
     [`audioTone${a}Model`]: 1,
     effectChains: { [a]: ['Reverb', 'EQ'], [b]: ['Gate'] },
   })
   const before = docs.save()
+  history.look()
   p.removeAudioTrack(a)
   assert.equal(p.settings[`audioTone${a}Model`], 0)
   assert.deepEqual(p.settings.effectChains, { [b]: ['Gate'] })
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
-  p.removeAudioTrack(a)
-  p.tune({ effectChains: { [b]: ['Comb'] } })
-  p.undoRemoveTrack()
-  assert.deepEqual(p.settings.effectChains, { [a]: ['Reverb', 'EQ'], [b]: ['Comb'] })
-})
-
-test('the newest routing edits can still be undone after a track returns', t => {
-  const { p, s, strips: [a, b, c] } = desk(t, 3, 4)
-  p.routeStrip(c, a)
-  p.removeAudioTrack(a)
-  p.routeStrip(b, c)
-  p.undoRemoveTrack()
-  assert.deepEqual(p.submix, { [b]: c, [c]: a })
-  assert.ok(p.canUndoSubmix)
-  p.undoSubmix()
-  assert.deepEqual(p.submix, { [c]: a })
-  s.setRouting(3, { to: 1 })
-  p.removeMidiTrack(1)
-  s.setRouting(2, { to: 3 })
-  p.undoRemoveTrack()
-  assert.ok(s.canUndoRouting)
-  s.undoRouting()
-  assert.deepEqual([1, 2, 3].map(n => s.routing(n).to), [undefined, undefined, 1])
-  p.routeAudio(2, b)
-  p.removeMidiTrack(1)
-  p.routeAudio(2, c)
-  p.undoRemoveTrack()
-  p.undoInput()
-  assert.equal(p.audioTo(2), b)
 })
 
 test('listeners hear about a restored track once, with its connections in place', t => {
   const { p, s, strips: [a] } = desk(t, 3, 1)
+  const history = songHistory(t, p)
   s.setStep(1, 1, { note: 40, velocity: 90 })
   s.setRouting(1, { to: 2 })
   p.receive('Wf33', 1)
   const heard = channel => s.messages().some(e => (e.data?.[0] & 0x0f) === channel - 1 && (e.data[0] & 0xf0) === 0x90)
   assert.equal(heard(2), false, 'The instrument parks the send')
+  history.look()
   p.removeMidiTrack(1)
   const seen = []
   const listen = () => seen.push(heard(2))
   s.addEventListener('change', listen)
-  p.undoRemoveTrack()
+  history.undo()
   s.removeEventListener('change', listen)
   assert.ok(seen.length)
   assert.ok(!seen.includes(true), 'The send is parked from the first event')
 
   for (const n of [1, 2, 3]) p.routeAudio(n, a, false)
-  for (const slot of [0, 1]) p.routeClip(slot, a, false)
+  for (const slot of [0, 1]) p.routeClip(slot, a)
+  history.look()
   p.removeAudioTrack(a)
   const events = []
   for (const type of ['clip-route', 'audio-route', 'gate-change', 'tracks', 'change'])
     p.addEventListener(type, () => events.push([type, p.audioTo(1), p.audioTo(3), p.clipTo(1)]))
-  p.undoRemoveTrack()
+  history.undo()
   assert.deepEqual(events.map(([type]) => type).sort(), ['audio-route', 'change', 'clip-route', 'gate-change', 'tracks'])
   for (const [type, ...routes] of events) assert.deepEqual(routes, [a, a, a], type)
 })
@@ -337,7 +267,7 @@ test('an Octopus link to a removed scene effect is dropped, and its other arms s
   assert.deepEqual(p.settings.octopus, { source: 'octopusInput', targets: [] })
 })
 
-const feed = (source, stage = 'channel') => ({ source, stage, monitor: 'in', armed: false })
+const feed = (source, stage = 'channel') => ({ source, stage })
 /** What a song holds has to open on a new desk and save the same bytes there. */
 function reopens(t, text) {
   const { docs, s } = desk(t)
@@ -346,7 +276,7 @@ function reopens(t, text) {
   s.messages()
 }
 
-test('clearChannel returns its undo, with and without PX automation', t => {
+test('clearChannel clears steps and routes with and without PX automation', t => {
   const { s: px } = desk(t, 4)
   for (const s of [new StepSequence(), px]) {
     s.renameChannel(1, 'Lead')
@@ -359,69 +289,64 @@ test('clearChannel returns its undo, with and without PX automation', t => {
     }
     const state = () => JSON.stringify([{ ...s.describe(), version: 0 }, s.messages(), [1, 2, 3, 4].map(n => [s.routing(n), s.layerChannels(n)]), s.pattern?.(1)])
     const before = state()
-    const undo = s.clearChannel(1)
-    assert.equal(typeof undo, 'function')
+    s.clearChannel(1)
     assert.equal(s.channelName(1), '')
     assert.notEqual(state(), before)
     if (s === px) assert.equal(s.pattern(1).on, false)
-    // An edit elsewhere stays.
-    s.renameChannel(4, 'Pad')
-    assert.equal(undo(), undefined)
-    s.renameChannel(4, '')
-    assert.equal(state(), before)
+    assert.deepEqual(s.routing(1), {})
+    assert.equal(s.track(2).channel, 2)
   }
 })
 
 test('removing a track never leaves a loop behind', t => {
   const { p, s, docs } = desk(t, 3)
+  const history = songHistory(t, p)
   s.setStep(1, 1, { note: 60, velocity: 90 })
   s.setTrack(1, { channel: 2 })
   s.setRouting(1, { to: 3, feed: feed(3) })
   const before = docs.save()
+  history.look()
   p.removeMidiTrack(2)
   // Track 1 plays on its own channel again. That channel feeds the one it listened to.
   assert.equal(s.track(1).channel, 1)
   assert.deepEqual(s.routing(1), { to: 3 })
   assert.ok(s.messages().length)
   reopens(t, docs.save())
-  assert.equal(p.undoRemoveTrack(), true)
+  assert.equal(history.undo(), true)
   assert.equal(docs.save(), before)
 })
 
 test('a removal cuts only the input that would feed back', t => {
   const { p, s, docs } = desk(t, 5)
+  const history = songHistory(t, p)
   s.setTrack(1, { channel: 2 })
   s.setTrack(4, { channel: 2 })
   s.setRouting(1, { to: 3, feed: feed(3) })
   s.setRouting(4, { feed: feed(5) })
+  history.look()
   p.removeMidiTrack(2)
   assert.equal(s.routing(1).feed, undefined)
   assert.deepEqual(s.routing(4), { feed: feed(5) })
-  s.setRouting(1, { to: 3, feed: feed(5) })
-  p.undoRemoveTrack()
-  assert.deepEqual(s.routing(1), { to: 3, feed: feed(5) }, 'A later choice of input stays')
+  assert.ok(history.undo())
+  assert.deepEqual(s.routing(1), { to: 3, feed: feed(3) })
   assert.deepEqual([s.track(1).channel, s.track(4).channel], [2, 2])
   reopens(t, docs.save())
 })
 
 test('undo restores inputs that only fit once the outputs are back', t => {
   const { p, s, docs } = desk(t, 5)
+  const history = songHistory(t, p)
   s.setTrack(1, { channel: 2 })
   s.setTrack(2, { channel: 3 })
   s.setRouting(2, { to: 5, feed: feed(1) })
   s.setRouting(1, { feed: feed(3) })
   s.setRouting(4, { to: 2 })
   const before = docs.save()
+  history.look()
   p.removeMidiTrack(2)
-  assert.equal(p.undoRemoveTrack(), true)
+  assert.equal(history.undo(), true)
   assert.equal(docs.save(), before)
-  p.removeMidiTrack(2)
-  // Now the send from 4 would feed back. The input still fits, once track 1 has left its own channel.
-  s.setRouting(5, { to: 4 })
-  p.undoRemoveTrack()
-  assert.deepEqual(s.routing(4), {})
-  assert.deepEqual(s.routing(2), { to: 5, feed: feed(1) })
-  assert.equal(s.track(1).channel, 2)
+  reopens(t, docs.save())
   reopens(t, docs.save())
 })
 
@@ -473,6 +398,7 @@ test('random networks survive removal, saving, reopening and undo', t => {
   for (let seed = +from; seed < +from + +count; seed++) {
     const random = dice(seed)
     const project = desk(t, 5, 2)
+    const history = songHistory(t, project.docs)
     const { p, s, docs } = project
     for (let i = 0; i < 2; i++) p.renameAudio(3 + random.below(mixerBuses.length - 2), 'Far')
     const check = when => {
@@ -487,27 +413,21 @@ test('random networks survive removal, saving, reopening and undo', t => {
     for (let i = 0; i < 24; i++) scramble(project, random)
     const songs = []
     for (let i = 0; i < 3; i++) {
+      history.look()
       songs.push(docs.save())
       if (random.below(2)) p.removeMidiTrack(random.pick(p.tracks.midi))
       else p.removeAudioTrack(random.pick(p.tracks.audio))
       check('after removal ' + (i + 1))
     }
     for (const song of songs.toReversed()) {
-      assert.equal(p.undoRemoveTrack(), true, 'Network ' + seed)
+      assert.equal(history.undo(), true, 'Network ' + seed)
       assert.equal(docs.save(), song, 'Network ' + seed)
     }
-    // With edits in between, a track can return without some of its links, but always to a song that opens.
-    const n = random.pick(p.tracks.midi)
-    p.removeMidiTrack(n)
-    for (let i = 0; i < 6; i++) scramble(project, random)
-    const kept = p.tracks.midi.map(id => [id, s.routing(id)])
-    p.undoRemoveTrack()
-    check('after edits and undo')
-    if (seed % 10 === 0) reopens(t, docs.save())
-    for (const [id, { to, feed }] of kept) {
-      if (to) assert.equal(s.routing(id).to, to, 'Network ' + seed)
-      if (feed) assert.deepEqual(s.routing(id).feed, feed, 'Network ' + seed)
+    for (let i = 0; i < 3; i++) {
+      assert.ok(history.redo())
+      check('redo ' + i)
     }
+    if (seed % 10 === 0) reopens(t, docs.save())
   }
 })
 
@@ -516,6 +436,7 @@ const dials = (...targets) => Array.from({ length: 8 }, (_, i) => ({ label: 'Dia
 
 test('a macro dial rests where it did when a strip comes back', t => {
   const { p, docs, strips: [a, b] } = desk(t, 0, 2)
+  const history = songHistory(t, p)
   const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
   p.tune({ macroMap: dials(
     [{ key: mine, low: -40, home: 0, high: 3, at: 50, curve: 1 }],
@@ -526,22 +447,16 @@ test('a macro dial rests where it did when a strip comes back', t => {
   const before = docs.save()
   const level = p.settings[mine]
   assert.ok(level < -5)
+  history.look()
   p.removeAudioTrack(a)
-  p.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
-
-  p.removeAudioTrack(a)
-  p.tune({ [other]: -30 })
-  const edited = p.settings.macroMap[1]
-  p.undoRemoveTrack()
-  assert.deepEqual(p.settings.macroMap[0], JSON.parse(before).settings.macroMap[0])
-  assert.deepEqual(p.settings.macroMap[1], edited, 'A later edit keeps its own rest point')
   assert.equal(p.settings[mine], level)
-  assert.equal(p.settings[other], -30)
 })
 
 test('a PX-24 lane lets go of a removed strip or return, and Undo gives it back', t => {
   const { p, docs, strips: [a, b] } = desk(t, 2, 2)
+  const history = songHistory(t, p)
   const s = p.sequence, c = p.addReturn()
   const aim = (n, ...keys) => {
     const pattern = s.pattern(n)
@@ -562,22 +477,18 @@ test('a PX-24 lane lets go of a removed strip or return, and Undo gives it back'
     aim(1, key, level(b))
     aim(2, 'mist', key)
     const before = docs.save()
+    history.look()
     remove()
     assert.deepEqual([muted(1), muted(2)], [[true, false], [false, true]], key)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
     assert.equal(docs.save(), before, key)
-    // A lane that got another target since stays as it is.
-    remove()
-    aim(1, level(b), 'mist')
-    const { lanes } = s.pattern(1)
-    p.undoRemoveTrack()
-    assert.deepEqual(s.pattern(1).lanes, lanes, key)
     assert.deepEqual(muted(2), [false, false], key)
   }
 })
 
 test('modulation, macros and the Octopus let go of a removed strip', t => {
   const { p, docs, strips: [a, b] } = desk(t, 0, 2)
+  const history = songHistory(t, p)
   const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
   const send = `audioMix${a}TapeA`
   const arm = key => ({ key, low: -40, home: 0, high: 3, at: 50, curve: 1 })
@@ -595,16 +506,18 @@ test('modulation, macros and the Octopus let go of a removed strip', t => {
   for (const source of ['octopusInput', mine]) {
     wire(source)
     const before = docs.save()
+    history.look()
     p.removeAudioTrack(a)
     const left = p.settings
     for (const key of ['routes', 'routeAmounts', 'routeRanges', 'chainLanes']) assert.deepEqual(Object.keys(left[key]), [other], key)
     assert.deepEqual(left.macroMap[0].targets.map(({ key }) => key), [other])
     assert.deepEqual(left.octopus, { source: 'octopusInput', targets: [] })
-    p.undoRemoveTrack()
+    history.undo()
     assert.equal(docs.save(), before, 'Undo connects them all again')
   }
 
   wire('octopusInput')
+  history.look()
   p.removeAudioTrack(a)
   assert.equal(p.addAudioTrack(), a)
   p.tune({ macro1: 0, octopusInput: 0 })
@@ -612,17 +525,4 @@ test('modulation, macros and the Octopus let go of a removed strip', t => {
   assert.equal(p.settings[other], -40, 'The other strip still follows the dial')
   const live = [.1, .3, .6].map(at => p.frame(at)[mine])
   assert.deepEqual(live, [0, 0, 0], 'No oscillator moves the new fader')
-})
-
-test('links made after a removal stay when the strip returns', t => {
-  const { p, strips: [a, b] } = desk(t, 0, 2)
-  const [mine, other] = [a, b].map(id => `audioMix${id}Dry`)
-  p.connect(mine, 1, true)
-  p.tune({ macroMap: dials([{ key: mine, low: -40, home: 0, high: 3, at: 50, curve: 1 }]) })
-  p.removeAudioTrack(a)
-  p.connect(other, 2, true)
-  p.tune({ macroMap: dials([{ key: other, low: -20, home: 0, high: 3, at: 50, curve: 1 }]) })
-  p.undoRemoveTrack()
-  assert.deepEqual(p.settings.routes, { [mine]: 1, [other]: 2 })
-  assert.deepEqual(p.settings.macroMap[0].targets.map(({ key, low }) => [key, low]), [[mine, -40], [other, -20]])
 })

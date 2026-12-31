@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
+  MusicHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
   catalog, deviceNames, devicesOn, stripDevices, trackDevices,
   programSource, programsFor,
   test,
@@ -137,10 +137,12 @@ test('Avenue survives save, reopen and track undo, and its offline frame drives 
   unit.process(0, l, r, outL, outR)
   assert.deepEqual(outL, r)
   assert.deepEqual(outR, l.map(x => -x))
+  row('Master').settings.write({ monitor: 4 })
+  const history = new MusicHistory(docs)
+  t.after(() => history.close())
   project.removeAudioTrack(bus)
   assert.equal(project.settings.avenue[bus], undefined, 'no effect parked on a vacant track')
-  row('Master').settings.write({ monitor: 4 })
-  assert.ok(project.undoRemoveTrack())
+  assert.ok(history.undo())
   assert.equal(row(bus).settings.read().Lpole, 1)
   assert.equal(row('Master').settings.read().monitor, 4)
   for (const place of [bus, 'TapeA', 'TapeB', 'Master']) row(place).remove()

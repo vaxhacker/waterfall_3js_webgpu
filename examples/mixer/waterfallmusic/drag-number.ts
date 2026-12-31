@@ -52,10 +52,15 @@ export class DragNumber extends LitElement {
     this.max = 100
     this.step = 1
   }
-  override disconnectedCallback() {
+  /** Forget a pending edit when the owner replaces the value being edited. */
+  discard() {
     window.clearTimeout(this.wheeled)
     this.typing = false
     this.from = this.draft = undefined
+    this.requestUpdate()
+  }
+  override disconnectedCallback() {
+    this.discard()
     super.disconnectedCallback()
   }
   private get field() {
@@ -116,6 +121,8 @@ export class DragNumber extends LitElement {
       event.preventDefault()
       this.typing = false
       this.turn((this.draft ?? this.value) + by * this.step)
+      // The typed digits can already match the next step.
+      this.field.select()
     } else if (key === 'Enter') {
       this.typed()
       this.field.select()
@@ -147,6 +154,7 @@ export class DragNumber extends LitElement {
     event.preventDefault()
     this.typing = false
     this.turn((this.draft ?? this.value) - Math.sign(event.deltaY) * this.step)
+    this.field.select()
     // A wheel never says that it has stopped. A third of a second of rest ends the edit.
     window.clearTimeout(this.wheeled)
     this.wheeled = window.setTimeout(() => this.commit(), 300)
@@ -181,6 +189,7 @@ export class DragNumber extends LitElement {
         this.typing = false
         this.turn(reset)
         this.commit()
+        this.show()
       }}>
       ${caption ? html`<span class="caption" aria-hidden="true">${caption}</span>` : nothing}
       <span class="value"><input inputmode="decimal" autocomplete="off" role="spinbutton" aria-label=${label}

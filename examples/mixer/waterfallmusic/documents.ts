@@ -752,7 +752,7 @@ export class MusicDocuments extends EventTarget {
     transport.stop()
     project.batch(() => {
       // The checked song decides its own tracks. Its parts can go in while every address is open.
-      project.restoreTracks(everyTrack)
+      project.prepareTracks()
       project.hold({})
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
@@ -770,12 +770,10 @@ export class MusicDocuments extends EventTarget {
       }
       project.sampler.place(samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo![n - 1]!, false)
-      project.clearInputUndo()
-      project.replaceSubmix(song.submix ?? {}, false, song.sendModes ?? legacySends, song.stripFeeds ?? {})
+      project.replaceSubmix(song.submix ?? {}, song.sendModes ?? legacySends, song.stripFeeds ?? {})
       transport.loop = song.loop
       this.legacyGates = gates
       project.sequence.replaceFrom(sequence)
-      // Songs written before optional strips exposed the complete desk.
       project.restoreReturns(song.returns)
       project.restoreTracks(tracks)
     })

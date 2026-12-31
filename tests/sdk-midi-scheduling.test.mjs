@@ -55,7 +55,7 @@ function performanceFor(sequence, channel) {
   }
 }
 
-const listen = (source, monitor = 'in') => ({ feed: { source, monitor, stage: 'channel', onStrip: true, armed: true } })
+const listen = source => ({ feed: { source, stage: 'channel', onStrip: true } })
 
 test('matching MIDI To and Post FX monitor changes preserve two held unisons and still follow pitch edits', () => {
   const s = new StepSequence()
@@ -68,8 +68,8 @@ test('matching MIDI To and Post FX monitor changes preserve two held unisons and
   const notes = () => sent.map(({ bytes }) => bytes.slice(0, 2))
   const initial = [[145, 62], [145, 62]]
   refill(0)
-  for (const [i, monitor] of ['in', 'off', 'auto', 'in'].entries()) {
-    s.setRouting(2, listen(1, monitor))
+  for (const [i, route] of [listen(1), {}, listen(1)].entries()) {
+    s.setRouting(2, route)
     refill(40 * (i + 1))
     assert.deepEqual(notes(), initial)
   }
@@ -91,7 +91,7 @@ test('listener first retains its voice when a send is added, without combining p
   refill(0)
   s.setRouting(1, { to: 2 })
   refill(20)
-  s.setRouting(2, listen(1, 'off'))
+  s.setRouting(2, {})
   refill(40)
   s.setRouting(2, listen(1))
   refill(60)

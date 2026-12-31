@@ -33,6 +33,16 @@ export class SoftKey extends LitElement {
     super()
     this.label = ''
     this.disabled = this.busy = false
+    // The host itself can receive a click even while its inner button is disabled.
+    this.addEventListener(
+      'click',
+      event => {
+        if (!this.busy && !this.disabled) return
+        event.preventDefault()
+        event.stopImmediatePropagation()
+      },
+      true,
+    )
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector('button')?.focus(options)
@@ -93,6 +103,9 @@ export class SoftKey extends LitElement {
     }
     :host([disabled]) {
       opacity: 0.45;
+      pointer-events: none;
+    }
+    :host([busy]) {
       pointer-events: none;
     }
     :host([busy]) button {

@@ -1,5 +1,5 @@
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
-import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
+import { html, svg, css, LitElement, type PropertyValues, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import '@waterfallmusic/sdk/dropdown'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
@@ -29,6 +29,7 @@ import type { SongSlider, BeatRange } from '@waterfallmusic/sdk/song-slider'
 import type { StreamFader } from '@waterfallmusic/sdk/stream-fader'
 import { beatSteps, beatUnits, mostBeats } from '@waterfallmusic/sdk/time-signature'
 import type { WaterOrb } from '@waterfallmusic/sdk/water-orb'
+import type { DragNumber } from '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/drag-number'
 import '@waterfallmusic/sdk/orb-bar'
 import '@waterfallmusic/sdk/place-field'
@@ -193,13 +194,13 @@ export class MidiMonitor extends ClockPanel {
       detail = `PX ${source} · ${before} pre · ${after} post`
       if (s.track(source).mute) detail += ' · Track muted'
       else if (!s.enabled(source, true)) detail += ' · Another track soloed'
-      else if (take?.active && !s.monitoring(source)) detail += ' · Printed take'
+      else if (take?.active && !feed) detail += ' · Printed take'
       else {
         if (feed) {
           const from = feed.stage.startsWith('channel')
             ? channelHeading(this.transport.project, feed.source)
             : 'PX ' + feed.source
-          detail += ` · From ${from} · ${stageNames[stages.indexOf(feed.stage)]} · Monitor ${feed.monitor}`
+          detail += ` · From ${from} · ${stageNames[stages.indexOf(feed.stage)]}`
         }
         if (before > after) detail += ` · ${before - after} filtered`
       }
@@ -481,6 +482,18 @@ export class MusicToolbar extends ClockPanel {
   /** Opens the host's export window. Without one, the button saves the whole song. */
   declare openExport?: () => void
   private busy = false
+  private scene?: object
+  protected override willUpdate(changed: PropertyValues<this>) {
+    const { scene } = this.transport.project
+    if (scene === this.scene && !changed.has('transport')) return
+    this.scene = scene
+    this.scrubbed = undefined
+    // The toolbar stays mounted across file opens. Release the old gestures first.
+    for (const field of this.renderRoot.querySelectorAll<DragNumber | PlaceField | SongSlider>(
+      'drag-number, place-field, song-slider',
+    ))
+      field.discard()
+  }
   private status = ''
   /** Where the hand holds the song, in beats. The song itself plays on until it lets go. */
   private scrubbed: number | undefined
@@ -596,7 +609,8 @@ export class MusicToolbar extends ClockPanel {
     const { metronome, project } = this.transport
     const { length, signature } = project.sequence
     const measure = { length, unit: signature.unit }
-    const { countIn, rhythm, sound, onlyRecording } = metronome.describe()
+    const { countIn, rhythm, sound } = metronome.describe()
+    const effective = heardRhythm(rhythm, measure)
     return html`<div slot="settings" class="settings">${mark('metronome', '', 22)}
       ${this.setting(
         'countIn',
@@ -612,26 +626,17 @@ export class MusicToolbar extends ClockPanel {
         'rhythm',
         ['Rhythm', 'Metronome rhythm'],
         [
-          { id: 'auto', label: 'Auto', value: 'auto' },
+          { id: 'auto', label: 'Auto', value: 'auto', reselect: effective !== rhythm },
           ...divisions.map(value => ({ id: value, label: value, value, blocked: !fitsBar(value, measure) })),
         ],
         // A choice that this bar has no room for waits for one that has.
-        heardRhythm(rhythm, measure),
+        effective,
       )}
       ${this.setting(
         'sound',
         ['Sound', 'Metronome sound'],
         metronomeSounds.map(value => ({ id: value, label: value, value })),
         sound,
-      )}
-      ${this.setting(
-        'onlyRecording',
-        ['Plays', 'Metronome plays'],
-        [
-          { id: 'always', label: 'Always', value: false },
-          { id: 'recording', label: 'While recording', value: true },
-        ],
-        onlyRecording,
       )}
     </div>`
   }
@@ -653,6 +658,7 @@ export class MusicToolbar extends ClockPanel {
     }
   }
   private readonly export = () => {
+    if (this.busy) return
     if (!this.openExport) return void this.bounce()
     // The panel would lie over the window.
     this.inner<OrbBar>('orb-bar').close()

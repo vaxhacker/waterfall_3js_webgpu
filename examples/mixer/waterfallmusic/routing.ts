@@ -3,8 +3,6 @@ export type TapStage = 'pre' | 'post' | 'channel' | 'channel-pre'
 export interface MidiFeed {
   source: number
   stage: TapStage
-  monitor: 'in' | 'auto' | 'off'
-  armed: boolean
   onStrip?: true
 }
 /** Paired edges in seconds from the beginning of the current pattern. */
@@ -51,15 +49,13 @@ function integer(value: number, min: number, max: number) {
 }
 
 function readFeed(feed: MidiFeed, count: number): MidiFeed {
-  if (!fields(feed, ['source', 'stage', 'monitor', 'armed', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
+  if (!fields(feed, ['source', 'stage', ...(feed?.onStrip === true ? ['onStrip'] : [])]))
     throw TypeError('Invalid MIDI input')
-  const { source, stage, monitor, armed } = feed
+  const { source, stage } = feed
   if (!integer(source, 1, count)) throw RangeError('Unknown MIDI source')
   if (stage !== 'pre' && stage !== 'post' && stage !== 'channel' && stage !== 'channel-pre')
     throw RangeError('Unknown MIDI tap')
-  if (monitor !== 'in' && monitor !== 'auto' && monitor !== 'off') throw RangeError('Unknown monitor mode')
-  if (typeof armed !== 'boolean') throw TypeError('Invalid record arm')
-  return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
+  return { source, stage, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
 function readTake(take: MidiTake): MidiTake {
@@ -96,8 +92,7 @@ export class RoutingCycle extends RangeError {
   }
 }
 
-/** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
- * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
+/** Check the complete candidate before publishing an edit. */
 export function validateRouting(
   routes: readonly TrackRouting[],
   channels: readonly number[],

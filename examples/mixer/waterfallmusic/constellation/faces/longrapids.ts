@@ -226,7 +226,11 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
           @focus=${(e: FocusEvent) => (e.currentTarget as HTMLInputElement).select()}
           @keydown=${focusedKey((e: KeyboardEvent) => {
             const input = e.currentTarget as HTMLInputElement
-            if (e.key === 'Escape') input.value = String(value)
+            if (e.key === 'Escape') {
+              e.preventDefault()
+              e.stopPropagation()
+              input.value = String(value)
+            }
             if (e.key === 'Enter' || e.key === 'Escape') input.blur()
           })}
           @change=${(e: Event) => {
@@ -265,8 +269,7 @@ function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
       '',
       id => {
         const target = banks.find(b => b === id)!
-        if (window.confirm('Replace reel ' + target + ' with reel ' + bank + '?'))
-          change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
+        change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
       },
     )}
     <button type="button" style=${cap(!!p.chain)} aria-pressed=${!!p.chain}

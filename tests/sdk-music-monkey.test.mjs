@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { play } from './midi/monkey.mjs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, removedDevice, stripDevices, takeOff, trackDevices, vintageUnits,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, songHistory, stripDevices, takeOff, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -71,24 +71,20 @@ test('undo brings back an effect on a strip that an older song keeps off the des
   }
 })
 
-test('Undo remove stays available on a hidden strip when another MIDI track joins', t => {
-  const docs = olderSong(t), p = docs.project
-  addDevice(p, 1, 'chain:onewave')
-  const song = JSON.parse(docs.save())
-  song.audioTo[0] = 'source'
-  song.trackLayout.audio = []
-  docs.load(JSON.stringify(song))
-  const uid = addDevice(p, 1, 'strip:EQ')
-  const eq = () => trackDevices(p, 1).find(d => d.uid === uid)
+test('History restores an EQ after undoing a later track addition', t => {
+  const docs = desk(t), p = docs.project
+  const n = p.addMidiTrack()
+  addDevice(p, n, 'chain:onewave')
+  const uid = addDevice(p, n, 'strip:EQ')
+  const eq = () => trackDevices(p, n).find(d => d.uid === uid)
+  const history = songHistory(t, docs)
   takeOff(p, eq())
-  assert.ok(removedDevice(p))
+  history.look()
   p.addMidiTrack()
-  assert.ok(removedDevice(p))
-  removedDevice(p).undo()
+  assert.ok(history.undo())
+  assert.ok(!eq())
+  assert.ok(history.undo())
   assert.ok(eq())
-  takeOff(p, eq())
-  addDevice(p, 1, 'strip:EQ')
-  assert.equal(removedDevice(p), undefined)
 })
 
 test('choosing an EQ+ circuit cannot silently attach an existing different circuit', t => {
@@ -117,8 +113,9 @@ test('undoing a fresh audio track removal leaves the modulation clock alone', t 
   const docs = desk(t), p = docs.project
   const a = p.addAudioTrack()
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(a)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
 })
 
@@ -150,16 +147,18 @@ test('undo restores the saved order of audio sends and monitored inputs', t => {
   p.routeStrip(a, b)
   p.routeStrip(b, c)
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(a)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
   p.routeStrip(a, 'main')
   p.routeStrip(b, 'main')
   p.listenTo(c, a)
   p.listenTo(b, a)
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(c)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
 })
 

@@ -94,7 +94,7 @@ export function midiInput(
       loop(
         sequence.routeLoop(n, {
           ...route,
-          feed: { source, stage, monitor: 'auto', armed: false, onStrip: true },
+          feed: { source, stage, onStrip: true },
         }),
       )
     const others = project.tracks.midi.filter(i => i !== n)
@@ -140,15 +140,7 @@ export function midiInput(
       else {
         const stage = kind === 'channel' ? (pre ? 'channel-pre' : 'channel') : pre ? 'pre' : 'post'
         route.feed =
-          feed && id === value
-            ? { ...feed, stage }
-            : {
-                source: Number(source),
-                stage,
-                monitor: feed?.monitor ?? 'auto',
-                armed: feed?.armed ?? false,
-                onStrip: true,
-              }
+          feed && id === value ? { ...feed, stage } : { source: Number(source), stage, onStrip: true }
       }
       sequence.setRouting(n, route)
     })

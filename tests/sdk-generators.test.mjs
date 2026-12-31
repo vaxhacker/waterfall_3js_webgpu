@@ -721,7 +721,7 @@ test('printing sixteen bars of Millrace preserves the take when switching to liv
   s.clock(120, 24)
   s.setGenerator(1, { active: 'millrace', patches: { millrace: { ...millrace, role: 1, density: 0 } } })
   s.setStep(4, 1, { bar: 16, shift: 15, velocity: 96 })
-  const feed = { source: 1, stage: 'channel', armed: true, monitor: 'off', onStrip: true }
+  const feed = { source: 1, stage: 'channel', onStrip: true }
   s.setRouting(2, { feed })
   s.printTrack(2, 'input')
   assert.equal(s.routing(2).take.length, 384)
@@ -730,11 +730,12 @@ test('printing sixteen bars of Millrace preserves the take when switching to liv
   const original = keys(1)
   assert.ok(original.length > 0)
   assert.deepEqual(keys(2), original)
+  s.setRouting(2, { take: s.routing(2).take })
   s.setGenerator(1, { active: null, patches: {} })
   s.setStep(1, 1, { note: 73, velocity: 82 })
   assert.deepEqual(keys(2), original)
-  s.setRouting(2, { ...s.routing(2), feed: { ...feed, monitor: 'in' } })
-  assert.deepEqual(keys(2), Array(16).fill(73))
   s.setRouting(2, { ...s.routing(2), feed })
+  assert.deepEqual(keys(2), Array(16).fill(73))
+  s.setRouting(2, { take: s.routing(2).take })
   assert.deepEqual(keys(2), original)
 })

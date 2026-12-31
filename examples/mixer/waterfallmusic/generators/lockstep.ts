@@ -409,9 +409,6 @@ function memory({ html, patch: p, change }: Face) {
         title=${same ? 'Card matches' : stored ? 'Recall card ' + slot : 'Empty card'}
         @click=${() => stored && change(stored)}>Recall</button>
     </div>
-    <span style="font-size:12px;padding:0 2px;text-shadow:0 1px #211108">
-      Cards clear on reset or factory patch change.
-    </span>
   `
 }
 
@@ -462,6 +459,7 @@ export const generator: Generator = {
   help: 'Choose a brass number to edit. Pulses set time at each stage. Hold sustains, Repeat retriggers, Once strikes on entry and Rest waits. Aux offsets the chosen control at each stage.',
   accent: brass,
   dials,
+  sound: records.flat().map(d => d.key),
   presets: [
     program(
       'Switchbacks',

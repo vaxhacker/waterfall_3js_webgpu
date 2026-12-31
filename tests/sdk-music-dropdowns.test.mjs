@@ -74,10 +74,18 @@ test('every list in Music comes from the shared drop-down', () => {
   assert.deepEqual(own, [], 'Use choiceMenu or rowMenu from choice.ts')
 })
 
+test('the picker keeps the desktop floor at phone widths and on short screens', () => {
+  const css = readFileSync(resolve(folder, 'device-browser.css'), 'utf8')
+  const floors = [...css.matchAll(/--foot:\s*([^;]+);/g)].map(m => m[1])
+  assert.deepEqual(floors, ['max(var(--window-floor, 0px), var(--covered, 0px))'])
+  assert.match(css, /height: min\([^;]+- var\(--foot\)\)/)
+})
+
 test('the large touch targets in MIDI output include the port menu', () => {
   const styles = readFileSync(resolve(folder, 'midi-mixer.css'), 'utf8')
   const touch = styles.slice(styles.indexOf('@media (pointer: coarse)'))
-  assert.ok(/\.output music-dropdown\s*\{\s*min-height: 44px/.test(touch))
+  // Its 1 px borders are outside the button that actually receives a tap.
+  assert.ok(/\.output music-dropdown\s*\{\s*min-height: 46px/.test(touch))
 })
 
 // A face that uses a missing name draws nothing, and no other test opens them all.

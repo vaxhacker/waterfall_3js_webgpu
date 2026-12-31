@@ -14,6 +14,8 @@ const { outputFiles } = await build({
     contents: `export { mountWaterfallMusic } from '@waterfallmusic/sdk/host'
       export * from '@waterfallmusic/sdk/track-devices'
       export * from '@waterfallmusic/sdk/chain-place'
+      export { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
+      export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { deviceNames } from '@waterfallmusic/sdk/device-launcher'

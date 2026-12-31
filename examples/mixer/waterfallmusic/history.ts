@@ -1,10 +1,10 @@
 // One branching history per desk. The project events only tell us *when*
 // to look. The file writer decides *what* was edited, including edits from
-// scripts, controller bindings and the individual Undo buttons.
+// scripts and controller bindings.
 import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
 import type { LoadedSong, MusicDocuments } from '@waterfallmusic/sdk/documents'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
-import { offerRemoval, removalOffer } from '@waterfallmusic/sdk/device-removal'
+import type { Removal } from '@waterfallmusic/sdk/device-removal'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { songTitle } from '@waterfallmusic/sdk/song-title'
@@ -14,7 +14,6 @@ import { songTitle } from '@waterfallmusic/sdk/song-title'
 function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   return {
     state: project.editState(),
-    removal: removalOffer(project),
     pads: project.sampler.rememberPads(),
     prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
     mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
@@ -32,6 +31,7 @@ export interface SongStep extends HistoryStep {
 }
 interface Entry extends SongStep {
   readonly local: LocalChange | undefined
+  readonly removals: readonly Removal[]
   readonly bytes: number
 }
 
@@ -41,18 +41,12 @@ interface Entry extends SongStep {
 const allowance = 64 * 1024 * 1024
 function cost(change: Change | undefined, local: LocalChange | undefined) {
   const data = change ? 4 * JSON.stringify(change).length : 0
-  // A removed track's local Undo can retain several Studio patches.
-  const removed = local?.after.state.removed.filter(track => !local.before.state.removed.includes(track))
-  const stored = removed?.reduce(
-    (size, track) => size + (typeof track.slot === 'number' ? 4096 : 4 * 1024 * 1024),
-    0,
-  )
   // Local Undo positions retain one reference per previous strip edit.
   const strips = local?.after.mixes.reduce(
     (size, mix, i) => size + (mix !== local.before.mixes[i] ? 8 * mix.length + 1024 : 0),
     0,
   )
-  return 256 + data + (local ? 2048 : 0) + (stored ?? 0) + (strips ?? 0)
+  return 256 + data + (local ? 2048 : 0) + (strips ?? 0)
 }
 
 function differentPads(a: Local, b: Local) {
@@ -76,6 +70,7 @@ export class MusicHistory extends EventTarget {
   private queued = false
   private applying = false
   private held = false
+  private removals: Removal[] = []
   private program: string | undefined
 
   constructor(
@@ -106,6 +101,13 @@ export class MusicHistory extends EventTarget {
       'device-program',
       event => {
         if (this.queued) this.program = (event as CustomEvent<string>).detail
+      },
+      { signal },
+    )
+    project.addEventListener(
+      'device-removed',
+      event => {
+        if (!this.applying) this.removals.push((event as CustomEvent<Removal>).detail)
       },
       { signal },
     )
@@ -176,6 +178,8 @@ export class MusicHistory extends EventTarget {
   look(opened = false) {
     if (this.applying || this.scope.signal.aborted) return false
     this.queued = false
+    const removals = this.removals
+    this.removals = []
     const program = this.program
     this.program = undefined
     const song = this.documents.historySong()
@@ -188,10 +192,7 @@ export class MusicHistory extends EventTarget {
     const takes = pads || print >= 0 || mix >= 0
     if (!change && !takes) return false
     const local =
-      takes ||
-      next.pads !== before.pads ||
-      before.removal !== next.removal ||
-      !sameFields(before.state, next.state)
+      takes || next.pads !== before.pads || !sameFields(before.state, next.state)
         ? { before, after: next }
         : undefined
     const words = songTitle(this.seen, song, change, opened, pads, print)
@@ -209,6 +210,7 @@ export class MusicHistory extends EventTarget {
       parent: this.line.at,
       at: Date.now(),
       ...words,
+      removals: opened ? [] : removals,
       opened,
       change,
       local,
@@ -247,9 +249,13 @@ export class MusicHistory extends EventTarget {
     let song = this.seen
     let local = this.local
     let crossedOpen = false
+    const finish: (() => void)[] = []
     const cross = (at: number, side: Direction) => {
       const step = this.steps.get(at)!
       crossedOpen ||= step.opened
+      const restoring = side === 'before'
+      for (const apply of restoring ? step.removals.toReversed() : step.removals)
+        finish.push(() => apply(restoring))
       if (step.change) song = changed(song, step.change, side) as LoadedSong
       if (step.local) local = step.local[side]
     }
@@ -258,9 +264,7 @@ export class MusicHistory extends EventTarget {
       for (const at of from) cross(at, 'before')
       for (const at of to.reverse()) cross(at, 'after')
       apply = this.documents.prepareRevision(song, local.state, crossedOpen, () => {
-        const { project } = this.documents
         if (local.pads !== this.local.pads) local.pads.restore()
-        offerRemoval(project, local.removal)
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
         for (const [i, strip] of local.mixes.entries()) if (strip !== this.local.mixes[i]) strip.restore()
@@ -272,6 +276,7 @@ export class MusicHistory extends EventTarget {
     try {
       if (!apply()) return false
       this.steps.go(this.line, id)
+      for (const apply of finish) apply()
       this.seen = song
       this.local = localState(this.documents, this.mixer)
     } finally {
@@ -334,6 +339,7 @@ export class MusicHistory extends EventTarget {
         ...next,
         name: 'Earlier edits',
         opened: old.opened || next.opened,
+        removals: [...old.removals, ...next.removals],
         parent: old.parent,
         change,
         local,

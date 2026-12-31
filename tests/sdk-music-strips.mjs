@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { fillTracks } from './sdk-music-tracks.mjs'
 
-const feed = { source: 1, stage: 'channel', monitor: 'auto', armed: false, onStrip: true }
+const feed = { source: 1, stage: 'channel', onStrip: true }
 
 /** Real Tab, arrow and Enter presses in the MIDI Mixer. */
 export async function stripKeyChecks(page) {
@@ -78,8 +78,8 @@ export async function stripKeyChecks(page) {
   const seen = [await press('ArrowDown')]
   while (seen.length < 40 && seen.at(-1).startsWith('MIDI channel 4')) seen.push(await press('Tab'))
   assert.deepEqual(seen.map(name => name.replace('MIDI channel 4 ', '')), [
-    'name', 'MIDI From', 'MIDI tap', 'Monitor In', 'Monitor Auto', 'Monitor Off', 'is empty, no instrument', 'MIDI To',
-    'Program', 'Pan', 'Expression', 'Volume', 'mute', 'solo', 'Arm', next(3),
+    'name', 'MIDI From', 'MIDI tap', 'is empty, no instrument', 'MIDI To',
+    'Pan', 'Expression', 'Volume', 'mute', 'solo', next(3),
   ])
   assert.equal(await selected(), 3, 'Passing through a strip does not select it')
 
@@ -87,7 +87,7 @@ export async function stripKeyChecks(page) {
   await press('Shift+Tab')
   await press('ArrowRight')
   await press('ArrowDown')
-  assert.equal(await press('Tab', 12), 'MIDI channel 4 mute')
+  assert.equal(await press('Tab', 8), 'MIDI channel 4 mute')
   await press('Enter')
   assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.channel(4).mute), true)
   assert.equal(await selected(), 3)
@@ -95,7 +95,7 @@ export async function stripKeyChecks(page) {
 
   // Up belongs to a slider. Escape leaves it.
   await press('ArrowDown')
-  assert.equal(await press('Tab', 11), 'MIDI channel 4 Volume')
+  assert.equal(await press('Tab', 7), 'MIDI channel 4 Volume')
   const volume = () => page.evaluate(() => window.waterfallMusic.sequence.channel(4).volume)
   const before = await volume()
   assert.equal(await press('ArrowUp'), 'MIDI channel 4 Volume')
@@ -147,7 +147,7 @@ export async function stripKeyChecks(page) {
   assert.equal(await to.getAttribute('aria-expanded'), 'true')
   await press('Escape')
   await settled('MIDI channel 5 MIDI To')
-  assert.equal(await press('Tab'), 'MIDI channel 5 Program')
+  assert.equal(await press('Tab'), 'MIDI channel 5 Pan')
   assert.equal(await press('Shift+Tab'), 'MIDI channel 5 MIDI To')
 
   await press('Escape')
@@ -159,9 +159,12 @@ export async function stripKeyChecks(page) {
 /** Sizes a finger can hit, on a page with a coarse pointer. */
 export async function stripTouchChecks(page) {
   await fillTracks(page)
-  await page.evaluate(feed => {
-    const { desktop, sequence } = window.waterfallMusic
+  await page.evaluate(async feed => {
+    const { desktop, sequence, transport } = window.waterfallMusic
     sequence.setRouting(2, { feed })
+    const port = { id: 'keys', name: 'Keys', state: 'connected' }
+    const access = Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) })
+    await transport.midi.connect(async () => access)
     return desktop.open('midi')
   }, feed)
   const mixer = page.locator('midi-channel-mixer')
@@ -188,11 +191,13 @@ export async function stripTouchChecks(page) {
       await page.setViewportSize({ width, height })
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
       const at = ' at ' + width
+      const port = mixer.getByRole('combobox', { name: 'MIDI output port' })
+      assert.ok(await port.evaluate(el => el.getBoundingClientRect().height >= 44), 'Port target' + at)
       const strip = await sizes(mixer.locator('.strips > .strip').nth(1))
-      assert.equal(strip.targets.length, 16)
+      assert.equal(strip.targets.length, 11)
       assert.deepEqual(strip.targets.filter(([, w, h]) => w < 32 || h < 32), [], 'Targets' + at)
       const low = strip.targets.filter(([, , h, route]) => h < 44 && !route).map(([name]) => name.replace('MIDI channel 2 ', ''))
-      assert.deepEqual(low, ['name', 'Monitor In', 'Monitor Auto', 'Monitor Off', 'is empty, no instrument'], 'Low targets' + at)
+      assert.deepEqual(low, ['name', 'is empty, no instrument'], 'Low targets' + at)
       assert.deepEqual(strip.small, [], 'Labels' + at)
       const header = await sizes(mixer.locator('header').first())
       assert.ok(header.targets.length > 3)
@@ -207,6 +212,7 @@ export async function stripTouchChecks(page) {
       }
     }
   } finally {
+    await page.evaluate(() => window.waterfallMusic.transport.midi.disconnect())
     if (viewport) await page.setViewportSize(viewport)
   }
   console.log('Passed touch sizes and label sizes on the MIDI strips and the chain')
