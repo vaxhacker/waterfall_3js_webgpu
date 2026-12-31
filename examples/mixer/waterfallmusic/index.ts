@@ -40,7 +40,6 @@ export type MusicWindow =
   | 'steps'
   | 'midi'
   | 'wf33'
-  | 'notes'
   | 'agate'
   | 'sensor'
   | 'octopus'
@@ -54,7 +53,7 @@ type Action = () => void
 // The two former clip strips exposed these commands, 21 indexed EQ
 // programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
 function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history|puremoods|beatdevil)$/.test(id)) return true
+  if (/^@open\.(?:clips|eq|history|notes|puremoods|beatdevil)$/.test(id)) return true
   if (id.startsWith('@studio.') && Object.hasOwn(withoutSceneEffects, id.slice('@studio.'.length)))
     return true
   const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
@@ -190,7 +189,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
       'steps',
       'midi',
       'wf33',
-      'notes',
       'agate',
       'sensor',
       'octopus',
@@ -207,7 +205,6 @@ export function createMusicControllers<App extends string = MusicWindow>(
             steps: 'PX-24XXL',
             midi: 'MIDI Mixer',
             wf33: 'WF-33',
-            notes: 'MIDI Monitor',
             agate: 'Agate',
             sensor: 'Sens0R',
             octopus: 'Octopus',

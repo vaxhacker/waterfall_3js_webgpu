@@ -266,10 +266,11 @@ function rackEntries(): CatalogEntry[] {
 }
 
 // The windows of the simulator that Music installs. WF-33 has its own row.
-// PUREMOODS and BEAT DEVIL need the simulator, and the last two only watch
-// or rewind what plays, so they stay apps. Avenue is an insert, not a sound.
-const notDevices: readonly InstrumentId[] = ['wf33', 'puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue']
-const studioIds = instrumentIds.filter(id => instruments[id].group === 'Sound' && !notDevices.includes(id))
+// PUREMOODS and BEAT DEVIL need the simulator. What has no strip makes no sound.
+const notDevices: readonly InstrumentId[] = ['wf33', 'puremoods', 'beatdevil']
+const studioIds = instrumentIds.filter(
+  id => instruments[id].group === 'Sound' && !!instruments[id].bus && !notDevices.includes(id),
+)
 function studioEntry(id: InstrumentId): CatalogEntry {
   const { use, tags } = appInfo(id)
   return {

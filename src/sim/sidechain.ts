@@ -441,6 +441,14 @@ export class Sidechain extends EventTarget implements WaterInput {
     this.test = this.checking = undefined
     this.activate(next)
   }
+  /** For a desk with nothing to choose from: hear its own mix from now on, also
+   * before the first sound. tick() makes the graph once there is a source. */
+  hearMix() {
+    const input: InputSource = new InputSource('Mix', () => this.ended(input), this.refresh)
+    input.source = this.mix()
+    input.label = 'Mix'
+    this.activate(input)
+  }
   async connect(mode: Request, file?: File, device = '', testOnly = false) {
     if (!this.allowFileInput && (mode === 'File' || file !== undefined))
       throw new Error('This input does not accept external files.')
@@ -465,17 +473,16 @@ export class Sidechain extends EventTarget implements WaterInput {
     }
   }
   tick(s: InputFrame, dt: number) {
-    if (!this.graph) return
     if (this.mode === 'Mix') {
       const source = this.mix()
       if (!source) return this.disconnect()
-      if (source !== this.graph.source) {
+      if (source !== this.graph?.source) {
         if (this.active) {
           if (this.active === this.checking) this.cancel()
           this.active.releaseMeter()
           this.active.source = source
         }
-        this.graph.disconnect()
+        this.graph?.disconnect()
         this.resetLevels()
         this.graph = analysisGraph(source, s, false)
       }
@@ -484,6 +491,7 @@ export class Sidechain extends EventTarget implements WaterInput {
       this.notify('Audio input disconnected.')
       return
     }
+    if (!this.graph) return
     this.graph.sample(s, this.follower, dt, this.split(s))
     this.depth = s.chainDepth
     this.value = (this.level * this.depth) / 100

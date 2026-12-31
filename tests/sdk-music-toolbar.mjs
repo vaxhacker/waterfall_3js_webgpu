@@ -166,8 +166,7 @@ async function handChecks(page,toolbar,drawer) {
   },before)
 }
 
-/** The place, the signature, the loop and the metronome with a real mouse and
- * keyboard. The song is left as it was found. */
+/** The place, the signature and the loop with a real mouse and keyboard. The song is left as it was found. */
 async function songChecks(page,toolbar,field,drawer) {
   const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
   const position = toolbar.getByRole('spinbutton',{name:'Position',exact:true})
@@ -247,39 +246,14 @@ async function songChecks(page,toolbar,field,drawer) {
   assert.equal(await read(m => m.transport.chosenRange),undefined)
   assert.equal(await read(m => m.transport.place),11,'No mark moves the cursor')
 
-  // One switch in the bar, and its choices behind the key. Escape closes no window.
+  // Escape closes what is behind the key, and no window.
   const windows = () => read(m => m.desktop.apps.filter(app => m.desktop.isOpen(app.id)).map(app => app.id))
   const open = await windows()
-  await field('Beats in a bar')
-  await button('Metronome').click()
-  assert.equal(await read(m => m.transport.metronome.describe().on),true)
-  await button('Metronome').click()
-  await drawer(true)
-  await pick('Count-in','2 bars')
-  assert.equal(await read(m => m.transport.metronome.describe().countIn),2)
-  await page.keyboard.press('Escape')
-  await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
-  assert.deepEqual(await windows(),open)
-  // The same with the focus still on the key that opened it.
   await drawer(true)
   await page.keyboard.press('Escape')
   await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
   assert.deepEqual(await windows(),open)
-  // Half a second between two taps is 120.
-  await read(m => m.sequence.clock(90))
-  await field('Beats in a bar')
-  const tap = await middle(button('Tap tempo'))
-  await page.mouse.move(tap.x,tap.y)
-  for (let i=0; i<5; i++) {
-    await page.mouse.down()
-    await page.mouse.up()
-    await page.waitForTimeout(250)
-  }
-  // The beat is an eighth, so four taps a second are 120 quarters a minute.
-  const tempo = await read(m => m.sequence.tempo)
-  assert.ok(tempo > 100 && tempo < 126,'Tapped '+tempo)
   await read(m => {
-    m.transport.metronome.set({on:false,countIn:0})
     m.sequence.setSignature(4,4)
     m.sequence.clock(120,16)
     m.transport.seek(0)
@@ -298,7 +272,7 @@ export async function toolbarChecks(page) {
   const button = (host,name) => host.getByRole('button',{name,exact:true})
   const value = name => toolbar.getByRole('spinbutton',{name,exact:true})
   const more = button(toolbar,'More'), panelOf = toolbar.locator('orb-bar .panel')
-  // One key opens what the bar has no room for, and the choices of the metronome.
+  // One key opens the tuning, and what the bar has no room for.
   const drawer = async open => {
     if (await panelOf.isVisible() !== open) await more.click()
   }
@@ -452,9 +426,8 @@ export async function toolbarChecks(page) {
         await drawer(open)
         if (open) assert.deepEqual(await button(toolbar,'Play mix').boundingBox(),play,'Play stays put beside the panel at ' + width)
         assert.deepEqual([await value('Swing').isVisible(),await value('Root Hz').isVisible(),await value('Concert A').isVisible(),
-          await button(toolbar,'Export WAV').isVisible(),await button(toolbar,'Metronome').isVisible(),await button(toolbar,'Tap tempo').isVisible(),
-          await value('Beats in a bar').isVisible(),await toolbar.locator('.settings').isVisible()],
-          [swing,tuning,tuning,beat,beat,beat,beat,open],'Panel ' + open + ' at ' + width)
+          await button(toolbar,'Export WAV').isVisible(),await value('Beats in a bar').isVisible()],
+          [swing,tuning,tuning,beat,beat],'Panel ' + open + ' at ' + width)
         // Everything else is always in reach.
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
         for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)

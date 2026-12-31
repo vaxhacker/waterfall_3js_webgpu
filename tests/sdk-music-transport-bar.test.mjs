@@ -15,7 +15,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['controllers', 'metronome', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
+    contents: ['controllers', 'monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -576,10 +576,6 @@ test('the place in the song is dragged, typed and stepped number by number', asy
   const shown = async () => { await 0; await digits.updateComplete; return digits.value }
   place.value = 12
   assert.equal(await shown(), '02.1.1', 'Ten bars need two places from the start')
-  place.value = -4
-  assert.equal(await shown(), '-01.5.1', 'A count-in counts up to the first bar')
-  place.value = 12
-  await shown()
   // Three numbers of 20 px, side by side. Eight pixels are one step of the number that is held.
   ;[...digits.shadowRoot.querySelectorAll('.group')].forEach((group, i) => {
     group.getBoundingClientRect = () => ({ left: 20 * i })
@@ -748,7 +744,7 @@ test('the marks belong to the loop of the song, in any meter', async t => {
   assert.equal(transport.chosenRange, undefined)
 })
 
-test('the beats, the metronome and the tapped tempo have one control each', async t => {
+test('the beats in a bar and their length have one control each', async t => {
   const tab = await desk(t)
   const { project, transport, number, key, settle, window, named } = tab
   const { sequence: s } = project
@@ -774,33 +770,6 @@ test('the beats, the metronome and the tapped tempo have one control each', asyn
   assert.deepEqual([number('Beats in a bar').value, menu('Beat length').value], [12, '8'], 'An edit from elsewhere shows')
   menu('Beat length').dispatchEvent(new window.CustomEvent('drop-choose', { detail: '4' }))
   assert.deepEqual({ ...s.signature }, { beats: 12, unit: 8 }, 'Twelve quarters do not fit')
-  // The switch, from the bar and from elsewhere.
-  key('Metronome').click()
-  await settle()
-  assert.deepEqual([transport.metronome.describe().on, key('Metronome').pressed], [true, true])
-  transport.metronome.set({ on: false })
-  await settle()
-  assert.equal(key('Metronome').pressed, false)
-  for (const [name, id] of [['Count-in', '2'], ['Metronome rhythm', '1/8T'], ['Metronome sound', 'Wood'], ['Metronome plays', 'recording']]) await pick(name, id)
-  assert.deepEqual({ ...transport.metronome.describe() }, { on: false, countIn: 2, rhythm: '1/8T', sound: 'Wood', onlyRecording: true })
-  // Seven sixteenths have no room for triplets. The choice waits for a bar that has.
-  s.setSignature(7, 16)
-  await settle()
-  assert.equal(menu('Metronome rhythm').value, 'auto')
-  s.setSignature(4, 4)
-  await settle()
-  assert.equal(menu('Metronome rhythm').value, '1/8T')
-  // Every tap counts once, with a finger, a mouse or a key.
-  const taps = []
-  transport.tap = at => taps.push(at)
-  const tap = key('Tap tempo'), button = tap.shadowRoot.querySelector('button')
-  hand(tab, button).pointer('pointerdown')
-  assert.equal(taps.length, 0, 'A press outside of the shadow root is not heard without composed')
-  tap.dispatchEvent(new window.PointerEvent('pointerdown', { button: 0 }))
-  tap.dispatchEvent(new window.MouseEvent('click', { detail: 1 }))
-  assert.equal(taps.length, 1)
-  tap.dispatchEvent(new window.MouseEvent('click', { detail: 0 }))
-  assert.equal(taps.length, 2)
 })
 
 test('what does not fit in the bar is behind its one key', async t => {
@@ -808,9 +777,9 @@ test('what does not fit in the bar is behind its one key', async t => {
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
-    [1440, 'settings', 'tuning'], [1200, 'settings', 'tuning'],
-    [1199, 'beat', 'settings', 'tuning', 'output'], [940, 'beat', 'settings', 'tuning', 'output'],
-    [939, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
+    [1440, 'tuning'], [1200, 'tuning'],
+    [1199, 'beat', 'tuning', 'output'], [940, 'beat', 'tuning', 'output'],
+    [939, 'beat', 'feel', 'tuning', 'output'], [320, 'beat', 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
@@ -842,7 +811,7 @@ test('Escape closes the panel of the bar and nothing else', async t => {
   }
   const key = section.querySelector('.row soft-key').shadowRoot.querySelector('button')
   assert.deepEqual([press(key, 'Escape'), reached, closed], [false, 1, 0], 'Closed, the bar leaves the key alone')
-  for (const from of [key, panel, root.querySelector('[slot="settings"]')]) {
+  for (const from of [key, panel, root.querySelector('[slot="tuning"]')]) {
     reached = closed = 0
     toggle('open')
     assert.deepEqual([press(from, 'a'), reached, closed], [false, 1, 0], 'Other keys go on to the page')
@@ -855,7 +824,7 @@ test('Escape closes the panel of the bar and nothing else', async t => {
 /** A clock that ticks by hand. */
 const byHand = ({ window, project, sdk }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
   project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
-  metronome: new sdk.Metronome(), songSteps: 16, loopRange: { start: 0, length: 16 },
+  songSteps: 16, loopRange: { start: 0, length: 16 },
 }), 'place', { get() { return project.sequence.stepAt(this.position) } })
 
 test('a tick moves the cap, the digits and the light, and nothing else', async t => {

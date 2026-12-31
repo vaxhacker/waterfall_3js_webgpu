@@ -35,8 +35,6 @@ test('a place counts bars, beats of the signature and sixteenths', () => {
   const common = { length: 16, unit: 4 }
   assert.deepEqual(placeAt(0, common), [1, 1, 1])
   assert.deepEqual(placeAt(37, common), [3, 2, 2])
-  assert.deepEqual(placeAt(-32, common), [-2, 1, 1])
-  assert.deepEqual(placeAt(-1, common), [-1, 4, 4])
   assert.deepEqual(placeAt(13, { length: 14, unit: 8 }), [1, 7, 2])
   assert.equal(readPlace('3.2.2', common), 37)
   assert.equal(readPlace('3', common), 32)
@@ -648,7 +646,6 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   s.clock(300, 16)
   s.setStep(1, 5, { velocity: 90 })
   transport.setLoopRange({ start: 4, length: 6 })
-  transport.metronome.set({ on: true, countIn: 1 })
   await transport.play()
   run(transport.start + 1.2)
   // The song grows to four bars while a part of its first one repeats.
@@ -659,7 +656,6 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   assert.ok(transport.playing, 'The song plays on')
   transport.stop()
   transport.setLoopRange()
-  transport.metronome.set({ on: false })
   transport.loop = false
   const idle = await read()
   assert.deepEqual(busy, idle)

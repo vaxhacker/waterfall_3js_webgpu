@@ -31,13 +31,11 @@ import '@waterfallsim/studio/ui/instrument-menu'
 import '@waterfallsim/studio/ui/instrument-view'
 import '@waterfallsim/studio/ui/mixer'
 import '@waterfallsim/studio/ui/sensor-studio'
-import '@waterfallsim/studio/ui/sidechain'
 import '@waterfallsim/studio/ui/spectra-scope'
 import type { InstrumentView } from '@waterfallsim/studio/ui/instrument-view'
 import { revealInstrument } from '@waterfallsim/studio/ui/instrument-jump'
 import type { SensorStudio } from '@waterfallsim/studio/ui/sensor-studio'
 import type { InstrumentJump } from '@waterfallsim/studio/ui/setting-place'
-import type { InputDestination, SideChain } from '@waterfallsim/studio/ui/sidechain'
 import type { SpectraSettings } from '@waterfallsim/studio/ui/spectra-scope'
 import type { SoundMixer, StripRack } from '@waterfallsim/studio/ui/mixer'
 import type { Field } from '@waterfallsim/studio/ui/fields'
@@ -62,7 +60,6 @@ import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
 import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
@@ -89,19 +86,22 @@ import falls from './mixer-falls.webp'
 // Strips are installed over the falls, as in MIDI Mixer.
 const bay = `box-sizing:border-box;padding:9px;--rack-containers:rack-titlebar device-column;--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
 
-// Two scene-wide processors and the standalone console. Avenue lives on strips here.
-const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil', 'avenue']
+// Music shows what plays on a strip, what moves a setting, and the picture of the sound.
+// Two processors have a strip but need the scene of the simulator.
+const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil']
 export const musicInstruments = instrumentIds.filter(
   id =>
-    (instruments[id].group === 'Sound' || studioModulators.some(app => app === id)) &&
-    !sceneOnly.includes(id),
+    id === 'spectra' ||
+    studioModulators.some(app => app === id) ||
+    (instruments[id].group === 'Sound' && !!instruments[id].bus && !sceneOnly.includes(id)),
 )
 // What goes on a track opens there. The others keep a window of their own.
 const ownWindow = musicInstruments.filter(id => !deviceNames.has(id))
 const image = (source: string) => 'data:image/svg+xml,' + encodeURIComponent(source)
 export const musicOrb = { glass: image(glass), tile: image(tile) }
 
-export type InputJump = InputDestination | { picture: number | null } | { matrix: true }
+/** What a link to the sidechain points at: a setting, a knob that follows it, or the whole matrix. */
+export type InputJump = Field | { target: Parameter } | { picture: number | null } | { matrix: true } | null
 
 // The same controls and program actions as a rack titlebar, without a
 // second window frame, track number or removal button.
@@ -190,20 +190,19 @@ export function createWorkstation(
   // The host owns these references. The SDK controls their window lifetime.
   // No editor needs to inspect a neighbour's DOM to target a public method.
   const sensor = createRef<SensorStudio>()
-  const input = createRef<SideChain>()
   const sound = createRef<SoundMixer>()
   const midi = createRef<MidiChannelMixer>()
   const stripChain = createRef<MusicTrackChain>()
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['midi', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
-  const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...ownWindow])
+  shell.shortcuts = ['midi', 'mixer', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
+  const available = new Set<AppId>(['mixer', 'bindings', 'interface', ...ownWindow])
   shell.artworkFor = id => (available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined)
   shell.menu =
     () => html`<instrument-menu .settings=${appearance.menuSettings(project.settings)} .artwork=${desktop.artwork}
     .open=${new Set([...available].filter(id => desktop.isOpen(id)))}
-    .available=${available} .mixerOpen=${desktop.isOpen('mixer')} .inputOpen=${desktop.isOpen('input')}
+    .available=${available} .mixerOpen=${desktop.isOpen('mixer')}
     .audio=${audio} .extensions=${desktop.apps.filter(a => !available.has(a.id as AppId))}
     @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
     @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
@@ -211,7 +210,6 @@ export function createWorkstation(
     @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>${historyKeys(history)}`
   shell.toolbar = () =>
     html`<music-dock>
-      <music-input-status .transport=${transport}></music-input-status>
       ${keyed(project.scene, html`<music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>`)}
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
@@ -292,13 +290,6 @@ export function createWorkstation(
       width: 1530,
       view: () =>
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi} .windows=${windows} .context=${context}></midi-channel-mixer>`,
-    },
-    {
-      id: 'notes',
-      title: 'MIDI Monitor',
-      icon: 'clock',
-      width: 848,
-      view: () => html`<midi-note-monitor .transport=${transport}></midi-note-monitor>`,
     },
     {
       ...mixerApp,
@@ -382,14 +373,6 @@ export function createWorkstation(
         </sound-mixer>`
       },
     },
-    {
-      id: 'input',
-      title: appDirectory.input.title,
-      icon: 'sliders',
-      width: 840,
-      view: () =>
-        html`<side-chain ${ref(input)} .owner=${project.scene} .paused=${!transport.playing} .playing=${audio.enabled} .settings=${project.settings}></side-chain>`,
-    },
     ...constellationIds
       .filter(id => !deviceNames.has('constellation-' + id))
       .map((id): DesktopApp => {
@@ -447,7 +430,6 @@ export function createWorkstation(
   const scope = new AbortController()
   historyInput(shell, history, attachControllers, scope.signal)
   history.addEventListener('change', refresh, { signal: scope.signal })
-  if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)
@@ -517,20 +499,15 @@ export function createWorkstation(
   })
   const openInput = async (destination: InputJump) => {
     if (scope.signal.aborted) return
-    if (
-      (destination && typeof destination === 'object') ||
-      (typeof destination === 'string' && instrumentFor(destination, project.settings) === 'sensor')
-    ) {
-      await launcher.open('sensor', async () => {
-        if (typeof destination === 'string') await sensor.value?.reveal(destination)
-        else if ('picture' in destination) await sensor.value?.openPicture(destination.picture)
-        else await sensor.value?.openTarget('target' in destination ? destination.target : undefined)
-      })
-    } else {
-      await shell.launch('input', async () => {
-        await input.value?.reveal(destination)
-      })
-    }
+    // The sidechain always hears the mix. Everything else about it is in Sens0R.
+    await launcher.open('sensor', async () => {
+      if (typeof destination === 'string') await sensor.value?.reveal(destination)
+      else if (destination && 'picture' in destination) await sensor.value?.openPicture(destination.picture)
+      else
+        await sensor.value?.openTarget(
+          destination && 'target' in destination ? destination.target : undefined,
+        )
+    })
   }
   const openInstrument = async (value: AppId | InstrumentJump) => {
     if (scope.signal.aborted) return
