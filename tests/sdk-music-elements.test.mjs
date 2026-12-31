@@ -758,6 +758,29 @@ test('Riffle keeps folded slices, hidden dice rules and the side selected before
   assert.equal(rack[id].patch.rule4x0, 0)
 })
 
+test('a Riffle slider that is held never goes on in another lane or pattern', t => {
+  const { api, roots: [root] } = fixture(t)
+  const id = 'rifflelive'
+  let rack = { [id]: { ...api.fresh(id), on: true } }
+  const slider = key => root.querySelector(`.rf-options [data-key="${key}"] input`)
+  const draw = patch => {
+    rack = { [id]: { ...rack[id], patch: { ...rack[id].patch, ...patch } } }
+    api.render(api.devicePanel(rack, id, next => { rack = next }, { titled: true, readRack: () => rack }), root)
+  }
+  draw({ lane: 5 })
+  const gate = slider('gateMin')
+  // Its own drag redraws the panel all the time and needs to keep it.
+  draw({ gateMin: 30 })
+  assert.equal(slider('gateMin'), gate)
+  draw({ lane: 6 })
+  assert.ok(slider('pitchMin'))
+  assert.equal(gate.isConnected, false)
+  draw({ lane: 5 })
+  const again = slider('gateMin')
+  draw({ slot: rack[id].patch.slot ? 0 : 1 })
+  assert.equal(again.isConnected, false)
+})
+
 test('the Riffle insert edits the host rack through reusable Lit controls, without a file or transport', async t => {
   const { api, roots: [root], window } = fixture(t)
   const id = 'rifflelive'
