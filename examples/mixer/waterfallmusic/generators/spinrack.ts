@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
@@ -413,13 +414,17 @@ function editor(state: Face) {
     <div style="${rail};justify-content:space-between">
       <label style="${rail};${legend}">
         Cycle
-        <select aria-label="Row ${letters[row]} cycle length" style="font:700 14px monospace;background:#152f33"
-          @change=${(e: Event) => {
-            const size = Number((e.currentTarget as HTMLSelectElement).value)
-            change({ ['count' + row]: size, slot: Math.min(slot, size - 1) })
-          }}>
-          ${positions.map(j => html`<option value=${j + 1} .selected=${count === j + 1}>${j + 1}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: `Row ${letters[row]} cycle length`,
+            style: 'font:700 14px monospace;background:#152f33',
+            min: 1,
+            choices: positions.map(j => String(j + 1)),
+          },
+          count,
+          size => change({ ['count' + row]: size, slot: Math.min(slot, size - 1) }),
+        )}
       </label>
       ${toggle(state, 'rotate' + row, 'Rotate')}
     </div>
@@ -441,15 +446,20 @@ function editor(state: Face) {
     </div>
     <div style="display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:4px">
       ${increment(-1)}
-      <select aria-label="Row ${letters[row]} ${slot ? 'pitch ' + (slot + 1) : 'trigger and first pitch'}"
-        @change=${(e: Event) => change(setPitch(p, row, slot, Number((e.currentTarget as HTMLSelectElement).value)))}
-        style="width:100%;height:36px;background:#152f33;padding:4px;font:700 13px monospace">
-        ${Array.from(
-          { length: 128 },
-          (_, n) => html`<option value=${n} .selected=${n === note}
-          ?disabled=${!available(p, row, slot, n)}>${n} · ${keyName(n)}</option>`,
-        )}
-      </select>
+      ${rowMenu(
+        html,
+        {
+          label: `Row ${letters[row]} ${slot ? 'pitch ' + (slot + 1) : 'trigger and first pitch'}`,
+          style: 'width:100%;height:36px;background:#152f33;padding:4px;font:700 13px monospace',
+        },
+        Array.from({ length: 128 }, (_, n) => ({
+          id: String(n),
+          label: n + ' · ' + keyName(n),
+          blocked: !available(p, row, slot, n),
+        })),
+        String(note),
+        id => change(setPitch(p, row, slot, Number(id))),
+      )}
       ${increment(1)}
     </div>
     <div style=${rail}>${fill(-1)}${fill(1)}</div>

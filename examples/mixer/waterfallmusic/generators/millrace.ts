@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Face, Generator, Patch } from '@waterfallmusic/sdk/generators/types'
 import {
   automatic,
@@ -112,10 +113,18 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
   const locked = 'Release held chords to change the part, key, scale, register or voicing.'
   const selected = presets.findIndex(q => liveKeys.every(d => p[d.key] === q[d.key]))
   const pick = (label: string, key: string, labels: string[], disabled = frozen, offset = 0) =>
-    html`<select aria-label=${label} title=${disabled && !frozen ? 'Voicing applies to Chords and Arpeggio.' : disabled ? locked : label} ?disabled=${disabled}
-      @change=${(e: Event) => assign({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${labels.map((text, i) => html`<option value=${i + offset} .selected=${p[key] === i + offset}>${text}</option>`)}
-    </select>`
+    choiceMenu(
+      html,
+      {
+        label,
+        hint: disabled && !frozen ? 'Voicing applies to Chords and Arpeggio.' : disabled ? locked : label,
+        disabled,
+        min: offset,
+        choices: labels,
+      },
+      p[key]!,
+      n => assign({ [key]: n }),
+    )
   const chords = chordChoices(p)
   const low = Math.min(127, ...notes.map(n => n.note))
   const range = Math.max(7, Math.max(...notes.map(n => n.note)) - low)
@@ -219,10 +228,12 @@ function face({ html, svg, patch: p, change, tick, length, notes, playing, actio
       </div>
       <footer>
         <label class="mr-label">Patch
-          <select aria-label="Millrace patch" @change=${(e: Event) => save(Number((e.currentTarget as HTMLSelectElement).value))}>
-            <option disabled value="-1" .selected=${selected === -1}>Custom</option>
-            ${programs.map(({ name }, i) => html`<option value=${i} .selected=${selected === i}>${name}</option>`)}
-          </select>
+          ${choiceMenu(
+            html,
+            { label: 'Millrace patch', placeholder: 'Custom', choices: programs.map(({ name }) => name) },
+            selected,
+            save,
+          )}
         </label>
         <button @click=${() => save(0)}>Reset</button>
         <span class="mr-take">Take ${p.side ? 'B' : 'A'} · ${notes.length} notes</span>
