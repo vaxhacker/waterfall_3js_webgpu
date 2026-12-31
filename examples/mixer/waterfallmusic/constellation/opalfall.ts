@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -73,9 +74,78 @@ export function opalBoard() {
   return { roll, weight, setWeight, next, chord, interval, delay, tuned }
 }
 
+/** When a head wraps, match the incoming waveform to the one still playing.
+ * Search once per handoff, using short decimated windows and no allocations. */
+export function matchedShifter(rate: number, window: number) {
+  const range = Math.min(Math.floor(window / 6), Math.round(rate * 0.006))
+  const span = window - 2 * range
+  const stride = Math.max(1, Math.round(rate / 8000))
+  let phase = 0.5,
+    a = 0,
+    b = 0
+  function match(line: Float32Array, write: number, incoming: number, current: number) {
+    // Look towards the middle of the history on either side of the wrap.
+    const step = incoming < current ? -stride : stride
+    const start = write - Math.round(incoming)
+    const ref = write - Math.round(current)
+    let best = 0,
+      score = 0.5
+    for (let pass = 0; pass < 2; pass++) {
+      const lo = pass ? Math.max(-range, best - stride) : -range
+      const hi = pass ? Math.min(range, best + stride) : range
+      for (let shift = lo; shift <= hi; shift += pass ? 1 : stride) {
+        let power = 1e-12,
+          cross = 0
+        for (let j = 0; j < 32; j++) {
+          const u = start - shift + j * step
+          const v = ref + j * step
+          const x = line[u < 0 ? u + line.length : u]!
+          const y = line[v < 0 ? v + line.length : v]!
+          cross += x * y
+          power += x * x + y * y
+        }
+        const fit = (2 * cross) / power
+        if (fit > score) {
+          best = shift
+          score = fit
+        }
+      }
+    }
+    return best
+  }
+  function read(line: Float32Array, pos: number) {
+    if (pos < 0) pos += line.length
+    const i = Math.floor(pos)
+    return line[i]! + (line[i + 1 === line.length ? 0 : i + 1]! - line[i]!) * (pos - i)
+  }
+  return {
+    reset() {
+      phase = 0.5
+      a = b = 0
+    },
+    tick(line: Float32Array, write: number, delta: number) {
+      const previous = phase
+      phase += delta / span
+      const wrap = phase < 0 || phase >= 1
+      phase -= Math.floor(phase)
+      const first = 2 + range + phase * span
+      const other = first + (phase < 0.5 ? 0.5 : -0.5) * span
+      if (wrap) a = match(line, write, first, other + b)
+      else if (previous < 0.5 !== phase < 0.5) b = match(line, write, other, first + a)
+      const blend = 0.5 - 0.5 * Math.cos(2 * Math.PI * phase)
+      return blend * read(line, write - first - a) + (1 - blend) * read(line, write - other - b)
+    },
+  }
+}
+
 /** One mono analysis shared by eight pitch shifters. Each channel gets a separate
  * regeneration line and pan. No copy of the unprocessed signal reaches the return. */
-export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<typeof opalBoard>) {
+export function opalKernel(
+  rate: number,
+  fft: typeof fourier,
+  board: ReturnType<typeof opalBoard>,
+  shifter = matchedShifter,
+) {
   const size = 2 ** Math.round(Math.log2(rate * 0.021))
   const hop = size / 4,
     half = size / 2,
@@ -106,6 +176,8 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
     rate: 1,
     drift: 0.5,
     spin: 0.5,
+    direct: shifter(rate, size * 2 - 4),
+    repeat: shifter(rate, size * 2 - 4),
     left: 1,
     right: 1,
     delay: 0,
@@ -218,6 +290,8 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
       v.phase.fill(0)
       v.overlap.fill(0)
       v.spin = v.drift = 0.5
+      v.direct.reset()
+      v.repeat.reset()
     }
   }
   function capture() {
@@ -386,6 +460,7 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
         let voice: number
         if (p.algorithm && p.notes) voice = v.overlap[cursor % hop]!
         else if (v.ratio === 1) voice = source[(cursor + size) % (size * 2)]!
+        else if (p.soundVersion) voice = v.direct.tick(source, cursor, 1 - v.ratio)
         else {
           v.drift = (v.drift + 1 + (1 - v.ratio) / (2 * size - 4)) % 1
           voice = doppler(source, v.drift)
@@ -398,7 +473,9 @@ export function opalKernel(rate: number, fft: typeof fourier, board: ReturnType<
             distance = cycle
           if (v.rate !== 1) {
             v.spin = (v.spin + 1 + (1 - v.rate) / (2 * size - 4)) % 1
-            regenerated = doppler(v.feedback, v.spin)
+            regenerated = p.soundVersion
+              ? v.repeat.tick(v.feedback, cursor, 1 - v.rate)
+              : doppler(v.feedback, v.spin)
             distance -= size
           }
           const to = (head + distance) % capacity
@@ -443,7 +520,7 @@ export function opalSource() {
     registerProcessor('wf-opalfall', class extends AudioWorkletProcessor {
       constructor() {
         super()
-        this.engine = createKernel(sampleRate, transform, controls)
+        this.engine = createKernel(sampleRate, transform, controls, ${matchedShifter.toString()})
         this.port.onmessage = ({ data }) => {
           if (!data) this.engine = null
           else if (data.patch) this.engine.configure(data.patch, data.root, data.tempo)
@@ -538,7 +615,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
 }
 
-const dials: Dial[] = []
+const dials: Dial[] = [soundVersion]
 function knob(
   key: string,
   label: string,

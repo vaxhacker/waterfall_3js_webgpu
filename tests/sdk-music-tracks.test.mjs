@@ -204,7 +204,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30 + effects.length + 15)
+  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 24 + 17 + 3 + 30 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -320,8 +320,8 @@ test('songDevices names everything that cannot live on a track, and why', t => {
   const n = project.addMidiTrack()
   const off = catalog().filter(row => row.offTrack)
   const count = kind => off.filter(row => row.key.startsWith('constellation:') && row.kind === kind).length
-  assert.deepEqual([count('instrument'), count('effect'), count('modulator')], [24, 19, 17])
-  assert.equal(off.length, 24 + 19 + 17 + 3)
+  assert.deepEqual([count('instrument'), count('effect'), count('modulator')], [0, 19, 0])
+  assert.equal(off.length, 19)
   const rows = songDevices(project)
   assert.deepEqual(rows.map(d => d.entry.key).sort(), off.map(row => row.key).sort())
   for (const { entry, reason, on, settings, setOn } of rows) {
@@ -463,6 +463,10 @@ function everything(project) {
     }
   })
   project.setConstellation(rack)
+  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, 2, 'studio:' + id)
+  Object.entries(constellation).forEach(([id, { midi, kind }], i) => {
+    if (!midi && kind !== 'effect') addDevice(project, (i % 16) + 1, 'constellation:' + id)
+  })
   mixerBuses.slice(0, 5).forEach(({ id }, i) => {
     for (const [at, effect] of effects.entries()) if (at % 5 === i) addStripDevice(project, id, 'strip:' + effect)
   })
@@ -754,7 +758,8 @@ test('a rack from an older song stays as it is until somebody edits it', t => {
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
-  const song = id => songDevices(project).find(d => d.entry.key === 'studio:' + id).settings
+  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(project, n, 'studio:' + id)
+  const song = id => on(project, n, 'studio:' + id).settings
   const lfo = song('lfo').read()
   assert.equal(typeof lfo.shapeA, 'string')
   assert.equal(typeof lfo.loopA, 'boolean')

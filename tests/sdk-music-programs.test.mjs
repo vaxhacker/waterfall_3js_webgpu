@@ -105,6 +105,18 @@ test('the next device in the same place is not called an edit of the last one', 
   assert.deepEqual(now(d), ['Late', false])
 })
 
+test('renaming a preset leaves another kind of device with a preset of that name alone', () => {
+  const late = device('chain:timing')
+  const high = device('chain:pitch', late.project)
+  late.write({ offsetMs: 20 })
+  high.write({ semitones: 5 })
+  for (const d of [late, high]) d.source().save('Mine')
+  high.write({ semitones: 6 })
+  late.source().rename('user:Mine', 'Late')
+  assert.deepEqual(now(late), ['Late', false])
+  assert.deepEqual(now(high), ['Mine', true])
+})
+
 test('broken, blocked or full storage leaves the device playable and says what went wrong', () => {
   const d = device('chain:timing')
   const key = prefix + 'chain:timing'

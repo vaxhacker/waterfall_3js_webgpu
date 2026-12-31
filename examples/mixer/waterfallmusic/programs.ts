@@ -241,31 +241,40 @@ function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape)
   return bank
 }
 
-/** The last program on each device, by song and then uid. Turning a knob edits that one.
- * Another song has its own settings, which are no edit of a program here. */
-const loaded = new WeakMap<object, Map<string, string>>()
-type Placed = Pick<TrackDevice, 'uid' | 'project'>
+/** The last program on each device: by song, then kind of device, then uid with
+ * the pattern it went to. Turning a knob edits that one. Another song has its own
+ * settings, which are no edit of a program here. */
+const loaded = new WeakMap<object, Map<string, Map<string, string>>>()
 const nowhere = {}
-const songOf = ({ project }: Placed) => project?.scene ?? nowhere
-function lastIn(song: object) {
-  const last = loaded.get(song) ?? new Map<string, string>()
-  loaded.set(song, last)
+/** The project can go on to another song while somebody keeps a device. */
+const songOf = ({ project }: TrackDevice) => project?.scene ?? nowhere
+function lastOf(device: TrackDevice) {
+  const song = songOf(device)
+  const kinds = loaded.get(song) ?? new Map<string, Map<string, string>>()
+  loaded.set(song, kinds)
+  const last = kinds.get(device.entry.key) ?? new Map<string, string>()
+  kinds.set(device.entry.key, last)
   return last
 }
-/** For a device that leaves its track. The next one there starts anew. */
-export function forgetPrograms(device: Placed) {
-  lastIn(songOf(device)).delete(device.uid)
+/** For a device that leaves its track. The next one with this uid starts anew.
+ * A device with a `programKey` keeps its own, for when Undo brings it back. */
+export function forgetPrograms(device: TrackDevice) {
+  const last = lastOf(device)
+  for (const at of [...last.keys()]) if (at.startsWith(device.uid + '#')) last.delete(at)
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
  * tab shares. Reading never throws. An edit that cannot be kept throws an Error
  * with a message to show. */
 export function programSource(device: TrackDevice): ProgramSource | undefined {
-  const { uid, settings } = device
+  const { settings } = device
+  // A placement can move while its selected program is still being edited.
+  const uid = device.programKey ?? device.uid
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
   const bank = bankOf(settings.factory, shape)
+  const at = () => uid + '#' + (settings.part ?? '')
   const rows = (): readonly Row[] => {
     let text: string | null = null
     try {
@@ -319,8 +328,6 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     if (!row) throw Error('Could not save this preset.')
     return row
   }
-  // The project can go on to another song while somebody keeps this source.
-  const songs = () => lastIn(songOf(device))
   return {
     list() {
       rows()
@@ -328,14 +335,14 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     },
     current() {
       const list = rows()
-      const last = songs()
+      const last = lastOf(device)
       const now: Values = settings.read()
       const fits = ({ patch }: Row) =>
         Object.keys(patch).every(field => field === skip || same(patch[field], now[field]))
       // A program that sets only some dials cannot tell where the others came from.
       const exact = (row: Row) =>
         fits(row) && Object.keys(now).every(field => field === skip || same(row.patch[field], now[field]))
-      const chosen = list.find(({ id }) => id === last.get(uid))
+      const chosen = list.find(({ id }) => id === last.get(at()))
       // Two programs can hold the same settings. Prefer the one that was chosen, then a name of the user's own.
       const match =
         chosen && fits(chosen)
@@ -343,7 +350,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
           : (list.find(row => row.bank === 'User' && exact(row)) ??
             list.find(exact) ??
             (chosen ? undefined : list.find(fits)))
-      if (match) last.set(uid, match.id)
+      if (match) last.set(at(), match.id)
       const row = match ?? chosen
       return row ? { id: row.id, edited: !match } : { edited: false }
     },
@@ -351,19 +358,19 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
       settings.write(structuredClone(row.patch) as Patch)
-      songs().set(uid, id)
+      lastOf(device).set(at(), id)
     },
     /** A name in the User bank is replaced. */
     save(name) {
       const values = check(settings.read())
       const row = named(name, () => user.save(name, values, twin(name)?.name))
-      songs().set(uid, row.id)
+      lastOf(device).set(at(), row.id)
       return card(row)
     },
     rename(id, name) {
       const { name: from } = userRow(id)
       const row = named(name, () => user.rename(from, name))
-      const last = songs()
+      const last = lastOf(device)
       for (const [other, program] of last) if (program === id) last.set(other, row.id)
       return card(row)
     },

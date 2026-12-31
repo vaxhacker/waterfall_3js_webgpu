@@ -1,3 +1,5 @@
+import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { masterCoefficients, masterResponse, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -20,6 +22,7 @@ const flag = (key: string, label: string, value = 1): Dial => ({
 export const peakDefault = 4
 
 const dials: Dial[] = [
+  soundVersion,
   { key: 'pre', label: 'Pre-delay', min: 0, max: 1000, step: 1, value: 23, unit: ' ms' },
   { key: 'size', label: 'Size', min: 0, max: 100, step: 1, value: 68, unit: '%' },
   { key: 'decay', label: 'Decay', min: 1, max: 60, step: 0.1, value: 13, unit: ' s' },
@@ -70,6 +73,7 @@ export function roomPlan(p: Patch, rate: number) {
     diffuse: (0.73 * p.diffuse!) / 100,
     motion: (rate * 0.0016 * p.mod!) / 100,
     damp: 1 - 0.95 * (p.damp! / 100) ** 1.5,
+    soundVersion: p.soundVersion ?? 0,
     shift: (1 - ratio) / (0.06 * rate),
     send: p.pitch ? (0.87 * p.shimmer!) / 100 : 0,
     // An upward shift reads faster than real time. Roll off the top of its input first.
@@ -97,7 +101,7 @@ type Room = ReturnType<typeof roomPlan>
 
 /** The same sample loop runs in the worklet, the offline adapter and numerical tests.
  * All rings are per processor. No allocation or clock lookup in the sample loop. */
-export function mistKernel(rate: number) {
+export function mistKernel(rate: number, shifter = matchedShifter) {
   const frames = (ms: number) => Math.round((rate * ms) / 1000)
   const stereo = (ms: number) => [new Float32Array(frames(ms) + 2), new Float32Array(frames(ms) + 2)] as const
   const pre = stereo(1000)
@@ -106,6 +110,7 @@ export function mistKernel(rate: number) {
     tail = new Float64Array(8),
     taps = new Float64Array(8)
   const heads = stereo(62)
+  const readers = heads.map(() => shifter(rate, frames(60)))
   const glide = 1 - Math.exp(-1 / (rate * 0.009))
   const release = 1 - Math.exp(-1 / (rate * 0.095))
   let write = 0,
@@ -220,8 +225,17 @@ export function mistKernel(rate: number) {
         tail[i] = p.freeze ? s : tail[i]! + p.damp * (s - tail[i]!)
         taps[i] = tail[i]! * (p.freeze ? 1 : p.decay[i]!)
       }
-      const outL = 0.43 * (tail[0]! + tail[3]! - tail[5]! + tail[6]!)
-      const outR = 0.43 * (tail[1]! - tail[2]! + tail[4]! + tail[7]!)
+      // Keep disjoint taps and reduce the strongest mono modes on both sides.
+      const outL =
+        0.43 *
+        (p.soundVersion
+          ? tail[1]! + tail[3]! - tail[6]! - tail[7]!
+          : tail[0]! + tail[3]! - tail[5]! + tail[6]!)
+      const outR =
+        0.43 *
+        (p.soundVersion
+          ? tail[0]! - tail[2]! - tail[4]! + tail[5]!
+          : tail[1]! - tail[2]! + tail[4]! + tail[7]!)
 
       // Orthonormal eight-way scattering. Two outputs return via dual
       // moving heads, offset by half a grain with complementary Hann fades.
@@ -244,7 +258,9 @@ export function mistKernel(rate: number) {
           const ring = heads[i === 3 ? 0 : 1]
           ring[grain] = i === 3 ? guardL(v, p.guard) : guardR(v, p.guard)
           if (send) {
-            const shifted = blend * read(ring, first) + (1 - blend) * read(ring, other)
+            const shifted = p.soundVersion
+              ? readers[i - 3]!.tick(ring, grain, p.shift * 0.06 * rate)
+              : blend * read(ring, first) + (1 - blend) * read(ring, other)
             v += send * (shifted - v)
           }
         }
@@ -274,7 +290,7 @@ const makeRoom = ${mistKernel.toString()}
 registerProcessor('wf-highmist', class extends AudioWorkletProcessor {
   constructor() {
     super()
-    this.room = makeRoom(sampleRate)
+    this.room = makeRoom(sampleRate, ${matchedShifter.toString()})
     this.open = true
     this.port.onmessage = ({data}) => {
       if (data) this.room.update(data)

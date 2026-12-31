@@ -13,17 +13,36 @@ export async function fillTracks(page) {
   })
 }
 
+/** The windows that hold one device or a whole chain. */
+export const deviceWindow = page => page.locator('desktop-window[data-guest]')
+
+/** Open a device by its name, on the selected track or on the only track that has
+ * it. For a device on no track the picker opens at it, and a person presses Add. */
+export async function openDevice(page, name) {
+  const open = () => page.evaluate(async name => {
+    const { launcher } = window.waterfallMusic
+    await launcher.open(name)
+    return launcher.isOpen(name)
+  }, name)
+  if (await open()) return
+  await page.locator('music-device-browser button.add').click()
+  assert.ok(await open(), name + ' did not open on its track')
+}
+export const closeDevice = (page, name) => page.evaluate(name => window.waterfallMusic.launcher.close(name), name)
+
 export async function emptyTrackChecks(page) {
   const midi = page.locator('midi-channel-mixer')
   const audio = page.locator('sound-mixer')
   const button = (panel, name) => panel.getByRole('button', {name, exact:true})
+  // PX-24XXL in the chain below has parts called strip as well.
+  const tracks = midi.locator('.strips > .strip')
   const strips = audio.locator('.generators mix-strip')
   await midi.waitFor()
-  assert.equal(await midi.locator('.strip').count(), 0)
+  assert.equal(await tracks.count(), 0)
   assert.ok(await button(midi, 'Remove MIDI track').isDisabled())
   const initial = await page.evaluate(() => window.waterfallMusic.documents.save())
   await button(midi, 'Add MIDI track').click()
-  assert.equal(await midi.locator('.strip').count(), 1)
+  assert.equal(await tracks.count(), 1)
   const name = midi.getByLabel('MIDI channel 1 name', {exact:true})
   assert.equal(await name.inputValue(), 'MIDI 1')
   await play(page, 1, 'Wf33')
@@ -52,7 +71,7 @@ export async function emptyTrackChecks(page) {
   assert.equal(await strips.count(), 1)
   await page.evaluate(() => window.waterfallMusic.desktop.close('mixer'))
   await button(midi, 'Remove MIDI track').click()
-  assert.equal(await midi.locator('.strip').count(), 0)
+  assert.equal(await tracks.count(), 0)
   await page.evaluate(song => window.waterfallMusic.documents.load(song),initial)
   assert.equal(await page.evaluate(() => window.waterfallMusic.documents.save()), initial)
 }

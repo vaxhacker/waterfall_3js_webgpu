@@ -156,7 +156,12 @@ export class GeneratorPanel extends SequencePanel {
       const actions = html`<div class="switches">
         <select aria-label="Pattern source" @change=${selectSource}>
           ${!active && state.active ? html`<option selected disabled>${label}</option>` : null}
-          <option value="steps" .selected=${source === 'steps'}>Steps only</option>
+          ${
+            // On a track, Steps only would take this device away.
+            this.titled
+              ? null
+              : html`<option value="steps" .selected=${source === 'steps'}>Steps only</option>`
+          }
           <option value="phrase" .selected=${source === 'phrase'}>Phrase only</option>
           <option value="both" .selected=${source === 'both'}>Phrase + steps</option>
         </select>

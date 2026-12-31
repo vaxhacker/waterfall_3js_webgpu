@@ -39,6 +39,7 @@ export function createRack(
   // Real mixer callers supply a post-fader tap, isolated from the wet return.
   fromStrip: (id: Slot['source'], beforeDry?: boolean) => AudioNode = id => strips[id],
   trackOutput?: (channel: number) => RackOutput,
+  ownerOf?: (id: Id) => number,
 ) {
   type Voice = {
     connected: boolean
@@ -265,7 +266,7 @@ export function createRack(
       const spec = devices[id]!
       const slot = rack[id]
       if (!slot?.on || !spec.create) continue
-      const channel = outputChannel(id, slot)
+      const channel = outputChannel(id, slot, ownerOf?.(id))
       const track = channel ? trackOutput?.(channel) : undefined
       const target = track?.node ?? (spec.kind === 'effect' ? strips.Grains : strips.Synth)
       let voice = live.get(id)
@@ -316,7 +317,7 @@ export function createRack(
         voice.pan = pan
       }
       // Note velocity already includes the receiving channel's CC7 and CC11.
-      const scale = slot.owner && track ? track.gain : 1
+      const scale = !spec.midi && track ? track.gain : 1
       voice.output.gain.setTargetAtTime((slot.level / 100) * scale, ctx.currentTime, 0.012)
       voice.unit.update(patches[id] ?? slot.patch, root, tempo)
     }

@@ -219,7 +219,7 @@ async function removeAndUndo() {
   await button(mixer, 'Undo remove Reverb').click()
   await settle(tab)
   assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
-  assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
+  assert.deepEqual(await guests(), ['Reverb · Audio 1'], 'Undo brings the window back')
   assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
 
   // One that does not fit says why. It stays on offer, also when another track makes room for it.
@@ -300,7 +300,7 @@ async function audioSide() {
     project.routeAudio(3, project.tracks.audio[1])
   })
   await add('strip:Glue', 'strip:EQ')
-  assert.match(await chain.locator('.divider').innerText(), /Audio 02/)
+  assert.match(await chain.locator('.divider').innerText(), /Audio 2/)
   assert.match(await row('EQ').innerText(), /Also changes MIDI 03/)
   const order = await chain.locator(':is(rack-device, .divider)').evaluateAll(all => all.map(el => el.dataset.device ?? 'audio'))
   assert.deepEqual(order, ['px', 'audio', 'Glue', 'EQ'])
@@ -413,6 +413,45 @@ async function smallScreens() {
     })
     for (const { left, top, right, bottom } of box.windows)
       assert.ok(left >= box.desk.left && right <= box.desk.right + 1 && top >= box.desk.top && bottom <= box.dock.top + 1, name + ' ' + JSON.stringify(box))
+    await tab.context().close()
+  }
+}
+
+/** A device can be used at once, and the strips above it as well. */
+async function roomForDevice() {
+  for (const [width, height] of [[1440, 900], [1440, 960], [1920, 1080]]) {
+    const at = width + 'x' + height
+    const { tab, mixer, chain, add, shot } = await open(width, height)
+    await add('chain:timing', 'chain:glassfin', 'strip:EQ')
+    await settle(tab)
+    const seen = await tab.evaluate(() => {
+      const [mixer] = window.find('midi-channel-mixer')
+      const root = mixer.shadowRoot
+      const frame = root.querySelector('article').getBoundingClientRect()
+      const main = root.querySelector('main').getBoundingClientRect()
+      const bay = root.querySelector('.bay').getBoundingClientRect()
+      const floor = Math.min(frame.bottom, innerHeight)
+      const keys = [...root.querySelector('.strip').querySelectorAll('button, input')].map(key => {
+        const { top, bottom, height } = key.getBoundingClientRect()
+        return { name: key.getAttribute('aria-label'), height, hidden: height > 0 && (top < main.top - 1 || bottom > main.bottom + 1) }
+      })
+      return { chain: Math.min(bay.bottom, floor) - bay.top, main: main.height, hidden: keys.filter(key => key.hidden).map(key => key.name) }
+    })
+    assert.ok(seen.chain >= 299, at + ' leaves ' + Math.round(seen.chain) + ' px for the chain')
+    assert.deepEqual(seen.hidden, [], at + ' shows every key of a strip')
+    await shot('room-' + at)
+    // A height that somebody chose stays.
+    if (at === '1440x900') {
+      const line = mixer.getByRole('separator', { name: 'Height of the channel strips' })
+      const strips = () => mixer.locator('main').evaluate(el => Math.round(el.getBoundingClientRect().height))
+      for (let i = 0; i < 4; i++) await line.press('ArrowDown')
+      const chosen = await strips()
+      assert.ok(chosen > seen.main, 'The strips can take more')
+      await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
+      await chain.waitFor()
+      await settle(tab)
+      assert.equal(await strips(), chosen)
+    }
     await tab.context().close()
   }
 }
@@ -535,7 +574,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

@@ -72,6 +72,7 @@ const settle = 90
 export class MusicDeviceBrowser extends LitElement {
   static override properties = {
     ...inputs,
+    at: { attribute: false },
     look: { state: true },
     active: { state: true },
     program: { state: true },
@@ -93,6 +94,8 @@ export class MusicDeviceBrowser extends LitElement {
   declare present: ReadonlySet<string>
   /** Where a device with one copy for the whole song is now, by key. */
   declare elsewhere?: ReadonlyMap<string, string>
+  /** Start at a device by its key, or at a folder such as `midi/Note tools`. */
+  declare at?: string | undefined
   declare private look: DeviceLook
   /** The highlighted row. */
   declare private active: string
@@ -160,6 +163,12 @@ export class MusicDeviceBrowser extends LitElement {
       for (const { tags } of entries) for (const tag of tags) uses.set(tag, (uses.get(tag) ?? 0) + 1)
       this.tagNames = [...uses.keys()].sort((a, b) => uses.get(b)! - uses.get(a)! || a.localeCompare(b))
     }
+    const aimed = changes.has('at') ? this.at : undefined
+    const wanted = this.devices.find(({ entry }) => entry.key === aimed)?.entry
+    if (aimed) {
+      this.look = { query: '', tags: new Set(), place: wanted ? folderPlace(wanted) : aimed }
+      this.step = wanted ? 'device' : 'results'
+    }
     const asked = changes.has('look')
     const { place } = this.look
     if ((place === 'favorites' || place === 'recent') && !this.listed(place).length)
@@ -169,7 +178,8 @@ export class MusicDeviceBrowser extends LitElement {
     // A search starts from its best answer and a folder from the first device
     // that can be added. Otherwise stay on the row.
     if (asked || !rows.some(row => row.key === this.active)) {
-      const free = this.look.query.trim() ? undefined : rows.find(row => !this.present.has(row.key))
+      const free =
+        wanted ?? (this.look.query.trim() ? undefined : rows.find(row => !this.present.has(row.key)))
       this.active = (free ?? rows[0])?.key ?? ''
     }
     if (this.active !== this.aim) this.settleOn(this.active)
@@ -505,7 +515,7 @@ customElements.define('music-device-browser', MusicDeviceBrowser)
  * @fires add-device {@link DeviceChoice}, after the picker has closed
  */
 export class MusicAddDevice extends LitElement {
-  static override properties = { ...inputs, label: {}, open: { state: true } }
+  static override properties = { ...inputs, label: {}, open: { state: true }, at: { state: true } }
   static override styles = [styles]
   declare entries: readonly CatalogEntry[]
   declare kinds?: readonly DeviceKind[]
@@ -517,6 +527,7 @@ export class MusicAddDevice extends LitElement {
   /** What the key says. */
   declare label: string
   declare private open: boolean
+  declare private at: string | undefined
   private watching: AbortController | undefined
 
   constructor() {
@@ -541,7 +552,10 @@ export class MusicAddDevice extends LitElement {
     this.key.focus(options)
   }
 
-  async show() {
+  /** Open the picker, at a device by its key or at a folder such as
+   * `midi/Note tools`. */
+  async show(at?: string) {
+    this.at = at
     if (this.open) return
     this.open = true
     this.watching = new AbortController()
@@ -567,7 +581,7 @@ export class MusicAddDevice extends LitElement {
   private get browser() {
     return this.renderRoot.querySelector<MusicDeviceBrowser>('music-device-browser')
   }
-  private close() {
+  close() {
     if (this.open) this.panel.hidePopover()
     this.key.focus({ preventScroll: true })
   }
@@ -608,7 +622,7 @@ export class MusicAddDevice extends LitElement {
         }}>${
           this.open
             ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
-              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere}
+              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere} .at=${this.at}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing
         }</div>`

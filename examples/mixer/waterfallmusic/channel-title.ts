@@ -1,4 +1,5 @@
 import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { devices } from '@waterfallmusic/sdk/constellation/bank'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
@@ -8,8 +9,20 @@ import { channelNumbers, patternSlots } from '@waterfallmusic/sdk/sequence'
 
 const gates = mixerBuses.filter(b => b.id !== 'Wf33')
 
+export function patterns(project: MusicProject, n: number) {
+  return project.placements.on(n, 'instrument').map(({ key }) => {
+    const id = key.slice('constellation:'.length)
+    return { title: devices[id]!.title, bypassed: !project.constellation[id]?.on }
+  })
+}
+
 /** Every instrument on a track, whether or not it is bypassed. */
-export function players(project: MusicProject, n: number, chain = project.sequence.chain(n)) {
+export function players(
+  project: MusicProject,
+  n: number,
+  chain = project.sequence.chain(n),
+  notesOnly = false,
+) {
   const on = (title: string) => ({ title, bypassed: false })
   const rack = project.constellation
   return [
@@ -23,6 +36,7 @@ export function players(project: MusicProject, n: number, chain = project.sequen
       .constellationReceivers()
       .filter(({ id }) => rack[id]?.channel === n)
       .map(({ id, title }) => ({ title, bypassed: !rack[id]!.on })),
+    ...(notesOnly ? [] : patterns(project, n)),
     ...(project.receiver.channel === n ? [on('WF-33')] : []),
     ...(project.sampler.routing.channel === n ? [on('Sampler')] : []),
     ...gates.filter(b => project.channel(b.id) === n).map(b => on(b.name + ' gate')),

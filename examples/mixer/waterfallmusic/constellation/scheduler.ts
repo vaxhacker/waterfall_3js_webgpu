@@ -83,7 +83,9 @@ export function startRack(
   // One host shares modulation and sensing across all its output groups.
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
   const outputs = new Map<number | 'Grains', Output>()
+  const ownerOf = (id: string) => song.placements.channel(id)
   let previous: Rack | undefined
+  let placements = song.placements.placed
   let next = 0
   let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
@@ -187,6 +189,7 @@ export function startRack(
         pan: (pan - 64) / (pan < 64 ? 64 : 63),
       }
     },
+    ownerOf,
   )
 
   function route() {
@@ -235,8 +238,12 @@ export function startRack(
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !outputs.size) return
-    edited ||= rack !== previous || (notes !== undefined && notes.version !== score.scheduleVersion)
+    edited ||=
+      rack !== previous ||
+      placements !== song.placements.placed ||
+      (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
+    placements = song.placements.placed
     const active: Rack = {}
     const needed = new Set<string>()
     const feeds = song.activeStripFeeds()
@@ -247,7 +254,7 @@ export function startRack(
     const blocked = new Set<string>()
     for (const [id, slot] of slots) {
       if (!slot?.on || !devices[id]?.capture?.(slot.patch)) continue
-      const bus = destination(outputChannel(id, slot))
+      const bus = destination(outputChannel(id, slot, ownerOf(id)))
       if (bus && reaches(bus, 'Falls')) blocked.add(id)
       else {
         if (bus) captures.add(bus)
@@ -272,7 +279,7 @@ export function startRack(
       }
       // Before placement, hybrid instruments could only write within the
       // shared rack. Keep old songs from acquiring new MIDI dial changes.
-      if (device.kind === 'instrument' && device.modulate && !slot.owner) {
+      if (device.kind === 'instrument' && device.modulate && !ownerOf(id)) {
         const outputs = slot.destinations.map(name => {
           const target = destinations.get(name)
           return target && rack[target.id]?.channel ? '' : name

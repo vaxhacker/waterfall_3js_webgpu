@@ -3,11 +3,13 @@ import { createRequire } from 'node:module'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { ownElements } from './midi/shared-process.mjs'
 
 const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { addDevice } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicDocuments } from '@waterfallmusic/sdk/documents'
       export { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -25,11 +27,11 @@ const { outputFiles } = await build({
     },
   }],
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
-  bundle: true, write: false, platform: 'node', format: 'esm',
+  bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-scheduler.js' },
 })
 const {
-  MusicProject, MusicDocuments, MusicTransport, listeners,
+  MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
   generators, generatorDefaults, devices, fresh, startRack,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
@@ -172,18 +174,24 @@ function observe(t, fixture, id) {
   return { calls, units, path: () => signal(fixture, units.at(-1).output) }
 }
 
+function place(song, id, track) {
+  if (!song.tracks.midi.includes(track)) song.sequence.setStep(track, 24, { velocity: 0 })
+  addDevice(song, track, 'constellation:' + id)
+}
+
 test('every autonomous instrument follows its owner without hearing or consuming any notes', t => {
   const f = fixture(t)
   const { song, s, play, sends, heard } = f
   const instruments = Object.keys(devices).filter(id => devices[id].kind === 'instrument' && !devices[id].midi)
   const parts = instruments.map(id => observe(t, f, id))
-  const rack = Object.fromEntries(instruments.map(id => [id, slot(id, { owner: 4, level: 80 })]))
+  const rack = Object.fromEntries(instruments.map(id => [id, slot(id, { level: 80 })]))
   s.clock(120, 16)
   s.setRouting(4, { to: 6 })
   s.setChannel(4, { volume: 64, expression: 32, pan: 0 })
   s.setStep(4, 1, { note: 67, velocity: 100 })
   song.routeAudio(4, 'Bells')
   song.setConstellation(rack)
+  for (const id of instruments) place(song, id, 4)
   assert.deepEqual(s.tap(6, 'channel').map(n => n.note), [67])
   assert.deepEqual(listeners(song, 4), [])
   const running = play(.055, .055, 1)
@@ -233,8 +241,9 @@ test('a MIDI receiver and an autonomous layer share mute and apply the fader onl
   song.routeAudio(4, 'Bells')
   song.setConstellation({
     darwin: slot('darwin', { channel: 4 }),
-    foreverfalls: slot('foreverfalls', { owner: 4 }),
+    foreverfalls: slot('foreverfalls'),
   })
+  place(song, 'foreverfalls', 4)
   const running = play(.055, .055, 1)
   const [source] = players
   assert.equal(source.attack.velocity, Math.round(32 * 64 / 127))
@@ -261,10 +270,7 @@ test('unowned slots keep Synth and their exact song data through placement and r
   assert.equal(before.includes('"owner"'), false)
   const running = play(.055, .055, 1)
   assert.deepEqual(part.path(), { bus: 'Synth', level: .55, pan: 0 })
-  song.setConstellation({
-    foreverfalls: { ...initial.foreverfalls, owner: 2 },
-    headwater: { ...initial.headwater, owner: 2 },
-  })
+  place(song, 'foreverfalls', 2)
   running.at(.1)
   near(part.path().level, 0)
   const placed = docs.save()
@@ -294,7 +300,7 @@ test('unplaced hybrid instruments retain the original song rack modulation bound
   const running = play(.055, .055, 1)
   running.at(.12)
   assert.deepEqual(heard().map(n => n.transpose), [12, 12])
-  song.setConstellation({ darwin, slatequarry: { ...hybrid, owner: 2 } })
+  place(song, 'slatequarry', 2)
   running.at(.14)
   const min = devices.darwin.dials.find(d => d.key === 'transpose').min
   assert.deepEqual(heard().map(n => n.transpose), [12, min])
@@ -307,18 +313,19 @@ test('only changing the sensing input resamples an already queued attack', t => 
     getFloatTimeDomainData(data) { data.fill(sample) },
   })
   t.mock.method(devices.headwater, 'modulate', (_p, _tick, _i, window) => window?.[0])
-  const source = slot('headwater', { owner: 6, source: 'Bells', level: 100 })
+  const source = slot('headwater', { source: 'Bells', level: 100 })
   source.destinations[0] = 'darwin/transpose'
   const darwin = slot('darwin', { channel: 3 })
   const { min, max } = devices.darwin.dials.find(d => d.key === 'transpose')
   s.clock(120, 16)
   s.setStep(3, 2, { note: 60, velocity: 100 })
   song.setConstellation({ darwin, headwater: source })
+  place(song, 'headwater', 6)
   const running = play(.055, .055, 1)
   running.at(.12)
   assert.deepEqual(heard().map(n => n.transpose), [min])
   sample = 1
-  song.setConstellation({ darwin, headwater: { ...source, owner: 4 } })
+  place(song, 'headwater', 4)
   running.at(.14)
   assert.equal(notes.length, 1)
   assert.deepEqual(heard().map(n => n.transpose), [min])
@@ -336,12 +343,12 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
   s.setChannel(16, { mute: true, volume: 0 })
   s.setStep(2, 1, { note: 57, velocity: 100 })
   s.setStep(3, 1, { note: 67, velocity: 100 })
-  const writer = (id, destination, owner, extra) => {
-    const part = slot(id, { owner, level: 100, ...extra })
+  const writer = (id, destination, extra) => {
+    const part = slot(id, { level: 100, ...extra })
     part.destinations[0] = destination
     return part
   }
-  const cascade8 = writer('cascade8', 'darwin/transpose', 16, { channel: 2 })
+  const cascade8 = writer('cascade8', 'darwin/transpose', { channel: 2 })
   cascade8.patch.noteSource = 1
   const calls = []
   for (const id of ['headwater', 'slatequarry', 'facets', 'cascade8'])
@@ -350,14 +357,18 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
       return 0
     })
   const rack = {
-    foreverfalls: slot('foreverfalls', { owner: 4 }),
+    foreverfalls: slot('foreverfalls'),
     darwin: slot('darwin', { channel: 3 }),
-    headwater: writer('headwater', 'foreverfalls/rate', 16, { source: 'Bells' }),
-    slatequarry: writer('slatequarry', 'foreverfalls/gain', 6),
-    facets: writer('facets', 'foreverfalls/pitch', 7),
+    headwater: writer('headwater', 'foreverfalls/rate', { source: 'Bells' }),
+    slatequarry: writer('slatequarry', 'foreverfalls/gain'),
+    facets: writer('facets', 'foreverfalls/pitch'),
     cascade8,
   }
   song.setConstellation(rack)
+  place(song, 'foreverfalls', 4)
+  place(song, 'slatequarry', 6)
+  place(song, 'facets', 7)
+  place(song, 'headwater', 16)
   const running = play(.055, .055, 1)
   assert.equal(taps.length, 1)
   assert.equal(taps[0].bus, 'Bells')
@@ -368,7 +379,7 @@ test('a modulator owner leaves targets, hybrids, MIDI triggers and sensing taps 
   assert.ok(calls.filter(c => c.id === 'cascade8').every(c => c.attack.note === 57))
   assert.ok(calls.filter(c => c.id === 'headwater').every(c => c.samples.length === 2048))
   assert.equal(quarry.units.length, 1)
-  song.setConstellation({ ...rack, headwater: { ...rack.headwater, owner: 8 } })
+  place(song, 'headwater', 8)
   running.at(.12)
   assert.equal(taps.length, 1)
   assert.equal(taps[0].node.links.size, 1)
@@ -383,11 +394,12 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     const f = fixture(t)
     const { song, play, taps, closed } = f
     const part = observe(t, f, id)
-    const capture = slot(id, { owner: 2 })
+    const capture = slot(id)
     capture.patch[id === 'looptavern' ? 'feed' : 'take'] = 1
     assert.ok(devices[id].capture(capture.patch))
     song.routeAudio(2, 'Falls')
     song.setConstellation({ [id]: capture })
+    place(song, id, 2)
     const rack = play(.055, .055, 1)
     assert.equal(taps.length, 0)
     assert.equal(part.units.length, 0)

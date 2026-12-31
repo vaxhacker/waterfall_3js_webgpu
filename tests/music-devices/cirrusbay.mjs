@@ -278,6 +278,7 @@ for (const bound of ["min", "max"]) {
 }
 // Change every dial independently under a fixture in which it participates.
 for (const d of device.dials) {
+	if (d.hidden) continue;
 	const region = d.key.match(/^(?:start|size|pitch|gain|dust)([A-H])$/);
 	const tune = { source: 2 };
 	const input = { notes: [hit(60, 4)], length: 8 };

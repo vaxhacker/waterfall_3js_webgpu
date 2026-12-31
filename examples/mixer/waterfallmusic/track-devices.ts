@@ -1,8 +1,16 @@
+import {
+  modulationPrograms,
+  studioActive,
+  studioKey,
+  studioModulator,
+  studioModulators as studioModels,
+} from '@waterfallmusic/sdk/studio-routes'
+import { rackKey, type Placement } from '@waterfallmusic/sdk/owners'
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
 import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
-import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
-import { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'
+import { devices as constellation, fresh, ownerRole } from '@waterfallmusic/sdk/constellation/bank'
 import {
   deviceDefaults,
   deviceProgram,
@@ -17,11 +25,19 @@ import {
   studioFolders,
 } from '@waterfallmusic/sdk/device-tags'
 import { deviceStories } from '@waterfallmusic/sdk/device-stories'
-import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
+import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
-import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
+import {
+  defaultMidiEffects,
+  isBasic,
+  midiDevices,
+  midiEffectFields,
+  type BasicDevice,
+  type MidiEffectField,
+} from '@waterfallmusic/sdk/midi-effects'
+import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
 import {
   addEffect,
@@ -107,6 +123,8 @@ export type DevicePatch = Readonly<Record<string, unknown>>
 export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
   read(): P
   write(patch: P): void
+  /** Which of its patterns this is, for a device that holds more than one. */
+  readonly part?: number
   readonly factory: readonly { readonly name: string; readonly patch: P }[]
 }
 
@@ -116,6 +134,10 @@ export interface TrackDevice {
   /** Stable while the device stays where it is. An effect on an audio strip
    * has the same uid on every track that plays into the strip. */
   readonly uid: string
+  /** Stable across track moves. Only explicit placements store this in a song. */
+  readonly id?: number
+  /** Session address for preset selection when the device can move. */
+  readonly programKey?: string
   readonly entry: CatalogEntry
   /** Where it is from. The loaded preset is remembered for its current song. */
   readonly project?: Pick<MusicProject, 'scene'>
@@ -130,6 +152,8 @@ export interface TrackDevice {
   /** Position among the devices it can change places with. The chain and the
    * audio strip count on their own. Undefined when its place is fixed. */
   readonly index?: number
+  /** Independent positions within a chain, for devices of one kind. */
+  readonly moveGroup?: DeviceKind
   /** False when the song has no way to store it. Hide the switch then. */
   readonly canBypass?: false
   /** False for steps that nothing replaces. Hide the × then. */
@@ -171,11 +195,8 @@ const basicHelp: Record<BasicDevice, string> = {
   timing: 'Play the notes a little early or late.',
 }
 const offTrack = {
-  pattern: 'It plays its own pattern, hears no notes, and always sounds on the same audio strip.',
   effect:
     'It hears one of seven fixed audio strips and adds its sound on another, so it cannot sit in a track.',
-  modulator: 'It hears no notes. It moves knobs of other Constellation devices, on any track at once.',
-  studio: 'It moves controls of WaterfallSim sounds and effects all over the song, not those of one track.',
 }
 
 type Shelf = { readonly folder: string; readonly tags: readonly string[] }
@@ -191,8 +212,6 @@ const kindOf = (d: Device): DeviceKind => (d.kind === 'effect' ? 'effect' : d.re
 const chainKey = (id: string) => 'chain:' + id
 const stripKey = (id: string) => 'strip:' + id
 const generatorKey = (id: string) => 'generator:' + id
-const rackKey = (id: string) => 'constellation:' + id
-const studioKey = (id: string) => 'studio:' + id
 const idOf = ({ key }: CatalogEntry) => key.slice(key.indexOf(':') + 1)
 
 function chainEntries(): CatalogEntry[] {
@@ -267,9 +286,7 @@ function rackEntries(): CatalogEntry[] {
       kind,
       ...shelved(shelf.get(id), own),
       scope: 'song',
-      ...(midi
-        ? {}
-        : { offTrack: own ? offTrack.pattern : offTrack[kind === 'effect' ? 'effect' : 'modulator'] }),
+      ...(kind === 'effect' ? { offTrack: offTrack.effect } : {}),
     }
   })
 }
@@ -277,7 +294,7 @@ function rackEntries(): CatalogEntry[] {
 // The windows of the simulator that Music installs. WF-33 has its own row.
 // PUREMOODS and BEAT DEVIL need the simulator, and the last two only watch
 // or rewind what plays, so they stay apps. Avenue is an insert, not a sound.
-const studioModulators: readonly InstrumentId[] = ['lfo', 'octopus', 'sensor']
+const studioModulators: readonly InstrumentId[] = studioModels
 const notDevices: readonly InstrumentId[] = ['wf33', 'puremoods', 'beatdevil', 'spectra', 'scrubz', 'avenue']
 const studioIds = instrumentIds.filter(
   id => (instruments[id].group === 'Sound' || studioModulators.includes(id)) && !notDevices.includes(id),
@@ -297,7 +314,6 @@ function studioEntry(id: InstrumentId): CatalogEntry {
     kind: moves ? 'modulator' : 'instrument',
     ...shelved({ folder: studioShelf.get(id) ?? 'More', tags: moves ? words : [...words, 'gated'] }),
     scope: 'song',
-    ...(moves ? { offTrack: offTrack.studio } : {}),
   }
 }
 
@@ -324,6 +340,18 @@ const sampler: CatalogEntry = {
   folder: 'Loops and grains',
   tags: ['samples', 'pads', 'drums', 'keys'],
   scope: 'song',
+}
+
+// The rack that every track had before its parts became devices. Songs still
+// play through it. The catalog leaves it out, because the note tools replace it.
+const noteRack: CatalogEntry = {
+  key: 'midi-effects',
+  title: 'MIDI Effects',
+  help: 'Filter the notes and change their velocity, length and timing, ahead of the chain.',
+  kind: 'midi',
+  folder: 'Note tools',
+  tags: ['range', 'velocity', 'length', 'timing'],
+  scope: 'track',
 }
 
 function everyEntry() {
@@ -512,7 +540,7 @@ const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
 const isPlain = (step: Partial<typeof plainStep>) =>
   stepFields.every(field => (step[field] ?? plainStep[field]) === plainStep[field])
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
-/** The pattern that plays, as flat numbers: `note1` to `note24` and so on. */
+/** A pattern as flat numbers: `note1` to `note24` and so on. */
 function flatPattern({
   baseNote,
   durationMs,
@@ -524,13 +552,14 @@ function flatPattern({
   })
   return patch
 }
+/** The pattern on the desk, which is not always the one that plays. */
 function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
   const { steps } = sequence.notePattern(lane)
-  return settingsOf(
+  const settings = settingsOf(
     px,
-    () => flatPattern(sequence.notePattern(lane)),
+    () => flatPattern(sequence.notePattern(lane, editedPattern(sequence, lane))),
     patch => {
-      const slot = sequence.playingSlot(lane)
+      const slot = editedPattern(sequence, lane)
       const now = { ...flatPattern(sequence.notePattern(lane, slot)), ...patch }
       sequence.setNotePattern(lane, slot, {
         baseNote: now.baseNote!,
@@ -545,6 +574,7 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
     () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
     () => [],
   )
+  return Object.defineProperty(settings, 'part', { get: () => editedPattern(sequence, lane) })
 }
 
 function rackSettings(project: MusicProject, id: string): DeviceSettings {
@@ -592,13 +622,15 @@ function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings
         defaults,
         keys.filter(key => !levels.includes(key)),
       ),
-    () =>
-      banksFor(id).flatMap(bank =>
+    () => [
+      ...modulationPrograms(id),
+      ...banksFor(id).flatMap(bank =>
         asList(bank.recipes).map(recipe => ({
           name: recipe.name,
           patch: kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys),
         })),
       ),
+    ],
   )
 }
 
@@ -739,6 +771,53 @@ function pxRow(project: MusicProject, channel: number, lane: number): TrackDevic
     },
     lane,
   )
+}
+
+const rackFields = Object.keys(midiEffectFields)
+const rackDefaults = own({ ...defaultMidiEffects() }, rackFields)
+/** The racks that were in use since the tracks last changed. One that comes back
+ * to neutral stays there, so a dial can pass its middle. */
+const racksInUse = new WeakMap<MusicTracks, Set<number>>()
+function noteRackRows(project: MusicProject, channel: number, lane: number): TrackDevice[] {
+  const { sequence, tracks } = project
+  const inUse = racksInUse.get(tracks) ?? new Set<number>()
+  racksInUse.set(tracks, inUse)
+  const read = () => own({ ...sequence.effects(lane) }, rackFields)
+  const now = read()
+  if (rackFields.some(key => now[key] !== rackDefaults[key])) inUse.add(lane)
+  if (!inUse.has(lane)) return []
+  const rack = row(
+    channel,
+    noteRack,
+    {
+      bypassed: sequence.effects(lane).bypass,
+      settings: settingsOf(
+        noteRack,
+        read,
+        patch => sequence.setEffects(lane, own(patch, rackFields)),
+        () => rackDefaults,
+        () => [],
+      ),
+      setBypassed: bypass => sequence.setEffects(lane, { bypass }),
+      remove() {
+        const before = sequence.effects(lane)
+        racksInUse.get(project.tracks)?.delete(lane)
+        return undoable(
+          project,
+          [channel, lane],
+          () => sequence.setEffects(lane, defaultMidiEffects()),
+          () => {
+            const now = sequence.effects(lane)
+            if (rackFields.some(key => now[key as MidiEffectField] !== rackDefaults[key])) return
+            racksInUse.get(project.tracks)?.add(lane)
+            sequence.setEffects(lane, before)
+          },
+        )
+      },
+    },
+    lane,
+  )
+  return [rack]
 }
 
 function generatorRow(project: MusicProject, channel: number, lane: number, id: string): TrackDevice {
@@ -980,6 +1059,31 @@ function rackRow(project: MusicProject, channel: number, id: string): TrackDevic
   })
 }
 
+function placedRow(
+  project: MusicProject,
+  placement: Placement,
+  index: number,
+  peers: readonly Placement[],
+): TrackDevice {
+  const { track, key, id } = placement
+  const entry = entries.get(key)!
+  const model = idOf(entry)
+  const studio = studioModulator(key)
+  return row(track, entry, {
+    id,
+    programKey: project.placements.programKey(id),
+    index,
+    moveGroup: entry.kind,
+    bypassed: studio ? !!placement.off : !project.constellation[model]?.on,
+    settings: studio ? studioSettings(project, model as InstrumentId) : rackSettings(project, model),
+    setBypassed: off =>
+      studio ? project.placements.bypass(placement, off) : editSlot(project, model, { on: !off }),
+    canMoveTo: to => to !== index && peers[to] !== undefined,
+    moveTo: to => project.placements.move(placement, to),
+    remove: () => detached(project, track, () => detachPlaced(project, placement)),
+  })
+}
+
 function studioRow(project: MusicProject, channel: number, id: InstrumentId): TrackDevice {
   const entry = entries.get(studioKey(id))!
   const strip = stripOf(id)!
@@ -1057,11 +1161,18 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
   return rows
 }
 
+function identified(project: MusicProject, device: TrackDevice): TrackDevice {
+  if (device.id !== undefined) return { ...device, project }
+  const { entry, uid, bus, channel } = device
+  const address = entry.scope === 'song' ? entry.key : project.trackId(bus ?? channel) + '/' + uid
+  return { ...device, project, id: project.placements.sessionId(address) }
+}
+
 /** The effects on an audio strip, a return or the Master, in playing order.
  * These are the same devices, with the same uids, as on the tracks that play
  * into the strip. The song keeps one rack per strip. */
 export function stripDevices(project: MusicProject, bus: TrackId): readonly TrackDevice[] {
-  return stripThere(project, bus) ? stripRows(project, bus).map(device => ({ ...device, project })) : []
+  return stripThere(project, bus) ? stripRows(project, bus).map(d => identified(project, d)) : []
 }
 
 /** The devices on a track, in the order the signal takes.
@@ -1074,12 +1185,13 @@ export function stripDevices(project: MusicProject, bus: TrackId): readonly Trac
  *    everything above, and on the other tracks in `shared`.
  * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
- * The MIDI Effects window works between 1 and 2. It belongs to the track. */
+ * The old MIDI Effects rack works between 1 and 2, in the songs that use it. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   if (!project.tracks.midi.includes(channel)) return []
   const sources = sourcesOn(project, channel).flatMap(({ lane, px, generator }) => [
     ...(px ? [pxRow(project, channel, lane)] : []),
     ...(generator ? [generatorRow(project, channel, lane, idOf(generator))] : []),
+    ...noteRackRows(project, channel, lane),
   ])
   const chain = chainRows(project, channel)
   const effect = chain.findIndex(({ entry }) => entry.kind === 'effect')
@@ -1088,6 +1200,8 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     ...(project.sampler.routing.channel === channel ? [samplerRow(project, channel)] : []),
   ]
   const rack = constellationOn(project, channel).map(id => rackRow(project, channel, id))
+  const placed = (kind: 'instrument' | 'modulator') =>
+    project.placements.on(channel, kind).map((d, i, peers) => placedRow(project, d, i, peers))
   const studio = studioIds.flatMap(id => {
     const strip = stripOf(id)
     return strip && project.channel(strip.id) === channel ? [studioRow(project, channel, id)] : []
@@ -1096,12 +1210,14 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     ...sources,
     ...chain.toSpliced(effect < 0 ? chain.length : effect, 0, ...joined),
     ...rack.filter(({ entry }) => entry.kind === 'instrument'),
+    ...placed('instrument'),
     ...studio,
     ...stripsOf(project, channel).flatMap(bus =>
       stripRows(project, bus, channel, sharing(project, channel, bus)),
     ),
     ...rack.filter(({ entry }) => entry.kind === 'modulator'),
-  ].map(device => ({ ...device, project }))
+    ...placed('modulator'),
+  ].map(d => identified(project, d))
 }
 
 // ── Adding ──────────────────────────────────────────────────────────────
@@ -1171,9 +1287,14 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
     const patch = state.patches[id] ?? deviceDefaults(generators[id]!)
     sequence.setGenerator(lane, { ...state, active: id, patches: { ...state.patches, [id]: patch } })
   } else if (entry.key === rackKey(id)) {
+    if (ownerRole(id)) {
+      project.placements.place(entry.key, channel, () => editSlot(project, id, { on: true }))
+      return
+    }
     if (entry.kind === 'modulator') project.routeTrigger(id, channel)
     editSlot(project, id, { on: true, channel })
-  } else {
+  } else if (studioModulator(entry.key)) project.placements.place(entry.key, channel)
+  else {
     const strip = stripOf(id as InstrumentId)!
     project.receive(strip.id, channel)
     wake(project, strip)
@@ -1251,19 +1372,13 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
 
 // ── The rest of the song ────────────────────────────────────────────────
 
-/** Is anything connected to this Studio modulator? It has no other switch. */
-function moves({ settings }: MusicProject, id: InstrumentId) {
-  if (id === 'octopus') return !!settings.octopus.targets.length
-  const inputs = id === 'sensor' ? 16 : 15
-  return Object.values(settings.routes).some(route => route && (route & inputs) !== 0)
-}
-
 /** The devices that play for the whole song: every one that cannot live on a
  * track with this engine, and those that could but play without one now. */
 export function songDevices(project: MusicProject): readonly SongDevice[] {
   const rack = Object.entries(constellation).flatMap(([id, { kind }]) => {
     const entry = entries.get(rackKey(id))!
     const slot = project.constellation[id]
+    if (project.placements.find(entry.key)) return []
     const loose = slot?.on && (kind === 'instrument' ? !slot.channel : !slot.patch.noteSource)
     if (!entry.offTrack && !loose) return []
     return [
@@ -1277,13 +1392,14 @@ export function songDevices(project: MusicProject): readonly SongDevice[] {
       },
     ]
   })
-  const modulators = studioModulators.map(id => {
+  const modulators = studioModulators.flatMap(id => {
+    if (project.placements.find(studioKey(id)) || !studioActive(project.settings, studioKey(id))) return []
     const entry = entries.get(studioKey(id))!
     return {
       uid: entry.key,
       entry,
-      reason: entry.offTrack!,
-      on: moves(project, id),
+      reason: 'It runs across the song until you add it to a track.',
+      on: true,
       settings: studioSettings(project, id),
     }
   })
