@@ -1051,16 +1051,20 @@ function moves(template) {
 }
 function hold(editor, key, pointerId, run = moves(editor.control(key)), isPrimary = true, focus = () => {}) {
   let captured = false
-  const slider = {
+  const slider = Object.assign(new EventTarget(), {
     value: '', matches: () => true, focus,
     setPointerCapture() { captured = true }, hasPointerCapture: () => captured, releasePointerCapture() { captured = false },
     closest: () => (key ? { dataset: { key } } : null),
-  }
+  })
   editor.begin({ button: 0, isPrimary, pointerId, target: slider, preventDefault() {} })
   return Object.assign(slider, { move(n) {
     slider.value = String(n)
     slider.valueAsNumber = n
-    run({ currentTarget: slider, target: slider })
+    // Node runs listeners in registration order. The browser runs the
+    // range handler after any capture listener on this thumb.
+    slider.addEventListener('input', run)
+    slider.dispatchEvent(new Event('input'))
+    slider.removeEventListener('input', run)
   } })
 }
 const watched = target => ['pointerup', 'pointercancel', 'pointermove', 'keydown'].reduce((n, type) => n + getEventListeners(target, type).length, 0)
@@ -1166,6 +1170,29 @@ test('a cancelled slider drag stays cancelled until its own pointer lets go', t 
   assert.equal(watched(target), 0, 'the browser took the pointer')
   taken.move(72)
   assert.equal(picture.value.trail, 72, 'so the slider is free')
+})
+
+test('a cancelled slider leaves the same setting free in the other window', t => {
+  const store = storage(t)
+  const target = page(t)
+  const picture = new Picture(() => {})
+  const editor = new Editor(picture, {}, {}, () => {}, () => {}, () => {})
+  const before = picture.value.trail
+  const sculpt = hold(editor, 'trail', 1)
+  sculpt.move(42)
+  editor.finish()
+  const explorer = hold(editor, 'trail', 2, undefined, false)
+  explorer.move(73)
+  sculpt.move(50)
+  assert.deepEqual([picture.value.trail, sculpt.value], [73, '73'])
+  editor.end({ type: 'pointerup', pointerId: 2 })
+  sculpt.move(51)
+  assert.equal(store.scene().trail, 73)
+  target.dispatchEvent(Object.assign(new Event('pointerup'), { pointerId: 1 }))
+  assert.equal(getEventListeners(sculpt, 'input').length, 0)
+  picture.travel(false)
+  assert.equal(picture.value.trail, before)
+  assert.equal(picture.history.canUndo, false)
 })
 
 test('a second finger cannot lend its input to an active drag or edit after that drag ends', t => {

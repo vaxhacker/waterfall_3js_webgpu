@@ -100,6 +100,7 @@ export class Editor {
    * that pointer lets go, whatever other keys and pointers do meanwhile. */
   private drop(id: number, slider: HTMLInputElement) {
     this.dropped.set(id, slider)
+    slider.addEventListener('input', this.ignore, { capture: true })
     if (this.watching) return
     this.watching = new AbortController()
     const { signal } = this.watching
@@ -115,22 +116,20 @@ export class Editor {
     if (!slider) return
     this.dropped.delete(id)
     this.restore(slider)
+    if (![...this.dropped.values()].includes(slider))
+      slider.removeEventListener('input', this.ignore, { capture: true })
     if (this.dropped.size) return
     this.watching?.abort()
     this.watching = undefined
   }
-  private set(key: Key, n: number) {
-    const held = [...this.dropped.values()].find(slider => this.keyOf(slider) === key)
-    if (held) this.restore(held)
-    else this.picture.edit({ [key]: n })
+  // Explorer and Light sculptor can show the same setting. Only the
+  // cancelled thumb should ignore input until its own pointer lets go.
+  private ignore = (event: Event) => {
+    event.stopImmediatePropagation()
+    this.restore(event.currentTarget as HTMLInputElement)
   }
   /** Video mix belongs to the feed, so it has no key and no undo step. */
   private blend(n: number) {
-    const held = [...this.dropped.values()].find(slider => !this.keyOf(slider))
-    if (held) {
-      this.restore(held)
-      return
-    }
     const grab = this.contact
     if (grab && !grab.pad && !this.keyOf(grab.target)) grab.blend ??= this.input.mix
     this.input.setMix(n)
@@ -190,7 +189,7 @@ export class Editor {
   private control(key: Key) {
     const [label] = dials.controls[key]
     const value = this.picture.value[key]
-    const change = (n: number) => this.set(key, n)
+    const change = (n: number) => this.picture.edit({ [key]: n })
     const choices = menus[key]
     if (choices) return indexedSelect({ label }, choices, value, change)
     return html`<span class="scale" style=${
