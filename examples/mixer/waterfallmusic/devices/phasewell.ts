@@ -1,5 +1,5 @@
 import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
-import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const circuits = ['Loop', 'Intake', 'Arc', 'Cavity', 'Morph', 'Sum']
@@ -836,20 +836,7 @@ interface Trace {
   bars: number
   strips: Float32Array[]
 }
-// The panel already has its project's event target for audition. A bounce
-// has a deck of its own, even for an identical patch on the same channel.
-// Stand-alone renders without a player stay separate from every project.
-const scopes = new WeakMap<EventTarget, Map<number, Trace>>()
-const standalone = new Map<number, Trace>()
-function traces(player?: EventTarget) {
-  if (!player) return standalone
-  let channels = scopes.get(player)
-  if (!channels) {
-    channels = new Map()
-    scopes.set(player, channels)
-  }
-  return channels
-}
+const traces = playerNotes<Trace>()
 /** What each editor last showed as the output of its playing song. An edit takes
  * the host a moment to render. The figure stays meanwhile, without a level. */
 const heard = new WeakMap<Face['change'], Trace>()
@@ -1105,7 +1092,7 @@ function editor(f: Face) {
   const tool = !paired && p.tool === 2 ? 0 : p.tool
   const picksVoice = p.engine === 3 || p.engine === 4
   const off = p.engine === 2 || p.engine === 5
-  const root = f.audition?.root ?? standalone.get(f.channel)?.root
+  const root = f.audition?.root ?? traces().get(f.channel)?.root
   const title = (i: number) => {
     if (picksVoice && i === 2) return 'FM voice'
     if (picksVoice && i === 3) return 'AM voice'

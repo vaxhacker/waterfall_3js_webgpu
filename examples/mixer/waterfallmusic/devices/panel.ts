@@ -49,9 +49,11 @@ export function rackPanel(
     now = () => -1,
     titled,
     audition,
-  }: { tick?: number; now?: () => number; titled?: boolean; audition?: Face['audition'] } = {},
+    player,
+  }: { tick?: number; now?: () => number; titled?: boolean } & Pick<Face, 'audition' | 'player'> = {},
 ) {
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, audition)
+  const own = { audition, player }
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, own)
 }
 
 function drawPanel(
@@ -64,7 +66,7 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
-  audition?: Face['audition'],
+  desk: Pick<Face, 'audition' | 'player'> = {},
 ) {
   const n = score.channel
   // The guitar face owns its power and program selector where no titlebar has them.
@@ -163,7 +165,7 @@ function drawPanel(
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, audition })}</div>
+    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, ...desk })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`
