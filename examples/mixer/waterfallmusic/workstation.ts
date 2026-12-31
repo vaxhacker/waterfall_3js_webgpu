@@ -65,6 +65,7 @@ import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
 import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
+import '@waterfallmusic/sdk/piano-roll'
 import type { MidiChannelMixer } from '@waterfallmusic/sdk/midi-mixer'
 import '@waterfallmusic/sdk/midi-mixer'
 import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
@@ -202,7 +203,7 @@ export function createWorkstation(
   const editors = new Map(musicInstruments.map(id => [id, createRef<InstrumentView>()] as const))
   desktop.artwork = musicOrb
   shell.initialApp = 'midi'
-  shell.shortcuts = ['midi', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
+  shell.shortcuts = ['midi', 'roll', 'mixer', 'notes', 'lfo', 'octopus', 'bindings', 'interface', 'wallpaper']
   const available = new Set<AppId>(['mixer', 'input', 'bindings', 'interface', ...ownWindow])
   shell.artworkFor = id => (available.has(id as AppId) ? appIcon(id as AppId, 18) : undefined)
   shell.menu =
@@ -297,6 +298,13 @@ export function createWorkstation(
       width: 1530,
       view: () =>
         html`<midi-channel-mixer ${ref(midi)} .transport=${transport} .input=${controls.devices.midi} .sequence=${sequence} .output=${transport.midi} .windows=${windows} .context=${context}></midi-channel-mixer>`,
+    },
+    {
+      id: 'roll',
+      title: 'Piano Roll',
+      icon: 'piano',
+      width: 1020,
+      view: () => html`<piano-roll .sequence=${sequence} .transport=${transport}></piano-roll>`,
     },
     {
       id: 'notes',
@@ -512,8 +520,11 @@ export function createWorkstation(
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
   listen<NoteSource>('open-note-source', source => {
-    const { channel, uid } = source
-    if (channel && uid) void windows.open(channel, uid)
+    const { channel, uid, kind } = source
+    if (kind === 'notes') {
+      sequence.selectChannel(channel!)
+      void shell.launch('roll')
+    } else if (channel && uid) void windows.open(channel, uid)
     else void shell.launch('midi', () => midi.value?.showSource(source))
   })
   // Instrument triggers may retrigger a live voice, never start the song.

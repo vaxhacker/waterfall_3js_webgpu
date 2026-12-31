@@ -193,7 +193,7 @@ export class MidiMonitor extends ClockPanel {
       detail = `PX ${source} · ${before} pre · ${after} post`
       if (s.track(source).mute) detail += ' · Track muted'
       else if (!s.enabled(source, true)) detail += ' · Another track soloed'
-      else if (take?.active && !s.monitoring(source)) detail += ' · Printed take'
+      else if (take?.active && !s.monitoring(source)) detail += ' · Piano Roll'
       else {
         if (feed) {
           const from = feed.stage.startsWith('channel')

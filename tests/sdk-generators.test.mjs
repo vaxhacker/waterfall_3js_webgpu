@@ -716,16 +716,14 @@ test('Millrace exports the preview on a single channel with every strum, release
     }
 })
 
-test('printing sixteen bars of Millrace preserves the take when switching to live PX input', () => {
+test('sixteen bars of Millrace become the notes of another track and stay when the source changes', () => {
   const s = new StepSequence()
   s.clock(120, 24)
   s.setGenerator(1, { active: 'millrace', patches: { millrace: { ...millrace, role: 1, density: 0 } } })
   s.setStep(4, 1, { bar: 16, shift: 15, velocity: 96 })
-  const feed = { source: 1, stage: 'channel', armed: true, monitor: 'off', onStrip: true }
-  s.setRouting(2, { feed })
-  s.printTrack(2, 'input')
+  s.setRouting(2, { feed: { source: 1, stage: 'channel', armed: false, monitor: 'in', onStrip: true } })
+  s.setNotes(2, s.written(2))
   assert.equal(s.routing(2).take.length, 384)
-  s.activateTake(2, true)
   const keys = channel => s.messages().filter(e => e.bytes[0] === 143 + channel).map(e => e.bytes[1])
   const original = keys(1)
   assert.ok(original.length > 0)
@@ -733,8 +731,6 @@ test('printing sixteen bars of Millrace preserves the take when switching to liv
   s.setGenerator(1, { active: null, patches: {} })
   s.setStep(1, 1, { note: 73, velocity: 82 })
   assert.deepEqual(keys(2), original)
-  s.setRouting(2, { ...s.routing(2), feed: { ...feed, monitor: 'in' } })
+  s.setNotes(2, undefined)
   assert.deepEqual(keys(2), Array(16).fill(73))
-  s.setRouting(2, { ...s.routing(2), feed })
-  assert.deepEqual(keys(2), original)
 })

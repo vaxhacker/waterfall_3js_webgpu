@@ -62,6 +62,19 @@ In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the
 
 This is an independent implementation based on the multitrack [Monolake PX18 v7 Max archive at Cycling ’74](https://cycling74.com/tools/henke-px18). [Robert Henke credits Gerhard Behles as co-author](https://www.roberthenke.com/interviews/px-18.html). The 29 October 2001 patch `PX18_1029_1231`, its `THE_ENGINE` subpatch and `PX18v.7_manual` document 12 tracks, 16 steps, independent running and visible patterns, bar offsets and note timing. The archive and its externals are separate from the Music build. PX-24XXL uses the WaterfallMusic transport and shared swing. The original Timeline, Groove, Scramble, MIDI clock output and recording features are outside this implementation.
 
+## Piano Roll
+
+Open **Piano Roll** from the desktop or with the piano key in a track's device chain. It follows the selected track and shows what that track plays: its pattern, its generator, or the notes that arrive from another track. The first edit turns those into notes of its own, which then play in place of the pattern, generator and input. **×** beside **Piano Roll** in the device chain gives the track back to them.
+
+- Drag on an empty place to draw. A click draws a note as long as the last one.
+- Drag a note to move it and drag its ends to change its length. Drag its stem below for velocity.
+- Right-click deletes, and so do Delete and a double-tap. Shift and drag selects several.
+- The wheel scrolls, Ctrl and the wheel zooms, and Alt and the wheel changes the height of the rows. Two fingers do the same on a touch screen. The grid gets finer as you zoom in. Hold Alt while dragging to leave it.
+- Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
+- **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
+
+Swing, transpose, velocity and every device still apply to these notes. A track holds up to 512 of them.
+
 ## Export the song or its tracks
 
 **Export WAV** in the bottom toolbar opens the Export window with the keyboard on **Export**.
@@ -139,7 +152,7 @@ For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 0
 
 | Monitor  | When the selected input plays                                                                                          |
 | -------- | ---------------------------------------------------------------------------------------------------------------------- |
-| In       | Replaces local playback, even when unarmed.                                                                            |
+| In       | Replaces the local pattern, even when unarmed. Piano Roll notes keep playing.                                          |
 | Auto     | Replaces the local pattern only while armed and the whole pattern is idle. Rests inside an active pattern stay silent. |
 | Off      | Plays the local pattern.                                                                                               |
 | No Input | Clears the input and its arm. The local pattern stays available.                                                       |
@@ -184,7 +197,7 @@ A host that passes its own clip deck to `<music-audio-print>` also gets clip out
 
 ### What a song keeps
 
-Version 3 songs preserve patterns, MIDI takes, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
+Version 3 songs preserve patterns, piano roll notes and their key, channel names, instrument assignments, device chains, generators, Constellation slots, routes, monitoring taps, send modes, tuning and loop settings. Sampler audio, controller bindings and hardware permissions stay local.
 
 Version 4 saves the order, track and permanent number of each placed Constellation pattern instrument or modulator without a MIDI input. Its patch, power, level and connections stay in `constellation`. Earlier builds that read up to version 3 cannot open version 4.
 
@@ -437,6 +450,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/device-card`                                  | `music-device-card`: one device large, with its icons, face and presets                                                                |
 | `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                             |
 | `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                              |
+| `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll window, and its grid as an element of its own: `notes` in, `roll-change` out                                            |
+| `@waterfallmusic/sdk/roll-notes`, `/scales`                        | Note edits, keys and chords as plain functions                                                                                         |
 | `@waterfallmusic/sdk/device-tags`                                  | Folder, tags, help and search words of each device. `catalog()` takes them from here                                                   |
 | `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                                          |
 | `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices                          |

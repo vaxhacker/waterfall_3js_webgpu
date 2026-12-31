@@ -1,0 +1,84 @@
+import { channelTitle } from '@waterfallmusic/sdk/channel-title'
+import { rowMenu } from '@waterfallmusic/sdk/choice'
+import { css, html, nothing } from 'lit'
+import '@waterfallmusic/sdk/dropdown'
+import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
+import { SequencePanel } from '@waterfallmusic/sdk/panel'
+import '@waterfallmusic/sdk/roll-grid'
+import type { RollEdit, RollGrid } from '@waterfallmusic/sdk/roll-grid'
+import { type ChordName, chords, noteNames, type ScaleName, scales } from '@waterfallmusic/sdk/scales'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
+import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+
+const named = (names: readonly string[]) => names.map(label => ({ id: label, label }))
+// An empty id is the first row, for no key and for single notes.
+const keyRows = [{ id: '', label: 'Off' }, ...noteNames.map((label, i) => ({ id: String(i), label }))]
+const scaleRows = named(Object.keys(scales))
+const chordRows = [{ id: '', label: 'Note' }, ...named(Object.keys(chords))]
+/** The longest roll, in bars and in sixteenths. The engine loops no more. */
+const mostBars = 16
+const mostSteps = 24 * 16
+
+/** The notes of the selected track. It shows whatever the track plays: its
+ * pattern, its generator, or what comes in from another track. The first edit
+ * turns that into notes of its own. */
+export class PianoRoll extends SequencePanel {
+  static override properties = {
+    ...SequencePanel.properties,
+    transport: { attribute: false },
+    chord: { state: true },
+  }
+  declare transport: MusicTransport
+  declare private chord: ChordName | undefined
+  static override styles = css`
+    :host{display:grid;grid-template-rows:auto minmax(0,1fr);height:min(64vh,520px);min-height:280px;
+      color:#e2e9ea;background:#1b2329;font:13px/1.3 system-ui,sans-serif}
+    header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}
+    b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    label{display:flex;align-items:center;gap:6px}
+    :is(select,music-dropdown){min-height:30px;font:inherit}
+    @media (pointer:coarse){:is(select,music-dropdown){min-height:40px}}
+  `
+  constructor() {
+    super()
+    this.chord = undefined
+    bindTransportDisplay(this, () => this.follow())
+  }
+  /** The track whose notes play on the selected channel. */
+  private get track() {
+    return this.sequence.editorSource ?? this.sequence.selectedChannel
+  }
+  private follow() {
+    const { transport: t, sequence: s } = this
+    const grid = this.renderRoot.querySelector<RollGrid>('roll-grid')
+    if (!grid) return
+    // The song can loop later than the notes do. generatorPosition takes the swing out.
+    const at = (s.barNumber(t.position) - 1) * s.length + s.generatorPosition(t.position)
+    grid.position = t.playing ? at % s.written(this.track).length : -1
+  }
+  protected override render() {
+    const { sequence: s, track, chord } = this
+    const { key } = s
+    const { length, notes } = s.written(track)
+    const { project } = this.transport
+    const title = channelTitle(project, s.selectedChannel)
+    return html`<header><b>${title}</b>
+      <label>Key ${rowMenu(html, { label: 'Key' }, keyRows, key ? String(key.root) : '', id => {
+        s.setKey(id ? { root: Number(id), scale: key?.scale ?? 'Major' } : undefined)
+      })}
+      ${
+        key
+          ? rowMenu(html, { label: 'Scale' }, scaleRows, key.scale, id => {
+              s.setKey({ ...key, scale: id as ScaleName })
+            })
+          : nothing
+      }</label>
+      <label>Chord ${rowMenu(html, { label: 'Chord' }, chordRows, chord ?? '', id => {
+        this.chord = (id || undefined) as ChordName | undefined
+      })}</label></header>
+    <roll-grid .label=${'Piano roll, ' + title} .notes=${notes} .length=${length} .bar=${s.length}
+      .beat=${beatSteps(s.signature.unit)} .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${key} .chord=${chord}
+      @roll-change=${({ detail }: CustomEvent<RollEdit>) => s.setNotes(track, detail)}></roll-grid>`
+  }
+}
+customElements.define('piano-roll', PianoRoll)

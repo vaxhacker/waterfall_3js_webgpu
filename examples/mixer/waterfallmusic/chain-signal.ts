@@ -10,13 +10,16 @@ import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 /** Something that plays notes into a track. */
 export interface NoteSource {
   readonly title: string
-  readonly kind: 'px' | 'generator' | 'take' | 'track' | 'device'
+  /** `notes` are the track's own, from the piano roll. */
+  readonly kind: 'px' | 'generator' | 'notes' | 'track' | 'device'
   /** Nothing is written in it yet. */
   readonly empty?: boolean
   /** The track that shows it, and its device there. Absent when no editor can reach it. */
   readonly channel?: number
   readonly key?: string
   readonly uid?: string
+  /** The PX track that has the notes, for `notes` alone. */
+  readonly track?: number
 }
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
@@ -42,7 +45,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
     if (live) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (take?.active) add({ kind: 'take', title: 'Take ' + px(t).slice(3), channel: t })
+    } else if (take?.active) add({ kind: 'notes', title: 'Piano Roll', channel: n, track: t })
     else {
       const { active, layer } = sequence.generator(t)
       if (active) {

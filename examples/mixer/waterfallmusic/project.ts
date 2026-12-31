@@ -196,6 +196,13 @@ export class Px24XXL extends StepSequence {
     const phase = t % 2
     return Math.min(this.length, t + (Math.min(phase, 2 - phase) * this.readSwing()) / 100)
   }
+  protected override straight(t: number) {
+    if (this.length % 2 && t >= this.length - 1) return Math.min(t, this.length)
+    // Each pair of sixteenths lasts 1 + s and 1 − s. s stays at or below a half.
+    const s = this.readSwing() / 100
+    const phase = t % 2
+    return t - phase + (phase <= 1 + s ? phase / (1 + s) : (phase - 2 * s) / (1 - s))
+  }
   protected override onset(track: number, step: number) {
     const p = this.patterns[track - 1]!
     // At eight steps per beat, split each swung sixteenth in half.

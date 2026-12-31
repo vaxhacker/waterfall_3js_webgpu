@@ -269,6 +269,8 @@ export class MidiChannelMixer extends SequencePanel {
     </mixer-channel-monitor>`
   }
   private readonly openSource = (event: CustomEvent<NoteSource>) => {
+    // The desktop opens the piano roll.
+    if (event.detail.kind === 'notes') return
     if (!this.onDesk(event.detail)) return
     event.stopPropagation()
     void this.showSource(event.detail)
@@ -283,7 +285,7 @@ export class MidiChannelMixer extends SequencePanel {
     this.select(channel!)
     await this.updateComplete
     if (this.selected !== channel) return
-    if (kind !== 'track' && kind !== 'take') {
+    if (kind !== 'track') {
       await this.chain.value?.updateComplete
       const chain = this.chain.value
       if (chain && this.selected === channel && chain.channel === channel) chain.openSource(source)

@@ -82,7 +82,7 @@ function opening(seed, roll) {
       ['save', n, px, 'Break'], ['clear', n, 2], ['preset', n, px, 'user:Break'],
       ['layers', n, [other]], ['send', n, other],
       ['monitor', other, { source: n, stage: pick(['pre', 'post']), monitor: 'auto', armed: true, onStrip: true }],
-      ['print', other, 'input'], ['take', other, true], ['clearTake', other],
+      ['roll', other, 60 + roll(12)], ['unroll', other],
       ['part', n, 'volume', roll(128)], ['part', other, 'mute', true],
       ['part', other, 'pan', roll(128)], ['part', n, 'solo', true], ['primary', n, other],
     ]
@@ -233,9 +233,9 @@ function choose(state, roll) {
       () => ['delay', n, roll(128)],
       () => ['part', n, pick(['mute', 'solo']), armed()],
       () => ['part', n, pick(['volume', 'pan', 'expression', 'program']), roll(128)],
-      () => ['print', n, pick(route.feed?.armed ? ['input', 'pre', 'post'] : ['pre', 'post'])],
+      () => ['roll', n, roll(128)],
     )
-    if (route.take) action.push(() => ['take', n, !route.take.active], () => ['clearTake', n])
+    if (route.take) action.push(() => ['unroll', n])
     if (s.generator(n).active) action.push(() => ['layerSteps', n])
     if (route.feed) action.push(
       () => ['monitor', n, { ...route.feed, monitor: pick(modes), armed: armed() }],
@@ -367,9 +367,12 @@ function edit(state, [op, at, key, value, ...rest]) {
     case 'layers': return s.setLayers(at, key)
     case 'layerSteps': return s.setGenerator(at, { ...s.generator(at), layer: !s.generator(at).layer })
     case 'part': return s.setChannel(at, { [key]: value })
-    case 'print': return s.printTrack(at, key)
-    case 'take': return s.activateTake(at, key)
-    case 'clearTake': return s.clearTake(at)
+    // Draw one note more over what the track plays, as the first edit in the piano roll does.
+    case 'roll': {
+      const { length, notes } = s.written(at)
+      return s.setNotes(at, { length, notes: [...notes.slice(0, 511), { at: 0, length: 1, note: key, velocity: 100 }] })
+    }
+    case 'unroll': return s.setNotes(at, undefined)
     case 'write': return s.setStep(at, key, value, ...rest)
     case 'clear': return s.setNotePattern(at, key, {
       baseNote: 60, durationMs: 0, steps: Array.from({ length: 24 }, () => ({ note: 60, velocity: 0, gate: 85 })),
@@ -751,8 +754,6 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   if (op === 'monitor') return !key || tracks.includes(key.source)
   if (op === 'layerSteps') return !!p.sequence.generator(at).active
   if (op === 'layers') return key.every(n => tracks.includes(n))
-  if (op === 'take' || op === 'clearTake') return !!p.sequence.routing(at).take
-  if (op === 'print' && key === 'input') return p.sequence.routing(at).feed?.armed
   if (['remove', 'move', 'bypass', 'step', 'save', 'preset'].includes(op)) {
     const d = rows.find(row => row.uid === key && owner(row) === at)
     if (!d) return false

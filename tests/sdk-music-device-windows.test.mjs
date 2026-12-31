@@ -545,19 +545,21 @@ test('a rack of an older song belongs to the pattern it changes', async t => {
 
 // ── Where notes and sound go ─────────────────────────────────────────────
 
-test('a take opens on the track that plays it', async t => {
+test('the chain names the piano roll as its source, opens it, and × gives the pattern back', async t => {
   const { sequence, desktop, settle, deep, click } = await desk(t, 2)
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
-  sequence.printTrack(2)
-  sequence.activateTake(2, true)
-  sequence.setTrack(2, { channel: 1 })
-  sequence.selectChannel(1)
   await desktop.open('midi')
   await settle()
   const [mixer] = deep('midi-channel-mixer')
-  assert.equal(mixer.channel, 1)
-  await click(mixer, 'Show Take 02, the note source')
-  assert.equal(mixer.channel, 2)
+  sequence.setNotes(2, { length: 16, notes: [{ at: 0, length: 4, note: 72, velocity: 100 }] })
+  sequence.selectChannel(2)
+  await settle()
+  await click(mixer, 'Show Piano Roll, the note source')
+  const [roll] = deep('piano-roll')
+  assert.equal(roll.renderRoot.querySelector('roll-grid').notes[0].note, 72)
+  await click(mixer, 'Remove the Piano Roll notes')
+  assert.equal(sequence.routing(2).take, undefined)
+  assert.equal(roll.renderRoot.querySelector('roll-grid').notes[0].note, 60, 'The roll shows the pattern again')
 })
 
 test('only the latest request reveals its note source', async t => {

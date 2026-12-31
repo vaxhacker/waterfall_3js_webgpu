@@ -1,0 +1,122 @@
+import assert from 'node:assert/strict'
+
+/** Draw, move, zoom and delete in the Piano Roll with a real pointer. */
+export async function pianoRollChecks(page, mobile, picture = async () => {}) {
+  await page.evaluate(async () => {
+    const { project, sequence, desktop } = window.waterfallMusic
+    sequence.clock(120, 16)
+    sequence.setKey(undefined)
+    if (!project.tracks.midi.includes(1)) project.addMidiTrack()
+    sequence.selectChannel(1)
+    sequence.setNotes(1, undefined)
+    for (let i = 1; i <= 16; i++) sequence.setStep(1, i, { velocity: 0 })
+    sequence.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
+    await desktop.open('roll')
+  })
+  const roll = page.locator('piano-roll')
+  const surface = roll.locator('svg.surface')
+  await surface.waitFor()
+  const notes = () => page.evaluate(() => window.waterfallMusic.sequence.written(1).notes.map(n => [n.at, n.note, n.length, n.velocity]))
+  const own = () => page.evaluate(() => !!window.waterfallMusic.sequence.routing(1).take)
+  /** Where a time and a pitch are on the page. */
+  const spot = (at, note) => roll.locator('roll-grid').evaluate((grid, [at, note]) => {
+    const { left, top } = grid.getBoundingClientRect()
+    return { x: left + grid.keys + grid.x(at), y: top + grid.ruler + grid.y(note) + grid.row / 2 }
+  }, [at, note])
+  const settle = () => roll.locator('roll-grid').evaluate(async grid => { await new Promise(requestAnimationFrame); await grid.updateComplete })
+  const drag = async (from, to, options = {}) => {
+    await page.mouse.move(from.x, from.y)
+    await page.mouse.down(options)
+    await page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2)
+    await page.mouse.move(to.x, to.y)
+    await page.mouse.up(options)
+    await settle()
+  }
+  const choose = async (name, label) => {
+    await roll.getByLabel(name, { exact: true }).click()
+    await roll.locator('music-dropdown').filter({ has: page.getByRole('option') }).getByRole('option', { name: label, exact: true }).click()
+    await settle()
+  }
+  await settle()
+  assert.deepEqual(await notes(), [[0, 60, 1, 100]], 'It shows the pattern')
+  assert.equal(await own(), false, 'Looking changes nothing')
+  assert.deepEqual(await roll.locator('header').evaluate(header => header.querySelectorAll('button,input').length), 0)
+  await picture('1-pattern')
+
+  // A click draws one note as long as the last one. A drag to the side sets the length.
+  await drag(await spot(4.5, 64), await spot(4.5, 64))
+  assert.deepEqual(await notes(), [[0, 60, 1, 100], [4, 64, 1, 100]])
+  assert.equal(await own(), true)
+  await drag(await spot(8.5, 67), await spot(11.9, 67))
+  assert.deepEqual((await notes()).at(-1), [8, 67, 4, 100])
+  // By its middle a note moves, by its end it gets longer.
+  await drag(await spot(10, 67), await spot(12, 65))
+  assert.deepEqual((await notes()).at(-1), [10, 65, 4, 100])
+  await drag({ ...await spot(14, 65), x: (await spot(14, 65)).x - 3 }, await spot(15, 65))
+  assert.deepEqual((await notes()).at(-1), [10, 65, 5, 100])
+
+  // The desk's History has these edits, one step for each drag.
+  await page.keyboard.press('Control+z')
+  assert.deepEqual((await notes()).at(-1), [10, 65, 4, 100])
+  await page.keyboard.press('Control+Shift+z')
+  assert.deepEqual((await notes()).at(-1), [10, 65, 5, 100])
+  // The stem under a note is its velocity.
+  const stem = await roll.locator('roll-grid').evaluate(grid => {
+    const { left, top } = grid.getBoundingClientRect()
+    return { x: left + grid.keys + grid.x(10) + 1, y: top + grid.ruler + grid.stem(100) }
+  })
+  await drag(stem, { x: stem.x, y: stem.y + 20 })
+  const [, , , velocity] = (await notes()).at(-1)
+  assert.ok(velocity > 20 && velocity < 90, 'Velocity ' + velocity)
+
+  // Right-click deletes, and so does the Delete key.
+  const count = (await notes()).length
+  await page.mouse.click((await spot(4.5, 64)).x, (await spot(4.5, 64)).y, { button: 'right' })
+  await settle()
+  assert.equal((await notes()).length, count - 1)
+  await page.mouse.click((await spot(12, 65)).x, (await spot(12, 65)).y)
+  await page.keyboard.press('Delete')
+  assert.deepEqual(await notes(), [[0, 60, 1, 100]])
+
+  // Chords come out of the key, and move in it.
+  await choose('Key', 'D')
+  await choose('Scale', 'Minor')
+  await choose('Chord', '7th')
+  await drag(await spot(4.5, 62), await spot(7.9, 62))
+  const chord = async () => (await notes()).filter(([at]) => at === 4).map(([, note]) => note).sort((a, b) => a - b)
+  assert.deepEqual(await chord(), [62, 65, 69, 72])
+  await picture('2-chord')
+  await drag(await spot(5.5, 62), await spot(5.5, 64))
+  assert.deepEqual(await chord(), [64, 67, 70, 74], 'E half diminished')
+  // A row outside the key gives its neighbour.
+  await choose('Chord', 'Note')
+  await drag(await spot(12.5, 63), await spot(12.5, 63))
+  assert.equal((await notes()).at(-1)[1], 62)
+
+  // The marker in the ruler makes the roll longer, and drawing past the end does too.
+  const length = () => page.evaluate(() => window.waterfallMusic.sequence.written(1).length)
+  const marker = { x: (await spot(16, 60)).x, y: (await roll.locator('roll-grid').boundingBox()).y + 12 }
+  await drag(marker, { x: marker.x + (mobile ? 45 : 130), y: marker.y })
+  assert.equal(await length(), 32)
+  await page.keyboard.press('Control+z')
+  assert.equal(await length(), 16)
+
+  // The wheel scrolls. With Control it zooms, and the grid gets finer.
+  const view = () => roll.locator('roll-grid').evaluate(grid => ({ steps: grid.steps, top: grid.top, grid: grid.grid }))
+  const before = await view()
+  const middle = await spot(8, 60)
+  await page.mouse.move(middle.x, middle.y)
+  await page.mouse.wheel(0, 60)
+  await settle()
+  assert.ok((await view()).top > before.top)
+  await page.keyboard.down('Control')
+  await page.mouse.wheel(0, -500)
+  await page.mouse.wheel(0, -200)
+  await page.keyboard.up('Control')
+  await settle()
+  const zoomed = await view()
+  assert.ok(zoomed.steps < before.steps / 2 && zoomed.grid < before.grid, JSON.stringify([before, zoomed]))
+  await picture('3-zoomed')
+  assert.ok(await roll.evaluate(el => el.scrollWidth <= el.clientWidth + 1), 'The roll fits its window')
+  console.log('Passed Piano Roll drawing, chords, length, velocity, undo and zoom on', mobile ? 'phone' : 'desktop')
+}

@@ -508,6 +508,17 @@ export class MusicTrackChain extends SequencePanel {
     const { audio } = this.project
     return this.transport.playing && audio.enabled ? audio.meterLevels : undefined
   }
+  /** Give the track back to its pattern, generator or input. */
+  private dropNotes(track: number) {
+    const label = 'Remove the Piano Roll notes'
+    return html`<button type="button" class="off" aria-label=${label} title=${label}
+      @click=${() => this.project.sequence.setNotes(track, undefined)}>${icon('close', 12)}</button>`
+  }
+  private rollKey() {
+    const label = 'Piano Roll'
+    return html`<button type="button" class="square" aria-label=${label} title=${label}
+      @click=${() => emit<NoteSource>(this, 'open-note-source', { kind: 'notes', title: label, channel: this.channel })}>${icon('piano', 17)}</button>`
+  }
   private windowKey() {
     const label = 'Open the device chain in its own window'
     return html`<button type="button" class="square" aria-label=${label} title=${label}
@@ -547,10 +558,10 @@ export class MusicTrackChain extends SequencePanel {
         source.channel === undefined
           ? html`<b>${source.title}</b>`
           : html`<button type="button" aria-label=${`Show ${source.title}, the note source`}
-              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
+              @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>${source.track ? this.dropNotes(source.track) : nothing}`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
-      <div class="keys">${undo}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
+      <div class="keys">${undo}${bus ? nothing : this.rollKey()}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
   /** The strips behind the notes. Only a song from before Audio To has more
