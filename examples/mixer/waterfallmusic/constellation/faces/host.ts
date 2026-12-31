@@ -26,6 +26,7 @@ export function mount(id: Id) {
       editor: { attribute: false },
       settings: { attribute: false },
       output: { attribute: false },
+      stripName: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
       titled: { type: Boolean },
@@ -34,6 +35,7 @@ export function mount(id: Id) {
     declare editor?: boolean
     declare settings: MusicSettings
     declare output?: Output | undefined
+    declare stripName?: (id: Bus) => string
     declare running?: boolean
     declare readTick?: () => number | undefined
     declare titled?: boolean
@@ -51,13 +53,15 @@ export function mount(id: Id) {
     // editing behavior lives in the public, independently mountable panel.
     protected override render() {
       const slot = this.deviceSlot
-      const blocked = (channel: Bus, title: string = channel) =>
+      const { stripName = String } = this
+      const blocked = (channel: Bus, title = stripName(channel)) =>
         !busAudible(this.settings, channel)
           ? title + ' muted or soloed out'
           : !slot.patch.beforeDry && this.settings[mixKey(channel, 'Dry')] <= -60
             ? title + ' dry off'
             : ''
-      const output: Output = this.output === undefined ? { bus: 'Synth', title: 'Synth' } : this.output
+      const output: Output =
+        this.output === undefined ? { bus: 'Synth', title: stripName('Synth') } : this.output
       const played = () => (effect ? blocked('Grains') : output ? blocked(output.bus, output.title) : '')
       const alert = slot.on
         ? (!mod ? played() : '') || (effect || spec.sense ? blocked(slot.source) : '')
@@ -76,6 +80,7 @@ export function mount(id: Id) {
           titled: !!this.titled,
           scene: this.scene,
           alert,
+          stripName,
         },
       )
     }
@@ -97,9 +102,12 @@ export function devicePanel(
     titled?: boolean
     /** Another object for another song. The editor then forgets its undo. */
     scene?: object
+    /** Names a mixer strip in menus and warnings. Defaults to its ID. */
+    stripName?: (id: Bus) => string
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}></${tag}>`
+    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}
+    .stripName=${options.stripName}></${tag}>`
 }

@@ -21,6 +21,7 @@ import {
   type MetronomeSettings,
   metronomeSounds,
 } from '@waterfallmusic/sdk/metronome'
+import type { OrbBar } from '@waterfallmusic/sdk/orb-bar'
 import { mark } from '@waterfallmusic/sdk/pen-marks'
 import type { PlaceField } from '@waterfallmusic/sdk/place-field'
 import type { SlideDigits } from '@waterfallmusic/sdk/slide-digits'
@@ -447,7 +448,7 @@ class MusicInputStatus extends ClockPanel {
 customElements.define('music-input-status', MusicInputStatus)
 
 /** The quietest sound that the volume and the orb still show, in dB below full scale. */
-const quietest = -48
+const quietest = -60
 /** How much of its range the light loses in one second, so a short hit stays visible. */
 const fall = 1.6
 
@@ -460,11 +461,16 @@ export class MusicToolbar extends ClockPanel {
  .clock{display:flex;align-items:flex-end;gap:12px;margin-bottom:4px}
  .place{--digits-size:var(--clock-size,30px);--digits-rest:.68;--digits-last:#9fd3ca;color:#f4fffc}
  .time{color:#a5cbc6}
- .signature{display:flex;align-items:center;gap:4px;margin-left:8px;color:#a5cbc6;font-size:19px}
+ .signature{display:flex;align-items:center;gap:4px;margin:0 8px 2px 0;color:#a5cbc6;font-size:19px}
  .settings{display:flex;flex-wrap:wrap;align-items:end;gap:10px 14px}
  .settings label{display:grid;justify-items:start;color:#a5cbc6;font-size:13px;line-height:16px}
- .settings svg{align-self:center;color:#a5cbc6}
- music-dropdown{min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
+ /* The key of the metronome says it already where it stands right before these. */
+ .settings svg{display:var(--settings-icon,block);align-self:center;color:#a5cbc6}
+ @media(forced-colors:active){.settings svg{color:CanvasText}}
+ /* Two and two on a phone, so that no choice stands alone on a line. */
+ @media(max-width:719px){.settings{display:grid;grid-template-columns:auto auto}}
+ /* Its text starts 4 px in. Bring that to the edge of the caption, and of the stroke before it. */
+ music-dropdown{margin-left:-4px;min-width:44px;min-height:44px;color:#f1fffb;background:none;border:0;border-radius:10px;font:600 17px/1.3 Inter,'Segoe UI',Arial,sans-serif;font-variant-numeric:tabular-nums;cursor:pointer;--drop-focus:#ffd676;--drop-lit:#7df3cf}
  music-dropdown:hover{background:#ffffff17}
  p{width:fit-content;max-width:calc(100% - 20px);box-sizing:border-box;margin:0 auto 5px;padding:7px 12px;color:#ffd9b8;background:#2a1d17;border:1px solid #a8673c;border-radius:9px}
  `
@@ -641,8 +647,16 @@ export class MusicToolbar extends ClockPanel {
       this.status = (error as Error).message
     } finally {
       this.busy = false
+      // The message stands above the bar, where the panel is.
+      if (this.status) this.inner<OrbBar>('orb-bar').close()
       this.requestUpdate()
     }
+  }
+  private readonly export = () => {
+    if (!this.openExport) return void this.bounce()
+    // The panel would lie over the window.
+    this.inner<OrbBar>('orb-bar').close()
+    this.openExport()
   }
   protected override render() {
     const { transport: t, picture, busy } = this
@@ -668,9 +682,16 @@ export class MusicToolbar extends ClockPanel {
      <soft-key slot="keys" .label=${'Loop'} .pressed=${t.loop} @click=${() => {
        t.loop = !t.loop
      }}>${mark('loop')}</soft-key>
-     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
-       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
-     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
+     ${this.settings()}
+     <div slot="clock" class="clock">
+       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
+         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
+       <slide-digits class="time" .label=${'Time'}></slide-digits>
+     </div>
+     <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
+       @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
+     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
+       @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
      <div slot="beat" class="signature">
        <drag-number .label=${'Beats in a bar'} .caption=${''} .value=${beats} .min=${1} .max=${mostBeats(unit)} .reset=${4}
          @number-change=${(e: CustomEvent<number>) => s.setSignature(e.detail, unit)}></drag-number>
@@ -687,16 +708,9 @@ export class MusicToolbar extends ClockPanel {
          id => s.setSignature(beats, beatUnits.find(value => String(value) === id)!),
        )}
      </div>
-     ${this.settings()}
-     <div slot="clock" class="clock">
-       <place-field class="place" .label=${'Position'} .bar=${s.length} .unit=${unit} .song=${t.songSteps}
-         @place-input=${this.follow} @place-change=${(e: CustomEvent<number>) => t.cue(e.detail)}></place-field>
-       <slide-digits class="time" .label=${'Time'}></slide-digits>
-     </div>
-     <drag-number slot="pace" .label=${'BPM'} .value=${s.tempo} .min=${30} .max=${300} .reset=${120}
-       @number-change=${(e: CustomEvent<number>) => s.clock(e.detail)}></drag-number>
-     <drag-number slot="feel" .label=${'Swing'} .unit=${'%'} .value=${settings.audioSwing} .max=${50} .reset=${0}
-       @number-input=${(e: CustomEvent<number>) => project.tune({ audioSwing: e.detail })}></drag-number>
+     <soft-key slot="beat" .label=${'Metronome'} .pressed=${t.metronome.describe().on}
+       @click=${() => t.metronome.set({ on: !t.metronome.describe().on })}>${mark('metronome')}</soft-key>
+     <soft-key slot="beat" .label=${'Tap tempo'} @pointerdown=${this.tapped} @click=${this.clicked}>${mark('tap')}</soft-key>
      ${mark('speaker', 'level-icon', 22)}
      <stream-fader slot="level" .label=${'Main volume'} .unit=${'%'} .value=${volume} @fader-input=${setVolume}></stream-fader>
      <drag-number slot="level-number" .label=${'Main volume'} .caption=${''} .unit=${'%'} .value=${volume}
@@ -705,7 +719,7 @@ export class MusicToolbar extends ClockPanel {
        .reset=${defaults.audioRoot} @number-input=${(e: CustomEvent<number>) => project.tune({ audioRoot: e.detail })}></drag-number>
      <drag-number slot="tuning" .label=${'Concert A'} .caption=${'A'} .unit=${'Hz'} .value=${project.receiver.tuning} .min=${lowestA} .max=${highestA}
        .step=${0.1} .reset=${standardA} @number-input=${(e: CustomEvent<number>) => project.receiver.tuneA(e.detail)}></drag-number>
-     <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .disabled=${busy} @click=${this.openExport ?? this.bounce}>${mark('export', '', 22)}</soft-key>
+     <soft-key slot="output" .label=${busy ? 'Rendering…' : 'Export WAV'} .busy=${busy} @click=${this.export}>${mark('export', '', 22)}</soft-key>
      ${mark('more', 'more-icon')}
    </orb-bar>`
   }

@@ -120,6 +120,9 @@ program-bar {
 .face app-preview {
   position: absolute;
   inset: 0;
+  /* Nothing is patched into a device before it is added. As with Used routes. */
+  --unused-routes: none;
+  --rack-dial-alignment: start;
 }
 /* The presets stay in sight, whatever the size of the face. */
 @container details (width > 560px) {

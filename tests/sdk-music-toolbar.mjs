@@ -260,6 +260,11 @@ async function songChecks(page,toolbar,field,drawer) {
   await page.keyboard.press('Escape')
   await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
   assert.deepEqual(await windows(),open)
+  // The same with the focus still on the key that opened it.
+  await drawer(true)
+  await page.keyboard.press('Escape')
+  await toolbar.locator('orb-bar .panel').waitFor({state:'hidden'})
+  assert.deepEqual(await windows(),open)
   // Half a second between two taps is 120.
   await read(m => m.sequence.clock(90))
   await field('Beats in a bar')
@@ -421,11 +426,23 @@ export async function toolbarChecks(page) {
     try {
       await page.evaluate(()=>window.waterfallMusic.project.chain.connect('Water'))
       await disconnect.waitFor()
-      // Swing, the beat with export, and tuning are out in the open wherever they fit.
+      // The most digits every number can have: bar 16, 300 BPM, 50 %, 330 Hz, 432.5 Hz and full volume.
+      const song = await page.evaluate(()=>{
+        const {project:p,sequence:s,transport:t} = window.waterfallMusic
+        const {audioLevel,audioRoot,audioSwing} = p.settings, {tuning} = p.receiver
+        s.setStep(1,16,{note:60,velocity:1,bar:16})
+        s.clock(300)
+        p.tune({audioLevel:100,audioRoot:330,audioSwing:50})
+        p.receiver.tuneA(432.5)
+        t.seek(12.7)
+        return {audioLevel,audioRoot,audioSwing,tuning}
+      })
+      assert.equal(await toolbar.locator('place-field').evaluate(el=>el.shadowRoot.querySelector('slide-digits').value),'16.4.3')
+      // Swing and the beat with export are out in the open wherever they fit. Tuning is in the panel at any width.
       for (const [width,open,swing,beat,tuning] of [
-        [1440,false,true,true,true],[1440,true,true,true,true],[1300,false,true,true,true],[1299,false,true,true,false],[1299,true,true,true,true],
-        [1100,false,true,true,false],[1099,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[860,false,true,false,false],
-        [740,false,false,false,false],[740,true,true,true,true],[680,false,false,false,false],[679,false,false,false,false],[500,false,false,false,false],
+        [1440,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
+        [1200,false,true,true,false],[1199,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[940,false,true,false,false],
+        [939,false,false,false,false],[768,false,false,false,false],[768,true,true,true,true],[720,false,false,false,false],[719,false,false,false,false],[500,false,false,false,false],
         [360,false,false,false,false],[360,true,true,true,true],[320,false,false,false,false],[320,true,true,true,true],
       ]) {
         await page.setViewportSize({width,height:760})
@@ -442,7 +459,7 @@ export async function toolbarChecks(page) {
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
         for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
         assert.ok(await value('BPM').isVisible() && await value('Position').isVisible())
-        assert.equal((await toolbar.boundingBox()).height,width < 680 ? 140 : 108,'Height of the bar at ' + width)
+        assert.equal((await toolbar.boundingBox()).height,width < 720 ? 140 : 108,'Height of the bar at ' + width)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
@@ -470,17 +487,64 @@ export async function toolbarChecks(page) {
               .map(([item,r]) => name(item) + ' ' + r.width + 'x' + r.height),
             cut: shown.filter(item => item.matches('button,.caption,.value,slide-digits') && item.scrollWidth > item.clientWidth + 1).map(name),
             outside: parts.filter(([,r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([item]) => name(item)),
+            volume: element.shadowRoot.querySelector('stream-fader').getBoundingClientRect().width >= (innerWidth < 340 ? 60 : 80),
             horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left === 0 && box.right === innerWidth,
             vertical: box.top >= 0 && box.bottom === innerHeight,
             notice: notice.height > 0 && notice.bottom <= box.top,
             windows: windows.length > 0 && windows.every(panel => panel.bottom <= notice.top + 1),
           }
         })
-        assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
+        assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,notice:true,windows:true},'Transport clear of every window at ' + width)
         if (open) await drawer(false)
       }
-      await drawer(true)
+      await page.evaluate(({tuning,...settings})=>{
+        const {project:p,sequence:s,transport:t} = window.waterfallMusic
+        t.stop()
+        s.clock(120)
+        p.tune(settings)
+        p.receiver.tuneA(tuning)
+      },song)
       await enter('Concert A',440)
+      // In high contrast every mark has the colour of text, on a plain sheet without the picture.
+      await page.emulateMedia({forcedColors:'active'})
+      const marks = await toolbar.evaluate(el=>{
+        const bar = el.shadowRoot, inside = (tag,name) => bar.querySelector(tag).shadowRoot.querySelector(name)
+        const text = getComputedStyle(inside('song-slider','b')).color
+        const glass = bar.querySelector('orb-bar').shadowRoot.querySelector('still-glass')
+        return {
+          picture: glass.shadowRoot.querySelector('canvas').getClientRects().length,
+          lines: getComputedStyle(inside('song-slider','.tick.bar')).backgroundColor===text,
+          dots: getComputedStyle(inside('place-field','slide-digits').shadowRoot.querySelector('.dot')).backgroundColor===text,
+        }
+      })
+      await page.emulateMedia({forcedColors:null})
+      assert.deepEqual(marks,{picture:0,lines:true,dots:true})
+      // The first Escape gives up the edit, the next one closes the panel.
+      await page.setViewportSize({width:768,height:760})
+      await enter('Swing',10)
+      await value('Swing').click()
+      await page.keyboard.type('44')
+      await page.keyboard.press('Escape')
+      assert.deepEqual([await panelOf.isVisible(),await value('Swing').inputValue()],[true,'10'])
+      await page.keyboard.press('Escape')
+      assert.equal(await panelOf.isVisible(),false)
+      await enter('Swing',0)
+      // The panel gives way to the export window, and to a message above the bar in a host without one.
+      await page.setViewportSize({width:360,height:760})
+      await drawer(true)
+      await button(toolbar,'Export WAV').click()
+      const exporter = page.locator('music-export').getByRole('button',{name:'Export',exact:true})
+      await exporter.waitFor()
+      assert.equal(await panelOf.isVisible(),false)
+      await page.evaluate(()=>window.waterfallMusic.desktop.close('export'))
+      await drawer(true)
+      await toolbar.evaluate(el=>{
+        el.openExport = undefined
+        el.encode = async()=>{ throw Error('Nothing to export') }
+      })
+      await button(toolbar,'Export WAV').click()
+      await toolbar.getByRole('alert').filter({hasText:'Nothing to export'}).waitFor()
+      assert.equal(await panelOf.isVisible(),false)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)
       // On a phone the open panel lies over the notice.
       await drawer(false)

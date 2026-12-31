@@ -16,6 +16,7 @@ export class SoftKey extends LitElement {
     label: {},
     pressed: { type: Boolean },
     disabled: { type: Boolean, reflect: true },
+    busy: { type: Boolean, reflect: true },
     opens: { attribute: false },
   }
   /** The accessible name. */
@@ -23,13 +24,15 @@ export class SoftKey extends LitElement {
   /** On or off. Leave it out for a key that only acts. */
   declare pressed: boolean | undefined
   declare disabled: boolean
+  /** What it started still runs. The icon breathes and the key waits. */
+  declare busy: boolean
   /** A popover that this key opens and closes. */
   declare opens: HTMLElement | undefined
 
   constructor() {
     super()
     this.label = ''
-    this.disabled = false
+    this.disabled = this.busy = false
   }
   override focus(options?: FocusOptions) {
     this.renderRoot.querySelector('button')?.focus(options)
@@ -38,8 +41,8 @@ export class SoftKey extends LitElement {
     this.renderRoot.querySelector('button')!.popoverTargetElement = this.opens ?? null
   }
   protected override render() {
-    const { label, pressed, disabled } = this
-    return html`<button type="button" aria-label=${label} title=${label} ?disabled=${disabled}
+    const { label, pressed, disabled, busy } = this
+    return html`<button type="button" aria-label=${label} title=${label} ?disabled=${disabled || busy} aria-busy=${busy ? 'true' : nothing}
       aria-pressed=${pressed === undefined ? nothing : String(pressed)}><slot></slot></button>`
   }
   static override styles = css`
@@ -92,11 +95,27 @@ export class SoftKey extends LitElement {
       opacity: 0.45;
       pointer-events: none;
     }
+    :host([busy]) button {
+      color: var(--key-live, #7df3cf);
+      animation: breathe 0.7s ease-in-out infinite alternate;
+      pointer-events: none;
+    }
+    @keyframes breathe {
+      to {
+        opacity: 0.35;
+      }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      :host([busy]) button {
+        animation: none;
+      }
+    }
     @media (forced-colors: active) {
       button {
         border: 1px solid ButtonText;
       }
-      button[aria-pressed='true'] {
+      button[aria-pressed='true'],
+      button[aria-pressed='true']:focus-visible {
         forced-color-adjust: none;
         color: HighlightText;
         background: Highlight;

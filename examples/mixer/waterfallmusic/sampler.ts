@@ -127,7 +127,8 @@ export class MidiSampler extends EventTarget {
     return () => this.setTrack(channel, track)
   }
   /** Put the Sampler on a track, or on none with 0. The chain has its own undo
-   * for this, so every step of the pads moves along. */
+   * for this, and a song brings its own input, so every step of the pads moves
+   * along and none is added. */
   place(channel: number) {
     const track = this.trackOn(integer('Channel', channel, 0, 16))
     this.history = DocumentHistory.restore(this.history.snapshot(), bank => ({
@@ -136,13 +137,6 @@ export class MidiSampler extends EventTarget {
       track,
     }))
     this.changed()
-  }
-  /** Take the input of another song. The pads stay, and earlier steps no
-   * longer name a track, because the tracks they named belong to the last song. */
-  install(channel: number) {
-    const kept = this.routing.channel === channel ? channel : 0
-    for (const n of padNumbers) if (n !== kept) this.tracks.set(n, ++this.trackCount)
-    this.route({ channel })
   }
   get routing(): SamplerRouting {
     const { channel, track, baseNote, keyPad } = this.history.value

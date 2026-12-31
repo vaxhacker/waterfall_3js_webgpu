@@ -54,6 +54,46 @@ function join(first: Stereo, next?: Stereo) {
     }
   }
 }
+
+/** New songs fade over 8 ms, given here in samples. */
+const seam = Math.round(rate * 0.008)
+/** Runs from 1 at the loop to 0 where the seam ends. */
+const ease = (i: number) => (1 - i / seam) ** 2 * (1 + (2 * i) / seam)
+
+/** Nothing rings past the end of this pass, so fade its last 8 ms unless the
+ * sound ends there by itself. The gain stays between 0 and 1, so no tail gets
+ * louder. It falls only as far as the first sample when both are on the same
+ * side of zero. */
+function settle(pass: Float32Array) {
+  const end = pass.length - 1
+  const first = pass[0]!
+  if (pass[end]) {
+    const kept = Math.max(0, Math.min(1, first / pass[end]))
+    for (let i = 0; i < seam; i++) pass[end - i] = pass[end - i]! * (1 - (1 - kept) * ease(i))
+  }
+  // A note can start at full height. Its attack is not a fault of the loop,
+  // so share a step that stands out between two samples and keep the rest.
+  let near = 0
+  for (let i = 0; i < seam; i++)
+    near = Math.max(near, Math.abs(pass[i + 1]! - pass[i]!), Math.abs(pass[end - i]! - pass[end - i - 1]!))
+  if (Math.abs(first - pass[end]!) > near) pass[0] = (pass[end]! + pass[1]!) / 2
+}
+
+/** An instrument starts each pass from rest, but a WF-33 or Sampler part can be
+ * cut to the length of the loop. That sound bends no more at the seam than it
+ * does on both sides, and a fade would only put a hole in it. */
+function runsOn(pass: Float32Array) {
+  const { length } = pass
+  const bend = (i: number) => pass[(i + 1) % length]! - 2 * pass[i]! + pass[(i || length) - 1]!
+  const usual = (from: number) => {
+    let sum = 0
+    for (let i = from; i < from + seam; i++) sum += bend(i) ** 2
+    return Math.sqrt(sum / seam)
+  }
+  const most = 3 * Math.min(usual(1), usual(length - 1 - seam))
+  return Math.abs(bend(length - 1)) <= most && Math.abs(bend(0)) <= most
+}
+
 /** Keep one signal per original bus through the effect chain. With Audio To
  * set to Instrument, receivers on the same MIDI channel keep their own faders. */
 export function renderDevices(
@@ -123,26 +163,38 @@ export function renderDevices(
     }
     const frame = { ...score, scheduled: true, loop, rate, root: song.receiver.tuning, sources: rackSounds }
     let ringing = false
-    for (const id of processors) {
+    // Songs from 1.28 and older keep the join they were saved with. In new songs
+    // a sound fades once, after its last effect, so every effect hears all of it.
+    // A chain that rings needs each part to end cleanly before they are summed.
+    const fades = loop && song.soundVersion > 0
+    const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
+    for (const [index, id] of processors.entries()) {
       const d = deviceBank.get(id)!
+      const ends = fades && (rings || index >= last)
       const params = chain.patches?.[id] ?? defaultsFor(d)
       if (d.kind === 'effect') {
-        for (const { passes } of signals.values()) {
+        for (const [source, { passes }] of signals) {
           for (const pass of passes) d.render!(params, { ...frame, ...pass })
-          if (loop && (ringing || passes.length === 1)) join(passes[0]!, passes[1])
+          if (fades ? ringing && passes[1] : loop && (ringing || passes.length === 1))
+            join(passes[0]!, passes[1])
+          else if (ends)
+            for (const { left, right } of passes)
+              for (const side of [left, right]) if (source === 'Synth' || !runsOn(side)) settle(side)
         }
         continue
       }
       const both = loop && carries(id)
       ringing ||= both
       const slot = channel + '/' + id
-      const key = JSON.stringify([params, score, frame.root, loop])
+      const key = JSON.stringify([params, score, frame.root, loop, ends])
       let dry = cache.get(slot)
       if (dry?.key !== key) {
         const blank = (): Stereo => ({ left: new Float32Array(length), right: new Float32Array(length) })
         const pass = blank()
         const opening = both ? blank() : undefined
         d.render!(params, { ...frame, ...pass, ...(opening && { opening }) })
+        // Only a device that rings carries its tail past the seam. Others stop there.
+        if (ends && !opening) for (const side of [pass.left, pass.right]) settle(side)
         const passes = opening ? [opening, pass] : [pass]
         dry = { key, passes, bytes: passes.length * (pass.left.byteLength + pass.right.byteLength) }
         remember(cache, slot, dry)

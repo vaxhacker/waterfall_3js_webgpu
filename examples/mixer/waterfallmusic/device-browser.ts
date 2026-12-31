@@ -550,7 +550,8 @@ export class MusicDeviceBrowser extends LitElement {
           if (this.branch(id)?.children) this.turn(id, !this.open.has(id))
           else this.pick(id)
         }}></tree-view>`
-    return html`<p class="none">No devices match.</p>`
+    // The count below says that there are none.
+    return html`<div class="none">${icon('search', 28)}</div>`
   }
 
   private card(entry: CatalogEntry) {
