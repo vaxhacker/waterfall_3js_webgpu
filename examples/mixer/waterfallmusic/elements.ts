@@ -47,8 +47,6 @@ export interface PanelTransport {
   tempo?: number
   /** The host may report a muted or unavailable signal path. */
   alert?: string
-  /** The host supplies power and program controls. */
-  titled?: boolean
   editor?: boolean
   /** A titlebar around the panel shows the power and the presets. */
   titled?: boolean
