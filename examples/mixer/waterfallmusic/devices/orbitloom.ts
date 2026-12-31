@@ -429,6 +429,7 @@ const toneAt = (p: Patch, c: Crossing, part: number) =>
 const spread = <T>(list: T[], room: number) =>
   list.length <= room ? list : series(room).map(i => list[Math.floor((i * list.length) / room)]!)
 type Tone = Hit & { lane: number }
+const retriggerKey = (p: Patch, h: Hit) => (p.unison ? h.note : (h.lane ?? 0) * 128 + h.note)
 /** The notes of these crossings, with the crossings that they come from. `late`
  * has the ages of the notes that this pass is too early for. A pass has room for
  * as many notes as the host takes. When there are more, each bar gets the same
@@ -451,7 +452,7 @@ function voiced(p: Patch, s: Score, list: Crossing[], late: readonly number[], r
   // Each object owns its own note-offs. The MIDI scheduler gives even
   // simultaneous voices distinct handles. A DIN port sees one pair per
   // voice on the same channel and pitch, without those internal handles.
-  const keyOf = (h: Tone) => (p.unison ? h.note : h.lane * 128 + h.note)
+  const keyOf = (h: Tone) => retriggerKey(p, h)
   // Both by the key and the number of the moment at which it goes down.
   const moments = new Map<number, number>()
   const sounding = new Map<number, Tone>()
@@ -1375,6 +1376,7 @@ function face(f: Face) {
 
 export const device: Device = {
   id: 'orbitloom',
+  retriggerKey,
   title: 'Orbit Loom',
   kind: 'generator',
   accent: '#f2c278',

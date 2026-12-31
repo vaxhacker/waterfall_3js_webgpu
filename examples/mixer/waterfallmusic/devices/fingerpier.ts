@@ -13,6 +13,7 @@ function spread(p: Patch, x: number, flip = false) {
 
 function strum(p: Patch, score: Score, light?: (hit: Hit, rank: number, flip: boolean) => void) {
   const cell = cells[Math.round(p.cell!)]!
+  const until = score.until ?? score.length
   const sorted = score.notes.slice(0, 512).sort((a, b) => a.at - b.at)
   const result: Hit[] = []
   let chords = 0
@@ -30,15 +31,16 @@ function strum(p: Patch, score: Score, light?: (hit: Hit, rank: number, flip: bo
       const rank = pitches.indexOf(hit.note)
       const fraction = pitches.length > 1 ? rank / (pitches.length - 1) : 0
       const move = pitches.length > 1 ? (spread(p, fraction, alternate) * cell) / 100 : 0
-      if (move === 0 && hit.at + hit.length <= score.length) {
+      if (move === 0 && hit.at + hit.length <= until) {
         result.push({ ...hit })
         if (pitches.length > 1) light?.(hit, fraction, alternate)
         continue
       }
-      const end = Math.min(score.length, hit.at + hit.length)
-      const latest = (p.anchorEnd ? end : score.length) - Math.min(1 / 192, hit.length)
+      const end = Math.min(until, hit.at + hit.length)
+      const latest =
+        (p.anchorEnd ? Math.min(end, score.length) : score.length) - Math.min(1 / 192, hit.length)
       const at = Math.max(0, Math.min(latest, hit.at + move))
-      const length = Math.min(p.anchorEnd ? end - at : hit.length, score.length - at)
+      const length = Math.min(p.anchorEnd ? end - at : hit.length, until - at)
       if (length > 0) {
         const output = { ...hit, at, length }
         result.push(output)

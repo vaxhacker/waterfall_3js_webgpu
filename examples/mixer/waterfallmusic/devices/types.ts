@@ -63,6 +63,10 @@ export interface Hit {
   /** Keep the triggering pad through transposition and velocity changes. */
   lane?: number
   articulation?: string
+  /** An explicit controller stream already sends this slide on the MIDI channel. */
+  channelSlide?: boolean
+  /** Omitted for sources without a measured key-up velocity. */
+  releaseVelocity?: number
   curves?: Partial<Record<'bend' | 'pressure' | 'timbre', number[]>>
   bend?: number
   pressure?: number
@@ -74,6 +78,8 @@ export interface Control {
   value: number
 }
 export interface Score {
+  /** Strip CC11 for local modulation. This is setup, separate from timed CC events. */
+  expression?: number
   notes: readonly Hit[]
   length: number
   tempo: number
@@ -97,9 +103,15 @@ export interface Score {
   /** A file repeats just these bars of a song. `first` is the place of the first
    * one in the song, from 0, and `cycle` the number of bars that the song has. A
    * run of several passes can begin before the song does. `laps` is how often the song
-   * plays before the notes of this channel repeat. `song` has the notes that
-   * reach each device in the whole song. Their `at` counts from the start of the song. */
-  part?: { first: number; cycle: number; laps?: number; song?: Readonly<Record<string, readonly Hit[]>> }
+   * plays before the notes of this channel repeat. `song` and `controls` have the notes
+   * and controllers reaching each device. Their `at` counts from the start of the song. */
+  part?: {
+    first: number
+    cycle: number
+    laps?: number
+    song?: Readonly<Record<string, readonly Hit[]>>
+    controls?: Readonly<Record<string, readonly Control[]>>
+  }
 }
 /** Where the song ends for a note at `at`, in sixteenths from the start of this score. Bars
  * chosen for a file can end before that, or go on past it from the start of the song. */
@@ -130,6 +142,15 @@ export interface Source {
   rate: number
   left: Float32Array
   right: Float32Array
+}
+/** Hosts can supply a sparse or shuffled set of numbered pads. Legacy unnumbered
+ * banks still use the order of the takes. Never substitute a different numbered pad. */
+export function padSource(sources: readonly Source[], number: number) {
+  const id = 'pad-' + number
+  return (
+    sources.find(s => s.id === id) ??
+    (sources.some(s => /^pad-\d+$/.test(s.id)) ? undefined : sources[number - 1])
+  )
 }
 export interface Stereo {
   left: Float32Array
@@ -189,6 +210,8 @@ export function endLoop(frame: AudioFrame) {
   }
 }
 export interface Face extends Score {
+  /** Scheduled messages after the complete chain, requested only by an open output log. */
+  outputMessages?: (() => readonly { seconds: number; bytes: readonly number[] }[]) | undefined
   illustratedDial?: typeof illustratedDial
   html: typeof html
   svg: typeof svg
@@ -205,6 +228,8 @@ export interface Face extends Score {
   titled?: boolean | undefined
 }
 export interface Device {
+  /** Restrict a gate to the next attack of this voice, including between runs. */
+  retriggerKey?: (patch: Patch, hit: Hit) => number
   id: string
   title: string
   kind: 'generator' | 'transform' | 'instrument' | 'effect' | 'monitor'
