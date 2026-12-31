@@ -5,7 +5,7 @@ import { build } from 'esbuild'
 const { outputFiles } = await build({
   stdin: {
     resolveDir: process.cwd(),
-    contents: ['color-catalog', 'color-kernel', 'rotor-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
+    contents: ['color-catalog', 'color-kernel', 'drive-processor', 'rotor-kernel', 'wavefolder', 'insert-design', 'rack-edit', 'effect-chains',
       'settings', 'config', 'audio-timing', 'converter-kernel', 'camera', 'dynamics', 'share', 'strip-worklet']
       .map(name => `export * from './src/sim/${name}'`).join('\n'),
   },
@@ -112,12 +112,16 @@ test('complementary delay bands reconstruct exactly and dotted repeats land at 3
   const [dotted] = render('Dotted', { audioDottedMix:100 }, impulse)
   assert.equal(dotted.findIndex(x=>Math.abs(x)>1e-6),18000)
 })
+// The text that goes to the audio thread, for the plain Drive, the one at a
+// higher rate and the old TURBULENCE.
+const moves = [['Drive', false], ['Drive', true], ['TURBULENCE', false]]
+const colorFactory = name => Function('return (' + (name === 'Drive' ? m.driveSource() : m.colorKernel.toString()) + ')')()
 test('Drive gain moves smoothly on a held signal and lands on the saved sound', () => {
-  const factory = Function('return (' + m.colorKernel.toString() + ')')()
-  for (const rate of [32000, 44100, 48000, 96000, 192000]) for (const name of ['Drive', 'TURBULENCE']) {
+  for (const rate of [32000, 44100, 48000, 96000, 192000]) for (const [name, extraOversampling] of moves) {
+    const factory = colorFactory(name)
     const max = name === 'Drive' ? 30 : 24
     const frame = db => name === 'Drive'
-      ? { audioTempo: 120, audioBurnMix: 100, audioBurnCutoff: 8200, audioBurnDrive: db }
+      ? { extraOversampling, audioTempo: 120, audioBurnMix: 100, audioBurnCutoff: 8200, audioBurnDrive: db }
       : { audioTempo: 120, audioFlightMix: 100, audioFlightCutoff: 4600, audioFlightDrive: db, audioFlightDepth: 0 }
     const moving = factory(rate, frame(0), name), saved = factory(rate, frame(max), name)
     const x = new Float32Array(128).fill(.4), y = new Float32Array(128).fill(-.23)
@@ -185,11 +189,11 @@ test('a peak in one ear attenuates both channels by the same amount', () => {
 })
 
 test('a live low pass sweep keeps a held tone continuous across worklet blocks', () => {
-  const factory = Function('return (' + m.colorKernel.toString() + ')')()
-  for (const rate of [32000, 44100, 48000, 96000]) for (const name of ['TURBULENCE', 'Drive']) {
+  for (const rate of [32000, 44100, 48000, 96000]) for (const [name, extraOversampling] of moves) {
+    const factory = colorFactory(name)
     const frame = hz => name === 'TURBULENCE'
       ? { audioTempo: 120, audioFlightCutoff: hz, audioFlightResonance: 24, audioFlightDepth: 0, audioFlightMix: 100 }
-      : { audioTempo: 120, audioBurnCutoff: hz, audioBurnMix: 100 }
+      : { extraOversampling, audioTempo: 120, audioBurnCutoff: hz, audioBurnMix: 100 }
     const low = name === 'TURBULENCE' ? 100 : 150
     const dsp = factory(rate, frame(low), name)
     const high = factory(rate, frame(9600), name)
@@ -212,6 +216,73 @@ test('a live low pass sweep keeps a held tone continuous across worklet blocks',
     assert.deepEqual(left, right)
     assert.deepEqual(left, a)
   }
+})
+
+test('Drive at a higher rate folds no false tones and keeps the sound of the plain one', () => {
+  const n = 9600, dials = { audioTempo: 120, audioBurnMix: 100, audioBurnCutoff: 18000 }
+  const play = (rate, s, hz, amp) => {
+    const x = Float32Array.from({ length: n * 2 }, (_, i) => amp * Math.sin(2 * Math.PI * hz * i / rate))
+    const l = new Float32Array(n * 2), r = l.slice()
+    m.makeDrive(rate, { ...dials, ...s }).process(0, x, x, l, r)
+    assert.deepEqual(l, r)
+    return l.subarray(n)
+  }
+  const line = (y, rate, hz) => {
+    let re = 0, im = 0
+    for (let i = 0; i < n; i++) {
+      re += y[i] * Math.cos(2 * Math.PI * hz * i / rate)
+      im += y[i] * Math.sin(2 * Math.PI * hz * i / rate)
+    }
+    return 2 * Math.hypot(re, im) / n
+  }
+  for (const rate of [48000, 96000]) {
+    // Odd harmonics of 5015 Hz above half the rate come back between the wanted
+    // tones. Each of these places is one that a harmonic up to the 99th folds to.
+    const false_ = (y, hz) => {
+      let most = 0
+      for (let k = 3; k < 100; k += 2) {
+        const turned = k * hz % rate, at = Math.min(turned, rate - turned)
+        if (k * hz > rate / 2 && at < 16000 && at % hz) most = Math.max(most, line(y, rate, at))
+      }
+      return 20 * Math.log10(most / line(y, rate, hz))
+    }
+    const plain = false_(play(rate, { audioBurnDrive: 30 }, 5015, .5), 5015)
+    const clean = false_(play(rate, { audioBurnDrive: 30, extraOversampling: true }, 5015, .5), 5015)
+    assert.ok(plain > -30 && clean < -68, `${rate} Hz: ${clean} dB, plain ${plain} dB`)
+    // Below the folding both have the same tone and the same third harmonic.
+    for (const audioBurnDrive of [0, 12, 30]) for (const audioBurnMix of [40, 100]) {
+      const s = { audioBurnDrive, audioBurnMix, audioBurnCutoff: 4000 }
+      const was = play(rate, s, 200, .3), now = play(rate, { ...s, extraOversampling: true }, 200, .3)
+      for (const hz of [200, 600]) {
+        const off = 20 * Math.log10(line(now, rate, hz) / line(was, rate, hz))
+        assert.ok(Math.abs(off) < .1, `${hz} Hz at ${audioBurnDrive} dB, Mix ${audioBurnMix}: ${off} dB`)
+      }
+    }
+  }
+  // Halfway on Mix, a quiet tone is the mean of itself and of itself through the
+  // low pass of the circuit, 1 / (1 - w² + 1.42 jw), so both sides are in step. The
+  // curve takes the mean of two samples at 192 kHz, which turns the tone by half a
+  // sample and lowers it by the cosine of that angle.
+  for (const hz of [1000, 5000, 9000, 14000]) {
+    const w = hz / 18000, size = Math.hypot(1 - w * w, 1.42 * w)
+    const half = Math.PI * hz / 192000, bent = Math.cos(half) / size, late = half + Math.atan2(1.42 * w, 1 - w * w)
+    const want = Math.hypot(1 + bent * Math.cos(late), bent * Math.sin(late)) / 2
+    const heard = line(play(48000, { audioBurnDrive: 0, audioBurnMix: 50, extraOversampling: true }, hz, .01), 48000, hz) / .01
+    const off = 20 * Math.log10(heard / want)
+    assert.ok(Math.abs(off) < .1, `${hz} Hz halfway: ${off} dB`)
+  }
+})
+
+test('Drive at a higher rate forgets a broken sample and is silent after the sound', () => {
+  const dsp = m.makeDrive(48000, { extraOversampling: true, audioTempo: 120, audioBurnDrive: 30, audioBurnCutoff: 8200, audioBurnMix: 60 })
+  const x = new Float32Array(128).fill(.3), quiet = new Float32Array(128), l = quiet.slice(), r = quiet.slice()
+  x[5] = NaN
+  x[9] = Infinity
+  dsp.process(0, x, undefined, l, r)
+  assert.ok(l.every(Number.isFinite))
+  assert.deepEqual(l, r)
+  for (let block = 0; block < 400; block++) dsp.process(0, block < 200 ? quiet : undefined, undefined, l, r)
+  assert.ok(l.every(v => Math.abs(v) < 1e-12))
 })
 
 test('Wavefolder folds back, balances odd and even harmonics and leaves a silent ear silent', () => {

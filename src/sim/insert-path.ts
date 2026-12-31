@@ -46,10 +46,10 @@ type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioL
 export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & {
   /** The gate opens or stays shut by the first sample, whatever the block size. */
   gateFromFirstSample?: boolean
-  /** Tape, SPACEDUB and UNDERTOW run their distortion at a higher internal rate.
+  /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
    * High notes then fold no false tones into the audible range. */
   extraOversampling?: boolean
-  /** The other strips wait for the few frames that Tape and UNDERTOW take. */
+  /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
   alignTapeAndUndertow?: boolean
   /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
   warmthFollowsSteps?: boolean

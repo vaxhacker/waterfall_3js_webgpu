@@ -575,6 +575,19 @@ test('closing while a replacement warms cancels the queued rebuild and all delay
   assert.ok(delays.every(line => line.disconnected))
 })
 
+test('Drive counts its resampling filters only where the host asks for both', () => {
+  for (const [rate, frames] of [[48000, 4], [96000, 3]]) {
+    const frame = { ...localPatch('Drone', { audioBurnBypass: 0, audioBurnMix: 100 }), alignTapeAndUndertow: true,
+      extraOversampling: true, effectChains: { Drone: ['Drive'] } }
+    const time = state => mixTiming(state, immediate, rate).sources
+    assert.equal(time(frame), frames / rate)
+    assert.equal(time({ ...frame, extraOversampling: false }), 0)
+    assert.equal(time({ ...frame, alignTapeAndUndertow: false }), 0)
+    assert.equal(time({ ...frame, ...localPatch('Drone', { audioBurnMix: 0 }) }), 0)
+    assert.equal(time({ ...frame, ...localPatch('Drone', { audioBurnBypass: 1 }) }), 0)
+  }
+})
+
 test('UNDERTOW aligns the resampling filters only where the host asks, on active strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
@@ -643,7 +656,7 @@ test('a strip hands the choices of its host to every worklet that reads them, an
   try {
     const options = {
       'cascade-tape': 'extraOversampling', 'cascade-undertow': 'extraOversampling',
-      'cascade-spacedub': 'extraOversampling', 'cascade-audiowarmer': 'followSteps', 'cascade-gate': 'fromFirstSample',
+      'cascade-spacedub': 'extraOversampling', 'cascade-strip-Drive': 'extraOversampling', 'cascade-audiowarmer': 'followSteps', 'cascade-gate': 'fromFirstSample',
     }
     const all = { extraOversampling: true, warmthFollowsSteps: true, gateFromFirstSample: true }
     for (const [chosen, wanted] of [[{}, false], [all, true]]) {
@@ -662,13 +675,13 @@ test('a strip hands the choices of its host to every worklet that reads them, an
       const s = patch => ({
         ...localPatch('Drone', {
           audioWarmBypass: 0, audioWarmMix: 100, audioDubBypass: 0, audioDubMix: 100, audioDubModel: 2,
-          audioTapeBypass: 0, audioTapeMix: 100, audioGateBypass: 0, ...patch,
+          audioTapeBypass: 0, audioTapeMix: 100, audioGateBypass: 0, audioBurnBypass: 0, audioBurnMix: 100, ...patch,
         }),
-        effectChains: { Drone: ['Tape', 'UNDERTOW', 'SPACEDUB', 'AUDIOWARMER', 'Gate'] }, ...chosen,
+        effectChains: { Drone: ['Tape', 'UNDERTOW', 'SPACEDUB', 'AUDIOWARMER', 'Drive', 'Gate'] }, ...chosen,
       })
       rack.update(s({}))
       await rack.ready
-      rack.update(s({ audioTapeSaturation: 60, audioTowMix: 40, audioDubMix: 40, audioWarmMix: 40, audioGateHold: 40 }))
+      rack.update(s({ audioTapeSaturation: 60, audioTowMix: 40, audioDubMix: 40, audioWarmMix: 40, audioBurnMix: 40, audioGateHold: 40 }))
       for (const name of Object.keys(options)) {
         // The dials of the tape are audio parameters. The others get the whole frame again.
         assert.deepEqual(seen.get(name), name === 'cascade-tape' ? [wanted] : [wanted, wanted], name)
