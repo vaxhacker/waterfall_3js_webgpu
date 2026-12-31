@@ -12,7 +12,16 @@ import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenu
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null; soundVersion?: number }
+export type TimingState = Partial<Record<Binding, number>> & {
+  effectChains?: EffectChains
+  avenue?: AvenueRack | null
+  /** Count the few frames that Tape and UNDERTOW take, so that the other strips
+   * wait for them. Otherwise a strip with one of these plays that much later. */
+  alignTapeAndUndertow?: boolean
+  /** Tape, SPACEDUB and UNDERTOW run their distortion at a higher internal rate.
+   * High notes then fold no false tones into the audible range. */
+  extraOversampling?: boolean
+}
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
@@ -36,15 +45,15 @@ export function converterSeconds(s: TimingState, key: KeyMap, rate: number) {
 // Round the resampler's low-frequency group delay (2.73 frames plus
 // 1.06 at 4x). The crossovers' own phase stays part of the effect.
 export function undertowSeconds(s: TimingState, key: KeyMap, rate: number) {
-  if (!s.soundVersion || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
+  if (!s.alignTapeAndUndertow || (s[key.audioTowBypass] ?? bindingDefault(key.audioTowBypass)) >= .5 ||
       (s[key.audioTowMix] ?? bindingDefault(key.audioTowMix)) <= 0) return 0
-  return (towFactor(rate, s.soundVersion) === 4 ? 4 : 3) / rate
+  return (towFactor(rate, s.extraOversampling) === 4 ? 4 : 3) / rate
 }
 
 // Match the deck's fixed dry offset. The motor, azimuth and flanger
 // intentionally move relative to this point. DAT has its own clock.
 export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
-  if (!s.soundVersion || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
+  if (!s.alignTapeAndUndertow || (s[key.audioTapeBypass] ?? bindingDefault(key.audioTapeBypass)) >= .5 ||
       (key.audioTapeMix && (s[key.audioTapeMix] ?? 100) <= 0) || Math.round(s[key.audioTapeMachine] ?? 0) === 6) return 0
   const quality = s[key.audioTapeQuality] ?? 0
   const profile = s[key.audioTapeProfile] ?? 0
@@ -53,7 +62,7 @@ export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
   // substage takes eight frames at twice the host rate.
   const deck = quality >= 1.5 ? 65 : quality >= .5 ? 33 : 8
   const head = !lifted && profile >= .5 ? 16 : 0
-  const magnet = rate < 80000 && quality < .5 && !lifted && profile < 1.5 ? 4 : 0
+  const magnet = s.extraOversampling && rate < 80000 && quality < .5 && !lifted && profile < 1.5 ? 4 : 0
   return (deck + head + magnet) / rate
 }
 

@@ -44,8 +44,15 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
 export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & {
-  /** Songs from before a sound fix leave this out and keep the old sound. */
-  soundVersion?: number
+  /** The gate opens or stays shut by the first sample, whatever the block size. */
+  gateFromFirstSample?: boolean
+  /** Tape, SPACEDUB and UNDERTOW run their distortion at a higher internal rate.
+   * High notes then fold no false tones into the audible range. */
+  extraOversampling?: boolean
+  /** The other strips wait for the few frames that Tape and UNDERTOW take. */
+  alignTapeAndUndertow?: boolean
+  /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
+  warmthFollowsSteps?: boolean
   effectChains?: EffectChains
   avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
   /** A host offering Avenue as a return effect can feed it even with the rack empty. */
@@ -323,15 +330,15 @@ export function insertPath(
   }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
-    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, soundVersion: 0 })
-    : reader(deckFields, { ...tape.defaults, soundVersion: 0 }, deviceKeys(id)))
+    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, extraOversampling: false })
+    : reader(deckFields, { ...tape.defaults, extraOversampling: false }, deviceKeys(id)))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, soundVersion: 0 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, extraOversampling: false }, keys)
   const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
-  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, soundVersion: 0 }, keys)
-  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, soundVersion: 0 }, keys)
+  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, followSteps: false }, keys)
+  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, fromFirstSample: false }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const allowTape = deck && hostEnabled(id, 'Tape')
   const allowGlue = compressor && hostEnabled(id, 'Glue')
@@ -475,7 +482,7 @@ export function insertPath(
     }
     if (dub && readDub) {
       const before = dub.ready, frame = readDub(s)
-      frame.soundVersion = s.soundVersion ?? 0
+      frame.extraOversampling = !!s.extraOversampling
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
@@ -491,7 +498,7 @@ export function insertPath(
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
-      frame.soundVersion = s.soundVersion ?? 0
+      frame.followSteps = !!s.warmthFollowsSteps
       warmth.update(frame, open)
       if (direct && !before && warmth.ready) void warmth.ready.then(route)
     }
@@ -509,7 +516,7 @@ export function insertPath(
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
-      frame.soundVersion = s.soundVersion ?? 0
+      frame.fromFirstSample = !!s.gateFromFirstSample
       frame.loudness = stepped(loudness)
       door.update(frame, open)
       if (direct && !before && door.ready) void door.ready.then(route)
@@ -536,7 +543,7 @@ export function insertPath(
       if (wet || tapeOn) {
         if (!wet) release = true
         const frame = readTape(s)
-        frame.soundVersion = s.soundVersion ?? 0
+        frame.extraOversampling = !!s.extraOversampling
         deck.update(frame, wet)
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first

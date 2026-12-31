@@ -31,7 +31,7 @@ export function echoKernel(rate: number, initial: Frame, clock: typeof echoTime,
   // Leave headroom for the shortest CE-2 sweep, even at 8 kHz. The
   // record filter is shared by the two ears, each with its own history.
   const half = rate < 12000 ? 4 : rate < 24000 ? 8 : 16
-  const bank = initial.soundVersion ? parts.tapeRate(rate < 80000 ? 4 : 2, half) : undefined
+  const bank = initial.extraOversampling ? parts.tapeRate(rate < 80000 ? 4 : 2, half) : undefined
   const guard = bank && parts.tapeRate(2, half)
   const latency = bank?.delay ?? 0
   const levels = new Float64Array(latency)

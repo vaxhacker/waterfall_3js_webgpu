@@ -1672,7 +1672,11 @@ export class MusicProject extends EventTarget {
     return {
       ...out,
       audioWf33: 0,
-      soundVersion: this.soundVersion,
+      gateFromFirstSample: true,
+      limiterCountsMainCut: true,
+      extraOversampling: true,
+      alignTapeAndUndertow: true,
+      warmthFollowsSteps: true,
       ...(returns ? { feedAvenue: true } : {}),
     }
   }
