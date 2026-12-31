@@ -26,6 +26,7 @@ const studies = [
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
   'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
+  'sdk-music-picker-browser', // The same for the device picker.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',

@@ -223,13 +223,14 @@ export function previewDevice(
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
+    const { values } = sequence.chain(channel)
     return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
       <h3 style="margin:0;color:#9dffe1">${name}</h3>
-      ${fields.map(field => midiControls[field].label).join(' · ')}
+      ${fields.map(field => `${midiControls[field].label} ${values[field]} ${midiControls[field].unit}`).join(' · ')}
     </section>`
   }
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still)}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...defaultsFor(d), ...sequence.chain(channel).patches?.[id] }, still)}</div>`
 }

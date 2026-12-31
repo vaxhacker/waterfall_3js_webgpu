@@ -12,6 +12,7 @@ import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/i
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { forgetPrograms } from '@waterfallmusic/sdk/programs'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -94,6 +95,8 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  // The devices of another song have presets of their own.
+  documents.addEventListener('change', () => forgetPrograms())
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)

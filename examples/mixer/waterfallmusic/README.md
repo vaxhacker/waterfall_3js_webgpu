@@ -316,6 +316,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                 |
 | `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                  |
 | `@waterfallmusic/sdk/device-tags`                                  | Folder, tags and help of each device, and `tagged(entries)`, which `catalog()` uses                                        |
+| `@waterfallmusic/sdk/catalog-stage`                                | `catalogPrograms(key)` and `catalogPreview(…)`: presets and face of a device that is not on a track yet                    |
 | `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
 | `@waterfallmusic/sdk/programs`                                     | `programSource`, `stepProgram` and `DevicePrograms`: Factory and User presets for every track device                       |
 | `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |

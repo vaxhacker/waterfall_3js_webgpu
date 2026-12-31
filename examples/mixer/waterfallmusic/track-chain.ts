@@ -4,7 +4,6 @@ import { repeat } from 'lit/directives/repeat.js'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
-import type { Action } from '@waterfallsim/studio/ui/action-menu'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { RackDevice } from '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/stereo-meter'
@@ -44,8 +43,11 @@ import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import type { DeviceKind, Program, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import { catalogPreview, catalogPrograms } from '@waterfallmusic/sdk/catalog-stage'
+import { trackFit } from '@waterfallmusic/sdk/device-fit'
+import { DevicePrograms, type ProgramView } from '@waterfallmusic/sdk/programs'
+import { deviceView, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
 import styles from './track-chain.css'
@@ -56,16 +58,6 @@ import falls from './mixer-falls.webp'
 const plainBar = !('power' in RackDevice.prototype)
 
 const effects: readonly DeviceKind[] = ['effect']
-
-/** The presets of a device as its titlebar shows them. */
-export interface PresetView {
-  readonly program: { readonly name: string; readonly edited: boolean; readonly id?: string | undefined }
-  readonly programs: readonly Program[]
-  readonly actions: readonly Action[]
-  step(by: 1 | -1): void
-  load(id: string): void
-  act(id: string, bar: EventTarget | null): Promise<void>
-}
 
 /** What a person did with the devices of a song in this session. */
 interface Views {
@@ -128,8 +120,9 @@ export class MusicTrackChain extends SequencePanel {
   declare windows?: DeviceWindows | undefined
   declare context?: DeviceContext | undefined
   declare input?: MidiInputs | undefined
-  /** The presets of each device. */
-  declare programs?: { view(device: TrackDevice): PresetView | undefined } | undefined
+  /** The presets of each device. The chain keeps its own when this is absent. */
+  declare programs?: { view(device: TrackDevice): ProgramView | undefined } | undefined
+  private readonly bank = new DevicePrograms(this)
   /** This view fills a window. */
   declare windowed: boolean
   /** Show one device, by uid, and leave out the rest of the chain. */
@@ -266,7 +259,7 @@ export class MusicTrackChain extends SequencePanel {
     const uid = this.install(key)
     if (uid === undefined) return
     const added = this.devices.find(device => device.uid === uid)
-    if (program !== undefined && added) this.programs?.view(added)?.load(program)
+    if (program !== undefined && added) this.presetsOf(added)?.load(program)
     // Steps that a generator had replaced were here all along.
     viewsOf(this.project).folded.delete(uid)
     this.renew()
@@ -342,6 +335,11 @@ export class MusicTrackChain extends SequencePanel {
     return { before: order[order.indexOf(id) + 1] }
   }
 
+  /** The titlebar, folded or open, and the picker all read these. */
+  private presetsOf(device: TrackDevice) {
+    return (this.programs ?? this.bank).view(device)
+  }
+
   /** The bar and face of one device. `group` is the part of the chain it can move in. */
   private device(device: TrackDevice, devices: readonly TrackDevice[], group: readonly TrackDevice[]) {
     const index = devices.indexOf(device)
@@ -353,7 +351,7 @@ export class MusicTrackChain extends SequencePanel {
     const folded = out || (alone ? !!this.shut : viewsOf(this.project).folded.has(uid))
     const tap = this.tap(devices, index)
     const removable = canRemove(device)
-    const presets = this.programs?.view(device)
+    const presets = this.presetsOf(device)
     return html`<rack-device role="region" data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
       .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined).length}
@@ -371,7 +369,7 @@ export class MusicTrackChain extends SequencePanel {
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}
       @choose-program=${(e: CustomEvent<string>) => presets?.load(e.detail)}
-      @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget)}
+      @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget as RackDevice)}
       @break-out=${() => this.breakOut(uid)}>
       <div slot="status" class="state">${
         drawn
@@ -446,7 +444,8 @@ export class MusicTrackChain extends SequencePanel {
     const present = new Set(entries.map(({ key }) => key).filter(taken))
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
       .present=${present} .elsewhere=${bus ? undefined : this.away}
-      .preview=${(key: string) => previewDevice(project, transport, place, key, context)}
+      .preview=${(key: string, program?: string) => catalogPreview(transport, key, context, program)}
+      .programs=${catalogPrograms} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {
         event.stopPropagation()
         void this.add(event.detail)
