@@ -34,10 +34,14 @@ export function createLimiterProgram(rate: number) {
   // A peak follower bridges bass zero crossings. Blend the quicker
   // release in gradually from a quarter to an eighth of the ceiling.
   const gapDecay = 1 - time(8)
-  let gapRelease = 0
+  let gapRelease = 0, sparseRelease = 0
+  // A second, linear peak hold must fall for at least 3 ms after a
+  // peak reaches one eighth of the ceiling. It bridges bass zero crossings.
+  const drop = 1000 / (rate * 6)
   let gapWindow = 0, gapLevelRelease = 0, gapEdge = 0, linkedPeak = 0
   function configure(s: LimiterProgramSettings, recoverInGaps = false) {
     gapRelease = recoverInGaps ? time(Math.max(8, .08 * s.releaseMs)) : 0
+    sparseRelease = recoverInGaps ? time(Math.max(2, .01 * s.releaseMs)) : 0
     threshold = s.levelDb
     gapEdge = gapRelease && threshold < 0 ? .5 * Math.min(.25, Math.exp(threshold * db)) : 0
     if (!gapEdge) linkedPeak = 0
@@ -116,8 +120,8 @@ export function createLimiterProgram(rate: number) {
     const probe = auditoryProbe()
     let sustained = 0
     let power = 0, peak = 0, prior = 0, first = 0, second = 0, lift = 0, allowance = 1
-    let recent = 0
-    function detect(x: number, input: number) {
+    let recent = 0, support = 0, density = 0
+    function detect(x: number, input: number, other: number) {
       if (gapRelease) recent = Math.max(Math.min(1, Math.abs(input)), recent * gapDecay)
       const square = x * x
       power += (square - power) * memory
@@ -127,9 +131,27 @@ export function createLimiterProgram(rate: number) {
       // Dense material extends recovery. A sparse event has a high peak
       // relative to its recent RMS and can return sooner.
       const standard = fast + (slow - fast) * Math.min(1, 2 * power / (peak + 1e-12))
-      const release = gapRelease > standard && recent < .25
+      let release = gapRelease > standard && recent < .25
         ? standard + Math.min(1, 2 - 8 * recent) * (gapRelease - standard)
         : standard
+      if (gapRelease) {
+        // Hold independent evidence ahead of the linked leveler. A loud
+        // sustained input must keep its existing release, even after it ends.
+        support = Math.max(Math.min(1, 8 * Math.abs(input)), support - drop)
+        // At full link, alternating hits form one train. At zero
+        // link the other channel contributes no activity.
+        const local = Math.min(1, 4 * input * input)
+        const remote = Math.min(1, 4 * other * other)
+        const activity = local + link * Math.max(0, remote - local)
+        density += (activity - density) * memory
+        // Fade out the fast path as clipped activity grows from 22% to 30%.
+        if (support < .5 && recent > .125 && density < .3 && sparseRelease > release) {
+          const quiet = Math.min(1, 2 - 4 * support)
+          const sparse = Math.min(1, 3.75 - 12.5 * density)
+          const fade = Math.min(1, 8 * recent - 1)
+          release += quiet * sparse * fade * (sparseRelease - release)
+        }
+      }
       const magnitude = Math.abs(x)
       let want = 0
       if (magnitude > edge) {
@@ -200,7 +222,7 @@ export function createLimiterProgram(rate: number) {
     if (levelDb < 1e-9) levelDb = 0
     const gain = levelDb > 0 ? Math.exp(-db * levelDb) : 1
     const a = x * gain, b = y * gain
-    const ml = left.detect(a, x), mr = right.detect(b, y), main = Math.max(ml, mr)
+    const ml = left.detect(a, x, y), mr = right.detect(b, y, x), main = Math.max(ml, mr)
     const gl = main > 0 ? Math.exp(-db * (ml + link * (main - ml))) : 1
     const gr = main > 0 ? Math.exp(-db * (mr + link * (main - mr))) : 1
     side += ((a - b) ** 2 - side) * close

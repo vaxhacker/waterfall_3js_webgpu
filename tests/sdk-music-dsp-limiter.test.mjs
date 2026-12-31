@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { runInNewContext } from 'node:vm'
 import { reference } from './limiter-reference.mjs'
-import { db, modules, rate, tone } from './music-dsp.mjs'
+import { db, modules, rate, rms, tone } from './music-dsp.mjs'
 
 const { design, kernel } = await modules({
   design: '@waterfallsim/studio/scene/limiter-design',
@@ -181,4 +181,44 @@ test('an independent Studio envelope can recover while the other side is loud', 
     return y
   }
   assert.deepEqual(run(tone(1000, left.length, .8)), run(new Float32Array(left.length)))
+})
+
+test('A short accent releases the linked quiet side before the next hit', () => {
+  const start = 24 * 48
+  const end = start + 10 * 48
+  const settings = { ...base, ...counted, audioLimiterGain: 0, audioLimiterLink: 100,
+    audioLimiterRelease: 200, audioLimiterLevel: -12, audioLimiterOversample: 2,
+    limiterRecoversInGaps: true }
+  const left = tone(641, 4800, .016)
+  const right = tone(917, left.length, .014)
+  const accent = tone(1933, left.length, .92)
+  left.set(accent.subarray(start, end), start)
+  const y = new Float32Array(right.length)
+  kernel.limiterKernel(rate).process(settings, left, right, new Float32Array(y.length), y)
+  function level(channel, frame) {
+    let power = 0
+    for (let i = frame; i < frame + 4 * 48; i++) power += channel[i] ** 2
+    return Math.sqrt(power)
+  }
+  const cut = frame => db(level(right, frame) / level(y, frame + delay))
+  assert.ok(cut(end - 4 * 48) > 3)
+  assert.ok(Math.abs(cut(end + 10 * 48)) < 1)
+})
+
+test('Studio holds its gain through a dense train of gated hits', () => {
+  const period = 24 * 48
+  const left = tone(641, 16 * period, .016)
+  const right = tone(917, left.length, .014)
+  const pulse = tone(1000, period / 2, .92)
+  for (let i = 1; i <= 14; i++) left.set(pulse, i * period)
+  function level(limiterRecoversInGaps) {
+    const s = { ...base, ...counted, audioLimiterGain: 0, audioLimiterLink: 100,
+      audioLimiterRelease: 200, audioLimiterLevel: -12, audioLimiterOversample: 2,
+      audioLimiterTransient: 0, limiterRecoversInGaps }
+    const y = new Float32Array(left.length)
+    kernel.limiterKernel(rate).process(s, left, right, y, new Float32Array(right.length))
+    return rms(y, delay + 10 * period, delay + 15 * period)
+  }
+  // After the first few hits, quiet gaps should no longer trigger a fast reset.
+  assert.ok(Math.abs(db(level(true) / level(false))) < 1)
 })
