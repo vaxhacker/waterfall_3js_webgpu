@@ -612,8 +612,19 @@ try {
     // The shared key puts the label on the focused button and the text in its slot.
     await count.and(page.locator(':focus')).waitFor()
     if (shots) await page.screenshot({ path: join(shots, '1440-export.png') })
+    // Bringing the open window forward preserves MIDI. The toolbar expressly requests WAV.
+    await panel.locator('summary').click()
+    await field('File').click()
+    await panel.locator('[role=option][data-id="midi1"]').click()
+    await page.evaluate(() => window.waterfallMusic.desktop.open('midi'))
+    await page.evaluate(() => window.waterfallMusic.desktop.open('export'))
+    assert.equal(await count.count(), 0)
+    await toolbar.click()
+    await count.and(page.locator(':focus')).waitFor()
+    assert.equal(await picked(field('File')), 'WAV')
     const main = await saved(() => page.keyboard.press('Enter'))
     assert.equal(main.name, 'waterfallmusic.wav')
+    assert.equal(main.data.toString('ascii', 0, 4), 'RIFF')
     const encoded = await page.evaluate(async () => {
       const { blob } = await window.waterfallMusic.encode()
       return [...new Uint8Array(await crypto.subtle.digest('SHA-256', await blob.arrayBuffer()))]

@@ -160,6 +160,15 @@ export class MusicExport extends LitElement {
   private readonly action = createRef<MusicKey>()
   private readonly stopper = createRef<MusicKey>()
 
+  /** The toolbar asks for a WAV even if this window last saved a MIDI track. */
+  async focusWav(current: () => boolean) {
+    if (this.midi) {
+      this.chooseFile('wav')
+      await this.updateComplete
+    }
+    if (current()) this.focusExport()
+  }
+
   /** The selected count can be replaced immediately by typing. */
   focusExport() {
     if (this.midi || !this.input.value) return this.action.value?.focus()
@@ -363,5 +372,5 @@ export function exportApp(project: MusicProject, save: (blob: Blob, name: string
     width: 380,
     view: () => html`<music-export ${ref(panel)} .project=${project} .save=${save}></music-export>`,
   }
-  return { app, focus: () => panel.value?.focusExport() }
+  return { app, focus: (current = () => true) => panel.value?.focusWav(current) }
 }
