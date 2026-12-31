@@ -19,6 +19,9 @@ export async function millraceChecks(page) {
     await toolbar.waitFor()
     assert.equal(await toolbar.count(), 1)
   }
+  // Presets belong to the titlebar.
+  const preset = deviceWindow(page).locator('face-picker').first()
+  const presetName = () => preset.locator('button').first().innerText()
   const select = channel => mixer.getByRole('button', { name: 'Select MIDI channel ' + channel, exact: true }).click()
   await mixer.waitFor()
   await toolbar.waitFor()
@@ -40,7 +43,7 @@ export async function millraceChecks(page) {
   // The titlebar takes it off the track. A menu inside it does not.
   await source.click()
   assert.deepEqual((await source.page().locator('music-dropdown #menu:popover-open').getByRole('option').allTextContents()).map(name => name.trim()), ['Phrase only', 'Phrase + steps'])
-  await source.press('Escape')
+  await page.keyboard.press('Escape')
   await showMixer()
   await play(page, 3, 'Wf33')
   assert.equal(await routeMenu(mixer, 'MIDI channel 3 MIDI To').count(), 0)
@@ -60,14 +63,16 @@ export async function millraceChecks(page) {
   await closeDevice(page, 'generate-millrace')
   await page.evaluate(() => window.waterfallMusic.sequence.setGenerator(2, { active: 'millrace', patches: {} }))
   await open()
-  await pickOption(field('Millrace patch'), 4)
+  await preset.locator('button').first().click()
+  await preset.getByRole('option').last().click()
+  assert.match(await presetName(), /Overfall/)
   await closeDevice(page, 'generate-millrace')
   await page.evaluate(() => window.waterfallMusic.sequence.setGenerator(2, { active: null, patches: {} }))
   await showMixer()
   await select(3)
   await open()
   assert.equal(await picked(source), 'Phrase only')
-  assert.equal(await picked(field('Millrace patch')), 'Copper Run')
+  assert.match(await presetName(), /Default/)
   // Exercise the real dial across several input events, including a re-render.
   const density = field('Density dial')
   await density.scrollIntoViewIfNeeded()

@@ -716,7 +716,7 @@ main > .empty {
   }
   .takes button,
   .output button,
-  .output select {
+  .output music-dropdown {
     min-height: 44px;
     font-size: 12px;
   }
