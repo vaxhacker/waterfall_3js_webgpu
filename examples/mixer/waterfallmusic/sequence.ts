@@ -185,6 +185,32 @@ interface EventPlan {
   dropped: Map<number, number>
 }
 
+/** Devices work in sixteenths, so a full note can end a rounding error after the
+ * attack that repeats it, and a receiver would then silence that attack. Release
+ * on the first attack of the same instant. Attacks keep their exact times. */
+function releases(notes: readonly Voiced[]) {
+  const instant = 1e-9
+  const attacks = new Map<number, number[]>()
+  for (const { note, start } of notes) {
+    const row = attacks.get(note)
+    if (row) row.push(start)
+    else attacks.set(note, [start])
+  }
+  for (const row of attacks.values()) row.sort((a, b) => a - b)
+  return ({ note, start, end }: Voiced) => {
+    const row = attacks.get(note)!
+    let low = 0
+    let high = row.length
+    while (low < high) {
+      const middle = (low + high) >> 1
+      if (row[middle]! > end - instant) high = middle
+      else low = middle + 1
+    }
+    const next = row[low]
+    return next !== undefined && next > start && next < end ? next : end
+  }
+}
+
 function integer(n: number, lo: number, hi: number) {
   if (!Number.isInteger(n) || n < lo || n > hi)
     throw RangeError('Expected an integer from ' + lo + ' to ' + hi)
@@ -1295,13 +1321,15 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      for (const hit of output?.notes ?? this.merged(n, plan)) {
-        const { start, end, note, velocity, voice: sourceVoice } = hit
+      const notes = output?.notes ?? this.merged(n, plan)
+      const release = releases(notes)
+      for (const hit of notes) {
+        const { start, note, velocity, voice: sourceVoice } = hit
         // A layer must release independently of its primary destination.
         const voice = sourceVoice * channelNumbers.length + channel
         events.push(
           { seconds: start, voice, bytes: [0x90 | channel, note, velocity], ...localVoice(hit) },
-          { seconds: end, voice, bytes: [0x80 | channel, note, 0] },
+          { seconds: release(hit), voice, bytes: [0x80 | channel, note, 0] },
         )
       }
       if (output?.score) {
