@@ -25,6 +25,7 @@ const studies = [
   'felis-study/workbench', 'felis-study/tables', // Bundled entry points in the reference workbench.
   'sdk-consumer', // Clean package installation, with optional muted Chrome checks.
   'donut-compatibility', // Compares an installed example with a local math-donuts checkout.
+  'sdk-music-titlebar', // Real devices in muted Chrome, with optional review pictures.
   'sdk-phosphor-bench', 'sdk-phosphor-orbits', 'sdk-phosphor-timing',
   'audio-rack-stress', 'audio-slider-travel', 'vintage-controls',
   'bells-master', 'dial-response', 'insert-response',

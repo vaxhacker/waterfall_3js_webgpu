@@ -19,12 +19,14 @@ import { shroomzKeys } from '@waterfallsim/studio/ui/shroomz-settings'
 import type { LoupeSettings } from '@waterfallsim/studio/ui/loupe'
 import { asList, prepareRecipe, preservedKeys, recallRecipe, type Recipe, type RecipeBank } from '@waterfallsim/studio/ui/recipes'
 
-export type Snapshot = { patch: Partial<Settings> } | { loupe: LoupeSettings }
+export type Snapshot = { patch: Partial<Settings>; more?: object } | { loupe: LoupeSettings }
 
 export interface AppPreset extends Recipe {
   app: AppId
   saved?: string
   loupe?: LoupeSettings
+  /** What another host saved beside the patch. This one keeps it and does not use it. */
+  more?: object
   recall: (settings: Settings, scene?: object, time?: number) => Partial<Settings>
 }
 
@@ -145,8 +147,10 @@ export class AppPresetLibrary {
 
   private check({ name, data }: Saved): Saved {
     if (typeof name !== 'string' || !name.trim() || name.length > this.nameLimit) throw Error('Choose a short preset name.')
-    if (this.kind === 'settings' && 'patch' in data)
-      return { name, data: { patch: readAppPatch(data.patch, this.readable) } }
+    if (this.kind === 'settings' && 'patch' in data) {
+      const patch = readAppPatch(data.patch, this.readable)
+      return { name, data: data.more ? { patch, more: data.more } : { patch } }
+    }
     if (this.kind === 'loupe' && 'loupe' in data) return { name, data: { loupe: readLoupe(data.loupe) } }
     throw Error('Wrong preset type.')
   }
