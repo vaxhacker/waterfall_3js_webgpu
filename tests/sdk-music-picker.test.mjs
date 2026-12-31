@@ -459,21 +459,20 @@ test('the picker opens at a device, a folder or a kind', async t => {
   assert.equal(rows().length, fixture().length, 'the rest is still there')
 })
 
-test('presets are found and counted before the last bank is read', async t => {
+test('a row says how many presets it has before the last bank is read', async t => {
   const asked = new Set()
-  const { type, rows, row, settle, view } = await mount(t, {
+  const { type, row, settle, view } = await mount(t, {
     entries: [drift, ...fixture()],
     programs: id => {
       // The slowest real banks take longer than this.
       for (const until = performance.now() + 25; performance.now() < until;);
       asked.add(id)
-      return id === drift.key ? bank : []
+      return bank
     },
   })
-  await type('suspended rain')
-  while (!rows().length && asked.size < view.entries.length) await settle(20)
-  assert.deepEqual(rows(), [drift.key])
-  assert.equal(row(drift.key).querySelector('.count').textContent, String(bank.length))
+  await type('drift bank')
+  while (!row(drift.key).querySelector('.count') && asked.size < view.entries.length) await settle(20)
+  assert.equal(row(drift.key).querySelector('.count')?.textContent, String(bank.length))
   assert.ok(asked.size < view.entries.length / 2, asked.size + ' banks were read')
 })
 

@@ -33,6 +33,22 @@ test('returns come in order up to four, and the lowest free letter comes back fi
   assert.equal(p.removedTrack, undefined, 'A new return replaces the removed one')
 })
 
+test('a new return is not taken for the one before it, and one that comes back is', t => {
+  const { p } = desk(t)
+  p.addReturn()
+  for (const id of p.returns) {
+    const strip = p.returnChannel(id)
+    const before = p.trackId(strip)
+    p.removeReturn(id)
+    p.undoRemoveTrack()
+    assert.equal(p.trackId(p.returnChannel(id)), before, id + ' came back')
+    p.removeReturn(id)
+    p.addReturn()
+    assert.equal(p.returnChannel(id), strip)
+    assert.notEqual(p.trackId(strip), before, 'an undo for a device of the old ' + id + ' does not reach the new one')
+  }
+})
+
 test('a song with A and B saves the same bytes after C and D were there', t => {
   const { p, docs, strips: [a, b] } = desk(t)
   p.setSend(a, 'A', -6)

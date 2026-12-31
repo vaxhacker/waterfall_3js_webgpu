@@ -28,6 +28,7 @@ import {
   type ChannelRename,
   channelArm,
   type MonitorMode,
+  firstTrack,
   trackControls,
 } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -245,6 +246,13 @@ export class MidiChannelMixer extends SequencePanel {
   // Future hardware input belongs in MIDI From as a port, followed by
   // its channel chooser. Gate incoming events through the same monitor
   // and arm state. Never request device permission while drawing a strip.
+  private async addTrack(project: MusicProject) {
+    const id = project.addMidiTrack()
+    await this.updateComplete
+    this.renderRoot
+      .querySelectorAll('.strip')
+      [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+  }
   private inputControls(project: MusicProject, n: number, feed?: MidiFeed) {
     const label = name(n)
     return html`${midiInput(project, n, label, action => this.editRoute(action), this.readings)}
@@ -334,13 +342,7 @@ export class MidiChannelMixer extends SequencePanel {
                 this.channels.length,
                 channelNumbers.length,
                 this.channels.length ? this.heading(n) : undefined,
-                async () => {
-                  const id = project.addMidiTrack()
-                  await this.updateComplete
-                  this.renderRoot
-                    .querySelectorAll('.strip')
-                    [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-                },
+                () => this.addTrack(project),
                 () => project.removeMidiTrack(n),
                 {
                   label: project.removedTrack,
@@ -381,7 +383,9 @@ export class MidiChannelMixer extends SequencePanel {
               i => i,
               i => this.strip(i),
             )}</div></div>`
-          : html`<div class="empty"><span>No MIDI tracks · Use + to add a track.</span></div>`
+          : project
+            ? firstTrack('MIDI', () => this.addTrack(project))
+            : nothing
       }</main>
       ${
         project && this.channels.length

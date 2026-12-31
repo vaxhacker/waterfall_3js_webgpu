@@ -22,6 +22,10 @@ export function trackControls(
     ${undo?.problem ? html`<span class="undo-problem" role="alert">${undo.problem}</span>` : null}`
 }
 
+/** What an empty mixer shows over its water: the one thing to do there. */
+export const firstTrack = (kind: 'audio' | 'MIDI', add: () => void) =>
+  html`<div class="empty"><button type="button" class="first" @click=${add}>+ ${kind} track</button></div>`
+
 /** Preserve the draft during meter and transport updates. Commit on blur or Enter. */
 export class MixerChannelName extends LitElement {
   static override properties = {

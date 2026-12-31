@@ -568,3 +568,18 @@ test('without a rack of the host the shared mixer keeps its own', async t => {
   assert.deepEqual(fixed.map(row => [!!row.windowed, row.removable, typeof row.number]), [[false, undefined, 'number'], [false, undefined, 'number']])
   plain.remove()
 })
+
+test('an empty mixer has one button over its water, and it adds the first track', async t => {
+  const { deep, desktop, project, settle } = await desk(t, 0)
+  for (const [app, kind] of [['midi', 'midi'], ['mixer', 'audio']]) {
+    void desktop.open(app)
+    await settle()
+    const [button, more] = deep('.empty .first')
+    assert.equal(button.textContent.trim(), '+ ' + (kind === 'midi' ? 'MIDI' : 'audio') + ' track')
+    assert.equal(more, undefined)
+    button.click()
+    await settle()
+    assert.equal(project.tracks[kind].length, 1)
+    assert.equal(deep('.empty .first').length, 0)
+  }
+})

@@ -60,6 +60,7 @@ const inputs: PropertyDeclarations = {
   target: {},
   preview: { attribute: false, hasChanged: appeared },
   programs: { attribute: false, hasChanged: appeared },
+  names: { attribute: false, hasChanged: appeared },
   present: { attribute: false, hasChanged: changed },
   elsewhere: {
     attribute: false,
@@ -107,6 +108,9 @@ export class MusicDeviceBrowser extends LitElement {
   /** A silent picture of a device. It is asked for the selected one only. */
   declare preview?: DevicePreview
   declare programs?: DevicePrograms
+  /** The same presets in any order, when there is a quicker way to list them.
+   * The search and the counts read those of every device. */
+  declare names?: DevicePrograms
   /** Keys that are on this track already and cannot be added again. */
   declare present: ReadonlySet<string>
   /** Where a device with one copy for the whole song is now, by key. */
@@ -237,21 +241,20 @@ export class MusicDeviceBrowser extends LitElement {
     if (this.active !== this.aim || other) this.settleOn(this.active)
   }
   /** Presets can be searched too. Some banks take a moment, so read them a few
-   * at a time and leave the window free to answer in between. What is read by
-   * then counts already. */
+   * at a time and leave the window free to answer in between. The rows show how
+   * many presets they have as soon as that is known. */
   private readBanks() {
     window.clearTimeout(this.reading)
     const keys = this.devices.map(({ entry }) => entry.key)
     const banks = new Map<string, readonly Program[]>()
     let shown = performance.now()
-    const show = () => {
-      this.presets = presetFinder(banks, this.devices)
+    const count = () => {
       this.sizes = new Map([...banks].map(([key, { length }]) => [key, length]))
       this.requestUpdate()
       shown = performance.now()
     }
     const some = () => {
-      const { programs } = this
+      const programs = this.names ?? this.programs
       if (!programs) return
       const until = performance.now() + 8
       while (banks.size < keys.length && performance.now() < until) {
@@ -259,12 +262,13 @@ export class MusicDeviceBrowser extends LitElement {
         banks.set(key, programs(key))
       }
       if (banks.size < keys.length) {
-        // Drawing the rows after every bank would take longer than reading them.
-        if (performance.now() - shown > 300) show()
+        // Drawing the rows for every bank would take longer than reading them.
+        if (performance.now() - shown > 300) count()
         this.reading = window.setTimeout(some, 16)
         return
       }
-      show()
+      this.presets = presetFinder(banks, this.devices)
+      count()
     }
     // The first picture comes before that.
     this.reading = window.setTimeout(some, 2 * settle)
@@ -636,6 +640,7 @@ export class MusicAddDevice extends LitElement {
   declare target: string
   declare preview?: DevicePreview
   declare programs?: DevicePrograms
+  declare names?: DevicePrograms
   declare present: ReadonlySet<string>
   declare elsewhere?: ReadonlyMap<string, string>
   declare fit?: DeviceFitting
@@ -716,7 +721,7 @@ export class MusicAddDevice extends LitElement {
         }}>${
           this.open
             ? html`<music-device-browser .entries=${this.entries} .kinds=${this.kinds} .target=${this.target} .present=${this.present}
-              .preview=${this.preview} .programs=${this.programs} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
+              .preview=${this.preview} .programs=${this.programs} .names=${this.names} .elsewhere=${this.elsewhere} .fit=${this.fit} .facts=${this.facts} .at=${this.at}
               @dismiss=${this.close} @add-device=${this.close}></music-device-browser>`
             : nothing
         }</dialog>`

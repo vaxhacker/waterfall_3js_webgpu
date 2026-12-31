@@ -518,8 +518,10 @@ article > [role="alert"] {
   padding: 10px;
   border-radius: 4px;
 }
-.empty > span {
-  padding: 7px 12px;
+.empty > .first {
+  min-height: 44px;
+  padding: 8px 22px;
+  font: bold 15px / 1.3 monospace;
   color: var(--lcd-ink);
   background: var(--lcd);
   border: 1px solid #15181a;

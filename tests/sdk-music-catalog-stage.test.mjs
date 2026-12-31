@@ -58,6 +58,8 @@ test('a device has the same presets before and after it is added', t => {
     }
     assert.ok(shown.length, key)
     assert.equal(new Set(shown.map(([id]) => id)).size, shown.length, key)
+    // The search of the picker reads this list for every device at once.
+    assert.deepEqual(brief(api.programNames(1, key)).sort(), shown.sort(), key + ' in the search')
     presets += shown.length
     assert.equal(song(), before, 'reading a bank leaves the song alone')
   }
@@ -74,9 +76,11 @@ test('a device has the same presets before and after it is added', t => {
     const { id } = api.programSource(device).save('Mine')
     assert.deepEqual(brief(api.programsFor(1, key)).at(-1), [id, 'Mine', 'User'], key)
     assert.deepEqual(brief(api.programsFor(2, key)).at(-1), [id, 'Mine', 'User'], key)
+    assert.deepEqual(brief(api.programNames(1, key)).at(-1), [id, 'Mine', 'User'], key + ' in the search')
     device.remove()
   }
   assert.deepEqual([...api.programsFor(1, 'chain:nothing')], [])
+  assert.deepEqual([...api.programNames(1, 'chain:nothing')], [])
 })
 
 test('an audio strip offers the same presets as Master and as a track', t => {
