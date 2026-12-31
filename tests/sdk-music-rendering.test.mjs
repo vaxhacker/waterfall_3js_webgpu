@@ -1675,6 +1675,70 @@ test('the reel panel of Three Weirs Circus stays open while a cable turns Output
   rack.stop()
 })
 
+/** A strip effect with its clock, without a rack. The envelope follows the rhythm. */
+function stripEffect(id, slot) {
+  const { ctx, nodes, advance } = graph(true)
+  const state = { slot: { ...fresh(id), on: true, ...slot } }
+  const inserts = new StripProcessors(() => ({ [id]: state.slot }))
+  const exit = ctx.createGain()
+  const stage = inserts.order.Master[0].create(exit)
+  const clock = inserts.clock(ctx)
+  const edit = next => {
+    state.slot = { ...state.slot, ...next }
+    clock.update({}, 110, 120)
+    stage.update(true)
+  }
+  edit({})
+  // The wet path is the envelope of the rhythm, then the blend.
+  const wet = nodes.findLast(n => n.kind === 'Gain' && n.outputs.has(exit))
+  const { gain: envelope } = nodes.find(n => n.outputs.has(wet))
+  const beat = (step, time, seconds = .125) => ({ frame: { step, time, seconds, root: 110, barSteps: 16 }, patches: {} })
+  const pulse = (...at) => clock.pulse(beat(...at).frame, {}, ctx.currentTime)
+  return { ctx, nodes, advance, stage, clock, edit, beat, pulse, envelope }
+}
+
+test('an edit of the rhythm reaches the steps of a strip effect that are still to come', () => {
+  // Continuous plays every step in full. Downpour plays the second one at 3 of 9.
+  for (const id of ['millwheel', 'bentreed']) {
+    const { advance, clock, edit, beat, pulse, envelope, stage } = stripEffect(id, { rhythm: 0 })
+    pulse(0, .1)
+    pulse(1, .15)
+    advance(.12)
+    assert.equal(envelope.at(.15), 1, id)
+    edit({ rhythm: 1 })
+    clock.refill(.12, [beat(1, .15)])
+    assert.equal(envelope.at(.13), 1, id + ' leaves the step that sounds')
+    assert.equal(envelope.at(.15), 3 / 9, id)
+    assert.equal(envelope.events.filter(e => e.time === .15).length, 1)
+    stage.close()
+  }
+})
+
+test('Millwheel begins a new tempo without steps of the old one', () => {
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  const { nodes, advance, clock, beat, pulse, stage } = stripEffect('millwheel', { patch })
+  const steps = () => [...new Set(nodes.find(n => n.type === 'lowpass').frequency.events.map(e => +e.time.toFixed(5)))]
+  // Four steps to each sixteenth.
+  pulse(0, .1)
+  pulse(1, .225)
+  assert.ok(steps().includes(.225))
+  // The tempo halves at .12. A new rack takes over on the same strips.
+  advance(.12)
+  clock.stop()
+  assert.deepEqual(steps().filter(time => time > .12), [], 'nothing of the old tempo is left')
+  clock.update({}, 110, 60)
+  pulse(1, .12, .25)
+  const played = [.12, .1825, .245, .3075]
+  assert.deepEqual(steps().filter(time => time >= .12), played)
+  // An edit elsewhere in the song asks for the coming pulses again.
+  advance(.15)
+  clock.refill(.15, [])
+  assert.deepEqual(steps().filter(time => time >= .12), played, 'the pulse that sounds keeps its steps')
+  clock.refill(.15, [beat(2, .37, .25)])
+  assert.deepEqual(steps().filter(time => time >= .12), [...played, .37, .4325, .495, .5575])
+  stage.close()
+})
+
 /** Three Weirs Circus on a strip of a song, in an audio graph of its own, as a worklet
  * or as a script processor. Only the first reel sounds, at the speed it was recorded. */
 function weirsStage(song, record1, { worklet, offline }) {
