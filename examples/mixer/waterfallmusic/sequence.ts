@@ -94,6 +94,9 @@ export interface MidiEvent extends LocalVoice {
   voice?: number
   /** Repeat timed controller events on every lap, unlike channel setup. */
   automation?: boolean
+  /** For a note from before the first of the chosen bars, which goes on at their
+   * start: the seconds that it has sounded by then. */
+  age?: number
 }
 /** MIDI 1 channel expression follows the latest attacking note. When it
  * ends, resume the previous held note and release to neutral at rest.
@@ -1009,6 +1012,15 @@ export class StepSequence extends EventTarget {
   // numbers for PX conditions, takes and phrases. Delays and releases count
   // from the start of the selection and cross its own end.
   private selection?: { first: number; bars: number; cycle: number }
+  // For each channel, the notes from before the selection that are still held where
+  // it starts: on their way into the devices, out of them, and as voices for the
+  // receivers. `song` is what the channel plays in the whole song.
+  private sustained?: {
+    input: Hit[]
+    output: Hit[]
+    voices: (Voiced & { age: number })[]
+    song: Score | undefined
+  }[]
   private sourceBar(bar: number) {
     const cut = this.selection
     return cut ? (cut.first + bar) % cut.cycle : bar
@@ -1024,10 +1036,43 @@ export class StepSequence extends EventTarget {
     // Whole cycles with no page changes can share a single render.
     const whole = !this.pages && !(bars % cycle)
     if (whole && !(first % cycle)) return start
+    this.sustained = this.heldInto(first % cycle, bars)
     this.selection = { first, bars: whole ? cycle : bars, cycle }
     if (this.pages) this.pages = this.pages.slice(Math.min(first, this.pages.length - 1))
     this.changed()
     return 0
+  }
+  /** Read the whole song, before the choice, for the notes that are down when a bar begins. */
+  private heldInto(bar: number, bars: number) {
+    const plan = this.plan()
+    const tick = 15 / this.tempo
+    const from = bar * this.length
+    const most = bars * this.length
+    const still = (notes: readonly Hit[] = []) =>
+      notes
+        .filter(hit => hit.at < from - 1e-9 && hit.at + hit.length > from + 1e-9)
+        .map(hit => ({ ...hit, at: hit.at - from, length: Math.min(hit.length, from + most - hit.at) }))
+    return channelNumbers.map(n => {
+      const input = this.merged(n, plan)
+      const { notes, score } = this.processed(n, plan)
+      const release = releases(notes)
+      const voices = notes.flatMap((hit, i) => {
+        const age = from * tick - hit.start
+        const end = Math.min(most * tick, release(hit) - from * tick)
+        // A number below zero belongs to no voice of the chosen bars.
+        return age > 1e-9 && end > 1e-9 ? [{ ...hit, voice: -1 - i, start: 0, end, age }] : []
+      })
+      return {
+        input: still(this.scoreInput(n, input).notes),
+        output: still(score?.notes),
+        voices,
+        song: score,
+      }
+    })
+  }
+  /** The notes that a channel has in the whole song, when only some bars are chosen. */
+  songScore(n: number) {
+    return this.sustained?.[address(n)]?.song
   }
   /** The bars before the patterns, their devices and their generators repeat. */
   private get patternBars() {
@@ -1793,6 +1838,7 @@ export class StepSequence extends EventTarget {
         : {}),
       ...(this.selection && {
         part: { first: this.selection.first % this.selection.cycle, cycle: this.selection.cycle },
+        held: this.sustained![n - 1]!.input,
       }),
       // Only a song with a device that wraps, or a delayed note, has a lap 0 of its own.
       ...(this.lap === 0 && chainWraps(this.chains[n - 1]!) ? { first: true as const } : {}),
@@ -1808,6 +1854,7 @@ export class StepSequence extends EventTarget {
     let score: Score | undefined
     if (chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))) {
       score = processChain(chain, this.scoreInput(n, input))
+      if (this.sustained) score = { ...score, held: this.sustained[index]!.output }
       const tick = 15 / this.tempo
       const assigned = new Set<number>()
       score.notes.forEach((hit: OwnedHit) => {
@@ -1864,9 +1911,15 @@ export class StepSequence extends EventTarget {
     if (stage !== 'pre' && stage !== 'post') throw RangeError('Unknown MIDI tap')
     return this.lane(source, plan)[stage]
   }
+  /** Notes from before the chosen bars, as they leave a channel. Never a source of
+   * another channel, whose own ones have been read already. */
+  private voicesHeld(n: number) {
+    return (!this.parts[address(n)]!.mute && this.sustained?.[n - 1]?.voices) || []
+  }
   tap(source: number, stage: TapStage): (TapNote & LocalVoice)[] {
     if (stage === 'channel' && !this.channelAudible(source)) return []
-    return this.readTap(source, stage, this.plan())
+    const held = stage === 'channel' ? this.voicesHeld(source) : []
+    return [...held, ...this.readTap(source, stage, this.plan())]
       .map(hit => ({
         start: hit.start,
         end: hit.end,
@@ -1906,14 +1959,22 @@ export class StepSequence extends EventTarget {
         if (cc !== null) events.push({ seconds: 0, bytes: [status, cc, part[key]] })
       }
       const output = stage === 'output' ? this.processed(n, plan) : undefined
-      const notes = output?.notes ?? this.merged(n, plan)
+      const notes: (Voiced & { age?: number })[] = output
+        ? [...this.voicesHeld(n), ...output.notes]
+        : this.merged(n, plan)
       const release = releases(notes)
       for (const hit of notes) {
-        const { start, note, velocity, voice: sourceVoice } = hit
+        const { start, note, velocity, voice: sourceVoice, age } = hit
         // A layer must release independently of its primary destination.
         const voice = sourceVoice * channelNumbers.length + channel
         events.push(
-          { seconds: start, voice, bytes: [0x90 | channel, note, velocity], ...localVoice(hit) },
+          {
+            seconds: start,
+            voice,
+            bytes: [0x90 | channel, note, velocity],
+            ...localVoice(hit),
+            ...(age && { age }),
+          },
           { seconds: release(hit), voice, bytes: [0x80 | channel, note, 0] },
         )
       }

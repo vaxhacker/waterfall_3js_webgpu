@@ -1085,16 +1085,16 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   for (const [, players] of busy) assert.ok(players.some(player => player.at(-1).length), 'It has notes')
 })
 
-/** The notes of a channel as [sixteenth, length, note, velocity], from sixteenth `from` up to `to`,
- * counted from `from` and cut at `to`. */
+/** What sounds on a channel from sixteenth `from` up to `to`, as [sixteenth, length, note, velocity],
+ * counted from `from` and cut at both. */
 function notesIn(s, channel, from = 0, to = Infinity) {
   // To a thousandth of a sixteenth, an eighth of a millisecond at 120 BPM.
   const tidy = x => Math.round(x * 1e3) / 1e3
   const step = 15 / s.tempo
   return s.tap(channel, 'channel')
     .map(({ start, end, note, velocity }) => [tidy(start / step), tidy(end / step), note, velocity])
-    .filter(([start]) => start >= from && start < to)
-    .map(([start, end, ...rest]) => [tidy(start - from), tidy(Math.min(end, to) - start), ...rest])
+    .filter(([start, end]) => start < to && end > from)
+    .map(([start, end, ...rest]) => [tidy(Math.max(0, start - from)), tidy(Math.min(end, to) - Math.max(start, from)), ...rest])
     .sort((a, b) => a[0] - b[0] || a[2] - b[2] || a[3] - b[3])
 }
 
@@ -1184,5 +1184,120 @@ test('a chosen bar of Cellarium has the drum sounds of that bar', async t => {
       // Its own bar is still by far the closest.
       else assert.ok(scores.every((score, n) => n === i || scores[i] > score + 0.1), label)
     }
+  }
+})
+
+/** A roll of two bars at 120 BPM on track 2, with one note from sixteenth 14 to 26. In the
+ * second bar it is held for 10 sixteenths, or 1.25 of the 2 seconds. */
+function heldRoll(s, more = []) {
+  s.clock(120, 16)
+  s.setNotes(2, { length: 32, notes: [{ at: 14, length: 12, note: 60, velocity: 100 }, ...more] })
+}
+
+test('a chosen bar has the sound of a drawn note that is held into it', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  heldRoll(s)
+  const bus = song.destination(2, 'Synth')
+  /** The second bar of the roll: in Play, once every tail has come round, and in a file of its own. */
+  const second = async () => {
+    await transport.play()
+    const live = ctx.listen(bus, transport.start + 6, transport.start + 8)[0]
+    transport.stop()
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    return [live, files.at(-1).listen(bus, 0, 2)[0]]
+  }
+  // Two bells that ring on past the file, strings, and three that stop with it.
+  for (const id of ['glassfin', 'spectraveil', 'onewave', 'talus', 'soundings', 'chalkline']) {
+    s.editChain(2, { add: id })
+    const [live, file] = await second()
+    assert.ok(peak(live) > 0.01, id)
+    // Up to the release, without the 2 ms that hide the step from the end of the file to its start.
+    // An echo of this bar comes round a bar sooner in the file.
+    const heard = [0.002 * rate, 1.25 * rate]
+    const other = file.slice(...heard)
+    const apart = peak(live.slice(...heard).map((x, i) => x - other[i]))
+    assert.ok(apart < 0.1 * peak(live), id + ' differs by ' + apart)
+    s.editChain(2, { remove: id })
+  }
+  // This one never stops at the loop point, so the key goes down again with the first bar.
+  s.editChain(2, { add: 'brackish' })
+  s.editChain(2, { configure: 'brackish', patch: { sustain: 0, repeats: 1 } })
+  const level = samples => Math.sqrt(samples.slice(0, rate).reduce((sum, x) => sum + x * x, 0) / rate)
+  const [live, file] = await second()
+  assert.ok(level(live) > 0.001)
+  near(level(file) / level(live), 1, 0.5, 'the key sounds as loud')
+})
+
+test('a chosen bar of a generator without a cycle of its own is that bar of the song', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  // A roll on another track makes a song of two bars.
+  const twoBars = score => {
+    score.clock(120, 16)
+    score.setNotes(3, { length: 32, notes: [{ at: 0, length: 1, note: 60, velocity: 90 }] })
+    return score
+  }
+  twoBars(s)
+  const bus = song.destination(2, 'Synth')
+  // Both go on growing for as long as the song does.
+  for (const id of ['mossgrid', 'rainweir']) {
+    s.editChain(2, { add: id })
+    const cut = twoBars(new api.StepSequence())
+    cut.editChain(2, { add: id })
+    const alone = [0, 1].map(bar => notesIn(s, 2, 16 * bar, 16 * bar + 16))
+    assert.notDeepEqual(alone[0], alone[1], id)
+    assert.equal(cut.loopBars(2, 2), 0)
+    assert.deepEqual(notesIn(cut, 2, 0, 16), alone[1], id)
+    await transport.play()
+    const live = ctx.listen(bus, transport.start + 6, transport.start + 8)[0]
+    transport.stop()
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    const file = files.at(-1).listen(bus, 0, 2)[0]
+    // A drum of the first bar can ring into the second one in Play, so leave its first quarter out.
+    const apart = peak(live.slice(rate / 2).map((x, i) => x - file[i + rate / 2]))
+    assert.ok(peak(live) > 0.1 && apart < 0.02 * peak(live), id + ' differs by ' + apart)
+    s.editChain(2, { remove: id })
+  }
+})
+
+test('a file of chosen bars holds the keys of a rack instrument and strikes no one-shot again', async t => {
+  const { s, song } = desk(t)
+  const held = [], shots = []
+  offlineDesk(t)
+  heldRoll(s, [{ at: 28, length: 2, note: 67, velocity: 80 }])
+  s.setTrack(2, { channel: 1 })
+  song.setConstellation({ eightings: listen(t, 'eightings', held), darwin: listen(t, 'darwin', shots) })
+  for (const audioSwing of [0, 50]) {
+    song.tune({ audioSwing })
+    held.length = shots.length = 0
+    // The second bar begins after two seconds, swung or not.
+    const [first, second] = s.tap(1, 'channel').map(({ start, end }) => [start - 2, end - 2])
+    await api.renderSong(song, 2, undefined, { start: 2, wrap: true })
+    agree(since(held, 0), [[0, 100], [second[0], 80]], 'sustaining keys')
+    agree(since(shots, 0), [[second[0], 80]], 'one-shots')
+    near(held[0][2], first[1], 1e-9, 'the rest of the key')
+  }
+})
+
+test('a pad that still plays at the first chosen bar goes on where it was', t => {
+  const { s, song } = desk(t)
+  heldRoll(s)
+  // Two seconds that rise all the way, so that every sample tells its place.
+  const sound = new Sound({ length: 2 * rate })
+  for (const side of sound.sides) for (let i = 0; i < side.length; i++) side[i] = i / side.length
+  song.sampler.route({ channel: 2, baseNote: 60 })
+  song.sampler.loadBuffer(1, sound)
+  const render = gate => {
+    song.sampler.edit(1, { gate })
+    return song.sampler.render(s).getChannelData(0)
+  }
+  const whole = [false, true].map(gate => render(gate).slice(2 * rate))
+  assert.ok(peak(whole[0]) > 0.5)
+  assert.equal(s.loopBars(2, 2), 0)
+  for (const [i, due] of whole.entries()) {
+    const file = render(!!i)
+    assert.equal(file.length, due.length)
+    assert.ok(file.every((x, n) => Math.abs(x - due[n]) < 1e-6), i ? 'with the key' : 'to its end')
   }
 })

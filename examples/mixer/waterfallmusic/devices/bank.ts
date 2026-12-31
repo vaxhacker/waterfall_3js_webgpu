@@ -188,8 +188,8 @@ function barScore(score: Score, index: number, count = 1): Score {
   const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  const { first, ...rest } = score
-  const held = score.notes.filter(e => e.at < start && e.at + e.length > start + 1e-9)
+  const { first, held: before = [], ...rest } = score
+  const held = [...before, ...score.notes].filter(e => e.at < start && e.at + e.length > start + 1e-9)
   return {
     ...rest,
     // Only the first bars of all have nothing before them.
@@ -266,19 +266,25 @@ export function needsStrikes(id: string, patch?: Patch) {
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   const { part } = score
-  return part && d.kind === 'generator' && cycleOf(d, patch) > 1
-    ? processPart(d, patch, score, part)
+  const run = part && d.process && d.kind === 'generator' ? barsAtOnce(d, patch, part.cycle) : 1
+  return part && run > 1
+    ? processPart(d, patch, score, part, run)
     : processSpan(d, patch, score, score.length)
 }
 
 /** Chosen bars repeat on their own, but a generator that plays several bars
  * before it repeats is still where it is in the song. Play each run in full,
  * with only the chosen bars before it, and keep what lies in those. */
-function processPart(d: Device, patch: Patch, score: LapScore, part: NonNullable<Score['part']>): Score {
+function processPart(
+  d: Device,
+  patch: Patch,
+  score: LapScore,
+  part: NonNullable<Score['part']>,
+  run: number,
+): Score {
   const { first, held = [], ...rest } = score
   const bars = score.bars ?? 1
   const bar = score.length / bars
-  const run = cycleOf(d, patch)
   const notes: Hit[] = []
   const controls: Control[] = []
   for (let i = 0; i < bars; ) {

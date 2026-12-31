@@ -38,6 +38,7 @@ function gridFor(score: Score): NoteGrid {
     seconds,
     automation,
     voice,
+    age = 0,
   } of score.messages()) {
     const channel = (status & 15) + 1
     if (value === undefined) continue
@@ -51,12 +52,15 @@ function gridFor(score: Score): NoteGrid {
         (value * (volume.get(channel) ?? 100) * (swelling ?? expression.get(channel) ?? 127)) / 127 ** 2,
       )
       if (!velocity) continue
-      const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
+      // A key from before the first bar has a place below zero, so no step strikes it.
+      const early = Math.ceil((age * score.tempo) / (score.length * 15))
+      const began = seconds - age + (early * score.length * 15) / score.tempo
+      const at = (score.barNumber(began) - 1 - early) * score.length + score.generatorPosition(began)
       const row = channels.get(channel) ?? []
       const hit: Attack = { at, note: key, velocity, struck: value * (swelling ?? 127) }
       row.push(hit)
       channels.set(channel, row)
-      if (voice !== undefined) down.set(voice, { hit, start: seconds })
+      if (voice !== undefined) down.set(voice, { hit, start: seconds - age })
     } else if (status >> 4 === 8 && voice !== undefined) {
       const held = down.get(voice)
       if (held) held.hit.duration = seconds - held.start
@@ -561,12 +565,11 @@ export function startRack(
       const played = pulseAt(count, notes, sustains)
       // Only the opening pulse can restore keys at Play. Later refills and
       // mixer edits leave the sounding voices alone.
-      if (sustains && grid && clock === start && start > origin && count === beat)
-        played.chase = {
-          time: start,
-          held: heldKeys(score, grid, start - sounding.base).held,
-          resume: { notes: held },
-        }
+      if (sustains && grid && clock === start && count === beat) {
+        const down = heldKeys(score, grid, start - sounding.base).held
+        // At its origin a song has none, but chosen bars can.
+        if (start > origin || down.size) played.chase = { time: start, held: down, resume: { notes: held } }
+      }
       return { ...played, from: Math.max(played.from ?? played.time, clock), to: end }
     }
     const positionAt = active.glaciermill?.channel

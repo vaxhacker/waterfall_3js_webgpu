@@ -20,7 +20,8 @@ import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const block = 32
-type Note = { start: number; note: number; velocity: number; duration: number }
+/** Seconds. `age` is how long the note has sounded when it starts here. */
+type Note = { start: number; note: number; velocity: number; duration: number; age?: number }
 type ExpressionChange = { seconds: number; expression: number }
 
 /** Read the setup at a position in the cycle. Later CC11 events must not
@@ -38,6 +39,7 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
     bytes: [status, key, value],
     voice,
     automation,
+    age,
   } of events) {
     if ((status & 15) !== channel - 1) continue
     // Only CC11 has a timed gain envelope. A later controller message must
@@ -56,7 +58,7 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
         if (key === 10) pan = value!
         break
       case 9: {
-        const hit = { start: seconds, note: key, velocity: value!, duration: 0 }
+        const hit = { start: seconds, note: key, velocity: value!, duration: 0, ...(age && { age }) }
         down.set(voice!, hit)
         notes.push(hit)
         break

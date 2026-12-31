@@ -240,21 +240,17 @@ export function renderOn(
 const mostPasses = 8
 const longestWait = 8
 
-/** The bars after which the steps and the devices of a channel repeat, in a song
- * of `bars` bars that last `bar` sixteenths each. */
-function ownBars(bars: number, bar: number, steps: number, chain: MidiChain) {
-  let own = steps
-  for (const want of chainCycles(chain, bar).sort((a, b) => a - b))
-    while (own % want && own < bars) own += steps
-  return own >= bars || bars % own ? bars : own
-}
 /** The bars after which a channel itself repeats. A device on another track can
  * make the song's cycle longer. This channel then keeps its own, so it neither
  * sounds different nor costs more. */
 function ownScore(score: Score, steps: number, chain: MidiChain): Score {
   const { bars = 1, notes, controls } = score
-  const own = ownBars(bars, score.length / bars, steps, chain)
-  if (own === bars) return score
+  // A note from before the chosen bars sounds in the first of them only.
+  if (score.held?.length) return score
+  let own = steps
+  for (const want of chainCycles(chain, score.length / bars).sort((a, b) => a - b))
+    while (own % want && own < bars) own += steps
+  if (own >= bars || bars % own) return score
   const length = (score.length / bars) * own
   const repeats = <T extends { at: number }>(events: readonly T[]) => {
     const first = events.filter(e => e.at < length - 1e-9)
@@ -451,7 +447,8 @@ function renderChannel(
   const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
   // Play repeats a channel at its own length, so the chosen bars have their place in that.
   const { part: cut } = whole
-  const cycle = cut && !fed ? ownBars(cut.cycle, sequence.length, sequence.stepBars, chain) : cut?.cycle
+  const all = cut && !fed && sequence.songScore(channel)
+  const cycle = (all && ownScore(all, sequence.stepBars, chain).bars) || cut?.cycle
   const place = cut && cycle && { part: { first: cut.first % cycle, cycle } }
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
@@ -520,11 +517,21 @@ function renderChannel(
     player: song.clips?.events,
     sources: rackSounds!,
   }))
-  const frame = frames.at(-1)!
+  // An effect, and an instrument that runs on over the loop point, cannot begin earlier.
+  // For them a key from before the chosen bars goes down with the first one.
+  const pressed = frames.map(lap =>
+    lap.held?.length
+      ? {
+          ...lap,
+          notes: [...lap.held.map(hit => ({ ...hit, at: 0, length: hit.at + hit.length })), ...lap.notes],
+        }
+      : lap,
+  )
+  const frame = pressed.at(-1)!
   /** Render one device on, through its passes and into the one that repeats. */
   const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number) => {
     const first = takes.length - 1
-    const earlier = frames.slice(0, first).map((lap, i) => ({ ...lap, ...passes[i]! }))
+    const earlier = pressed.slice(0, first).map((lap, i) => ({ ...lap, ...passes[i]! }))
     renderOn(d, params, { ...frame, ...passes[first + 1]! }, passes[first]!, seam, earlier)
   }
   // The buses whose sound now runs on from the first pass into the next.
@@ -544,7 +551,7 @@ function renderChannel(
           runOn(d, params, passes, seam)
           continue
         }
-        for (const [n, pass] of passes.entries()) d.render!(params, { ...(frames[n] ?? frame), ...pass })
+        for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) for (const pass of passes.slice(1)) join(passes[0]!, pass)
         else if (source === 'Synth' ? ends : flows || index === last)
@@ -573,7 +580,7 @@ function renderChannel(
           if (i && scores[i] === scores[i - 1]) return undefined
           const pass = blank(length)
           const opening = both ? blank(length) : undefined
-          d.render!(params, { ...lap, ...pass, ...(opening && { opening }) })
+          renderPass(d, params, { ...lap, ...pass, ...(opening && { opening }) })
           // Only a device that rings carries its tail past the seam. Others stop there.
           if (ends && !opening) for (const side of [pass.left, pass.right]) settle(side)
           return { pass, opening }
@@ -610,6 +617,47 @@ function renderChannel(
       ...(opening ? { opening: opening / rate } : {}),
     }
   })
+}
+/** Render one pass from rest. Chosen bars are where they are in Play, after the bars
+ * before them, so every LFO has its place and a note from before keeps its age. Only
+ * those notes play in the earlier bars, which are dropped again. */
+function renderPass(d: Device, patch: Patch, lap: AudioFrame) {
+  const { held = [], opening, part, ...frame } = lap
+  const { bars = 1, tempo } = frame
+  const size = frame.left.length
+  const bar = frame.length / bars
+  const needed = Math.max(0, ...held.map(hit => -hit.at)) / bar - 1e-9
+  let lead = part?.first ?? 0
+  while (part && lead < needed) lead += part.cycle
+  if (!lead) return d.render!(patch, lap)
+  const since = lead * bar
+  const skip = Math.round((since * 15 * rate) / tempo)
+  const blank = () => ({ left: new Float32Array(skip + size), right: new Float32Array(skip + size) })
+  const long = blank()
+  const once = opening && blank()
+  const later = <T extends { at: number }>(events: readonly T[]) =>
+    events.map(e => ({ ...e, at: e.at + since }))
+  d.render!(patch, {
+    ...frame,
+    ...long,
+    ...(once && { opening: once }),
+    ...(part && { part: { ...part, first: part.first - lead } }),
+    length: frame.length + since,
+    bars: bars + lead,
+    notes: later([...held, ...frame.notes]),
+    controls: later(frame.controls),
+  })
+  for (const side of ['left', 'right'] as const) {
+    const all = long[side]
+    const pass = frame[side]
+    pass.set(all.subarray(skip))
+    if (!once || !opening) continue
+    opening[side].set(once[side].subarray(skip))
+    pass.set(opening[side])
+    // What rings past the end lies at the start of the first bar rendered. It belongs
+    // to the first bar chosen.
+    for (let i = 0; i < all.length; i++) pass[i % size] = pass[i % size]! + all[i]! - once[side][i]!
+  }
 }
 /** A lap of an instrument that rings: its own notes, and what still rings from
  * the lap before. An instrument that does not ring has no opening. */

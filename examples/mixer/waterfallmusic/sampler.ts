@@ -410,19 +410,20 @@ export class MidiSampler extends EventTarget {
       const { source, settings: s } = slot
       const delta = !preview && bank.keyPad ? hit.note - s.root : 0
       const stride = (source.sampleRate / rate) * 2 ** ((delta + s.cents / 100) / 12)
-      const start = Math.round(hit.start * rate)
+      // Below zero, the first frames of the pad have played before this sound begins.
+      const start = Math.round((hit.start - (hit.age ?? 0)) * rate)
       const end = Math.min(
         length,
         start + Math.ceil((s.end - s.start) / stride),
         s.gate ? Math.round((hit.start + hit.duration) * rate) : length,
       )
-      if (end <= start) continue
+      if (end <= Math.max(0, start)) continue
       output ??= new AudioBuffer({ numberOfChannels: 2, length, sampleRate: rate })
       for (let side = 0; side < 2; side++) {
         const input = source.channels[side] ?? source.channels[0]!
         const out = output.getChannelData(side)
         const level = gain * (hit.velocity / 127) * (s.level / 100)
-        for (let i = start; i < end; i++) {
+        for (let i = Math.max(0, start); i < end; i++) {
           // Interpolate only within the trim, including for fractional reverse reads.
           const offset = (i - start) * stride
           const pos = clamp(s.reverse ? s.end - 1 - offset : s.start + offset, s.start, s.end - 1)

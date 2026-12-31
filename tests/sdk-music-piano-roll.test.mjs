@@ -183,26 +183,31 @@ test('chosen bars of a song have the notes that those bars play', () => {
   const song = () => {
     const s = new StepSequence()
     s.clock(120, 16)
-    s.setNotes(1, { length: 48, notes: [n(0, 60, 2), n(17, 62), n(46, 64, 2)] })
+    // One note is held into the second bar, another one all through it.
+    s.setNotes(1, { length: 48, notes: [n(0, 60, 2), n(6, 67, 30), n(14, 65, 12), n(17, 62), n(46, 64, 2)] })
     s.setStep(2, 1, { velocity: 90, note: 40, bar: 2 })
     s.setStep(2, 16, { velocity: 80, note: 41, gate: 100 })
+    // Held into the second of its two bars.
+    s.setStep(2, 15, { velocity: 80, note: 43, gate: 100, time: 4, bar: 2 })
     return s
   }
   const tidy = x => Math.round(x * 1e6) / 1e6
-  const played = s => [1, 2].map(track => s.tap(track, 'pre')
+  const played = s => [1, 2].map(channel => s.tap(channel, 'channel')
     .map(({ start, end, note }) => [tidy(start * 8), tidy(end * 8), note])
     .sort((a, b) => a[0] - b[0] || a[2] - b[2]))
   const whole = song()
   assert.equal(whole.bars, 6)
   // Two rounds of the song on one line, so that a choice can run over its end.
   const line = played(whole).map(hits => [0, 96].flatMap(on => hits.map(([start, end, note]) => [start + on, end + on, note])))
-  for (const [first, bars] of [[0, 2], [1, 3], [2, 4], [4, 4], [5, 1], [1, 6]]) {
+  for (const [first, bars] of [[0, 2], [1, 1], [1, 3], [2, 4], [4, 4], [4, 1], [5, 1], [5, 2], [1, 6], [7, 1]]) {
     const cut = song()
     // A bar lasts two seconds.
     assert.equal(cut.loopBars(first * 2, bars * 2), 0)
-    const from = first * 16, to = from + bars * 16
-    const expected = line.map(hits => hits.filter(([start]) => start >= from && start < to)
-      .map(([start, end, note]) => [tidy(start - from), tidy(end - from), note]))
+    const from = (first % 6) * 16, to = from + bars * 16
+    // A note that began earlier and is still held sounds from the start of the file.
+    const expected = line.map(hits => hits.filter(([start, end]) => start < to && end > from)
+      .map(([start, end, note]) => [tidy(Math.max(from, start) - from), tidy(Math.min(end, to) - from), note])
+      .sort((a, b) => a[0] - b[0] || a[2] - b[2]))
     assert.deepEqual(played(cut), expected, `${bars} bars from ${first}`)
   }
 })
