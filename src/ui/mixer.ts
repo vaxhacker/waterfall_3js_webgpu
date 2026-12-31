@@ -554,7 +554,7 @@ export class SoundMixer extends AudioPanel {
         ${this.strip('Master')}
       </div>
       ${this.preview ? nothing : this.chain()}
-      ${this.audioStrips ? html`<details class="print"><summary>Print audio</summary><slot name="audio-print"></slot></details>` : nothing}`
+      ${this.audioStrips ? html`<details class="print"><summary>Send routing</summary><slot name="audio-print"></slot></details>` : nothing}`
   }
 
   /** The devices of the selected strip, under the bar that folds them. */

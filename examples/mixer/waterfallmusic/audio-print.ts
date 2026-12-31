@@ -6,7 +6,6 @@ import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
 import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
@@ -107,18 +106,16 @@ const details = [
   'Includes pan, level and mute',
 ]
 
-/** A one-pattern offline print. Clip takes remain outside the live signal path. */
+/** Hosts with a clip deck can also print a pattern outside the live signal path. */
 export class MusicAudioPrint extends LitElement {
   static override properties = {
     transport: { attribute: false },
     clips: { attribute: false },
     clearPrint: { attribute: false },
-    save: { attribute: false },
   }
   declare transport: MusicTransport
   declare clips?: MusicMixer
   declare clearPrint?: (slot: 0 | 1) => boolean
-  declare save?: (blob: Blob) => void
 
   static override styles = [
     ...foundation,
@@ -145,6 +142,7 @@ export class MusicAudioPrint extends LitElement {
       fieldset:disabled { opacity:.72 }
       footer { margin-top:7px; font-weight:400; color:#bfd1da; overflow-wrap:anywhere }
       footer[data-error] { color:#ffd198 }
+      @container (min-width:631px) { fieldset.sends { grid-template-columns:repeat(2,minmax(0,1fr)) } }
       @container (max-width:630px) {
         fieldset { grid-template-columns:repeat(2,minmax(0,1fr)) }
         select,button,output { min-height:42px }
@@ -156,7 +154,7 @@ export class MusicAudioPrint extends LitElement {
 
   private source: Bus | undefined
   private stage = 1
-  private target = 0
+  private target: 0 | 1 = 0
   private message = ''
   private warning = false
   private job?: AbortController
@@ -232,13 +230,12 @@ export class MusicAudioPrint extends LitElement {
   }
 
   private async print() {
-    if (this.job || !this.isConnected) return
-    const { transport, clips, save, source, stage } = this
+    const { transport, clips, source, stage, target: slot } = this
+    if (!clips || this.job || !this.isConnected) return
     const { project } = transport
     const bus = mixerBuses.find(row => row.id === source)
     const from = bus ? { bus: bus.id, stage: stages[stage]! } : undefined
     const name = bus ? project.audioLabel(bus.id) + ' · ' + taps[stage] : 'Main'
-    const slot = clips && this.target < 2 ? (this.target as 0 | 1) : undefined
     const job = new AbortController()
     this.job = job
     this.refresh()
@@ -247,39 +244,22 @@ export class MusicAudioPrint extends LitElement {
     project.clips.events.addEventListener('clips-change', stale, { signal: job.signal })
     try {
       const checkSlot = () => {
-        if (slot === undefined) return
-        if (!clips || clips.deck !== project.clips) throw Error('The print deck belongs to another project.')
+        if (clips.deck !== project.clips) throw Error('The print deck belongs to another project.')
         if (clips.tracks[slot].busy) throw Error('Audio is still loading. Try again when it finishes.')
         if (clips.tracks[slot].loaded || project.clips.clipBuffer(slot))
-          throw Error('Track ' + (slot + 1) + ' is occupied. Choose an empty track or WAV file.')
+          throw Error('Track ' + (slot + 1) + ' is occupied. Choose an empty track.')
         // Clip changes re-cue a running transport, including armed MIDI outputs.
         if (transport.playing || transport.starting || clips.playing || clips.deck.playbackContext())
-          throw Error('Pause playback to print a track, or choose WAV file.')
+          throw Error('Pause playback to print a track.')
       }
       checkSlot()
       const buffer = await renderTap(project, from)
-      if (this.job !== job || transport !== this.transport || clips !== this.clips || save !== this.save)
-        return
+      if (this.job !== job || transport !== this.transport || clips !== this.clips) return
       if (job.signal.aborted)
         throw Error('The song changed during rendering. Print again to use the new mix.')
       checkSlot()
-      if (slot !== undefined && clips) {
-        clips.tracks[slot].print(name, buffer)
-        this.message = name + ' · Printed to Track ' + (slot + 1) + '.'
-      } else {
-        const { blob, clipped } = wave(buffer, 0)
-        if (save) save(blob)
-        else
-          download(
-            blob,
-            'waterfallmusic-' +
-              (bus ? 'audio-' + (mixerBuses.indexOf(bus) + 1) + '-' + stages[stage] : 'main') +
-              '.wav',
-          )
-        this.warning = clipped
-        this.message =
-          name + (clipped ? ' · WAV clipped. Reduce the source level.' : ' · Stereo WAV exported.')
-      }
+      clips.tracks[slot].print(name, buffer)
+      this.message = name + ' · Printed to Track ' + (slot + 1) + '.'
     } catch (error) {
       if (this.job !== job) return
       this.warning = true
@@ -293,26 +273,21 @@ export class MusicAudioPrint extends LitElement {
     }
   }
 
-  private labels() {
-    return ['Main', ...this.transport.project.tracks.audio.map(id => this.transport.project.audioLabel(id))]
-  }
-  /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
-  private clipAndSendControls() {
-    const sources = this.labels()
+  private clipAndSendControls(sources?: string[]) {
     const { project } = this.transport
     const modes = ['legacy', 'pre', 'post'] as const
     const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
       ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n => project.setSendMode(which, modes[n]!))}
     </label>`
-    return html`<fieldset ?disabled=${!!this.job}>
+    return html`<fieldset class=${sources ? '' : 'sends'} ?disabled=${!!this.job}>
         ${
-          !this.clips || project.instruments.legacy
+          !sources || project.instruments.legacy
             ? null
             : ([0, 1] as const).map(
                 slot =>
                   html`<label>Clip ${slot + 1} output ${indexedSelect(
                     { label: 'Clip ' + (slot + 1) + ' output' },
-                    [...sources.slice(1), 'No Output'],
+                    [...sources, 'No Output'],
                     [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
                     i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
                   )}</label>`,
@@ -326,17 +301,18 @@ export class MusicAudioPrint extends LitElement {
 
   protected override render() {
     if (!this.transport) return html``
-    const sources = this.labels()
+    if (!this.clips) return html`<section aria-label="Send routing">${this.clipAndSendControls()}</section>`
     const busy = !!this.job
-    const file = !this.clips || this.target === 2
-    const ids = this.transport.project.tracks.audio
+    const { project } = this.transport
+    const ids = project.tracks.audio
+    const sources = ids.map(id => project.audioLabel(id))
     const selected = this.source ? ids.indexOf(this.source) + 1 : 0
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
-      ${this.clipAndSendControls()}
+      ${this.clipAndSendControls(sources)}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
-        <label>Audio From ${indexedSelect({ label: 'Audio From' }, sources, selected, n => {
+        <label>Audio From ${indexedSelect({ label: 'Audio From' }, ['Main', ...sources], selected, n => {
           this.source = ids[n - 1]
           this.refresh()
         })}</label>
@@ -348,21 +324,15 @@ export class MusicAudioPrint extends LitElement {
               })
             : html`<output>Main out</output>`
         }</label>
-        <label>Print to ${
-          this.clips
-            ? indexedSelect({ label: 'Print to' }, ['Track 1', 'Track 2', 'WAV file'], this.target, n => {
-                this.target = n
-                this.refresh()
-              })
-            : html`<output>WAV file</output>`
-        }</label>
-        <button type="button" aria-label=${file ? 'Export pattern WAV' : 'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : file ? 'Export pattern WAV' : 'Print pattern'}</button>
+        <label>Print to ${indexedSelect({ label: 'Print to' }, ['Track 1', 'Track 2'], this.target, n => {
+          this.target = n === 1 ? 1 : 0
+          this.refresh()
+        })}</label>
+        <button type="button" aria-label=${'Print pattern to Track ' + (this.target + 1)} @click=${this.print}>${busy ? 'Rendering…' : 'Print pattern'}</button>
       </fieldset>
       <footer ?data-error=${this.warning}>
         <span role="status">${
-          busy
-            ? 'Rendering one pattern…'
-            : this.message || detail + (file ? ' · Stereo 16-bit PCM' : ' · Internal take')
+          busy ? 'Rendering one pattern…' : this.message || detail + ' · Internal take'
         }</span>
         ${([0, 1] as const).map(slot =>
           this.hasPrint(slot)

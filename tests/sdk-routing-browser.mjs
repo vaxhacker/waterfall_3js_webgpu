@@ -142,7 +142,7 @@ async function checkSoloAndDelivery(page) {
   await click('Select MIDI channel 1')
 }
 
-/** Exercise renderTap through the installed print component and inspect the actual PCM files. */
+/** Exercise renderTap through the installed panel with a host-supplied in-memory deck. */
 async function audioTapChecks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
@@ -163,17 +163,34 @@ async function audioTapChecks(page) {
   const panel = page.locator('music-audio-print')
   const source = panel.getByLabel('Audio From', { exact: true })
   const stage = panel.getByLabel('Audio tap', { exact: true })
-  const print = panel.getByRole('button', { name: 'Export pattern WAV' })
+  await panel.evaluate(async el => {
+    const { project } = window.waterfallMusic
+    const track = {
+      print(_name, buffer) {
+        if (!(buffer instanceof AudioBuffer) || buffer.numberOfChannels !== 2 ||
+          buffer.sampleRate !== 48000 || buffer.length !== 24000) throw Error('Unexpected take format')
+        let maximum = 0
+        for (const channel of [0, 1]) {
+          for (const value of buffer.getChannelData(channel)) maximum = Math.max(maximum, Math.abs(value))
+        }
+        // Keep the existing tap tolerances in 16-bit sample units.
+        this.peak = Math.round(maximum * 32768)
+      },
+    }
+    el.clips = { deck: project.clips, tracks: [{}, track] }
+    await el.updateComplete
+  })
+  const destination = panel.getByLabel('Print to', { exact: true })
+  assert.deepEqual(await destination.locator('option').allTextContents(), ['Track 1', 'Track 2'])
+  await destination.selectOption({ label: 'Track 2' })
+  const print = panel.getByRole('button', { name: 'Print pattern to Track 2' })
   const peak = async () => {
-    const file = await downloaded(page, print)
-    assert.equal(file.toString('ascii', 0, 4), 'RIFF')
-    assert.equal(file.readUInt16LE(22), 2)
-    assert.equal(file.readUInt32LE(24), 48000)
-    assert.equal(file.readUInt16LE(34), 16)
-    assert.equal(file.length, 44 + 24000 * 4)
-    let maximum = 0
-    for (let i = 44; i < file.length; i += 2) maximum = Math.max(maximum, Math.abs(file.readInt16LE(i)))
-    return maximum
+    await panel.evaluate(el => { delete el.clips.tracks[1].peak })
+    await print.click()
+    await panel.locator('fieldset:enabled button').waitFor()
+    const value = await panel.evaluate(el => el.clips.tracks[1].peak)
+    if (!Number.isFinite(value)) assert.fail(await panel.locator('footer [role=status]').textContent())
+    return value
   }
   try {
     const main = await peak()
@@ -260,7 +277,11 @@ async function audioTapChecks(page) {
       }
       documents.load(previous)
     })
-    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
+    await panel.evaluate(async el => {
+      el.clips = undefined
+      await el.updateComplete
+    })
+    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'Private takes leaked into the desk')
     const state = await page.evaluate(() => {
       const { project, transport } = window.waterfallMusic
       return {

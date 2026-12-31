@@ -219,9 +219,11 @@ export async function hostChecks(page) {
     assert.deepEqual(printed, [[true,false],[false,false],[false,false]])
     await left.locator('sound-mixer .print summary').click()
     const panel = left.locator('music-audio-print')
-    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'WaterfallMusic has no audio tracks')
-    await button(panel, 'Export pattern WAV').click()
-    await page.waitForFunction(({saved}) => saved[0]?.size > 44, rig)
+    assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(), 0, 'The desk keeps its print deck private')
+    await panel.getByLabel('Send A · all strips').waitFor()
+    assert.equal(await panel.getByRole('button').count(), 0)
+    await page.evaluate(({a}) => a.mixer.exportWave(), rig)
+    assert.ok(await page.evaluate(({saved}) => saved.length === 1 && saved[0].size > 44, rig))
     assert.equal(await page.evaluate(({saved}) => saved[0].type, rig), 'audio/wav')
 
     const stopped = await page.evaluate(async ({a,b,left,saved}) => {
