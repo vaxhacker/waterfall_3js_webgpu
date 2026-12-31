@@ -1,7 +1,8 @@
 import { LitElement, css, html, svg, nothing } from 'lit'
 import mixerStyles from './midi-mixer.css'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
-import type { Bus } from '@waterfallsim/studio/scene/mixer'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { placeLabel } from '@waterfallmusic/sdk/chain-place'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
@@ -10,7 +11,7 @@ import '@waterfallmusic/sdk/key'
 import '@waterfallmusic/sdk/device-browser'
 import type { DeviceFitting } from '@waterfallmusic/sdk/device-fit'
 import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
-import { addStripDevice, catalog, stripDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+import { addableDevices, addStripDevice, catalog, stripDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
 import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { musicProcessing, MusicProject } from '@waterfallmusic/sdk/project'
@@ -26,9 +27,11 @@ const modes = {
   modulation: 'Steady tone',
 }
 type Mode = keyof typeof modes
-type Source = 'Master' | Bus | 'output' | 'factory' | 'limiter'
+type Source = TrackId | 'output' | 'factory' | 'limiter'
+// Hosted effects are inserts too. Use the same list as the chain editor.
+const isolated = new Set(addableDevices('strip').map(entry => entry.key))
 const measurementFit: DeviceFitting = key =>
-  key.startsWith('strip:') || key === 'master:limiter' ? undefined : { state: 'idle', reason: 'Main mix only' }
+  isolated.has(key) || key === 'master:limiter' ? undefined : { state: 'idle', reason: 'Main mix only' }
 
 const devices = (): readonly CatalogEntry[] => [
   ...catalog().map(entry =>
@@ -78,6 +81,9 @@ type Reading = ReturnType<typeof analyzeSignal> & {
   probe?: Awaited<ReturnType<(typeof tests)[keyof typeof tests]>>
 }
 const read = (v: number | null, unit = '', digits = 2) => (v === null ? '—' : v.toFixed(digits) + unit)
+// Hide numerical cancellation below the display floor. A dash remains
+// reserved for an unmeasured product (for example above Nyquist).
+const distortion = (db: number | null) => db !== null && db < -140 ? '< −140' : read(db, '', 1)
 const stereo = (buffer: AudioBuffer): StereoSignal => ({
   left: buffer.getChannelData(0),
   right: buffer.getChannelData(buffer.numberOfChannels > 1 ? 1 : 0),
@@ -86,11 +92,11 @@ const stereo = (buffer: AudioBuffer): StereoSignal => ({
 
 // Snapshot only the strip. Never schedule the song, change a route or connect
 // to an output device. Each stimulus enters a new graph with fresh history.
-export function isolatedStrip(project: MusicProject, id: Bus | 'Master', cancel: AbortSignal): OfflinePath {
+export function isolatedStrip(project: MusicProject, id: TrackId, cancel: AbortSignal): OfflinePath {
   return snapshot(project, id)(cancel)
 }
 
-function snapshot(project: MusicProject, id: Bus | 'Master'): (cancel: AbortSignal, warn?: (text: string) => void) => OfflinePath {
+function snapshot(project: MusicProject, id: TrackId): (cancel: AbortSignal, warn?: (text: string) => void) => OfflinePath {
   // Snapshot hosted slots separately. Their audio factories close over the
   // rack, so never share the live clock or copy the callbacks themselves.
   const settings = structuredClone(project.settings)
@@ -148,6 +154,11 @@ const series = (values: (number | null)[], min: number, max: number, bridge = fa
     }
     const x = (i * 640) / Math.max(1, values.length - 1)
     const v = 160 * Math.min(1, Math.max(0, (max - y) / (max - min)))
+    // A lone bucket between two silent intervals would be an invisible move.
+    if (!bridge && !open && values[i + 1] == null) {
+      path += `M${Math.max(0, x - 1.5).toFixed(1)} ${v.toFixed(1)}H${Math.min(640, x + 1.5).toFixed(1)}`
+      continue
+    }
     path += `${(open ? 'L' : 'M') + x.toFixed(1)} ${v.toFixed(1)}`
     open = true
   }
@@ -214,7 +225,7 @@ export class MusicDspLab extends LitElement {
       this.source !== 'factory' &&
       this.source !== 'limiter' &&
       this.source !== 'output' &&
-      !this.project.tracks.audio.includes(this.source)
+      !this.project.hasStrip(this.source)
     )
       this.source = 'Master'
     this.requestUpdate()
@@ -222,9 +233,11 @@ export class MusicDspLab extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.project?.addEventListener('tracks', this.refresh)
+    this.project?.addEventListener('audio-name', this.refresh)
   }
   override disconnectedCallback() {
     this.project?.removeEventListener('tracks', this.refresh)
+    this.project?.removeEventListener('audio-name', this.refresh)
     this.cancel()
     super.disconnectedCallback()
   }
@@ -252,7 +265,7 @@ export class MusicDspLab extends LitElement {
               ? 'Main inserts'
               : source === 'limiter'
                 ? 'Main limiter (on)'
-                : project.audioLabel(source)
+                : placeLabel(project, source)
       let warning = ''
       const warn = (text: string) => { warning = text }
       let next: Reading
@@ -308,10 +321,10 @@ export class MusicDspLab extends LitElement {
         .map(
           cell => html`<tr><td>${cell.hz}</td>
       ${p.grid.filter(c => c.hz === cell.hz).map(c => html`<td style=${`background:rgba(${c.gain !== null && c.gain < 0 ? '30,124,186' : '190,104,35'},${Math.min(0.78, Math.abs(c.gain ?? 0) / 12)})`}>${read(c.gain, '', 1)}</td>`)}
-      <td>${read(cell.h2, '', 1)}</td><td>${read(cell.h3, '', 1)}</td></tr>`,
+      <td>${distortion(cell.h2)}</td><td>${distortion(cell.h3)}</td></tr>`,
         )}</tbody></table></div>
       <div class="note">700 + 1900 Hz · intermodulation in dBc</div>
-      <div>${p.intermodulation.map(c => read(c.imd, '', 1)).join(' / ')}</div>`
+      <div>${p.intermodulation.map(c => distortion(c.imd)).join(' / ')}</div>`
     if ('paths' in p)
       return html`
       <div class="note">2 s · input first · meters for quiet L impulse</div>
@@ -385,7 +398,7 @@ export class MusicDspLab extends LitElement {
 
   private chooseDevice(key: string, program = '') {
     try {
-      if (key.startsWith('strip:')) {
+      if (isolated.has(key)) {
         this.factory = factoryStrip(key, program)
         this.source = 'factory'
       } else {
@@ -403,11 +416,11 @@ export class MusicDspLab extends LitElement {
   protected override render() {
     const { source, mode, current, job } = this
     const reference = this.pinned ? 'Replace reference' : 'Pin reference'
-    const tracks = this.project.tracks.audio
+    const tracks = new Set([...this.project.tracks.audio, ...this.project.returns.map(id => this.project.returnChannel(id))])
     const sources = [
       { id: 'Master', label: 'Main inserts' },
       ...(this.factory ? [{ id: 'factory', label: this.factory.title }] : []),
-      ...tracks.map(id => ({ id, label: `${this.project.audioLabel(id)} inserts` })),
+      ...Array.from(tracks, id => ({ id, label: `${placeLabel(this.project, id)} inserts` })),
       { id: 'limiter', label: 'Main limiter (on)' },
       { id: 'output', label: 'Main mix' },
     ]

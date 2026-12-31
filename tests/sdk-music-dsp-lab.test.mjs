@@ -37,6 +37,21 @@ test("DSP Lab keeps opposite polarities, powers and coherent FFT amplitude", () 
 	near(peak.hz, (180 * rate) / 8192, 42);
 });
 
+test("spectrum covers a brief note between windows and both end samples", () => {
+	const mix = new Float32Array(rate * 12);
+	mix.set(tone(1000, 4800, 0.5), 12000);
+	const peak = a.spectrum(stereo(mix)).reduce((best, row) =>
+		(row.db ?? -Infinity) > (best.db ?? -Infinity) ? row : best,
+	);
+	assert.ok(peak.db > -40);
+	near(peak.hz, 1000, 45);
+	for (const index of [0, 8191]) {
+		const pulse = new Float32Array(8192);
+		pulse[index] = 1;
+		assert.ok(a.spectrum(stereo(pulse)).some(row => row.db !== null));
+	}
+});
+
 test("DSP Lab treats silence as undefined dB and counts channel overs independently", () => {
 	const quiet = a.analyzeSignal(stereo(new Float32Array(1)));
 	assert.equal(quiet.stats.rmsDb, null);
@@ -389,6 +404,12 @@ test("the desktop lab compares offline probes without touching the project or st
 		}));
 		await host.updateComplete;
 	};
+	const sources = await openMenu(root.querySelector("music-dropdown"));
+	for (const id of desk.project.returns) {
+		const label = desk.project.returnLabel(id) + " inserts";
+		assert.equal(sources.filter(row => row.textContent.includes(label)).length, 1, label);
+	}
+	sources[0].click();
 	await pick("strip:Avenue");
 	assert.equal(root.querySelector("music-dropdown").value, "factory");
 	const presets = await openMenu(root.querySelectorAll("music-dropdown")[2]);
@@ -400,6 +421,8 @@ test("the desktop lab compares offline probes without touching the project or st
 	);
 	await measureAvenue(window, host.factory);
 	assert.equal(desk.documents.save(), before);
+	const inserts = new Set(api.addableDevices("strip").map(entry => entry.key));
+	assert.ok(inserts.has("constellation:millwheel"));
 	for (const key of [...keys, "master:limiter"]) {
 		await pick(key);
 		assert.equal(
@@ -412,7 +435,7 @@ test("the desktop lab compares offline probes without touching the project or st
 			assert.ok(host.factory.title.endsWith(host.factory.names[0]), key);
 		}
 		const source = key === "master:limiter" ? "limiter"
-			: key.startsWith("strip:") ? "factory" : "output";
+			: inserts.has(key) ? "factory" : "output";
 		assert.equal(root.querySelector("music-dropdown").value, source, key);
 		assert.equal(picker.fit(key)?.state, source === "output" ? "idle" : undefined, key);
 	}

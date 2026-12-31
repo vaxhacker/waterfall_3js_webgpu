@@ -67,7 +67,7 @@ export function compareLevels(current: Levels & { truePeakDb?: number | null }, 
   }
 }
 
-/** Average power over a bounded number of evenly spaced Hann windows. The
+/** Average power over overlapping Hann windows with no gaps. The
  * strongest bin in each log interval is a peak amplitude in dBFS. Combine
  * powers instead of adding L and R so opposite polarities remain visible. */
 export function spectrum(signal: StereoSignal) {
@@ -79,18 +79,24 @@ export function spectrum(signal: StereoSignal) {
   const re = new Float64Array(n),
     im = new Float64Array(n),
     power = new Float64Array(n / 2)
-  const frames = Math.min(n, left.length)
-  const inset = Math.floor((n - frames) / 2)
-  let weight = 0
-  for (let i = 0; i < frames; i++) weight += sampleAt(window, i + inset)
-  const count = Math.min(32, 1 + Math.ceil((left.length - frames) / (n / 2)))
-  for (let j = 0; j < count; j++) {
-    const start = Math.round(((left.length - frames) * j) / Math.max(1, count - 1))
+  // A half-window hop or less covers even a brief event in a long mix.
+  // Centre the outer windows on the ends, with zero padding beyond the
+  // signal. Weight each window by its actual coherent gain, including
+  // those partial windows, so a steady bin-centred tone keeps its level.
+  const hops = left.length <= n / 2 ? 0 : Math.ceil(left.length / (n / 2))
+  let weightPower = 0
+  for (let j = 0; j <= hops; j++) {
+    const centre = hops ? Math.round((left.length * j) / hops) : Math.floor(left.length / 2)
+    const start = centre - n / 2
+    const from = Math.max(0, -start)
+    const to = Math.min(n, left.length - start)
+    let weight = 0
+    for (let i = from; i < to; i++) weight += sampleAt(window, i)
+    weightPower += weight * weight
     for (const channel of [left, right]) {
       re.fill(0)
       im.fill(0)
-      for (let i = 0; i < frames; i++)
-        re[i + inset] = sampleAt(channel, i + start) * sampleAt(window, i + inset)
+      for (let i = from; i < to; i++) re[i] = sampleAt(channel, i + start) * sampleAt(window, i)
       transform(re, im)
       for (let i = 1; i < n / 2; i++)
         power[i] = sampleAt(power, i) + sampleAt(re, i) ** 2 + sampleAt(im, i) ** 2
@@ -107,7 +113,7 @@ export function spectrum(signal: StereoSignal) {
   }
   return Array.from(peaks, (p, i) => ({
     hz: 20 * (top / 20) ** ((i + 0.5) / bins),
-    db: decibels((2 * Math.sqrt(p / (2 * count))) / weight),
+    db: decibels(2 * Math.sqrt(p / (2 * weightPower))),
   }))
 }
 
