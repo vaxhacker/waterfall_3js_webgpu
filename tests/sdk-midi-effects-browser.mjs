@@ -118,6 +118,8 @@ export async function channelChainChecks(page) {
     await control('combobox','Search devices').press('Enter')
     await control('region','MIDI channel 1 · '+title).waitFor()
   }
+  // The device added last is open. The one before it folded.
+  await control('button','Expand Transpose').click()
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
   await control('button','Move Note range up').click()
   await control('button','Bypass Note range').click()

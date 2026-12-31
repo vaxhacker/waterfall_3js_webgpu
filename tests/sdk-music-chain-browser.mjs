@@ -344,7 +344,7 @@ async function noteSource() {
 }
 
 async function smallScreens() {
-  for (const [width, height, embedded] of [[360, 780, false], [320, 568, false], [780, 360, false], [900, 720, true]]) {
+  for (const [width, height, embedded] of [[360, 780, false], [320, 568, false], [780, 360, false], [820, 1180, false], [900, 720, true]]) {
     const name = width + 'x' + height + (embedded ? ' embedded' : '')
     const { tab, chain, add, shot } = await open(width, height, !embedded)
     if (embedded) await tab.evaluate(() => {
@@ -363,17 +363,20 @@ async function smallScreens() {
     if (width < 600) assert.equal(await tab.locator('midi-channel-mixer column-splitter:visible').count(), 0, name + ' has no room to divide')
     await chain.evaluate(el => el.scrollIntoView({ block: 'start' }))
     await shot('chain-' + name.replace(' ', '-'))
-    if (width === 780) {
+    if (width === 820) {
       // A finger reaches each line from 16 px on either side.
       const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
         line.scrollIntoView({ block: 'center' })
         const { left, top, width, height } = line.getBoundingClientRect()
         // The chain line can start above the window. Test it where it shows.
         const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
-        const root = line.getRootNode()
-        return [-16, 16].map(by => root.elementFromPoint(line.rows ? x : x + by, line.rows ? y + by : y) === line)
+        const hits = [-16, 16].map(by => {
+          const at = line.rows ? [x, y + by] : [x + by, y]
+          return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
+        })
+        return { line: line.id, left, top, width, height, hits }
       }))
-      assert.deepEqual(reach, [[true, true], [true, true]])
+      assert.ok(reach.length === 2 && reach.every(({ hits }) => hits.every(hit => hit === true)), JSON.stringify(reach))
     }
     if (embedded) {
       // The two parts share the height of the window at either end of the line.
