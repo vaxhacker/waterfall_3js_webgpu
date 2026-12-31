@@ -7,7 +7,7 @@ Review #967 for the 1.29.0 candidate in #965. The audit covered 32 generators, 7
 | Device | Reproduction before repair | Expected behavior after repair |
 | --- | --- | --- |
 | Catchwater 4000 | Two tides discards the authored four-step anchor during factory load. A fresh track plays 17 hits instead of 14. | Two tides plays its authored bass figure. The saved catch stays available. |
-| Pitch Pool | Saving while held stores hush=1. Song reload, preset recall and undo after a history snapshot during the hold each left the track silent. | Momentary switches live outside songs, undo and User presets. Legacy held switches clear on load. |
+| Pitch Pool | Saving while held stores hush=1. Song reload, preset recall and undo after a history snapshot during the hold each left the track silent. | Momentary switches stay out of songs, Undo and User presets. |
 | Jungle Gym | Playback reaches all 64 steps. The standard panel exposes 16 at the default length and exports an empty clip for the isolated kick. | Editor, summary and MIDI use the 64-step phrase. The host retains its 16-bar cap. |
 | Break Deck | At step 29.5 the pad stores 288 instead of 354 twelfths. A one-step roll restarts half a step out of phase. | Store the actual fractional cue up to the full song span. |
 | Ion Bath | A key at 15.5 lasting four steps becomes a half-step key. The next bar loses the sustain. | Keep the source note through internal bar boundaries. The 500 ms release fixture passes. |
@@ -40,13 +40,13 @@ Review #967 for the 1.29.0 candidate in #965. The audit covered 32 generators, 7
 | Sluicebox Arithmetic | Freeze after two heard frames stores two normally and eight projected frames with Gyre routed to Drive. Live history lookup depends on patch identity. | Freeze and readouts use the performed state instead of speculative frames. |
 | Tin Harp Springs | A note 87.5 ms later retunes the first pluck. Zero track gain with no incoming keys still schedules full-level pattern audio. | Apply channel gain to the stroke and latch its pitch independently. |
 | Cascade Eight | An attack halfway into a step misses its own modulation. A +24-semitone patch plays at one quarter the on-grid rate. The face also receives no noteEvent. | Use the fractional attack for routing and for the panel. |
-| Darwin's Aquarium | Deleting the 17th queued key does not undo voice stealing. The first voice ends at 135 ms instead of 366 ms. Four genes and eight children omit rated selection and family-preserving preset import. | Undo queued voice steals. Save eight reusable parents per patch. |
+| Darwin's Aquarium | Deleting the 17th queued key does not undo voice stealing. The first voice ends at 135 ms instead of 366 ms. | Cancel the queued steal and restore the playing voice. Keep the existing preset controls. |
 
 ## The 20-case comparison
 
-The same probe used a 120 BPM clock, 16 sixteenths per bar and a key lasting 500 ms. The last two cases check the scheduled channel output. A failure counts a case, not each conflicting packet. Baseline 9b22cbca5 includes the same device code as the paired cbf305a74 rehearsal. The rerun on the eight-commit stack ended at 8abb107f2. Commit 5c15063ed changes mixer styling only.
+The same probe used a 120 BPM clock, 16 sixteenths per bar and a key lasting 500 ms. The last two cases check the scheduled channel output. A failure counts a case, not each conflicting packet. Baseline 9b22cbca5 includes the same device code as the paired cbf305a74 rehearsal. The final rerun was on the code in 49ebd042a, with the same content as the nine release commits ending at 9a6f0dcbd.
 
-| Case | Before · cbf305a74 | After · 8abb107f2 |
+| Case | Before · cbf305a74 | After · 49ebd042a |
 | --- | --- | --- |
 | control | PASS · note-off at 2.375 s | PASS · note-off at 2.375 s |
 | ionbath | FAIL · note-off at 2 s | PASS · note-off at 2.375 s |
@@ -148,7 +148,7 @@ npm run check:sdk
 
 ## All changed files, by commit
 
-Some hosts are touched in more than one commit. The links open the changes for that topic.
+Review the final diff at 49ebd042a. The history below includes two withdrawn proposals. Commit be72f592a removes all extra MIDI destinations and saved parents. Commit 49ebd042a removes automatic upgrades of old patches and fixes four playback regressions. The nine commits for the release have the same final tree.
 
 ### [Keep keys and pedal releases through internal bar lines](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/2afbf5bbf8a0c3ce678a194b587ceec598beb0be)
 
@@ -377,3 +377,46 @@ Some hosts are touched in more than one commit. The links open the changes for t
 - `examples/mixer/waterfallmusic/track-chain.css`
 - `examples/mixer/waterfallmusic/workstation.ts`
 - `src/ui/styles/mixer.css`
+
+### [Keep MIDI copy and multipart destinations together in Export and clear the roll header](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/53529756ebaa3ee460a0af8aced72900adb7b33a)
+
+- `examples/mixer/waterfallmusic/README.md`
+- `examples/mixer/waterfallmusic/export-window.ts`
+- `examples/mixer/waterfallmusic/generators/panel.ts`
+- `examples/mixer/waterfallmusic/piano-roll.ts`
+- `tests/sdk-music-device-windows.test.mjs`
+
+### [Remove extra MIDI copy destinations and the saved-parent controls](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/be72f592ad618c527e1177569e0ca651e8aedf50)
+
+- `examples/mixer/waterfallmusic/README.md`
+- `examples/mixer/waterfallmusic/constellation/darwin.ts`
+- `examples/mixer/waterfallmusic/constellation/faces/darwin.ts`
+- `examples/mixer/waterfallmusic/constellation/faces/spawning.ts`
+- `examples/mixer/waterfallmusic/constellation/spawning.ts`
+- `examples/mixer/waterfallmusic/export-window.ts`
+- `examples/mixer/waterfallmusic/project.ts`
+- `examples/mixer/waterfallmusic/sequence.ts`
+- `tests/sdk-music-device-windows.test.mjs`
+- `tests/sdk-music-elements.test.mjs`
+- `tests/sdk-music-rendering.test.mjs`
+- `tests/sdk-music-routing.test.mjs`
+
+### [Preserve chords, bend timing and live input during loops and require complete patches](https://github.com/vaxhacker/waterfall_3js_webgpu/commit/49ebd042a679fbe68cfcf8bc2491f434469412e4)
+
+- `examples/mixer/waterfallmusic/constellation/ferry.ts`
+- `examples/mixer/waterfallmusic/constellation/fourotters.ts`
+- `examples/mixer/waterfallmusic/constellation/host.ts`
+- `examples/mixer/waterfallmusic/constellation/parameters.ts`
+- `examples/mixer/waterfallmusic/constellation/wavebuoys.ts`
+- `examples/mixer/waterfallmusic/documents.ts`
+- `examples/mixer/waterfallmusic/generators/bank.ts`
+- `examples/mixer/waterfallmusic/generators/catchwater.ts`
+- `examples/mixer/waterfallmusic/generators/foamreader.ts`
+- `examples/mixer/waterfallmusic/programs.ts`
+- `examples/mixer/waterfallmusic/sequence.ts`
+- `tests/sdk-generators.test.mjs`
+- `tests/sdk-music-constellation-clock.test.mjs`
+- `tests/sdk-music-held-bars.test.mjs`
+- `tests/sdk-music-patterns.test.mjs`
+- `tests/sdk-music-programs.test.mjs`
+- `tests/sdk-music-routing.test.mjs`
