@@ -680,6 +680,11 @@ export function createEqualizer<B extends EQBus>(
   let turn = 0
   let pending: (() => void) | undefined
   let queued = false
+  // Rendering a file runs ahead of this thread. Between two of its stops a fade is
+  // late before it is made, and a processor starts only at the next stop, so its path
+  // would be silent until then. The settings are sent again at each stop. An edit whose
+  // turn has come waits for that.
+  let postponed = false
   const targets = new WeakMap<AudioParam, number>()
   function fade(param: AudioParam, value: number, start: number, first: boolean) {
     if (!first && targets.get(param) === value) return
@@ -795,11 +800,18 @@ export function createEqualizer<B extends EQBus>(
     if (closed) return
     const now = ctx.currentTime
     if (retiring.length) collect()
+    // The marker may have told this thread or not. Two bounces have to be the same.
+    if (!live && pending && now >= turn + .024) {
+      pending()
+      pending = undefined
+      postponed ||= queued
+      queued = false
+    }
     const opening = !latest, first = opening || now === 0
     latest = s
     // Modulation reuses a frame object. Compare values without allocating
     // section arrays for an unrelated water, camera or mixer update.
-    let changed = first || force
+    let changed = first || force || postponed
     for (let i = 0; i < keys.length; i++) {
       const value = s[keys[i]!]
       if (snapshot[i] !== value) {
@@ -808,6 +820,7 @@ export function createEqualizer<B extends EQBus>(
       }
     }
     if (!changed) return
+    postponed = false
     let plan = eqPlan(bus, s, solo)
     if (plan.engine && !isLinearPhase(plan.engine) && plan.wet) ready ??= prepareMinimum(ctx)
     const able = isMovingPlan(plan) ? readyPlan(ctx, plan) : plan
@@ -890,7 +903,8 @@ export function createEqualizer<B extends EQBus>(
         pending = undefined
         if (queued && latest) {
           queued = false
-          update(latest, true)
+          if (live) update(latest, true)
+          else postponed = true
         }
       })
       // A bypass, solo release or new resolution may supersede the edit

@@ -165,12 +165,16 @@ export function studio(rate, biquad) {
     },
   }
   const ports = []
+  // Rendering a file runs ahead of the page. A processor that is made between two
+  // stops starts at the next one, which is the next call of play().
+  let rendering = false
+  const asleep = new Set()
   class AudioWorkletNode extends Node {
     constructor(_, name, { processorOptions, outputChannelCount = [2], channelCount = 2 }) {
       super(self => {
         const x = self.arrive()?.map(v => Float32Array.from(v)) ?? []
         const out = outputChannelCount.map(count => Array.from({ length: count }, () => new Float32Array(size)))
-        if (self.closed) return out
+        if (self.closed || asleep.has(self)) return out
         if (self.processor.process([x], out) === false) self.closed = true
         return out
       })
@@ -187,6 +191,7 @@ export function studio(rate, biquad) {
       this.processor = new (processors.get(name))({ processorOptions: structuredClone(processorOptions) })
       all.push(this)
       created.push(this)
+      if (rendering && ctx.startRendering) asleep.add(this)
     }
   }
   globalThis.AudioWorkletNode = AudioWorkletNode
@@ -195,6 +200,8 @@ export function studio(rate, biquad) {
   function play(input, output, [left, right]) {
     const out = [new Float32Array(left.length), new Float32Array(left.length)]
     let frame = 0
+    asleep.clear()
+    rendering = true
     const source = node(() => [[left, right].map(x => Float64Array.from({ length: size }, (_, i) => x[frame + i] ?? 0))])
     source.connect(input)
     for (; frame < left.length; frame += size) {
@@ -207,6 +214,7 @@ export function studio(rate, biquad) {
       ctx.currentTime += size / rate
     }
     source.disconnect(input)
+    rendering = false
     return out
   }
   ctx.destination = node(() => [silence()])
