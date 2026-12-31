@@ -9,13 +9,16 @@ import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
 /** Something that plays notes into a track. */
 export interface NoteSource {
   readonly title: string
-  readonly kind: 'px' | 'generator' | 'take' | 'track' | 'device'
+  /** `notes` are the track's own, from the piano roll. */
+  readonly kind: 'px' | 'generator' | 'notes' | 'track' | 'device'
   /** Nothing is written in it yet. */
   readonly empty?: boolean
   /** The track that shows it, and its device there. Absent when no editor can reach it. */
   readonly channel?: number
   readonly key?: string
   readonly uid?: string
+  /** The PX track that has the notes, for `notes` alone. */
+  readonly track?: number
 }
 
 const px = (n: number) => 'PX ' + String(n).padStart(2, '0')
@@ -27,6 +30,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const found = new Map<string, NoteSource>()
   const idle: NoteSource[] = []
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
+  // The track that the piano roll of this channel shows. Others can play into it too.
+  const own = sequence.rollTrack(n)
   const other = (channel: number): NoteSource => ({
     kind: 'track',
     title: channelHeading(project, channel),
@@ -34,12 +39,12 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   })
   for (const t of channelNumbers) {
     const { feed, take } = sequence.routing(t)
-    const home = sequence.track(t).channel
-    if ((feed?.onStrip ? t : home) !== n && !sequence.layerChannels(t).includes(n)) continue
-    if (feed) {
+    if (!sequence.playsInto(t, n)) continue
+    if (feed && !take?.active) {
       if (feed.stage.startsWith('channel')) add(other(feed.source))
       else add({ kind: 'track', title: px(feed.source), channel: feed.source })
-    } else if (take?.active) add({ kind: 'take', title: 'Take ' + px(t).slice(3), channel: t })
+    } else if (take?.active)
+      add({ kind: 'notes', title: 'Piano Roll' + (t === own ? '' : ' · ' + px(t)), channel: n, track: t })
     else {
       const { active, layer } = sequence.generator(t)
       if (active) {
@@ -59,6 +64,8 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   }
   for (const s of project.tracks.midi) {
     // An instrument on the sender keeps its notes there.
+    // Notes drawn in place of an input are in place of the same MIDI To as well.
+    if (sequence.routing(n).take?.active && sequence.sharedInput(n) === s) continue
     if (sequence.routing(s).to === n && !sequence.channel(s).mute && !listeners(project, s).length)
       add(other(s))
   }

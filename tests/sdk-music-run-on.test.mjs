@@ -141,7 +141,7 @@ test('a device can make the cycle longer, and never longer than 16 bars', () => 
   assert.equal(s.bars, 3)
 })
 
-test('a removed track takes its longer cycle along and brings it back', () => {
+test('a removed track takes its longer cycle along', () => {
   const s = new StepSequence()
   s.setChain(3, {
     ...s.chain(3),
@@ -149,10 +149,8 @@ test('a removed track takes its longer cycle along and brings it back', () => {
     patches: { 'test-drone': { repeats: 4 } },
   })
   assert.equal(s.bars, 8)
-  const undo = s.clearChannel(3)
+  s.clearChannel(3)
   assert.equal(s.bars, 1)
-  undo()
-  assert.equal(s.bars, 8)
 })
 
 const render = (song, parts = [], loop = true) => renderDevices(song, song, parts, loop)

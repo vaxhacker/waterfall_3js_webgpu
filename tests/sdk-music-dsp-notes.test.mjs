@@ -27,7 +27,7 @@ test('Sky Ladder sustains across the bar and releases on time', () => {
   assert.deepEqual(second.map(n => n.at), [16, 17, 18, 19])
 })
 
-test('Jungle Gym addresses each of its four bars on the PX clock', () => {
+test('Jungle Gym addresses each of its four bars on the PX clock', t => {
   const d = generators.generators.junglegym
   const p = { ...defaults(d), hit0_0: 41, hit0_16: 42, hit0_32: 43, hit0_48: 44 }
   function first(condition = true) {

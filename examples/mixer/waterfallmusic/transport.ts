@@ -875,6 +875,7 @@ export class MusicTransport extends EventTarget {
     const { project } = this
     const duration = this.duration
     const previous = this.wish
+    const version = project.sequence.performanceVersion
     this.takesChanged = false
     this.revising = true
     try {
@@ -882,7 +883,6 @@ export class MusicTransport extends EventTarget {
     } finally {
       this.revising = false
     }
-    this.midi.stop()
     project.sampler.stopAudition()
     project.clips.events.dispatchEvent(new Event('stop-preview'))
     const { sequence, audio } = project
@@ -893,6 +893,8 @@ export class MusicTransport extends EventTarget {
       this.tempo !== sequence.tempo ||
       this.barLength !== sequence.length ||
       duration !== this.duration
+    // An edit that changes no note, such as another key, leaves the held ones alone.
+    if (changed || sequence.performanceVersion !== version) this.midi.stop()
     // Read the running position on the old clock. An edit to tempo preserves
     // the beat, even when validating the score took more than one frame.
     const oldTempo = this.tempo

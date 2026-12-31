@@ -71,6 +71,83 @@ test('the authored song finds quiet edits, simultaneous changes and opens on two
   }
 })
 
+test('every edit in the piano roll is a step with its name', t => {
+  const { p, s, h, edit } = desk(t)
+  edit(() => p.addMidiTrack())
+  const pitches = () => s.written(1).notes.map(hit => hit.note)
+  const draw = note => edit(() => s.setNotes(1, { length: 16, notes: [...s.written(1).notes, { at: 0, length: 4, note, velocity: 100 }] }))
+  draw(60)
+  const chord = draw(64)
+  assert.deepEqual([h.step(chord).name, h.step(chord).track], ['Piano Roll', 'MIDI 1'])
+  assert.equal(h.step(edit(() => s.setKey({ root: 9, scale: 'Minor' }))).name, 'Piano Roll · Key')
+  assert.ok(h.undo())
+  assert.equal(s.key, undefined)
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60])
+  assert.ok(h.redo())
+  assert.deepEqual(pitches(), [60, 64])
+  edit(() => s.setNotes(1, undefined))
+  assert.deepEqual(pitches(), [])
+  assert.ok(h.undo())
+  assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
+})
+
+test('undoing the key lets a held MIDI note sound on', async t => {
+  const api = await bundle(`
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+    export { MusicHistory } from '@waterfallmusic/sdk/history'
+  `)
+  const { song, s, transport, run, midi } = playing(t, api)
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 63, velocity: 100 }] })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  await transport.play()
+  run(transport.start + 0.4)
+  s.setKey({ root: 0, scale: 'Minor' })
+  h.look()
+  const before = midi().length
+  assert.ok(before > 0)
+  assert.ok(h.undo())
+  run(transport.start + 0.6)
+  assert.ok(h.redo())
+  run(transport.start + 0.8)
+  assert.deepEqual(midi().slice(before), [], 'No release and no new attack')
+  // An undo that does change notes still reaches the port.
+  s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 70, velocity: 100 }] })
+  h.look()
+  assert.ok(h.undo())
+  run(transport.start + 1)
+  assert.deepEqual(midi().at(-1).bytes.slice(0, 2), [144, 63])
+})
+
+test('undoing the swing while a song plays keeps every MIDI note', async t => {
+  const api = await bundle(`
+    export { MusicProject } from '@waterfallmusic/sdk/project'
+    export { MusicTransport } from '@waterfallmusic/sdk/transport'
+    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+    export { MusicHistory } from '@waterfallmusic/sdk/history'
+  `)
+  const { song, s, transport, run, midi } = playing(t, api)
+  transport.loop = false
+  s.clock(120, 16)
+  s.setStep(1, 10, { velocity: 100, note: 65 })
+  // Late enough that the swing pushes it over the end.
+  s.setStep(1, 16, { velocity: 100, note: 60, delayMs: 100 })
+  const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => h.close())
+  song.tune({ audioSwing: 50 })
+  h.look()
+  await transport.play()
+  run(transport.start + 0.4)
+  assert.ok(h.undo())
+  assert.equal(song.settings.audioSwing, 0)
+  for (let at = 0.5; at < 2; at += 0.05) run(transport.start + at)
+  const attacks = midi().filter(({ bytes }) => bytes[0] >> 4 === 9).map(({ bytes }) => bytes[1])
+  assert.deepEqual(attacks, [65, 60])
+})
+
 test('Swap back exchanges the two songs even after undoing Open', t => {
   const { p, h, docs, edit } = desk(t)
   const first = docs.save()

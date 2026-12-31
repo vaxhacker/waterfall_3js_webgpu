@@ -45,6 +45,7 @@ import {
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
 import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import type { SongKey } from '@waterfallmusic/sdk/scales'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -96,6 +97,8 @@ export interface MusicSong {
   /** The note that counts as a beat, where the length of the bar alone would
    * say another one: 8 for 6/8, which is as long as 3/4. */
   beatUnit?: BeatUnit
+  /** The key of the piano roll. Absent when it is off. */
+  key?: SongKey
   /** The part of the song that repeats, in sixteenths. Without it all of it. */
   loopRange?: StepRange
 }
@@ -133,6 +136,7 @@ const optional = [
   'devices',
   'returns',
   'beatUnit',
+  'key',
   'loopRange',
 ] as const satisfies readonly (keyof MusicSong)[]
 
@@ -316,6 +320,10 @@ function readSong(text: string) {
     sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
     if (sequence.chosenBeat !== song.beatUnit) throw TypeError('Expected another beat than the bar implies.')
   }
+  if (song.key !== undefined) {
+    sequence.setKey(song.key)
+    if (!same(sequence.key, song.key)) throw TypeError('Unexpected fields in the key.')
+  }
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
   // Zero means no channel. Any other value has to name one.
@@ -363,7 +371,7 @@ function readSong(text: string) {
   // A channel tap depends on every track's final output assignment. Validate
   // the full graph here, before stopping playback or updating swap history.
   sequence.replaceRouting(song.routing)
-  if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or takes.')
+  if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
@@ -436,8 +444,7 @@ function summary(
   }
   const routed = routing.some(route => route.feed || route.take || route.to) && {
     feeds: routing.filter(route => route.feed).length,
-    takes: routing.filter(route => route.take).length,
-    active: routing.filter(route => route.take?.active).length,
+    rolls: routing.filter(route => route.take?.active).length,
   }
   return {
     tempo: sequence.tempo,
@@ -523,6 +530,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
+      ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       ...this.written.score,
@@ -568,6 +576,7 @@ export class MusicDocuments extends EventTarget {
       current.beatUnit !== song.beatUnit ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
+    const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
       transport.revise(song.loop, song.loopRange, () =>
         project.revisit(
@@ -595,6 +604,10 @@ export class MusicDocuments extends EventTarget {
             }
             if (scoreChanged) project.sequence.replaceFrom(sequence)
             else project.sequence.hold([])
+            // Swing is a setting of the studio, but it moves every note.
+            if (swing && !scoreChanged) project.sequence.timingChanged()
+            // The key only helps to draw, so it alone never plans the notes again.
+            if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
             local()
             if (swap !== undefined) this.previous = swap
           },
@@ -676,7 +689,7 @@ function meter(label: string, song: Summary) {
     </div>
     <footer>${notes} source ${notes === 1 ? 'note' : 'notes'} · ${channels} ${channels === 1 ? 'channel' : 'channels'} · WF-33 ${song.receiver ? 'CH ' + song.receiver : 'off'} · A ${song.concertA} Hz</footer>
     <div>Strip routes ${song.audio.paths} · Send A ${song.audio.TapeA} · Send B ${song.audio.TapeB}</div>
-    ${song.routes ? html`<div>MIDI feeds ${song.routes.feeds} · Takes ${song.routes.takes} · Active ${song.routes.active}</div>` : null}
+    ${song.routes ? html`<div>MIDI feeds ${song.routes.feeds} · Piano rolls ${song.routes.rolls}</div>` : null}
   </section>`
 }
 
@@ -804,7 +817,7 @@ export class SongFiles extends LitElement {
     const { armed } = this.documents.transport.midi.describe()
     return html`
       ${meter('Current', this.documents.describe())}
-      <p>Song files include all PX-24XXL tracks, automation, MIDI channels, inputs, MIDI takes, instruments,
+      <p>Song files include all PX-24XXL tracks, automation, MIDI channels, inputs, piano roll notes, instruments,
         Scripture selections, mixer effects, routing, tuning and timing.</p>
       <p class="detail">Sampler pads, controller bindings and device choices stay on this desk.</p>
       ${armed.length ? html`<p>MIDI OUT stays armed on channels ${armed.join(', ')} when switching songs.</p>` : null}

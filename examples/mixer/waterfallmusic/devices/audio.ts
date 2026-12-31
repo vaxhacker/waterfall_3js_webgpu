@@ -438,7 +438,7 @@ function renderChannel(
   // The last lap repeats. It alone can be shorter than the cycle of the song.
   const several = takes.length > 1
   const whole = takes.at(-1)!.score
-  const score = fed || several ? whole : ownScore(whole, sequence.patternBars, chain)
+  const score = fed || several ? whole : ownScore(whole, sequence.stepBars, chain)
   const scores = takes.map((take, i) => (i < takes.length - 1 ? take.score : score))
   const rounds = (whole.bars ?? 1) / (score.bars ?? 1)
   const seconds = sequence.seconds / rounds
