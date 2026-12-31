@@ -12,6 +12,14 @@ const waveDepth = (amount: number) => (amount / 147) ** 3 + 0.01
 // the spread every random draw would hit exactly the same clamp.
 export const pitchLimit = (p: Patch) => (!p.mess && !p.delayWindow ? 1 + p.jitter! : 4)
 const waveRate = (n: number) => (n / 111) ** 3 + 0.01
+/** The longest setting of Grain size and of Crossfade, in ms. */
+const longest = 500
+/** Lengths in ms that Grain size reaches in Delay. A grain holds both its fades,
+ * and it ends before its voice starts again, eight grains later. */
+function delaySizes(p: Patch) {
+  const max = 8 * p.spacing!
+  return { min: Math.min(max, 2 * p.fade!), max: Math.min(max, longest) }
+}
 
 // The dials count in controller steps. Show the values of the engine on both
 // the generic panel and its accessible slider readout.
@@ -46,8 +54,8 @@ const dials: Dial[] = [
   slider('speed', 'Speed', 144),
   slider('scan', 'Scan', 192),
   slider('window', 'Window', 384),
-  slider('size', 'Grain size', 176, 500, 0, 1, ' ms'),
-  slider('fade', 'Crossfade', 185, 500, 0, 1, ' ms'),
+  slider('size', 'Grain size', 176, longest, 0, 1, ' ms'),
+  slider('fade', 'Crossfade', 185, longest, 0, 1, ' ms'),
   slider('pitch', 'Pitch', 1, 5, -3, 0.01, '×'),
   slider('scatter', 'Random pitch', 0.08, 4, 0, 0.01),
   slider('rate', 'Mod speed', 128),
@@ -414,6 +422,10 @@ export const device: Module = {
     if (['waveRate', 'rate', 'amount', 'low', 'high', 'offset', ...ricePoints].includes(key) && !p.mess)
       return false
     if (key === 'amount') return !!(p.engine || p.offset)
+    if (key === 'size' && p.engine) {
+      const { min, max } = delaySizes(p)
+      return min < max
+    }
     if (['spacing', 'delayWindow', 'delayPitch', 'jitter', 'waveRate'].includes(key)) return !!p.engine
     if (['speed', 'scan', 'window', 'pitch', 'scatter', 'rate'].includes(key)) return !p.engine
     return true
@@ -421,6 +433,7 @@ export const device: Module = {
   panelDial(d, p) {
     if (p.engine) {
       if (d.key === 'delayPitch') return { ...d, max: pitchLimit(p) }
+      if (d.key === 'size') return { ...d, ...delaySizes(p) }
       if (d.key === 'amount') return { ...d, display: n => `${Number(waveDepth(n).toFixed(4))}×` }
       if (d.key === 'stereo') return { ...d, display: n => `${Math.round((100 * n) / 256)}%` }
     }
