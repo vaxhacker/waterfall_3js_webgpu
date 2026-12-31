@@ -89,8 +89,8 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
-/** What every EQ in the racks of a scene plays. */
-export const rackEQs = (s: InsertFrame) => [...channelIds, 'Master' as const]
+/** The EQ plans for a whole scene or just the strips being measured. */
+export const rackEQs = (s: InsertFrame, strips: readonly TrackId[] = [...channelIds, 'Master']) => strips
   .filter(id => effectOrder(s, id).includes('EQ'))
   .map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s)))
 

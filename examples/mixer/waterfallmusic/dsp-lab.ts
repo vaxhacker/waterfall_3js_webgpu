@@ -3,6 +3,8 @@ import mixerStyles from './midi-mixer.css'
 import { effectOrder } from '@waterfallsim/studio/scene/effect-chains'
 import { soundLibrary } from '@waterfallsim/studio/scene/sound-studio'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { createInsert } from '@waterfallsim/studio/scene/insert'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { placeLabel } from '@waterfallmusic/sdk/chain-place'
@@ -190,12 +192,19 @@ function snapshot(
   // Match the song scheduler's sixteenths, including the restart at each bar.
   // Only the isolated processors hear them. No instrument notes or song events.
   const at = (step: number) => (step + ((step % barSteps) % 2) * swing) * (15 / tempo)
+  const plans = rackEQs(frame, [id])
   const hasRoom = effectOrder(settings, id).includes('Reverb')
   return (cancel, warn) => {
     const spaces = hasRoom ? measurementRooms(cancel) : undefined
     return async ({ left, right, rate }) => {
       cancel.throwIfAborted()
       const ctx = new OfflineAudioContext(2, left.length, rate)
+      // As in export, a moving band must be ready at the first sample.
+      // A live EQ can rest while loading, which would skew an offline reading.
+      if (plans.length) {
+        await readyToMove(ctx, () => plans)
+        cancel.throwIfAborted()
+      }
       const source = ctx.createBufferSource()
       const buffer = ctx.createBuffer(2, left.length, rate)
       buffer.getChannelData(0).set(left)

@@ -111,6 +111,9 @@ test('the EQs of a song are ready to move before its first note', async () => {
   // An EQ that was taken out keeps its settings, and nobody hears them.
   await prepare({ ...racked, effectChains: { Master: [] }, audioEqCRange: -6, audioEqCSpectral: 1 })
   assert.equal(loaded.length, 0, 'nor does one whose EQ has been taken out')
+  // Measuring one strip should not require an unrelated strip's worklet.
+  await m.readyToMove(ctx, () => m.rackEQs({ ...racked, audioEqCRange: -6 }, ['TapeA']))
+  assert.equal(loaded.length, 0)
   await prepare({ ...racked, audioEqCRange: -6 })
   assert.equal(loaded.length, 1)
   assert.ok(loaded[0].includes(m.dynamicProcessor))

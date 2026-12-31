@@ -473,7 +473,7 @@ test("the desktop lab compares offline probes without touching the project or st
 			undefined,
 			key,
 		);
-		if (key === "strip:Gate") {
+		if (key === "strip:Gate" || key === "strip:AUDIOWARMER") {
 			// The mock refuses new worklets. A dry fallback must not be measured.
 			const path = host.factory.path(new window.AbortController().signal);
 			await assert.rejects(path(stereo(tone(440))), /Insert processor unavailable/);
@@ -510,6 +510,20 @@ test("the desktop lab compares offline probes without touching the project or st
 	assert.ok(!readout().includes("Ref ·"));
 	assert.equal(desk.transport.playing, false);
 	assert.equal(desk.documents.save(), before);
+	// An unavailable moving band must not turn into a static EQ reading.
+	api.addStripDevice(desk.project, "Master", "strip:EQ");
+	const Context = window.OfflineAudioContext;
+	window.OfflineAudioContext = class extends Context {
+		audioWorklet = { async addModule() { throw Error("No module"); } };
+	};
+	host.source = "Master";
+	for (const audioEqCSpectral of [0, 1]) {
+		desk.project.tune({ audioEqCRange: -6, audioEqCSpectral });
+		await host.run();
+		await host.updateComplete;
+		assert.match(root.querySelector("[role=alert]")?.textContent ?? "", /EQ could not load/);
+	}
+	assert.equal(desk.transport.playing, false);
 	assert.deepEqual(errors, []);
 });
 
