@@ -52,6 +52,11 @@ const apart = [
   'sdk-music-recall.test.mjs', 'sdk-music-scheduler.test.mjs', 'sdk-generators.test.mjs',
   // These play a desk into memory and put its audio classes in the global scope.
   'sdk-music-loop.test.mjs', 'sdk-music-running-edit.test.mjs', 'sdk-music-song-time.test.mjs',
+  // These still hold 0.9 to 2.5 GB when they are done, windows and songs that Node keeps until
+  // the process ends. Two of them in one process passed the 4 GB that it may use on GitHub.
+  'sdk-music-transport-bar.test.mjs', 'sdk-music-tracks.test.mjs', 'sdk-music-device-facts.test.mjs',
+  'sdk-music-explorer.test.mjs', 'sdk-music-elements.test.mjs', 'sdk-music-catalog-stage.test.mjs',
+  'sdk-music-device-windows.test.mjs',
 ]
 
 const only = (names) => `(?:${names.map((name) => name.replace(/[\\^$.*+?()[\]{}|]/g, '\\$&')).join('|')})$`
