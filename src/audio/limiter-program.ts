@@ -38,6 +38,7 @@ export function createLimiterProgram(rate: number) {
   // A second, linear peak hold must fall for at least 3 ms after a
   // peak reaches one eighth of the ceiling. It bridges bass zero crossings.
   const drop = 1000 / (rate * 6)
+  const gapMemory = time(120)
   let gapWindow = 0, gapLevelRelease = 0, gapEdge = 0, linkedPeak = 0
   function configure(s: LimiterProgramSettings, recoverInGaps = false) {
     gapRelease = recoverInGaps ? time(Math.max(8, .08 * s.releaseMs)) : 0
@@ -120,7 +121,7 @@ export function createLimiterProgram(rate: number) {
     const probe = auditoryProbe()
     let sustained = 0
     let power = 0, peak = 0, prior = 0, first = 0, second = 0, lift = 0, allowance = 1
-    let recent = 0, support = 0, density = 0
+    let recent = 0, support = 0, density = 0, recentGaps = 0
     function detect(x: number, input: number, other: number) {
       if (gapRelease) recent = Math.max(Math.min(1, Math.abs(input)), recent * gapDecay)
       const square = x * x
@@ -144,12 +145,19 @@ export function createLimiterProgram(rate: number) {
         const remote = Math.min(1, 4 * other * other)
         const activity = local + link * Math.max(0, remote - local)
         density += (activity - density) * memory
-        // Fade out the fast path as clipped activity grows from 22% to 30%.
-        if (support < .5 && recent > .125 && density < .3 && sparseRelease > release) {
+        // Closely spaced, narrow hits can have little average power. Count
+        // quiet gaps while the peak is recent, even when density is high.
+        recentGaps *= 1 - gapMemory
+        if (support < .5 && recent > .125 && sparseRelease > release) {
           const quiet = Math.min(1, 2 - 4 * support)
-          const sparse = Math.min(1, 3.75 - 12.5 * density)
+          // Fade out the fast path as clipped activity grows from 22% to 30%.
+          const sparse = Math.min(1, Math.max(0, 3.75 - 12.5 * density))
           const fade = Math.min(1, 8 * recent - 1)
-          release += quiet * sparse * fade * (sparseRelease - release)
+          recentGaps += gapMemory * (quiet * fade)
+          // A single gap after a full peak lasts under 14 ms. Only repeated
+          // gaps can occupy more than 11% of the 120 ms average.
+          const isolated = Math.min(1, Math.max(0, (.18 - recentGaps) / .07))
+          release += quiet * sparse * fade * isolated * (sparseRelease - release)
         }
       }
       const magnitude = Math.abs(x)

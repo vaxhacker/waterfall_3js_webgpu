@@ -205,20 +205,35 @@ test('A short accent releases the linked quiet side before the next hit', () => 
   assert.ok(Math.abs(cut(end + 10 * 48)) < 1)
 })
 
+function trainChange(left, right, start, end, link, release) {
+  function level(limiterRecoversInGaps) {
+    const s = { ...base, ...counted, audioLimiterGain: 0, audioLimiterLink: link,
+      audioLimiterRelease: release, audioLimiterLevel: -12, audioLimiterOversample: 2,
+      audioLimiterTransient: 0, limiterRecoversInGaps }
+    const y = new Float32Array(left.length)
+    kernel.limiterKernel(rate).process(s, left, right, y, new Float32Array(right.length))
+    return rms(y, delay + start, delay + end)
+  }
+  return Math.abs(db(level(true) / level(false)))
+}
+
 test('Studio holds its gain through a dense train of gated hits', () => {
   const period = 24 * 48
   const left = tone(641, 16 * period, .016)
   const right = tone(917, left.length, .014)
   const pulse = tone(1000, period / 2, .92)
   for (let i = 1; i <= 14; i++) left.set(pulse, i * period)
-  function level(limiterRecoversInGaps) {
-    const s = { ...base, ...counted, audioLimiterGain: 0, audioLimiterLink: 100,
-      audioLimiterRelease: 200, audioLimiterLevel: -12, audioLimiterOversample: 2,
-      audioLimiterTransient: 0, limiterRecoversInGaps }
-    const y = new Float32Array(left.length)
-    kernel.limiterKernel(rate).process(s, left, right, y, new Float32Array(right.length))
-    return rms(y, delay + 10 * period, delay + 15 * period)
-  }
   // After the first few hits, quiet gaps should no longer trigger a fast reset.
-  assert.ok(Math.abs(db(level(true) / level(false))) < 1)
+  assert.ok(trainChange(left, right, 10 * period, 15 * period, 100, 200) < 1)
+})
+
+test('closely spaced short pulses do not keep reopening the main envelope', () => {
+  // The peaks are too brief for an energy detector alone to see the train.
+  const period = 17 * 48
+  const left = tone(641, 24 * period, .014)
+  const right = tone(917, left.length, .014)
+  const pulse = tone(1150, 6 * 48, .9)
+  for (let i = 0; i < pulse.length; i++) pulse[i] *= Math.min(1, i / 20, (pulse.length - i) / 40)
+  for (let i = 1; i <= 22; i++) left.set(pulse, i * period)
+  assert.ok(trainChange(left, right, 16 * period, 23 * period, 65, 750) < 1)
 })
