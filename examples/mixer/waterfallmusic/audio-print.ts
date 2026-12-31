@@ -3,7 +3,7 @@ import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import '@waterfallmusic/sdk/dropdown'
 import { LitElement, css, html, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { mixerBuses, stripReaches, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
 import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -43,7 +43,7 @@ export function audioStripRouting(project: MusicProject) {
             ? undefined
             : project.submix[row.id] === bus
               ? 'Already plays into this strip'
-              : stripReaches(project.submix, project.stripFeeds, bus, row.id)
+              : !project.canListen(bus, row.id)
                 ? 'Makes a loop · this strip feeds it'
                 : undefined,
         level: audioLevel(project, row.id, probes.post),
@@ -125,6 +125,11 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
       .map(({ id }) =>
         disconnect(stripHeading(project, id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
       )}
+    ${project.returns
+      .filter(id => project.returnOutput(id) === bus)
+      .map(id =>
+        disconnect(project.returnLabel(id), () => project.routeReturn(id, 'main'), 'Return to Main · '),
+      )}
     ${project.canUndoInput ? html`<button type="button" @click=${() => project.undoInput()}>Undo input</button>` : null}
     ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : null}
   </div>`
@@ -155,7 +160,6 @@ export class MusicAudioPrint extends LitElement {
       :host { display:block; container-type:inline-size; min-width:0; color-scheme:dark }
       section { padding:10px 12px; color:#e1edf1; background:linear-gradient(155deg,#263741,#121d24);
         font:600 12px/1.4 system-ui,sans-serif; border-top:1px solid #53636c }
-      p { color:#bfd1da; margin:6px 0 12px; font-weight:400; overflow-wrap:anywhere }
       footer button { width:auto; background:#16262d; color:#e8f5f7; border-color:#536c78 }
       button:disabled { opacity:.55 }
       header,footer { display:flex; flex-wrap:wrap; align-items:baseline; gap:4px 10px }
@@ -329,36 +333,21 @@ export class MusicAudioPrint extends LitElement {
     return ['Main', ...project.tracks.audio.map(id => stripHeading(project, id, titles.get(id)))]
   }
   /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
-  private clipAndSendControls() {
+  private clipControls() {
     const sources = this.labels()
     const { project } = this.transport
-    const modes = ['legacy', 'pre', 'post'] as const
-    const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
-      ${choiceMenu(
-        html,
-        { label, choices: ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'] },
-        modes.indexOf(project.sendModes[which]),
-        n => project.setSendMode(which, modes[n]!),
-      )}
-    </label>`
+    if (!this.clips || project.instruments.legacy) return null
     return html`<fieldset ?disabled=${!!this.job}>
-        ${
-          !this.clips || project.instruments.legacy
-            ? null
-            : ([0, 1] as const).map(
-                slot =>
-                  html`<label>Clip ${slot + 1} output ${choiceMenu(
-                    html,
-                    { label: 'Clip ' + (slot + 1) + ' output', choices: [...sources.slice(1), 'No Output'] },
-                    [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
-                    i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
-                  )}</label>`,
-              )
-        }
-        ${send('TapeA', 'Send A · all strips')}
-        ${send('TapeB', 'Send B · all strips')}
-      </fieldset>
-      <p>Pre ignores mute and level. Post follows both.</p>`
+        ${([0, 1] as const).map(
+          slot =>
+            html`<label>Clip ${slot + 1} output ${choiceMenu(
+              html,
+              { label: 'Clip ' + (slot + 1) + ' output', choices: [...sources.slice(1), 'No Output'] },
+              [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
+              i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
+            )}</label>`,
+        )}
+      </fieldset>`
   }
 
   protected override render() {
@@ -370,7 +359,7 @@ export class MusicAudioPrint extends LitElement {
     const selected = this.source ? ids.indexOf(this.source) + 1 : 0
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
-      ${this.clipAndSendControls()}
+      ${this.clipControls()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
         <label>Audio From ${choiceMenu(html, { label: 'Audio From', choices: sources }, selected, n => {

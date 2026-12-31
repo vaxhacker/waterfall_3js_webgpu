@@ -1,5 +1,6 @@
 import {
   mixerBuses,
+  checkedReturns,
   checkedSends,
   legacySends,
   type SendModes,
@@ -46,7 +47,7 @@ import {
   type TrackRouting,
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
-import { readReturns, type LentReturns } from '@waterfallmusic/sdk/returns'
+import { readReturns, returnGraph, returnIds, type ReturnLanes } from '@waterfallmusic/sdk/returns'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -95,8 +96,8 @@ type SongVersion =
       sendModes?: SendModes
       stripFeeds?: StripFeeds
       constellation?: Rack
-      /** Returns C and D. A song without them has no such field. */
-      returns?: LentReturns
+      /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
+      returns?: ReturnLanes
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
     })
@@ -232,12 +233,13 @@ function inputChannel(song: MusicSong, id: InputId): number {
 }
 
 /** A lent strip takes sends only, so nothing else in the song may use it. */
-function checkedSongReturns(song: Extract<MusicSong, { version: 3 }>) {
+function checkedSongReturns(song: LoadedSong) {
   const returns = readReturns(song.returns)
   const audio = song.trackLayout?.audio
   if (!Object.keys(returns).length || !same(returns, song.returns) || !audio)
-    throw TypeError('Expected return C or D with a track layout.')
-  const strips = new Set<string>(Object.values(returns).map(lane => lane.strip))
+    throw TypeError('Expected returns with a track layout.')
+  const lanes = Object.values(returns).filter(lane => lane !== null)
+  const strips = new Set<string>(lanes.flatMap(lane => ('strip' in lane ? [lane.strip] : [])))
   const { submix = {}, stripFeeds = {} } = song
   const used = [
     ...audio,
@@ -247,8 +249,11 @@ function checkedSongReturns(song: Extract<MusicSong, { version: 3 }>) {
     ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
   ]
   if (used.some(id => strips.has(id))) throw TypeError('A return shares its strip with a track.')
-  if (Object.values(returns).some(lane => Object.keys(lane.sends).some(id => !audio.some(bus => bus === id))))
-    throw TypeError('A return has a send from a missing track.')
+  // A return may also send to a return, by its letter.
+  const known = new Set<string>([...audio, ...returnIds, 'sends'])
+  if (lanes.some(({ to = 'sends', sends = {} }) => [to, ...Object.keys(sends)].some(id => !known.has(id))))
+    throw TypeError('A return has a link to a missing track.')
+  checkedReturns(returnGraph(returns), submix, stripFeeds)
   return returns
 }
 
@@ -446,7 +451,7 @@ function readSong(text: string) {
       song.sendModes = checkedSends(song.sendModes)
       if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
     }
-    if (song.version === 3 && song.returns !== undefined) song.returns = checkedSongReturns(song)
+    if (modern && song.returns !== undefined) song.returns = checkedSongReturns(song)
     const normalized = savedRouting(sequence, song.submix, song.sendModes)
     const expected =
       modern && !normalized.routing ? channelNumbers.map(n => sequence.routing(n)) : normalized.routing
@@ -577,7 +582,7 @@ export class MusicDocuments extends EventTarget {
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
-    const returns = this.project.usedReturns
+    const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
       soundVersion: this.project.soundVersion,

@@ -24,7 +24,7 @@ The page remembers these preferences in browser storage when available. They sta
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
 5. To keep the sound, choose **Export WAV** at the right end of the bar (behind the tuning fork in a narrow window) and press Enter. That saves the whole song from Main. See [Export](#export-the-song-or-its-tracks) for single tracks and loops. For a single pattern, use [Print audio](#print-a-pattern).
 
-New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
+New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master stays available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
 
 SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control only works tracks that exist. The limits are 16 MIDI and 16 audio tracks. Songs saved before track membership was recorded reopen with all 31 audio strips and keep them. Only adding another is refused.
 
@@ -140,7 +140,13 @@ Use **Undo input** for the last input move. **Undo strip routing** covers the la
 
 Set **Audio To** on the source audio strip to Main, another strip or Sends Only. Routing two strips into a third sums their post-mixer signals before that strip's inserts. The original direct paths to Main close. Mute or lower the group to hear the effect. Solo the group to include its upstream strips. Solo one feeder to keep its path through the group. Each receiving strip also retains its other inputs. Use an empty strip for a dedicated submix.
 
-Choose a send mode independently for returns A and B. The choice applies to every strip feeding that return. Existing songs use **Legacy**, after pan but before Dry, with mute closing the send. **Pre** uses the insert output before pan, mute and Dry. **Post** follows pan, mute and Dry. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
+A new song has returns A and B. Use **+** and **−** beside **Returns** to have up to four. Press **Returns** to hide or show them. Click a name to change it. Each track has one send for every return.
+
+Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three. **Post Pan** appears on A and B in older songs. It follows pan and mute, but not the level.
+
+**Audio To** on a return chooses Main, a track or **Sends Only**. A route that would feed back is disabled, and so is the send of a track that a return plays into. Returns can also send to each other and to themselves. These sends are off until you press the dial. A limiter keeps what comes back below −6 dBFS, and each lap takes at least 2.7 ms. Remove an enabled send with × in the signal chain of the return.
+
+Solo on a return silences the direct sound of every track and keeps their sends. Solo on a track leaves the returns audible. A return with no active effect stays silent to avoid adding a dry copy. Enable Echo, Reverb or an insert that changes the signal before auditioning a send. **Sends Only** removes the direct path but leaves the send levels and tap points intact.
 
 ### Print a pattern
 
@@ -336,7 +342,8 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 
 | Module                                                             | Public interface                                                                                                                           |
 | ------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes and feeds them                                            |
+| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes, names, routes and feeds them                             |
+| `@waterfallmusic/sdk/return-strips`                                | `returnStrips` and `returnControls` put the returns into `sound-mixer`. `sendsOf` lists the sends of a strip                               |
 | `@waterfallsim/sdk/input`                                          | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                                             |
 | `@waterfallsim/studio/controls/midi-input`                         | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                                    |
 | `@waterfallsim/studio/controls/devices`                            | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`                           |

@@ -23,7 +23,7 @@ async function bundle(contents) {
 }
 
 function setup() {
-  const { MusicProject, mixKey, renderSong } = window
+  const { mixKey, renderSong } = window
   /** Two instruments on two strips, quiet enough to stay clear of the master limiter. */
   function song(first = 0) {
     const p = new MusicProject()
@@ -237,14 +237,178 @@ async function live({ eq, glue, ids }) {
   return { sampleRate, offset: origin * sampleRate - zero, late, missing, top, at: at / 48000, db: 10 * Math.log10(error / power) }
 }
 
+/** One click through the limited way back, on its own. Gives the time of one lap and its levels. */
+async function lap() {
+  const { audioNodes, returnLoop } = window
+  const ctx = new OfflineAudioContext(2, 48000, 48000)
+  const target = ctx.createGain(), send = ctx.createGain(), source = ctx.createBufferSource()
+  const other = ctx.createGain(), sum = ctx.createChannelMerger(2)
+  source.buffer = ctx.createBuffer(1, 1, 48000)
+  source.buffer.getChannelData(0)[0] = .2
+  send.gain.value = .5
+  const nodes = audioNodes(ctx)
+  source.connect(target).connect(send).connect(returnLoop(nodes, target).input)
+  // The same send into another return, which does not come back.
+  target.connect(send).connect(returnLoop(nodes, other).input)
+  target.connect(sum, 0, 0)
+  other.connect(sum, 0, 1)
+  sum.connect(ctx.destination)
+  source.start()
+  const pcm = await ctx.startRendering()
+  return [0, 1].map(side => {
+    const hits = []
+    pcm.getChannelData(side).forEach((x, i) => { if (Math.abs(x) > .02) hits.push([i, x]) })
+    return hits
+  })
+}
+
+/** All four returns into all four, every send at the top, with effects that add as much level as they can. */
+async function runaway({ seconds }) {
+  const { song, load } = window.desk
+  const { mixKey, renderSong } = window
+  const { p, strips: [a, b] } = song()
+  for (const _ of 'CD') p.addReturn()
+  const loud = [['EQ', 'Glue'], { EqAGain: 12, EqBGain: 12, EqCGain: 12, EqDGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRatio: 2, GlueMakeup: 12 }]
+  for (const id of p.returns) {
+    load(p, id, ...loud, id < 'C' ? 0 : 6)
+    p.setReturnMode(id, 'post')
+    for (const bus of [a, b]) p.setSend(bus, id, 6)
+    for (const to of p.returns) p.setSend(id, to, 0)
+  }
+  p.tune({ [mixKey(a, 'Dry')]: 6, [mixKey(b, 'Dry')]: 6 })
+  const out = {}
+  for (const id of ['C', 'D']) {
+    // The tap sits before the Master, whose own limiter would hide a runaway.
+    const pcm = await renderSong(p, seconds, { bus: p.returnChannel(id), stage: 'mixer' })
+    const parts = 12, size = Math.floor(pcm.length / parts)
+    out[id] = Array.from({ length: parts }, (_, i) => {
+      let top = 0
+      for (const ear of [0, 1]) for (const x of pcm.getChannelData(ear).subarray(i * size, (i + 1) * size)) {
+        if (!Number.isFinite(x)) return NaN
+        top = Math.max(top, Math.abs(x))
+      }
+      return top
+    })
+  }
+  // Without the sends between the returns, for comparison.
+  for (const from of p.returns) for (const to of p.returns) p.enableSend(from, to, false)
+  const plain = await renderSong(p, seconds / 12, { bus: p.returnChannel('C'), stage: 'mixer' })
+  out.plain = window.desk.peak(plain)
+  p.close()
+  return out
+}
+
+/** What solo leaves of tracks and returns, and a return that plays through a track. */
+async function solos({ eq }) {
+  const { song, load, peak, rest, render } = window.desk
+  const { mixKey } = window
+  const { p, strips: [a, b] } = song()
+  p.tune({ [mixKey(a, 'Dry')]: -30, [mixKey(b, 'Dry')]: -30 })
+  p.addReturn()
+  load(p, 'C', ...eq, -30)
+  p.setReturnMode('C', 'pre')
+  p.setSend(a, 'C', -3)
+  const C = p.returnChannel('C')
+  const both = await render(p)
+  p.tune({ [mixKey(C, 'Solo')]: 1 })
+  const only = await render(p)
+  p.tune({ [mixKey(C, 'Solo')]: 0, [mixKey(C, 'Mute')]: 1 })
+  const dry = await render(p)
+  p.tune({ [mixKey(C, 'Mute')]: 0, [mixKey(a, 'Solo')]: 1 })
+  const track = await render(p)
+  p.tune({ [mixKey(a, 'Solo')]: 0, [mixKey(b, 'Mute')]: 1 })
+  const muted = await render(p)
+  p.tune({ [mixKey(b, 'Mute')]: 0 })
+  const out = { wet: peak(only), 'solo return': rest(only, [both], [dry]), 'solo track': rest(track, [muted]) }
+  // Through an empty track with nothing on it a return sounds the same.
+  const c = p.addAudioTrack()
+  p.routeReturn('C', c)
+  out.through = rest(await render(p), [both])
+  p.tune({ [mixKey(C, 'Solo')]: 1 })
+  out['through, solo return'] = rest(await render(p), [only])
+  p.tune({ [mixKey(C, 'Solo')]: 0, [mixKey(a, 'Solo')]: 1 })
+  out['through, solo track'] = rest(await render(p), [muted])
+  p.tune({ [mixKey(a, 'Solo')]: 0 })
+  p.routeReturn('C', 'sends')
+  out['sends only'] = rest(await render(p), [dry])
+  // Heard only by way of B.
+  load(p, 'B', ...eq, -30)
+  p.enableSend('C', 'B')
+  p.setSend('C', 'B', 0)
+  out['by way of B'] = rest(await render(p), [dry])
+  p.removeReturn('C')
+  out.removed = rest(await render(p), [dry])
+  p.close()
+  return out
+}
+
+/** Stop in the middle of a loop that would go on forever. */
+async function stopped() {
+  const { song, load } = window.desk
+  const { MusicTransport } = window
+  const { p, strips: [a] } = song()
+  p.addReturn()
+  load(p, 'C', ['EQ'], { EqBGain: 12, EqCGain: 12 }, 6)
+  p.setSend(a, 'C', 0)
+  p.setSend('C', 'C', 0)
+  const transport = new MusicTransport(p)
+  await transport.play()
+  if (!transport.playing) throw Error(transport.error || 'Playback failed')
+  const meter = p.audio.context.createAnalyser()
+  meter.fftSize = 32768
+  p.audio.output.connect(meter)
+  const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
+  const top = () => {
+    const x = new Float32Array(meter.fftSize)
+    meter.getFloatTimeDomainData(x)
+    return x.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+  }
+  await wait(3)
+  const playing = top()
+  transport.stop()
+  await wait(2.5)
+  const after = top()
+  p.close()
+  return { playing, after }
+}
+
 const browser = await launchChrome({ ...quiet, args: [...(quiet.args ?? []), '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const page = await soundPage(browser, await bundle(`
     import { MusicProject } from '@waterfallmusic/sdk/project'
     import { MusicTransport, renderSong, renderStrips, renderTap } from '@waterfallmusic/sdk/transport'
     import { mixKey } from '@waterfallsim/studio/scene/mixer'
-    Object.assign(window, { MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey })`))
+    import { returnLoop } from '@waterfallsim/studio/scene/return-loop'
+    import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
+    Object.assign(window, { MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
   await page.evaluate(setup)
+  const [click, across] = await page.evaluate(lap)
+  console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
+  const solo = await page.evaluate(solos, { eq })
+  console.log('solo', JSON.stringify(solo))
+  const loop = await page.evaluate(runaway, { seconds: 240 })
+  console.log('at the top', JSON.stringify(loop))
+  const quietly = await page.evaluate(stopped)
+  console.log('stop', JSON.stringify(quietly))
+  // 128 samples, or 2.7 ms, are the least that Web Audio can play a loop with.
+  assert.deepEqual(click.slice(0, 3).map(([at]) => at), [0, 128, 256])
+  assert.ok(Math.abs(click[1][1] / click[0][1] - .5) < .01, 'a quiet send passes the limiter unchanged')
+  assert.ok(solo.wet > .0005, 'the return is silent')
+  // The guard behind the mixer bends the sum a little, so allow 1% of the return.
+  for (const [name, x] of Object.entries(solo))
+    if (name === 'by way of B') assert.ok(x > solo.wet * .1, name)
+    else if (name !== 'wet') assert.ok(x < solo.wet * .01, name + ': ' + x)
+  for (const id of ['C', 'D']) {
+    assert.ok(loop[id].every(Number.isFinite), 'not a number')
+    // The first part fills up. After that nothing grows any more.
+    assert.ok(Math.max(...loop[id].slice(6)) < Math.max(...loop[id].slice(1, 6)) * 1.1, id + ' keeps growing')
+  }
+  assert.ok(quietly.playing > .01, 'the loop is silent')
+  assert.equal(quietly.after, 0, 'the loop goes on after Stop')
+  if (process.argv.includes('loops')) {
+    await browser.close()
+    process.exit(0)
+  }
   const out = await page.evaluate(exports, { reverb, eq, glue })
   console.log(JSON.stringify(out, null, 1))
   const played = {}

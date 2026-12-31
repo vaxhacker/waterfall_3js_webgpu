@@ -545,6 +545,104 @@ test('the fixed devices of the returns and Master have the same bar and stay', a
   }
 })
 
+test('+ and − in the Audio Mixer work the returns, and hiding them changes nothing', async t => {
+  const all = await desk(t)
+  const { project, desktop, settle, deep, button, click, errors } = all
+  project.addAudioTrack()
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const letters = () => deep('mix-strip[data-return]', mixer).map(el => el.dataset.return).join('')
+  assert.equal(letters(), 'AB')
+  await click(mixer, 'Add return')
+  await click(mixer, 'Add return')
+  assert.equal(letters(), 'ABCD')
+  assert.ok(button(mixer, 'Add return').disabled)
+  const full = song(all)
+  await click(mixer, 'Show returns')
+  assert.equal(letters(), '')
+  assert.equal(song(all), full)
+  await click(mixer, 'Show returns')
+  // The last added one is selected and goes first.
+  await click(mixer, 'Remove return')
+  assert.equal(letters(), 'ABC')
+  await click(mixer, 'Undo remove Return D')
+  assert.equal(letters(), 'ABCD')
+  assert.equal(song(all), full)
+  assert.deepEqual(errors, [])
+})
+
+test('one Undo brings a reset strip back with its sends to every return', async t => {
+  const all = await desk(t)
+  const { project, desktop, settle, deep, click, errors } = all
+  const strip = project.addAudioTrack()
+  project.addReturn()
+  project.setSend(strip, 'A', -6)
+  project.setSend(strip, 'C', -9)
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const undo = () => deep('button', mixer).filter(b => b.textContent.trim() === 'Undo change').length
+  const levels = () => ['A', 'C'].map(id => project.sendLevel(strip, id))
+  await mixer.selectSource(strip)
+  await settle()
+  const before = song(all)
+  const name = project.audioLabel(strip)
+  await click(mixer, 'Reset ' + name + ' strip')
+  assert.deepEqual(levels(), [-60, -60])
+  assert.equal(undo(), 1)
+  await click(mixer, 'Undo change')
+  assert.equal(song(all), before)
+  assert.equal(undo(), 0)
+  // With nothing but the send to C there are no settings to bring back.
+  project.setSend(strip, 'A', -60)
+  await settle()
+  await click(mixer, 'Reset ' + name + ' strip')
+  assert.deepEqual([levels(), undo()], [[-60, -60], 1])
+  await click(mixer, 'Undo change')
+  assert.deepEqual([levels(), undo()], [[-60, -9], 0])
+  assert.deepEqual(errors, [])
+})
+
+test('Undo change goes back through cleared sends and a reset, and never reaches a new return', async t => {
+  const { project, desktop, settle, deep, click, errors } = await desk(t)
+  const strip = project.addAudioTrack()
+  project.addReturn()
+  for (const id of ['A', 'C']) project.setSend(strip, id, -6)
+  project.setSend('C', 'A', -12)
+  await desktop.open('mixer')
+  await settle()
+  const [mixer] = deep('sound-mixer')
+  const undo = () => deep('button', mixer).filter(b => b.textContent.trim() === 'Undo change').length
+  const levels = () => [project.sendLevel(strip, 'A'), project.sendLevel(strip, 'C'), project.sendLevel('C', 'A')]
+  await mixer.selectSource(project.returnChannel('C'))
+  await settle()
+  await click(mixer, 'Reset Return C strip')
+  assert.deepEqual(levels(), [-6, -6, -60], 'A return sends on to others, and that is its own')
+  await click(mixer, 'Clear sends to Return C')
+  assert.deepEqual(levels(), [-6, -60, -60])
+  await mixer.selectSource('TapeA')
+  await settle()
+  await click(mixer, 'Clear sends to Return A')
+  assert.deepEqual(levels(), [-60, -60, -60])
+  for (const back of [[-6, -60, -60], [-6, -6, -60], [-6, -6, -12]]) {
+    await click(mixer, 'Undo change')
+    assert.deepEqual(levels(), back)
+  }
+  assert.equal(undo(), 0)
+  await mixer.selectSource(project.returnChannel('C'))
+  await settle()
+  await click(mixer, 'Clear sends to Return C')
+  assert.equal(undo(), 1)
+  project.removeReturn('C')
+  await settle()
+  assert.equal(undo(), 0)
+  project.addReturn()
+  await settle()
+  assert.equal(undo(), 0, 'A new Return C got the undo of the old one')
+  assert.deepEqual(errors, [])
+})
+
 test('without a rack of the host the shared mixer keeps its own', async t => {
   const { window, project, api, desktop, settle, deep } = await desk(t)
   const strip = project.addAudioTrack()
@@ -690,13 +788,16 @@ test('a replaced track has its own strip, chain and picker', async t => {
   await settle()
   assert.equal(deep('music-device-browser').length, 0)
   assert.ok(old.every(input => !input.isConnected))
+  // Returns A and B are still the same ones when only the tracks go.
+  const ofReturn = input => !!input.getRootNode().host.getRootNode().host?.dataset.return
   const next = names()
+  assert.equal(next.filter(ofReturn).length, 2)
   project.removeMidiTrack(1)
   project.removeAudioTrack(bus)
   project.addMidiTrack()
   project.addAudioTrack()
   await settle()
-  assert.ok(next.every(input => !input.isConnected))
+  assert.ok(next.every(input => input.isConnected === ofReturn(input)))
 })
 
 test('a queued redraw cannot subscribe a detached mixer or Export window', async t => {
