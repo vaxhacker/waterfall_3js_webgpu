@@ -1,4 +1,4 @@
-import { midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
+import { belowFullScale, midiPan } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { guitarBypassed } from '@waterfallmusic/sdk/guitar/devices'
 import { recording } from '@waterfallmusic/sdk/devices/tape'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -451,6 +451,7 @@ function renderChannel(
   const seconds = sequence.seconds / rounds
   const gain = (part.expression * part.volume) / (127 * 127)
   const placed = midiPan(part.pan)
+  const moved = part.pan !== 64
   rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
   const length = Math.ceil(rate * seconds)
   // A channel that repeats within the cycle runs on there in an export too.
@@ -600,8 +601,10 @@ function renderChannel(
       for (let i = 0; i < left.length; i++) {
         const l = input.left[i]! * gain
         const r = input.right[i]! * gain
-        left[i] = left[i]! + l * placed.left[0] + r * placed.right[0]
-        right[i] = right[i]! + l * placed.left[1] + r * placed.right[1]
+        const toLeft = l * placed.left[0] + r * placed.right[0]
+        const toRight = l * placed.left[1] + r * placed.right[1]
+        left[i] = left[i]! + (moved ? belowFullScale(toLeft) : toLeft)
+        right[i] = right[i]! + (moved ? belowFullScale(toRight) : toRight)
       }
     }
   }
