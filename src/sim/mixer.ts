@@ -1017,7 +1017,8 @@ export function createMixer(
         }
         separate?.align(plan)
       },
-      /** `chosen` is false for a strip that only carries the return of a soloed track. */
+      /** `chosen` is false for a strip that only carries a soloed track to Main,
+       * as its group or with a return of that track. */
       update(s: MixerFrame, carrying: Set<Bus>, exclusive: boolean, sending: boolean, chosen: boolean) {
         const solo = carrying.has(id)
         const quiet = solo || !chosen
@@ -1236,7 +1237,10 @@ export function createMixer(
         fed.add(to)
         strip.preSend ||= returns[to]!.mode === 'pre'
       }
-      junctions.get(strip.id)?.update(s, carrying, returnsOnly, sending, !soloedTracks || soloedTracks.sources.has(strip.id))
+      // A strip that is not heard has closed outputs already. Leave its own
+      // sound running for a soloed strip that listens to it.
+      const chosen = !audible?.has(strip.id) || soloedTracks!.sources.has(strip.id)
+      junctions.get(strip.id)?.update(s, carrying, returnsOnly, sending, chosen)
       strip.insert.update(s, strip.wait, open || strip.preSend || strip.postReaders > 0, false, area)
       if (a) fed.add('TapeA')
       if (b) fed.add('TapeB')

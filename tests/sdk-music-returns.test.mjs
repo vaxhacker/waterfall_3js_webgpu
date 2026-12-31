@@ -934,6 +934,55 @@ test('solo hears a return through a track and a group without their own voices o
   assert.deepEqual(hear({ [mixKey(a, 'Solo')]: 1 }), [a, mic])
 })
 
+/** The mixer on the frames that Music plays. It reads the sum of all paths
+ * from the input of a strip to a node, with some dials turned. */
+function playing(t, p) {
+  const { mixer, main, tape } = graph()
+  t.after(() => mixer.close())
+  // The rack here has a unity effect.
+  for (const unit of [tape.a, tape.b]) unit.input.connect(unit.post)
+  mixer.submix(...patched(p))
+  const levels = (to, dials) => {
+    mixer.update({ ...p.frame(0), ...dials })
+    return Object.fromEntries(p.tracks.audio.flatMap(bus => {
+      const level = transfer(mixer.inputs[bus], to)
+      return level > 1e-9 ? [[bus, +level.toFixed(6)]] : []
+    }))
+  }
+  return { mixer, main, tape, levels }
+}
+
+test('soloing a track plays it through its group, without what else plays there', t => {
+  const { p, strips: [a, group, next, other, mic] } = desk(t, 5)
+  p.routeStrip(a, group)
+  p.routeStrip(group, next)
+  p.routeStrip(other, next)
+  p.listenTo(group, mic, 'pre')
+  p.setSend(group, 'B', -6)
+  p.tune({ audioTapeBLevel: 0 })
+  const { main, tape, levels } = playing(t, p)
+  const both = solo => [levels(main, { [mixKey(solo, 'Solo')]: 1 }), levels(tape.b.input, { [mixKey(solo, 'Solo')]: 1 })]
+  const wet = +amp(-6).toFixed(6), sum = +(1 + amp(-6)).toFixed(6)
+  assert.deepEqual(both(a), [{ [a]: sum }, { [a]: wet }], 'one track of the group')
+  assert.deepEqual(both(group), [{ [a]: sum, [group]: sum, [mic]: sum }, { [a]: wet, [group]: wet, [mic]: wet }], 'the group')
+  assert.deepEqual(both(next), [
+    { [a]: sum, [group]: sum, [next]: 1, [other]: 1, [mic]: sum }, { [a]: wet, [group]: wet, [mic]: wet },
+  ], 'the group behind it')
+  assert.deepEqual(both(other), [{ [other]: 1 }, {}], 'another track')
+})
+
+test('a soloed track keeps the track it listens to', t => {
+  const { p, strips: [a, group, source, listener] } = desk(t, 4)
+  p.routeStrip(a, group)
+  const { mixer, main, levels } = playing(t, p)
+  for (const stage of ['pre', 'post']) {
+    p.listenTo(listener, source, stage)
+    mixer.submix(...patched(p))
+    assert.deepEqual(levels(main, { [mixKey(listener, 'Solo')]: 1 }), { [source]: 1, [listener]: 1 }, stage)
+    assert.deepEqual(levels(main, { [mixKey(a, 'Solo')]: 1 }), { [a]: 1 }, stage)
+  }
+})
+
 test('automation cannot open a send that would feed back', () => {
   const { mixer, main, a, tape } = graph()
   const s = { ...defaults, [mixKey('Falls', 'TapeA')]: -6, [mixKey('Drone', 'TapeA')]: -6 }
