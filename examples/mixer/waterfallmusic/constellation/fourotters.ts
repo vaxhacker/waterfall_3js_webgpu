@@ -281,23 +281,22 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input.connect(processor).connect(output)
   }
 
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
-          outputChannelCount: [2],
-          processorOptions: flight(current),
-        })
-        send = next => processor.port.postMessage(next)
-        node = processor
-        input.connect(processor).connect(output)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const processor = new AudioWorkletNode(ctx, 'wf-fourotters', {
+        outputChannelCount: [2],
+        processorOptions: flight(current),
       })
-      .catch(offline)
-
+      send = next => processor.port.postMessage(next)
+      node = processor
+      input.connect(processor).connect(output)
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || dials.every(d => current[d.key] === p[d.key])) return
       current = { ...p }
@@ -325,6 +324,7 @@ export const device: Module = {
   tone: ['tone', 'frequency', 'grain', 'fade', 'spread', 'trim'],
   id: 'fourotters',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   title: 'Otter Space',
   accent: '#80f6df',

@@ -374,19 +374,18 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     attach(script, kernel.receive)
   }
 
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void load(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
-        live = node
-        attach(node, event => node.port.postMessage(event))
-      })
-      .catch(offline)
-
+    ready = load(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-cavern', { outputChannelCount: [2] })
+      live = node
+      attach(node, event => node.port.postMessage(event))
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || (previous && dials.every(d => previous![d.key] === p[d.key]))) return
       send({
@@ -426,6 +425,7 @@ export const device: Module = {
   id: 'cavern',
   title: 'Cavern Clubhouse',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   accent: '#7de3cc',
   help: 'Drag the speaker and hanging mic or use the arrow keys. Aim in air or tilt the tone on a surface. Each pair of sockets sends its sum to the right. Knock tests the cone directly.',

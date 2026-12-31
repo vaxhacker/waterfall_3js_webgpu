@@ -7,9 +7,6 @@ import '@waterfallmusic/sdk/soft-key'
 import { DevicePrograms } from '@waterfallmusic/sdk/programs'
 import { studioModulators } from '@waterfallmusic/sdk/studio-routes'
 import { studioApp } from '@waterfallmusic/sdk/track-devices'
-import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
-import { devices, ids as constellationIds, type Rack } from '@waterfallmusic/sdk/constellation/bank'
-import { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { installAppearance, type DesktopPictures } from '@waterfallmusic/sdk/appearance'
 import { musicCommands, musicAutomation } from '@waterfallmusic/sdk/automation'
 import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
@@ -57,7 +54,7 @@ import type { VoiceId } from '@waterfallsim/studio/scene/voice'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
-import { deviceStrips, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
@@ -266,12 +263,6 @@ export function createWorkstation(
     returnsShown = on
     shell.requestUpdate()
   }
-  const readTick = () => sequence.generatorPosition(transport.position)
-  const editRack = (event: CustomEvent<{ constellation: Rack }>) => {
-    // Rack edits belong to the song, outside the Studio settings listener.
-    event.stopPropagation()
-    project.setConstellation(event.detail.constellation)
-  }
   desktop.install(
     documentsApp(documents),
     historyApp(history),
@@ -380,28 +371,6 @@ export function createWorkstation(
         </sound-mixer>`
       },
     },
-    ...constellationIds
-      .filter(id => !deviceNames.has('constellation-' + id))
-      .map((id): DesktopApp => {
-        const device = devices[id]!
-        return {
-          id: 'constellation-' + id,
-          title: device.title,
-          description: device.kind + ' · ' + device.help,
-          icon: device.kind === 'instrument' ? 'sound' : 'sliders',
-          width: 890,
-          group: 'Whole song',
-          view: () =>
-            html`<div @tune=${editRack}>${devicePanel(id, {
-              settings: { ...project.settings, constellation: project.constellation },
-              editor: true,
-              running: transport.playing,
-              readTick,
-              scene: project.scene,
-              ...deviceStrips(project, id),
-            })}</div>`,
-        }
-      }),
   )
   const appearance = installAppearance(shell, pictures, attachControllers)
   const { wallpaper } = appearance

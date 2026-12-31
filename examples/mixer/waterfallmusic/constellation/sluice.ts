@@ -327,21 +327,21 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input.connect(offline)
     offline.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
-        live = node
-        cue = c => node.port.postMessage(c)
-        for (const c of waiting.splice(0)) cue(c)
-        input.connect(node)
-        node.connect(output)
-      })
-      .catch(fallback)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-sluice', { outputChannelCount: [2] })
+      live = node
+      cue = c => node.port.postMessage(c)
+      for (const c of waiting.splice(0)) cue(c)
+      input.connect(node)
+      node.connect(output)
+    })
   return {
     input,
+    ready,
     update(_patch, _root, bpm) {
       tempo = bpm
     },
@@ -383,6 +383,7 @@ export const device: Module = {
   id: 'sluice',
   title: 'Sluice',
   kind: 'effect',
+  bufferFrames: 512,
   accent: '#49c9ff',
   patterns: true,
   tone: ['edge', 'morph'],

@@ -10,7 +10,7 @@ import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { channelIds, deviceKeys, insertKeys, isInsert, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { createInsert, followEQ, sameOrder } from '@waterfallsim/studio/scene/insert'
 import { keepBeat } from '@waterfallsim/studio/scene/score-beat'
-import { effectOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, masterEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TapeId } from '@waterfallsim/studio/scene/tape-design'
 import { audioDefaults } from '@waterfallsim/studio/scene/audio-design'
 import { pcmSource } from '@waterfallsim/studio/scene/pcm-source'
@@ -326,7 +326,7 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
   insert(id:ChannelId){return this.quiet ? undefined : this.lead?.insert(id)}
   get timing(){
     const timing = this.lead?.timing ?? immediate
-    const deck = this.route.deck.includes('EQ') ? this.lead?.masterSeconds ?? 0 : 0
+    const deck = this.route.deck.includes('EQ') || (this.patchSources && this.route.deck.includes('Tape')) ? this.lead?.masterSeconds ?? 0 : 0
     return { ...timing, master: deck + this.fade.master.seconds + this.fade.limiter.seconds }
   }
   get keyTap() {
@@ -434,6 +434,10 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     reader.refresh()
     this.taps.add(reader)
     return { node, close: reader.close }
+  }
+  /** Actual delay to a strip tap, before any remaining return or Master stages. */
+  tapSeconds(bus: Bus, stage: StripTapStage) {
+    return this.lead?.tapSeconds(bus, stage) ?? 0
   }
   readonly readBeat = () => this.lead?.readBeat()
   private mix: Crossfader | undefined
@@ -809,7 +813,8 @@ export class SoundMixer<C extends AudioContext | OfflineAudioContext> {
     else if (delayed && (this.route.crossed || splitClocks)) this.sharedEQ = true
     else if (p && !delayed) this.sharedEQ = false
     const worklets = !!this.ctx.audioWorklet
-    const crossed = this.sharedEQ || crossesFader(order, design, worklets) ||
+    // A host supplies one chain for the sum, including positions before Tape and EQ.
+    const crossed = hostedOrder(design, 'Master').length > 0 || this.sharedEQ || crossesFader(order, design, worklets) ||
       (bass && shapesDeck(order, design, worklets, this.eqSolo))
     let toShared = false
     if (crossed !== this.route.crossed || !sameOrder(order, this.route.order)) {

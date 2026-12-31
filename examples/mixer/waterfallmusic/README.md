@@ -77,7 +77,7 @@ Swing, transpose, velocity and every device still apply to these notes. A track 
 
 **Export WAV** in the bottom toolbar opens the Export window with the keyboard on **Export**.
 
-- **Track** is Main, one audio track, or **All individual tracks**. Tracks are saved after their faders, all at the same length. More than one file arrives as `waterfallmusic-tracks.zip`. Tracks with nothing routed to them and silent ones are left out.
+- **Track** is Main, one audio track, or **All individual tracks**. Tracks are saved after their faders, all at the same length. Each file starts on the selected bar. Export renders the processing delay beyond the end and trims it from the front at the tap used for that file. More than one file arrives as `waterfallmusic-tracks.zip`. Tracks with nothing routed to them and silent ones are left out.
 - **Start bar** and **Length in bars** cover the whole song at first. A start in the middle sounds as if you pressed Play there. A longer length keeps the song going round, and generators that change with every loop keep changing. A file lasts up to ten minutes.
 - **Render as loop** adds the sound after the last bar, such as a reverb, to the start. The length stays the same and the file repeats without a gap. A sound that never dies away is faded, and the window says so.
 - **Normalize** raises the highest peak of each file to full scale.
@@ -188,7 +188,7 @@ A host that passes its own clip deck to `<music-audio-print>` also gets clip out
 
 A song keeps the tempo, time signature, tuning and loop, every pattern slot, automation, piano roll notes and their key, and channel assignments. It also keeps track order and names, instrument inputs, device chains, generators, mixer settings, monitoring taps, returns, sends and clip destinations.
 
-Constellation slots keep their patches, power, level and connections. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
+Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
 Sampler audio, recorded audio, controller bindings and hardware permissions stay on the desk. Loading a song checks the entire file before replacing the current song. **Swap back** exchanges the two songs, including your latest edits.
 
@@ -215,13 +215,28 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 | **Effect**     | Changes the sound on the audio strip that the track plays into. EQs, reverbs, delays, compressors, tape. |
 | **Modulator**  | Moves the controls of other devices.                                                                     |
 
-Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps, tools and Constellation devices that play for the whole song.
+Every device opens in a window of its own with the button in its titlebar, and so does the whole chain. **Audio Mixer** shows the effects of a strip in the same chain. A device is open in one place at a time. **Apps** holds the mixers, song-wide modulation apps and tools.
 
 An instrument with its own pattern starts with Play, even on a track with no notes. Its sound follows the track’s volume, pan, mute, solo and **Audio To**. The track can still send its notes elsewhere. Pick the same instrument on another track to move it there.
 
 Three entries overlap. **Rain Radar**, **Jungle Gym** and **Note Water Motel** each have a track generator and a Constellation **Mini** with a built-in voice. Choose the generator to drive your own instrument or the Mini to hear its own sound. The 66 slots also include 14 Pluggo adaptations, among them **Falls Forever**, **Otter Space** and **Eddy Spaghetti**.
 
 Try **Rill Tide** on a channel with a pattern. It replaces the steps. Press **Layer steps** to play both, or × to return to the steps. For a chord or bass part, try [Millrace](#write-a-part-in-millrace).
+
+### Constellation audio effects
+
+Choose **Add device → Audio effects** on an audio strip, a return, Main or a MIDI track with an instrument. On MIDI the effect goes on the instrument’s audio strip. Each effect processes the sound just above it. Drag it to change the order. **Mix** blends the processed sound with the time-aligned original. Returns start fully wet. The picker shows where each effect lives. Choosing it elsewhere moves it with its patch.
+
+| Folder            | Devices                                                                                                    |
+| ----------------- | ---------------------------------------------------------------------------------------------------------- |
+| Filter            | Ice Sieve Fizz, Shoal Patrol, Millwheel Meltdown                                                           |
+| Distortion        | Bent Reed Saloon                                                                                           |
+| Modulation        | Ferry-Go-Round, Chop House Special                                                                         |
+| Delay             | Opal Falls Arcade, Bloomtap, Spillway Drive-In, Prismist                                                   |
+| Reverb            | Cavern Clubhouse, High Mist Inn                                                                            |
+| Grains and slices | Frosthold, Wild Rice Cooker, Spray Glass Disco, Mangrove Jamboree, Otter Space, Sluice, Three Weirs Circus |
+
+Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and Prismist each take one FFT window, initially 1024 frames. The mixer compensates these delays even on bypass. Echo times, grain positions and reverb onset stay part of the sound.
 
 ### Waterfall Avenue
 
@@ -392,62 +407,63 @@ The Studio method `FallsAudio.playbackWindow(start, end)` schedules both speaker
 
 The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfallMusic` and its `mount` function for inspection and scripts. Use the Studio loader for Lit styles. `npm run sdk:hosted` produces `.cache/sdk/hosted/waterfallmusic.html`.
 
-| Module                                                             | Public interface                                                                                                                       |
-| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------------------- |
-| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes, names, routes and feeds them                         |
-| `@waterfallmusic/sdk/return-strips`                                | `returnStrips` and `returnControls` put the returns into `sound-mixer`. `sendsOf` lists the sends of a strip                           |
-| `@waterfallsim/sdk/input`                                          | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                                         |
-| `@waterfallsim/studio/controls/midi-input`                         | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                                |
-| `@waterfallsim/studio/controls/devices`                            | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`                       |
-| `@waterfallsim/studio/controls/input-dispatcher`                   | `connectControllers(devices)` returns the disconnect function. It owns focus, polling and release.                                     |
-| `@waterfallsim/studio/ui/controller-studio`                        | `controllerApp(devices)` installs KEYBINDINGZ. The simulator subclasses the same component to supply scene-specific paths.             |
-| `@waterfallsim/studio/ui/controllers/midi-panel`                   | Reusable `midiPicture(kind)` and `midiPanel` templates                                                                                 |
-| `@waterfallmusic/sdk/processors`                                   | `deviceBank`, `generate`, `freshSlot`, `readRack`, `routed`, `createRack` and standalone DSP factories                                 |
-| `@waterfallmusic/sdk/elements`                                     | `devicePanel`, `deviceStyles` and `guitarFace` for custom Lit hosts                                                                    |
-| `@waterfallmusic/sdk/host`                                         | `mountWaterfallMusic(container, options)`, scoped desktop and teardown                                                                 |
-| `@waterfallmusic/sdk/gates`                                        | `gateEnvelope(channel,messages)`, `MidiGates` and Web Audio lookahead                                                                  |
-| `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mix, open, song?, project?, apps?, transportActive?)`, catalog, read, set, invoke and connect                  |
-| `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                                  |
-| `@waterfallmusic/sdk/midi-output`                                  | `MidiOutput`, `MidiQueue`, `MidiDestination` and `MidiClock`                                                                           |
-| `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                                       |
-| `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                                          |
-| `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                                  |
-| `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `songDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp` |
-| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track and return the way back                        |
-| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                                         |
-| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                              |
-| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                                   |
-| `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                                         |
-| `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                              |
-| `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                                          |
-| `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                                    |
-| `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                                           |
-| `@waterfallmusic/sdk/water-orb`, `/soft-key`, `/pen-marks`         | `water-orb` and `soft-key`, buttons for any panel, and their hand-drawn icons                                                          |
-| `@waterfallmusic/sdk/song-slider`, `/slide-digits`, `/drag-number` | A slider over bars and beats, a running number, and a number to drag or type                                                           |
-| `@waterfallmusic/sdk/place-field`                                  | `place-field`, bars, beats and sixteenths to drag or type                                                                              |
-| `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                            |
-| `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a recording sounds when only a part of the song repeats                           |
-| `@waterfallmusic/sdk/stream-fader`, `/twin-meter`, `/fast-draw`    | A fader with its meter in the groove, and one draw per frame for values that change all the time                                       |
-| `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                                        |
-| `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                                 |
-| `@waterfallmusic/sdk/device-card`                                  | `music-device-card`: one device large, with its icons, face and presets                                                                |
-| `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                             |
-| `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                              |
-| `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll window, and its grid as an element of its own: `notes` in, `roll-change` out                                            |
-| `@waterfallmusic/sdk/roll-notes`, `/scales`                        | Note edits, keys and chords as plain functions                                                                                         |
-| `@waterfallmusic/sdk/device-tags`                                  | Folder, tags, help and search words of each device. `catalog()` takes them from here                                                   |
-| `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                                          |
-| `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices                          |
-| `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                                   |
-| `@waterfallmusic/sdk/device-launcher`, `/device-removal`           | `DeviceLauncher` opens an app or a device by name, and `takeOff` removes a device in one History step                                  |
-| `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                                  |
-| `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                               |
-| `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                             |
-| `@waterfallmusic/sdk/programs`                                     | Factory and User presets for devices and modulation apps via `programSource`, `stepProgram` and `DevicePrograms`                       |
-| `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                                         |
-| `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                                        |
-| `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                                |
-| `@waterfallmusic/sdk/automation`                                   | `musicCommands` and `musicAutomation` for an existing host                                                                             |
+| Module                                                             | Public interface                                                                                                           |
+| ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------------------------- |
+| `@waterfallmusic/sdk/returns`                                      | Names, checks and saved form of up to four returns. `MusicProject` adds, removes, names, routes and feeds them             |
+| `@waterfallmusic/sdk/return-strips`                                | `returnStrips` and `returnControls` put the returns into `sound-mixer`. `sendsOf` lists the sends of a strip               |
+| `@waterfallsim/sdk/input`                                          | `midiSource`, `midiKinds`, `validSource`, `sourceLabel`, gamepad sampling and keyboard helpers                             |
+| `@waterfallsim/studio/controls/midi-input`                         | `midiSamples(port, bytes)`, `MidiInputs`, `midiIcon(name)`, `midiIcons`                                                    |
+| `@waterfallsim/studio/controls/devices`                            | `new Devices(host)`, `describe()`, `editBindings(batch,revision)`, `program(port)`, `setProgram`, `test`, `midi`           |
+| `@waterfallsim/studio/controls/input-dispatcher`                   | `connectControllers(devices)` returns the disconnect function. It owns focus, polling and release.                         |
+| `@waterfallsim/studio/ui/controller-studio`                        | `controllerApp(devices)` installs KEYBINDINGZ. The simulator subclasses the same component to supply scene-specific paths. |
+| `@waterfallsim/studio/ui/controllers/midi-panel`                   | Reusable `midiPicture(kind)` and `midiPanel` templates                                                                     |
+| `@waterfallmusic/sdk/processors`                                   | `deviceBank`, `generate`, `freshSlot`, `readRack`, `routed`, `createRack` and standalone DSP factories                     |
+| `@waterfallmusic/sdk/elements`                                     | `devicePanel`, `deviceStyles` and `guitarFace` for custom Lit hosts                                                        |
+| `@waterfallmusic/sdk/host`                                         | `mountWaterfallMusic(container, options)`, scoped desktop and teardown                                                     |
+| `@waterfallmusic/sdk/gates`                                        | `gateEnvelope(channel,messages)`, `MidiGates` and Web Audio lookahead                                                      |
+| `@waterfallmusic/sdk/controllers`                                  | `createMusicControllers(mix, open, song?, project?, apps?, transportActive?)`, catalog, read, set, invoke and connect      |
+| `@waterfallmusic/sdk/sequence`                                     | `clock`, `setTrack`, `setStep`, `setChannel`, `messages`, `describe`, `change` events                                      |
+| `@waterfallmusic/sdk/midi-output`                                  | `MidiOutput`, `MidiQueue`, `MidiDestination` and `MidiClock`                                                               |
+| `@waterfallmusic/sdk/receiver`                                     | `receive`, `tuneA`, `tune`, `connect`, `route`, `describe`, `render(sidechain?)`                                           |
+| `@waterfallmusic/sdk/studio`                                       | `createWorkstation`, component exports, MIDI and project APIs                                                              |
+| `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
+| `@waterfallmusic/sdk/constellation/inserts`                        | `StripProcessors` supplies ordered processors and a clock for each audio context.                                          |
+| `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
+| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track and return the way back            |
+| `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
+| `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
+| `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
+| `@waterfallmusic/sdk/appearance`                                   | `DesktopPictures` and `installAppearance` for the desktop host                                                             |
+| `@waterfallmusic/sdk/desktop`                                      | `DuetDesktop`, the window host shared by the two examples                                                                  |
+| `@waterfallmusic/sdk/ui`                                           | Workstation windows, orb and channel controls                                                                              |
+| `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
+| `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                               |
+| `@waterfallmusic/sdk/water-orb`, `/soft-key`, `/pen-marks`         | `water-orb` and `soft-key`, buttons for any panel, and their hand-drawn icons                                              |
+| `@waterfallmusic/sdk/song-slider`, `/slide-digits`, `/drag-number` | A slider over bars and beats, a running number, and a number to drag or type                                               |
+| `@waterfallmusic/sdk/place-field`                                  | `place-field`, bars, beats and sixteenths to drag or type                                                                  |
+| `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `readPlace`, `StepRange` and `LoopClock`, which says where a looping song is                |
+| `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a recording sounds when only a part of the song repeats               |
+| `@waterfallmusic/sdk/stream-fader`, `/twin-meter`, `/fast-draw`    | A fader with its meter in the groove, and one draw per frame for values that change all the time                           |
+| `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                            |
+| `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                     |
+| `@waterfallmusic/sdk/device-card`                                  | `music-device-card`: one device large, with its icons, face and presets                                                    |
+| `@waterfallmusic/sdk/device-facts`, `/device-fact-icons`           | What each device and factory preset needs and gives, and an element that shows it as icons                                 |
+| `@waterfallmusic/sdk/device-fit`                                   | `trackFit(project, channel)`: what would not work on a track now, and why                                                  |
+| `@waterfallmusic/sdk/piano-roll`, `/roll-grid`                     | The Piano Roll window, and its grid as an element of its own: `notes` in, `roll-change` out                                |
+| `@waterfallmusic/sdk/roll-notes`, `/scales`                        | Note edits, keys and chords as plain functions                                                                             |
+| `@waterfallmusic/sdk/device-tags`                                  | Folder, tags, help and search words of each device. `catalog()` takes them from here                                       |
+| `@waterfallmusic/sdk/catalog-stage`                                | `catalogPreview(…)`: the face of a device that is not on a track yet, with any of its presets                              |
+| `@waterfallmusic/sdk/track-chain`, `/channel-strip`, `/note-meter` | `music-track-chain` for a MIDI track or an audio strip, the strip above it and the note meter between devices              |
+| `@waterfallmusic/sdk/track-device-view`, `/device-windows`         | `deviceView` and `previewDevice` draw any device, `DeviceWindows` opens them in windows of their own                       |
+| `@waterfallmusic/sdk/device-launcher`, `/device-removal`           | `DeviceLauncher` opens an app or a device by name, and `takeOff` removes a device in one History step                      |
+| `@waterfallmusic/sdk/pattern-slot`                                 | The pattern that an open PX-24XXL edits, which can be another than the one that plays                                      |
+| `@waterfallmusic/sdk/chain-place`, `/chain-signal`, `/chain-size`  | Where devices are and can go, what plays a track and why it is silent, and the lines that resize a chain                   |
+| `@waterfallmusic/sdk/midi-effects`, `/midi-effects-panel`          | Per-track note transforms and their editor                                                                                 |
+| `@waterfallmusic/sdk/programs`                                     | Factory and User presets for devices and modulation apps via `programSource`, `stepProgram` and `DevicePrograms`           |
+| `@waterfallmusic/sdk/sampler`                                      | `MidiSampler`, internal capture and pad editor                                                                             |
+| `@waterfallmusic/sdk/documents`                                    | MusicDocuments, MusicSong schema and Song Files                                                                            |
+| `@waterfallmusic/sdk/script`                                       | MusicScript, musicFunctions and WaterfallScript console                                                                    |
+| `@waterfallmusic/sdk/automation`                                   | `musicCommands` and `musicAutomation` for an existing host                                                                 |
 
 ### Use WaterfallScript
 

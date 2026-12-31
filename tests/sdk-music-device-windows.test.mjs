@@ -1703,10 +1703,12 @@ test('a pending mapping and the mixer undo belong to the open song', async t => 
   assert.deepEqual([pending, undo()], [false, false])
 })
 
-test('a strip reset takes Avenue off this strip only and Undo puts it back', async t => {
+test('a strip reset takes Avenue and Constellation off this strip only and Undo puts them back', async t => {
   const { project, api, desktop, settle, deep, click } = await desk(t)
   const bus = project.addAudioTrack()
   for (const place of [bus, 'Master']) api.addTo(project, place, 'strip:Avenue')
+  api.addTo(project, bus, 'constellation:prismist')
+  const rack = plain(project.constellation)
   const before = plain(project.settings.avenue)
   await desktop.open('mixer')
   await settle()
@@ -1715,7 +1717,9 @@ test('a strip reset takes Avenue off this strip only and Undo puts it back', asy
   await settle()
   await click(mixer, 'Reset ' + project.audioLabel(bus) + ' strip')
   assert.deepEqual(Object.keys(project.settings.avenue), ['Master'])
+  assert.equal(project.constellation.prismist, undefined)
   await click(deep('history-buttons[editing]')[0], 'Undo')
+  assert.deepEqual(plain(project.constellation), rack)
   assert.deepEqual(plain(project.settings.avenue), before)
 })
 
@@ -2176,4 +2180,72 @@ test('a setting jump opens the dormant AUDIOWARMER bank without switching models
     assert.ok(control.isConnected && !bank.hasAttribute('data-rest'), selector)
   }
   assert.equal(song(all), before)
+})
+
+test('a Constellation effect window follows its strip from an instrument to a return and Main', async t => {
+  const { api, project, music: { launcher }, desktop, windows, settle, deep, uids, errors } = await desk(t)
+  api.addDevice(project, 1, 'chain:onewave')
+  project.routeAudio(1, 'source')
+  const uid = api.addDevice(project, 1, 'constellation:bentreed')
+  const chain = () => deep('desktop-window[data-guest] music-track-chain').find(row => row.only === uid)
+  assert.ok(!project.hasStrip('Synth'))
+  assert.ok(!desktop.isOpen('midi'))
+  await launcher.open('constellation-bentreed')
+  await settle()
+  const open = windows.idOf(1, uid)
+  assert.ok(open)
+  assert.equal(chain().channel, 1)
+  for (const bus of ['TapeA', 'Master']) {
+    assert.equal(api.addTo(project, bus, uid), uid)
+    await settle()
+    assert.deepEqual(uids(), [uid])
+    assert.equal(windows.idOf(bus, uid), open)
+    assert.equal(chain().bus, bus)
+  }
+  api.stripDevices(project, 'Master').find(row => row.uid === uid).remove()
+  await settle()
+  assert.deepEqual(uids(), [])
+  assert.ok(!desktop.isOpen('midi'))
+  assert.deepEqual(errors, [])
+})
+
+test('drag a Constellation insert across other effects and use its rack controls with MIDI Mixer closed', async t => {
+  const { api, project, windows, desktop, settle, deep, click, window, errors } = await desk(t, 0)
+  const strip = project.addAudioTrack()
+  for (const uid of ['strip:Gate', 'constellation:icesieve', 'constellation:bentreed'])
+    api.addTo(project, strip, uid)
+  await windows.open(strip)
+  await settle()
+  const rows = () => deep('rack-device').filter(row => row.dataset.group === strip && row.offset !== undefined)
+  const bend = () => rows().find(row => row.dataset.uid === 'constellation:bentreed')
+  assert.deepEqual(rows().map(row => row.offset), [0, 1, 2])
+  rows().forEach((row, i) => {
+    row.getBoundingClientRect = () => ({ top: 40 * i, bottom: 40 * (i + 1), left: 0, right: 100 })
+  })
+  const head = bend().shadowRoot.querySelector('header')
+  head.setPointerCapture = () => {}
+  head.hasPointerCapture = () => false
+  head.dispatchEvent(pointer(window, 'pointerdown', 100))
+  head.dispatchEvent(pointer(window, 'pointermove', 10))
+  head.dispatchEvent(pointer(window, 'pointerup', 10))
+  await settle()
+  assert.deepEqual(rows().map(row => row.dataset.device), ['bentreed', 'Gate', 'icesieve'])
+  assert.equal(project.constellation.bentreed.index, 0)
+  assert.ok(deep('stereo-meter', bend()).some(m => m.stage === 'host:constellation:bentreed' && m.bus === strip))
+  const title = bend().heading
+  const folded = bend().folded
+  await click(bend(), (folded ? 'Expand ' : 'Fold ') + title)
+  assert.equal(bend().folded, !folded)
+  await click(bend(), 'Next preset of ' + title)
+  await click(bend(), 'Next preset of ' + title)
+  assert.equal(bend().program.name, 'Soft clip')
+  await click(bend(), 'Previous preset of ' + title)
+  assert.equal(bend().program.name, 'Brass bend')
+  await click(bend(), title + ' power')
+  assert.equal(project.constellation.bentreed.on, false)
+  await click(bend(), 'Remove ' + title)
+  assert.equal(bend(), undefined)
+  assert.equal(project.constellation.icesieve.index, 1)
+  assert.ok(!desktop.isOpen('midi'))
+  assert.deepEqual(errors, [])
 })

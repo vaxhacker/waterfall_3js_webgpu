@@ -561,8 +561,6 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   requests.addEventListener('inspect', inspect)
 
-  // The synchronous rack cannot await a worklet before an offline render.
-  // In that case run the same kernel in the context's buffered callback.
   function buffered() {
     if (closed) return
     const dsp = threeWeirs(ctx.sampleRate)
@@ -591,42 +589,40 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       else dsp.send(message)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) buffered()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) buffered()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'waterfall-threeweirs', {
-          outputChannelCount: [2],
-          channelCount: 2,
-          channelCountMode: 'explicit',
-        })
-        node.port.onmessage = ({
-          data,
-        }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
-          if ('readings' in data) readings = data.readings
-          else void store(data.takes, data.ticket)
-        }
-        input.connect(node).connect(output)
-        release = () => {
-          node.disconnect()
-          node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
-            if (!('takes' in data)) return
-            parked.set(ctx, data.takes)
-            node.port.postMessage('close')
-            node.port.onmessage = null
-            node.port.close()
-          }
-          node.port.postMessage({ type: 'save', ticket: 0 })
-        }
-        connect(message => node.port.postMessage(message))
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'waterfall-threeweirs', {
+        outputChannelCount: [2],
+        channelCount: 2,
+        channelCountMode: 'explicit',
       })
-      .catch(buffered)
-
+      node.port.onmessage = ({
+        data,
+      }: MessageEvent<{ readings: Reading[] } | { takes: Take[]; ticket: number }>) => {
+        if ('readings' in data) readings = data.readings
+        else void store(data.takes, data.ticket)
+      }
+      input.connect(node).connect(output)
+      release = () => {
+        node.disconnect()
+        node.port.onmessage = ({ data }: MessageEvent<{ readings: Reading[] } | { takes: Take[] }>) => {
+          if (!('takes' in data)) return
+          parked.set(ctx, data.takes)
+          node.port.postMessage('close')
+          node.port.onmessage = null
+          node.port.close()
+        }
+        node.port.postMessage({ type: 'save', ticket: 0 })
+      }
+      connect(message => node.port.postMessage(message))
+    })
   return {
     input,
     get ready() {
-      return loading
+      return loading ?? ready
     },
     update(p, _root, tempo) {
       if (closed) return
@@ -650,7 +646,7 @@ export function create(ctx: BaseAudioContext, output: AudioNode): Processor {
           type: 'restore',
           takes: takes.map((t, i) => (p['record' + (i + 1)] || !t.left.length ? null : t)),
         })
-      if (first && p.slot) loading = load(p.slot)
+      if (first && p.slot) loading = Promise.all([ready, load(p.slot)]).then(() => {})
     },
     pulse(_p, frame) {
       send({ type: 'pulse', frame })
@@ -675,6 +671,7 @@ export const device: Module = {
   title: 'Three Weirs Circus',
   accent: '#ffd282',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   create,
   dials,

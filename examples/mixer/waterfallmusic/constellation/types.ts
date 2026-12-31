@@ -30,7 +30,7 @@ export type Frame = {
 export interface Processor {
   /** Local recordings needed before the first offline pulse. */
   readonly ready?: Promise<void> | undefined
-  /** Bus input is already connected by the host for effects. */
+  /** The strip feeds this node from the preceding stage. */
   input?: AudioNode
   /** `duration` reaches a device that sustains. It is missing when the host
    * does not know the note-off, and the device then ends the note itself. */
@@ -64,6 +64,10 @@ export interface Module {
   /** Do the slow part of a note before its time, for its trigger to reuse.
    * Returns whether there is such work. With `ask` it only answers. */
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
+  /** Fixed processing delay in frames. Musical delays stay in the sound. */
+  latency?: (patch: Patch) => number
+  /** Additional callback buffer in contexts without AudioWorklet. */
+  bufferFrames?: number
   /** Connect the processor's final signal to output. Effects supply wet signal only. */
   create?: (context: BaseAudioContext, output: AudioNode) => Processor
   /** Normalized 0..1 values indexed by the destination dial, clock in sixteenths. */

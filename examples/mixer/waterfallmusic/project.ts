@@ -6,6 +6,8 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
+import { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
 import { checkedBypass, performancePatch, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
@@ -49,7 +51,7 @@ import {
   mixKey,
   type Bus,
 } from '@waterfallsim/studio/scene/mixer'
-import { isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { channelIds, isReturn, type ChannelId, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { resetChannels, unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { withoutAvenue } from '@waterfallmusic/sdk/avenue'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
@@ -499,15 +501,29 @@ export class MusicProject extends EventTarget {
       for (const id of played) this.lanes = this.rerouted(id)
       this.replaceSubmix(paths, this.modes, feeds)
       this.renameAudio(index, '')
+      this.takeInserts(bus)
       this.tune(blank, { keepClock: true })
       this.muteLanes(blank)
       this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
     })
   }
+  /** A removed strip takes its inserts with it. History brings both back. */
+  takeInserts(strip: TrackId) {
+    const rest = { ...this.rack }
+    for (const [id, slot] of Object.entries(rest)) if (slot?.strip === strip) delete rest[id]
+    if (Object.keys(rest).length < Object.keys(this.rack).length) this.setConstellation(rest)
+  }
   // Music owns this rack separately from the receiver's Studio settings.
   // Share a stable snapshot with device panels and the playback scheduler.
   readonly placements: DeviceOwners = new DeviceOwners(this, () => this.changed())
   private rack: Rack = Object.freeze({})
+  readonly inserts = new StripProcessors(
+    () => this.rack,
+    () => ({
+      root: this.live.audioRoot * (this.receiver.tuning / standardA),
+      tempo: this.sequence.tempo,
+    }),
+  )
   get constellation() {
     return this.rack
   }
@@ -519,6 +535,8 @@ export class MusicProject extends EventTarget {
     if (!next) throw TypeError('Invalid Constellation rack.')
     for (const slot of Object.values(next)) {
       if (!slot) continue
+      if (slot.strip && slot.strip !== 'Master' && !channelIds.includes(slot.strip))
+        throw RangeError('Unknown audio strip')
       Object.freeze(slot.patch)
       Object.freeze(slot.destinations)
       Object.freeze(slot)
@@ -711,6 +729,7 @@ export class MusicProject extends EventTarget {
     const sends = audioSlots.map(bus => [mixKey(bus, channel), -60])
     const blank = this.clean(channel, Object.fromEntries(sends))
     this.batch(() => {
+      this.takeInserts(channel)
       this.replaceSubmix(
         this.paths,
         { ...this.modes, [channel]: 'legacy' },
@@ -727,6 +746,7 @@ export class MusicProject extends EventTarget {
     const blank = this.clean(strip)
     this.batch(() => {
       this.renameAudio(audioSlots.indexOf(strip) + 1, '')
+      this.takeInserts(strip)
       this.lanes = this.withoutReturn(id)
       this.settle(blank)
       this.muteLanes(blank)
@@ -1034,8 +1054,7 @@ export class MusicProject extends EventTarget {
     for (const [id, slot] of Object.entries(this.rack)) {
       if (!slot?.on) continue
       const device = constellationDevices[id]!
-      if (device.kind === 'effect') feed('Grains', device.title)
-      else if (device.kind === 'instrument') {
+      if (device.kind === 'instrument') {
         const channel = outputChannel(id, slot, this.placements.channel(id))
         if (channel) add(channel, 'Synth', device.title)
         else feed('Synth', device.title)
@@ -1279,6 +1298,7 @@ export class MusicProject extends EventTarget {
       audioWf33: 0,
       // Fixed processing quality for both the live graph and offline renders.
       highQualityAudio: 1,
+      hostedChains: this.inserts.order,
       ...(returns ? { feedAvenue: true } : {}),
     }
   }

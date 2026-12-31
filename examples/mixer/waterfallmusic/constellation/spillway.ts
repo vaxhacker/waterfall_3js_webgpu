@@ -381,23 +381,22 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     }
   }
 
-  if ('startRendering' in context || !context.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!context.audioWorklet) fallback()
   else
-    void install(context)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
-        attach(node, event => node.port.postMessage(event))
-        stop = () => {
-          node.port.postMessage(null)
-          node.port.close()
-          node.disconnect()
-        }
-      })
-      .catch(fallback)
-
+    ready = install(context).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(context, 'wf-spillway', { outputChannelCount: [2] })
+      attach(node, event => node.port.postMessage(event))
+      stop = () => {
+        node.port.postMessage(null)
+        node.port.close()
+        node.disconnect()
+      }
+    })
   return {
     input,
+    ready,
     update() {}, // All changes are latched on the timestamped host pulse.
     pulse(p, frame) {
       if (!closed) enqueue(spillwayCue(p, frame))
@@ -432,6 +431,7 @@ export const device: Module = {
   title: 'Spillway Drive-In',
   accent: '#ffba70',
   kind: 'effect',
+  bufferFrames: 512,
   help: 'Draw what enters the delay on Send and what plays back on Echo. Select a gate to shape its edges. At 100% repeat the current slice loops. Echo can duck the send without changing the source strip.',
   dials,
   create,

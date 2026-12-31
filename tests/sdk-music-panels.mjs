@@ -18,7 +18,7 @@ export async function musicPanelChecks(page) {
   await abyssalChecks(page)
   await illustratedRigChecks(page)
   await triggerChecks(page)
-  await inputNameChecks(page)
+  await insertChecks(page)
   const baseline = await page.evaluate(async () => {
     const { desktop, launcher, project, transport } = window.waterfallMusic
     desktop.close('midi')
@@ -114,26 +114,22 @@ export async function wavePanelChecks(page) {
   })
 }
 
-// An effect lists its input by the name on the Audio Mixer strip.
-async function inputNameChecks(page) {
-  const saved = await page.evaluate(() => {
-    const { desktop, documents, project } = window.waterfallMusic
-    const song = documents.save()
-    project.renameAudio(1, 'Lead')
-    void desktop.open('constellation-millwheel')
-    return song
+// The picker adds the device to the instrument's audio strip.
+async function insertChecks(page) {
+  const saved = await page.evaluate(() => window.waterfallMusic.documents.save())
+  await openDevice(page, 'constellation-millwheel')
+  const panel = deviceWindow(page).locator('[data-instrument="millwheel"]')
+  await panel.waitFor()
+  assert.equal(await panel.getByLabel('Input strip', { exact: true }).count(), 0)
+  const [strip, destination, on] = await page.evaluate(() => {
+    const { project, sequence } = window.waterfallMusic
+    const { strip, on } = project.constellation.millwheel
+    return [strip, project.audioTo(sequence.selectedChannel), on]
   })
-  const input = page.locator('[data-instrument="millwheel"]').getByLabel('Input strip', { exact: true })
-  await input.waitFor()
-  await pickOption(input, 'Lead')
-  assert.equal(await picked(input), 'Lead')
-  assert.equal(await page.evaluate(() => window.waterfallMusic.project.constellation.millwheel.source), 'Falls')
-  await pickOption(input, 'Audio 10')
-  assert.equal(await page.evaluate(() => window.waterfallMusic.project.constellation.millwheel.source), 'Drums')
-  await page.evaluate(song => {
-    window.waterfallMusic.desktop.close('constellation-millwheel')
-    window.waterfallMusic.documents.load(song)
-  }, saved)
+  assert.equal(strip, destination)
+  assert.equal(on, true)
+  await closeDevice(page, 'constellation-millwheel')
+  await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
 }
 
 // A modulation trigger listens without taking the channel's audio destination.

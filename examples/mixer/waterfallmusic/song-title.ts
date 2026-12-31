@@ -1,6 +1,6 @@
 // Names come from the saved fields and device catalogs. They describe a
 // change, never decide whether it counts or how it can be undone.
-import { insertOwners } from '@waterfallsim/studio/scene/insert-design'
+import { insertOwners, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { mixerBuses, mixerOwners } from '@waterfallsim/studio/scene/mixer'
 import { defaults } from '@waterfallsim/studio/scene/settings'
 import { auxKey } from '@waterfallsim/studio/scene/tape-design'
@@ -59,6 +59,7 @@ export function songTitle(
   opened: boolean,
   pads: boolean,
   print: number,
+  owner?: (bus: TrackId) => TrackId | number | undefined,
 ) {
   if (opened) return named('Open song')
   const part = (n: number) => {
@@ -74,6 +75,11 @@ export function songTitle(
     if (i < 0) return 'Main'
     const name = song.mixer?.names[i] || previous.mixer?.names[i]
     return 'Audio ' + (i + 1) + (name ? ' · ' + name : '')
+  }
+  // The musician can see a dedicated strip only on the instrument's track.
+  const effectTrack = (bus: TrackId) => {
+    const place = owner?.(bus)
+    return typeof place === 'number' ? part(place) : strip(bus)
   }
   if (!change) {
     const channel = song.samplerChannel || previous.samplerChannel
@@ -134,6 +140,27 @@ export function songTitle(
       return named((old ? 'Move ' : 'Add ') + device(row.key), part(row.track))
     }
   }
+  if (previous.constellation !== song.constellation) {
+    const ids = Object.keys({ ...previous.constellation, ...song.constellation })
+    let moved: ReturnType<typeof named> | undefined
+    let distance = 0
+    for (const id of ids) {
+      const left = previous.constellation?.[id],
+        right = song.constellation?.[id]
+      const bus = right?.strip ?? left?.strip
+      if (!bus) continue
+      const name = device('constellation:' + id)
+      if (left?.strip !== right?.strip)
+        return named((!left ? 'Add ' : !right ? 'Remove ' : 'Move ') + name, effectTrack(bus))
+      const shift = Math.abs((right?.index ?? 0) - (left?.index ?? 0))
+      if (shift > distance) {
+        distance = shift
+        moved = named('Move ' + name, effectTrack(bus))
+      }
+    }
+    // A native edit can shift every hosted device after it.
+    if (moved && leadField(change)?.path[0] !== 'settings') return moved
+  }
   if (extra) return named('Add ' + strip(extra), strip(extra))
   for (let i = 0; i < 16; i++)
     if ((song.mixer?.midiNames[i] ?? '') !== (previous.mixer?.midiNames[i] ?? ''))
@@ -191,8 +218,10 @@ export function songTitle(
     const track = song.devices?.placed.find(d => d.key === 'constellation:' + id)?.track ?? slot?.channel
     const label = devices[id]?.dials.find(d => d.key === end)?.label
     return named(
-      device('constellation:' + id) + ' · ' + (end === 'on' ? 'Power' : (label ?? words(end))),
-      track ? part(track) : 'Main',
+      device('constellation:' + id) +
+        ' · ' +
+        (end === 'on' ? 'Power' : end === 'level' && slot?.strip ? 'Mix' : (label ?? words(end))),
+      slot?.strip ? effectTrack(slot.strip) : track ? part(track) : 'Main',
     )
   }
   if (group === 'settings') {

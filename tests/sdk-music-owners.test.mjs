@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, songDevices, studioApp, trackDevices,
+  devicesOn, fresh, players, programSource, studioApp, trackDevices,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -36,7 +36,6 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
     const entry = available.find(d => d.key === key)
     assert.ok(entry?.tags.includes('generator') && entry.folder !== 'More', key)
     assert.equal(addDevice(p, 1, key), `1:${key}`)
-    assert.ok(!songDevices(p).some(d => d.entry.key === key))
     assert.deepEqual(players(p, 1).at(-1), { title: entry.title, bypassed: false })
     assert.ok(!('owner' in p.constellation[id]) && !('channel' in p.constellation[id]))
     const source = programSource(row(key))
@@ -202,13 +201,12 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     patch.destinations[0] = 'foreverfalls/rate'
     p.setConstellation({ ...p.constellation, [id]: patch })
     addDevice(p, 1, key)
-    assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.equal(p.audioTo(1), 'off')
     assert.equal(p.sequence.routing(1).to, 2)
     assert.deepEqual(p.constellation[id], patch)
     const d = row(key)
     assert.equal(d.entry.kind, 'modulator')
-    assert.ok(!d.entry.offTrack && d.entry.tags.length && d.entry.folder !== 'More')
+    assert.ok(d.entry.tags.length && d.entry.folder !== 'More')
     const source = programSource(d)
     const saved = source.save('Original')
     for (const item of source.list().filter(item => item.bank === 'Factory')) {
@@ -278,7 +276,6 @@ test('Studio app power follows the song across changes of track and placement or
   for (const id of apps) {
     const key = 'studio:' + id
     assert.ok(!addable(1).some(d => d.key === key))
-    assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.ok(!row(key, 2))
     assert.throws(() => addDevice(p, 1, key), /Unknown device/)
     assert.throws(() => p.placements.place(key, 1))
