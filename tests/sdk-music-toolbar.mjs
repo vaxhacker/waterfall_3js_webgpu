@@ -6,7 +6,7 @@ async function rebindChecks(page) {
   const result = await page.evaluate(async () => {
     const { project, receiver, sequence } = window.waterfallMusic
     const clock = () => Object.assign(new EventTarget(), {
-      project, position:0, playing:false, starting:false,
+      project, metronome:new EventTarget(), position:0, playing:false, starting:false,
       describe() { return { state:this.playing ? 'playing' : 'stopped' } },
     })
     const first = clock(), next = clock()

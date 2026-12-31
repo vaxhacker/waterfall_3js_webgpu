@@ -3,12 +3,15 @@ import { play, routeMenu } from './sdk-music-routes.mjs'
 
 // Exercise the same public operations as the mixer. Fixtures that require
 // a full desk should explicitly create it, independently of factory defaults.
-// A song from before the 16 track limit has no layout. It opens with all 31 strips.
+// Sixteen of each is the limit. The audio tracks come first, so that every
+// MIDI track finds its own and plays into it.
 export async function fillTracks(page) {
   await page.evaluate(() => {
-    const {documents, sequence} = window.waterfallMusic
-    const {trackLayout: _, ...song} = JSON.parse(documents.save())
-    documents.load(JSON.stringify(song))
+    const { project, sequence } = window.waterfallMusic
+    project.batch(() => {
+      while (project.tracks.audio.length < 16) project.addAudioTrack()
+      while (project.tracks.midi.length < 16) project.addMidiTrack()
+    })
     sequence.selectChannel(1)
   })
 }
