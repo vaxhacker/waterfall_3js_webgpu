@@ -12,7 +12,12 @@ import type { halfBand } from '@waterfallsim/studio/scene/half-band'
  * `loudness` is how loud the sound arrives beside a volume of 55, 1 when it is
  * not said. On Master the volume comes first. Turning it down must turn down a
  * filter that sounds by itself too, and leave the warmth of a peak as it is. */
-export type VentMessage = VentFrame & { beatStep: number; beatTime: number; beatSeconds: number; loudness?: number }
+export type VentMessage = VentFrame & {
+  beatStep: number; beatTime: number; beatSeconds: number; loudness?: number
+  /** The transistor ladder bends in every stage and sings at full Peak. See
+   * filterCircuit. The kernel reads it once, from its first frame. */
+  ladderBendsEveryStage?: boolean
+}
 
 /** Lengths of the sweep in sixteenth notes, by position in the list of the dial. */
 type Lengths = readonly number[]
@@ -40,7 +45,8 @@ export function ventKernel(
   const sound = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const clean = [new Float64Array(times * span), new Float64Array(times * span)] as const
   const second = new Float64Array(times * span), whole = new Float64Array(times * span)
-  const voices = Array.from({ length: 4 }, () => circuit(fast))
+  const singing = !!initial.ladderBendsEveryStage
+  const voices = Array.from({ length: 4 }, () => circuit(fast, singing))
   const transition = new Float64Array(times * span)
   const held = Array.from({ length: 8 }, () => ({ one: 0, two: 0, last: 0 }))
   const parts = [empty(), empty()] as const
@@ -62,6 +68,14 @@ export function ventKernel(
   // The hits: the level now, the loud and the quiet parts of the last seconds in dB, how far this one
   // stands out, and whether any sound comes in. Kept in one object, which is written in place.
   const hits = { envelope: 0, top: -90, bottom: -90, follow: 0, awake: 1 }
+  // What the ladder of every stage has to live on, 0 to 1. It sings only on a sound that
+  // lasts. It rings on any hit, until a tail goes on for seconds after the music. The
+  // rest is how loud the sound was, how long that still counts, how loud the tail is now
+  // and was in the last window, how far that window is, and how high Peak may go.
+  const breath = { sings: 0, rings: 1, level: 0, hold: 0, tail: 0, before: 0, window: 0, cap: .94 }
+  const inhale = Math.log(.98) * 48000 / (16 * rate) // for one sample, 17 ms at every rate
+  const grace = Math.round(.001 * rate) // a sound goes on between two of its peaks
+  const swing = Math.round(.026 * rate) // half a turn of the lowest note, 20 Hz, and a little more
   let quiet = true, begun = false
   const silence = new Float32Array(span)
   // Left and right frequency of each vent in Hz, the hit, the sweep, level in and out
@@ -133,9 +147,26 @@ export function ventKernel(
 
   /** How far a hit stands out, 0 to 1, between the quiet and the loud parts of
    * the last seconds. A steady sound narrows that room and comes to rest. */
-  function hear(peak: number) {
+  function hear(peak: number, lasts: number, left: number) {
     hits.envelope += (peak - hits.envelope) * (peak > hits.envelope ? rise : fall)
     hits.awake += ((peak > .0005 ? 1 : 0) - hits.awake) * (peak > .0005 ? .02 : doze)
+    if (singing) {
+      // From -72 to -66 dB the sound counts more and more. One threshold would switch
+      // the note on and off by 50 dB.
+      if (peak > .00025) breath.level = peak
+      else if (!lasts) breath.level = 0
+      const heard = Math.min(1, Math.max(0, breath.level / .00025 - 1)), loose = Math.min(1, 2 * heard)
+      breath.sings += (heard - breath.sings) * (heard > breath.sings ? -Math.expm1(inhale * lasts) : doze)
+      // Only a tail that is louder than what comes in closes the filter. Once it is gone
+      // the filter opens again, so that the next hit finds it open.
+      const tail = left > 1e-4 && left > 4 * peak
+      if (loose > breath.rings) breath.rings = loose
+      else breath.rings += tail ? (loose - breath.rings) * doze : (1 - breath.rings) * handEase
+      // What a tail has closed does not sing again when the filter opens. With breath left,
+      // the last trace of the note would grow back to full level. At .38 and below the
+      // loop cannot hold a note, and from .44 on nothing is held back.
+      breath.sings = Math.min(breath.sings, Math.max(0, (breath.rings - .38) / .06))
+    }
     if (hits.envelope < .0003) {
       hits.follow -= hits.follow * fall
       return
@@ -208,7 +239,7 @@ export function ventKernel(
   // Preserve the original transfer and its inexpensive idle path. Only
   // compute both responses while entering or leaving Original. The vents
   // run in place, so a single scratch buffer can serve all four fades.
-  function vents(samples: Float64Array, frames: number, ear: number, vent: number) {
+  function vents(samples: Float64Array, frames: number, ear: number, vent: number, capWas: number) {
     const side = 2 * ear + vent, voice = voices[side]!
     const id = Math.round(s.audioVentMachine ?? 0)
     const kind = Math.round(vent ? s.audioVentShapeB : s.audioVentShapeA)
@@ -228,10 +259,12 @@ export function ventKernel(
       }
     }
     let g = cornerWas[side]!
-    const step = (corner[side]! - g) / frames
+    const step = (corner[side]! - g) / frames, dCap = (breath.cap - capWas) / frames
+    let cap = capWas
     for (let i = 0; i < frames; i++) {
       g += step
-      samples[i] = voice.tick(samples[i]!, both ? transition[i]! : 0, g, peak, morph)
+      cap += dCap
+      samples[i] = voice.tick(samples[i]!, both ? transition[i]! : 0, g, peak, morph, cap)
     }
   }
 
@@ -268,6 +301,9 @@ export function ventKernel(
     for (const voice of voices) voice.clear()
     before.fill(0)
     pressed.fill(1)
+    breath.sings = breath.level = breath.hold = breath.tail = breath.before = breath.window = 0
+    breath.rings = 1
+    breath.cap = .94
     quiet = true
   }
   function forget() {
@@ -292,7 +328,9 @@ export function ventKernel(
     if (quiet && !(loud > 1e-9)) {
       outL.fill(0)
       outR.fill(0)
-      hits.awake *= (1 - doze) ** (frames / span)
+      const left = (1 - doze) ** (frames / span)
+      hits.awake *= left
+      breath.sings *= left
       hits.follow = 0
       settle()
       moment.time = time
@@ -305,13 +343,40 @@ export function ventKernel(
     let out = 0, sum = 0
     for (let start = 0; start < frames; start += span) {
       const some = Math.min(span, frames - start), many = times * some
-      let peak = 0
-      if (left) {
-        const r = right ?? left
-        for (let i = start; i < start + some; i++) peak = Math.max(peak, Math.abs(left[i]!), Math.abs(r[i]!))
-      }
       const volumeWas = +levels.volume, raiseWas = 1 / volumeWas
-      hear(peak * raiseWas)
+      // The loudest sample, and how many of them belong to a sound that can be heard.
+      // Counted one by one, a short hit is as long wherever a span begins.
+      let peak = 0, lasts = 0
+      if (left) {
+        const r = right ?? left, faint = .00025 * volumeWas
+        for (let i = 0; i < some; i++) {
+          const size = Math.max(Math.abs(left[start + i]!), Math.abs(r[start + i]!))
+          peak = Math.max(peak, size)
+          if (size > faint) breath.hold = grace
+          if (breath.hold > 0) {
+            breath.hold--
+            lasts++
+          }
+        }
+      } else {
+        // A source that ends takes its input away. The last peak still counts as long.
+        lasts = Math.min(breath.hold, some)
+        breath.hold -= lasts
+      }
+      // The tail is the loudest of this window and the last. A slow wave crosses zero in
+      // between, and the filter must not open there.
+      hear(peak * raiseWas, lasts, Math.max(breath.tail, breath.before) * raiseWas)
+      breath.window += some
+      if (breath.window >= swing) {
+        breath.before = breath.tail
+        breath.tail = breath.window = 0
+      }
+      // A ladder that sings by itself runs out of breath once the music stops. Its loop
+      // is at 3.9 with Peak at .94, and it sings from 4 on. Two low vents in a row would
+      // still ring for seconds there, so a longer silence takes Peak down to .56. This
+      // does not glide with the dial, or a short hit would find the filter closed.
+      const capWas = breath.cap
+      breath.cap = Math.min(.94 + .06 * breath.sings, .56 + breath.rings)
 
       // Move everything one step toward its goal.
       was.set(now)
@@ -380,13 +445,13 @@ export function ventKernel(
         if (beside) {
           // The second vent hears the first one, the whole sound, or both on the way.
           for (let i = 0; i < many; i++) second[i] = whole[i] = wet[i]!
-          vents(wet, many, ear, 0)
+          vents(wet, many, ear, 0, capWas)
           let share = besideWas
           for (let i = 0; i < many; i++) {
             share += dBeside
             second[i] = wet[i]! + share * (whole[i]! - wet[i]!)
           }
-          vents(second, many, ear, 1)
+          vents(second, many, ear, 1, capWas)
           share = besideWas
           let twice = twiceWas
           for (let i = 0; i < many; i++) {
@@ -395,8 +460,8 @@ export function ventKernel(
             wet[i] = second[i]! + share * wet[i]! - twice * whole[i]!
           }
         } else {
-          vents(wet, many, ear, 0)
-          vents(wet, many, ear, 1)
+          vents(wet, many, ear, 0, capWas)
+          vents(wet, many, ear, 1, capWas)
         }
 
         let mix = mixWas, volume = volumeWas
@@ -419,6 +484,7 @@ export function ventKernel(
           const size = Math.abs(output[i]!)
           sum += size
           if (size > out) out = size
+          if (size > breath.tail) breath.tail = size
         }
       }
     }

@@ -59,20 +59,12 @@ test('ownership is supplied by the host and never accepted in a slot', () => {
     assert.equal(ownerRole(id), role)
     for (const owner of [0, 1, 16, -1, 1.5, 17, '1', NaN, null, undefined])
       assert.throws(() => readRack({ [id]: { ...slot, owner } }), TypeError)
-    assert.equal(outputChannel(id, slot, 4), role === 'autonomous' ? 4 : 0)
+    // The host names the track. A channel of the slot itself wins, see below.
+    assert.equal(outputChannel(id, slot, 4), spec.kind === 'instrument' ? 4 : 0)
     if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
   }
-  assert.deepEqual(counts, { autonomous: 13, modulator: 17 })
+  assert.deepEqual(counts, { autonomous: 12, modulator: 17 })
   assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }, 4), 6)
-})
-
-test('rack slots require every dial and exactly one entry per output', () => {
-  const cascade = fresh('cascade8')
-  delete cascade.patch.noteFilter
-  assert.throws(() => readRack({ cascade8: cascade }))
-  const wet = fresh('wetheaven')
-  wet.destinations.pop()
-  assert.throws(() => readRack({ wetheaven: wet }))
 })
 
 test('rack input rejects unknown data, hidden getters, invalid channels and unsafe returns', () => {
@@ -127,6 +119,12 @@ test('only a modulation output can own a destination and an absent trigger prese
   assert.equal(latestAttack(grid, 1, 17).at, 1.5)
   assert.equal(latestAttack(grid, 1, 18).at, 17.5)
   assert.equal(latestAttack(grid, 1, 18, 61), undefined)
+  // The lap before had other notes: none at all, or one of its own.
+  assert.equal(latestAttack({ ...grid, before: new Map() }, 1, 17), undefined)
+  const older = new Map([[1, [{ at: 9, note: 60, velocity: 90, struck: 90 }]]])
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, channels: new Map(), before: older }, 1, 17).at, 9)
+  assert.equal(latestAttack({ ...grid, before: older }, 1, 18).at, 17.5)
   const other = fresh('wetheaven')
   other.destinations[0] = 'foreverfalls/gain'
   assert.throws(() => readRack({ ...rack, wetheaven: other }))

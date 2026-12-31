@@ -35,16 +35,11 @@ export async function bundle(contents) {
             `
           export const outputEQDefaults = {}
           export const eqPresets = []
-          // An EQ holds the sound for this many frames.
-          export const eqPlan = (_, { audioEqEngine: engine = 0, frames = 0 } = {}) => ({ engine, frames, wet: 1, lanes: [] })
-          export const eqDelay = plan => plan.frames
+          export const eqPlan = () => ({})
+          export const eqDelay = () => 0
           export function createEqualizer(ctx) {
             const wire = ctx.createGain()
-            return {
-              input: wire, output: wire, seconds: 0,
-              update(settings) { wire.lag = this.seconds = eqDelay(eqPlan("audio", settings)) / ctx.sampleRate },
-              disconnect() { wire.disconnect() },
-            }
+            return { input: wire, output: wire, seconds: 0, update() {}, disconnect() { wire.disconnect() } }
           }`,
           )
           builder.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({
@@ -181,29 +176,6 @@ export class Device {
     this.players.push(source)
     return source
   }
-  /** Silent. Only its end is of use, as a clock. */
-  createConstantSource() {
-    const ctx = this
-    const marker = this.node({
-      offset: new Param(this, 1),
-      start() {},
-      stop(at = ctx.currentTime) {
-        marker.end = at
-        ctx.markers.add(marker)
-      },
-    })
-    return marker
-  }
-  markers = new Set()
-  /** Go to this time and end what is over by then. */
-  move(time) {
-    this.currentTime = time
-    for (const marker of this.markers)
-      if (marker.end <= time + 1e-9) {
-        this.markers.delete(marker)
-        marker.onended?.()
-      }
-  }
   input(bus) {
     if (!this.inputs.has(bus)) this.inputs.set(bus, this.node({ bus }))
     return this.inputs.get(bus)
@@ -222,26 +194,24 @@ export class Device {
     const out = Array.from({ length: sides }, () => new Float32Array(frames))
     const paths = node =>
       node.bus
-        ? [{ bus: node.bus, links: [], gains: [], lag: 0 }]
+        ? [{ bus: node.bus, links: [], gains: [] }]
         : node.links.flatMap(link =>
             paths(link.to).map(path => ({
               bus: path.bus,
-              // What stands before a delay is heard that much later.
-              lag: path.lag + (node.lag ?? 0),
-              links: [{ from: link.from + path.lag, until: link.until + path.lag }, ...path.links],
-              gains: node.gain ? [{ at: time => node.gain.at(time - path.lag) }, ...path.gains] : path.gains,
+              links: [link, ...path.links],
+              gains: node.gain ? [node.gain, ...path.gains] : path.gains,
             })),
           )
     for (const source of this.players)
-      for (const { bus: end, links, gains, lag } of paths(source)) {
+      for (const { bus: end, links, gains } of paths(source)) {
         if (end !== bus) continue
-        const begin = Math.max(source.begin + lag, from, ...links.map(link => link.from))
-        const stop = Math.min(source.end + lag, to, ...links.map(link => link.until))
+        const begin = Math.max(source.begin, from, ...links.map(link => link.from))
+        const stop = Math.min(source.end, to, ...links.map(link => link.until))
         const { loop, loopStart, loopEnd, offset, buffer } = source
         for (let i = Math.max(0, Math.ceil((begin - from) * rate - 1e-3)); i < frames; i++) {
           const time = from + i / rate
           if (time >= stop - 1e-7) break
-          let at = offset + time - (source.begin + lag)
+          let at = offset + time - source.begin
           if (loop && at >= loopEnd - 1e-9) at = loopStart + ((at - loopStart + 1e-9) % (loopEnd - loopStart))
           const frame = Math.round(at * rate)
           if (frame >= buffer.length) {
@@ -320,7 +290,7 @@ export function desk(t, { MusicProject, MusicTransport }) {
     /** Move the audio clock on, with a timer tick every 16 ms as in the browser. */
     run(until) {
       while (ctx.currentTime < until - 1e-9) {
-        ctx.move(Math.min(until, ctx.currentTime + 0.016))
+        ctx.currentTime = Math.min(until, ctx.currentTime + 0.016)
         t.mock.timers.tick(16)
       }
     },

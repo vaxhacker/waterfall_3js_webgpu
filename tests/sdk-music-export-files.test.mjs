@@ -17,7 +17,7 @@ const { outputFiles } = await build({
       export { zip } from '@waterfallmusic/sdk/zip'
       export { StepSequence } from '@waterfallmusic/sdk/sequence'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      export { followTail } from '@waterfallmusic/sdk/transport'
+      export { followTail, tailSeconds } from '@waterfallmusic/sdk/transport'
     `,
   },
   define: { WATERFALL_KIT_NAMES: JSON.stringify(['Kit A', 'Kit B', 'Kit C']) },
@@ -30,7 +30,7 @@ const { outputFiles } = await build({
   loader: { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
 })
-const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail } =
+const { wave, peakLevel, zip, StepSequence, generators, generatorDefaults, followTail, tailSeconds } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const sound = (left, right = left) => ({
@@ -149,8 +149,8 @@ test('a render that starts inside the song turns pages from the bar it starts in
 
 test('the tail after a loop ends with the sound, not after a fixed time', () => {
   const block = 1024 / 48000
-  const follow = level => {
-    const tail = followTail()
+  const follow = (level, sure) => {
+    const tail = followTail(sure)
     for (let i = 0; i * block < 60; i++) {
       const end = tail.read(level(i * block), (i + 1) * block >= 60)
       if (end) return { ...end, at: i * block }
@@ -170,6 +170,14 @@ test('the tail after a loop ends with the sound, not after a fixed time', () => 
   assert.ok(hiss.seconds > 3 && hiss.seconds < 5 && !hiss.audible, JSON.stringify(hiss))
   const drone = follow(() => 0.3)
   assert.deepEqual([drone.seconds, drone.fade, drone.audible], [0.5, 0.5, true])
+  // A device that runs on can need its whole pass, at an even level. That is known
+  // beforehand, so it is no sound that never ends.
+  const pass = follow(t => (t < 32 ? 0.3 : 0), 32)
+  near(pass.seconds, 32, 0.05)
+  assert.deepEqual([pass.fade, pass.audible], [0, false])
+  const ringing = follow(t => (t < 32 ? 0.3 : 0.3 * 10 ** ((32 - t) / 2)), 32)
+  assert.ok(ringing.seconds > 38 && !ringing.audible, 'its echo after that belongs to it too')
+  assert.deepEqual(follow(() => 0.3, 16).audible, true, 'an endless sound after it is still reported')
   // A very long hall reaches the cap and fades there.
   const hall = follow(t => 10 ** (-t / 40))
   near(hall.seconds, 60, 0.05)

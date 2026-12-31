@@ -87,26 +87,8 @@ export function avenueRow(
       },
     },
     remove() {
-      const before = project.settings.avenue
-      const unit = before?.[bus]
-      const strip = project.trackId(bus)
-      // An instrument can use its own strip outside the track list.
-      const there = project.hasStrip(bus)
-      if (unit) project.tune({ avenue: withoutAvenue(before, bus) }, { keepClock: true })
-      return () => {
-        if (!unit || current() || project.hasStrip(bus) !== there) return
-        // A later strip can have taken this place.
-        if (project.trackId(bus) !== strip) return
-        const bank = project.settings.avenue
-        // Keep the original order when an untouched song is saved again.
-        const keys = new Set([...Object.keys(before!), ...Object.keys(bank ?? {})] as TrackId[])
-        const restored: AvenueRack = {}
-        for (const id of keys) {
-          const keep = id === bus ? unit : bank?.[id]
-          if (keep) restored[id] = keep
-        }
-        project.tune({ avenue: restored }, { keepClock: true })
-      }
+      if (current())
+        project.tune({ avenue: withoutAvenue(project.settings.avenue, bus) }, { keepClock: true })
     },
   }
 }

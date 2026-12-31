@@ -97,7 +97,7 @@ test('the standalone generator leaves the stored cards when choosing a preset', 
   const card = () => sequence.generator(1).patches.lockstep.card1_0
   const saved = card()
   assert.ok(saved)
-  deep('.patches button', panel)[1].click()
+  deep('.patches music-key', panel)[1].click()
   await settle()
   assert.equal(card(), saved)
   assert.doesNotMatch(panel.shadowRoot.textContent, /Cards clear/)
@@ -846,7 +846,7 @@ test('sequence.setEffects puts the MIDI Effects rack at the start of the chain',
   assert.deepEqual(uids(), ['1:midi-effects'])
 })
 
-test('a MIDI Effects rack belongs to the pattern it changes', async t => {
+test('MIDI Effects belong to the pattern they change', async t => {
   const { api, project, sequence, settle } = await desk(t, 2)
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
   sequence.setTrack(2, { channel: 1 })
@@ -1108,8 +1108,10 @@ test('a new name for the track does not end a drawing', async t => {
 
 test('nothing past sixteen bars is cut by making the roll or a note longer', async t => {
   const long = [four(0, 60), { ...four(191, 60), length: 3 }, four(247, 62), { ...four(255, 64), length: 1 }]
-  const { grid, sequence, settle, drag, key, roll } = await rolling(t, long, 256)
+  const { grid, sequence, settle, drag, key, roll } = await rolling(t)
+  // The time signature comes first, because it cannot leave drawn notes without room.
   sequence.clock(120, 12)
+  sequence.setNotes(1, { length: 256, notes: long })
   await settle()
   const before = roll()
   const marker = { clientX: 48 + grid.x(256), clientY: 12 }
@@ -1245,7 +1247,7 @@ test('the header of the MIDI Mixer says every name once', async t => {
     return deep('.receivers', mixer)[0].textContent.replace(/\s+/g, ' ').trim()
   }
   assert.equal(await says(), 'CH 01 · WF-33 → Audio FX')
-  assert.equal(deep('.receivers button', mixer)[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
+  assert.equal(deep('button', deep('.receivers music-key', mixer)[0])[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
   sequence.renameChannel(1, 'Bass')
   assert.equal(await says(), 'CH 01 · Bass WF-33 → Audio FX', 'The strip is named after the channel')
   project.renameAudio(api.mixerBuses.findIndex(({ id }) => id === strip) + 1, 'Drums')
@@ -1285,7 +1287,7 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   const shown = []
   mixer.ownerDocument.defaultView.Element.prototype.scrollIntoView = function () { shown.push(this) }
   const press = () => {
-    deep('.receivers button', mixer)[0].click()
+    deep('.receivers music-key', mixer)[0].click()
     return settle()
   }
   await press()
@@ -1297,7 +1299,7 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   await press()
   assert.equal(desktop.active, windows.idOf(1))
   assert.equal(shown.at(-1).getRootNode().host.windowed, true)
-  // A host with a mixer of its own still gets the event of 1.28.
+  // A host with a mixer of its own takes the event and shows the strip itself.
   mixer.addEventListener('open-audio-strip', event => event.preventDefault())
   shown.length = 0
   await press()
@@ -1983,26 +1985,21 @@ test('the picker can restore written PX steps replaced by a generator', async t 
   assert.equal(sequence.generator(1).layer, true)
 })
 
-test('reusing the routed strip on the same MIDI track does not inherit Avenue Undo', async t => {
-  const { project, desktop, api, deep, settle } = await desk(t)
-  const add = () => {
-    const bus = project.addAudioTrack()
-    project.routeAudio(1, bus)
-    api.addTo(project, bus, 'strip:Avenue')
-    return bus
+test('no device has an Undo of its own', async t => {
+  const { project, api, windows, desktop, settle, deep, uids } = await desk(t)
+  // These had one. The Sampler, Avenue and Phase Well are drawn as devices, the others make notes.
+  for (const key of ['sampler', 'strip:Avenue', 'chain:phasewell', 'generator:millrace', 'generator:sunbreak']) {
+    const uid = api.addDevice(project, 1, key)
+    await windows.open(key.startsWith('strip:') ? project.audioTo(1) : 1, uid)
+    await settle()
+    assert.ok(uids().includes(uid), key + ' is open')
+    const names = deep('desktop-window[data-guest]').flatMap(panel => deep('button, music-key, tool-key', panel))
+      .map(key => (key.label ?? key.textContent).trim())
+    assert.ok(names.length > 5, key + ' has its keys')
+    assert.deepEqual(names.filter(name => /^(undo|redo)/i.test(name)), [], key)
   }
-  const bus = add()
-  await desktop.open('midi')
   await settle()
-  const undo = () => deep('button', deep('music-avenue')[0]).find(b => b.textContent === 'Undo')
-  assert.ok(undo().disabled)
-  api.stripDevices(project, bus).find(d => d.entry.key === 'strip:Avenue').settings.write({ Ltrim: 5 })
-  await settle()
-  assert.ok(!undo().disabled)
-  project.removeAudioTrack(bus)
-  assert.equal(add(), bus)
-  await settle()
-  assert.ok(undo().disabled)
+  assert.ok(!desktop.isOpen('midi'))
 })
 
 test('a new track in the same slot starts with its own PX unfolded', async t => {
@@ -2223,19 +2220,18 @@ test('a setting jump opens the dormant AUDIOWARMER bank without switching models
   assert.equal(song(all), before)
 })
 
-test('a Constellation effect window follows its strip from an instrument to a return and Main', async t => {
+test('a Constellation effect window follows its effect from an audio strip to a return and Main', async t => {
   const { api, project, music: { launcher }, desktop, windows, settle, deep, uids, errors } = await desk(t)
   api.addDevice(project, 1, 'chain:onewave')
-  project.routeAudio(1, 'source')
   const uid = api.addDevice(project, 1, 'constellation:bentreed')
   const chain = () => deep('desktop-window[data-guest] music-track-chain').find(row => row.only === uid)
-  assert.ok(!project.hasStrip('Synth'))
   assert.ok(!desktop.isOpen('midi'))
   await launcher.open('constellation-bentreed')
   await settle()
-  const open = windows.idOf(1, uid)
+  const strip = project.audioTo(1)
+  const open = windows.idOf(strip, uid)
   assert.ok(open)
-  assert.equal(chain().channel, 1)
+  assert.equal(chain().bus, strip)
   for (const bus of ['TapeA', 'Master']) {
     assert.equal(api.addTo(project, bus, uid), uid)
     await settle()

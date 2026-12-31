@@ -7,6 +7,8 @@ import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
   export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
 `)
 const desk = t => open(t, api)
@@ -20,7 +22,65 @@ function agree(heard, due, label) {
   )
   for (const [i, [at]] of heard.entries()) near(at, due[i][0], 2.5 / rate, label)
 }
+const settle = async () => { for (let i = 0; i < 20; i++) await null }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
+
+for (const change of ['clear the range', 'move the range', 'erase a note', 'change velocity']) {
+  test('sound, MIDI and gates agree just before a beat when I ' + change, async t => {
+    const { s, song, ctx, transport, run, struck, clicks } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 66, velocity: 90, gate: 20 })
+    s.setStep(1, 9, { note: 68, velocity: 55, gate: 20 })
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    const range = change.endsWith('range')
+    if (range) transport.setLoopRange({ start: 0, length: 8 })
+    await transport.play()
+    const { start } = transport
+    run(start + (range ? 0.99 : 1.98))
+    if (range) transport.setLoopRange(change.startsWith('move') ? { start: 8, length: 8 } : undefined)
+    else s.setStep(1, 1, { velocity: change.startsWith('erase') ? 0 : 119 })
+    run(start + 4.2)
+    const sound = clicks(4.1)
+    agree(struck().filter(([at]) => at < 4.1), sound, 'MIDI')
+    for (const beat of [0, 1, 2, 3, 4]) {
+      const level = sound.find(([at]) => Math.abs(at - beat) < 1e-5)?.[1] ?? 0
+      near(gate.at(start + beat + 1 / rate) * 127, level, 1e-6, 'gate at ' + beat)
+    }
+    if (!range)
+      assert.equal(sound.find(([at]) => at === 4)?.[1] ?? 0, change.startsWith('erase') ? 0 : 119)
+    else assert.deepEqual(sound.map(([, level]) => level).slice(-2).sort(), change.startsWith('move') ? [55, 55] : [55, 90])
+  })
+}
+
+test('an edit just after moving the loop waits for its own player', async t => {
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90, gate: 20 })
+  s.setStep(1, 9, { velocity: 55, gate: 20 })
+  transport.setLoopRange({ start: 0, length: 8 })
+  await transport.play()
+  const { start } = transport
+  run(start + 0.97)
+  transport.setLoopRange()
+  s.setStep(1, 9, { velocity: 110 })
+  run(start + 3.1)
+  agree(struck(), clicks(3.1), 'MIDI')
+  assert.equal(struck().at(-1)[1], 110)
+})
+
+test('a velocity edit cannot crossfade through the downbeat', async t => {
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90, gate: 20 })
+  await transport.play()
+  const { start } = transport
+  run(start + 1.966)
+  s.setStep(1, 1, { velocity: 119 })
+  run(start + 4.12)
+  agree(clicks(4.1), struck(), 'velocity at the handover')
+})
 
 test('a one bar song becomes four bars in the second bar, without a gap', async t => {
   const { s, transport, run, struck, clicks, place, midi } = desk(t)
@@ -80,15 +140,32 @@ test('a note removed just before the first downbeat never starts under the cross
   assert.deepEqual(clicks(.1), [])
 })
 
+test('a long fader move keeps sending MIDI without rendering the instruments again', async t => {
+  const { s, song, transport, run, clicks, struck } = desk(t)
+  s.clock(120, 4)
+  s.setStep(1, 1, { velocity: 80 })
+  await transport.play()
+  const count = song.receiver.render.mock.callCount()
+  const { start } = transport
+  for (let tick = 1; tick <= 80; tick++) {
+    song.tune({ audioMixFallsDry: -tick / 2 })
+    run(start + tick * 0.016)
+  }
+  agree(struck(), clicks(1.2), 'MIDI')
+  assert.equal(song.receiver.render.mock.callCount(), count)
+})
+
 test('moving the loop during a mixer edit moves the rendered notes as well as MIDI', async t => {
   const { s, song, transport, run, clicks, struck } = desk(t)
   s.setStep(1, 1, { velocity: 80 })
   await transport.play()
   const { start } = transport
   run(start + 0.2)
+  const count = song.receiver.render.mock.callCount()
   song.tune({ audioLevel: 10 })
   transport.setLoopRange({ start: 0, length: 4 })
   run(start + 1.2)
+  assert.equal(song.receiver.render.mock.callCount(), count)
   const due = [[0, 80], [0.5, 80], [1, 80]]
   agree(struck(), due, 'MIDI')
   agree(clicks(1.2), due, 'sound')
@@ -116,38 +193,6 @@ test('a cycle that gets shorter keeps the place in the bar', async t => {
   ]
   agree(clicks(9), due, 'sound')
   agree(struck(), due, 'MIDI')
-})
-
-test('a recording goes on with a longer cycle', async t => {
-  const { s, song, transport, run, ctx } = desk(t)
-  s.clock(120, 16)
-  s.setStep(1, 1, { velocity: 40, gate: 20 })
-  const take = new Sound({ length: 3 * rate })
-  // 0.4 above the place, so that silence and the start are different.
-  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = 0.4 + i / rate
-  song.clips.loadBuffer(0, take)
-  song.routeClip(0, 'Bells')
-  await transport.play()
-  const { start, clock } = transport
-  assert.equal(transport.duration, 4)
-  run(start + 5)
-  s.setStep(1, 5, { velocity: 70, gate: 20, bar: 4, shift: 2 })
-  assert.equal(transport.clock, clock)
-  assert.equal(transport.duration, 8)
-  run(start + 18)
-  // A clip strip starts at half its level.
-  const heard = at => ctx.listen('Bells', start + at, start + at + 1 / rate)[0][0] * 2
-  for (const [at, level] of [
-    [1, 1.4],
-    [2.9, 3.3],
-    [3.5, 0],
-    [4.9, 1.3],
-    [5.5, 0],
-    [8.5, 0.9],
-    [12, 0],
-    [17, 1.4],
-  ])
-    near(heard(at), level, 1e-3, 'at ' + at)
 })
 
 test('a chosen range comes back when the cycle grows again', async t => {
@@ -268,3 +313,109 @@ test('a recall inside a loop range turns on the jump, and old bars do not come b
   assert.notEqual(s.generator(1).patches.onedrop.cue, 3)
   assert.equal(song.sequence.hasPlayedBars(), false)
 })
+
+/** A desk with its history. attacks() lists what MIDI and the instrument play from now on. */
+function revisable(t) {
+  const tools = desk(t)
+  const { song, ctx, transport, run, midi } = tools
+  const documents = new api.MusicDocuments(song, transport)
+  const history = new api.MusicHistory(documents)
+  t.after(() => history.close())
+  const attacks = seconds => {
+    const from = ctx.currentTime
+    run(from + seconds)
+    const [sound] = ctx.listen(song.destination(1, 'Wf33'), from, from + seconds, 1)
+    const clicks = []
+    sound.forEach((level, i) => {
+      if (level > 0.5 && !(sound[i - 1] > 0.5)) clicks.push(+(i / rate).toFixed(3))
+    })
+    const sent = midi().filter(({ bytes, at }) => bytes[0] === 0x90 && at >= from).map(({ at }) => +(at - from).toFixed(3))
+    return { clicks, sent }
+  }
+  return { ...tools, documents, history, attacks }
+}
+
+for (const change of ['tempo', 'bar length', 'number of bars', 'tempo, twice'])
+  test('Undo of the ' + change + ' keeps counting the rounds, and the note that is still due sounds', async t => {
+    const { s, transport, run, history, attacks } = revisable(t)
+    s.clock(120, 16)
+    // The last sixteenth sounds 250 ms late, 125 ms into the next round.
+    s.setStep(1, 16, { note: 64, velocity: 90, gate: 20, delayMs: 250 })
+    history.look()
+    await transport.play()
+    run(transport.start + 4.02)
+    near(transport.elapsed, 4.02, 1e-3)
+    if (change === 'bar length') s.clock(120, 24)
+    else if (change === 'number of bars') s.setNotes(2, { length: 64, notes: [] })
+    else s.clock(240)
+    history.look()
+    const other = transport.elapsed
+    if (change === 'tempo, twice') {
+      history.undo()
+      history.redo()
+      near(transport.elapsed, other, 1e-6, 'Redo')
+    }
+    assert.ok(history.undo())
+    near(transport.elapsed, 4.02, 1e-3, 'Undo')
+    near(transport.position, 0.02, 1e-3, 'The place in the bar')
+    assert.deepEqual(attacks(0.3), { clicks: [0.105], sent: [0.105] })
+  })
+
+test('Undo past Open starts the other song with its first round', async t => {
+  const { s, transport, run, documents, history, attacks } = revisable(t)
+  s.clock(120, 16)
+  s.setStep(1, 16, { note: 64, velocity: 90, gate: 20, delayMs: 250 })
+  history.look()
+  const file = JSON.parse(documents.save())
+  documents.load(JSON.stringify({ ...file, tempo: 240 }))
+  history.look()
+  await transport.play()
+  run(transport.start + 2.01)
+  assert.ok(history.undo())
+  assert.equal(s.tempo, 120)
+  await settle()
+  assert.ok(transport.playing, transport.error)
+  near(transport.position, 0.02, 1e-3)
+  assert.deepEqual(attacks(0.3), { clicks: [], sent: [] })
+})
+
+// An edit takes a few milliseconds to cross from the old sound to the new one. An
+// attack in there would sound in part from both, while MIDI sends one of them.
+for (const place of ['between two sixteenths', 'delayed', 'with swing', 'in a strum'])
+  for (const change of ['another velocity', 'erase and add'])
+    test(`an edit close to a note ${place} gives sound and MIDI the same attack: ${change}`, async t => {
+      const { s, song, transport, run, struck, clicks } = desk(t)
+      s.clock(120, 16)
+      if (place === 'with swing') song.tune({ audioSwing: 40 })
+      // Sixteenths, 125 ms each. The notes of the strum are 10 ms apart.
+      const strum = [0, 0.08, 0.16, 0.24]
+      const write = velocity => {
+        if (place === 'delayed') return s.setStep(1, 5, { note: 60, velocity, gate: 20, delayMs: 62 })
+        const on = place === 'with swing' ? [5] : place === 'in a strum' ? strum.map(at => 4.5 + at) : [4.5]
+        const notes = velocity ? on.map((at, i) => ({ at, length: 0.5, note: 60 + i, velocity })) : []
+        s.setNotes(1, { length: 16, notes })
+      }
+      // Another velocity in every round, so that each attack tells when it was written.
+      const velocity = round => (change === 'erase and add' && round % 2 ? 0 : 40 + round)
+      write(velocity(0))
+      await transport.play()
+      const { start } = transport
+      const rounds = 24
+      const first = place === 'with swing' ? s.stepTime(5) : 0.5625
+      for (let round = 1; round < rounds; round++) {
+        // From 50 ms before the attack to the attack itself.
+        run(start + round * 2 + first - 0.052 + round * 0.00217)
+        write(velocity(round))
+      }
+      run(start + rounds * 2)
+      // A note can be added too late for its attack. MIDI then sends it at the handover, and it is held from there.
+      const due = clicks(rounds * 2)
+      const sent = struck().filter(([at]) => at < rounds * 2)
+      const late = sent.filter(([at]) => !due.some(([click]) => Math.abs(click - at) < 2.5 / rate))
+      for (const [at] of late) assert.equal(velocity(Math.floor(at / 2) - 1), 0, 'Nothing else comes late')
+      agree(due, sent.filter(hit => !late.includes(hit)))
+      for (const [at, level] of due) {
+        const round = Math.floor(at / 2)
+        assert.ok([velocity(round), velocity(round - 1)].includes(Math.round(level)), `${level} in round ${round}`)
+      }
+    })

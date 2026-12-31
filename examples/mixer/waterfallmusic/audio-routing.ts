@@ -82,11 +82,15 @@ export function audioStripRouting(project: MusicProject) {
     html`${guard([...dependencies, bus, source], () => controls(bus, source))}`
 }
 
+/** Takes one connection of a strip out. The key names what it is connected to. */
+export const unplugKey = (title: string, name: string, action: () => void) =>
+  html`<button type="button" title=${name} aria-label=${name} @click=${action}>${title} ×</button>`
+
 // Show direct connections in the selected channel's rack. These reach
 // the strip independently of Audio From and can be unplugged individually.
 export function audioStripActions(project: MusicProject, bus: Bus) {
   const disconnect = (title: string, action: () => void, verb = 'Disconnect ') =>
-    html`<button type="button" title=${verb + title} aria-label=${verb + title} @click=${action}>${title} ×</button>`
+    unplugKey(title, verb + title, action)
   return html`<div class="audio-actions">
     ${project.tracks.midi
       .filter(n => project.audioTo(n) === bus)
@@ -99,9 +103,6 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
             )
           : null
       })}
-    ${([0, 1] as const)
-      .filter(slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus)
-      .map(slot => disconnect('Clip ' + (slot + 1), () => project.routeClip(slot, 'off')))}
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>

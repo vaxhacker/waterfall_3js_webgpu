@@ -69,7 +69,7 @@ import { device as rockecho } from '@waterfallmusic/sdk/devices/rockecho'
 import { device as tideglass } from '@waterfallmusic/sdk/devices/tideglass'
 import { device as lightlog } from '@waterfallmusic/sdk/devices/lightlog'
 import type { Device, Patch, Score, Hit, Control } from '@waterfallmusic/sdk/devices/types'
-import { controlLimit, noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { controlLimit, inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 // Each device owns an independent numeric patch per MIDI channel.
 const patterns: Device[] = [
@@ -156,8 +156,6 @@ if (deviceBank.size !== installed.length) throw Error('Duplicate device identifi
 export function defaultsFor(d: Device): Patch {
   return Object.fromEntries(d.dials.map(field => [field.key, field.value]))
 }
-/** The settings of a device that somebody just added or reset. */
-export const startFor = (d: Device): Patch => ({ ...defaultsFor(d), ...d.start })
 // Cache dial definitions for large patches with hundreds of gesture points.
 const lookups = new WeakMap<Device, Map<string, Device['dials'][number]>>()
 export function patchFor(d: Device, values: Patch): Patch {
@@ -183,52 +181,200 @@ export function patchFor(d: Device, values: Patch): Patch {
   }
   return full
 }
-function barScore(score: Score, index: number): Score {
-  const length = score.length / (score.bars ?? 1)
-  const start = index * length
+/** Cut `count` bars out of a longer score, from bar `index` on. */
+function barScore(score: Score, index: number, count = 1): Score {
+  const bar = score.length / (score.bars ?? 1)
+  const length = bar * count
+  const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  return { ...score, length, bars: 1, notes: within(score.notes), controls: within(score.controls) }
-}
-
-/** Show the same pattern the processor is reading, including the active bar's inputs. */
-export function deviceView(d: Device, score: Score, tick: number, now: () => number) {
-  const bars = score.bars ?? 1
-  if (bars === 1 || !byBar.has(d)) return { ...score, tick, now }
-  const length = score.length / bars
-  const index = Math.floor(Math.max(0, tick) / length) % bars
+  const { first, held: before = [], ...rest } = score
+  const held = [...before, ...score.notes].filter(e => e.at < start && e.at + e.length > start + 1e-9)
   return {
-    ...barScore(score, index),
-    tick: tick % length,
-    now: () => {
-      const position = now()
-      return position < 0 ? position : position % length
-    },
+    ...rest,
+    // Only the first bars of all have nothing before them.
+    ...(first && !index ? { first } : {}),
+    ...(held.length ? { held: held.map(e => ({ ...e, at: e.at - start })) } : {}),
+    length,
+    bars: count,
+    notes: within(score.notes),
+    controls: within(score.controls),
   }
 }
 
+/** Show the same pattern the processor is reading, including the active bar's inputs. */
+export function deviceView(
+  d: Device,
+  score: Score,
+  tick: number,
+  now: () => number,
+  patch: Patch = defaultsFor(d),
+) {
+  const bars = score.bars ?? 1
+  const span = barsAtOnce(d, patch, bars)
+  if (span === bars) return { ...score, tick, now }
+  const length = score.length / bars
+  const bar = Math.floor(Math.max(0, tick) / length) % bars
+  const first = bar - (bar % span)
+  // The song's cycle can end before the last run of the device does.
+  const count = Math.min(span, bars - first)
+  const from = first * length
+  const local = (position: number) => (position < 0 ? position : (position % score.length) - from)
+  return {
+    ...barScore(score, first, count),
+    tick: local(tick),
+    now: () => {
+      const position = now()
+      return position < 0 ? position : (position % score.length) % (span * length)
+    },
+  }
+}
+/** The bars that a device plays before it repeats, from 1 to 16. */
+export const cycleOf = (d: Device, patch: Patch, steps = 16) =>
+  Math.max(1, Math.min(16, Math.round(d.cycle?.(patch, steps) ?? 1) || 1))
+/** A pattern reads as many bars at once as it plays before repeating. What comes
+ * before a generator's run is that same run. A transform that wraps has the
+ * notes of other bars before it, so it reads them all. */
+function barsAtOnce(d: Device, patch: Patch, bars: number) {
+  const sliced = d.process && (d.cycle || byBar.has(d))
+  const whole = d.whole?.(patch) || (d.kind === 'transform' && d.wraps?.(patch))
+  return sliced && !whole ? Math.min(bars, cycleOf(d, patch)) : bars
+}
+
+/** Each set of input notes played for one or more laps. A tap due N laps
+ * later belongs here only if these were the notes playing N laps ago. */
+interface Strikes {
+  notes: readonly Hit[]
+  includes(age: number): boolean
+}
+export interface TimedScore extends Score {
+  strikes?: readonly Strikes[]
+}
+/** Pass the reader through the chain's score copies, but never into a
+ * panel, a rendered note or the saved song. */
+export const readStrikes = Symbol('input laps')
+export interface LapScore extends Score {
+  [readStrikes]?: (id: string, notes: readonly Hit[]) => Strikes[]
+}
+// Other wrapping patterns need only the distinction between first and
+// later passes. These can hold a strike back for several.
+const delayed = new Set([rockecho, tideglass, orbitloom])
+export function needsStrikes(id: string, patch?: Patch) {
+  const d = deviceBank.get(id)
+  return d && delayed.has(d) && d.wraps?.(patch ?? defaultsFor(d))
+}
+
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
-  return processSpan(d, patch, score, score.length)
+  const { part } = score
+  const run = part && d.process && d.kind === 'generator' ? barsAtOnce(d, patch, part.cycle) : 1
+  return part && run > 1
+    ? processPart(d, patch, score, part, run)
+    : processSpan(d, patch, score, score.length)
+}
+
+/** Chosen bars repeat on their own, but a generator that plays several bars
+ * before it repeats is still where it is in the song. Play each run in full,
+ * with only the chosen bars before it, and keep what lies in those. */
+function processPart(
+  d: Device,
+  patch: Patch,
+  score: LapScore,
+  part: NonNullable<Score['part']>,
+  run: number,
+): Score {
+  const { first, held = [], ...rest } = score
+  const bars = score.bars ?? 1
+  const bar = score.length / bars
+  const notes: Hit[] = []
+  const controls: Control[] = []
+  for (let i = 0; i < bars; ) {
+    const place = (part.first + i) % part.cycle
+    const before = place % run
+    // The song can end before the last run of the device does.
+    const count = Math.min(run, part.cycle - place + before)
+    const next = Math.min(bars, i + count - before)
+    // Where the run begins and the song ends, in sixteenths of the file.
+    const start = (i - before) * bar
+    const until = Math.min(score.length, (i + part.cycle - place) * bar) - start
+    // Steps of a triplet do not add up to the bar line exactly.
+    const inside = ({ at }: { at: number }) => at >= i * bar - 1e-9 && at < next * bar - 1e-9
+    const moved = <T extends { at: number }>(events: readonly T[]) =>
+      events.map(e => ({ ...e, at: e.at - start }))
+    const played = processSpan(
+      d,
+      patch,
+      {
+        ...rest,
+        ...(first && !i ? { first } : {}),
+        length: count * bar,
+        bars: count,
+        until,
+        notes: moved(score.notes.filter(inside)),
+        held: moved(
+          [...held, ...score.notes].filter(e => e.at < i * bar && e.at + e.length > i * bar + 1e-9),
+        ),
+        controls: moved(score.controls.filter(inside)),
+      },
+      until,
+    )
+    const back = <T extends { at: number }>(events: readonly T[]) =>
+      events
+        .map(e => ({ ...e, at: start + e.at }))
+        .filter(inside)
+        .map(e => ({ ...e, at: Math.max(0, e.at) }))
+    notes.push(...back(played.notes))
+    controls.push(...back(played.controls))
+    i = next
+  }
+  return { ...score, notes, controls }
 }
 
 // A MIDI transform reads a bar at a time, but its input notes may sustain
 // into the next bar. Keep the pattern clock separate from the release limit.
-function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
+// `taken` collects the controllers that the device takes over on the way.
+function processSpan(
+  d: Device,
+  patch: Patch,
+  score: LapScore,
+  end: number,
+  taken = new Set<number>(),
+): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
-  if (bars > 1 && byBar.has(d) && !d.wholeCycle) {
+  const span = barsAtOnce(d, patch, bars)
+  const read = score[readStrikes]
+  if (span < bars) {
     const notes: Hit[] = []
     const controls: Control[] = []
-    for (let i = 0; i < bars; i++) {
-      const slice = barScore(score, i)
-      const start = i * slice.length
-      const bar = processSpan(d, patch, slice, d.kind === 'transform' ? end - start : slice.length)
+    const runs = Math.ceil(bars / span)
+    for (let i = 0; i < bars; i += span) {
+      const slice = barScore(score, i, Math.min(span, bars - i))
+      const start = (i * score.length) / bars
+      // A generator that runs past the bar line may also hold its notes over it.
+      const over = d.kind === 'transform' || cycleOf(d, patch) > 1
+      const until = over ? end - start : slice.length
+      const own: LapScore = { ...slice, until }
+      // A device that starts again within the lap counts the ages in its own runs.
+      const run = i / span
+      if (read)
+        own[readStrikes] = (id, notes) =>
+          read(id + '/' + run, notes).map(({ notes, includes }) => ({
+            notes,
+            includes: age => includes(Math.max(0, Math.ceil((age - run) / runs))),
+          }))
+      const bar = processSpan(d, patch, own, until, taken)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
     return { ...score, notes, controls }
   }
-  const events = d.process(patch, score)
+  // What a generator plays does not come from the notes, so only the age counts.
+  const timed: TimedScore =
+    read && needsStrikes(d.id, patch)
+      ? { ...score, strikes: read(d.id, d.kind === 'generator' ? [] : inputNotes(score)) }
+      : score
+  const events = d.process(patch, taken.size ? { ...timed, taken } : timed)
+  for (const cc of events.taken ?? []) taken.add(cc)
   const notes: Hit[] = []
   const controls: Control[] = []
   const mostNotes = noteLimit(score)

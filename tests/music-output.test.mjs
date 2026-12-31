@@ -211,7 +211,8 @@ test('quick changes during startup leave one output, and Pause still wins', asyn
 test('nothing is heard before the saved speaker is in use', async t => {
   const w = world(t), hold = () => { let open; w.page.gate = new Promise(done => { open = done }); return open }
   w.pad()
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
   w.musicOutput.set({ speaker: headphones })
   let open = hold()
   const song = w.transport.play()
@@ -241,7 +242,8 @@ test('nothing is heard before the saved speaker is in use', async t => {
 test('a speaker chosen while the output starts is waited for too', async t => {
   const w = world(t)
   w.pad()
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
   for (const [name, play, stop] of [
     ['song', () => w.transport.play(), () => w.transport.stop()],
     ['pad', () => w.project.sampler.audition(1), () => w.project.sampler.stopAudition()],
@@ -387,20 +389,21 @@ test('ringing notes carry on through a new output and the edits after it', async
     }
     return top
   }
-  // A longer clip lets the pattern repeat inside one pass of the song.
-  for (const [clip, loop] of [[0, true], [4, true], [4, false]]) {
-    const w = world(t), { project, transport } = w, { sequence } = project, name = `${clip} s clip, loop ${loop}`
-    const voice = () => w.ctx.sources.findLast(({ loopStart }) => loopStart > 0)
+  // With a longer track beside it the pattern repeats inside one pass of the song.
+  for (const [bars, loop] of [[1, true], [2, true], [2, false]]) {
+    const w = world(t), { project, transport } = w, { sequence } = project, name = `${bars} bars, loop ${loop}`, bar = 2
+    const voice = () => w.ctx.sources.findLast(({ buffer }) => buffer)
     sequence.setStep(1, 16, { note: 60, velocity: 110, gate: 100 })
     sequence.editChain(1, { add: 'glassfin' })
-    if (clip) project.clips.loadBuffer(0, w.buffer(clip))
+    if (bars > 1) sequence.setStep(2, 1, { velocity: 1, bar: bars })
+    assert.equal(sequence.seconds, bars * bar)
     transport.loop = loop
     await transport.play()
     assert.equal(transport.error, '')
-    const ringing = peak(voice(), sequence.seconds + 0.05)
-    assert.ok(ringing > 0.001, name + ': the note rings into the next pass')
-    assert.ok(peak(voice(), 0.05) < ringing / 100, name + ': the first pass has nothing before it')
-    w.at(sequence.seconds + 0.05)
+    const ringing = peak(voice(), bar + 0.05)
+    assert.ok(ringing > 0.001, name + ': the note rings into the next bar')
+    assert.ok(peak(voice(), 0.05) < ringing / 100, name + ': the first bar has nothing before it')
+    w.at(bar + 0.05)
     w.musicOutput.set({ buffer: 1024 })
     await settle()
     assert.ok(Math.abs(peak(voice(), 0) - ringing) < ringing / 100, name + ': reopened')
@@ -483,7 +486,7 @@ test('the song can get another tempo or loop range right after a new output', as
   assert.ok(place < span)
   // An undo replaces the score under the running clock. The passes at the old
   // tempo are no whole number of new ones.
-  assert.ok(w.transport.revise(true, undefined, () => { sequence.clock(tempo * 1.25, 16); return true }))
+  assert.ok(w.transport.revise(true, undefined, false, () => { sequence.clock(tempo * 1.25, 16); return true }))
   assert.ok(Math.abs(w.transport.position - place / 1.25) < 1e-9)
   w.at(0.1)
   assert.ok(Math.abs(w.transport.position - place / 1.25 - 0.1) < 1e-9)
@@ -499,6 +502,8 @@ test('bars played before a page turned keep their notes in a new output', async 
   await w.transport.play()
   w.at(1)
   sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: patch } })
+  // The song takes the edit over a moment later. Pages turn after that.
+  await new Promise(done => setTimeout(done, 60))
   for (const seconds of [1.99, 2.01]) {
     w.at(seconds)
     for (const [run, ms] of w.timers) if (ms === 16) run()
@@ -596,7 +601,7 @@ test('previews on Auto open just as they did without settings', async t => {
   await w.project.sampler.audition(1)
   assert.deepEqual({ ...w.made.at(-1).options }, {})
   w.project.sampler.stopAudition()
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
   await w.project.clips.play(0, () => {})
   assert.deepEqual({ ...w.made.at(-1).options }, { sampleRate: 48000 })
   w.project.clips.stop()
@@ -623,7 +628,8 @@ test('controller speakers keep to the same order as the panel', async t => {
   const w = world(t), pick = useDefault => w.choosePlayback(w.ctx, useDefault, w.musicOutput, () => w.ctx)
   let open, answer
   w.pad()
-  w.project.clips.loadBuffer(0, w.project.sampler.preview(1))
+  w.project.sequence.setStep(1, 1, { note: 36, velocity: 96, gate: 100 })
+  w.project.clips.loadBuffer(0, w.project.sampler.preview(1), true)
   // Chosen while the song starts and slow to answer: nothing plays before it.
   w.page.starting = new Promise(done => { answer = done })
   const song = w.transport.play()

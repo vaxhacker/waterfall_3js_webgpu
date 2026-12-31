@@ -7,9 +7,12 @@ import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/u
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { avenue } from '@waterfallmusic/sdk/avenue'
 import '@waterfallmusic/sdk/avenue-panel'
-import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
+import {
+  devicePanel as constellationPanel,
+  panelSettings,
+} from '@waterfallmusic/sdk/constellation/faces/host'
 import { deviceStrips } from '@waterfallmusic/sdk/channel-title'
-import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face, Patch } from '@waterfallmusic/sdk/devices/types'
@@ -22,7 +25,14 @@ import {
   type MidiControl,
 } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { devicesOn, laneOf, parseKey, stripOf, stripPlaces, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import {
+  devicesOn,
+  laneOf,
+  parseKey,
+  stripOf,
+  stripPlaces,
+  type ChainPlace,
+} from '@waterfallmusic/sdk/chain-place'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
@@ -166,19 +176,18 @@ const views: Record<string, View> = {
       event.stopPropagation()
       project.setConstellation(event.detail.constellation)
     }}>${constellationPanel(id as Id, {
-      settings: { ...project.settings, constellation: project.constellation },
+      settings: panelSettings(project),
       ...deviceStrips(project, id as Id),
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
       titled: true,
-      scene: project.scene,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
     if (track && device.entry.key === avenue.key) {
       const meter = transport.playing && !device.bypassed ? project.audio.avenueMeter(track) : undefined
-      return html`<music-avenue .device=${device} .owner=${project.scene}
+      return html`<music-avenue .device=${device}
         .levels=${meter?.state === 'active' ? meter.values : undefined}></music-avenue>`
     }
     const effect = id as RackEffect
@@ -244,11 +253,11 @@ export function previewDevice(
   const channel = typeof place === 'number' ? place : 1
   if (key === avenue.key) {
     const device = devicesOn(project, place).find(device => device.entry.key === key)
-    return html`<music-avenue inert .device=${device} .owner=${project.scene}></music-avenue>`
+    return html`<music-avenue inert .device=${device}></music-avenue>`
   }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
-    const track = to === 'source' || to === 'off' ? 'Master' : to
+    const track = to === 'off' ? 'Master' : to
     // A circuit inside an effect shows the effect.
     const [effect] = id.split(':') as [RackEffect]
     return html`<div data-titled>${effectFace(track, effect, effectView(project, 'preview', true))}</div>`
@@ -256,7 +265,7 @@ export function previewDevice(
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
       titled: true,
-      settings: { ...project.settings, constellation: project.constellation },
+      settings: panelSettings(project),
       // The patch belongs to the preview. Strip names belong to the open song.
       ...deviceStrips(transport.project, id as Id),
     })}`
@@ -281,5 +290,7 @@ export function previewDevice(
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...defaultsFor(d), ...sequence.chain(channel).patches?.[id] }, still, { titled: d.id === 'legowelt' })}</div>`
+  // A device that is on the track shows its own settings, any other one its first.
+  const patch = sequence.chain(channel).patches?.[id] ?? defaultsFor(d)
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, patch, still, { titled: d.id === 'legowelt' })}</div>`
 }

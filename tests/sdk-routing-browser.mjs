@@ -121,11 +121,14 @@ async function audioTapChecks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
     sequence.setChannel(1, { mute: true })
-    const clip = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
-    clip.getChannelData(0)[4800] = 0.25
-    clip.getChannelData(1)[9600] = -0.125
-    project.routeClip(0, 'Field')
-    project.clips.loadBuffer(0, clip)
+    // One click per side, on a sampler pad of its own track.
+    const clicks = new AudioBuffer({ length: 24000, numberOfChannels: 2, sampleRate: 48000 })
+    clicks.getChannelData(0)[4800] = 0.25
+    clicks.getChannelData(1)[9600] = -0.125
+    project.sampler.loadBuffer(1, clicks)
+    project.sampler.route({ channel: 3, keyPad: 1 })
+    project.routeAudio(3, 'Field')
+    sequence.setStep(3, 1, { note: 60, velocity: 127 })
     project.tune({
       audioMixFieldBypass: 0, audioFxFieldEqTrim: -6, audioFxFieldEqMix: 100,
       audioMixFieldDry: -12, audioMixFieldPan: 0, audioMixFieldTapeA: -60, audioMixFieldTapeB: -60,
@@ -164,13 +167,13 @@ async function audioTapChecks(page) {
   }
   try {
     const main = await peak('main')
-    assert.ok(main > 0, 'Main did not contain the recording')
+    assert.ok(main > 0, 'Main did not contain the sampler')
     await route(input, 'Field', 'pre')
     const pre = await peak('Birds')
     await route(input, 'Field', 'post')
     const post = await peak('Birds')
     const mixed = await peak('Field')
-    // The clip itself has its own gain. Compare ratios between adjacent taps.
+    // The sampler has a gain of its own. Compare ratios between adjacent taps.
     assert.ok(pre > 100, 'No input on Audio 02')
     assert.ok(Math.abs(post - pre * 10 ** (-6 / 20)) < 3, JSON.stringify({ pre, post }))
     assert.ok(Math.abs(mixed - post * 10 ** (-12 / 20)) < 3, JSON.stringify({ post, mixed }))
@@ -227,14 +230,13 @@ async function audioTapChecks(page) {
     const state = await page.evaluate(() => {
       const { project, transport } = window.waterfallMusic
       return {
-        input: project.clips.clipBuffer(0)?.getChannelData(0)[4800],
-        doubled: !!project.clips.clipBuffer(1),
+        printed: project.clips.takes().some(({ buffer }) => buffer),
         live: !!project.audio.context,
         armed: transport.midi.describe().armed,
       }
     })
-    assert.deepEqual(state, { input: 0.25, doubled: false, live: false, armed: [] })
-    console.log('Passed strip taps, mixer mute and clip isolation', { main, pre, post, mixed })
+    assert.deepEqual(state, { printed: false, live: false, armed: [] })
+    console.log('Passed strip taps and mixer mute', { main, pre, post, mixed })
   } finally {
     await page.evaluate(() => {
       window.waterfallMusic.desktop.close('export')

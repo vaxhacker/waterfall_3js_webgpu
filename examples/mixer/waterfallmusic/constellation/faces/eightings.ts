@@ -2,6 +2,7 @@ import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { partial, period, ratio, springs } from '@waterfallmusic/sdk/constellation/eightings'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
+import { keyButton } from '@waterfallmusic/sdk/choice'
 
 const colors = ['#ff8577', '#ffb275', '#f7df75', '#9cdda1', '#58d9cd', '#78bcfc', '#b3a2ff', '#ff9ac2']
 const digits = 'font:600 12px/1.2 ui-monospace,monospace;font-variant-numeric:tabular-nums'
@@ -117,9 +118,17 @@ function drawbar({ patch: p, change }: Face, n: number) {
   const pan = p['pan' + n]!
   return html`<div style="display:grid;gap:5px;min-width:0;background:${chosen ? tint + '1e' : '#131927'};
     box-shadow:inset 0 -2px ${chosen ? tint : '#0003'};padding-bottom:8px;border-radius:5px">
-    <button type="button" aria-label=${title} aria-pressed=${chosen} title=${title} @click=${() => change({ selected: n })}
-      style="padding:0;color:${chosen ? '#211a29' : tint};background:${chosen ? tint : '#262538'};
-        font-weight:800;border:1px solid ${chosen ? tint : tint + '55'};box-shadow:inset 0 -3px #0003,inset 0 1px #fff3">${n}</button>
+    ${keyButton(
+      html,
+      {
+        label: title,
+        pressed: chosen,
+        style: `padding:0;color:${chosen ? '#211a29' : tint};background:${chosen ? tint : '#262538'};
+        font-weight:800;border:1px solid ${chosen ? tint : tint + '55'};box-shadow:inset 0 -3px #0003,inset 0 1px #fff3`,
+      },
+      n,
+      () => change({ selected: n }),
+    )}
     <div tabindex="0" role="slider" aria-orientation="vertical" aria-label=${'Partial ' + n + ' level'}
       aria-valuemin="0" aria-valuemax="127" aria-valuenow=${value} title=${'Level ' + n + ' · ' + value}
       @pointerdown=${grab} @pointermove=${drag} @keydown=${focusedKey(press)}
@@ -166,9 +175,16 @@ function controls({ patch: p, change }: Face) {
     <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;justify-content:space-between">
       <strong style="${digits};color:${tint};letter-spacing:.05em">PARTIAL ${n}</strong>
       ${n === 2 && actual !== print(base) ? html`<span style="${digits};color:${tint}">Wheel ${actual}×</span>` : ''}
-      <button type="button" aria-pressed=${solo} @click=${() => change({ solo: Number(!solo) })}
-        style="${key};padding:0 12px;background:${solo ? tint : '#383148'};color:${solo ? '#211a29' : '#fff2d9'}">
-        ${solo ? 'End solo' : 'Solo ' + n}</button>
+      ${keyButton(
+        html,
+        {
+          label: 'Solo ' + n,
+          pressed: solo,
+          style: `${key};padding:0 12px;background:${solo ? tint : '#383148'};color:${solo ? '#211a29' : '#fff2d9'}`,
+        },
+        'Solo ' + n,
+        () => change({ solo: Number(!solo) }),
+      )}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,205px),1fr));gap:4px 16px;margin-top:5px">
       <div style="display:grid;gap:4px;align-content:start">
@@ -177,12 +193,10 @@ function controls({ patch: p, change }: Face) {
           n === 1
             ? html`<span style="color:#ffe2bd;line-height:32px;font-size:12px">Fixed fundamental</span>`
             : html`<div style="display:grid;grid-template-columns:32px 1fr 32px;gap:8px">
-            <button type="button" style=${key} title="Lower ratio by 0.01" aria-label="Lower ratio by 0.01"
-              ?disabled=${base <= 0.1} @click=${() => tune(-0.01)}>−</button>
+            ${keyButton(html, { label: 'Lower ratio by 0.01', style: key, disabled: base <= 0.1 }, '−', () => tune(-0.01))}
             <input type="range" min="0.1" max="10" step="0.01" .value=${String(base)} aria-label=${'Partial ' + n + ' ratio'}
               style=${range} @input=${read('ratio')}/>
-            <button type="button" style=${key} title="Raise ratio by 0.01" aria-label="Raise ratio by 0.01"
-              ?disabled=${base >= 10} @click=${() => tune(0.01)}>+</button>
+            ${keyButton(html, { label: 'Raise ratio by 0.01', style: key, disabled: base >= 10 }, '+', () => tune(0.01))}
           </div>`
         }
       </div>
@@ -191,7 +205,7 @@ function controls({ patch: p, change }: Face) {
         <div style="display:grid;grid-template-columns:1fr 57px;gap:9px">
           <input type="range" min="0" max="127" step="1" .value=${String(pan)} aria-label=${'Partial ' + n + ' pan'}
             aria-valuetext=${pan + ' ' + panText} style=${range} @input=${read('pan')}/>
-          <button type="button" style=${key} title="Center pan at 64" @click=${() => change({ ['pan' + n]: 64 })}>Center</button>
+          ${keyButton(html, { label: 'Center pan', style: key }, 'Center', () => change({ ['pan' + n]: 64 }))}
         </div>
       </div>
     </div>

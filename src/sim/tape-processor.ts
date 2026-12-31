@@ -10,7 +10,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, implementation: new (options: Options) => AudioWorkletProcessor): void
 
-type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean; highQualityAudio?: number } }
+type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean; extraOversampling?: boolean } }
 type Descriptor = {
   name: keyof TapeFrame
   minValue: number
@@ -28,7 +28,7 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
       return descriptors
     }
 
-    private readonly frame = {} as TapeFrame & { highQualityAudio?: number }
+    private readonly frame = {} as TapeFrame
     private readonly dsp: ReturnType<typeof make>
     private readonly meter: ReturnType<typeof feed>
     private readonly left = channel()
@@ -37,9 +37,8 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
 
     constructor({ processorOptions }: Options) {
       super()
-      const { insert, seed, stripSeed } = processorOptions
-      this.frame.highQualityAudio = processorOptions.highQualityAudio ?? 0
-      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed })
+      const { insert, seed, stripSeed, extraOversampling = false } = processorOptions
+      this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed, extraOversampling })
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
     }
 

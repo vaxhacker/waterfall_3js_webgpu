@@ -527,7 +527,7 @@ const help: Record<string, string> = {
   'constellation:sprayglass': 'Three grains scattered by each attack and tucked under the next one.',
   'constellation:compassrose': 'Eight readers on a rotating path, each with two outputs.',
   'constellation:wavebuoys': 'Sixteen buoys on one wave, stepped by a clock and a trigger row.',
-  'constellation:glaciermill': 'Grains of snow or of a recent take from the Falls strip.',
+  'constellation:glaciermill': 'Keys that grind snow, or a recent take from the Falls strip, into grains.',
   'constellation:glasslake': 'Sine tones with a drawn pitch and strength for each one.',
   'constellation:floodbell': 'An FM bell on a clock, with a second voice on five harmonics.',
   'constellation:eightings': 'Eight sine partials on drawbars, each with its own tuning and pan.',

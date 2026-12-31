@@ -5,46 +5,41 @@ import { db, defaults, hit, modules, peakHz, render, rms, step, tone } from './m
 const { bank, tape } = await modules({ bank: 'devices/bank', tape: 'devices/tape' })
 const device = id => bank.deviceBank.get(id)
 const sources = Array.from({ length: 16 }, (_, i) => tape.recording(i + 1))
-function measure(t, id, value) {
-  t.diagnostic(id + ' ' + value)
-  return value
-}
 
 test('Turnstile does not keep restarting its seam fade during fast Scrub', t => {
   const p = { cellA: 3, hold: 8, returnLevel: 0, mix: 100, speed: 200, direction: 0,
     capture: 0, lookback: 0, window: 4, bend: 100, travel: 4, curve: 2, seam: 5 }
-  const measured = measure(t, 'Turnstile RMS',
-    rms(render(device('turnstile'), p, { left: tone(440, 24000) }).left, 240, 1200))
-  assert.ok(measured > 0.19)
+  const level = rms(render(device('turnstile'), p, { left: tone(440, 24000) }).left, 240, 1200)
+  t.diagnostic('Turnstile RMS ' + level)
+  assert.ok(level > 0.19)
 })
 
 for (const id of [0, 5]) {
   test('Buffer Bend ' + (id ? 'Grain loop +7' : 'Stretch') + ' joins without a jump', t => {
     const p = { steps: 0, midi: 0, amount: 100, ['hold' + id]: 1, ['motion' + id]: 0,
       ['blend' + id]: 100, grain: 74, width: 56 }
-    const measured = measure(t, 'Buffer Bend ' + id,
-      step(render(device('bufferbend'), p, { left: tone(220, 24000) }).left, 100, 23000))
-    assert.ok(measured < 0.035)
+    const most = step(render(device('bufferbend'), p, { left: tone(220, 24000) }).left, 100, 23000)
+    t.diagnostic('Buffer Bend step ' + most)
+    assert.ok(most < 0.035)
   })
 }
 
-test('Buffer Bend keeps the first impulse at unity playback speed', t => {
+test('Buffer Bend keeps the first impulse at unity playback speed', () => {
   const input = new Float32Array(24000)
   input[0] = 1
-  const measured = measure(t, 'Buffer Bend first impulse', render(device('bufferbend'),
-    { steps: 0, amount: 100, blend5: 100, width: 50, tune: 0, feed: 0 },
-    { left: input.slice(), notes: [hit(69)] }).left[2400])
-  assert.ok(measured > 0.5)
+  const { left } = render(device('bufferbend'),
+    { steps: 0, amount: 100, blend5: 100, width: 50, tune: 0, feed: 0 }, { left: input, notes: [hit(69)] })
+  assert.ok(left[2400] > 0.5)
 })
 
 test('Etch Box ties a slide without closing its envelope or restarting the oscillators', () => {
   const d = device('etchbox')
   const notes = [hit(52, 1), { ...hit(52, 2, 1), articulation: 'glide' }]
-  const play = line => render(d, {}, { scheduled: true, notes: line }).left
-  const level = line => db(rms(play(line), 5992, 6008))
-  const retrigger = [notes[0], hit(52, 2, 1)]
-  assert.ok(level(notes) > level(retrigger) + 6)
-  assert.deepEqual(play(notes), play([hit(52, 3)]))
+  const play = (p, line) => render(d, p, { scheduled: true, notes: line }).left
+  // The sound is the same as one long note, and a note that does not glide starts again.
+  const joined = play({}, notes)
+  assert.deepEqual(joined, play({}, [hit(52, 3)]))
+  assert.ok(db(rms(joined, 5992, 6008)) > db(rms(play({}, [notes[0], hit(52, 2, 1)]), 5992, 6008)) + 6)
   const p = { ...defaults(d), acidSrc: 3, acidBits: 3, pitchSrc: 3, slide: 2 }
   const length = patch => d.process(patch, { length: 4, tempo: 120, notes: [], controls: [] }).notes.find(h => h.lane === 2).length
   assert.equal(length(p), 1)
@@ -52,10 +47,10 @@ test('Etch Box ties a slide without closing its envelope or restarting the oscil
 })
 
 test('Cross Ferry Ring extends beyond the first sixteenth', t => {
-  const measured = measure(t, 'Cross Ferry RMS',
-    rms(render(device('crossferry'), { ring: 420, outBow: 1, outStern: 0,
-      strike: 0, finish: 0 }).left, 6000, 7200))
-  assert.ok(measured > 0.03)
+  const ring = rms(render(device('crossferry'), { ring: 420, outBow: 1, outStern: 0,
+    strike: 0, finish: 0 }).left, 6000, 7200)
+  t.diagnostic('Cross Ferry RMS ' + ring)
+  assert.ok(ring > 0.03)
 })
 
 test('Cross Ferry gives the last roll its own decay up to the next strike', t => {
@@ -69,22 +64,22 @@ test('Cross Ferry gives the last roll its own decay up to the next strike', t =>
   assert.equal(extra, 0)
 })
 
-test('Brackish releasing a doubled note leaves the sustained bores alone', t => {
-  const play = length => render(device('brackish'), {},
+test('Brackish releasing a doubled note leaves the sustained bores alone', () => {
+  const play = length => render(device('brackish'), { sustain: 0 },
     { notes: [hit(48), hit(48, length)] }).left
-  const ref = play(4)
-  const measured = measure(t, 'Brackish release error', rms(play(2).map((x, i) => x - ref[i]), 12000, 12500))
-  assert.equal(measured, 0)
+  const whole = play(4)
+  assert.ok(rms(whole, 12000, 12500) > 0.01)
+  assert.equal(rms(play(2).map((x, i) => x - whole[i]), 12000, 12500), 0)
 })
 
 for (const [id, p] of [
-  ['driftbank', { source: 4, size1: 300, jitter1: 0, spray: 0, mix: 0, density1: 0 }],
-  ['cirrusbay', { source: 19, sizeA: 300, dustA: 0, scatter: 0, echo: 0, density: 100 }],
+  ['driftbank', { source: 4, size1: 300, jitter1: 0, smear1: 0, spray: 0, mix: 0, density1: 0 }],
+  ['cirrusbay', { source: 19, sizeA: 300, dustA: 0, smearA: 0, scatter: 0, echo: 0, density: 100 }],
 ]) {
   test(id + ' built-in pad 16 follows middle C', t => {
-    const measured = measure(t, id + ' Hz', peakHz(
-      render(device(id), { ...p, width: 0, count: 1 }).left, 120, 300, 0, 11000))
-    assert.ok(Math.abs(measured - 262) <= 2)
+    const hz = peakHz(render(device(id), { ...p, width: 0, count: 1 }).left, 120, 300, 0, 11000)
+    t.diagnostic(`${id} ${hz} Hz`)
+    assert.ok(Math.abs(hz - 262) <= 2)
   })
 }
 

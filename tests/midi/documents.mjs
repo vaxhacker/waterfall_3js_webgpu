@@ -43,19 +43,16 @@ test('song recall on a second desk reproduces swung unisons without live control
   assert.equal(target.save(), saved)
 })
 
-test('missing MIDI racks are rejected and a swap restores the note filter', t => {
+test('an opened song brings its own note filter and a swap restores the other one', t => {
   const docs = desk(t)
   const { sequence } = docs.project
   sequence.setStep(16, 1, { note: 0, velocity: 1 })
   const original = sequence.messages()
-  const file = docs.save()
-  const broken = JSON.parse(file)
-  delete broken.tracks[15].effects
-  assert.throws(() => docs.inspect(JSON.stringify(broken)), /Invalid MIDI effects/)
+  const open = docs.save()
   sequence.setEffects(16, { lowNote: 1 })
   const filtered = sequence.messages()
   assert.equal(filtered.length, original.length - 2)
-  docs.load(file)
+  docs.load(open)
   assert.deepEqual(sequence.messages(), original)
   docs.revert()
   assert.deepEqual(sequence.messages(), filtered)

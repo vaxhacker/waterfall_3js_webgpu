@@ -38,9 +38,9 @@ The shared Swing control ranges from 0 to 50 percent. Sixteenths alternate long 
 
 ## Move around the song
 
-The position counts bars, beats and sixteenths. Drag the song slider to move the song. Space plays from the cursor and Shift+Space goes on from where playback last stopped.
+The position counts bars, beats and sixteenths. Drag the song slider to move the song. Space plays from the cursor and Shift+Space goes on from where playback last stopped. Home goes to the start, and L switches the loop.
 
-While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
+While **Loop** is on, two marks hang under the song slider. Drag one of them, or the line between them, to repeat a part of the song. The arrow keys move a mark or the line by a sixteenth, with Shift by a beat, and Page Up and Page Down by a bar. On the line, up and down move it by the length of the loop. With Ctrl or Cmd, left and right move the end, and up and down make the loop twice or half as long. Double-click a mark to repeat everything again. Changing the loop never interrupts a running song. Start behind the loop to hear the song out before it returns to the loop. The loop is for listening only. [Export](#export-the-song-or-its-tracks) has a start and a length of its own.
 
 In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport.setLoopRange({ start, length })`. Places and lengths are whole sixteenths, counted from 0. `sequence.clock(tempo, length)` also takes the length of a bar, up to 24 sixteenths. 16 counts as 4/4, 12 as 3/4 and 14 as 7/8.
 
@@ -54,7 +54,7 @@ Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Lea
 - **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset its visible cells. The triangle buttons rotate all note rows together.
 - **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. A hardware output is chosen on the track.
 
-In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. Scripts can route a source to another channel. In that case, the editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle. `Px24M` remains an alias of `Px24XXL`.
+In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. The editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle.
 
 ### Reference
 
@@ -124,7 +124,7 @@ Hosts get the same tree through `desk.history`. Use `undo()`, `redo()` and `go(i
 
 ## Sample the current pattern
 
-Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** restores the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
+Choose a channel with notes for WF-33, then select a Sampler pad and press **Sample WF-33**. This captures a stereo take without starting playback. Use **Preview** to listen, trim the waveform by dragging either end, or set precise start and end frames. **Undo** on the bottom toolbar brings back the previous take and its settings. Pads last for the current session. **Stop** on the bottom toolbar also ends a pad audition.
 
 In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.preview(pad)` to get the buffer without opening an audio device.
 
@@ -132,7 +132,7 @@ In the SDK, call `project.sampler.audition(pad)` to listen or `project.sampler.p
 
 ## Shape notes with MIDI Effects
 
-Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Scripts can also set these controls as one **MIDI Effects** device at the start of the chain with `sequence.setEffects`. Hardware outputs, both note receivers, gate inputs and WAV export read that same event stream.
+Select a channel in MIDI Mixer, press **Add device** and open **MIDI**. After transpose and velocity scaling, the note devices can filter a note range, bend the velocity response, adjust note length or shift timing in milliseconds. Bypass leaves the settings in place. Hardware outputs, both note receivers, gate inputs and WAV export read that same event stream.
 
 ## Route a channel
 
@@ -166,7 +166,7 @@ Set **Audio To** on the source audio strip to Main, another strip or Sends Only.
 
 A new song has returns A and B. Use **+** and **−** beside **Returns** to have up to four. Press **Returns** to hide or show them. Click a name to change it. Each track has one send for every return.
 
-Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three. A and B can also use **Post Pan**, which follows pan and mute and leaves the send level independent of the track fader.
+Press **Pre** or **Post** on a return to choose where all sends to it start. **Pre** uses the insert output before pan, mute and level. **Post** follows all three.
 
 **Audio To** on a return chooses Main, a track or **Sends Only**. A route that would feed back is disabled, and so is the send of a track that a return plays into. Returns can also send to each other and to themselves. These sends are off until you press the dial. A limiter keeps what comes back below −6 dBFS, and each lap takes at least 2.7 ms. Remove an enabled send with × in the signal chain of the return.
 
@@ -178,11 +178,11 @@ A return has already waited for the mix. A flat strip adds no delay to it. Looka
 
 ### What a song keeps
 
-A song keeps the tempo, bar length, tuning and loop, every pattern slot, automation, piano roll notes and their key, and channel assignments. It also keeps track order and names, instrument inputs, device chains, generators, mixer settings, monitoring taps, returns, sends and clip destinations.
+A song file holds the tempo, bar length, tuning and loop, every pattern slot, automation, piano roll notes and their key, and channel assignments. It also holds track order and names, instrument inputs, device chains, generators, Constellation slots, mixer settings, monitoring taps, send modes, returns and sends. Sampler audio, controller bindings and hardware permissions stay local.
 
 Constellation effects store their strip, position, patch, power, rhythm and mix. Modulators keep their input and destinations. MIDI devices keep their channels. Instruments and modulators without a MIDI input keep their track, order and device number. LFO Studio, Sens0R and Octopus keep their routes and power independently of any track.
 
-Sampler audio, recorded audio, controller bindings and hardware permissions stay on the desk. Loading a song checks the entire file before replacing the current song. **Swap back** exchanges the two songs, including your latest edits.
+LFO Studio, Sens0R and Octopus are apps. They keep their routes in `settings`, and a record in `devices` with `off` when their power is off. Removing a track leaves the apps and their routes alone.
 
 ## Write a part in Millrace
 
@@ -194,7 +194,7 @@ Choose a key, mode and octave. Close folds triads into a common register, Root u
 
 - Tap a numbered step to force an attack or a rest. Auto steps clears these edits. Density adds attacks. Offbeat shifts them between eighth notes on the loop grid. Accent follows that grid and emphasizes the start of each chord. Gate ends each note by the next attack or chord boundary. The last dial controls strum, chord-tone preference or arpeggio direction.
 - Hold the spans to protect through variations and dial edits. Vary regenerates the unlocked parts under the same chords. New end also changes the last chord and leaves the rest untouched. Release all restores the current dial settings across the loop. Resizing the host loop redistributes the spans.
-- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Undo reverses one edit on the current side, including a patch change or Reset. Consecutive adjustments to the same dial count as one edit. Exchanging takes clears Undo. Songs save both takes and the selected side.
+- Store B copies take A. Edit A and press Go to B to compare. Go to A brings back your changes. Store replaces the other take. Songs save both takes and the selected side.
 
 ## Choose a device
 
@@ -234,7 +234,7 @@ Bent Reed Saloon takes 16 sample frames for 2× processing. Ice Sieve Fizz and P
 
 Choose **Effects → Dynamics → Waterfall Avenue** on a track, return or Main. Avenue always runs last on its strip. Tracks routed to that strip share one console. Choose **Cobalt lacquer** in the titlebar to hear all four stages, or start flat and switch them on individually. The order menu moves Tone, Limiter and Filter inside the console.
 
-Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. **Undo** and **Redo** cover the console edits. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
+Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separate Mid and Side controls. Bypass keeps the patch. Song Files and WAV export use the same strip settings.
 
 ### DRUMWELT
 
@@ -266,7 +266,7 @@ On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** th
 
 ### Song-wide modulation
 
-Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own. Presets you saved when these apps were devices appear under **User**.
+Open **LFO Studio**, **Octopus** or **Sens0R** from **Apps**, even in a song with no tracks. LFO Studio and Octopus also have toolbar shortcuts. Each app can move controls across the song. The power button in its titlebar rests all its routes and keeps every connection and amount. Use the arrows to step through presets such as **Slow tide** and **Pulse** in LFO Studio or **Blend A and B** in Octopus. Open the preset menu to save your own.
 
 ## MIDI channel chains
 
@@ -302,19 +302,19 @@ The channel score collects notes after track effects. MIDI processors see that s
 
 Timed controller changes repeat with the pattern. For an armed MIDI 1.0 output, slide uses CC 74, pressure uses channel pressure and pitch curves use a two-semitone bend range. Overlapping gestures share the channel. The last attack has priority until it ends. An external receiver must support those messages.
 
-Devices that send controllers cannot choose CC 7, 10 or 11. Volume, pan and expression belong to the channel strip. A song that saved one of them in a device opens with that destination off.
+Devices that send controllers cannot choose CC 7, 10 or 11. Volume, pan and expression belong to the channel strip.
 
 #### Abyssal Engine
 
 Add **Instruments → Abyssal Engine** on an empty channel and press Play. **Continuous** sustains a texture at the selected root. Select **Keys** to follow the last held note after channel processing. Releasing it brings back any earlier note that is still held. The effect tail can ring after the last release.
 
-Choose one of eight recordings for each bank and for Tape. A and B each play four pitched strands. Scan moves their reading positions and Shape changes how long a grain lasts. **Bank blend** moves from addition to ring modulation. At full Ring, both banks need level to make sound. Tape has its own level, pitch, trim and direction.
+Choose one of eight recordings or **Oscillators** for each bank, and a recording for Tape. A and B each play four pitched strands. Scan moves their reading positions and Shape changes how long a grain lasts. **Bank blend** moves from addition to ring modulation. At full Ring, both banks need level to make sound. Tape has its own level, pitch, trim and direction.
 
-Each of the 32 faders has a manual value and a separate 16-point curve. Select the name above a fader to edit its motion. Drag across the graph, move a point with the arrow keys or hold **REC** and drag vertically. Release to loop the gesture. The length is in sixteenths at 1×. **Motion rate** scales all the curves together. Moving a fader by hand pauses its loop and keeps the curve. **Loop** switches between manual and automated playback.
+Each of the 40 faders has a manual value and a separate curve of 64 points, up to 256 sixteenths long. Select the name above a fader to edit its motion. Drag across the graph, move a point with the arrow keys or hold **REC** and drag vertically. Release to loop the gesture. The length is in sixteenths at 1×. **Motion rate** scales all the curves together. Moving a fader by hand pauses its loop and keeps the curve. **Loop** switches between manual and automated playback.
 
 Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand to combine their pitch offsets. Then route either motion to Tape or the chord resonators. The waterfall models the source spectrum relative to the played pitch, before the effects. Try **False Echo** for stereo repeats and **Hatch Pulse** for a rhythmic contour.
 
-The rack renders one pass of the song and repeats it. A gesture longer than that pass restarts with the song. To hear the whole gesture, shorten its length or raise Motion rate. Programs and saved songs retain the curves, recording choices and routing.
+**Repeats** sets how many bars the engine plays before it comes round. A new one plays four and carries its sound over the loop. A gesture that does not fit glides back before the end. **Restart** begins every pass from silence instead. Programs and saved songs retain the curves, recording choices and routing.
 
 ## Map a PX-24XXL lane
 
@@ -341,7 +341,7 @@ WaterfallMusic accepts controller input and can play speaker cues. It leaves the
 
 With the default keyboard bindings, K opens **KEYBINDINGZ**, M opens **Audio Mixer** and the 1 and 2 keys toggle mute on the corresponding MIDI channels once those tracks exist. The **Two hands** gamepad program controls pan and volume on those channels. **Crossfade** trades volume between them. Keyboard and controller transport bindings work with any window in front.
 
-Opening a Music profile removes recognized bindings for retired Duet controls. Other assignments on the same input survive. If none remain, a factory binding can take their place where available. Use **Test** to check a reassigned key or button.
+Use **Test** to check a reassigned key or button.
 
 Choose MIDI in the device list and click Connect MIDI. The keyboard, gamepads and already saved assignments work without granting MIDI access. Use a supported browser on a secure origin or localhost if the browser restricts local file access. A device appears in the left column with an inferred icon. Change the icon or disable that input in its panel. Icons and the mapping between browser port IDs and logical slots are saved locally. Reconnecting to the same port restores the same slot. A browser assigning a new ID requires a new binding.
 
@@ -424,7 +424,7 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/project`                                      | `MusicProject`, `Px24XXL`, `setConstellation`, `tune`, `receive`, `frame`, `describe`                                      |
 | `@waterfallmusic/sdk/constellation/inserts`                        | `StripProcessors` supplies ordered processors and a clock for each audio context.                                          |
 | `@waterfallmusic/sdk/track-devices`                                | `catalog`, `addableDevices`, `trackDevices`, `stripDevices`, `sourceDevice`, `addDevice`, `addStripDevice`, `studioApp`    |
-| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track and return the way back            |
+| `@waterfallmusic/sdk/detach`                                       | `constellationOn`, `detachConstellation` and `detachStudio` take a device off its track                                    |
 | `@waterfallmusic/sdk/transport`                                    | `MusicTransport`, `renderSong(project, seconds, tap?, options?)`, `renderStrips`, `exportSong`                             |
 | `@waterfallmusic/sdk/export-window`                                | `exportAudio(project, choices, span, { signal, progress })`, the `<music-export>` element and `exportApp`                  |
 | `@waterfallmusic/sdk/wave`, `/zip`                                 | `wave(buffer, lead, { bits, full })`, `peakLevel`, `download` and `zip(entries)` without compression                       |
@@ -434,9 +434,10 @@ The launcher in `examples/mixer/waterfallmusic/main.ts` exposes `window.waterfal
 | `@waterfallmusic/sdk/editors`, `/monitor`, `/midi-mixer`, `/panel` | Reusable Lit panels                                                                                                        |
 | `@waterfallmusic/sdk/orb-bar`, `/still-glass`, `/page-picture`     | The layout of the transport bar, its frosted glass and the one copy of the picture behind it                               |
 | `@waterfallmusic/sdk/water-orb`, `/soft-key`, `/pen-marks`         | `water-orb` and `soft-key`, buttons for any panel, and their hand-drawn icons                                              |
+| `@waterfallmusic/sdk/key`                                          | `music-key`, the push button of the device panels. `keyButton` from `/choice` draws it                                     |
 | `@waterfallmusic/sdk/song-slider`, `/slide-digits`, `/drag-number` | A slider over bars and beats, a running number, and a number to drag or type                                               |
 | `@waterfallmusic/sdk/time-signature`, `/loop-clock`                | `impliedSignature`, `placeAt`, `StepRange` and `LoopClock`, which says where a looping song is                             |
-| `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a recording sounds when only a part of the song repeats               |
+| `@waterfallmusic/sdk/loop-audio`                                   | `loopTakes`, `playTake` and `cutLoop`: which part of a rendered sound plays when only a part of the song repeats           |
 | `@waterfallmusic/sdk/stream-fader`, `/twin-meter`, `/fast-draw`    | A fader with its meter in the groove, and one draw per frame for values that change all the time                           |
 | `@waterfallmusic/sdk/strip-focus`                                  | `StripFocus`, one Tab stop and arrow keys for the row of strips                                                            |
 | `@waterfallmusic/sdk/device-browser`, `/device-finder`             | Device picker with search, tags and folders, and its search on its own                                                     |
@@ -495,15 +496,15 @@ const edit = await api.call("music_run_script", {
 if (edit.error) throw Error(edit.error);
 ```
 
-| Area           | Tools following `music_`                                                     |
-| -------------- | ---------------------------------------------------------------------------- |
-| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`        |
-| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`              |
-| Patterns       | `set_pattern`, `launch_pattern`                                              |
-| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`         |
-| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings`       |
-| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`, `sampler_history` |
-| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`                     |
+| Area           | Tools following `music_`                                               |
+| -------------- | ---------------------------------------------------------------------- |
+| Clock          | `get_status`, `set_clock`, `transport`, `cue`, `repeat`, `set_tuning`  |
+| Score          | `get_track`, `set_track`, `set_step`, `set_lane`, `set_effects`        |
+| Patterns       | `set_pattern`, `launch_pattern`                                        |
+| MIDI and audio | `get_channels`, `set_channel`, `get_inputs`, `set_input`, `modulate`   |
+| KEYBINDINGZ    | `find_dials`, `set_dial`, `find_commands`, `bindings`, `edit_bindings` |
+| Pads           | `sampler_bank`, `route_sampler`, `pad_source`, `edit_pad`              |
+| Desk           | `list_apps`, `set_app`, `script_reference`, `run_script`               |
 
 The two searches and `bindings` page through 24 results at a time. Read the
 binding revision before sending a batch. Use unsigned command IDs and signed
@@ -514,8 +515,8 @@ Devices stay disconnected until the player connects them.
 WaterfallScript also accepts the synchronous desk commands, e.g.
 `route_sampler({channel:10,baseNote:36})`. Run one such edit on its own.
 Use `track`, `step`, `effects`, `channel` and related score operations for
-multi-edit transactions. Binding and sampler changes have separate
-histories and cannot join a score transaction. Window and asynchronous
+multi-edit transactions. Binding and sampler changes cannot join a score
+transaction. Window and asynchronous
 transport commands are WebMCP-only. Scripts can schedule playback with
 `play()`, `pause()`, `seek(seconds)` or `stop()`.
 

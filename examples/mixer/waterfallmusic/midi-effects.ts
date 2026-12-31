@@ -1,5 +1,5 @@
 import type { Patch, Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { deviceBank, defaultsFor, patchFor, processDevice, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { cycleOf, deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
 
 /** Each track owns its rack, even when several tracks share a MIDI channel. */
 export interface MidiEffects {
@@ -256,7 +256,7 @@ export function editMidiChain(chain: MidiChain, edit: MidiChainEdit) {
     const d = deviceBank.get(edit.add)
     if (d) {
       next.patches ??= {}
-      next.patches[d.id] ??= startFor(d)
+      next.patches[d.id] ??= defaultsFor(d)
     }
   } else if ('configure' in edit) {
     const d = deviceBank.get(edit.configure)
@@ -304,6 +304,36 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
     }
     return hit
   }
+}
+
+/** The bars that each playing device of a chain wants before it repeats. */
+export const chainCycles = (chain: MidiChain, steps = 16) =>
+  chain.order.flatMap(id => {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    return d?.cycle ? [cycleOf(d, chain.patches?.[id] ?? defaultsFor(d), steps)] : []
+  })
+/** Whether a playing device moves sound over the loop point, so that the first pass differs. */
+export const chainWraps = (chain: MidiChain) =>
+  chain.order.some(id => {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
+  })
+/** For each device that counts notes over several bars: how many it has had when a bar of
+ * the song begins, since it last began again. */
+export function chainCounts(chain: MidiChain, song: Score, bar: number) {
+  const step = song.length / (song.bars ?? 1)
+  const counts: Record<string, number> = {}
+  for (const id of chain.order) {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    if (d?.kind !== 'transform') continue
+    const from = bar - (bar % cycleOf(d, chain.patches?.[id] ?? defaultsFor(d)))
+    if (from === bar) continue
+    // Steps of a triplet do not add up to the bar line exactly.
+    counts[id] = processChain(chain, song, id).notes.filter(
+      ({ at }) => at >= from * step - 1e-9 && at < bar * step - 1e-9,
+    ).length
+  }
+  return counts
 }
 
 /** Channel stages see all tracks together. Never let events spill into

@@ -21,9 +21,9 @@ const { StripFocus } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const strip = n => `<div class="strip"${n === 1 ? ' data-selected' : ''}>
-  <button class="number">${n}</button><mixer-channel-name></mixer-channel-name>
+  <music-key class="number">${n}</music-key><mixer-channel-name></mixer-channel-name>
   <music-route-menu></music-route-menu>
-  <input type="range"><button class="mute">M</button><button disabled>Disabled</button></div>`
+  <input type="range"><music-key class="mute">M</music-key><button disabled>Disabled</button></div>`
 
 function mixer(t, count = 4) {
   const { window } = new JSDOM('<button id="before"></button><strip-host></strip-host><button id="after"></button>')
@@ -48,6 +48,14 @@ function mixer(t, count = 4) {
     }
     focus() { this.shadowRoot.firstChild.focus() }
   })
+  // Shaped like the shared key: the focus and the events are at a button inside it.
+  window.customElements.define('music-key', class extends window.HTMLElement {
+    constructor() {
+      super()
+      this.attachShadow({ mode: 'open' }).innerHTML = '<slot></slot><button></button>'
+    }
+    focus() { this.shadowRoot.lastChild.focus() }
+  })
   const host = document.querySelector('strip-host')
   const root = host.attachShadow({ mode: 'open' })
   root.innerHTML = '<div class="strips">' + Array.from({ length: count }, (_, i) => strip(i + 1)).join('') + '</div>'
@@ -66,7 +74,9 @@ function mixer(t, count = 4) {
     at.dispatchEvent(event)
     return event
   }
-  const stops = () => strips().map(s => [...s.children].filter(el => !el.hasAttribute('tabindex') && !el.disabled).length)
+  // The element around the focus stays parked, since Chrome would blur it. Tab goes on from there.
+  const stops = () => strips().map(s => [...s.children].filter(el =>
+    (el === root.activeElement || !el.hasAttribute('tabindex')) && !el.disabled).length)
   const select = n => {
     for (const [i, s] of strips().entries()) s.toggleAttribute('data-selected', i === n - 1)
   }
@@ -161,9 +171,8 @@ test('A pointer reaches every strip and changes no keys', async t => {
     el.focus()
   }
   click(find(3, 'mixer-channel-name'))
-  // The element around a focused field stays parked. Chrome would blur the field.
   assert.ok(find(3, 'mixer-channel-name').hasAttribute('tabindex'))
-  assert.deepEqual(stops(), [0, 0, 4, 0], 'Tab goes on in the same strip')
+  assert.deepEqual(stops(), [0, 0, 5, 0], 'Tab goes on in the same strip')
   press('Enter')
   await delay(5)
   assert.equal(root.activeElement, null)

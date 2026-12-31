@@ -54,7 +54,8 @@ function plot(eq: OutputEQSettings) {
 /** Mount explicitly, keeping the document and playback nodes local to this instance. */
 export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?: (blob: Blob) => void) {
   const desktop = host.closest('duet-desktop')
-  const music = desktop?.hasAttribute('data-music')
+  // WaterfallMusic keeps its prints here and never opens a file.
+  const music = !deck.allowFileImport
   const find = requiredElements(desktop ?? host)
   const eqPanel = desktop && find('[slot=eq]')
   const historyPanel = desktop && find('[slot=history]')
@@ -543,7 +544,7 @@ export function mountClips(host: HTMLElement, deck = createClipDeck(), saveWave?
       const { blob, clipped } = await mixdown()
       if (closed) return
       if (saveWave) saveWave(blob)
-      else download(blob, desktop?.hasAttribute('data-music') ? 'waterfallmusic.wav' : 'duet.wav')
+      else download(blob, music ? 'waterfallmusic.wav' : 'duet.wav')
       if (clipped) error = 'The exported WAV clipped. Lower the track levels and export again.'
     } catch {
       error = 'Could not export the mix.'

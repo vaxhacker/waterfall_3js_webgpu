@@ -42,7 +42,8 @@ function setup() {
   const routes = new Map([['Choir', 1], ['Bells', 2]])
   const project = Object.assign(new EventTarget(), {
     sequence, gateRouting: () => new Map(routes),
-    destination: (_channel, id) => id,
+    // Each instrument plays into its own strip here, and into none once it has no channel.
+    destination: channel => [...routes].find(([, n]) => n === channel)?.[0],
     instruments: { connect: (strip, destination) => {
       if (destination) assert.equal(destination.gain, strip.gain)
       return strip.gain
@@ -281,12 +282,10 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
     return strips.Falls.read(.18).map(level => Number(level.toFixed(9)))
   }
   assert.deepEqual([64, 0, 127].map(heard), [[1, 1], [2, 0], [0, 2]])
-  assert.deepEqual(strips.Didgeridoo.read(.18), [0, 0])
-  // Stereo keeps its original balance at center.
+  assert.deepEqual(strips.Didgeridoo.read(), [0, 0])
+  // A pan moves the far ear of a stereo voice into the near one.
   mono.disconnect()
   voice(1, .5).connect(taps.Didgeridoo)
   assert.deepEqual([64, 0, 127].map(heard), [[1, .5], [1.5, 0], [0, 1.5]])
-  const angle = 30 / 64 * Math.PI / 2
-  assert.deepEqual(heard(30), [1 + .5 * Math.cos(angle), .5 * Math.sin(angle)].map(v => Number(v.toFixed(9))))
   gates.close()
 })

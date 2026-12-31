@@ -20,7 +20,7 @@ import { settled } from '@waterfallsim/studio/ui/eq-address'
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
-import { deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, patchFor, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
@@ -30,6 +30,8 @@ import {
   midiDevices,
   type BasicDevice,
 } from '@waterfallmusic/sdk/midi-effects'
+import { devices as constellation } from '@waterfallmusic/sdk/constellation/bank'
+import { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { presetTags } from '@waterfallmusic/sdk/preset-tags'
 import { MusicProject } from '@waterfallmusic/sdk/project'
 import type { DeviceSettings, Program, ProgramSource, TrackDevice } from '@waterfallmusic/sdk/track-devices'
@@ -193,7 +195,7 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
     if (model) {
       const power = guitarPower(id)
       return music({
-        defaults: startFor(model),
+        defaults: defaultsFor(model),
         skip: power ?? model.viewKey,
         check(values) {
           const full = patchFor(model, values as Patch)
@@ -202,6 +204,13 @@ function shapeFor({ entry, settings, bus = channelIds[0]! }: ProgramOwner): Shap
         },
       })
     }
+  }
+  const spec = bank === 'constellation' && Object.hasOwn(constellation, id) ? constellation[id] : undefined
+  if (spec) {
+    // Use the same missing-key values as a song, before matching or loading.
+    // The host omits routing fields from a modulator's portable settings.
+    const dials = spec.dials.filter(d => fields.includes(d.key))
+    return music({ check: patch => readDevicePatch({ ...spec, dials }, patch) })
   }
   if (bank === 'strip') {
     if (entry.key === avenue.key) return music({ check: avenuePreset })

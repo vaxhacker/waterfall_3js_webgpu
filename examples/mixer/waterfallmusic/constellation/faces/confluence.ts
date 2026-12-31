@@ -155,7 +155,6 @@ export const face: Draw = ({ patch: p, tick, change }) => {
             html,
             {
               label: 'Replace and train slice ' + num(example.id) + ' at point ' + key,
-              hint: 'Replace and train just this slice. The selected point follows it.',
               style: 'min-height:36px;width:100%;color:#e5e5ee;background:#252431;padding:4px',
               choices: sources,
             },

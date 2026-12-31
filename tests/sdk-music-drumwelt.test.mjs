@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, breaks, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
-  test,
+  test, undoOf,
 } from './midi/programs.mjs'
 
 const key = 'chain:legowelt'
@@ -212,7 +212,7 @@ test('the same single stereo part returns after song reopen and remove undo, and
   opened.docs.load(file)
   assert.equal(opened.docs.save(), file)
   assert.deepEqual(render(opened.project), first)
-  const undo = d.find().remove()
+  const undo = undoOf(t, docs, () => d.find().remove())
   assert.deepEqual(render(project), [])
   undo()
   assert.deepEqual(render(project), first)
@@ -366,7 +366,6 @@ test('kits play in the instruments with drums, and note generators still only se
   for (const id of ['beaconrock', 'slatequarry']) {
     const dial = spec(id).dials.find(d => d.key === 'voiceKit')
     assert.deepEqual(dial.choices, ['Synthesis', ...kits], id)
-    assert.ok(dial.value > 0, id)
     assert.ok(spec(id).presets.every(p => p.patch.voiceKit > 0), id)
   }
   for (const d of deviceBank.values()) if (d.kind === 'generator') assert.ok(!d.dials.some(x => x.key === 'voiceKit'), d.id)

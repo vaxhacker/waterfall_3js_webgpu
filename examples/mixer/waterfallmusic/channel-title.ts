@@ -110,7 +110,7 @@ export function stripTitles(
 export const stripTitle = (project: MusicProject, bus: Bus) => stripTitles(project).get(bus)!
 /** The output strip of a Constellation instrument, or null when it has none. */
 export function deviceOutput(project: MusicProject, n: number) {
-  const bus = project.destination(n, 'Synth')
+  const bus = project.destination(n)
   return bus ? { bus, title: stripTitle(project, bus) } : null
 }
 /** What every editor of a Constellation device says about the strips: their

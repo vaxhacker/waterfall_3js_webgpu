@@ -15,9 +15,12 @@ const h = Object.freeze({
 	bend: 4,
 	curves: { bend: [1, 4] },
 });
+// Loop end on Cut and Expression on Carry, so that a pass holds only the echoes of
+// its own notes and a gesture keeps its points.
+const cut = { wrap: 0, expression: 1 };
 const play = (patch, tempo = 120, notes = [h], length = 16) =>
 	d.process(
-		Object.freeze(patch),
+		Object.freeze({ ...cut, ...patch }),
 		Object.freeze({
 			tempo,
 			length,
@@ -47,7 +50,8 @@ assert.deepEqual(
 );
 assert.deepEqual(
 	a.map((x) => x.velocity),
-	[100, 80, 40, 20],
+	// 50 % feedback is 3 dB less each time, cut down to a whole velocity.
+	[100, 80, 56, 39],
 );
 assert.deepEqual(
 	a.map((x) => x.pressure),
@@ -161,7 +165,7 @@ const svg = (parts, ...values) => {
 	if (parts[0].includes("<g opacity=")) opacity.push(values[0]);
 };
 d.face({
-	patch: trimmed,
+	patch: { ...cut, ...trimmed },
 	tempo: 120,
 	length: 3,
 	tick: -1,

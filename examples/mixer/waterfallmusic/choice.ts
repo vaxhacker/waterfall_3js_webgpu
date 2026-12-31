@@ -99,3 +99,75 @@ export function keptMenu(html: typeof litHtml, field: MenuField, rows: readonly 
     menu.text = nameOf(rows.find(({ id }) => id === value)!)
   })
 }
+
+export interface KeyField extends Omit<MenuField, 'placeholder'> {
+  /** On, off or partly on. Leave it out for a key that only acts. */
+  readonly pressed?: boolean | 'mixed' | undefined
+  /** The one that plays now in a row of keys. */
+  readonly current?: boolean | 'step' | undefined
+  /** The panel's own data-* attributes, for its styles. True writes an empty
+   * one. False and undefined leave it out. */
+  readonly data?: Readonly<Record<string, string | number | boolean | undefined>> | undefined
+  /** Hears the keys that a button has no use for, such as arrows. */
+  readonly keydown?: ((event: KeyboardEvent) => void) | undefined
+}
+
+// Lit keeps one template for each strings object. Panels differ in the data-*
+// names they use, so every set of names gets one strings object, made once.
+const shapes = new Map<string, TemplateStringsArray>()
+function shape(open: string, close: string, names: readonly string[]) {
+  const id = [open, ...names].join(' ')
+  let strings = shapes.get(id)
+  if (!strings) {
+    const parts = [...names.map((name, i) => (i ? ' ' : `<${open} `) + name + '='), '>', `</${close}>`]
+    // Lit takes the raw strings as the sign that code wrote them, as its static html does.
+    strings = Object.assign(parts, { raw: parts })
+    shapes.set(id, strings)
+  }
+  return strings
+}
+
+/** A push button that a panel lays out and colours like a native one. The panel
+ * keeps what is on and draws the key again.
+ *
+ * A key that shows only a symbol, such as − or ›, says its name on hover.
+ *
+ * A host that has not registered music-key gets a native button. Style both with
+ * `:is(button, music-key)`, and the ring with
+ * `:is(button:focus-visible, music-key[data-ring])`. */
+export function keyButton(
+  html: typeof litHtml,
+  key: KeyField,
+  content: unknown,
+  act: (event: Event) => void,
+) {
+  const marks = Object.entries(key.data ?? {})
+  const own = !!globalThis.customElements?.get('music-key')
+  const names = [
+    ...(own ? ['label', 'hint'] : ['aria-label', 'title']),
+    'class',
+    'style',
+    'data-setting',
+    'aria-pressed',
+    'aria-current',
+    '?disabled',
+    '@click',
+    '@keydown',
+    ...marks.map(([name]) => 'data-' + name),
+  ]
+  return html(
+    own ? shape('music-key', 'music-key', names) : shape('button type="button"', 'button', names),
+    key.label,
+    key.hint ?? (typeof content === 'string' && !/[\p{L}\p{N}]/u.test(content) ? key.label : nothing),
+    key.class ?? nothing,
+    key.style ?? nothing,
+    key.setting ?? nothing,
+    key.pressed ?? nothing,
+    key.current ?? nothing,
+    !!key.disabled,
+    act,
+    key.keydown,
+    ...marks.map(([, value]) => (value === true ? '' : value === false ? nothing : (value ?? nothing))),
+    content,
+  )
+}

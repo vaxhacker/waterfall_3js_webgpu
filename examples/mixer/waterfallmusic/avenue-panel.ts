@@ -1,4 +1,4 @@
-import { css, html, LitElement, nothing } from 'lit'
+import { css, html, LitElement } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import {
   avenueDefaults,
@@ -19,14 +19,12 @@ import '@waterfallmusic/sdk/dropdown'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 const orderNames = orders.map(order => order.map(i => stages[i]).join(' · '))
-const same = (a: AvenuePatch, b: AvenuePatch) => Object.keys(a).every(k => a[k] === b[k])
 
 /** The strip supplies its own title, switch, programs and output. Use the
  * Studio console's knobs and faceplate, with a bank selector on each stage. */
 export class MusicAvenue extends LitElement {
   static override properties = {
     device: { attribute: false },
-    owner: { attribute: false },
     levels: { attribute: false },
   }
   static override styles = [
@@ -59,58 +57,19 @@ export class MusicAvenue extends LitElement {
   `,
   ]
   declare device?: TrackDevice
-  declare owner?: object
   declare levels?: Float32Array
   private right = new Set<Stage>()
   private detector = false
   private patch = avenueDefaults()
-  private visit: object | undefined
-  private back: AvenuePatch[] = []
-  private next: AvenuePatch[] = []
-  private dragging = false
-  private grouped = false
 
-  // Preset changes arrive through the titlebar. Keep them in the same undo
-  // history as knob edits, but leave the switch and later strip edits alone.
   protected override willUpdate() {
-    if (!this.device?.settings) return
-    const patch = this.device.settings.read() as AvenuePatch
-    if (this.visit !== this.owner) {
-      this.visit = this.owner
-      this.back = []
-      this.next = []
-    } else if (!same(this.patch, patch)) this.remember()
-    this.patch = patch
-  }
-  private remember() {
-    if (!this.grouped) {
-      this.back.push(this.patch)
-      if (this.back.length > 80) this.back.shift()
-    }
-    this.grouped = this.dragging
-    this.next = []
-  }
-  private write(patch: AvenuePatch) {
-    this.device?.settings?.write(patch)
-    this.patch = patch
-    this.requestUpdate()
-  }
-  private undo(from: AvenuePatch[], to: AvenuePatch[]) {
-    const patch = from.pop()
-    if (!patch) return
-    to.push(this.patch)
-    this.write(patch)
+    if (this.device?.settings) this.patch = this.device.settings.read() as AvenuePatch
   }
   private readonly change = (key: string, value: number, group = '') => {
     if (!this.device || !Number.isFinite(value)) return
-    const p = avenueEdit(this.patch, key, value, !!this.patch[group + 'Link'])
-    if (same(this.patch, p)) return
-    this.remember()
-    this.write(p)
-  }
-  private readonly end = () => {
-    this.dragging = false
-    this.grouped = false
+    this.patch = avenueEdit(this.patch, key, value, !!this.patch[group + 'Link'])
+    this.device.settings?.write(this.patch)
+    this.requestUpdate()
   }
   private button(key: string, text: string, group = '') {
     const pressed = !!this.patch[key]
@@ -207,17 +166,8 @@ export class MusicAvenue extends LitElement {
   }
   protected override render() {
     const p = this.patch
-    return html`<article @pointerdown=${(e: PointerEvent) => {
-      this.dragging = !!(e.target as Element).closest('.rotor,input[type=range]')
-      this.grouped = false
-    }} @pointerup=${this.end} @pointercancel=${this.end} @lostpointercapture=${this.end}>
+    return html`<article>
       <div class="tools">
-        ${
-          this.device
-            ? html`<button ?disabled=${!this.back.length} @click=${() => this.undo(this.back, this.next)}>Undo</button>
-          <button ?disabled=${!this.next.length} @click=${() => this.undo(this.next, this.back)}>Redo</button>`
-            : nothing
-        }
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
         ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
       </div>

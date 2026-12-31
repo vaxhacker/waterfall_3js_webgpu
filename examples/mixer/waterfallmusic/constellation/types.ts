@@ -14,6 +14,9 @@ export type Attack = {
 export type NoteGrid = {
   length: number
   channels: ReadonlyMap<number, readonly Attack[]>
+  /** The notes of the lap before, if they are not the same. A delayed note is
+   * missing from the first lap. */
+  before?: ReadonlyMap<number, readonly Attack[]>
   /** CC10 normalized to stereo position, independent of note attacks. */
   pan?: ReadonlyMap<number, number>
 }
@@ -25,7 +28,10 @@ export type Frame = {
   step: number
   time: number
   seconds: number
+  barSteps?: number | undefined
   root: number
+  /** Seconds of the step that had already gone by at `time`, when an effect comes in late. */
+  late?: number
 }
 export interface Processor {
   /** Local recordings needed before the first offline pulse. */
@@ -44,6 +50,8 @@ export interface Processor {
   recall?(now: number): void
   update(patch: Patch, root: number, tempo: number): void
   pulse(patch: Patch, frame: Frame): void
+  /** Withdraw queued steps from this time before replaying the edited lookahead. */
+  cancelPulses?(from: number): void
   close(): void
 }
 export interface Module {
@@ -54,9 +62,13 @@ export interface Module {
   kind: 'instrument' | 'effect' | 'modulator'
   /** Numeric controls mounted inside the custom illustration. */
   routable?: readonly string[]
-  /** Modulation outputs. Existing modules keep four sockets. */
+  /** Modulation outputs. Four if omitted. */
   outputs?: 4 | 8 | 10
   midi?: boolean
+  /** The same mode choices govern controls and available mapping destinations. */
+  active?(key: string, patch: Patch): boolean
+  /** Adapt a readout or range without changing the portable dial domain. */
+  panelDial?(dial: Dial, patch: Patch, root: number, sampleRate: number, barSteps?: number): Dial
   /** Holds each note of its channel until the note-off. */
   sustains?: boolean
   dials: Dial[]

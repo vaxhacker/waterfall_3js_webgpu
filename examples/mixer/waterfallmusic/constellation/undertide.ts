@@ -40,7 +40,7 @@ function makeTape(source: number) {
       default:
         y = 0.38 * s + 0.35 * Math.sin(3 * a + 2 * Math.cos(a / 16)) + 0.22 * Math.sin(4.5 * a)
     }
-    // Each tape already spans an integral number of oscillator cycles.
+    // The tape spans an integral number of oscillator cycles, so its ends meet.
     tape[i] = Math.max(-1, Math.min(1, y))
   }
   return tape

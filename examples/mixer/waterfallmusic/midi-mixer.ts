@@ -2,9 +2,11 @@ import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/key'
 import type { MidiOutput } from '@waterfallmusic/sdk/midi-output'
 import {
   audioLabel,
@@ -118,7 +120,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   private readonly meters = () => {
     if (!this.levels) return
-    const values = this.levels.read(this.transport?.playing ? this.transport.position : undefined)
+    const values = this.levels.read(this.transport?.elapsed)
     this.latest = values
     this.renderRoot.querySelectorAll<HTMLElement>('.meter').forEach((row, i) => {
       const n = this.channels[i]!
@@ -178,15 +180,19 @@ export class MidiChannelMixer extends SequencePanel {
         this.select(n)
         void this.updateComplete.then(() => this.chain.value?.showDevices())
       }}>
-      <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${project ? effectCount(project, n) : chain.order.length}</small></button>
+      ${keyButton(
+        html,
+        { label: 'Select ' + name(n), class: 'number', pressed: active },
+        html`${digits(n)}<small>FX ${project ? effectCount(project, n) : chain.order.length}</small>`,
+        () => this.select(n),
+      )}
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
       ${project ? midiInput(project, n, name(n), action => this.editRoute(action), this.readings) : nothing}
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings, this.output) : nothing}
       <div class="knobs"><div class="dials">${project?.receiver.channel === n ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
-        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
-          title="Notes in · Notes out, or the sound of a device that needs none">
+        <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0">
           <div><i></i><i></i></div><b>000</b><span>000</span>
         </div>
         <label>${rangeInput({
@@ -226,7 +232,7 @@ export class MidiChannelMixer extends SequencePanel {
   }
   private readonly readings = () => ({
     levels: this.latest,
-    position: this.transport?.playing ? this.transport.position : undefined,
+    position: this.transport?.elapsed,
   })
   private async addTrack(project: MusicProject) {
     const id = project.addMidiTrack()
@@ -322,9 +328,9 @@ export class MidiChannelMixer extends SequencePanel {
             : nothing
         }
         <div class="bank" ?hidden=${this.channels.length < 2}>
-          <button aria-label="Previous channels" @click=${() => this.page(-1)}>‹</button>
+          ${keyButton(html, { label: 'Previous channels' }, '‹', () => this.page(-1))}
           ${project ? nothing : html`<span>CH 1–16</span>`}
-          <button aria-label="Next channels" @click=${() => this.page(1)}>›</button>
+          ${keyButton(html, { label: 'Next channels' }, '›', () => this.page(1))}
         </div>
         ${
           // Keep the row for a channel without an instrument, so selecting it moves nothing.
@@ -333,11 +339,16 @@ export class MidiChannelMixer extends SequencePanel {
           <span title=${this.heading(n)}>${this.heading(n)}</span>
           ${attached === title ? nothing : html`<b title=${attached}>${attached || 'No instrument'}</b>`}
           <i class=${attached ? nothing : 'idle'} aria-hidden="true">→</i>
-          <button type="button" class=${attached ? nothing : 'idle'} ?disabled=${!attached || project.audioTo(n) === 'source' || project.audioTo(n) === 'off'}
-            title=${output + ' · Audio FX'} aria-label=${output + ' · Audio FX'}
-            @click=${() => this.showEffects(project.audioTo(n))}>
-            ${strip}Audio FX
-          </button>
+          ${keyButton(
+            html,
+            {
+              label: output + ' · Audio FX',
+              class: attached ? undefined : 'idle',
+              disabled: !attached || project.audioTo(n) === 'off',
+            },
+            html`${strip}Audio FX`,
+            () => this.showEffects(project.audioTo(n)),
+          )}
         </div>`
             : nothing
         }

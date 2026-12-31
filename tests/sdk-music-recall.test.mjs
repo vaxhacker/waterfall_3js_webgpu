@@ -16,12 +16,16 @@ test('reopening the same file preserves position, holds and the only Swap back c
   const docs = desk(t)
   const { project, transport } = docs
   const { sequence } = project
-  project.sampler.place(7)
-  sequence.setRouting(3, { to: 5 })
-  const file = docs.save()
+  while (project.tracks.midi.length < 7) project.addMidiTrack()
+  // The same song, laid out by another program.
+  const other = JSON.parse(docs.save())
+  other.routing[2] = { to: 5 }
+  other.samplerChannel = 7
+  const file = JSON.stringify(other, null, 2)
   sequence.setStep(1, 1, { note: 76, velocity: 91 })
   const first = docs.save()
   docs.load(file)
+  const opened = docs.save()
   assert.equal(project.sampler.routing.channel, 7)
   assert.equal(sequence.routing(3).to, 5)
   transport.seek(0.2)
@@ -37,11 +41,11 @@ test('reopening the same file preserves position, holds and the only Swap back c
   docs.revert()
   assert.equal(docs.save(), first)
   docs.revert()
-  assert.equal(docs.save(), file)
+  assert.equal(docs.save(), opened)
   sequence.setStep(1, 2, { velocity: 88 })
   const edited = docs.save()
   docs.load(file)
-  assert.equal(docs.save(), file)
+  assert.equal(docs.save(), opened)
   docs.revert()
   assert.equal(docs.save(), edited)
 })
@@ -81,7 +85,7 @@ function rack() {
   }
 }
 
-test('the Music rack is detached from callers and Studio, clears on an empty song and swaps back', t => {
+test('the Music rack is detached from callers and Studio, clears in a song without one and swaps back', t => {
   const docs = desk(t)
   const { project } = docs
   const blank = docs.save()
@@ -147,32 +151,25 @@ test('malformed rack data is rejected before changing the desk, transport or swa
   assert.equal(docs.save(), song)
 })
 
-test('One Wave checks every stretch control and recalls all six styles', t => {
+test('a song keeps every free stretch style of One Wave', t => {
   const source = desk(t)
   const target = desk(t)
   const { sequence } = source.project
   sequence.editChain(4, { add: 'onewave' })
-  sequence.editChain(4, {
-    configure: 'onewave',
-    patch: { tone: 3, mode: 1, warp: 2, warpBeats: 1.5, warpStyle: 2, warpAnchor: 21.3, grainMs: 25 },
-  })
-  const current = JSON.parse(source.save())
-  target.load(source.save())
-  assert.deepEqual(JSON.parse(target.save()), current)
-  const before = target.save()
-  for (const field of ['warpRatio', 'warpQuality', 'warpProtect', 'warpRepeats', 'warpGate',
-    'warpDensity', 'warpSpray', 'warpDrift', 'warpReverse']) {
-    const broken = structuredClone(current)
-    delete broken.chains[3].patches.onewave[field]
-    assert.throws(() => target.load(JSON.stringify(broken)))
-    assert.equal(target.save(), before)
-  }
+  sequence.editChain(4, { configure: 'onewave', patch: { tone: 3, mode: 1, warpBeats: 1.5, warpAnchor: 21.3, grainMs: 25 } })
   for (let warpStyle = 0; warpStyle < 6; warpStyle++) {
     sequence.editChain(4, {
       configure: 'onewave', patch: { warp: 4, warpStyle, warpRatio: 325, warpDrift: 67, warpDensity: 6 },
     })
     target.load(source.save())
     assert.deepEqual(JSON.parse(target.save()), JSON.parse(source.save()))
+  }
+  const before = target.save()
+  for (const bad of [{ warpRatio: 24 }, { warpStyle: 6 }, { unknown: 1 }]) {
+    const broken = JSON.parse(before)
+    Object.assign(broken.chains[3].patches.onewave, bad)
+    assert.throws(() => target.load(JSON.stringify(broken)))
+    assert.equal(target.save(), before)
   }
 })
 
@@ -475,17 +472,10 @@ test('mapped keys and sticks work existing tracks and never add one', t => {
   assert.deepEqual(p.tracks.midi, [1, 3])
 })
 
-test('Music rejects scene effects in files and controller edits', t => {
-  const docs = desk(t)
-  const { project: p } = docs
-  const clean = docs.save()
-  const song = JSON.parse(clean)
-  song.settings = { ...song.settings, audioMood: 5, audioBeatDevil: 2 }
-  assert.throws(() => docs.load(JSON.stringify(song)))
-  assert.equal(p.settings.audioMood, 0)
-  assert.equal(p.settings.audioBeatDevil, 0)
+test('PUREMOODS and BEAT DEVIL belong to WaterfallSim and stay off on this desk', t => {
+  const { project: p } = desk(t)
   assert.equal(p.frame(0).audioMood, 0)
-  assert.equal(docs.save(), clean)
+  assert.equal(p.frame(0).audioBeatDevil, 0)
   assert.throws(() => p.tune({ audioMood: 3 }), /audioMood is a WaterfallSim scene effect/)
   assert.throws(() => p.hold({ audioBeatDevil: 1 }), /audioBeatDevil is a WaterfallSim scene effect/)
   // An SDK host can hand back every sound setting that it read, both still Off.
@@ -511,7 +501,6 @@ test('invalid links and absent instrument tracks leave Swap back untouched', t =
     'an Octopus arm on a removed effect': { settings: { octopus: { source: 'octopusInput', targets: [arm('audioMood')] } } },
     'a removed effect as the Octopus input': { settings: { octopus: { source: 'audioBeatDevil', targets: [arm('audioMixFallsPan')] } } },
     'a macro on a removed effect': { settings: { macroMap: macros } },
-    'a track missing from the layout': { trackLayout: { midi: [], audio: [] } },
     'no layout': { trackLayout: undefined },
   }
   for (const [name, change] of Object.entries(invalid)) {

@@ -342,7 +342,7 @@ function stage(p: Patch, frame: AudioFrame, id: number, beat: number) {
       } else {
         // At unity the grain delay reads the attack exactly once, at span.
         const delay = id === 5 && speed === 1 && !backwards
-        const wet = !delay ? Math.min(1, (elapsed - span) / step) : 1
+        const wet = delay ? 1 : Math.min(1, (elapsed - span) / step)
         if (id === 0 && wet < 1) read(i, 1 - wet)
         for (let offset = 0; offset <= step; offset += step) {
           const within = phase + offset

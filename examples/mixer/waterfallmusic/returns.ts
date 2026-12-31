@@ -1,12 +1,20 @@
 import {
+  checkedSends,
+  directOutputs,
   mixerBuses,
+  mixKey,
   noReturns,
+  reachesChannel,
   type Bus,
   type ReturnOutput,
   type ReturnSends,
+  type SendModes,
+  type StripFeeds,
   type StripReturns,
+  type Submix,
 } from '@waterfallsim/studio/scene/mixer'
 import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { returnSendTop } from '@waterfallsim/studio/scene/return-loop'
 import { channelName, channelNumbers } from '@waterfallmusic/sdk/sequence'
 
@@ -18,7 +26,7 @@ export const studioReturns = { A: 'TapeA', B: 'TapeB' } as const
 export type StudioReturnId = keyof typeof studioReturns
 export type LentId = Exclude<ReturnId, StudioReturnId>
 export const isStudioReturn = (id: ReturnId): id is StudioReturnId => Object.hasOwn(studioReturns, id)
-const isReturnId = (id: string): id is ReturnId => returnIds.some(letter => letter === id)
+export const isReturnId = (id: string): id is ReturnId => returnIds.some(letter => letter === id)
 
 /** Levels in dB by sender. A strip without an entry is closed. A return without
  * one has its send switched off, and an entry of −60 is switched on but closed. */
@@ -28,11 +36,23 @@ export type LentReturn = Readonly<{ strip: Bus; mode: 'pre' | 'post'; to?: Retur
 /** What A or B holds beyond the settings of the scene: a name, an output and
  * the sends of returns. Null once it has been removed. */
 export type StudioLane = Readonly<{ name?: string; to?: ReturnOutput; sends?: Sends }>
-/** A song without this has A and B, as before. */
+/** A song without this has plain A and B. */
 export type ReturnLanes = Readonly<
   Partial<Record<StudioReturnId, StudioLane | null> & Record<LentId, LentReturn>>
 >
 export const plainReturns: ReturnLanes = Object.freeze({})
+
+/** Where all sends to a return start: ahead of pan, mute and level, or after them. */
+export type ReturnMode = LentReturn['mode']
+/** The modes of A and B. C and D keep theirs in their lane. */
+export type StudioModes = Readonly<Record<(typeof studioReturns)[StudioReturnId], ReturnMode>>
+export const postSends: StudioModes = Object.freeze({ TapeA: 'post', TapeB: 'post' })
+/** The mixer knows one more mode, which WaterfallSim uses. A song has only these two. */
+export function readStudioModes(value: unknown): StudioModes {
+  const { TapeA, TapeB } = checkedSends(value as SendModes)
+  if (TapeA === 'legacy' || TapeB === 'legacy') throw TypeError('Invalid A/B send modes')
+  return Object.freeze({ TapeA, TapeB })
+}
 
 // The first strips belong to tracks. WF-33 plays its own strip, and PAN•FORD
 // has its own way around the master. Take the last strip first.
@@ -158,6 +178,7 @@ export function sendsFrom(lanes: ReturnLanes, from: Bus | ReturnId): Partial<Rec
 
 /** The routing that live playback and export hand to the shared mixer. */
 export function returnGraph(lanes: ReturnLanes): StripReturns {
+  if (lanes === plainReturns) return noReturns
   const entries = openReturns(lanes).flatMap((id): [ChannelId, ReturnSends][] => {
     const { to, sends = {} } = lanes[id] ?? {}
     const levels = Object.fromEntries(
@@ -171,5 +192,36 @@ export function returnGraph(lanes: ReturnLanes): StripReturns {
     const { strip, mode } = lanes[id]!
     return [[strip, { mode, levels, ...route }]]
   })
+  // No entry means the usual Studio return, even on an otherwise empty mixer.
+  for (const id of ['A', 'B'] as const)
+    if (lanes[id] === null) entries.push([studioReturns[id], { removed: true, levels: {} }])
   return entries.length ? Object.fromEntries(entries) : noReturns
+}
+
+/** What a strip or a return sends to a return, in dB. Strips keep their levels
+ * for A and B among the settings, and those for C and D in the lane. */
+export function sendLevel(lanes: ReturnLanes, settings: Settings, from: Bus | ReturnId, to: ReturnId) {
+  return isStudioReturn(to) && !isReturnId(from)
+    ? settings[mixKey(from, studioReturns[to])]
+    : (lanes[to]?.sends?.[from] ?? -60)
+}
+
+/** Can sound get from one channel to another, through strips, sends and the
+ * outputs of returns? What a return sends on does not count. */
+export function canReach(
+  from: ChannelId,
+  to: ChannelId,
+  {
+    lanes,
+    paths,
+    feeds,
+    settings,
+  }: { lanes: ReturnLanes; paths: Submix; feeds: StripFeeds; settings: Settings },
+) {
+  const graph = returnGraph(lanes)
+  const open = (bus: Bus) =>
+    openReturns(lanes)
+      .filter(id => sendLevel(lanes, settings, bus, id) > -60)
+      .map(id => returnChannelOf(lanes, id)!)
+  return reachesChannel(from, to, id => directOutputs(id, paths, feeds, graph, open))
 }

@@ -6,6 +6,7 @@ import { setImmediate } from 'node:timers/promises'
 import { build } from 'esbuild'
 import { deferred } from './deferred.mjs'
 import { ownElements } from './midi/shared-process.mjs'
+import { Device, Sound } from './transport/sound-desk.mjs'
 
 // Exercise the real export snapshot, score rendering and playback clock.
 // The device and offline mixer share an in-memory patch bay.
@@ -37,7 +38,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, exportMidi, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, exportMidi, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -68,6 +69,7 @@ class Clock {
     }
   }
   createStereoPanner() { return { ...this.createGain(), pan: this.createGain().gain } }
+  createWaveShaper() { return this.createGain() }
   inputs = new Map()
   input(bus) {
     if (!this.inputs.has(bus)) this.inputs.set(bus, { bus })
@@ -157,6 +159,64 @@ test('All individual tracks includes a strip fed only by a return', async t => {
   assert.equal(file.name, 'waterfallmusic-tracks.zip')
 })
 
+test('mixed files include each instrument once when a return plays through another track', async t => {
+  const { song } = desk(t)
+  const a = song.addAudioTrack(), b = song.addAudioTrack()
+  for (const bus of [a, b]) {
+    const n = song.addMidiTrack()
+    song.sequence.editChain(n, { add: 'rainweir' })
+    song.sequence.setStep(n, 1, { note: 48 + 7 * n, velocity: 100 })
+    song.routeAudio(n, bus)
+  }
+  song.setSend(a, 'A', -6)
+  song.routeReturn('A', b)
+  song.setSend(b, 'B', -3)
+  song.setSend('A', 'B', -3)
+  const previous = globalThis.AudioBuffer
+  globalThis.AudioBuffer = Sound
+  t.after(() => {
+    if (previous) globalThis.AudioBuffer = previous
+    else delete globalThis.AudioBuffer
+  })
+  // Read the notes at the mixer inputs and the two ways the first note can reach B.
+  globalThis.OfflineAudioContext = class extends Device {
+    constructor(_, length) { super(); this.length = length }
+    submix(paths, _, feeds, returns) { this.paths = paths; this.returns = returns }
+    updateScene(frame) { this.frame = frame }
+    schedule() {}
+    async startRendering() {
+      const sounds = bus => this.listen(bus, 0, .02)[0].some(x => x)
+      const sent = sounds(a) && this.frame.audioMixFallsTapeA > -60
+      return {
+        first: sounds(a) && !this.paths[a],
+        second: sounds(b) && !this.paths[b],
+        through: sent && this.returns.TapeA?.to === b && !this.paths[b],
+        across: sent && this.returns.TapeB?.levels.TapeA === -3,
+      }
+    }
+  }
+  const mix = async strips => {
+    const files = []
+    await renderStrips(song, strips, .02, { mixed: true }, (_, sound) => files.push(sound))
+    return files
+  }
+  const separate = [
+    { first: true, second: false, through: true, across: true },
+    { first: false, second: true, through: false, across: false },
+  ]
+  assert.deepEqual(await mix([a, b]), separate)
+  // A single export of the receiving track includes everything mixed into it.
+  assert.deepEqual(await mix([b]), [{ first: false, second: true, through: true, across: false }])
+  // PX can open a send which looks closed when planning the export.
+  song.setSend(a, 'A', -60)
+  const pattern = song.sequence.pattern(1)
+  pattern.on = true
+  Object.assign(pattern.lanes[0], { key: 'audioMixFallsTapeA', low: -20, high: 0, muted: false })
+  pattern.lanes[0].values.fill(100)
+  song.sequence.setPattern(1, pattern)
+  assert.deepEqual(await mix([a, b]), separate)
+})
+
 test('a MIDI track is saved as the notes that reach its instrument', async t => {
   const { song } = desk(t)
   const { sequence: s } = song
@@ -212,13 +272,8 @@ function recordingStore(t, result) {
   return () => read
 }
 
-test('an export hears the saved Three Weirs tape set from the first block', async t => {
-  const { song } = desk(t)
-  audioBuffer(t)
-  const rack = fresh('threeweirs')
-  song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
-  const samples = new Float32Array(1024).fill(.25)
-  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+/** An offline graph that renders one block of Three Weirs Circus, from silence. */
+function renderReels() {
   globalThis.OfflineAudioContext = class extends Clock {
     tap() { return { node: this.createGain(), close() {} } }
     updateScene(frame) {
@@ -244,8 +299,68 @@ test('an export hears the saved Three Weirs tape set from the first block', asyn
       return raw
     }
   }
+}
+
+test('an export hears the saved Three Weirs tape set from the first block', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const rack = fresh('threeweirs')
+  song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
+  const samples = new Float32Array(1024).fill(.25)
+  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+  renderReels()
   const left = (await renderSong(song, .02)).getChannelData(0)
   assert.ok(left.some(x => Math.abs(x) > .001))
+})
+
+test('an export hears a Three Weirs take that is newer than the tape set', async t => {
+  const { song } = desk(t)
+  audioBuffer(t)
+  const rack = fresh('threeweirs')
+  // Only the first reel sounds. The set holds it, although Record is on.
+  let patch = { ...rack.patch, slot: 1, record1: 1, level1: 100, level2: 0, level3: 0, delay1: 0 }
+  const set = edit => {
+    patch = { ...patch, ...edit }
+    song.setConstellation({ threeweirs: { ...rack, on: true, patch } })
+  }
+  set({})
+  const samples = new Float32Array(1024).fill(.1)
+  recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
+  renderReels()
+  // The reel comes up from silence, so the last sample is the loudest.
+  const heard = async () => Math.atanh(Math.max(...(await renderSong(song, .02)).getChannelData(0)))
+  const saved = await heard()
+  assert.ok(saved > .001)
+
+  // Play the song. An audio context of a page has no startRendering.
+  const node = () => ({ ...new Clock().createGain(), context: live })
+  let script
+  const live = {
+    currentTime: 0, sampleRate: 48000, createGain: node, createDelay: () => ({ ...node(), delayTime: {} }),
+    createScriptProcessor() {
+      script = node()
+      return script
+    },
+  }
+  const stage = song.inserts.order.Master[0].create(node())
+  stage.update(true)
+  await stage.ready
+  assert.ok(Math.abs(await heard() - saved) < 1e-6, 'the set is on the reels')
+  set({ record1: 2 })
+  stage.update(true)
+  script.onaudioprocess({
+    inputBuffer: { length: 512, getChannelData: () => new Float32Array(512).fill(.2) },
+    outputBuffer: { getChannelData: () => new Float32Array(512) },
+  })
+  set({ record1: 0 })
+  stage.update(true)
+  const newer = await heard()
+  assert.ok(Math.abs(newer / saved - 2) < .01, newer + ' after ' + saved)
+  stage.close()
+  assert.ok(Math.abs(await heard() - newer) < 1e-6, 'also after Stop')
+  // Armed again, every reel would start over. The song still names its set.
+  set({ record1: 1, record2: 2, record3: 2 })
+  assert.ok(Math.abs(await heard() - saved) < 1e-6)
 })
 
 test('Glacier Mill checks for a saved take before rendering even the first grain', async t => {

@@ -34,8 +34,8 @@ export function warmKernel(
   const remember = 1 - ease(.1), entryEase = ease(.0005), forgetHit = 1 - ease(.001)
   const entryFrames = Math.round(.018 * rate)
   const recoverFrames = Math.round(.25 * rate), forgetSlowly = 1 - ease(.012)
+  const trackEntries = !!initial.followSteps
   let recent = 0, entry = 0, up = 0, down = 0, recovery = 0
-  const trackEntries = !!initial.highQualityAudio
   const lowPole = pole(110, rate), highPole = pole(5000, rate), weigh = pole(120, rate)
   const weighFast = pole(120, fast), settlePole = pole(6, fast)
   // Lows, middles, highs and the whole. Lows need a slower grip, or they distort.

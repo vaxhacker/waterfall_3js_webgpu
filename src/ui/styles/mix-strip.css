@@ -167,7 +167,16 @@ strip-tone { grid-area: tone; margin-inline: -2px; }
     .sends[data-many] { grid-template-columns: none; grid-auto-flow: column; }
   }
 }
-.more-sends { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 6px; }
+/* In the wide strip each further send is one more row like Pan. */
+.more-sends { display: contents; }
+.more-sends pad-dial {
+  align-self: center;
+  white-space: nowrap;
+  --pad-row-dial: min(27px, var(--feed-height));
+  --pad-row-font: 11px/1.2 Arial, sans-serif;
+}
+/* Its number stands on the line of its name. */
+.more-sends pad-dial::part(number) { font: inherit; align-self: center; }
 .feeds {
   grid-area: sends;
   display: grid;
@@ -302,6 +311,12 @@ strong, .gates { grid-area: switches; }
     gap: 2px 8px;
     padding: 5px;
   }
+  /* Five rows of sends need more room than the three that fit here. */
+  :host([horizontal][data-many]) { grid-template-rows: auto minmax(36px, auto) minmax(38px, auto) auto auto; }
+}
+@media (pointer: coarse) {
+  :host([horizontal][data-many]) { --feed-height: 32px; }
+  .more-sends pad-dial { --pad-row-dial: 32px; }
 }
 
 :host(:not([horizontal])) .status:has(.mix-light) {

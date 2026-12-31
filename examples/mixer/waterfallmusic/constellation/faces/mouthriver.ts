@@ -1,4 +1,5 @@
 import { html, svg } from 'lit'
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import {
@@ -154,31 +155,42 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     const color = extra ? '#ffc1b5,#ed8d89' : note < 46 ? '#fff1c1,#f7bb6c' : '#d3f7dd,#76c6bd'
     const edge = extra ? '#a65368' : note < 46 ? '#b66835' : '#398083'
     const title = `Set step ${index + 1} to ${name(note)}${extra ? '' : ' · MIDI ' + note}`
-    return html`<button type="button" title=${title} aria-label=${title} aria-pressed=${down}
-      @click=${() => change({ [cells[index]!]: note })}
-      style=${`font:800 clamp(11px,2.6cqw,14px)/1.15 system-ui;padding:0 0 3px;flex:1 1 max(3.1em,calc(16.66% - 4px));
+    return keyButton(
+      html,
+      {
+        label: title,
+        pressed: down,
+        style: `font:800 clamp(11px,2.6cqw,14px)/1.15 system-ui;padding:0 0 3px;flex:1 1 max(3.1em,calc(16.66% - 4px));
         background:linear-gradient(${down ? '#91223f,#bf2c48' : color});
         color:${down ? '#fff6e8' : ink};border:1px solid ${down ? '#fff1b7' : edge};border-radius:7px;
-        box-shadow:${down ? 'inset 0 3px 5px #4a0c31' : 'inset 0 1px #fff9,inset 0 -3px ' + edge + ',0 2px 3px #0b061e'}`}>
-      ${extra ? (note === hold ? 'Hold' : 'Rest') : name(note)}
-      ${extra ? null : html`<span style="display:block;font:700 10px/1 monospace">${note}</span>`}
-    </button>`
+        box-shadow:${down ? 'inset 0 3px 5px #4a0c31' : 'inset 0 1px #fff9,inset 0 -3px ' + edge + ',0 2px 3px #0b061e'}`,
+      },
+      html`${extra ? (note === hold ? 'Hold' : 'Rest') : name(note)}
+      ${extra ? null : html`<span style="display:block;font:700 10px/1 monospace">${note}</span>`}`,
+      () => change({ [cells[index]!]: note }),
+    )
   }
   function step(key: string, i: number) {
     const down = i === index
     const lit = i === playing
     const symbol = name(p[key]!)
-    return html`<button type="button" aria-pressed=${down} aria-current=${lit ? 'step' : 'false'}
-      aria-label=${`Edit step ${i + 1}, ${symbol}`} @click=${() => change({ cursor: i })}
-      style=${`font:bold clamp(11px,2.5cqw,14px)/1 system-ui;padding:4px 0 5px;min-height:41px;
+    return keyButton(
+      html,
+      {
+        label: `Edit step ${i + 1}, ${symbol}`,
+        pressed: down,
+        current: lit ? 'step' : false,
+        style: `font:bold clamp(11px,2.5cqw,14px)/1 system-ui;padding:4px 0 5px;min-height:41px;
         color:${down ? maroon : '#fceccc'};background:${down ? 'linear-gradient(#ffca72,#ffe8ab)' : '#211831'};
         border:1px solid ${lit ? '#81ffde' : down ? '#ffe3a1' : '#725064'};border-radius:5px;
-        box-shadow:inset 0 2px 4px #14071366`}>
-      <span style="display:flex;align-items:center;justify-content:center;gap:3px;font:700 10px monospace;margin-bottom:3px">
+        box-shadow:inset 0 2px 4px #14071366`,
+      },
+      html`<span style="display:flex;align-items:center;justify-content:center;gap:3px;font:700 10px monospace;margin-bottom:3px">
         ${i + 1}<i style=${`display:block;width:6px;height:6px;border-radius:50%;
           background:${lit ? '#9fffd6' : '#503146'};box-shadow:${lit ? '0 0 0 1px #146460,0 0 6px #5affa3' : 'none'}`}></i>
-      </span>${symbol}
-    </button>`
+      </span>${symbol}`,
+      () => change({ cursor: i }),
+    )
   }
   return html`<section aria-label="Phoneme theatre" style="padding:9px;display:grid;gap:9px;
     grid-template-columns:minmax(0,1fr);border:1px solid #935068;border-radius:9px;
@@ -204,19 +216,18 @@ export const face: Draw = ({ patch: p, tick, change }) => {
     <div style="display:grid;gap:10px;grid-template-columns:repeat(auto-fit,minmax(min(212px,100%),1fr));align-items:center">
       <div style="display:grid;gap:5px;width:100%;max-width:320px;justify-self:center">
         ${theatre(p, tick)}
-        <button type="button" ?disabled=${!shape(selected)} @click=${audition}
-          title="Audition the selected sound while enabled during playback"
-          style=${`font:700 12px system-ui;color:#ffe4a5;border-radius:6px;border:1px solid #c58357;
+        ${keyButton(
+          html,
+          {
+            label: 'Audition ' + name(selected),
+            disabled: !shape(selected),
+            style: `font:700 12px system-ui;color:#ffe4a5;border-radius:6px;border:1px solid #c58357;
             background:linear-gradient(#842943,#541934);box-shadow:inset 0 1px #f37f6f,0 2px 3px #170b1e;
-            ${shape(selected) ? '' : 'cursor:default;opacity:.8'}`}>
-          ${
-            shape(selected)
-              ? 'Audition ' + name(selected) + ' · ' + selected
-              : selected === hold
-                ? 'Hold · no new note'
-                : 'Rest · silent'
-          }
-        </button>
+            ${shape(selected) ? '' : 'cursor:default;opacity:.8'}`,
+          },
+          shape(selected) ? 'Audition ' + name(selected) + ' · ' + selected : name(selected),
+          audition,
+        )}
       </div>
       <div style="display:grid;gap:6px">
         <span style=${caption}>Vowels · loop</span>

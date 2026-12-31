@@ -40,14 +40,12 @@ const menu = (key: string, label: string, choices: string[], value = 0): Dial =>
   choices,
 })
 
-// Motion and ball memory are patch data.
+// Motion and ball memory are patch data. A new patch starts in manual mode, with both empty.
 const steps = Array.from({ length: 24 }, (_, i) => i)
 const slots = [1, 2]
 const balls = Array.from({ length: launchers.length * steps.length }, (_, i) => i)
 const motionKey = (source: number, step: number) => `path${source}_${step}`
-const internal = (key: string, label: string, max: number): Dial => ({
-  ...field(key, label, 0, max, 0, true),
-})
+const internal = (key: string, label: string, max: number): Dial => field(key, label, 0, max, 0, true)
 
 // Two safe integers per ball. The largest possible launch speed is 94 * 1.325.
 const positionScale = 131072

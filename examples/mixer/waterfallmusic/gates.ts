@@ -52,36 +52,37 @@ export function gateEnvelope(channel: number, messages: readonly MidiEvent[]): E
 export class InstrumentInputs {
   private paths = new WeakMap<
     GainNode,
-    { source: GainNode; destination: GainNode | undefined; pan?: StereoPannerNode }
+    { source: GainNode; destination?: GainNode; pan?: StereoPannerNode }
   >()
+  /** Every source stays silent until a MIDI channel connects it. */
   readonly patch = (strips: Record<Bus, GainNode>) => {
     const sources = { ...strips, genericStrips: true }
     for (const id of Object.keys(strips) as Bus[]) {
-      const strip = strips[id]
-      const source = strip.context.createGain()
-      this.paths.set(strip, { source, destination: undefined })
+      const source = strips[id].context.createGain()
+      this.paths.set(strips[id], { source })
       sources[id] = source
     }
     return sources
   }
-  /** A mono instrument fills both ears before the strip pans it. */
-  connect(strip: GainNode, destination?: GainNode, pan?: number) {
+  /** Send the source of a strip to a strip, placed by a MIDI pan from 0 to 127
+   * where 64 is the center. Without a destination it is disconnected. */
+  connect(strip: GainNode, destination?: GainNode, pan = 64) {
     const path = this.paths.get(strip)
     if (!path) throw Error('Missing instrument input')
-    if (path.destination !== destination || !!path.pan !== (!!destination && pan !== undefined)) {
+    if (path.destination !== destination) {
       path.source.disconnect()
       path.pan?.disconnect()
       delete path.pan
-      path.destination = destination
-      if (destination && pan !== undefined) {
+      delete path.destination
+      if (destination) {
+        path.destination = destination
         path.pan = strip.context.createStereoPanner()
+        // A mono instrument fills both ears before its pan, like every other one.
+        path.pan.channelCountMode = 'explicit'
         path.source.connect(path.pan).connect(destination)
       }
     }
-    if (path.pan && pan !== undefined) {
-      path.pan.channelCountMode = 'explicit'
-      path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
-    }
+    if (path.pan) path.pan.pan.value = (pan - 64) / (pan < 64 ? 64 : 63)
     return path.source.gain
   }
 }
@@ -118,26 +119,25 @@ export class MidiGates {
     project.addEventListener('gate-change', this.invalidate)
     this.schedule()
   }
-  private release() {
+  private release(at = this.context.currentTime) {
     for (const gain of this.strips.keys()) {
-      gain.cancelScheduledValues(this.context.currentTime)
-      gain.setValueAtTime(1, this.context.currentTime)
+      gain.cancelScheduledValues(at)
+      gain.setValueAtTime(1, at)
     }
     this.strips.clear()
   }
-  schedule() {
-    const now = this.context.currentTime
+  /** An edit leaves all edges before the audio handover in place. */
+  schedule(now = this.context.currentTime) {
     const { sequence } = this.project
     if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
-      this.release()
+      this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0
       this.until = 0
       const routes = this.project.gateRouting()
       for (const bus of this.routed) {
         if (routes.has(bus)) continue
-        const strip = this.mixer.input(bus)
-        if (strip) this.project.instruments.connect(strip)
+        this.project.instruments.connect(this.mixer.input(bus)!)
       }
       this.routed = new Set(routes.keys())
       if (!routes.size) return
@@ -147,7 +147,7 @@ export class MidiGates {
       const cache = new Map<number, GateSchedule>()
       for (const [id, ch] of routes) {
         const strip = this.mixer.input(id)
-        const bus = this.project.destination(ch, id)
+        const bus = this.project.destination(ch)
         const destination = bus && this.mixer.input(bus)
         if (!strip || (bus && !destination)) throw Error('No input on ' + id)
         const { pan } = sequence.channel(ch)

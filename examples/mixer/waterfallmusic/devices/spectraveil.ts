@@ -189,8 +189,8 @@ function partial(bank: number, wave: number, n: number, amount: number) {
 }
 
 function makeTable(bank: number, amount: number) {
-  // Keep the first six indices for saved patches. The captured banks use
-  // both phase and amplitude from the same take at each scan position.
+  // The first six tables are computed. The captured ones after them use both
+  // phase and amplitude from the same take at each scan position.
   const captured = captures[bank - 6]
   const length = (period + 1) * (slices + 1)
   const data = new Float32Array(length * 6)
@@ -538,8 +538,9 @@ function hall(p: Patch, f: AudioFrame) {
   const periods = [19.9, 23.3, 29.9, 31.3, 37.9, 41.9, 43.7, 47.3].map(n => n * scale)
   const length = Math.ceil(48 * scale + 0.003 * rate) + 4
   const paths = periods.map(() => new Float32Array(length))
-  // Split the returns by bank so each ear hears both input channels.
-  const split = 4
+  // Even paths take the left input and odd ones the right. The first four go to
+  // the left ear and the last four to the right, so each ear hears both inputs.
+  // Two paths take the input upside down, which keeps one resonance from standing out.
   const inputs = periods.map((_, j) => ((j & 3) === 1 ? -0.39 : 0.39))
   const gain = periods.map(n => 10 ** ((-3 * n) / (rate * p.decay!)))
   const memory = new Float64Array(8)
@@ -571,7 +572,7 @@ function hall(p: Patch, f: AudioFrame) {
       const filtered = lin(memory[j]!, v, tone)
       memory[j] = filtered
       sum += filtered
-      if (j & split) r += v
+      if (j & 4) r += v
       else l += v
     }
     for (let j = 0; j < 8; j++) {

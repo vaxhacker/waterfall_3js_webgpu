@@ -225,8 +225,8 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
       const outL = 0.43 * (tail[1]! + tail[3]! - tail[6]! - tail[7]!)
       const outR = 0.43 * (tail[0]! - tail[2]! - tail[4]! + tail[5]!)
 
-      // Orthonormal eight-way scattering. Two outputs return via dual
-      // moving heads, offset by half a grain with complementary Hann fades.
+      // Orthonormal eight-way scattering. Two outputs return through a pitch
+      // shifter each, which joins its grains where the waveforms match.
       for (let stride = 1; stride < 8; stride *= 2) {
         for (let j = 0; j < 8; j += stride * 2) {
           for (let i = j; i < j + stride; i++) {

@@ -257,7 +257,6 @@ export function presetMenu(effect: RigEffect, selected: string | undefined, comm
       options: programs[effect],
       value: selected,
       placeholder: 'Custom',
-      hint: 'Keeps the current bypass, mix and stereo settings.',
     },
     commit,
   )

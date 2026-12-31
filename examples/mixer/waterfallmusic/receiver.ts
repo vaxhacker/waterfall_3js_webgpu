@@ -20,7 +20,8 @@ import type { MidiEvent, StepSequence } from '@waterfallmusic/sdk/sequence'
 
 const rate = 48000
 const block = 32
-type Note = { start: number; note: number; velocity: number; duration: number }
+/** Seconds. `age` is how long the note has sounded when it starts here. */
+type Note = { start: number; note: number; velocity: number; duration: number; age?: number }
 type ExpressionChange = { seconds: number; expression: number }
 
 /** Read the setup at a position in the cycle. Later CC11 events must not
@@ -38,6 +39,7 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
     bytes: [status, key, value],
     voice,
     automation,
+    age,
   } of events) {
     if ((status & 15) !== channel - 1) continue
     // Only CC11 has a timed gain envelope. A later controller message must
@@ -56,7 +58,7 @@ export function decodePart(channel: number, events: readonly MidiEvent[], atSeco
         if (key === 10) pan = value!
         break
       case 9: {
-        const hit = { start: seconds, note: key, velocity: value!, duration: 0 }
+        const hit = { start: seconds, note: key, velocity: value!, duration: 0, ...(age && { age }) }
         down.set(voice!, hit)
         notes.push(hit)
         break
@@ -107,7 +109,7 @@ export const withoutSceneEffects = Object.freeze({ audioMood: 0, audioBeatDevil:
 
 // The sequencer owns the clock. The song stores only settings away from
 // their defaults. Keep one list for the file writer and its history reader.
-const patchKeys = settingNames.filter(
+export const patchKeys = settingNames.filter(
   key => key !== 'tempo' && key !== 'audioTempo' && !Object.hasOwn(withoutSceneEffects, key),
 )
 
@@ -133,7 +135,7 @@ export function savedPatch(patch: Partial<Settings>) {
 }
 
 /** Switch both effects off and drop every link to them, so nothing on the
- * desk can turn one on. */
+ * desk can turn one on. Settings from WaterfallSim may hold such a link. */
 export function withoutEffects(settings: Settings): Settings {
   const kept = (key: string) => !Object.hasOwn(withoutSceneEffects, key)
   const links = <T extends object>(map: T): T =>
@@ -328,7 +330,7 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  /** Tail is the release after the pattern, in seconds. */
+  /** `tail` is how many seconds of release to keep after the pattern. */
   render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())

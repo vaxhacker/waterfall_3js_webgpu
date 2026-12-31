@@ -37,7 +37,7 @@ const loadPlayback = () => (playback ??= api(
   "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
-const { deviceBank, startFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
+const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
@@ -100,7 +100,7 @@ test('Music rack programs round trip on their own strips and reject invalid edit
     const empty = sequence.chain(1)
     assert.deepEqual(empty.order, [], id)
     sequence.editChain(4, { add: id })
-    const defaults = startFor(spec)
+    const defaults = defaultsFor(spec)
     assert.deepEqual(sequence.chain(4).patches[id], defaults, id)
     for (const { name, patch } of spec.presets) {
       sequence.editChain(4, { configure: id, patch: { ...defaults, ...patch } })
@@ -274,6 +274,12 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   assert.ok(dry.Synth > 0)
   assert.deepEqual([dry.Wf33, dry.Grains], [.25, .5])
   sequence.editChain(1, { add: 'frostmill' })
+  // A new one plays on for some bars, which lengthens the song and with it the
+  // instrument. This is about an effect as long as the bar.
+  sequence.editChain(1, {
+    configure: 'frostmill',
+    patch: { [effect.dials.find(d => d.label === 'Repeats').key]: 0 },
+  })
   const wet = run(true)
   assert.deepEqual([wet.Wf33, wet.Grains, wet.Synth], [.125, .25, dry.Synth / 2])
   assert.deepEqual(run(true), wet)
@@ -286,6 +292,58 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   run(false)
   assert.deepEqual(passes, [true, false, false])
   assert.deepEqual([a.buffer.data[0][0], b.buffer.data[0][0]], [.25, .5])
+})
+
+test('a newly inserted Frost Mill carries each receiver bus through its entire two-bar loop', async t => {
+  const { renderDevices, renderOn } = await api(
+    'examples/mixer', "export { renderDevices, renderOn } from '@waterfallmusic/sdk/devices/audio'",
+  )
+  class Stereo {
+    constructor({ length }) {
+      this.data = [new Float32Array(length), new Float32Array(length)]
+    }
+    getChannelData(n) { return this.data[n] }
+  }
+  const old = globalThis.AudioBuffer
+  globalThis.AudioBuffer = Stereo
+  t.after(() => {
+    if (old) globalThis.AudioBuffer = old
+    else delete globalThis.AudioBuffer
+  })
+  const sequence = new StepSequence(), rate = 48000
+  sequence.clock(120, 16)
+  sequence.editChain(1, { add: 'frostmill' })
+  const d = deviceBank.get('frostmill'), patch = sequence.chain(1).patches.frostmill
+  assert.deepEqual(patch, defaultsFor(d))
+  assert.equal(sequence.bars, 2)
+  const length = rate * 4
+  const project = { sequence, receiver: { tuning: 440 } }
+  const inputs = ['Wf33', 'Grains'].map((source, bus) => {
+    const buffer = new Stereo({ length })
+    const x = buffer.getChannelData(bus)
+    // Whole waves, so that the loop needs no fade of its own.
+    const waves = bus ? 2445 : 917
+    for (let i = 0; i < length; i++) x[i] = 0.3 * Math.sin((2 * Math.PI * waves * i) / length)
+    return { source, buffer, channel: 1 }
+  })
+  const parts = renderDevices(project, project, [...inputs], true)
+  assert.equal(parts.length, 2)
+  for (const [bus, input] of inputs.entries()) {
+    const { buffer, opening } = parts.find(part => part.source === input.source)
+    assert.equal(opening, 4)
+    assert.equal(buffer.getChannelData(bus).length, 2 * length)
+    assert.ok(buffer.getChannelData(1 - bus).every(x => x === 0))
+    const copy = () => ({ left: input.buffer.data[0].slice(), right: input.buffer.data[1].slice() })
+    const first = copy(), next = { ...sequence.score(1), rate, root: 440, sources: [], loop: true, ...copy() }
+    renderOn(d, patch, next, first, d.carries(patch))
+    const actual = buffer.getChannelData(bus), side = bus ? 'right' : 'left'
+    for (const [pass, expected] of [first, next].entries()) {
+      const x = actual.subarray(pass * length, (pass + 1) * length)
+      assert.ok(x.some(v => Math.abs(v) > 0.01))
+      assert.deepEqual(x, expected[side])
+    }
+    assert.notDeepEqual(first[side].subarray(0, 2000), next[side].subarray(0, 2000))
+  }
 })
 
 test('timed CC volume and pan preserve the trigger while expression scales its held gate', async () => {
@@ -342,7 +400,7 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
   }
   const project = Object.assign(new EventTarget(), {
     sequence, audio: { context, input: () => ({}) },
-    clips: { events: new EventTarget(), clipBuffer() {} },
+    clips: { events: new EventTarget() },
     sampler: Object.assign(new EventTarget(), { render() {} }),
     destination: (_, source) => source,
     receiver: {
@@ -428,9 +486,9 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
         sequence, update: quiet, frame: () => ({}), placements: { placed: [] }, inserts: { clock: () => ({ update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
-        instruments: { source: node => node }, clipTo: () => 'off',
+        instruments: { source: node => node },
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
-        clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, lead: () => 0, plans: () => [], patchClips: () => ({ close: quiet, schedule: quiet, ready: undefined }) },
+        clips: { events: new EventTarget(), playbackContext: quiet, stop: quiet },
         sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
         receiver: {
           channel: 1, staticPatch: () => '',
@@ -519,7 +577,7 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
     strum: 66,
     main3: 1,
   }
-  p = { ...p, ...race.edit(p, changes) }
+  p = { ...p, ...changes }
   assert.deepEqual(race.step(p, 1, 2, true), {})
   const edited = take(p)
   assert.deepEqual(
@@ -527,7 +585,6 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
     before.filter(h => h.at < 12),
   )
   assert.notDeepEqual(edited, before)
-  assert.deepEqual(take({ ...p, ...race.undo(p) }), before)
   const s = new StepSequence()
   s.setGenerator(3, {
     active: 'millrace',
@@ -538,9 +595,9 @@ test('Millrace retains exact held spans, including a manual rest, across edits, 
   assert.deepEqual(take(p), before)
   p = { ...p, ...race.swap(p) }
   assert.deepEqual(take(p), edited)
-  p = { ...p, ...race.loadProgram(p, millrace) }
+  p = { ...p, ...race.loadProgram(millrace) }
   assert.deepEqual(take(p), take(millrace))
-  assert.deepEqual(take({ ...p, ...race.undo(p) }), edited)
+  assert.deepEqual(take({ ...p, ...race.swap(p) }), before, 'A program leaves the other take')
 })
 
 test('Millrace edits one alternate in isolation and respects odd loop boundaries', () => {
@@ -608,27 +665,6 @@ test('Millrace roles preserve one route, emit no guide doubles and keep pitches 
     s.messages().filter(e => e.voice !== undefined),
     [],
   )
-})
-
-test('Millrace undoes a run of dial ticks together and keeps other edits separate', () => {
-  const edit = (p, delta) => ({ ...p, ...race.edit(p, delta) })
-  const undo = p => ({ ...p, ...race.undo(p) })
-  for (const { key, min, max } of race.performance) {
-    const first = edit(millrace, { [key]: max })
-    const last = edit(first, { [key]: min })
-    assert.equal(undo(last)[key], millrace[key], key)
-  }
-  let p = millrace
-  for (let density = 33; density <= 70; density++) p = edit(p, { density })
-  assert.equal(undo(p).density, 32)
-  for (let gate = 85; gate >= 50; gate--) p = edit(p, { gate })
-  const restored = undo(p)
-  assert.equal(restored.gate, 86)
-  assert.equal(restored.density, 70)
-  assert.equal(restored.canUndo, 0)
-  p = edit(edit(p, { main1: 4 }), { main1: 5 })
-  assert.equal(undo(p).main1, 4)
-  assert.equal(undo(edit(p, { density: 60 })).density, 70)
 })
 
 test('Millrace Offbeat follows the loop grid when chord starts fall between eighths', () => {

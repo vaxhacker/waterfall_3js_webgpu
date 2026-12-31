@@ -37,7 +37,7 @@ export async function midiEffectsChecks(page) {
   const original = await snapshot()
   const dry = await wire()
   const revision = () => page.evaluate(() => window.waterfallMusic.sequence.version)
-  // Scripts can set this rack. It is on the track while it changes something.
+  // The rack is on the track while it changes something.
   await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
@@ -139,8 +139,12 @@ export async function channelChainChecks(page) {
     sequence.clock(120,4)
     sequence.setStep(1,1,{note:63,velocity:96})
     const save=documents.save()
-    project.routeAudio(1,'Falls')
-    documents.load(save)
+    const plain=JSON.parse(save)
+    plain.audioTo[0]='off'
+    Object.assign(plain.chains[0],{order:[],bypassed:[]})
+    documents.load(JSON.stringify(plain))
+    const empty=project.audioTo(1)==='off'&&!sequence.chain(1).order.length
+    documents.revert()
     const restored=documents.save()===save
     const order=sequence.chain(1).order
     const notes=sequence.messages().filter(e=>e.bytes[0]===144).map(e=>e.bytes[1])
@@ -161,9 +165,9 @@ export async function channelChainChecks(page) {
     project.receive('Rings',0)
     const before=transport.midi.describe().armed
     controls.devices.midi.enqueue(1,[144,36,120])
-    return {restored,order,notes,active,silent,redirected,shared,before}
+    return {empty,restored,order,notes,active,silent,redirected,shared,before}
   })
-  assert.ok(result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
+  assert.ok(result.empty&&result.restored&&result.active>0&&result.silent===0&&result.redirected>0&&result.shared>0)
   assert.deepEqual(result.order,['range','pitch'])
   assert.deepEqual(result.notes,[64])
   assert.deepEqual(result.before,[])

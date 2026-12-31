@@ -101,7 +101,7 @@ export function pulseInstrument(
           source = ctx.createBufferSource()
         if (drums) {
           const { sampleRate } = ctx
-          const kit = p.voiceKit ?? 0
+          const kit = p.voiceKit!
           const render = () => {
             const length = key ? seconds : Math.min(seconds, 1)
             const buffer = ctx.createBuffer(1, Math.ceil(sampleRate * length), sampleRate)
@@ -163,7 +163,7 @@ export function pulseInstrument(
           if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
           if (drums) {
             const pad = drumPad(note)
-            const seconds = padSeconds(p.voiceKit ?? 0, pad)
+            const seconds = padSeconds(p.voiceKit!, pad)
             const { source, gain } = voice(p, time, seconds, 127, { pad, key: true })
             return notes.play(source, { at: time, seconds, velocity }, gain)
           }

@@ -3,11 +3,15 @@ import { play, routeMenu } from './sdk-music-routes.mjs'
 
 // Exercise the same public operations as the mixer. Fixtures that require
 // a full desk should explicitly create it, independently of factory defaults.
+// Sixteen of each is the limit. The audio tracks come first, so that every
+// MIDI track finds its own and plays into it.
 export async function fillTracks(page) {
   await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
-    while (project.tracks.audio.length < 16) project.addAudioTrack()
-    while (project.tracks.midi.length < 16) project.addMidiTrack()
+    project.batch(() => {
+      while (project.tracks.audio.length < 16) project.addAudioTrack()
+      while (project.tracks.midi.length < 16) project.addMidiTrack()
+    })
     sequence.selectChannel(1)
   })
 }

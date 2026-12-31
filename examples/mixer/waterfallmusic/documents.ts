@@ -1,33 +1,36 @@
 import {
   mixerBuses,
   checkedReturns,
-  checkedSends,
-  legacySends,
-  type SendModes,
   checkedStripFeeds,
   type StripFeeds,
   checkedSubmix,
+  mixKey,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import { checkedBypass, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { rackOrder } from '@waterfallsim/studio/scene/rack-edit'
+import { unlinkStrip } from '@waterfallsim/studio/scene/strip-reset'
 import { rackKey, readDevices, type DeviceList } from '@waterfallmusic/sdk/owners'
-import { devices, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
+import { studioModulators, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
+import { devices, inputChannel, readRack, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { generate, type GeneratorState } from '@waterfallmusic/sdk/generators/bank'
 import {
   checkDestination,
+  holds,
   instrumentChannels,
-  audioTrackLimit,
   Px24XXL,
   type AudioDestination,
-  type ClipDestination,
   type MusicProject,
   type MusicTracks,
   readTrackLayout,
+  withoutStudioReturn,
 } from '@waterfallmusic/sdk/project'
-import { sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
+import { patchKeys, sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain, MidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/key'
 import { download } from '@waterfallmusic/sdk/wave'
 import {
   channelName,
@@ -40,12 +43,16 @@ import {
 } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import {
+  canReach,
   openReturns,
   readReturns,
+  readStudioModes,
   returnChannelOf,
   returnGraph,
   returnIds,
+  studioReturns,
   type ReturnLanes,
+  type StudioModes,
 } from '@waterfallmusic/sdk/returns'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
 import type { SongKey } from '@waterfallmusic/sdk/scales'
@@ -53,7 +60,7 @@ import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { readPattern, steps, type Pattern } from '@waterfallsim/studio/scene/px24'
-import { defaults, settingNames, type Settings } from '@waterfallsim/studio/scene/settings'
+import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
@@ -62,8 +69,8 @@ import { readJSON } from '@waterfallsim/studio/ui/json-files'
 /** Arrays start at track/channel 1. Keep all 24 cells, including rests and
  * steps outside the current loop. Inputs are bus IDs, never port IDs. */
 export interface MusicSong {
-  version: 4
   format: 'WaterfallMusic'
+  version: typeof songVersion
   tempo: number
   length: number
   loop: boolean
@@ -72,6 +79,7 @@ export interface MusicSong {
   chains: MidiChain[]
   audioTo: AudioDestination[]
   trackLayout: MusicTracks
+  /** The names somebody gave to audio and MIDI tracks. */
   mixer?: { names: readonly string[]; midiNames: string[] }
   samplerChannel: number
   tracks: (MidiTrack & {
@@ -86,24 +94,59 @@ export interface MusicSong {
   settings: Partial<Settings>
   routing: TrackRouting[]
   submix?: Submix
-  sendModes?: SendModes
+  sendModes: StudioModes
   stripFeeds?: StripFeeds
   constellation?: Rack
+  /** Devices that have a track of their own. */
   devices?: DeviceList
+  /** The song-wide modulation apps that are switched off. */
   bypassedApps: readonly StudioModulator[]
+  /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
-  clipOutputs: [ClipDestination, ClipDestination]
   /** The key of the piano roll. Absent when it is off. */
   key?: SongKey
-  /** The part that repeats, in sixteenths. Omit for the full song. */
+  /** The part of the song that repeats, in sixteenths. Without it all of it. */
   loopRange?: StepRange
 }
 
-const limit = 8 * 1024 * 1024
+/** The one song format that this desk writes and reads. */
+const songVersion = 4
+/** Every pattern, track and patch of a desk filled to the last note takes 9 MB. */
+const limit = 16 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
+/** The fields of a song. An optional one is only there when it holds something. */
+const needed = [
+  'format',
+  'version',
+  'tempo',
+  'length',
+  'loop',
+  'concertA',
+  'channels',
+  'chains',
+  'tracks',
+  'trackLayout',
+  'routing',
+  'inputs',
+  'samplerChannel',
+  'audioTo',
+  'sendModes',
+  'bypassedApps',
+  'settings',
+] as const satisfies readonly (keyof MusicSong)[]
+const optional = [
+  'mixer',
+  'submix',
+  'stripFeeds',
+  'constellation',
+  'devices',
+  'returns',
+  'key',
+  'loopRange',
+] as const satisfies readonly (keyof MusicSong)[]
 
-// The sequencer owns both clocks, including tempos outside Studio's dial range.
-const allowed = new Set<string>(settingNames.filter(key => key !== 'tempo' && key !== 'audioTempo'))
+// The sequencer owns both clocks, including the tempos outside Studio's dial range.
+const allowed = new Set<string>(patchKeys)
 
 function object(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object'
@@ -121,6 +164,10 @@ function fields(value: unknown, keys: readonly string[]) {
 function savedGenerator(generator: GeneratorState) {
   return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
+
+/** The apps of a list, each once and in the order in which a song keeps them. */
+const known = (apps: readonly unknown[]) => studioModulators.filter(id => apps.includes(id))
+const routes = (sequence: Px24XXL) => channelNumbers.map(n => sequence.routing(n))
 
 function savedBank(sequence: Px24XXL, track: number) {
   const bank = sequence.patternBank(track)
@@ -167,36 +214,30 @@ function score(sequence: Px24XXL, cache?: WeakMap<object, ScoreRow>) {
 
 function checkSize(text: string) {
   if (typeof text !== 'string' || text.length > limit || new Blob([text]).size > limit)
-    throw RangeError('Choose a WaterfallMusic file up to 8 MB.')
+    throw RangeError('Choose a WaterfallMusic file up to 16 MB.')
 }
 
 function checkedPatch(patch: Partial<Settings>) {
   if (!object(patch) || Array.isArray(patch)) throw TypeError('Invalid Studio settings.')
   if (!Object.keys(patch).length) return {}
   const clean = readAppPatch(patch, allowed)
-  if (!same(clean, patch)) throw TypeError('Unexpected fields in Studio settings.')
+  // The mixer of WaterfallSim has a place for EQ+ in front of the chain. A song keeps it in the chain.
+  if (!same(clean, patch) || clean.vintageEQ) throw TypeError('Unexpected fields in Studio settings.')
   return clean
-}
-
-function inputChannel(song: MusicSong, id: InputId): number {
-  const channel = song.inputs[id]
-  if (typeof channel !== 'number') throw TypeError('Missing MIDI channel for ' + id)
-  return channel
 }
 
 /** A lent strip takes sends only, so nothing else in the song may use it. */
 function checkedSongReturns(song: MusicSong) {
   const returns = readReturns(song.returns)
-  const audio = song.trackLayout.audio
+  const { audio } = song.trackLayout
   if (!Object.keys(returns).length || !same(returns, song.returns))
-    throw TypeError('Expected returns with a track layout.')
+    throw TypeError('Expected edited returns.')
   const lanes = Object.values(returns).filter(lane => lane !== null)
   const strips = new Set<string>(lanes.flatMap(lane => ('strip' in lane ? [lane.strip] : [])))
   const { submix = {}, stripFeeds = {} } = song
   const used = [
     ...audio,
     ...song.audioTo,
-    ...song.clipOutputs,
     ...Object.entries(submix).flat(),
     ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
   ]
@@ -209,17 +250,81 @@ function checkedSongReturns(song: MusicSong) {
   return returns
 }
 
-/** Enabled track devices need an owner. Removed devices can keep their silent patches. */
+/** What a song holds for a MIDI channel that is no track. */
+const blankRows = channelNumbers.map(n => scoreRow(new Px24XXL(), n))
+
+/** Tracks can only play to and listen to each other, and a channel without a track holds nothing. */
+function checkTracks(song: MusicSong) {
+  const { midi, audio } = song.trackLayout
+  const known = (channels: readonly (number | undefined)[]) =>
+    channels.every(n => n === undefined || midi.includes(n))
+  for (const n of channelNumbers) {
+    const i = n - 1
+    const track = song.tracks[i]!
+    const routing = song.routing[i]!
+    const to = song.audioTo[i]!
+    if (midi.includes(n)) {
+      if (!known([track.channel, ...(track.layers ?? []), routing.to, routing.feed?.source]))
+        throw TypeError('A track plays to or listens to a missing track.')
+      if (to !== 'off' && !audio.includes(to)) throw TypeError('A track plays into a missing strip.')
+      continue
+    }
+    const row = { channel: song.channels[i], chain: song.chains[i], routing, track }
+    if (song.mixer?.midiNames[i] || !same(row, blankRows[i])) throw TypeError('Missing MIDI track ' + n)
+  }
+}
+
+/** Each link in the mixer needs both of its ends. A solo without a strip would
+ * silence the song with nothing to show why. */
+function checkMixer(song: MusicSong, strips: ReadonlySet<string>, settings: Settings) {
+  const { submix = {}, stripFeeds = {}, returns = {}, mixer, sendModes, tracks } = song
+  const { audio } = song.trackLayout
+  const linked = [
+    ...Object.entries(submix).flat(),
+    ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
+  ]
+  if (linked.some(id => id !== 'sends' && !audio.some(bus => bus === id)))
+    throw TypeError('A strip has a link to a missing strip.')
+  const absent = mixerBuses.filter(({ id }) => !strips.has(id))
+  if (absent.some(({ id }) => mixer?.names[mixerBuses.findIndex(bus => bus.id === id)]))
+    throw TypeError('A missing strip has a name.')
+  /** Are these dials at rest, with nothing that moves them? */
+  const resting = (blank: Partial<Settings>) =>
+    holds(settings, { ...blank, ...unlinkStrip(settings, blank) }) &&
+    !tracks.some(({ pattern }) => pattern.lanes.some(({ muted, key }) => !muted && Object.hasOwn(blank, key)))
+  if (!resting(Object.fromEntries(absent.map(({ id }) => [mixKey(id, 'Solo'), 0]))))
+    throw TypeError('A missing strip has a solo.')
+  for (const id of ['A', 'B'] as const)
+    if (
+      returns[id] === null &&
+      (sendModes[studioReturns[id]] !== 'post' || !resting(withoutStudioReturn(settings, id)))
+    )
+      throw TypeError('Return ' + id + ' is gone but still in use.')
+  // What a strip sends to A and B is among the settings, where the shared mixer does not look for loops.
+  const graph = { lanes: returns, paths: submix, feeds: stripFeeds, settings }
+  for (const id of openReturns(returns)) {
+    const to = returns[id]?.to
+    if (to && to !== 'sends' && canReach(to, returnChannelOf(returns, id)!, graph))
+      throw RangeError('Audio routing cycle')
+  }
+}
+
+/** Every part of a song belongs to a track, a strip or a return that the song
+ * has. The desk leaves nothing else behind, so any other file is damaged.
+ * Removed devices can keep their silent patches. */
 function checkOwners(song: MusicSong) {
   const { midi } = song.trackLayout
   const rack = song.constellation ?? {}
   const lanes = song.returns ?? {}
-  const strips = new Set([
+  const strips = new Set<string>([
     'Master',
     ...song.trackLayout.audio,
-    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)),
+    ...openReturns(lanes).map(id => returnChannelOf(lanes, id)!),
   ])
-  const positions = new Map<string, Set<number>>()
+  checkTracks(song)
+  const settings = { ...defaults, ...song.settings }
+  checkMixer(song, strips, settings)
+  const positions = new Map<TrackId, Set<number>>()
   const channels = instrumentChannels(
     [...buses.map(id => song.inputs[id]), song.samplerChannel],
     song.chains,
@@ -231,28 +336,22 @@ function checkOwners(song: MusicSong) {
     if (slot?.strip) {
       const { strip, index } = slot
       const used = positions.get(strip) ?? new Set<number>()
-      // Audio To → Instrument keeps a dedicated, explicitly saved rack
-      // even when its strip does not have a separate track on the desk.
-      const dedicated = song.settings.effectChains?.[strip] && mixerBuses.some(b => b.id === strip)
-      if ((!strips.has(strip) && !dedicated) || index === undefined || used.has(index))
+      if (!strips.has(strip) || index === undefined || used.has(index))
         throw TypeError('Invalid position for ' + spec.title)
       used.add(index)
       positions.set(strip, used)
       continue
     }
-    if (!slot?.on) continue
-    const assigned = spec.midi
-      ? slot.channel && (spec.kind === 'instrument' || slot.patch.noteSource)
-      : song.devices?.placed.some(row => row.key === rackKey(id))
-    if (!assigned) throw TypeError('Missing track for ' + spec.title)
+    if (!slot) continue
+    // A resting device stays on its track too.
+    const channel = inputChannel(id, slot)
+    const assigned = spec.midi ? channel : song.devices?.placed.some(row => row.key === rackKey(id))
+    if ((channel && !midi.includes(channel)) || (slot.on && !assigned))
+      throw TypeError('Missing track for ' + spec.title)
   }
-  for (const slot of Object.values(rack)) {
-    if (!slot?.strip) continue
-    const { strip } = slot
-    const native =
-      (song.settings.effectChains?.[strip]?.length ?? 0) + Number(!!song.settings.vintageEQ?.[strip])
-    if (slot.index! >= native + positions.get(strip)!.size) throw TypeError('Invalid effect position.')
-  }
+  for (const [strip, used] of positions)
+    if (Math.max(...used) >= rackOrder(settings, strip).length + used.size)
+      throw TypeError('Invalid effect position.')
 }
 
 function readSong(text: string) {
@@ -267,41 +366,9 @@ function readSong(text: string) {
       throw TypeError('Invalid song data.')
     return value
   })
-  if (!object(song) || song.version !== 4 || song.format !== 'WaterfallMusic')
-    throw TypeError('Invalid WaterfallMusic song.')
-  const optional = [
-    'mixer',
-    'devices',
-    'stripFeeds',
-    'constellation',
-    'returns',
-    'key',
-    'loopRange',
-    'sendModes',
-    'submix',
-  ]
-  if (
-    !fields(song, [
-      ...optional.filter(key => Object.hasOwn(song, key)),
-      'trackLayout',
-      'clipOutputs',
-      'bypassedApps',
-      'routing',
-      'samplerChannel',
-      'chains',
-      'audioTo',
-      'format',
-      'version',
-      'tempo',
-      'length',
-      'loop',
-      'concertA',
-      'channels',
-      'tracks',
-      'inputs',
-      'settings',
-    ])
-  )
+  if (!object(song) || song.format !== 'WaterfallMusic' || song.version !== songVersion)
+    throw TypeError('Choose a WaterfallMusic song.')
+  if (!fields(song, [...needed, ...optional.filter(key => Object.hasOwn(song, key))]))
     throw TypeError('Unexpected or missing song fields.')
   if (
     typeof song.loop !== 'boolean' ||
@@ -311,7 +378,6 @@ function readSong(text: string) {
   )
     throw RangeError('Invalid loop or tuning.')
   if (!fields(song.inputs, buses)) throw TypeError('Expected one input per mixer strip.')
-  song.bypassedApps = checkedBypass(song.bypassedApps)
   if (
     !Array.isArray(song.chains) ||
     song.chains.length !== channelNumbers.length ||
@@ -327,9 +393,7 @@ function readSong(text: string) {
   // Only a detached sequencer sees individual edits. The live score publishes
   // once, after every cell, automation lane, bus and Studio setting has passed.
   const sequence = new Px24XXL()
-  const tracks = readTrackLayout(song.trackLayout)
-  if (tracks.audio.length > audioTrackLimit || !same(tracks, song.trackLayout))
-    throw TypeError('Invalid mixer tracks.')
+  song.trackLayout = readTrackLayout(song.trackLayout)
   const layout = song.mixer
   if (layout !== undefined) {
     if (
@@ -346,18 +410,14 @@ function readSong(text: string) {
   }
   if (song.constellation !== undefined) {
     const rack = readRack(song.constellation)
-    if (!rack || !Object.keys(rack).length) throw TypeError('Invalid Constellation rack.')
+    if (!rack) throw TypeError('Invalid Constellation rack.')
+    if (!Object.keys(rack).length) throw TypeError('Expected a nonempty Constellation rack.')
     song.constellation = rack
   }
   if (song.devices !== undefined)
-    song.devices = readDevices(song.devices, tracks.midi, song.constellation ?? {})
-  if (
-    !Array.isArray(song.clipOutputs) ||
-    song.clipOutputs.length !== 2 ||
-    !song.clipOutputs.every(id => id === 'off' || mixerBuses.some(bus => bus.id === id))
-  )
-    throw TypeError('Expected two recording outputs.')
-  if (song.samplerChannel !== 0) sequence.channel(song.samplerChannel)
+    song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
+  if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
+    throw TypeError('Invalid list of switched-off apps.')
   sequence.clock(song.tempo, song.length)
   if (song.key !== undefined) {
     sequence.setKey(song.key)
@@ -365,22 +425,28 @@ function readSong(text: string) {
   }
   if (song.loopRange !== undefined && !same(checkedRange(song.loopRange), song.loopRange))
     throw TypeError('Unexpected fields in the loop range.')
-  for (const id of buses) {
-    const channel = inputChannel(song, id)
+  // Zero means no channel. Any other value has to name one.
+  for (const channel of [song.samplerChannel, ...buses.map(id => song.inputs[id])])
     if (channel !== 0) sequence.channel(channel)
-  }
   for (const n of channelNumbers) {
     sequence.setChannel(n, song.channels[n - 1]!)
     sequence.setChain(n, song.chains[n - 1]!)
     checkDestination(song.audioTo[n - 1]!)
-    const saved = song.tracks[n - 1]!
-    const { steps: cells, bank, pattern, effects, generator, layers, ...track } = saved
+    const { steps: cells, bank, pattern, effects, generator, layers, ...track } = song.tracks[n - 1]!
     if (generator) sequence.setGenerator(n, generator)
     if (!effects) throw TypeError('Invalid MIDI effects.')
     sequence.setEffects(n, effects)
     if (!Array.isArray(cells) || cells.length !== steps) throw TypeError('Expected 24 steps per track.')
     sequence.setTrack(n, track)
     if (layers !== undefined) sequence.setLayers(n, layers)
+  }
+  // A channel tap depends on every track's final output assignment. Validate
+  // the full graph here, before stopping playback or updating swap history.
+  // The steps go in after it, because those under drawn notes add no bars.
+  sequence.replaceRouting(song.routing)
+  if (!same(routes(sequence), song.routing)) throw TypeError('Expected nonempty MIDI routing or notes.')
+  for (const n of channelNumbers) {
+    const { steps: cells, bank, pattern } = song.tracks[n - 1]!
     sequence.setPattern(n, pattern)
     // The running pattern shares the original steps field. Validate the active
     // slot and all other slots on the detached score before touching playback.
@@ -409,16 +475,6 @@ function readSong(text: string) {
     !same(checked.tracks, song.tracks)
   )
     throw TypeError('Incomplete or unexpected MIDI or PX-24XXL fields.')
-  // A channel tap depends on every track's final output assignment. Validate
-  // the full graph here, before stopping playback or updating swap history.
-  sequence.replaceRouting(song.routing)
-  if (
-    !same(
-      channelNumbers.map(n => sequence.routing(n)),
-      song.routing,
-    )
-  )
-    throw TypeError('Invalid MIDI routing or notes.')
   if (song.submix !== undefined) {
     song.submix = checkedSubmix(song.submix)
     if (!Object.keys(song.submix).length) throw TypeError('Expected nonempty audio routes.')
@@ -427,15 +483,15 @@ function readSong(text: string) {
     song.stripFeeds = checkedStripFeeds(song.stripFeeds, song.submix ?? {})
     if (!Object.keys(song.stripFeeds).length) throw TypeError('Expected nonempty strip inputs.')
   }
-  if (song.sendModes !== undefined) {
-    song.sendModes = checkedSends(song.sendModes)
-    if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
-  }
+  song.sendModes = readStudioModes(song.sendModes)
   if (song.returns !== undefined) song.returns = checkedSongReturns(song)
-  checkOwners(song)
-  const patch = checkedPatch(song.settings)
+  // A setting may be there with its default. Links to an effect that this desk
+  // does not have may not, as they would be lost without a word.
+  const patch = savedPatch(checkedPatch(song.settings))
   if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
     throw TypeError('Unexpected Studio settings or routes.')
+  song.settings = patch
+  checkOwners(song)
   return { song, sequence }
 }
 
@@ -444,19 +500,19 @@ function summary(
   loop: boolean,
   concertA: number,
   receiver: number,
+  sends: StudioModes,
   submix: Submix = {},
-  sends = legacySends,
   feeds: StripFeeds = {},
 ) {
   const paths = Object.keys(submix).length + Object.keys(feeds).length
-  const routing = channelNumbers.map(n => sequence.routing(n))
+  const routing = routes(sequence)
   // Count each authored source once under its assigned channel. Sending it
   // to a second instrument or monitoring it must not multiply its note count.
   const hits = channelNumbers.map(() => 0)
   for (const n of channelNumbers) {
     const index = sequence.track(n).channel - 1
     let count = hits[index] ?? 0
-    const take = routing[n - 1]!.take
+    const take = routing[n - 1]?.take
     if (take?.active) {
       hits[index] = count + take.notes.filter(note => note.at < sequence.length * sequence.bars).length
       continue
@@ -470,7 +526,7 @@ function summary(
         .filter(s => s.velocity > 0).length
     hits[index] = count
   }
-  const routes = {
+  const routed = routing.some(route => route.feed || route.take || route.to) && {
     feeds: routing.filter(route => route.feed).length,
     rolls: routing.filter(route => route.take?.active).length,
   }
@@ -481,15 +537,16 @@ function summary(
     concertA,
     receiver,
     hits,
-    ...(routes.feeds || routes.rolls || routing.some(route => route.to) ? { routes } : {}),
-    ...(paths || !same(sends, legacySends) ? { audio: { paths, ...sends } } : {}),
+    ...(routed ? { routes: routed } : {}),
+    audio: { paths, ...sends },
   }
 }
 
 /** Explicit, local song exchange. A swap keeps just one prior song in memory.
  * Neither a script calling save() nor an inspector needs any file permission. */
 export class MusicDocuments extends EventTarget {
-  private previous: string | undefined
+  /** The other song of Swap back, and the object that its recordings are kept under. */
+  private previous: { text: string; scene: object } | undefined
 
   constructor(
     readonly project: MusicProject,
@@ -506,8 +563,8 @@ export class MusicDocuments extends EventTarget {
       this.transport.loop,
       receiver.tuning,
       receiver.channel,
-      this.project.submix,
       this.project.sendModes,
+      this.project.submix,
       this.project.stripFeeds,
     )
   }
@@ -519,8 +576,8 @@ export class MusicDocuments extends EventTarget {
       song.loop,
       song.concertA,
       song.inputs.Wf33,
-      song.submix,
       song.sendModes,
+      song.submix,
       song.stripFeeds,
     )
   }
@@ -530,7 +587,7 @@ export class MusicDocuments extends EventTarget {
   private readonly rows = new WeakMap<object, ScoreRow>()
   private written: { version: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
-    const { sequence, receiver, constellation, placements } = this.project
+    const { sequence, receiver, constellation, placements, bypassedApps, submix, stripFeeds } = this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
@@ -541,28 +598,24 @@ export class MusicDocuments extends EventTarget {
         score: score(sequence, this.rows),
       }
     }
-    const { submix, sendModes } = this.project
-    const { routing, ...music } = this.written.score
     const settings = receiver.songPatch()
     if (history) delete settings.audioLevel
     const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
-      version: 4,
+      version: songVersion,
       trackLayout: this.project.tracks,
       ...(mixer ? { mixer } : {}),
+      sendModes: this.project.sendModes,
       ...(Object.keys(submix).length ? { submix } : {}),
-      ...(!same(sendModes, legacySends) ? { sendModes } : {}),
       ...(devices ? { devices } : {}),
-      bypassedApps: this.project.bypassedApps,
+      bypassedApps,
       ...(Object.keys(constellation).length ? { constellation } : {}),
-      ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
+      ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
-      clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
-      routing,
-      ...music,
+      ...this.written.score,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
       loop: this.transport.loop,
@@ -594,7 +647,7 @@ export class MusicDocuments extends EventTarget {
     const current = this.historySong()
     // Swap back must still have the other song after Undo crosses an Open.
     // Keep its existing single slot and publish it only on a successful jump.
-    const swap = crossedOpen ? this.save() : undefined
+    const swap = crossedOpen ? { text: this.save(), scene: project.scene } : undefined
     const scoreChanged =
       !same(current.tracks, song.tracks) ||
       !same(current.channels, song.channels) ||
@@ -606,24 +659,23 @@ export class MusicDocuments extends EventTarget {
     const settings = !same(current.settings, song.settings)
     const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
-      transport.revise(song.loop, song.loopRange, () =>
+      transport.revise(song.loop, song.loopRange, crossedOpen, () =>
         project.revisit(
           tracks,
           song.mixer?.names,
           song.audioTo,
-          song.clipOutputs,
           song.submix ?? {},
-          song.sendModes ?? legacySends,
+          song.sendModes,
           song.stripFeeds ?? {},
           song.returns ?? {},
           state,
           () => {
-            if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
             if (!same(current.constellation, song.constellation) || !same(current.devices, song.devices)) {
               project.placements.restore(undefined, true)
               project.setConstellation(song.constellation ?? {})
               project.placements.restore(song.devices, true)
             }
+            if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
             if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
             if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
             for (const bus of buses) {
@@ -652,12 +704,16 @@ export class MusicDocuments extends EventTarget {
   }
 
   load(json: string): void {
+    this.open(json)
+  }
+  private open(json: string, scene?: object) {
     const { song, sequence } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
+    // Opening the song that is here already must not use up the only Swap back slot.
     if (same(current, song)) return
-    const previous = JSON.stringify(current)
-    checkSize(previous)
+    const previous = { text: JSON.stringify(current), scene: project.scene }
+    checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
     transport.stop()
     project.batch(() => {
@@ -667,23 +723,22 @@ export class MusicDocuments extends EventTarget {
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
-      project.bypassedApps = song.bypassedApps
-      for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
+      project.bypassedApps = song.bypassedApps
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {
-        const channel = inputChannel(song, bus)
+        const channel = song.inputs[bus]
         if (project.channel(bus) !== channel) project.receive(bus, channel)
       }
       project.sampler.place(song.samplerChannel)
       for (const n of channelNumbers) project.routeAudio(n, song.audioTo[n - 1]!, false)
-      project.replaceSubmix(song.submix ?? {}, song.sendModes ?? legacySends, song.stripFeeds ?? {})
+      project.replaceSubmix(song.submix ?? {}, song.sendModes, song.stripFeeds ?? {})
       transport.loop = song.loop
       project.sequence.replaceFrom(sequence)
       project.restoreReturns(song.returns)
-      project.restoreTracks(song.trackLayout)
+      project.restoreTracks(song.trackLayout, scene)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.
     transport.restorePosition(song.loopRange)
@@ -697,7 +752,7 @@ export class MusicDocuments extends EventTarget {
 
   /** Swap again to recover edits made after loading. */
   revert(): void {
-    if (this.previous !== undefined) this.load(this.previous)
+    if (this.previous) this.open(this.previous.text, this.previous.scene)
   }
 }
 
@@ -710,15 +765,15 @@ export class SongFiles extends LitElement {
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
         font:13px/1.4 Arial,sans-serif }
       .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
-      button { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+      :is(button, music-key) { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
-      button:enabled:hover { background:white; color:#12171d }
-      button:enabled:active { box-shadow:inset 0 2px 4px #0004 }
-      button:disabled { opacity:.55 }
-      button:focus-visible { text-decoration:underline; text-underline-offset:3px }
+      :is(button, music-key):not([disabled]):hover { background:white; color:#12171d }
+      :is(button, music-key):not([disabled]):is(:active, [data-down]) { box-shadow:inset 0 2px 4px #0004 }
+      :is(button, music-key)[disabled] { opacity:.55 }
+      :is(button:focus-visible, music-key[data-ring]) { text-decoration:underline; text-underline-offset:3px }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
-      @media (pointer:coarse) { button { min-height:44px } }
+      @media (pointer:coarse) { :is(button, music-key) { min-height:44px } }
     `,
   ]
   declare documents: MusicDocuments
@@ -781,9 +836,9 @@ export class SongFiles extends LitElement {
     return html`
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
-        <button @click=${this.save}>${icon('share', 16)}Save</button>
-        <button @click=${() => this.picker.value?.click()}>${icon('folder', 16)}Open</button>
-        <button ?disabled=${!this.documents.canRevert} @click=${this.swap}>${icon('swap', 16)}Swap back</button>
+        ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
+        ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
+        ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
       </div>
       ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `

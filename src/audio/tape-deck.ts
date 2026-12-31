@@ -31,6 +31,10 @@ export interface TapeOptions {
   /** Offline sweeps and fixed installations can reserve just one bank.
    * Supply the frame's Quality index (0, 1 or 2). Omit for live switching. */
   fixedQuality?: number
+  /** Run the magnetic coating of Economy quality at four times the host rate, not two,
+   * so that high notes fold no false tones. The output comes four frames later. At
+   * host rates from 80 kHz up it changes nothing. */
+  extraOversampling?: boolean
   /** Optional interleaved field/flux pairs for one block on the bench. */
   trace?: Float32Array
 }
@@ -58,7 +62,7 @@ export interface TapeMeter {
  */
 export function createTapeDeck(rate: number, options: TapeOptions = {},
   core = tapeCore, service: typeof tapeParts | null = tapeParts) {
-  const { mode = 'wet', seed = 10493, stripSeed = seed, trace } = options
+  const { mode = 'wet', seed = 10493, stripSeed = seed, trace, extraOversampling } = options
   const { valve, coating } = core
   const insert = mode === 'insert', inLoop = mode === 'loop'
   const parts = inLoop ? null : service
@@ -125,8 +129,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   // Keep Economy's 2x valves, EQ and head response. The coating alone
   // needs a second pass: at 96 kHz a 13 kHz seventh folds to 5 kHz.
   // Four samples per wing suffice because the input is already at 2x.
-  type Frame = TapeFrame & { highQualityAudio?: number }
-  const extension = parts && rate < 80000 ? parts.resampler(2, 4) : undefined
+  const extension = extraOversampling && parts && rate < 80000 ? parts.resampler(2, 4) : undefined
   function channel(salt: number, rightEar: boolean, multiple: number, bank?: ReturnType<typeof tapeRate>) {
     const random = seed ^ salt
     const hz = rate * multiple
@@ -152,7 +155,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
-    function process(s: Frame, input: Float32Array, output: Float32Array, starting: boolean) {
+    function process(s: TapeFrame, input: Float32Array, output: Float32Array, starting: boolean) {
       // The cassette has a matched Type II pair unless the engineer selects
       // a service codec. A manual encoder or decoder replaces the pair as a
       // unit to prevent unintentionally cascading two noise reducers.
@@ -167,7 +170,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
-      const inner = s.highQualityAudio && !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
+      const inner = !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
       const stock = inner ? fastStock! : originalStock
       const relax = inner ? fastDecay : decay
       // The inner filter's delay is in 2x frames. Match the dry tap in
@@ -574,7 +577,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function process(s: Frame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
     machine = parts ? Math.round(s.Machine ?? 0) : 0
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)

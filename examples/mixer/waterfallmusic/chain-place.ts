@@ -103,7 +103,7 @@ export function isSource({ entry }: TrackDevice) {
   const { bank } = parseKey(entry.key)
   return bank === 'px' || bank === 'generator'
 }
-/** The PX track behind a source. The SDK can route it to another channel. */
+/** The PX track behind a source. A script can make it play on another channel. */
 export function laneOf({ uid, channel }: TrackDevice) {
   return Number(/@(\d+)$/.exec(uid)?.[1] ?? channel)
 }

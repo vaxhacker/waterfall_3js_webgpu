@@ -1,6 +1,7 @@
 // Prove TheSquirts' exact readings on boxes whose answers are known on paper.
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
+import { readFileSync } from 'node:fs'
 import { test } from 'node:test'
 import { reference } from './limiter-reference.mjs'
 import { bend, bendNames } from './the-squirts/bends.mjs'
@@ -8,7 +9,7 @@ import { examine } from './the-squirts/deep.mjs'
 import { hear, ladder, others, quarters, read, signals, truePeak } from './the-squirts/exact.mjs'
 import { findings } from './the-squirts/findings.mjs'
 import { flip, flipping, pairing } from './the-squirts/flips.mjs'
-import { delay, play } from './the-squirts/gear.mjs'
+import { delay, musicSound, play } from './the-squirts/gear.mjs'
 import { random } from './the-squirts/probes.mjs'
 import { excerpt, recordings } from './the-squirts/recordings.mjs'
 import { bank, names, render } from './the-squirts/sounds.mjs'
@@ -509,6 +510,13 @@ test('every bend is finite, repeatable and as loud as its sound', () => {
   const ramp = Float32Array.from({ length: n }, (_, i) => i / n),
     back = bend('backwards', { l: ramp, r: ramp, stop: n }, n, rate)
   assert.ok(back.l[n / 4] > back.l[n / 2] && back.l[n / 2] > back.l[(3 * n) / 4])
+})
+
+test('--music sets the sound options that WaterfallMusic sets', () => {
+  const project = readFileSync(new URL('../examples/mixer/waterfallmusic/project.ts', import.meta.url), 'utf8')
+  // One option has another name on its way to the kernel. See insert-path.ts.
+  const outside = { followSteps: 'warmthFollowsSteps' }
+  for (const name of Object.keys(musicSound)) assert.match(project, new RegExp(`\\b${outside[name] ?? name}: true,`), name)
 })
 
 const packed = ['take/koto', 'take/kick', 'pad/drums-minitick', 'break/pss795-beat80s', 'loop/sequence-magicjd']

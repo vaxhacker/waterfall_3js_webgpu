@@ -32,7 +32,7 @@ const plain = {
 	blend: 0,
 	level: 25,
 };
-const levels = (_i, j) => 0.02 * (j + 1);
+const levels = (i, j) => 0.02 * (j + 1);
 const pad = (fn = levels, total = 16) => {
 	const data = Float32Array.from({ length: total * step }, (_, i) =>
 		fn(i, Math.floor(i / step)),

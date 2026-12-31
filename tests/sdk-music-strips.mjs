@@ -42,14 +42,15 @@ export async function stripKeyChecks(page) {
   // Looking at other strips leaves the song's selection alone.
   assert.equal(await press('ArrowRight', 4), 'Select MIDI channel 5')
   assert.equal(await press('End'), 'Select MIDI channel 16')
-  assert.ok(await lead(16).evaluate(el => {
-    const box = el.getBoundingClientRect(), row = el.closest('main').getBoundingClientRect()
+  assert.ok(await lead(16).evaluate(({ parentNode: { host } }) => {
+    const box = host.getBoundingClientRect(), row = host.closest('main').getBoundingClientRect()
     return box.left >= row.left - 1 && box.right <= row.right + 1
   }), 'The focused strip is on screen')
   assert.equal(await press('Home'), 'Select MIDI channel 1')
   assert.equal(await press('ArrowRight', 2), 'Select MIDI channel 3')
   assert.equal(await selected(), 1)
-  const fill = n => lead(n).evaluate(el => getComputedStyle(el).backgroundColor)
+  // The key around the button has the colours.
+  const fill = n => lead(n).evaluate(el => getComputedStyle(el.parentNode.host).backgroundColor)
   assert.notEqual(await fill(3), await fill(4), 'The focused strip can be told from the others')
   assert.notEqual(await fill(3), await fill(1), 'and from the selected one')
   const past = [await press('Tab')]
@@ -178,7 +179,9 @@ export async function stripTouchChecks(page) {
     const text = e => !e.matches('style') && [...e.childNodes].some(n => n.nodeType === 3 && n.data.trim())
     return {
       targets: shown.filter(e => e.matches('button,input')).map(e => {
-        const { width, height } = e.getBoundingClientRect()
+        // The border of a key takes the press too, and lies outside its button.
+        const { host } = e.getRootNode()
+        const { width, height } = (host?.localName === 'music-key' ? host : e).getBoundingClientRect()
         return [e.getAttribute('aria-label') ?? e.textContent.trim(), Math.round(width), Math.round(height), route(e)]
       }),
       small: shown.filter(e => !route(e) && text(e) && parseFloat(getComputedStyle(e).fontSize) < 12).map(e => e.textContent.trim()),

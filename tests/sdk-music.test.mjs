@@ -1069,20 +1069,34 @@ async function loadStudio() {
   return publicStudio
 }
 
-test('a Music project refuses outside audio even on a deck that allowed it', async () => {
+test('a Music project takes no audio from outside, whatever a host passes in', async () => {
   const {MusicProject,createClipDeck} = await loadStudio()
+  const sound = {duration:1,length:48000,numberOfChannels:1,sampleRate:48000,getChannelData:()=>new Float32Array(48000)}
+  // Duet opens files. Here its deck already has one clip and is still reading another.
   const deck = createClipDeck()
-  const file = {arrayBuffer() { throw Error('The file must never be read') }}
-  // Duet keeps its file import. A stub in place of the decoder shows the deck really tries to read.
+  deck.loadBuffer(0,sound)
+  let decoded
   const before = globalThis.OfflineAudioContext
-  globalThis.OfflineAudioContext = class { decodeAudioData() {} }
+  globalThis.OfflineAudioContext = class { decodeAudioData() { return new Promise(done => { decoded = done }) } }
   try {
-    await assert.rejects(deck.loadClip(0,file),/must never be read/)
+    const reading = deck.loadClip(1,{arrayBuffer: async () => new ArrayBuffer(8)})
+    await new Promise(done => setTimeout(done))
     const project = new MusicProject(deck)
     try {
-      for (const slot of [0,1]) await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+      decoded(sound)
+      await reading
+      assert.ok(deck.clipBuffer(0) && deck.clipBuffer(1),'Duet keeps its clips')
+      const file = {arrayBuffer() { throw Error('The file must never be read') }}
+      for (const slot of [0,1]) {
+        await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+        assert.throws(()=>project.clips.loadBuffer(slot,sound),/internal recordings only/)
+      }
+      assert.ok(project.clips.takes().every(({buffer})=>!buffer))
+      // A print is there to listen to and never becomes a part of the song.
+      project.clips.loadBuffer(0,sound,true)
+      assert.equal(project.clips.takes()[0].buffer,sound)
+      assert.equal(project.audioInputs().size,0)
     } finally { project.close() }
-    await assert.rejects(deck.loadClip(0,file),/internal recordings only/,'Closing the project must not allow files again')
   } finally { globalThis.OfflineAudioContext = before }
 })
 
@@ -1163,24 +1177,6 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.deepEqual(project.audioInputs().get('Birds'),['MIDI 03 · Glassfin'])
     project.sequence.editChain(3,{bypass:'glassfin',off:true})
     assert.deepEqual(project.routedStrips(),[])
-    project.routeClip(0,'Drums')
-    project.routeClip(0,'off')
-    assert.equal(project.clipTo(0),'off')
-    project.routeClip(0,'Drums')
-    assert.equal(project.clipTo(0),'Drums')
-    assert.throws(()=>project.routeClip(1,'unknown'))
-    assert.equal(project.audioInputs().size,0,'A recording output alone is not an input')
-    const clipBuffer = project.clips.clipBuffer
-    try {
-      project.clips.clipBuffer = slot => slot === 0 ? {} : undefined
-      assert.deepEqual(project.routedStrips(),['Drums'])
-      project.routeClip(0,'off')
-      assert.deepEqual(project.routedStrips(),[],'No Output must not appear as a receiver')
-      project.routeClip(0,'Drums')
-      assert.deepEqual(project.audioInputs().get('Drums'),['Clip 1'])
-    } finally {
-      project.clips.clipBuffer = clipBuffer
-    }
   } finally {
     project.close()
   }
@@ -1399,6 +1395,8 @@ async function studio(t){
   globalThis.AudioBuffer=class{
     constructor({length,numberOfChannels}){
       this.length=length
+      this.numberOfChannels=numberOfChannels
+      this.sampleRate=rate
       this.duration=length/rate
       this.data=Array.from({length:numberOfChannels},()=>new Float32Array(length))
     }
@@ -1519,6 +1517,20 @@ test('the first pass opens clean and every later pass carries the tail of the on
       assert.equal(edited.context.sources.length,2)
       assert.equal(furthest(edited.hear(6),song),0,id+' survives an edit at '+seconds+' s')
     }
+    // An edit of this channel starts both of its receivers anew, at the same place in the sound.
+    const turn=s=>s.setChannel(1,{pan:90})
+    const turned=open(s=>{edit(s);turn(s)})
+    await turned.transport.play()
+    const after=turned.hear(6)
+    for(const seconds of [1.5,2,3.5]){
+      const edited=open(edit)
+      await edited.transport.play()
+      turn(edited.project.sequence)
+      edited.at(seconds)
+      assert.equal(edited.context.sources.length,4)
+      const from=(seconds+.1)*rate
+      assert.equal(furthest(edited.hear(6).subarray(from),after.subarray(from)),0,id+' moves over at '+seconds+' s')
+    }
   }
 })
 
@@ -1605,9 +1617,9 @@ function half(t,sdk,id='half'){
 test('an effect hears a note to the end of the loop and fades it once',async t=>{
   const desk=await studio(t)
   const heard=half(t,desk.sdk)
-  // A held sine that stops mid-wave after the last sixteenth.
-  desk.sdk.deviceBank.set('held',{id:'held',title:'Held',kind:'instrument',dials:[],presets:[],render(_,{left,right,rate}){
-    for(let i=0;i<left.length;i++)left[i]=right[i]=.5*Math.sin(2*Math.PI*110.2*i/rate)
+  // A held tone that the loop cuts at its crest.
+  desk.sdk.deviceBank.set('held',{id:'held',title:'Held',kind:'instrument',dials:[],presets:[],render(_,{left,right}){
+    for(const a of [left,right])for(let i=0;i<a.length;i++)a[i]=.3*Math.sin(2*Math.PI*110.125*i/desk.rate)
   }})
   t.after(()=>desk.sdk.deviceBank.delete('held'))
   const sides=await besideOnePass({...desk,open(edit,loop){
@@ -1617,7 +1629,7 @@ test('an effect hears a note to the end of the loop and fades it once',async t=>
   }},s=>{
     s.setStep(1,1,{note:45,velocity:110,gate:100,time:16})
     for(const add of ['held','half'])s.editChain(1,{add})
-  },'Held sine')
+  },'Held tone')
   const [once,looped]=heard
   assert.equal(heard.length,2)
   assert.ok(Math.abs(once.at(-1))>.05,'The note is cut mid-wave')
@@ -1638,7 +1650,6 @@ function withPad(desk,wave){
     player.project.receive('Wf33',0)
     player.project.sampler.loadBuffer(1,buffer)
     player.project.sampler.route({channel:1,keyPad:1})
-    player.project.routeAudio(1,'source')
     return player
   }}
 }
@@ -1717,7 +1728,6 @@ for(const receiver of ['Sampler','WF-33'])test('Glassfin leaves the '+receiver+'
     const player=open(heldPad([...before,{add:'slipgate'},{configure:'slipgate',patch:{mix:0}},
       {add:'turnstile'},{configure:'turnstile',patch:reverse}]))
     player.project.sequence.setChannel(1,{volume:127})
-    player.project.routeAudio(1,'source')
     await player.play()
     // Only Glassfin starts with a separate opening pass.
     const parts=player.context.sources.filter(s=>!s.loopStart)
@@ -1823,7 +1833,8 @@ test('Abyssal curves survive channel recall without changing the clock or sendin
   const neighbor = song.chain(2)
   song.editChain(4, {add: 'abyssal'})
   const configure = patch => song.editChain(4, {configure: 'abyssal', patch})
-  configure({lane: 27, len27: 9, g27_0: 81, g27_15: 13, tapeRoute: 3})
+  // A new one plays on for four bars. This is about a song of one.
+  configure({repeats: 0, lane: 27, len27: 9, g27_0: 81, g27_15: 13, tapeRoute: 3})
   const chain = song.chain(4)
   const clone = new StepSequence()
   clone.replaceFrom(song)

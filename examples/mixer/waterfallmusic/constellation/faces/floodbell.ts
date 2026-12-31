@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import { colors, harmonics, patterns, strikeLevel } from '@waterfallmusic/sdk/constellation/floodbell'
@@ -153,13 +154,19 @@ export const face: Draw = ({ patch: p, change, tick }) => {
     )
     change({ tap: (p.tap! % 65535) + 1 })
   }
-  return html`<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(207px,100%),1fr));
+  return html`<div ?data-bell-single=${second === undefined} style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(207px,100%),1fr));
     align-items:center;gap:10px;padding:8px;border-radius:7px;border:1px solid #916f43;
     background:linear-gradient(126deg,#193744,#0d212e 60%,#173c42);box-shadow:inset 0 0 12px #020e18">
-    <button type="button" aria-label="Strike the bell" title="Strike during playback" @click=${strike}
-      style="display:block;width:100%;max-width:310px;margin:auto;padding:0;border-radius:7px;background:#0d1e34">
-      ${clock(p.pattern!, tick)}
-    </button>
+    ${keyButton(
+      html,
+      {
+        label: 'Strike the bell',
+        style:
+          'display:block;width:100%;max-width:310px;margin:auto;padding:0;border-radius:7px;background:#0d1e34',
+      },
+      clock(p.pattern!, tick),
+      strike,
+    )}
     <div style="display:grid;grid-template-columns:minmax(0,1fr);gap:7px">
       <div style="display:flex;flex-wrap:wrap;gap:4px;justify-content:space-between;align-items:center">
         <span style=${legend}>Harmonic</span>
@@ -168,30 +175,46 @@ export const face: Draw = ({ patch: p, change, tick }) => {
       <div role="group" aria-label="FM harmonic" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px">
         ${colors.map(({ name }, i) => {
           const down = p.harmonic === i
-          return html`<button type="button" title=${name} aria-label=${`Harmonic ${i + 1}, ${name}`}
-            aria-pressed=${down} @click=${() => change({ harmonic: i })}
-            style=${`font:700 17px Georgia,serif;color:#322113;padding:4px 0 7px;
+          return keyButton(
+            html,
+            {
+              label: `Harmonic ${i + 1}, ${name}`,
+              hint: name,
+              pressed: down,
+              style: `font:700 17px Georgia,serif;color:#322113;padding:4px 0 7px;
               border:1px solid #4e371c;border-radius:4px 4px 7px 7px;
               background:${down ? 'linear-gradient(#be762d,#ffcc69)' : 'linear-gradient(#d5bea0,#fff5cd 74%,#e4cea0)'};
-              box-shadow:${down ? 'inset 0 3px 4px #4d200a88' : 'inset 0 -4px #997448,0 3px 3px #020a0f'}`}>
-            <span aria-hidden="true" style=${`display:block;width:7px;height:7px;margin:2px auto 4px;
-              background:${down ? '#a32520' : '#927857'};transform:rotate(45deg)`}></span>${i + 1}
-          </button>`
+              box-shadow:${down ? 'inset 0 3px 4px #4d200a88' : 'inset 0 -4px #997448,0 3px 3px #020a0f'}`,
+            },
+            html`<span aria-hidden="true" style=${`display:block;width:7px;height:7px;margin:2px auto 4px;
+              background:${down ? '#a32520' : '#927857'};transform:rotate(45deg)`}></span>${i + 1}`,
+            () => change({ harmonic: i }),
+          )
         })}
       </div>
       <div style="display:flex;flex-wrap:wrap;justify-content:space-around;gap:4px;color:#98f1dc;font:600 12px monospace;
         padding:6px 0;border:1px solid #395458;background:#07191e;border-radius:4px;box-shadow:inset 0 1px 5px #000">
-        <span>FM 1 ×${first.toFixed(2)}</span><span>FM 2 ×${second.toFixed(2)}</span>
+        ${
+          second === undefined
+            ? html`<span>FM ×${first}</span>`
+            : html`<span>FM 1 ×${first.toFixed(2)}</span><span>FM 2 ×${second.toFixed(2)}</span>`
+        }
       </div>
       <span style=${legend}>Strike pattern</span>
       <div role="group" aria-label="Strike pattern" style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px">
         ${patterns.map(({ name }, i) => {
           const active = p.pattern === i
-          return html`<button type="button" aria-pressed=${active} @click=${() => change({ pattern: i })}
-            style=${`padding:6px;font:700 13px system-ui;box-shadow:inset 0 1px #fff3,0 2px 2px #0004;
-              ${active ? '' : 'color:#d4ece8;background:#21434b;border-color:#50737a'}`}>
-            ${name}${roll(i, active && tick > 0 ? Math.floor(tick) % 16 : -1)}
-          </button>`
+          return keyButton(
+            html,
+            {
+              label: name,
+              pressed: active,
+              style: `padding:6px;font:700 13px system-ui;box-shadow:inset 0 1px #fff3,0 2px 2px #0004;
+              ${active ? '' : 'color:#d4ece8;background:#21434b;border-color:#50737a'}`,
+            },
+            html`${name}${roll(i, active && tick > 0 ? Math.floor(tick) % 16 : -1)}`,
+            () => change({ pattern: i }),
+          )
         })}
       </div>
     </div>

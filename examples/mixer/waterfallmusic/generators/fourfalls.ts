@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const inks = ['#ff8957', '#ffbf83', '#c697f0', '#89b6ff']
@@ -218,8 +218,12 @@ function face(state: Face) {
             ? Math.min(size, value)
             : `${value}%`
     if (name === 'hold')
-      return html`<button style=${selectStyle(ink, !!value)}
-      aria-pressed=${!!value} @click=${() => change({ [field]: 1 - value })}>Hold rests</button>`
+      return keyButton(
+        html,
+        { label: 'Hold rests', pressed: !!value, style: selectStyle(ink, !!value) },
+        'Hold rests',
+        () => change({ [field]: 1 - value }),
+      )
     if (options)
       return html`<label style="display:grid;gap:3px">${label}
       ${choiceMenu(
@@ -240,12 +244,23 @@ function face(state: Face) {
   }
   return html`<section style="display:grid;gap:8px;min-width:0;background:#151a1f;color:#f2f3f4;font:12px/1.3 system-ui;font-variant-numeric:tabular-nums">
     <div style=${panel}>
-      ${tracks.map(
-        (name, i) => html`<button style=${selectStyle(mint, lane === i)}
-        aria-pressed=${lane === i} @click=${() => change({ lane: i })}>${name}</button>`,
+      ${tracks.map((name, i) =>
+        keyButton(
+          html,
+          { label: name, pressed: lane === i, style: selectStyle(mint, lane === i) },
+          name,
+          () => change({ lane: i }),
+        ),
       )}
-      <button style=${selectStyle(mint, false)} title="Generate values for this lane and advance the seed"
-        @click=${() => change(fill(p))}>Fill</button>
+      ${keyButton(
+        html,
+        {
+          label: 'Fill',
+          style: selectStyle(mint, false),
+        },
+        'Fill',
+        () => change(fill(p)),
+      )}
     </div>
     <svg viewBox="0 0 576 152" preserveAspectRatio="none"
       style="width:100%;height:135px;touch-action:none;cursor:crosshair;background:#10171a;border-radius:6px"
@@ -279,24 +294,34 @@ function face(state: Face) {
       })}
     </svg>
     <div style=${panel}>
-      <button aria-label="Previous step" style=${stepButton} @click=${() => select(selected - 1)}>‹</button>
+      ${keyButton(html, { label: 'Previous step', style: stepButton }, '‹', () => select(selected - 1))}
       <b style="min-width:4em;text-align:center">Step ${selected + 1}</b>
-      <button aria-label="Next step" style=${stepButton} @click=${() => select(selected + 1)}>›</button>
+      ${keyButton(html, { label: 'Next step', style: stepButton }, '›', () => select(selected + 1))}
       <input type="range" style="flex:1 1 48px;min-width:44px;margin:0;height:34px;accent-color:${mint}"
         aria-label="${tracks[lane]} of step ${selected + 1}" min="0" max=${ceiling} .value=${String(values[selected])}
         @input=${(e: Event) => change({ [key + selected]: Number((e.target as HTMLInputElement).value) })}>
       <b style="color:${mint}">${fmt(values[selected]!)}</b>
-      <button style=${selectStyle(mint, !p[`v${selected}`])} aria-pressed=${!p[`v${selected}`]}
-        @click=${() => change({ [`v${selected}`]: p[`v${selected}`] ? 0 : 92 })}>Rest</button>
+      ${keyButton(
+        html,
+        {
+          label: 'Rest',
+          pressed: !p[`v${selected}`],
+          style: selectStyle(mint, !p[`v${selected}`]),
+        },
+        'Rest',
+        () => change({ [`v${selected}`]: p[`v${selected}`] ? 0 : 92 }),
+      )}
     </div>
     <div style="display:grid;gap:4px;grid-template-columns:repeat(4,minmax(0,1fr))">
-      ${heads.map(
-        (
-          name,
-          i,
-        ) => html`<button style="${selectStyle(inks[i]!, false)};padding:5px;background:${i === h ? `${inks[i]}23` : '#0f1519'};border-color:${i === h ? inks[i] : '#304048'}"
-        aria-label="Edit head ${name}" aria-pressed=${i === h} @click=${() => change({ reader: i })}>
-        <div style="display:flex;justify-content:space-between;align-items:center">
+      ${heads.map((name, i) =>
+        keyButton(
+          html,
+          {
+            label: 'Edit head ' + name,
+            pressed: i === h,
+            style: `${selectStyle(inks[i]!, false)};padding:5px;background:${i === h ? `${inks[i]}23` : '#0f1519'};border-color:${i === h ? inks[i] : '#304048'}`,
+          },
+          html`<div style="display:flex;justify-content:space-between;align-items:center">
           <b>${name}</b><span>${p[`on${i}`] ? pitchName(limit(p[`p${cells[i]!}`]! + p[`shift${i}`]!, 0, 127)) : 'Off'}</span>
         </div>
         <svg viewBox="0 0 130 34" preserveAspectRatio="none" style="width:100%;height:30px;display:block">
@@ -312,14 +337,23 @@ function face(state: Face) {
                 (w.end * 130) / length,
             ).join('')}/>
           <path d="M${(now * 130) / length} 0v34" stroke="#e3fbff" opacity=".75"/>
-        </svg>
-      </button>`,
+        </svg>`,
+          () => change({ reader: i }),
+        ),
       )}
     </div>
     <div style="border:1px solid ${ink}99;border-radius:7px;padding:8px;display:grid;gap:7px">
       <div style=${panel}>
-        <button style=${selectStyle(ink, !!prop('on'))} aria-pressed=${!!prop('on')}
-          @click=${() => change({ [`on${h}`]: 1 - prop('on') })}>Head ${heads[h]} ${prop('on') ? 'on' : 'off'}</button>
+        ${keyButton(
+          html,
+          {
+            label: `Head ${heads[h]} ${prop('on') ? 'on' : 'off'}`,
+            pressed: !!prop('on'),
+            style: selectStyle(ink, !!prop('on')),
+          },
+          html`Head ${heads[h]} ${prop('on') ? 'on' : 'off'}`,
+          () => change({ [`on${h}`]: 1 - prop('on') }),
+        )}
         <span style="color:${ink}">Step ${active + 1} · ${speeds[prop('speed')]}× · ${paths[prop('path')]}</span>
       </div>
       <div style="display:grid;align-items:center;grid-template-columns:repeat(auto-fit,minmax(106px,1fr));gap:6px 12px">

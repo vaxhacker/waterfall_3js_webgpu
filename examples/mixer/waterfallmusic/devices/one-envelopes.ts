@@ -222,7 +222,6 @@ function card({ id, title, accent }: (typeof cards)[number], p: Patch, change: C
             label: 'Pitch loop',
             setting: 'pitchLoop',
             pressed: looping,
-            hint: 'Repeat attack and decay from the initial level until key release',
           },
           () => change({ pitchLoop: looping ? 0 : 1 }),
         )}

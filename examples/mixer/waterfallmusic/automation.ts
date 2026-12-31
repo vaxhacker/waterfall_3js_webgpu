@@ -497,18 +497,6 @@ export function musicCommands(
         return sampler.pad(Number(pad))
       },
     ),
-    command(
-      'sampler_history',
-      'Undo or redo sampler edits',
-      'Move through local sampler revisions.',
-      { direction: pick(['undo', 'redo']) },
-      ['direction'],
-      ({ direction }) => {
-        if (direction === 'undo') sampler.undo()
-        else sampler.redo()
-        return sampler.routing
-      },
-    ),
     command('list_apps', 'Inspect desktop', 'List music windows, IDs and current focus.', {}, [], apps, {
       readOnly: true,
       script: false,

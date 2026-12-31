@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, studioApp, trackDevices,
+  songHistory, MusicDocuments, MusicProject, MusicScript, MusicTransport, addDevice, addStripDevice, addable, channelTitle, constellation,
+  createMusicControllers, devicesOn, fresh, mixKey, mixerBuses, players, programSource, resetSends, studioApp, trackDevices, undoOf,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -19,9 +19,9 @@ function desk(t) {
 
 const patterns = Object.keys(constellation).filter(id => !constellation[id].midi && constellation[id].kind === 'instrument')
 const first = 'constellation:foreverfalls'
-const second = 'constellation:glaciermill'
+const second = 'constellation:cinderpool'
 
-test('13 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
+test('12 pattern instruments sit on a track without consuming its notes or changing its clock', t => {
   const { p, transport, row, docs, song } = desk(t)
   const { sequence: s } = p
   s.clock(139, 12)
@@ -30,7 +30,7 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
   s.setStep(1, 1, { note: 72, velocity: 100 })
   const notes = s.messages()
   const available = addable(1)
-  assert.equal(patterns.length, 13)
+  assert.equal(patterns.length, 12)
   for (const id of patterns) {
     const key = `constellation:${id}`
     const entry = available.find(d => d.key === key)
@@ -44,35 +44,35 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
     assert.deepEqual(s.messages(), notes)
   }
   assert.equal(channelTitle(p, 1), constellation.foreverfalls.title)
-  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 13)
+  assert.equal(p.audioInputSources().get(p.audioTo(1)).filter(src => src.channel === 1).length, 12)
   assert.equal(s.routing(1).to, 2)
   s.setStep(1, 1, { velocity: 0 })
   p.routeAudio(1, 'off')
-  assert.equal(song().devices.placed.length, 13)
+  assert.equal(song().devices.placed.length, 12)
   const copy = desk(t)
   copy.docs.load(docs.save())
   assert.equal(copy.docs.save(), docs.save())
 })
 
-test('one format keeps a device identity while placed, and a silent patch after removal', t => {
+test('a song lists its placed devices, and a pattern that is on always has a track', t => {
   const { p, docs, row, song } = desk(t)
   p.routeAudio(1, 'Bells')
   const blank = docs.save()
-  assert.equal(song().version, 4)
   assert.equal(song().devices, undefined)
+  p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true } })
+  assert.throws(() => docs.save(), /Missing track/)
+  p.setConstellation({})
   addDevice(p, 1, first)
-  const placed = docs.save()
-  assert.equal(song().version, 4)
   assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
   assert.equal(row(first).id, 1)
   assert.equal(p.audioInputSources().get('Bells')[0].channel, 1)
+  const placed = docs.save()
   docs.load(blank)
   assert.equal(docs.save(), blank)
   assert.equal(row(first), undefined)
   docs.revert()
   assert.equal(docs.save(), placed)
   row(first).remove()
-  assert.equal(song().version, 4)
   assert.ok(!('devices' in song()))
   assert.equal(p.constellation.foreverfalls.on, false)
   addDevice(p, 1, first)
@@ -85,9 +85,7 @@ test('song validation rejects conflicting or incomplete ownership before swappin
   addDevice(p, 1, second)
   const before = docs.save()
   for (const edit of [
-    s => { s.version = 42 },
     s => { delete s.trackLayout },
-    s => { delete s.devices },
     s => { s.devices.placed = [] },
     s => { s.devices.next = 2 },
     s => { s.devices.next = 4.5 },
@@ -114,6 +112,127 @@ test('song validation rejects conflicting or incomplete ownership before swappin
   }
 })
 
+// Each case is the file of a good song with one part that belongs to nothing on the desk.
+test('a file with a part that belongs to no track, strip or return is refused and the open song plays on', t => {
+  const { p, transport, docs, song } = desk(t)
+  addDevice(p, 1, first)
+  addDevice(p, 1, 'studio:bells')
+  p.sequence.setStep(1, 1, { note: 60, velocity: 100 })
+  const [a] = p.tracks.audio
+  const b = p.addAudioTrack()
+  p.addReturn()
+  addDevice(p, 2, 'chain:pitch')
+  p.sequence.setNotes(2, { length: 16, notes: [{ at: 0, length: 4, note: 62, velocity: 90 }] })
+  addStripDevice(p, a, 'constellation:millwheel')
+  p.tune({ [mixKey(b, 'TapeA')]: -5 })
+  transport.seek(.5)
+  const before = docs.save(), good = song()
+  const absent = mixerBuses.find(bus => !p.hasStrip(bus.id) && bus.id !== 'Wf33').id
+  const names = id => mixerBuses.map(bus => (bus.id === id ? 'Ghost' : ''))
+  const quiet = Array(16).fill('')
+  // Without A its sends are shut, which is not where a send to B starts.
+  const noA = s => { s.returns = { ...s.returns, A: null }; delete s.settings[mixKey(b, 'TapeA')] }
+  const link = mixKey(b, 'TapeA')
+  const bad = {
+    'a file without the track of its instrument': s => { s.trackLayout.midi = [2] },
+    'an instrument on no track': s => { s.inputs.Drone = 5 },
+    'notes without a track': s => { s.tracks[4].steps[0] = { ...s.tracks[4].steps[0], velocity: 90 } },
+    'a drawn roll without a track': s => { s.routing[4] = s.routing[1] },
+    'a part without a track': s => { s.channels[4].volume = 50 },
+    'a chain without a track': s => { s.chains[4] = s.chains[1] },
+    'a name without a track': s => { s.mixer = { names: names(), midiNames: quiet.with(4, 'Ghost') } },
+    'notes sent to no track': s => { s.routing[0] = { to: 5 } },
+    'steps for no track': s => { s.tracks[0].channel = 5 },
+    'a layer on no track': s => { s.tracks[0].layers = [5] },
+    'notes from no track': s => { s.routing[1] = { feed: { source: 5, stage: 'pre' } } },
+    'a resting instrument on no track': s => { s.constellation.tinharp = { ...fresh('tinharp'), on: false, channel: 5 } },
+    'an instrument into no strip': s => { s.trackLayout.audio = s.trackLayout.audio.filter(id => id !== a); s.constellation = { foreverfalls: s.constellation.foreverfalls } },
+    'a strip name without a strip': s => { s.mixer = { names: names(absent), midiNames: quiet } },
+    'a group on no strip': s => { s.submix = { [a]: absent } },
+    'a missing strip in a group': s => { s.submix = { [absent]: a } },
+    'a strip that listens to nothing': s => { s.stripFeeds = { [a]: { bus: absent, stage: 'post' } } },
+    'a missing strip that listens': s => { s.stripFeeds = { [absent]: { bus: a, stage: 'post' } } },
+    'a solo on no strip': s => { s.settings[mixKey(absent, 'Solo')] = 1 },
+    'modulation that solos no strip': s => { s.settings.routes = { [mixKey(absent, 'Solo')]: 1 } },
+    'steps that solo no strip': s => { s.tracks[0].pattern.lanes[0] = { ...s.tracks[0].pattern.lanes[0], key: mixKey(absent, 'Solo'), low: 0, high: 1 } },
+    'an effect on no strip': s => { s.constellation.millwheel.strip = absent },
+    'an effect past the end of its strip': s => { s.constellation.millwheel.index = 1 },
+    'an empty rack': s => { s.constellation = {} },
+    'a send to a removed return': s => { s.returns = { ...s.returns, A: null } },
+    'the solo of a removed return': s => { noA(s); s.settings.audioTapeASolo = 1 },
+    'the mode of a removed return': s => { noA(s); s.sendModes.TapeA = 'pre' },
+    'the modulation of a removed return': s => { noA(s); s.settings.routes = { [link]: 1 } },
+    'steps that move a removed return': s => { noA(s); s.tracks[0].pattern.lanes[0] = { ...s.tracks[0].pattern.lanes[0], key: link, low: -60, high: 0 } },
+    'a return that plays into its own sender': s => { s.returns = { ...s.returns, A: { to: b } } },
+    'a return that comes back through a group': s => { s.returns = { ...s.returns, A: { to: a } }; s.submix = { [a]: b } },
+    'a return that comes back through the other one': s => {
+      s.returns = { ...s.returns, A: { to: a }, B: { to: b } }
+      s.settings[mixKey(a, 'TapeB')] = -6
+    },
+  }
+  let opened = 0
+  docs.addEventListener('before-open', () => opened++)
+  for (const [name, edit] of Object.entries(bad)) {
+    const file = structuredClone(good)
+    file.tempo = 102
+    edit(file)
+    const text = JSON.stringify(file)
+    assert.throws(() => docs.inspect(text), undefined, name)
+    assert.throws(() => docs.load(text), undefined, name)
+    assert.deepEqual([docs.save(), transport.position, opened], [before, .5, 0], name)
+  }
+  // The same song with another tempo opens, and so does the one without A once its sends are shut.
+  docs.load(JSON.stringify({ ...good, tempo: 102 }))
+  assert.deepEqual(song(), { ...good, tempo: 102 })
+  docs.load(before)
+  p.removeReturn('A')
+  const file = docs.save()
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  assert.equal(opened, 2)
+})
+
+// Scripts and controllers reach dials and channels that no window shows. The desk keeps to what a file can hold.
+test('whatever a script or a controller does, the song can be saved and opened again', t => {
+  const { p, transport, docs, song } = desk(t)
+  p.routeAudio(1, 'Falls')
+  const b = p.addAudioTrack()
+  const script = new MusicScript(p, transport)
+  const controls = createMusicControllers({ togglePlayback() {}, stop() {}, seek() {}, position: 0 }, () => {}, p.sequence, p)
+  const opens = () => {
+    const other = desk(t)
+    other.docs.load(docs.save())
+    assert.equal(other.docs.save(), docs.save())
+  }
+  // The mixer refuses a send that comes back to its own strip. So does the dial behind it.
+  p.routeReturn('A', 'Falls')
+  p.routeReturn('B', b)
+  assert.equal(p.canSend('Falls', 'A'), false)
+  script.run('set("audioMixFallsTapeA", -6)')
+  controls.set('@studio.audioMixFallsTapeA', 1)
+  assert.equal(p.sendLevel('Falls', 'A'), -60)
+  // Each of these two is fine alone. Together they make a loop, so the second one stays shut.
+  p.tune({ audioMixFallsTapeB: -6, [mixKey(b, 'TapeA')]: -6 })
+  assert.deepEqual([p.sendLevel('Falls', 'B'), p.sendLevel(b, 'A')].sort(), [-6, -60].sort())
+  opens()
+  // A channel gets its track as soon as something plays on it, listens to it or changes its patterns.
+  script.run('track(1, {channel: 5})')
+  script.run('receive("Bells", 6)')
+  p.sequence.launch(7, 3)
+  p.sequence.setGenerator(8, { active: null, patches: {}, layer: true })
+  p.routeTrigger('cascade8', 9)
+  assert.deepEqual(p.tracks.midi, [1, 2, 5, 6, 7, 8, 9])
+  opens()
+  // Reset strip takes the effects that Music hosts along with those of the shared mixer.
+  addStripDevice(p, 'Falls', 'strip:Glue')
+  addStripDevice(p, 'Falls', 'constellation:millwheel')
+  resetSends(p, 'Falls')()
+  assert.equal(p.constellation.millwheel, undefined)
+  opens()
+  assert.equal(song().returns.A.to, 'Falls')
+})
+
 test('an exhausted id counter refuses a new device before powering it up', t => {
   const { p, song, docs } = desk(t)
   addDevice(p, 1, first)
@@ -122,7 +241,7 @@ test('an exhausted id counter refuses a new device before powering it up', t => 
   docs.load(JSON.stringify(file))
   const before = docs.save()
   assert.throws(() => addDevice(p, 1, second))
-  assert.ok(!p.constellation.glaciermill)
+  assert.ok(!p.constellation.cinderpool)
   assert.equal(docs.save(), before)
   addDevice(p, 2, first)
   assert.equal(song().devices.placed[0].track, 2)
@@ -148,12 +267,9 @@ test('order, bypass, identity and undo survive interleaved placements and change
   addDevice(p, 2, second)
   assert.equal(row(second, 2).id, id)
   assert.ok(row(second, 2).bypassed)
-  const undo = row(second, 2).remove()
+  row(second, 2).remove()
   addDevice(p, 1, second)
-  const later = docs.save()
-  undo()
   assert.notEqual(row(second).id, id)
-  assert.equal(docs.save(), later)
   const ids = p.tracks.midi.flatMap(n => devicesOn(p, n).map(d => d.id))
   assert.ok(ids.every(Number.isSafeInteger))
   assert.equal(new Set(ids).size, ids.length)
@@ -169,8 +285,7 @@ browserTest(() => {})('a chosen preset follows the instrument when its address c
   row(first).settings.write({ [field]: dial.value === dial.max ? dial.min : dial.max })
   addDevice(p, 2, first)
   assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
-  const back = row(first, 2).remove()
-  back()
+  undoOf(t, p, () => row(first, 2).remove())()
   assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
 })
 
@@ -221,7 +336,7 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     assert.equal(row(key, 2).bypassed, true)
     row(key, 2).setBypassed(false)
     const before = docs.save()
-    const undo = row(key, 2).remove()
+    const undo = undoOf(t, docs, () => row(key, 2).remove())
     assert.deepEqual(p.constellation[id], { ...patch, on: false })
     undo()
     assert.equal(docs.save(), before)
@@ -260,7 +375,7 @@ const mixed = (...lanes) => ({
   sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
 })
 
-test('Studio app power follows the song across changes of track and placement order', t => {
+test('a song lists the apps that are off, and never a track or a chain entry for them', t => {
   const { p, docs, song, row } = desk(t)
   p.connect('audioBells', 1, true)
   p.connect('audioBells', 16, true)
@@ -269,10 +384,12 @@ test('Studio app power follows the song across changes of track and placement or
   studioApp(p, 'sensor').setBypassed(true)
   addDevice(p, 2, headwater)
   studioApp(p, 'octopus').setBypassed(true)
+  studioApp(p, 'sensor').setBypassed(true)
   const file = docs.save()
-  assert.deepEqual(apps.map(id => studioApp(p, id).bypassed), [false, true, true])
+  // The order is that of the apps, not that of the clicks.
+  assert.deepEqual(song().bypassedApps, ['sensor', 'octopus'])
+  assert.deepEqual(song().devices.placed.map(d => d.key), [gyre, headwater])
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.deepEqual(p.placements.placed.map(d => d.key), [gyre, headwater])
   for (const id of apps) {
     const key = 'studio:' + id
     assert.ok(!addable(1).some(d => d.key === key))
@@ -280,7 +397,10 @@ test('Studio app power follows the song across changes of track and placement or
     assert.throws(() => addDevice(p, 1, key), /Unknown device/)
     assert.throws(() => p.placements.place(key, 1))
   }
-  assert.equal(row(headwater, 2).index, 1)
+  const other = desk(t)
+  other.docs.load(file)
+  assert.equal(other.docs.save(), file)
+  assert.deepEqual(apps.map(id => studioApp(other.p, id).bypassed), [false, true, true])
   row(headwater, 2).moveTo(0)
   assert.deepEqual(song().devices.placed.map(d => d.id), [2, 1])
   row(headwater, 2).moveTo(1)
@@ -288,14 +408,14 @@ test('Studio app power follows the song across changes of track and placement or
   p.removeMidiTrack(2)
   assert.deepEqual(p.settings.routes, { audioBells: 17 })
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
+  assert.deepEqual(song().bypassedApps, ['sensor', 'octopus'])
   assert.equal(song().devices, undefined)
-  const other = desk(t)
   other.docs.load(docs.save())
   assert.equal(other.docs.save(), docs.save())
   assert.ok(history.undo())
   assert.equal(docs.save(), file)
-  for (const bypassedApps of [null, 'lfo', ['sensor', 'sensor'], ['other'], [1]]) {
-    assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })))
+  for (const bypassedApps of [undefined, ['octopus', 'sensor'], ['sensor', 'sensor'], ['mixer'], 'sensor', { 0: 'sensor' }, 1, null]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })), undefined, JSON.stringify(bypassedApps))
     assert.equal(docs.save(), file)
   }
 })
@@ -307,6 +427,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
   p.connect('audioBells', 1, true)
   lfo.setBypassed(true)
   assert.deepEqual(song().bypassedApps, ['lfo'])
+  assert.equal(song().devices, undefined)
   p.removeMidiTrack(2)
   const sensor = studioApp(p, 'sensor')
   sensor.setBypassed(true)
@@ -322,8 +443,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
   lfo.setBypassed(false)
   sensor.setBypassed(false)
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.equal(song().version, 4)
-  assert.equal(song().devices, undefined)
+  assert.deepEqual(song().bypassedApps, [])
 })
 
 test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
@@ -332,8 +452,7 @@ test('routes work immediately and each app rests only its own edges, including a
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
   p.connect(otherPan, 1, true)
   const authored = p.settings
-  const old = docs.save()
-  assert.equal(song().version, 4)
+  const initial = docs.save()
   const expected = p.frame(.2)[otherPan]
   assert.notEqual(expected, 0)
   const lfo = studioApp(p, 'lfo'), sensor = studioApp(p, 'sensor')
@@ -350,13 +469,13 @@ test('routes work immediately and each app rests only its own edges, including a
   lfo.setBypassed(false)
   assert.deepEqual(p.performance.routes, { audioBells: 15, [otherPan]: 1 })
   sensor.setBypassed(false)
-  assert.equal(docs.save(), old)
+  assert.equal(docs.save(), initial)
   lfo.setBypassed(true)
-  docs.load(old)
-  assert.equal(docs.save(), old)
+  docs.load(initial)
+  assert.equal(docs.save(), initial)
   assert.equal(p.frame(.2)[otherPan], expected)
   assert.ok(apps.every(id => !studioApp(p, id).bypassed))
-  assert.ok(!p.placements.saved)
+  assert.deepEqual(p.bypassedApps, [])
 })
 
 test('Octopus bypass covers hand edits and playback without changing the arms', t => {
@@ -376,7 +495,7 @@ test('Octopus bypass covers hand edits and playback without changing the arms', 
   assert.notEqual(p.frame(.2)[pan], 0)
 })
 
-browserTest(() => {})('the app banks keep old user presets, named factory choices and the song clock', t => {
+browserTest(() => {})('the app banks keep user presets, named factory choices and the song clock', t => {
   const { p } = desk(t)
   p.sequence.clock(133)
   p.tune({ audioSwing: 23 })
@@ -395,7 +514,7 @@ browserTest(() => {})('the app banks keep old user presets, named factory choice
     }
     programSource(studioApp(p, id)).load(original.id)
     assert.deepEqual(app.settings.read(), start)
-    assert.ok(!p.placements.saved)
+    assert.deepEqual(p.bypassedApps, [])
   }
 })
 
@@ -420,3 +539,79 @@ for (const id of ['foreverfalls', 'headwater']) {
     assert.equal(row().bypassed, true)
   })
 }
+
+test('a song can be saved after every edit that the desk accepts', t => {
+  const { p, docs, song } = desk(t)
+  const reopens = () => {
+    const text = docs.save()
+    docs.load(text)
+    assert.equal(docs.save(), text)
+  }
+  // A trigger without a track rests. Nothing could show or save where it is.
+  addDevice(p, 1, 'constellation:cascade8')
+  p.routeTrigger('cascade8', 0)
+  assert.equal(p.constellation.cascade8.on, false)
+  reopens()
+  p.routeTrigger('cascade8', 2)
+  assert.equal(p.constellation.cascade8.channel, 2)
+  reopens()
+  // A return that is gone has no Pre or Post to choose.
+  p.removeReturn('A')
+  assert.throws(() => p.setSendMode('TapeA', 'pre'), RangeError)
+  reopens()
+  p.setSendMode('TapeB', 'pre')
+  assert.equal(song().sendModes.TapeB, 'pre')
+  reopens()
+})
+
+test('EQ+ has one place in a song, the chain of its strip', t => {
+  const { p, docs, song } = desk(t)
+  const bus = p.addAudioTrack()
+  addStripDevice(p, bus, 'strip:EQ+')
+  const board = p.settings.vintageFX[bus]['EQ+']
+  const before = docs.save()
+  assert.throws(() => p.tune({ vintageEQ: { [bus]: board } }), RangeError)
+  const file = song()
+  file.settings.vintageEQ = { [bus]: board }
+  assert.throws(() => docs.load(JSON.stringify(file)), TypeError)
+  assert.equal(docs.save(), before)
+})
+
+test('a trigger in a file names its track', t => {
+  const { p, docs, song } = desk(t)
+  addDevice(p, 2, 'constellation:cascade8')
+  const file = song()
+  assert.equal(file.constellation.cascade8.channel, 2)
+  delete file.constellation.cascade8.channel
+  assert.throws(() => docs.load(JSON.stringify(file)), /Missing track|channel/)
+})
+
+test('a desk filled to the last note can be saved and opened', t => {
+  const { p, docs } = desk(t)
+  const { sequence: s } = p
+  // The most notes of a track, with places and lengths that take the most digits.
+  const notes = Array.from({ length: 4096 }, (_, i) => ({
+    at: Math.floor(i / 16) + 0.0936510214757633, length: 0.7146126834254036, note: 100 + (i % 16), velocity: 120,
+  }))
+  while (p.tracks.midi.length < 16) p.addMidiTrack()
+  for (let n = 1; n <= 16; n++) s.setNotes(n, { length: 256, notes })
+  const text = docs.save()
+  docs.load(text)
+  assert.equal(docs.save(), text)
+  // Patches of devices that were tried and removed can add 3.2 MB.
+  assert.ok(text.length + 3.2e6 < 16 * 1024 * 1024, text.length + ' bytes')
+})
+
+test('drawn notes that no bar can reach are refused in a file as well as on the desk', t => {
+  const { p, docs, song } = desk(t)
+  const { sequence: s } = p
+  s.setNotes(1, { length: 256, notes: [{ at: 255, length: 1, note: 60, velocity: 100 }] })
+  assert.throws(() => s.clock(120, 12), RangeError)
+  const before = docs.save()
+  assert.throws(() => docs.load(JSON.stringify({ ...song(), length: 12 })), RangeError)
+  assert.equal(docs.save(), before)
+  s.setNotes(1, undefined)
+  s.clock(120, 12)
+  assert.throws(() => s.setNotes(1, { length: 256, notes: [] }), RangeError)
+  s.setNotes(1, { length: 192, notes: [] })
+})

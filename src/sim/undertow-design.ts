@@ -69,13 +69,17 @@ export const undertow = {
   advice: { ...globalDials.advice, ...perBand(band.advice, (_, v) => v) },
 }
 export type UndertowKey = keyof typeof undertow.defaults
-export type UndertowFrame = typeof undertow.defaults & { loudness?: number; highQualityAudio?: number }
+export type UndertowFrame = typeof undertow.defaults & {
+  loudness?: number
+  /** See towFactor. The kernel reads it once, from its first frame. */
+  extraOversampling?: boolean
+}
 export const undertowFields = Object.keys(undertow.defaults) as UndertowKey[]
 
 // As in RIPTIDE, double twice only below 80 kHz. At higher rates one
 // doubling already puts the shapers at 160 kHz or more.
-export function towFactor(rate: number, highQualityAudio = 0) {
-  return highQualityAudio && rate < 80000 ? 4 : 2
+export function towFactor(rate: number, extraOversampling = false) {
+  return extraOversampling && rate < 80000 ? 4 : 2
 }
 
 /** A disabled interval has zero width. The UI and processor use the same boundaries. */

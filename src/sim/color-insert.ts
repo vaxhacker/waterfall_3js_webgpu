@@ -3,6 +3,7 @@ import { wavefolderSource } from '@waterfallsim/studio/scene/wavefolder'
 import { flightSource, flightReadings } from '@waterfallsim/studio/scene/flight-processor'
 import { color, colorFields, colorMix, colorPower, type ColorEffect } from '@waterfallsim/studio/scene/color-catalog'
 import { colorKernel, type ColorFrame } from '@waterfallsim/studio/scene/color-kernel'
+import { driveSource } from '@waterfallsim/studio/scene/drive-processor'
 import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { InsertFrame } from '@waterfallsim/studio/scene/insert-path'
 import { beatOf } from '@waterfallsim/studio/scene/score-beat'
@@ -20,6 +21,7 @@ function make(effect: ColorEffect) {
       if (effect === 'TURBULENCE') return flightSource(processor)
       if (effect === 'ROT0R') return volumeStripProcessor(processor, rotorFactory())
       if (effect === 'Wavefolder') return volumeStripProcessor(processor, wavefolderSource())
+      if (effect === 'Drive') return volumeStripProcessor(processor, driveSource())
       return processorSource(processor, `(rate,s)=>(${colorKernel.toString()})(rate,s,'${effect}')`)
     },
     // A quick comparison should leave at least one pass through the delay
@@ -55,6 +57,7 @@ export function colorInsert(effect: ColorEffect, id: TrackId, output: AudioNode)
     if (id === 'Master' && effect !== 'Peak') frame.loudness = loudness
     for (const k of colorFields[effect]) frame[k] = s[keys[k]] ?? color.defaults[k]
     frame.audioTempo = s.audioTempo ?? 96
+    if (effect === 'Drive') frame.extraOversampling = !!s.extraOversampling
     if (effect === 'TURBULENCE' && open) {
       const { step, time, seconds } = beatOf(output.context, frame.audioTempo)
       if (seconds > 0) {

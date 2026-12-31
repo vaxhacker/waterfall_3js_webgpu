@@ -136,7 +136,8 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Cloud Atlas: climbing long soft; Rain Dial: busy fast high short; Resonant Pair: climbing high triplet;
     Clockglass: busy short; Horizon Choir: calm long slow soft; Solar Steps: busy fast high triplet;
     Eccentric Moons: swing wild; Small Hours: busy falling long soft; Tidal Lock: long slow sparse;
-    Asterism: busy fast hard short; Cinder Rings: climbing deep straight; Copper Tide: busy swing wild`,
+    Asterism: busy fast hard short; Cinder Rings: climbing deep straight; Copper Tide: busy swing wild;
+    Small Procession: calm straight; Herring Shoal: soft sparse straight; Long Exposure: soft straight`,
   'chain:orbitrain': `
     Default, Glass ferry: busy swing; Copper hail: busy fast short; High mist: high soft sparse;
     Low lanterns: bass hard straight`,
@@ -230,7 +231,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Default, Sandstone: soft warm; Low arch: deep slow; Rain steps: climbing soft; Twin shadow: echo soft`,
   'chain:rockecho': `
     Default, Strata: falling slow; Pumice: climbing high short; Overhang: deep falling long;
-    Limestone: fast short straight`,
+    Limestone: fast short straight; Long valley: long straight`,
   'chain:tideglass': `
     Default, Glint: bright short; Low tide: slow soft; Harbor bells: echo short;
     Beacon: fast straight stutter`,
@@ -260,7 +261,7 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Arc fountain: strange triplet`,
   'chain:cellarium': `
     Default, Ice current: busy straight; Tin switches: bright busy fast; Drift chamber: calm sparse;
-    Basalt springs: straight warm`,
+    Basalt springs: straight warm; Geyser field: busy dark`,
   'chain:strataforge': `
     Default: dark soft; Tin lightning: bright thin; Slate weight: dark deep sparse;
     Slow spill: slow sparse wide; Drifting wires: dark long`,
@@ -331,19 +332,23 @@ export const presetSheet: Readonly<Record<string, string>> = {
     Short circuit: random short thin wide; Copper frets: bright pluck wide; Ice core bass: bass warm wide;
     Night semaphore: echo random sparse wide; Pollen: calm slow soft wide; Violet squall: fast wide wild`,
   'chain:phasewell': `
-    Default, Porcelain tide: calm warm; Obsidian rotor: dark deep wild; Ice on wire: calm clean deep;
-    Shorted relay: dirty wide wild; Silt cathedral: dark deep slow wide; Ribbon fracture: deep strange wild`,
+    Default, Deep current: dark slow wide; Porcelain tide: calm warm; Obsidian rotor: dark deep wild; Ice on wire: calm clean deep;
+    Shorted relay: dirty wide wild; Silt cathedral: dark deep slow wide; Ribbon fracture: deep strange wild;
+    Hollow stone: calm warm wide; Copper mesh: dark deep wide`,
   'chain:abyssal': `
     Default, Blue Descent: slow warm; Brine Pool: bass dark deep slow; Lantern Shoal: calm pluck warm;
     Siren Ice: dark voice wide; Bent Hull: dark deep strange; False Echo: echo strange voice;
     Cable Static: bright strange; Silt Bloom: dark strange wide; Hatch Pulse: bass deep straight;
-    Porcelain Teeth: bright pluck; Fault Relay: bass dark straight; Surface Code: bright echo pad`,
+    Porcelain Teeth: bright pluck; Fault Relay: bass dark straight; Surface Code: bright echo pad;
+    Drowned Organ: organ slow wide; Copper Stair: dark deep slow; Hand on the Reel: dark deep strange;
+    Well Shaft: dark slow wide`,
   wf33: `
     Default, Vapor: long slow soft voice; Chimes: bells bright pluck; Engine: bass hard straight;
     Brine: calm dark slow strange`,
   'constellation:foreverfalls': `
     Default: calm climbing slow; Up the Spout: climbing fast; Down the Drain: deep falling;
-    High Water: climbing fast hard; Still Water: calm clean long; Low Tide: falling slow`,
+    High Water: climbing fast hard; Still Water: calm clean long; Low Tide: falling slow;
+    River mist: climbing slow strange`,
   'constellation:glasslake': `
     Default: clean drone warm; Reed bed: deep drone warm; Buoy bells: bells clean;
     Ice halo: drone slow strange`,

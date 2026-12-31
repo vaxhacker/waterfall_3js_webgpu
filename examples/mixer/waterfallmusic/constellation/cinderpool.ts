@@ -52,7 +52,7 @@ export function duration(p: Patch, turn: number, serial: number) {
   const { min, max } = durationLimits(p)
   const ceiling = min + (max - min) * draw(p.seed!, turn, 32)
   const u = draw(p.seed! + turn * 997, serial, 33)
-  return p.sharedCeiling ? 0.05 + (ceiling - 0.05) * u : min + (max - min) * u
+  return p.shared ? 0.05 + (ceiling - 0.05) * u : min + (max - min) * u
 }
 
 export function spatialMode(request: number, rate: number) {
@@ -84,7 +84,7 @@ const dials: Dial[] = [
   { key: 'size', label: 'Grain length', min: 0.1, max: 2, step: 0.01, value: 0.64, hidden: true, unit: ' s' },
   { key: 'minDur', label: 'Min duration', min: 0.5, max: 10, step: 0.1, value: 1.4, hidden: true },
   { key: 'maxDur', label: 'Max duration', min: 1, max: 20, step: 0.1, value: 4.2, hidden: true },
-  { key: 'sharedCeiling', label: 'Shared ceiling', min: 0, max: 1, step: 1, value: 0, hidden: true },
+  { key: 'shared', label: 'Shared ceiling', min: 0, max: 1, step: 1, value: 0, hidden: true },
   { key: 'binaural', label: 'Headphones', min: 0, max: 1, step: 1, value: 0, hidden: true },
   { key: 'run', label: 'Admit voices', min: 0, max: 1, step: 1, value: 1, hidden: true },
 ]
@@ -154,7 +154,7 @@ export const device: Module = {
         width: 100,
         minDur: 2,
         maxDur: 5,
-        sharedCeiling: 1,
+        shared: 1,
         life: 0,
         color: 93,
         room: 14,

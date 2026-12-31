@@ -31,9 +31,11 @@ import type { mountClips } from '@waterfallmusic/sdk/clips'
 
 // Internal print destinations share the clip deck, never its Duet windows.
 export type MusicMixer = ReturnType<typeof mountClips>
-/** A desk that can go on from where playback last stopped. */
-export interface PlayOn {
+/** What the transport of a desk can do beyond a mixer. */
+export interface DeskTransport {
+  /** Go on from where playback last stopped. */
   playOn(): void
+  toggleLoop(): void
 }
 export type MusicWindow =
   | 'mixer'
@@ -51,20 +53,6 @@ export type MusicWindow =
   | 'sampler'
   | 'midi-effects'
 type Action = () => void
-
-// The two former clip strips exposed these commands, 21 indexed EQ
-// programs and the Studio output EQ dials. Keep unfamiliar IDs intact.
-function retired(id: string) {
-  if (/^@open\.(?:clips|eq|history|notes|puremoods|beatdevil)$/.test(id)) return true
-  if (id.startsWith('@studio.') && Object.hasOwn(withoutSceneEffects, id.slice('@studio.'.length)))
-    return true
-  const field = /^@track[12]\.(.+)$/.exec(id)?.[1]
-  if (!field) return false
-  return (
-    /^(?:mute|solo|bypass|undo|redo|eq|level|pan|preset\.(?:[0-9]|1[0-9]|20))$/.test(field) ||
-    (field.startsWith('audioEq') && Object.hasOwn(parameters, field))
-  )
-}
 
 function adjust(id: HostKey, direction: '+' | '-') {
   return route(`${direction}${id}`, { mode: 'Adjust', amount: 65, attack: 40 })
@@ -136,23 +124,33 @@ export const musicParameters = Object.freeze(
   }),
 )
 
-/** Shift+Space, outside a field that takes text or opens with Space. The saved key
- * names of Studio do not tell it from Space, so it cannot be a mapped key. */
-function isPlayOn(event: KeyboardEvent) {
-  if (event.key !== ' ' || !event.shiftKey || event.ctrlKey || event.metaKey || event.altKey) return false
+/** The two keys of Live that Studio has no saved name for, so they cannot be
+ * mapped: Shift+Space goes on from the last stop and Home goes to the start.
+ * They stay with a field that takes text or uses the key itself. */
+function fixedKey(event: KeyboardEvent): HostKey | undefined {
+  if (event.ctrlKey || event.metaKey || event.altKey) return
+  const on = event.key === ' ' && event.shiftKey
+  if (!on && (event.key !== 'Home' || event.shiftKey)) return
   const path = event.composedPath().filter(node => node instanceof HTMLElement)
   const [field] = path
-  return !(
-    path.some(node => node.isContentEditable || node.matches('dialog[open], [popover]')) ||
-    field?.matches('textarea, select, summary') ||
-    (field instanceof HTMLInputElement && field.type !== 'range')
+  if (path.some(node => node.isContentEditable || node.matches('dialog[open], [popover]'))) return
+  if (field?.matches('textarea, select, summary')) return
+  if (field instanceof HTMLInputElement && (!on || field.type !== 'range')) return
+  // A slider, a list and a row of tabs go to their own start with Home.
+  if (
+    !on &&
+    path.some(node =>
+      node.matches('[role=slider], [role=listbox], [role=menu], [role=tablist], [role=grid], [role=tree]'),
+    )
   )
+    return
+  return on ? '@transport.playOn' : '@transport.start'
 }
 
 /** A host can supply its own mixer and window commands. No DOM traversal,
  * browser event synthesis or access to a simulator instance is needed. */
 export function createMusicControllers<App extends string = MusicWindow>(
-  mix: MusicMixer & Partial<PlayOn>,
+  mix: MusicMixer & Partial<DeskTransport>,
   open: (id: MusicWindow | App) => void,
   song?: StepSequence,
   project?: MusicProject,
@@ -168,7 +166,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
   }
   add('@transport.playPause', 'Play / pause', () => mix.togglePlayback())
   if (mix.playOn) add('@transport.playOn', 'Play from the last stop', () => mix.playOn!())
+  if (mix.toggleLoop) add('@transport.loop', 'Loop on / off', () => mix.toggleLoop!())
   add('@transport.stop', 'Stop and rewind', () => mix.stop())
+  add('@transport.start', 'Go to the start', () => mix.seek(0))
   add('@transport.back', 'Cue one second earlier', () => mix.seek(mix.position - 1))
   add('@transport.forward', 'Cue one second later', () => mix.seek(mix.position + 1))
   for (const name of ['mixer', 'bindings'] as const)
@@ -331,12 +331,12 @@ export function createMusicControllers<App extends string = MusicWindow>(
     read,
     apply: (changes, offsets) => apply(onTracks(changes), onTracks(offsets)),
     presets: factory,
-    // Without a score there is nothing to put in their place. Leave them saved.
-    ...(song && { retired }),
     defaults: available({
       ...factory[0]!.routes,
       'key: ': [route('@transport.playPause')],
       'key:s': [route('@transport.stop')],
+      // As in Live, where the loop is Ctrl+L. The browser keeps that one.
+      'key:l': [route('@transport.loop')],
       'key:k': [route('@open.bindings')],
       'key:m': [route('@open.mixer')],
       'key:1': [route('@midi1.mute')],
@@ -395,17 +395,26 @@ export function createMusicControllers<App extends string = MusicWindow>(
     },
     connect(options?: Parameters<typeof connectControllers>[1]) {
       const disconnect = connectControllers(devices, options)
-      const forget = mix.playOn
-        ? inputDispatcher.register('preview', event => {
-            if (!isPlayOn(event) || devices.learn || devices.testing) return
-            if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
-            event.preventDefault()
-            // A held key would stop what it has just started.
-            if (!event.repeat) host.invoke('@transport.playOn')
-          })
-        : undefined
+      const press = (event: KeyboardEvent, command: HostKey | undefined) => {
+        if (!command || !actions.has(command) || devices.learn || devices.testing) return
+        if (options?.modal?.() || options?.popup?.() || options?.blocked?.()) return
+        event.preventDefault()
+        // A held key would stop what it has just started.
+        if (!event.repeat) host.invoke(command)
+      }
+      // Space presses a focused button, so Shift+Space has to come first.
+      const forget = inputDispatcher.register('preview', event => {
+        if (event.key === ' ') press(event, fixedKey(event))
+      })
+      // Many controls and the title of a window have a Home of their own. It
+      // reaches the page only when none of them took it.
+      const home = (event: KeyboardEvent) => {
+        if (event.key === 'Home' && !event.defaultPrevented) press(event, fixedKey(event))
+      }
+      window.addEventListener('keydown', home)
       return () => {
-        forget?.()
+        window.removeEventListener('keydown', home)
+        forget()
         disconnect()
       }
     },

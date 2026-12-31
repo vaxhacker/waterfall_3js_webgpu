@@ -125,7 +125,7 @@ export function mixSample(p: Patch, tick: number, sample: number) {
 }
 
 export function modulate(p: Patch, tick: number, _index: number, samples?: Float32Array, target = 0.5) {
-  const delta = mixSample(p, tick, p.sum ? inputLevel(samples) : (samples?.at(-1) ?? 0))
+  const delta = mixSample(p, tick, p.sum ? inputLevel(samples) : 0)
   return Math.max(0, Math.min(1, target + p.bias! / 100 + delta / 2))
 }
 

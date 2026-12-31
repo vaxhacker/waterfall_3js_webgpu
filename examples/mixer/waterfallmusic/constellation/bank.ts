@@ -80,7 +80,7 @@ export const withdrawable = (spec: RackDevice) => !!spec.oneShots || (!!spec.mid
 
 export const devices: Record<string, RackDevice> = {
   foreverfalls,
-  glaciermill,
+  glaciermill: streams(glaciermill),
   glasslake,
   floodbell: strikes(floodbell),
   eightings: streams(eightings),
@@ -198,7 +198,14 @@ export function ownerRole(id: Id): OwnerRole | undefined {
 export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   const spec = devices[id]
   if (spec?.kind !== 'instrument') return 0
-  return spec.midi ? (slot.channel ?? 0) : owner
+  return slot.channel || owner
+}
+
+/** The MIDI channel a device hears, or zero. */
+export function inputChannel(id: Id, slot: Slot): number {
+  const { kind, midi } = devices[id]!
+  if (!midi) return 0
+  return kind === 'instrument' ? (slot.channel ?? 0) : slot.patch.noteSource ? (slot.channel ?? 0) : 0
 }
 
 export const defaultsFor = deviceDefaults
@@ -260,13 +267,14 @@ function valid(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
-// The editor assigns each target to one output at most.
+// One name for each socket, empty while it is open. The editor assigns each
+// target to one output at most.
 function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
   const count = spec.outputs ?? 4
-  if (!Array.isArray(value) || value.length !== count || Reflect.ownKeys(value).length !== value.length + 1)
+  if (!Array.isArray(value) || value.length !== count || Reflect.ownKeys(value).length !== count + 1)
     throw TypeError('Invalid outputs for ' + spec.id)
   const result = Array<string>(count).fill('')
-  for (let i = 0; i < value.length; i++) {
+  for (let i = 0; i < count; i++) {
     const name: unknown = Object.getOwnPropertyDescriptor(value, i)?.value
     if (name === '') continue
     if (!spec.modulate || typeof name !== 'string' || !destinations.has(name) || occupied.has(name))
@@ -334,28 +342,35 @@ export function readRack(value: unknown): Rack | null {
 }
 
 /** Resolve a preceding attack in the current or previous lap. Time is in
- * absolute host sixteenths. Before the first event there is no prior lap. */
+ * absolute host sixteenths. A range starts its trigger history at `from`. */
 export function latestAttack(
   grid: NoteGrid | undefined,
   channel: number,
   tick: number,
   note = -1,
+  from = 0,
 ): Attack | undefined {
   if (!grid || grid.length <= 0 || !Number.isFinite(grid.length) || !Number.isFinite(tick) || tick < 0) return
-  const row = grid.channels.get(channel)
-  if (!row?.length) return
   const start = Math.floor(tick / grid.length) * grid.length
   for (let pass = 0; pass < 2; pass++) {
     const lap = start - pass * grid.length
     if (lap < 0) break
+    const row = (pass ? (grid.before ?? grid.channels) : grid.channels).get(channel) ?? []
     for (let i = row.length - 1; i >= 0; i--) {
       const hit = row[i]!
+      if (lap + hit.at < from - 1e-8) return
       if ((note < 0 || hit.note === note) && lap + hit.at <= tick + 1e-8) return { ...hit, at: lap + hit.at }
     }
   }
 }
 
-export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float32Array>, grid?: NoteGrid) {
+export function routed(
+  rack: Rack,
+  tick: number,
+  windows?: ReadonlyMap<Id, Float32Array>,
+  grid?: NoteGrid,
+  triggerFrom?: number,
+) {
   const patches: Partial<Record<Id, Patch>> = {}
   for (const id of ids) {
     const slot = rack[id]
@@ -363,7 +378,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
     if (!slot?.on || !mod || !slot.level) continue
     // A trigger switched from Clock to MIDI on the face starts on channel 1.
     const attack = slot.patch.noteSource
-      ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter)
+      ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter, triggerFrom)
       : undefined
     slot.destinations?.forEach((name, index) => {
       const target = destinations.get(name)

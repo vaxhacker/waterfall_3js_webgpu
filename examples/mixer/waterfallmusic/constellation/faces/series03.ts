@@ -200,14 +200,14 @@ export const series: Record<string, Surface> = {
       </div>
       ${p.inlet}
       <div style="display:flex;align-items:center;flex-wrap:wrap;gap:6px;border-bottom:1px solid #49726f;padding-bottom:7px">
-        <div style="flex:1 1 152px;min-width:0">${p.dials('toneCard pitch')}</div>
+        <div style="flex:1 1 152px;min-width:0">${p.dials('toneCard voices pitch')}</div>
         ${p.brand}
       </div>
       ${p.notice}
       ${p.art}
       <div style="--accent:#ffbd68;--light:#ffe8c6;--hull:#2c3030;--seam:#886c45;
           padding:5px 0 0;background:linear-gradient(135deg,#ffbd68 25%,transparent 26%) 0 0/14px 8px repeat-x">
-        ${p.dials('rate interval dropoff', 'dial')}
+        ${p.dials('rate interval dropoff toneInterval toneDropoff', 'dial')}
       </div>
       ${p.outlets}
       <div style="display:flex;flex-wrap:wrap;align-items:center;gap:8px;padding:4px 6px 9px">

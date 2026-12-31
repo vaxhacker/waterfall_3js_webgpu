@@ -63,14 +63,13 @@ test('Avenue relative gain links, absolute switch links, clamping and invalid fr
   assert.throws(() => m.readAvenue({ Ghost: { name: 'Wrong', patch: p } }))
   assert.throws(() => m.avenueEdit(p, 'constructor', 1))
 })
-test('Reset strip removes its Avenue alone and Undo puts it back', () => {
+test('Reset strip removes its Avenue alone', () => {
   const unit = name => ({ name, patch: patch({ Ltrim: 6 }) })
   const avenue = { Falls: unit('Falls'), TapeA: unit('Echo'), Master: unit('Master') }
   const before = { ...m.defaults, avenue }
   const reset = m.resetChannels(before, 'Falls')
   const after = { ...before, ...reset }
   assert.deepEqual(Object.keys(after.avenue), ['TapeA', 'Master'])
-  assert.deepEqual(m.stripReturn(after, before, after, reset, 'Falls').avenue, avenue)
   assert.deepEqual(m.resetChannels(before).avenue, { Master: avenue.Master })
   assert.equal(m.resetChannels({ ...before, avenue: { Falls: avenue.Falls } }, 'Falls').avenue, null)
 })

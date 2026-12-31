@@ -7,18 +7,11 @@ const sources = Array.from({ length: 16 }, (_, i) => tape.recording(i + 1))
 for (const id of ['breakdeck', 'cirrusbay', 'driftbank', 'ionbath']) {
   test(id + ' loop ends at zero on both channels', () => {
     const d = bank.deviceBank.get(id)
-    function last(loop) {
-      let max = 0
-      for (const { patch } of d.presets) {
-        const f = render(d, patch, {
-          length: 16, sources, notes: [hit(60, 16)], loop,
-        })
-        max = Math.max(max, Math.abs(f.left.at(-1)), Math.abs(f.right.at(-1)))
-      }
-      return max
+    for (const { name, patch } of [{ name: 'defaults', patch: {} }, ...d.presets]) {
+      const f = render(d, patch, { length: 16, sources, notes: [hit(60, 16)], loop: true })
+      assert.ok(rms(f.left) > 0.001, name + ' is heard')
+      for (const side of [f.left, f.right]) assert.equal(Math.abs(side.at(-1)), 0, name)
     }
-    assert.ok(last(false) > 1e-5)
-    assert.equal(last(true), 0)
   })
 }
 test('Spectra Veil carries a held key and its hall into the repeating pass', t => {
@@ -32,7 +25,7 @@ test('Spectra Veil carries a held key and its hall into the repeating pass', t =
   } }).left
   const jump = Math.abs(left.at(-1) - left[0])
   const hall = rms(left.map((x, i) => x - dry[i]), 0, 12000)
-  t.diagnostic('Spectra Veil step ' + jump + ', hall RMS ' + hall)
+  t.diagnostic(`Spectra Veil step ${jump}, hall RMS ${hall}`)
   assert.ok(hall > 0.001)
   assert.ok(jump < 0.02)
   assert.deepEqual(opening.left, first)

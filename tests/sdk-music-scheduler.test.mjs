@@ -16,7 +16,8 @@ const { outputFiles } = await build({
       export { listeners } from '@waterfallmusic/sdk/midi-routing'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
-      export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+      export { startRack, readScore } from '@waterfallmusic/sdk/constellation/scheduler'
+      export { latestAttack } from '@waterfallmusic/sdk/constellation/bank'
     `,
     resolveDir: resolve('examples/mixer'),
   },
@@ -32,7 +33,7 @@ const { outputFiles } = await build({
 })
 const {
   MusicProject, MusicDocuments, MusicTransport, listeners, addDevice,
-  generators, generatorDefaults, devices, fresh, startRack,
+  generators, generatorDefaults, devices, fresh, startRack, readScore, latestAttack,
 } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
@@ -212,7 +213,7 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.deepEqual(s.tap(6, 'channel').map(n => n.note), [67])
   assert.deepEqual(listeners(song, 4), [])
   const running = play(.055, .055, 1)
-  assert.equal(parts.length, 13)
+  assert.equal(parts.length, 12)
   assert.equal(sends('Synth').length, 0)
   assert.equal(sends('Bells').length, 1)
   for (const part of parts) {
@@ -247,35 +248,6 @@ test('every autonomous instrument follows its owner without hearing or consuming
   assert.equal(sends('Bells').length, 1)
   assert.deepEqual(heard().map(n => [n.note, n.velocity]), [[72, 91]])
   assert.ok(parts.every(part => part.calls.at(-1).step === 4))
-})
-
-test('Ding Dong Dam can start its pattern and then take notes on a MIDI channel', t => {
-  const f = fixture(t)
-  const { song, s, play } = f
-  const strikes = []
-  const part = observe(t, f, 'floodbell', (_, frame, note, velocity) => {
-    strikes.push([frame.step, note, velocity])
-  })
-  s.clock(120, 16)
-  s.setStep(4, 1, { note: 64, velocity: 127 })
-  s.setChannel(4, { volume: 64, expression: 32, pan: 0 })
-  song.routeAudio(4, 'Bells')
-  song.setConstellation({ floodbell: slot('floodbell', { level: 80 }) })
-  assert.deepEqual(listeners(song, 4), [])
-  const running = play(.055, .055, 1)
-  assert.deepEqual(part.calls.map(c => c.step), [0])
-  assert.deepEqual(strikes, [])
-  assert.deepEqual(part.path(), { bus: 'Synth', pan: 0, level: .8 })
-
-  // MIDI takes the fader in the velocity.
-  s.setChannel(2, { volume: 64 })
-  place(song, 'floodbell', 2)
-  s.setStep(2, 3, { note: 73, velocity: 101 })
-  for (const now of [.1, .17, .24, .31, .38, .45]) running.at(now)
-  assert.deepEqual(strikes, [[2, 73, Math.round(101 * 64 / 127)]])
-  assert.deepEqual(part.calls.map(c => c.step), [0], 'the internal clock stopped')
-  assert.equal(song.placements.saved, undefined)
-  near(part.path().level, .8)
 })
 
 test('a MIDI receiver and an autonomous layer share mute and apply the fader only once', t => {
@@ -332,7 +304,7 @@ test('a placed instrument keeps its patch when moved and restored', t => {
   assert.equal(docs.save(), before)
 })
 
-test('hybrid instruments keep modulating when moved between tracks', t => {
+test('an instrument that also modulates reaches a device on another track, with or without a track of its own', t => {
   const f = fixture(t)
   const { song, s, play, heard } = f
   observe(t, f, 'slatequarry')
@@ -347,7 +319,7 @@ test('hybrid instruments keep modulating when moved between tracks', t => {
   place(song, 'slatequarry', 4)
   const running = play(.055, .055, 1)
   running.at(.12)
-  const min = devices.darwin.dials.find(d => d.key === 'transpose').min
+  const { min } = devices.darwin.dials.find(d => d.key === 'transpose')
   assert.deepEqual(heard().map(n => n.transpose), [min, min])
   place(song, 'slatequarry', 2)
   running.at(.14)
@@ -441,12 +413,13 @@ for (const id of ['glaciermill', 'sluicebox', 'looptavern']) {
     const f = fixture(t)
     const { song, play, taps, closed } = f
     const part = observe(t, f, id)
-    const capture = slot(id)
+    // The mill plays the notes of its track, so its slot names the channel.
+    const capture = slot(id, devices[id].midi ? { channel: 2 } : {})
     capture.patch[id === 'looptavern' ? 'feed' : 'take'] = 1
     assert.ok(devices[id].capture(capture.patch))
     song.routeAudio(2, 'Falls')
     song.setConstellation({ [id]: capture })
-    place(song, id, 2)
+    if (!capture.channel) place(song, id, 2)
     const rack = play(.055, .055, 1)
     assert.equal(taps.length, 0)
     assert.equal(part.units.length, 0)
@@ -631,7 +604,7 @@ test('MIDI modulators, internal patterns and returns leave saved MIDI sends conn
     song.routeTrigger('cascade8', channel)
     const trigger = song.constellation.cascade8
     assert.equal(trigger.channel, channel)
-    assert.equal(trigger.on, before.cascade8.on)
+    assert.equal(trigger.on, channel > 0 && before.cascade8.on, 'without a track it rests')
     assert.equal(trigger.patch.noteSource, Number(channel > 0))
     assert.deepEqual(listeners(song, 4), [])
     assert.equal(s.tap(5, 'channel').length, 1)
@@ -876,8 +849,8 @@ test('a render that ends inside a step keeps the notes its modulators follow', t
   modulator.patch.noteSource = 1
   const reed = slot('bentreed', { strip: 'Drums' })
   song.setConstellation({ cascade8: modulator, bentreed: reed })
-  // The end cuts the seventh sixteenth in half. Keep its first note so the
-  // drive stays modulated through the final block of the export.
+  // The end cuts the seventh sixteenth in half. The first note in there still
+  // counts, or the drive would fall back to its dial for one block of the export.
   const rack = play(0, 0, .8125)
   for (let now = 1024 / 48000; now < .8125; now += 1024 / 48000) rack.at(now)
   assert.ok(drives.length > 30)
@@ -1139,6 +1112,17 @@ test('a rack kept through random edits plays what a restarted rack would', t => 
   assert.ok(cut.over > 100 && cut.stay * 2 < cut.over, 'fewer notes are cut: ' + JSON.stringify(cut))
 })
 
+test('a note that is due in the next lap triggers nothing before it plays', () => {
+  const { sequence } = new MusicProject()
+  // Three sixteenths late from the last step: the first lap is empty, and the attack comes at 18.
+  sequence.setStep(1, 16, { note: 63, velocity: 100, delayMs: 375 })
+  const notes = readScore(sequence, 0, 0)
+  const latest = tick => latestAttack(notes.lap(Math.floor(tick / 16)), 1, tick)?.at
+  assert.deepEqual([15, 16, 17.9, 18, 33, 34].map(latest), [undefined, undefined, undefined, 18, 18, 34])
+  assert.equal(notes.lap(1), notes.lap(1))
+  assert.equal(notes.lap(2), notes.lap(3))
+})
+
 /** Darwin holds its notes for this test. Stack Shack still does not. */
 const sustain = t => {
   devices.darwin.sustains = true
@@ -1256,7 +1240,7 @@ test('a new length for a queued note reaches only a device that sustains', async
   }
 })
 
-test('a seek or a late start plays the next held note for its whole length', t => {
+test('a seek restores the rest of a held note and plays the next one for its whole length', t => {
   sustain(t)
   const { song, s, play, notes } = fixture(t)
   s.clock(120, 16)
@@ -1265,9 +1249,11 @@ test('a seek or a late start plays the next held note for its whole length', t =
   song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
   const rack = play(.1, -.3, 10)
   for (let now = 0; now < .5; now += .016) rack.at(now)
-  assert.deepEqual(notes.map(n => n.note), [62])
-  near(notes[0].time, .2)
-  near(notes[0].duration, 1)
+  assert.deepEqual(notes.map(n => n.note), [60, 62])
+  near(notes[0].time, .1)
+  near(notes[0].duration, .6)
+  near(notes[1].time, .2)
+  near(notes[1].duration, 1)
 })
 
 test('a new level reaches a queued note and spares the one that sounds', async t => {

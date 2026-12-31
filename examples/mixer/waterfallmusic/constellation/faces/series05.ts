@@ -186,7 +186,7 @@ export const series: Record<string, Surface> = {
       ${p.inlet}${p.notice}
       ${p.programs}
       <div class="s05-eddy-flow" role="group" aria-label="Flow">
-        <div class="s05-eddy-motion">${p.dials('coupling viscosity', 'dial')}</div>
+        <div class="s05-eddy-motion">${p.dials('engine force coupling viscosity', 'dial')}</div>
         ${p.dials('seed')}
       </div>
       ${p.art}

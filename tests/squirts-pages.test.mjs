@@ -204,11 +204,12 @@ test('a report needs every device, sound and bend, and says what is missing', ()
       ...results.devices[0],
       sounds,
       flips: { speeds: results.devices[0].speeds },
-      tour: { shift: {} },
+      tour: { shift: { dive: null } },
       findings: [{ text: 'hums' }],
     },
     table = ['device\tsound\traw\tdive', 'warm/1\tkick\t-1.04\t', 'warm/1\towl\t2.5\t0'],
-    make = (devices, rows, ids = ['warm/1'], bends = ['raw', 'dive']) => pack(devices, rows, ids, bends),
+    list = sounds.map(({ sound, family }) => ({ name: sound, family })),
+    make = (devices, rows, ids = ['warm/1'], bends = ['raw', 'dive']) => pack(devices, rows, ids, bends, list),
     packed = make([full], table)
   assert.deepEqual(
     [packed.bends, packed.devices[0].gains],
@@ -224,6 +225,14 @@ test('a report needs every device, sound and bend, and says what is missing', ()
     assert.throws(() => make([full], damaged), /warm\/1.*owl.*dive/)
   }
   assert.throws(() => make([{ ...full, exact: undefined }], table), /warm\/1: needs a full run/)
+  // A stale run can agree in both files and on every device.
+  const old = { ...full, sounds: sounds.slice(0, 1) }
+  assert.throws(() => make([old], table.slice(0, 2)), /warm\/1: expected owl/)
+  assert.throws(() => make([{ ...full, exact: { ...full.exact, ladder1000: undefined } }], table), /needs a full run/)
+  assert.throws(() => make([{ ...full, tour: { shift: {} } }], table), /needs a full run/)
+  const second = { ...full, id: 'warm/2', rate: 44100 }
+  const both = [...table, ...table.slice(1).map(row => row.replace(full.id, second.id))]
+  assert.throws(() => make([full, second], both, [full.id, second.id]), /warm\/2: a run has one sample rate/)
   // An error without a text is still an error, wherever it is.
   for (const broken of [
     { failure: '' },

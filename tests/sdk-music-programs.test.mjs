@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
+  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -105,7 +105,7 @@ test('the next device in the same place is not called an edit of the last one', 
   assert.deepEqual(now(d), ['Late', false])
 })
 
-test('Undo brings a placed device back with its edited preset, and a new one starts anew', () => {
+test('Undo brings a placed device back with its edited preset, and a new one starts anew', t => {
   const key = 'constellation:foreverfalls'
   const d = device(key)
   assert.ok(d.find().programKey)
@@ -114,10 +114,9 @@ test('Undo brings a placed device back with its edited preset, and a new one sta
   const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
   d.write({ [dial]: 0 })
   assert.deepEqual(now(d), [preset.name, true])
-  const gone = d.find()
-  const undo = gone.remove()
-  forgetPrograms(gone)
-  undo()
+  const transport = new MusicTransport(d.project)
+  t.after(() => transport.close())
+  undoOf(t, new MusicDocuments(d.project, transport), () => takeOff(d.project, d.find()))()
   assert.deepEqual(now(d), [preset.name, true])
   d.find().remove()
   assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])
@@ -265,7 +264,7 @@ test('a guitar program keeps the mix, and one switch turns the device on', () =>
     assert.deepEqual([d.read().audioAmpMix, d.read().audioAmpMono], [37, 1], name)
     assert.deepEqual(now(d), [name, false])
   }
-  // The amp patch has its own bypass dial.
+  // The amp also has a switch among its settings. The titlebar speaks for both.
   d.write({ audioAmpBypass: 1 })
   assert.equal(d.find().bypassed, true)
   d.source().load(list[0].id)
@@ -304,19 +303,18 @@ for (const [id, edits] of Object.entries({
   }
 })
 
-test('a Millrace program leaves the other take alone and can be undone', () => {
+test('a Millrace program leaves the other take alone', () => {
   const d = device('generator:millrace')
-  const stored = () => d.project.sequence.generator(1).patches.millrace
-  assert.equal(Object.keys(d.read()).some(key => /^(undo|other)\.|canUndo|hasCopy|side/.test(key)), false)
-  d.write({ key: 7 })
-  const before = d.read()
+  const { sequence } = d.project
+  assert.equal(Object.keys(d.read()).some(key => /^other\.|hasCopy|side/.test(key)), false)
+  const state = sequence.generator(1)
+  const millrace = { ...state.patches.millrace, hasCopy: 1, 'other.key': 7 }
+  sequence.setGenerator(1, { ...state, patches: { millrace } })
   const [, , program] = d.source().list()
   d.source().load(program.id)
   assert.deepEqual(now(d), [program.name, false])
-  const patch = stored()
-  assert.equal(patch.canUndo, 1)
-  for (const [key, value] of Object.entries(before)) assert.equal(patch['undo.' + key], value, key)
-  assert.equal(patch.hasCopy, 0)
+  const patch = sequence.generator(1).patches.millrace
+  assert.deepEqual([patch.hasCopy, patch['other.key']], [1, 7])
 })
 
 test('each project remembers its own programs, and the User bank is for all of them', () => {

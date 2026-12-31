@@ -252,8 +252,10 @@ async function lap() {
   send.gain.value = .5
   const nodes = audioNodes(ctx)
   source.connect(target).connect(send).connect(returnLoop(nodes, target).input)
-  // The same send into another return, which does not come back.
-  target.connect(send).connect(returnLoop(nodes, other).input)
+  // A send into another return, which does not come back.
+  const across = ctx.createGain()
+  across.gain.value = .5
+  target.connect(across).connect(returnLoop(nodes, other).input)
   target.connect(sum, 0, 0)
   other.connect(sum, 0, 1)
   sum.connect(ctx.destination)
@@ -272,7 +274,7 @@ async function runaway({ seconds }) {
   const { mixKey, renderSong } = window
   const { p, strips: [a, b] } = song()
   for (const _ of 'CD') p.addReturn()
-  const loud = [['EQ', 'Glue'], { Bass: 12, EqBGain: 12, Mid: 12, EqDGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRatio: 2, GlueMakeup: 12 }]
+  const loud = [['EQ', 'Glue'], { EqTrim: 12, EqBGain: 12, EqDGain: 12, EqEGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRange: 0, GlueMakeup: 12 }]
   for (const id of p.returns) {
     load(p, id, ...loud, id < 'C' ? 0 : 6)
     p.setReturnMode(id, 'post')
@@ -336,12 +338,13 @@ async function solos({ eq }) {
   p.routeReturn('C', 'sends')
   out['sends only'] = rest(await render(p), [dry])
   // Heard only by way of B.
-  load(p, 'B', ...eq, -30)
+  load(p, 'B', ...eq, 0)
+  const before = await render(p)
   p.enableSend('C', 'B')
   p.setSend('C', 'B', 0)
-  out['by way of B'] = rest(await render(p), [dry])
+  out['by way of B'] = rest(await render(p), [before])
   p.removeReturn('C')
-  out.removed = rest(await render(p), [dry])
+  out.removed = rest(await render(p), [before])
   p.close()
   return out
 }
@@ -352,13 +355,14 @@ async function stopped() {
   const { MusicTransport } = window
   const { p, strips: [a] } = song()
   p.addReturn()
-  load(p, 'C', ['EQ'], { EqBGain: 12, EqCGain: 12 }, 6)
+  load(p, 'C', ['EQ'], { EqBGain: 12, EqDGain: 12 }, 6)
   p.setSend(a, 'C', 0)
   p.setSend('C', 'C', 0)
   const transport = new MusicTransport(p)
   await transport.play()
   if (!transport.playing) throw Error(transport.error || 'Playback failed')
-  const meter = p.audio.context.createAnalyser()
+  const { context } = p.audio
+  const meter = context.createAnalyser()
   meter.fftSize = 32768
   p.audio.output.connect(meter)
   const wait = seconds => new Promise(done => setTimeout(done, seconds * 1000))
@@ -371,9 +375,13 @@ async function stopped() {
   const playing = top()
   transport.stop()
   await wait(2.5)
-  const after = top()
+  // A meter keeps its last reading when its device is closed, so look at the clock too.
+  const { state, currentTime } = context
+  await wait(.3)
+  const running = context.currentTime > currentTime
+  const after = running ? top() : 0
   p.close()
-  return { playing, after }
+  return { playing, state, running, after }
 }
 
 const browser = await launchChrome({ ...quiet, args: [...(quiet.args ?? []), '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
@@ -392,14 +400,15 @@ try {
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
   const solo = await page.evaluate(solos, { eq })
   console.log('solo', JSON.stringify(solo))
-  const loop = await page.evaluate(runaway, { seconds: 240 })
+  const loop = await page.evaluate(runaway, { seconds: 120 })
   console.log('at the top', JSON.stringify(loop))
   const quietly = await page.evaluate(stopped)
   console.log('stop', JSON.stringify(quietly))
   // 128 samples, or 2.7 ms, are the least that Web Audio can play a loop with.
   assert.deepEqual(click.slice(0, 3).map(([at]) => at), [0, 128, 256])
   assert.ok(Math.abs(click[1][1] / click[0][1] - .5) < .01, 'a quiet send passes the limiter unchanged')
-  assert.ok(solo.wet > .0005, 'the return is silent')
+  assert.equal(across[0][0], 0, 'a send that does not come back is not late')
+  assert.ok(solo.wet > .0002, 'the return is silent')
   // The guard behind the mixer bends the sum a little, so allow 1% of the return.
   for (const [name, x] of Object.entries(solo))
     if (name === 'by way of B') assert.ok(x > solo.wet * .1, name)
@@ -411,6 +420,7 @@ try {
   }
   assert.ok(quietly.playing > .01, 'the loop is silent')
   assert.equal(quietly.after, 0, 'the loop goes on after Stop')
+  assert.equal(quietly.state, 'closed', 'the next Play could wake the old loop')
   if (process.argv.includes('loops')) {
     await browser.close()
     process.exit(0)

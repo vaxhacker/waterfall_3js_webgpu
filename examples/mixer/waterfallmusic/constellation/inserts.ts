@@ -3,6 +3,7 @@
  * The rack supplies the same swung pulses and modulation as for instruments. */
 import { devices, rhythmLevel, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
 import type { Frame, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 import type { HostedChains, HostedInsert, HostedProcessor } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
@@ -12,7 +13,13 @@ type Beat = { frame: Frame; patches: Patches }
 type Listener = {
   update(): void
   pulse(beat: Beat): void
+  /** An edit changed the pulses that are still to come. */
+  refill(now: number, beats: readonly Beat[]): void
+  /** The clock ends, or another one with a new tempo takes its place. */
+  stop(): void
 }
+// The same instant in seconds, reached by two different sums.
+const epsilon = 1e-9
 export class InsertClock {
   readonly listeners = new Set<Listener>()
   patches: Patches = {}
@@ -36,10 +43,18 @@ export class InsertClock {
     for (const unit of this.listeners) unit.pulse(beat)
   }
 
+  /** Pulses go out ahead of time. After an edit these take the place of all
+   * that begin from `now` on, in absolute seconds. */
+  refill(now: number, beats: readonly Beat[]) {
+    this.beats = [...this.beats.filter(({ frame }) => frame.time < now - epsilon), ...beats]
+    for (const unit of this.listeners) unit.refill(now, beats)
+  }
+
   stop() {
     this.beats = []
     this.patches = {}
     this.tempo = 0
+    for (const unit of this.listeners) unit.stop()
   }
 }
 
@@ -52,6 +67,8 @@ export class StripProcessors {
   constructor(
     private readonly read: () => Rack,
     private readonly monitor?: Monitor,
+    /** The object that stands for the open song. A recording is kept under it. */
+    private readonly song: () => object = () => this,
   ) {}
 
   clock(ctx: BaseAudioContext) {
@@ -87,6 +104,7 @@ export class StripProcessors {
             output,
             frames(ctx.sampleRate, !!ctx.audioWorklet),
             this.clock(ctx),
+            this.song,
             this.monitor,
           )
         },
@@ -105,6 +123,7 @@ function mount(
   output: AudioNode,
   frames: number,
   clock: InsertClock,
+  song: () => object,
   monitor?: Monitor,
 ): HostedProcessor {
   const ctx = output.context
@@ -122,7 +141,7 @@ function mount(
   }
   ;(delay ?? input).connect(dry).connect(output)
   envelope.connect(wet).connect(output)
-  const unit = devices[id]!.create!(ctx, envelope)
+  const unit: StreamPlayer = devices[id]!.create!(ctx, envelope)
   if (!unit.input) throw TypeError('Missing effect input ' + id)
   input.connect(feed).connect(unit.input)
 
@@ -164,30 +183,84 @@ function mount(
     set(wet.gain, mix, start)
     amount = mix
   }
+  function tune(slot: Slot, patch: Patch, root: number, tempo: number) {
+    unit.stream?.(song(), slot.patch)
+    unit.update(patch, root, tempo)
+  }
+  // What went out for each pulse: the level of its step, and what the processor
+  // was told if it can take its steps back.
+  type Sent = { time: number; level: number; facts: string }
+  let sent: Sent[] = []
+  const describe = ({ frame, patches }: Beat, slot: Slot): Sent => ({
+    time: frame.time,
+    level: rhythmLevel(slot, frame.step),
+    facts: unit.cancelPulses ? JSON.stringify([frame, patches[id] ?? slot.patch]) : '',
+  })
+  function shape({ frame }: Beat, level: number) {
+    const time = Math.max(ctx.currentTime, frame.time)
+    envelope.gain.setTargetAtTime(level, time, Math.min(0.008, frame.seconds / 8))
+  }
+  function play({ frame, patches }: Beat, slot: Slot) {
+    const time = Math.max(ctx.currentTime, frame.time)
+    const late = (frame.late ?? 0) + time - frame.time
+    unit.pulse(patches[id] ?? slot.patch, { ...frame, time, ...(late > epsilon && { late }) })
+  }
+  /** Where two rows of pulses first differ, in seconds, or Infinity. */
+  function firstChange(a: readonly Sent[], b: readonly Sent[], same: (a: Sent, b: Sent) => boolean) {
+    const missing = (from: readonly Sent[], others: readonly Sent[]) =>
+      from.filter(pulse => !others.some(other => same(pulse, other))).map(({ time }) => time)
+    return Math.min(...missing(a, b), ...missing(b, a))
+  }
   const listener: Listener = {
     update() {
       const slot = read()
       if (!slot?.on || closed) return
-      unit.update(clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
+      tune(slot, clock.patches[id] ?? slot.patch, clock.root, clock.tempo)
       waitForUnit()
     },
-    pulse({ frame, patches }) {
+    pulse(beat) {
       const slot = read()
       if (!slot?.on || closed) return
-      const time = Math.max(ctx.currentTime, frame.time)
-      envelope.gain.setTargetAtTime(rhythmLevel(slot, frame.step), time, Math.min(0.008, frame.seconds / 8))
-      unit.pulse(patches[id] ?? slot.patch, { ...frame, time })
+      const pulse = describe(beat, slot)
+      sent = sent.filter(({ time }) => time >= ctx.currentTime - epsilon)
+      sent.push(pulse)
+      shape(beat, pulse.level)
+      play(beat, slot)
+    },
+    refill(now, beats) {
+      const slot = read()
+      if (!slot?.on || closed) return
+      const coming = beats.map(beat => ({ beat, ...describe(beat, slot) }))
+      const queued = sent.filter(({ time }) => time >= now - epsilon)
+      sent = [...sent.filter(({ time }) => time < now - epsilon), ...coming]
+      // Keep the pulses before the first change. All later ones share its automation.
+      const leveled = firstChange(queued, coming, (a, b) => a.time === b.time && a.level === b.level)
+      if (leveled < Infinity) {
+        envelope.gain.cancelScheduledValues(leveled)
+        for (const { beat, time, level } of coming) if (time >= leveled) shape(beat, level)
+      }
+      const played = firstChange(queued, coming, (a, b) => a.facts === b.facts)
+      if (played === Infinity || !unit.cancelPulses) return
+      unit.cancelPulses(played)
+      for (const { beat, time } of coming) if (time >= played) play(beat, slot)
+    },
+    stop() {
+      sent = []
+      if (closed) return
+      envelope.gain.cancelScheduledValues(ctx.currentTime)
+      unit.cancelPulses?.(ctx.currentTime)
     },
   }
   clock.listeners.add(listener)
 
   function update(enabled: boolean) {
     open = enabled
-    if (open && read()?.on) {
+    const slot = read()
+    if (open && slot?.on) {
       if (!clock.tempo && monitor && !('startRendering' in ctx)) {
         // Monitoring and live playing work even with the transport stopped.
         const { root, tempo } = monitor()
-        unit.update(read()!.patch, root, tempo)
+        tune(slot, slot.patch, root, tempo)
       } else if (!feeding && clock.tempo) {
         listener.update()
         for (const beat of clock.beats) {

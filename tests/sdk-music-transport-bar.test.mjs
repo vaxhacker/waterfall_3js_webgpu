@@ -7,7 +7,6 @@ import { test } from 'node:test'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
-import { openMenu, popovers } from './music-dropdown.mjs'
 import { policy } from '../build/sdk-check.mjs'
 import { litStyles } from '../build/styles.mjs'
 
@@ -98,6 +97,50 @@ test('Shift+Space respects a host popup and blocked controls', t => {
     assert.equal(plays, 1, 'controls are blocked')
   } finally {
     disconnect()
+  }
+})
+
+test('Home, L and S work the transport, and a field keeps its own keys', t => {
+  const tab = page(t)
+  const heard = []
+  const tell = name => () => heard.push(name)
+  const controls = tab.sdk.createMusicControllers({
+    playOn: tell('on'), stop: tell('stop'), seek: at => heard.push(at), toggleLoop: tell('loop'),
+  }, () => {})
+  const disconnect = controls.connect()
+  const { document } = tab.window
+  const press = (key, rest, target = document.body) => {
+    heard.length = 0
+    hand(tab, target).key('keydown', key, rest)
+    hand(tab, target).key('keyup', key, rest)
+    return heard.join()
+  }
+  try {
+    assert.deepEqual(['Home', 'l', 's'].map(key => press(key)), ['0', 'loop', 'stop'])
+    for (const rest of [{ shiftKey: true }, { ctrlKey: true }, { altKey: true }, { metaKey: true }]) assert.equal(press('Home', rest), '')
+    // Each of these goes to its own start with Home.
+    for (const [tag, role] of [['input'], ['textarea'], ['select'], ['div', 'slider'], ['div', 'listbox'], ['div', 'tablist']]) {
+      const field = document.body.appendChild(document.createElement(tag))
+      if (role) field.setAttribute('role', role)
+      assert.equal(press('Home', {}, field), '', role ?? tag)
+      field.remove()
+    }
+    // The title of a window and many drawn controls take it without such a role.
+    const title = document.body.appendChild(document.createElement('div'))
+    let docked = 0
+    title.addEventListener('keydown', event => { docked++; event.preventDefault() })
+    assert.deepEqual([press('Home', {}, title), docked], ['', 1])
+    title.remove()
+  } finally {
+    disconnect()
+  }
+  // A plain mixer has no such keys, and Home still works.
+  const plain = tab.sdk.createMusicControllers({ seek: at => heard.push(at) }, () => {})
+  const off = plain.connect()
+  try {
+    assert.deepEqual([press('Home'), press('l'), press(' ', { shiftKey: true })], ['0', '', ''])
+  } finally {
+    off()
   }
 })
 
@@ -766,7 +809,7 @@ test('two marks under the song set the part that repeats', async t => {
   const slider = await tab.mount('song-slider', { label: 'Song position', bars: 4, beats: 4 })
   // 640 px for 16 beats, from x = 10 on: a beat is 40 px and a sixteenth ten.
   await tab.resize(slider, 660)
-  const marks = () => [...slider.shadowRoot.querySelectorAll('[role=slider]')]
+  const marks = () => [...slider.shadowRoot.querySelectorAll('.mark')]
   const line = () => slider.shadowRoot.querySelector('.line')
   assert.equal(marks().length, 0, 'Nothing repeats')
   slider.loop = { start: 0, length: 16 }
@@ -819,6 +862,23 @@ test('two marks under the song set the part that repeats', async t => {
     hand(tab, marks()[mark]).key('keydown', name, rest)
     assert.deepEqual(events.at(-1), { start, length }, name)
   }
+  // The line has the keys of Live's loop brace, and Ctrl or Cmd works on all three.
+  for (const [mark, name, rest, start, length] of [
+    ['line', 'ArrowRight', {}, 4.25, 4], ['line', 'ArrowUp', {}, 8, 4], ['line', 'ArrowDown', {}, 0, 4], ['line', 'End', {}, 12, 4],
+    ['line', 'ArrowUp', { ctrlKey: true }, 4, 8], ['line', 'ArrowDown', { metaKey: true }, 4, 2],
+    ['line', 'ArrowRight', { ctrlKey: true }, 4, 4.25], [0, 'ArrowLeft', { ctrlKey: true }, 4, 3.75], [1, 'ArrowUp', { ctrlKey: true }, 4, 8],
+  ]) {
+    hand(tab, mark === 'line' ? line() : marks()[mark]).key('keydown', name, rest)
+    assert.deepEqual(events.at(-1), { start, length }, [mark, name].join())
+  }
+  const count = events.length
+  hand(tab, line()).key('keydown', 'ArrowUp', { altKey: true })
+  hand(tab, line()).key('keydown', 'PageUp', { ctrlKey: true })
+  assert.equal(events.length, count, 'The browser keeps the other keys')
+  slider.loop = { start: 0, length: 0.25 }
+  await slider.updateComplete
+  hand(tab, marks()[1]).key('keydown', 'ArrowDown', { ctrlKey: true })
+  assert.deepEqual(events.at(-1), { start: 0, length: 0.25 }, 'A sixteenth is the shortest loop')
   line().dispatchEvent(new tab.window.MouseEvent('dblclick', { bubbles: true }))
   assert.deepEqual(events.at(-1), { start: 0, length: 16 })
 })
@@ -898,7 +958,7 @@ test('Escape closes the panel of the bar and nothing else', async t => {
 })
 
 /** A clock that ticks by hand. */
-const byHand = ({ window, project, sdk }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
+const byHand = ({ window, project }) => Object.defineProperty(Object.assign(new window.EventTarget(), {
   project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
   songSteps: 16, loopRange: { start: 0, length: 16 },
 }), 'place', { get() { return project.sequence.stepAt(this.position) } })

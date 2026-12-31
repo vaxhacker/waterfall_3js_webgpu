@@ -285,7 +285,7 @@ export class MusicTrackChain extends SequencePanel {
   private readonly tick = () => {
     if (!this.levels) return
     const { transport } = this
-    const position = transport.playing ? transport.position : undefined
+    const position = transport.elapsed
     for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter & { tap?: Tap }>('[data-tap]'))
       meter.value = meter.tap ? this.levels.read(this.channel, meter.tap, position) : 0
     // The open faces follow the song. A folded one waits.
@@ -529,9 +529,7 @@ export class MusicTrackChain extends SequencePanel {
     if (!track) return nothing
     if (device.index === undefined) return nothing
     const { title, key } = device.entry
-    const effect = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
-    // An old EQ+ sits before the first insert and shares the tap there.
-    const stage = effect === 'EQ+' && this.project.settings.vintageEQ?.[track] ? 'Channel' : effect
+    const stage = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
     return html`<stereo-meter compact .bus=${track} .stage=${stage} .label=${title + ' output'}
       title=${title + ' output · L/R peak in dBFS'} .reader=${this.reader}></stereo-meter>`
   }
@@ -570,13 +568,6 @@ export class MusicTrackChain extends SequencePanel {
       <div class="keys">${rolls ? this.rollKey() : nothing}${adder(this.transport, this.place, this.context, choice => void this.add(choice), bus ? undefined : this.away)}${windows && !this.windowed ? windowKey(() => this.breakOut()) : nothing}</div>
     </div>`
   }
-  /** The strips behind the notes. Only a song from before Audio To has more
-   * than one. */
-  private get strips() {
-    const to = this.project.audioTo(this.channel)
-    const behind = this.devices.flatMap(device => stripOf(device) ?? [])
-    return [...new Set<TrackId>(to === 'source' || to === 'off' ? behind : [to, ...behind])]
-  }
   /** Where the notes end and the audio begins, with the level that arrives there. */
   private output(strip: TrackId, side: boolean) {
     const label = placeLabel(this.project, strip)
@@ -589,14 +580,14 @@ export class MusicTrackChain extends SequencePanel {
    * ends after the first open device. What follows starts a second one. */
   private stack(devices: readonly TrackDevice[]) {
     const { bus, roomy } = this
+    // The strip behind the notes, or the one that this chain is about.
+    const strip: TrackId | undefined = bus ?? this.project.destination(this.channel)
     type Row = { device: TrackDevice; group: readonly TrackDevice[] } | { strip: TrackId }
     const part = (group: readonly TrackDevice[]): Row[] => group.map(device => ({ device, group }))
     const rows = [
       ...part(devices.filter(device => !onStrip(device))),
-      ...(bus ? [bus] : this.strips).flatMap(strip => [
-        ...(bus ? [] : [{ strip }]),
-        ...part(devices.filter(device => stripOf(device) === strip)),
-      ]),
+      ...(strip && !bus ? [{ strip }] : []),
+      ...part(devices.filter(onStrip)),
     ]
     const open = rows.findIndex(row => 'device' in row && !this.barOnly(row.device))
     // The line above an empty strip starts no column of its own.

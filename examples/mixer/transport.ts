@@ -7,9 +7,7 @@ import {
   type OutputEQSettings,
 } from '@waterfallsim/sdk/audio/eq'
 import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
-import { matchedEngine } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
-import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 import { wave } from '@waterfallmusic/sdk/wave'
 
 export { wave }
@@ -23,54 +21,18 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
-/** One player to start. Times are absolute, offsets are seconds in the buffer. */
-export interface LoopTake {
-  readonly buffer: AudioBuffer
-  readonly at: number
-  readonly offset: number
-  readonly loop?: { readonly from: number; readonly to: number }
-  readonly until?: number
-}
-/** Start one of them. The caller connects it and closes it. */
-export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
-  // The first player of a strip has its buffer already. A browser takes only one.
-  if (source.buffer !== take.buffer) source.buffer = take.buffer
-  if (take.loop) {
-    source.loop = true
-    source.loopStart = take.loop.from
-    source.loopEnd = take.loop.to
-  }
-  source.start(take.at, take.offset)
-  if (take.until !== undefined) source.stop(take.until)
-}
-
-/** How long one clip player takes to hand over to the next, in seconds. */
-const joinSeconds = 0.005
-/** Seconds to fade between two chains that play the same clip. */
-const swap = 0.01
-/** Seconds for a player to be ready before it takes over from another one. */
-const turnLead = 0.01
-
-/** Seconds that a strip has to start early to be on the beat. A song that was
- * saved with one of the first linear engines plays its clip late, and still
- * does. The newer engines and spectral bands are on time from the start. */
-function lateness({ settings }: Strip, rate: number) {
-  const plan = eqPlan('audio', settings)
-  if (!plan.wet) return 0
-  return (plan.engine >= matchedEngine ? eqDelay(plan, rate) : plan.spectral ? spectralDelay(rate) : 0) / rate
-}
-
+const internalOnly = 'This deck accepts internal recordings only.'
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
-/** Independent playback, EQ and buffers for one project. A host with its own
- * audio settings supplies `open` and `resume`, so clips play through the same
- * output. `active` turns false once this playback has been replaced. */
+/** Independent playback, EQ and buffers for one project. Without `allowFileImport`
+ * the deck only holds what its own project has printed. A host with its own audio
+ * settings supplies `open` and `resume`, so clips play through the same output.
+ * `active` turns false once this playback has been replaced. */
 export function createClipDeck({
   allowFileImport = true,
-  strips = [newStrip(), newStrip()] as readonly [Strip, Strip],
   open = () => new AudioContext({ sampleRate: 48000 }),
   resume = (ctx: AudioContext, _active: () => boolean) => ctx.resume(),
 } = {}) {
-  let filesAllowed = allowFileImport
+  const strips: readonly [Strip, Strip] = [newStrip(), newStrip()]
   const events = new EventTarget()
   let device: AudioContext | undefined
   function playbackContext() {
@@ -81,420 +43,35 @@ export function createClipDeck({
   let revision = 0
   let started = false
   const voices = new Map<Strip, ReturnType<typeof connect>>()
-  const hosted = new Map<Strip, { update(): void }>()
 
-  /** Pan and level of a strip. */
-  function fade(ctx: BaseAudioContext, strip: Strip, destination: AudioNode) {
+  function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
+    const source = ctx.createBufferSource()
+    source.buffer = buffer
+    const eq = createEqualizer(ctx, 'audio')
     const fader = ctx.createGain()
     const pan = ctx.createStereoPanner()
     pan.channelCountMode = 'explicit'
     pan.pan.value = strip.pan
-    fader.gain.value = strip.volume
-    pan.connect(fader).connect(destination)
-    return {
-      input: pan,
-      update() {
-        pan.pan.setTargetAtTime(strip.pan, ctx.currentTime, 0.008)
-        fader.gain.setTargetAtTime(strip.volume, ctx.currentTime, 0.008)
-      },
-      release() {
-        pan.disconnect()
-        fader.disconnect()
-      },
-    }
-  }
-
-  /** A clip and its EQ. */
-  function chain(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
-    const source = ctx.createBufferSource()
-    source.buffer = buffer
-    const eq = createEqualizer(ctx, 'audio')
     eq.update(strip.settings)
+    fader.gain.value = strip.volume
     source.connect(eq.input)
-    eq.output.connect(destination)
+    eq.output.connect(pan).connect(fader).connect(ctx.destination)
     return {
       source,
-      input: eq.input,
-      get seconds() {
-        return eq.seconds
-      },
+      seconds: eq.seconds,
       ready: eq.ready,
       update() {
         const before = eq.seconds
         eq.update(strip.settings)
+        pan.pan.setTargetAtTime(strip.pan, ctx.currentTime, 0.008)
+        fader.gain.setTargetAtTime(strip.volume, ctx.currentTime, 0.008)
         return before !== eq.seconds
       },
       release() {
         source.disconnect()
         eq.disconnect()
-      },
-    }
-  }
-
-  function connect(
-    ctx: BaseAudioContext,
-    strip: Strip,
-    buffer: AudioBuffer,
-    destination: AudioNode = ctx.destination,
-  ) {
-    const mix = fade(ctx, strip, destination),
-      path = chain(ctx, strip, buffer, mix.input)
-    return {
-      source: path.source,
-      get seconds() {
-        return path.seconds
-      },
-      ready: path.ready,
-      update() {
-        const changed = path.update()
-        mix.update()
-        return changed
-      },
-      release() {
-        path.release()
-        mix.release()
-      },
-    }
-  }
-
-  /** Seconds a host has to leave before its first bar, so that every strip can
-   * be heard on it. A bounce cuts them off again. */
-  function lead(rate: number) {
-    return Math.max(0, ...strips.map(strip => (strip.buffer && !strip.printed ? lateness(strip, rate) : 0)))
-  }
-
-  /** What the EQ of each strip plays that a host will hear. It has the printed
-   * takes in its own tracks. */
-  function plans() {
-    return strips
-      .filter(({ buffer, printed }) => buffer && !printed)
-      .map(({ settings }) => eqPlan('audio', settings))
-  }
-
-  /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. A song that repeats only a part of
-   * itself passes `cut`, which says what to play of each clip from a moment on.
-   * Clips that take over from others pass `handover`, the time from `retire`. */
-  function patchClips(
-    ctx: BaseAudioContext,
-    destinations: readonly [AudioNode, AudioNode],
-    when: number,
-    offset: number,
-    live: boolean,
-    cycle = 0,
-    cut?: (buffer: AudioBuffer, at: number) => LoopTake[],
-    handover = -Infinity,
-  ) {
-    let origin = when - offset
-    const ports = strips.flatMap((strip, i) => {
-      const buffer = strip.buffer
-      return buffer && !strip.printed ? [port(strip, buffer, destinations[i]!)] : []
-    })
-    // Without that lead a bounce has no time before its first bar. There every
-    // pass waits for the latest strip that is heard, and the clips stay together.
-    const latest = Math.max(0, ...ports.map(({ strip, late }) => (strip.volume ? late : 0)))
-    const wait = live || !latest ? 0 : Math.max(0, ctx.currentTime - when + latest)
-
-    /** One strip. Its delay belongs to the chain that plays it, so a new delay
-     * gets a new chain. The old one plays on, as it was, until that one is
-     * filled. There are never more than these two, however often it changes. */
-    function port(strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
-      const mix = fade(ctx, strip, destination)
-      function link(level: number, joins = -Infinity) {
-        const gate = ctx.createGain()
-        gate.gain.value = level
-        gate.connect(mix.input)
-        const path = chain(ctx, strip, buffer, gate),
-          late = lateness(strip, ctx.sampleRate)
-        if (!late) joins = -Infinity
-        // Every player that is running or booked. Live ones have a gain of their own,
-        // so that one can hand over to the next without a click.
-        const players = new Map<
-          AudioBufferSourceNode,
-          { edge: GainNode | undefined; at: number; leaving: boolean }
-        >()
-        let first: AudioBufferSourceNode | undefined = path.source
-        // When players last handed over, and from when on the next ones are heard.
-        let joined = joins,
-          opens = joins + late
-        /** Connect a player that starts at this time. */
-        function keep(source: AudioBufferSourceNode, at: number) {
-          const edge = live ? ctx.createGain() : undefined
-          if (edge) {
-            source.disconnect()
-            source.connect(edge).connect(path.input)
-            if (Math.abs(at - joined) < 1e-6) {
-              edge.gain.value = 0
-              edge.gain.setValueAtTime(0, at)
-              edge.gain.linearRampToValueAtTime(1, at + joinSeconds)
-            }
-          } else source.connect(path.input)
-          players.set(source, { edge, at, leaving: false })
-          source.onended = () => {
-            players.delete(source)
-            source.disconnect()
-            edge?.disconnect()
-          }
-        }
-        /** Play this so that it is heard at its time. A late strip starts early. If
-         * the time for that has passed, it joins further in and is still on the beat. */
-        function start({ buffer: sound, at: heard, offset, loop, until }: LoopTake) {
-          const due = heard - late,
-            at = Math.max(ctx.currentTime, due)
-          let place = offset + at - due
-          if (loop && place >= loop.to) place = loop.from + ((place - loop.from) % (loop.to - loop.from))
-          const end = until === undefined ? Infinity : until - late
-          if (end <= at || (!loop && place >= sound.duration)) return
-          const source = first && sound === buffer ? first : ctx.createBufferSource()
-          if (source === first) first = undefined
-          keep(source, at)
-          playTake(source, {
-            buffer: sound,
-            at,
-            offset: place,
-            ...(loop && { loop }),
-            ...(end < Infinity && { until: end }),
-          })
-        }
-        return {
-          path,
-          gate,
-          late,
-          /** One pass of the whole song. */
-          cue(lap: number) {
-            const begins = origin + lap * cycle,
-              at = Math.max(when, opens, begins)
-            start({ buffer, at: at + wait, offset: at - begins })
-          },
-          /** The part of the song that repeats, from this moment on. */
-          repeat(at: number) {
-            for (const take of cut?.(buffer, Math.max(at, opens)) ?? []) start(take)
-          },
-          /** Go on with the part that repeats now, heard from this moment on. A late
-           * strip can need until after it. */
-          follow(heard: number) {
-            let margin = turnLead
-            for (;;) {
-              const began = ctx.currentTime,
-                at = turn(heard, margin),
-                takes = cut?.(buffer, at + late) ?? []
-              // Copying a long part takes time, and the sound goes on meanwhile. If the
-              // moment has passed, the old player would stop before the new one begins.
-              if (takes.length && ctx.currentTime >= at && margin < 1) {
-                margin = 2 * (margin + ctx.currentTime - began)
-                continue
-              }
-              leave(at)
-              for (const take of takes) start(take)
-              return
-            }
-          },
-          /** Stop at the source, at once. What is in the EQ still comes out. */
-          drain() {
-            const at = turn(ctx.currentTime, turnLead)
-            leave(at)
-            return at
-          },
-          close() {
-            for (const [source, { edge }] of players) {
-              source.onended = null
-              source.stop()
-              source.disconnect()
-              edge?.disconnect()
-            }
-            players.clear()
-            path.release()
-            gate.disconnect()
-          },
-        }
-        /** When the next players can take over from the ones that play, if they are
-         * to be heard at this time. */
-        function turn(heard: number, margin: number) {
-          const soon = ctx.currentTime + margin,
-            at = Math.max(soon, heard - late)
-          if (at >= joined + joinSeconds) return at
-          // A drag can replace the next player before its fade has even begun.
-          return joined >= soon ? joined : Math.max(soon, joined + joinSeconds)
-        }
-        /** Let everything that plays end at this moment. */
-        function leave(at: number) {
-            for (const [node, player] of players) {
-              if (player.leaving) continue
-              player.leaving = true
-              const { edge } = player
-              if (player.at >= at) {
-                node.stop()
-                continue
-              }
-              edge?.gain.setValueAtTime(1, at)
-              edge?.gain.linearRampToValueAtTime(0, at + joinSeconds)
-              node.stop(at + joinSeconds)
-            }
-            joined = at
-            opens = at + late
-        }
-      }
-      let closed = false
-      let voice = link(1, handover),
-        coming: ReturnType<typeof link> | undefined
-      /** When the coming chain is first heard, and how to call that off. */
-      let from = Infinity,
-        cancel: (() => void) | undefined
-      /** The passes that are cued and not yet over. A source ends before its
-       * sound does, so a new chain cannot ask the sources of the old one. */
-      let laps: number[] = []
-      const over = (lap: number) => origin + lap * cycle + wait + buffer.duration
-      function change() {
-        const next = link(0)
-        coming = next
-        from = Infinity
-        const begin = () => {
-          if (coming !== next) return
-          // Right after Play the song has yet to begin.
-          if (cut) next.repeat(Math.max(when, ctx.currentTime + next.late))
-          else for (const lap of laps) next.cue(lap)
-          // Its first sound arrives after its delay. Give the filters a moment too.
-          from = ctx.currentTime + next.path.seconds + 0.03
-          const to = from + swap
-          for (const [
-            {
-              gate: { gain },
-            },
-            start,
-            end,
-          ] of [
-            [next, 0, 1],
-            [voice, 1, 0],
-          ] as const) {
-            gain.setValueAtTime(start, from)
-            gain.linearRampToValueAtTime(end, to)
-          }
-          cancel = atAudioTime(
-            ctx,
-            to,
-            () => {
-              cancel = undefined
-              voice.close()
-              voice = next
-              coming = undefined
-              settle()
-            },
-            destination,
-          )
-        }
-        // The first spectral band of all still has to load its processor.
-        if (next.path.seconds < next.late) void next.path.ready?.then(begin)
-        else begin()
-      }
-      /** Bring the chain that plays to the settings of the strip. */
-      function settle() {
-        const late = lateness(strip, ctx.sampleRate),
-          now = ctx.currentTime
-        if (coming && coming.late !== late) {
-          // Too late to turn back. The end of the fade looks again.
-          if (now > from - 0.02) return
-          cancel?.()
-          cancel = undefined
-          coming.close()
-          coming = undefined
-          voice.gate.gain.cancelScheduledValues(now)
-          voice.gate.gain.setValueAtTime(1, now)
-        }
-        if (coming) coming.path.update()
-        else if (late === voice.late) voice.path.update()
-        else change()
-      }
-      /** Until its processor has loaded the coming chain has no place in time. */
-      const chains = () => (coming && from < Infinity ? [voice, coming] : [voice])
-      const item = {
-        strip,
-        get late() {
-          return voice.late
-        },
-        ready: voice.path.ready,
-        cue(lap: number) {
-          laps = [...laps.filter(old => over(old) > ctx.currentTime), lap]
-          for (const each of chains()) each.cue(lap)
-        },
-        repeat(at: number) {
-          for (const each of chains()) each.repeat(at)
-        },
-        /** Go on with another part of the song, or with whole passes again. */
-        follow(at: number) {
-          laps = []
-          for (const each of chains()) each.follow(at)
-        },
-        drain: () => Math.max(...chains().map(each => each.drain())),
-        update() {
-          settle()
-          mix.update()
-        },
-        close() {
-          if (closed) return
-          closed = true
-          cancel?.()
-          coming?.close()
-          coming = undefined
-          voice.close()
-          mix.release()
-          if (hosted.get(strip) === item) hosted.delete(strip)
-        },
-      }
-      if (live) hosted.set(strip, item)
-      return item
-    }
-    // Use one processing chain per strip across repeats. A short clip has
-    // silence until the next downbeat, even when another clip is longer.
-    let lap = 0
-    function schedule() {
-      if (!ports.length || cut) return
-      if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
-      // The next pass is ready almost half a second before its first strip starts.
-      const until = ctx.currentTime + 0.45 + lead(ctx.sampleRate)
-      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= until)) {
-        for (const { cue } of ports) cue(lap)
-        lap++
-      }
-    }
-    if (cut) for (const { repeat } of ports) repeat(when)
-    else schedule()
-    return {
-      schedule,
-      ready: Promise.all(ports.map(({ ready }) => ready)).then(() => {}),
-      /** Go on from this moment with a part of the song, or with whole laps of
-       * `cycle` seconds that count from `origin`. */
-      follow(at: number, next: { cut: NonNullable<typeof cut> } | { origin: number; cycle: number }) {
-        if ('cut' in next) {
-          cut = next.cut
-          for (const { follow } of ports) follow(at)
-          return
-        }
-        cut = undefined
-        when = at
-        origin = next.origin
-        cycle = next.cycle
-        lap = Math.max(0, Math.floor((at - origin) / cycle))
-        for (const { follow } of ports) follow(at)
-        schedule()
-      },
-      /** Make room for other clips from here on. A late strip still plays what is on
-       * its way, so that it does not fall silent until theirs arrives. Returns when
-       * they can start, if there is such a strip, and when to close it. */
-      retire() {
-        let at = -Infinity,
-          until = -Infinity
-        for (const port of ports) {
-          if (!port.late) {
-            port.close()
-            continue
-          }
-          at = Math.max(at, port.drain())
-          until = Math.max(until, at + port.late + 0.05)
-        }
-        return { at, until }
-      },
-      close() {
-        for (const port of ports) port.close()
+        pan.disconnect()
+        fader.disconnect()
       },
     }
   }
@@ -506,7 +83,6 @@ export function createClipDeck({
     strip.settings = settings
     strip.volume = volume
     strip.pan = pan
-    hosted.get(strip)?.update()
     return voices.get(strip)?.update()
   }
 
@@ -530,7 +106,7 @@ export function createClipDeck({
   }
 
   async function loadClip(track: 0 | 1, file: File) {
-    if (!filesAllowed) throw Error('This deck accepts internal recordings only.')
+    if (!allowFileImport) throw Error(internalOnly)
     const strip = strips[track]
     const request = ++strip.load
     // Decoding a file never opens the output device.
@@ -540,23 +116,18 @@ export function createClipDeck({
     return loadBuffer(track, buffer)
   }
 
-  /** A host can turn file import off for good. Nothing turns it back on. */
-  function refuseFiles() {
-    filesAllowed = false
-  }
-
   function clipBuffer(track: 0 | 1) {
-    // A printed take is available in the clip audition, never doubled in the live mix.
+    // A take that the project printed is there to listen to. It is no clip of the user.
     return strips[track].printed ? undefined : strips[track].buffer
   }
 
-  /** The clips and their channel settings as they are now. Another deck can
-   * play them without following later edits here. */
+  /** The clips and prints with their channel settings, as they are now. */
   function takes(): readonly [Strip, Strip] {
     return [{ ...strips[0] }, { ...strips[1] }]
   }
 
   function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
+    if (!allowFileImport && !printed) throw Error(internalOnly)
     const strip = strips[track]
     strip.load++
     const path = waveform(buffer)
@@ -672,13 +243,10 @@ export function createClipDeck({
 
   return {
     events,
+    allowFileImport,
     playbackContext,
-    lead,
-    plans,
-    patchClips,
     setStrip,
     loadClip,
-    refuseFiles,
     loadBuffer,
     clipBuffer,
     takes,

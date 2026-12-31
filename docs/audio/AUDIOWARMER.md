@@ -82,7 +82,7 @@ The [kernel](../../src/sim/audiowarmer-kernel.ts) oversamples the color stage an
 | Heat 24 | −10.2 dB | −1.3 dB | −4.9 dB | −0.2 dB |
 | Heat 36 | −17.1 dB | −2.0 dB | −9.9 dB | −0.3 dB |
 
-WaterfallMusic turns `highQualityAudio` on. There every model rematches a loud entry: Original is at −1.0 to −1.3 dB after 2 to 6 ms and within 0.1 dB after 10 to 20 ms. Original HD sounds the same with it on or off.
+WaterfallMusic turns `warmthFollowsSteps` on. There every model rematches a loud entry: Original is at −1.0 to −1.3 dB after 2 to 6 ms and within 0.1 dB after 10 to 20 ms. Original HD sounds the same with it on or off.
 
 It costs about a third to a half more CPU, and about twice as much with the CR-1604 console. The other models, consoles and valves keep their own folding. So does the sample ceiling: once a loud sound runs into **Ceiling**, its last clamp at the host rate folds −20 to −50 dB in every model. Lower **Output** or raise **Ceiling** to stay clear of it.
 

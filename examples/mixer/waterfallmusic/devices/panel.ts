@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
@@ -7,7 +7,7 @@ import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { rangeInput } from '@waterfallsim/sdk/controls'
-import { patchFor, deviceView, startFor } from '@waterfallmusic/sdk/devices/bank'
+import { patchFor, deviceView, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -70,7 +70,7 @@ function drawPanel(
   // The guitar face owns its power and program selector where no titlebar has them.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
-    const before = deviceView(d, score, tick, now)
+    const before = deviceView(d, score, tick, now, patch)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
       ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled })}
     </div>`
@@ -87,8 +87,10 @@ function drawPanel(
   const program = programs.findIndex(p =>
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
+  const shown = (advanced: boolean) =>
+    d.dials.filter(field => !field.hidden && !!field.advanced === advanced && (field.shown?.(patch) ?? true))
   const buildControls = (advanced: boolean) => {
-    const fields = d.dials.filter(field => !field.hidden && !!field.advanced === advanced)
+    const fields = shown(advanced)
     if (!fields.length) return null
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
@@ -122,12 +124,12 @@ function drawPanel(
     })}</div>`
   }
   const controls = (advanced: boolean) =>
-    guard([d, owner, n, ...d.dials.filter(f => !!f.advanced === advanced).map(f => patch[f.key])], () =>
+    guard([d, owner, n, ...shown(advanced).flatMap(f => [f.key, patch[f.key]])], () =>
       buildControls(advanced),
     )
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  const before = deviceView(d, score, tick, now)
+  const before = deviceView(d, score, tick, now, patch)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     ${
@@ -150,7 +152,7 @@ function drawPanel(
           i => change(programs[i]!),
         )}
       </label>
-      <button type="button" @click=${() => change(startFor(d))}>Reset</button>
+      ${keyButton(html, { label: 'Reset' }, 'Reset', () => change(defaultsFor(d)))}
     </div>`
     }
     ${

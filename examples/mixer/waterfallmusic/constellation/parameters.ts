@@ -106,8 +106,7 @@ export function readDevicePatch(spec: DeviceDefinition, input: unknown): DeviceP
     throw TypeError('Incomplete ' + spec.id)
   const checked: DevicePatch = {}
   for (const d of spec.dials) {
-    const descriptor = Object.getOwnPropertyDescriptor(input, d.key)
-    const value = descriptor?.value
+    const value = Object.getOwnPropertyDescriptor(input, d.key)?.value
     if (
       !Number.isFinite(value) ||
       value < d.min ||

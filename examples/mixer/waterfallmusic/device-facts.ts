@@ -27,7 +27,7 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'needsNotes makesSound',
     'constellation:',
-    'floodbell eightings foldwater mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp rainradarbox junglegymbox notemotelbox darwin',
+    'floodbell eightings foldwater mouthriver confluence ripplewell watershed trailglass gritmill stackshack tinharp rainradarbox junglegymbox notemotelbox darwin glaciermill',
   ],
   [
     'needsNotes makesSound',
@@ -55,7 +55,7 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'playsItself makesSound',
     'constellation:',
-    'foreverfalls glaciermill glasslake beaconrock windover murmur undertide cinderpool sluicebox looptavern fogparlor chopmarina',
+    'foreverfalls glasslake beaconrock windover murmur undertide cinderpool sluicebox looptavern fogparlor chopmarina',
   ],
   ['playsItself movesControls makesSound', 'constellation:', 'slatequarry'],
   ['needsNotes movesControls makesSound', 'constellation:', 'facets'],

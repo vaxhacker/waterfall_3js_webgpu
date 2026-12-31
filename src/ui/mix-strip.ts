@@ -129,6 +129,7 @@ export class MixStrip extends SettingsPanel {
   }
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('track')) this.mapping = undefined
+    this.toggleAttribute('data-many', (this.audioStrip?.sends?.length ?? 0) > 2)
   }
   protected override get sliderVisit() { return this.visit }
   private get strip(){

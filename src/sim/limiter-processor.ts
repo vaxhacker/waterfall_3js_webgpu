@@ -1,7 +1,9 @@
 import { createPeakLimiter, limiterAlgorithms, limiterParts, type PeakSettings } from '@waterfallsim/studio/audio/peak-limiter'
 import { limiter, limiterFactors, type LimiterDesign } from '@waterfallsim/studio/scene/limiter-design'
 
-type Frame = LimiterDesign & { highQualityAudio?: number }
+/** What a host can choose beside the dials. See PeakSettings.countMainCut. */
+export interface LimiterOptions { limiterCountsMainCut?: boolean }
+type Frame = LimiterDesign & LimiterOptions
 export type LimiterMeter = ReturnType<typeof createPeakLimiter>['meter']
 
 /** How far the limiter looks ahead, and so how late it plays, in seconds. */
@@ -15,7 +17,7 @@ export function limiterKernel(rate: number, immediate = true, seconds = limiterA
   const dsp = bank.make(rate, immediate, seconds, bank.parts)
   const controls = {} as PeakSettings
   function process(s: Frame, left: Float32Array, right: Float32Array, outL: Float32Array, outR: Float32Array) {
-    controls.highQualityAudio = s.highQualityAudio ?? 0
+    controls.countMainCut = !!s.limiterCountsMainCut
     controls.gainDb = s.audioLimiterGain
     controls.ceilingDb = s.audioLimiterCeiling
     controls.releaseMs = s.audioLimiterRelease
@@ -46,7 +48,7 @@ declare const sampleRate: number
 declare class AudioWorkletProcessor {
   readonly port: MessagePort
 }
-type Options = { processorOptions: { immediate: boolean; highQualityAudio?: number } }
+type Options = { processorOptions: { immediate: boolean } & LimiterOptions }
 type Descriptor = {
   name: keyof LimiterDesign
   minValue: number
@@ -68,7 +70,7 @@ function register(make: typeof limiterKernel, name: string, descriptors: Descrip
     constructor({ processorOptions }: Options) {
       super()
       this.dsp = make(sampleRate, processorOptions.immediate, seconds, bank)
-      this.settings.highQualityAudio = processorOptions.highQualityAudio ?? 0
+      this.settings.limiterCountsMainCut = !!processorOptions.limiterCountsMainCut
       this.port.onmessage = () => { this.active = false }
     }
     process(

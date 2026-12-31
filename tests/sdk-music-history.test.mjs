@@ -164,6 +164,26 @@ test('Swap back exchanges the two songs even after undoing Open', t => {
   assert.ok(second === docs.save())
 })
 
+test('Undo past Open and Swap back give a song its own recordings back', t => {
+  const { p, h, docs, edit } = desk(t)
+  // Recordings are kept under this object. See copyReels and copyGrab.
+  const first = p.scene
+  edit(() => p.addMidiTrack())
+  assert.equal(p.scene, first, 'an edit is no other song')
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const second = p.scene
+  assert.notEqual(second, first)
+  h.look()
+  assert.ok(h.undo())
+  assert.equal(p.scene, first)
+  assert.ok(h.redo())
+  assert.equal(p.scene, second)
+  docs.revert()
+  assert.deepEqual([p.scene === first, p.sequence.tempo], [true, 120])
+  docs.revert()
+  assert.deepEqual([p.scene === second, p.sequence.tempo], [true, 107])
+})
+
 test('transport position, user level and temporary controls stay outside the tree', async t => {
   const { h, s, p, transport, edit } = desk(t)
   edit(() => p.addMidiTrack())
@@ -211,31 +231,25 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.routeAudio(1, b))
   check(() => p.routeStrip(a, b))
   check(() => p.listenTo(b, a))
-  check(() => p.routeClip(0, b))
   check(() => takeOff(p, trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
   check(() => p.removeMidiTrack(2))
   check(() => p.removeAudioTrack(b))
   check(() => p.removeReturn('A'))
 })
 
-test('a sampler edit and its own Undo stay on their branch with one copy of the take', t => {
+test('sampler edits stay on their branch with one copy of the take', t => {
   const { h, p, edit } = desk(t)
   const bank = p.sampler
   edit(() => bank.loadBuffer(1, new Sound({ length: 48000 })))
   const afterTake = h.memory
-  edit(() => bank.edit(1, { root: 52 }))
-  const old = edit(() => bank.undo())
-  assert.equal(bank.pad(1).root, 60)
+  const old = edit(() => bank.edit(1, { root: 52 }))
   assert.ok(h.undo())
-  assert.equal(bank.pad(1).root, 52)
-  edit(() => bank.undo())
-  edit(() => bank.redo())
-  assert.equal(bank.pad(1).root, 52)
+  assert.equal(bank.pad(1).root, 60)
+  edit(() => bank.edit(1, { root: 48 }))
   assert.ok(h.memory - afterTake < 48000, 'no PCM copies')
   assert.ok(h.go(0))
   assert.equal(bank.pad(1), null)
   assert.ok(h.go(old))
-  edit(() => bank.redo())
   assert.equal(bank.pad(1).root, 52)
 })
 

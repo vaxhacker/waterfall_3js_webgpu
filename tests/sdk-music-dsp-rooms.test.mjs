@@ -93,19 +93,26 @@ function peaks(x) {
   return 10 * Math.log10(modes.at(-1) / modes[modes.length >> 1])
 }
 
-// Maximum dB above the median peak for each network at unity feedback.
-for (const [model, ceiling] of [[ion, 10.2], [fog, 21.8], [veil, 29.4], [mist, 12.2]]) {
+// How far the loudest mode may stand above the median, left and right, in dB. Just
+// above what each room measures, so that a worse choice of delay lines fails.
+const ceilings = {
+  ionbath: [10.2, 10.2],
+  fogparlor: [21.5, 21.7],
+  spectraveil: [29.3, 28.5],
+  highmist: [12.1, 11.7],
+}
+for (const model of [ion, fog, veil, mist]) {
   test(model.device.title + ' loudest mode above median in the static room', t => {
     for (const size of model === mist ? [30, 52, 68, 80, 100] : [defaults(model.device).size]) {
-      const levels = impulse(model, size).map(peaks)
-      t.diagnostic(model.device.id + ' ' + size + ' left/right dB ' + levels)
-      for (const level of levels) assert.ok(level < ceiling)
+      const loudest = impulse(model, size).map(peaks)
+      t.diagnostic(model.device.id + ' ' + size + ' left/right dB ' + loudest)
+      for (let side = 0; side < 2; side++) assert.ok(loudest[side] < ceilings[model.device.id][side])
     }
   })
 }
 
 // Exercise unmodified instruments as well, with motion, interpolation and damping.
-test('fresh rooms render repeatable finite stereo samples', async () => {
+test('the four rooms play two different sides with every setting at its default', async () => {
   const { fft, ion, veil, fog, mist } = await modules(paths)
   for (const model of [ion, veil, fog, mist]) {
     function stereo() {
@@ -129,6 +136,9 @@ test('fresh rooms render repeatable finite stereo samples', async () => {
         return Buffer.from(x.buffer)
       })
     }
-    assert.deepEqual(stereo(), stereo(), model.device.id)
+    const [left, right] = stereo()
+    assert.ok(!left.equals(right), model.device.id)
+    // A second player starts from the same state.
+    for (const [side, samples] of stereo().entries()) assert.ok(samples.equals([left, right][side]), model.device.id)
   }
 })

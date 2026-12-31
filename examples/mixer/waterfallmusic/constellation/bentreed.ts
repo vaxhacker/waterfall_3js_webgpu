@@ -70,11 +70,13 @@ export function randomize(patch: Patch) {
 }
 
 export function nullCurve() {
-  return { drive: 0, ...curve(x => x) }
+  return { drive: 0, output: 1, ...curve(x => x) }
 }
 
 const program = (drive: number, sample: (x: number) => number): Patch => ({
   drive,
+  stereo: 1,
+  output: 1,
   seed: 0,
   cursor: 40,
   ...curve(sample),
@@ -86,7 +88,58 @@ const brass = program(6, x =>
     : 0.38 * Math.tanh(6 * x) + 0.285 * (Math.tanh(8 * (x - 0.58)) + Math.tanh(4.64)),
 )
 
+// Both the shaper and the step filter used a one-channel speaker downmix.
+// Crossfade *before* processing, so a live edit never switches the signal
+// abruptly or collapses a filter's stereo history.
+export const stereoDial: Dial = {
+  key: 'stereo',
+  label: 'Channels',
+  min: 0,
+  max: 1,
+  step: 1,
+  choices: ['Mono', 'Stereo'],
+  value: 1,
+}
+
+/** Start on the selected path. Subsequent changes fade with complementary gains. */
+export function fadePair(context: BaseAudioContext, a: GainNode, b: GainNode, seconds = 0.008) {
+  let previous: number | undefined
+  return (mix: number) => {
+    if (mix === previous) return
+    if (previous === undefined) {
+      a.gain.value = 1 - mix
+      b.gain.value = mix
+    } else {
+      a.gain.setTargetAtTime(1 - mix, context.currentTime, seconds)
+      b.gain.setTargetAtTime(mix, context.currentTime, seconds)
+    }
+    previous = mix
+  }
+}
+
+export function effectInput(context: BaseAudioContext, destination: AudioNode) {
+  const input = context.createGain()
+  const mono = context.createGain()
+  const stereo = context.createGain()
+  mono.channelCount = 1
+  mono.channelCountMode = 'explicit'
+  input.connect(mono).connect(destination)
+  input.connect(stereo).connect(destination)
+  const width = fadePair(context, mono, stereo)
+  return {
+    input,
+    update: (p: Patch) => width(p.stereo!),
+    close() {
+      input.disconnect()
+      mono.disconnect()
+      stereo.disconnect()
+    },
+  }
+}
+
 const dials: Dial[] = [
+  { ...stereoDial },
+  { key: 'output', label: 'Output', min: 0, max: 1, step: 0.01, value: 1, unit: '×' },
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },
@@ -190,13 +243,21 @@ const install = audioModule(reedSource)
 
 function create(context: BaseAudioContext, output: AudioNode): Processor {
   const input = context.createGain()
-  input.channelCount = 2
-  input.channelCountMode = 'explicit'
+  const channels = effectInput(context, input)
   const blockDC = context.createBiquadFilter()
   blockDC.type = 'highpass'
   blockDC.frequency.value = 14
   blockDC.Q.value = -3
-  blockDC.connect(output)
+  const headroom = context.createGain()
+  let level: number | undefined
+  // The high-pass can overshoot even a bounded transfer. Keep the
+  // straight portion at unity and round only the last 5% of full scale.
+  const guard = context.createWaveShaper()
+  guard.curve = Float32Array.from({ length: 4001 }, (_, i) => {
+    const x = (i - 2000) / 2000
+    return Math.abs(x) <= 0.95 ? x : Math.sign(x) * (0.95 + 0.05 * Math.tanh((Math.abs(x) - 0.95) / 0.05))
+  })
+  blockDC.connect(headroom).connect(guard).connect(output)
 
   let node: AudioWorkletNode | ScriptProcessorNode | undefined
   let send: ((curve: Float32Array) => void) | undefined
@@ -223,10 +284,17 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     node = buffered
   }
   return {
-    input,
+    input: channels.input,
     ready,
     update(patch) {
+      channels.update(patch)
       const now = context.currentTime
+      const nextLevel = patch.output!
+      if (nextLevel !== level) {
+        if (level === undefined) headroom.gain.value = nextLevel
+        else headroom.gain.setTargetAtTime(nextLevel, now, 0.008)
+        level = nextLevel
+      }
       if (drive !== patch.drive) {
         drive = patch.drive!
         const gain = 10 ** (drive / 20)
@@ -241,8 +309,8 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     pulse() {},
     close() {
       closed = true
-      input.disconnect()
-      blockDC.disconnect()
+      channels.close()
+      for (const stage of [input, blockDC, headroom, guard]) stage.disconnect()
       if (node && 'port' in node) {
         node.port.postMessage(null)
         node.port.close()

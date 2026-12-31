@@ -14,9 +14,9 @@ import { undertowReadings, undertowSource } from '@waterfallsim/studio/scene/und
 function wire<K extends LocalKey>(
   processor: string, source: (name: string) => string, readings: number,
   defaults: Record<K, number>, fields: readonly K[], bypass: K, mix: K,
-  { tail, oversample }: { tail?: boolean; oversample?: boolean } = {},
+  { tail, oversamples }: { tail?: boolean; oversamples?: boolean } = {},
 ) {
-  type Frame = Record<K, number> & { audioTempo: number; loudness: number; highQualityAudio?: number }
+  type Frame = Record<K, number> & { audioTempo: number; loudness: number; extraOversampling?: boolean }
   const create = stripWorklet<Frame>({
     processor, source: () => source(processor), readings,
     heard: s => s[bypass] < .5 && s[mix] > 0,
@@ -28,7 +28,7 @@ function wire<K extends LocalKey>(
     const dials: Record<K, number> = frame
     function update(s: InsertFrame, open: boolean, loudness: number) {
       for (const field of fields) dials[field] = s[ports[field]] ?? defaults[field]
-      if (oversample) frame.highQualityAudio = s.highQualityAudio ?? 0
+      if (oversamples) frame.extraOversampling = !!s.extraOversampling
       if (id === 'Master') frame.loudness = loudness
       if (tail && open) {
         const tempo = s.audioTempo ?? 96
@@ -47,5 +47,5 @@ export const studioInsert = {
   MISTBANK: wire('cascade-mistbank', mistbankSource, mistbankReadings, mistbank.defaults, mistbankFields,
     'audioMistBypass', 'audioMistMix', { tail: true }),
   UNDERTOW: wire('cascade-undertow', undertowSource, undertowReadings, undertow.defaults, undertowFields,
-    'audioTowBypass', 'audioTowMix', { oversample: true }),
+    'audioTowBypass', 'audioTowMix', { oversamples: true }),
 }

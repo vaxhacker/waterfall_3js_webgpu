@@ -29,19 +29,21 @@ function reading(t, name, ...values) {
 }
 
 test('Gate first hit at frame 95 with different callback sizes', t => {
-  function first(n, highQualityAudio = 0) {
-    const g = gate.gateKernel(rate, { highQualityAudio, audioGateThreshold: -24, audioGateFloor: -80, audioGateAttack: 1,
+  // WaterfallMusic lets the first sample alone decide how the gate starts.
+  // WaterfallSim leaves the option out and hears the whole first block.
+  function first(n, fromFirstSample = false) {
+    const g = gate.gateKernel(rate, { fromFirstSample, audioGateThreshold: -24, audioGateFloor: -80, audioGateAttack: 1,
       audioGateHold: 10, audioGateRelease: 12, audioGateLowCut: 0, loudness: 1 })
     const x = new Float32Array(128).fill(10 ** (-50 / 20)), y = x.slice()
     x[95] = 10 ** (-12 / 20)
     for (let i = 0; i < 128; i += n) g.process(0, x.subarray(i, i + n), undefined, y.subarray(i, i + n), x.slice(i, i + n))
     return y
   }
-  reading(t, 'Gate 64 and 128 frames', first(64)[95], first(128)[95], first(64, 1)[95], first(128, 1)[95])
+  reading(t, 'Gate 64 and 128 frames', first(64)[95], first(128)[95], first(64, true)[95], first(128, true)[95])
   assert.notEqual(first(64)[95], first(128)[95])
-  assert.deepEqual(first(64, 1), first(128, 1))
-  assert.deepEqual(first(1, 1), first(128, 1))
-  assert.ok(first(128, 1)[95] > 0)
+  assert.deepEqual(first(64, true), first(128, true))
+  assert.deepEqual(first(1, true), first(128, true))
+  assert.ok(first(128, true)[95] > 0)
 })
 
 test('Ladder resonance decay and third harmonic', t => {

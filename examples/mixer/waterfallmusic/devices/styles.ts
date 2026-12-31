@@ -198,7 +198,7 @@ export const rackStyles = css`
   color: var(--engraving);
   background: var(--surface);
 }
-.unit > .identity button,
+.unit > .identity :is(button, music-key),
 .unit .deviceControls .selectorCap {
   background: linear-gradient(#ffffff2e, #ffffff0a 49%, #0001 51%, #0004), var(--alloy);
   border: 1px solid #060a0e;
@@ -210,15 +210,15 @@ export const rackStyles = css`
   color: var(--engraving);
   text-shadow: 0 1px 1px #000b;
 }
-.unit > .identity button {
+.unit > .identity :is(button, music-key) {
   margin-top: 15px;
   min-height: 34px;
 }
-.unit > .identity button:active {
+.unit > .identity :is(button, music-key):is(:active, [data-down]) {
   box-shadow: inset 0 2px 3px #000a;
   transform: translateY(1px);
 }
-.unit > .identity :is(button, select, music-dropdown):hover {
+.unit > .identity :is(button, music-key, select, music-dropdown):hover {
   border-color: var(--light);
 }
 .unit > .art {
@@ -244,7 +244,7 @@ export const rackStyles = css`
   .unit > .identity :is(select, music-dropdown) {
     grid-column: 3;
   }
-  .unit > .identity button {
+  .unit > .identity :is(button, music-key) {
     margin-top: 0;
   }
 }
@@ -265,7 +265,7 @@ export const rackStyles = css`
   .unit > .identity :is(select, music-dropdown) {
     grid-column: 1 / -1;
   }
-  .unit > .identity button {
+  .unit > .identity :is(button, music-key) {
     margin-top: 15px;
   }
 }

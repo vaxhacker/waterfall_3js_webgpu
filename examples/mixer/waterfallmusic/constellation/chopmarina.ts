@@ -365,7 +365,9 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
       if (closed || !(seconds > 0) || !(root > 0) || !Number.isFinite(seconds + time + root)) return
       const period = 2 ** p.rate!
       if (step % period) return
-      // Longer steps span whole pairs of swung sixteenths.
+      // The song gives every step its swung length, and swing only moves the odd
+      // ones. Longer steps last a straight number of sixteenths. A host that has
+      // not given a tempo yet leaves only the length of this step.
       const sixteenth = straight || seconds
       let span = period > 1 ? sixteenth * period : seconds
       // The host has already swung the odd attack. Shorten the remaining

@@ -579,6 +579,8 @@
     "./scene/drains": "./sim/drains.ts",
     "./scene/drawing": "./sim/drawing.ts",
     "./scene/drips": "./sim/drips.ts",
+    "./scene/drive-kernel": "./sim/drive-kernel.ts",
+    "./scene/drive-processor": "./sim/drive-processor.ts",
     "./scene/drivers": "./sim/drivers.ts",
     "./scene/drop-profile": "./sim/drop-profile.ts",
     "./scene/drop-programs": "./sim/drop-programs.ts",

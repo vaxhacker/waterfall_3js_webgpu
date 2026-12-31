@@ -1,4 +1,4 @@
-// Persistent identities for track devices that have no MIDI input.
+// Which track each device of the Constellation rack is on, and in which order.
 import { devices, ownerRole, type Rack } from '@waterfallmusic/sdk/constellation/bank'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
@@ -39,9 +39,12 @@ function record(value: unknown, keys: readonly string[]): value is Record<string
   )
 }
 
+/** A channel says where an instrument is, so a placement cannot say it too. */
+const placeable = (rack: Rack, id: string) => !!rack[id] && !rack[id].channel
+
 const positive = (n: unknown): n is number => typeof n === 'number' && Number.isSafeInteger(n) && n > 0
 
-/** Validate against the file's actual layout, before publishing any changes. */
+/** Every row has to name a track of this song and a device that is in its rack. */
 export function readDevices(value: unknown, tracks: readonly number[], rack: Rack): DeviceList {
   if (!record(value, ['next', 'placed'])) throw TypeError('Invalid device list.')
   const { next, placed } = value
@@ -60,7 +63,7 @@ export function readDevices(value: unknown, tracks: readonly number[], rack: Rac
       id >= next ||
       ids.has(id) ||
       !model ||
-      !rack[model.id] ||
+      !placeable(rack, model.id) ||
       keys.has(key) ||
       typeof track !== 'number' ||
       !tracks.includes(track)
@@ -132,9 +135,10 @@ export class DeviceOwners {
     this.change()
   }
 
-  /** Removing a patch also removes its track device. */
+  /** Replacing the entire rack can remove a patch along with its device, or
+   * give it a channel of its own. */
   retain(rack: Rack) {
-    const keep = this.placed.filter(({ key }) => rack[models.get(key)!.id])
+    const keep = this.placed.filter(({ key }) => placeable(rack, models.get(key)!.id))
     if (keep.length !== this.placed.length) this.write(keep)
   }
 
@@ -149,7 +153,7 @@ export class DeviceOwners {
     }
     if (!this.project.constellation[model.id]) throw RangeError('Missing device patch.')
     const row = Object.freeze({ id: previous?.id ?? next, key, track })
-    this.write([...this.state.placed.filter(d => d.key !== key), row], previous ? next : next + 1)
+    this.write([...this.placed.filter(d => d.key !== key), row], previous ? next : next + 1)
   }
 
   /** Reorder only the positions of peers, leaving other tracks in place. */
@@ -160,23 +164,14 @@ export class DeviceOwners {
     if (from < 0 || !Number.isInteger(index) || !peers[index]) throw RangeError('No such place')
     peers.splice(index, 0, ...peers.splice(from, 1))
     let i = 0
-    this.write(this.state.placed.map(d => (same(d) ? (peers[i++] ?? d) : d)))
+    this.write(this.placed.map(d => (same(d) ? (peers[i++] ?? d) : d)))
   }
 
   take(placement: Placement) {
-    const { placed } = this.state
+    const { placed } = this
     const index = placed.findIndex(d => d.id === placement.id && d.track === placement.track)
     const row = placed[index]
-    if (!row || row.key !== placement.key || !models.has(row.key)) throw RangeError('No such placement')
-    const visit = this.visit
+    if (!row || row.key !== placement.key) throw RangeError('No such placement')
     this.write(placed.toSpliced(index, 1))
-    return () => {
-      const model = models.get(row.key)!
-      if (visit !== this.visit || this.find(row.key) || !this.project.tracks.midi.includes(row.track))
-        return false
-      if (!this.project.constellation[model.id]) return false
-      this.write(this.state.placed.toSpliced(index, 0, row))
-      return true
-    }
   }
 }

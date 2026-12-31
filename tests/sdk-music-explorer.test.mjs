@@ -239,6 +239,18 @@ test('saving user presets stays outside history and loading one makes a named st
   assert.ok(source.list().some(item => item.name === 'Mine'))
 })
 
+test('only Duet has buttons to open files, also in a view that nobody sees', t => {
+  const { window, api } = mounted(t)
+  for (const [deck, files] of [[api.createClipDeck(), 4], [new api.MusicProject().clips, 0]]) {
+    const view = window.document.createElement('div')
+    const strips = api.mountClips(view, deck)
+    // Duet opens one audio file and one EQ file for each of its two tracks.
+    assert.equal(view.querySelectorAll('input[type=file]').length, files)
+    assert.equal(view.querySelectorAll('.pick,.load').length, files)
+    strips.close()
+  }
+})
+
 test('internal prints and Clear travel without putting audio in the song', async t => {
   const { desk, h, settle } = mounted(t)
   const strip = desk.mixer.tracks[0]
@@ -322,23 +334,21 @@ test('Explorer and History follow a Constellation effect from the instrument to 
   assert.ok(!desk.desktop.apps.some(a => a.id.startsWith('constellation-')))
 })
 
-test('Explorer gives a hidden instrument strip one effect address on its MIDI track', async t => {
+test('Explorer lists an effect once, on the strip that holds it', async t => {
   const { api, desk, p, h, app, settle, search } = mounted(t)
   const view = await app('explorer')
   const uid = 'constellation:bentreed'
   p.addMidiTrack()
   api.addDevice(p, 1, 'chain:onewave')
-  p.routeAudio(1, 'source')
   await settle()
   api.addDevice(p, 1, uid)
   await settle()
-  assert.ok(!p.hasStrip('Synth'))
+  const strip = p.audioTo(1)
   await search(view, 'Bent Reed Saloon')
   const places = () => [...view.querySelector('tree-view').shadowRoot.querySelectorAll('[role=treeitem]')]
     .map(row => row.dataset.id).filter(id => id.endsWith('/' + uid))
-  assert.deepEqual(places(), ['1/' + uid])
+  assert.deepEqual(places(), [strip + '/' + uid])
   assert.equal(h.step(h.line.at).name, 'Add Bent Reed Saloon')
-  assert.equal(h.step(h.line.at).track, 'MIDI 1')
   api.addStripDevice(p, 'Master', uid)
   await settle()
   assert.deepEqual(places(), ['Master/' + uid])

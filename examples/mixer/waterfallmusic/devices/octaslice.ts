@@ -96,7 +96,9 @@ function unpack(p: Patch, keys: string[], base: number, word: number) {
 }
 const sceneKey = (scene: number, g: number) => 'bank' + scene + 'Word' + g
 const trackKey = (slot: number, g: number) => 'take' + slot + 'Word' + g
-// Each of the 16 alternate gate positions has three packed lane groups.
+// Every scene has 25 registers for the pattern and its lanes, then these 48.
+// They hold the same three packed lane groups for each noncentral gate position,
+// where -1 turns the center row and 0 is silence.
 const alternateWords = slots
   .filter(i => i !== 8)
   .flatMap(slot =>
@@ -145,7 +147,6 @@ function savedScene(p: Patch, to: number) {
       0,
     )
   }
-  // As on the live grid, -1 rotates the center and zero is silence.
   for (const { key, stored } of sceneWords[to]!) out[stored] = p[key]!
   return out
 }
@@ -185,7 +186,7 @@ function sceneChange(lib: LoopLibrary, p: Patch, index: number) {
   const result: Patch = { ...savedScene(p, p.scene!), scene: index }
   for (const group of groups) for (const key of group.keys) result[key] = next[key]!
   for (const lane of lanes) for (const [key] of channelFields) result[key + lane] = next[key + lane]!
-  for (const { key } of alternateWords) result[key] = next[key] ?? -1
+  for (const { key } of alternateWords) result[key] = next[key]!
   return result
 }
 function maskAt(p: Patch, slot: number, lane: number) {

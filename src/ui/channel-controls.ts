@@ -104,16 +104,17 @@ export class MixerChannelName extends LitElement {
 customElements.define('mixer-channel-name', MixerChannelName)
 
 /** Where the sends to one return start: before the level, pan and mute of a channel,
- * or behind them. An older song can still start them behind pan alone. */
+ * or behind them. */
 export class MixerSendMode extends LitElement {
   static override properties = { label: {}, mode: {} }
   declare label: string
-  declare mode: SendMode
+  declare mode: 'pre' | 'post'
   static override styles = css`
     :host { display: grid; gap: 2px; min-width: 0; font: 600 10px/1.2 system-ui, sans-serif; }
     button {
       width: 100%;
-      min-height: 26px;
+      /* As tall as the menus beside it, so that all faders stand on one line. */
+      min-height: 24px;
       padding: 0 3px;
       color: var(--route-ink, inherit);
       font: 600 11px/1.2 system-ui, sans-serif;
@@ -130,9 +131,8 @@ export class MixerSendMode extends LitElement {
   protected override render() {
     const pre = this.mode === 'pre'
     return html`Sends ${toggleButton({
-      text: pre ? 'Pre' : this.mode === 'post' ? 'Post' : 'Post Pan',
+      text: pre ? 'Pre' : 'Post',
       label: this.label + ' Pre', pressed: pre,
-      hint: pre ? 'Before pan, level and mute' : this.mode === 'post' ? 'After pan, level and mute' : 'After pan and mute, before level',
     }, () => emit<SendMode>(this, 'send-mode-change', pre ? 'post' : 'pre'))}`
   }
 }

@@ -282,6 +282,7 @@ export function fogKernel(rate: number, fft: typeof fourier) {
       line[heads[j]!] = Math.abs(x) < 1e-10 ? 0 : x
       heads[j] = (heads[j]! + 1) % line.length
     }
+    // Each side has one line of its own and shares the other two.
     wetL = 0.55 * (damped[1]! + damped[2]! + damped[3]!)
     wetR = 0.55 * (damped[0]! + damped[2]! + damped[3]!)
   }

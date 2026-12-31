@@ -86,10 +86,12 @@ export const series: Record<string, Surface> = {
       display:grid;grid-template-columns:minmax(0,1fr);padding:7px;gap:8px;color:#fff3d1;border-radius:24px 24px 8px 8px;
       background:linear-gradient(#19665d,#103f3e 34%,#113c3b 78%,#195852)">
       <style>
+        .s10c-sweep:has(.cluster){display:grid;gap:5px;padding:5px 0;border-block:1px dashed #ffc771}
+        .s10c:has([data-rice-static]) .s10c-sweep,
+        .s10c:has([data-rice-full]) .channel:has([data-key=amount]) {display:none}
         .s10c-bank{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
         .s10c-bank>.cluster{min-width:0;flex:1 1 156px}
         .s10c-bank>.cluster+.cluster{--hull:#543332;--accent:#ffad75}
-        .s10c-sweep:has(.cluster){display:grid;gap:5px;padding:5px 0;border-block:1px dashed #ffc771}
         @container (max-width:340px){
           section.s10c .cluster{grid-template-columns:minmax(0,1fr)}
           .s10c-bank>.cluster{flex-basis:100%}
@@ -113,18 +115,18 @@ export const series: Record<string, Surface> = {
       ${p.inlet}
       ${p.notice}
       <div class="s10c-bank" role="group" aria-label="Capture">
-        ${p.dials('window freeze', 'slide')}
-        ${p.dials('speed scan', 'dial')}
+        ${p.dials('engine window delayWindow freeze', 'slide')}
+        ${p.dials('speed scan spacing', 'dial')}
       </div>
       ${p.art}
       ${p.programs}
       <div role="group" aria-label="Grains" style="display:grid;gap:4px;--accent:#ffc170;--hull:#45352c">
         ${p.dials('size fade', 'dial')}
-        ${p.dials('pitch scatter stereo', 'slide')}
+        ${p.dials('pitch scatter delayPitch jitter stereo', 'slide')}
       </div>
-      <div class="s10c-sweep" role="group" aria-label="Pitch sweep">
+      <div class="s10c-sweep" role="group" aria-label="Modulation">
         ${p.dials('low high', 'slide')}
-        ${p.dials('rate amount', 'dial')}
+        ${p.dials('rate waveRate amount', 'dial')}
       </div>
       <div class="s10c-bank" role="group" aria-label="Blend">
         ${p.dials('wet dry', 'rail')}

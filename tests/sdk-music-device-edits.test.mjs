@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
-  catalog, constellation, devicesOn, laneOf, mixerBuses, noteSources, players,
+  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
+  catalog, constellation, deviceBank, devicesOn, laneOf, mixerBuses, noteSources, players,
   stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -29,22 +29,15 @@ const heard = (project, n) => {
   return project.tracks.audio.includes(bus) && busAudible(project.settings, bus) && !!project.audioInputs().get(bus)
 }
 
-test('the undo of the pads never takes the Sampler off its track', t => {
+test('Undo brings the Sampler back to its track with its first note', t => {
   const { project } = desk(t, 2)
   const { sampler } = project
   addDevice(project, 1, 'sampler')
-  assert.equal(sampler.canUndo, false, 'A new Sampler has nothing to undo')
   sampler.route({ baseNote: 40 })
-  const undo = on(project, 1, 'sampler').remove()
+  const undo = undoOf(t, project, () => on(project, 1, 'sampler').remove())
   assert.equal(sampler.routing.channel, 0)
   undo()
   assert.deepEqual({ ...sampler.routing }, { channel: 1, baseNote: 40, keyPad: 0 })
-  on(project, 1, 'sampler').remove()
-  addDevice(project, 2, 'sampler')
-  sampler.undo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 36, keyPad: 0 }, 'The base note goes back, the Sampler stays')
-  sampler.redo()
-  assert.deepEqual({ ...sampler.routing }, { channel: 2, baseNote: 40, keyPad: 0 })
 })
 
 test('with 16 audio tracks a new instrument shares a strip and is heard', t => {
@@ -87,7 +80,7 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   assert.equal(docs.save(), before)
 })
 
-test('steps that no longer fit stay away whole, and come back when they do', t => {
+test('Undo brings the steps of every part back', t => {
   const { project, s, docs } = desk(t, 2)
   const written = bar => ({ steps: s.steps(1, 0).map((step, i) => (i ? step : { ...step, velocity: 90, bar })) })
   // The part that plays is in the last of three slots.
@@ -96,63 +89,12 @@ test('steps that no longer fit stay away whole, and come back when they do', t =
   s.setNotePattern(1, 4, written(5))
   s.launch(1, 4)
   addDevice(project, 1, 'generator:rill')
-  const undo = on(project, 1, 'px').remove()
-  s.setStep(2, 1, { velocity: 90, bar: 4 })
   const before = docs.save()
-  assert.throws(undo, /16 bars/)
-  assert.equal(docs.save(), before, 'Not a part of it came back')
-  s.setStep(2, 1, { bar: 1 })
-  s.setNotePattern(1, 1, { baseNote: 72 })
+  const undo = undoOf(t, docs, () => on(project, 1, 'px').remove())
+  assert.deepEqual([0, 1, 4].map(slot => s.occupied(1, slot)), [false, false, false])
   undo()
   assert.deepEqual([0, 1, 4].map(slot => s.steps(1, slot)[0].bar), [2, 3, 5])
-  assert.equal(s.notePattern(1, 1).baseNote, 72, 'The later edit wins')
-})
-
-test('a device never returns to another track with the same number', t => {
-  const { project, strips: [a, b] } = desk(t, 1, 2)
-  project.routeAudio(1, b)
-  addDevice(project, 1, 'chain:pitch')
-  addDevice(project, 1, 'strip:Reverb')
-  const undo = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
-  const history = songHistory(t, project)
-  project.removeMidiTrack(1)
-  history.undo()
-  project.removeAudioTrack(b)
-  history.undo()
-  for (const back of undo) back()
-  assert.deepEqual(keys(project, 1), ['px', 'chain:pitch', 'strip:Reverb'], 'The same track, there again')
-  const later = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
-  project.removeMidiTrack(1)
-  project.removeAudioTrack(b)
-  assert.deepEqual([project.addMidiTrack(), project.addAudioTrack()], [1, b])
-  project.routeAudio(1, b)
-  for (const back of later) back()
-  assert.deepEqual(keys(project, 1), ['px'])
-  assert.ok(project.tracks.audio.includes(a))
-})
-
-test('a generator comes back with the settings it has now', t => {
-  const { project, s } = desk(t, 1)
-  addDevice(project, 1, 'generator:rill')
-  addDevice(project, 1, 'px')
-  on(project, 1, 'generator:rill').settings.write({ threshold: 58 })
-  const undo = on(project, 1, 'generator:rill').remove()
-  const state = s.generator(1)
-  s.setGenerator(1, { ...state, patches: { rill: { ...state.patches.rill, threshold: 0 } } })
-  undo()
-  assert.deepEqual([s.generator(1).active, s.generator(1).layer], ['rill', true])
-  assert.equal(on(project, 1, 'generator:rill').settings.read().threshold, 0)
-})
-
-test('a chain device comes back without its old values where newer ones were set', t => {
-  const { project, s } = desk(t, 1)
-  addDevice(project, 1, 'chain:range')
-  on(project, 1, 'chain:range').settings.write({ lowNote: 30, highNote: 90 })
-  const undo = on(project, 1, 'chain:range').remove()
-  const cleared = s.chain(1)
-  s.setChain(1, { ...cleared, values: { ...cleared.values, lowNote: 44 } })
-  undo()
-  assert.deepEqual(on(project, 1, 'chain:range').settings.read(), { lowNote: 44, highNote: 90 })
+  assert.equal(docs.save(), before)
 })
 
 test('restoring Studio instruments leaves other switches alone', t => {
@@ -176,9 +118,10 @@ test('a sound goes quiet with its track as it does by itself, and both undo the 
   const { project, docs } = desk(t, 1)
   project.tune({ audioBells: 33 })
   addDevice(project, 1, 'studio:bells')
+  project.tune({ audioBells: 33 })
   const before = docs.save()
   const saved = () => JSON.parse(docs.save())
-  const undo = on(project, 1, 'studio:bells').remove()
+  const undo = undoOf(t, docs, () => on(project, 1, 'studio:bells').remove())
   const alone = saved()
   undo()
   assert.equal(docs.save(), before)
@@ -195,7 +138,7 @@ test('a modulator stops with its track instead of following its own clock', t =>
   const { project, docs } = desk(t, 1)
   addDevice(project, 1, 'constellation:cascade8')
   const before = docs.save()
-  const undo = on(project, 1, 'constellation:cascade8').remove()
+  const undo = undoOf(t, docs, () => on(project, 1, 'constellation:cascade8').remove())
   const alone = project.constellation.cascade8
   undo()
   const history = songHistory(t, project)
@@ -224,7 +167,7 @@ test('WF-33 leaves the program of its channel alone', t => {
     same('added')
     const sound = program < 4 ? program : 2
     assert.equal(project.settings.audioWf33Sound, sound)
-    const undo = on(project, 1, 'wf33').remove()
+    const undo = undoOf(t, docs, () => on(project, 1, 'wf33').remove())
     same('removed')
     undo()
     same('back')
@@ -255,31 +198,23 @@ test('WF-33 gives a channel without a program back as it was', t => {
   assert.equal(project.settings.audioWf33Sound, 2)
   addDevice(project, 2, 'wf33')
   assert.deepEqual([1, 2].map(n => s.channel(n).program), [0, 2])
-  const undo = on(project, 2, 'wf33').remove()
+  const undo = undoOf(t, project, () => on(project, 2, 'wf33').remove())
   assert.equal(s.channel(2).program, 0)
   undo()
   assert.equal(project.settings.audioWf33Sound, 2)
-  const later = on(project, 2, 'wf33').remove()
-  s.setChannel(2, { program: 77 })
-  later()
-  assert.equal(s.channel(2).program, 77)
-  assert.equal(project.settings.audioWf33Sound, 2)
-  s.setChannel(2, { program: 2 })
+  assert.equal(s.channel(2).program, 2)
   on(project, 2, 'wf33').remove()
-  assert.equal(s.channel(2).program, 2, 'Somebody set this one')
+  assert.equal(s.channel(2).program, 0, 'Also when it had come back')
 })
 
 test('WF-33 never puts the program of one song into another', t => {
   const { project, s, docs } = desk(t, 1)
   project.tune({ audioWf33Sound: 2 })
   addDevice(project, 1, 'wf33')
-  const undo = on(project, 1, 'wf33').remove()
-  undo()
+  undoOf(t, docs, () => on(project, 1, 'wf33').remove())()
   docs.load(docs.save().replace('"tempo":120', '"tempo":90'))
   on(project, 1, 'wf33').remove()
   assert.equal(s.channel(1).program, 2)
-  undo()
-  assert.equal(project.receiver.channel, 0, 'The way back belonged to the other song')
 })
 
 const instrument = catalog().filter(row => row.key.startsWith('chain:') && row.kind === 'instrument')
@@ -373,4 +308,38 @@ test('PX has a switch while a generator plays beside or over its steps', t => {
   assert.deepEqual(devicesOn(project, 1).map(d => d.bypassed), [false, false])
   s.setStep(1, 1, { velocity: 0 })
   assert.equal(canBypass(px()), false, 'Without steps it would only disappear')
+})
+
+test('a pad deck recalls each grid of a scene as its register says', () => {
+  const html = (strings, ...values) => ({ strings, values })
+  const visit = part =>
+    Array.isArray(part) ? part.flatMap(visit) : part?.strings ? [part, ...part.values.flatMap(visit)] : []
+  for (const id of ['octaslice', 'cracklebank']) {
+    const d = deviceBank.get(id)
+    const click = (patch, label) => {
+      const next = { ...patch }
+      const face = d.face({
+        html, svg: html, patch, tick: -1, now: () => -1, channel: 1, tempo: 120, notes: [], controls: [], length: 16,
+        change: values => Object.assign(next, values),
+      })
+      for (const { strings, values } of visit(face)) {
+        const i = strings.findIndex((text, i) =>
+          text.endsWith('@click=') && (values.includes(label) || strings[i + 1]?.startsWith('>' + label + '<')))
+        if (i < 0) continue
+        values[i]({ detail: 0, currentTarget: {} })
+        return next
+      }
+      assert.fail('No button ' + label)
+    }
+    const live = d.dials.find(f => f.label === 'Grid 10 register 01')
+    const stored = d.dials.find(f => f.label === 'Scene 02 Grid 10 register 01')
+    assert.deepEqual([stored.min, stored.max], [live.min, live.max])
+    const start = { ...Object.fromEntries(d.dials.map(f => [f.key, f.value])), gates0: 1, target: 1 }
+    const saved = click(start, 'Store scene')
+    // -1 turns the row in the middle, 0 is silence, and 1 is the first step of the first lane.
+    for (const value of [-1, 0, 1, live.max]) {
+      assert.equal(click({ ...saved, [stored.key]: value }, 'Edit scene 02')[live.key], value, id + ' ' + value)
+      assert.equal(click({ ...start, [live.key]: value }, 'Store scene')[stored.key], value, id + ' stores ' + value)
+    }
+  }
 })

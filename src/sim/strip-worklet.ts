@@ -65,7 +65,7 @@ function register(name: string, channel: typeof workletInput, make: (rate: numbe
         else if (data === 'read') {
           const valves = this.dsp.valves
           this.port.postMessage(valves ? { values: this.dsp.meter, valves } : this.dsp.meter)
-        } else this.dsp.update(data)
+        } else this.dsp.update(data as object)
       }
     }
     process([input]: Float32Array[][], [output]: [[Float32Array, Float32Array]]) {

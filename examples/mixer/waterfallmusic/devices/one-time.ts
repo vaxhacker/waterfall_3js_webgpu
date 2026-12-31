@@ -157,7 +157,6 @@ export function timeControls(
           html,
           {
             label: 'Alignment quality',
-            hint: 'Draft skips pitch analysis. Fine searches more splice locations.',
             choices: ['Draft', 'Normal', 'Fine'],
           },
           p.warpQuality ?? 1,
@@ -221,7 +220,6 @@ export function timeControls(
           html,
           {
             label: 'Warp mode',
-            hint: 'Preserve keeps the original duration. Fit beats follows the clock. Re-pitch links pitch and speed. Stretch sets a free duration.',
             choices: modes,
           },
           mode,
@@ -259,7 +257,6 @@ export function timeControls(
           html,
           {
             label: 'Musical length',
-            hint: 'Choose a note length or beat count',
             choices: divisions.map((n, i) => lengths[i] ?? n + ' beats'),
             placeholder: 'Custom',
           },
@@ -283,7 +280,6 @@ export function timeControls(
               html,
               {
                 label: 'Stretch material',
-                hint: 'Set the algorithm and its controls together. Keeps your length and markers.',
                 choices: profiles.map(([name]) => name),
                 placeholder: 'Custom',
               },

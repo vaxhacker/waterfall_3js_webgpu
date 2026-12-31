@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
-  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
+  songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
   constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, stripDevices,
   studioApp, synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
@@ -97,9 +97,8 @@ test('devices on a track can be added, bypassed, moved and removed through one i
   pitch.moveTo(1)
   assert.deepEqual(titles(), ['PX-24XXL', 'Timing', 'Transpose'])
   assert.throws(() => pitch.moveTo(2), RangeError)
-  const undo = pitch.remove()
+  const undo = undoOf(t, project, () => pitch.remove())
   assert.deepEqual(titles(), ['PX-24XXL', 'Timing'])
-  undo()
   undo()
   assert.deepEqual(titles(), ['PX-24XXL', 'Timing', 'Transpose'])
   assert.equal(on(project, n, 'chain:pitch').bypassed, true)
@@ -132,7 +131,7 @@ test('PX-24XXL is there unless a generator plays in its place and it holds nothi
   assert.equal(on(project, n, 'px').bypassed, false)
 
   const before = docs.save()
-  const undo = on(project, n, 'px').remove()
+  const undo = undoOf(t, docs, () => on(project, n, 'px').remove())
   assert.deepEqual(keys(project, n), ['generator:acidrain'])
   assert.ok(!sequence.steps(n).some(step => step.velocity))
   undo()
@@ -146,7 +145,7 @@ test('PX-24XXL is there unless a generator plays in its place and it holds nothi
   assert.equal(on(project, n, 'px').bypassed, false)
   assert.equal(on(project, n, 'px').canBypass, false)
 
-  const back = on(project, n, 'generator:notemotel').remove()
+  const back = undoOf(t, docs, () => on(project, n, 'generator:notemotel').remove())
   assert.deepEqual(keys(project, n), ['px'])
   back()
   assert.deepEqual(keys(project, n), ['px', 'generator:notemotel'])
@@ -158,7 +157,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
   const { sequence } = project
   const n = project.addMidiTrack()
   notes(sequence, n)
-  // The SDK can interleave MIDI processors, instruments and audio effects.
+  // Added in an order that the signal does not take.
   for (const id of ['spectraveil', 'pitch', 'amp', 'pulseforge', 'timing', 'cabinet', 'length'])
     sequence.editChain(n, { add: id })
   addDevice(project, n, 'wf33')
@@ -221,12 +220,11 @@ test('every device that fits a track goes there, is heard, comes off without a t
     }
     const audio = project.tracks.audio
     const before = docs.save()
-    const undo = device.remove()
+    const undo = undoOf(t, docs, () => device.remove())
     assert.ok(!trackDevices(project, n).some(d => d.uid === uid), key)
     assert.deepEqual(project.tracks.audio, audio, key + ' leaves the audio track')
     assert.equal(project.audioInputs().size, 0, key + ' leaves no route')
     if (effect && scope === 'song') assert.equal(project.constellation[key.split(':')[1]], undefined)
-    assert.equal(typeof undo, 'function')
     undo()
     assert.equal(docs.save(), before, key)
     if (scope === 'song') {
@@ -236,8 +234,7 @@ test('every device that fits a track goes there, is heard, comes off without a t
       if (kind === 'instrument') assert.notEqual(project.audioTo(other), 'off', key)
     }
     project.removeMidiTrack(n)
-    undo()
-    assert.deepEqual(trackDevices(project, n), [], key + ' stays with its track')
+    assert.deepEqual(trackDevices(project, n), [], key + ' leaves with its track')
   }
 })
 
@@ -340,8 +337,7 @@ test('every device with numbers takes its factory programs and reads them back',
     const device = trackDevices(project, n).find(d => d.uid === uid)
     check(device.entry, device.settings)
     programs += device.settings.factory.length
-    const undo = row.key === 'px' ? undefined : device.remove()
-    assert.ok(undo || row.key === 'px')
+    if (row.key !== 'px') device.remove()
   }
   assert.ok(programs > 1200, programs + ' programs')
   assert.equal(project.sequence.tempo, tempo)
@@ -562,20 +558,11 @@ test('effects from the mixer sit on the strip the track plays into, in the order
   assert.equal(reverb().bypassed, true, 'A preset leaves the switch alone')
   assert.notEqual(project.sequence.tempo, 90)
 
-  // Out and back in, also when the rack changed in between.
   const before = docs.save()
-  let undo = reverb().remove()
+  const undo = undoOf(t, docs, () => reverb().remove())
   assert.ok(!keys(project, one).includes('strip:Reverb'))
   undo()
   assert.equal(docs.save(), before)
-  undo = on(project, one, 'strip:Gate').remove()
-  addDevice(project, one, 'strip:Tape')
-  undo()
-  undo()
-  assert.deepEqual(project.settings.effectChains[bus], ['Gate', 'EQ', 'Reverb', 'Tape'])
-  undo = reverb().remove()
-  on(project, one, 'strip:Tape').remove()
-  undo()
   assert.equal(reverb().bypassed, true)
   assert.equal(reverb().settings.read().audioRoom, 9)
 })
@@ -661,35 +648,29 @@ test('each vintage circuit goes into EQ+ and keeps its own knobs', t => {
   eq().settings.write({ model: 'program', lift: 9 })
   assert.deepEqual([eq().settings.read().model, eq().settings.read().lift, eq().bypassed], ['program', 9, true])
   assert.throws(() => eq().settings.write({ model: 'nothing' }), RangeError)
-  eq().remove()()
+  undoOf(t, project, () => eq().remove())()
   assert.deepEqual([eq().settings.read().lift, eq().bypassed], [9, true])
 })
 
-test('an implicit Studio rack stays in place until somebody edits it', t => {
+test('a rack that nobody has arranged stays as it is until somebody edits it', t => {
   const { project, docs } = desk(t)
   const n = project.addMidiTrack()
   const bus = project.addAudioTrack()
   project.routeAudio(n, bus)
-  // No saved rack: a filter that is up and an EQ+ in its first place.
-  const values = Object.fromEntries(vintageUnits[4].dials.map(d => [d.key, d.start]))
-  project.tune({ ['audioMix' + bus + 'Bass']: 4, vintageEQ: { [bus]: { id: vintageUnits[4].id, on: true, values } } })
+  // No saved rack, but a filter that is up.
+  project.tune({ ['audioMix' + bus + 'Bass']: 4 })
   assert.equal(project.settings.effectChains[bus], undefined)
   const before = docs.save()
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
-  assert.equal(docs.save(), before)
-  const undo = on(project, n, 'strip:EQ+').remove()
   assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
+  assert.equal(docs.save(), before)
+  const undo = undoOf(t, docs, () => on(project, n, 'strip:EQ').remove())
+  assert.deepEqual(keys(project, n), ['px'])
   undo()
   assert.equal(docs.save(), before)
   // A flat EQ would drop out of an unsaved rack.
   const eq = on(project, n, 'strip:EQ')
   eq.settings.write(eq.settings.factory.find(p => p.name === 'Default').patch)
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
-  on(project, n, 'strip:EQ+').setBypassed(true)
-  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
-  on(project, n, 'strip:EQ+').moveTo(1)
-  assert.deepEqual(keys(project, n), ['px', 'strip:EQ', 'strip:EQ+'])
-  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
 })
 
 test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {
@@ -730,10 +711,10 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   ].sort())
 })
 
-// Audio 01 to 16, and one of the other instrument strips.
+// Audio 01 to 16, and one of the strips that match no MIDI channel.
 const blank = new MusicProject()
 const slots = Array.from({ length: 16 }, (_, i) => blank.audioTo(i + 1))
-const extraStrip = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
+const spare = Object.keys(blank.settings).map(key => /^audioMix(\w+)Mute$/.exec(key)?.[1])
   .find(id => id && !slots.includes(id))
 blank.close()
 /** A project with new MIDI channels and no audio channel. */
@@ -888,16 +869,25 @@ test('an opened song connects only what never had an instrument', t => {
 
 test('no song grows past 16 audio channels by itself', t => {
   const p = empty(t)
-  // Strip routes can fill the desk without the matching strip.
-  for (const id of [...slots.slice(1), extraStrip]) p.routeStrip(id, 'sends')
+  // Another strip holds the place of the matching one.
+  for (const id of [...slots.slice(1), spare]) p.routeStrip(id, 'sends')
   assert.equal(p.tracks.audio.length, 16)
   p.sequence.editChain(1, { add: 'glassfin' })
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 16)
   // Making room is no reason to connect something later.
-  p.removeAudioTrack(extraStrip)
+  p.removeAudioTrack(spare)
   assert.equal(p.audioTo(1), 'off')
   assert.equal(p.tracks.audio.length, 15)
+})
+
+test('a refused seventeenth strip leaves the first instrument free to connect', t => {
+  const p = empty(t)
+  for (const id of slots) p.routeStrip(id, 'sends')
+  assert.throws(() => p.routeAudio(1, spare), /16\/16 audio tracks are in use/)
+  addDevice(p, 1, 'chain:glassfin')
+  assert.equal(p.audioTo(1), slots[0])
+  assert.equal(p.tracks.audio.length, 16)
 })
 
 test('with all 16 audio channels in use, a new instrument shares one instead of staying silent', t => {

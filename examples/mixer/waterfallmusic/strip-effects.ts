@@ -8,7 +8,6 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
 import {
   availableEffects,
-  emptyChains,
   insertOrder,
   type HostedInsert,
   type RackEffect,
@@ -158,16 +157,11 @@ function powerKey(track: TrackId, effect: Dialled) {
 // ── EQ+ ─────────────────────────────────────────────────────────────────
 
 const unitOf = (id: unknown) => vintageUnits.find(unit => unit.id === id)
-/** Studio can enable EQ+ directly in vintageEQ without an explicit rack. */
 function boardOn(s: Settings, track: TrackId): Vintage {
   const unit = vintageUnits[0]!
-  return (
-    s.vintageEQ?.[track] ??
-    s.vintageFX?.[track]?.['EQ+'] ?? { id: unit.id, on: false, values: starting(unit) }
-  )
+  return s.vintageFX?.[track]?.['EQ+'] ?? { id: unit.id, on: false, values: starting(unit) }
 }
 function putBoard(s: Settings, track: TrackId, board: Vintage): Partial<Settings> {
-  if (s.vintageEQ?.[track]) return { vintageEQ: { ...s.vintageEQ, [track]: board } }
   return { vintageFX: { ...s.vintageFX, [track]: { ...s.vintageFX?.[track], 'EQ+': board } } }
 }
 /** Dials of another circuit are left out. A new circuit starts from its own. */
@@ -184,8 +178,9 @@ function retuned(board: Vintage, { model = board.id, ...values }: Values): Vinta
 
 // ── One effect ──────────────────────────────────────────────────────────
 
-/** Settings can enable a strip effect directly. Pin the rack on its first
- * edit so that bypassing an effect or flattening a curve keeps it visible. */
+/** A strip whose rack nobody has edited only shows an effect while it does something.
+ * Write the rack down with the first edit, so that a bypass or a flat curve
+ * cannot make it disappear. */
 const pinned = (s: Settings, track: TrackId): Partial<Settings> =>
   s.effectChains?.[track] ? {} : arrangeRack(s, track, rackOrder(s, track))
 
@@ -243,49 +238,7 @@ export function addEffect(s: Settings, track: TrackId, effect: RackEffect, model
   return { ...patch, ...putBoard(next, track, retuned(boardOn(next, track), { model })) }
 }
 
-// ── Taking one out and putting it back ──────────────────────────────────
-
-const banks = ['effectChains', 'vintageEQ', 'vintageFX'] as const
-type RackSettings = Readonly<Record<(typeof banks)[number], unknown>>
-function rackOn(s: Settings, track: TrackId): RackSettings {
-  return {
-    effectChains: s.effectChains?.[track],
-    vintageEQ: s.vintageEQ?.[track],
-    vintageFX: s.vintageFX?.[track],
-  }
-}
-/** The bank with this strip as it was. The other strips keep theirs. */
-function withRack(s: Settings, track: TrackId, before: Settings) {
-  const patch: Record<string, unknown> = {}
-  for (const bank of banks) {
-    // Even an EQ+ that left its bank entirely keeps its saved position.
-    const next: Record<string, unknown> = {}
-    const keys = Object.keys({ ...before[bank], ...s[bank] }) as TrackId[]
-    for (const id of keys) {
-      const row = (id === track ? before : s)[bank]?.[id]
-      if (row !== undefined) next[id] = row
-    }
-    patch[bank] = Object.keys(next).length ? next : bank === 'effectChains' ? emptyChains : null
-  }
-  return patch as Partial<Settings>
-}
-
-/** Take an effect out. Its dials stay in the song, as in WaterfallSim. The
- * second function returns the edit that puts it back into the rack of today. */
-export function removeEffect(s: Settings, track: TrackId, effect: RackEffect) {
-  const at = rackOrder(s, track).indexOf(effect)
-  const off = effectOff(s, track, effect)
-  const patch = editRack(s, track, { remove: effect }) ?? {}
-  const left = JSON.stringify(rackOn({ ...s, ...patch }, track))
-  const back = (now: Settings): Partial<Settings> => {
-    const order = rackOrder(now, track)
-    if (order.includes(effect)) return {}
-    if (JSON.stringify(rackOn(now, track)) === left) return withRack(now, track, s)
-    const rack = arrangeRack(now, track, order.toSpliced(Math.min(at, order.length), 0, effect))
-    return { ...rack, ...(off ? switchEffect({ ...now, ...rack }, track, effect, true) : {}) }
-  }
-  return { patch, back }
-}
+// ── The order on a strip ────────────────────────────────────────────────
 
 /** Music saves strip addresses in the effect slots. Native settings still
  * describe just the native sub-sequence, in its actual playback order. */
@@ -323,45 +276,25 @@ export function moveEffect(project: MusicProject, bus: TrackId, stage: Stage, to
   })
 }
 
-/** Restore only this effect, at its old index in today's chain. */
+/** Take an effect out. The dials of a Studio effect stay in the song, as in WaterfallSim. */
 export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
   const order = stripOrder(project, bus)
   const index = order.findIndex(item => stageKey(item) === stageKey(stage))
-  if (index < 0) return () => {}
+  if (index < 0) return
   const item = order[index]!
-  const before = project.constellation
-  const strip = project.trackId(bus)
-  const there = project.hasStrip(bus)
-  const native = typeof item === 'string' ? removeEffect(project.settings, bus, item) : undefined
   const left = order.toSpliced(index, 1)
   const hosted = !!project.inserts.order[bus]?.length
   project.batch(() => {
-    if (native) project.tune(native.patch, { keepClock: true })
+    if (typeof item === 'string') {
+      const patch = editRack(project.settings, bus, { remove: item })
+      if (patch) project.tune(patch, { keepClock: true })
+    }
     if (hosted) {
-      const rack = positions(before, left)
+      const rack = positions(project.constellation, left)
       if (typeof item !== 'string') delete rack[insertId(item)]
       project.setConstellation(rack)
     }
   })
-  return () => {
-    if (project.hasStrip(bus) !== there || project.trackId(bus) !== strip) return
-    const now = stripOrder(project, bus)
-    if (typeof item === 'string' && now.includes(item)) return
-    if (typeof item !== 'string' && project.constellation[insertId(item)]) return
-    const next = now.toSpliced(Math.min(index, now.length), 0, item)
-    project.batch(() => {
-      if (native) project.tune(native.back(project.settings), { keepClock: true })
-      if (!hosted && !project.inserts.order[bus]?.length) return
-      const rack: Rack = {}
-      // Preserve the order of the saved keys on a plain undo.
-      for (const key of Object.keys({ ...before, ...project.constellation })) {
-        const slot =
-          typeof item !== 'string' && insertId(item) === key ? before[key] : project.constellation[key]
-        if (slot) rack[key] = slot
-      }
-      project.setConstellation(positions(rack, next))
-    })
-  }
 }
 
 // ── Factory programs ────────────────────────────────────────────────────

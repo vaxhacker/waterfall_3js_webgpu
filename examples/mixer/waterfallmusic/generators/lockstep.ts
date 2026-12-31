@@ -322,7 +322,6 @@ function editor({ html, patch: p, change }: Face, selected: Visit | undefined) {
         html,
         {
           label: 'Stage ' + n + ' ' + label,
-          hint: disabled ? 'Repeat mode only' : label,
           style: selector,
           disabled,
           min,

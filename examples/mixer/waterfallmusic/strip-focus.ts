@@ -1,7 +1,7 @@
 import type { LitElement, ReactiveController } from 'lit'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 
-const controls = 'button, input, select, mixer-channel-name, music-route-menu'
+const controls = 'button, music-key, input, select, mixer-channel-name, music-route-menu'
 
 /** One tab stop for a row of strips. Arrow keys move along the row and Enter
  * selects, so focus alone changes nothing. Down goes into a strip. Tab then
@@ -94,7 +94,9 @@ export class StripFocus implements ReactiveController {
     const from = event.composedPath()[0]
     const strip = this.stripOf(event.target)
     if (!(from instanceof HTMLElement) || !strip) return
-    if (from !== this.number(strip)) {
+    const { target } = event
+    // The number is a music-key. The event itself comes from the button inside it.
+    if (target !== this.number(strip)) {
       // A slider and a list have their own use for Up. Escape would close the window.
       const back = event.key === 'Escape' || (event.key === 'ArrowUp' && !from.matches('input, select'))
       if (!this.entered || !back) return
@@ -105,7 +107,7 @@ export class StripFocus implements ReactiveController {
       strip.querySelector<HTMLElement>(`:is(${controls}):not(.number)`)?.focus()
     } else {
       const numbers = this.strips().map(strip => this.number(strip))
-      const at = numbers.indexOf(from)
+      const at = numbers.indexOf(target as HTMLElement)
       const last = numbers.length - 1
       const next = new Map([
         ['ArrowLeft', Math.max(0, at - 1)],

@@ -24,6 +24,7 @@ import {
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { readDevicePatch, deviceDefaults } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Patch } from '@waterfallmusic/sdk/constellation/types'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { programs } from '@waterfallmusic/sdk/constellation/faces/controls'
@@ -46,6 +47,10 @@ export interface PanelTransport {
   tick?: number
   /** Beats per minute. */
   tempo?: number
+  /** Song bar in sixteenths, tuned root and audio context rate in Hz. */
+  barSteps?: number
+  root?: number
+  sampleRate?: number
   /** The host may report a muted or unavailable signal path. */
   alert?: string
   /** The name of a mixer strip in the Input menu. Defaults to its ID. */
@@ -53,8 +58,6 @@ export interface PanelTransport {
   editor?: boolean
   /** A titlebar around the panel shows the power and the presets. */
   titled?: boolean
-  /** Supply another object for another song. The panel then forgets its undo. */
-  scene?: object | undefined
 }
 
 /** Render in a dedicated shadow root with deviceStyles. Supply the returned
@@ -81,11 +84,6 @@ const panel = directive(
   class extends AsyncDirective {
     private edit!: (values: Partial<Slot>) => void
     private patch!: (values: Patch) => void
-    /** The settings before the last program. */
-    private previous: Patch | undefined
-    private scene: object | undefined
-    /** Both sides of the last edit here. Anything else came from outside. */
-    private known: readonly Patch[] = []
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
       const spec = devices[id]!
@@ -93,13 +91,8 @@ const panel = directive(
       const mod = spec.kind === 'modulator'
       const patch =
         mod && slot.channel === 0 && slot.patch.noteSource ? { ...slot.patch, noteSource: 0 } : slot.patch
-      // Another song can put its own device into this face.
-      const same = (known: Patch) =>
-        spec.dials.every(({ key }) => key === 'noteSource' || known[key] === patch[key])
-      if (transport.scene !== this.scene || !this.known.some(same)) this.previous = undefined
-      this.scene = transport.scene
+      const active = (key: string) => spec.active?.(key, patch) ?? true
       this.edit = values => {
-        if (values.patch) this.known = [patch, values.patch]
         if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
       }
       // Input assignment belongs to the host. Neither a program nor a
@@ -138,6 +131,23 @@ const panel = directive(
             wiring.set(target.dial.key, devices[owner]!.title + ' · ' + (i + 1) + (sender.on ? '' : ' · Off'))
         })
       }
+      // A dormant assignment stays selected and can be cleared. Rebuild
+      // the options only when a mode changes which targets are available.
+      const inactive = new Set<string>()
+      if (spec.modulate) {
+        const patches = new Map<Id, Patch>()
+        for (const [name, { id, dial }] of destinations) {
+          const receiver = devices[id]
+          if (!receiver?.active) continue
+          let values = patches.get(id)
+          if (!values) {
+            const stored = rack[id]?.patch
+            values = stored ? readDevicePatch(receiver, stored) : deviceDefaults(receiver)
+            patches.set(id, values)
+          }
+          if (!receiver.active(dial.key, values)) inactive.add(name)
+        }
+      }
       const outputs = slot.destinations ?? []
       const targets = outputs.map(key => {
         const target = destinations.get(key)
@@ -150,16 +160,22 @@ const panel = directive(
         ? html`<div class="sockets">
       ${outputs.map((name, i) => {
         const assign = (key: string) => {
-          if (key && (!destinations.has(key) || occupied.has(key))) return
+          if (key && (!destinations.has(key) || occupied.has(key) || inactive.has(key))) return
           const next = outputs.map(v => (v === key ? '' : v))
           next[i] = key
           this.edit({ destinations: next })
         }
         const label = 'Output ' + (i + 1)
         const target = destinations.get(name)
-        const state = target ? (rack[target.id]?.on ? 'Mapped' : 'Destination off') : 'Free'
-        return html`<label>${label} · ${state}
-          ${guard([...outputs, ...occupied], () =>
+        const state = inactive.has(name)
+          ? ''
+          : target
+            ? rack[target.id]?.on
+              ? 'Mapped'
+              : 'Destination off'
+            : 'Free'
+        return html`<label>${label}${state ? ` · ${state}` : ''}
+          ${guard([...outputs, ...occupied, '', ...inactive], () =>
             rowMenu(
               html,
               { label },
@@ -168,7 +184,7 @@ const panel = directive(
                 ...Array.from(destinations, ([id, { name }]) => ({
                   id,
                   label: name,
-                  blocked: occupied.has(id),
+                  blocked: occupied.has(id) || inactive.has(id),
                 })),
               ],
               name,
@@ -186,7 +202,18 @@ const panel = directive(
         wiring,
         inlet,
         outlets,
-        dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
+        dials: spec.dials
+          .filter(d => (!mod || d.key !== 'noteSource') && active(d.key))
+          .map(
+            d =>
+              spec.panelDial?.(
+                d,
+                patch,
+                transport.root ?? 330,
+                transport.sampleRate ?? 44100,
+                transport.barSteps,
+              ) ?? d,
+          ),
         on: slot.on,
         change: tune,
         alert: transport.alert ?? '',
@@ -196,25 +223,14 @@ const panel = directive(
         art: faces[id]!({
           patch,
           targets,
+          running: !!running && slot.on,
+          barSteps: transport.barSteps,
           editor: transport.editor ?? true,
           change: tune,
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,
           tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : 120,
         }),
-        programs: programs(
-          spec,
-          patch,
-          next => {
-            this.previous = patch
-            this.edit({ patch: withInput(next) })
-          },
-          this.previous &&
-            (() => {
-              const previous = this.previous
-              this.previous = undefined
-              if (previous) this.edit({ patch: withInput(previous) })
-            }),
-        ),
+        programs: programs(spec, patch, next => this.edit({ patch: withInput(next) })),
       })
     }
   },

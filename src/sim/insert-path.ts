@@ -9,7 +9,7 @@ import type { AnalogState } from '@waterfallsim/studio/scene/analog-design'
 import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
 import { blkholeInsert } from '@waterfallsim/studio/scene/blkhole'
 import { blkhole, holeFields, type HoleKey } from '@waterfallsim/studio/scene/blkhole-design'
-import { afterFade, converterSeconds, delayBank, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { afterFade, converterSeconds, delayBank, driveSeconds, eqSeconds, tapeSeconds, undertowSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
@@ -45,8 +45,17 @@ export type InsertStage = 'Source' | 'Channel' | RackEffect | `host:${string}`
 type Port = Binding | HoleKey | SpaceKey | VentKey | WarmKey | GateKey | 'audioLevel' | keyof TapeDesign | keyof ConverterDesign | ReverbKey |
   'audioTempo' | 'audioTapeAHeadBypass' | 'audioTapeBHeadBypass'
 export type InsertFrame = Partial<Record<Port, number> & AnalogState & VintageBanks> & {
-  /** Fixed by the host at graph creation. Omit for the simulator's standard processing. */
-  highQualityAudio?: number
+  /** The gate opens or stays shut by the first sample, whatever the block size. */
+  gateFromFirstSample?: boolean
+  /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
+   * High notes then fold no false tones into the audible range. */
+  extraOversampling?: boolean
+  /** The other strips wait for the few frames that Tape, UNDERTOW and Drive take. */
+  alignTapeAndUndertow?: boolean
+  /** AUDIOWARMER matches its loudness within milliseconds of a sudden step in level. */
+  warmthFollowsSteps?: boolean
+  /** The transistor ladder of FUMAR0LE bends in every stage and sings at full Peak. */
+  ladderBendsEveryStage?: boolean
   effectChains?: EffectChains
   hostedChains?: HostedChains
   avenue?: import('@waterfallsim/studio/scene/avenue').AvenueRack | null
@@ -347,15 +356,15 @@ export function insertPath(
   }
   const readGlue = compressor && reader(glueFields, glue.defaults, keys)
   const readTape = deck && (aux
-    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, highQualityAudio: 0 })
-    : reader(deckFields, { ...tape.defaults, highQualityAudio: 0 }, deviceKeys(id)))
+    ? reader(headKeys.map(name => tapeKey(id, name)), { ...tape.defaults, extraOversampling: false })
+    : reader(deckFields, { ...tape.defaults, extraOversampling: false }, deviceKeys(id)))
   const readConverter = sampler && reader(converterKeys, converter.defaults, keys)
   const readHole = hole && reader(holeFields, blkhole.defaults, keys)
   const readComb = resonator && reader(spaceFields.Comb, { ...comb.defaults, loudness: 1 }, keys)
-  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, highQualityAudio: 0 }, keys)
-  const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1 }, keys)
-  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, highQualityAudio: 0 }, keys)
-  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, highQualityAudio: 0 }, keys)
+  const readDub = dub && reader(spaceFields.SPACEDUB, { ...dubDefaults, audioTempo: 96, loudness: 1, extraOversampling: false }, keys)
+  const readVent = vent && reader(ventFields, { ...fumarole.defaults, audioTempo: 96, loudness: 1, ladderBendsEveryStage: false }, keys)
+  const readWarmth = warmth && reader(warmFields, { ...audiowarmer.defaults, loudness: 1, followSteps: false }, keys)
+  const readGate = door && reader(gateFields, { ...gate.defaults, loudness: 1, fromFirstSample: false }, keys)
   const readReverb = reverb && reader(reverbFields, { ...insertReverbDefaults, audioTempo: 96, loudness: 1 }, keys)
   const allowTape = deck && hostEnabled(id, 'Tape')
   const allowGlue = compressor && hostEnabled(id, 'Glue')
@@ -428,8 +437,10 @@ export function insertPath(
   // Reserve the requested clock while its module loads so the warming
   // path starts with the final residual tap. Fall back if loading fails.
   const tow = colors.find(stage => stage.name === 'UNDERTOW')
-  let clock = 0, towClock = 0, tapeClock = 0
-  const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (deck?.unavailable ? 0 : tapeClock)
+  const burn = colors.find(stage => stage.name === 'Drive')
+  let clock = 0, towClock = 0, burnClock = 0, tapeClock = 0
+  const filterDelay = () => (tow?.unit.unavailable ? 0 : towClock) + (burn?.unit.unavailable ? 0 : burnClock) +
+    (deck?.unavailable ? 0 : tapeClock)
   const intrinsic = () => extra + (sampler?.ready ? clock : sampler?.seconds ?? 0) + (eq?.seconds ?? 0) + filterDelay()
   const remainder = (seconds: number) => Math.max(0, seconds - intrinsic())
   let stageWait = 0
@@ -486,6 +497,7 @@ export function insertPath(
       if (!deferred) eq.update(readEQ(s))
     }
     towClock = open && ctx.audioWorklet && tow ? undertowSeconds(s, keys, ctx.sampleRate) : 0
+    burnClock = open && ctx.audioWorklet && burn ? driveSeconds(s, keys, ctx.sampleRate) : 0
     tapeClock = open && ctx.audioWorklet && deck ? tapeSeconds(s, keys, ctx.sampleRate) : 0
     stageWait = wait ?? 0
     if (wait !== undefined) wait = remainder(wait)
@@ -507,7 +519,7 @@ export function insertPath(
     }
     if (dub && readDub) {
       const before = dub.ready, frame = readDub(s)
-      frame.highQualityAudio = s.highQualityAudio ?? 0
+      frame.extraOversampling = !!s.extraOversampling
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
       dub.update(frame, open)
@@ -517,31 +529,33 @@ export function insertPath(
       const before = vent.ready, frame = readVent(s)
       frame.loudness = stepped(loudness)
       frame.audioTempo = s.audioTempo ?? 96
+      frame.ladderBendsEveryStage = !!s.ladderBendsEveryStage
       vent.update(frame, open)
       if (direct && !before && vent.ready) void vent.ready.then(route)
     }
     if (warmth && readWarmth) {
       const before = warmth.ready, frame = readWarmth(s)
       frame.loudness = stepped(loudness)
-      frame.highQualityAudio = s.highQualityAudio ?? 0
+      frame.followSteps = !!s.warmthFollowsSteps
       warmth.update(frame, open)
       if (direct && !before && warmth.ready) void warmth.ready.then(route)
     }
     for (const stage of colors) {
       const before = stage.unit.ready
+      const waits = stage === tow && towClock || stage === burn && burnClock
       stage.update(s, open, stepped(loudness))
-      if (!before && stage.unit.ready && (direct || stage === tow && towClock)) {
+      if (!before && stage.unit.ready && (direct || waits)) {
         const prime = first
         void stage.unit.ready.then(() => {
           if (closed) return
-          if (stage === tow && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
+          if (waits && stage.unit.unavailable && id !== 'Master') align(stageWait, prime)
           if (direct) route()
         })
       }
     }
     if (door && readGate) {
       const before = door.ready, frame = readGate(s)
-      frame.highQualityAudio = s.highQualityAudio ?? 0
+      frame.fromFirstSample = !!s.gateFromFirstSample
       frame.loudness = stepped(loudness)
       door.update(frame, open)
       if (direct && !before && door.ready) void door.ready.then(route)
@@ -568,7 +582,7 @@ export function insertPath(
       if (wet || tapeOn) {
         if (!wet) release = true
         const frame = readTape(s)
-        frame.highQualityAudio = s.highQualityAudio ?? 0
+        frame.extraOversampling = !!s.extraOversampling
         deck.update(frame, wet)
         if (!tapeOn && wet && deck.ready && (bypass || tapeClock)) {
           const prime = first
@@ -636,12 +650,12 @@ export function insertPath(
       if (!closed) plain ??= plainScope(source, output)
       return plain
     },
-    get requestedClock() { return clock + towClock + tapeClock },
+    get requestedClock() { return clock + towClock + burnClock + tapeClock },
     get clockReady() {
       const a = sampler?.ready, b = towClock ? tow?.unit.ready : undefined
-      const c = tapeClock ? deck?.ready : undefined
-      if (extensions.length) return Promise.all([a, b, c, ...extensions.map(e => e.unit.ready)])
-      return b || c ? Promise.all([a, b, c]) : a
+      const c = tapeClock ? deck?.ready : undefined, d = burnClock ? burn?.unit.ready : undefined
+      if (extensions.length) return Promise.all([a, b, c, d, ...extensions.map(e => e.unit.ready)])
+      return b || c || d ? Promise.all([a, b, c, d]) : a
     },
     get stageWait() { return stageWait },
     holdAlignment() {

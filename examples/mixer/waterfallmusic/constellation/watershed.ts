@@ -54,7 +54,8 @@ export const matrixStages = [
   { adsr: 'Release', dahr: 'Release', min: 1, max: 100, value: 35 },
 ]
 
-// Hidden matrix fields store the connections made in the editor.
+// Hidden fields that the matrix editor on the panel sets. Every destination
+// starts disconnected.
 function matrixDial(key: string, label: string, min: number, max: number, value: number): Dial {
   return { key, label, min, max, value, hidden: true, step: 1 }
 }

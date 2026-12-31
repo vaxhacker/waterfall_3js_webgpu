@@ -1,6 +1,6 @@
-import { rowMenu } from '@waterfallmusic/sdk/choice'
+import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
-import { html, nothing, svg } from 'lit'
+import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import { contour, head, peaks, readHopper, snow } from '@waterfallmusic/sdk/constellation/glaciermill'
 
@@ -106,7 +106,7 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
 }
 
 function machine(p: Face['patch'], tick: number) {
-  const phase = (tick * p.rate!) / 18
+  const phase = (tick * p.rate!) / (18 * p.size!)
   return html`<svg viewBox="0 0 400 140" width="100%" aria-hidden="true" style="display:block">
     <defs>
       <linearGradient id="gmPaint" x2="0" y2="100%">
@@ -175,16 +175,20 @@ function controls({ patch: p, change, tick }: Face) {
   return html`<div style="position:relative">
     ${machine(p, tick)}
     <div style=${column + ';left:6%'}>
-      <button type="button" style=${button(!p.motion)} aria-pressed=${!p.motion}
-        @click=${() => change({ motion: 0 })}>Hold</button>
-      <button type="button" style=${button(!!p.motion)} aria-pressed=${!!p.motion}
-        @click=${() => change({ motion: 1, scan: p.scan || 7 })}>Scan</button>
+      ${keyButton(html, { label: 'Hold', pressed: !p.motion, style: button(!p.motion) }, 'Hold', () =>
+        change({ motion: 0 }),
+      )}
+      ${keyButton(html, { label: 'Scan', pressed: !!p.motion, style: button(!!p.motion) }, 'Scan', () =>
+        change({ motion: 1, scan: p.scan || 7 }),
+      )}
     </div>
     <div style=${column + ';right:6%'}>
-      <button type="button" style=${button(!!p.take)} title="Grab recent Falls audio"
-        @click=${() => change({ take: (p.take! % 65535) + 1, kept: 0 })}>Grab Falls</button>
-      <button type="button" style=${button(!p.take)} aria-pressed=${!p.take}
-        title="Seeded noise" @click=${() => change({ take: 0 })}>Snow</button>
+      ${keyButton(html, { label: 'Grab Falls', style: button(!!p.take) }, 'Grab Falls', () =>
+        change({ take: (p.take! % 65535) + 1, kept: 0 }),
+      )}
+      ${keyButton(html, { label: 'Snow', pressed: !p.take, style: button(!p.take) }, 'Snow', () =>
+        change({ take: 0 }),
+      )}
     </div>
   </div>`
 }
@@ -198,12 +202,19 @@ function windows({ patch: p, change }: Face) {
         { length: 61 },
         (_, i) => (i ? 'L' : 'M') + (i + 2) + ' ' + (21 - 19 * contour(value, i / 60)).toFixed(1),
       ).join('')
-      return html`<button type="button" aria-pressed=${p.window === window} @click=${() => change({ window })}
-        style="padding:4px 1px;font:600 clamp(11px,3.4cqi,13px) system-ui;min-height:44px">
-        <svg aria-hidden="true" viewBox="0 0 64 23" width="74%" style="display:block;margin:0 auto 2px;max-height:28px">
+      return keyButton(
+        html,
+        {
+          label: name,
+          pressed: p.window === window,
+          style: 'padding:4px 1px;font:600 clamp(11px,3.4cqi,13px) system-ui;min-height:44px',
+        },
+        html`<svg aria-hidden="true" viewBox="0 0 64 23" width="74%" style="display:block;margin:0 auto 2px;max-height:28px">
           <path d=${path + 'Z'} fill="currentColor" opacity=".2"/>
           <path d=${path} stroke="currentColor" stroke-width="2.5" fill="none" stroke-linejoin="round"/>
-        </svg>${name}</button>`
+        </svg>${name}`,
+        () => change({ window }),
+      )
     })}
   </div>`
 }
@@ -220,16 +231,22 @@ function keys({ patch: p, change }: Face) {
         const next = step ? key + Math.sign(v) : v
         const label = step ? (v < 0 ? 'Down one semitone' : 'Up one semitone') : signed(v) + ' semitones'
         const disabled = Math.abs(next) > 12
-        return html`<button type="button" aria-label=${label} title=${label} ?disabled=${disabled}
-          aria-pressed=${step ? nothing : key === v}
-          style=${
-            'padding:0;min-height:36px;font:700 clamp(11px,3.4cqi,14px) monospace;box-shadow:inset 0 -4px #0004;' +
-            (disabled ? 'opacity:.5;' : '')
-          } @click=${() => {
+        return keyButton(
+          html,
+          {
+            label,
+            hint: label,
+            disabled,
+            pressed: step ? undefined : key === v,
+            style:
+              'padding:0;min-height:36px;font:700 clamp(11px,3.4cqi,14px) monospace;box-shadow:inset 0 -4px #0004;' +
+              (disabled ? 'opacity:.5;' : ''),
+          },
+          step ? (v < 0 ? '−' : '+') : signed(v),
+          () => {
             if (!disabled) change({ key: next })
-          }}>
-          ${step ? (v < 0 ? '−' : '+') : signed(v)}
-        </button>`
+          },
+        )
       })}
     </div>`
 }
@@ -277,16 +294,10 @@ export const face: Draw = state => {
         )}
       </label>
       <span role="status" style="color:#a5d4da;margin-right:auto">${status}</span>
-      ${
-        p.kept && !p.take
-          ? html`<button type="button" title="Recall local take"
-        @click=${() => change({ take: 1 })}>Recall</button>`
-          : null
-      }
+      ${p.kept && !p.take ? keyButton(html, { label: 'Recall' }, 'Recall', () => change({ take: 1 })) : null}
       ${
         reading?.keep
-          ? html`<button type="button" style="padding:4px 7px"
-        title="Keep in local browser storage" @click=${keep}>Keep</button>
+          ? html`${keyButton(html, { label: 'Keep', style: 'padding:4px 7px' }, 'Keep', keep)}
         <span role="status" style="color:#ffbcbe"></span>`
           : null
       }

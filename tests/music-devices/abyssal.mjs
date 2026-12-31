@@ -1,8 +1,10 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import { device } from '../../examples/mixer/waterfallmusic/devices/abyssal.ts'
+import { still } from './abyssal-still.mjs'
 
-const base = Object.freeze(Object.fromEntries(device.dials.map((d) => [d.key, d.value])))
+const defaults = Object.fromEntries(device.dials.map((d) => [d.key, d.value]))
+const base = Object.freeze({ ...defaults, ...still })
 const sources = Array.from({ length: 16 }, (_, i) => {
   let seed = i + 124
   const wave = (delta) =>
@@ -84,9 +86,10 @@ test('Abyssal programs use valid independent controls and render distinct stereo
     for (let j = 0; j < 16; j++) assert.equal(dials.get('g' + i + '_' + j).max, 100)
   }
   const programs = new Map()
-  for (const { name, patch } of device.presets) {
+  for (const { name, patch: own } of device.presets) {
     assert.ok(name.trim() && !programs.has(name))
-    for (const [key, value] of Object.entries({ ...base, ...patch })) {
+    const patch = { ...defaults, ...own }
+    for (const [key, value] of Object.entries(patch)) {
       const d = dials.get(key)
       assert.ok(
         d && value >= d.min && value <= d.max && Number.isInteger((value - d.min) / d.step),
@@ -238,22 +241,25 @@ test('two motion periods repeat independently on the host grid, including across
   for (const tempo of [90, 180]) {
     const { left, rate } = run(patch, { rate: 12000, tempo, length: 6 })
     const step = (rate * 15) / tempo
-    const level = (tick) => energy(left.subarray((tick + 0.3) * step, (tick + 0.6) * step))
+    // From sample to sample, which leaves out the high-pass at 8 Hz as it settles.
+    const change = left.map((x, i) => x - (left[i - 1] ?? 0))
+    const level = (tick) => energy(change.subarray((tick + 0.3) * step, (tick + 0.6) * step))
     assert.ok(level(0) > 1e-5 && level(4) > 1e-5)
     for (const tick of [1, 2, 3, 5]) assert.ok(level(tick) < 1e-6 * level(0), 'tick ' + tick)
   }
 })
 
 test('output moves through intermediate levels approaching the loop boundary', () => {
-  const flat = new Float32Array(12000).fill(0.25)
+  // 1 kHz has 24 samples in a period. Two of them show the level.
+  const tone = Float32Array.from({ length: 12000 }, (_, i) => 0.25 * Math.sin((2 * Math.PI * i) / 24))
   const patch = { ...dryStrand(), len31: 4, v31: 0 }
   for (let j = 0; j < 16; j++) patch['g31_' + j] = j < 8 ? 100 : 0
   const { left } = run(patch, {
     length: 5,
-    sources: [{ id: 'pad-3', rate: 24000, left: flat, right: flat }],
+    sources: [{ id: 'pad-3', rate: 24000, left: tone, right: tone }],
   })
   // The last segment runs from tick 3.75 to 4.0 at 3000 samples per tick.
-  const at = (tick) => Math.abs(left[Math.round(tick * 3000)])
+  const at = (tick) => energy(left.subarray(tick * 3000 - 24, tick * 3000 + 24))
   assert.ok(at(3.7) < at(3.85) && at(3.85) < at(3.93) && at(3.93) < at(4.1))
 })
 
@@ -332,22 +338,33 @@ test('tape keeps its pitch across moving loop boundaries and both octave extreme
 })
 
 test('tape reverses the trimmed interval and crossfades the loop without a hard edge', () => {
-  const ramp = Float32Array.from({ length: 8000 }, (_, i) => i / 8000 - 0.5)
+  // A tone that grows from silence, so its level tells the place on the tape. Two
+  // octaves above middle C, the pitch of the recording, loops join in phase.
+  const hz = 4 * 261.625565
+  const ramp = Float32Array.from(
+    { length: 8000 },
+    (_, i) => (i / 16000) * Math.sin((2 * Math.PI * hz * i) / 32000),
+  )
   const silence = new Float32Array(ramp.length)
   const { left, right } = dryTape({}, silence, ramp)
   assert.equal(energy(left), 0)
-  assert.ok(right[600] < 0)
-  assert.ok(dryTape({ rev: 1 }, ramp).left[600] > 0)
-  assert.ok(dryTape({ rev: 1, v19: 0 }, ramp).left[600] < 0)
-  assert.ok(dryTape({ v18: 100 }, ramp).left[600] > 0)
+  const most = Math.max(...right)
+  /** The place in the recording around a sample, 0 to 1. */
+  const place = (signal, at) => Math.max(...signal.subarray(at - 24, at + 24)) / most
+  assert.ok(place(right, 600) < 0.2)
+  assert.ok(place(dryTape({ rev: 1 }, ramp).left, 600) > 0.8)
+  assert.ok(place(dryTape({ rev: 1, v19: 0 }, ramp).left, 600) < 0.2)
+  assert.ok(place(dryTape({ v18: 100 }, ramp).left, 600) > 0.8)
   const motion = { len18: 4, v19: 0 }
   for (let i = 0; i < 16; i++) motion['g18_' + i] = i < 8 ? 0 : 100
   const sweep = dryTape(motion, ramp).left
-  assert.ok(sweep[3000] < 0 && sweep[9000] > 0)
+  assert.ok(place(sweep, 3000) < 0.2 && place(sweep, 9000) > 0.8)
   for (const signal of [right, sweep]) {
     let jump = 0
     for (let i = 601; i < signal.length - 600; i++) jump = Math.max(jump, Math.abs(signal[i] - signal[i - 1]))
-    assert.ok(jump < 0.02 * Math.max(...signal), 'loop jump ' + jump)
+    // The steepest place of the clean tone at 24 kHz.
+    const clean = 2 * Math.sin((Math.PI * hz) / 24000) * Math.max(...signal)
+    assert.ok(jump < 1.1 * clean, 'loop jump ' + jump + ' against ' + clean)
   }
 })
 

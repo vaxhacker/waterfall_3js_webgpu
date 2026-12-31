@@ -229,7 +229,8 @@ function render(p: Patch, frame: AudioFrame) {
   const samples = (rate * 15) / frame.tempo
   const smooth = Math.round(rate * p.seam! * 0.001)
   const delay = Math.max(1, Math.round(samples * widths[Math.round(p.window!)]!))
-  // A splice can skip a quarter window. Scrub can travel over four samples per tick.
+  // How many samples the read head may leap before the seam is faded again. A splice
+  // can skip a quarter of the window, and a fast Scrub travels over four samples per tick.
   const jump = Math.max(4, delay / 8)
   const feedback = p.returnLevel! / 100
   const hop = Math.round(rate * p.grain! * 0.0005)

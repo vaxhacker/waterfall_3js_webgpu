@@ -93,7 +93,7 @@ export class MusicChannelStrip extends SequencePanel {
   private readonly meter = () => {
     if (!this.levels) return
     const { transport } = this
-    const level = this.levels.read(transport?.playing ? transport.position : undefined)[this.channel - 1]!
+    const level = this.levels.read(transport?.elapsed)[this.channel - 1]!
     for (const meter of this.renderRoot.querySelectorAll<MusicNoteMeter>('music-note-meter'))
       meter.value = level[meter.tone === 'in' ? 'input' : 'output']
   }

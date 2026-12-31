@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import {
   MusicHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable, avenueKernel, canMoveTo, createInsert,
   catalog, deviceNames, devicesOn, stripDevices, trackDevices,
-  programSource, programsFor,
+  programSource, programsFor, undoOf,
   test,
 } from './midi/programs.mjs'
 
@@ -54,7 +54,7 @@ test('Avenue is one effect in the picker, fixed after the movable rack on every 
   }
 })
 
-test('undo puts Avenue back on the same return, never on a closed or replacement return', t => {
+test('Undo puts Avenue back on its return, and a new return never gets the old one', t => {
   const { project, row, docs } = desk(t)
   project.addReturn()
   project.addReturn()
@@ -62,15 +62,11 @@ test('undo puts Avenue back on the same return, never on a closed or replacement
     const bus = project.returnChannel(id)
     addStripDevice(project, bus, key)
     const before = docs.save()
-    const back = row(bus).remove()
-    back()
+    undoOf(t, docs, () => row(bus).remove())()
     assert.ok(docs.save() === before, id + ' lost Avenue')
-    const again = row(bus).remove()
     project.removeReturn(id)
-    again()
     assert.equal(project.settings.avenue?.[bus], undefined)
     project.addReturn()
-    again()
     assert.equal(row(bus), undefined)
   }
 })
@@ -102,16 +98,15 @@ test('Factory and User programs belong to a single Avenue insert and never chang
   const before = docs.save()
   assert.throws(() => row(one).settings.write({ Ltrim: 99 }), RangeError)
   assert.equal(docs.save(), before)
-  const undo = row(one).remove()
-  assert.equal(row(one), undefined)
   row('Master').settings.write({ Rtrim: -4 })
+  const undo = undoOf(t, docs, () => row(one).remove())
+  assert.equal(row(one), undefined)
   undo()
   assert.equal(row(one).settings.read().Ltrim, -7)
   assert.equal(row(one).bypassed, true)
   assert.equal(row('Master').settings.read().Rtrim, -4)
-  const again = row(one).remove()
+  row(one).remove()
   addDevice(project, one, key)
-  again()
   assert.equal(row(one).settings.read().Ltrim, 0, 'a replacement owns its sound')
 })
 
@@ -225,6 +220,7 @@ test('the picker and the fixed device show the Avenue console inside one titleba
   const { panel } = await import('./midi/device-panel.mjs')
   const { window, preview, row, rack, chain, project } = await panel(t, 'TapeB', key)
   assert.ok(rack.shadowRoot.querySelector('program-bar'))
+  // No handle to drag it by: its place is fixed.
   assert.equal(rack.shadowRoot.querySelector('.grip'), null)
   for (const host of [preview, rack]) {
     const face = host.querySelector('music-avenue')
@@ -240,12 +236,10 @@ test('the picker and the fixed device show the Avenue console inside one titleba
     await chain.updateComplete
     await face.updateComplete
     assert.equal(row().settings.read().Rtrim, 5, 'linked controls')
-    const undo = [...root.querySelectorAll('button')].find(el => el.textContent === 'Undo')
+    row().settings.write({ Ltrim: 0 })
     project.addAudioTrack()
     await chain.updateComplete
     await face.updateComplete
-    assert.ok(!undo.disabled, 'adding another track keeps this device’s Undo')
-    undo.click()
-    assert.equal(row().settings.read().Rtrim, 0)
+    assert.equal(input.value, '0', 'the panel follows its device')
   }
 })

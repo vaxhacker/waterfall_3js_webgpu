@@ -128,7 +128,6 @@ export class MidiEffectsPanel extends SequencePanel {
           {
             text: rack.bypass ? 'Bypassed' : 'Bypass',
             label: 'Bypass MIDI effects',
-            hint: 'Pass original notes and keep this rack’s settings',
             pressed: rack.bypass,
           },
           () => this.sequence.setEffects(track, { bypass: !rack.bypass }),
