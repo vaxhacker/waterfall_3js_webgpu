@@ -858,5 +858,6 @@ export const generator: Generator = {
   dials: controls.map(d => ({ ...d, value: cherry[d.key]! })),
   presets,
   generate,
+  parts: (p, length) => rows.map(r => part(p, r, length)),
   face,
 }

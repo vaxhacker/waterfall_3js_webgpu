@@ -175,7 +175,12 @@ const views: Record<string, View> = {
       ...deviceStrips(project, id as Id),
       editor: true,
       running: transport.playing,
-      readTick: () => project.sequence.generatorPosition(transport.position),
+      readTick: () => {
+        const { sequence } = project
+        const time = transport.position
+        const bar = sequence.lapNumber(time) * sequence.bars + sequence.barNumber(time) - 1
+        return bar * sequence.length + sequence.generatorPosition(time)
+      },
       titled: true,
     })}</div>`,
   strip(id, { project, transport, device }) {

@@ -551,5 +551,6 @@ export const generator: Generator = {
     },
   ],
   generate,
+  parts: splitVoices,
   face,
 }

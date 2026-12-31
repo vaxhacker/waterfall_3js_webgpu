@@ -179,8 +179,7 @@ const violet = '#b996ff'
 
 // Hosts can keep these seven overlay values out of document and undo state.
 // Without a hold, a face writes and clears only the held flag, never a musical dial.
-type PerformanceFace = Face & { hold?: (values: Patch) => () => void }
-type Press = Pick<PerformanceFace, 'change' | 'hold'>
+type Press = Pick<Face, 'change' | 'hold'>
 
 export function holdPad(button: HTMLButtonElement, pad: Pad, source: number | ' ' | 'Enter', state: Press) {
   if (button.dataset.held) return
@@ -264,7 +263,7 @@ export function holdPad(button: HTMLButtonElement, pad: Pad, source: number | ' 
   }
 }
 
-function performancePads(state: PerformanceFace) {
+function performancePads(state: Face) {
   const { html, patch: p } = state
   const triggers = p.hush ? 0 : (4 * repeats(p)) / spacing(p)
   return html`<section style="display:grid;gap:6px;padding:7px;border:1px solid #55416e;border-radius:7px;
@@ -298,7 +297,7 @@ function performancePads(state: PerformanceFace) {
   </section>`
 }
 
-function face(state: PerformanceFace) {
+function face(state: Face) {
   const { html, svg, patch: p, change, notes, tick } = state
   const items = pool(p)
   const total = items.reduce((sum, item) => sum + item.weight, 0)
@@ -376,6 +375,8 @@ export const generator: Generator = {
   accent: violet,
   help: 'Seven weighted scale degrees shape a melody with rests, octave jumps and tied repeats.',
   dials,
+  holds: pads.map(([key]) => key),
+  sound: dials.map(d => d.key).filter(key => !pads.some(([pad]) => pad === key)),
   presets: [
     { name: 'Violet stones', patch: { ...initial, root: 0, scale: 1, seed: 211, rest: 19 } },
     {

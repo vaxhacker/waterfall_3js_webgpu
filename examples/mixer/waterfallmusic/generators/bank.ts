@@ -72,7 +72,9 @@ function patternGenerator(
           ...device.dials,
         ],
     presets: drums ? kitPrograms(device.presets) : device.presets,
-    generate,
+    generate: drums
+      ? generate
+      : (p, length, input, _bar, until) => notemotel.generate(p, length, input, length, until),
     face: ({ html, patternFace, patch, change, tick, length, notes, input }) =>
       patternFace?.({
         editor: true,
@@ -87,8 +89,97 @@ function patternGenerator(
   }
 }
 
+/** Retrigger at a new chord, including a repeated strike of the same key.
+ * Releases end the current gate. Deterministic segments make preview, seek
+ * and a saved performance share the same draws. */
+function playKeys(play: NonNullable<Generator['keys']>, patch: Patch, length: number, input: readonly Hit[]) {
+  const edges = new Map<number, number[]>()
+  function edge(at: number, value: number) {
+    const row = edges.get(at)
+    if (row) row.push(value)
+    else edges.set(at, [value])
+  }
+  for (const key of input) {
+    if (
+      !(
+        key.velocity > 0 &&
+        key.length > 0 &&
+        key.at < length &&
+        key.at + key.length > 0 &&
+        Number.isInteger(key.note) &&
+        key.note >= 0 &&
+        key.note <= 127
+      )
+    )
+      continue
+    // Offset by one so that a release of MIDI key zero has a sign.
+    edge(Math.max(0, key.at), key.note + 1)
+    edge(Math.min(length, key.at + key.length), -key.note - 1)
+  }
+  const held = new Map<number, number>()
+  const windows: { at: number; duration: number; pitches: number[] }[] = []
+  let start = 0
+  let pitches: number[] = []
+  for (const [at, changes] of [...edges].sort(([a], [b]) => a - b)) {
+    let retrigger = false
+    for (const change of changes) {
+      const note = Math.abs(change) - 1
+      const count = (held.get(note) ?? 0) + Math.sign(change)
+      if (count) held.set(note, count)
+      else held.delete(note)
+      // An earlier release of a restruck key must not retrigger the new gate.
+      if (change > 0 || !count) retrigger = true
+    }
+    if (!retrigger) continue
+    if (pitches.length) windows.push({ at: start, duration: at - start, pitches })
+    pitches = [...held.keys()].sort((a, b) => a - b)
+    start = at
+  }
+  const out: Hit[] = []
+  const count = Math.min(windows.length, 512)
+  for (let i = 0; i < count; i++) {
+    const index = count === windows.length ? i : Math.round((i * (windows.length - 1)) / (count - 1))
+    const { at, duration, pitches } = windows[index]!
+    // A generator can have discrete cells indexed up to the end of its
+    // window. Round up for generation, then close the gate at the exact key-up.
+    for (const hit of play(patch, Math.ceil(duration), pitches)) {
+      if (hit.at >= duration) continue
+      out.push({ ...hit, at: at + hit.at, length: Math.min(hit.length, duration - hit.at) })
+    }
+  }
+  // Short, dense chords can otherwise silence the end of a bar.
+  return out.length <= 512
+    ? out
+    : Array.from({ length: 512 }, (_, i) => out[Math.round((i * (out.length - 1)) / 511)]!)
+}
+
+function withTrack(spec: Generator): Generator {
+  const keys = spec.keys
+  return {
+    ...spec,
+    dials: [
+      {
+        key: 'stepSource',
+        label: 'Note input',
+        min: 0,
+        max: 1,
+        value: 0,
+        step: 1,
+        choices: ['Internal', keys ? 'Track keys' : 'Track steps'],
+        extension: true,
+      },
+      ...spec.dials,
+    ],
+    ...(spec.sound && { sound: ['stepSource', ...spec.sound] }),
+    generate: (patch, length, input, bar, until) =>
+      keys && patch.stepSource
+        ? playKeys(keys, patch, length, input ?? [])
+        : spec.generate(patch, length, input, bar, until),
+  }
+}
+
 export const generators: Record<string, Generator> = {
-  catchwater,
+  catchwater: withTrack(catchwater),
   oxbow,
   foamreader,
   sunbreak,
@@ -97,7 +188,7 @@ export const generators: Record<string, Generator> = {
   floodgate,
   springheads,
   onedrop,
-  patchcreek,
+  patchcreek: withTrack(patchcreek),
   lockstep,
   pebblegrid,
   negspace,
@@ -107,16 +198,16 @@ export const generators: Record<string, Generator> = {
   rill,
   ricochet,
   fourfalls,
-  ebb,
-  mistcell,
-  acidrain,
+  ebb: withTrack(ebb),
+  mistcell: withTrack(mistcell),
+  acidrain: withTrack(acidrain),
   tributary,
   meander,
   pitchpool,
   roadbook: { ...roadbook, dials: [...pitchedDials(), ...roadbook.dials] },
-  spinrack,
+  spinrack: withTrack(spinrack),
   luckycrate,
-  hexaflow,
+  hexaflow: withTrack(hexaflow),
   rainradar: patternGenerator('rainradar', 'Rain Radar', rainradar, true),
   junglegym: patternGenerator('junglegym', 'Jungle Gym', junglegym, true),
   notemotel: patternGenerator('notemotel', 'Note Water Motel', notemotel, false),
@@ -131,6 +222,13 @@ export type GeneratorState = {
 export function phraseLength(state: GeneratorState) {
   return state.active === 'junglegym' ? junglegym.phrase : 0
 }
+/** A generator's individual outputs, including rest lanes so part identities are stable. */
+export function generatorParts(state: GeneratorState, length: number) {
+  if (!state.active) return
+  const g = generators[state.active]!
+  return g.parts?.(state.patches[state.active] ?? generatorDefaults(g), length)
+}
+
 export const generatorIds = Object.keys(generators) as GeneratorId[]
 export const generatorDefaults = (g: Generator): Patch => deviceDefaults(g)
 export function checkedGenerator(state: GeneratorState): GeneratorState {
@@ -148,19 +246,29 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
     const p = state.patches[id]
     if (!Object.hasOwn(generators, id) || typeof p !== 'object' || !p || Array.isArray(p))
       throw TypeError('Unknown MIDI generator')
-    patches[id] = readDevicePatch(generators[id]!, p)
+    const spec = generators[id]!
+    const patch = readDevicePatch(spec, p)
+    // Clear holds from earlier documents, including a mute saved mid-press.
+    for (const key of spec.holds ?? []) patch[key] = 0
+    patches[id] = patch
   }
   if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
   return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
 }
 
 // Exactly one immutable event list is used by piano roll, mixer, synth and ports.
-export function generate(state: GeneratorState, length: number, input?: readonly Hit[], bar = 0): Hit[] {
+export function generate(
+  state: GeneratorState,
+  length: number,
+  input?: readonly Hit[],
+  bar = 0,
+  until = length,
+): Hit[] {
   if (!state.active) return []
   const g = generators[state.active]!
   const patch = state.patches[state.active] ?? generatorDefaults(g)
   return g
-    .generate({ ...patch }, length, input, bar)
+    .generate({ ...patch }, length, input, bar, until)
     .filter(
       n =>
         Number.isFinite(n.at) &&
@@ -178,7 +286,7 @@ export function generate(state: GeneratorState, length: number, input?: readonly
     .map(n => ({
       ...n,
       velocity: Math.min(127, Math.max(1, Math.round(n.velocity))),
-      length: Math.min(length - n.at, n.length),
+      length: Math.min(until - n.at, n.length),
     }))
 }
 
@@ -186,6 +294,8 @@ export function generate(state: GeneratorState, length: number, input?: readonly
 // the generator back into itself and apply channel effects a second time.
 type Grid = Pick<StepSequence, 'notePattern' | 'length' | 'tempo' | 'trackDelay'> & {
   pattern?: (track: number) => { division: number }
+  generatorRoute?: StepSequence['generatorRoute']
+  generatorSpan?: StepSequence['generatorSpan']
 }
 
 export function generatorInput(
@@ -194,6 +304,8 @@ export function generatorInput(
   bar = 0,
   elapsedBars = Infinity,
   onDelay?: (bars: number) => void,
+  includeHeld = false,
+  until = sequence.length,
 ): Hit[] {
   const { steps, baseNote, durationMs } = sequence.notePattern(track)
   const { length, tempo } = sequence
@@ -206,15 +318,30 @@ export function generatorInput(
     if (!cell.velocity) continue
     const due = i * spacing + (delayMs + (cell.delayMs ?? 0)) / ms
     const late = Math.floor(due / length)
-    if ((bar - late - (cell.shift ?? 0)) % (cell.bar ?? 1)) continue
+    const period = cell.bar ?? 1
+    const phase = bar - late - (cell.shift ?? 0)
+    const at = due - late * length
+    const gate = (durationMs ? durationMs / ms : (spacing * cell.gate) / 100) * (cell.time ?? 1)
+    if (includeHeld && bar > 0) {
+      // Only the latest earlier strike of this cell can outlast the current
+      // one. A negative start distinguishes sustain from a new attack.
+      const age = ((phase % period) + period) % period || period
+      const prior = at - age * length
+      if (
+        age <= bar &&
+        prior + gate > 0 &&
+        late <= elapsedBars + bar - age &&
+        (sequence.generatorSpan?.(bar - age) ?? Infinity) > age * length
+      )
+        hits.push({ at: prior, length: gate, note: cell.note + baseNote - 60, velocity: cell.velocity })
+    }
+    if (phase % period) continue
     // A wrapped note has no previous cycle to originate from on first play.
     if (late > bar) onDelay?.(late - bar)
     if (late > elapsedBars + bar) continue
-    const at = due - late * length
-    const gate = durationMs ? durationMs / ms : (spacing * cell.gate) / 100
     hits.push({
       at,
-      length: Math.min(length - at, gate * (cell.time ?? 1)),
+      length: Math.min(until - at, gate),
       velocity: cell.velocity,
       note: cell.note + baseNote - 60,
     })
@@ -223,7 +350,7 @@ export function generatorInput(
 }
 
 /** Keep the editor's raw attacks and processed notes in the same bar as playback. */
-export function generatorPreview(
+function generatorWindow(
   sequence: Grid,
   track: number,
   state: GeneratorState,
@@ -231,7 +358,9 @@ export function generatorPreview(
   elapsedBars = Infinity,
 ) {
   const fromTrack = state.active && state.patches[state.active]?.stepSource
-  const input = fromTrack ? generatorInput(sequence, track, bar, elapsedBars) : []
+  const keys = !!state.active && !!generators[state.active]?.keys
+  const until = fromTrack ? (sequence.generatorSpan?.(bar) ?? sequence.length) : sequence.length
+  const input = fromTrack ? generatorInput(sequence, track, bar, elapsedBars, undefined, keys, until) : []
   if (
     fromTrack &&
     !input.length &&
@@ -241,7 +370,33 @@ export function generatorPreview(
       .some(s => s.velocity)
   )
     return { input, notes: [] }
-  return { input, notes: generate(state, sequence.length, fromTrack ? input : undefined, bar) }
+  return {
+    input,
+    notes: generate(
+      state,
+      sequence.length,
+      fromTrack ? input : undefined,
+      bar,
+      input.length ? until : sequence.length,
+    ),
+  }
+}
+
+/** The editor and download show one complete generator phrase. Playback still
+ * requests only the current bar so odd-length PX bars stay in phase. */
+export function generatorPreview(
+  sequence: Grid,
+  track: number,
+  state: GeneratorState,
+  bar = 0,
+  elapsedBars = 0,
+) {
+  const route = sequence.generatorRoute?.(track, state)?.[bar]
+  if (route) return route
+  const length = phraseLength(state)
+  return length
+    ? { input: [] as Hit[], notes: generate(state, length) }
+    : generatorWindow(sequence, track, state, bar, elapsedBars)
 }
 
 export function generateForTrack(
@@ -251,5 +406,5 @@ export function generateForTrack(
   bar = 0,
   elapsedBars = Infinity,
 ): Hit[] {
-  return generatorPreview(sequence, track, state, bar, elapsedBars).notes
+  return generatorWindow(sequence, track, state, bar, elapsedBars).notes
 }

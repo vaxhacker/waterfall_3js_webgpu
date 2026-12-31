@@ -107,8 +107,8 @@ export function inputHits(p: Patch, length: number, only?: number): Hit[] {
   return notes
 }
 
-export function generate(p: Patch, length: number): Hit[] {
-  return rotateHits(p, inputHits(p, length))
+export function generate(p: Patch, length: number, input?: readonly Hit[]): Hit[] {
+  return rotateHits(p, p.stepSource ? (input ?? []) : inputHits(p, length))
 }
 
 const field = (key: string, label: string, max: number, value = 0, min = 0): Dial => ({
@@ -241,8 +241,8 @@ const sound = (p: Patch, n: number) => (p.voiceKit ? names[wrap(n - 36, 16)]! : 
 // The preview's note list includes host modulation of velocity and gate.
 // Those dials never reorder attacks. Read the selected row's last input,
 // looking through the previous loop tail when the first strike is still ahead.
-function monitor({ patch: p, tick, length, notes }: Face) {
-  const source = inputHits(p, length).sort((a, b) => a.at - b.at)
+function monitor({ patch: p, tick, length, notes, input }: Face) {
+  const source = (p.stepSource ? [...(input ?? [])] : inputHits(p, length)).sort((a, b) => a.at - b.at)
   const rotor = createRotation(p)
   const row = p.row!
   const root = p[pitch(row, 0)]!

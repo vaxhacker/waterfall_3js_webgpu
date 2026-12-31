@@ -470,6 +470,7 @@ export const generator: Generator = {
   sound: settings.map(d => d.key),
   face,
   generate,
+  parts: renderParts,
   presets: [
     { name: 'Ferris lights', patch: { ...defaults } },
     {
