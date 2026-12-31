@@ -1204,10 +1204,9 @@ function createCombs(p: Patch, rate: number) {
   const chord = combChords[p.chord! - ringNames.length]!
   // The lowest comb of the deepest chord needs half a second under a low root,
   // most need a few ms. Twice the time leaves room for the song's own pitch.
-  const reach = driftRoutes[p.chordRoute!]!.reduce<number>(
-    (sum, route, k) => sum + (route && (route === 2 ? 1 : p[k ? 'rangeB' : 'rangeA'] ? 48 : 12)),
-    0,
-  )
+  const [viaA, viaB] = driftRoutes[p.chordRoute!]!
+  const span = (steps: number, route: number) => (steps ? 48 : 12) * driftShare(steps, route)
+  const reach = span(p.rangeA!, viaA) + span(p.rangeB!, viaB)
   const lowest = noteHz((p.mode ? 0 : p.key!) + p.lift! - reach) * 2 ** (Math.min(...chord.notes) / 12)
   const longest = Math.ceil(Math.min(0.6, 2 / lowest) * rate) + 8
   const shelf = 1 - Math.exp((-2 * Math.PI * noteHz(54)) / rate)
