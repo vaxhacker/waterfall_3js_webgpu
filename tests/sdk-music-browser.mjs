@@ -296,7 +296,6 @@ export async function musicTimingChecks(page) {
         curves.push([old,t.position])
         if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
         t.stop()
-        p.chain.disconnect()
         if(long)p.clips.clearClip(1)
       }
     }
