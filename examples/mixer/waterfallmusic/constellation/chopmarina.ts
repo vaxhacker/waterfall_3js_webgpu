@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import {
   breakCard,
@@ -41,6 +42,7 @@ function sequence(pattern: Pattern) {
 
 const initial = sequence(opening)
 const dials: Dial[] = [
+  soundVersion,
   ...['A', 'B', 'C', 'D'].map((label, i) => sampleDial('card' + i, 'Loop ' + label, held(i))),
   { key: 'slices', label: 'Slices', min: 2, max: 16, step: 1, value: 8 },
   { key: 'rate', label: 'Step rate', min: 0, max: 2, step: 1, value: 0, choices: ['1/16', '1/8', '1/4'] },
@@ -327,6 +329,8 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
   let down = -1,
     downTime = 0
+  /** A sixteenth without swing, in seconds. */
+  let straight = 0
 
   function render(p: Patch, cut: ReturnType<typeof selection>, span: number, speed: number) {
     const card = p['card' + (cut.player - 1)]!
@@ -355,19 +359,26 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   }
 
   return {
-    update() {}, // Every attack samples the current routed patch.
+    update(_patch, _root, tempo) {
+      // Every attack samples the current routed patch.
+      straight = 15 / tempo
+    },
     pulse(p, { step, time, seconds, root }) {
       if (closed || !(seconds > 0) || !(root > 0) || !Number.isFinite(seconds + time + root)) return
       const period = 2 ** p.rate!
       if (step % period) return
-      let span = seconds * period
+      // The song gives every step its swung length, and swing only moves the odd
+      // ones. Longer steps last a straight number of sixteenths. Songs from
+      // before soundVersion measured both by the swung length.
+      const sixteenth = p.soundVersion && straight ? straight : seconds
+      let span = period > 1 ? sixteenth * period : seconds
       // The host has already swung the odd attack. Shorten the remaining
       // ratchets so they never spill past the next straight downbeat.
       if (step % 2 === 0) {
         down = step
         downTime = time
-      } else if (down === step - 1 && time > downTime && time < downTime + seconds * 2) {
-        span = Math.min(span, seconds * 2 - (time - downTime))
+      } else if (down === step - 1 && time > downTime && time < downTime + sixteenth * 2) {
+        span = Math.min(span, sixteenth * 2 - (time - downTime))
       }
       const cut = selection(p, step)
       if (!cut.player || !cut.gate || !(span > 0)) return

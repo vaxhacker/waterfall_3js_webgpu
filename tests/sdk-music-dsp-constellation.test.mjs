@@ -2,9 +2,9 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
 
-const { mill, reed, tide, otters } = await modules({
+const { mill, reed, tide, otters, chop } = await modules({
   mill: 'constellation/millwheel', reed: 'constellation/bentreed',
-  tide: 'constellation/undertide', otters: 'constellation/fourotters',
+  tide: 'constellation/undertide', otters: 'constellation/fourotters', chop: 'constellation/chopmarina',
 })
 
 // Read the channel policy and gains from the Web Audio graph assembled by the device.
@@ -106,4 +106,39 @@ test('Millwheel Meltdown puts its steps inside a swung sixteenth once', () => {
   assert.equal(boundary(1), lengths[0] + lengths[1] / 2)
   // Songs from 1.28 keep the time they were made with.
   assert.equal(boundary(0), lengths[0] + lengths[1] / 4)
+})
+
+test('Chop Suey Marina fills a swung sixteenth and keeps longer steps straight', () => {
+  // 25% swing at 120 BPM, where a sixteenth lasts 0.125 s.
+  const lengths = [0.15625, 0.09375]
+  /** The length of the cuts on the first steps, in milliseconds. */
+  function cuts(values, given = lengths) {
+    const made = []
+    const ctx = {
+      currentTime: 0,
+      createBuffer: (_, length, hz) => ({ length, hz, getChannelData: () => new Float32Array(length) }),
+      createBufferSource: () => ({ playbackRate: {}, connect() {}, start(at) { made.push([at, this.buffer.length / this.buffer.hz / this.playbackRate.value]) } }),
+    }
+    const d = chop.device, player = d.create(ctx, {})
+    const p = { ...defaults(d), ...values }
+    // The first player at full length on every step, once.
+    for (const key of Object.keys(p))
+      if (/^player\d/.test(key)) p[key] = 1
+      else if (/^gate\d/.test(key)) p[key] = d.dials.find(dial => dial.key === key).max
+      else if (/^ratchet\d/.test(key)) p[key] = 1
+    player.update(p, 110, 120)
+    let time = 0
+    for (let step = 0; step < 4; step++) {
+      player.pulse(p, { step, time, seconds: given[step % 2], root: 110 })
+      time += lengths[step % 2]
+    }
+    return made.map(([, seconds]) => Math.round(seconds * 1000))
+  }
+  assert.deepEqual(cuts({ rate: 0 }), [156, 94, 156, 94])
+  assert.deepEqual(cuts({ rate: 1 }), [250, 250])
+  // A host outside the desk may give every step the straight length.
+  assert.deepEqual(cuts({ rate: 0 }, [0.125, 0.125]), [125, 94, 125, 94])
+  // Songs from 1.28 keep the time they were made with.
+  assert.deepEqual(cuts({ rate: 0, soundVersion: 0 }), [156, 31, 156, 31])
+  assert.deepEqual(cuts({ rate: 1, soundVersion: 0 }), [313, 313])
 })
