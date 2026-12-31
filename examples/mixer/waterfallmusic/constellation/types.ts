@@ -30,6 +30,8 @@ export type Frame = {
   seconds: number
   barSteps?: number | undefined
   root: number
+  /** Seconds of the step that had already gone by at `time`, when an effect comes in late. */
+  late?: number
 }
 export interface Processor {
   /** Local recordings needed before the first offline pulse. */

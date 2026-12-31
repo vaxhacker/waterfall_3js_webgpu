@@ -353,8 +353,9 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const start = Math.max(time, from)
     if (!rack || !inserts?.listeners.size || start >= to) return
+    const late = start - time
     return {
-      frame: { step, time: start, seconds, root, barSteps },
+      frame: { step, time: start, seconds, root, barSteps, ...(late > epsilon && { late }) },
       patches: routed(rack, step, heard, notes, pulse.triggerFrom),
     }
   }

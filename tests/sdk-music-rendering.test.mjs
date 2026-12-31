@@ -8,6 +8,7 @@ import { source } from './the-squirts/probes.mjs'
 const music = await bundle(`
   export { devices, ids, sources, fresh, destinations, routed } from '@waterfallmusic/sdk/constellation/bank'
   export { StripProcessors } from '@waterfallmusic/sdk/constellation/inserts'
+  export { frequency, position } from '@waterfallmusic/sdk/constellation/millwheel'
   export { createRack } from '@waterfallmusic/sdk/constellation/host'
   export { strikeStore } from '@waterfallmusic/sdk/constellation/voices'
   export { legoweltHit, preparedSample } from '@waterfallmusic/sdk/constellation/legowelt'
@@ -1710,6 +1711,40 @@ test('an edit of the rhythm reaches the steps of a strip effect that are still t
     assert.equal(envelope.at(.13), 1, id + ' leaves the step that sounds')
     assert.equal(envelope.at(.15), 3 / 9, id)
     assert.equal(envelope.events.filter(e => e.time === .15).length, 1)
+    stage.close()
+  }
+})
+
+test('Millwheel is on the step of the song when it comes in between two pulses', t => {
+  const song = new music.MusicProject()
+  t.after(() => song.close())
+  song.sequence.clock(120, 16)
+  // Sixteen steps to a quarter note, each with a cutoff of its own.
+  const patch = { ...fresh('millwheel').patch, division: 18, length: 16, glide: 0 }
+  for (let i = 0; i < 16; i++) patch['cut' + i] = 100 + 50 * i
+  const set = on => song.setConstellation({ millwheel: { ...fresh('millwheel'), on, patch } })
+  // Play begins 40% into a sixteenth of 125 ms, as a new tempo does. Or it is
+  // switched on there.
+  for (const [origin, on] of [[-.05, 0], [0, .05]]) {
+    const { ctx, nodes, advance } = millGraph()
+    set(!on)
+    const stage = song.inserts.order.Master[0].create(ctx.createGain())
+    stage.update(true)
+    const rack = music.startRack(song, ctx, ctx, 0, origin, 2)
+    if (on) {
+      advance(on)
+      set(true)
+      rack.pump(on)
+      stage.update(true)
+    }
+    const { frequency } = nodes.find(n => n.type === 'lowpass')
+    for (let time = on + .004; time < .3; time += .008) {
+      advance(time)
+      rack.pump(time)
+      const { index } = music.position(patch, (time - origin) / .125)
+      assert.equal(frequency.at(time), music.frequency(patch['cut' + index]), (on ? 'on ' : 'play ') + time.toFixed(3))
+    }
+    rack.close()
     stage.close()
   }
 })

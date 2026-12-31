@@ -286,12 +286,13 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       }
     },
     pulse(p, frame) {
-      const { time, step, seconds } = frame
+      const { time, step, seconds, late = 0 } = frame
       // Every pulse brings its own swung length, so its steps need no swing of their own.
       const now = ctx.currentTime
       prune(now)
       for (const { index, offset } of steps(p, step, frame.barSteps)) {
-        const at = Math.max(now, time + offset * seconds)
+        // One that is over already gives way to the next, at the same moment.
+        const at = Math.max(now, time, time - late + offset * seconds)
         queued.push({ time: at, index })
         tune(p, index, at, now)
       }

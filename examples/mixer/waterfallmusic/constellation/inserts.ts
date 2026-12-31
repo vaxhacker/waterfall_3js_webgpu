@@ -201,7 +201,9 @@ function mount(
     envelope.gain.setTargetAtTime(level, time, Math.min(0.008, frame.seconds / 8))
   }
   function play({ frame, patches }: Beat, slot: Slot) {
-    unit.pulse(patches[id] ?? slot.patch, { ...frame, time: Math.max(ctx.currentTime, frame.time) })
+    const time = Math.max(ctx.currentTime, frame.time)
+    const late = (frame.late ?? 0) + time - frame.time
+    unit.pulse(patches[id] ?? slot.patch, { ...frame, time, ...(late > epsilon && { late }) })
   }
   /** Where two rows of pulses first differ, in seconds, or Infinity. */
   function firstChange(a: readonly Sent[], b: readonly Sent[], same: (a: Sent, b: Sent) => boolean) {
