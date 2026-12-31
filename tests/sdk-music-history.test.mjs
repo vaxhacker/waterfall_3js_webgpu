@@ -5,7 +5,7 @@ import { test } from 'node:test'
 import { bundle, desk as playing, Sound } from './transport/sound-desk.mjs'
 import {
   MusicDocuments, MusicHistory, MusicProject, MusicTransport, addDevice, trackDevices,
-  takeOff, removedDevice, mixKey, savedPatch,
+  takeOff, mixKey, savedPatch,
 } from './midi/workstation.mjs'
 
 function desk(t, limit) {
@@ -107,35 +107,40 @@ test('transport position, user level, metronome and temporary controls stay outs
   assert.equal(p.settings.audioLevel, 37)
 })
 
-test('local Undo can be undone, taken again and redone down the older branch', t => {
+test('one history step covers a route, layer, channel or removal and redo returns its branch', t => {
   const { p, s, h, docs, edit } = desk(t)
-  edit(() => p.addMidiTrack())
-  edit(() => p.addMidiTrack())
+  for (let i = 0; i < 3; i++) p.addMidiTrack()
   const a = p.addAudioTrack(), b = p.addAudioTrack()
+  addDevice(p, 1, 'chain:pitch')
+  s.setStep(2, 4, { velocity: 88 })
   h.look()
-  const local = (change, reverse) => {
+  const check = change => {
     const before = docs.save()
     const id = edit(change)
     const after = docs.save()
-    const first = edit(reverse)
-    assert.ok(docs.save() === before)
     assert.ok(h.undo())
+    assert.ok(docs.save() === before)
+    assert.ok(h.redo())
     assert.ok(docs.save() === after)
-    edit(reverse)
-    assert.ok(docs.save() === before)
+    assert.ok(h.undo())
+    edit(() => s.setChannel(1, { pan: 31 }))
     assert.ok(h.go(id))
-    assert.ok(h.go(first))
-    assert.ok(docs.save() === before)
+    assert.ok(docs.save() === after)
+    assert.ok(h.undo())
   }
-  local(() => s.setRouting(1, { to: 2 }), () => s.undoRouting())
-  local(() => p.routeAudio(1, b), () => p.undoInput())
-  local(() => p.routeStrip(a, b), () => p.undoSubmix())
-  edit(() => addDevice(p, 1, 'chain:pitch'))
-  const device = () => trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')
-  local(() => takeOff(p, device()), () => removedDevice(p).undo())
-  edit(() => s.setStep(2, 4, { velocity: 88 }))
-  local(() => p.removeMidiTrack(2), () => assert.ok(p.undoRemoveTrack()))
-  local(() => p.removeAudioTrack(b), () => assert.ok(p.undoRemoveTrack()))
+  check(() => s.setRouting(1, { to: 2 }))
+  check(() => s.setLayers(1, [2, 3]))
+  s.setLayers(1, [2, 3])
+  h.look()
+  check(() => s.setTrack(1, { channel: 3 }))
+  check(() => p.routeAudio(1, b))
+  check(() => p.routeStrip(a, b))
+  check(() => p.listenTo(b, a))
+  check(() => p.routeClip(0, b))
+  check(() => takeOff(p, trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
+  check(() => p.removeMidiTrack(2))
+  check(() => p.removeAudioTrack(b))
+  check(() => p.removeReturn('A'))
 })
 
 test('a sampler edit and its own Undo stay on their branch with one copy of the take', t => {
@@ -185,7 +190,8 @@ test('a route refused by the live graph leaves playback, takes and undo records 
   assert.ok(docs.save() === before)
   assert.equal(released, false)
   graph.mock.restore()
-  edit(() => p.undoSubmix())
+  assert.ok(h.undo())
+  assert.deepEqual(p.submix, {})
 })
 
 test('a bounded tree coalesces old edits, keeping the start, forks and current edit', t => {

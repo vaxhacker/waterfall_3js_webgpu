@@ -6,13 +6,11 @@ import type { SendMode } from '@waterfallsim/studio/scene/mixer'
 
 export type ChannelRename = { channel: number; name: string }
 
-export type RemovalUndo = { label: string | undefined; problem?: string | undefined; run: () => void }
-
 /** The host owns track identity, routing and lifecycle. Both mixers use the same controls.
  * Without `add` there is no room for another one, whatever the count says. */
 export function trackControls(
   kind: 'audio' | 'MIDI' | 'return', count: number, capacity: number, selected: string | undefined,
-  add: (() => void) | undefined, remove: () => void, undo?: RemovalUndo,
+  add: (() => void) | undefined, remove: () => void,
 ) {
   const one = kind === 'return' ? kind : kind + ' track'
   return html`<button type="button" aria-label=${'Add ' + one} title=${'Add ' + one}
@@ -20,15 +18,7 @@ export function trackControls(
     <span aria-live="polite" aria-label=${one + 's'}>${count}/${capacity}</span>
     <button type="button" aria-label=${'Remove ' + one}
       title=${selected ? 'Remove ' + selected : 'Select a ' + one + ' to remove'}
-      ?disabled=${!selected} @click=${remove}>−</button>
-    ${removalUndo(undo)}`
-}
-
-/** One button for the last thing removed, whatever kind it was. */
-export function removalUndo(undo?: RemovalUndo) {
-  return html`${undo?.label ? html`<button type="button" class="undo-remove" title=${'Bring back ' + undo.label + ' with its settings and connections'}
-      @click=${undo.run}>Undo remove ${undo.label}</button>` : null}
-    ${undo?.problem ? html`<span class="undo-problem" role="alert">${undo.problem}</span>` : null}`
+      ?disabled=${!selected} @click=${remove}>−</button>`
 }
 
 /** What an empty mixer shows over its water: the one thing to do there. */
@@ -113,64 +103,6 @@ export class MixerChannelName extends LitElement {
 }
 customElements.define('mixer-channel-name', MixerChannelName)
 
-export type MonitorMode = 'in' | 'auto' | 'off'
-
-/** Input monitoring is controlled by the strip. Arm can sit here or beside Mute and Solo. */
-export class MixerChannelMonitor extends LitElement {
-  static override properties = {
-    label: {}, mode: {}, disabled: { type: Boolean }, armed: { attribute: false },
-  }
-  declare label: string
-  declare mode: MonitorMode
-  declare disabled: boolean
-  declare armed?: boolean
-  static override styles = css`
-    :host { display: block; min-width: 0; font: 600 var(--monitor-label, 10px)/1.2 system-ui, sans-serif; }
-    .modes { display: flex; gap: 1px; margin-top: 2px; }
-    button {
-      flex: 1;
-      min-width: 0;
-      min-height: 24px;
-      padding: 0;
-      color: inherit;
-      font: inherit;
-      letter-spacing: -.02em;
-      background: var(--monitor-background, linear-gradient(#455964, #2d3d45));
-      border: 1px solid #121b21;
-      border-radius: 3px;
-      cursor: pointer;
-    }
-    button:nth-child(2) { flex: 1.7; }
-    button[aria-pressed=true] { color: #10191d; background: #ffc781; }
-    button:first-child[aria-pressed=true] { background: #7adbf6; }
-    button:nth-child(4)[aria-pressed=true] { color: #10191d; background: #ff9989; }
-    button:disabled { opacity: .65; cursor: default; }
-    button:enabled:hover { border-color: #91ebd7; }
-    button:focus-visible { outline: 2px solid #ffd791; z-index: 1; }
-    /* Three fit a phone strip. Arm gets the next row. */
-    @media (pointer: coarse) {
-      .modes { display: grid; grid-template-columns: repeat(3, minmax(32px, 1fr)); gap: 0; margin-inline: -1px; }
-      button { min-height: 32px; }
-      button:nth-child(4) { grid-column: 1 / -1; }
-    }
-  `
-  protected override render() {
-    const button = (mode: MonitorMode, text: string, hint: string) => toggleButton({
-      text, label: this.label + ' Monitor ' + text, pressed: this.mode === mode,
-      disabled: this.disabled, hint: this.disabled ? 'Choose an input to enable monitoring' : hint,
-    }, () => emit(this, 'monitor-change', mode))
-    return html`<div role="group" aria-label=${this.label + ' Monitor'}>Monitor
-      <div class="modes">
-        ${button('in', 'In', 'Always monitor the input')}
-        ${button('auto', 'Auto', 'Monitor when armed and the channel has no local playback')}
-        ${button('off', 'Off', 'Ignore the input during playback')}
-        ${this.armed === undefined ? null : channelArm(this.label, this.armed, armed => emit(this, 'arm-change', armed))}
-      </div>
-    </div>`
-  }
-}
-customElements.define('mixer-channel-monitor', MixerChannelMonitor)
-
 /** Where the sends to one return start: before the level, pan and mute of a channel,
  * or behind them. */
 export class MixerSendMode extends LitElement {
@@ -205,9 +137,3 @@ export class MixerSendMode extends LitElement {
   }
 }
 customElements.define('mixer-send-mode', MixerSendMode)
-
-export function channelArm(label: string, armed: boolean, change: (armed: boolean) => void) {
-  return toggleButton({
-    text: '●', label: label + ' Arm', hint: 'Arm the input for Auto monitoring', pressed: armed,
-  }, () => change(!armed))
-}

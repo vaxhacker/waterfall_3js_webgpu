@@ -314,10 +314,10 @@ test('a stopped player refuses unsupported strip feeds before caching them for p
   assert.equal(player.context, undefined)
 })
 
-test('every audio strip pair permits a single tap, rejects duplicates and prevents feedback even with Monitor Off', () => {
+test('every audio strip pair permits a single tap, rejects duplicates and prevents feedback', () => {
   const {checkedStripFeeds,checkedSubmix,stripReaches}=model
   for (const {id:from} of mixerBuses) for (const {id:to} of mixerBuses) {
-    const tap = { [to]: {bus:from, stage:'post', monitor:'off', armed:false} }
+    const tap = { [to]: {bus:from, stage:'post'} }
     if (from===to) {
       assert.throws(()=>checkedStripFeeds(tap,{}),/cycle/)
       assert.throws(()=>checkedSubmix({[from]:to}),/cycle/)

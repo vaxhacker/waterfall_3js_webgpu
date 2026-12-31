@@ -138,7 +138,6 @@ export class DuetDesktop extends LitElement {
     .music-script pre {color:var(--aqua)}
     .music-script pre[data-error] {color:#ffb697}
     .patch select {background:#0a1619;color:var(--aqua);border:1px solid #ffffff38;border-radius:5px;padding:4px}
-    :is(.patch,.music-script) small {color:#b1c8d0}
     .backdrop {position:fixed;inset:0;width:100%;height:100%;object-fit:cover;pointer-events:none}
     .pictures {container-type:inline-size;color:var(--desk-face,#f3fbfc)}
     .picture-bar {display:flex;align-items:center;justify-content:center;gap:8px;padding:6px 10px;border-bottom:var(--ui-stroke)}

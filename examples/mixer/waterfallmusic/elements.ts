@@ -12,6 +12,7 @@ import { html, type TemplateResult } from 'lit'
 import { AsyncDirective, directive } from 'lit/async-directive.js'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
+import { mixerBuses } from '@waterfallsim/studio/scene/strip-catalog'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import {
   destinations,
@@ -114,15 +115,20 @@ const panel = directive(
       this.patch = values => this.edit({ patch: withInput({ ...patch, ...values }) })
       const tune = (values: Patch) => this.patch(values)
       const { stripName = String } = transport
+      // Typed names can coincide. Keep the number in both the list and its closed field.
+      const inputs = () => {
+        const rows = sources.map(id => ({ id, label: stripName(id) }))
+        return rows.map(row => {
+          if (!rows.some(other => other.id !== row.id && other.label === row.label)) return row
+          const number = mixerBuses.findIndex(bus => bus.id === row.id) + 1
+          return { ...row, detail: 'Audio ' + String(number).padStart(2, '0') }
+        })
+      }
       const inlet =
         (spec.kind === 'effect' || spec.sense) && active('$input')
           ? html`<label>Input
-          ${rowMenu(
-            html,
-            { label: 'Input strip' },
-            sources.map(id => ({ id, label: stripName(id) })),
-            slot.source,
-            id => this.edit({ source: sources.find(source => source === id)! }),
+          ${rowMenu(html, { label: 'Input strip' }, inputs(), slot.source, id =>
+            this.edit({ source: sources.find(source => source === id)! }),
           )}</label>`
           : null
 
@@ -222,7 +228,7 @@ const panel = directive(
           ),
         on: slot.on,
         change: tune,
-        alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
+        alert: transport.alert ?? '',
         toggle: () => this.edit({ on: !slot.on }),
         titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },

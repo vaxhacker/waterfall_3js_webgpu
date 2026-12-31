@@ -890,7 +890,6 @@ export function face(state: Face) {
     <div style=${`${rack};gap:7px`}>
       <span>Memory + LFOs</span>${slots.map(memory)}
     </div>
-    <small style="font:600 11px/1.25 system-ui;padding-bottom:3px">Memories clear on program change or reset.</small>
   </section>`
 }
 
@@ -900,6 +899,7 @@ export const generator: Generator = {
   help: 'Pick a beam, then drag across the noise field. Bright edges bunch up the notes. Magnify finds finer detail without stretching the phrase.',
   accent: '#b7e79b',
   dials,
+  sound: sound.map(d => d.key),
   presets: [
     { name: 'Foam patrol', patch: base },
     { name: 'Deck drums', patch: showers },

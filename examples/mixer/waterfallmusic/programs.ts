@@ -286,8 +286,11 @@ export function forgetPrograms(device: TrackDevice) {
   const prefix = device.uid + '#' + (device.id ?? '') + '#'
   const saved = [...last].filter(([at]) => at.startsWith(prefix))
   for (const [at] of saved) last.delete(at)
-  return () => {
-    for (const [at, id] of saved) last.set(at, id)
+  return (restored = true) => {
+    for (const [at, id] of saved) {
+      if (restored) last.set(at, id)
+      else last.delete(at)
+    }
   }
 }
 

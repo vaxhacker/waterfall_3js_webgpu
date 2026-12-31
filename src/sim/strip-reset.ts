@@ -72,14 +72,14 @@ export function unlinkStrip(s: Settings, strip: Partial<Settings>): Partial<Sett
 
 type Dials = Settings['macroMap']
 /** Give each macro target back as it was. One that was edited since stays. */
-function returnedDials(now: Dials, before: Dials, after: Dials, keep?: (key: string) => boolean): Dials {
-  if (!keep && alike(now, after)) return before
+function returnedDials(now: Dials, before: Dials, after: Dials): Dials {
+  if (alike(now, after)) return before
   const dials = now.map((dial, i) => {
     const [was, left, current] = [before, after, now].map(
       bank => new Map(bank[i]?.targets.map(target => [target.key, target])),
     ) as [Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>, Map<Parameter, MacroTarget>]
     const targets = [...new Set([...was.keys(), ...current.keys()])].flatMap(
-      key => ((!keep || keep(key)) && alike(current.get(key), left.get(key)) ? was : current).get(key) ?? [],
+      key => (alike(current.get(key), left.get(key)) ? was : current).get(key) ?? [],
     )
     return { ...dial, targets }
   })
@@ -94,17 +94,12 @@ function returnedDials(now: Dials, before: Dials, after: Dials, keep?: (key: str
 /** The settings that give a strip its sound back after a reset or a removal
  * wrote `blank`. Edits made to other strips since then stay. Some settings
  * hold an entry for every strip, and the Octopus belongs to the whole desk. */
-export function stripReturn(
-  now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, id: ChannelId,
-  // A send belongs to two tracks. A host that can replace either one checks
-  // the dial and everything that could move it against the same owners.
-  keep?: (key: string) => boolean,
-): Partial<Settings> {
-  const keys = Object.keys(blank).filter(key => !keep || keep(key)) as (keyof Settings)[]
+export function stripReturn(now: Settings, before: Settings, after: Settings, blank: Partial<Settings>, id: ChannelId): Partial<Settings> {
+  const keys = Object.keys(blank) as (keyof Settings)[]
   const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
   for (const key of ['effectChains', 'vintageEQ', 'vintageFX', 'avenue', ...wiring] as const) {
     if (!Object.hasOwn(blank, key)) continue
-    const own = (name: string) => name === id || (Object.hasOwn(blank, name) && (!keep || keep(name)))
+    const own = (name: string) => name === id || Object.hasOwn(blank, name)
     const old = { ...before[key] } as Record<string, unknown>
     const current = { ...now[key] } as Record<string, unknown>
     // Keep the order of the saved strips, so an undone removal saves the same file.
@@ -114,13 +109,10 @@ export function stripReturn(
     Object.assign(patch, { [key]: bank.length ? kept : defaults[key] })
   }
   delete patch.octopus
-  if (alike(now.octopus, after.octopus) && (!keep || keep(before.octopus.source))) {
-    patch.octopus = keep
-      ? { ...before.octopus, targets: before.octopus.targets.filter(t => keep(t.key)) }
-      : before.octopus
-  } else anchorReset(now, patch)
+  if (alike(now.octopus, after.octopus)) patch.octopus = before.octopus
+  else anchorReset(now, patch)
   // Moving a fader also moves the rest point of the macro dial on it.
   if (!alike(before.macroMap, after.macroMap))
-    patch.macroMap = returnedDials(now.macroMap, before.macroMap, after.macroMap, keep)
+    patch.macroMap = returnedDials(now.macroMap, before.macroMap, after.macroMap)
   return patch
 }

@@ -60,34 +60,15 @@ export function sendsOf(project: MusicProject, from: Bus | ReturnId): StripSend[
   })
 }
 
-/** Close these sends and return a way back. It skips every track or return that has gone since. */
+/** Close only open sends. History groups the batch with the strip settings. */
 function closeSends(
   project: MusicProject,
   sends: readonly (readonly [from: Bus | ReturnId, to: ReturnId])[],
 ) {
-  const open = sends
-    .map(([from, to]) => ({ from, to, db: project.sendLevel(from, to), owners: owners(project, from, to) }))
-    .filter(({ db }) => db > -60)
   project.batch(() => {
-    for (const { from, to } of open) project.setSend(from, to, -60)
+    for (const [from, to] of sends) if (project.sendLevel(from, to) > -60) project.setSend(from, to, -60)
   })
-  if (!open.length) return
-  return () =>
-    project.batch(() => {
-      for (const { from, to, db, owners: was } of open) {
-        const here =
-          project.returns.includes(to) &&
-          (isReturnId(from)
-            ? project.returns.includes(from) && project.sendEnabled(from, to)
-            : project.tracks.audio.includes(from))
-        const same = here && owners(project, from, to) === was
-        if (same && project.sendLevel(from, to) === -60 && project.canSend(from, to))
-          project.setSend(from, to, db)
-      }
-    })
 }
-const owners = (project: MusicProject, ...slots: (Bus | ReturnId)[]) =>
-  slots.map(slot => project.trackId(slot)).join()
 
 /** Reset strip covers the sends to C and D too. Those to A and B are among its settings. */
 export const resetSends = (project: MusicProject, bus: Bus) => () =>
@@ -172,7 +153,7 @@ function returnRouting(project: MusicProject) {
   return (id: ReturnId) => html`${guard([...dependencies, id], () => controls(id))}`
 }
 
-/** Buttons above the effects of a return: its own sends that are in use, and the last routing edit. */
+/** Buttons above the effects of a return: its own sends that are in use. */
 function returnActions(project: MusicProject, id: ReturnId) {
   const enabled = project.returns.filter(to => project.sendEnabled(id, to))
   return html`<div class="audio-actions">
@@ -181,7 +162,6 @@ function returnActions(project: MusicProject, id: ReturnId) {
       return html`<button type="button" title=${label} aria-label=${label}
         @click=${() => project.enableSend(id, to, false)}>Send ${to} ×</button>`
     })}
-    ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : nothing}
   </div>`
 }
 
@@ -190,7 +170,6 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
   const routing = returnRouting(project)
   return new Map(
     project.returns.map(id => {
-      // Even A and B need to check both ends again on Undo.
       const senders = [...project.tracks.audio, ...project.returns]
       const open = senders.some(from => project.sendLevel(from, id) > -60)
       const all = senders.map(from => [from, id] as const)
@@ -214,7 +193,7 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
             project,
             project.returns.map(to => [id, to] as const),
           ),
-        ...(open ? { clearSends: () => closeSends(project, all) ?? (() => {}) } : {}),
+        ...(open ? { clearSends: () => closeSends(project, all) } : {}),
       }
       return [project.returnChannel(id), strip] as const
     }),

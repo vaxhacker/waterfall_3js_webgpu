@@ -571,6 +571,7 @@ export const generator: Generator = {
   accent: ink[0]!,
   help: 'Ball impacts on angled walls set the timing, pitch and strength of each note.',
   dials,
+  sound: dials.filter(d => !/^(pos|vel)\d_/.test(d.key)).map(d => d.key),
   presets: [
     { name: 'Slate shelf', patch: { ...defaults } },
     {

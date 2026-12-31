@@ -675,9 +675,9 @@ export function sourceDevice(project: MusicProject, lane: number, generator = fa
  * One rule decides if PX-24XXL is there, and the song needs no new field for
  * it: PX is on the track unless a generator plays in its place and PX holds
  * nothing. Somebody who adds PX beside a generator sets the generator to
- * `layer`. Steps that a generator replaced stay in the song, so PX then shows
- * as bypassed.
- * A take or a monitored input can speak over both. That belongs to the track. */
+ * `layer`. Steps that a generator replaced
+ * stay in the song, so PX then shows as bypassed.
+ * A take or a selected input can play in place of both. That belongs to the track. */
 function pxState({ sequence }: MusicProject, lane: number) {
   const state = sequence.generator(lane)
   const { active, layer, patches } = state
@@ -1231,7 +1231,6 @@ function findOutput(
 function giveOutput(project: MusicProject, channel: number, { to }: ReturnType<typeof findOutput>) {
   if (project.destination(channel)) return
   project.routeAudio(channel, to === 'new' ? project.addAudioTrack() : to)
-  project.clearInputUndo()
 }
 
 /** A Studio sound that nobody turned up yet would play notes in silence. Bring

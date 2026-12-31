@@ -1055,6 +1055,7 @@ export const generator: Generator = {
   help: 'Pin favorite steps with the numbered lights, then reroll the gaps. Choose Layer to set range and pulses. Each chain starts again with the track loop.',
   accent: gold,
   dials,
+  sound: dials.filter(d => !d.key.startsWith('fav')).map(d => d.key),
   presets: [
     { name: 'Desert check-in', patch: { ...defaults } },
     {

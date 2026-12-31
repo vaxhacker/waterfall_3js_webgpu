@@ -16,27 +16,15 @@ import {
 } from '@waterfallmusic/sdk/midi-routing'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { AudioDestination, MusicProject } from '@waterfallmusic/sdk/project'
-import {
-  channelNumbers,
-  type MidiDial,
-  type MidiFeed,
-  midiDials,
-  midiFields,
-} from '@waterfallmusic/sdk/sequence'
+import { channelNumbers, type MidiDial, midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
 import { StripFocus } from '@waterfallmusic/sdk/strip-focus'
-import { type MusicTrackChain, undoDeviceButton } from '@waterfallmusic/sdk/track-chain'
+import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import type { DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import { effectCount } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
-import {
-  type ChannelRename,
-  channelArm,
-  firstTrack,
-  type MonitorMode,
-  trackControls,
-} from '@waterfallsim/studio/ui/channel-controls'
+import { type ChannelRename, firstTrack, trackControls } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { sampleTogether, VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { html, nothing, type PropertyValues } from 'lit'
@@ -186,7 +174,6 @@ export class MidiChannelMixer extends SequencePanel {
     const project = this.transport?.project
     const active = n === this.selected
     const chain = this.sequence.chain(n)
-    const feed = this.sequence.routing(n).feed
     return html`<div class="strip" role="gridcell" aria-label=${name(n)} aria-selected=${active} ?data-selected=${active} @pointerdown=${() => this.select(n, this.field, false)}
       @show-chain=${() => {
         this.select(n)
@@ -195,9 +182,9 @@ export class MidiChannelMixer extends SequencePanel {
       <button class="number" aria-pressed=${active} aria-label=${'Select ' + name(n)} @click=${() => this.select(n)}>${digits(n)}<small>FX ${project ? effectCount(project, n) : chain.order.length}</small></button>
       <mixer-channel-name kind="MIDI" .channel=${n} .value=${this.sequence.channelName(n)} .fallback=${this.titles?.get(n)}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => this.sequence.renameChannel(n, e.detail.name)}></mixer-channel-name>
-      ${project ? this.inputControls(project, n, feed) : nothing}
+      ${project ? midiInput(project, n, name(n), action => this.editRoute(action), this.readings) : nothing}
       ${project ? channelRouting(project, n, name(n), action => this.editRoute(action), chain, this.readings) : nothing}
-      <div class="knobs"><div class="dials">${this.knob(n, 'program')}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
+      <div class="knobs"><div class="dials">${project?.receiver.channel === n ? this.knob(n, 'program') : nothing}${this.knob(n, 'pan')}${this.knob(n, 'expression')}</div></div>
       <div class="fader">
         <div class="meter" role="meter" aria-label=${name(n) + ' input velocity'} aria-valuemin="0" aria-valuemax="127" aria-valuenow="0"
           title="Notes in · Notes out, or the sound of a device that needs none">
@@ -218,7 +205,6 @@ export class MidiChannelMixer extends SequencePanel {
         })}<b>${digits(p.volume, 3)}</b></label>
       </div>
       <div class="switches">${(['mute', 'solo'] as const).map(key => toggleButton({ text: key === 'mute' ? 'M' : 'S', label: name(n) + ' ' + key, pressed: p[key] }, () => this.sequence.setChannel(n, { [key]: !p[key] })))}
-      ${feed ? channelArm(name(n), feed.armed, armed => this.setFeed(n, { ...feed, armed })) : nothing}
       </div>
     </div>`
   }
@@ -232,14 +218,6 @@ export class MidiChannelMixer extends SequencePanel {
     }
     this.requestUpdate()
   }
-  private setFeed(n: number, feed?: MidiFeed) {
-    this.editRoute(() => {
-      const route = this.sequence.routing(n)
-      if (feed) route.feed = feed
-      else delete route.feed
-      this.sequence.setRouting(n, route)
-    })
-  }
   private titles?: ReadonlyMap<number, string> | undefined
   private heading(n: number) {
     const { transport } = this
@@ -251,22 +229,12 @@ export class MidiChannelMixer extends SequencePanel {
     levels: this.latest,
     position: this.transport?.elapsed,
   })
-  // Future hardware input belongs in MIDI From as a port, followed by
-  // its channel chooser. Gate incoming events through the same monitor
-  // and arm state. Never request device permission while drawing a strip.
   private async addTrack(project: MusicProject) {
     const id = project.addMidiTrack()
     await this.updateComplete
     this.renderRoot
       .querySelectorAll('.strip')
       [this.channels.indexOf(id)]?.scrollIntoView({ block: 'nearest', inline: 'nearest' })
-  }
-  private inputControls(project: MusicProject, n: number, feed?: MidiFeed) {
-    const label = name(n)
-    return html`${midiInput(project, n, label, action => this.editRoute(action), this.readings)}
-    <mixer-channel-monitor .label=${label} .mode=${feed?.monitor ?? 'auto'} ?disabled=${!feed}
-      @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && this.setFeed(n, { ...feed, monitor: e.detail })}>
-    </mixer-channel-monitor>`
   }
   private readonly openSource = (event: CustomEvent<NoteSource>) => {
     if (!this.onDesk(event.detail)) return
@@ -350,12 +318,7 @@ export class MidiChannelMixer extends SequencePanel {
                 this.channels.length ? this.heading(n) : undefined,
                 () => this.addTrack(project),
                 () => project.removeMidiTrack(n),
-                {
-                  label: project.removedTrack,
-                  problem: project.undoProblem,
-                  run: () => project.undoRemoveTrack(),
-                },
-              )}${undoDeviceButton(project)}</div>`
+              )}</div>`
             : nothing
         }
         <div class="bank" ?hidden=${this.channels.length < 2}>
@@ -378,7 +341,6 @@ export class MidiChannelMixer extends SequencePanel {
         </div>`
             : nothing
         }
-        ${this.sequence.canUndoRouting ? html`<button class="undo" aria-label="Undo routing" @click=${() => this.editRoute(() => this.sequence.undoRouting())}>Undo</button>` : nothing}
         <span class="legend"><i></i>IN <i></i>OUT · VELOCITY</span>
       </header>
       ${this.routeError ? html`<div role="alert">${this.routeError}</div>` : nothing}

@@ -470,8 +470,14 @@ export async function toolbarChecks(page) {
           const parts = shown.filter(item => item.matches('button,input[type=range],.caption,.value,slide-digits')).map(item => [item,item.getBoundingClientRect()])
           const name = item => item.getAttribute('aria-label') || item.label || item.textContent.trim()
           const covered = parts.flatMap(([a,p],i) => parts.slice(i+1)
-            .filter(([b,q]) => Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
+            .filter(([,q]) => Math.min(p.right,q.right)-Math.max(p.left,q.left) > 1 && Math.min(p.bottom,q.bottom)-Math.max(p.top,q.top) > 1)
             .map(([b]) => [a,b].map(name).join(' / ')))
+          // Compare beat labels with one another, independently of the slider hit area.
+          const beats = shown.filter(item => item.matches('.view > b'))
+          for (let i = 1; i < beats.length; i++) {
+            if (beats[i - 1].getBoundingClientRect().right > beats[i].getBoundingClientRect().left)
+              covered.push([beats[i - 1], beats[i]].map(name).join(' / '))
+          }
           // Nothing comes near the orb, not even the numbers under the slider.
           const orb = shown.find(item => item.localName==='water-orb'), ball = orb.getBoundingClientRect()
           const near = shown.filter(item => item!==orb && item.getRootNode()!==orb.shadowRoot && !orb.contains(item) &&

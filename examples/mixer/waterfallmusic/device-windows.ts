@@ -6,6 +6,7 @@ import type { NoteSource } from '@waterfallmusic/sdk/chain-signal'
 import type { MusicTrackChain } from '@waterfallmusic/sdk/track-chain'
 import '@waterfallmusic/sdk/track-chain'
 import { devicesOn, placeExists, placeLabel, stripOf, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { rememberRemoval } from '@waterfallmusic/sdk/device-removal'
 import { deviceWidth, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 
@@ -70,6 +71,16 @@ export class DeviceWindows extends EventTarget {
   private device({ place, uid }: Pick<View, 'place' | 'uid'>) {
     return devicesOn(this.transport.project, place).find(device => device.uid === uid)
   }
+  private removed(id: string, { owner, place, uid }: View) {
+    const { project } = this.transport
+    if (!project.revisiting)
+      rememberRemoval(project, restored => {
+        if (!restored || this.stop.signal.aborted || project.trackId(place) !== owner) return
+        if (placeExists(project, place) && (!uid || this.device({ place, uid })) && !this.isOut(place, uid))
+          void this.open(place, uid)
+      })
+    this.shell.desktop.close(id)
+  }
   private readonly prune = () => {
     const { project } = this.transport
     for (const [id, view] of [...this.views]) {
@@ -83,7 +94,7 @@ export class DeviceWindows extends EventTarget {
       if (view.deviceId !== undefined) {
         const row = project.placements.placed.find(d => d.id === view.deviceId)
         if (!row || !view.uid?.endsWith(':' + row.key)) {
-          this.shell.desktop.close(id)
+          this.removed(id, view)
           continue
         }
         if (row.track !== view.place) {
@@ -94,7 +105,7 @@ export class DeviceWindows extends EventTarget {
         }
       }
       if (!placeExists(this.transport.project, view.place) || (view.uid !== undefined && !this.device(view)))
-        this.shell.desktop.close(id)
+        this.removed(id, view)
     }
   }
 

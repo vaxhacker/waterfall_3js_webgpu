@@ -79,7 +79,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   const { active } = sequence.generator(channel)
   const steps = sequence.steps(channel).some(step => step.velocity > 0)
   const take = !!sequence.routing(channel).take?.active
-  const input = sequence.monitoring(channel)
+  const input = !!sequence.routing(channel).feed
   const written = steps || !!active || take
   const chain = sequence.chain(channel)
   const on = chain.order.filter(id => !chain.bypassed.includes(id))

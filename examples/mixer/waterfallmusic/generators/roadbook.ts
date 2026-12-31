@@ -622,6 +622,7 @@ export const generator: Generator = {
   help: 'Drag the camper toward a voice. Lock here keeps the current phrases. Postcards recall the notes and voice settings while your modulation and track choices stay put.',
   routable: ['x', 'y'],
   dials,
+  sound: dials.filter(d => !d.key.startsWith('card')).map(d => d.key),
   presets: [
     { name: 'Lakeshore', patch: scenic[0]! },
     { name: 'High ridge', patch: scenic[1]! },

@@ -401,7 +401,6 @@ function bank({ html, patch: p, change }: Face, live: number) {
   const empty = !taps.some(s => weight(p, s))
   const stored = taps.filter(s => p['stored' + s]).length
   const clear = () => {
-    if (!confirm('Erase all four snapshot slots?')) return
     const edits: Patch = { auto: 0 }
     for (const s of taps) {
       edits['stored' + s] = 0
@@ -529,6 +528,7 @@ export const generator: Generator = {
   accent: '#79e6ce',
   help: 'Pick a fountain to edit its drum pulses. Shift delays by a share of the master pulse. More adds halfway hits and Less drops hits. Store saves all four taps. Auto draws from the snapshots by weight.',
   dials,
+  sound: dials.filter(d => !/^(stored|s\d_)/.test(d.key)).map(d => d.key),
   generate,
   face,
   presets: [

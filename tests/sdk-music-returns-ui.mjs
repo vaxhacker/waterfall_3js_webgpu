@@ -83,7 +83,7 @@ export async function returnChecks(page) {
   await press('Show returns')
   assert.equal(await strips.count(), 4)
 
-  // − goes down to none, and Undo remove brings each one back.
+  // − goes down to none, and toolbar Undo brings each one back.
   for (let left = 3; left >= 0; left--) {
     await press('Remove return')
     assert.equal(await strips.count(), left)
@@ -91,7 +91,7 @@ export async function returnChecks(page) {
   assert.ok(await button('Remove return').isDisabled())
   assert.equal(await desk.locator('.console pad-dial').count(), 0)
   for (let back = 1; back <= 4; back++) {
-    await desk.locator('.undo-remove').focus()
+    await page.locator('history-buttons[editing]').getByRole('button', { name: 'Undo', exact: true }).focus()
     await page.keyboard.press('Enter')
     assert.equal(await strips.count(), back)
   }

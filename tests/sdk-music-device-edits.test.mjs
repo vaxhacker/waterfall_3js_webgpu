@@ -1,11 +1,8 @@
 import assert from 'node:assert/strict'
-import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { build } from 'esbuild'
-import { JSDOM } from 'jsdom'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
-  catalog, constellation, deviceOutput, devicesOn, sdkAlias, laneOf, mixerBuses, noteSources, players, silence,
+  songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
+  catalog, constellation, devicesOn, laneOf, mixerBuses, noteSources, players,
   songDevices, stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
@@ -117,10 +114,11 @@ test('a device never returns to another track with the same number', t => {
   addDevice(project, 1, 'chain:pitch')
   addDevice(project, 1, 'strip:Reverb')
   const undo = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
+  const history = songHistory(t, project)
   project.removeMidiTrack(1)
-  project.undoRemoveTrack()
+  history.undo()
   project.removeAudioTrack(b)
-  project.undoRemoveTrack()
+  history.undo()
   for (const back of undo) back()
   assert.deepEqual(keys(project, 1), ['px', 'chain:pitch', 'strip:Reverb'], 'The same track, there again')
   const later = ['chain:pitch', 'strip:Reverb'].map(key => on(project, 1, key).remove())
@@ -157,8 +155,26 @@ test('a chain device comes back without its old values where newer ones were set
   assert.deepEqual(on(project, 1, 'chain:range').settings.read(), { lowNote: 44, highNote: 90 })
 })
 
+test('restoring Studio instruments leaves other switches alone', t => {
+  const { project } = desk(t, 1)
+  addDevice(project, 1, 'studio:bells')
+  addDevice(project, 1, 'studio:leakypipe')
+  project.tune({ audioBells: 33, stoppedVoices: ['audioWf2080'] })
+  const history = songHistory(t, project)
+  on(project, 1, 'studio:bells').remove()
+  history.look()
+  on(project, 1, 'studio:leakypipe').remove()
+  assert.ok(history.undo())
+  assert.ok(on(project, 1, 'studio:leakypipe'))
+  assert.ok(!on(project, 1, 'studio:bells'))
+  assert.ok(history.undo())
+  assert.equal(project.settings.audioBells, 33)
+  assert.deepEqual(project.settings.stoppedVoices, ['audioWf2080'])
+})
+
 test('a sound goes quiet with its track as it does by itself, and both undo the same way', t => {
   const { project, docs } = desk(t, 1)
+  project.tune({ audioBells: 33 })
   addDevice(project, 1, 'studio:bells')
   project.tune({ audioBells: 33 })
   const before = docs.save()
@@ -167,11 +183,12 @@ test('a sound goes quiet with its track as it does by itself, and both undo the 
   const alone = saved()
   undo()
   assert.equal(docs.save(), before)
+  const history = songHistory(t, project)
   project.removeMidiTrack(1)
   assert.deepEqual(songDevices(project).filter(d => d.on), [], 'Nothing starts to play by itself')
   assert.deepEqual(saved().settings, alone.settings)
+  history.undo()
   project.tune({ audioChoir: 12 })
-  project.undoRemoveTrack()
   assert.deepEqual([project.settings.audioBells, project.settings.audioChoir], [33, 12])
   assert.equal(on(project, 1, 'studio:bells')?.entry.title, 'Belfry')
 })
@@ -183,18 +200,14 @@ test('a modulator stops with its track instead of following its own clock', t =>
   const undo = on(project, 1, 'constellation:cascade8').remove()
   const alone = project.constellation.cascade8
   undo()
+  const history = songHistory(t, project)
   project.removeMidiTrack(1)
   assert.deepEqual(project.constellation.cascade8, alone)
   assert.equal(project.constellation.cascade8.on, false)
-  project.undoRemoveTrack()
+  history.undo()
   assert.equal(docs.save(), before)
-  // Its knobs can change while it is away.
-  project.removeMidiTrack(1)
-  const slot = project.constellation.cascade8
-  project.setConstellation({ ...project.constellation, cascade8: { ...slot, patch: { ...slot.patch, cycle: 24 } } })
-  project.undoRemoveTrack()
-  const { on: power, channel, patch } = project.constellation.cascade8
-  assert.deepEqual([power, channel, patch.noteSource, patch.cycle], [true, 1, 1, 24])
+  history.redo()
+  assert.deepEqual(project.constellation.cascade8, alone)
 })
 
 test('WF-33 leaves the program of its channel alone', t => {
@@ -319,44 +332,9 @@ test('a bypassed instrument keeps its name and its strip, whichever bank it is f
     assert.deepEqual(players(project, 1), [{ title, bypassed: true }], id)
     assert.equal(stripTitle(project, bus), name)
     s.setRouting(1, {})
-    assert.equal(silence(project, 1), title + ' bypassed')
     on(project, 1, 'constellation:' + id).setBypassed(false)
     assert.deepEqual(players(project, 1), [{ title, bypassed: false }], id)
   }
-})
-
-test('an instrument that plays into another strip warns about that strip alone', async t => {
-  const id = Object.keys(constellation).find(id => constellation[id].midi && constellation[id].kind === 'instrument')
-  const { outputFiles } = await build({
-    stdin: {
-      contents: "export { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'; export { render } from 'lit'",
-      resolveDir: resolve('examples/mixer'),
-    },
-    alias: sdkAlias, bundle: true, write: false, platform: 'browser', format: 'iife', globalName: 'faces',
-    loader: { '.css': 'text' },
-  })
-  const { window } = new JSDOM('<main></main>', { runScripts: 'outside-only', pretendToBeVisual: true })
-  t.after(() => window.close())
-  window.eval('window.IntersectionObserver = window.ResizeObserver = class { observe() {} unobserve() {} disconnect() {} }')
-  window.eval(outputFiles[0].text + ';window.faces = faces')
-  const { project } = desk(t, 1)
-  addDevice(project, 1, 'constellation:' + id)
-  const warning = async output => {
-    const settings = { ...project.settings, constellation: project.constellation }
-    const main = window.document.querySelector('main')
-    window.faces.render(window.faces.devicePanel(id, { settings, output }), main)
-    await main.firstElementChild.updateComplete
-    return main.firstElementChild.shadowRoot.querySelector('.warning')?.textContent.trim() ?? ''
-  }
-  const bus = project.audioTo(1)
-  assert.notEqual(bus, 'Synth')
-  project.tune({ audioMixSynthMute: 1 })
-  assert.equal(await warning(deviceOutput(project, 1)), '')
-  assert.equal(await warning(undefined), 'Synth muted or soloed out', 'Without a track it plays there')
-  project.tune({ audioMixSynthMute: 0, ['audioMix' + bus + 'Mute']: 1 })
-  assert.equal(await warning(deviceOutput(project, 1)), stripTitle(project, bus) + ' muted or soloed out')
-  project.routeAudio(1, 'off')
-  assert.equal(await warning(deviceOutput(project, 1)), '')
 })
 
 test('one rule says whose steps a track shows, takes and opens', t => {

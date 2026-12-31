@@ -63,6 +63,7 @@ export class SongSlider extends LitElement {
   /** The hand is on the cap, and has it moved. */
   private held = false
   private moved = false
+  private discarded = false
   private asked = false
   private whole = -1
   private readonly fast = new Fast(this, () => this.draw())
@@ -97,6 +98,15 @@ export class SongSlider extends LitElement {
   override disconnectedCallback() {
     this.size.disconnect()
     super.disconnectedCallback()
+  }
+  /** A native range can still send input until the old pointer is released. */
+  discard() {
+    if (this.held) this.discarded = true
+    this.held = this.moved = false
+    this.pull = this.draft = undefined
+    this.asked = true
+    this.whole = -1
+    this.fast.mark()
   }
   private draw() {
     const share = clamp(this.at / this.length)
@@ -155,16 +165,19 @@ export class SongSlider extends LitElement {
   }
   private readonly grab = (event: PointerEvent) => {
     if (event.button) return
+    this.discarded = false
     this.sync()
     this.held = true
   }
   private readonly input = (event: Event) => {
+    if (this.discarded) return this.sync()
     this.held = this.moved = true
     this.at = (event.currentTarget as HTMLInputElement).valueAsNumber
     this.fast.mark()
     emit(this, 'scrub', this.at)
   }
   private readonly release = () => {
+    this.discarded = false
     if (!this.held) return
     const { moved } = this
     this.held = this.moved = false

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import { play } from './midi/monkey.mjs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, removedDevice, stripDevices, takeOff, trackDevices, vintageUnits,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, songHistory, stripDevices, takeOff, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -31,6 +31,22 @@ test('undoing a Studio instrument removal preserves the modulation clock', t => 
   sameSong(docs, () => trackDevices(p, 1).find(d => d.uid === uid).remove()())
 })
 
+test('History restores an EQ after undoing a later track addition', t => {
+  const docs = desk(t), p = docs.project
+  const n = p.addMidiTrack()
+  addDevice(p, n, 'chain:onewave')
+  const uid = addDevice(p, n, 'strip:EQ')
+  const eq = () => trackDevices(p, n).find(d => d.uid === uid)
+  const history = songHistory(t, docs)
+  takeOff(p, eq())
+  history.look()
+  p.addMidiTrack()
+  assert.ok(history.undo())
+  assert.ok(!eq())
+  assert.ok(history.undo())
+  assert.ok(eq())
+})
+
 test('choosing an EQ+ circuit cannot silently attach an existing different circuit', t => {
   // The track is there before the strips, so it has no output yet.
   const start = strips => {
@@ -57,8 +73,9 @@ test('undoing a fresh audio track removal leaves the modulation clock alone', t 
   const docs = desk(t), p = docs.project
   const a = p.addAudioTrack()
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(a)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
 })
 
@@ -90,16 +107,18 @@ test('undo restores the saved order of audio sends and monitored inputs', t => {
   p.routeStrip(a, b)
   p.routeStrip(b, c)
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(a)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
   p.routeStrip(a, 'main')
   p.routeStrip(b, 'main')
   p.listenTo(c, a)
   p.listenTo(b, a)
   sameSong(docs, () => {
+    const history = songHistory(t, docs)
     p.removeAudioTrack(c)
-    assert.ok(p.undoRemoveTrack())
+    assert.ok(history.undo())
   })
 })
 

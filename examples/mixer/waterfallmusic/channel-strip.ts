@@ -1,4 +1,4 @@
-import { css, html, type PropertyValues } from 'lit'
+import { css, html, nothing, type PropertyValues } from 'lit'
 import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
@@ -50,11 +50,13 @@ export class MusicChannelStrip extends SequencePanel {
     transport: { attribute: false },
     channel: { type: Number },
     fallback: {},
+    program: { type: Boolean },
     input: { attribute: false },
   }
   declare project: MusicProject
   declare transport?: MusicTransport | undefined
   declare channel: number
+  declare program: boolean
   /** The name to show until the user types one. */
   declare fallback?: string | undefined
   /** Adds the notes of a MIDI port to the input meter. It opens no port itself. */
@@ -132,7 +134,7 @@ export class MusicChannelStrip extends SequencePanel {
         tip: 'Volume · CC 7',
         change: volume => sequence.setChannel(n, { volume }),
       })}<b>${digits(part.volume, 3)}</b></label>
-      <div class="knobs">${knob('pan')}${knob('program')}${knob('expression')}</div>
+      <div class="knobs">${knob('pan')}${this.program ? knob('program') : nothing}${knob('expression')}</div>
       <div class="levels">
         <span aria-hidden="true">IN</span><music-note-meter .label=${label + ' notes in'} .tone=${'in'}></music-note-meter>
         <span aria-hidden="true">OUT</span><music-note-meter .label=${label + ' notes out'} .tone=${'out'}></music-note-meter>

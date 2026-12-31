@@ -1,4 +1,4 @@
-import { css, html, LitElement, type PropertyValues } from 'lit'
+import { css, html, LitElement, nothing, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import { live } from 'lit/directives/live.js'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
@@ -279,8 +279,8 @@ export class MusicExport extends LitElement {
     return notes.join(' ')
   }
 
-  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string, always = false) {
-    return html`<label title=${tip}><input type="checkbox" .checked=${live(always || this.choices[key])} ?disabled=${always}
+  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string) {
+    return html`<label title=${tip}><input type="checkbox" .checked=${live(this.choices[key])}
       aria-description=${tip} @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
   }
 
@@ -342,7 +342,7 @@ export class MusicExport extends LitElement {
         ${this.check('Normalize', 'normalize', 'Raises the highest peak of each file to full scale.')}
         ${
           track === 'main'
-            ? this.check('Include returns and main effects', 'mixed', 'Main always includes them.', true)
+            ? nothing
             : this.check('Include returns and main effects', 'mixed', 'Plays each track alone through them.')
         }
       </div>

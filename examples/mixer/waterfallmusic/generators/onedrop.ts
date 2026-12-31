@@ -588,6 +588,7 @@ export const generator: Generator = {
   accent: '#ff9f73',
   help: 'Tap a drop to edit it. Height shows velocity and opacity shows chance. Drag up or down to change the selected lane. Hold sustains across skips.',
   dials,
+  sound: [...division, ...editor, ...voice].map(d => d.key),
   presets: ['Cherry pop', 'Lime twist', 'Berry bounce', 'Peach fizz'].map((name, i) => ({
     name,
     patch: { ...base, ...recipes[i]!, loaded: i + 1 },

@@ -267,7 +267,7 @@ async function routingFiles(page, initial) {
       sequence.setTrack(2, { channel: 1 })
       sequence.setStep(2, 1, { note: 66, velocity: 90 })
       sequence.setTrack(3, { channel: 3 })
-      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, monitor: 'in', armed: true, onStrip:true } })
+      sequence.setRouting(3, { feed: { stage: 'channel-pre', source: 1, onStrip:true } })
       sequence.setRouting(5, {to:6})
       sequence.setRouting(4, { take: {
         active: true, length: 5, notes: [
@@ -304,7 +304,7 @@ async function routingFiles(page, initial) {
         invalidSend: s => { s.routing[4].to = 17 },
         extraPort: s => { s.routing[2].feed.port = port.id },
         hardwareArm: s => { s.routing.at(-1).midiOutput = { armed: [1] } },
-        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3, monitor: 'in', armed: false } },
+        cycle: s => { s.routing[1].feed = { stage: 'post', source: 3 } },
         channelLoop: s => { s.tracks[2].channel = 1 },
         takeBoundary: s => { s.routing[3].take.notes[1].length = 5 },
         takePitch: s => { s.routing[3].take.notes[1].note = 128 },

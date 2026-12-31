@@ -86,7 +86,7 @@ async function exports({ reverb, eq, glue }) {
   const { song, load, peak, rest, spot, render } = window.desk
   const { mixKey, renderSong, renderStrips, renderTap } = window
   const out = {}
-  const { p, strips: [a, b] } = song()
+  const { p, strips: [a] } = song()
   const dry = await render(p)
   out.peak = peak(dry)
   out.repeat = rest(dry, [await render(p)])
@@ -98,9 +98,13 @@ async function exports({ reverb, eq, glue }) {
   load(p, 'C', ...eq)
   const wet = await render(p)
   out.wet = rest(wet, [dry])
+  const transport = new MusicTransport(p)
+  const history = new MusicHistory(new MusicDocuments(p, transport))
   p.removeReturn('C')
   out.removed = rest(await render(p), [dry])
-  p.undoRemoveTrack()
+  history.undo()
+  history.close()
+  transport.close()
   out.undone = rest(await render(p), [wet])
   out.stem = peak(await renderTap(p, { bus: p.returnChannel('C'), stage: 'mixer' }))
 
@@ -180,7 +184,7 @@ async function exports({ reverb, eq, glue }) {
 
 /** Play the same desk on a running context and record its output with sample positions. */
 async function live({ eq, glue, ids }) {
-  const { song, load, render } = window.desk
+  const { song, load } = window.desk
   const { MusicTransport } = window
   const { p, strips: [a, b] } = song()
   for (const id of ids) {
@@ -382,12 +386,14 @@ async function stopped() {
 const browser = await launchChrome({ ...quiet, args: [...(quiet.args ?? []), '--mute-audio', '--autoplay-policy=no-user-gesture-required'] })
 try {
   const page = await soundPage(browser, await bundle(`
+    import { MusicHistory } from '@waterfallmusic/sdk/history'
+    import { MusicDocuments } from '@waterfallmusic/sdk/documents'
     import { MusicProject } from '@waterfallmusic/sdk/project'
     import { MusicTransport, renderSong, renderStrips, renderTap } from '@waterfallmusic/sdk/transport'
     import { mixKey } from '@waterfallsim/studio/scene/mixer'
     import { returnLoop } from '@waterfallsim/studio/scene/return-loop'
     import { audioNodes } from '@waterfallsim/sdk/audio/nodes'
-    Object.assign(window, { MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
+    Object.assign(window, { MusicHistory, MusicDocuments, MusicProject, MusicTransport, renderSong, renderStrips, renderTap, mixKey, returnLoop, audioNodes })`))
   await page.evaluate(setup)
   const [click, across] = await page.evaluate(lap)
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))

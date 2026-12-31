@@ -2,7 +2,7 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { css, html } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
-import type { Dial, Patch } from '@waterfallmusic/sdk/generators/types'
+import type { Dial, Generator, Patch } from '@waterfallmusic/sdk/generators/types'
 
 export const trim = css`
   :host { display:block; color:#ebf0ef; font:13px/1.4 system-ui,sans-serif; color-scheme:dark; min-width:0 }
@@ -73,12 +73,24 @@ export function parameters(dials: Dial[], patch: Patch, change: (p: Patch) => vo
   return dials.filter(d => !d.hidden).map(d => control(d, patch[d.key]!, v => change({ [d.key]: v })))
 }
 
-export function programs(presets: { name: string; patch: Patch }[], patch: Patch, load: (p: Patch) => void) {
+export function programs(
+  presets: Generator['presets'],
+  patch: Patch,
+  change: (values: Patch) => void,
+  sound?: readonly string[],
+  defaults: Patch = {},
+) {
+  // A panel without a titlebar uses the same sound dials and leaves stored takes alone.
+  const keys = sound && new Set(sound)
+  const load = (preset: Patch) => {
+    const values = { ...defaults, ...preset }
+    change(keys ? Object.fromEntries(Object.entries(values).filter(([key]) => keys.has(key))) : values)
+  }
   return html`<nav class="patches" aria-label="Programs">
     <span class="model">Patches</span>
     ${presets.map(
       p => html`<button type="button"
-       aria-pressed=${Object.entries(p.patch).every(([key, v]) => patch[key] === v)}
+       aria-pressed=${Object.entries(p.patch).every(([key, v]) => (keys && !keys.has(key)) || patch[key] === v)}
        @click=${() => load(p.patch)}>${p.name}</button>`,
     )}
     <button @click=${() => load({})}>Reset</button>

@@ -144,7 +144,7 @@ test('a host can name the strips in the Input menu without changing what a choic
   assert.equal(api.readRack(rack).millwheel.source, 'Drums')
 })
 
-test('an instrument warns about the strip it plays on, by the name in the Audio Mixer', async t => {
+test('mute, solo, dry off and level zero add no warning to the instrument', async t => {
   const { outputFiles: [code] } = await bundle(`export { devicePanel } from '@waterfallmusic/sdk/constellation/faces/host'
     export { deviceStrips, stripTitle } from '@waterfallmusic/sdk/channel-title'
     export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -174,13 +174,17 @@ test('an instrument warns about the strip it plays on, by the name in the Audio 
   mute('Synth')
   assert.equal(await alert(), '', 'Another strip does not matter')
   mute('Falls')
-  assert.equal(await alert(), 'Lead muted or soloed out')
+  assert.equal(await alert(), '')
   mute('Falls', 0)
+  project.tune({ [mixKey('Falls', 'Dry')]: -60 })
+  assert.equal(await alert(), '')
+  project.setConstellation({ [id]: { ...project.constellation[id], level: 0 } })
+  assert.equal(await alert(), '')
   project.routeAudio(2, 'off')
   assert.equal(await alert(), '', 'The track says that it has no output')
   // Without a MIDI channel it plays on its own strip.
   project.setConstellation({ [id]: { ...project.constellation[id], channel: 0 } })
-  assert.equal(await alert(), api.stripTitle(project, 'Synth') + ' muted or soloed out')
+  assert.equal(await alert(), '')
   // One that plays its own pattern follows the track it is placed on.
   id = Object.keys(api.devices).find(id => api.devices[id].kind === 'instrument' && !api.devices[id].midi)
   project.routeAudio(2, 'Falls')
@@ -189,7 +193,7 @@ test('an instrument warns about the strip it plays on, by the name in the Audio 
   assert.equal(api.deviceStrips(project, id).output.bus, 'Falls')
   assert.equal(await alert(), '')
   mute('Falls')
-  assert.equal(await alert(), 'Lead muted or soloed out')
+  assert.equal(await alert(), '')
 })
 
 test('the chain editor and the picker preview use the strip names and the right output', async t => {
@@ -228,7 +232,7 @@ test('the chain editor and the picker preview use the strip names and the right 
   for (const [name, view] of Object.entries(views)) {
     assert.equal(await warning(view), '', name + ' ignores a strip it does not play on')
     project.tune({ [api.mixKey('Falls', 'Mute')]: 1 })
-    assert.equal(await warning(view), 'Lead muted or soloed out', name)
+    assert.equal(await warning(view), '', name)
     project.tune({ [api.mixKey('Falls', 'Mute')]: 0 })
   }
   const preview = await draw(api.previewDevice(project, transport, 2, 'constellation:millwheel'))

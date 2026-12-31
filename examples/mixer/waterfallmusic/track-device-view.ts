@@ -257,7 +257,8 @@ export function previewDevice(
     return html`${constellationPanel(id as Id, {
       titled: true,
       settings: panelSettings(project),
-      ...deviceStrips(project, id as Id),
+      // The patch belongs to the preview. Strip names belong to the open song.
+      ...deviceStrips(transport.project, id as Id),
     })}`
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}

@@ -2,7 +2,7 @@ import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements'
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
-import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import { LitElement } from 'lit'
 import '@waterfallmusic/sdk/dropdown'
 import { emit } from '@waterfallsim/studio/ui/events'
@@ -33,10 +33,7 @@ export function mount(id: Id) {
   if (!Object.hasOwn(devices, id) || !/^[a-z][a-z0-9-]*$/.test(id)) throw RangeError('Unknown device')
   const tag = 'music-' + id + '-studio'
   if (customElements.get(tag)) return tag
-  const spec = devices[id]!
   const initial = fresh(id)
-  const mod = spec.kind === 'modulator'
-  const effect = spec.kind === 'effect'
   class Studio extends LitElement {
     static override styles = deviceStyles
     static override properties = {
@@ -66,23 +63,11 @@ export function mount(id: Id) {
       return this.settings?.constellation?.[id] ?? initial
     }
 
-    // The workstation supplies metering, bus warnings and a clock. All
+    // The workstation supplies metering and a clock. All
     // editing behavior lives in the public, independently mountable panel.
     protected override render() {
       const slot = this.deviceSlot
       const { stripName = String } = this
-      const blocked = (channel: Bus, title = stripName(channel)) =>
-        !busAudible(this.settings, channel)
-          ? title + ' muted or soloed out'
-          : !slot.patch.beforeDry && this.settings[mixKey(channel, 'Dry')] <= -60
-            ? title + ' dry off'
-            : ''
-      const output: Output =
-        this.output === undefined ? { bus: 'Synth', title: stripName('Synth') } : this.output
-      const played = () => (effect ? blocked('Grains') : output ? blocked(output.bus, output.title) : '')
-      const alert = slot.on
-        ? (!mod ? played() : '') || (effect || spec.sense ? blocked(slot.source) : '')
-        : ''
       return panel(
         this.settings.constellation ?? {},
         id,
@@ -99,7 +84,6 @@ export function mount(id: Id) {
           editor: this.editor ?? true,
           titled: !!this.titled,
           scene: this.scene,
-          alert,
           stripName,
         },
       )
@@ -122,7 +106,7 @@ export function devicePanel(
     titled?: boolean
     /** Another object for another song. The editor then forgets its undo. */
     scene?: object
-    /** Names a mixer strip in menus and warnings. Defaults to its ID. */
+    /** Names a mixer strip in menus. Defaults to its ID. */
     stripName?: (id: Bus) => string
   },
 ) {

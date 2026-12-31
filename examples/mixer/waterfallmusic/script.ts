@@ -353,7 +353,7 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
         example =>
           html`<button @click=${() => {
             draft = example
-            refresh()
+            submit()
           }}>${example}</button>`,
       )}</div>
       <div class="prompt"><textarea spellcheck="false" rows="3" maxlength="8192" aria-label="WaterfallScript input"
@@ -361,7 +361,6 @@ export function musicScriptApp(script: MusicScript, refresh: () => void): Deskto
           draft = (e.target as HTMLTextAreaElement).value
         }} @keydown=${key}></textarea>
       <button class="run" @click=${submit}>Run</button></div>
-      <small>Enter runs · Shift + Enter adds a line · ↑ ↓ recalls input</small>
       <div class="results" aria-live="polite">${entries.map(
         item => html`<article><code>${item.source}</code>
         <pre ?data-error=${item.error}>${item.answer}</pre></article>`,

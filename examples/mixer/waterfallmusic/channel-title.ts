@@ -108,8 +108,7 @@ export function stripTitles(
   )
 }
 export const stripTitle = (project: MusicProject, bus: Bus) => stripTitles(project).get(bus)!
-/** The strip that a Constellation instrument on this track plays into, for a
- * face that says when nobody can hear it. Null when it plays into none. */
+/** The output strip of a Constellation instrument, or null when it has none. */
 export function deviceOutput(project: MusicProject, n: number) {
   const bus = project.destination(n)
   return bus ? { bus, title: stripTitle(project, bus) } : null
