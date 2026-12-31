@@ -810,6 +810,28 @@ test('Darwin keeps its sounding buffer when an edit replaces the next two strike
   assert.notDeepEqual(players[1].buffer.getChannelData(0).slice(0, 16), players[3].buffer.getChannelData(0).slice(0, 16))
 })
 
+test('a render that ends inside a step keeps the notes its modulators follow', t => {
+  const { song, s, play } = fixture(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  const drives = []
+  t.mock.method(devices.bentreed, 'create', () => ({
+    update({ drive }) { drives.push(drive) },
+    pulse() {},
+    close() {},
+  }))
+  const modulator = slot('cascade8', { channel: 1, destinations: ['bentreed/drive', '', '', ''] })
+  modulator.patch.noteSource = 1
+  const reed = slot('bentreed', { source: 'Drums' })
+  song.setConstellation({ cascade8: modulator, bentreed: reed })
+  // The end cuts the seventh sixteenth in half. 1.28 forgot the first note in
+  // there, and the drive fell back to its dial for one block of the export.
+  const rack = play(0, 0, .8125)
+  for (let now = 1024 / 48000; now < .8125; now += 1024 / 48000) rack.at(now)
+  assert.ok(drives.length > 30)
+  assert.ok(drives.every(drive => drive !== reed.patch.drive), drives.join(' '))
+})
+
 test('a queued drum pattern takes a density edit without cutting the preceding pulse', async t => {
   const { song, players, start, until } = live(t)
   const drum = slot('rainradarbox')
