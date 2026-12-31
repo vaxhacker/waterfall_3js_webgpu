@@ -601,3 +601,17 @@ test('a desk filled to the last note can be saved and opened', t => {
   // Patches of devices that were tried and removed can add 3.2 MB.
   assert.ok(text.length + 3.2e6 < 16 * 1024 * 1024, text.length + ' bytes')
 })
+
+test('drawn notes that no bar can reach are refused in a file as well as on the desk', t => {
+  const { p, docs, song } = desk(t)
+  const { sequence: s } = p
+  s.setNotes(1, { length: 256, notes: [{ at: 255, length: 1, note: 60, velocity: 100 }] })
+  assert.throws(() => s.clock(120, 12), RangeError)
+  const before = docs.save()
+  assert.throws(() => docs.load(JSON.stringify({ ...song(), length: 12 })), RangeError)
+  assert.equal(docs.save(), before)
+  s.setNotes(1, undefined)
+  s.clock(120, 12)
+  assert.throws(() => s.setNotes(1, { length: 256, notes: [] }), RangeError)
+  s.setNotes(1, { length: 192, notes: [] })
+})
