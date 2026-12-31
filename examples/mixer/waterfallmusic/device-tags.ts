@@ -1,7 +1,9 @@
 /** Where each device stands in the picker, and the words that find it.
  * Folder first, then one line of tags per device id. A tag says what a device
  * sounds like or does. `generator`, for a device that makes its own pattern,
- * is not written here: the catalog adds it from what the device can do. */
+ * is not written here: the catalog adds it from what the device can do.
+ * Effects have one plain folder per type. The picker also finds a folder by
+ * other names for it, such as chorus for Modulation. */
 export type Shelves = Readonly<Record<string, Readonly<Record<string, string>>>>
 
 /** The devices a MIDI chain can hold. */
@@ -88,7 +90,7 @@ export const chainShelves: Shelves = {
     cirrusbay: 'grains pad',
     onewave: 'samples keys wavetable',
   },
-  'Drive and tone': {
+  Distortion: {
     pedal: 'guitar fuzz distortion',
     amp: 'guitar tube distortion',
     cabinet: 'guitar speaker microphones',
@@ -138,6 +140,47 @@ export const generatorTags: Readonly<Record<string, string>> = {
   notemotel: 'polyrhythm variation',
 }
 
+/** The effects of an audio strip. The catalog adds the circuits they hold. */
+export const stripShelves: Shelves = {
+  EQ: {
+    EQ: 'eq equalizer mastering',
+    'EQ+': 'eq equalizer vintage',
+  },
+  Dynamics: {
+    Glue: 'compressor sidechain mastering',
+    Gate: 'gate noise drums',
+    Peak: 'limiter mastering',
+  },
+  Reverb: {
+    Reverb: 'reverb hall room plate spring gated reverse canyon',
+    BLKH0LE: 'reverb hall freeze shimmer reverse',
+    MISTBANK: 'reverb room diffusion',
+  },
+  Delay: {
+    SPACEDUB: 'delay echo tape dub spring drone chorus modulation',
+    Dotted: 'delay echo',
+    Trails: 'delay echo stereo',
+    Spectrum: 'delay spectral',
+  },
+  Distortion: {
+    Tape: 'tape saturation flutter flanger modulation cassette',
+    AUDIOWARMER: 'saturation compressor preamp console',
+    Drive: 'distortion saturation',
+    Wavefolder: 'distortion wavefolder',
+    RIPTIDE: 'distortion filter multiband limiter',
+    UNDERTOW: 'distortion multiband gate ohmicide',
+    Converter: 'distortion bitcrusher sampler lofi converter',
+  },
+  Modulation: {
+    ROT0R: 'modulation rotary speaker organ tremolo',
+    TURBULENCE: 'modulation filter flanger gate echo steps',
+  },
+  Filter: {
+    FUMAR0LE: 'filter sweep resonance',
+    Comb: 'filter metallic resonator chords',
+  },
+}
+
 export const constellationShelves: Shelves = {
   Drums: {
     stackshack: 'drums layers',
@@ -180,23 +223,29 @@ export const constellationShelves: Shelves = {
   Nature: {
     murmur: 'birds flock',
   },
-  'Echo and space': {
+  Reverb: {
+    highmist: 'reverb shimmer',
+  },
+  Delay: {
     cavern: 'echo room feedback',
     opalfall: 'delay pitch',
     spillway: 'delay gate',
-    highmist: 'reverb shimmer',
     prismist: 'delay spectral',
     bloomtap: 'delay pitch',
   },
-  'Drive and tone': {
-    bentreed: 'distortion waveshaper',
-    shoal: 'filter spectral',
+  Dynamics: {
     icesieve: 'gate spectral',
-    millwheel: 'filter steps',
   },
-  'Motion and gates': {
-    chophouse: 'gate rhythm pan',
-    ferry: 'tremolo',
+  Distortion: {
+    bentreed: 'distortion waveshaper',
+  },
+  Modulation: {
+    chophouse: 'modulation gate rhythm pan',
+    ferry: 'modulation tremolo',
+  },
+  Filter: {
+    shoal: 'filter spectral',
+    millwheel: 'filter steps',
   },
   'Grains and slices': {
     mangrove: 'grains delay',

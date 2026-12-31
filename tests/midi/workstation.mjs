@@ -17,6 +17,9 @@ const { outputFiles } = await build({
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
         "export { mixerBuses } from '@waterfallsim/studio/scene/mixer'",
+        "export { availableEffects } from '@waterfallsim/studio/scene/effect-chains'",
+        "export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'",
+        "export { appDirectory } from '@waterfallsim/studio/ui/app-directory'",
       )
       .join('\n'),
     resolveDir: resolve('examples/mixer'),
@@ -29,5 +32,6 @@ const { outputFiles } = await build({
 export const {
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, catalog, trackDevices, addDevice,
-  songDevices, deviceBank, generators, constellation, fresh, mixerBuses,
+  songDevices, stripDevices, addStripDevice, addableDevices, deviceBank, generators, constellation, fresh, mixerBuses,
+  availableEffects, vintageUnits, appDirectory,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

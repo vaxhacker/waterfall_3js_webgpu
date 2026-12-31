@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import { readFileSync } from 'node:fs'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addDevice, catalog, constellation, deviceBank, fresh, generators,
-  mixerBuses, songDevices, trackDevices,
+  MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
+  constellation, deviceBank, fresh, generators, mixerBuses, songDevices, stripDevices, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -21,6 +22,7 @@ const notes = (sequence, track, slot = sequence.playingSlot(track)) =>
   sequence.setNotePattern(track, slot, {
     steps: Array.from({ length: 24 }, (_, i) => ({ note: 60 + (i % 5), velocity: i % 3 ? 0 : 90, gate: 70 })),
   })
+const effects = availableEffects('Master')
 const listening = ['trailglass', 'gritmill', 'stackshack', 'tinharp', 'darwin']
 const studio = [
   'drums', 'infinity', 'agate', 'tekher', 'synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', 'chant',
@@ -36,6 +38,8 @@ test('the catalog describes every device of every bank once', () => {
     'px', 'wf33', 'sampler',
     ...Object.keys(generators).map(id => 'generator:' + id),
     ...['pitch', 'range', 'velocity', 'length', 'timing', ...deviceBank.keys()].map(id => 'chain:' + id),
+    ...effects.map(id => 'strip:' + id),
+    ...vintageUnits.map(unit => 'strip:EQ+:' + unit.id),
     ...Object.keys(constellation).map(id => 'constellation:' + id),
     ...[...studio, 'lfo', 'octopus', 'sensor'].map(id => 'studio:' + id),
   ]
@@ -44,7 +48,7 @@ test('the catalog describes every device of every bank once', () => {
     assert.ok(['midi', 'instrument', 'effect', 'modulator'].includes(row.kind), row.key)
     assert.ok(row.title && row.help && row.folder, row.key)
     assert.notEqual(row.folder, 'More', row.key + ' needs a row in device-tags.ts')
-    assert.ok(row.tags.length && row.tags.every(tag => /^[a-z][a-z0-9-]*$/.test(tag)), row.key)
+    assert.ok(row.tags.length && row.tags.every(tag => /^[a-z0-9][a-z0-9-]*$/.test(tag)), row.key)
     assert.equal(new Set(row.tags).size, row.tags.length, row.key)
   }
   // One folder never comes back later in the list.
@@ -198,16 +202,18 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30)
+  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 30 + 23 + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
     const other = project.addMidiTrack()
     const uid = addDevice(project, n, key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
-    assert.equal(device?.entry.key, key)
-    assert.throws(() => addDevice(project, n, key), /already on this track/, key)
-    assert.equal(project.audioTo(n) !== 'off', kind === 'instrument', key)
+    const effect = key.startsWith('strip:')
+    // A circuit goes into EQ+, so that is the device on the strip.
+    assert.equal(device?.entry.key, effect ? key.split(':', 2).join(':') : key)
+    assert.throws(() => addDevice(project, n, key), /already on this/, key)
+    assert.equal(project.audioTo(n) !== 'off', kind === 'instrument' || effect, key)
     if (kind === 'instrument') {
       assert.ok(project.tracks.audio.includes(project.audioTo(n)), key)
       assert.ok(project.audioInputs().get(project.audioTo(n))?.length, key + ' feeds its strip')
@@ -216,7 +222,7 @@ test('every device that fits a track goes there, is heard, comes off without a t
     const audio = project.tracks.audio
     const before = docs.save()
     const undo = device.remove()
-    assert.ok(!keys(project, n).includes(key), key)
+    assert.ok(!trackDevices(project, n).some(d => d.uid === uid), key)
     assert.deepEqual(project.tracks.audio, audio, key + ' leaves the audio track')
     assert.equal(project.audioInputs().size, 0, key + ' leaves no route')
     assert.ok(!songDevices(project).some(d => d.on), key + ' stops')
@@ -360,26 +366,23 @@ test('every device with numbers takes its factory programs and reads them back',
       settings.write(patch)
       const now = settings.read()
       assert.deepEqual({ ...now, ...patch }, now, key + ' · ' + name)
-      assert.deepEqual(Object.keys(now), known, key)
+      // Each circuit of EQ+ has knobs of its own.
+      if (key !== 'strip:EQ+') assert.deepEqual(Object.keys(now), known, key)
     }
   }
   const { tempo } = project.sequence
   let programs = 0
   for (const row of catalog()) {
     if (row.offTrack) continue
-    if (row.key !== 'px') addDevice(project, n, row.key)
-    const device = on(project, n, row.key)
-    check(row, device.settings)
+    const uid = row.key === 'px' ? n + ':px' : addDevice(project, n, row.key)
+    const device = trackDevices(project, n).find(d => d.uid === uid)
+    check(device.entry, device.settings)
     programs += device.settings.factory.length
     const undo = row.key === 'px' ? undefined : device.remove()
     assert.ok(undo || row.key === 'px')
   }
-  for (const { entry, settings } of songDevices(project)) if (settings) check(entry, settings)
-  assert.deepEqual(
-    songDevices(project).filter(d => !d.settings).map(d => d.entry.key),
-    ['studio:lfo', 'studio:octopus'],
-  )
-  assert.ok(programs > 700, programs + ' programs')
+  for (const { entry, settings } of songDevices(project)) check(entry, settings)
+  assert.ok(programs > 1200, programs + ' programs')
   assert.equal(project.sequence.tempo, tempo)
 })
 
@@ -458,6 +461,11 @@ function everything(project) {
     }
   })
   project.setConstellation(rack)
+  mixerBuses.slice(0, 5).forEach(({ id }, i) => {
+    for (const [at, effect] of effects.entries()) if (at % 5 === i) addStripDevice(project, id, 'strip:' + effect)
+  })
+  addStripDevice(project, 'Master', 'strip:EQ+:tilt')
+  addStripDevice(project, 'TapeA', 'strip:Drive')
 }
 
 test('a song that uses every bank opens and saves byte for byte, whatever reads it', t => {
@@ -479,9 +487,9 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
   assert.deepEqual(read(opened), listed)
   assert.equal(JSON.stringify(opened.sequence.messages()), played)
   assert.equal(copy.save(), file)
-  const shown = new Set(listed.flat().map(uid => uid.replace(/^\d+:|@\d+$/g, '')))
+  const shown = new Set(listed.flat().map(uid => uid.replace(/^\d+:|@\d+$/g, '').replace(/^strip:[^:]+/, 'strip')))
   for (const row of catalog())
-    if (!row.offTrack && !row.key.startsWith('generator:')) assert.ok(shown.has(row.key), row.key)
+    if (!row.offTrack && !/^generator:|^strip:EQ\+:/.test(row.key)) assert.ok(shown.has(row.key), row.key)
 })
 
 test('undoRemoveTrack restores every device of every track', t => {
@@ -519,4 +527,251 @@ test('in a song from before the gates, a sound that leaves its track goes quiet'
   undo()
   assert.equal(project.settings.audioBells, 33)
   assert.equal(on(project, 1, 'studio:bells').entry.title, 'Belfry')
+})
+
+test('effects have one plain folder per type', () => {
+  const folders = [...new Set(catalog().filter(e => e.kind === 'effect').map(e => e.folder))]
+  assert.deepEqual(folders.sort(), [
+    'Delay', 'Distortion', 'Dynamics', 'EQ', 'Filter', 'Grains and slices', 'Modulation', 'Reverb',
+  ])
+  const find = tag => addableDevices('strip').filter(e => e.tags.includes(tag)).map(e => e.title)
+  for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
+  assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
+})
+
+test('a picker is offered exactly what a track or a strip takes', t => {
+  const { project } = desk(t)
+  const n = project.addMidiTrack()
+  const offered = addableDevices('track')
+  assert.equal(offered.length + songDevices(project).length, catalog().length)
+  assert.ok(offered.every(e => !e.offTrack))
+  for (const { key, offTrack } of catalog())
+    if (offTrack) assert.throws(() => addDevice(project, n, key), { message: new RegExp(offTrack) }, key)
+  const effects = addableDevices('strip')
+  assert.ok(effects.every(e => e.kind === 'effect' && offered.includes(e)))
+  for (const entry of catalog()) {
+    if (effects.includes(entry)) stripDevices(project, 'Master').forEach(d => d.remove())
+    const add = () => addStripDevice(project, 'Master', entry.key)
+    if (effects.includes(entry)) add()
+    else assert.throws(add, RangeError, entry.key)
+  }
+})
+
+test('every effect of a WaterfallSim strip is here under the name from its menu', () => {
+  assert.equal(effects.length, 23)
+  const menu = readFileSync('src/ui/rack-add.ts', 'utf8')
+  for (const id of effects) {
+    const { kind, title, scope, tags } = entry('strip:' + id)
+    assert.deepEqual([kind, scope], ['effect', 'track'], id)
+    const written = menu.match(new RegExp("^  '?" + id.replace('+', '\\+') + "'?: '([^']+)',$", 'm'))
+    if (written) assert.equal(title, written[1])
+    assert.ok(tags.length, id)
+  }
+  // What people know the circuits by finds the effect that holds them.
+  const holds = (id, ...tags) => tags.forEach(tag => assert.ok(entry('strip:' + id).tags.includes(tag), tag))
+  holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
+  holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')
+  holds('Reverb', 'reverb', 'steel-plate', 'three-springs')
+  holds('Converter', 'sp-1200')
+  assert.equal(entry('strip:EQ+:classicEx').title, 'EQ+ · Albion EX')
+})
+
+test('effects from the mixer sit on the strip the track plays into, in the order of the rack', t => {
+  const { project, docs } = desk(t)
+  const [one, two] = [project.addMidiTrack(), project.addMidiTrack()]
+  addDevice(project, one, 'studio:bells')
+  addDevice(project, one, 'constellation:cascade8')
+  const bus = project.audioTo(one)
+  const uid = addDevice(project, one, 'strip:Reverb')
+  addDevice(project, one, 'strip:Gate')
+  addDevice(project, one, 'strip:EQ')
+  assert.deepEqual(project.settings.effectChains[bus], ['Reverb', 'Gate', 'EQ'], 'It is the rack of the Mixer')
+  const strip = ['strip:Reverb', 'strip:Gate', 'strip:EQ']
+  assert.deepEqual(keys(project, one), ['px', 'studio:bells', ...strip, 'constellation:cascade8'])
+  assert.deepEqual(stripDevices(project, bus).map(d => [d.uid, d.channel, d.bus]), [
+    ['strip:' + bus + ':Reverb', 0, bus], ['strip:' + bus + ':Gate', 0, bus], ['strip:' + bus + ':EQ', 0, bus],
+  ])
+  assert.equal(uid, 'strip:' + bus + ':Reverb')
+  assert.deepEqual(keys(project, two), ['px'])
+
+  const reverb = () => on(project, one, 'strip:Reverb')
+  assert.equal(reverb().index, 0)
+  assert.equal(reverb().shared, undefined)
+  assert.equal(reverb().canMoveTo(0), false)
+  assert.equal(reverb().canMoveTo(3), false)
+  assert.throws(() => reverb().moveTo(3), RangeError)
+  reverb().moveTo(2)
+  assert.deepEqual(project.settings.effectChains[bus], ['Gate', 'EQ', 'Reverb'])
+  reverb().setBypassed(true)
+  assert.equal(reverb().bypassed, true)
+  assert.equal(project.settings['audioFx' + bus + 'ReverbBypass'], 1)
+  reverb().settings.write({ audioRoom: 9, audioReverbMix: 41, audioReverbBypass: 0, audioTempo: 90 })
+  assert.equal(project.settings['audioFx' + bus + 'Room'], 9)
+  assert.equal(reverb().bypassed, true, 'A preset leaves the switch alone')
+  assert.notEqual(project.sequence.tempo, 90)
+
+  // Out and back in, also when the rack changed in between.
+  const before = docs.save()
+  let undo = reverb().remove()
+  assert.ok(!keys(project, one).includes('strip:Reverb'))
+  undo()
+  assert.equal(docs.save(), before)
+  undo = on(project, one, 'strip:Gate').remove()
+  addDevice(project, one, 'strip:Tape')
+  undo()
+  undo()
+  assert.deepEqual(project.settings.effectChains[bus], ['Gate', 'EQ', 'Reverb', 'Tape'])
+  undo = reverb().remove()
+  on(project, one, 'strip:Tape').remove()
+  undo()
+  assert.equal(reverb().bypassed, true)
+  assert.equal(reverb().settings.read().audioRoom, 9)
+})
+
+test('an effect gives a silent track a strip, and a refused one leaves no route', t => {
+  const { project } = desk(t)
+  const [one, two] = [project.addMidiTrack(), project.addMidiTrack()]
+  addDevice(project, one, 'strip:BLKH0LE')
+  assert.equal(project.audioTo(one), mixerBuses[0].id)
+  assert.throws(() => addDevice(project, one, 'strip:BLKH0LE'), /BLKH0LE is already on this audio strip/)
+  assert.throws(() => addDevice(project, two, 'strip:Nothing'), /Unknown device/)
+  assert.throws(() => addStripDevice(project, 'Choir', 'strip:EQ'), /No such audio strip/)
+  assert.throws(() => addStripDevice(project, 'Master', 'chain:amp'), /goes on a MIDI track/)
+  assert.equal(project.audioTo(two), 'off')
+  assert.deepEqual(stripDevices(project, 'Choir'), [])
+})
+
+test('tracks that share a strip share its effects, and each one says so', t => {
+  const { project } = desk(t)
+  const [one, two, three] = [project.addMidiTrack(), project.addMidiTrack(), project.addMidiTrack()]
+  const [a, b] = [project.addAudioTrack(), project.addAudioTrack()]
+  project.routeAudio(one, a)
+  project.routeAudio(two, a)
+  project.routeAudio(three, b)
+  addDevice(project, one, 'strip:MISTBANK')
+  const [first, second] = [one, two].map(n => on(project, n, 'strip:MISTBANK'))
+  assert.equal(first.uid, second.uid)
+  assert.deepEqual([first.channel, first.shared], [one, [two]])
+  assert.deepEqual([second.channel, second.shared], [two, [one]])
+  assert.equal(on(project, three, 'strip:MISTBANK'), undefined)
+  second.settings.write({ audioMistPre: 87 })
+  assert.equal(first.settings.read().audioMistPre, 87)
+  // Audio 02 now runs through Audio 01, so its track is changed as well.
+  project.routeStrip(b, a)
+  assert.deepEqual(on(project, one, 'strip:MISTBANK').shared, [two, three])
+  project.routeAudio(two, 'off')
+  assert.equal(on(project, two, 'strip:MISTBANK'), undefined)
+})
+
+test('returns and the Master have the same effects', t => {
+  const { project } = desk(t)
+  addDevice(project, project.addMidiTrack(), 'studio:bells')
+  for (const bus of ['TapeA', 'TapeB', 'Master', project.tracks.audio[0]]) {
+    // Return A starts with its tape running.
+    const installed = stripDevices(project, bus).map(d => d.entry.key)
+    assert.deepEqual(installed, bus === 'TapeA' ? ['strip:Tape'] : [])
+    stripDevices(project, bus)[0]?.remove()
+    for (const id of effects) {
+      const uid = addStripDevice(project, bus, 'strip:' + id)
+      const device = stripDevices(project, bus).at(-1)
+      assert.deepEqual([device.uid, device.entry.key, device.bypassed], [uid, 'strip:' + id, false])
+      assert.throws(() => addStripDevice(project, bus, 'strip:' + id), /already on this audio strip/)
+      device.setBypassed(true)
+      assert.equal(stripDevices(project, bus).at(-1).bypassed, true, bus + ' ' + id)
+      device.setBypassed(false)
+      const { settings } = device
+      const now = settings.read()
+      const { name, patch } = settings.factory.at(-1)
+      settings.write(patch)
+      assert.deepEqual({ ...settings.read(), ...patch }, settings.read(), bus + ' ' + id + ' ' + name)
+      if (id !== 'EQ+') assert.deepEqual(Object.keys(settings.read()), Object.keys(now))
+      assert.equal(stripDevices(project, bus).at(-1).bypassed, false, 'A program leaves the switch alone')
+    }
+    assert.deepEqual(stripDevices(project, bus).map(d => d.entry.key.slice(6)), effects)
+  }
+  for (const device of stripDevices(project, 'Master')) device.remove()
+  assert.deepEqual(stripDevices(project, 'Master'), [])
+})
+
+test('each older circuit goes into EQ+ and keeps its own knobs', t => {
+  const { project } = desk(t)
+  const n = project.addMidiTrack()
+  addDevice(project, n, 'strip:EQ+:classic')
+  const eq = () => on(project, n, 'strip:EQ+')
+  const bus = project.audioTo(n)
+  assert.equal(eq().settings.read().model, 'classic')
+  assert.equal(eq().bypassed, false)
+  assert.throws(() => addDevice(project, n, 'strip:EQ+:bells'), /EQ\+ is already .* Switch it to Pinpoint there/)
+  eq().settings.write({ a: 4, lift: 9 })
+  assert.equal(project.settings.vintageFX[bus]['EQ+'].values.a, 4)
+  assert.ok(!('lift' in eq().settings.read()), 'That knob belongs to another circuit')
+  eq().setBypassed(true)
+  eq().settings.write({ model: 'program', lift: 9 })
+  assert.deepEqual([eq().settings.read().model, eq().settings.read().lift, eq().bypassed], ['program', 9, true])
+  assert.throws(() => eq().settings.write({ model: 'nothing' }), RangeError)
+  eq().remove()()
+  assert.deepEqual([eq().settings.read().lift, eq().bypassed], [9, true])
+})
+
+test('a rack from an older song stays as it is until somebody edits it', t => {
+  const { project, docs } = desk(t)
+  const n = project.addMidiTrack()
+  const bus = project.addAudioTrack()
+  project.routeAudio(n, bus)
+  // No saved rack: a filter that is up and an EQ+ in its first place.
+  const values = Object.fromEntries(vintageUnits[4].dials.map(d => [d.key, d.start]))
+  project.tune({ ['audioMix' + bus + 'Bass']: 4, vintageEQ: { [bus]: { id: vintageUnits[4].id, on: true, values } } })
+  assert.equal(project.settings.effectChains[bus], undefined)
+  const before = docs.save()
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
+  assert.equal(docs.save(), before)
+  const undo = on(project, n, 'strip:EQ+').remove()
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ'])
+  undo()
+  assert.equal(docs.save(), before)
+  // A flat EQ would drop out of an unsaved rack.
+  const eq = on(project, n, 'strip:EQ')
+  eq.settings.write(eq.settings.factory.find(p => p.name === 'Default').patch)
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ+', 'strip:EQ'])
+  on(project, n, 'strip:EQ+').setBypassed(true)
+  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
+  on(project, n, 'strip:EQ+').moveTo(1)
+  assert.deepEqual(keys(project, n), ['px', 'strip:EQ', 'strip:EQ+'])
+  assert.equal(on(project, n, 'strip:EQ+').bypassed, true)
+})
+
+test('LFO Studio, Octopus, TEKHER and SCRIPTURE keep their shapes, lists and words', t => {
+  const { project } = desk(t)
+  const n = project.addMidiTrack()
+  const song = id => songDevices(project).find(d => d.entry.key === 'studio:' + id).settings
+  const lfo = song('lfo').read()
+  assert.equal(typeof lfo.shapeA, 'string')
+  assert.equal(typeof lfo.loopA, 'boolean')
+  song('lfo').write({ loopA: !lfo.loopA })
+  assert.equal(song('lfo').read().loopA, !lfo.loopA)
+  assert.throws(() => song('lfo').write({ shapeA: 'Nothing' }))
+  const octopus = song('octopus').read()
+  assert.equal(typeof octopus.octopus, 'object')
+  song('octopus').write(octopus)
+  assert.deepEqual(song('octopus').read(), octopus)
+  for (const [id, key] of [['tekher', 'audioTekherLoop'], ['scripture', 'scriptureWords']]) {
+    addDevice(project, n, 'studio:' + id)
+    assert.equal(typeof on(project, n, 'studio:' + id).settings.read()[key], 'string')
+  }
+  // The programs of the sensor shape how it follows the sound as well.
+  assert.ok(song('sensor').factory.some(({ patch }) => patch.chainAttack !== undefined))
+})
+
+test('every WaterfallSim app that makes, shapes or moves sound is a device, or is left out on purpose', () => {
+  const apps = Object.entries(appDirectory).filter(([, { group }]) => ['Sound', 'Modulation'].includes(group))
+  const missing = apps.map(([id]) => id).filter(id => !entry('studio:' + id) && id !== 'wf33')
+  assert.deepEqual(missing.sort(), [
+    'beatdevil', // Shane took both of these out of Music.
+    'puremoods',
+    'input', // Chooses what the sensor hears.
+    'mixer', // Its strips are the audio tracks, its effects are in the catalog.
+    'px24', // PX-24XXL is its larger version.
+    'scrubz', // Rewinds the speakers. No sound of its own.
+    'spectra', // Only looks at the sound.
+  ].sort())
 })

@@ -12,15 +12,34 @@ import {
   chainShelves,
   constellationShelves,
   generatorTags,
+  stripShelves,
   studioFolders,
 } from '@waterfallmusic/sdk/device-tags'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
+import {
+  addEffect,
+  effectInfo,
+  effectModels,
+  effectOff,
+  effectPrograms,
+  freshEffect,
+  readEffect,
+  removeEffect,
+  stripEffects,
+  switchEffect,
+  writeEffect,
+} from '@waterfallmusic/sdk/strip-effects'
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { stripReaches } from '@waterfallsim/studio/scene/mixer'
+import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
-import { mixerBuses, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
+import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
 import { switchedVoice } from '@waterfallsim/studio/scene/voice-power'
 import { banksFor } from '@waterfallsim/studio/ui/app-banks'
 import { appInfo } from '@waterfallsim/studio/ui/app-info'
@@ -74,21 +93,33 @@ export interface ProgramSource {
   remove(id: string): void
 }
 
-/** The numbers a preset stores. Writing merges into the current settings. */
-export interface DeviceSettings {
-  read(): Patch
-  write(patch: Patch): void
-  readonly factory: readonly { readonly name: string; readonly patch: Patch }[]
+/** Most devices store numbers only. A few also store a word, a switch or a list. */
+export type DevicePatch = Readonly<Record<string, unknown>>
+
+/** What a preset stores. Writing merges into the current settings. */
+export interface DeviceSettings<P extends DevicePatch = DevicePatch> {
+  read(): P
+  write(patch: P): void
+  readonly factory: readonly { readonly name: string; readonly patch: P }[]
 }
 
-/** One device on a track. The chain, its titlebar and a window all read this. */
+/** One device on a track or an audio strip. The chain, its titlebar and a
+ * window all read this. */
 export interface TrackDevice {
-  /** Stable while the device stays on this track. */
+  /** Stable while the device stays where it is. An effect on an audio strip
+   * has the same uid on every track that plays into the strip. */
   readonly uid: string
   readonly entry: CatalogEntry
+  /** The MIDI channel. 0 in stripDevices(), where no track is meant. */
   readonly channel: number
+  /** The audio strip, return or Master that an effect sits on. */
+  readonly bus?: TrackId
+  /** The other MIDI channels that an edit here changes too, because they play
+   * into the same strip. */
+  readonly shared?: readonly number[]
   readonly bypassed: boolean
-  /** Position among the devices that can move. Undefined when its place is fixed. */
+  /** Position among the devices it can change places with. The chain and the
+   * audio strip count on their own. Undefined when its place is fixed. */
   readonly index?: number
   /** False when the song has no way to store it. Hide the switch then. */
   readonly canBypass?: false
@@ -129,10 +160,11 @@ const basicHelp: Record<BasicDevice, string> = {
   timing: 'Play the notes a little early or late.',
 }
 const offTrack = {
-  pattern: 'It plays its own pattern and does not listen to notes.',
-  effect: 'It listens to one of seven fixed mixer strips and plays into the Grains strip.',
-  modulator: 'It moves controls anywhere in the song and does not listen to a track.',
-  studio: 'It moves Studio controls for the whole song.',
+  pattern: 'It plays its own pattern, hears no notes, and always sounds on the same audio strip.',
+  effect:
+    'It hears one of seven fixed audio strips and adds its sound on another, so it cannot sit in a track.',
+  modulator: 'It hears no notes. It moves knobs of other Constellation devices, on any track at once.',
+  studio: 'It moves controls of WaterfallSim sounds and effects all over the song, not those of one track.',
 }
 
 type Shelf = { readonly folder: string; readonly tags: readonly string[] }
@@ -146,6 +178,7 @@ const shelved = ({ folder, tags }: Shelf = { folder: 'More', tags: [] }, ownPatt
 const kindOf = (d: Device): DeviceKind => (d.kind === 'effect' ? 'effect' : d.render ? 'instrument' : 'midi')
 
 const chainKey = (id: string) => 'chain:' + id
+const stripKey = (id: string) => 'strip:' + id
 const generatorKey = (id: string) => 'generator:' + id
 const rackKey = (id: string) => 'constellation:' + id
 const studioKey = (id: string) => 'studio:' + id
@@ -168,6 +201,44 @@ function chainEntries(): CatalogEntry[] {
       help: d.help,
       kind: kindOf(d),
       ...shelved(shelf.get(d.id), d.kind === 'generator'),
+      scope: 'track' as const,
+    })),
+  ]
+}
+
+// The effects WaterfallSim puts on a mixer strip. A track reaches them through
+// the strip it plays into. The older circuits inside EQ+ have a face and a name
+// each, so each one can be picked. The device on the strip is EQ+ all the same.
+const slug = (name: string) => name.toLowerCase().replaceAll(/[^a-z0-9]+/g, '-')
+const families: Readonly<Record<string, string>> = {
+  'Passive network': 'passive',
+  'Tracking console': 'console',
+  'Bus & mastering': 'mastering',
+}
+function stripEntries(): CatalogEntry[] {
+  const shelf = byDevice(stripShelves)
+  return [
+    ...stripEffects.map(id => {
+      const [title, help] = effectInfo[id]
+      const { folder, tags } = shelved(shelf.get(id))
+      const models = (effectModels[id] ?? []).flatMap(name => name.split(' · ')).map(slug)
+      return {
+        key: stripKey(id),
+        title,
+        help,
+        kind: 'effect' as const,
+        folder,
+        tags: [...new Set([...tags, ...models])],
+        scope: 'track' as const,
+      }
+    }),
+    ...vintageUnits.map(({ id, name, family, guide }) => ({
+      key: stripKey('EQ+:' + id),
+      title: 'EQ+ · ' + name,
+      help: guide,
+      kind: 'effect' as const,
+      folder: 'EQ',
+      tags: ['eq', 'equalizer', 'vintage', families[family] ?? slug(family)],
       scope: 'track' as const,
     })),
   ]
@@ -254,6 +325,7 @@ function everyEntry() {
       ...shelved({ folder: 'Pattern makers', tags: generatorTags[g.id]?.split(' ') ?? [] }, true),
       scope: 'track' as const,
     })),
+    ...stripEntries(),
     ...chainEntries(),
     wf33,
     sampler,
@@ -275,6 +347,13 @@ export function catalog(): readonly CatalogEntry[] {
   return [...entries.values()]
 }
 
+const isEffect = ({ key }: CatalogEntry) => key.startsWith(stripKey(''))
+/** What a picker offers. `track` is everything that addDevice() takes, and
+ * `strip` everything that addStripDevice() takes. A strip holds effects only. */
+export function addableDevices(place: 'track' | 'strip'): readonly CatalogEntry[] {
+  return catalog().filter(entry => (place === 'strip' ? isEffect(entry) : !entry.offTrack))
+}
+
 // ── Settings ────────────────────────────────────────────────────────────
 
 /** The numbers of a patch that belong to this device. A preset never reaches
@@ -288,26 +367,31 @@ function own(patch: Readonly<Record<string, unknown>>, keys: readonly string[]):
   return mine
 }
 
-type Factory = DeviceSettings['factory']
-const factories = new Map<string, Factory>()
-/** Factory programs are complete, so nothing of the last program stays behind.
- * Some banks take a while to resolve. Each is read once, when somebody asks. */
-function settingsOf(
+/** What a patch holds for this Studio device, words and lists included. */
+const kept = (patch: object, keys: readonly string[]): DevicePatch =>
+  Object.fromEntries(
+    Object.entries(patch).filter(([key, value]) => value !== undefined && keys.includes(key)),
+  )
+
+type Factory<P extends DevicePatch = Patch> = DeviceSettings<P>['factory']
+const factories = new Map<string, Factory<DevicePatch>>()
+/** Some banks take a while to resolve. Each is read once, when somebody asks. */
+function settingsOf<P extends DevicePatch>(
   { key }: CatalogEntry,
-  read: () => Patch,
-  write: (patch: Patch) => void,
-  initial: Patch,
-  presets: () => Factory,
-): DeviceSettings {
+  read: () => P,
+  write: (patch: P) => void,
+  initial: () => P,
+  presets: () => Factory<P>,
+): DeviceSettings<P> {
   return {
     read,
     write,
     get factory() {
-      let list = factories.get(key)
+      let list = factories.get(key) as Factory<P> | undefined
       if (!list) {
         const named = presets()
         const plain = named.some(({ name }) => name.toLowerCase() === 'default')
-        list = plain ? named : [{ name: 'Default', patch: initial }, ...named]
+        list = plain ? named : [{ name: 'Default', patch: initial() }, ...named]
         factories.set(key, list)
       }
       return list
@@ -352,7 +436,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
       entry,
       () => own(sequence.chain(channel).values, fields),
       patch => sequence.editChain(channel, { set: own(patch, fields) }),
-      own(basicDefaults, fields),
+      () => own(basicDefaults, fields),
       () => basicPrograms[id],
     )
   }
@@ -362,7 +446,7 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     entry,
     () => ({ ...initial, ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
-    initial,
+    () => initial,
     () => device.presets.map(({ name, patch }) => ({ name, patch: patchFor(device, patch) })),
   )
 }
@@ -378,7 +462,7 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
       const state = sequence.generator(lane)
       sequence.setGenerator(lane, { ...state, patches: { ...state.patches, [id]: { ...read(), ...patch } } })
     },
-    initial,
+    () => initial,
     programs(spec),
   )
 }
@@ -417,7 +501,7 @@ function pxSettings({ sequence }: MusicProject, lane: number): DeviceSettings {
         }),
       })
     },
-    flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
+    () => flatPattern({ baseNote: 60, durationMs: 0, steps: emptySteps(steps.length) }),
     () => [],
   )
 }
@@ -436,7 +520,7 @@ function rackSettings(project: MusicProject, id: string): DeviceSettings {
       const slot = project.constellation[id] ?? fresh(id)
       editSlot(project, id, { patch: { ...slot.patch, ...own(patch, keys) } })
     },
-    initial,
+    () => initial,
     programs(spec, keys),
   )
 }
@@ -451,26 +535,27 @@ const stripOf = (id: InstrumentId): Strip | undefined => {
   const { bus }: InstrumentSpec = instruments[id]
   return mixerBuses.find(strip => strip.id === bus)
 }
-// LFO Studio and Octopus keep waveforms, switches and lists. Numbers alone
-// would bring back half a program, so they have no presets here.
-const beyondNumbers: readonly InstrumentId[] = ['lfo', 'octopus']
+// The programs of the sensor also shape how fast it follows a sound.
+const follower = ['chainAttack', 'chainHold', 'chainRelease', 'chainDepth', 'chainAdsr']
 function studioSettings(project: MusicProject, id: InstrumentId): DeviceSettings {
   const { keys: all }: InstrumentSpec = instruments[id]
-  const keys = all.filter(key => typeof defaults[key as keyof Settings] === 'number' && !clocks.has(key))
+  const keys = [...all, ...(id === 'sensor' ? follower : [])].filter(key => !clocks.has(key))
   const levels: readonly string[] = stripOf(id)?.sources ?? []
   return settingsOf(
     entries.get(id === 'wf33' ? wf33.key : studioKey(id))!,
-    () => own(project.settings, keys),
-    patch => project.tune(own(patch, keys)),
-    own(
-      defaults,
-      keys.filter(key => !levels.includes(key)),
-    ),
+    () => kept(project.settings, keys),
+    // Studio's own reader checks every value.
+    patch => project.tune(kept(patch, keys) as Partial<Settings>),
+    () =>
+      kept(
+        defaults,
+        keys.filter(key => !levels.includes(key)),
+      ),
     () =>
       banksFor(id).flatMap(bank =>
         asList(bank.recipes).map(recipe => ({
           name: recipe.name,
-          patch: own(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys),
+          patch: kept(prepareRecipe(recipe, bank.base, preservedKeys(bank)).patch, keys),
         })),
       ),
   )
@@ -712,7 +797,7 @@ function samplerRow(project: MusicProject, channel: number): TrackDevice {
       sampler,
       () => own({ ...bank.routing }, keys),
       patch => bank.route(own(patch, keys)),
-      { baseNote: 36, keyPad: 0 },
+      () => ({ baseNote: 36, keyPad: 0 }),
       () => [],
     ),
     remove: () =>
@@ -788,13 +873,84 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
   })
 }
 
+// ── An audio strip ──────────────────────────────────────────────────────
+
+const stripThere = ({ tracks }: MusicProject, bus: TrackId) =>
+  bus === 'Master' || isReturn(bus) || tracks.audio.includes(bus)
+const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
+
+/** The strips a track plays into. Only a song from before Audio To has more
+ * than one: there, each instrument has a strip of its own. */
+function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
+  const to = project.audioTo(channel)
+  if (to === 'off') return []
+  if (to !== 'source') return [to]
+  const inputs = project.audioInputSources()
+  return mixerBuses
+    .map(({ id }) => id)
+    .filter(id => inputs.get(id)?.some(source => source.channel === channel))
+}
+
+/** The other tracks whose sound passes through this strip, straight or by way
+ * of another one. */
+function sharing(project: MusicProject, channel: number, bus: Bus) {
+  const { submix, stripFeeds, tracks } = project
+  const reaches = (n: number) => stripsOf(project, n).some(id => stripReaches(submix, stripFeeds, id, bus))
+  return tracks.midi.filter(n => n !== channel && reaches(n))
+}
+
+function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {
+  const order = rackOrder(project.settings, bus)
+  return order.map((effect, index): TrackDevice => {
+    const entry = entries.get(stripKey(effect))!
+    return {
+      uid: stripUid(bus, effect),
+      entry,
+      channel,
+      bus,
+      ...(shared.length ? { shared } : {}),
+      bypassed: effectOff(project.settings, bus, effect),
+      index,
+      settings: settingsOf<DevicePatch>(
+        entry,
+        () => readEffect(project.settings, bus, effect),
+        patch => project.tune(writeEffect(project.settings, bus, effect, patch)),
+        () => freshEffect(effect),
+        () => effectPrograms(effect),
+      ),
+      setBypassed: off => project.tune(switchEffect(project.settings, bus, effect, off)),
+      canMoveTo: to => to !== index && order[to] !== undefined,
+      moveTo: to => {
+        if (order[to] === undefined) throw RangeError('No such place')
+        project.tune(editRack(project.settings, bus, { move: effect, to }) ?? {})
+      },
+      remove() {
+        const { patch, back } = removeEffect(project.settings, bus, effect)
+        project.tune(patch)
+        return () => {
+          if (stripThere(project, bus)) project.tune(back(project.settings))
+        }
+      },
+    }
+  })
+}
+
+/** The effects on an audio strip, a return or the Master, in playing order.
+ * These are the same devices, with the same uids, as on the tracks that play
+ * into the strip. The song keeps one rack per strip. */
+export function stripDevices(project: MusicProject, bus: TrackId): readonly TrackDevice[] {
+  return stripThere(project, bus) ? stripRows(project, bus) : []
+}
+
 /** The devices on a track, in the order the signal takes.
  * 1. What makes the notes: PX-24XXL and the generator. Their place is fixed.
  * 2. The chain. WF-33 and the Sampler join it ahead of its first effect,
  *    because every effect in the chain works on their sound too.
  * 3. Constellation and Studio sounds. They hear the notes as they leave the
  *    chain. Their own sound skips its effects and goes straight to Audio To.
- * 4. Modulators that watch those notes and add no sound.
+ * 4. The effects of the audio strip this track plays into. They work on
+ *    everything above, and on the other tracks in `shared`.
+ * 5. Modulators that watch the notes and add no sound.
  * An instrument stays an instrument here while it is bypassed.
  * The MIDI Effects window works between 1 and 2. It belongs to the track. */
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
@@ -832,6 +988,9 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
     ...chain.toSpliced(effect < 0 ? chain.length : effect, 0, ...joined),
     ...rack.filter(({ entry }) => entry.kind === 'instrument'),
     ...studio,
+    ...stripsOf(project, channel).flatMap(bus =>
+      stripRows(project, bus, channel, sharing(project, channel, bus)),
+    ),
     ...rack.filter(({ entry }) => entry.kind === 'modulator'),
   ]
 }
@@ -842,7 +1001,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
  * goes nowhere gets the strip with its own number if nothing else uses it,
  * else a new audio track. The mix itself stays as it is. */
 function giveOutput(project: MusicProject, channel: number) {
-  if (project.audioTo(channel) !== 'off') return
+  if (stripsOf(project, channel).length) return
   const { midi, audio } = project.tracks
   const own = mixerBuses[channel - 1]!.id
   const taken =
@@ -899,13 +1058,50 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   }
 }
 
+/** `EQ+:classic` is the effect EQ+ with the circuit `classic` in it. */
+function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry) {
+  const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
+  const patch = addEffect(project.settings, bus, effect, model)
+  if (!patch) {
+    const title = effectInfo[effect][0]
+    const advice = model ? ` Switch it to ${entry.title.slice(title.length + 3)} there.` : ''
+    throw RangeError(`${title} is already on this audio strip.${advice}`)
+  }
+  project.tune(patch)
+  return stripUid(bus, effect)
+}
+/** Put an effect on an audio strip, a return or the Master and return its uid. */
+export function addStripDevice(project: MusicProject, bus: TrackId, key: string): string {
+  if (!stripThere(project, bus)) throw RangeError('No such audio strip')
+  const entry = entries.get(key)
+  if (!entry) throw RangeError('Unknown device')
+  if (!isEffect(entry)) throw RangeError(entry.title + ' goes on a MIDI track, not on an audio strip')
+  return installEffect(project, bus, entry)
+}
+
 /** Put a device on a track and return its uid. One that plays once per song
- * moves here from the track it was on. An instrument is heard right away. */
+ * moves here from the track it was on. An instrument is heard right away. An
+ * effect from the mixer goes on the audio strip that the track plays into. */
 export function addDevice(project: MusicProject, channel: number, key: string): string {
   if (!project.tracks.midi.includes(channel)) throw RangeError('No such MIDI track')
   const entry = entries.get(key)
   if (!entry) throw RangeError('Unknown device')
   if (entry.offTrack) throw RangeError(`${entry.title} cannot go on a track. ${entry.offTrack}`)
+  if (isEffect(entry)) {
+    // Try it first. A refused effect must not leave a new route behind.
+    const [strip] = stripsOf(project, channel)
+    if (strip) return installEffect(project, strip, entry)
+    let uid = ''
+    project.batch(() => {
+      giveOutput(project, channel)
+      const bus = stripsOf(project, channel)[0]!
+      const effect = idOf(entry).split(':')[0] as RackEffect
+      // An unused strip can still hold this effect from before.
+      const there = rackOrder(project.settings, bus).includes(effect)
+      uid = there ? stripUid(bus, effect) : installEffect(project, bus, entry)
+    })
+    return uid
+  }
   const find = () => trackDevices(project, channel).find(device => device.entry === entry)
   const present = find()
   // Adding steps that a generator had replaced brings them back.
@@ -953,7 +1149,7 @@ export function songDevices(project: MusicProject): readonly SongDevice[] {
       entry,
       reason: entry.offTrack!,
       on: moves(project, id),
-      ...(beyondNumbers.includes(id) ? {} : { settings: studioSettings(project, id) }),
+      settings: studioSettings(project, id),
     }
   })
   // Songs from before the gates let every Studio sound play by itself.

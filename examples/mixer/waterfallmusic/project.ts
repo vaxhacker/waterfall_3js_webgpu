@@ -443,8 +443,7 @@ export class MusicProject extends EventTarget {
         for (const slot of this.constellationReceivers())
           if (slot.channel === n) this.receiveConstellation(slot.id, 0)
         for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
-        for (const { id, was } of idle)
-          this.setConstellation({ ...this.rack, [id]: { ...was, channel: 0 } })
+        for (const { id, was } of idle) this.setConstellation({ ...this.rack, [id]: { ...was, channel: 0 } })
         rack = this.rack
         taken = this.sequence.takeChannel(n)
         this.destinations[n - 1] = 'off'
