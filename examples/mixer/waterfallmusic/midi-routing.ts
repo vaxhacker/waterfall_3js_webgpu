@@ -8,7 +8,7 @@ import {
   stripTitles,
 } from '@waterfallmusic/sdk/channel-title'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
-import { mixerBuses, type Bus, type MeterId, type MeterStage } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, type MeterId, type MeterStage } from '@waterfallsim/studio/scene/mixer'
 import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { audioTrackLimit, type AudioDestination, type MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type MidiFeed } from '@waterfallmusic/sdk/sequence'
