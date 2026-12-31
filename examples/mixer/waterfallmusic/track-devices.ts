@@ -582,11 +582,13 @@ const alwaysOn = ({ title }: CatalogEntry): Pick<Row, 'bypassed' | 'canBypass' |
     if (off) throw RangeError(title + ' has no bypass. Remove it instead.')
   },
 })
-/** Make an edit and return the way back. A track that is gone stays gone. */
+/** Make an edit and return the way back. A track that is gone stays gone, and
+ * a later one with its number never gets its device. */
 function undoable(project: MusicProject, channel: number, edit: () => void, back: () => void) {
+  const track = project.trackId(channel)
   project.batch(edit)
   return () => {
-    if (project.tracks.midi.includes(channel)) project.batch(back)
+    if (project.tracks.midi.includes(channel) && project.trackId(channel) === track) project.batch(back)
   }
 }
 
@@ -826,20 +828,48 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
   )
 }
 
+const programOf = ({ sequence }: MusicProject, channel: number) => sequence.channel(channel, false).program
+const wf33Sound = (project: MusicProject) => {
+  const { followsProgram, channel, authoredSound } = project.receiver
+  return followsProgram ? programOf(project, channel) : authoredSound
+}
+/** The track WF-33 is on, with the program that was there before it. */
+const found = new WeakMap<MusicProject, { readonly track: string; readonly program: number }>()
+
+/** WF-33 keeps its sound and the track keeps its program. Programs 1–3 are
+ * the exception: they pick the sound. Every channel starts at program 0, so
+ * that one names the sound that arrives, until WF-33 leaves. */
+function placeWf33(project: MusicProject, channel: number, sound = wf33Sound(project)) {
+  takeWf33(project)
+  project.receive('Wf33', channel)
+  const program = programOf(project, channel)
+  const { followsProgram } = project.receiver
+  if (followsProgram) found.set(project, { track: project.trackId(channel), program })
+  if (wf33Sound(project) !== sound && (!program || !followsProgram)) project.tune({ audioWf33Sound: sound })
+}
+function takeWf33(project: MusicProject) {
+  const { channel, authoredSound } = project.receiver
+  const before = found.get(project)
+  found.delete(project)
+  project.receive('Wf33', 0)
+  // Only WF-33 writes the same number here and in its own settings.
+  if (!channel || before?.track !== project.trackId(channel) || programOf(project, channel) !== authoredSound)
+    return
+  if (before.program !== authoredSound) project.sequence.setChannel(channel, { program: before.program })
+}
+
 function wf33Row(project: MusicProject, channel: number): TrackDevice {
   return row(channel, wf33, {
     ...alwaysOn(wf33),
     settings: studioSettings(project, 'wf33'),
     remove() {
-      const { audioWf33Sound } = project.settings
+      const sound = wf33Sound(project)
       return undoable(
         project,
         channel,
-        () => project.receive('Wf33', 0),
+        () => takeWf33(project),
         () => {
-          if (project.receiver.channel) return
-          project.receive('Wf33', channel)
-          project.tune({ audioWf33Sound })
+          if (!project.receiver.channel) placeWf33(project, channel, sound)
         },
       )
     },
@@ -1102,12 +1132,8 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   const { sequence } = project
   const id = idOf(entry)
   if (entry === px) setLayer(project, writer(project, channel), true)
-  else if (entry === wf33) {
-    // The program of the new channel must not change the sound that moves here.
-    const { audioWf33Sound } = project.settings
-    project.receive('Wf33', channel)
-    project.tune({ audioWf33Sound })
-  } else if (entry === sampler) project.sampler.route({ channel })
+  else if (entry === wf33) placeWf33(project, channel)
+  else if (entry === sampler) project.sampler.route({ channel })
   else if (entry.key === chainKey(id)) addToChain(project, channel, id)
   else if (entry.key === generatorKey(id)) {
     // One generator plays on a track. The one before it keeps its settings.

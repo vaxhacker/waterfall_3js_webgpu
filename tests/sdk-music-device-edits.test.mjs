@@ -70,6 +70,80 @@ test('an effect that finds no strip of its own is refused and changes nothing', 
   assert.equal(docs.save(), before)
 })
 
+test('WF-33 leaves the program of its channel alone', t => {
+  for (const program of [1, 2, 3, 4, 77, 127]) {
+    const { project, s, docs } = desk(t, 2)
+    s.setChannel(1, { program })
+    const saved = () => JSON.parse(docs.save()).channels[0].program
+    const sent = () => s.messages().filter(e => e.bytes[0] === 0xc0).map(e => e.bytes[1])
+    const same = what => {
+      assert.equal(s.channel(1).program, program, what)
+      assert.equal(saved(), program, what)
+      assert.deepEqual([...new Set(sent())], [program], what)
+    }
+    project.tune({ audioWf33Sound: 2 })
+    addDevice(project, 1, 'wf33')
+    same('added')
+    const sound = program < 4 ? program : 2
+    assert.equal(project.settings.audioWf33Sound, sound)
+    const undo = on(project, 1, 'wf33').remove()
+    same('removed')
+    undo()
+    same('back')
+    assert.equal(project.settings.audioWf33Sound, sound)
+    addDevice(project, 2, 'wf33')
+    same('moved on')
+    assert.equal(project.settings.audioWf33Sound, sound, 'It keeps its sound')
+    addDevice(project, 1, 'wf33')
+    same('moved here')
+    if (program < 4) continue
+    // Such a program belongs to something else on the channel.
+    on(project, 1, 'wf33').settings.write({ audioWf33Sound: 3 })
+    same('its own sound')
+    project.receiver.tune({ audioWf33Sound: 1 })
+    same('through the receiver')
+    assert.equal(project.settings.audioWf33Sound, 1)
+    const { project: opened, docs: copy } = desk(t)
+    copy.load(docs.save())
+    assert.equal(opened.settings.audioWf33Sound, 1)
+    assert.equal(opened.sequence.channel(1).program, program)
+  }
+})
+
+test('WF-33 gives a channel without a program back as it was', t => {
+  const { project, s } = desk(t, 2)
+  project.tune({ audioWf33Sound: 2 })
+  addDevice(project, 1, 'wf33')
+  assert.equal(project.settings.audioWf33Sound, 2)
+  addDevice(project, 2, 'wf33')
+  assert.deepEqual([1, 2].map(n => s.channel(n).program), [0, 2])
+  const undo = on(project, 2, 'wf33').remove()
+  assert.equal(s.channel(2).program, 0)
+  undo()
+  assert.equal(project.settings.audioWf33Sound, 2)
+  const later = on(project, 2, 'wf33').remove()
+  s.setChannel(2, { program: 77 })
+  later()
+  assert.equal(s.channel(2).program, 77)
+  assert.equal(project.settings.audioWf33Sound, 2)
+  s.setChannel(2, { program: 2 })
+  on(project, 2, 'wf33').remove()
+  assert.equal(s.channel(2).program, 2, 'Somebody set this one')
+})
+
+test('WF-33 never puts the program of one song into another', t => {
+  const { project, s, docs } = desk(t, 1)
+  project.tune({ audioWf33Sound: 2 })
+  addDevice(project, 1, 'wf33')
+  const undo = on(project, 1, 'wf33').remove()
+  undo()
+  docs.load(docs.save().replace('"tempo":120', '"tempo":90'))
+  on(project, 1, 'wf33').remove()
+  assert.equal(s.channel(1).program, 2)
+  undo()
+  assert.equal(project.receiver.channel, 0, 'The way back belonged to the other song')
+})
+
 const instrument = catalog().filter(row => row.key.startsWith('chain:') && row.kind === 'instrument')
 test('a new instrument goes ahead of the effects that work on it', t => {
   for (const { key } of instrument) {

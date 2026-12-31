@@ -339,6 +339,7 @@ export class MusicProject extends EventTarget {
   }
   /** Restore a checked song after its sequence, mixer and routes have been installed. */
   restoreTracks(tracks: MusicTracks) {
+    this.opened++
     this.removed = []
     this.undoIssue = undefined
     this.setTracks(tracks)
@@ -373,6 +374,12 @@ export class MusicProject extends EventTarget {
   // Counts the tracks that have used a slot, so a saved link never reaches
   // a newer track that happens to have the same number.
   private readonly owners = new Map<Slot, number>()
+  private opened = 0
+  /** Tells the track that has this number now from a later one that takes it,
+   * and from the one in another song. A track that comes back keeps its own. */
+  trackId(slot: number | Bus) {
+    return this.opened + ':' + (this.owners.get(slot) ?? 0)
+  }
   private claim(slot: Slot) {
     this.owners.set(slot, (this.owners.get(slot) ?? 0) + 1)
     this.removed = this.removed.filter(track => track.slot !== slot)
@@ -964,7 +971,7 @@ export class MusicProject extends EventTarget {
       this.receiver.setScene(next)
       if (tempo !== undefined && tempo !== this.sequence.tempo) this.sequence.clock(tempo)
       else if (next.audioSwing !== s.audioSwing) this.sequence.timingChanged()
-      if (updateProgram && this.receiver.channel && patch.audioWf33Sound !== undefined)
+      if (updateProgram && this.receiver.followsProgram && patch.audioWf33Sound !== undefined)
         this.sequence.setChannel(this.receiver.channel, { program: Math.round(patch.audioWf33Sound) })
     })
   }
