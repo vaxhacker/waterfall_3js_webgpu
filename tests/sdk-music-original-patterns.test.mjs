@@ -1293,6 +1293,36 @@ test('An Orbit Loom period in bars follows the bar, also in its menu', () => {
   assert.deepEqual(blocked(1, 100), ['6 beats', '8 beats'])
   assert.deepEqual(blocked(24, 50), ['16 bars'])
 })
+test('Orbit Loom plays a note that waits for a grid line when that line has come', () => {
+  // One object goes round in a beat and waits for the next whole note, step 16.
+  const patch = {
+    ...single, cycle: 0, speed: 100, repeats: 0, grid: 15, depth: 100, phase0: 0,
+    launch: 0, curve: 0, target0: 0, target1: 0,
+  }
+  /** The steps from the start of the song on which the first notes are heard. */
+  const opening = (steps, extra = {}, bars = 1) => {
+    const s = new StepSequence()
+    s.clock(300, steps)
+    s.editChain(1, { add: 'orbitloom' })
+    s.editChain(1, { configure: 'orbitloom', patch: patchFor(deviceBank.get('orbitloom'), { ...patch, ...extra }) })
+    // Another track can have a longer pattern than the run of this one.
+    if (bars > 1) {
+      s.setStep(2, 1, { note: 60, velocity: 100, bar: bars })
+      assert.equal(s.seconds, (steps * bars) / 20)
+    }
+    const starts = () => s.messages().filter(e => e.bytes[0] === 144).map(e => e.seconds)
+    return s
+      .laps(starts)
+      .flatMap((lap, i) => lap.map(at => Math.round((i * s.seconds + at) * 20 * 1e6) / 1e6))
+      .sort((a, b) => a - b)
+  }
+  for (const steps of [1, 3, 4, 5, 16, 24]) assert.equal(opening(steps)[0], 16, steps + ' steps')
+  for (const bars of [2, 3, 4]) assert.equal(opening(4, {}, bars)[0], 16, bars + ' bars')
+  // The other tones of a chord come later still, among the first ones of the next bars.
+  assert.deepEqual(opening(4, { chord: 3, strum: 75 }).slice(0, 10), [16, 20, 20, 24, 24, 24, 28, 28, 28, 28])
+  // A turn that ends with the bar sounds at the start of the next one.
+  assert.equal(opening(4, { depth: 0 })[0], 4)
+})
 test('Orbit Loom keeps held harmony at the start of a shorter run', () => {
   const p = {
     ...single,

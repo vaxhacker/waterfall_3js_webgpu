@@ -1,4 +1,5 @@
 import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import {
   controlLimit,
@@ -346,6 +347,12 @@ function pitches(p: Patch, s: Score, at: number, base: number, lap: number) {
   return p.strum! < 0 ? notes.reverse() : notes
 }
 
+/** Where a time lies in its pass, and how many passes later that is. */
+function landing(time: number, length: number) {
+  const due = roundTime(time)
+  const age = Math.floor(due / length)
+  return { at: age ? roundTime(due - age * length) : due, age }
+}
 /** `raw` is the crossing itself, `due` the grid line or the place before it that
  * it was pulled to, and `at` the same place inside the pass. */
 type Crossing = {
@@ -358,7 +365,7 @@ type Crossing = {
   chord: number[]
 }
 /** Every time an active path passes the top mark. A note that falls on the end of
- * the pass opens the next one, so the first pass of a song leaves it out. */
+ * the pass opens the next one, and one that waits longer comes in a later pass. */
 function crossings(p: Patch, s: Score, active: Path[]) {
   const grid = grids[p.grid!]!
   const amount = p.depth! * 0.01
@@ -382,8 +389,7 @@ function crossings(p: Patch, s: Score, active: Path[]) {
         wait = late < 1 ? Math.min(left, (late * (grid - left)) / (1 - late)) : left
       }
       const due = roundTime(raw + wait)
-      if (due >= s.length && s.first) continue
-      const at = due >= s.length ? roundTime(due % s.length) : due
+      const { at } = landing(due, s.length)
       const carrier = active[mod(position + lap * p.stride!, active.length)]!
       const base = carrier.note + fold(p.drift! * lap, 12)
       const chord = pitches(p, s, at, base, lap)
@@ -394,10 +400,12 @@ function crossings(p: Patch, s: Score, active: Path[]) {
   }
   return list.sort((a, b) => a.at - b.at || a.raw - b.raw || a.i - b.i)
 }
-function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
-  const grid = grids[p.grid!]!
-  const duration = grid * p.length! * 0.01
-  const stroke = (Math.abs(p.strum!) * grid) / 100
+/** When one tone of a chord is due. Strum spreads them over a part of a grid step. */
+const toneAt = (p: Patch, c: Crossing, part: number) =>
+  c.due + (Math.abs(p.strum!) * grids[p.grid!]! * part) / 100 / Math.max(1, c.chord.length - 1)
+/** `late` has the ages of the notes that this pass is too early for. */
+function scoreNotes(p: Patch, s: Score, list: Crossing[], late: readonly number[]) {
+  const duration = grids[p.grid!]! * p.length! * 0.01
   const pending: Hit[] = []
   // A pass of one bar holds as many notes as the host takes. A longer one is held to
   // that number in every bar, further down, once the attacks are in order.
@@ -406,9 +414,8 @@ function scoreNotes(p: Patch, s: Score, list: Crossing[]) {
   for (let part = 0; part < 4 && pending.length < most; part++) {
     for (const c of list) {
       if (part >= c.chord.length) continue
-      let at = roundTime(c.at + (stroke * part) / Math.max(1, c.chord.length - 1))
-      if (at >= s.length && s.first) continue
-      if (at >= s.length) at = roundTime(at % s.length)
+      const { at, age } = landing(toneAt(p, c, part), s.length)
+      if (late.includes(age)) continue
       const velocity = clamp(c.velocity - part * p.fade!, 1, 127)
       pending.push({
         at,
@@ -488,21 +495,35 @@ function controls(p: Patch, s: Score, { paths, active, list, leads }: ReturnType
 }
 /** The panel asks on every frame, and four bars of many paths take a while.
  * Keep the last few answers, by all that a crossing depends on. */
+const turned = new Map<string, ReturnType<typeof turns>>()
 const drawn = new Map<string, ReturnType<typeof schedule>>()
-function view(p: Patch, s: Score) {
-  const held = p.follow ? [...(s.held ?? []), ...s.notes].map(n => [n.at, n.length, n.note]) : []
-  const key = [s.length, s.bars, s.until, s.first, ...dials.map(d => p[d.key]), ...held.flat()].join()
-  const found = drawn.get(key) ?? schedule(p, s)
-  drawn.delete(key)
-  drawn.set(key, found)
-  if (drawn.size > 4) drawn.delete(drawn.keys().next().value!)
+function remembered<T>(answers: Map<string, T>, key: string, make: () => T) {
+  const found = answers.get(key) ?? make()
+  answers.delete(key)
+  answers.set(key, found)
+  if (answers.size > 4) answers.delete(answers.keys().next().value!)
   return found
 }
-function schedule(p: Patch, s: Score) {
+function view(p: Patch, s: TimedScore) {
+  const held = p.follow ? [...(s.held ?? []), ...s.notes].map(n => [n.at, n.length, n.note]) : []
+  const key = [s.length, s.bars, s.until, ...dials.map(d => p[d.key]), ...held.flat()].join()
+  const all = remembered(turned, key, () => turns(p, s))
+  // Without a count of the passes, a score is the first one or any later one.
+  const strikes = s.strikes ?? [{ includes: (age: number) => !age || !s.first }]
+  const late = all.ages.filter(age => !strikes.some(({ includes }) => includes(age)))
+  return remembered(drawn, key + '/' + late, () => schedule(p, s, all, late))
+}
+function turns(p: Patch, s: Score) {
   const paths = series(p.objects!).map(i => orbit(p, i, s))
   const active = paths.filter(path => !path.mute)
-  const list = crossings(p, s, active)
-  const notes = scoreNotes(p, s, list)
+  const all = crossings(p, s, active)
+  const ages = new Set<number>()
+  for (const c of all) for (const part of c.chord.keys()) ages.add(landing(toneAt(p, c, part), s.length).age)
+  return { paths, active, all, ages: [...ages] }
+}
+function schedule(p: Patch, s: Score, { paths, active, all }: ReturnType<typeof turns>, late: number[]) {
+  const list = late.length ? all.filter(c => !late.includes(landing(c.due, s.length).age)) : all
+  const notes = scoreNotes(p, s, list, late)
   // A CC can carry only one value per onset. Follow the strongest retained
   // note for both sends and the display, keeping attack order on equal velocity.
   const leads: Hit[] = []

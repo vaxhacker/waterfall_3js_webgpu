@@ -257,8 +257,8 @@ export interface LapScore extends Score {
   [readStrikes]?: (id: string, notes: readonly Hit[]) => Strikes[]
 }
 // Other wrapping patterns need only the distinction between first and
-// later passes. Only a transform with delayed strikes needs an input history.
-const delayed = new Set([rockecho, tideglass])
+// later passes. These can hold a strike back for several.
+const delayed = new Set([rockecho, tideglass, orbitloom])
 export function needsStrikes(id: string, patch?: Patch) {
   const d = deviceBank.get(id)
   return d && delayed.has(d) && d.wraps?.(patch ?? defaultsFor(d))
@@ -281,24 +281,37 @@ function processSpan(
   if (!d.process) return score
   const bars = score.bars ?? 1
   const span = barsAtOnce(d, patch, bars)
+  const read = score[readStrikes]
   if (span < bars) {
     const notes: Hit[] = []
     const controls: Control[] = []
+    const runs = Math.ceil(bars / span)
     for (let i = 0; i < bars; i += span) {
       const slice = barScore(score, i, Math.min(span, bars - i))
       const start = (i * score.length) / bars
       // A generator that runs past the bar line may also hold its notes over it.
       const over = d.kind === 'transform' || cycleOf(d, patch) > 1
       const until = over ? end - start : slice.length
-      const bar = processSpan(d, patch, { ...slice, until }, until, taken)
+      const own: LapScore = { ...slice, until }
+      // A device that starts again within the lap counts the ages in its own runs.
+      const run = i / span
+      if (read)
+        own[readStrikes] = (id, notes) =>
+          read(id + '/' + run, notes).map(({ notes, includes }) => ({
+            notes,
+            includes: age => includes(Math.max(0, Math.ceil((age - run) / runs))),
+          }))
+      const bar = processSpan(d, patch, own, until, taken)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })
     }
     return { ...score, notes, controls }
   }
-  const read = score[readStrikes]
+  // What a generator plays does not come from the notes, so only the age counts.
   const timed: TimedScore =
-    read && needsStrikes(d.id, patch) ? { ...score, strikes: read(d.id, inputNotes(score)) } : score
+    read && needsStrikes(d.id, patch)
+      ? { ...score, strikes: read(d.id, d.kind === 'generator' ? [] : inputNotes(score)) }
+      : score
   const events = d.process(patch, taken.size ? { ...timed, taken } : timed)
   for (const cc of events.taken ?? []) taken.add(cc)
   const notes: Hit[] = []
