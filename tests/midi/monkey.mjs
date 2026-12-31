@@ -604,7 +604,7 @@ function identical(was, now, message) {
 
 const refusals = [
   /^(All MIDI channels are in use|\d+\/16 audio tracks are in use|All returns are in use)$/,
-  /^Remove an audio track above 16 to make room for a return$/, / (plays Return [CD]|is in use\.)$/,
+  /^No strip is free for another return$/, / (plays Return [CD]|is in use\.)$/,
   /^((MIDI|Audio) routing cycle|Strip already receives this output)/,
   /^(No notes at this tap|More than 512 notes)/,
   /^(.* cannot come back yet\. )?Choose Bar values/,
