@@ -299,7 +299,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
     const memory = new Float64Array(3 * ears), moves = new Float64Array(size)
     let power = 0, baseline = -300, seed = 0, threshold = -300, level = -300
     let up = 0, down = 0, rise = 0, fall = 0
-    // Movement that a smaller range has taken away, gliding out.
+    // Movement beyond the range, after an edit made it smaller. It glides out.
     let excess = 0
     let loud = 0, fade = 0
     let rms = 0, attack = 0, release = 0, seedFrames = 0, span = 0
@@ -412,6 +412,12 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         if (voice?.near(table)) {
           voice.slide(table)
           voice.aim(gain, next.scale)
+          // What the range has room for is the movement of the band itself again.
+          // Next to a fresh attack it would count twice.
+          rise = Math.max(0, Math.min(moved, span))
+          fall = Math.max(0, Math.min(-moved, -span))
+          up = Math.max(up, rise)
+          down = Math.max(down, fall)
           excess = moved - (rise - fall)
         } else {
           // Too far to slide. New filters take over at the new place, with no more

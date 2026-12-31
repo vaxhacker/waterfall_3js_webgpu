@@ -107,12 +107,29 @@ function placed<T>(bands: readonly MovingBand[], make: (band: MovingBand) => T) 
 const describe = ({ mode, engine, oversample, lanes }: Plan) => JSON.stringify([mode, engine, oversample, lanes.map(lane => [lane.moving, lane.spectral])])
 let paths = 0
 
+/** Load the processors and design the filters of these plans. Everything that
+ * sets a start time waits for this first, or the first notes play without
+ * their movement and many steep bands eat into the time before them. */
+export async function readyToMove(ctx: BaseAudioContext, plans: readonly Plan[]) {
+  for (const plan of plans) {
+    if (!isMovingPlan(plan)) continue
+    if (await prepareMoving(ctx, plan) === false) throw Error('The EQ could not load')
+    designMoving(plan, ctx.sampleRate)
+  }
+}
+
 /** The bands that move, ahead of the still filters. Still paths with the same
  * moving bands share one. A path with others gets its own and takes over from
  * `before` what the bands have heard, so that each still path hears the
  * movement that belongs to it, also while one fades into the next. The output
  * holds the lanes: both ears in Stereo, otherwise one lane each. */
-export function movingPath(input: AudioNode, plan: Plan, before?: { id: number; readings: ReadonlyMap<string, DynamicReading> }) {
+export function movingPath(
+  input: AudioNode, plan: Plan, previous?: { id: number; mode: number; readings: ReadonlyMap<string, DynamicReading> },
+) {
+  // Between Mid/Side and Left/Right the lanes change their sound, and what one
+  // heard would ring on in the other. There the bands begin anew.
+  const other = !!previous?.mode && !!plan.mode && previous.mode !== plan.mode
+  const before = other ? undefined : previous
   const ctx = input.context, rate = ctx.sampleRate, id = ++paths, after = before?.id
   const sent = new Map<string, DynamicTable>()
   function whole(next: Plan): DynamicSetup {
@@ -185,7 +202,7 @@ export function movingPath(input: AudioNode, plan: Plan, before?: { id: number; 
   }
   forget(plan)
   return {
-    id, output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
+    id, mode: plan.mode, output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
     /** Whether a still path of this plan can listen here. */
     plays: (next: Plan) => describe(next) === known,
     /** The same mode, and spectral bands only where there were some. */

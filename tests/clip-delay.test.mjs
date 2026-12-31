@@ -18,8 +18,8 @@ const rate = 48000, late = 2048 / rate
 const spectral = { ...outputEQDefaults, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: 0, audioEqCSpectral: 1 }
 
 /** The fake graph, with sources that record their starts and a worklet that loads on demand. */
-function desk() {
-  const { ctx, created, play } = studio(rate), starts = []
+function desk(at = rate) {
+  const { ctx, created, play } = studio(at), starts = []
   let load
   const gate = new Promise(done => { load = done }), install = ctx.audioWorklet.addModule
   ctx.audioWorklet.addModule = async url => { await gate; return install(url) }
@@ -202,4 +202,47 @@ test('before Play the clips load what they need to move', async () => {
   // The band moves from the first sound, not from when its processor arrives.
   clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true).close()
   assert.ok(created.length >= 2)
+})
+
+test('at a low rate every repeat of a late clip starts in time', async () => {
+  // Linear Max waits 512 ms at 16 kHz. The next pass was cued 450 ms ahead, and
+  // each one after the first lost its first 73 ms.
+  const low = 16000, { ctx, starts, load } = desk(low), clips = deck()
+  load()
+  const settings = { ...outputEQDefaults, audioEqEngine: 8, audioEqCRange: -12, audioEqCThreshold: 0, audioEqCSpectral: 1 }
+  clips.setStrip(1, settings, 1, 0, false)
+  await clips.prepare(ctx)
+  const lead = clips.lead(low), song = clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .055 + lead, 0, true, 2)
+  for (let i = 0; i <= 300; i++) {
+    ctx.currentTime = i * .016
+    song.schedule()
+  }
+  assert.ok(starts.length >= 6)
+  assert.ok(starts.every(({ offset }) => offset === 0), JSON.stringify(starts))
+  song.close()
+})
+
+test('a preview waits until every strip can move, a printed take as well', async t => {
+  // Built before that, a strip plays at rest first and then hands over.
+  const before = globalThis.AudioContext, opened = desk(), create = opened.ctx.createBufferSource
+  let built = 0
+  opened.ctx.createBufferSource = () => { built++; return create() }
+  globalThis.AudioContext = function () { return opened.ctx }
+  t.after(() => { globalThis.AudioContext = before })
+  const clips = deck(), data = new Float32Array(4800)
+  clips.loadBuffer(1, { length: data.length, duration: .1, numberOfChannels: 1, sampleRate: rate, getChannelData: () => data }, true)
+  const playing = clips.play(0, () => {})
+  await new Promise(setImmediate)
+  assert.equal(built, 0)
+  opened.load()
+  await playing
+  assert.equal(opened.starts.length, 2)
+  clips.stop()
+})
+
+test('without its processor a strip does not play as if nothing were wrong', async () => {
+  const { ctx, load } = desk(), clips = deck()
+  ctx.audioWorklet.addModule = async () => { throw Error('no') }
+  load()
+  await assert.rejects(clips.prepare(ctx), /The EQ could not load/)
 })

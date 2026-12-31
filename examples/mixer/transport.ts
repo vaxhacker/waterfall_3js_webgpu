@@ -1,6 +1,6 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
 import { createEqualizer, eqDelay, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
-import { designMoving, isMovingPlan, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { matchedEngine } from '@waterfallsim/sdk/audio/mastering'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
@@ -116,17 +116,10 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return Math.max(0, ...strips.map(strip => strip.buffer && !strip.printed ? lateness(strip, rate) : 0))
   }
 
-  /** Load the processors and design the filters of every strip that will be
-   * heard. Do this before the start time is set. Otherwise the first bar plays
-   * without its movement, and many steep bands eat into it. */
-  async function prepare(ctx: BaseAudioContext) {
-    for (const strip of strips) {
-      if (!strip.buffer || strip.printed) continue
-      const plan = eqPlan('audio', strip.settings)
-      if (!isMovingPlan(plan)) continue
-      await prepareMoving(ctx, plan)
-      designMoving(plan, ctx.sampleRate)
-    }
+  /** Get the EQ of every strip that will be heard ready, before the start time
+   * is set. A host does not play a printed take, the preview does. */
+  function prepare(ctx: BaseAudioContext, heard = strips.filter(strip => !strip.printed)) {
+    return readyToMove(ctx, heard.filter(strip => strip.buffer).map(strip => eqPlan('audio', strip.settings)))
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
@@ -276,7 +269,9 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     function schedule() {
       if (!ports.length) return
       if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
-      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
+      // The next pass is ready almost half a second before its first strip starts.
+      const until = ctx.currentTime + .45 + lead(ctx.sampleRate)
+      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= until)) {
         for (const { cue } of ports) cue(lap)
         lap++
       }
@@ -392,7 +387,8 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     try {
       await ctx.resume()
       if (revision !== request) return
-      prepare(ctx.sampleRate)
+      await prepare(ctx, strips)
+      if (revision !== request) return
       for (const strip of strips) {
         if (!strip.buffer || strip.buffer.duration <= offset) continue
         voices.set(strip, connect(ctx, strip, strip.buffer))

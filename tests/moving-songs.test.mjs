@@ -2,10 +2,14 @@
 // Play, and presets from before bands could move. The graph is a fake one with
 // the real worklets, see moving-graph.mjs.
 import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { studio } from './moving-graph.mjs'
 
+// The song finds the simulator by the names in its list of exports.
+const names = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createInsert } from './src/sim/insert'
@@ -15,14 +19,18 @@ const { outputFiles } = await build({
     export { SoundMixer } from './src/sim/sound-morph'
     export { defaults } from './src/sim/settings'
     export { InsertLibrary } from './src/ui/insert-library'
+    export { editRoute } from './src/sim/routing'
+    export { MusicProject } from './examples/mixer/waterfallmusic/project'
+    export { MusicTransport } from './examples/mixer/waterfallmusic/transport'
     export { dynamicProcessor, spectralProcessor } from './src/sim/moving-names'
   ` },
   plugins: [{ name: 'names', setup(b) {
+    b.onResolve({ filter: /^@waterfallsim\/studio\// }, ({ path }) => ({ path: names.resolve(path) }))
     b.onResolve({ filter: /moving-names$/ }, () => ({ path: 'names', namespace: 'names' }))
     b.onLoad({ filter: /.*/, namespace: 'names' }, () => ({ resolveDir: process.cwd(),
       contents: `export { dynamicProcessor } from './src/audio/dynamic-eq'; export { spectralProcessor } from './src/audio/spectral-eq'` }))
   } }],
-  bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.css': 'empty' },
+  bundle: true, write: false, format: 'esm', platform: 'node', target: 'es2022', loader: { '.css': 'empty', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 })
 const m = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 const rate = 48000, nothing = () => {}
@@ -122,4 +130,41 @@ test('a preset from before bands could move leaves them at rest', () => {
   // One that knows them says so itself.
   assert.equal(recall({ ...older, audioEqCRange: -6 }).audioEqCRange, -6)
   assert.equal('audioEqDRange' in recall({ ...older, audioEqCRange: -6 }), false)
+  // One that holds a few dials changes those, and a band only when it sets all of it.
+  assert.deepEqual(recall({ audioEqTrim: -3 }), { audioEqTrim: -3 })
+  const one = { audioEqCHz: 900, audioEqCGain: 2, audioEqCQ: 1 }
+  assert.deepEqual(Object.keys(recall(one)).filter(key => !(key in one)).sort(),
+    ['Attack', 'Range', 'Release', 'Spectral', 'Threshold'].map(field => 'audioEqC' + field))
+})
+
+test('Play waits for a band that only a route opens, and tells when it cannot', async t => {
+  // Only the authored settings were looked at. There the Range is 0, and the
+  // first notes played before the processor had loaded.
+  const before = globalThis.window
+  globalThis.window = { setInterval: () => 1, setTimeout: () => 2 }
+  t.after(() => { globalThis.window = before })
+  const { ctx } = studio(rate), install = ctx.audioWorklet.addModule
+  let go, asked = 0, broken = false
+  ctx.audioWorklet.addModule = async url => {
+    asked++
+    await new Promise(done => { go = done })
+    if (broken) throw Error('no')
+    return install(url)
+  }
+  const song = new m.MusicProject(), started = []
+  const audio = { context: ctx, resume: async () => {}, playbackWindow: at => started.push(at) }
+  Object.defineProperty(song, 'audio', { value: new Proxy(audio, { get: (all, key) => key in all || key === 'lost' ? all[key] : nothing }) })
+  song.tune({ effectChains: { Master: ['EQ'] }, shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false, routes: {}, routeAmounts: {}, routeRanges: {} })
+  song.tune(m.editRoute(song.settings, { key: 'audioEqCRange', bit: 1, amount: -.4 }))
+  assert.equal(song.settings.audioEqCRange, 0)
+  const transport = new m.MusicTransport(song)
+  broken = true
+  const failing = transport.play()
+  await new Promise(setImmediate)
+  assert.deepEqual([asked, started.length], [1, 0])
+  go()
+  await failing
+  assert.deepEqual([transport.playing, transport.error, started.length], [false, 'The EQ could not load', 0])
+  transport.close()
+  song.close()
 })

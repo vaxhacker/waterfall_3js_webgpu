@@ -28,7 +28,7 @@ import { isColor } from '@waterfallsim/studio/scene/color-design'
 import { gateInsert } from '@waterfallsim/studio/scene/gate'
 import { createEqualizer, eqPlan, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { plainScope } from '@waterfallsim/sdk/audio/eq/graph'
-import { designMoving, isMovingPlan, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
   channelIds, deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
@@ -61,15 +61,9 @@ function reader<K extends Port, T extends Record<K, number>>(
 }
 
 /** Get the EQs of a scene ready to move. A song waits for this before it sets
- * its start time, or its first notes play without the movement. */
-export async function prepareEQs(ctx: BaseAudioContext, s: InsertFrame) {
-  for (const id of [...channelIds, 'Master'] as const) {
-    const plan = eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s))
-    if (!isMovingPlan(plan)) continue
-    await prepareMoving(ctx, plan)
-    designMoving(plan, ctx.sampleRate)
-  }
-}
+ * its start time. */
+export const prepareEQs = (ctx: BaseAudioContext, s: InsertFrame) => readyToMove(ctx,
+  [...channelIds, 'Master' as const].map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s))))
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way

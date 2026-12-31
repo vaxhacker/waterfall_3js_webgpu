@@ -14,15 +14,20 @@ interface CurveFile {
   read: (text: string) => Partial<Settings>
 }
 
-/** A preset from before bands could move says nothing about it. Its bands
- * rest, whatever the ones that it replaces do. */
+/** A preset from before bands could move says nothing about it. The bands that
+ * it sets rest, whatever the ones that they replace do. A preset that holds only
+ * a few dials, such as Trim, leaves all others alone. */
 function complete(fields: readonly DeviceKey[], patch: Partial<Settings>) {
   const keys = deviceKeys('Master'), moving = fields.flatMap(field => {
     const key = keys[field]
     return key && isMoving(key) ? [key] : []
   })
-  if (!moving.length || moving.some(key => patch[key] !== undefined)) return patch
-  return { ...patch, ...Object.fromEntries(moving.map(key => [key, defaults[key]])) }
+  if (moving.some(key => patch[key] !== undefined)) return patch
+  const resting = moving.filter(key => {
+    const band = key.replace(/(Range|Threshold|Attack|Release|Spectral)$/, '')
+    return ['Hz', 'Gain', 'Q'].every(dial => band + dial in patch)
+  })
+  return { ...patch, ...Object.fromEntries(resting.map(key => [key, defaults[key]])) }
 }
 
 export class InsertLibrary {

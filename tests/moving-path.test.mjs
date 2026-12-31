@@ -6,7 +6,7 @@ import { studio } from './moving-graph.mjs'
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createEqualizer } from './src/sim/eq-graph'
-    export { autoThreshold, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
+    export { autoThreshold, filterChoices, eqCurve, eqDelay, eqPlan, outputEQDefaults, spectralShape } from './src/sim/equalizer'
     export { followEQ } from './src/sim/insert'
     export { plainScope } from './src/sim/eq-graph'
     export { dynamicProcessor } from './src/audio/dynamic-eq'
@@ -15,7 +15,7 @@ const { outputFiles } = await build({
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { autoThreshold, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
+const { autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
   spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -26,6 +26,7 @@ const biquad = (type, hz, gain, q) => {
   const resonance = type === 'highpass' || type === 'lowpass' ? 10 ** (q / 20) : q
   const alpha = s / (2 * resonance), shelf = 2 * Math.sqrt(A) * s / Math.SQRT2
   const [b0, b1, b2, a0, a1, a2] = {
+    notch: [1, -2 * c, 1, 1 + alpha, -2 * c, 1 - alpha],
     lowpass: [(1 - c) / 2, 1 - c, (1 - c) / 2, 1 + alpha, -2 * c, 1 - alpha],
     highpass: [(1 + c) / 2, -1 - c, (1 + c) / 2, 1 + alpha, -2 * c, 1 - alpha],
     peaking: [1 + alpha * A, -2 * c, 1 - alpha * A, 1 + alpha / A, -2 * c, 1 - alpha / A],
@@ -55,6 +56,7 @@ const base = {
 }
 // Resting: a threshold nothing in these sounds can reach.
 const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
+const notch = filterChoices.findIndex(([name]) => name === 'Notch')
 /** Band C, by its place in the lists that a processor gets and gives. */
 const C = 2
 async function opened(settings) {
@@ -470,4 +472,34 @@ test('a deep narrow cut in the bass has built up before it takes over', async ()
     assert.ok(loudest(z) < Math.max(before, after) + .5, [gain, 'from', before, 'to', after, 'over', loudest(z)].join(' '))
     eq.disconnect()
   }
+})
+
+test('in Classic a narrow notch stays closed while another filter turns', async () => {
+  // Next to any moving band every edit began a new path. Its empty notch let
+  // the note through until it had built up, 14 dB below the sound itself.
+  const settings = {
+    ...outputEQDefaults, audioEqEngine: 0, audioEqCHz: 50, audioEqCQ: 16, audioEqCType: notch,
+    audioEqDRange: -3, audioEqDThreshold: 0, audioEqFGain: 1,
+  }
+  const { eq, hear } = await opened(settings), x = sine(1.28, .25, 50)
+  hear([x, x])
+  eq.update({ ...settings, audioEqFGain: 2 })
+  const [out] = hear([x.subarray(0, 19200), x.subarray(0, 19200)])
+  assert.ok(Math.max(...out.map(Math.abs)) < .0003, String(Math.max(...out.map(Math.abs))))
+  eq.disconnect()
+})
+
+test('from Mid and Side to Left and Right no ear gets the sound of another lane', async () => {
+  // A side lane rang on in the right ear, though nothing had ever played there.
+  const band = lane => ({ [lane + 'CHz']: 50, [lane + 'CQ']: 16, [lane + 'CThreshold']: -90, [lane + 'CRange']: 18 })
+  const settings = { ...outputEQDefaults, audioEqEngine: 1, audioEqMode: 1, ...band('audioEq'), ...band('audioEqSide') }
+  const { eq, hear } = await opened(settings), x = sine(.96, .1, 50), silent = new Float32Array(x.length)
+  hear([x, silent])
+  eq.update({ ...settings, audioEqMode: 2 })
+  const [left, right] = hear([x, silent])
+  // While the paths change over, the old one still plays as it did, and there
+  // the two lanes cancel out.
+  assert.ok(right.every(v => Math.abs(v) < 1e-6), String(Math.max(...right.map(Math.abs))))
+  assert.ok(level(left, 50, .8) > db(.1) + 12)
+  eq.disconnect()
 })

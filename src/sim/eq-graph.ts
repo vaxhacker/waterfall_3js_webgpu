@@ -161,8 +161,9 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
   return {
     matches(next: Plan) {
       // A moving band and its filter at rest have to turn together. Those of Web
-      // Audio glide on their own clock, so Classic gets a new path here as well.
-      const fixed = !!plan.engine || !!moving
+      // Audio glide on their own clock, so for that Classic gets a new path as
+      // well. Its other filters glide, and a deep notch in the bass stays closed.
+      const fixed = !!plan.engine || (!!moving && !moving.plays(next))
       return (
         plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
         !!moving === isMovingPlan(next) && !!moving?.frames === isSpectralPlan(next) &&

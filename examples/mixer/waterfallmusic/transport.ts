@@ -471,8 +471,9 @@ export class MusicTransport extends EventTarget {
       await audio.resume()
       if (ticket !== this.ticket) return
       const ctx = audio.context!
-      // On the very first Play the processors still have to load.
-      await Promise.all([this.project.clips.prepare(ctx), prepareEQs(ctx, this.project.settings)])
+      // On the very first Play the processors still have to load, for the
+      // settings that a route or lane has at this place in the song.
+      await Promise.all([this.project.clips.prepare(ctx), prepareEQs(ctx, this.project.frame(this.offset, false, true))])
       if (ticket !== this.ticket) return
       this.project.sequence.advanceGenerators(this.offset)
       if (ticket !== this.ticket) return

@@ -630,3 +630,20 @@ test('another kernel takes over the filters of a narrow bass band', () => {
     assert.ok(level(after, 50, 0, .04) < out + 1.5, [gain, level(after, 50, 0, .04), out].join(' '))
   }
 })
+
+test('a Range that a route swings counts its movement once', () => {
+  // The part of a movement that a smaller Range had cut off came back on top of
+  // a fresh attack, and the band was 5.5 dB louder than its range allows.
+  const swing = audioEqCRange => setup({ audioEqCRange, audioEqCThreshold: -90, audioEqCAttack: 0 })
+  const x = sine(.16, 1000, () => .1), kernel = dynamicKernel(rate, swing(18))
+  const peak = sound => Math.max(...sound.map(Math.abs))
+  const settled = peak(render(kernel, [x, x])[0].slice(-2400))
+  for (const range of [.1, 18, 6, 18, .1, .1, 18, -6, 18]) {
+    const next = swing(range)
+    // An EQ sends a table once, and Range alone needs no other.
+    next.lanes[0][0].table = undefined
+    kernel.update(next)
+    const loudest = peak(render(kernel, [x.subarray(0, 768), x.subarray(0, 768)])[0])
+    assert.ok(loudest < settled * 1.03, range + ': ' + loudest + ' over ' + settled)
+  }
+})
