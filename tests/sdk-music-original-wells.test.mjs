@@ -103,7 +103,7 @@ function checkRun(d) {
   assert.deepEqual(patch, startFor(d))
   assert.ok(d.carries(patch) > 0)
   assert.equal(song.bars, d.cycle(patch))
-  assert.deepEqual([0, 1, 2, 3, 4, 5].map(run => d.cycle({ run })), [1, 1, 2, 4, 8, 16])
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(run => d.cycle({ repeats: run })), [1, 1, 2, 4, 8, 16])
   for (const program of d.presets) assert.ok(program.patch.repeats > 0)
   song.setChain(1, { ...song.chain(1), patches: { [d.id]: {} } })
   assert.deepEqual(song.chain(1).patches[d.id], patchFor(d, {}))
