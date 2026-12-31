@@ -4,6 +4,7 @@ import { readFile } from 'node:fs/promises'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { audioStimuli } from './audio-stimuli.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 // A clean checkout has no installed Studio, so resolve its public names to source.
@@ -82,6 +83,43 @@ test('Music registers three independent guitar stages with no editor, Studio or 
   assert.throws(() => createProcessor('Cabinet', { audioCabMic8Model: 14 }, 48000), RangeError)
   assert.throws(() => createProcessor('Cabinet', { audioCabMic5Rail: 0.5 }, 48000), RangeError)
   assert.throws(() => createProcessor('Pedal', { audioPedalGain: NaN }, 48000), RangeError)
+})
+
+test('hot guitar settings keep 1 dB of headroom on the lab sweep without changing the circuit', () => {
+  const before = new Map([['Copper wire', -3], ['Bottle green', -6], ['Studio twelve', -3], ['Back wall', -3]])
+  for (const rate of [44100, 48000, 96000]) {
+    const signal = audioStimuli(rate, 128 * Math.ceil(2 * rate / 128)).map(x => x.map(v => .4 * v))
+    let count = 0
+    for (const d of guitarDevices) for (const { name, patch } of d.presets) {
+      if (!before.has(name)) continue
+      const trim = `${prefixes[d.id]}Trim`
+      if (name === 'Copper wire' || name === 'Studio twelve') assert.equal(sdk.defaultsFor(d)[trim], patch[trim])
+      const play = settings => {
+        const [left, right] = signal.map(x => x.slice())
+        d.render(settings, { left, right, rate })
+        return [left, right]
+      }
+      const saved = { ...patch, [trim]: before.get(name) }
+      if (rate === 48000) {
+        const sequence = new StepSequence()
+        sequence.editChain(4, { add: d.id })
+        sequence.editChain(4, { configure: d.id, patch: saved })
+        const copy = new StepSequence()
+        copy.setChain(4, JSON.parse(JSON.stringify(sequence.chain(4))))
+        assert.deepEqual(copy.chain(4).patches[d.id], sdk.patchFor(d, saved), name)
+      }
+      const a = play(saved)
+      const b = play(patch)
+      const gain = 10 ** ((patch[trim] - before.get(name)) / 20)
+      for (const [c, x] of b.entries()) {
+        assert.ok(x.some(v => Math.abs(v) > .01), name)
+        assert.ok(x.every(v => Math.abs(v) <= 10 ** (-1 / 20)), `${name} at ${rate}`)
+        assert.ok(x.every((v, i) => Math.abs(v - a[c][i] * gain) < 2e-6), `${name} changed shape`)
+      }
+      count++
+    }
+    assert.equal(count, before.size)
+  }
 })
 
 test('all 23 factory programs recall exactly and preserve bypass, mix and stereo controls', () => {

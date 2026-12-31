@@ -94,7 +94,7 @@ function patch(v: Value) {
 const named = new Set(keys)
 
 const scoreFields: Record<string, readonly string[]> = {
-  step: ['note', 'velocity', 'gate', 'bar', 'shift', 'time', 'delayMs'],
+  step: ['note', 'velocity', 'releaseVelocity', 'gate', 'bar', 'shift', 'time', 'delayMs'],
   channel: ['pan', 'volume', 'expression', 'program', 'mute', 'solo'],
   track: ['channel', 'transpose', 'velocityScale', 'mute', 'solo'],
   effects: ['bypass', ...Object.keys(midiEffectFields)],

@@ -120,6 +120,8 @@ update. Call `left.dispose()` and `right.dispose()` before dropping the hosts.
   Treat shared, unchanged fields as immutable. Render the accepted snapshot
   after each edit. To connect a modulator and a target, share one rack and
   redraw both panels on each change. Program history belongs to the host.
+  When renders are deferred, set `transport.readRack = () => rack` so a second
+  control uses the accepted first edit even before the next draw.
   Set `transport.titled` when your own titlebar has the power and the programs.
 - `control`, `parameters` and `programs` expose the same field and preset
   templates for a custom layout. They use `deviceStyles`.

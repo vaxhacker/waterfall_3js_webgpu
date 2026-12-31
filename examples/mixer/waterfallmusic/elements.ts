@@ -45,6 +45,8 @@ export type { RigEffect } from '@waterfallmusic/sdk/guitar/design'
 
 export interface PanelTransport {
   context?: BaseAudioContext | null | undefined
+  /** A host with deferred renders can expose edits made since the last draw. */
+  readRack?: () => Rack
   running?: boolean
   /** Position in sixteenth notes, including the fractional part. */
   tick?: number
@@ -89,7 +91,7 @@ export function devicePanel(
 // Bind them to the latest input of this Lit part, never a module-level rack.
 const panel = directive(
   class extends AsyncDirective {
-    private edit!: (values: Partial<Slot>) => void
+    private edit!: (update: (current: Slot) => Partial<Slot>) => void
     private patch!: (values: Patch) => void
 
     render(rack: Rack, id: Id, change: (next: Rack) => void, transport: PanelTransport) {
@@ -99,14 +101,20 @@ const panel = directive(
       const patch =
         mod && slot.channel === 0 && slot.patch.noteSource ? { ...slot.patch, noteSource: 0 } : slot.patch
       const active = (key: string) => spec.active?.(key, patch) ?? true
-      this.edit = values => {
-        if (this.isConnected) change({ ...rack, [id]: { ...slot, patch, ...values } })
+      this.edit = update => {
+        if (!this.isConnected) return
+        // Two fingers, or two views of the same rack, can write before
+        // Lit draws again. Never replace other edits or resurrect a removal.
+        const current = transport.readRack?.() ?? rack
+        if (rack[id] && !current[id]) return
+        const now = current[id] ?? slot
+        const next = { ...now, ...update(now) }
+        // Only the host can change which notes a modulator receives.
+        if (mod && 'noteSource' in now.patch)
+          next.patch = { ...next.patch, noteSource: now.channel === 0 ? 0 : now.patch.noteSource! }
+        change({ ...current, [id]: next })
       }
-      // Input assignment belongs to the host. Neither a program nor a
-      // drawing gesture can swap the listener or its clock source.
-      const withInput = (values: Patch) =>
-        mod && 'noteSource' in patch ? { ...values, noteSource: patch.noteSource! } : values
-      this.patch = values => this.edit({ patch: withInput({ ...patch, ...values }) })
+      this.patch = values => this.edit(now => ({ patch: { ...now.patch, ...values } }))
       const tune = (values: Patch) => this.patch(values)
       const { stripName = String } = transport
       // Typed names can coincide. Keep the number in both the list and its closed field.
@@ -122,7 +130,7 @@ const panel = directive(
         spec.sense && slot.source
           ? html`<label>Input
           ${rowMenu(html, { label: 'Input strip' }, inputs(), slot.source, id =>
-            this.edit({ source: sources.find(source => source === id)! }),
+            this.edit(() => ({ source: sources.find(source => source === id)! })),
           )}</label>`
           : null
 
@@ -170,9 +178,11 @@ const panel = directive(
       ${outputs.map((name, i) => {
         const assign = (key: string) => {
           if (key && (!destinations.has(key) || occupied.has(key) || inactive.has(key))) return
-          const next = outputs.map(v => (v === key ? '' : v))
-          next[i] = key
-          this.edit({ destinations: next })
+          this.edit(now => {
+            const next = (now.destinations ?? []).map(v => (v === key ? '' : v))
+            next[i] = key
+            return { destinations: next }
+          })
         }
         const label = 'Output ' + (i + 1)
         const target = destinations.get(name)
@@ -230,9 +240,9 @@ const panel = directive(
           (slot.channel && (id === 'rainradarbox' || id === 'junglegymbox')
             ? 'MIDI pads · Kit, note and velocity shape each hit. Pattern controls are idle.'
             : ''),
-        toggle: () => this.edit({ on: !slot.on }),
+        toggle: () => this.edit(now => ({ on: !now.on })),
         titled: transport.titled,
-        level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
+        level: { dial: levelDial(spec), value: slot.level, change: level => this.edit(() => ({ level })) },
         art: faces[id]!({
           patch,
           context: transport.context,
@@ -248,7 +258,7 @@ const panel = directive(
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,
           tempo: Number.isFinite(tempo) && tempo > 0 ? tempo : 120,
         }),
-        programs: programs(spec, patch, next => this.edit({ patch: withInput(next) })),
+        programs: programs(spec, patch, next => this.patch(next)),
       })
     }
   },

@@ -21,6 +21,7 @@ import type { Settings } from '@waterfallsim/studio/scene/settings'
 
 type MusicSettings = Settings & {
   constellation?: Rack
+  readRack?: () => Rack
   barSteps?: number
   loopSteps?: number
   noteAttackAt?: (slot: Slot, tick: number) => ReturnType<typeof latestAttack>
@@ -47,6 +48,7 @@ export function panelSettings(project: MusicProject): MusicSettings {
       return latestAttack(notes.lap(lap), slot.channel || 1, tick, slot.patch.noteFilter)
     },
     constellation: project.constellation,
+    readRack: () => project.constellation,
     barSteps: project.sequence.length,
     root: project.live.audioRoot * (project.receiver.tuning / standardA),
     sampleRate: project.audio.sampleRate,
@@ -103,6 +105,7 @@ export function mount(id: Id) {
         },
         {
           context: this.readContext?.(),
+          ...(this.settings.readRack && { readRack: this.settings.readRack }),
           running: !!this.running,
           tick,
           ...(this.settings.loopSteps && { loopSteps: this.settings.loopSteps }),

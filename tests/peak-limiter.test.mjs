@@ -358,3 +358,28 @@ test('a clipped near-Nyquist burst at 8 and 16 kHz reserves room for both short 
     }
   }
 })
+
+test('unplugging a limiter advances the delayed tail by exactly one output block', () => {
+  for (const [rate, width] of [[48000, 64], [48000, 128], [192000, 256]]) {
+    let Processor
+    runInNewContext(m.limiterSource(), {
+      sampleRate: rate, AudioWorkletProcessor: class { port = { postMessage() {} } },
+      registerProcessor(_, ctor) { Processor = ctor },
+    })
+    const music = { limiterCountsMainCut: true, limiterRecoversInGaps: true }
+    const settings = { ...base, audioLimiterAlgorithm: 3 }
+    const params = Object.fromEntries(m.limiterKeys.map(k => [k, Float32Array.of(settings[k])]))
+    const worklet = new Processor({ processorOptions: { immediate: true, ...music } })
+    const signal = mono(3 * width, i => i === width - 1 ? .25 : 0)
+    const output = new Float32Array(signal.length).fill(1), right = output.slice()
+    for (let i = 0; i < signal.length; i += width) {
+      const part = x => x.subarray(i, i + width)
+      const input = i === width ? [] : [[part(signal)]]
+      assert.ok(worklet.process(input, [[part(output), part(right)]], params))
+    }
+    const { a, b } = render(rate, { ...settings, ...music }, signal, signal, width)
+    assert.equal(a.findIndex(Boolean), width - 1 + Math.round(rate * m.limiterAhead))
+    assert.deepEqual(output, a)
+    assert.deepEqual(right, b)
+  }
+})

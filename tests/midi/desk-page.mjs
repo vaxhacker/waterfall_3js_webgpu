@@ -15,13 +15,16 @@ const { outputFiles } = await build({
       export * from '@waterfallmusic/sdk/track-devices'
       export * from '@waterfallmusic/sdk/chain-place'
       export { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
+      export { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+      export { deviceControls } from '@waterfallmusic/sdk/explorer-controls'
       export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { mountClips } from '@waterfallmusic/sdk/clips'
       export { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
       export { deviceNames } from '@waterfallmusic/sdk/device-launcher'
-      export { insertOwners } from '@waterfallsim/studio/scene/insert-design'
+      export { controls } from '@waterfallsim/studio/scene/settings'
+      export { deviceKeys, insertOwners } from '@waterfallsim/studio/scene/insert-design'
       export { mixerBuses } from '@waterfallsim/studio/scene/mixer'`,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
