@@ -316,28 +316,15 @@ export async function musicTimingChecks(page) {
     p.routeClip(0,'Field')
     p.receive('Field',2)
     s.setStep(2,2,{velocity:127,gate:1})
-    // Modern clip routes join their destination after the instrument gate.
-    // Earlier projects instead route clips through Field and Grains gates.
+    // Clip routes join their destination after the instrument gate.
     const direct=await encode()
     const firstDirect=new Int16Array(await direct.blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
-    const {documents}=window.waterfallMusic
-    const old=JSON.parse(documents.save())
-    old.legacySources=true
-    old.clipOutputs=['Field','Grains']
-    documents.load(JSON.stringify(old))
-    const {blob}=await encode()
-    const left=new Int16Array(await blob.arrayBuffer(),44).filter((_,i)=>i%2===0)
-    const first=left.findIndex(x=>Math.abs(x)>2)
-    const middle=Math.abs(left[2405])
-    const late=Math.abs(left[6200])
     t.stop()
-    return {curves,firstDirect,first,middle,late}
+    return {curves,firstDirect}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
   assert.equal(Math.floor(proof.firstDirect/2),80,'Instrument gate muted an independent clip')
-  assert.equal(proof.first,2405)
-  assert.ok(proof.middle>200&&proof.late<proof.middle/20,JSON.stringify(proof))
-  console.log('Passed running tempo, loop, Mix input continuity and sub-frame MIDI gate tests')
+  console.log('Passed running tempo, loop, Mix input continuity and independent clip routing tests')
 }
 
 export async function musicMidiOutputChecks(page) {

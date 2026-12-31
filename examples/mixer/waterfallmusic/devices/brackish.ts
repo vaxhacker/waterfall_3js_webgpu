@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 
@@ -143,8 +142,7 @@ function render(p: Patch, f: AudioFrame) {
         c.increment = hz / rate
         c.period = Math.max(2, Math.min(size - 2, (rate / hz) * c.distance))
         if (!c.travel) c.travel = c.period
-        if (!p.soundVersion || !t || (note && Math.round(note.at * ((rate * 15) / f.tempo)) === t))
-          c.excite = 1
+        if (!t || (note && Math.round(note.at * ((rate * 15) / f.tempo)) === t)) c.excite = 1
       }
     }
     if (changed || !(t % 32)) {
@@ -453,7 +451,7 @@ export const device: Device = {
   accent: '#a5f5ae',
   surface: '#182c20',
   help: 'Drag across the glass to paint pressure for eight tubes. Bore sets each tube’s length. Continuous keeps air moving between notes.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     { name: 'Salt reed', patch: { source: 0, sustain: 1, returnGain: 69, reach: 35, spread: 48 } },
     {

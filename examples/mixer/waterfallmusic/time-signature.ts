@@ -20,8 +20,7 @@ export const signatureSteps = ({ beats, unit }: TimeSignature) => beats * beatSt
 export const signatureText = ({ beats, unit }: TimeSignature) => beats + '/' + unit
 
 /** What a bar of this length is called when nobody has chosen. The longest beat
- * that divides it wins, up to a quarter: 16 is 4/4, 14 is 7/8 and 13 is 13/16.
- * Songs from before signatures existed show this one. */
+ * that divides it wins, up to a quarter: 16 is 4/4, 14 is 7/8 and 13 is 13/16. */
 export function impliedSignature(length: number): TimeSignature {
   const unit = length % 4 ? (length % 2 ? 16 : 8) : 4
   return { beats: length / beatSteps(unit), unit }

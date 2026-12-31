@@ -57,29 +57,25 @@ test('13 pattern instruments sit on a track without consuming its notes or chang
   assert.equal(copy.docs.save(), docs.save())
 })
 
-test('only placement requires v4, and a v3 pattern stays free until placed', t => {
+test('one format keeps a device identity while placed, and a silent patch after removal', t => {
   const { p, docs, row, song } = desk(t)
   p.routeAudio(1, 'Bells')
-  p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 31, rhythm: 2 } })
-  const old = docs.save()
-  assert.equal(song().version, 3)
+  const blank = docs.save()
+  assert.equal(song().version, 4)
   assert.equal(song().devices, undefined)
-  assert.ok(songDevices(p).find(d => d.uid === first)?.on)
-  assert.equal(p.audioInputSources().get('Synth')[0].channel, undefined)
   addDevice(p, 1, first)
+  const placed = docs.save()
   assert.equal(song().version, 4)
   assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
-  assert.deepEqual(song().constellation, JSON.parse(old).constellation)
   assert.equal(row(first).id, 1)
   assert.equal(p.audioInputSources().get('Bells')[0].channel, 1)
-  const placed = docs.save()
-  docs.load(old)
-  assert.equal(docs.save(), old)
+  docs.load(blank)
+  assert.equal(docs.save(), blank)
   assert.equal(row(first), undefined)
   docs.revert()
   assert.equal(docs.save(), placed)
   row(first).remove()
-  assert.equal(song().version, 3)
+  assert.equal(song().version, 4)
   assert.ok(!('devices' in song()))
   assert.equal(p.constellation.foreverfalls.on, false)
   addDevice(p, 1, first)
@@ -92,7 +88,7 @@ test('song validation rejects conflicting or incomplete ownership before swappin
   addDevice(p, 1, second)
   const before = docs.save()
   for (const edit of [
-    s => { s.version = 3 },
+    s => { s.version = 42 },
     s => { delete s.trackLayout },
     s => { delete s.devices },
     s => { s.devices.placed = [] },
@@ -119,71 +115,6 @@ test('song validation rejects conflicting or incomplete ownership before swappin
     assert.equal(docs.save(), before)
     assert.equal(docs.canRevert, false)
   }
-})
-
-// Builds between cf8ce67547 and 929278f02b saved these as pattern instruments
-// on a track, before they learned to play the track's notes.
-const once = [
-  'floodbell', 'eightings', 'foldwater', 'facets', 'mouthriver', 'confluence', 'ripplewell', 'watershed',
-  'rainradarbox', 'junglegymbox', 'notemotelbox',
-]
-/** Such a song: the slots have no channel, the list has the track. */
-function patternSong({ p, song }) {
-  p.setConstellation(Object.fromEntries(once.map(id => [id, { ...fresh(id), on: true }])))
-  const placed = once.map((id, i) => ({ id: i + 1, key: 'constellation:' + id, track: 1 + (i % 2) }))
-  return { ...song(), version: 4, devices: { next: once.length + 1, placed } }
-}
-
-test('a song with a pattern on a track opens the same after its instrument learned to play notes', t => {
-  const d = desk(t)
-  const { p, docs, row, song } = d
-  p.routeAudio(1, 'Bells')
-  p.routeAudio(2, 'Falls')
-  const saved = patternSong(d)
-  docs.load(JSON.stringify(saved))
-  assert.deepEqual(song(), saved)
-  const heard = [...p.audioInputSources().values()].flat()
-  for (const { id, key, track } of saved.devices.placed) {
-    const model = key.slice('constellation:'.length)
-    const { title } = constellation[model]
-    assert.equal(row(key, track).id, id)
-    assert.equal(p.constellation[model].channel, undefined, title + ' would drop its pattern for the notes')
-    assert.deepEqual(heard.filter(s => s.label === title).map(s => s.channel), [track], title)
-    assert.ok(!songDevices(p).some(s => s.uid === key), title)
-  }
-  // A channel in the slot as well would put one instrument in two places.
-  const both = structuredClone(saved)
-  both.constellation.floodbell.channel = 2
-  assert.throws(() => docs.load(JSON.stringify(both)), /placement/)
-})
-
-test('a pattern from such a song leaves its old place when it moves to the notes of a track', t => {
-  const d = desk(t)
-  const { p, docs, row, song } = d
-  docs.load(JSON.stringify(patternSong(d)))
-  const key = 'constellation:floodbell'
-  const back = row(key).remove()
-  assert.equal(row(key), undefined)
-  assert.equal(p.constellation.floodbell.on, false)
-  back()
-  assert.equal(row(key).id, 1)
-  assert.equal(p.constellation.floodbell.on, true)
-
-  const late = row(key).remove()
-  addDevice(p, 2, key)
-  late()
-  assert.equal(p.constellation.floodbell.channel, 2)
-  assert.equal(row(key), undefined, 'undo took it back from its new track')
-
-  const eight = 'constellation:eightings'
-  addDevice(p, 1, eight)
-  assert.equal(p.constellation.eightings.channel, 1)
-  assert.equal(row(eight, 2), undefined)
-  assert.equal(trackDevices(p, 1).filter(r => r.entry.key === eight).length, 1)
-  const after = song()
-  assert.ok(!after.devices.placed.some(r => r.key === key || r.key === eight))
-  docs.load(JSON.stringify(after))
-  assert.deepEqual(song(), after)
 })
 
 test('an exhausted id counter refuses a new device before powering it up', t => {
@@ -271,7 +202,6 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     const patch = { ...fresh(id), on: true, source: 'Bells', level: 78, rhythm: 2 }
     patch.destinations[0] = 'foreverfalls/rate'
     p.setConstellation({ ...p.constellation, [id]: patch })
-    assert.equal(songDevices(p).find(d => d.uid === key)?.on, true, key)
     addDevice(p, 1, key)
     assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.equal(p.audioTo(1), 'off')
@@ -332,27 +262,16 @@ const mixed = (...lanes) => ({
   sources: lanes.map(lane => ({ lane, weight: 100, attack: 0, release: 0, manual: 70, mute: false })),
 })
 
-test('a v4 song keeps its Studio switches, never a track or a chain entry for them', t => {
+test('Studio app power follows the song across changes of track and placement order', t => {
   const { p, docs, song, row } = desk(t)
   p.connect('audioBells', 1, true)
   p.connect('audioBells', 16, true)
   const gyre = 'constellation:gyre', headwater = 'constellation:headwater'
   addDevice(p, 2, gyre)
+  studioApp(p, 'sensor').setBypassed(true)
   addDevice(p, 2, headwater)
-  const legacy = song()
-  legacy.devices = {
-    next: 6,
-    placed: [
-      legacy.devices.placed[0],
-      { id: 3, key: 'studio:sensor', track: 2, off: true },
-      { id: 4, key: 'studio:lfo', track: 2 },
-      legacy.devices.placed[1],
-      { id: 5, key: 'studio:octopus', track: 2, off: true },
-    ],
-  }
-  const file = JSON.stringify(legacy)
-  docs.load(file)
-  assert.equal(docs.save(), file)
+  studioApp(p, 'octopus').setBypassed(true)
+  const file = docs.save()
   assert.deepEqual(apps.map(id => studioApp(p, id).bypassed), [false, true, true])
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
   assert.deepEqual(p.placements.placed.map(d => d.key), [gyre, headwater])
@@ -366,21 +285,19 @@ test('a v4 song keeps its Studio switches, never a track or a chain entry for th
   }
   assert.equal(row(headwater, 2).index, 1)
   row(headwater, 2).moveTo(0)
-  assert.deepEqual(song().devices.placed.map(d => d.id), [2, 3, 4, 1, 5])
+  assert.deepEqual(song().devices.placed.map(d => d.id), [2, 1])
   row(headwater, 2).moveTo(1)
   p.removeMidiTrack(2)
   assert.deepEqual(p.settings.routes, { audioBells: 17 })
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.deepEqual(song().devices.placed.map(d => d.track), [1, 1, 1])
+  assert.equal(song().devices, undefined)
   const other = desk(t)
   other.docs.load(docs.save())
   assert.equal(other.docs.save(), docs.save())
   assert.ok(p.undoRemoveTrack())
   assert.equal(docs.save(), file)
-  for (const off of [false, 0, 1, null, 'true']) {
-    const bad = song()
-    bad.devices.placed[1].off = off
-    assert.throws(() => docs.load(JSON.stringify(bad)))
+  for (const bypassedApps of [null, 'lfo', ['sensor', 'sensor'], ['other'], [1]]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })))
     assert.equal(docs.save(), file)
   }
 })
@@ -391,7 +308,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
   const lfo = studioApp(p, 'lfo')
   p.connect('audioBells', 1, true)
   lfo.setBypassed(true)
-  assert.deepEqual(song().devices.placed, [{ id: 1, key: 'studio:lfo', track: 2, off: true }])
+  assert.deepEqual(song().bypassedApps, ['lfo'])
   p.removeMidiTrack(2)
   const sensor = studioApp(p, 'sensor')
   sensor.setBypassed(true)
@@ -407,18 +324,18 @@ test('an app can rest on an empty desk and survive the last track going away', t
   lfo.setBypassed(false)
   sensor.setBypassed(false)
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.equal(song().version, 3)
+  assert.equal(song().version, 4)
   assert.equal(song().devices, undefined)
 })
 
-test('1.28 routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
+test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
   const { p, docs, song } = desk(t)
   p.tune({ octopus: { source: 'octopusInput', targets: [arm(pan)], mix: mixed('A', 0, 'Manual') } })
   for (const bit of [1, 2, 4, 8, 16]) p.route({ key: 'audioBells', bit, amount: bit / 16 })
   p.connect(otherPan, 1, true)
   const authored = p.settings
   const old = docs.save()
-  assert.equal(song().version, 3)
+  assert.equal(song().version, 4)
   const expected = p.frame(.2)[otherPan]
   assert.notEqual(expected, 0)
   const lfo = studioApp(p, 'lfo'), sensor = studioApp(p, 'sensor')

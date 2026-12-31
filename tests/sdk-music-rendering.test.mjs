@@ -4,15 +4,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { policy } from '../build/sdk-check.mjs'
-import { sketch } from './music-compatibility/measure.mjs'
 import { source } from './the-squirts/probes.mjs'
-
-test('a non-finite sample cannot pass the song compatibility comparison', () => {
-  for (const value of [NaN, Infinity, -Infinity]) {
-    const buffer = { length: 2, numberOfChannels: 2, getChannelData: side => [0, side ? value : 0] }
-    assert.throws(() => sketch(buffer, 1), /non-finite/i)
-  }
-})
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
@@ -804,9 +796,9 @@ test('Music Constellation chords stay loud and below full scale', () => {
   }
 })
 
-// What each pattern told its nodes at 28b87a5e85, before any device in this list
-// could follow a channel. Every program for two bars, as weighted sums.
-const before = {
+// Two bars of every internal pattern. Count voices and weight their start,
+// stop, pitch, buffer energy and gain events so a timing or order change shows.
+const patternTotals = {
   floodbell: [256, 1701.625, 4363.608, 855147.912, 0, 4752.63421],
   ripplewell: [36, 255, 317.895, 127, 28543.0065, 2332.01],
   watershed: [57, 444.25, 561.841104, 213, 45300.2236, 2332.01],
@@ -845,10 +837,10 @@ function pattern(id) {
   }
   return total.map(x => +x.toPrecision(9))
 }
-test('Music Constellation patterns still play what they did before they could follow a channel', () => {
+test('Music Constellation internal patterns schedule the expected notes and envelopes', () => {
   for (const id of [...players, 'facets']) {
     pattern(id).forEach((x, i) => {
-      assert.ok(Math.abs(x - before[id][i]) <= 1e-6 * Math.abs(before[id][i]), id + ' sum ' + i + ': ' + x + ' for ' + before[id][i])
+      assert.ok(Math.abs(x - patternTotals[id][i]) <= 1e-6 * Math.abs(patternTotals[id][i]), id + ' sum ' + i + ': ' + x + ' for ' + patternTotals[id][i])
     })
   }
 })

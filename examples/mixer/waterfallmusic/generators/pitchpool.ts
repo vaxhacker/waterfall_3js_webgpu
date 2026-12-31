@@ -73,7 +73,6 @@ const dials: Dial[] = [
     max: 100,
     step: 1,
     value: 0,
-    legacyValue: 0,
     display: value => Number(multiplier(value).toFixed(3)) + '×',
   },
   { key: 'rest', label: 'Rest chance', min: 0, max: 100, step: 1, value: 19, unit: '%' },
@@ -88,7 +87,6 @@ const dials: Dial[] = [
     max: 1,
     step: 1,
     value: 0,
-    legacyValue: 0,
     hidden: true,
   })),
   ...degrees.flatMap(i => [
@@ -180,7 +178,7 @@ const lime = '#c0fc71'
 const violet = '#b996ff'
 
 // Hosts can keep these seven overlay values out of document and undo state.
-// Legacy faces write and clear only the held flag, never a saved musical dial.
+// The controls write and clear only the held flag, never a saved musical dial.
 type PerformanceFace = Face & { hold?: (values: Patch) => () => void }
 type Press = Pick<PerformanceFace, 'change' | 'hold'>
 

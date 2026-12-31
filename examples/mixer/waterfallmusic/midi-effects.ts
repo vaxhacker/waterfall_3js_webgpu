@@ -238,6 +238,13 @@ export function readMidiChain(chain: MidiChain): MidiChain {
       result.patches[id] = patchFor(d, params)
     }
   }
+  // SDK callers can supply just the order. The score stores a full patch for each device.
+  for (const id of order) {
+    const device = deviceBank.get(id)
+    if (!device) continue
+    result.patches ??= {}
+    result.patches[id] ??= defaultsFor(device)
+  }
   return result
 }
 

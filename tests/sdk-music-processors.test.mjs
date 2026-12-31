@@ -137,8 +137,7 @@ test('volume, pan and expression stay with the channel strip in every rack devic
     }
   }
   assert.deepEqual([...reserved.keys()].sort(), ['conduit', 'foamcurve', 'tideglass', 'windsock'])
-  // An older song can still hold one of them. It reads as Off, and the raw
-  // processor ignores it too. The strip's own values pass through untouched.
+  // Raw edits map reserved controllers to Off. The processor leaves strip CCs alone.
   for (const [id, dials] of reserved) {
     const d = api.deviceBank.get(id)
     for (const f of dials) for (const value of f.reserved) {

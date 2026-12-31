@@ -1,4 +1,4 @@
-import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
+import { endLoop } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -341,8 +341,8 @@ function room(p: Patch, f: AudioFrame) {
   const lines = lengths.map(n => new Float32Array(n))
   const feedback = 0.45 + 0.46 * size
   // Change injection polarity and taps without moving the reflections.
-  const gains = p.soundVersion ? [0.55, -0.55, -0.55, -0.55] : [0.55, 0.55, 0.55, 0.55]
-  const l = p.soundVersion ? 3 : 2,
+  const gains = [0.55, -0.55, -0.55, -0.55]
+  const l = 3,
     r = 5 - l
   const damp = 0.86 - depth * 0.5
   const heard = new Float64Array(4)
@@ -410,7 +410,7 @@ function render(p: Patch, f: AudioFrame) {
   if (p.space && p.wet) room(p, f)
   else f.right.set(f.left)
   output(p, f)
-  endLoop(p, f)
+  endLoop(f)
 }
 
 const presets: Device['presets'] = [
@@ -828,7 +828,7 @@ export const device: Device = {
   surface: '#28243f',
   accent: '#baa8ff',
   help: 'Tap a pulse to cycle its strength. Gold hits keep the selected sample. Random draws forward through the range and wraps at 127. Rec writes effect positions at the playhead or the selected cell while stopped.',
-  dials: [...dials, soundVersion],
+  dials,
   presets,
   process,
   render,

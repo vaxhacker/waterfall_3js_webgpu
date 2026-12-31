@@ -117,7 +117,7 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
       })}
     ${([0, 1] as const)
       .filter(
-        slot => !project.instruments.legacy && project.clips.clipBuffer(slot) && project.clipTo(slot) === bus,
+        slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus,
       )
       .map(slot => disconnect('Clip ' + (slot + 1), () => project.routeClip(slot, 'off')))}
     ${mixerBuses
@@ -336,7 +336,7 @@ export class MusicAudioPrint extends LitElement {
   private clipControls() {
     const sources = this.labels()
     const { project } = this.transport
-    if (!this.clips || project.instruments.legacy) return null
+    if (!this.clips) return null
     return html`<fieldset ?disabled=${!!this.job}>
         ${([0, 1] as const).map(
           slot =>

@@ -34,10 +34,8 @@ test('Ice Sieve neutral reconstructs bass, DC and Nyquist in both ears', t => {
     return [a, b].map(x => x.subarray(p.size))
   }
   const gain = a => db(rms(a, 1600, 41600) / rms(l, 1600, 41600))
-  const [before] = play({ soundVersion: 0 })
   const [a, b] = play({})
-  t.diagnostic(`Ice Sieve 30 Hz dB ${gain(before)} ${gain(a)}`)
-  assert.ok(gain(before) < -4)
+  t.diagnostic(`Ice Sieve 30 Hz dB ${gain(a)}`)
   for (const [y, x] of [[a, l], [b, r]]) assert.ok(rms(y.map((v, i) => v - x[i])) < 1e-7)
 })
 
@@ -45,20 +43,19 @@ test('Trailglass keeps neighbouring bins together through a twofold stretched sw
   const n = 10240
   const input = Float32Array.from({ length: n }, (_, i) =>
     Math.sin(2 * Math.PI * (30 + 5 * i / n) * i / 512))
-  function floor(version) {
+  function floor() {
     const out = new Float32Array(n * 2)
-    trail.vocode(input, out, x => x, 1, version)
+    trail.vocode(input, out, x => x, 1)
     let low = 1
     for (let i = 2048; i < out.length - 2048; i += 64) low = Math.min(low, Math.SQRT2 * rms(out, i, i + 128))
     return low
   }
-  const before = floor(false)
-  const after = floor(!!defaults(trail.device).soundVersion)
-  t.diagnostic(`Trailglass minimum level ${before} ${after}`)
-  assert.ok(after > 0.9 && before < 0.8)
+  const minimum = floor()
+  t.diagnostic(`Trailglass minimum level ${minimum}`)
+  assert.ok(minimum > 0.9)
 })
 
-test('Trailglass answers every key, and the songs of 1.28 stay as silent as they were', () => {
+test('Trailglass answers every key', () => {
   // The passes that it starts, and nothing of the sound after them.
   function strike(key, patch = {}) {
     const passes = []
@@ -87,42 +84,36 @@ test('Trailglass answers every key, and the songs of 1.28 stay as silent as they
   assert.deepEqual(strike(73, { mute1: 1 })[0], strike(61, { mute1: 1, pitch2: 19 })[0])
   for (const key of [0, 36, 127]) assert.equal(strike(key).length, 1, 'Key ' + key)
   assert.equal(strike(72, { mute1: 1, mute2: 1 }).length, 0)
-  assert.equal(strike(72, { soundVersion: 0 }).length, 0)
-  assert.deepEqual(strike(60, { soundVersion: 0 })[0], first)
 })
 
 test('Opal Falls Doppler tracks the requested octave', t => {
-  function shifted(patch) {
+  function shifted() {
     const engine = opal.opalKernel(rate, fft.fourier, opal.opalBoard())
-    engine.configure({ ...defaults(opal.device), ...patch, notes: 1, walk: 0, feedback: 0,
+    engine.configure({ ...defaults(opal.device), notes: 1, walk: 0, feedback: 0,
       pitch0_0: 12, algorithm: 0 }, 440, 120)
     const x = tone(220)
     const l = x.slice()
     engine.process(x, x, l, new Float32Array(rate), 0)
     return peakHz(l, 395, 475, 14000)
   }
-  const before = shifted({ soundVersion: 0 })
-  const after = shifted({})
-  t.diagnostic(`Opal Falls Hz ${before} ${after}`)
-  assert.equal(before, 455)
-  assert.equal(after, 440)
+  const hz = shifted()
+  t.diagnostic(`Opal Falls Hz ${hz}`)
+  assert.equal(hz, 440)
 })
 
 test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {
-  function shifted(patch) {
+  function shifted() {
     const engine = mist.mistKernel(rate)
-    engine.update(mist.roomPlan({ ...defaults(mist.device), ...patch,
+    engine.update(mist.roomPlan({ ...defaults(mist.device),
       mod: 0, pre: 0, diffuse: 0, shimmer: 100, pitch: 12, limit: 0 }, rate))
     const x = tone(440, 2 * rate, 0.1)
     const l = x.slice()
     engine.process(x, x, l, new Float32Array(x.length))
     return peakHz(l, 840, 910, rate)
   }
-  const before = shifted({ soundVersion: 0 })
-  const after = shifted({})
-  t.diagnostic(`Highmist Hz ${before} ${after}`)
-  assert.ok(Math.abs(before - 880) > 5)
-  assert.ok(Math.abs(after - 880) <= 1)
+  const hz = shifted()
+  t.diagnostic(`Highmist Hz ${hz}`)
+  assert.ok(Math.abs(hz - 880) <= 1)
 })
 
 test('both pitch shifters run as isolated serialized audio processors', () => {

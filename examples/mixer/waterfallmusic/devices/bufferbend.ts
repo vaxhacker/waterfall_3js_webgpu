@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
@@ -337,19 +336,19 @@ function stage(p: Patch, frame: AudioFrame, id: number, beat: number) {
       const wt = 0.5 - 0.5 * Math.cos((Math.PI * phase) / step)
       const motion = id === 0 ? 1 - a * 0.01 : 1
       // Reserve a full pitched read in history so an open window never wraps.
-      const span = p.soundVersion ? size * Math.max(1, speed) : size
+      const span = size * Math.max(1, speed)
       if (elapsed < span) {
         if (id === 0) read(i)
       } else {
         // At unity the grain delay reads the attack exactly once, at span.
         const delay = id === 5 && speed === 1 && !backwards
-        const wet = p.soundVersion && !delay ? Math.min(1, (elapsed - span) / step) : 1
+        const wet = !delay ? Math.min(1, (elapsed - span) / step) : 1
         if (id === 0 && wet < 1) read(i, 1 - wet)
         for (let offset = 0; offset <= step; offset += step) {
           const within = phase + offset
           const start = (elapsed - within - span) * motion
           const base = id === 0 ? Math.max(0, start) : start
-          const position = p.soundVersion ? within * speed : wrap(within * speed, size)
+          const position = within * speed
           const index = base + (backwards ? span - 1 - position : position)
           if (index >= 0) read(origin + index, wet * (offset ? 1 - wt : wt))
         }
@@ -892,7 +891,7 @@ export const device: Device = {
   accent: '#ffaba7',
   surface: '#481226',
   help: 'Gates and held keys build a chain in trigger order. The input level drives the pad and drums. Choose an effect to edit its gates. Turn a knob to select its motion lane, then draw over the waterfall. Write captures knob movement.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     { name: 'Redline', patch: {} },
     {

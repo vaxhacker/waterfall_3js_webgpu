@@ -165,7 +165,7 @@ test('all consoles rematch a loud entry without carrying its gain back to the qu
   assert.equal(desks.length, 6)
   for (const patch of desks) {
     const frame = { ...defaults, ...patch }
-    const out = play(m.makeWarmth(48000, { ...frame, soundVersion: 1 }), sound)
+    const out = play(m.makeWarmth(48000, { ...frame, highQualityAudio: 1 }), sound)
     const held = gain(out, 1950)
     for (let ms = 1004; ms < 1120; ms++) {
       assert.ok(Math.abs(held - gain(out, ms)) < 1.1, `${patch.audioWarmMachine} at ${ms} ms`)
@@ -173,15 +173,15 @@ test('all consoles rematch a loud entry without carrying its gain back to the qu
     assert.ok(Math.abs(gain(out, 2400) - gain(out, 950)) < 1)
     const old = play(m.makeWarmth(48000, frame), sound.subarray(0, 49024))
     assert.ok(held - gain(old, 1004) > 8)
-    assert.deepEqual(play(m.makeWarmth(48000, { ...frame, soundVersion: 0 }), sound.subarray(0, old.length)), old)
+    assert.deepEqual(play(m.makeWarmth(48000, { ...frame, highQualityAudio: 0 }), sound.subarray(0, old.length)), old)
   }
 })
 
-test('a single click cannot reset the versioned loudness match', () => {
+test('a single click cannot reset high-quality loudness matching', () => {
   const s = { ...defaults, ...m.warmPresets['CR-1604 · Red light'] }
   const x = tone(1000, .03, .2)
   x[4800] = 1
-  assert.deepEqual(play(m.makeWarmth(48000, { ...s, soundVersion: 1 }), x), play(m.makeWarmth(48000, s), x))
+  assert.deepEqual(play(m.makeWarmth(48000, { ...s, highQualityAudio: 1 }), x), play(m.makeWarmth(48000, s), x))
 })
 
 test('the volume in front of Master changes neither the warmth nor the ceiling', () => {

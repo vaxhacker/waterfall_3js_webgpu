@@ -197,7 +197,7 @@ function unpack(code: number): Feature {
   return { edge: value(0), breath: value(1), body: value(2) }
 }
 function memory(key: string, label: string, max: number): Dial {
-  return { key, label, max, min: 0, step: 1, value: 0, legacyValue: 0, hidden: true }
+  return { key, label, max, min: 0, step: 1, value: 0, hidden: true }
 }
 const training = [
   memory('passes', 'Full training passes', limit),

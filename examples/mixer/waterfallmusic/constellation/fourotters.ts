@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -46,7 +45,6 @@ function dial(
 }
 
 const dials: Dial[] = [
-  soundVersion,
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
   dial('fade', 'Linear fade', 0, 1, 0.01),
   dial('repeat', 'Repeat chance', 0, 1, 0.01),
@@ -85,7 +83,6 @@ export function flight(p: Patch) {
   return {
     lanes,
     size: p.grain!,
-    smooth: !!p.soundVersion,
     fade: p.fade!,
     repeat: p.repeat!,
     dropout: p.dropout!,
@@ -200,7 +197,7 @@ export function otterEngine(sampleRate: number) {
           // Average interpolated substeps at higher speeds to tame aliasing.
           const taps = Math.max(1, Math.ceil(Math.abs(rate)))
           const hop = rate / taps
-          const seam = p.smooth ? Math.min(length / 2, sampleRate * 0.0015) : 0
+          const seam = Math.min(length / 2, sampleRate * 0.0015)
           y = 0
           for (let k = 0; k < taps; k++) {
             const index = Math.floor(r.head)

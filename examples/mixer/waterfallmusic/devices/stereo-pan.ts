@@ -1,5 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
-
 /** How much of each input reaches each side: [left, right] for a left input,
  * then for a right input. */
 export interface PanGains {
@@ -29,16 +27,7 @@ export function placeStereo(left: Float32Array, right: Float32Array, placed: Pan
   }
 }
 
-/** How WF-33, the sampler and the rendered devices panned up to 1.28, from
- * -1 to 1. The opposite side only gets quieter and never moves across. */
-export function balanceGains(position: number): PanGains {
-  const pan = Math.max(-1, Math.min(1, position))
-  return { left: [Math.min(1, 1 - pan), 0], right: [0, Math.min(1, 1 + pan)] }
-}
-
-/** Place a MIDI pan controller from 0 to 127, where 64 is the center. A song
- * saved before sound versions has version 0 and keeps its old balance. */
-export function midiPan(value: number, version: number = soundVersion.value) {
-  const position = (value - 64) / (value < 64 ? 64 : 63)
-  return version ? panGains(position) : balanceGains(position)
+/** MIDI pan runs from 0 to 127 with center at 64. */
+export function midiPan(value: number) {
+  return panGains((value - 64) / (value < 64 ? 64 : 63))
 }

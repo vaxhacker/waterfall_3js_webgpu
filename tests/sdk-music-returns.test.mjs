@@ -110,18 +110,17 @@ test('a damaged file never opens and leaves the song alone', t => {
   const { p, docs, strips: [a, b] } = desk(t)
   p.addReturn()
   p.setSend(a, 'C', -6)
-  refusesDamage(p, docs, a, b, 3)
-  // A device that has a track of its own makes the file a version 4.
+  refusesDamage(p, docs, a, b)
   p.addMidiTrack()
   addDevice(p, 1, 'constellation:foreverfalls')
-  refusesDamage(p, docs, a, b, 4)
+  refusesDamage(p, docs, a, b)
 })
 
-function refusesDamage(p, docs, a, b, version) {
+function refusesDamage(p, docs, a, b) {
   const before = docs.save()
   const strip = p.returnChannel('C')
   const good = JSON.parse(before)
-  assert.equal(good.version, version)
+  assert.equal(good.version, 4)
   const lane = good.returns.C
   const bad = {
     empty: { returns: {} },
@@ -144,7 +143,6 @@ function refusesDamage(p, docs, a, b, version) {
     'tap on C': { stripFeeds: { [b]: { bus: strip, stage: 'post' } } },
     'instrument on C': { audioTo: good.audioTo.with(0, strip) },
     'recording on C': { clipOutputs: [strip, b] },
-    'version 2': { version: 2 },
   }
   for (const [name, change] of Object.entries(bad)) {
     assert.throws(() => docs.load(JSON.stringify({ ...good, ...change })), undefined, name)
@@ -267,20 +265,8 @@ test('an undone strip removal reconnects live playback too', t => {
   assert.deepEqual(patched(p)[0], { [a]: b })
 })
 
-test('a full desk says what to do, and a return waits for its strip', t => {
-  const { p, docs } = desk(t, 1)
-  // An older song can hold all 31 strips.
-  p.restoreTracks({ midi: [], audio: mixerBuses.map(bus => bus.id) })
-  const before = docs.save()
-  assert.throws(() => p.addReturn(), /Remove an audio track above 16/)
-  assert.equal(docs.save(), before)
+test('a removed return waits for its strip', t => {
   const [strip] = spareStrips
-  p.removeAudioTrack(strip)
-  assert.equal(p.addReturn(), 'C')
-  assert.equal(p.returnChannel('C'), strip)
-  assert.equal(p.removedTrack, undefined)
-  assert.throws(() => p.addAudioTrack(), /in use/)
-
   const small = desk(t, 1).p
   small.addReturn()
   assert.equal(small.returnChannel('C'), strip)

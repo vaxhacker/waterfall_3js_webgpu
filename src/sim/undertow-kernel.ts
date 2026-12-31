@@ -28,7 +28,7 @@ export function undertowKernel(rate: number, first: UndertowFrame, half: typeof 
   weights: Float64Array, wide: Float64Array, splits: typeof towSplits, curve: typeof towCurve, factor: typeof towFactor) {
   // A 13 kHz note's seventh harmonic folds to 5 kHz at 96 kHz. Run
   // the preamp, bands and feedback together, including the parallel dry.
-  const times = factor(rate, first.soundVersion), fast = times * rate, span = 64
+  const times = factor(rate, first.highQualityAudio), fast = times * rate, span = 64
   const meter = new Float32Array(10)
   const gain = (dB: number) => 10 ** (dB / 20)
   const ease = (ms: number) => -Math.expm1(-1000 / (ms * fast))

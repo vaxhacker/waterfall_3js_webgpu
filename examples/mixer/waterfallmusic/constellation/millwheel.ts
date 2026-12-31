@@ -1,5 +1,4 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
-import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Integer units keep all the dotted and triplet divisions exact across bar lines.
 const units = 24
@@ -195,7 +194,7 @@ function automate(param: AudioParam, log: boolean) {
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   const input = ctx.createGain()
-  input.channelCount = 1
+  input.channelCount = 2
   input.channelCountMode = 'explicit'
   const low = ctx.createBiquadFilter(),
     band = ctx.createBiquadFilter()
@@ -227,13 +226,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     compensate(compensation, time, glide, now)
   }
   let mode: number | undefined, gain: number | undefined
-  // Only for songs from before soundVersion.
-  let even: Frame | undefined
-  let skew = 0
   return {
     input,
     update(p) {
-      input.channelCount = p.soundVersion ? 2 : 1
       const now = ctx.currentTime
       if (mode === undefined) tune(p, 0, now, now)
       if (mode !== p.mode) {
@@ -255,15 +250,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse(p, frame) {
       const { time, step, seconds } = frame
-      // Every pulse brings its own swung length. Older songs swing it a second
-      // time, from the distance between the two pulses of a pair.
-      if (step % 2 === 0) even = frame
-      else if (even && even.step + 1 === step)
-        skew = Math.max(0, Math.min(0.5, (time - even.time) / seconds - 1))
-      const span = p.soundVersion ? seconds : seconds * (step % 2 ? 1 - skew : 1 + skew)
+      // The host already includes swing in this step's duration.
       const now = ctx.currentTime
       for (const { index, offset } of steps(p, step)) {
-        tune(p, index, Math.max(now, time + offset * span), now)
+        tune(p, index, Math.max(now, time + offset * seconds), now)
       }
     },
     close() {
@@ -282,7 +272,6 @@ export const device: Module = {
   help: 'Draw cutoff and resonance across the two tracks. Tap a number between them to set the last step. The wheel follows the host clock.',
   presets,
   dials: [
-    soundVersion,
     { ...dial('mode', 'Filter', 0, 1), choices: ['Low pass', 'Band pass'], hidden: true },
     { ...dial('length', 'Steps', 1, 16), hidden: true },
     { ...dial('division', 'Step time', 0, divisions.length - 1), choices: divisions.map(d => d[0]) },

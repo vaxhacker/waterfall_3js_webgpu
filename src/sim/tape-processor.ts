@@ -10,7 +10,7 @@ declare class AudioWorkletProcessor {
 }
 declare function registerProcessor(name: string, implementation: new (options: Options) => AudioWorkletProcessor): void
 
-type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean; soundVersion?: number } }
+type Options = { processorOptions: { insert: boolean; seed: number; stripSeed: number; live: boolean; highQualityAudio?: number } }
 type Descriptor = {
   name: keyof TapeFrame
   minValue: number
@@ -28,7 +28,7 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
       return descriptors
     }
 
-    private readonly frame = {} as TapeFrame & { soundVersion?: number }
+    private readonly frame = {} as TapeFrame & { highQualityAudio?: number }
     private readonly dsp: ReturnType<typeof make>
     private readonly meter: ReturnType<typeof feed>
     private readonly left = channel()
@@ -38,15 +38,9 @@ function register(make: typeof createTapeDeck, feed: typeof meterFeed, channel: 
     constructor({ processorOptions }: Options) {
       super()
       const { insert, seed, stripSeed } = processorOptions
-      this.frame.soundVersion = processorOptions.soundVersion ?? 0
+      this.frame.highQualityAudio = processorOptions.highQualityAudio ?? 0
       this.dsp = make(sampleRate, { mode: insert ? 'insert' : 'wet', seed, stripSeed })
       this.meter = feed(this.port, sampleRate, 24, processorOptions.live)
-      // Song changes share the meter port. The version is not a dial.
-      const meterMessage = this.port.onmessage
-      this.port.onmessage = event => {
-        if (event?.data === 0 || event?.data === 1) this.frame.soundVersion = event.data
-        else meterMessage?.call(this.port, event)
-      }
     }
 
     process(input: Float32Array[][], output: Float32Array[][], params: Record<string, Float32Array>) {

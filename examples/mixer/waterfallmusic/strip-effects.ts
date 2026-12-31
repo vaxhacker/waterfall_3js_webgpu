@@ -150,7 +150,7 @@ function powerKey(track: TrackId, effect: Dialled) {
 // ── EQ+ ─────────────────────────────────────────────────────────────────
 
 const unitOf = (id: unknown) => vintageUnits.find(unit => unit.id === id)
-/** An old song keeps its EQ+ outside the rack. Studio shows both alike. */
+/** Studio can enable EQ+ directly in vintageEQ without an explicit rack. */
 function boardOn(s: Settings, track: TrackId): Vintage {
   const unit = vintageUnits[0]!
   return (
@@ -176,9 +176,8 @@ function retuned(board: Vintage, { model = board.id, ...values }: Values): Vinta
 
 // ── One effect ──────────────────────────────────────────────────────────
 
-/** A song from before the rack only shows an effect while it does something.
- * Write the rack down with the first edit, so that a bypass or a flat curve
- * cannot make it disappear. */
+/** Settings can enable a strip effect directly. Pin the rack on its first
+ * edit so that bypassing an effect or flattening a curve keeps it visible. */
 const pinned = (s: Settings, track: TrackId): Partial<Settings> =>
   s.effectChains?.[track] ? {} : arrangeRack(s, track, rackOrder(s, track))
 
@@ -251,7 +250,7 @@ function rackOn(s: Settings, track: TrackId): Rack {
 function withRack(s: Settings, track: TrackId, before: Settings) {
   const patch: Record<string, unknown> = {}
   for (const bank of banks) {
-    // Even a legacy EQ+ that left its bank entirely keeps its saved position.
+    // Even an EQ+ that left its bank entirely keeps its saved position.
     const next: Record<string, unknown> = {}
     const keys = Object.keys({ ...before[bank], ...s[bank] }) as TrackId[]
     for (const id of keys) {

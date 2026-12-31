@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
@@ -6,7 +5,6 @@ import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constel
 
 export const colors = ['White', 'Pink', 'Brown']
 const dials: Dial[] = [
-  soundVersion,
   sampleDial('sourceCard', 'Source', held(0)),
   { key: 'sample', label: 'Sample share', min: 0, max: 100, step: 1, value: 42, unit: '%' },
   { key: 'filter', label: 'Filter', min: 80, max: 5000, step: 1, value: 1850, unit: ' Hz' },
@@ -259,7 +257,6 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     targetSize = 0,
     send = 0,
     targetSend = 0
-  let swapTaps = false
   let wetL = 0,
     wetR = 0
   function room(value: number) {
@@ -285,13 +282,8 @@ export function fogKernel(rate: number, fft: typeof fourier) {
       line[heads[j]!] = Math.abs(x) < 1e-10 ? 0 : x
       heads[j] = (heads[j]! + 1) % line.length
     }
-    if (swapTaps) {
-      wetL = 0.55 * (damped[1]! + damped[2]! + damped[3]!)
-      wetR = 0.55 * (damped[0]! + damped[2]! + damped[3]!)
-    } else {
-      wetL = 0.55 * (damped[0]! - damped[2]! + damped[3]!)
-      wetR = 0.55 * (damped[1]! - damped[2]! + damped[0]!)
-    }
+    wetL = 0.55 * (damped[1]! + damped[2]! + damped[3]!)
+    wetR = 0.55 * (damped[0]! + damped[2]! + damped[3]!)
   }
 
   let probability = 0,
@@ -320,7 +312,6 @@ export function fogKernel(rate: number, fft: typeof fourier) {
     probability = ((1 + 30 * dust) * tempo) / (60 * rate)
     shift = 2 ** (p.shift! / 12)
     blur = -Math.expm1((-1000 * hop) / (rate * p.stasis!))
-    swapTaps = !!p.soundVersion
     targetSize = p.size! / 100
     targetSend = p.space! / 100
     targetBlend = p.blend! / 100

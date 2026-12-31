@@ -194,7 +194,7 @@ export function ownerRole(id: Id): OwnerRole | undefined {
 export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   const spec = devices[id]
   if (spec?.kind !== 'instrument') return 0
-  return slot.channel || owner
+  return spec.midi ? (slot.channel ?? 0) : owner
 }
 
 export const defaultsFor = deviceDefaults
@@ -255,15 +255,10 @@ function valid(value: unknown, min: number, max: number): value is number {
   return typeof value === 'number' && Number.isFinite(value) && value >= min && value <= max
 }
 
-// Older patches have four sockets. Preserve their order and leave any new
-// outputs disconnected. The editor assigns each target to one output at most.
+// The editor assigns each target to one output at most.
 function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
   const count = spec.outputs ?? 4
-  if (
-    !Array.isArray(value) ||
-    (value.length !== count && value.length !== 4) ||
-    Reflect.ownKeys(value).length !== value.length + 1
-  )
+  if (!Array.isArray(value) || value.length !== count || Reflect.ownKeys(value).length !== value.length + 1)
     throw TypeError('Invalid outputs for ' + spec.id)
   const result = Array<string>(count).fill('')
   for (let i = 0; i < value.length; i++) {

@@ -575,7 +575,7 @@ test('closing while a replacement warms cancels the queued rebuild and all delay
   assert.ok(delays.every(line => line.disconnected))
 })
 
-test('UNDERTOW aligns the resampling filters only on versioned, active strips', async () => {
+test('UNDERTOW aligns the resampling filters on active high quality strips', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
     for (const [rate, frames] of [[48000, 4], [96000, 3]]) {
@@ -585,14 +585,14 @@ test('UNDERTOW aligns the resampling filters only on versioned, active strips', 
       globalThis.AudioWorkletNode = class extends workletStub(node, param) {
         constructor(_ctx, name, config) {
           super()
-          if (name === 'cascade-undertow') options.push(config.processorOptions.soundVersion)
+          if (name === 'cascade-undertow') options.push(config.processorOptions.highQualityAudio)
         }
       }
       const rack = createInsert('Drone', node(), ctx.destination)
-      const frame = { soundVersion: 1, effectChains: { Drone: ['UNDERTOW'] } }
+      const frame = { highQualityAudio: 1, effectChains: { Drone: ['UNDERTOW'] } }
       const time = state => mixTiming(state, immediate, rate).sources
       assert.equal(time(frame), frames / rate)
-      assert.equal(time({ ...frame, soundVersion: 0 }), 0)
+      assert.equal(time({ ...frame, highQualityAudio: 0 }), 0)
       assert.equal(time({ ...frame, ...localPatch('Drone', { audioTowMix: 0 }) }), 0)
       assert.equal(time({ ...frame, ...localPatch('Drone', { audioTowBypass: 1 }) }), 0)
       rack.update(frame, 128 / rate)
@@ -608,7 +608,7 @@ test('UNDERTOW aligns the resampling filters only on versioned, active strips', 
   }
 })
 
-test('Tape reserves its fixed analog filter delay on a versioned strip', async () => {
+test('Tape reserves its fixed analog filter delay on a high quality strip', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
     const rate = 48000
@@ -618,11 +618,11 @@ test('Tape reserves its fixed analog filter delay on a versioned strip', async (
     const rack = createInsert('Drone', node(), ctx.destination)
     const frame = {
       ...localPatch('Drone', { audioTapeBypass: 0, audioTapeMix: 100, audioTapeMachine: 4 }),
-      soundVersion: 1, effectChains: { Drone: ['Tape'] },
+      highQualityAudio: 1, effectChains: { Drone: ['Tape'] },
     }
     const frames = patch => Math.round(rate * mixTiming({ ...frame, ...patch }, immediate, rate).sources)
     assert.equal(frames({}), 12)
-    assert.equal(frames({ soundVersion: 0 }), 0)
+    assert.equal(frames({ highQualityAudio: 0 }), 0)
     assert.equal(frames(localPatch('Drone', { audioTapeMix: 0 })), 0)
     assert.equal(frames(localPatch('Drone', { audioTapeProfile: 1 })), 28)
     assert.equal(frames(localPatch('Drone', { audioTapeQuality: 1 })), 33)
@@ -637,18 +637,16 @@ test('Tape reserves its fixed analog filter delay on a versioned strip', async (
   }
 })
 
-test('a reused strip forwards the song version to every corrected shared worklet', async () => {
+test('the host sets audio quality on each shared worklet at creation', async () => {
   const previous = globalThis.AudioWorkletNode
   try {
     const { ctx, node, param } = graph(48000)
     ctx.audioWorklet = { async addModule() {} }
-    const versions = new Map()
+    const quality = new Map()
     globalThis.AudioWorkletNode = class extends workletStub(node, param) {
       constructor(_ctx, name, options) {
         super()
-        const history = [options.processorOptions.soundVersion]
-        versions.set(name, history)
-        this.port.postMessage = frame => history.push(typeof frame === 'number' ? frame : frame.soundVersion)
+        quality.set(name, options.processorOptions.highQualityAudio)
       }
     }
     const rack = createInsert('Drone', node(), ctx.destination)
@@ -659,13 +657,10 @@ test('a reused strip forwards the song version to every corrected shared worklet
       }),
       effectChains: { Drone: ['Tape', 'UNDERTOW', 'SPACEDUB', 'AUDIOWARMER'] },
     }
-    for (const frame of [s, { ...s, soundVersion: 1 }, { ...s, soundVersion: 0 }]) {
-      rack.update(frame)
-      await rack.ready
-    }
-    for (const name of ['cascade-tape', 'cascade-undertow', 'cascade-spacedub', 'cascade-audiowarmer']) {
-      assert.deepEqual(versions.get(name), [0, 1, 0], name)
-    }
+    rack.update({ ...s, highQualityAudio: 1 })
+    await rack.ready
+    for (const name of ['cascade-tape', 'cascade-undertow', 'cascade-spacedub', 'cascade-audiowarmer'])
+      assert.equal(quality.get(name), 1, name)
     rack.close()
   } finally {
     if (previous) globalThis.AudioWorkletNode = previous

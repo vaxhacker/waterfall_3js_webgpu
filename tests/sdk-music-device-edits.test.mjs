@@ -157,39 +157,27 @@ test('a chain device comes back without its old values where newer ones were set
   assert.deepEqual(on(project, 1, 'chain:range').settings.read(), { lowNote: 44, highNote: 90 })
 })
 
-/** A song from before the gates, where a sound without a track plays by itself. */
-function older(t, settings) {
-  const made = desk(t)
-  const song = JSON.parse(made.docs.save())
-  song.legacySources = true
-  song.clipOutputs = ['Field', 'Grains']
-  song.trackLayout = { midi: [1, 2], audio: mixerBuses.map(b => b.id) }
-  Object.assign(song.settings, settings)
-  made.docs.load(JSON.stringify(song))
-  // The first edit of a loaded song also stores where its LFOs are.
-  made.project.tune({})
-  return made
-}
-
 test('a Studio sound that returns leaves the switches of the others alone', t => {
-  const { project } = older(t, { audioBells: 33 })
+  const { project } = desk(t, 2)
+  project.tune({ audioBells: 33 })
   project.connect('audioWf2080', 1, true)
   project.connect('audioLeakyPipe', 1, true)
   addDevice(project, 1, 'studio:bells')
   addDevice(project, 1, 'studio:leakypipe')
   const bells = on(project, 1, 'studio:bells').remove()
   const pipe = on(project, 1, 'studio:leakypipe').remove()
-  assert.deepEqual(project.settings.stoppedVoices, ['audioLeakyPipe'])
-  project.tune({ audioWf2080: 0, stoppedVoices: ['audioLeakyPipe', 'audioWf2080'] })
+  assert.equal(project.channel('LeakyPipe'), 0)
+  project.tune({ audioWf2080: 0, stoppedVoices: ['audioWf2080'] })
   bells()
   assert.equal(project.settings.audioBells, 33)
-  assert.deepEqual(project.settings.stoppedVoices, ['audioLeakyPipe', 'audioWf2080'])
+  assert.deepEqual(project.settings.stoppedVoices, ['audioWf2080'])
   pipe()
   assert.deepEqual(project.settings.stoppedVoices, ['audioWf2080'])
 })
 
 test('a sound goes quiet with its track as it does by itself, and both undo the same way', t => {
-  const { project, docs } = older(t, { audioBells: 33 })
+  const { project, docs } = desk(t, 2)
+  project.tune({ audioBells: 33 })
   addDevice(project, 1, 'studio:bells')
   const before = docs.save()
   const saved = () => JSON.parse(docs.save())

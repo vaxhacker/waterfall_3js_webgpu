@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const center = 32
@@ -87,7 +86,6 @@ const brass = program(6, x =>
 )
 
 const dials: Dial[] = [
-  soundVersion,
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },
@@ -104,15 +102,13 @@ const dials: Dial[] = [
 
 function create(context: BaseAudioContext, output: AudioNode): Processor {
   const input = context.createGain()
-  input.channelCount = 1
+  input.channelCount = 2
   input.channelCountMode = 'explicit'
   const blockDC = context.createBiquadFilter()
   blockDC.type = 'highpass'
   blockDC.frequency.value = 14
   blockDC.Q.value = -3
-  const headroom = context.createGain()
-  headroom.gain.value = 0.48
-  blockDC.connect(headroom).connect(output)
+  blockDC.connect(output)
 
   function branch() {
     const shaper = context.createWaveShaper()
@@ -131,8 +127,6 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   return {
     input,
     update(patch) {
-      input.channelCount = patch.soundVersion ? 2 : 1
-      headroom.gain.value = patch.soundVersion ? 1 : 0.48
       const now = context.currentTime
       if (drive !== patch.drive) {
         drive = patch.drive!
@@ -163,8 +157,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     },
     pulse() {},
     close() {
-      for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC, headroom])
-        node.disconnect()
+      for (const node of [input, live.shaper, live.mix, idle.shaper, idle.mix, blockDC]) node.disconnect()
     },
   }
 }

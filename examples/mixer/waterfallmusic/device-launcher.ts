@@ -15,7 +15,7 @@ function windowName(key: string) {
   if (bank === 'generator') return 'generate-' + id
   if (bank === 'constellation') return 'constellation-' + id
   if (bank === 'studio') return id
-  // The note tools are the parts of the old MIDI Effects rack.
+  // The note tools are also available together in the MIDI Effects rack.
   if (bank === 'chain') return isBasic(id) ? 'midi-effects' : undefined
   return bank === 'strip' ? undefined : bank
 }

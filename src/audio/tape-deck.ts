@@ -125,7 +125,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   // Keep Economy's 2x valves, EQ and head response. The coating alone
   // needs a second pass: at 96 kHz a 13 kHz seventh folds to 5 kHz.
   // Four samples per wing suffice because the input is already at 2x.
-  type Frame = TapeFrame & { soundVersion?: number }
+  type Frame = TapeFrame & { highQualityAudio?: number }
   const extension = parts && rate < 80000 ? parts.resampler(2, 4) : undefined
   function channel(salt: number, rightEar: boolean, multiple: number, bank?: ReturnType<typeof tapeRate>) {
     const random = seed ^ salt
@@ -167,7 +167,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
-      const inner = s.soundVersion && !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
+      const inner = s.highQualityAudio && !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
       const stock = inner ? fastStock! : originalStock
       const relax = inner ? fastDecay : decay
       // The inner filter's delay is in 2x frames. Match the dry tap in

@@ -23,43 +23,35 @@ function sameSong(docs, edit) {
   assert.ok(after === before, 'Undo changed the order of the saved fields')
 }
 
-function olderSong(t) {
+function oneTrack(t) {
   const docs = desk(t)
   docs.project.addMidiTrack()
-  const song = JSON.parse(docs.save())
-  song.legacySources = true
-  song.clipOutputs = ['Field', 'Grains']
-  docs.load(JSON.stringify(song))
   return docs
 }
 
 test('undo restores Falls when a modulation route alone supplies its level', t => {
-  const docs = olderSong(t), p = docs.project
+  const docs = oneTrack(t), p = docs.project
   p.connect('audioRoar', 1, true)
   const uid = addDevice(p, 1, 'studio:falls')
   sameSong(docs, () => {
     const back = trackDevices(p, 1).find(d => d.uid === uid).remove()
-    assert.equal(p.settings.fallsOff, true)
+    assert.equal(p.channel('Falls'), 0)
     back()
-    assert.equal(p.settings.fallsOff, null)
+    assert.equal(p.channel('Falls'), 1)
   })
 })
 
-test('undoing a legacy Studio instrument removal preserves the modulation clock', t => {
-  const docs = olderSong(t), p = docs.project
+test('undoing a Studio instrument removal preserves the modulation clock', t => {
+  const docs = oneTrack(t), p = docs.project
   const uid = addDevice(p, 1, 'studio:bells')
   p.update(0.25, 0.01)
   sameSong(docs, () => trackDevices(p, 1).find(d => d.uid === uid).remove()())
 })
 
-test('undo brings back an effect on a strip that an older song keeps off the desk', t => {
-  const docs = olderSong(t), p = docs.project
+test('undo brings back an effect on the dedicated instrument strip', t => {
+  const docs = oneTrack(t), p = docs.project
   addDevice(p, 1, 'chain:onewave')
-  const song = JSON.parse(docs.save())
-  // The track still has its Legacy output, which leads to Synth.
-  song.audioTo[0] = 'source'
-  song.trackLayout.audio = []
-  docs.load(JSON.stringify(song))
+  p.routeAudio(1, 'source')
   for (const key of ['strip:EQ', 'strip:Avenue']) {
     const uid = addDevice(p, 1, key)
     assert.equal(p.hasStrip('Synth'), false)
@@ -72,12 +64,9 @@ test('undo brings back an effect on a strip that an older song keeps off the des
 })
 
 test('Undo remove stays available on a hidden strip when another MIDI track joins', t => {
-  const docs = olderSong(t), p = docs.project
+  const docs = oneTrack(t), p = docs.project
   addDevice(p, 1, 'chain:onewave')
-  const song = JSON.parse(docs.save())
-  song.audioTo[0] = 'source'
-  song.trackLayout.audio = []
-  docs.load(JSON.stringify(song))
+  p.routeAudio(1, 'source')
   const uid = addDevice(p, 1, 'strip:EQ')
   const eq = () => trackDevices(p, 1).find(d => d.uid === uid)
   takeOff(p, eq())

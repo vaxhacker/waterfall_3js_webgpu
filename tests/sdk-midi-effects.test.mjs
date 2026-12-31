@@ -93,7 +93,7 @@ test('a timing shift preserves release-before-retrigger order on adjacent steps'
   assert.equal(next.bytes[0],0x90)
 })
 
-test('an instrument that can play by itself does so when it is added, and older songs keep theirs', () => {
+test('an instrument that can play by itself does so when it is added', () => {
   const starters = [...deviceBank.values()].filter(d => d.start)
   assert.deepEqual(starters.map(d => d.id).sort(), ['brackish', 'cirrusbay', 'driftbank'])
   // The app hands every instrument its sixteen built-in sounds.
@@ -112,7 +112,7 @@ test('an instrument that can play by itself does so when it is added, and older 
     assert.ok(d.continuous(added), d.id)
     assert.deepEqual(added, patchFor(d, d.presets[0].patch), d.id + ' starts on its first program')
     assert.ok(peak(d, added).peak > 0.01, d.id + ' sounds without notes')
-    assert.equal(peak(d, defaultsFor(d)).peak, 0, d.id + ' in an older song still waits for notes')
+    assert.equal(peak(d, defaultsFor(d)).peak, 0, d.id + ' waits for notes in keyed mode')
   }
   // Keys steer the pitch of a drone and do not restart it.
   const cirrus = deviceBank.get('cirrusbay')

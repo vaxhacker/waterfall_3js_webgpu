@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { fourier, separate } from '@waterfallsim/sdk/audio/fourier'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
@@ -7,7 +6,6 @@ export const windows = [256, 512, 1024, 2048, 4096] as const
 export const pins = [1, 2, 3, 4, 5] as const
 export const characters = ['Cream', 'Crush', 'Fold'] as const
 const dials: Dial[] = [
-  soundVersion,
   { key: 'amount', label: 'Amount', min: 0, max: 100, step: 1, value: 96, unit: '%' },
   { key: 'pitch', label: 'Transpose', min: -24, max: 24, step: 1, value: 0, unit: ' st' },
   { key: 'shift', label: 'Bin shift', min: -32, max: 32, step: 1, value: 0, unit: ' bins' },
@@ -111,7 +109,7 @@ export function icePlan(p: Patch) {
   const bins = resizeBins(p, p.size!)
   return {
     size: windows[p.size!]!,
-    neutral: !!p.soundVersion && !p.amount && !p.pitch && !p.shift && !p.delta,
+    neutral: !p.amount && !p.pitch && !p.shift && !p.delta,
     threshold: 10 ** (p.threshold! / 20),
     amount: p.amount! / 100,
     trim: 10 ** (p.trim! / 20),

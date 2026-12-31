@@ -47,12 +47,12 @@ const probe = {
 }
 const { fft, ion, veil, fog, mist } = await modules(paths, [probe])
 
-function impulse(model, soundVersion, size) {
+function impulse(model, size) {
   const length = model === fog || model === ion ? 2 ** 19 : 2 ** 20
   const left = new Float32Array(length)
   left[0] = 1
   const right = left.slice()
-  const patch = { ...defaults(model.device), soundVersion }
+  const patch = defaults(model.device)
   const frame = { rate, left, right, tempo: 120 }
   if (model === ion) ion.room({ ...patch, wet: 100, position: 0 }, frame)
   if (model === veil) veil.hall({ ...patch, room: 100, decay: Infinity, animate: 0, diffuse: 0, shade: -10 }, frame)
@@ -93,25 +93,23 @@ function peaks(x) {
   return 10 * Math.log10(modes.at(-1) / modes[modes.length >> 1])
 }
 
-for (const model of [ion, fog, veil, mist]) {
+// Maximum dB above the median peak for each network at unity feedback.
+for (const [model, ceiling] of [[ion, 10.2], [fog, 21.8], [veil, 29.4], [mist, 12.2]]) {
   test(model.device.title + ' loudest mode above median in the static room', t => {
     for (const size of model === mist ? [30, 52, 68, 80, 100] : [defaults(model.device).size]) {
-      const before = impulse(model, 0, size).map(peaks)
-      const after = impulse(model, 1, size).map(peaks)
-      t.diagnostic(model.device.id + ' ' + size + ' left/right dB ' + before + ' to ' + after)
-      for (let side = 0; side < 2; side++) assert.ok(after[side] < before[side] - 0.25)
+      const levels = impulse(model, size).map(peaks)
+      t.diagnostic(model.device.id + ' ' + size + ' left/right dB ' + levels)
+      for (const level of levels) assert.ok(level < ceiling)
     }
   })
 }
 
 // Exercise unmodified instruments as well, with motion, interpolation and damping.
-test('a missing version and a resaved old patch render identical stereo samples', async () => {
+test('fresh rooms render repeatable finite stereo samples', async () => {
   const { fft, ion, veil, fog, mist } = await modules(paths)
   for (const model of [ion, veil, fog, mist]) {
-    function stereo(version) {
+    function stereo() {
       const p = defaults(model.device)
-      if (version === undefined) delete p.soundVersion
-      else p.soundVersion = version
       const left = new Float32Array(2 * rate), right = left.slice()
       if (model === ion || model === veil) {
         const frame = { rate, left, right, tempo: 120, channel: 1, length: 16, root: 440, loop: true,
@@ -131,10 +129,6 @@ test('a missing version and a resaved old patch render identical stereo samples'
         return Buffer.from(x.buffer)
       })
     }
-    const old = stereo(), saved = stereo(0), current = stereo(1)
-    for (const side of [0, 1]) {
-      assert.ok(saved[side].equals(old[side]), model.device.id)
-      assert.ok(!current[side].equals(old[side]), model.device.id)
-    }
+    assert.deepEqual(stereo(), stereo(), model.device.id)
   }
 })

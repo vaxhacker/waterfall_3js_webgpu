@@ -29,8 +29,8 @@ function reading(t, name, ...values) {
 }
 
 test('Gate first hit at frame 95 with different callback sizes', t => {
-  function first(n, soundVersion = 0) {
-    const g = gate.gateKernel(rate, { soundVersion, audioGateThreshold: -24, audioGateFloor: -80, audioGateAttack: 1,
+  function first(n, highQualityAudio = 0) {
+    const g = gate.gateKernel(rate, { highQualityAudio, audioGateThreshold: -24, audioGateFloor: -80, audioGateAttack: 1,
       audioGateHold: 10, audioGateRelease: 12, audioGateLowCut: 0, loudness: 1 })
     const x = new Float32Array(128).fill(10 ** (-50 / 20)), y = x.slice()
     x[95] = 10 ** (-12 / 20)

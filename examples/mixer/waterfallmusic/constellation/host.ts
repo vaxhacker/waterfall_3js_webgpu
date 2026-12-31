@@ -354,7 +354,8 @@ export function createRack(
   function retire(voice: Voice) {
     live.delete(voice.id)
     const now = ctx.currentTime
-    if (flexible(voice)) voice.unit.recall!(now)
+    // A pattern can still have pending strikes within a pulse that has begun.
+    voice.unit.recall?.(now)
     for (const { calls } of ahead)
       for (const call of calls) if (call.voice === voice && call.time >= now - epsilon) cancel(call)
     waiting = waiting.filter(call => call.voice !== voice)

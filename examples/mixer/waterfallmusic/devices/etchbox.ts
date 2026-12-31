@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
@@ -220,7 +219,7 @@ function schedule(p: Patch, s: Score) {
       const prior = previous[lane]
       // A slide ties consecutive acid gates, even with Gate below 100%. Leave rests alone.
       if (prior) {
-        const tie = p.soundVersion && lane === 2 && slide && prior.at === previousAcid
+        const tie = lane === 2 && slide && prior.at === previousAcid
         prior.length = tie ? at - prior.at : Math.min(prior.length, at - prior.at)
       }
       const hit: Hit = {
@@ -456,7 +455,6 @@ function render(p: Patch, f: AudioFrame) {
     for (const [i, h] of line.entries()) {
       const next = line[i + 1]
       const linked = !!(
-        p.soundVersion &&
         lane === 2 &&
         next?.articulation?.includes('glide') &&
         next.at <= h.at + h.length + 1e-9
@@ -793,7 +791,7 @@ export const device: Device = {
   accent: '#c3ff28',
   surface: '#252b2d',
   help: 'Kick and hat meet on the outer and inner rings. Split sends extra hits to the hat or rim. The pitch row drives the kick and acid together.',
-  dials: [...dials, soundVersion],
+  dials,
   presets: [
     { name: 'Aluminium Run', patch: {} },
     {

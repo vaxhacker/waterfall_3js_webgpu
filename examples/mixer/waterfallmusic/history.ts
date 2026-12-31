@@ -2,7 +2,7 @@
 // to look. The file writer decides *what* was edited, including edits from
 // scripts, controller bindings and the individual Undo buttons.
 import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
-import type { LoadedSong, MusicDocuments } from '@waterfallmusic/sdk/documents'
+import type { MusicSong, MusicDocuments } from '@waterfallmusic/sdk/documents'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { offerRemoval, removalOffer } from '@waterfallmusic/sdk/device-removal'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
@@ -69,7 +69,7 @@ export class MusicHistory extends EventTarget {
   private readonly steps = new HistoryTree<Entry>()
   private readonly scope = new AbortController()
   private readonly samples = new Map<object, number>()
-  private seen: LoadedSong
+  private seen: MusicSong
   private local: Local
   private serial = 0
   private bytes = 0
@@ -250,7 +250,7 @@ export class MusicHistory extends EventTarget {
     const cross = (at: number, side: Direction) => {
       const step = this.steps.get(at)!
       crossedOpen ||= step.opened
-      if (step.change) song = changed(song, step.change, side) as LoadedSong
+      if (step.change) song = changed(song, step.change, side) as MusicSong
       if (step.local) local = step.local[side]
     }
     let apply: () => boolean

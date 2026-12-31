@@ -6,10 +6,9 @@ import {
   readRack,
   type Rack,
 } from '@waterfallmusic/sdk/constellation/bank'
-import { performancePatch } from '@waterfallmusic/sdk/studio-routes'
+import { checkedBypass, performancePatch, type StudioModulator } from '@waterfallmusic/sdk/studio-routes'
 import { DeviceOwners } from '@waterfallmusic/sdk/owners'
 import { constellationOn, detachConstellation, detachStudio, detachPlaced } from '@waterfallmusic/sdk/detach'
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { MidiSampler } from '@waterfallmusic/sdk/sampler'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -220,13 +219,12 @@ export class Px24XXL extends StepSequence {
   }
 }
 
-// Keep the existing SDK constructor name available to older hosts and scripts.
+// Both SDK constructor names refer to the same sequencer.
 export { Px24XXL as Px24M }
 
 export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
 export type ClipDestination = Bus | 'off'
-export const legacyClipOutputs = Object.freeze(['Field', 'Grains'] as const)
 export type AudioDestination = ClipDestination | 'source'
 export const audioDestinations: readonly AudioDestination[] = ['source', ...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
@@ -267,9 +265,8 @@ export interface MusicTracks {
 }
 
 const audioSlots = mixerBuses.map(b => b.id)
-/** New tracks stop here. Older songs can hold a strip for every address and keep them all. */
 export const audioTrackLimit = 16
-/** Every address open at once, as in songs from before optional tracks. */
+/** Open all addresses while staging a checked graph for playback or export. */
 export const everyTrack = readTrackLayout({ midi: channelNumbers, audio: audioSlots })
 
 /** Track membership is separate from the fixed address space of MIDI and the audio graph. */
@@ -344,7 +341,6 @@ function rejoined(
 }
 
 export class MusicProject extends EventTarget {
-  soundVersion = soundVersion.value
   private layout = readTrackLayout({ midi: [], audio: [] })
   /** Stable addresses. A hole after deletion never changes another channel's routes. */
   get tracks(): MusicTracks {
@@ -372,9 +368,10 @@ export class MusicProject extends EventTarget {
     this.layout = readTrackLayout({ midi: this.layout.midi, audio: [...this.layout.audio, ...added] })
     this.tracksChanged()
   }
-  private checkRoom(added: number, limit = audioTrackLimit) {
+  private checkRoom(added: number) {
     const { length } = this.layout.audio
-    if (length + added > limit) throw RangeError(`${length}/${audioTrackLimit} audio tracks are in use`)
+    if (length + added > audioTrackLimit)
+      throw RangeError(`${length}/${audioTrackLimit} audio tracks are in use`)
   }
   /** Restore a checked song after its sequence, mixer and routes have been installed. */
   restoreTracks(tracks: MusicTracks) {
@@ -613,11 +610,9 @@ export class MusicProject extends EventTarget {
     /** Returns that play into this strip. */
     const played = this.returns.filter(id => this.returnOutput(id) === bus)
     const senders = channelNumbers.filter(n => this.audioTo(n) === bus)
-    const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus && !this.instruments.legacy)
+    const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus)
     const before = this.settings
     const scene = this.receiver.authored
-    // An older song can hold more strips than the limit, and gets all of them back.
-    const room = Math.max(audioTrackLimit, this.layout.audio.length)
     const strip = {
       ...resetChannels(before, bus),
       avenue: withoutAvenue(before.avenue, bus),
@@ -651,7 +646,7 @@ export class MusicProject extends EventTarget {
         this.setTracks({ midi: this.layout.midi, audio: this.layout.audio.filter(id => id !== bus) })
       },
       same => {
-        this.checkRoom(1, room)
+        this.checkRoom(1)
         return () => {
           this.setTracks({ midi: this.layout.midi, audio: [...this.layout.audio, bus] })
           const { paths, feeds } = rejoined(
@@ -870,7 +865,7 @@ export class MusicProject extends EventTarget {
     // A removed track can still come back to its strip. Take that one last.
     return free.find(strip => !this.removed.some(track => track.slot === strip)) ?? free[0]
   }
-  /** False with all four in use, and when an older song leaves no strip for C or D. */
+  /** C and D each need a free strip. */
   get canAddReturn() {
     const id = returnIds.find(id => !this.returns.includes(id))
     return !!id && (isStudioReturn(id) || !!this.spareStrip)
@@ -1156,8 +1151,7 @@ export class MusicProject extends EventTarget {
       }
     this.replaceSubmix(this.paths, true, this.modes, next)
   }
-  // Older projects with a tap but no monitor field always listened. New
-  // audio inputs start Off. Direct Audio To routes never depend on arm.
+  // An explicit tap defaults to monitoring. Direct Audio To routes ignore arm.
   activeStripFeeds(feeds = this.feeds, clips = this.clipOutputs): StripFeeds {
     return Object.fromEntries(
       Object.entries(feeds).filter(([id, feed]) => {
@@ -1361,8 +1355,6 @@ export class MusicProject extends EventTarget {
   routeClip(index: 0 | 1, bus: ClipDestination, remember = true) {
     if ((index !== 0 && index !== 1) || (bus !== 'off' && !mixerBuses.some(b => b.id === bus)))
       throw RangeError('Unknown recording or audio strip')
-    if (this.instruments.legacy && bus !== legacyClipOutputs[index])
-      throw RangeError('Legacy clip outputs must match the original patch.')
     if (bus !== 'off') this.refuseReturn(bus)
     if (this.clipOutputs[index] === bus) return
     this.previousInput = remember ? { clip: index, to: this.clipOutputs[index] } : undefined
@@ -1439,14 +1431,7 @@ export class MusicProject extends EventTarget {
     }
     for (const slot of [0, 1] as const) {
       if (!this.clips.clipBuffer(slot)) continue
-      const source = legacyClipOutputs[slot]
-      const gate = this.instruments.legacy && this.channel(source)
-      feed(gate ? this.destination(gate, source) : this.clipTo(slot), 'Clip ' + (slot + 1))
-    }
-    if (this.instruments.legacy) {
-      for (const { id, name, sources } of mixerBuses)
-        if (id !== 'Wf33' && !this.channel(id) && sources.some(key => this.settings[key] > 0))
-          feed(id, name + ' (legacy)')
+      feed(this.clipTo(slot), 'Clip ' + (slot + 1))
     }
     return inputs
   }
@@ -1522,8 +1507,17 @@ export class MusicProject extends EventTarget {
     this.cached ??= this.receiver.settings
     return this.cached
   }
+  // App power belongs to the song and survives removal of the last track.
+  private resting: readonly StudioModulator[] = Object.freeze([])
+  get bypassedApps() {
+    return this.resting
+  }
+  set bypassedApps(ids: readonly StudioModulator[]) {
+    this.resting = checkedBypass(ids)
+    this.changed()
+  }
   get performance() {
-    return { ...performancePatch(this.settings, this.placements.resting), ...this.offsets }
+    return { ...performancePatch(this.settings, this.resting), ...this.offsets }
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1577,14 +1571,13 @@ export class MusicProject extends EventTarget {
     const tempo = patch.audioTempo
     // A bypass mask needs a materialized patch. An ordinary drag can use
     // the existing view or read through the receiver's private frame.
-    const s = this.cached ?? (this.placements.resting.length ? this.settings : this.receiver.editBase())
+    const s = this.cached ?? (this.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
-    const playing = performancePatch(s, this.placements.resting)
+    const playing = performancePatch(s, this.resting)
     const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
-    if (!patch.octopus && this.placements.resting.some(row => row.key === 'studio:octopus'))
-      patch = { ...patch, octopus: s.octopus }
+    if (!patch.octopus && this.resting.includes('octopus')) patch = { ...patch, octopus: s.octopus }
     // The Studio edit frame owns every derived change too (including
     // linked tape decks and macros). Keep the main fader out of song time.
     const edited = patchView(s, patch)
@@ -1672,7 +1665,8 @@ export class MusicProject extends EventTarget {
     return {
       ...out,
       audioWf33: 0,
-      soundVersion: this.soundVersion,
+      // Fixed processing quality for both the live graph and offline renders.
+      highQualityAudio: 1,
       ...(returns ? { feedAvenue: true } : {}),
     }
   }
@@ -1697,7 +1691,7 @@ export class MusicProject extends EventTarget {
       trackLayout: this.tracks,
       audioTo: this.destinations.slice(),
       clipOutputs: [...this.clipOutputs] as [ClipDestination, ClipDestination],
-      legacySources: this.instruments.legacy,
+      bypassedApps: this.resting,
       audioNames: this.audioNames,
       submix: { ...this.paths },
       stripFeeds: this.feeds,
