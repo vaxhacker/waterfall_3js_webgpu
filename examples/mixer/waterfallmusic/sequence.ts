@@ -1601,7 +1601,8 @@ export class StepSequence extends EventTarget {
     return !!feed && !take?.active
   }
   /** The sounding cells of one track over the whole cycle. A delay past the end
-   * lands `late` laps on, at that lap's own time. */
+   * lands `late` laps on, at that lap's own time. Chosen bars have the cells that
+   * land in them in the song, so a delay can bring one in from the bar before. */
   private grid(track: number, straight = false) {
     const i = track - 1
     const source = this.sources[i]!
@@ -1614,11 +1615,12 @@ export class StepSequence extends EventTarget {
     const { steps, durationMs, baseNote } = this.row(track, bank.playing)
     const hits: { voice: number; late: number; step: Step; note: number; start: number; end: number }[] = []
     // A longer piano roll on another track repeats the patterns and never changes them.
-    const { bars, patternBars, seconds } = this
-    const cycle = this.selection?.cycle ?? bars
+    const { patternBars, selection } = this
+    const cycle = selection?.cycle ?? this.bars
     const barTime = this.length * tick
-    for (let bar = 0; bar < bars; bar++) {
-      const pass = this.sourceBar(bar) % patternBars
+    const seconds = cycle * barTime
+    for (let bar = 0; bar < cycle; bar++) {
+      const pass = bar % patternBars
       const offset = bar * this.length
       for (let j = 0; j < this.length * 2; j++) {
         const step = steps[j % this.length]!
@@ -1636,21 +1638,36 @@ export class StepSequence extends EventTarget {
           ? start + (durationMs * (step.time ?? 1)) / 1000
           : (offset + onset + gate * (step.time ?? 1)) * tick + delay - wrap
         // It ends with its turn of the patterns, also where the song goes on.
-        const sounds = Math.floor((due + 1e-9) / barTime) - late * bars
-        const from = this.sourceBar(sounds)
-        const turn = sounds + Math.min(cycle - from, patternBars - (from % patternBars))
-        const last = turn < bars || this.selection ? turn * barTime : seconds
+        const sounds = Math.floor((due + 1e-9) / barTime) - late * cycle
+        const turn = sounds + Math.min(cycle - sounds, patternBars - (sounds % patternBars))
         hits.push({
           voice: bar * 1024 + i * voiceCount * 2 + j,
           late,
           step,
           note: step.note + baseNote - 60,
           start,
-          end: Math.min(last, end),
+          end: Math.min(turn * barTime, end),
         })
       }
     }
-    return hits
+    if (!selection) return hits
+    // Chosen bars can run on through more than one round of the song.
+    const { first, bars } = selection
+    const rounds = Array.from(
+      { length: Math.floor((first + bars - 1) / cycle) - Math.floor(first / cycle) + 1 },
+      (_, n) => Math.floor(first / cycle) + n,
+    )
+    return rounds.flatMap(round =>
+      hits.flatMap(hit => {
+        const moved = (round * cycle - first) * barTime
+        const start = Math.max(0, hit.start + moved)
+        const bar = Math.floor((hit.start + moved + 1e-9) / barTime)
+        if (bar < 0 || bar >= bars) return []
+        // A step comes only once in each bar, wherever its delay takes it.
+        const voice = bar * 1024 + (hit.voice % 1024)
+        return [{ ...hit, voice, late: Math.max(0, hit.late - round), start, end: hit.end + moved }]
+      }),
+    )
   }
   /** `raw` reads the notes as written: also while muted, before transpose and velocity. */
   private prepared(i: number, plan: EventPlan, raw = false): Voiced[] {
