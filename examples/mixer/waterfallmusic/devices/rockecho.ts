@@ -12,6 +12,8 @@ const dial = (key: string, label: string, value: number, max: number, min = 0, u
   step: 1,
   unit,
 })
+// The panel has a button for each of the first twelve echoes. One bit each.
+const buttons = 12
 const dials: Dial[] = [
   { ...dial('clock', 'Interval', 0, 1), choices: ['Pulse', 'Time'] },
   dial('steps', 'Spacing', 3, 16, 1, 'steps'),
@@ -22,9 +24,12 @@ const dials: Dial[] = [
   dial('strength', 'First echo', 70, 150, 0, '%'),
   dial('feedback', 'Feedback', 68, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
-  dial('repeats', 'Echo limit', 5, 12, 1),
-  { ...dial('skip', 'Skipped taps', 0, 4095), advanced: true },
-  { ...dial('expression', 'Expression', 1, 1), choices: ['Strip', 'Carry'] },
+  // At 71% feedback the 14th echo of a full strike is the last above silence,
+  // at 90% the 45th.
+  dial('repeats', 'Echo limit', 5, 64, 1),
+  { ...dial('wrap', 'Loop end', 0, 1), choices: ['Cut', 'Carry'], added: true },
+  { ...dial('skip', 'Skipped taps', 0, 2 ** buttons - 1), advanced: true },
+  { ...dial('expression', 'Expression', 1, 2), choices: ['Strip', 'Carry', 'In time'] },
   dial('pressure', 'Pressure kept', 85, 100, 0, '%'),
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
@@ -41,6 +46,12 @@ function interval(p: Patch, tempo: number, tap = 1) {
 function timeKey(at: number) {
   return Math.round(at * 1e9)
 }
+/** The place in the loop of a time past its end. */
+function around(at: number, length: number) {
+  const rest = at % length
+  return timeKey(rest) >= timeKey(length) ? 0 : rest
+}
+const skipped = (p: Patch, n: number) => n > 0 && n <= buttons && !!(p.skip! & (1 << (n - 1)))
 const axes: Axis[] = ['pressure', 'timbre', 'bend']
 function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length: number, velocity: number) {
   const out: Finger = { at, note, length, velocity }
@@ -55,16 +66,36 @@ function repeat(h: Finger, n: number, p: Patch, at: number, note: number, length
     const curve = h.curves?.[axis]
     if (curve) {
       out.curves ??= {}
-      out.curves[axis] = curve.slice(0, 128).map(follow)
+      // 'Carry' reads the first 128 points only, which slows a fast wobble down.
+      out.curves[axis] = (p.expression === 2 ? curve : curve.slice(0, 128)).map(follow)
     }
   }
   return out
+}
+/** Keep the speed of a gesture when a note is shorter or longer than the one it
+ * was played on. The points of a curve are equal slices of its note, so a
+ * shorter note takes fewer of them, and a longer one holds the last. */
+function retime(h: Finger, played: number) {
+  if (!h.curves || Math.abs(h.length - played) < 1e-9) return
+  const curves: NonNullable<Finger['curves']> = {}
+  for (const axis of axes) {
+    const curve = h.curves[axis]
+    if (!curve?.length) continue
+    const slices = (curve.length * h.length) / played
+    const count = Math.max(1, Math.ceil(slices))
+    curves[axis] = Array.from(
+      { length: count },
+      (_, i) => curve[Math.min(curve.length - 1, Math.floor(((i + 0.5) * slices) / count))]!,
+    )
+  }
+  h.curves = curves
 }
 
 function process(values: Patch, score: Score) {
   const p = settings(values)
   const end = timeKey(score.length)
-  const candidates: { hit: Finger; pass: number }[] = []
+  // `played` is how long the note was that a gesture belongs to.
+  const candidates: { hit: Finger; pass: number; played: number }[] = []
   const most = noteLimit(score)
   const input = inputNotes(score).filter(
     h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0,
@@ -72,18 +103,21 @@ function process(values: Patch, score: Score) {
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
   for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
-    if (n && p.skip! & (1 << (n - 1))) continue
+    if (skipped(p, n)) continue
     const level = n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1
     if (!level) break
     const offset = interval(p, score.tempo, n)
     for (const source of input) {
-      const at = source.at + offset
+      // An echo past the end belongs to the start, because the song repeats.
+      const late = n > 0 && timeKey(source.at + offset) >= end
+      const at = late && p.wrap ? around(source.at + offset, score.length) : source.at + offset
       const note = source.note + n * p.pitch!
       const velocity = Math.min(127, Math.round(source.velocity * level))
-      if ((n > 0 && timeKey(at) >= end) || note < 0 || note > 127 || velocity < 1) continue
+      if ((late && !p.wrap) || note < 0 || note > 127 || velocity < 1) continue
       const length = Math.min(score.length - at, source.length * (n ? p.width! * 0.01 : 1))
       candidates.push({
         pass: n,
+        played: source.length,
         hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
       })
       if (candidates.length === most) break
@@ -95,17 +129,19 @@ function process(values: Patch, score: Score) {
     (a, b) => timeKey(a.hit.at) - timeKey(b.hit.at) || a.pass - b.pass || b.hit.velocity - a.hit.velocity,
   )
   const last = new Map<number, Hit>()
-  const notes: Hit[] = []
-  for (const { hit } of candidates) {
+  const kept: typeof candidates = []
+  for (const candidate of candidates) {
+    const { hit } = candidate
     const old = last.get(hit.note)
     if (old) {
       if (timeKey(hit.at) === timeKey(old.at)) continue
       old.length = Math.min(old.length, hit.at - old.at)
     }
     last.set(hit.note, hit)
-    notes.push(hit)
+    kept.push(candidate)
   }
-  return { notes: notes.sort((a, b) => a.at - b.at) }
+  if (p.expression === 2) for (const { hit, played } of kept) retime(hit, played)
+  return { notes: kept.map(({ hit }): Hit => hit).sort((a, b) => a.at - b.at) }
 }
 function face(state: Face) {
   const { html, svg, change, patch, tempo, length, tick, notes } = state
@@ -117,10 +153,11 @@ function face(state: Face) {
   const output = process(p, state).notes
   const first = notes.find(h => h.at >= 0 && h.at < length && h.length > 0 && h.velocity > 0)
   const volume = (n: number) => (n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1)
-  const active = (n: number) => (n ? !(p.skip! & (1 << (n - 1))) : !!p.dry)
+  const active = (n: number) => (n ? !skipped(p, n) : !!p.dry)
   const dx = 400 / (count + 1)
   const steps = [0, ...taps].map(n => {
-    const target = (first?.at ?? 0) + interval(p, tempo, n)
+    const aim = (first?.at ?? 0) + interval(p, tempo, n)
+    const target = p.wrap && timeKey(aim) >= timeKey(length) ? around(aim, length) : aim
     const key = (first?.note ?? 60) + n * p.pitch!
     const velocity = Math.min(127, Math.round((first?.velocity ?? 100) * volume(n)))
     const timely = timeKey(target) < timeKey(length)
@@ -352,7 +389,7 @@ function face(state: Face) {
         <em>${p.pitch! > 0 ? '+' : ''}${p.pitch} st / tap</em>
       </div>
     </div>
-    <div class="re-taps">${taps.map(
+    <div class="re-taps">${taps.slice(0, buttons).map(
       n => html`
       <button type="button" aria-label=${'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds'}
         title=${'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status} data-live=${Number(steps[n]!.live)}
@@ -372,8 +409,9 @@ export const device: Device = {
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
   dials,
+  start: { wrap: 1, expression: 2 },
   presets: [
-    { name: 'Strata', patch: {} },
+    { name: 'Strata', patch: { wrap: 1, expression: 2 } },
     {
       name: 'Pumice',
       patch: {
@@ -386,11 +424,23 @@ export const device: Device = {
         feedback: 79,
         width: 31,
         skip: 18,
+        wrap: 1,
+        expression: 2,
       },
     },
     {
       name: 'Overhang',
-      patch: { steps: 4, trim: -10, pitch: -12, repeats: 3, strength: 55, feedback: 47, width: 116 },
+      patch: {
+        steps: 4,
+        trim: -10,
+        pitch: -12,
+        repeats: 3,
+        strength: 55,
+        feedback: 47,
+        width: 116,
+        wrap: 1,
+        expression: 2,
+      },
     },
     {
       name: 'Limestone',
@@ -403,6 +453,21 @@ export const device: Device = {
         width: 28,
         skip: 650,
         expression: 0,
+        wrap: 1,
+      },
+    },
+    {
+      // One pitch, a strong first echo, and as many as can be heard.
+      name: 'Long valley',
+      patch: {
+        steps: 2,
+        pitch: 0,
+        repeats: 64,
+        strength: 100,
+        feedback: 71,
+        width: 100,
+        wrap: 1,
+        expression: 2,
       },
     },
   ],
