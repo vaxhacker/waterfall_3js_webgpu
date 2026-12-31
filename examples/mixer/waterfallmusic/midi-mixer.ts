@@ -1,8 +1,8 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { type NoteSource, ownSound } from '@waterfallmusic/sdk/chain-signal'
 import { ChainSize } from '@waterfallmusic/sdk/chain-size'
 import { channelKnob } from '@waterfallmusic/sdk/channel-strip'
 import { channelHeading, channelTitles, players } from '@waterfallmusic/sdk/channel-title'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { MidiLevels } from '@waterfallmusic/sdk/midi-meter'
 import '@waterfallmusic/sdk/dropdown'
@@ -34,8 +34,8 @@ import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import {
   type ChannelRename,
   channelArm,
-  type MonitorMode,
   firstTrack,
+  type MonitorMode,
   trackControls,
 } from '@waterfallsim/studio/ui/channel-controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
@@ -410,7 +410,7 @@ export class MidiChannelMixer extends SequencePanel {
       ${
         project && this.channels.length
           ? html`${this.chainSize.stripsLine()}<div class="bay" ${ref(this.chainSize.bay)}><div class="pane"><music-track-chain ${ref(this.chain)} .project=${project} .transport=${this.transport} .channel=${n}
-        .windows=${this.windows} .context=${this.context} .input=${this.input}
+        .windows=${this.windows} .context=${this.context} .input=${this.input} .apart=${this.chainSize.roomy}
         @open-note-source=${this.openSource}></music-track-chain><details class="takes">
         <summary>MIDI take · ${this.heading(n)}</summary>
         ${takeEditor(this.sequence, n)}

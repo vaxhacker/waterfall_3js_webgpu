@@ -94,9 +94,6 @@ header[data-movable], .grip { cursor: grab; }
 }
 :host([data-placement=before]) { box-shadow: 0 -3px var(--aqua); }
 :host([data-placement=after]) { box-shadow: 0 3px var(--aqua); }
-/* Side by side, the device goes to the left or the right of the marked one. */
-:host([data-across][data-placement=before]) { box-shadow: -3px 0 var(--aqua); }
-:host([data-across][data-placement=after]) { box-shadow: 3px 0 var(--aqua); }
 :host([data-placement]) header { box-shadow: inset 3px 0 var(--aqua); }
 @media (pointer: coarse) {
   .grip { min-width: 40px; height: 44px; }

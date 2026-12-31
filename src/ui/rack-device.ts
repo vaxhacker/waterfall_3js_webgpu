@@ -81,12 +81,27 @@ export class RackDevice extends LitElement {
 
   private drag?: {
     pointer: number; from: number; to: number; origin: number; y: number
-    /** Set when devices stand side by side. */
+    /** Set when they stand in more than one column. */
     across?: { origin: number; x: number }
     pane: Element | undefined; target?: RackDevice | undefined; frame?: number
     stopKeys: () => void
   }
 
+  /** The devices it can trade places with. A list can hold more than one kind,
+   * told apart by `data-group`. */
+  private rows() {
+    return Array.from(this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device'))
+      .filter(row => row.dataset.group === this.dataset.group)
+  }
+  /** What scrolls when the pointer nears its edge. */
+  private pane() {
+    let pane: Element | undefined = this.assignedSlot ?? this.parentElement ?? undefined
+    while (pane && (pane.scrollHeight <= pane.clientHeight || !/auto|scroll/.test(getComputedStyle(pane).overflowY))) {
+      const root = pane.getRootNode()
+      pane = pane.assignedSlot ?? pane.parentElement ?? (root instanceof ShadowRoot ? root.host : undefined)
+    }
+    return pane
+  }
   private shift(to: number) {
     if (this.offset === undefined || to === this.offset || to < 0 || to >= (this.length ?? 0)) return
     const focus = this.renderRoot.querySelector<HTMLElement>(':focus')
@@ -102,16 +117,12 @@ export class RackDevice extends LitElement {
     if (this.drag || !e.isPrimary || e.button !== 0 || this.offset === undefined || (this.length ?? 0) < 2) return
     const target = e.target as Element
     if (target.closest('button, .program') || (e.pointerType === 'touch' && !target.closest('.grip'))) return
-    let pane: Element | undefined = this.parentElement ?? undefined
-    while (pane && (pane.scrollHeight <= pane.clientHeight || !/auto|scroll/.test(getComputedStyle(pane).overflowY))) {
-      const root = pane.getRootNode()
-      pane = pane.assignedSlot ?? pane.parentElement ?? (root instanceof ShadowRoot ? root.host : undefined)
-    }
+    const pane = this.pane()
     ;(e.currentTarget as HTMLElement).setPointerCapture(e.pointerId)
     const stopKeys = inputDispatcher.register('drag', this.escape)
     this.drag = { pointer: e.pointerId, from: this.offset, to: this.offset, origin: e.clientY, y: e.clientY, pane, stopKeys }
-    const beside = (row: HTMLElement) => row.offsetLeft !== this.offsetLeft
-    if (Array.from(this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')).some(beside))
+    const left = (row: HTMLElement) => Math.round(row.getBoundingClientRect().left)
+    if (this.rows().some(row => left(row) !== left(this)))
       this.drag.across = { origin: e.clientX, x: e.clientX }
     window.addEventListener('blur', this.cancel)
   }
@@ -133,7 +144,7 @@ export class RackDevice extends LitElement {
     // Snap through the gaps too. A long unfolded unit need only be
     // entered, never traversed to its midpoint.
     let distance = Infinity, next: RackDevice | undefined
-    for (const row of this.parentElement!.querySelectorAll<RackDevice>(':scope > rack-device')) {
+    for (const row of this.rows()) {
       if (row.offset === undefined) continue
       const { top, bottom, left, right } = row.getBoundingClientRect()
       const x = drag.across?.x ?? left
@@ -148,7 +159,8 @@ export class RackDevice extends LitElement {
       drag.target = next
       drag.to = next?.offset ?? drag.from
       if (drag.to !== drag.from) next?.setAttribute('data-placement', drag.to < drag.from ? 'before' : 'after')
-      next?.toggleAttribute('data-across', !!drag.across)
+      // Another column scrolls by itself.
+      if (next && drag.across) drag.pane = next.pane()
     }
     const pane = drag.pane
     if (!pane) return
@@ -171,7 +183,6 @@ export class RackDevice extends LitElement {
     delete this.drag
     if (frame) cancelAnimationFrame(frame)
     target?.removeAttribute('data-placement')
-    target?.removeAttribute('data-across')
     this.removeAttribute('data-dragging')
     const header = this.renderRoot.querySelector('header')
     if (header?.hasPointerCapture(pointer)) header.releasePointerCapture(pointer)
