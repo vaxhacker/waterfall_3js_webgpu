@@ -37,7 +37,6 @@ import '@waterfallmusic/sdk/device-browser'
 import { channelHeading, channelTitle } from '@waterfallmusic/sdk/channel-title'
 import '@waterfallmusic/sdk/column-stack'
 import type { DeviceChoice, MusicAddDevice } from '@waterfallmusic/sdk/device-browser'
-import { takeOff } from '@waterfallmusic/sdk/device-removal'
 import type { ChainApp, DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -46,7 +45,7 @@ import '@waterfallmusic/sdk/note-meter'
 import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
 import { trackFit } from '@waterfallmusic/sdk/device-fit'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
-import { DevicePrograms, programNames, programsFor } from '@waterfallmusic/sdk/programs'
+import { DevicePrograms, programNames, programsFor, takeOff } from '@waterfallmusic/sdk/programs'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { type DeviceContext, deviceView, scenes } from '@waterfallmusic/sdk/track-device-view'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
@@ -487,7 +486,7 @@ export class MusicTrackChain extends SequencePanel {
         else if (alone) this.shut = e.detail
         else this.fold(device, e.detail)
       }}
-      @remove-device=${() => removable && takeOff(this.project, device)}
+      @remove-device=${() => removable && takeOff(device)}
       @move-device=${(e: CustomEvent<number>) => canMoveTo(device, e.detail) && device.moveTo?.(e.detail)}
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}

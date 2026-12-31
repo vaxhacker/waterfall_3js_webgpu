@@ -376,6 +376,7 @@ export class MusicProject extends EventTarget {
     if (opening) {
       this.visit = opening
       this.opened++
+      this.wf33Program = undefined
       // An instrumentless track can still connect its first instrument automatically.
       const playing = this.withInstrument()
       this.unrouted.clear()
@@ -386,11 +387,15 @@ export class MusicProject extends EventTarget {
     this.tracksChanged()
   }
 
+  /** The track gets its own program back when WF-33 leaves. */
+  wf33Program: { readonly channel: number; readonly track: string; readonly program: number } | undefined
+
   /** Track identities, recordings and automatic first outputs belong to the current branch. */
   editState() {
     return {
       scene: this.visit,
       opened: this.opened,
+      wf33Program: this.wf33Program,
       owners: [...this.owners],
       unrouted: [...this.unrouted],
     }
@@ -440,6 +445,7 @@ export class MusicProject extends EventTarget {
         this.lanes = lanes
         this.visit = state.scene
         this.opened = state.opened
+        this.wf33Program = state.wf33Program
         this.owners.clear()
         for (const [slot, owner] of state.owners) this.owners.set(slot, owner)
         this.unrouted.clear()

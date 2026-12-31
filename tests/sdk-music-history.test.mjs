@@ -92,13 +92,183 @@ test('every edit in the piano roll is a step with its name', t => {
   assert.deepEqual(pitches(), [60, 64], 'The notes come back after ×')
 })
 
+const api = await bundle(`
+  export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicTransport } from '@waterfallmusic/sdk/transport'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { trackDevices, addDevice } from '@waterfallmusic/sdk/track-devices'
+  export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+  export { chooseSnapshot } from '@waterfallmusic/sdk/generators/onedrop'
+`)
+
+async function oneDrop(t, tracks = 1) {
+  const { song, s, transport, run, midi } = playing(t, api)
+  s.clock(120, 16)
+  const docs = new api.MusicDocuments(song, transport)
+  const h = new api.MusicHistory(docs)
+  t.after(() => h.close())
+  const patch = api.generatorDefaults(api.generators.onedrop)
+  const set = (n, extra) => s.setGenerator(n, {
+    active: 'onedrop', patches: { onedrop: { ...patch, ...extra } },
+  })
+  for (let n = 1; n <= tracks; n++) set(n)
+  h.look()
+  await transport.play()
+  const { start } = transport
+  const until = at => run(start + at)
+  until(1)
+  const choose = (n = 1) => set(n, api.chooseSnapshot(patch, 2, 8, s.length))
+  const page = (n = 1) => {
+    const { loaded, cue } = s.generator(n).patches.onedrop
+    return [loaded, cue]
+  }
+  const notes = bar => midi().filter(({ at, bytes }) =>
+    bytes[0] === 0x90 && Math.floor((at - start + 1e-6) / 2) === bar).map(({ bytes }) => bytes[1])
+  return { docs, h, s, transport, until, choose, page, notes }
+}
+
+test('Undo of a queued One Drop recall stays undone while the song plays on', async t => {
+  const { h, s, until, choose, page, notes } = await oneDrop(t)
+  const written = () => s.messages().filter(({ bytes }) => bytes[0] === 0x90).map(({ bytes }) => bytes[1])
+  const original = written()
+  choose()
+  h.look()
+  const line = { ...h.line }, armed = h.memory
+  assert.deepEqual(page(), [1, 2])
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  assert.ok(h.redo())
+  until(1.95)
+  assert.deepEqual(page(), [1, 2])
+  until(2.03)
+  assert.deepEqual(page(), [2, 0])
+  const recalled = written()
+  assert.notDeepEqual(recalled, original)
+  assert.equal(h.look(), false)
+  assert.deepEqual(h.line, line)
+  assert.ok(h.memory > armed, 'the completed recall costs more than its cue')
+  assert.ok(h.undo())
+  until(2.12)
+  assert.deepEqual(page(), [1, 0])
+  until(6.03)
+  assert.deepEqual(notes(2), original)
+  assert.ok(h.redo())
+  assert.deepEqual(page(), [2, 0])
+  until(10.03)
+  assert.deepEqual(notes(4), recalled)
+  assert.equal(h.size, 2)
+})
+
+for (const when of ['before', 'after']) test('Undo of an edit ' + when + ' the boundary keeps the recalled page', async t => {
+  const { h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  until(when === 'before' ? 1.95 : 2.03)
+  s.renameChannel(1, 'Keys')
+  until(2.04)
+  h.look()
+  const rename = h.line.at
+  assert.equal(rename, choice + 1)
+  // Past tick 8 in the following bar, a rearmed cue would wait another bar.
+  until(3.25)
+  assert.ok(h.undo())
+  until(3.37)
+  assert.equal(s.channelName(1), '')
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(h.look(), false)
+  assert.equal(h.line.at, choice)
+  assert.equal(h.ahead(), rename)
+  assert.ok(h.undo())
+  until(3.5)
+  assert.deepEqual(page(), [1, 0])
+  assert.ok(h.go(rename))
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(s.channelName(1), 'Keys')
+})
+
+for (const when of ['during', 'after']) test('a recall ' + when + ' Redo completes its step and keeps the next one', async t => {
+  const { h, s, transport, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  s.renameChannel(1, 'Keys')
+  h.look()
+  const rename = h.line.at
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  until(2.03)
+  assert.deepEqual(page(), [1, 0])
+  if (when === 'during')
+    transport.addEventListener('change', () => s.advanceGenerators(transport.elapsed, true), { once: true })
+  assert.ok(h.redo())
+  until(2.16)
+  assert.deepEqual(page(), [2, 0])
+  assert.equal(h.look(), false)
+  assert.equal(h.line.at, choice)
+  assert.equal(h.ahead(), rename)
+  assert.ok(h.redo())
+  assert.equal(s.channelName(1), 'Keys')
+  assert.deepEqual(page(), [2, 0])
+  assert.ok(h.undo())
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+})
+
+test('two choices on different tracks stay separate when their pages turn together', async t => {
+  const { h, choose, page, until } = await oneDrop(t, 2)
+  choose(1)
+  h.look()
+  choose(2)
+  h.look()
+  until(2.1)
+  assert.deepEqual([page(1), page(2)], [[2, 0], [2, 0]])
+  assert.ok(h.undo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [1, 0]])
+  assert.ok(h.undo())
+  assert.deepEqual([page(1), page(2)], [[1, 0], [1, 0]])
+  assert.ok(h.redo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [1, 0]])
+  assert.ok(h.redo())
+  assert.deepEqual([page(1), page(2)], [[2, 0], [2, 0]])
+})
+
+test('two generators advance once in a held gesture and Undo takes the whole gesture', async t => {
+  const { h, s, choose, page } = await oneDrop(t)
+  const heard = []
+  s.addEventListener('generator-advance', () => heard.push([page(), page(2)]))
+  h.begin()
+  choose()
+  choose(2)
+  s.advanceGenerators(1.9, true)
+  s.advanceGenerators(2, true)
+  s.advanceGenerators(2.1, true)
+  assert.deepEqual(heard, [[[1, 2], [1, 2]]])
+  h.end()
+  assert.equal(h.size, 2)
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+  assert.equal(s.generator(2).active, null)
+  assert.ok(h.redo())
+  assert.deepEqual([page(), page(2)], [[2, 0], [2, 0]])
+})
+
+test('the first recall on a desk with no edits updates the starting song', async t => {
+  const { docs, h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.close()
+  const fresh = new api.MusicHistory(docs)
+  t.after(() => fresh.close())
+  until(2.03)
+  assert.equal(fresh.look(), false)
+  assert.equal(fresh.size, 0)
+  s.renameChannel(1, 'Keys')
+  assert.ok(fresh.undo())
+  assert.deepEqual(page(), [2, 0])
+})
+
 test('undoing the key lets a held MIDI note sound on', async t => {
-  const api = await bundle(`
-    export { MusicProject } from '@waterfallmusic/sdk/project'
-    export { MusicTransport } from '@waterfallmusic/sdk/transport'
-    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
-    export { MusicHistory } from '@waterfallmusic/sdk/history'
-  `)
   const { song, s, transport, run, midi } = playing(t, api)
   s.setNotes(1, { length: 64, notes: [{ at: 0, length: 60, note: 63, velocity: 100 }] })
   const h = new api.MusicHistory(new api.MusicDocuments(song, transport))
@@ -123,12 +293,6 @@ test('undoing the key lets a held MIDI note sound on', async t => {
 })
 
 test('undoing the swing while a song plays keeps every MIDI note', async t => {
-  const api = await bundle(`
-    export { MusicProject } from '@waterfallmusic/sdk/project'
-    export { MusicTransport } from '@waterfallmusic/sdk/transport'
-    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
-    export { MusicHistory } from '@waterfallmusic/sdk/history'
-  `)
   const { song, s, transport, run, midi } = playing(t, api)
   transport.loop = false
   s.clock(120, 16)
@@ -231,7 +395,7 @@ test('one history step covers a route, layer, channel or removal and redo return
   check(() => p.routeAudio(1, b))
   check(() => p.routeStrip(a, b))
   check(() => p.listenTo(b, a))
-  check(() => takeOff(p, trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
+  check(() => takeOff(trackDevices(p, 1).find(d => d.entry.key === 'chain:pitch')))
   check(() => p.removeMidiTrack(2))
   check(() => p.removeAudioTrack(b))
   check(() => p.removeReturn('A'))
@@ -307,13 +471,6 @@ test('a bounded tree coalesces old edits, keeping the start, forks and current e
 })
 
 test('recording cost during playback on 16 MIDI tracks and 60 devices', async t => {
-  const api = await bundle(`
-    export { MusicProject } from '@waterfallmusic/sdk/project'
-    export { MusicTransport } from '@waterfallmusic/sdk/transport'
-    export { MusicDocuments } from '@waterfallmusic/sdk/documents'
-    export { MusicHistory } from '@waterfallmusic/sdk/history'
-    export { trackDevices, addDevice } from '@waterfallmusic/sdk/track-devices'
-  `)
   const { song, s, transport, run, ctx, struck } = playing(t, api)
   while (song.tracks.midi.length < 16) song.addMidiTrack()
   // 16 sequencers, WF-33, 32 pitch and timing devices and 11 velocity devices.

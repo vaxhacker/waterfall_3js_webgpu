@@ -441,20 +441,25 @@ export class StepSequence extends EventTarget {
    * their page, so that an echo of them does not change its notes. */
   advanceGenerators(seconds: number, running = false) {
     const tick = this.generatorPosition(seconds)
-    let noted = !running
+    let advancing = false
     for (const [i, state] of this.sources.entries()) {
       if (!state.active) continue
       const p = state.patches[state.active]
       if (!p) continue
       const delta = generators[state.active]!.advance?.(p, tick)
       if (!delta) continue
-      if (!noted) this.keepPlayedBars(seconds)
-      noted = true
+      if (!advancing) {
+        this.dispatchEvent(new Event('generator-advance'))
+        if (running) this.keepPlayedBars(seconds)
+        advancing = true
+      }
       this.setGenerator(i + 1, {
         ...state,
         patches: { ...state.patches, [state.active]: { ...p, ...delta } },
       })
     }
+    // An edit in the same turn can already belong to the musician.
+    if (advancing) this.dispatchEvent(new Event('generator-advanced'))
   }
   // The sources of bars that were played before a recall, counted from the
   // start of the performance. They matter as long as their cycle can still ring.

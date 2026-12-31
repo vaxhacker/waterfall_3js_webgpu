@@ -91,6 +91,103 @@ test('one bank serves every track with that device, but each track knows its own
   assert.equal(other().settings.read().curve, 0)
 })
 
+function historyOf(t, { project }) {
+  const transport = new MusicTransport(project)
+  const history = new MusicHistory(new MusicDocuments(project, transport))
+  t.after(() => { history.close(); transport.close(); project.close() })
+  return history
+}
+
+test('Undo and Redo name the Glassfin preset that was edited on each branch', t => {
+  const d = device('chain:glassfin')
+  d.source().load('factory:Shell light')
+  const h = historyOf(t, d)
+  d.write({ bloom: 65 })
+  h.look()
+  assert.deepEqual(now(d), ['Shell light', true])
+  d.source().load('factory:Woven cane')
+  assert.ok(h.look())
+  d.write({ bloom: 66 })
+  h.look()
+  const woven = h.line.at
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Woven cane', false])
+  assert.ok(h.undo())
+  assert.equal(d.read().bloom, 65)
+  assert.deepEqual(now(d), ['Shell light', true])
+  assert.ok(h.redo())
+  assert.deepEqual(now(d), ['Woven cane', false])
+  assert.ok(h.undo())
+  d.write({ bloom: 67 })
+  h.look()
+  assert.ok(h.go(woven))
+  assert.deepEqual([d.read().bloom, ...now(d)], [66, 'Woven cane', true])
+})
+
+test('a preset choice alone adds no step and Undo leaves the User bank alone', t => {
+  const d = device('chain:pitch')
+  const h = historyOf(t, d)
+  d.source().save('Unison')
+  assert.equal(h.look(), false)
+  assert.equal(h.size, 0)
+  d.write({ semitones: 3 })
+  h.look()
+  d.source().load('factory:Fifth up')
+  h.look()
+  d.source().save('Fifth')
+  const bank = names(d, 'User')
+  assert.equal(h.look(), false)
+  assert.equal(h.size, 2)
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Unison', true])
+  assert.ok(h.undo())
+  assert.deepEqual(now(d), ['Unison', false])
+  assert.deepEqual(names(d, 'User'), bank)
+})
+
+test('branches can edit different presets that started with the same sound', t => {
+  const d = device('chain:pitch')
+  const h = historyOf(t, d)
+  d.source().save('Unison')
+  assert.equal(h.look(), false)
+  d.write({ semitones: 3 })
+  h.look()
+  const first = h.line.at
+  assert.ok(h.undo())
+  d.source().load('factory:Default')
+  assert.equal(h.look(), false)
+  d.write({ semitones: 4 })
+  h.look()
+  const second = h.line.at
+  assert.equal(h.size, 2)
+  assert.ok(h.go(first))
+  assert.deepEqual(now(d), ['Unison', true])
+  assert.ok(h.go(second))
+  assert.deepEqual(now(d), ['Default', true])
+})
+
+test('Undo of Open finds the edited presets on both a placement and a chain device', t => {
+  const a = device('constellation:foreverfalls')
+  const b = device('chain:glassfin', a.project)
+  const transport = new MusicTransport(a.project)
+  const docs = new MusicDocuments(a.project, transport)
+  const h = new MusicHistory(docs)
+  t.after(() => { h.close(); transport.close(); a.project.close() })
+  for (const d of [a, b]) {
+    d.source().load(d.source().list()[1].id)
+    const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
+    d.write({ [dial]: 0 })
+  }
+  const edited = [now(a), now(b)]
+  assert.ok(edited.every(([name, changed]) => name && changed))
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 134 }))
+  assert.deepEqual([now(a), now(b)], [[undefined, false], [undefined, false]])
+  assert.ok(h.undo())
+  assert.deepEqual([now(a), now(b)], edited)
+  assert.ok(h.redo())
+  assert.deepEqual([now(a), now(b)], [[undefined, false], [undefined, false]])
+})
+
 test('the next device in the same place is not called an edit of the last one', () => {
   const d = device('chain:timing')
   d.write({ offsetMs: 20 })
@@ -116,7 +213,7 @@ test('Undo brings a placed device back with its edited preset, and a new one sta
   assert.deepEqual(now(d), [preset.name, true])
   const transport = new MusicTransport(d.project)
   t.after(() => transport.close())
-  undoOf(t, new MusicDocuments(d.project, transport), () => takeOff(d.project, d.find()))()
+  undoOf(t, new MusicDocuments(d.project, transport), () => takeOff(d.find()))()
   assert.deepEqual(now(d), [preset.name, true])
   d.find().remove()
   assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])

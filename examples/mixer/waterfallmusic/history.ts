@@ -4,7 +4,7 @@
 import { HistoryTree, type HistoryCursor, type HistoryStep } from '@waterfallsim/sdk/history'
 import type { MusicSong, MusicDocuments } from '@waterfallmusic/sdk/documents'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
-import type { Removal } from '@waterfallmusic/sdk/device-removal'
+import { rememberPrograms, restorePrograms } from '@waterfallmusic/sdk/programs'
 import { sameFields } from '@waterfallmusic/sdk/receiver'
 import { changed, difference, together, type Change, type Direction } from '@waterfallmusic/sdk/song-changes'
 import { stripPlace } from '@waterfallmusic/sdk/chain-place'
@@ -15,6 +15,7 @@ import { songTitle } from '@waterfallmusic/sdk/song-title'
 function localState({ project }: MusicDocuments, mixer?: MusicMixer) {
   return {
     state: project.editState(),
+    programs: rememberPrograms(project.scene),
     pads: project.sampler.rememberPads(),
     prints: mixer?.tracks.map(track => track.rememberPrint()) ?? [],
     mixes: mixer?.tracks.map(track => track.rememberMix()) ?? [],
@@ -31,8 +32,8 @@ export interface SongStep extends HistoryStep {
   readonly change: Change | undefined
 }
 interface Entry extends SongStep {
-  readonly local: LocalChange | undefined
-  readonly removals: readonly Removal[]
+  readonly local: LocalChange
+  readonly clock?: { edit: Change | undefined; delta: Change } | undefined
   readonly bytes: number
 }
 
@@ -40,14 +41,54 @@ interface Entry extends SongStep {
 // Include object overhead as well as the text of paths and values. Sample
 // data is charged once, however many edits share the same recording.
 const allowance = 64 * 1024 * 1024
-function cost(change: Change | undefined, local: LocalChange | undefined) {
+function cost(change: Change | undefined, local: LocalChange) {
   const data = change ? 4 * JSON.stringify(change).length : 0
+  if (local.before === local.after) return 256 + data
+  const programs = 4 * JSON.stringify(local.after.programs).length
   // Local Undo positions retain one reference per previous strip edit.
-  const strips = local?.after.mixes.reduce(
+  const strips = local.after.mixes.reduce(
     (size, mix, i) => size + (mix !== local.before.mixes[i] ? 8 * mix.length + 1024 : 0),
     0,
   )
-  return 256 + data + (local ? 2048 : 0) + (strips ?? 0)
+  return 256 + data + 2048 + programs + strips
+}
+
+function overlaps(edit: Change | undefined, delta: Change): boolean {
+  if (!edit) return false
+  if (!('fields' in edit) || !('fields' in delta)) return true
+  return Object.entries(delta.fields).some(([key, field]) => overlaps(edit.fields[key], field))
+}
+
+function combine(first: Change | undefined, last: Change | undefined) {
+  return first && last ? together(first, last) : (first ?? last)
+}
+
+function authored(step: Entry) {
+  return step.clock ? step.clock.edit : step.change
+}
+
+function revised(step: Entry, change: Change | undefined, clock?: Entry['clock']): Entry {
+  return { ...step, change, clock, bytes: cost(change, step.local) }
+}
+
+function advanced(step: Entry, delta: Change) {
+  const change = combine(step.change, delta)
+  const played = combine(step.clock?.delta, delta)
+  if (step.opened || !played) return revised(step, change)
+  // Undo of an unrelated edit must not arm a page that already played.
+  let edit = authored(step)
+  if (!overlaps(edit, played)) return revised(step, change, { edit, delta: played })
+  // Choices made separately can fall on the same beat.
+  const tracks = 'fields' in played && played.fields.tracks
+  if (!tracks || !('fields' in tracks) || Object.keys(tracks.fields).length === 1)
+    return revised(step, change)
+  let clock: Change | undefined
+  for (const [n, track] of Object.entries(tracks.fields)) {
+    const turn = { fields: { tracks: { fields: { [n]: track } } } }
+    if (overlaps(edit, turn)) edit = combine(edit, turn)
+    else clock = combine(clock, turn)
+  }
+  return revised(step, change, clock && { edit, delta: clock })
 }
 
 function differentPads(a: Local, b: Local) {
@@ -70,8 +111,8 @@ export class MusicHistory extends EventTarget {
   private bytes = 0
   private queued = false
   private applying = false
+  private advancing = false
   private held = false
-  private removals: Removal[] = []
   private program: string | undefined
 
   constructor(
@@ -96,19 +137,14 @@ export class MusicHistory extends EventTarget {
     }
     watch(project, 'change', 'tracks', 'audio-name')
     watch(project.sequence, 'channel-name', 'pattern-edit', 'generator-patch')
+    project.sequence.addEventListener('generator-advance', this.beforeAdvance, { signal })
+    project.sequence.addEventListener('generator-advanced', this.afterAdvance, { signal })
     watch(transport, 'change')
     watch(project.clips.events, 'clips-change', 'clip-mix')
     project.addEventListener(
       'device-program',
       event => {
         if (this.queued) this.program = (event as CustomEvent<string>).detail
-      },
-      { signal },
-    )
-    project.addEventListener(
-      'device-removed',
-      event => {
-        if (!this.applying) this.removals.push((event as CustomEvent<Removal>).detail)
       },
       { signal },
     )
@@ -167,7 +203,7 @@ export class MusicHistory extends EventTarget {
     if (this.queued) this.look()
   }
   private readonly queue = () => {
-    if (this.applying || this.queued) return
+    if (this.applying || this.advancing || this.queued) return
     this.queued = true
     if (!this.held)
       queueMicrotask(() => {
@@ -175,12 +211,31 @@ export class MusicHistory extends EventTarget {
       })
   }
 
+  private readonly beforeAdvance = () => {
+    if (this.held && !this.applying) return
+    if (this.queued) this.look()
+    this.advancing = true
+  }
+  private readonly afterAdvance = () => {
+    if (this.advancing && !this.applying && this.fold()) this.dispatchEvent(new Event('change'))
+  }
+
+  /** A page turn completes the current edit without moving the cursor. */
+  private fold() {
+    this.advancing = false
+    const song = this.documents.historySong()
+    const step = this.steps.get(this.line.at)
+    const delta = step && difference(this.seen, song)
+    this.seen = song
+    if (!step || !delta) return false
+    this.replace(advanced(step, delta))
+    return true
+  }
+
   /** Synchronous boundary for hosts making several edits in one turn. */
   look(opened = false) {
-    if (this.applying || this.scope.signal.aborted) return false
+    if (this.applying || this.advancing || this.scope.signal.aborted) return false
     this.queued = false
-    const removals = this.removals
-    this.removals = []
     const program = this.program
     this.program = undefined
     const song = this.documents.historySong()
@@ -191,11 +246,16 @@ export class MusicHistory extends EventTarget {
     const print = next.prints.findIndex((take, i) => take.buffer !== before.prints[i]?.buffer)
     const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
     const takes = pads || print >= 0 || mix >= 0
-    if (!change && !takes) return false
-    const local =
-      takes || next.pads !== before.pads || !sameFields(before.state, next.state)
-        ? { before, after: next }
-        : undefined
+    const programs = !sameFields(before.programs, next.programs)
+    if (!change && !takes) {
+      // Naming the same sound only changes the starting point of the next edit.
+      if (programs) this.local = next
+      return false
+    }
+    // Two branches can start with the same sound under different names.
+    // Share unchanged snapshots, but keep the choice on each branch.
+    const modified = takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
+    const local = { before, after: modified ? next : before }
     const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
       stripPlace(this.documents.project, bus),
     )
@@ -213,7 +273,6 @@ export class MusicHistory extends EventTarget {
       parent: this.line.at,
       at: Date.now(),
       ...words,
-      removals: opened ? [] : removals,
       opened,
       change,
       local,
@@ -221,7 +280,7 @@ export class MusicHistory extends EventTarget {
     })
     this.line.at = this.line.tip = id
     this.seen = song
-    this.local = next
+    this.local = local.after
     this.prune()
     this.dispatchEvent(new Event('change'))
     return true
@@ -251,22 +310,31 @@ export class MusicHistory extends EventTarget {
     }
     let song = this.seen
     let local = this.local
+    let programs = local.programs
     let crossedOpen = false
-    const finish: (() => void)[] = []
+    const updates = new Map<number, Entry>()
     const cross = (at: number, side: Direction) => {
-      const step = this.steps.get(at)!
+      let step = updates.get(at) ?? this.steps.get(at)!
       crossedOpen ||= step.opened
-      const restoring = side === 'before'
-      for (const apply of restoring ? step.removals.toReversed() : step.removals)
-        finish.push(() => apply(restoring))
+      // Carry the played page back until we cross the edit that queued it.
+      // Publish the new differences only if the jump succeeds.
+      if (side === 'before' && step.clock) {
+        const { edit, delta } = step.clock
+        step = revised(step, edit)
+        updates.set(at, step)
+        const parent = this.steps.get(step.parent)
+        if (parent) updates.set(parent.id, advanced(parent, delta))
+      }
       if (step.change) song = changed(song, step.change, side) as MusicSong
-      if (step.local) local = step.local[side]
+      programs = step.local[side].programs
+      if (step.local.before !== step.local.after) local = step.local[side]
     }
     let apply: () => boolean
     try {
       for (const at of from) cross(at, 'before')
       for (const at of to.reverse()) cross(at, 'after')
       apply = this.documents.prepareRevision(song, local.state, crossedOpen, () => {
+        restorePrograms(local.state.scene, programs)
         if (local.pads !== this.local.pads) local.pads.restore()
         for (const [i, take] of local.prints.entries())
           if (take.buffer !== this.local.prints[i]?.buffer) take.restore()
@@ -278,12 +346,13 @@ export class MusicHistory extends EventTarget {
     this.applying = true
     try {
       if (!apply()) return false
+      for (const step of updates.values()) this.replace(step)
       this.steps.go(this.line, id)
-      for (const apply of finish) apply()
       this.seen = song
       this.local = localState(this.documents, this.mixer)
     } finally {
       this.applying = false
+      if (this.advancing) this.fold()
     }
     this.dispatchEvent(new Event('change'))
     return true
@@ -291,7 +360,6 @@ export class MusicHistory extends EventTarget {
 
   private account(step: Entry, count: 1 | -1) {
     this.bytes += count * step.bytes
-    if (!step.local) return
     const include = (source: object, bytes: number) => {
       const before = this.samples.get(source) ?? 0
       if (!before) this.bytes += bytes
@@ -310,6 +378,10 @@ export class MusicHistory extends EventTarget {
   private keep(step: Entry) {
     this.steps.set(step.id, step)
     this.account(step, 1)
+  }
+  private replace(step: Entry) {
+    this.bytes += step.bytes - this.steps.get(step.id)!.bytes
+    this.steps.set(step.id, step)
   }
   private drop(step: Entry) {
     this.steps.delete(step.id)
@@ -330,19 +402,18 @@ export class MusicHistory extends EventTarget {
         }
         break
       }
-      const change =
-        old.change && next.change ? together(old.change, next.change) : (old.change ?? next.change)
-      const local =
-        old.local && next.local
-          ? { before: old.local.before, after: next.local.after }
-          : (old.local ?? next.local)
+      const change = combine(old.change, next.change)
+      const local = { before: old.local.before, after: next.local.after }
+      const opened = old.opened || next.opened
+      const delta = combine(old.clock?.delta, next.clock?.delta)
+      const edit = delta && combine(authored(old), authored(next))
       this.drop(old)
       this.drop(next)
       this.keep({
         ...next,
+        clock: delta && !opened && !overlaps(edit, delta) ? { edit, delta } : undefined,
         name: 'Earlier edits',
-        opened: old.opened || next.opened,
-        removals: [...old.removals, ...next.removals],
+        opened,
         parent: old.parent,
         change,
         local,

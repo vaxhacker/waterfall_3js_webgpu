@@ -15,8 +15,7 @@ const { outputFiles } = await build({
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { MusicHistory } from '@waterfallmusic/sdk/history'",
-        "export { takeOff } from '@waterfallmusic/sdk/device-removal'",
-        "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { programSource, programsFor, stepProgram, takeOff } from '@waterfallmusic/sdk/programs'",
         "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
         "export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'",
@@ -67,7 +66,7 @@ export function exportPlan(project: MusicProject, only?: Bus, trace = false, pri
 })
 export const {
   MusicHistory, studioApp, takeOff, savedPatch,
-  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
+  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, instruments,
   presetSheet, presetTags, presetWords,
   loopCeiling, loopGrowth, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
   spareStrips, createInsert, createMixer, checkedMixRouting, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
