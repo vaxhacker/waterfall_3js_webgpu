@@ -3727,7 +3727,6 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           html,
           {
             label: 'Loop ' + name,
-            hint: length ? 'Return to manual level' : 'Play saved curve',
             pressed: !!length,
             disabled: idle,
           },
@@ -3738,7 +3737,6 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           html,
           {
             label: name + ' loop length in sixteenths',
-            hint: 'Loop length in sixteenths',
             setting: 'len' + i,
             disabled: idle,
           },
@@ -3750,7 +3748,6 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           html,
           {
             label: '64 points in the ' + name + ' curve',
-            hint: 'Points of the curve',
             pressed: fine,
             disabled: idle,
           },

@@ -318,13 +318,8 @@ function face(f: Face) {
     <div class="ll-foot">
       ${keyButton(html, { label: frozen ? 'Resume' : 'Freeze', pressed: frozen }, frozen ? 'Resume' : 'Freeze', () => change({ hold: frozen ? -1 : capture() }))}
       <span>${p.page === 1 ? rows.length + ' rows' : held.length + ' held'}</span>
-      ${since >= 0 ? keyButton(html, { label: 'Restore', hint: 'Restore earlier entries' }, 'Restore', () => change({ since: -1, page: 1 })) : null}
-      ${keyButton(
-        html,
-        { label: 'Clear log', hint: 'Hide log entries through this step on every loop' },
-        'Clear log',
-        () => change({ since: capture(), page: 1 }),
-      )}
+      ${since >= 0 ? keyButton(html, { label: 'Restore' }, 'Restore', () => change({ since: -1, page: 1 })) : null}
+      ${keyButton(html, { label: 'Clear log' }, 'Clear log', () => change({ since: capture(), page: 1 }))}
     </div>
   </section>`
 }

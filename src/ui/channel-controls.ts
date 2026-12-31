@@ -133,7 +133,6 @@ export class MixerSendMode extends LitElement {
     return html`Sends ${toggleButton({
       text: pre ? 'Pre' : 'Post',
       label: this.label + ' Pre', pressed: pre,
-      hint: pre ? 'Before pan, level and mute' : 'After pan, level and mute',
     }, () => emit<SendMode>(this, 'send-mode-change', pre ? 'post' : 'pre'))}`
   }
 }

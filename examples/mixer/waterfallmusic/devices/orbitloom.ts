@@ -1066,16 +1066,14 @@ function face(f: Face) {
   function select(key: string, label = '') {
     const field = fields.get(key)!
     const off = field.shown?.(p) === false
-    const distance = key.startsWith('source') && p[key] === 7 && active.length < 2
     const rows = series(field.max - field.min + 1).map(i => ({
       id: String(i + field.min),
       label: field.choices?.[i] ?? String(i + field.min),
       blocked: unavailable(key, i + field.min),
     }))
-    const hint = distance ? field.label + '. Distance needs two active paths' : undefined
     return html`<label class="ol-choice">${label ? html`<span>${label}</span>` : null}${rowMenu(
       html,
-      { label: field.label, hint, disabled: off },
+      { label: field.label, disabled: off },
       rows,
       String(p[key]),
       id => put(key, Number(id)),

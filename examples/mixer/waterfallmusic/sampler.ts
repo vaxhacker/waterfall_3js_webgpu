@@ -541,7 +541,6 @@ export class SamplerPanel extends SequencePanel {
             text: gate ? 'Gate' : 'One shot',
             label: 'Gate',
             pressed: gate,
-            hint: 'Gate stops at note off. One shot continues to the trim boundary.',
           },
           () => edit({ gate: !gate }),
         )}

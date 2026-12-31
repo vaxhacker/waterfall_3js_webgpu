@@ -1140,12 +1140,7 @@ function face(input: Face) {
   <div class="driftFace">
     <div class="dbTools">
       ${['source', 'path', 'division', 'count', 'trigger'].map(select)}
-      ${keyButton(
-        html,
-        { label: 'Hold', hint: 'Latch the current scene', pressed: p.hold === 1 },
-        html`<i class="dbLed"></i>Hold`,
-        toggle,
-      )}
+      ${keyButton(html, { label: 'Hold', pressed: p.hold === 1 }, html`<i class="dbLed"></i>Hold`, toggle)}
       ${keyButton(html, { label: 'Morph', pressed: p.hold === 2 }, html`<i class="dbLed"></i>Morph`, morph)}
     </div>
     ${p.hold === 2 ? html`<div class="dbFields dbMorph">${control('morph', false)}</div>` : null}

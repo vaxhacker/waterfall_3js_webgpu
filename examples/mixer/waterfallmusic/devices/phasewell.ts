@@ -1173,7 +1173,7 @@ function editor(f: Face) {
         paired ? 'Rand' : 'Stir row',
         () => (paired ? change({ tool: 2 }) : change(mutate(p, row, false))),
       )}
-      ${keyButton(html, { label: 'Stir all', hint: 'Randomize all eight rows' }, 'Stir all', () =>
+      ${keyButton(html, { label: 'Stir all' }, 'Stir all', () =>
         paired ? stirAll(f) : change(mutate(p, row, true)),
       )}
     </div>

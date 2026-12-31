@@ -256,7 +256,6 @@ function face(state: Face) {
         html,
         {
           label: 'Fill',
-          hint: 'Generate values for this lane and advance the seed',
           style: selectStyle(mint, false),
         },
         'Fill',
