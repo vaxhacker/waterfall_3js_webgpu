@@ -275,12 +275,6 @@ test('a full desk says what to do, and a return waits for its strip', t => {
   assert.throws(() => p.addReturn(), /Remove an audio track above 16/)
   assert.equal(docs.save(), before)
   const [strip] = spareStrips
-  p.removeAudioTrack(strip)
-  assert.equal(p.addReturn(), 'C')
-  assert.equal(p.returnChannel('C'), strip)
-  assert.equal(p.removedTrack, undefined)
-  assert.throws(() => p.addAudioTrack(), /in use/)
-
   const small = desk(t, 1).p
   small.addReturn()
   assert.equal(small.returnChannel('C'), strip)

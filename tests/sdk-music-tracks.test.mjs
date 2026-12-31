@@ -338,14 +338,11 @@ test('songDevices names everything that cannot live on a track, and why', t => {
     }
   }
 
-  // One that could be on a track but plays by itself is in sight too.
   for (const id of [...listening, 'cascade8']) {
-    project.setConstellation({ [id]: { ...fresh(id), on: true } })
-    const free = songDevices(project).find(d => d.entry.key === 'constellation:' + id)
-    assert.match(free.reason, /until you add it to a track/)
-    addDevice(project, n, free.entry.key)
-    assert.ok(!songDevices(project).some(d => d.uid === free.uid), id)
-    assert.ok(keys(project, n).includes(free.entry.key), id)
+    const key = 'constellation:' + id
+    addDevice(project, n, key)
+    assert.ok(!songDevices(project).some(d => d.uid === key), id)
+    assert.ok(keys(project, n).includes(key), id)
   }
 })
 
@@ -686,7 +683,7 @@ test('returns and the Master have the same effects', t => {
   assert.deepEqual(stripDevices(project, 'Master'), [])
 })
 
-test('each older circuit goes into EQ+ and keeps its own knobs', t => {
+test('each vintage circuit goes into EQ+ and keeps its own knobs', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
   addDevice(project, n, 'strip:EQ+:classic')

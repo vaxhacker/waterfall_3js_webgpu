@@ -150,6 +150,7 @@ export function checkedGenerator(state: GeneratorState): GeneratorState {
       throw TypeError('Unknown MIDI generator')
     patches[id] = readDevicePatch(generators[id]!, p)
   }
+  if (state.active) patches[state.active] ??= generatorDefaults(generators[state.active]!)
   return { active: state.active, patches, ...(state.layer === undefined ? {} : { layer: state.layer }) }
 }
 

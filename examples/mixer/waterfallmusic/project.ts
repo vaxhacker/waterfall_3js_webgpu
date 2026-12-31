@@ -726,10 +726,13 @@ export class MusicProject extends EventTarget {
   // Music owns this rack separately from the receiver's Studio settings.
   // Share a stable snapshot with device panels and the playback scheduler.
   readonly placements: DeviceOwners = new DeviceOwners(this, () => this.changed())
+  private resting: readonly StudioModulator[] = Object.freeze([])
   /** The song-wide modulation apps that are switched off. The song keeps their settings. */
-  appsOff: readonly StudioModulator[] = Object.freeze([])
-  switchOff(apps: readonly StudioModulator[]) {
-    this.appsOff = Object.freeze(studioModulators.filter(id => apps.includes(id)))
+  get bypassedApps() {
+    return this.resting
+  }
+  set bypassedApps(apps: readonly StudioModulator[]) {
+    this.resting = Object.freeze(studioModulators.filter(id => apps.includes(id)))
     this.changed()
   }
   private rack: Rack = Object.freeze({})
@@ -1567,7 +1570,7 @@ export class MusicProject extends EventTarget {
     return this.cached
   }
   get performance() {
-    return { ...performancePatch(this.settings, this.appsOff), ...this.offsets }
+    return { ...performancePatch(this.settings, this.resting), ...this.offsets }
   }
   readonly readTime = () => this.at
   private depth = 0
@@ -1628,13 +1631,13 @@ export class MusicProject extends EventTarget {
     const tempo = patch.audioTempo
     // A bypass mask needs a materialized patch. An ordinary drag can use
     // the existing view or read through the receiver's private frame.
-    const s = this.cached ?? (this.appsOff.length ? this.settings : this.receiver.editBase())
+    const s = this.cached ?? (this.resting.length ? this.settings : this.receiver.editBase())
     // Removing and restoring a device or strip must not resample the song's modulation clock.
-    const playing = performancePatch(s, this.appsOff)
+    const playing = performancePatch(s, this.resting)
     const volume = patch.audioLevel !== undefined && Object.keys(patch).length === 1
     // Supplying the assignments explicitly keeps a hand edit of a resting
     // Octopus input from writing through its arms into the saved patch.
-    if (!patch.octopus && this.appsOff.includes('octopus')) patch = { ...patch, octopus: s.octopus }
+    if (!patch.octopus && this.resting.includes('octopus')) patch = { ...patch, octopus: s.octopus }
     // The Studio edit frame owns every derived change too (including
     // linked tape decks and macros). Keep the main fader out of song time.
     const edited = patchView(s, patch)
@@ -1770,7 +1773,7 @@ export class MusicProject extends EventTarget {
       sampler: this.sampler.describe(),
       constellation: structuredClone(this.rack),
       ...(this.placements.saved && { devices: structuredClone(this.placements.saved) }),
-      ...(this.appsOff.length && { appsOff: [...this.appsOff] }),
+      bypassedApps: this.resting,
       settings: structuredClone(this.settings),
       inputs: musicInputs.map(({ id, name }) => ({
         id,

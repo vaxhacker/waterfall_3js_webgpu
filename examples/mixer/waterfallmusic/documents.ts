@@ -21,7 +21,7 @@ import {
   type MusicTracks,
   readTrackLayout,
 } from '@waterfallmusic/sdk/project'
-import { patchKeys, sameFields as same, savedPatch } from '@waterfallmusic/sdk/receiver'
+import { patchKeys, sameFields as same, savedPatch, withoutEffects } from '@waterfallmusic/sdk/receiver'
 import type { MidiChain, MidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -69,7 +69,8 @@ export interface MusicSong {
   chains: MidiChain[]
   audioTo: AudioDestination[]
   trackLayout: MusicTracks
-  mixer?: { audio: number; names: string[]; midi: number; midiNames: string[]; extra: Record<string, never> }
+  /** The names somebody gave to audio and MIDI tracks. */
+  mixer?: { names: readonly string[]; midiNames: string[] }
   samplerChannel: number
   tracks: (MidiTrack & {
     steps: Step[]
@@ -89,7 +90,7 @@ export interface MusicSong {
   /** Devices that have a track of their own. */
   devices?: DeviceList
   /** The song-wide modulation apps that are switched off. */
-  appsOff?: StudioModulator[]
+  bypassedApps: readonly StudioModulator[]
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
   clipOutputs: [AudioDestination, AudioDestination]
@@ -101,7 +102,7 @@ export interface MusicSong {
 }
 
 /** The one song format that this desk writes and reads. */
-const songVersion = 3
+const songVersion = 4
 const limit = 8 * 1024 * 1024
 const buses = musicInputs.map(strip => strip.id)
 /** The fields of a song. An optional one is only there when it holds something. */
@@ -122,6 +123,7 @@ const needed = [
   'audioTo',
   'clipOutputs',
   'sendModes',
+  'bypassedApps',
   'settings',
 ] as const satisfies readonly (keyof MusicSong)[]
 const optional = [
@@ -130,7 +132,6 @@ const optional = [
   'stripFeeds',
   'constellation',
   'devices',
-  'appsOff',
   'returns',
   'beatUnit',
   'loopRange',
@@ -156,6 +157,8 @@ function savedGenerator(generator: GeneratorState) {
   return generator.active || generator.layer || Object.keys(generator.patches).length ? { generator } : {}
 }
 
+/** The apps of a list, each once and in the order in which a song keeps them. */
+const known = (apps: readonly unknown[]) => studioModulators.filter(id => apps.includes(id))
 const routes = (sequence: Px24XXL) => channelNumbers.map(n => sequence.routing(n))
 
 function savedBank(sequence: Px24XXL, track: number) {
@@ -239,7 +242,7 @@ function checkedSongReturns(song: MusicSong) {
   return returns
 }
 
-function readSong(text: string, revision = false) {
+function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
     if (
@@ -282,20 +285,16 @@ function readSong(text: string, revision = false) {
   const layout = song.mixer
   if (layout !== undefined) {
     if (
-      !fields(layout, ['audio', 'midi', 'names', 'midiNames', 'extra']) ||
-      layout.midi !== channelNumbers.length ||
-      layout.audio !== mixerBuses.length ||
+      !fields(layout, ['names', 'midiNames']) ||
       !Array.isArray(layout.midiNames) ||
-      layout.midiNames.length !== layout.midi ||
+      layout.midiNames.length !== channelNumbers.length ||
       !Array.isArray(layout.names) ||
-      layout.names.length !== 32 ||
-      layout.names.slice(layout.audio).some(name => name !== '') ||
-      !fields(layout.extra, []) ||
+      layout.names.length !== mixerBuses.length ||
+      (!layout.names.some(Boolean) && !layout.midiNames.some(Boolean)) ||
       [...layout.names, ...layout.midiNames].some(name => channelName(name) !== name)
     )
       throw TypeError('Invalid mixer layout.')
     for (const [i, name] of layout.midiNames.entries()) sequence.renameChannel(i + 1, name)
-    if (!layout.names.some(Boolean) && !layout.midiNames.some(Boolean)) delete song.mixer
   }
   if (song.constellation !== undefined) {
     const rack = readRack(song.constellation)
@@ -305,10 +304,8 @@ function readSong(text: string, revision = false) {
   }
   if (song.devices !== undefined)
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
-  if (song.appsOff !== undefined) {
-    const known = studioModulators.filter(id => song.appsOff!.includes(id))
-    if (!known.length || !same(known, song.appsOff)) throw TypeError('Invalid list of switched-off apps.')
-  }
+  if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
+    throw TypeError('Invalid list of switched-off apps.')
   if (
     !Array.isArray(song.clipOutputs) ||
     song.clipOutputs.length !== 2 ||
@@ -381,10 +378,12 @@ function readSong(text: string, revision = false) {
   if (song.trackLayout.audio.length > audioTrackLimit)
     throw RangeError(`Expected up to ${audioTrackLimit} audio tracks.`)
   if (song.returns !== undefined) song.returns = checkedSongReturns(song)
-  // A setting that is there with its default compares as equal to one that is
-  // left out. A step of History has already left those out.
-  const patch = checkedPatch(song.settings)
-  song.settings = revision ? patch : savedPatch(patch)
+  // A setting may be there with its default. Links to an effect that this desk
+  // does not have may not, as they would be lost without a word.
+  const patch = savedPatch(checkedPatch(song.settings))
+  if (!same(patch, savedPatch(withoutEffects({ ...defaults, ...patch }))))
+    throw TypeError('Unexpected Studio settings or routes.')
+  song.settings = patch
   return { song, sequence }
 }
 
@@ -498,15 +497,11 @@ export class MusicDocuments extends EventTarget {
   private readonly rows = new WeakMap<object, ScoreRow>()
   private written: { version: number; score: ReturnType<typeof score> } | undefined
   private snapshot(history = false): MusicSong {
-    const { sequence, receiver, constellation, placements, appsOff, submix, stripFeeds } = this.project
+    const { sequence, receiver, constellation, placements, bypassedApps, submix, stripFeeds } = this.project
     const devices = placements.saved
     const midiNames = channelNumbers.map(n => sequence.channelName(n))
     const names = this.project.audioNames
-    // Keep the reserved 32nd audio name empty for the expandable mixer.
-    const mixer =
-      midiNames.some(Boolean) || names.some(Boolean)
-        ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
-        : undefined
+    const mixer = midiNames.some(Boolean) || names.some(Boolean) ? { midiNames, names } : undefined
     if (this.written?.version !== sequence.version) {
       this.written = {
         version: sequence.version,
@@ -524,7 +519,7 @@ export class MusicDocuments extends EventTarget {
       sendModes: this.project.sendModes,
       ...(Object.keys(submix).length ? { submix } : {}),
       ...(devices ? { devices } : {}),
-      ...(appsOff.length ? { appsOff: [...appsOff] } : {}),
+      bypassedApps,
       ...(Object.keys(constellation).length ? { constellation } : {}),
       ...(Object.keys(stripFeeds).length ? { stripFeeds } : {}),
       ...(Object.keys(returns).length ? { returns } : {}),
@@ -555,7 +550,7 @@ export class MusicDocuments extends EventTarget {
     crossedOpen: boolean,
     local: () => void,
   ) {
-    const { song, sequence } = readSong(JSON.stringify(target), true)
+    const { song, sequence } = readSong(JSON.stringify(target))
     if (!same(song, target)) throw TypeError('Invalid song revision')
     const { project, transport } = this
     const { receiver } = project
@@ -592,7 +587,7 @@ export class MusicDocuments extends EventTarget {
               project.setConstellation(song.constellation ?? {})
               project.placements.restore(song.devices, true)
             }
-            if (!same(current.appsOff, song.appsOff)) project.switchOff(song.appsOff ?? [])
+            if (!same(current.bypassedApps, song.bypassedApps)) project.bypassedApps = song.bypassedApps
             if (settings) receiver.restorePatch(current.settings, song.settings, song.tempo)
             if (song.concertA !== receiver.tuning) receiver.tuneA(song.concertA)
             for (const bus of buses) {
@@ -634,7 +629,7 @@ export class MusicDocuments extends EventTarget {
       for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
-      project.switchOff(song.appsOff ?? [])
+      project.bypassedApps = song.bypassedApps
       project.receiver.setScene({ ...defaults, ...song.settings, tempo: song.tempo, audioTempo: song.tempo })
       project.receiver.tuneA(song.concertA)
       for (const bus of buses) {

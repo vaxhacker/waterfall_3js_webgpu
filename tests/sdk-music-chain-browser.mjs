@@ -559,7 +559,7 @@ async function resizing() {
   assert.ok(await tab.evaluate(() => window.editors.every(el => el.isConnected)), 'Changing columns mounts no editor again')
   await tab.evaluate(kept => localStorage.setItem('waterfallmusic.chain-size.v1', kept), kept)
   // Another mixer opens with the same size.
-  await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
+  await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await document.querySelector('desktop-window')?.updateComplete; await new Promise(requestAnimationFrame); await window.waterfallMusic.desktop.open('midi') })
   await settle(tab)
   assert.equal(Math.round((await box(chain)).width - wide), 16)
   await width.dblclick()

@@ -1,4 +1,4 @@
-import { picked, pickOption } from './music-dropdown.mjs'
+import { picked } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, emptyTrackChecks, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import { returnChecks } from './sdk-music-returns-ui.mjs'

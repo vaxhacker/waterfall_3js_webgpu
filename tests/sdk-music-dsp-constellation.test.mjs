@@ -72,9 +72,9 @@ test('Undertide Reed holds its level at the 64-cycle tape join', t => {
 })
 
 test('Four Otters smooths the internal wrap even at double speed', t => {
-  function jump(patch) {
+  function jump() {
     const engine = otters.otterEngine(rate)
-    engine.set(otters.flight({ ...defaults(otters.device), ...patch, tone: 0, grain: 2048, speed0: 2,
+    engine.set(otters.flight({ ...defaults(otters.device), tone: 0, grain: 2048, speed0: 2,
       depth0: 0, trim: 6, spread: -1, level0: 0.25, level1: 0, level2: 0, level3: 0,
       dropout: 0, repeat: 0, fade: 0.1 }))
     const l = new Float32Array(rate)

@@ -331,12 +331,11 @@ export class MidiSampler extends EventTarget {
     this.replace(pad, { ...slot, settings: s }, group && `${pad}/${group}`)
   }
 
-  /** `version` is the sound version of the song, which decides how it pans. */
-  render(sequence: StepSequence, version?: number): AudioBuffer | undefined {
+  render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
     const { channel } = this.routing
     if (!channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds, undefined, version)
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */

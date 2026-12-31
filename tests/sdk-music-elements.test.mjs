@@ -526,7 +526,7 @@ test('controller destinations leave volume, pan and expression to the channel st
       menu.dispatchEvent(new window.Event('change', { bubbles: true }))
       assert.deepEqual(Object.values(edits.pop()), [13])
     }
-    // A song saved with one of them opens as Off.
+    // A raw editor value for a strip controller displays as Off.
     const key = device.dials.find(f => f.reserved).key
     mount(id, { [key]: 8 })
     const title = device.title + ' ' + device.dials.find(f => f.key === key).label

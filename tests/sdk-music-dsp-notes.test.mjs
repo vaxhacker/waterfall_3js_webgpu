@@ -27,13 +27,13 @@ test('Sky Ladder sustains across the bar and releases on time', () => {
   assert.deepEqual(second.map(n => n.at), [16, 17, 18, 19])
 })
 
-test('Jungle Gym addresses each of its four bars on the PX clock', t => {
+test('Jungle Gym addresses each of its four bars on the PX clock', () => {
   const d = generators.generators.junglegym
   const p = { ...defaults(d), hit0_0: 41, hit0_16: 42, hit0_32: 43, hit0_48: 44 }
-  function first(patch, condition = true) {
+  function first(condition = true) {
     const s = new sequence.StepSequence()
     if (condition) s.setStep(2, 1, { velocity: 1, bar: 4 })
-    s.setGenerator(1, { active: 'junglegym', patches: { junglegym: patch } })
+    s.setGenerator(1, { active: 'junglegym', patches: { junglegym: p } })
     return s.score(1).notes.filter(n => n.note === 36 && n.at % 16 === 0).map(n => n.velocity)
   }
   const bars = first(p)

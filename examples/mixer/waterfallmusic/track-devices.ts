@@ -603,10 +603,12 @@ export function studioApp(project: MusicProject, id: StudioModulator) {
     project,
     settings: studioSettings(project, id),
     get bypassed() {
-      return project.appsOff.includes(id)
+      return project.bypassedApps.includes(id)
     },
-    setBypassed: (off: boolean) =>
-      project.switchOff(off ? [...project.appsOff, id] : project.appsOff.filter(app => app !== id)),
+    setBypassed(off: boolean) {
+      const rest = project.bypassedApps.filter(app => app !== id)
+      project.bypassedApps = off ? [...rest, id] : rest
+    },
   }
 }
 

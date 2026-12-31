@@ -16,7 +16,7 @@ export interface Dial {
    * length in a mode that sets its own. Its value stays. Always shown if omitted. */
   shown?: (patch: Patch) => boolean
   hidden?: boolean
-  /** Values the panel never offers. A saved one reads as the minimum, Off. */
+  /** Values the panel never offers. Raw edits map these to Off. */
   reserved?: readonly number[]
 }
 export function inputLevel(samples?: Float32Array) {
@@ -206,6 +206,6 @@ export interface Device {
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */
-  rings?: boolean | ((patch: Patch) => boolean)
+  rings?: boolean
   face: (state: Face) => TemplateResult
 }

@@ -91,9 +91,9 @@ test('Opal Falls Doppler tracks the requested octave', t => {
 })
 
 test('Highmist shifts a 440 Hz input to an octave in the room feedback', t => {
-  function shifted(patch) {
+  function shifted() {
     const engine = mist.mistKernel(rate)
-    engine.update(mist.roomPlan({ ...defaults(mist.device), ...patch,
+    engine.update(mist.roomPlan({ ...defaults(mist.device),
       mod: 0, pre: 0, diffuse: 0, shimmer: 100, pitch: 12, limit: 0 }, rate))
     const x = tone(440, 2 * rate, 0.1)
     const l = x.slice()

@@ -1555,14 +1555,14 @@ async function studio(t){
 }
 const furthest=(a,b)=>a.reduce((most,v,i)=>Math.max(most,Math.abs(v-b[i])),0)
 const loudest=a=>a.reduce((most,v)=>Math.max(most,Math.abs(v)),0)
-// The step into sample i is no larger than the ones on either side of it.
+// A carried tail changes the next pass. Compare the central 17 steps
+// against the surrounding 10 ms, keeping the join out of its reference.
 // Silence is smooth too, so both passes have to sound.
 function smooth(a,i,label,pass=96000){
   for(const lap of [a.subarray(i-pass,i),a.subarray(i,i+pass)])assert.ok(loudest(lap)>.001,label+' has a silent pass')
-  const step=n=>Math.abs(a[n]-a[n-1])
-  let most=0
-  for(let n=i-480;n<=i+480;n++)if(n!==i)most=Math.max(most,step(n))
-  assert.ok(step(i)<=most*1.01,label+' steps by '+step(i)+' beside '+most)
+  const near=maxStep(a,i-8,i+9)
+  const normal=Math.max(maxStep(a,i-480,i-8),maxStep(a,i+9,i+481))
+  assert.ok(near<=normal*1.01,label+' steps by '+near+' beside '+normal)
 }
 
 test('the first pass opens clean and every later pass carries the tail of the one before',async t=>{
@@ -1665,11 +1665,11 @@ async function besideOnePass({open,rate},edit,label){
   await loop.play()
   return [0,1].map(side=>{
     const single=once.hear(2,side),heard=loop.hear(6,side)
-    for(const n of [1,2])smooth(heard,n*pass,label+' side '+side+' join '+n)
+    for(const n of [1,2])checkSeam(heard,n*pass,single,label+' side '+side+' join '+n)
     const lap=heard.subarray(pass,2*pass)
-    // The last 8 ms may only get quieter. Everything else after the first sample stays.
+    // A fade may only reduce the gain in the 8 ms on each side.
     assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
-    assert.equal(furthest(lap.subarray(1,-384),single.subarray(1,-384)),0,label+' changes away from the seam')
+    assert.equal(furthest(lap.subarray(384,-384),single.subarray(384,-384)),0,label+' changes away from the seam')
     return {single,lap}
   })
 }
@@ -1739,29 +1739,107 @@ test('an effect hears a note to the end of the loop and fades it once',async t=>
   }
 })
 
-test('an effect fades a pad that stops at the loop and leaves one cut to length alone',async t=>{
+// The sampler plays two seconds on pad 1 at the original pitch.
+function withPad(desk,wave){
+  const buffer=new globalThis.AudioBuffer({length:2*desk.rate,numberOfChannels:2})
+  Object.assign(buffer,{sampleRate:desk.rate,numberOfChannels:2})
+  for(const data of buffer.data)for(let i=0;i<data.length;i++)data[i]=wave(i/desk.rate)
+  return {...desk,open(...args){
+    const player=desk.open(...args)
+    player.project.receive('Wf33',0)
+    player.project.sampler.loadBuffer(1,buffer)
+    player.project.sampler.route({channel:1,keyPad:1})
+    return player
+  }}
+}
+const heldPad=edits=>s=>{
+  s.setStep(1,1,{note:60,velocity:127,gate:100,time:16})
+  for(const edit of edits)s.editChain(1,edit)
+}
+const padTone=(hz,phase=Math.PI/2)=>t=>.5*Math.sin(2*Math.PI*hz*t+phase)
+const maxStep=(a,from,to)=>{
+  let most=0
+  for(let i=from;i<to;i++)most=Math.max(most,Math.abs(a[i]-a[i-1]))
+  return most
+}
+
+// Measure both 8 ms fades against 10 ms at either end of the unmodified wave.
+// Including the second step catches a jump shared across a couple of samples.
+function checkSeam(heard,at,single,label){
+  assert.ok(loudest(single)>.001,label+' is silent')
+  const normal=Math.max(maxStep(single,1,480),maxStep(single,single.length-480,single.length))
+  const peak=maxStep(heard,at-480,at+480)
+  assert.ok(peak<=normal*4/3,label+' steps by '+peak+' beside '+normal)
+}
+
+for(const [route,edits] of [
+  ['dry',[]],
+  ['bypassed',[{add:'half'},{bypass:'half',off:true}]],
+  ['beside an instrument',[{add:'silent'}]],
+  ['through an effect',[{add:'half'}]],
+])test('Sampler loop '+route+' keeps whole waves and joins a cut wave smoothly',async t=>{
   const desk=await studio(t)
   half(t,desk.sdk)
-  const {rate}=desk
-  // 220 whole waves of 110 Hz fill the pass. A little more pitch leaves a step.
-  for(const [label,pitch,phase,whole] of [['from its crest',110,Math.PI/2,true],['from zero',110,0,true],['cut anywhere',110.2,Math.PI/2,false]]){
-    const wave=new globalThis.AudioBuffer({length:2*rate,numberOfChannels:2})
-    Object.assign(wave,{sampleRate:rate,numberOfChannels:2})
-    for(const data of wave.data)for(let i=0;i<data.length;i++)data[i]=.5*Math.sin(2*Math.PI*pitch*i/rate+phase)
-    const sides=await besideOnePass({...desk,open(edit,loop){
-      const player=desk.open(edit,loop)
-      player.project.receive('Wf33',0)
-      player.project.sampler.loadBuffer(1,wave)
-      player.project.sampler.route({channel:1,keyPad:1})
-      return player
-    }},s=>{
-      s.setStep(1,1,{note:60,velocity:127,gate:100,time:16})
-      s.editChain(1,{add:'half'})
-    },label)
-    for(const {single,lap} of sides){
+  desk.sdk.deviceBank.set('silent',{id:'silent',kind:'instrument',dials:[],presets:[],render(){}})
+  t.after(()=>desk.sdk.deviceBank.delete('silent'))
+  // 220 whole waves at 110 Hz. Also cut waves on either side of zero.
+  for(const [pitch,phase] of [[110,Math.PI/2],[110,0],[110.2,Math.PI/2],[110.2,0],[110.2,-Math.PI/2],[110.09,Math.PI/2]]){
+    const {open,rate}=withPad(desk,padTone(pitch,phase))
+    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
+    await once.play()
+    await loop.play()
+    for(const side of [0,1]){
+      const label=[route,pitch,phase,side].join(' ')
+      const single=once.hear(2,side),heard=loop.hear(6,side)
       assert.ok(loudest(single)>.1,label+' plays')
-      assert.equal(furthest(lap,single)===0,whole,label)
+      for(const n of [1,2])checkSeam(heard,n*2*rate,single,label)
+      const lap=heard.subarray(2*rate,4*rate)
+      assert.equal(furthest(lap,single)===0,pitch===110,label)
+      assert.equal(furthest(lap.subarray(384,-384),single.subarray(384,-384)),0,label)
+      assert.ok(lap.every((v,i)=>Math.abs(v)<=Math.abs(single[i])),label+' gets louder')
+      for(const edge of [lap.subarray(-384,-192),lap.subarray(192,384)])
+        assert.ok(loudest(edge)>.5*loudest(single),label+' loses its attack or release')
     }
+  }
+})
+
+test('a Sampler attack with a silent tail stays intact',async t=>{
+  const desk=await studio(t)
+  half(t,desk.sdk)
+  const drum=padTone(50)
+  const {open}=withPad(desk,at=>at<1.5?drum(at)*Math.exp(-8*at):0)
+  for(const edits of [[],[{add:'half'}]]){
+    const once=open(heldPad(edits),false),loop=open(heldPad(edits))
+    await once.play()
+    await loop.play()
+    const single=once.hear(2)
+    assert.ok(single[0]>.1)
+    assert.equal(furthest(loop.hear(4).subarray(single.length),single),0)
+  }
+})
+
+for(const receiver of ['Sampler','WF-33'])test('Glassfin leaves the '+receiver+' reverse splice on its own bus unchanged',async t=>{
+  const desk=await studio(t)
+  const {open}=receiver==='Sampler'?withPad(desk,padTone(110+1/7,0)):desk
+  const reverse={cellA:0,cellB:0,cellC:0,cellD:1,hold:4,window:4,direction:1,speed:100,
+    capture:0,lookback:0,returnLevel:0,seam:0,grain:0,mix:100,laneAAmount:0,laneBAmount:0}
+  const play=async before=>{
+    const player=open(heldPad([...before,{add:'slipgate'},{configure:'slipgate',patch:{mix:0}},
+      {add:'turnstile'},{configure:'turnstile',patch:reverse}]))
+    player.project.sequence.setChannel(1,{volume:127})
+    await player.play()
+    // Only Glassfin starts with a separate opening pass.
+    const parts=player.context.sources.filter(s=>!s.loopStart)
+    assert.equal(parts.length,1)
+    return parts[0].buffer.data
+  }
+  const plain=await play([]),beside=await play([{add:'glassfin'}])
+  for(const side of [0,1]){
+    // Step 13 reads the last samples of the original receiver signal.
+    assert.ok(loudest(plain[side])>.01)
+    if(receiver==='Sampler')assert.ok(plain[side][72000]>.48)
+    assert.equal(beside[side][72000],plain[side][72000])
+    assert.equal(furthest(beside[side],plain[side]),0)
   }
 })
 

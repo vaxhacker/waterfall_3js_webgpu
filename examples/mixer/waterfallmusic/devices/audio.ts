@@ -44,43 +44,45 @@ function remember(slots: Map<string, Render>, slot: string, render: Render) {
  * ringing through it. Bring both ends of the repeating pass to the level
  * where the first pass stops, over 8 ms. */
 function join(first: Stereo, next: Stereo) {
-  const count = Math.round(rate * 0.008)
   for (const side of ['left', 'right'] as const) {
     const pass = next[side]
     const level = first[side].at(-1)!
     const end = pass.length - 1
     const head = level - pass[0]!,
       tail = level - pass[end]!
-    for (let i = 0; i < count; i++) {
-      const u = i / count
-      const ease = (1 - u) ** 2 * (1 + 2 * u)
-      pass[i] = pass[i]! + head * ease
-      pass[end - i] = pass[end - i]! + tail * ease
+    for (let i = 0; i < fade; i++) {
+      pass[i] = pass[i]! + head * ease(i)
+      pass[end - i] = pass[end - i]! + tail * ease(i)
     }
   }
 }
 /** A sound that nothing follows fades over 8 ms, given here in samples. */
 const fade = Math.round(rate * 0.008)
 /** Runs from 1 at the loop to 0 where the fade ends. */
-const ease = (i: number) => (1 - i / fade) ** 2 * (1 + (2 * i) / fade)
+const ease = (i: number, count = fade) => (1 - i / count) ** 2 * (1 + (2 * i) / count)
 
-/** Nothing rings past the end of this pass, so fade its last 8 ms unless the
- * sound ends there by itself. The gain stays between 0 and 1, so no tail gets
- * louder. It falls only as far as the first sample when both are on the same
- * side of zero. */
-function settle(pass: Float32Array) {
+/** Nothing rings past the end of this pass, so its end and the start of the
+ * next one meet. Bring the louder of the two down to the quieter one, or both
+ * to zero when they lie on different sides of it. Neither gets louder. `cut`
+ * is the most that the start may lose. */
+function settle(pass: Float32Array, cut = Infinity) {
   const end = pass.length - 1
   const first = pass[0]!
   if (pass[end]) {
     const kept = Math.max(0, Math.min(1, first / pass[end]))
     for (let i = 0; i < fade; i++) pass[end - i] = pass[end - i]! * (1 - (1 - kept) * ease(i))
   }
-  // A note can start at full height. Its attack is not a fault of the loop,
-  // so share a step that stands out between two samples and keep the rest.
-  let near = 0
-  for (let i = 0; i < fade; i++)
-    near = Math.max(near, Math.abs(pass[i + 1]! - pass[i]!), Math.abs(pass[end - i]! - pass[end - i - 1]!))
-  if (Math.abs(first - pass[end]!) > near) pass[0] = (pass[end]! + pass[1]!) / 2
+  if (!first) return
+  const level = Math.abs(first)
+  const drop = Math.min(cut, level - Math.abs(pass[end]!))
+  let steepest = 0
+  for (let i = 0; i < fade; i++) steepest = Math.max(steepest, Math.abs(pass[i + 1]! - pass[i]!))
+  if (drop <= steepest) return
+  // The fade is steepest in its middle, by 1.5 times its average. Let it change
+  // no faster than the sound itself, but give a hard attack at least six
+  // samples, an eighth of a millisecond, to reach its full level.
+  const count = Math.max(6, Math.min(fade, Math.ceil((1.5 * drop) / steepest)))
+  for (let i = 0; i < count; i++) pass[i] = pass[i]! * (1 - (drop / level) * ease(i, count))
 }
 
 /** An instrument starts each pass from rest, but a WF-33 or Sampler part can be
@@ -96,6 +98,17 @@ function runsOn(pass: Float32Array) {
   }
   const most = 3 * Math.min(usual(1), usual(length - 1 - fade))
   return Math.abs(bend(length - 1)) <= most && Math.abs(bend(0)) <= most
+}
+
+/** Half a wave at 20 Hz in samples. Even a bass note reaches a peak in it. */
+const halfWave = Math.round(rate * 0.025)
+/** Settle the sound of WF-33 or the Sampler. An attack that follows silence is
+ * no fault of the loop, so it loses no more than the level heard just before. */
+function settleReceiver(pass: Float32Array) {
+  if (runsOn(pass)) return
+  let cut = 0
+  for (const x of pass.subarray(-halfWave)) cut = Math.max(cut, Math.abs(x))
+  settle(pass, cut)
 }
 
 /** The loudest sample of either side. */
@@ -343,12 +356,19 @@ export function renderDevices(
     if (!sequence.channelAudible(channel)) continue
     const chain = sequence.chain(channel)
     const processors = processorsOf(chain)
+    const effects = processors.some(id => deviceBank.get(id)!.kind === 'effect')
+    // Without an effect the sampler's own buffer is what repeats. WF-33 already
+    // brings its release along in a part of its own.
+    if (loop && !effects)
+      for (const item of parts)
+        if (item.channel === channel && item.source === 'Grains')
+          for (const side of [0, 1]) settleReceiver(item.buffer.getChannelData(side))
     if (!processors.length) continue
     const { first: _, ...score } = sequence.score(channel)
     const inputs: RenderedPart[] = []
     // An effect on a recording or a receiver hears the whole cycle.
     const fed = parts.some(item => item.channel === channel)
-    if (processors.some(id => deviceBank.get(id)!.kind === 'effect'))
+    if (effects)
       for (let index = parts.length - 1; index >= 0; index--)
         if (parts[index]!.channel === channel) inputs.push(...parts.splice(index, 1))
     const take = { score, inputs, fed }
@@ -472,6 +492,10 @@ function renderChannel(
       }
     }
   })
+  // An effect that runs on plays the end of one pass into the start of the next.
+  if (flows)
+    for (const { passes } of signals.values())
+      for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   const frames = scores.map(notes => ({
     ...notes,
     scheduled: true,
@@ -492,7 +516,7 @@ function renderChannel(
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
   // A sound fades once, after its last effect, so every effect hears all of it.
-  // A chain that rings needs each part to end cleanly before they are summed.
+  // Where instruments ring, each needs to end cleanly before they are summed.
   const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
   for (const [index, id] of processors.entries()) {
     const d = deviceBank.get(id)!
@@ -509,9 +533,9 @@ function renderChannel(
         for (const [n, pass] of passes.entries()) d.render!(params, { ...(frames[n] ?? frame), ...pass })
         if (!cyclic) continue
         if (ringing.has(source) && passes[1]) for (const pass of passes.slice(1)) join(passes[0]!, pass)
-        else if (ends)
+        else if (source === 'Synth' ? ends : flows || index === last)
           for (const { left, right } of passes)
-            for (const side of [left, right]) if (source === 'Synth' || !runsOn(side)) settle(side)
+            for (const side of [left, right]) (source === 'Synth' ? settle : settleReceiver)(side)
       }
       continue
     }

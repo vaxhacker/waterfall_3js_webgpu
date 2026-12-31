@@ -87,7 +87,8 @@ export function pulseInstrument(
     ],
     presets: drums ? kitPrograms(spec.presets, kitNames) : spec.presets,
     create(ctx, output): Processor {
-      const playing = new Set<AudioBufferSourceNode>()
+      // Pattern strikes in one step can start at different audio-clock times (seconds).
+      const playing = new Map<AudioBufferSourceNode, number>()
       const notes = bufferNotes(ctx, output)
       function voice(
         p: Patch,
@@ -131,7 +132,7 @@ export function pulseInstrument(
         const { source, gain } = voice(p, time, seconds, velocity, sound)
         source.connect(gain)
         gain.connect(output)
-        playing.add(source)
+        playing.set(source, time)
         source.onended = () => {
           playing.delete(source)
           source.disconnect()
@@ -174,10 +175,19 @@ export function pulseInstrument(
             notes.play(source, { at: time, seconds: length, velocity: hit.velocity }, gain)
           }
         },
-        recall: notes.recall,
+        recall(now) {
+          notes.recall(now)
+          for (const [source, time] of playing) {
+            // Match the host’s nanosecond tolerance for equivalent clock sums.
+            if (time < now - 1e-9) continue
+            source.stop()
+            source.disconnect()
+            playing.delete(source)
+          }
+        },
         pulse,
         close() {
-          for (const voice of playing) {
+          for (const voice of playing.keys()) {
             voice.stop()
             voice.disconnect()
           }

@@ -59,7 +59,8 @@ test('an inactive default generator keeps Layer steps across desks', t => {
   const other = desk(t)
   other.load(docs.save())
   const copy = other.project.sequence
-  assert.deepEqual(copy.generator(1), { active: null, patches: {}, layer: true })
+  assert.deepEqual(copy.generator(1), sequence.generator(1))
+  assert.ok(copy.generator(1).patches.catchwater)
   copy.setGenerator(1, { ...copy.generator(1), active: 'catchwater' })
   assert.deepEqual(copy.messages(), layered)
   assert.ok(layered.some(({ bytes }) => bytes[0] === 0x90 && bytes[1] === 114))

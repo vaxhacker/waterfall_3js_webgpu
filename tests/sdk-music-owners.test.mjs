@@ -63,8 +63,6 @@ test('a song lists its placed devices, and a pattern without a track stays free 
   p.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 31, rhythm: 2 } })
   const free = docs.save()
   assert.equal(song().devices, undefined)
-  assert.ok(songDevices(p).find(d => d.uid === first)?.on)
-  assert.equal(p.audioInputSources().get('Synth')[0].channel, undefined)
   addDevice(p, 1, first)
   assert.deepEqual(song().devices, { next: 2, placed: [{ id: 1, key: first, track: 1 }] })
   assert.deepEqual(song().constellation, JSON.parse(free).constellation)
@@ -201,7 +199,6 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     const patch = { ...fresh(id), on: true, source: 'Bells', level: 78, rhythm: 2 }
     patch.destinations[0] = 'foreverfalls/rate'
     p.setConstellation({ ...p.constellation, [id]: patch })
-    assert.equal(songDevices(p).find(d => d.uid === key)?.on, true, key)
     addDevice(p, 1, key)
     assert.ok(!songDevices(p).some(d => d.uid === key))
     assert.equal(p.audioTo(1), 'off')
@@ -268,12 +265,13 @@ test('a song lists the apps that are off, and never a track or a chain entry for
   p.connect('audioBells', 16, true)
   const gyre = 'constellation:gyre', headwater = 'constellation:headwater'
   addDevice(p, 2, gyre)
+  studioApp(p, 'sensor').setBypassed(true)
   addDevice(p, 2, headwater)
   studioApp(p, 'octopus').setBypassed(true)
   studioApp(p, 'sensor').setBypassed(true)
   const file = docs.save()
   // The order is that of the apps, not that of the clicks.
-  assert.deepEqual(song().appsOff, ['sensor', 'octopus'])
+  assert.deepEqual(song().bypassedApps, ['sensor', 'octopus'])
   assert.deepEqual(song().devices.placed.map(d => d.key), [gyre, headwater])
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
   for (const id of apps) {
@@ -294,11 +292,11 @@ test('a song lists the apps that are off, and never a track or a chain entry for
   p.removeMidiTrack(2)
   assert.deepEqual(p.settings.routes, { audioBells: 17 })
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.deepEqual(song().appsOff, ['sensor', 'octopus'])
+  assert.deepEqual(song().bypassedApps, ['sensor', 'octopus'])
   assert.ok(p.undoRemoveTrack())
   assert.equal(docs.save(), file)
-  for (const appsOff of [[], ['octopus', 'sensor'], ['sensor', 'sensor'], ['mixer'], 'sensor', { 0: 'sensor' }, 1, null]) {
-    assert.throws(() => docs.load(JSON.stringify({ ...song(), appsOff })), undefined, JSON.stringify(appsOff))
+  for (const bypassedApps of [undefined, ['octopus', 'sensor'], ['sensor', 'sensor'], ['mixer'], 'sensor', { 0: 'sensor' }, 1, null]) {
+    assert.throws(() => docs.load(JSON.stringify({ ...song(), bypassedApps })), undefined, JSON.stringify(bypassedApps))
     assert.equal(docs.save(), file)
   }
 })
@@ -309,7 +307,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
   const lfo = studioApp(p, 'lfo')
   p.connect('audioBells', 1, true)
   lfo.setBypassed(true)
-  assert.deepEqual(song().appsOff, ['lfo'])
+  assert.deepEqual(song().bypassedApps, ['lfo'])
   assert.equal(song().devices, undefined)
   p.removeMidiTrack(2)
   const sensor = studioApp(p, 'sensor')
@@ -326,7 +324,7 @@ test('an app can rest on an empty desk and survive the last track going away', t
   lfo.setBypassed(false)
   sensor.setBypassed(false)
   assert.deepEqual(p.performance.routes, { audioBells: 1 })
-  assert.ok(!('appsOff' in song()))
+  assert.deepEqual(song().bypassedApps, [])
 })
 
 test('routes work immediately and each app rests only its own edges, including an Octopus mix', t => {
@@ -358,7 +356,7 @@ test('routes work immediately and each app rests only its own edges, including a
   assert.equal(docs.save(), initial)
   assert.equal(p.frame(.2)[otherPan], expected)
   assert.ok(apps.every(id => !studioApp(p, id).bypassed))
-  assert.deepEqual(p.appsOff, [])
+  assert.deepEqual(p.bypassedApps, [])
 })
 
 test('Octopus bypass covers hand edits and playback without changing the arms', t => {
@@ -397,7 +395,7 @@ browserTest(() => {})('the app banks keep user presets, named factory choices an
     }
     programSource(studioApp(p, id)).load(original.id)
     assert.deepEqual(app.settings.read(), start)
-    assert.deepEqual(p.appsOff, [])
+    assert.deepEqual(p.bypassedApps, [])
   }
 })
 

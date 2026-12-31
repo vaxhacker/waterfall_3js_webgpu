@@ -66,7 +66,7 @@ test('a seek and a delayed refill restore the active gate and clamp the last lap
   gates.close()
 })
 
-test('a live hold and a route change cancel stale attacks, and close restores native gain', () => {
+test('a live hold and a route change cancel stale attacks, and close resets gain and disconnects the source', () => {
   const { project, mixer, sequence, routes, Choir, Bells } = setup()
   const clock = { currentTime: 0 }
   const gates = new MidiGates(project, mixer, clock, 0, 0, 0.5)
@@ -214,7 +214,7 @@ test('the scheduled MIDI pan belongs to the source and leaves shared strip pan a
 })
 
 // Carry a constant voice through the nodes by the Web Audio channel rules.
-// Gates keep their schedule in parameter() and pass the voice at full level.
+// Each gain holds its last scheduled value. An untouched gain starts at unity.
 function levels() {
   const node = (channels, shape = ears => ears) => {
     const inputs = new Set()
@@ -225,13 +225,14 @@ function levels() {
       connect(to) { to.inputs.add(self); return to },
       disconnect() { for (const to of all) to.inputs.delete(self) },
       inputs,
-      read() {
+      read(time) {
         if (channels) return channels
-        const signals = [...inputs].map(input => input.read())
+        const signals = [...inputs].map(input => input.read(time))
         const width = self.channelCountMode === 'explicit' ? self.channelCount : Math.max(1, ...signals.map(s => s.length))
         const ears = Array.from({ length: width }, (_, ear) =>
           signals.reduce((sum, s) => sum + (s.length === 1 ? s[0] : s[ear]), 0))
-        return shape(ears)
+        const gain = self.gain.from(0).findLast(([at]) => at <= time)?.[1] ?? 1
+        return shape(ears).map(level => level * gain)
       },
     }
     all.push(self)
@@ -261,6 +262,9 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
   const project = desk(t)
   project.receive('Didgeridoo', 2)
   project.routeAudio(2, 'Falls')
+  project.sequence.clock(120, 16)
+  project.sequence.setChannel(2, { volume: 127 })
+  project.sequence.setStep(2, 2, { note: 60, velocity: 127, gate: 100 })
   const { context, voice } = levels()
   // Audio strips take stereo, so a mono voice fills both ears.
   const strip = () => Object.assign(context.createGain(), { channelCountMode: 'explicit' })
@@ -271,8 +275,11 @@ test('a mono instrument on a MIDI channel fills both ears', t => {
   const gates = new MidiGates(project, { input: id => strips[id] }, context, 0)
   const heard = pan => {
     project.sequence.setChannel(2, { pan })
+    // The second sixteenth at 120 BPM runs from 125 to 250 ms.
     gates.schedule()
-    return strips.Falls.read().map(level => Number(level.toFixed(9)))
+    assert.deepEqual(strips.Falls.read(.1), [0, 0], 'before the gate')
+    assert.deepEqual(strips.Falls.read(.26), [0, 0], 'after release')
+    return strips.Falls.read(.18).map(level => Number(level.toFixed(9)))
   }
   assert.deepEqual([64, 0, 127].map(heard), [[1, 1], [2, 0], [0, 2]])
   assert.deepEqual(strips.Didgeridoo.read(), [0, 0])

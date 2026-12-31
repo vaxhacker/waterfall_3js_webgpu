@@ -167,7 +167,7 @@ function signal(fixture, node) {
   }
 }
 
-function observe(t, fixture, id) {
+function observe(t, fixture, id, trigger = () => assert.fail(id + ' received MIDI')) {
   const calls = [], units = []
   t.mock.method(devices[id], 'create', (_, output) => {
     const unit = {
@@ -175,7 +175,7 @@ function observe(t, fixture, id) {
       ...(devices[id].capture && { input: fixture.node() }),
       update(patch) { this.patch = patch },
       pulse(patch, frame) { calls.push({ ...frame, patch }) },
-      trigger() { assert.fail(`${id} received MIDI`) },
+      trigger,
       close() { this.closed = true },
     }
     units.push(unit)
@@ -265,7 +265,7 @@ test('a MIDI receiver and an autonomous layer share mute and apply the fader onl
   near(signal(f, source)?.level ?? 0, 0)
 })
 
-test('unowned slots keep Synth and their exact song data through placement and removal', t => {
+test('a placed instrument keeps its patch when moved and restored', t => {
   const f = fixture(t)
   const { song, s, play } = f
   const part = observe(t, f, 'foreverfalls')
@@ -274,10 +274,11 @@ test('unowned slots keep Synth and their exact song data through placement and r
   const docs = new MusicDocuments(song, transport)
   s.setChannel(2, { mute: true, volume: 0, pan: 0 })
   song.routeAudio(2, 'Drone')
-  const initial = { foreverfalls: slot('foreverfalls'), headwater: slot('headwater', { source: 'Bells' }) }
-  song.setConstellation(initial)
+  song.setConstellation({ foreverfalls: slot('foreverfalls') })
+  song.routeAudio(4, 'Synth')
+  s.setChannel(4, { volume: 127 })
+  place(song, 'foreverfalls', 4)
   const before = docs.save()
-  assert.equal(before.includes('"owner"'), false)
   const running = play(.055, .055, 1)
   assert.deepEqual(part.path(), { bus: 'Synth', level: .55, pan: 0 })
   place(song, 'foreverfalls', 2)
@@ -307,6 +308,7 @@ test('an instrument that also modulates reaches a device on another track, with 
   s.setStep(3, 1, { note: 60, velocity: 100 })
   s.setStep(3, 2, { note: 64, velocity: 100 })
   song.setConstellation({ darwin, slatequarry: hybrid })
+  place(song, 'slatequarry', 4)
   const running = play(.055, .055, 1)
   running.at(.12)
   const { min } = devices.darwin.dials.find(d => d.key === 'transpose')
@@ -851,6 +853,27 @@ test('a render that ends inside a step keeps the notes its modulators follow', t
   for (let now = 1024 / 48000; now < .8125; now += 1024 / 48000) rack.at(now)
   assert.ok(drives.length > 30)
   assert.ok(drives.every(drive => drive !== reed.patch.drive), drives.join(' '))
+})
+
+test('bypassing Rain Radar between two strikes keeps the kick and cancels the hat', t => {
+  const { song, s, play, players } = fixture(t)
+  s.clock(60, 16)
+  const drum = slot('rainradarbox')
+  Object.assign(drum.patch, { warp: 0, flow: 100, foam: 0 })
+  song.setConstellation({ rainradarbox: drum })
+  const running = play(0, 0, 1)
+  const first = players.filter(p => p.time < .25).sort((a, b) => a.time - b.time)
+  const [kick, hat] = first
+  assert.equal(Math.round(kick.time * 1000), 5)
+  assert.equal(Math.round(hat.time * 1000), 48)
+  const release = kick.ends
+  assert.ok(release > .02)
+  running.at(.01)
+  song.setConstellation({ rainradarbox: { ...drum, on: false } })
+  running.at(.02)
+  assert.equal(kick.stopped, undefined)
+  assert.equal(kick.ends, release)
+  for (const hit of first.slice(1)) assert.equal(hit.stopped, .02, 'strike at ' + hit.time)
 })
 
 test('a queued drum pattern takes a density edit without cutting the preceding pulse', async t => {

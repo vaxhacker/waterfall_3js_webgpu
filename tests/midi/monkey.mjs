@@ -493,11 +493,10 @@ function inventory(p, rows, song) {
   const placed = new Map(), loose = new Set()
   for (const app of apps) {
     const key = 'studio:' + app
-    const off = song.devices?.placed.some(row => row.key === key && row.off) ?? false
+    const off = song.bypassedApps.includes(app)
     if (singles.has(key) || studioApp(p, app).bypassed !== off) throw Error('Wrong app state ' + key)
   }
   for (const { id, key, track } of song.devices?.placed ?? []) {
-    if (apps.some(app => key === 'studio:' + app)) continue
     if (placed.has(key) || id >= song.devices.next || rows.find(d => d.id === id)?.entry.key !== key)
       throw Error('Wrong device identity for ' + key)
     placed.set(key, track)
@@ -648,7 +647,7 @@ function samePlan(p, { song, paths, closed, returns, routing }, only) {
   for (const key of ['audioTo', 'clipOutputs', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
     if (!equal(song[key], now[key])) throw Error('Export has another ' + key + difference(now[key], song[key]))
   if (!equal(song.stripFeeds, p.activeStripFeeds())) throw Error('Export has other strip feeds')
-  if (!equal(song.settings, now.settings)) throw Error('Export has other settings' + difference(now.settings, song.settings))
+  if (!equal(song.settings, p.performance)) throw Error('Export has other settings' + difference(p.performance, song.settings))
   for (const n of p.tracks.midi)
     if (!equal(song.sequence.tracks[n - 1], now.sequence.tracks[n - 1])) throw Error('Export has other notes on ' + n)
   if (!only) {
@@ -958,7 +957,7 @@ function run(seed, count, replay, target) {
     if (!saved.has(history.line.at)) saved.set(history.line.at, docs.save())
   })
   otherSong(mirror.project)
-  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
+  const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [] }
   let walking = false
   p.addEventListener('tracks', () => { state.undo = undefined })
   const roll = random(seed), actions = [], songs = [empty]
