@@ -208,7 +208,8 @@ test('a report needs every device, sound and bend, and says what is missing', ()
       findings: [{ text: 'hums' }],
     },
     table = ['device\tsound\traw\tdive', 'warm/1\tkick\t-1.04\t', 'warm/1\towl\t2.5\t0'],
-    packed = pack([full], table)
+    make = (devices, rows, ids = ['warm/1'], bends = ['raw', 'dive']) => pack(devices, rows, ids, bends),
+    packed = make([full], table)
   assert.deepEqual(
     [packed.bends, packed.devices[0].gains],
     [
@@ -224,15 +225,21 @@ test('a report needs every device, sound and bend, and says what is missing', ()
     { tour: { error: '' } },
     { sounds: [sounds[0], { ...sounds[1], error: '' }] },
   ])
-    assert.throws(() => pack([{ ...full, ...broken }], table), /warm\/1: it failed without a message/)
-  assert.throws(() => pack([{ ...full, flips: undefined }], table), /warm\/1: needs a full run/)
+    assert.throws(() => make([{ ...full, ...broken }], table), /warm\/1: it failed without a message/)
+  // A run of one part has no table at all.
+  assert.throws(() => make([{ ...full, tour: undefined }], ['']), /warm\/1: needs a full run/)
+  assert.throws(() => make([full], table, ['warm/1', 'limiter/4x4']), /Missing: limiter\/4x4\./)
+  assert.throws(() => make([full, full], table), /Too many: warm\/1$/)
+  // Without the raw column the first bend would pass for the raw sound.
+  const bent = table.map(row => row.split('\t').toSpliced(2, 1).join('\t'))
+  assert.throws(() => make([full], bent), /the bends of this version/)
   for (const rows of [
     [table[0], table[2]],
     [table[0], table[2], table[1]],
     [...table, table[2]],
   ])
-    assert.throws(() => pack([full], rows), /not the sounds of this run/)
-  assert.throws(() => pack([full], [...table.slice(0, 2), 'warm/1\towl\t2.5']), /every bend/)
+    assert.throws(() => make([full], rows), /not the sounds of this run/)
+  assert.throws(() => make([full], [...table.slice(0, 2), 'warm/1\towl\t2.5']), /every bend/)
 })
 
 test('the tour page plays from the cell that was chosen and marks what was heard', async t => {

@@ -7,10 +7,17 @@ const dips = { limiter: 2, glue: 6, warm: 6 }
 // not clear it. So they may be up to 3 dB off when a sound returns after the tour,
 // but like everything else they have to be right again after a few seconds of it.
 const memory = { glue: 3, warm: 3 }
-// The Ladder is a low-pass, so a steady 12 kHz tone is what it takes out. With tremolo
-// -106 dB of it are left, with every other bend more than -100. Below -120 dB nothing
-// came out at all, and that is never its job.
-const filtered = ({ id }, { stop, out }) => id === 'vent/3' && stop === 'intersample, tremolo' && out > -120
+// Two filters fall silent on the tour and are right to. Both were measured from 44.1
+// to 192 kHz.
+// The Ladder is a low-pass, and "intersample" is a tone at a quarter of the rate. With
+// these three bends -102 to -129 dB of it are left. With the others more, because they
+// click or come down in pitch. -140 dB is a silence without a single sample, which no
+// filter makes out of a tone.
+const rejects = ({ id }, { stop, out, alone }) =>
+  id === 'vent/3' && /^intersample, (backwards|tremolo|spin)$/.test(stop) && Math.min(out, alone) > -139
+// The TB-303 is the only one that follows the loudness. After a rest it opens 22 dB
+// further for this whisper than between other sounds.
+const opens = ({ id }, { stop, out, alone }) => id === 'vent/4' && stop === 'whisper, sweep' && alone - out < 25
 export function findings(device, exact, sounds, flips, tour) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
@@ -114,16 +121,11 @@ export function findings(device, exact, sounds, flips, tour) {
     if (device.family !== 'limiter' && top.peak > 6)
       say('tour-hot', top.peak, `peaks at ${top.peak.toFixed(1)} dB on ${where}`)
     // Every stop in this list came out below -100 dB. It is a fault in any of three cases:
-    // - It was heard when it played by itself, so something broke on the way. A filter of
-    //   FUMAR0LE follows the loudness with an envelope, which opens further for a whisper
-    //   after a rest than between other sounds. The TB-303 does so by 22 dB.
-    // - It was 30 dB louder by itself. No envelope of ours does that.
+    // - It was heard when it played by itself, so something broke on the way.
+    // - It was 30 dB louder by itself, even if that is still too faint to hear.
     // - A clear sound went in, and nothing came out either time.
     const lost = tour.silent.filter(
-      s =>
-        (s.alone > -90 && !(device.family === 'vent' && s.in < -60)) ||
-        s.alone - s.out >= 30 ||
-        (s.in >= -60 && !filtered(device, s)),
+      s => (s.alone > -90 && !opens(device, s)) || s.alone - s.out >= 30 || (s.in >= -60 && !rejects(device, s)),
     )
     if (lost.length)
       say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)

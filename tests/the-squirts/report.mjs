@@ -3,6 +3,8 @@
 //   node tests/the-squirts/report.mjs .cache/deep-devices .cache/results.html
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { bendNames } from './bends.mjs'
+import { gear } from './gear.mjs'
 import { page } from './page/page.mjs'
 import { results } from './results.mjs'
 
@@ -13,7 +15,10 @@ if (!from || !out || existsSync(out))
 const lines = name => readFileSync(join(from, name), 'utf8').replace(/\n$/, '').split('\n')
 const data = results(
   lines('devices.jsonl').map(line => JSON.parse(line)),
-  lines('tour.tsv'),
+  // Runs of one part have no table. The check of the devices says that better.
+  existsSync(join(from, 'tour.tsv')) ? lines('tour.tsv') : [''],
+  (await gear()).map(({ id }) => id),
+  bendNames,
 )
 writeFileSync(out, await page('results-page', 'squirts-results', 'TheSquirts · Results', data))
 console.log(`${out}: ${data.devices.length} devices, ${data.sounds.length} sounds`)

@@ -1,6 +1,7 @@
 // What a full deep run wrote, checked and packed for the results page. `devices` are
-// the parsed lines of devices.jsonl, `table` the lines of tour.tsv.
-export function results(devices, table) {
+// the parsed lines of devices.jsonl, `table` the lines of tour.tsv, `ids` every device
+// there is and `bends` every bend.
+export function results(devices, table, ids, bends) {
   // A page that leaves a device out would look like a clean result. Say which and why.
   // An error counts because it is there. Old runs can have one without any text.
   const why = error => (error === undefined ? undefined : error || 'it failed without a message')
@@ -18,6 +19,14 @@ export function results(devices, table) {
         ? undefined
         : 'needs a full run of this version, without --flips, --tour or --tones')
     if (wrong) throw Error(`No page, because of ${id}: ${wrong}`)
+  }
+  const missing = ids.filter(id => !devices.some(d => d.id === id)),
+    extra = devices.map(d => d.id).filter((id, i, all) => !ids.includes(id) || all.indexOf(id) !== i)
+  if (missing.length || extra.length)
+    throw Error(`No page, because a full run has every device once. Missing: ${missing}. Too many: ${extra}`)
+  if (head.join('\t') !== ['device', 'sound', ...bends].join('\t'))
+    throw Error('No page, because tour.tsv does not have the bends of this version')
+  for (const { id, sounds } of devices) {
     const own = rows.filter(row => row[0] === id)
     if (names(sounds) !== names(devices[0].sounds) || own.map(row => row[1]).join('\t') !== names(sounds))
       throw Error(`No page, because of ${id}: its rows in tour.tsv are not the sounds of this run`)
