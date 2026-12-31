@@ -1,4 +1,4 @@
-import { addDrum } from '@waterfallmusic/sdk/constellation/legowelt'
+import { addDrum, kitNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import { kitDials, kitPrograms } from '@waterfallmusic/sdk/constellation/parameters'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -435,13 +435,13 @@ function program(name: string, edits: Patch) {
 }
 
 export const device: Module = {
-  tone: [...kitDials('Synthesis').map(d => d.key), 'tone', 'drive', 'aColor', 'bColor'],
+  tone: [...kitDials('Synthesis', kitNames).map(d => d.key), 'tone', 'drive', 'aColor', 'bColor'],
   id: 'beaconrock',
   title: 'Beacon Rock Radio',
   kind: 'instrument',
   accent: '#ffd188',
   help: 'Choose a rule or send a Morse word. Tap either brass key during playback. At 50% density you hear the original pattern. Print four bars to edit the hits here.',
-  dials: [...kitDials('Synthesis'), ...dials],
+  dials: [...kitDials('Synthesis', kitNames), ...dials],
   presets: kitPrograms([
     program('Distress call', {}),
     program('Prime tide', {
@@ -485,6 +485,6 @@ export const device: Module = {
       aDecay: 95,
       lock: 59,
     }),
-  ]),
+  ], kitNames),
   create,
 }

@@ -329,6 +329,7 @@ const kits: { name: string; slots: Slot[] }[] = [
     ],
   },
 ]
+export const kitTitles = kits.map(kit => kit.name)
 export const padLabel = (preset: number, pad: number) => kits[preset]!.slots[pad]![0]
 export function padSound(preset: number, pad: number) {
   const [, from, take] = kits[preset]!.slots[pad]!

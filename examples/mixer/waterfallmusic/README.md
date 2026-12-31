@@ -185,6 +185,8 @@ Set two pads to the same **Note** to layer them. Set them to the same **Choke** 
 
 Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
 
+The Constellation instruments with a source or drum kit menu play the same kits, plus twelve held notes such as **FM piano**, **FM bell**, **Voice** and **DX200 bass**.
+
 ### Connect two Constellation slots
 
 1. Open **Falls Forever** in **Apps** and turn it on.

@@ -1,9 +1,9 @@
 import { audioModule } from '@waterfallsim/sdk/audio/module'
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Tape', 0),
+  sampleDial('sourceCard', 'Tape', held(0)),
   { key: 'speed', label: 'Card speed', min: 25, max: 200, step: 1, value: 100, unit: '%' },
   { key: 'head', label: 'Head delay', min: 0.25, max: 4, step: 0.25, value: 1, unit: ' steps' },
   { key: 'feedback', label: 'Dub feedback', min: 0, max: 85, step: 1, value: 42, unit: '%' },
@@ -367,7 +367,7 @@ export const device: Module = {
       name: 'Velvet stairs',
       patch: {
         ...initial,
-        sourceCard: 2,
+        sourceCard: held(2),
         speed: 50,
         head: 2,
         feedback: 61,
@@ -382,7 +382,7 @@ export const device: Module = {
       name: 'Last ferry',
       patch: {
         ...initial,
-        sourceCard: 5,
+        sourceCard: held(5),
         speed: 75,
         reverse: 1,
         head: 1.5,
@@ -396,7 +396,7 @@ export const device: Module = {
       name: 'Counter service',
       patch: {
         ...initial,
-        sourceCard: 6,
+        sourceCard: held(6),
         speed: 150,
         span: 9,
         head: 0.75,

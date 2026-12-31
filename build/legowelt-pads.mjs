@@ -1,4 +1,5 @@
-// Prepares DRUMWELT's recordings from Legowelt's free sample packs.
+// Prepares DRUMWELT's drum hits, and the held notes the Constellation instruments
+// play, from Legowelt's free sample packs.
 // node build/legowelt-pads.mjs <folder that holds one directory per pack>
 // Only needed to make devices/pad-recordings.ts again. Needs FFmpeg with soxr.
 // The packs are at https://www.legowelt.org/samples/ and are not in this repo.
@@ -93,6 +94,23 @@ const peak = 0.89 // -1 dBFS leaves room for the resampler's overshoot.
 const quiet = 0.007 // -43 dB below the peak. Under this a tail is only hiss.
 const longest = 0.9 * rate // Only bells, crashes and long tails reach this.
 
+// Held notes, in the order of heldNames in constellation/legowelt.ts.
+const held = [
+  ['yamaha-dx-files', 'SYNTH-CoolFMsingleNote'],
+  ['kawai-k4', 'Synth-SailorsString2withFilterTail'],
+  ['yamaha-dx-files', 'SYNTH-Bellishform2'],
+  ['kawai-k4', 'Synth-SpookOrgelOneNote'],
+  ['kawai-k4', 'Synth-PaperfoilBell1'],
+  ['yamaha-sy35', 'Synth-ArtVoice2'],
+  ['yamaha-dx-files', 'EPIANO-LomarzOneNote'],
+  ['matrix-1000', 'Synth-Koto2'],
+  ['yamaha-dx200', 'BASS-dx200-FilteredWaveC'],
+  ['yamaha-dx-files', 'SYNTH-FoggyHorn90s2'],
+  ['yamaha-dx-files', 'PAD-Europapad2'],
+  ['jupiter-8', 'Synth Quatro Harp 1'],
+]
+const longestHeld = 2.4 * rate
+
 const indexes = new Map()
 function find(pack, name) {
   if (!indexes.has(pack)) indexes.set(pack, readdirSync(join(folder, pack), { recursive: true }))
@@ -151,10 +169,9 @@ const reader = await build({
 })
 const { unpack } = await import('data:text/javascript;base64,' + Buffer.from(reader.outputFiles[0].contents).toString('base64'))
 
-const lines = []
 let bytes = 0
-for (const [pack, list] of packs)
-  for (const name of list.split(',').map(x => x.trim())) {
+const hits = packs.flatMap(([pack, list]) => list.split(',').map(x => [pack, x.trim()]))
+const prepare = (takes, longest) => takes.map(([pack, name], place) => {
     const audio = read(find(pack, name))
     const mean = audio.reduce((sum, x) => sum + x, 0) / audio.length
     let top = 0
@@ -178,8 +195,8 @@ for (const [pack, list] of packs)
     const back = unpack(name, packed).left
     if (back.length !== size || data.some((x, n) => x / 32768 !== back[n])) throw Error('Packing changed ' + name)
     bytes += packed.length
-    lines.push(`  // ${lines.length / 2} · ${name}`, `  '${packed}',`)
-  }
+    return `  // ${place} · ${name}\n  '${packed}',`
+  }).join('\n')
 writeFileSync(
   'examples/mixer/waterfallmusic/devices/pad-recordings.ts',
   `// DRUMWELT's recordings, edited from Legowelt's free sample packs.
@@ -187,8 +204,14 @@ writeFileSync(
 // Made by build/legowelt-pads.mjs. Mono 32 kHz 16-bit, packed without loss.
 // unpack in tape.ts reads them.
 export const padTakes = [
-${lines.join('\n')}
+${prepare(hits, longest)}
+]
+
+// Held notes for the Constellation instruments. constellation/legowelt.ts has
+// their names and pitches.
+export const heldTakes = [
+${prepare(held, longestHeld)}
 ]
 `,
 )
-console.log(lines.length / 2, 'takes,', bytes, 'bytes')
+console.log(hits.length + held.length, 'takes,', bytes, 'bytes')

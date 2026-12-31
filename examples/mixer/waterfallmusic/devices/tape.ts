@@ -1,4 +1,4 @@
-import { pcm } from '@waterfallmusic/sdk/devices/recordings'
+import { rackTakes } from '@waterfallmusic/sdk/devices/recordings'
 import type { Source } from '@waterfallmusic/sdk/devices/types'
 
 // Pad numbers are stored in songs. Decode each short take once, independent
@@ -7,14 +7,8 @@ const decoded: Source[] = []
 export function recording(pad: number): Source {
   const index = pad - 1
   if (decoded[index]) return decoded[index]!
-  if (!pcm[index]) throw new RangeError('Unknown rack sound')
-  const bytes = atob(pcm[index]!)
-  const left = new Float32Array(bytes.length / 2)
-  for (let i = 0; i < left.length; i++) {
-    const word = bytes.charCodeAt(2 * i) | (bytes.charCodeAt(2 * i + 1) << 8)
-    left[i] = ((word << 16) >> 16) / 32768
-  }
-  const take = Object.freeze({ id: 'pad-' + pad, left, right: left, rate: 32000 })
+  if (!rackTakes[index]) throw new RangeError('Unknown rack sound')
+  const take = unpack('pad-' + pad, rackTakes[index]!)
   decoded[index] = take
   return take
 }
