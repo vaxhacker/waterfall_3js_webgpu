@@ -70,18 +70,38 @@ abstract class ClockPanel extends LitElement {
   }
 }
 
-/** The bottom edge of the desk. Its children stay ordinary blocks, so a host
+/** The floating bar at the foot of the desk. Its children stay ordinary blocks, so a host
  * can also place the toolbar in its own layout without this element. */
 class MusicDock extends LitElement {
   static override styles = css`
- :host{position:fixed;inset:auto 0 env(safe-area-inset-bottom,0px);z-index:10;display:grid;grid-template-columns:minmax(0,1fr);gap:5px;pointer-events:none}
- ::slotted(*){pointer-events:auto;min-width:0}
- `
+    :host {
+      --gutter: clamp(6px, 3% - 6px, 12px);
+      position: fixed;
+      bottom: calc(10px + env(safe-area-inset-bottom, 0px));
+      left: max(var(--gutter), env(safe-area-inset-left, 0px));
+      right: max(var(--gutter), env(safe-area-inset-right, 0px));
+      max-width: 1320px;
+      margin-inline: auto;
+      z-index: 10;
+      display: grid;
+      grid-template-columns: minmax(0, 1fr);
+      gap: 5px;
+      pointer-events: none;
+    }
+    ::slotted(*) {
+      pointer-events: auto;
+      min-width: 0;
+    }
+    ::slotted(music-toolbar) {
+      --bar-foot: 0px;
+      --bar-radius: 22px;
+      --bar-shadow: 0 0 0 1px #d9fff533, 0 4px 10px #00141973, 0 12px 34px #00101366;
+    }
+  `
   // The bar is taller on a phone.
   // Reserve the measured height so windows never slide underneath.
   private readonly size = new ResizeObserver(() => {
-    // Windows and menus already leave 10 px at the foot of the desk, and the
-    // bar stands in them. A phone's home bar needs more.
+    // Windows and menus already reserve the first 10 px below the bar.
     const inset = (parseFloat(getComputedStyle(this).bottom) || 0) - 10
     this.dispatchEvent(
       new CustomEvent('dock-height', { detail: this.offsetHeight + inset, bubbles: true, composed: true }),
@@ -177,8 +197,15 @@ export class MusicToolbar extends ClockPanel {
     slider.position = t.position * rate
     // While a hand moves the cap or a mark, read out where it would land.
     const seconds = scrubbed === undefined ? t.position : scrubbed / rate
-    const step = scrubbed === undefined ? t.place : Math.floor(scrubbed * beat + 1e-6)
-    const { length, signature } = t.project.sequence
+    const { sequence } = t.project
+    const { length, signature } = sequence
+    // The marks stand on straight sixteenths. The song itself can swing.
+    const step =
+      scrubbed === undefined
+        ? t.place
+        : slider.marking
+          ? Math.floor(scrubbed * beat + 1e-6)
+          : sequence.stepAt(seconds)
     const [bar, ...rest] = placeAt(step, { length, unit: signature.unit })
     // Room for the last bar from the start, so that nothing beside it moves.
     const room = String(Math.ceil(t.songSteps / length)).length

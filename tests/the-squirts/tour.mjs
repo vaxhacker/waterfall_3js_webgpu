@@ -9,6 +9,7 @@ import { bank, names, render } from './sounds.mjs'
 const { abs, max, round, log10 } = Math
 const tidy = x => (Number.isFinite(x) ? Number(x.toPrecision(4)) : null)
 const level = power => 10 * log10(power + 1e-14)
+const measurable = power => Number.isFinite(power) && power > 1e-9
 
 /** What a full run must contain. Reports need the order, without decoding any audio. */
 export function soundList() {
@@ -69,7 +70,11 @@ export function layout(sounds, rate, { raw = 0.8, bent = 0.3 } = {}) {
       r.set(y.r, at)
       let power = 0
       for (let i = 0; i < n; i++) power += y.l[i] ** 2 + y.r[i] ** 2
-      stops.push({ sound: name, family, bend: kind, at, n, in: power / (2 * n) })
+      // A bend can remove a sound. The original must reach the device, or the tour
+      // would count a row of empty gains as a successful test.
+      const input = power / (2 * n)
+      if (kind === 'raw' && !measurable(input)) throw Error(`${name} has no measurable raw input`)
+      stops.push({ sound: name, family, bend: kind, at, n, in: input })
       at += n
     }
   }
@@ -148,7 +153,7 @@ export function ride(make, rate, { l, r, stops }, late = 0) {
       family,
       bend: kind,
       in: tidy(level(input)),
-      gain: input > 1e-9 ? tidy(level(power / (2 * n)) - level(input)) : null,
+      gain: measurable(input) ? tidy(level(power / (2 * n)) - level(input)) : null,
       out: tidy(level(power / (2 * n))),
       peak: tidy(20 * log10(max(peak, 1e-9))),
       dc: tidy(max(abs(dcL), abs(dcR)) / n),

@@ -212,7 +212,7 @@ export async function studioAutomationChecks(browser,folder) {
     await page.setViewportSize({width:1280,height:800})
     // The Music host keeps the score, sampler and controller tools. Only
     // Duet exposes clip and EQ commands to WebMCP and WaterfallScript.
-    const {run,request,script}=await enter('waterfallmusic','music',32)
+    const {run,request,script}=await enter('waterfallmusic','music',31)
     const local=source=>page.evaluate(s=>window.waterfallMusic.script.run(s),source)
     assert.equal((await run('get_status')).tempo,120)
     assert.deepEqual((await run('get_status')).midiOutput,{connected:false,armed:[]})
@@ -267,7 +267,7 @@ export async function studioAutomationChecks(browser,folder) {
     const tools = await page.evaluate(() => Array.from(window.registered.keys()))
     const verbs=JSON.parse(await script('help()'))
     for(const name of ['load_bank','load_sound','sample_banks','bank_sounds','clips','mix_clip',
-      'clip_eq','eq_presets','apply_eq','tune_eq','clip_history','cue_clip','clip_playback']) {
+      'clip_eq','eq_presets','apply_eq','tune_eq','sampler_history','clip_history','cue_clip','clip_playback']) {
       assert.ok(!tools.includes('music_'+name),name)
       assert.ok(!verbs.includes(name),name)
     }
@@ -287,7 +287,13 @@ export async function studioAutomationChecks(browser,folder) {
     for(const {source} of edits) assert.ok(links.items.some(row=>row.source===source))
     const apps=await run('list_apps')
     assert.ok(apps.some(a=>a.id==='script'))
-    for(const id of ['clips','eq','history']) {
+    // The global branching history has its own window, independent of Duet.
+    assert.ok(apps.some(a=>a.id==='history'))
+    assert.ok((await run('find_commands',{search:'@open.history'})).count>0)
+    assert.deepEqual(await run('set_app',{id:'history',open:true}),{id:'history',open:true})
+    await page.locator('#desktop-history music-history').waitFor()
+    assert.deepEqual(await run('set_app',{id:'history',open:false}),{id:'history',open:false})
+    for(const id of ['clips','eq']) {
       assert.ok(!apps.some(a=>a.id===id),id)
       assert.equal((await run('find_commands',{search:'@open.'+id})).count,0)
       assert.ok((await request('set_app',{id,open:true})).error)

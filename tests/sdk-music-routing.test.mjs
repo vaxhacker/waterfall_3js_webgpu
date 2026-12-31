@@ -121,3 +121,51 @@ test('a menu meter reads the notes of one track before and after its effects', t
   s.setTrack(1, { mute: true })
   assert.equal(levels.read(1, 'post', 0.01), 0, 'A muted track sends nothing on')
 })
+
+test('a late MIDI output cannot take over a rerouted or recycled track', async t => {
+  const { desk, window, errors } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, sequence, transport } = desk
+  const { midi } = transport
+  project.addMidiTrack()
+  project.addMidiTrack()
+  let finish
+  const port = {
+    id: 'slow', name: 'Slow port', state: 'connected',
+    open: () => new Promise(done => { finish = done }),
+    async close() {}, send() { assert.fail('No track has permission to send') },
+  }
+  const access = Object.assign(new EventTarget(), { outputs: new Map([[port.id, port]]) })
+  await midi.connect(async () => access)
+  const mixer = Object.assign(window.document.createElement('midi-channel-mixer'), { sequence, transport, output: midi })
+  window.document.body.append(mixer)
+  t.after(() => mixer.remove())
+  const menu = () => [...mixer.shadowRoot.querySelectorAll('music-route-menu')].find(row => row.label === 'MIDI channel 1 MIDI To')
+  const choose = id => menu().dispatchEvent(new window.CustomEvent('route-choose', { detail: { id } }))
+  for (const action of ['reroute', 'cancel', 'replace', 'permission']) {
+    if (action === 'permission') {
+      midi.disconnect()
+      const connect = midi.connect.bind(midi)
+      t.mock.method(midi, 'connect', () => connect(() => new Promise(done => { finish = () => done(access) })))
+    }
+    await mixer.updateComplete
+    choose(action === 'permission' ? 'find' : 'port:slow')
+    assert.equal(midi.pending, true)
+    if (action === 'reroute' || action === 'permission') choose('2')
+    if (action === 'cancel') {
+      assert.ok(menu().rows().find(row => row.id === '2').reselect)
+      choose('2')
+    }
+    if (action === 'replace') {
+      project.removeMidiTrack(1)
+      assert.equal(project.addMidiTrack(), 1)
+      sequence.setRouting(1, window.structuredClone({ to: 2 }))
+    }
+    finish()
+    await new Promise(done => setTimeout(done))
+    assert.equal(midi.pending, false)
+    assert.equal(midi.selected, undefined, action)
+    assert.equal(midi.describe().armed.length, 0, action)
+    assert.equal(sequence.routing(1).to, 2, action)
+    assert.deepEqual(errors.map(e => e.message), [])
+  }
+})

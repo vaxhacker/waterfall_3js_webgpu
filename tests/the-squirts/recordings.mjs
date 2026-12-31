@@ -121,8 +121,9 @@ export const imitations = new Set([
 
 // Decode to interleaved stereo at the wanted rate. The first 40 s are enough
 // for the long Apollo tapes, and keep memory small.
-function decode({ file, take, from = 0, seconds = 40 }, rate) {
+function decode({ name, file, take, from = 0, seconds = 40 }, rate) {
   const mono = take?.()
+  if (mono && !mono.left.every(Number.isFinite)) throw Error(`${name} has a nonfinite sample`)
   const args = [
     '-nostdin',
     '-v',
@@ -142,7 +143,7 @@ function decode({ file, take, from = 0, seconds = 40 }, rate) {
   ]
   let bytes
   try {
-    bytes = execFileSync('ffmpeg', args, { input: mono && new Uint8Array(mono.left.buffer), maxBuffer: 2 ** 28 })
+    bytes = execFileSync('ffmpeg', args, { input: mono?.left, maxBuffer: 2 ** 28 })
   } catch (error) {
     if (error.code === 'ENOENT') throw Error('The recordings need ffmpeg. Install it and try again.')
     throw error
@@ -151,7 +152,7 @@ function decode({ file, take, from = 0, seconds = 40 }, rate) {
   // Every run that plays recordings checks this, since the unit tests have no ffmpeg.
   const kept = pcm.length / 2 / rate,
     whole = mono && Math.min(seconds, mono.left.length / mono.rate)
-  if (mono && Math.abs(kept - whole) > 0.001) throw Error(`ffmpeg kept ${kept} of ${whole} s`)
+  if (mono && Math.abs(kept - whole) > 0.001) throw Error(`${name}: ffmpeg kept ${kept} of ${whole} s`)
   return pcm
 }
 
@@ -167,6 +168,7 @@ export function excerpt(entry, { rate, seconds = 1.6, tail = 0.8 }) {
   for (let i = 0; i < frames; i += hop) {
     let sum = 0
     for (let j = 2 * i; j < 2 * Math.min(frames, i + hop); j++) sum += pcm[j] ** 2
+    if (!Number.isFinite(sum)) throw Error(`${entry.name} decoded to a nonfinite sample`)
     energy.push(sum)
   }
   const span = Math.max(1, Math.floor(n / hop))
@@ -189,13 +191,14 @@ export function excerpt(entry, { rate, seconds = 1.6, tail = 0.8 }) {
   // something, so fade it in. Fade before measuring the peak: a loud first
   // moment that fades away must not hold the rest down.
   const attack = at === 0 && (entry.take || ['drum', 'room'].includes(entry.family)) ? 1 : fade
-  let peak = 1e-9
+  let peak = 0
   for (let i = 0; i < n; i++) {
     const g = Math.min(1, (i + 1) / attack, (n - i) / fade)
     l[i] = pcm[2 * (at + i)] * g
     r[i] = pcm[2 * (at + i) + 1] * g
     peak = Math.max(peak, Math.abs(l[i]), Math.abs(r[i]))
   }
+  if (!peak) throw Error(`${entry.name} is silent after decoding`)
   for (let i = 0; i < n; i++) {
     l[i] *= 0.8 / peak
     r[i] *= 0.8 / peak

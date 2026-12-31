@@ -428,6 +428,28 @@ test('Undo past Open and Swap back give a song its own recordings back', t => {
   assert.deepEqual([p.scene === second, p.sequence.tempo], [true, 107])
 })
 
+test('Swap back and Undo still select the right recordings when the two files become equal', t => {
+  const { p, s, h, docs, edit } = desk(t)
+  const first = p.scene
+  const original = docs.save()
+  docs.load(JSON.stringify({ ...JSON.parse(original), tempo: 107 }))
+  const second = p.scene
+  assert.notEqual(first, second)
+  edit(() => s.clock(120))
+  assert.equal(docs.save(), original)
+  docs.load(original)
+  assert.equal(p.scene, second, 'choosing the same file leaves the current song alone')
+  docs.revert()
+  assert.equal(p.scene, first)
+  assert.equal(h.look(true), false, 'a second Open notification cannot add an empty Undo step')
+  assert.ok(h.undo())
+  assert.equal(p.scene, second)
+  assert.ok(h.redo())
+  assert.equal(p.scene, first)
+  docs.revert()
+  assert.equal(p.scene, second)
+})
+
 test('transport position, user level and temporary controls stay outside the tree', async t => {
   const { h, s, p, transport, edit } = desk(t)
   edit(() => p.addMidiTrack())

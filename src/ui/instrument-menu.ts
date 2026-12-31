@@ -357,6 +357,8 @@ export class InstrumentMenu extends LitElement {
     if (opened.length) this.opened(...opened)
   }
   private opened(...ids: AppId[]) {
+    // Only the Simulator sorts by this, and a host can share its storage.
+    if (this.available) return
     this.recent = new Set([...ids, ...this.recent])
     save(recentKey, JSON.stringify([...this.recent]))
   }

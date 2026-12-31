@@ -63,6 +63,7 @@ export async function checkPanFord(page) {
       const root = el.shadowRoot, found = [], box = e => e.getBoundingClientRect()
       const apart = (a, b) => a.right <= b.left + 1 || b.right <= a.left + 1 || a.bottom <= b.top + 1 || b.bottom <= a.top + 1
       const words = [...root.querySelectorAll('.cell')].flatMap(cell => {
+        if (cell.hasAttribute('data-rest') && !cell.getClientRects().length) return []
         const inside = [...cell.querySelectorAll('beat-strip,setting-face,.read span,precise-value,.tag,key-rack,choice-wheel,button')]
         return inside.map(e => ({ cell: cell.dataset.cell ?? 'stop', box: box(e), group: box(cell.closest('section')) }))
       })
@@ -342,7 +343,46 @@ export async function checkPanFord(page) {
     await host.evaluate(el => { el.running = false })
     await page.waitForTimeout(200)
     assert.ok(await host.evaluate(el => el.reads) <= idle + 6, 'a stopped window stops reading')
-    console.log('PAN•FORD page, presets, every control, mapping, handles, search and six widths passed')
+    // The chain and its separate window supply a titlebar. A window may
+    // have no named column around it, so the instrument needs its own width.
+    await page.setViewportSize({ width: 1100, height: 900 })
+    const stored = await host.evaluate(async el => {
+      el.remove()
+      el.setAttribute('data-titled', '')
+      el.style.maxHeight = 'none'
+      document.body.append(el)
+      await el.updateComplete
+      return el.settings
+    })
+    const dial = await host.locator('[data-cell="audioPanFordRoot"] setting-face').elementHandle()
+    for (const width of [680, 300, 960]) {
+      const shape = await host.evaluate(async (el, width) => {
+        el.style.width = width + 'px'
+        await new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done)))
+        const root = el.shadowRoot
+        const rect = selector => root.querySelector(selector).getBoundingClientRect()
+        const power = root.querySelector('phrase-glass').shadowRoot.querySelector('.power')
+        const words = [...power.childNodes].find(node => node.nodeType === Node.TEXT_NODE && node.textContent.trim())
+        const range = document.createRange()
+        range.selectNodeContents(words)
+        return {
+          powerLines: range.getClientRects().length,
+          tonePair: rect('.tone').top === rect('.movement').top,
+          echoPair: rect('.echo').top === rect('.output').top,
+          knob: rect('.tone setting-face').width,
+          side: rect('.tone .read').left >= rect('.tone setting-face').right,
+        }
+      }, width)
+      assert.equal(shape.powerLines, 1, `power label at ${width}`)
+      assert.equal(shape.tonePair, width >= 640)
+      assert.equal(shape.echoPair, width >= 840)
+      assert.equal(shape.side, width === 300)
+      assert.ok(shape.knob >= (width === 960 ? 56 : 44))
+      assert.ok(await dial.evaluate(el => el.isConnected), 'the same knob stays mounted')
+      await contained(`titled ${width} wide`)
+    }
+    assert.deepEqual(await host.evaluate(el => el.settings), stored)
+    console.log('PAN•FORD page, presets, every control, mapping, handles, search, six widths and three rack widths passed')
   } finally {
     await host.evaluate(el => el.remove())
     await page.emulateMedia({ reducedMotion: reduced ? 'reduce' : 'no-preference' })

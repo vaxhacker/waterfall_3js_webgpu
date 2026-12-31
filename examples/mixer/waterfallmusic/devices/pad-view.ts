@@ -129,7 +129,8 @@ class LegoweltDrum extends LitElement {
     this.pad = i
     this.keys.add(key)
     const note = padNote(this.face.patch, i)
-    this.last = 'NOTE ' + note + '  ·  VEL ' + velocity
+    const struck = 'NOTE ' + note + '  ·  VEL ' + velocity
+    this.last = struck
     this.input.down(this.face, note, velocity, key, (pad, slice) => {
       this.renderRoot
         .querySelector<HTMLElement>('[data-pad="' + pad + '"]')
@@ -138,7 +139,9 @@ class LegoweltDrum extends LitElement {
         })
       if (pad === this.pad) {
         this.playedSlice = slice
-        if (this.tab === 'Chop') this.last += '  ·  SLICE ' + (slice + 1)
+        if (this.tab === 'Chop') this.last = struck + '  ·  SLICE ' + (slice + 1)
+        // The sound can start later, once the chosen speaker is ready.
+        this.requestUpdate()
       }
     })
     this.requestUpdate()

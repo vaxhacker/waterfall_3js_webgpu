@@ -2,21 +2,17 @@ import type { ColumnSplitter } from '@waterfallsim/studio/ui/column-splitter'
 import { html, type ReactiveController, type ReactiveControllerHost } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
 import '@waterfallsim/studio/ui/column-splitter'
-import { twoColumns } from '@waterfallmusic/sdk/track-chain'
 
 const storageKey = 'waterfallmusic.chain-size.v1'
 const narrowest = 320
 const lowest = 150
 // The least of the chain that a drag leaves. The same number is in the CSS.
 const lowestChain = 200
-// The least width of a second column beside the mixer.
-const leastSide = 480
 // A chain as wide as the mixer, however wide that gets.
 const full = 9999
 
 interface Size {
-  /** The chain, in pixels. Without a width it takes half of a wide mixer, and
-   * all of a narrow one. */
+  /** The chain fills the mixer unless the user sets a narrower width. */
   readonly width?: number
   /** The channel strips above it. Without a height the chain keeps room for a
    * device and the strips take the rest. */
@@ -44,8 +40,6 @@ export class ChainSize implements ReactiveController {
   readonly bay = createRef<HTMLElement>()
   private readonly lines = { strips: createRef<ColumnSplitter>(), chain: createRef<ColumnSplitter>() }
   private size = saved()
-  /** The chain leaves room for a second column beside the mixer. */
-  roomy = false
   /** How far the window had scrolled when a drag split it. */
   private lost = 0
   private readonly observer = new ResizeObserver(() => this.measure())
@@ -94,10 +88,6 @@ export class ChainSize implements ReactiveController {
     const pane = (bay.firstElementChild as HTMLElement).offsetWidth
     chain.max = Math.max(narrowest, wide - 2 * parseFloat(paddingInlineStart) - chain.offsetWidth)
     chain.value = pane
-    const roomy = wide >= twoColumns && chain.max - pane >= leastSide
-    if (roomy === this.roomy) return
-    this.roomy = roomy
-    this.host.requestUpdate()
   }
   private apply() {
     const { width, strips } = this.size

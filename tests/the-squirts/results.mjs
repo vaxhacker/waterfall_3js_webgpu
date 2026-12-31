@@ -67,7 +67,10 @@ export function results(devices, table, ids, bends, list) {
         .filter(row => row[0] === id)
         .flatMap(([, sound, ...cells]) =>
           cells.map((cell, i) => {
-            if (cell === '') return null
+            if (cell === '') {
+              if (bends[i] === 'raw') throw Error(`No page, because of ${id}: ${sound} has no raw input in tour.tsv`)
+              return null
+            }
             const gain = Math.round(10 * Number(cell))
             if (!cell.trim() || !Number.isFinite(gain))
               throw Error(`No page, because of ${id}: invalid gain for ${sound} at ${bends[i]} in tour.tsv`)

@@ -129,13 +129,14 @@ main {
   border-radius: 6px;
   border: 1px solid #0b0d0e;
   box-shadow: inset 0 0 18px #000c;
-  background: #17302f var(--falls) 62% 24% / cover;
+  background: var(--enamel);
 }
 /* It only names the row. The row itself fits the height of main. */
 [role="grid"] {
   display: contents;
 }
 .strips {
+  position: relative;
   display: grid;
   --visible: 16;
   --gap: 3px;
@@ -145,8 +146,19 @@ main {
   --spare: calc(104px + var(--fader) - var(--fader-least));
   grid-template-rows: minmax(0, 1fr);
   grid-auto-flow: column;
-  grid-auto-columns: calc((100% + var(--gap)) / var(--visible) - var(--gap));
+  --pitch: calc((100% + var(--gap)) / var(--visible));
+  grid-auto-columns: calc(var(--pitch) - var(--gap));
   gap: var(--gap);
+}
+/* The engraving occupies exactly the unused strip slots, including after a resize. */
+.strips::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 6% 0 6% min(100%, calc(var(--pitch) * var(--used)));
+  background:
+    var(--falls) center 28% / 95% 62% no-repeat,
+    var(--maker) center 88% / min(90%, 340px) 20% no-repeat;
 }
 @container (width < 1220px) {
   .strips {
@@ -190,7 +202,7 @@ main {
   flex-direction: column;
   padding: 5px 4px;
   --panel: var(--case);
-  /* The fader window paints the case around itself, so the falls show through it. */
+  /* The fader window paints the case around itself, so the enamel shows through it. */
   isolation: isolate;
   overflow: clip;
   border-top: 3px solid var(--panel);
@@ -538,6 +550,7 @@ article > [role="alert"] {
 }
 main > .empty {
   min-height: clamp(220px, 46vh, 440px);
+  background: var(--first-track);
 }
 .receivers {
   min-width: 0;
@@ -665,60 +678,15 @@ main > .empty {
     letter-spacing: 0;
   }
 }
-/* The chain and what it leaves open. The falls show beside a narrow chain.
-   `--column` is the width of the mixer's own column of devices. */
-article {
-  --column: var(--chain-width, 100%);
-}
-/* From here a second column has room beside the mixer, and every device has the
-   same width whether that column is there or not. twoColumns in track-chain.ts
-   is the same number. 25 px are the padding of the case and the line. */
-@container (width >= 1160px) {
-  article {
-    --column: var(--chain-width, calc((100cqw - 25px) / 2));
-  }
-  /* The chain puts its second column into this space, from the top of the mixer
-     to its end. The mixer takes all the height it can get. */
-  article:has(music-track-chain[beside]) {
-    --side-inset: 8px;
-    --side-width: calc(100cqw - 25px - var(--column));
-    --page: 100dvh;
-    position: relative;
-    min-height: max(400px, var(--room));
-    padding-inline-end: calc(8px + var(--side-width));
-  }
-  /* The falls show wherever the second column has no device. */
-  article:has(music-track-chain[beside])::before {
-    content: "";
-    position: absolute;
-    inset-block: var(--side-inset);
-    inset-inline-end: var(--side-inset);
-    width: var(--side-width);
-    border-radius: 6px;
-    background: #17302f var(--falls) 62% 40% / cover;
-  }
-  /* What is left of the mixer decides how many strips it shows. */
-  article:has(music-track-chain[beside]) > :is(header, main) {
-    container-type: inline-size;
-  }
-}
-/* One line of keys, so the strips keep the height for their faders. The header is
-   a container of its own then, so the width above cannot be asked here. */
-article:has(music-track-chain[beside]) .legend {
-  display: none;
-}
-article:has(music-track-chain[beside]) .receivers {
-  flex-basis: 160px;
-  order: 0;
-}
+/* The chain fills the space below the strips until a hand narrows it. */
 .bay {
   display: flex;
   min-width: 0;
   border-radius: 6px;
-  background: #17302f var(--falls) 62% 60% / cover;
+  background: var(--grille);
 }
 .pane {
-  flex: 0 1 var(--column);
+  flex: 0 1 var(--chain-width, 100%);
   min-width: 0;
   border-radius: 6px;
   background: #26292d;
@@ -823,6 +791,7 @@ column-splitter {
 @media (forced-colors: active) {
   article {
     --falls: none !important;
+    --maker: none !important;
   }
   .strip[data-selected] {
     outline: 3px solid Highlight;

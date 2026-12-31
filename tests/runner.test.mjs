@@ -795,11 +795,13 @@ test('CPU shards cover the full schedule once including filtered jobs and isolat
   // Use the exact batch limits and runner counts in the SDK workflow.
   for (const [entry, count, batch] of [[entries[0], 4, 1], [entries[1], 8, 4]]) {
     const full = await cpuPlan([entry], 2, undefined, batch)
-    const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], 2, (i + 1) + '/' + count, batch))
-    const shards = await Promise.all(plans)
-    assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
-    assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
-    assert.ok(shards.every(part => part.together.length > 0))
+    for (const workers of [[2], [1, 2, 4, 8]]) {
+      const plans = Array.from({ length: count }, (_, i) => cpuPlan([entry], workers[i % workers.length], (i + 1) + '/' + count, batch))
+      const shards = await Promise.all(plans)
+      assert.deepEqual(signature(shards.flatMap(plan => plan.together)), signature(full.together))
+      assert.deepEqual(shards.flatMap(plan => plan.alone), full.alone)
+      assert.ok(shards.every(part => part.together.length > 0))
+    }
   }
   for (const bad of ['0/4', '1/0', '5/4', '1/999', '1.5/4', '1'])
     await assert.rejects(cpuPlan([entries[0]], 2, bad), /shard/)

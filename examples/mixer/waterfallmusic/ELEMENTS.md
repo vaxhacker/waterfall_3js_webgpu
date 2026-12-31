@@ -219,6 +219,16 @@ root.append(editor);
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
 
+Set `editor.tempo` to the current project BPM to show **Fit to tempo** and
+synced times in seconds. In Sample and Loop modes, **Source BPM** converts
+the speed of a recording into the trim’s beat count. It changes only
+`warpBeats`. An editor without a clock shows synced lengths in beats.
+
+During song playback the white line follows the newest sounding key in
+the recording. The two lines on the Warp graph show its position in the
+trim and in the stretched output. A ping-pong loop sends them back together.
+In Wavetable mode the line ends when the oscillator takes over.
+
 ## Orb, slider, numbers and keys
 
 The transport bar is made of nine elements. None of them knows a song, so any

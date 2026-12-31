@@ -2,7 +2,9 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, LitElement, nothing } from 'lit'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
+import type { WavePosition } from '@waterfallmusic/sdk/devices/one-engine'
 import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
+import { mapTime } from '@waterfallmusic/sdk/devices/one-time'
 import { normalizeWave } from '@waterfallmusic/sdk/devices/one-model'
 import { toneAudio, waveTones } from '@waterfallmusic/sdk/devices/one-tones'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
@@ -15,10 +17,15 @@ export class OneWavePanel extends LitElement {
   static override styles = [waveStyles, faceStyles]
   static override properties = {
     patch: { attribute: false },
+    tempo: { attribute: false },
+    playhead: { attribute: false },
     // The host may replace its callback every tick. Read it at gesture time.
     change: { attribute: false, hasChanged: () => false },
   }
   declare patch: Patch
+  /** Optional host clock for displaying the duration of beat-synced playback. */
+  declare tempo?: number
+  declare playhead?: WavePosition
   declare change: (values: Patch) => void
 
   private scope = { zoom: 1, height: 1, channel: 0 }
@@ -48,7 +55,11 @@ export class OneWavePanel extends LitElement {
       const source = waveTones[index]
       if (source && index !== tone) edit({ tone: index, root: source.root, tune: 0 })
     }
-    return html`<section class="instrument" aria-label="One Wave">
+    const head = this.playhead
+    const cursor = head
+      ? `--ow-head:${head.waveform}%;--wt-source:${head.source}%;--wt-output:${mapTime(head.source, patch.warpAnchor!, patch.warpTarget!)}%`
+      : nothing
+    return html`<section class="instrument" aria-label="One Wave" ?data-playing=${!!head} style=${cursor}>
       <div class="body">
         <header class="head">
           <div class="mark"><i></i>ONE<span>WAVE</span><small>WAVETABLE</small></div>
@@ -69,6 +80,7 @@ export class OneWavePanel extends LitElement {
             this.requestUpdate()
           },
           this.rotary,
+          this.tempo,
         )}
       </div>
     </section>`

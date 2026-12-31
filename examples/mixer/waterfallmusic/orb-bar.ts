@@ -27,6 +27,7 @@ type Room = (typeof rooms)[number][0]
  * @slot tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
+ * @cssprop --bar-radius, --bar-shadow The corners and shadow of a floating bar.
  * @cssprop --bar-font The typeface.
  * @cssprop --bar-foot How far the water runs on below the bar, as on a phone that keeps its lower edge free.
  */
@@ -54,7 +55,7 @@ export class OrbBar extends LitElement {
   /** The panel lies on top of the page, so it has to be told where the bar is. */
   private readonly place = () => {
     const panel = this.panel.value
-    if (!panel) return
+    if (!panel || !this.open) return
     const { top, right } = this.getBoundingClientRect()
     panel.style.inset = `auto ${innerWidth - right + 10}px ${innerHeight - top + 8}px auto`
     panel.style.maxHeight = `${top - 16}px`
@@ -82,8 +83,11 @@ export class OrbBar extends LitElement {
   override connectedCallback() {
     super.connectedCallback()
     this.size.observe(this)
+    // A centred bar can move on resize without changing its width.
+    window.addEventListener('resize', this.place)
   }
   override disconnectedCallback() {
+    window.removeEventListener('resize', this.place)
     this.size.disconnect()
     super.disconnectedCallback()
   }
@@ -131,6 +135,8 @@ export class OrbBar extends LitElement {
       position: absolute;
       inset: 0 0 calc(-1 * var(--bar-foot, 0px));
       border-top: 1px solid var(--bar-edge, #dcfff42e);
+      border-radius: var(--bar-radius, 0);
+      box-shadow: var(--bar-shadow, none);
       --glass-tint: var(--bar-tint, linear-gradient(#0a3b40d1, #04272ce6));
     }
     ::slotted([slot='orb']) {
@@ -261,7 +267,7 @@ export class OrbBar extends LitElement {
       left: 6px;
       right: 6px;
       bottom: 0;
-      gap: 10px;
+      gap: 6px;
     }
     .phone .keys,
     .phone .pace {

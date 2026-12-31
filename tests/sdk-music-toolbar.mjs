@@ -169,7 +169,6 @@ async function handChecks(page,toolbar,drawer) {
 async function songChecks(page,toolbar,drawer) {
   const read = fn => page.evaluate('(' + fn + ')(window.waterfallMusic)')
   const mark = edge => toolbar.getByRole('slider',{name:'Loop '+edge,exact:true})
-  const button = name => toolbar.getByRole('button',{name,exact:true})
   const drag = async (from,x,y) => {
     await page.mouse.move(from.x,from.y)
     await page.mouse.down()
@@ -366,11 +365,12 @@ export async function toolbarChecks(page) {
         return {audioLevel,audioRoot,audioSwing,tuning}
       })
       assert.equal(await toolbar.locator('slide-digits.place').evaluate(el=>el.value),'16.4.3')
+      // The floating bar leaves 12 px either side at each layout change.
       // Swing and export are out in the open wherever they fit. Tuning is in the panel at any width.
       for (const [width,open,swing,output,tuning] of [
-        [1440,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
-        [1200,false,true,true,false],[1199,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[940,false,true,false,false],
-        [939,false,false,false,false],[768,false,false,false,false],[768,true,true,true,true],[720,false,false,false,false],[719,false,false,false,false],[500,false,false,false,false],
+        [1920,false,true,true,false],[1440,true,true,true,true],[1260,false,true,true,false],
+        [1224,false,true,true,false],[1223,false,true,false,false],[1024,false,true,false,false],[1024,true,true,true,true],[964,false,true,false,false],
+        [963,false,false,false,false],[768,false,false,false,false],[768,true,true,true,true],[744,false,false,false,false],[743,false,false,false,false],[500,false,false,false,false],
         [360,false,false,false,false],[360,true,true,true,true],[320,false,false,false,false],[320,true,true,true,true],
       ]) {
         await page.setViewportSize({width,height:760})
@@ -386,7 +386,7 @@ export async function toolbarChecks(page) {
         for (const name of ['Play mix','Stop mix','Rewind','Loop']) assert.ok(await button(toolbar,name).isVisible(),name)
         for (const name of ['Main volume','Song position','Loop start','Loop end']) assert.ok(await toolbar.getByRole('slider',{name,exact:true}).isVisible(),name)
         assert.ok(await value('BPM').isVisible() && await toolbar.locator('slide-digits.place').isVisible())
-        assert.equal((await toolbar.boundingBox()).height,width < 720 ? 140 : 108,'Height of the bar at ' + width)
+        assert.equal((await toolbar.boundingBox()).height,width < 744 ? 140 : 108,'Height of the bar at ' + width)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()
@@ -413,6 +413,8 @@ export async function toolbarChecks(page) {
           }).map(name)
           const windows = [...element.getRootNode().querySelectorAll('desktop-window')]
             .map(panel => panel.getBoundingClientRect()).filter(panel => panel.height)
+          const glass = shown.find(item => item.localName==='still-glass')
+          const clear = (x,y) => !element.getRootNode().elementFromPoint(x,y)?.closest('music-dock')
           return {
             covered, near,
             small: parts.filter(([item,r]) => item.matches('button,[type=range]') && Math.min(r.width,r.height) < 44)
@@ -420,12 +422,21 @@ export async function toolbarChecks(page) {
             cut: shown.filter(item => item.matches('button,.caption,.value,slide-digits') && item.scrollWidth > item.clientWidth + 1).map(name),
             outside: parts.filter(([,r]) => r.left < 0 || r.right > innerWidth || r.top < 0 || r.bottom > innerHeight).map(([item]) => name(item)),
             volume: element.shadowRoot.querySelector('stream-fader').getBoundingClientRect().width >= (innerWidth < 340 ? 60 : 80),
-            horizontal: element.scrollWidth <= element.clientWidth + 1 && box.left === 0 && box.right === innerWidth,
-            vertical: box.top >= 0 && box.bottom === innerHeight,
+            horizontal: element.scrollWidth <= element.clientWidth + 1 && box.width <= 1320 && box.left >= 6 &&
+              Math.abs(box.left + box.right - innerWidth) < 1 && clear(box.left - 3,box.top + 40),
+            vertical: box.top >= 0 && box.bottom === innerHeight - 10 && glass.getBoundingClientRect().bottom === box.bottom &&
+              clear(innerWidth/2,innerHeight - 4),
             windows: windows.length > 0 && windows.every(panel => panel.bottom <= box.top + 1),
           }
         })
         assert.deepEqual(dimensions,{covered:[],near:[],small:[],cut:[],outside:[],volume:true,horizontal:true,vertical:true,windows:true},'Transport clear of every window at ' + width)
+        if (open && width === 1440) {
+          // The dock stays the same size, but moves when the desk gets wider.
+          await page.setViewportSize({width:1920,height:760})
+          await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))))
+          const bar = await toolbar.boundingBox(), panel = await panelOf.boundingBox()
+          assert.ok(Math.abs(panel.x + panel.width - (bar.x + bar.width - 10)) < 1,'More follows the floating bar')
+        }
         if (open) await drawer(false)
       }
       await page.evaluate(({tuning,...settings})=>{

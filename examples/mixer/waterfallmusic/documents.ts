@@ -64,7 +64,6 @@ import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
-import { readJSON } from '@waterfallsim/studio/ui/json-files'
 
 /** Arrays start at track/channel 1. Keep all 24 cells, including rests and
  * steps outside the current loop. Inputs are bus IDs, never port IDs. */
@@ -710,8 +709,9 @@ export class MusicDocuments extends EventTarget {
     const { song, sequence } = readSong(json)
     const { project, transport } = this
     const current = this.snapshot()
-    // Opening the song that is here already must not use up the only Swap back slot.
-    if (same(current, song)) return
+    // Opening the same file leaves Swap back alone. Two songs can have
+    // identical files and still have different recordings on this desk.
+    if ((!scene || scene === project.scene) && same(current, song)) return
     const previous = { text: JSON.stringify(current), scene: project.scene }
     checkSize(previous.text)
     this.dispatchEvent(new Event('before-open'))
@@ -823,14 +823,19 @@ export class SongFiles extends LitElement {
     // The file chosen last wins, however long the one before takes.
     this.listen()
     const { signal } = this.scope!
-    const text = await readJSON(file).catch(() => undefined)
+    // The scene picker stops at 8 MB. A song with a full desk can be larger.
+    const text = file.size <= limit ? await file.text().catch(() => undefined) : undefined
     if (signal.aborted) return
     this.attempt(() => {
       if (text === undefined) throw TypeError('Not a song')
       this.documents.load(text)
     }, 'Could not open this song.')
   }
-  private readonly swap = () => this.attempt(() => this.documents.revert(), 'Could not open the song before.')
+  private readonly swap = () => {
+    // A slower file picked before this swap must not replace either song.
+    this.listen()
+    this.attempt(() => this.documents.revert(), 'Could not open the song before.')
+  }
 
   protected override render() {
     return html`

@@ -41,7 +41,7 @@ export async function midiEffectsChecks(page) {
   await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
-  assert.equal(await rack.getByRole('button').count(),0,'The titlebar has the bypass and the bin')
+  assert.equal(await rack.getByRole('button').count(),0,'The titlebar has the bypass')
   assert.equal(await revision(),beforeOpen)
 
   await set('Low note',60)
@@ -127,7 +127,7 @@ export async function channelChainChecks(page) {
     await control('combobox','Search devices').press('Enter')
     await control('region','MIDI channel 1 · '+title).waitFor()
   }
-  // There is room for a second column, so the first device stays open.
+  // A wide stack leaves the first device open when adding another.
   assert.equal(await control('button','Fold Transpose').count(),1)
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
   await control('slider','Position of Note range').press('ArrowUp')

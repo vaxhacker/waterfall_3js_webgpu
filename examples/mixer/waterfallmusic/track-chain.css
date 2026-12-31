@@ -87,7 +87,7 @@ h2 {
   padding: 0;
 }
 /* Keep the chain, titlebar and compact device faces on the same width.
-   The solid case lets the falls show only between devices. */
+   The solid case lets the grille show only between devices. */
 rack-device {
   display: block;
   border-radius: 3px;
@@ -150,20 +150,6 @@ rack-device {
   color: var(--lit);
   font: 12px monospace;
 }
-/* The second column stands beside the whole mixer. That is out of this view, so
-   nothing between the two may be a containing block, as a container can be. */
-:host([beside]),
-:host([beside]) .rack {
-  container-type: normal;
-}
-column-stack {
-  scrollbar-color: #658592 #0f1a1f;
-}
-/* The falls show where no device stands. */
-column-stack::part(side) {
-  border-radius: 6px;
-  background: #17302f var(--falls) 62% 46% / cover;
-}
 .shared {
   font: 600 12px / 1.3 monospace;
   color: var(--accent);
@@ -210,8 +196,20 @@ column-stack::part(side) {
 }
 .empty {
   height: var(--falls-height);
-  background: var(--falls) 62% 46% / cover;
+  background:
+    var(--falls) left 3% center / calc(47% - 74px) 82% no-repeat,
+    var(--maker) right 4% center / min(325px, 45% - 74px) 68% no-repeat,
+    var(--enamel);
   box-shadow: inset 0 0 14px #000c;
+}
+/* The key is at least 44px high on a touch screen. Print above and below it. */
+@container studio-chain (width < 510px) {
+  .empty {
+    background:
+      var(--falls) center top 3px / 92% 37px no-repeat,
+      var(--maker) center bottom 6px / 82% 31px no-repeat,
+      var(--enamel);
+  }
 }
 music-add-device {
   max-width: 100%;
@@ -263,6 +261,7 @@ music-add-device {
 @media (forced-colors: active) {
   .rack {
     --falls: none !important;
+    --maker: none !important;
   }
   .empty {
     border: 1px solid;

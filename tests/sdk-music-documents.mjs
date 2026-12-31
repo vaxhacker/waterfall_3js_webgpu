@@ -218,10 +218,23 @@ async function filePicker(page, { initial, portable }) {
   await upload('{}')
   await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
   assert.equal(await save(page), initial)
-  // A file opens at once, and the message about the last one goes.
-  await upload(portable)
+  // The picker accepts the full song limit. Pad valid JSON in the page so
+  // the browser protocol need not carry the extra 16 MiB.
+  const picker = panel.locator('input[type=file]')
+  const padded = (text, size) => picker.evaluate((input, { text, size }) => {
+    const data = new DataTransfer()
+    const padding = ' '.repeat(size - new Blob([text]).size)
+    data.items.add(new File([text, padding], 'Full.json', { type: 'application/json' }))
+    input.files = data.files
+    input.dispatchEvent(new Event('change'))
+  }, { text, size })
+  const limit = 16 * 1024 * 1024
+  await padded(portable, limit)
   await page.waitForFunction(expected => window.waterfallMusic.documents.save() === expected, portable)
   assert.equal(await panel.getByRole('alert').count(), 0)
+  await padded(initial, limit + 1)
+  await panel.getByRole('alert').filter({ hasText: 'Could not open' }).waitFor()
+  assert.equal(await save(page), portable)
   assert.deepEqual(await panel.locator('music-key').evaluateAll(keys => keys.filter(key => key.checkVisibility()).map(key => key.textContent.trim()).filter(Boolean)), ['Save', 'Open', 'Swap back'])
   const ready = page.waitForEvent('download')
   await button('Save').click()
@@ -231,7 +244,19 @@ async function filePicker(page, { initial, portable }) {
   await close()
   await panel.waitFor({ state: 'detached' })
   await open()
+  // A read still in flight must lose to a later choice of Swap back.
+  await picker.evaluate((input, text) => {
+    const file = new File([text], 'Slow.json')
+    file.text = () => new Promise(resolve => { window.finishSongRead = () => resolve(text) })
+    Object.defineProperty(input, 'files', { configurable: true, value: [file] })
+    input.dispatchEvent(new Event('change'))
+    delete input.files
+  }, portable)
   await button('Swap back').click()
+  await page.evaluate(() => {
+    window.finishSongRead()
+    delete window.finishSongRead
+  })
   assert.equal(await save(page), initial)
   await close()
 }

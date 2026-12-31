@@ -290,14 +290,18 @@ export class MusicHistory extends EventTarget {
     const mix = next.mixes.findIndex((strip, i) => !sameFields(strip.current, before.mixes[i]?.current))
     const takes = pads || print >= 0 || mix >= 0
     const programs = !sameFields(before.programs, next.programs)
-    if (!change && !takes) {
+    // Swap back can change only the owner of the recordings. A host can
+    // report the same Open again after the document event has handled it.
+    const swapped = opened && before.state.scene !== next.state.scene
+    if (!swapped && !change && !takes) {
       // Naming the same sound only changes the starting point of the next edit.
       if (programs) this.local = next
       return false
     }
     // Two branches can start with the same sound under different names.
     // Share unchanged snapshots, but keep the choice on each branch.
-    const modified = takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
+    const modified =
+      swapped || takes || programs || next.pads !== before.pads || !sameFields(before.state, next.state)
     const local = { before, after: modified ? next : before }
     const words = songTitle(this.seen, song, change, opened, pads, print, bus =>
       stripPlace(this.documents.project, bus),
