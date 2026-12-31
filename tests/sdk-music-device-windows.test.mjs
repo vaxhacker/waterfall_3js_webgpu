@@ -917,6 +917,15 @@ async function rolling(t, notes, length = 16) {
 }
 const four = (at, note, velocity = 100) => ({ at, length: 4, note, velocity })
 
+test('dragging the eraser over the piano keys leaves the first beat alone', async t => {
+  const { at, drag, roll } = await rolling(t, [four(0, 60), four(8, 60)])
+  // Pointer capture still delivers movement over the keys to the note grid.
+  await drag(at(9, 60), { ...at(0, 60), clientX: 24 }, { button: 2 })
+  assert.deepEqual(roll(), [[0, 60, 4, 100]])
+  await drag(at(6, 60), at(2, 60), { button: 2 })
+  assert.deepEqual(roll(), [], 'moving over a note in the grid still erases it')
+})
+
 test('a click after a delete, or on another track, deletes nothing', async t => {
   const { at, key, drag, roll, sequence, settle } = await rolling(t, [four(0, 60), four(8, 60)])
   await drag(at(1, 60), at(1, 60))
