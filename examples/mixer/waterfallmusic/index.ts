@@ -23,6 +23,7 @@ import {
 import { Devices, type ControllerHost } from '@waterfallsim/studio/controls/devices'
 import { copyPadRoutes, tuning } from '@waterfallsim/studio/controls/controllers/profiles'
 import { sensePreferences } from '@waterfallsim/studio/controls/sense-types'
+import { assignedRange } from '@waterfallsim/studio/scene/route-value'
 import { connectControllers } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { Factory } from '@waterfallsim/studio/controls/controllers/presets'
 import type { mountClips } from '@waterfallmusic/sdk/clips'
@@ -202,7 +203,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
   const desk = new Map<HostKey, Parameter>()
   if (project) {
     for (const key of musicParameters) {
-      const [title, min, max, step, unit] = parameters[key]
+      const [title, , end, step, unit] = parameters[key], [min, max] = assignedRange(key)
       const id = `@studio.${key}` as const
       desk.set(id, key)
       dials[id] = {
@@ -211,6 +212,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
         max,
         step,
         unit,
+        ...(end > max && { end }),
         ...(key === 'audioTempo' ? { min: 30, max: 300 } : {}),
       }
     }
@@ -247,10 +249,10 @@ export function createMusicControllers<App extends string = MusicWindow>(
       for (const [id, amount] of offsets) {
         const key = desk.get(id)
         if (!key) continue
-        const { min, max, step } = dials[id]!
-        const next = read(id) + (max - min) * amount
+        const { min, max, step, end = max } = dials[id]!
+        const from = read(id), next = from + (max - min) * amount
         const value = +(min + Math.round((next - min) / step) * step).toFixed(8)
-        holds[key] = Math.max(min, Math.min(max, value))
+        holds[key] = Math.max(min, Math.min(from > max ? end : max, value))
       }
       project.hold(holds)
     }

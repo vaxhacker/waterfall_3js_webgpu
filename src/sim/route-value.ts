@@ -29,23 +29,41 @@ const gain = [-18, 18] as const
 const width = [.15, 16] as const
 const stripWidth = [.2, 12] as const
 const shape = [0, 8] as const
+const steeperShape = [0, 10] as const
 const engine = [0, 4] as const
 const trim = [-24, 6] as const
 
-function eqTravel(key: string) {
+function eqField(key: string) {
   const field = insertOwners.get(key)?.key ?? key
+  return field.startsWith('audioEq') || field.startsWith('chainEq') ? field : undefined
+}
+
+/** The part of a dial that a saved assignment measures its travel against.
+ * EQ shapes and engines grow at the end of their lists. A knob, a pad or an
+ * Octopus input set up on a shorter list must still pick the same entry. */
+export function assignedRange(key: Parameter): readonly [min: number, max: number] {
+  const field = eqField(key)
+  if (field?.endsWith('Type')) return steeperShape
+  if (field?.endsWith('Engine')) return engine
+  const [, min, max] = controls[key]
+  return [min, max]
+}
+
+function eqTravel(key: string, origin: number) {
+  const field = eqField(key)
+  if (!field) return
   if (field === 'audioEqTrim') return trim
-  if (!field.startsWith('audioEq') && !field.startsWith('chainEq')) return
   if (field.endsWith('Gain')) return gain
   if (field.endsWith('Q')) return key.endsWith('MidQ') ? stripWidth : width
-  if (field.endsWith('Type')) return shape
+  // Two steeper cuts came after the first nine shapes, then the other slopes.
+  if (field.endsWith('Type')) return origin > shape[1] ? steeperShape : shape
   if (field.endsWith('Engine')) return engine
 }
 
 /** A held control, an oscillator and a detector move the same dial. */
 export function relativeValue(key: Parameter, origin: number, delta: number, rest?: number, relativeRoom = true) {
   const [, low, high, step] = controls[key]
-  const span = delta ? eqTravel(key) : undefined
+  const span = delta ? eqTravel(key, origin) : undefined
   const calibrated = span && origin >= span[0] && origin <= span[1]
   const min = calibrated ? span[0] : low
   // The first 20 rooms belong to the original bank. A mapped range

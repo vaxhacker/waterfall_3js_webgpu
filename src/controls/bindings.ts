@@ -1,5 +1,6 @@
 import { appTitles } from '@waterfallsim/studio/app/app-titles'
 import { assignable } from '@waterfallsim/studio/scene/destinations'
+import { assignedRange } from '@waterfallsim/studio/scene/route-value'
 import { controls, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 
 export const commands = {
@@ -29,7 +30,11 @@ export interface ControllerDial {
   max: number
   step: number
   unit?: string
+  /** Where the dial really stops, if its list grew after controls were
+   * assigned to it. A knob still covers `min` to `max`. */
+  end?: number
 }
+type Limits = Pick<ControllerDial, 'min' | 'max' | 'step' | 'end'>
 export interface ControllerTargets {
   commands: Readonly<Record<HostKey, string>>
   dials: Readonly<Record<HostKey, ControllerDial>>
@@ -254,14 +259,12 @@ export class Router {
     if (!this.busy) return
     const { offsets, rates } = this.collect(dt, slider, motion)
     if (offsets.size || this.offsets.size) this.offsets = offsets
-    const values = this.adjust(rates, dt, key => base[key], key => {
-      const [, min, max, step] = controls[key]
-      return { min, max, step }
-    })
-    this.absolute(values, slider, key => {
-      const [, min, max, step] = controls[key]
-      return { min, max, step }
-    })
+    const limits = (key: Parameter): Limits => {
+      const [min, max] = assignedRange(key), [, , end, step] = controls[key]
+      return { min, max, step, end }
+    }
+    const values = this.adjust(rates, dt, key => base[key], limits)
+    this.absolute(values, slider, limits)
     if (values.size) return Object.fromEntries(values) as Partial<Settings>
   }
 
@@ -275,7 +278,7 @@ export class Router {
   }
 
   private absolute<K extends Parameter | HostKey>(patch: Map<K, number>, dial: (id: Target) => K | undefined,
-    limits: (key: K) => { min: number; max: number; step: number }) {
+    limits: (key: K) => Limits) {
     for (const [link, level] of this.direct) {
       const key = dial(link.target)
       if (!key) continue
@@ -329,13 +332,14 @@ export class Router {
   /** A full throw traverses a slider in three seconds. Preserve fractional
    * travel between frames, even for coarse sliders. */
   private adjust<K extends Parameter | HostKey>(rates: Map<K, number>, dt: number, read: (key: K) => number,
-    limits: (key: K) => { min: number; max: number; step: number }) {
+    limits: (key: K) => Limits) {
     for (const key of this.remainder.keys()) if (!rates.get(key as K)) this.remainder.delete(key)
     const patch = new Map<K, number>()
     for (const [key, rate] of rates) {
       if (!rate) continue
-      const { min, max, step } = limits(key)
+      const { min, step, ...range } = limits(key)
       const base = read(key)
+      const max = base > range.max ? range.end ?? range.max : range.max
       const travel = (this.remainder.get(key) ?? 0) + Math.max(-1, Math.min(1, rate)) * (max - min) * dt / 3
       const delta = Math.trunc(travel / step) * step
       const value = Math.max(min, Math.min(max, +(base + delta).toFixed(8)))
