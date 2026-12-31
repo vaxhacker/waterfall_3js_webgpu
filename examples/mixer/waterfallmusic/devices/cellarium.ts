@@ -1268,7 +1268,7 @@ function face(state: Face) {
   .cellarium .cm-mutes i[data-lit]{background:var(--hue);box-shadow:0 0 6px var(--hue)}
   .cellarium .cm-mutes :is(button, music-key)[aria-pressed=true],.cellarium .cm-map :is(button, music-key)[aria-pressed=true]{
     background:linear-gradient(#ffbf9d,#ef6a65 60%,#ff9483);border-color:#671919;color:#3f0616;box-shadow:inset 0 1px #fff6,0 0 5px #ff6d5866}
-  .cellarium .cm-lfo{display:grid;align-items:center;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+  .cellarium .cm-lfo{display:grid;align-items:center;grid-template-columns:minmax(0,1.2fr) repeat(3,minmax(0,1fr));gap:8px}
   @container (width < 805px){
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
     .cellarium .cm-map{grid-template-columns:repeat(3,1fr)}
@@ -1285,7 +1285,9 @@ function face(state: Face) {
     .cellarium .cm-sync{grid-row:2;grid-template-columns:1fr 1fr}
     .cellarium .cm-river{grid-column:1/-1;grid-row:auto}
     .cellarium .cm-tabs{grid-template-columns:repeat(3,1fr)}
-    .cellarium .cm-lfo{gap:5px}
+    .cellarium .cm-lfo{gap:5px;grid-template-columns:minmax(0,1.35fr) repeat(3,minmax(0,1fr))}
+    .cellarium :is(.cm-map,.cm-lfo) :is(select, music-dropdown){font-size:11px}
+    .cellarium .cm-map{grid-template-columns:minmax(0,1fr) minmax(0,1.25fr) minmax(0,1fr)}
     .cellarium .cm-lfo span{display:grid;justify-content:center;text-align:center}
     .cellarium .cm-mutes :is(button, music-key){min-height:36px}
   }

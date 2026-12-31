@@ -4289,8 +4289,13 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
         }
       }
       @container ab-pitch (width < 285px) {
+        /* The long names of the chords get a row of their own. */
         .ab-shell-voicing {
+          grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr);
           gap: 4px;
+        }
+        .ab-shell-voicing > div:last-child {
+          grid-column: 1 / -1;
         }
         .ab-shell-voicing :is(select, music-dropdown) {
           padding: 0 13px 0 4px;
