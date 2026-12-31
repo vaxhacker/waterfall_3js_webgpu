@@ -850,6 +850,12 @@ input[type="range"] {
   stroke: #15261e;
   filter: drop-shadow(1px 0 0 #e6ffc5) drop-shadow(-1px 0 0 #e6ffc5);
 }
+.panel .scope .marker:focus-visible {
+  stroke: #9e2e12;
+  stroke-width: 4;
+  outline: 2px solid #fffde7;
+  outline-offset: 2px;
+}
 .panel nav {
   counter-reset: softkey;
   border: 0;

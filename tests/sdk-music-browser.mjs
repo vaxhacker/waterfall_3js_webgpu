@@ -184,7 +184,8 @@ async function musicScriptChecks(page) {
     result.x,result.tempo,result.length,result.stopped],['22',1,'0.25','0',2,'2',33,144,12,true])
   const input = page.getByLabel('WaterfallScript input', {exact:true})
   await input.fill('get("audioWf33X")')
-  await input.press('Enter')
+  // Both Run and the bottom tab strip must clear the window's resize grip.
+  await page.locator('music-script-console').getByRole('button',{name:'Run',exact:true}).click()
   const output = page.locator('.music-script article pre').first()
   await output.waitFor()
   assert.equal(await output.textContent(),'33')

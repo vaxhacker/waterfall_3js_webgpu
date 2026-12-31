@@ -2621,7 +2621,9 @@ function waterfall(s: Face): ReturnType<Face['html']> {
     d += '128 0'
     const stroke = `hsl(${169 + 38 * depth} 90% ${73 - 27 * depth}%)`
     // Leave the contour open. SVG fills down to the baseline without stroking it.
-    if (!j) rows.push(svg`<path d=${d} stroke="#08ffda" stroke-opacity=".36" stroke-width="5" />`)
+    if (!j)
+      rows.push(svg`<path transform=${transform} d=${d}
+      stroke="#08ffda" stroke-opacity=".36" stroke-width="5" />`)
     rows.push(svg`<path transform=${transform} d=${d}
       fill=${j ? '#04212c' : '#093747'} fill-opacity=".78"
       stroke=${j ? stroke : '#d8fff7'} stroke-opacity=${1 - 0.52 * depth}

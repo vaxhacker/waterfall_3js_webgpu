@@ -176,10 +176,14 @@ export class VoiceMod {
   private filterDepth = 0
   private pitchDepth = 0
 
-  constructor(sr: number, midi: number, velocity: number, startFrame: number) {
+  get modulated() {
+    return this.mask !== 0
+  }
+
+  constructor(sr: number, midi: number, velocity: number, startFrame: number, clockFrame = startFrame) {
     this.sr = sr
     this.midi = midi
-    this.start = startFrame
+    this.start = clockFrame
     this.values[6] = velocity / 127
     this.values[7] = midi / 127
     this.values[10] = noise(startFrame, 0x32ab09cd ^ (midi << 8) ^ velocity)

@@ -9,6 +9,20 @@ Use a TypeScript-aware bundler with Lit and the SDK peers installed. The
 Constellation surfaces use the Studio wordmark and note helpers. They do
 not open the desktop or create a project.
 
+## Show a startup screen
+
+Import `registerMusicOpening` from `@waterfallmusic/sdk/opening` for a small
+entry that can load before the instruments. Call it once, then put
+`<music-opening></music-opening>` in a container with a height. It fills that
+space and leaves the background visible. Remove the element when the host
+is ready. The page waits for the first render of the desktop.
+
+The `title` and `artwork` slots replace the name and icon. Text in the
+default slot updates the live status. Set `--music-accent` to change the tint.
+Use `<music-waveform>` separately for a decorative trace. Its `.peaks`
+property takes an array of amplitudes from 0 to 1. Both components work
+without an audio context, project or document-level listeners.
+
 ## Embed the mixer
 
 The Studio `sound-mixer` element reads a boolean `.haptics` property. Pass
@@ -218,6 +232,10 @@ root.append(editor);
 
 Changing the patch replaces the displayed values. Removing the element ends
 its current gesture. Program selection and reset belong to the host.
+
+Choosing a tone updates its root note and clears fine calibration in the same
+edit. Loading a saved patch keeps its tuning. Score bends use semitones.
+The stored `bendRange` applies only to normalized pitch input on the Reader.
 
 Set `editor.tempo` to the current project BPM to show **Fit to tempo** and
 synced times in seconds. In Sample and Loop modes, **Source BPM** converts

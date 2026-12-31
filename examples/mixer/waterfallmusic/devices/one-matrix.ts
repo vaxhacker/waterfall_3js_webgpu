@@ -14,7 +14,7 @@ function field(key: string) {
 
 const shapes = ['Sine', 'Triangle', 'Saw', 'Square', 'Sample & hold']
 const divisions = ['1/32', '1/16', '1/8', '1/4', '1/2', '1 bar', '2 bars', '4 bars']
-const sources = [
+export const modulationSources = [
   'Off',
   'LFO 1',
   'LFO 2',
@@ -117,7 +117,7 @@ export function modulationPanel(p: Patch, change: (patch: Patch) => void): Templ
     return html`<div data-route=${n} data-source=${source} ?data-negative=${depth < 0}
       class="ow-mod-row" role="group" aria-label=${title}>
       <b aria-hidden="true">${n}</b>
-      ${choice(`${prefix}Source`, sources, 'Off bypasses the route. Random chooses a value per note. Slide follows note timbre or CC74, centered at 64.')}
+      ${choice(`${prefix}Source`, modulationSources, 'Off bypasses the route. Random chooses a value per note. Slide follows note timbre or CC74, centered at 64.')}
       ${choice(`${prefix}Target`, targets)}
       ${slider(`${prefix}Depth`, 'Depth', '%', 'Negative depth reverses the modulation')}
     </div>`

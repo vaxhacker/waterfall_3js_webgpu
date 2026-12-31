@@ -36,6 +36,155 @@ function mounted(t) {
   return { window, desk, p, s, shell, h, api, settle, event, key, app, search }
 }
 
+async function sampler(t, id) {
+  const all = mounted(t)
+  const { desk, p, s, api, app, search, event, settle } = all
+  p.addMidiTrack()
+  const uid = api.addDevice(p, 1, 'chain:' + id)
+  const device = () => api.trackDevices(p, 1).find(d => d.uid === uid)
+  const read = () => s.chain(1).patches[id]
+  const view = await app('explorer')
+  const find = async query => {
+    await search(view, device().entry.title + ' ' + query)
+    return view.querySelector('.controls input, .controls music-dropdown')
+  }
+  const edit = async (query, value) => {
+    const input = await find(query)
+    assert.ok(input, query)
+    if (input.matches('music-dropdown')) {
+      input.shadowRoot.querySelector('.field').click()
+      await settle()
+      input.shadowRoot.querySelector('[data-id="' + value + '"]').click()
+    } else {
+      input.value = String(value)
+      event('input', input)
+    }
+    await settle()
+  }
+  assert.ok(!desk.desktop.isOpen('midi'))
+  return { ...all, device, find, read, edit }
+}
+
+test('Explorer recalibrates a One Wave tone in one edit and keeps paired edges in range', async t => {
+  const { p, s, h, api, desk, edit, find, read, settle } = await sampler(t, 'onewave')
+  p.addMidiTrack()
+  api.addDevice(p, 2, 'chain:onewave')
+  const other = s.chain(2)
+  s.editChain(1, { configure: 'onewave', patch: { root: 51, tune: 23, linkStart: 1, bendRange: 24 } })
+  await settle()
+  assert.equal(await find('Bend range'), null)
+  const before = desk.documents.save()
+  await edit('Tone', 6)
+  const tuning = () => [read().tone, read().root, read().tune]
+  assert.deepEqual(tuning(), [6, 60, 0])
+  assert.ok(h.undo())
+  assert.equal(desk.documents.save(), before)
+  assert.ok(h.redo())
+  await settle()
+  await edit('Tone', 1)
+  assert.deepEqual(tuning(), [1, 48, 0])
+  await edit('Start', 80.1)
+  await edit('End', 20)
+  assert.equal((await find('Loop start')).value, '0')
+  await edit('Loop start', 0)
+  await edit('Loop end', 5)
+  assert.deepEqual([read().loopStart, read().loopEnd, read().linkStart], [3, 5, 1])
+  await edit('Loop end', 68)
+  await edit('Loop start', 90)
+  await edit('Loop end', 12)
+  assert.deepEqual([read().start, read().end, read().loopStart, read().loopEnd, read().linkStart],
+    [80.1, 81.1, 66, 68, 0])
+  assert.deepEqual(s.chain(2), other)
+  desk.documents.load(before)
+  assert.deepEqual(tuning(), [0, 51, 23])
+  assert.equal(read().bendRange, 24)
+  s.editChain(1, { configure: 'onewave', patch: { start: 80, end: 20 } })
+  await settle()
+  assert.equal((await find('Start')).value, '19')
+  await edit('End', 100)
+  assert.deepEqual([read().start, read().end], [19, 100])
+  assert.deepEqual(tuning(), [0, 51, 23])
+})
+
+test('Explorer loads a complete DRUMWELT kit and recalls the same choke groups and edits', async t => {
+  const { h, api, desk, device, read, find, edit, settle } = await sampler(t, 'legowelt')
+  const source = () => api.programSource(device())
+  const before = read()
+  await edit('Kit', 6)
+  const kit = device().settings.factory.find(row => row.name === 'FM Toybox')
+  assert.deepEqual(read(), kit.patch)
+  assert.equal(source().current().id, 'factory:FM Toybox')
+  assert.deepEqual([read()['p4.group'], read()['p5.group']], [0, 0])
+  assert.ok(h.undo())
+  assert.deepEqual(read(), before)
+  assert.ok(h.redo())
+  await settle()
+  await edit('p0.start', 80)
+  await edit('p0.end', 20)
+  await edit('p0.loopEnd', 33.17)
+  await edit('p0.loopStart', 90)
+  assert.deepEqual([read()['p0.loopStart'], read()['p0.loopEnd']], [31.17, 33.17])
+  await edit('p0.chop', 4)
+  await edit('p0.cut1', 72)
+  assert.equal(read()['p0.cut1'], 49)
+  await edit('p0.pick', 2)
+  await edit('p0.slice', 4)
+  assert.equal(read()['p0.pick'], 0)
+  await edit('p0.chop', 2)
+  const saved = read()
+  assert.deepEqual([saved['p0.start'], saved['p0.end'], saved['p0.slice'], saved['p0.cut1']], [80, 81, 2, 0])
+  assert.equal((await find('p0.slice')).max, '2')
+  const preset = source().save('Trimmed')
+  const file = desk.documents.save()
+  await edit('Kit', 6)
+  assert.deepEqual(read(), kit.patch)
+  source().load(preset.id)
+  assert.deepEqual(read(), saved)
+  source().load('factory:Default')
+  desk.documents.load(file)
+  assert.deepEqual(read(), saved)
+})
+
+test('Explorer leaves unavailable DRUMWELT settings out and preserves old values until an edit', async t => {
+  const { desk, find, read, edit, device, settle } = await sampler(t, 'legowelt')
+  device().settings.write({ 'p15.route6Target': 2, 'p15.unison': 5, 'p15.start': 80, 'p15.end': 20 })
+  await settle()
+  const before = desk.documents.save()
+  for (const key of ['p0.detune', 'p8.width', 'p15.unison', 'Bend range']) assert.equal(await find(key), null)
+  const target = await find('p15.route6Target')
+  assert.match(target.text, /unavailable/)
+  target.shadowRoot.querySelector('.field').click()
+  await settle()
+  assert.equal(target.shadowRoot.querySelector('[data-id="2"]'), null)
+  target.shadowRoot.querySelector('[data-id="5"]').click()
+  await settle()
+  assert.equal(read()['p15.route6Target'], 5)
+  assert.equal(read()['p15.unison'], 5)
+  assert.ok(desk.history.undo())
+  assert.equal(desk.documents.save(), before)
+  await edit('p15.start', 10)
+  assert.deepEqual([read()['p15.start'], read()['p15.end']], [10, 81])
+  await edit('p15.warpTarget', 56.4)
+  assert.equal(read()['p15.warpTarget'], 56.4)
+})
+
+test('Fossil Record Co. names the actual DRUMWELT hits at their saved menu positions', async t => {
+  const { api, p, desk, shell, settle } = mounted(t)
+  p.addMidiTrack()
+  const uid = api.addDevice(p, 1, 'constellation:tracefossil')
+  await desk.windows.open(1, uid)
+  await settle()
+  const menus = root => [
+    ...root.querySelectorAll('music-dropdown'),
+    ...[...root.querySelectorAll('*')].filter(el => el.shadowRoot).flatMap(el => menus(el.shadowRoot)),
+  ]
+  const picker = menus(shell.shadowRoot).find(el => el.label === 'Waveform')
+  picker.shadowRoot.querySelector('.field').click()
+  await settle()
+  const name = index => picker.shadowRoot.querySelector('[data-id="' + index + '"]').getAttribute('aria-label')
+  assert.deepEqual([22, 23, 24].map(name), ['FM Toybox · Solid bass', 'FM Toybox · Blip one', 'FM Toybox · Blocks'])
+})
+
 test('the top keys, field shortcuts, held gestures and a searchable history on the same desk', async t => {
   const { s, p, shell, h, settle, event, key, app, search } = mounted(t)
   await settle()

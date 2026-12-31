@@ -1,6 +1,6 @@
 #!/usr/bin/env node
-import { readFile, writeFile } from 'node:fs/promises'
-import { resolve } from 'node:path'
+import { access, constants, lstat, readFile, writeFile } from 'node:fs/promises'
+import { dirname, resolve, sep } from 'node:path'
 import { createInterface } from 'node:readline'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
@@ -175,9 +175,24 @@ async function prompt(desk) {
   }
 }
 
+// Refuse a bad destination before taking input. Still use exclusive creation
+// at save time in case the path becomes occupied while the prompt is open.
+async function checkOutput(file) {
+  if (!file || file.endsWith('/') || file.endsWith(sep)) throw Error('Use a new file name for --out.')
+  try {
+    await lstat(file)
+  } catch (error) {
+    if (error.code !== 'ENOENT') throw error
+    await access(dirname(file), constants.W_OK | constants.X_OK)
+    return
+  }
+  throw Error(`EEXIST: ${file} already exists. Choose a new file for --out.`)
+}
+
 async function main(args) {
   if (args.includes('--help') || args.includes('-h')) return console.log(help)
   const { song, out, interactive, jobs } = options(args)
+  if (out !== undefined) await checkOutput(out)
   const desk = await openDesk(song === undefined ? undefined : await readFile(song, 'utf8'))
   try {
     for (const {source, file} of jobs) {

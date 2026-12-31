@@ -224,14 +224,16 @@ export function rangeFor(p: Patch, id: Lane): [number, number] {
   const { min, max } = laneRange(id, p.steps!)
   return [min, max]
 }
-/** A bipolar pitch or shift grid has a true zero even with an even row count.
- * Preserve both end stops and give the nearest interior row to zero. */
+/** Keep both end stops and give the nearest interior row to zero.
+ * Pan reads its scale in reverse, so its audible zero is stored at lo + hi. */
 export function laneScale(p: Patch, i: number) {
   const [lo, hi] = rangeFor(p, lanes[i]!)
   const last = rowCount(p, i) - 1
   const values = Array.from({ length: last + 1 }, (_, r) => lo + ((hi - lo) * r) / last)
-  if ((i === 6 || i === 7) && lo * hi < 0 && last >= 2) {
-    values[Math.max(1, Math.min(last - 1, Math.round((-lo * last) / (hi - lo))))] = 0
+  if ((i === 6 || i === 7 || i === 8) && lo * hi < 0 && last >= 2) {
+    const zero = i === 8 ? lo + hi : 0
+    const row = Math.round(((zero - lo) * last) / (hi - lo))
+    values[Math.max(1, Math.min(last - 1, row))] = zero
   }
   return values
 }
@@ -241,19 +243,22 @@ export function nearestRow(scale: number[], value: number) {
     0,
   )
 }
-/** Preserve pitches and offsets, including the hidden steps, when resizing a lane. */
+/** Preserve pitch, shift and pan, including the hidden steps, when resizing a lane. */
 export function resizeLane(p: Patch, i: number, key: string, value: number) {
   const edit = { [key]: value }
-  if (i !== 6 && i !== 7) return edit
+  if (i !== 6 && i !== 7 && i !== 8) return edit
   const old: Patch = { ...p, steps: 32 }
   const next: Patch = { ...old, ...edit }
-  const [lo, hi] = rangeFor(next, lanes[i]!)
+  const id = lanes[i]!
+  const [oldLo, oldHi] = rangeFor(old, id)
+  const [lo, hi] = rangeFor(next, id)
   if (lo * hi < 0 && rowCount(next, i) === 2) {
     next['rows' + i] = edit['rows' + i] = 3
   }
   const before = laneScale(old, i)
   const after = laneScale(next, i)
-  const row = rowsFor(old, i).map(r => nearestRow(after, before[r]!))
+  const offset = i === 8 ? lo + hi - oldLo - oldHi : 0
+  const row = rowsFor(old, i).map(r => nearestRow(after, before[r]! + offset))
   return { ...edit, ...writeRows(next, i, row) }
 }
 export function masks(p: Patch, i: number) {

@@ -151,7 +151,7 @@ async function everyFace() {
     if (key === 'px') {
       const editor = chain.locator('midi-step-editor')
       await button(editor, 'Step 16').click()
-      assert.equal(await editor.locator('.parameters input:visible').count(), 7)
+      assert.equal(await editor.locator('.parameters input:visible').count(), 8)
       assert.ok(await editor.getByLabel('Pitch step 16', { exact: true }).isVisible())
       // One page: the notes, then the patterns, the track and the clock of the lanes.
       const parts = [
@@ -172,7 +172,7 @@ async function everyFace() {
     assert.equal(await count(), inChain, key + ' shows its panel once while it is in a window')
     if (key === 'px') {
       const full = tab.locator('desktop-window[data-guest] midi-step-editor')
-      assert.equal(await full.locator('.parameters input:visible').count(), 16 * 7)
+      assert.equal(await full.locator('.parameters input:visible').count(), 16 * 8)
       assert.equal(await button(full, 'Step 16').getAttribute('aria-pressed'), 'true')
     }
     await tab.evaluate(uid => window.waterfallMusic.windows.open(1, uid), uid)
@@ -215,8 +215,8 @@ async function pxControls() {
     await tab.keyboard.press('End')
     await settle(tab)
     assert.equal(await editor.getByLabel('Vel step 24', { exact: true }).inputValue(), '127')
-    const controls = ['Bar', 'Shift', 'Pitch', 'Time', 'N.Dly', 'Vel', 'Gate %']
-    const values = [2, 1, 7, 2, 23, 89, 44]
+    const controls = ['Bar', 'Shift', 'Pitch', 'Time', 'N.Dly', 'Vel', 'Lift', 'Gate %']
+    const values = [2, 1, 7, 2, 23, 89, 64, 44]
     const labels = editor.locator('.parameters input:visible')
     for (let i = 1; i <= 24; i++) {
       await press(button(editor, 'Step ' + i))
@@ -225,7 +225,7 @@ async function pxControls() {
     }
     for (const [index, name] of controls.entries())
       await edit(editor.getByLabel(name + ' step 24', { exact: true }), values[index])
-    assert.equal(await editor.locator('.parameters .reset:visible').count(), 7)
+    assert.equal(await editor.locator('.parameters .reset:visible').count(), 8)
     assert.ok(await button(editor, 'Rest').isVisible())
     await shot('px-steps-' + (touch ? 'phone' : 'desktop'))
     const notes = editor.locator('article[slot=performance]')
@@ -260,7 +260,7 @@ async function pxControls() {
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
     await full.waitFor()
-    assert.equal(await full.locator('.parameters input:visible').count(), 24 * 7)
+    assert.equal(await full.locator('.parameters input:visible').count(), 24 * 8)
     assert.equal(await button(full, 'Step 24').getAttribute('aria-pressed'), 'true')
     for (const [index, name] of controls.entries())
       assert.equal(await full.getByLabel(name + ' step 24', { exact: true }).inputValue(), String(values[index]))
@@ -364,7 +364,15 @@ async function pxResetScope() {
     const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
     const px = row('px')
     const editor = px.locator('midi-step-editor')
-    await tab.evaluate(() => window.waterfallMusic.sequence.setStep(1, 16, { note: 71, velocity: 89 }))
+    await tab.evaluate(() => {
+      const { sequence } = window.waterfallMusic
+      sequence.setStep(1, 1, { releaseVelocity: 0 })
+      sequence.setStep(1, 16, { note: 71, velocity: 89, releaseVelocity: 57 })
+    })
+    const lift = () => tab.evaluate(() => {
+      const steps = window.waterfallMusic.sequence.steps(1)
+      return [steps[0].releaseVelocity ?? -1, steps[15].releaseVelocity ?? -1]
+    })
     const read = () => tab.evaluate(() => {
       const steps = window.waterfallMusic.sequence.steps(1)
       return [0, 15].map(i => [steps[i].velocity, steps[i].note])
@@ -373,6 +381,9 @@ async function pxResetScope() {
     await press(button(editor, 'Step 16'))
     const reset = (host, text) => press(host.locator('.parameters').getByText(text, { exact: true }))
     assert.deepEqual(await read(), [[100, 48], [89, 71]])
+    assert.deepEqual(await lift(), [0, 57])
+    await reset(editor, 'Lift')
+    assert.deepEqual(await lift(), [0, -1], 'Lift resets one step and keeps a soft release on the other')
     await reset(editor, 'Vel')
     assert.deepEqual(await read(), [[100, 48], [0, 71]], 'Vel preserves the other notes')
     await reset(editor, 'Pitch')
@@ -380,6 +391,8 @@ async function pxResetScope() {
     await shot('px-reset-' + (touch ? 'phone' : 'desktop'))
     await press(button(px, 'Open PX-24XXL in its own window'))
     const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await reset(full, 'Lift')
+    assert.deepEqual(await lift(), [-1, -1], 'the full Lift row returns to device fallback')
     await reset(full, 'Vel')
     await reset(full, 'Pitch')
     assert.deepEqual(await read(), [[0, 60], [0, 60]], 'the full editor retains row reset')

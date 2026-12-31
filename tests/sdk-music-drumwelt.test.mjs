@@ -84,7 +84,9 @@ test('all 224 pads play, each from a recording of its own', () => {
   }
   // The recordings ship inside the page, so a much larger set needs a decision.
   const samples = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
-  assert.ok(samples < 8_000_000, samples + ' bytes once unpacked')
+  assert.ok(samples < 8_000_000, samples + ' bytes of 16-bit PCM')
+  const decoded = [...takes].reduce((sum, take) => sum + take.left.byteLength, 0)
+  assert.ok(decoded < 16_000_000, decoded + ' bytes of decoded mono Float32 data')
 })
 
 test('Chop finds attacks inside trim and picks slices by cycle, velocity or a repeatable seed', () => {
@@ -154,6 +156,83 @@ test('mapped notes layer, thresholds ignore soft hits and the hat group chokes a
   assert.deepEqual(opening.left, play(late))
   assert.ok(sounds(loop.subarray(0, 1000)))
   assert.ok(!sounds(play([hit(40), ...late], {}, [], 12000, opening).subarray(3000, 5000)))
+})
+
+test('free pad LFOs follow song time across silence and retriggered LFOs follow their note', () => {
+  for (const lfo of [1, 2]) {
+    const prefix = 'p0.lfo' + lfo
+    const read = (at, retrig) => play([hit(36, at, 1, 127)], {
+      [prefix + 'Shape']: 3, [prefix + 'Sync']: 1, [prefix + 'Division']: 3, [prefix + 'Retrig']: retrig,
+      'p0.route1Source': lfo, 'p0.route1Target': 4, 'p0.route1Depth': 100,
+    }, [], 48000).subarray(6000 * at, 6000 * at + 4000)
+    // The second attack falls on the negative half of a quarter-note square.
+    assert.ok(sounds(read(0, 0)))
+    assert.ok(!sounds(read(2, 0)))
+    assert.deepEqual(read(2, 1), read(0, 1))
+  }
+})
+
+test('a silent event during the last lo-fi hold cannot shorten a hit', () => {
+  const note = hit(36, 0, 0.25, 127)
+  const patch = { 'p0.play': 1, 'p0.release': 1, 'p0.crush': 100, 'p0.holdFrames': 48, 'p1.sensitivity': 80 }
+  const reference = play([note], patch, [], 48000)
+  assert.ok(sounds(reference.subarray(1550, 1584)))
+  for (const frame of [1549, 1550, 1567, 1583]) {
+    const at = frame / 6000
+    assert.deepEqual(play([note], patch, [{ at, cc: 1, value: 0 }], 48000), reference)
+    assert.deepEqual(play([note, hit(37, at, 1, 20)], patch, [], 48000), reference)
+  }
+})
+
+test('chokes and voice stealing fade only the outgoing strike, starting on the exact event frame', () => {
+  const kick = hit(36, 0, 1, 127)
+  for (const [note, patch] of [[37, { 'p0.group': 1, 'p1.group': 1 }], [36, { 'p0.voices': 1 }]]) {
+    const next = hit(note, 0.5, 1, 127)
+    const read = notes => play(notes, patch, [], 48000)
+    const both = read([kick, next]), single = read([next])
+    assert.ok(Math.abs(both[2999]) > 0.05)
+    assert.ok(Math.abs(both[3000] - both[2999]) < 0.01, 'no jump at the cut')
+    assert.deepEqual(both.subarray(3096), single.subarray(3096), 'incoming note on time after a 2 ms fade')
+    // A simultaneous strike that loses the group or the last voice was never audible.
+    assert.deepEqual(read([kick, { ...next, at: 0 }]), read([{ ...next, at: 0 }]))
+  }
+})
+
+test('a pad steals a release before an older held loop', () => {
+  const patch = { 'p0.play': 2, 'p0.voices': 2, 'p0.release': 10 }
+  const held = hit(36, 0, 3)
+  const later = notes => play(notes, patch, [], 48000).subarray(6000, 16000)
+  const alone = later([held])
+  assert.ok(sounds(alone))
+  assert.deepEqual(later([held, hit(36, 0.25, 0.25), hit(36, 0.51, 0.1)]), alone)
+})
+
+test('a gate that crosses the loop end releases on the adjacent lap', () => {
+  const drum = model()
+  const patch = patchFor(drum, { 'p0.play': 2, 'p0.release': 1 })
+  const blank = () => ({ left: new Float32Array(24000), right: new Float32Array(24000) })
+  const opening = blank(), repeat = blank()
+  const score = { tempo: 120, length: 4, channel: 1, controls: [], notes: [] }
+  drum.render(patch, {
+    ...score, ...repeat, opening, rate: 48000, root: 440, loop: true, scheduled: true, sources: [],
+    notes: [hit(36, 3.75, 0.5)], following: score,
+  })
+  assert.ok(sounds(opening.left.subarray(22500)))
+  // A quarter of a sixteenth remains, then 1 ms of release.
+  assert.ok(sounds(repeat.left.subarray(0, 1500)))
+  assert.ok(!sounds(repeat.left.subarray(1548)))
+})
+
+test('Slide follows CC74 before and during a hit unless the key has its own timbre', () => {
+  const pad = { 'p0.route1Source': 11, 'p0.route1Target': 5, 'p0.route1Depth': 100 }
+  const slide = (value, at = 0) => ({ at, cc: 74, value })
+  const left = play([hit(36)], pad, [slide(0)])
+  assert.ok(sounds(left))
+  assert.ok(!sounds(play([hit(36)], pad, [slide(127)])))
+  assert.deepEqual(play([{ ...hit(36), timbre: 0 }], pad, [slide(127)]), left)
+  const moved = play([hit(36)], pad, [slide(0), slide(127, 0.25)])
+  assert.deepEqual(moved.subarray(0, 375), left.subarray(0, 375))
+  assert.ok(sounds(left.subarray(450)) && !sounds(moved.subarray(450)))
 })
 
 test('each pad has an independent One Wave reader, gate, modulation, trim, chops and Stretch', () => {
@@ -329,6 +408,81 @@ test('the preview and rack show a waterfall pad face with just the host program 
     }
     assert.ok(root.querySelector('[aria-label="Warp"]'))
   }
+})
+
+test('lowering preview polyphony retires all excess strikes on the next hit', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, rack } = await panel(t, 1, key)
+  const face = rack.querySelector('legowelt-drum')
+  await face.updateComplete
+  const blocks = []
+  let closed = 0
+  window.AudioContext = class extends window.EventTarget {
+    currentTime = 0
+    sampleRate = 48000
+    resume = async () => {}
+    close = async () => { closed++ }
+    createBuffer(n, length, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() { return { connect() {}, disconnect() {}, start() { blocks.push(this) } } }
+  }
+  const strike = (id, voices) => {
+    const patch = { ...face.face.patch, 'p0.voices': voices, 'p0.play': 2, 'p0.release': 1 }
+    face.input.down({ ...face.face, patch }, 36, 127, id, () => {})
+  }
+  for (const id of ['a', 'b', 'c', 'd']) strike(id, 8)
+  blocks.shift().onended()
+  strike('e', 1)
+  face.input.up('e')
+  for (let i = 0; i < 12 && blocks.length; i++) blocks.shift().onended()
+  assert.equal(blocks.length, 0, 'the earlier held loops are all gone')
+  assert.equal(closed, 1)
+})
+
+test('a pad preview abandons a failed or stalled speaker and bounds its waiting gestures', async t => {
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, rack, api } = await panel(t, 1, key)
+  const face = rack.querySelector('legowelt-drum')
+  await face.updateComplete
+  api.musicOutput.set({ speaker: { id: 'headphones', label: 'Headphones' } })
+  t.after(() => api.musicOutput.set({ speaker: undefined }))
+  const made = []
+  window.AudioContext = class extends window.EventTarget {
+    constructor() { super(); made.push(this) }
+    state = 'suspended'
+    currentTime = 0
+    sampleRate = 48000
+    setSinkId = async id => { this.sinkId = id }
+    resume = () => new Promise(() => {})
+    close = async () => { this.state = 'closed'; this.dispatchEvent(new window.Event('statechange')) }
+  }
+  const timeout = window.setTimeout.bind(window)
+  let expire
+  t.mock.method(window, 'setTimeout', (fn, ms, ...args) => {
+    if (ms === 5000) { expire = fn; return 0 }
+    return timeout(fn, ms, ...args)
+  })
+  const { input } = face
+  const down = id => input.down(face.face, 36, 127, id, () => assert.fail('stale strike'))
+  for (let i = 0; i < 500; i++) down(String(i))
+  assert.equal(input.waiting.size, 128)
+  for (let i = 0; i < 500; i++) input.up(String(i))
+  assert.equal(input.waiting.size, 256, 'each accepted strike keeps its release')
+  await new Promise(done => setImmediate(done))
+  made[0].dispatchEvent(new window.Event('error'))
+  assert.equal(made[0].state, 'closed')
+  assert.equal(input.waiting.size, 0)
+  down('new')
+  made[0].dispatchEvent(new window.Event('error'))
+  assert.equal(input.context, made[1])
+  expire()
+  assert.equal(made[1].state, 'closed')
+  assert.equal(input.held.size, 0)
+  down('again')
+  await made[2].close()
+  assert.equal(input.context, undefined)
 })
 
 test('a pad shows its slice when the sound had to wait for the chosen speaker', async t => {

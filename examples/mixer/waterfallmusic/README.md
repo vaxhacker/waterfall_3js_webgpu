@@ -46,7 +46,7 @@ In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport
 
 ## PX-24XXL
 
-In the chain, choose **Steps** for the selected step’s seven values and **Patterns** to copy, rotate or launch a pattern. **Track** holds length, base note, duration, delay, transpose and velocity scale. **Lanes** opens the automation controls and presets. The arrow in the title bar opens the full table at the selected step. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
+In the chain, select a step to edit its eight values. Lift sets key-up velocity. Use −1 for the device default or 0 for a soft release. Reset changes only the selected step. Scroll down the same page to copy, rotate or launch patterns, set length, base note, duration, delay, transpose and velocity scale, or edit both automation lanes. The arrow in the title bar opens the full table at the selected step. Here reset acts on a whole row. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
 
 Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song length sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
 
@@ -251,6 +251,8 @@ Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separa
 Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. Try **DX Basement** for a deep kick, **DX Bazaar** for hand drums and scratches, or **DX Furnace** for overdriven hits. The sixteen pads start on notes 36–51, from the bottom left. Lower and higher notes repeat them in banks of sixteen. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
+
+In **Chop**, set **Slices** to two or more. Tab to a boundary and use the arrow keys to move it by 1% of the trimmed sound. Hold Shift for 0.01% steps. Home and End move it as far as its neighbors allow. Changing the slice count replaces manual cuts with evenly spaced ones.
 
 Every pad has its own recording, 224 in all, from [Legowelt’s sample packs](https://www.legowelt.org/samples/). Sixteen come from the [rack](devices/recordings.ts) and [the rest](devices/pad-recordings.ts) are made by `build/legowelt-pads.mjs`. They are 32 kHz mono, 16-bit, and packed without loss. Songs store settings only.
 
