@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { css, html } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -18,15 +19,15 @@ export const trim = css`
   .device-bar > .status {margin-left:auto}
   .topline strong {font-size:15px;line-height:1.2;margin-right:auto;overflow-wrap:anywhere}
   .model {font:bold 11px monospace;letter-spacing:1px;text-transform:uppercase;color:var(--accent)}
-  button,select,input {font:inherit;color:inherit;max-width:100%;min-width:0}
-  button,select {border:1px solid #525961;background:#272d35;min-height:32px;border-radius:4px;padding:5px 9px}
+  button,:is(select, music-dropdown),input {font:inherit;color:inherit;max-width:100%;min-width:0}
+  button,:is(select, music-dropdown) {--drop-focus:var(--accent);border:1px solid #525961;background:#272d35;min-height:32px;border-radius:4px;padding:5px 9px}
   button {cursor:pointer}
   article face-picker { width:100%; --desk-field-bg:#19272c; --aqua:var(--accent) }
-  button:hover,select:hover {border-color:var(--accent);color:white}
+  button:hover,:is(select, music-dropdown):hover {border-color:var(--accent);color:white}
   button:disabled {opacity:.55;cursor:default}
   button[aria-pressed=true],button[aria-selected=true]{color:#10151a;background:var(--accent);border-color:transparent}
   :focus-visible {outline:2px solid var(--accent);outline-offset:2px}
-  .switches select {flex:1 1 100px;text-overflow:ellipsis}
+  .switches :is(select, music-dropdown) {flex:1 1 100px;text-overflow:ellipsis}
   .status {font:12px/1.4 monospace;color:#c5ced6;font-variant-numeric:tabular-nums}
   .status span {margin-left:auto;color:var(--accent)}
   .scope {overflow:auto;min-width:0}
@@ -45,14 +46,14 @@ export const trim = css`
   .parameters input {width:100%;margin:0;height:26px}
   .sockets {grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr))}
   .sockets label {min-width:0;display:grid;gap:4px;color:#becad2;font-size:12px}
-  .sockets select {width:100%;min-height:38px;text-overflow:ellipsis}
+  .sockets :is(select, music-dropdown) {width:100%;min-height:38px;text-overflow:ellipsis}
   @container (max-width:340px) {
     article > .parameters {grid-template-columns:repeat(2,minmax(0,1fr))}
     .model {letter-spacing:0}
-    button,select {min-height:36px}
+    button,:is(select, music-dropdown) {min-height:36px}
   }
   @media (pointer:coarse) {
-    article > :is(.device-bar,.topline,.switches,.patches,.parameters,.sockets) :is(button,select,input),
+    article > :is(.device-bar,.topline,.switches,.patches,.parameters,.sockets) :is(button,select, music-dropdown,input),
     article > button {min-height:40px}
   }
 `
@@ -62,10 +63,7 @@ export function control(d: Dial, value: number, change: (n: number) => void) {
   if (choices) {
     const picture = illustratedDial(d, value, change)
     if (picture) return html`<label><span>${label}</span>${picture}</label>`
-    return html`<label><span>${label}</span><select aria-label=${label}
-    @change=${(e: Event) => change(Number((e.currentTarget as HTMLSelectElement).value))}>
-    ${choices.map((s, i) => html`<option value=${min + i * step} .selected=${min + i * step === value}>${s}</option>`)}
-  </select></label>`
+    return html`<label><span>${label}</span>${choiceMenu(html, d, value, change)}</label>`
   }
   return html`<label><span>${label}<output>${d.display?.(value) ?? Number(value.toFixed(4))}${d.unit ?? ''}</output></span>
     ${rangeInput({ label, value, min, max, step, unit: d.unit ?? '', tip: label, change })}</label>`

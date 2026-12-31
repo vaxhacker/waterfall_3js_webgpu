@@ -1,5 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, type PropertyValues } from 'lit'
-import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -637,9 +639,12 @@ export class SamplerPanel extends SequencePanel {
     return html`<article aria-label="MIDI sampler">
       <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
-        <label>Map ${indexedSelect(
-          { label: 'Sampler mapping' },
-          ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+        <label>Map ${choiceMenu(
+          html,
+          {
+            label: 'Sampler mapping',
+            choices: ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+          },
           keyPad,
           v => bank.route({ keyPad: v }),
         )}</label>
@@ -680,13 +685,14 @@ export class SamplerPanel extends SequencePanel {
       header strong { color:#ffa278; font:italic 900 20px Arial,sans-serif; margin-right:4px }
       header span:last-child,.history,.load { margin-left:auto }
       .ports { padding:7px 0; gap:8px 12px }
-      button,select,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
-      button,select { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
+      button,music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
+      music-dropdown { --drop-focus:#085cca }
+      button,music-dropdown { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
       button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
       button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
       button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
       button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
-      button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
+      button:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }

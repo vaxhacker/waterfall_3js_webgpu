@@ -1,5 +1,7 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, nothing, type PropertyValues, type TemplateResult } from 'lit'
-import { indexedSelect, selectField, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MidiTake, StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -73,7 +75,7 @@ class MidiTakeEditor extends SequencePanel {
           }),
       })}</label>`
     return html`<div class="notes">
-      <label>Take note${indexedSelect({ label: 'Take note' }, choices, index, value =>
+      <label>Take note${choiceMenu(html, { label: 'Take note', choices }, index, value =>
         this.edit(() => {
           this.selected = value
         }),
@@ -97,15 +99,14 @@ class MidiTakeEditor extends SequencePanel {
       this.edit(() => {
         this.pending = action
       })
-    const source = selectField(
+    const source = rowMenu(
+      html,
       { label: 'Print source', hint: 'Arm a MIDI input to print it independently of monitoring.' },
-      labels.map(
-        (label, i) =>
-          html`<option value=${i} .selected=${this.stage === i} ?disabled=${i === 2 && !feed?.armed}>${label}</option>`,
-      ),
-      (_, i) =>
+      labels.map((label, i) => ({ id: String(i), label, blocked: i === 2 && !feed?.armed })),
+      String(this.stage),
+      id =>
         this.edit(() => {
-          this.stage = i
+          this.stage = Number(id)
         }),
     )
     return html`<section aria-label=${'MIDI take on track ' + track}>
@@ -159,19 +160,19 @@ class MidiTakeEditor extends SequencePanel {
     .confirm span,[role=alert] { color:var(--accent,#ffc781); overflow-wrap:anywhere }
     .notes { display:grid; grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr)); gap:6px }
     label { display:grid; min-width:0; gap:3px; color:#c2d3db; font-size:11px }
-    button,select,input {
+    button,music-dropdown,input {
       box-sizing:border-box; min-width:0; max-width:100%; min-height:32px; border:1px solid #526771;
       color:#eff7f8; background:#101b21; border-radius:4px; padding:4px 7px; font:600 12px system-ui
     }
-    button,select { cursor:pointer }
+    button,music-dropdown { cursor:pointer }
     input { font:13px monospace; color:var(--lit,#7ce6cd); width:100% }
     button { background:linear-gradient(#455964,#2d3d45) }
     button[aria-pressed=true] { background:var(--accent,#ffc781); color:#10191d }
-    :is(button,select,input):focus-visible { outline:2px solid #ffd791; outline-offset:1px }
+    :is(button,input):focus-visible { outline:2px solid #ffd791; outline-offset:1px }
     @container (width < 520px) {
       .notes { grid-template-columns:repeat(2,minmax(0,1fr)) }
       label:first-child { grid-column:1/-1 }
-      button,select,input { min-height:38px }
+      button,music-dropdown,input { min-height:38px }
     }
   `
 }

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const paths = [
@@ -112,10 +113,16 @@ function face({ html, svg, patch: p, change, tick, length, notes }: Face) {
     key === 'pitch' ? noteName(v) : key === 'gate' ? (v ? 'Hit' : 'Rest') : String(v)
   const select = (field: string, title: string, values: string[]) => html`
     <label style="display:grid;gap:4px;min-width:0">${title}
-      <select aria-label=${label + ' ' + title} style="width:100%;min-height:36px;padding-inline:4px;background:#192229;color:${color};border:1px solid #455057;border-radius:5px"
-        @change=${(e: Event) => change({ [key + field]: (e.target as HTMLSelectElement).selectedIndex })}>
-        ${values.map((value, i) => html`<option .selected=${i === p[key + field]}>${value}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: label + ' ' + title,
+          style: `width:100%;min-height:36px;padding-inline:4px;background:#192229;color:${color};border:1px solid #455057;border-radius:5px`,
+          choices: values,
+        },
+        p[key + field]!,
+        n => change({ [key + field]: n }),
+      )}
     </label>`
   const range = (field: string, title: string, low: number, high: number, text: string) => html`
     <label style="display:grid;gap:1px;flex:1;min-width:0">

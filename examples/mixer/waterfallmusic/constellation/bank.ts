@@ -70,19 +70,23 @@ import type { Attack, Dial, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/
 
 // A pulse on these instruments creates independent, withdrawable sources.
 // Streaming processors keep their clock and receive edits through update().
-type RackDevice = Module & { oneShots?: boolean }
+type RackDevice = Module & { oneShots?: boolean; streams?: boolean }
 const strikes = (device: Module): RackDevice => ({ ...device, oneShots: true })
+// These also play notes, but their own pattern is a stream.
+const streams = (device: Module): RackDevice => ({ ...device, streams: true })
+/** Whether the sources of a single pulse can be withdrawn. */
+export const withdrawable = (spec: RackDevice) => !!spec.oneShots || (!!spec.midi && !spec.streams)
 
 export const devices: Record<string, RackDevice> = {
   foreverfalls,
   glaciermill,
   glasslake,
   floodbell: strikes(floodbell),
-  eightings,
-  foldwater,
+  eightings: streams(eightings),
+  foldwater: streams(foldwater),
   beaconrock: strikes(beaconrock),
   slatequarry: strikes(slatequarry),
-  facets,
+  facets: streams(facets),
   windover,
   mouthriver: strikes(mouthriver),
   mangrove,

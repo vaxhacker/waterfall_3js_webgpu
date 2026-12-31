@@ -26,13 +26,13 @@ export interface AppName {
   readonly title: string
 }
 interface DeviceName extends AppName {
-  /** Where the picker opens: a device, or a folder of them. */
+  /** Where the picker opens: a device, a folder or a whole kind. */
   readonly at: string
 }
 const names = new Map<string, DeviceName>()
-for (const { key, title, kind, folder } of addableDevices('track')) {
+for (const { key, title, kind } of addableDevices('track')) {
   const id = windowName(key)
-  if (id === 'midi-effects') names.set(id, { id, title: 'MIDI Effects', at: kind + '/' + folder })
+  if (id === 'midi-effects') names.set(id, { id, title: 'MIDI Effects', at: kind })
   else if (id) names.set(id, { id, title, at: key })
 }
 /** The names that open a device on its track. None of them is a desktop app. */

@@ -2,14 +2,13 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
-  MusicProject, addableDevices, catalog, findDevices, indexDevices, presetSheet, presetTags, presetWords, programSource,
+  MusicProject, addableDevices, catalog, findDevices, indexDevices, presetFinder, presetSheet, presetTags, presetWords, programSource,
   programsFor, songDevices,
 } from './midi/workstation.mjs'
 
 /** What is wrong with the tags of one device, one line per preset. */
-function mistakes({ key, title, tags: own }, presets, tagged = presetTags(key)) {
+function mistakes({ key, title }, presets, tagged = presetTags(key)) {
   const about = name => `"${name}" of ${title} (${key})`
-  const inherited = new Set(own.flatMap(tag => tag.toLowerCase().split(' ')))
   return [
     ...presets.flatMap(name => {
       const tags = tagged.get(name)
@@ -18,14 +17,13 @@ function mistakes({ key, title, tags: own }, presets, tagged = presetTags(key)) 
         ...(tags.length < 2 || tags.length > 4 ? [`${about(name)} has ${tags.length} tags instead of two to four.`] : []),
         ...tags.filter((tag, i) => tags.indexOf(tag) !== i).map(tag => `${about(name)} has ${tag} twice.`),
         ...tags.filter(tag => !presetWords.includes(tag)).map(tag => `${about(name)}: ${tag} is not in presetWords.`),
-        ...tags.filter(tag => inherited.has(tag)).map(tag => `${about(name)}: ${tag} is a tag of the device already.`),
       ]
     }),
     ...[...tagged.keys()].filter(name => !presets.includes(name)).map(name => `${about(name)} has tags but is gone.`),
   ]
 }
 
-test('every factory preset has two to four tags that its device does not have', () => {
+test('every factory preset has two to four tags', () => {
   const off = new Map(songDevices(new MusicProject()).map(device => [device.entry.key, device]))
   const wrong = []
   let count = 0
@@ -57,11 +55,11 @@ test('every factory preset has two to four tags that its device does not have', 
 })
 
 test('a preset without good tags is named', () => {
-  const device = { key: 'x', title: 'Example', tags: ['pad'] }
+  const device = { key: 'x', title: 'Example' }
   assert.deepEqual(mistakes(device, ['New one'], new Map()),
     ['"New one" of Example (x) has no tags. Add two to four in preset-tags.ts.'])
   assert.deepEqual(mistakes(device, ['A', 'B'], new Map([['A', ['pad', 'purple']], ['B', ['dark']], ['Old', ['dark', 'soft']]])), [
-    '"A" of Example (x): purple is not in presetWords.', '"A" of Example (x): pad is a tag of the device already.',
+    '"A" of Example (x): purple is not in presetWords.',
     '"B" of Example (x) has 1 tags instead of two to four.', '"Old" of Example (x) has tags but is gone.',
   ])
   assert.equal(presetTags('no:such').size, 0)
@@ -70,7 +68,14 @@ test('a preset without good tags is named', () => {
 })
 
 const devices = indexDevices(addableDevices())
-const search = query => findDevices(devices, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] })
+// The picker reads the banks of the devices themselves. Their names and tags are these.
+const finder = presetFinder(new Map(devices.map(({ entry: { key } }) => [
+  key, [...presetTags(key)].map(([name, tags]) => ({ id: 'factory:' + name, name, bank: 'Factory', tags })),
+])), devices)
+const search = query => {
+  const found = findDevices(devices, { query, tags: new Set(), place: 'all' }, { favorites: new Set(), recent: [] }, finder)
+  return { ...found, presets: new Map([...found.presets].map(([key, { name }]) => [key, name])) }
+}
 /** Each row as `Title` or `Title → preset`. */
 const answers = query => {
   const { rows, presets } = search(query)
@@ -82,11 +87,11 @@ test('real words find devices by their presets, after titles and device tags', (
     const found = answers(query)
     for (const row of expected) assert.ok(found.includes(row), `${query}: ${row} is not in ${found.join(', ')}`)
   }
-  includes('bass', ['Acid Rain', 'Millrace → Underflow', 'WF-33 → Engine', 'Amp → Deep current'])
+  includes('bass', ['Acid Rain', 'Millrace', 'WF-33 → Engine', 'Amp → Deep current'])
   includes('dark pad', ['Cirrus Bay → Night mooring', 'WF-33 → Brine', 'Choir → Round · oo'])
   includes('kick', ['Rock Skip → Pebble kick', 'Jet Steps → Hot rivets', 'Agate → Four floor'])
   assert.deepEqual(answers('slapback').filter(row => row.startsWith('Reverb') || row.startsWith('SPACEDUB')),
-    ['Reverb → Far wall', 'SPACEDUB → 201 · Short slap'])
+    ['SPACEDUB → 201 · Short slap', 'Reverb → Far wall'])
   includes('bells', ['Belfry', 'WF-33 → Chimes', 'One Wave → Tine drop'])
   includes('dx200', ['DRUMWELT → FM Arcade'])
   includes('fm', ['DRUMWELT → FM Arcade'])
@@ -97,7 +102,7 @@ test('real words find devices by their presets, after titles and device tags', (
   for (const query of ['bass', 'dark pad', 'kick', 'bells', 'slow', 'dark', 'glass']) {
     const { rows, presets } = search(query)
     const words = query.split(' ')
-    const own = ({ title, tags, folder }) => [title, ...tags, folder].join(' ').toLowerCase()
+    const own = ({ title, tags, folder, words: more = [] }) => [title, ...tags, folder, ...more].join(' ').toLowerCase()
     const first = rows.findIndex(({ key }) => presets.has(key))
     const last = rows.findLastIndex(({ key }) => presets.has(key))
     assert.ok(first >= 0, query)
@@ -125,7 +130,7 @@ test('real words find devices by their presets, after titles and device tags', (
 })
 
 test('a search over every preset takes less than 5 ms', () => {
-  assert.ok(devices.reduce((sum, { presets }) => sum + presets.length, 0) > 1000)
+  assert.ok(devices.reduce((sum, { entry }) => sum + presetTags(entry.key).size, 0) > 1000)
   for (const query of ['d', 'bass', 'dark pad', 'slapback', 'qqqq']) {
     // The best of twenty, because other work on the machine only adds time.
     const times = Array.from({ length: 20 }, () => {

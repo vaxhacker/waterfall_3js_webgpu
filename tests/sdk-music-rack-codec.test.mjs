@@ -58,7 +58,7 @@ test('ownership is supplied by the host and never accepted in a slot', () => {
     assert.equal(outputChannel(id, slot, 4), role === 'autonomous' ? 4 : 0)
     if (!spec.midi) assert.throws(() => readRack({ [id]: { ...slot, channel: 5 } }))
   }
-  assert.deepEqual(counts, { autonomous: 24, modulator: 17 })
+  assert.deepEqual(counts, { autonomous: 13, modulator: 17 })
   assert.equal(outputChannel('darwin', { ...fresh('darwin'), channel: 6 }, 4), 6)
 })
 

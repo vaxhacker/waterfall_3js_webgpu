@@ -172,7 +172,7 @@ export function createWorkstation(
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
-      <music-toolbar .transport=${transport} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
+      <music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
@@ -186,22 +186,22 @@ export function createWorkstation(
   shell.background = () => appearance.background(() => scopeView(true))
   // The public commands reach the panel that is in use, on a track or in a
   // window of its own. A picture in the picker passes no reference.
-  const panel = (id: InstrumentId, preview = false) => {
+  const panel = (id: InstrumentId, picture?: MusicProject) => {
     // Host the matrix directly so its public commands need no access to
     // the private contents of an instrument window.
+    const { scene: owner, settings: s, live, readTime } = picture ?? project
     if (id === 'sensor')
-      return html`<sensor-studio ${ref(preview ? undefined : sensor)} .owner=${scene} .settings=${project.live} .authored=${project.settings}
+      return html`<sensor-studio ${ref(picture ? undefined : sensor)} .owner=${owner} .settings=${live} .authored=${s}
         .paused=${!transport.playing} .playing=${audio.state === 'running'}></sensor-studio>`
     if (id === 'spectra')
       return html`<div class="patch"><button aria-pressed=${wallpaper.current === 'SPECTRASCOPE'} @click=${appearance.toggleScope}>${wallpaper.current === 'SPECTRASCOPE' ? 'Restore desktop picture' : 'Show on desktop'}</button>
     <small>Keep the selected source, view and palette after closing this window.</small></div>${scopeView(false)}`
-    const s = project.settings
-    return html`<instrument-view ${ref(preview ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${scene} .editVisit=${scene} .app=${id} .base=${s} .settings=${project.live}
-    .audio=${audio} .playing=${transport.playing} .audible=${audio.state === 'running'}
-    .readTime=${project.readTime}></instrument-view>`
+    return html`<instrument-view ${ref(picture ? undefined : editors.get(id))} standalone strip-elsewhere .haptics=${!!audio.haptics} .owner=${owner} .editVisit=${owner} .app=${id} .base=${s} .settings=${live}
+    .audio=${audio} .playing=${!picture && transport.playing} .audible=${audio.state === 'running'}
+    .readTime=${readTime}></instrument-view>`
   }
   const context: DeviceContext = {
-    studio: (id, preview) => panel(id as InstrumentId, preview),
+    studio: (id, picture) => panel(id as InstrumentId, picture),
     capture: sampleWF33,
   }
   // Audio Mixer shows the effects of a strip like every other chain, with the

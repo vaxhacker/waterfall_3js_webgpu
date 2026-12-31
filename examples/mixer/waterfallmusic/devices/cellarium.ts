@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
@@ -536,9 +537,7 @@ function fader(state: Face, key: string, title: string) {
 function choose(state: Face, key: string, title: string) {
   const { html, patch: p, change } = state
   const d = dials.find(f => f.key === key)!
-  return html`<label class="cm-select">${title}<select aria-label=${d.label}
-    @change=${(e: Event) => change({ [key]: Number((e.target as HTMLSelectElement).value) })}>
-    ${d.choices!.map((v, i) => html`<option value=${i} .selected=${p[key] === i}>${v}</option>`)}</select></label>`
+  return html`<label class="cm-select">${title}${choiceMenu(html, d, p[key]!, n => change({ [key]: n }))}</label>`
 }
 function keyValue(e: KeyboardEvent, state: Face, name: string, min: number, max: number) {
   const delta: Record<string, number> = {
@@ -681,14 +680,14 @@ function face(state: Face) {
     box-shadow:inset 0 2px 1px #bedcff80,inset 0 -2px 2px #07101e,0 4px 8px #0006;
   }
   .cellarium *{min-width:0;box-sizing:border-box}
-  .cellarium button,.cellarium select{
+  .cellarium button,.cellarium :is(select, music-dropdown){
     min-height:32px;padding:4px 3px;font:700 12px/1.1 Arial,sans-serif;letter-spacing:.012em;
     border:1px solid #020812;border-radius:4px;color:#ecf8ff;text-shadow:0 1px 1px #0009;
     background:linear-gradient(#637b96,#364c67 46%,#213750 52%,#2c3c59);
     box-shadow:0 1px 1px #030d19,inset 0 1px #b0dafe8c,inset 0 -2px #0d1b2c66;
   }
-  .cellarium select{background:#08142a;color:var(--ion);width:100%;font:700 12px monospace}
-  .cellarium :is(button,select):hover{border-color:var(--ion)}
+  .cellarium :is(select, music-dropdown){--drop-focus:#ffe27a;background:#08142a;color:var(--ion);width:100%;font:700 12px monospace}
+  .cellarium :is(button,select, music-dropdown):hover{border-color:var(--ion)}
   .cellarium :focus-visible{outline:2px solid #ffe27a;outline-offset:1px;z-index:1}
   .cellarium button[aria-pressed=true],.cellarium button:active{
     color:#001630;text-shadow:none;background:linear-gradient(#eafbff,#7aeeff 45%,#51c4f9 51%,#86f8ff);

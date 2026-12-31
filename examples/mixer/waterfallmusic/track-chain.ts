@@ -47,13 +47,9 @@ import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import {
-  deviceView,
-  deviceWidth,
-  previewDevice,
-  scenes,
-  type DeviceContext,
-} from '@waterfallmusic/sdk/track-device-view'
+import { deviceView, deviceWidth, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
+import { trackFit } from '@waterfallmusic/sdk/device-fit'
 import { DevicePrograms, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -301,7 +297,7 @@ export class MusicTrackChain extends SequencePanel {
     void this.windows.open(this.place, undefined, ready)
     return true
   }
-  /** Open the picker at a device, or at a folder such as `midi/Note tools`.
+  /** Open the picker at a device, or at a folder such as `midi/Melodies`.
    * Nothing is added until somebody picks it. */
   async pick(at: string): Promise<(() => void) | undefined> {
     await this.updateComplete
@@ -451,7 +447,8 @@ export class MusicTrackChain extends SequencePanel {
       @click=${() => this.breakOut()}>${icon('open', 15)}</button>`
   }
 
-  /** One button that adds any device. */
+  /** One button that adds any device. It stands over the falls while nothing is
+   * here. It is one element all along, so the first device leaves its picker open. */
   private adder() {
     const { project, transport, place, bus, context } = this
     const entries = addable(place)
@@ -463,15 +460,15 @@ export class MusicTrackChain extends SequencePanel {
     const present = new Set(entries.map(({ key }) => key).filter(taken))
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
       .present=${present} .elsewhere=${bus ? undefined : this.away}
-      .preview=${(key: string) => previewDevice(project, transport, place, key, context)}
-      .programs=${(key: string) => programsFor(place, key)}
+      .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
+      .programs=${(key: string) => programsFor(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {
         event.stopPropagation()
         void this.add(event.detail)
       }}></music-add-device>`
   }
 
-  private header(empty: boolean) {
+  private header() {
     const { project, windows, bus } = this
     const [sources, reason] = bus ? [[], ''] : [this.sources, this.reason]
     const undo = this.windowed ? undoDeviceButton(project) : nothing
@@ -484,9 +481,7 @@ export class MusicTrackChain extends SequencePanel {
               @click=${() => this.openSource(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
-      <div class="keys">${undo}${empty ? nothing : this.adder()}${
-        windows && !this.windowed ? this.windowKey() : nothing
-      }</div>
+      <div class="keys">${undo}${this.adder()}${windows && !this.windowed ? this.windowKey() : nothing}</div>
     </div>`
   }
   /** The strips behind the notes. Only a song from before Audio To has more
@@ -529,7 +524,7 @@ export class MusicTrackChain extends SequencePanel {
           : html`<music-channel-strip .fallback=${channelTitle(project, channel)} .project=${project} .transport=${transport} .channel=${channel}
               .input=${input}></music-channel-strip>`
       }
-      ${this.header(!devices.length)}
+      ${this.header()}
       ${
         devices.length
           ? html`<div class="group">${list(devices.filter(device => !onStrip(device)))}</div>
@@ -539,7 +534,7 @@ export class MusicTrackChain extends SequencePanel {
                 strip => html`${bus ? nothing : this.output(strip)}
                   <div class="group">${list(devices.filter(device => stripOf(device) === strip))}</div>`,
               )}`
-          : html`<div class="empty">${this.adder()}</div>`
+          : html`<div class="empty"></div>`
       }
     </section>`
   }

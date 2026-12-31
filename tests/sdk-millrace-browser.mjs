@@ -1,3 +1,4 @@
+import { picked, pickOption } from './music-dropdown.mjs'
 import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { closeDevice, deviceWindow, fillTracks, openDevice } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
@@ -35,9 +36,9 @@ export async function millraceChecks(page) {
   assert.equal(await panel.getByRole('button', { name: /^(generator|enable|on|play|pause|stop|rewind|loop)( mix)?$/i }).count(), 0)
   assert.equal(await panel.locator('[title^="Play"],[title^="Stop"],[title^="Mute"]').count(), 0)
   assert.doesNotMatch(await panel.innerText(), /MIDI CH|MIDI To|Audio To|\bBPM\b/i)
-  assert.equal(await source.inputValue(), 'phrase')
+  assert.equal(await picked(source), 'Phrase only')
   // The titlebar takes it off the track. A menu inside it does not.
-  assert.deepEqual(await source.locator('option').evaluateAll(all => all.map(o => o.value)), ['phrase', 'both'])
+  assert.deepEqual((await source.evaluate(field => field.getRootNode().host.rows())).map(row => row.id), ['phrase', 'both'])
   await showMixer()
   await play(page, 3, 'Wf33')
   assert.equal(await routeMenu(mixer, 'MIDI channel 3 MIDI To').count(), 0)
@@ -57,14 +58,14 @@ export async function millraceChecks(page) {
   await closeDevice(page, 'generate-millrace')
   await page.evaluate(() => window.waterfallMusic.sequence.setGenerator(2, { active: 'millrace', patches: {} }))
   await open()
-  await field('Millrace patch').selectOption('4')
+  await pickOption(field('Millrace patch'), 4)
   await closeDevice(page, 'generate-millrace')
   await page.evaluate(() => window.waterfallMusic.sequence.setGenerator(2, { active: null, patches: {} }))
   await showMixer()
   await select(3)
   await open()
-  assert.equal(await source.inputValue(), 'phrase')
-  assert.equal(await field('Millrace patch').inputValue(), '0')
+  assert.equal(await picked(source), 'Phrase only')
+  assert.equal(await picked(field('Millrace patch')), 'Copper Run')
   // Exercise the real dial across several input events, including a re-render.
   const density = field('Density dial')
   await density.scrollIntoViewIfNeeded()
@@ -89,10 +90,10 @@ export async function millraceChecks(page) {
   assert.deepEqual(await state(), stopped)
 
   const saved = await page.evaluate(() => window.waterfallMusic.documents.save())
-  await source.selectOption('both')
+  await pickOption(source, 'Phrase + steps')
   assert.equal(await page.evaluate(() => window.waterfallMusic.sequence.generator(3).layer), true)
   await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
-  assert.equal(await source.inputValue(), 'phrase')
+  assert.equal(await picked(source), 'Phrase only')
   await showMixer()
   assert.equal(await audio.value(), 'Drone')
   assert.equal(await plays(mixer, 3), 'WF-33')
@@ -110,21 +111,19 @@ export async function millraceChecks(page) {
   await open()
   await face.locator('.mr-slot[data-now="true"]').waitFor()
   assert.equal(await toolbar.count(), 1)
+  assert.equal(await toolbar.isVisible(), true)
   await button('Vary').click()
   assert.equal((await state()).state, 'playing')
 
-  await showMixer()
+  // The bar and its keys work with Millrace in front.
   await playback('Pause mix').click()
   const paused = await state()
   assert.equal(paused.state, 'paused')
-  await open()
   await button('New end').click()
   assert.deepEqual(await state(), paused)
-  await showMixer()
-  await playback('Stop mix').click()
+  await page.keyboard.press('s')
+  await page.waitForFunction(() => window.waterfallMusic.transport.describe().state === 'stopped')
   assert.equal((await state()).position, 0)
-  assert.equal((await state()).state, 'stopped')
-  await open()
   await closeDevice(page, 'generate-millrace')
   await toolbar.waitFor()
   assert.equal(await toolbar.count(), 1)

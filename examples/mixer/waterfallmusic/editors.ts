@@ -1,6 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit } from '@waterfallsim/studio/ui/step-values'
@@ -24,11 +25,11 @@ const styles = [
   .tools,.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .row,.tools{background:#0a1b29da;border-block:1px solid #86a7b64a;padding:5px}
   .row label{display:grid;gap:3px;color:#c6d9de;font:bold 11px/1.2 Arial,sans-serif}
-  button,select,input{border:1px solid #06111a;box-shadow:inset 0 1px #ffffff30,inset 0 -2px #0004;
+  button,music-dropdown,input{border:1px solid #06111a;box-shadow:inset 0 1px #ffffff30,inset 0 -2px #0004;
     font:bold 12px Arial,sans-serif;color:#e7f2f5;background:linear-gradient(#36495a,#1c2c38);
     border-radius:4px;min-height:30px;padding:3px 7px;cursor:pointer;color-scheme:dark}
-  select{background:#152733;border-color:#465967}
-  button:enabled:hover,select:hover{border-color:var(--mint)}
+  music-dropdown{background:#152733;border-color:#465967;--drop-focus:var(--mint)}
+  button:enabled:hover,music-dropdown:hover{border-color:var(--mint)}
   button[aria-pressed=true],button.add{color:#0a222b;background:var(--mint)}
   button:disabled{opacity:.53;cursor:default}
   .bank,.steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
@@ -67,7 +68,7 @@ const styles = [
     .bank{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr))}
     .tools .copy{margin:0}
     .grid{min-width:calc(56px + var(--steps) * 45px)}
-    article :is(input,select,button,.grid .reset,.grid input,.steps button){min-height:38px}
+    article :is(input,music-dropdown,button,.grid .reset,.grid input,.steps button){min-height:38px}
     .row label{flex-basis:64px}
   }
   @container(max-width:550px){
@@ -76,7 +77,7 @@ const styles = [
     .tools .status{flex-basis:100%}
     .tools>*{flex:auto}
     .tools .copy{flex:1 0 auto}
-    .tools .copy select{flex:auto}
+    .tools .copy music-dropdown{flex:auto}
     .bank{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:42px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#90c8ca #102330}
     .tools .status{justify-content:center}
   }
@@ -214,15 +215,14 @@ export class MidiSteps extends SequencePanel {
  <button aria-pressed=${follow} title="Follow the playing pattern"
    @click=${() => holdPattern(song, t, follow ? playing : undefined)}>Follow</button>
  <button class="launch" ?disabled=${playing === slot} @click=${() => jump(t, slot)}>Launch ${pad(slot)}</button>
- <label class="copy">Copy to ${indexedSelect(
-   { label: 'Copy destination' },
-   patternSlots.map(pad),
+ <label class="copy">Copy to ${choiceMenu(
+   html,
+   { label: 'Copy destination', choices: patternSlots.map(pad) },
    this.destination,
    n => {
      this.destination = n
      this.requestUpdate()
    },
-   0,
  )}</label>
  <button ?disabled=${this.destination === slot} @click=${() =>
    this.edit(() => {

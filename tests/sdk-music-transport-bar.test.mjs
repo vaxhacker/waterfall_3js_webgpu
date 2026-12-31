@@ -1,4 +1,4 @@
-// The transport bar and the key, knob and ruler it is made of, on a real project.
+// The transport bar and the elements it is made of, on a real project.
 // Layout, pointers and sound are checked in the browser, in sdk-music-toolbar.mjs.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
@@ -15,8 +15,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const music = manifest('examples/mixer')
 const { outputFiles } = await build({
   stdin: {
-    contents: ['monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`)
-      .concat("export { iconPath } from '@waterfallsim/studio/ui/icons'").join('\n'),
+    contents: ['monitor', 'project', 'transport'].map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])
@@ -39,7 +38,21 @@ function page(t) {
       Object.assign(this, { pointerId, isPrimary, pointerType: 'mouse' })
     }
   }
-  window.ResizeObserver = window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+  window.IntersectionObserver = class { observe() {} unobserve() {} disconnect() {} }
+  // Nothing has a size here. `resize` tells every observer of an element that it has one.
+  const sizes = new Set()
+  window.ResizeObserver = class {
+    constructor(run) { this.run = run; this.seen = new Set(); sizes.add(this) }
+    observe(el) { this.seen.add(el) }
+    unobserve(el) { this.seen.delete(el) }
+    disconnect() { sizes.delete(this) }
+  }
+  window.matchMedia = () => Object.assign(new window.EventTarget(), { matches: false })
+  const resize = async (el, width) => {
+    Object.defineProperty(el, 'clientWidth', { value: width, configurable: true })
+    for (const size of sizes) if (size.seen.has(el)) size.run([], size)
+    await el.updateComplete
+  }
   const sdk = new Script(source + '\nsdk').runInContext(dom.getInternalVMContext())
   const mount = async (tag, props = {}) => {
     const el = Object.assign(window.document.createElement(tag), props)
@@ -52,167 +65,203 @@ function page(t) {
     for (const name of names) el.addEventListener(name, e => events.push([name.split('-')[1], e.detail]))
     return events
   }
-  return { window, sdk, mount, heard }
+  return { window, sdk, mount, heard, resize }
 }
 /** The mouse and keys as the browser sends them. */
 const hand = ({ window }, target) => {
   const pointer = (type, x = 0, y = 0) =>
     target.dispatchEvent(new window.PointerEvent(type, { pointerId: 1, isPrimary: true, button: 0, clientX: x, clientY: y, bubbles: true, cancelable: true }))
-  const key = (type, name) =>
-    target.dispatchEvent(new window.KeyboardEvent(type, { key: name, bubbles: true, cancelable: true, composed: true }))
+  const key = (type, name, rest) =>
+    target.dispatchEvent(new window.KeyboardEvent(type, { key: name, bubbles: true, cancelable: true, composed: true, ...rest }))
   const send = type => target.dispatchEvent(new window.Event(type, { bubbles: true }))
-  return { pointer, key, send }
+  const type = text => { target.value = text; send('input') }
+  return { pointer, key, send, type }
 }
-const knobs = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
+const tempo = { label: 'BPM', value: 120, min: 30, max: 300, reset: 120 }
 
-test('a knob reports each number while it turns and one result when the hand lets go', async t => {
+test('a number reports each step of a drag and one result when the hand lets go', async t => {
   const tab = page(t)
-  const knob = await tab.mount('music-knob', knobs)
-  const events = tab.heard(knob, 'knob-input', 'knob-change')
-  const dial = knob.shadowRoot.querySelector('[type=range]'), field = knob.shadowRoot.querySelector('[type=number]')
-  const { pointer, key } = hand(tab, dial)
+  const number = await tab.mount('drag-number', tempo)
+  const events = tab.heard(number, 'number-input', 'number-change')
+  const field = number.shadowRoot.querySelector('input'), { pointer } = hand(tab, number.shadowRoot.querySelector('label'))
   pointer('pointerdown', 100, 100)
-  pointer('pointermove', 110, 100)
-  pointer('pointermove', 110, 90)
-  const live = events.length
-  assert.equal(live, 2)
-  assert.ok(events.every(([name]) => name === 'input') && events[1][1] > events[0][1], 'Right and up both raise it')
-  await knob.updateComplete
-  assert.equal(field.value, String(events[1][1]), 'The number follows the hand before the owner has applied it')
-  pointer('lostpointercapture', 110, 90)
-  assert.deepEqual(events.slice(live), [['change', events[1][1]]])
-  // A click that turns nothing is no edit.
+  pointer('pointermove', 118, 100)
+  pointer('pointermove', 118, 82)
+  assert.deepEqual(events, [['input', 123], ['input', 129]], 'Right and up both raise it')
+  await number.updateComplete
+  assert.equal(field.value, '129', 'The number follows the hand before the owner has applied it')
+  pointer('pointerup', 118, 82)
+  assert.deepEqual(events.slice(2), [['change', 129]])
+  // A click that turns nothing is no edit. It takes the number to be typed over.
   events.length = 0
   pointer('pointerdown', 100, 100)
-  pointer('lostpointercapture', 100, 100)
+  pointer('pointerup', 101, 100)
   assert.deepEqual(events, [])
-  // Escape gives the old number back, and leaves the window in front open.
-  pointer('pointerdown', 100, 100)
-  pointer('pointermove', 130, 100)
+  assert.equal(number.shadowRoot.activeElement, field)
+})
+
+test('a number takes what is typed, holds it to its range and gives up on Escape', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', { ...tempo, label: 'Concert A', value: 432, min: 400, max: 480, step: 0.1, reset: 440 })
+  const events = tab.heard(number, 'number-input', 'number-change')
+  const field = number.shadowRoot.querySelector('input'), { key, type } = hand(tab, field)
+  const enter = async text => { type(text); key('keydown', 'Enter'); await number.updateComplete }
+  await enter('441.5')
+  assert.deepEqual(events, [['input', 441.5], ['change', 441.5]])
+  number.value = 441.5
+  await number.updateComplete
+  events.length = 0
+  await enter('')
+  assert.deepEqual([events, field.value], [[], '441.5'])
+  await enter('9')
+  assert.deepEqual(events, [['input', 400], ['change', 400]])
+  await number.updateComplete
+  events.length = 0
   let escaped = false
   tab.window.document.addEventListener('keydown', () => { escaped = true })
+  type('455')
   key('keydown', 'Escape')
-  pointer('pointermove', 180, 100)
-  pointer('lostpointercapture', 180, 100)
-  assert.equal(escaped, false)
-  assert.deepEqual(events.at(-1), ['input', 120])
-  assert.ok(!events.some(([name]) => name === 'change'))
-})
-
-test('a knob takes an exact number, resets on a double-click and joins a held key into one edit', async t => {
-  const tab = page(t)
-  const knob = await tab.mount('music-knob', { ...knobs, label: 'Concert A', value: 432, min: 400, max: 480, step: 0.1, reset: 440 })
-  const events = tab.heard(knob, 'knob-input', 'knob-change')
-  const dial = knob.shadowRoot.querySelector('[type=range]'), field = knob.shadowRoot.querySelector('[type=number]')
-  const typed = hand(tab, field), turned = hand(tab, dial)
-  field.value = '441.5'
-  typed.send('change')
-  assert.deepEqual(events, [['input', 441.5], ['change', 441.5]])
-  knob.value = 441.5
-  await knob.updateComplete
-  events.length = 0
-  for (const wrong of ['', '399', '481']) {
-    field.value = wrong
-    typed.send('change')
-    assert.equal(field.value, '441.5', 'Refuse ' + wrong)
-  }
-  assert.deepEqual(events, [])
-  dial.dispatchEvent(new tab.window.Event('dblclick'))
+  assert.deepEqual([events, field.value, escaped], [[], '441.5', false], 'The window in front stays open')
+  number.shadowRoot.querySelector('label').dispatchEvent(new tab.window.Event('dblclick'))
   assert.deepEqual(events, [['input', 440], ['change', 440]])
-  knob.value = 440
-  await knob.updateComplete
+  number.value = 440
+  await number.updateComplete
   events.length = 0
-  for (const n of [440.1, 440.2, 440.3]) {
-    turned.key('keydown', 'ArrowUp')
-    dial.value = String(n)
-    turned.send('input')
-    turned.send('change')
-  }
-  assert.ok(events.every(([name]) => name === 'input'))
-  turned.key('keyup', 'ArrowUp')
-  assert.deepEqual(events.filter(([name]) => name === 'change'), [['change', 440.3]])
-  // Enter leads to the number. Tab stops at the knob alone.
-  turned.key('keydown', 'Enter')
-  assert.equal(knob.shadowRoot.activeElement, field)
-  assert.equal(field.tabIndex, -1)
-  // The first click takes the whole number, so typing replaces it. The next one places the caret.
-  field.blur()
-  let taken = 0
-  field.select = () => { taken++ }
-  for (const expected of [1, 1]) {
-    typed.pointer('pointerdown', 0, 0)
-    field.focus()
-    typed.send('click')
-    assert.equal(taken, expected)
+  for (let i = 0; i < 3; i++) key('keydown', 'ArrowUp')
+  key('keyup', 'ArrowUp')
+  assert.deepEqual(events, [['input', 440.1], ['input', 440.2], ['input', 440.3], ['change', 440.3]], 'A held key is one edit')
+})
+
+test('a turn of the wheel ends by itself, so a new tempo is heard without leaving the number', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const events = tab.heard(number, 'number-change')
+  const turn = () => number.shadowRoot.querySelector('label').dispatchEvent(new tab.window.WheelEvent('wheel', { deltaY: -1, cancelable: true }))
+  turn()
+  assert.deepEqual(events, [], 'The wheel scrolls the page until the keyboard is on the number')
+  number.shadowRoot.querySelector('input').focus()
+  turn()
+  turn()
+  await new Promise(done => tab.window.setTimeout(done, 400))
+  assert.deepEqual(events, [['change', 122]])
+})
+
+test('between two edits a number leaves the shortcuts to the page', async t => {
+  const tab = page(t)
+  const number = await tab.mount('drag-number', tempo)
+  const heard = []
+  tab.window.addEventListener('keydown', e => heard.push([e.key, e.composedPath()[0].localName]))
+  const { key, type } = hand(tab, number.shadowRoot.querySelector('input'))
+  key('keydown', ' ')
+  key('keydown', 's')
+  assert.deepEqual(heard, [[' ', 'drag-number'], ['s', 'drag-number']], 'Seen as a key on the element, not in a text field')
+  type('9')
+  key('keydown', ' ')
+  assert.equal(heard.length, 2, 'A slip while typing plays nothing')
+  key('keydown', 'Enter')
+  key('keydown', ' ')
+  assert.equal(heard.at(-1)[0], ' ')
+  assert.ok(!key('keydown', 'x'), 'A letter never lands in the number')
+})
+
+/** Numbers under the slot, and how many ticks stand on it. */
+const drawn = slider => [[...slider.shadowRoot.querySelectorAll('b')].map(el => el.textContent), slider.shadowRoot.querySelectorAll('.tick').length]
+
+test('the song slider numbers beats, bars or groups of bars, and never lets them touch', async t => {
+  const { mount, resize } = page(t)
+  const slider = await mount('song-slider', { label: 'Song position', bars: 1, beats: 4 })
+  await resize(slider, 1020)
+  assert.deepEqual(drawn(slider), [['1.1', '1.2', '1.3', '1.4'], 5])
+  for (const [bars, beats, names, ticks] of [
+    [4, 4, ['1', '2', '3', '4'], 17], [2, 3.5, ['1', '2'], 9], [16, 4, Array.from({ length: 16 }, (_, i) => String(i + 1)), 65],
+    [64, 4, ['1', '5', '9'], 65], [1, 0.25, ['1.1'], 2], [2000, 4, ['1', '129', '257'], 126],
+  ]) {
+    Object.assign(slider, { bars, beats })
+    await slider.updateComplete
+    const [labels, count] = drawn(slider)
+    assert.deepEqual([labels.slice(0, names.length), count], [names, ticks], bars + ' bars of ' + beats)
+    assert.ok(labels.length <= 25 && count <= 130)
   }
 })
 
-test('a key draws a solid shape or any shared icon, and reports what it switches', async t => {
-  const { mount, sdk } = page(t)
-  const key = await mount('music-key', { label: 'Play mix', shape: 'play' })
-  const button = key.shadowRoot.querySelector('button'), path = () => key.shadowRoot.querySelector('svg path')
-  assert.equal(path().classList.contains('line'), false)
-  assert.equal(button.getAttribute('aria-label'), 'Play mix')
-  for (const name of ['aria-pressed', 'aria-expanded']) assert.equal(button.hasAttribute(name), false, name)
-  Object.assign(key, { shape: 'repeat', pressed: false, expanded: true })
+test('the song slider steps by beats and bars, follows a drag and ignores the song meanwhile', async t => {
+  const tab = page(t)
+  const slider = await tab.mount('song-slider', { label: 'Song position', bars: 4, beats: 4 })
+  const events = [], held = []
+  slider.addEventListener('scrub', e => held.push(e.detail))
+  slider.addEventListener('seek', e => events.push(['seek', e.detail]))
+  const input = slider.shadowRoot.querySelector('input'), { key, pointer, type, send } = hand(tab, input)
+  const cap = () => Number(slider.shadowRoot.querySelector('.carrier').style.transform.match(/[\d.]+/)[0])
+  const to = async (name, rest) => {
+    key('keydown', name, rest)
+    const at = events.at(-1)[1]
+    slider.position = at
+    await 0
+    return at
+  }
+  slider.position = 4.2
+  assert.deepEqual([await to('ArrowRight'), await to('ArrowLeft'), await to('PageUp'), await to('PageDown'), await to('ArrowRight', { shiftKey: true })], [5, 4, 8, 4, 8])
+  assert.deepEqual([await to('End'), await to('Home')], [12, 0])
+  assert.equal(cap(), 0)
+  pointer('pointerdown')
+  type('10')
+  slider.position = 3
+  await 0
+  assert.deepEqual([held, cap()], [[10], 62.5], 'The song does not pull the cap out of the hand')
+  const { length } = events
+  pointer('pointerup')
+  send('change')
+  assert.deepEqual(events.slice(length).map(([, at]) => at), [10], 'It asks once, when the hand lets go')
+  slider.position = 3
+  await 0
+  assert.equal(cap(), 18.75)
+})
+
+test('the digits slide without a new layout and count the places they need', async t => {
+  const { mount } = page(t)
+  const digits = await mount('slide-digits', { label: 'Bar and beat', value: '1.1.1' })
+  const strips = () => [...digits.shadowRoot.querySelectorAll('.strip')]
+  const [first] = strips()
+  const read = () => strips().map(el => -Number(el.style.transform.match(/-?\d+/)[0]) / 10).join('')
+  digits.value = '3.4.2'
+  await 0
+  assert.equal(read(), '342')
+  assert.equal(strips()[0], first)
+  digits.value = '16.4.2'
+  await digits.updateComplete
+  assert.equal(read(), '1642')
+})
+
+test('keys, numbers and faders name themselves and report what they switch', async t => {
+  const { mount, heard } = page(t)
+  const key = await mount('soft-key', { label: 'Loop' })
+  const button = key.shadowRoot.querySelector('button')
+  assert.deepEqual([button.getAttribute('aria-label'), button.hasAttribute('aria-pressed')], ['Loop', false])
+  Object.assign(key, { pressed: false, disabled: true })
   await key.updateComplete
-  assert.equal(path().getAttribute('d'), sdk.iconPath('repeat'))
-  assert.deepEqual([button.getAttribute('aria-pressed'), button.getAttribute('aria-expanded')], ['false', 'true'])
+  assert.deepEqual([button.getAttribute('aria-pressed'), button.disabled], ['false', true])
+  const orb = await mount('water-orb', { label: 'Play' }), asked = heard(orb, 'orb-toggle')
+  const ball = orb.shadowRoot.querySelector('button')
+  ball.click()
+  assert.deepEqual([asked, orb.on, ball.hasAttribute('aria-pressed')], [[['toggle', true]], false, false], 'The owner decides')
+  Object.assign(orb, { on: true, toggle: true })
+  await orb.updateComplete
+  assert.equal(ball.getAttribute('aria-pressed'), 'true')
 })
 
-test('keys, knobs and rulers take their look from their own variables alone', () => {
-  for (const [file, family] of [['panel-key', 'key'], ['value-knob', 'knob'], ['time-ruler', 'ruler']]) {
-    const source = readFileSync(`examples/mixer/waterfallmusic/${file}.ts`, 'utf8')
+test('every element takes its look from its own variables alone', () => {
+  for (const [file, families] of [
+    ['soft-key', ['key']], ['drag-number', ['number']], ['song-slider', ['slider']], ['water-orb', ['orb']], ['slide-digits', ['digits']],
+    ['stream-fader', ['fader']], ['twin-meter', ['meter']], ['still-glass', ['glass']], ['orb-bar', ['bar']],
+  ]) {
+    const source = readFileSync('examples/mixer/waterfallmusic/' + file + '.ts', 'utf8')
     const own = new Set([...source.matchAll(/(--[a-z-]+):/g)].map(([, name]) => name))
     const asked = [...source.matchAll(/var\((--[a-z-]+)/g)].map(([, name]) => name).filter(name => !own.has(name))
-    assert.ok(asked.length > 2)
-    assert.deepEqual(asked.filter(name => !name.startsWith(`--${family}-`)), [], file)
+    assert.ok(asked.length > 0, file)
+    assert.deepEqual(asked.filter(name => !families.some(family => name.startsWith('--' + family + '-'))), [], file)
+    // None of them may know that there is a song project.
+    assert.doesNotMatch(source, /sdk\/(transport|project|sequence|monitor)'/, file)
   }
-  // The bar keeps its look in one block of variables, so a new one never touches a rule.
-  const css = readFileSync('examples/mixer/waterfallmusic/transport.css', 'utf8')
-  const rules = css.slice(css.indexOf('\n}\n'))
-  assert.deepEqual(rules.match(/#[0-9a-f]{3,8}\b|rgba?\(|gradient\(/g), null)
-  assert.deepEqual([...rules.matchAll(/^ *(?!--)(font-size|width|height|border-radius|background|color|box-shadow|gap|padding): (?!var|none|inherit|0|1px 0|100%|calc)[^;]+/gm)].map(([line]) => line.trim()), [])
-})
-
-test('the ruler numbers beats, bars or groups of bars, and never too many', async t => {
-  const { mount } = page(t)
-  const ruler = await mount('music-ruler', { label: 'Song position', duration: 2, bar: 2, beats: 4, steps: 16 })
-  const labels = () => [...ruler.shadowRoot.querySelectorAll('span')].map(el => el.textContent)
-  assert.deepEqual(labels(), ['1.1', '1.2', '1.3', '1.4'])
-  for (const [bars, expected] of [[2, ['1', '2']], [4, ['1', '2', '3', '4']], [16, ['1', '3', '5', '7', '9', '11', '13', '15']]]) {
-    ruler.duration = bars * 2
-    await ruler.updateComplete
-    assert.deepEqual(labels(), expected)
-  }
-  ruler.duration = 2000
-  await ruler.updateComplete
-  assert.ok(labels().length <= 8)
-})
-
-test('the ruler steps by sixteenths and bars, follows a drag and lets go of one that went nowhere', async t => {
-  const tab = page(t)
-  const ruler = await tab.mount('music-ruler', { label: 'Song position', duration: 8, bar: 2, beats: 4, steps: 16 })
-  const events = tab.heard(ruler, 'ruler-seek')
-  const slider = ruler.shadowRoot.querySelector('input'), { key, pointer, send } = hand(tab, slider)
-  ruler.show(2.05)
-  for (const name of ['ArrowRight', 'ArrowLeft', 'PageDown', 'PageUp']) key('keydown', name)
-  assert.deepEqual(events.map(([, at]) => at), [2.125, 2, 4, 2])
-  ruler.show(8)
-  key('keydown', 'PageDown')
-  assert.equal(events.at(-1)[1], 8)
-  slider.value = '5'
-  send('input')
-  assert.equal(ruler.dragged, 5)
-  ruler.show(3)
-  assert.equal(slider.value, '5', 'The song does not pull the playhead out of the hand')
-  send('change')
-  assert.deepEqual([ruler.dragged, events.at(-1)[1]], [undefined, 5])
-  slider.value = '6'
-  send('input')
-  pointer('pointerup')
-  await new Promise(done => tab.window.requestAnimationFrame(done))
-  assert.equal(ruler.dragged, undefined)
 })
 
 async function desk(t) {
@@ -228,66 +277,87 @@ async function desk(t) {
   const settle = async () => {
     for (let i = 0; i < 3; i++) await new Promise(done => tab.window.setTimeout(done))
   }
+  const named = (tag, name) => [...root.querySelectorAll(tag)].find(el => el.label === name)
   return {
     ...tab, project, transport, bar, root, settle, bounced: () => bounces,
-    knob: name => [...root.querySelectorAll('music-knob')].find(el => el.label === name),
-    key: name => [...root.querySelectorAll('music-key')].find(el => [el.label, el.textContent.trim()].includes(name)),
-    state: () => root.querySelector('.state').textContent.replace(/\s+/g, ' '),
-    read: () => root.querySelector('output').textContent,
+    number: name => named('drag-number', name), key: name => named('soft-key', name),
+    slider: root.querySelector('song-slider'), orb: root.querySelector('water-orb'), fader: root.querySelector('stream-fader'),
+    read: () => [root.querySelector('.place').value, root.querySelector('.time').value],
   }
 }
 
 test('every control of the bar edits the song, and shows edits made elsewhere', async t => {
-  const { project, knob, key, settle, transport, bounced, root } = await desk(t)
+  const tab = await desk(t)
+  const { project, number, key, settle, transport, bounced, root, fader } = tab
+  const field = name => number(name).shadowRoot.querySelector('input')
   const type = async (name, n) => {
-    const field = knob(name).shadowRoot.querySelector('[type=number]')
-    field.value = String(n)
-    field.dispatchEvent(new field.ownerDocument.defaultView.Event('change', { bubbles: true }))
+    const { type, key } = hand(tab, field(name))
+    type(String(n))
+    key('keydown', 'Enter')
     await settle()
-    assert.equal(knob(name).shadowRoot.querySelector('[type=number]').value, String(n))
+    assert.equal(field(name).value, String(n))
   }
   await type('BPM', 97)
   await type('Swing', 35)
   await type('Root Hz', 196)
   await type('Concert A', 432.5)
   await type('Main volume', 31)
-  assert.deepEqual([project.sequence.tempo, project.settings.audioSwing, project.settings.audioRoot, project.receiver.tuning, project.settings.audioLevel],
-    [97, 35, 196, 432.5, 31])
+  const read = () => [project.sequence.tempo, project.settings.audioSwing, project.settings.audioRoot, project.receiver.tuning, project.settings.audioLevel]
+  assert.deepEqual(read(), [97, 35, 196, 432.5, 31])
+  const range = fader.shadowRoot.querySelector('input')
+  assert.equal(range.value, '31')
+  hand(tab, range).type('64')
+  await settle()
+  assert.deepEqual([project.settings.audioLevel, field('Main volume').value], [64, '64'])
   project.sequence.clock(140)
   project.receiver.tuneA(442)
   await settle()
-  assert.deepEqual([knob('BPM').value, knob('Concert A').value], [140, 442])
+  assert.deepEqual([number('BPM').value, number('Concert A').value], [140, 442])
   const { loop } = transport
   key('Loop').click()
   await settle()
   assert.equal(transport.loop, !loop)
   assert.equal(key('Loop').pressed, !loop)
   key('Export WAV').click()
+  assert.equal(root.querySelector('[role=alert]'), null)
   await settle()
   assert.equal(bounced(), 1)
   assert.match(root.querySelector('[role=alert]').textContent, /Clipping detected/)
 })
 
-test('turning the tempo knob changes the clock once, when the hand lets go', async t => {
+test('the export key waits for the song and then says what went wrong', async t => {
+  const { bar, key, root, settle } = await desk(t)
+  let fail
+  bar.encode = () => new Promise((_, reject) => { fail = reject })
+  key('Export WAV').click()
+  await settle()
+  assert.equal(key('Rendering…').disabled, true)
+  fail(Error('Nothing to export'))
+  await settle()
+  assert.equal(key('Export WAV').disabled, false)
+  assert.equal(root.querySelector('[role=alert]').textContent, 'Nothing to export')
+})
+
+test('dragging the tempo changes the clock once, when the hand lets go', async t => {
   const tab = await desk(t)
-  const { project, knob, settle } = tab
+  const { project, number, settle } = tab
   let clocks = 0
   const { clock } = project.sequence
   project.sequence.clock = function (...args) { clocks++; return clock.apply(this, args) }
-  const { pointer } = hand(tab, knob('BPM').shadowRoot.querySelector('[type=range]'))
+  const { pointer } = hand(tab, number('BPM').shadowRoot.querySelector('label'))
   pointer('pointerdown', 50, 50)
-  for (let x = 51; x < 70; x++) pointer('pointermove', x, 50)
+  for (let x = 51; x < 90; x++) pointer('pointermove', x, 50)
   await settle()
   assert.deepEqual([clocks, project.sequence.tempo], [0, 120])
-  pointer('lostpointercapture', 69, 50)
+  pointer('pointerup', 89, 50)
   await settle()
   assert.equal(clocks, 1)
-  assert.equal(project.sequence.tempo, knob('BPM').value)
+  assert.equal(project.sequence.tempo, number('BPM').value)
   assert.ok(project.sequence.tempo > 120)
 })
 
 test('a removed track can still be brought back after tempo, tuning and volume edits', async t => {
-  const { project, knob } = await desk(t)
+  const { project, number, window } = await desk(t)
   project.addMidiTrack()
   const [n] = project.tracks.midi
   project.sequence.renameChannel(n, 'Bass')
@@ -296,44 +366,101 @@ test('a removed track can still be brought back after tempo, tuning and volume e
   const label = project.removedTrack
   assert.ok(label)
   for (const [name, value] of [['BPM', 90], ['Swing', 10], ['Root Hz', 98], ['Concert A', 443], ['Main volume', 40]])
-    knob(name).dispatchEvent(Object.assign(new (knob(name).ownerDocument.defaultView.CustomEvent)(name === 'BPM' ? 'knob-change' : 'knob-input', { detail: value })))
+    number(name).dispatchEvent(new window.CustomEvent(name === 'BPM' ? 'number-change' : 'number-input', { detail: value }))
   assert.equal(project.removedTrack, label)
   assert.equal(project.undoRemoveTrack(), true)
   assert.equal(project.sequence.channelName(n), 'Bass')
   assert.equal(project.sequence.tempo, 90)
 })
 
-test('the readout names the state and counts bars across the whole song', async t => {
-  const { project, transport, settle, state, read, root } = await desk(t)
-  assert.deepEqual([state(), read()], ['StoppedLoop', '01.01.01  0.00s'])
-  project.sequence.setStep(1, 5, { velocity: 90, bar: 4 })
+test('the slider and the digits follow songs of any length, tempo and meter', async t => {
+  const { project, transport, settle, read, slider, window } = await desk(t)
+  const { sequence: s } = project
+  const seek = beat => slider.dispatchEvent(new window.CustomEvent('seek', { detail: beat }))
+  assert.deepEqual([slider.bars, slider.beats, read()], [1, 4, ['1.1.1', '0:00.0']])
+  s.setStep(1, 5, { velocity: 90, bar: 4 })
   transport.seek(4.5)
   await settle()
-  assert.deepEqual([state(), read()], ['PausedLoop', '03.02.01  4.50s'])
-  assert.equal(root.querySelector('music-ruler').duration, 8)
-  transport.loop = false
+  assert.deepEqual([slider.bars, slider.position, read()], [4, 9, ['3.2.1', '0:04.5']])
+  // A beat is a repeating fraction of a second at most tempos. No step may read as the one before it.
+  for (const tempo of [30, 97, 133, 187, 300]) {
+    s.clock(tempo)
+    await settle()
+    assert.equal(slider.bars, 4)
+    for (let beat = 0; beat < 16; beat++) {
+      seek(beat)
+      await settle()
+      assert.deepEqual([read()[0], Math.round(slider.position * 1e6) / 1e6], [1 + Math.floor(beat / 4) + '.' + (beat % 4 + 1) + '.1', beat], tempo + ' BPM, beat ' + beat)
+    }
+  }
+  s.clock(50)
+  seek(9)
   await settle()
-  assert.equal(state(), 'PausedOnce')
-  transport.stop()
+  assert.deepEqual(read(), ['3.2.1', '0:10.8'], 'A tenth is not lost in rounding')
+  // Seven eighths: the last beat of each bar is cut short.
+  s.clock(120, 14)
+  seek(3.5)
   await settle()
-  assert.deepEqual([state(), read()], ['StoppedOnce', '01.01.01  0.00s'])
+  assert.deepEqual([slider.beats, read()[0]], [3.5, '2.1.1'])
+  // One single step, an eighth of a second long.
+  s.setStep(1, 5, { velocity: 90 })
+  s.clock(120, 1)
+  await settle()
+  const range = slider.shadowRoot.querySelector('input')
+  assert.deepEqual([transport.duration, range.max], [0.125, '0.25'])
+  seek(0.25)
+  await settle()
+  assert.equal(transport.position, 0.125)
+  assert.equal(slider.shadowRoot.querySelector('.played').style.transform, 'scaleX(1.00000)', 'The end of the song is the end of the slot')
 })
 
-test('a tick writes to the readout and the playhead and to nothing else', async t => {
-  const { window, project, bar, root, settle, state } = await desk(t)
-  const clock = Object.assign(new window.EventTarget(), {
-    project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
-    at: 'playing',
-    describe() { return { state: this.at } },
-  })
+test('a hand on the slider reads out where the song would land, and moves it only on release', async t => {
+  const tab = await desk(t)
+  const { transport, settle, read, slider } = tab
+  tab.project.sequence.setStep(1, 5, { velocity: 90, bar: 4 })
+  await settle()
+  const seeks = [], { seek } = transport
+  transport.seek = at => { seeks.push(at); seek(at) }
+  const { pointer, type } = hand(tab, slider.shadowRoot.querySelector('input'))
+  pointer('pointerdown')
+  type('5')
+  type('9.5')
+  assert.deepEqual([read(), seeks, transport.position], [['3.2.3', '0:04.7'], [], 0])
+  pointer('pointerup')
+  await settle()
+  assert.deepEqual([seeks, read()], [[4.75], ['3.2.3', '0:04.7']])
+})
+
+test('another song in the same bar shows its own length, tempo and tuning', async t => {
+  const { sdk, bar, settle, slider, number } = await desk(t)
+  const project = new sdk.MusicProject(), transport = new sdk.MusicTransport(project)
+  t.after(() => { transport.close(); project.close() })
+  project.sequence.clock(90)
+  project.sequence.setStep(1, 5, { velocity: 90, bar: 2 })
+  project.receiver.tuneA(432)
+  bar.transport = transport
+  await settle()
+  assert.deepEqual([slider.bars, number('BPM').value, number('Concert A').value], [2, 90, 432])
+  transport.seek(2)
+  await settle()
+  assert.equal(slider.position, 3)
+})
+
+/** A clock that ticks by hand. */
+const byHand = ({ window, project }) => Object.assign(new window.EventTarget(), {
+  project, position: 0, playing: true, starting: false, loop: true, duration: 2, error: '', midi: new window.EventTarget(),
+})
+
+test('a tick moves the cap, the digits and the light, and nothing else', async t => {
+  const tab = await desk(t)
+  const { window, bar, root, settle, orb } = tab
+  const clock = byHand(tab)
   bar.transport = clock
   await settle()
+  assert.deepEqual([orb.on, orb.label], [true, 'Pause mix'])
   const touched = new Set()
   const observer = new window.MutationObserver(list => {
-    for (const { target } of list) {
-      const el = target.nodeType === 3 ? target.parentElement : target
-      touched.add(el.closest('output') ? 'output' : el.localName + '.' + el.className)
-    }
+    for (const { target, attributeName, type } of list) touched.add(target.localName + '.' + target.className + ' ' + (attributeName ?? type))
   })
   const watch = node => {
     observer.observe(node, { subtree: true, childList: true, characterData: true, attributes: true })
@@ -346,15 +473,42 @@ test('a tick writes to the readout and the playhead and to nothing else', async 
   for (let i = 1; i < 60; i++) {
     clock.position = i / 60
     clock.dispatchEvent(new window.Event('tick'))
+    await 0
   }
   await settle()
   assert.equal(renders, 0)
-  assert.equal(state(), 'PlayingLoop')
-  assert.deepEqual([...touched].sort(), ['div.head', 'div.past', 'input.', 'output'])
+  // The hidden range and its text follow once a beat, for a screen reader.
+  assert.deepEqual([...touched].sort(), ['div.carrier style', 'i.played style', 'input. aria-valuetext', 'span.strip style'])
   observer.disconnect()
-  // The word is the transport's own state, not a guess from the position.
-  Object.assign(clock, { at: 'stopped', playing: false })
+  Object.assign(clock, { playing: false })
   clock.dispatchEvent(new window.Event('change'))
   await settle()
-  assert.equal(state(), 'StoppedLoop')
+  assert.deepEqual([orb.on, orb.label], [false, 'Play mix'])
+})
+
+test('the light ends at the handle of the volume, and dies away after the song', async t => {
+  const tab = await desk(t)
+  const { bar, project, settle, fader, orb } = tab
+  let peaks = [1, 0.1]
+  project.audio.enabled = true
+  project.audio.meterLevels = id => (assert.equal(id, 'Master'), peaks)
+  const clock = byHand(tab)
+  bar.transport = clock
+  await settle()
+  const round = levels => Array.from(levels, n => Math.round(n * 100) / 100)
+  // The output is taken after the volume, which is 1 at 55 and 0.4 at 22.
+  bar.shine(1000)
+  assert.deepEqual(round(fader.levels), [0.55, 0.32])
+  assert.equal(orb.level, fader.levels)
+  project.tune({ audioLevel: 22 })
+  peaks = [0.4, 0]
+  bar.shine(9000)
+  assert.deepEqual(round(fader.levels), [0.22, 0])
+  Object.assign(clock, { playing: false })
+  project.audio.enabled = false
+  bar.shine(9050)
+  assert.deepEqual(round(fader.levels), [0.14, 0])
+  assert.equal(bar.alive, true)
+  bar.shine(9500)
+  assert.deepEqual([round(fader.levels), bar.alive], [[0, 0], false])
 })

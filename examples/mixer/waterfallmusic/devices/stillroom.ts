@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const slots = [1, 2, 3, 4, 5, 6, 7, 8]
@@ -396,9 +397,9 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
     }
     if (d.choices || key === 'count') {
       return html`<label class="sr-menu">${short}
-        <select aria-label=${name} @change=${(e: Event) => pick(e, key)}>
-          ${(d.choices ?? slots.map(String)).map((s, i) => html`<option value=${i + d.min} .selected=${i + d.min === value}>${s}</option>`)}
-        </select></label>`
+        ${choiceMenu(html, { ...d, label: name, choices: d.choices ?? slots.map(String) }, value, n =>
+          change({ [key]: n }),
+        )}</label>`
     }
     const ratio = (100 * (value - d.min)) / (d.max - d.min)
     return html`<label class="sr-strip" title=${name}>
@@ -567,7 +568,7 @@ function face({ patch, html, svg, tick, now, change, ...score }: Face) {
     .sr-bank:not([hidden]) {grid-template-columns:repeat(auto-fit,minmax(min(144px,100%),1fr));align-items:stretch}
     .sr-bank[hidden] {display:none}
     .sr-menu {display:flex;align-items:center;justify-content:space-between;gap:5px;padding:5px}
-    .sr-menu select {flex:1;background:#253943;color:#c7ffff;min-height:32px}
+    .sr-menu :is(select, music-dropdown) {--drop-focus:#006185;flex:1;background:#253943;color:#c7ffff;min-height:32px}
     .sr-hint {grid-column:1/-1;font:600 12px/1.4 system-ui;padding:3px 2px}
     .sr-metal .sr-switch {min-height:43px}
     @container (width < 690px) {

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
@@ -683,9 +684,7 @@ function face(s: Face) {
       ${
         d.choices
           ? (s.illustratedDial?.(d, value, v => set(key, v), name) ??
-            html`<select aria-label=${name} @change=${pick}>
-      ${d.choices.map((str, i) => html`<option value=${i} .selected=${value === i}>${str}</option>`)}
-      </select>`)
+            choiceMenu(html, { ...d, label: name }, value, v => set(key, v)))
           : html`<output>${value}${d.unit}</output>
       <input aria-label=${name} type="range" min=${d.min} max=${d.max} step="1"
        .value=${String(value)} @input=${pick}>`
@@ -806,7 +805,7 @@ function face(s: Face) {
       }
       .rcut button:hover{filter:brightness(1.18)}
       .rcut button:active{transform:translateY(1px)}
-      .rcut :is(button,select,input):focus-visible {outline:2px solid #fff993;outline-offset:1px;z-index:1}
+      .rcut :is(button,select, music-dropdown,input):focus-visible {outline:2px solid #fff993;outline-offset:1px;z-index:1}
       .rcut .rc-top {display:grid;grid-template-columns:clamp(104px,18cqi,166px) minmax(0,1fr);gap:7px}
       .rcut button.rc-water {
         display:flex;
@@ -959,7 +958,7 @@ function face(s: Face) {
         background:linear-gradient(#2c4a85,#182f62);
         box-shadow:inset 1px 1px #ffffff23;
       }
-      .rcut .rc-param face-picker,.rcut .rc-param select,.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
+      .rcut .rc-param face-picker,.rcut .rc-param :is(select, music-dropdown),.rcut .rc-param input {grid-column:1/-1;margin:0;width:100%;min-height:28px;accent-color:#79f5ff}
       .rcut .rc-param input {
         --ridge:linear-gradient(90deg,#6781a1,#f3faff 23%,#173d63 39%,#52feff 42% 58%,#173d63 61%,#bdd7ef 74%,#294a75);
         appearance:none;
@@ -985,7 +984,7 @@ function face(s: Face) {
         border:1px solid #06102b;
         box-shadow:1px 2px 3px #000a;
       }
-      .rcut .rc-param select,.rcut .rc-param output {
+      .rcut .rc-param :is(select, music-dropdown),.rcut .rc-param output {--drop-focus:#fff993;
         font:bold 12px monospace;
         background:#04182d;
         color:#88fcff;

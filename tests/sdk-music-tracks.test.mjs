@@ -204,7 +204,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 5 + deviceBank.size + 32 + 2 + 6 + 24 + 17 + 3 + 30 + effects.length + 15)
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 3 + 30 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
@@ -540,15 +540,15 @@ test('effects have one plain folder per type', () => {
   assert.deepEqual(folders.sort(), [
     'Delay', 'Distortion', 'Dynamics', 'EQ', 'Filter', 'Grains and slices', 'Modulation', 'Reverb',
   ])
-  const find = tag => addableDevices('strip').filter(e => e.tags.includes(tag)).map(e => e.title)
-  for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
-  assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
+  const find = word => addableDevices('strip').filter(({ tags, words = [] }) => [...tags, ...words].includes(word))
+  for (const word of ['chorus', 'flanger', 'modulation']) assert.ok(find(word).length, word)
+  assert.equal(find('vintage').filter(e => e.folder === 'EQ').length, 16, 'EQ+ and its 15 circuits')
   // Every other word for a type leads somewhere in the picker.
-  const strip = indexDevices(addableDevices('strip')), track = indexDevices(addableDevices('track'))
+  const [strip, track] = ['strip', 'track'].map(place => indexDevices(addableDevices(place)))
   for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
+    const devices = query in synonyms ? track : strip
     const look = { query, tags: new Set(), place: 'all' }
-    // No strip takes a device that plays hats.
-    const { rows, near } = findDevices(query === 'hihat' ? track : strip, look, { favorites: new Set(), recent: [] })
+    const { rows, near } = findDevices(devices, look, { favorites: new Set(), recent: [] })
     assert.ok(rows.length && !near, query)
   }
 })
@@ -583,7 +583,8 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
   }
   // What people know the circuits by finds the effect that holds them.
   const holds = (id, ...tags) => {
-    for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag)
+    const { tags: mine, words } = entry('strip:' + id)
+    for (const tag of tags) assert.ok([...mine, ...words].includes(tag), tag)
   }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')

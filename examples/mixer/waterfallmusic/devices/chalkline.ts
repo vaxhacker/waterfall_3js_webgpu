@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
@@ -399,9 +400,9 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
     change(Object.fromEntries(indexes.filter(i => !marks[i]!.locked).map(i => ['mark' + i, marks[i]!.x])))
   const cellOption = (title: string, key: string, values: string[]) =>
     html`<label>${title} ${edit + 1}
-      <select aria-label=${title + ' for cell ' + (edit + 1)} @change=${(e: Event) => change({ [key + edit]: Number((e.target as HTMLSelectElement).value) })}>
-        ${values.map((text, i) => html`<option value=${i} .selected=${p[key + edit] === i}>${text}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: title + ' for cell ' + (edit + 1), choices: values }, p[key + edit]!, n =>
+        change({ [key + edit]: n }),
+      )}
     </label>`
   return html`<section class="chalkline-desk" aria-label="Chalkline slice path">
   <style>
@@ -432,7 +433,7 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
       box-shadow:0 2px 2px #090404c0,inset 0 1px #fff7,inset 0 -3px #1c100e;
       font:inherit;line-height:1.25
     }
-    .chalkline-desk :is(button,select):hover{border-color:#fff8cb}
+    .chalkline-desk :is(button,select, music-dropdown):hover{border-color:#fff8cb}
     .chalkline-desk button:disabled{opacity:.55;cursor:default}
     .chalkline-desk button[aria-pressed=true]{
       color:#321711;background:linear-gradient(#ffefe1,#ffd295 43%,#ffa74d 48%,#ffcf83);
@@ -467,7 +468,7 @@ function face({ html, svg, patch: p, change, tick, notes, controls }: Face) {
     }
     .chalkline-cell{display:grid;grid-template-columns:1.35fr 1fr;gap:6px}
     .chalkline-cell label{display:grid;gap:4px;color:#fff4db}
-    .chalkline-cell select{width:100%;background:#281b1b;color:var(--amber);padding:4px 2px;border:1px solid #1c1311;min-height:38px;font:700 12px Arial,sans-serif}
+    .chalkline-cell :is(select, music-dropdown){--drop-focus:white;width:100%;background:#281b1b;color:var(--amber);padding:4px 2px;border:1px solid #1c1311;min-height:38px;font:700 12px Arial,sans-serif}
     @container (min-width:468px) and (max-width:689px){.chalkline-strip{grid-template-columns:repeat(8,minmax(0,1fr))}}
     @container (min-width:690px){
       .chalkline-board{grid-template-columns:minmax(0,1.85fr) minmax(238px,1fr);gap:12px}
