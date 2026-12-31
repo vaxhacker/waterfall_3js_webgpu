@@ -146,6 +146,7 @@ let preview: { key: string; plan: ReturnType<typeof plan> } | undefined
 
 export const device: Device = {
   id: 'orbitrain',
+  retriggerKey: (_, hit) => hit.note,
   title: 'Orbit Rain',
   kind: 'generator',
   help: 'Turn the wheel to space the drops. They cross the gold line to play notes. Pull delays strikes toward the next grid line. The eight accents repeat.',

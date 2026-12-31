@@ -1,5 +1,5 @@
 import { choiceMenu } from '@waterfallmusic/sdk/choice'
-import { noteLimit } from '@waterfallmusic/sdk/devices/types'
+import { padSource, noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
   AudioFrame,
@@ -352,7 +352,8 @@ function select(p: Patch, h: Hit) {
 function process(p: Patch, score: Score) {
   const notes: Hit[] = []
   const controls: Control[] = score.controls.slice(0, 1024)
-  if (p.input === 1 || (!p.input && score.notes.length)) notes.push(...score.notes.slice(0, 512))
+  if (p.input === 1 || (!p.input && (score.notes.length || score.held?.length)))
+    notes.push(...score.notes.slice(0, 512))
   else {
     for (let at = 0; at < score.length && at < 512; at++) {
       const gate = p['beat' + (at % 16)]!
@@ -565,6 +566,10 @@ function mix(p: Patch, f: AudioFrame, starts: number[], bus: Bus) {
     shape *= decay
   }
 }
+const physicalPad = (slot: number) => 1 + ((slot - 1) % 16)
+const sampleName = (v: Patch) =>
+  v.host ? 'Pad ' + physicalPad(v.sample!) : families[Math.floor((v.sample! - 1) / 16)] + ' ' + v.sample!
+
 function render(p: Patch, f: AudioFrame) {
   f.left.fill(0)
   f.right.fill(0)
@@ -592,7 +597,7 @@ function render(p: Patch, f: AudioFrame) {
       const moving = oscillator(v, bankScene, p, r)
       const slot = Math.round(moving.values.sample!)
       if (!v.host && !bank.has(slot)) bank.set(slot, kit(slot))
-      const source = v.host ? f.sources[(slot - 1) % 16] : bank.get(slot)
+      const source = v.host ? padSource(f.sources, physicalPad(slot)) : bank.get(slot)
       if (!source?.left.length || !source.right.length || !(source.rate > 0)) return []
       return [{ source, moving }]
     })
@@ -784,8 +789,7 @@ function face(state: Face) {
           change({ ...edit(p, locks(s, r), { ['pin' + (r % 3)]: pin ^ (1 << i) }), layer: r + 1 })
         const sync = locked(part, k)
         const label = 'Layer ' + (r + 1)
-        const source = part.host ? 'Pad' : families[Math.floor((part.sample! - 1) / 16)]
-        const name = source + ' ' + part.sample!
+        const name = sampleName(part)
         const value = part[k]!
         const start = locked(part, 'start') ? 0 : part.start! / 10
         return html`<div class="sf-strip" data-focus=${selected === r} data-muted=${!!part.mute}>
@@ -820,7 +824,7 @@ function face(state: Face) {
     </div>
     <div class="sf-box">
       <div class="sf-scope">
-        <div class="sf-row"><strong>Layer ${selected + 1}</strong><span>${v.host ? 'Pad' : families[Math.floor((v.sample! - 1) / 16)]} ${v.sample!}</span></div>
+        <div class="sf-row"><strong>Layer ${selected + 1}</strong><span>${sampleName(v)}</span></div>
         <svg aria-label="Amplitude envelope" role="img" viewBox="0 0 160 38" preserveAspectRatio="none">
           ${svg`<polyline points=${envelopeLine(v)} fill="none" stroke="#fff1ad" stroke-width="2"/>`}
         </svg>
@@ -1011,7 +1015,7 @@ export const device: Device = {
   id: 'strataforge',
   title: 'Strata Forge',
   kind: 'generator',
-  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map uses the built-in sounds.',
+  help: 'Stack eight sounds on one key. Drag a waveform to edit the chosen parameter. Protect a layer value with P. Auto uses the pattern on an empty channel. Keys select scenes from MIDI 60 by default. Pad map wraps the sample numbers onto pads 1 to 16.',
   surface: '#14283d',
   accent: '#7ce4f0',
   dials,

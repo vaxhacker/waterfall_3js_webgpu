@@ -125,7 +125,7 @@ function editor(p = {}) {
 						n.allText.includes(">" + title + "<")),
 			);
 			assert(part, "no " + kind + " for " + title);
-			part.events[kind]({ currentTarget: { value: n } });
+			part.events[kind]({ currentTarget: { value: kind === "change" ? String(n) : n } });
 			assert(changes);
 			return { ...patch, ...changes };
 		},

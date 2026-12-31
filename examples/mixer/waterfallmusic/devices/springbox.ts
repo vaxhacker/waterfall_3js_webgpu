@@ -31,10 +31,11 @@ function combine(score: Score, generated: Hit[]) {
   let count = 0
   for (const input of score.notes.slice(0, 512)) {
     const from = input.at
-    const end = Math.min(score.length, from + input.length)
+    const end = Math.min(score.until ?? score.length, from + input.length)
     if (
       !(
         from >= 0 &&
+        from < score.length &&
         from < end &&
         input.velocity >= 1 &&
         input.velocity <= 127 &&
@@ -54,6 +55,9 @@ function combine(score: Score, generated: Hit[]) {
   // the host budget, the original note and its expression remain intact.
   const notes: Hit[] = []
   for (const hit of generated) {
+    // A generated attack must not steal a key from an earlier bar or
+    // displace a sustained remainder outside this bar's attack window.
+    if (score.held?.some(h => h.note === hit.note && h.at + h.length > hit.at)) continue
     const held = source.get(hit.note)
     if (!held?.length) {
       if (count < 512) {
@@ -64,6 +68,7 @@ function combine(score: Score, generated: Hit[]) {
     }
     const remainder: Hit[] = []
     const release = hit.at + hit.length
+    if (release >= score.length && held.some(h => h.at + h.length > release)) continue
     for (const old of held) {
       const end = old.at + old.length
       if (old.at >= release || end <= hit.at) {

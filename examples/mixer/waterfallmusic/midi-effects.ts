@@ -343,11 +343,15 @@ export const chainWraps = (chain: MidiChain) =>
     return !!d?.wraps?.(chain.patches?.[id] ?? defaultsFor(d))
   })
 /** The notes that reach each device of a chain, at the pitch and length that the devices
- * before it made of them. */
-export function chainInputs(chain: MidiChain, song: Score) {
+ * before it made of them. A file of selected bars also needs their controller history. */
+export function chainInputs(chain: MidiChain, song: Score, controls?: Record<string, Score['controls']>) {
   const inputs: Record<string, readonly Hit[]> = {}
-  for (const id of chain.order)
-    if (!chain.bypassed.includes(id)) inputs[id] = processChain(chain, song, id).notes
+  for (const id of chain.order) {
+    if (chain.bypassed.includes(id)) continue
+    const input = processChain(chain, song, id)
+    inputs[id] = input.notes
+    if (controls && input.controls.length) controls[id] = input.controls
+  }
   return inputs
 }
 
