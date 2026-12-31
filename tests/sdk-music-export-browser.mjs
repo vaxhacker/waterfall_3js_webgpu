@@ -232,14 +232,15 @@ try {
       // A busy page can lose a block. Every sample is recorded beside its own number.
       const size = Math.round((seconds + 0.6) * rate)
       const heard = {}
-      let context, last = 0
-      // Every start builds a new mixer. Attach before its first note, 55 ms ahead.
+      let context, last = 0, lead
+      // Every start builds a new mixer. Install the taps on its first playing notification.
       transport.addEventListener('change', () => {
         if (!transport.playing || context) return
         context = p.audio.context
         const numbers = context.createBufferSource()
-        numbers.buffer = context.createBuffer(1, size + 1, context.sampleRate)
-        numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i })
+        numbers.buffer = context.createBuffer(1, size, context.sampleRate)
+        // Zero means that this frame never reached the recorder.
+        numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i + 1 })
         for (const bus of ['Wf33', 'Grains', 'Bells']) {
           const data = new Float32Array(size), known = new Uint8Array(size)
           heard[bus] = { data, known }
@@ -259,7 +260,13 @@ try {
           numbers.connect(pair, 0, 1)
           pair.connect(node).connect(context.destination)
         }
-        numbers.start()
+        // Building the mixer can take longer than the 55 ms of preroll. If the
+        // music has begun, the counter must join it in progress too. Otherwise
+        // the correct offset is negative and the search matches a later wave.
+        const now = context.currentTime
+        lead = Math.round((transport.clock.start - now) * context.sampleRate)
+        const elapsed = Math.max(0, Math.round(0.055 * context.sampleRate) - lead)
+        numbers.start(now, elapsed / context.sampleRate)
       })
       // A sample-by-sample comparison needs the export rate even on a 44.1 kHz device.
       const previous = kit.musicOutput.value.rate
@@ -274,7 +281,7 @@ try {
         kit.musicOutput.set({ rate: previous })
       }
       const live = context.sampleRate
-      const report = { live }
+      const report = { live, lead }
       for (const [bus, { data, known }] of Object.entries(heard)) {
         const file = left(await kit.renderSong(p, seconds, { bus, stage: 'mixer' }, { start }))
         const zero = left(await kit.renderSong(p, start + seconds, { bus, stage: 'mixer' }, {})).slice(Math.round(start * rate))
