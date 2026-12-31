@@ -685,6 +685,9 @@ export function createEqualizer<B extends EQBus>(
   // would be silent until then. The host stops when the turn of an edit has come. With
   // one that does not, the edit waits until the settings are sent again.
   let postponed = false
+  // When the last fade is over and the next edit may come, and how much later than that
+  // the render stopped. The next one makes up for it, or a fast pattern falls behind.
+  let over = 0, late = 0
   const targets = new WeakMap<AudioParam, number>()
   function fade(param: AudioParam, value: number, start: number, first: boolean) {
     if (!first && targets.get(param) === value) return
@@ -801,10 +804,13 @@ export function createEqualizer<B extends EQBus>(
     const now = ctx.currentTime
     if (retiring.length) collect()
     // The marker may have told this thread or not. Two bounces have to be the same.
-    if (!live && pending && Math.round((now - turn - .024) * ctx.sampleRate) >= 0) {
+    if (!live && pending && Math.round((now - over) * ctx.sampleRate) >= 0) {
       pending()
       pending = undefined
-      postponed ||= queued
+      if (queued) {
+        postponed = true
+        late = now - over
+      }
       queued = false
     }
     const opening = !latest, first = opening || now === 0
@@ -895,6 +901,9 @@ export function createEqualizer<B extends EQBus>(
     const warm = !sameDelay || !(plan.engine || moves) ? 0 : live ? Math.max(.012, (ctx as AudioContext).baseLatency || 0, built) : built
     const fill = !first && replace ? wait + warm : 0
     const start = ctx.currentTime + lead + fill
+    // A block at most. The fade itself needs its time.
+    over = start + .024 - Math.min(late, .003)
+    late = 0
     if (fill) {
       turn = start
       const previous = active
@@ -903,11 +912,12 @@ export function createEqualizer<B extends EQBus>(
         pending = undefined
         if (queued && latest) {
           queued = false
+          if (stopped) late = ctx.currentTime - over
           if (live || stopped) update(latest, true)
           else postponed = true
         }
       }
-      const cancel = atRenderStop(ctx, start + .024, () => next(true)) ?? atAudioTime(ctx, start + .024, () => next(false))
+      const cancel = atRenderStop(ctx, over, () => next(true)) ?? atAudioTime(ctx, over, () => next(false))
       // A bypass, solo release or new resolution may supersede the edit
       // before its kernel is ready. Revoke both halves of the future fade.
       // Otherwise a stale mute can silence the dry wire well after bypass.

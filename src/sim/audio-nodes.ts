@@ -337,7 +337,8 @@ export function openRenderStops(ctx: OfflineAudioContext) {
     /** Make the changes that are due. The render has to be stopped here. */
     run() {
       const due = stops.filter(stop => stop.frame <= now())
-      for (const { action } of due) action()
+      // One change can take back another that is due as well.
+      for (const stop of due) if (stops.includes(stop)) stop.action()
     },
   }
 }
