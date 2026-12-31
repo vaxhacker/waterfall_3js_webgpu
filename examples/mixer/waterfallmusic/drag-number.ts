@@ -146,10 +146,19 @@ export class DragNumber extends LitElement {
   }
   private show() {
     if (this.typing) return
-    this.field.value = String(this.draft ?? this.value)
-    this.field.style.width = this.field.value.length + 'ch'
-    // Digits typed after a step or a drag replace the number. They never join it.
-    if (this.shadowRoot?.activeElement === this.field) this.field.select()
+    const text = String(this.draft ?? this.value)
+    if (this.field.value !== text) {
+      this.field.value = text
+      // Digits typed after a step or a drag replace the number. They never join it.
+      if (this.shadowRoot?.activeElement === this.field) this.field.select()
+    }
+    this.fit()
+  }
+  /** A field takes no width from its text. A point is a little under half as wide as a digit. */
+  private fit() {
+    const { value } = this.field
+    const points = value.match(/[.,]/g)?.length ?? 0
+    this.field.style.width = Math.max(1, value.length - points * 0.55) + 'ch'
   }
   protected override updated() {
     this.show()
@@ -168,10 +177,9 @@ export class DragNumber extends LitElement {
       ${caption ? html`<span class="caption" aria-hidden="true">${caption}</span>` : nothing}
       <span class="value"><input inputmode="decimal" autocomplete="off" role="spinbutton" aria-label=${label}
         aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value} aria-valuetext=${unit ? value + ' ' + unit : nothing} @keydown=${inputDispatcher.focused(this.key)} @keyup=${() => !this.typing && this.commit()}
-        @input=${(e: Event) => {
+        @input=${() => {
           this.typing = true
-          const field = e.currentTarget as HTMLInputElement
-          field.style.width = Math.max(1, field.value.length) + 'ch'
+          this.fit()
         }} @blur=${() => (this.typing ? this.typed() : this.commit())}>${
           unit ? html`<span class="unit" aria-hidden="true">${unit}</span>` : nothing
         }</span>
@@ -238,6 +246,10 @@ export class DragNumber extends LitElement {
       font-weight: 500;
       letter-spacing: 0;
       color: var(--number-caption, #a5cbc6);
+    }
+    /* Out from under the edge of the paper. */
+    input:focus + .unit {
+      translate: 4px;
     }
     label:hover .value::after {
       content: '';

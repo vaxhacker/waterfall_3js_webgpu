@@ -120,8 +120,9 @@ test('a number takes what is typed, holds it to its range and gives up on Escape
   let escaped = false
   tab.window.document.addEventListener('keydown', () => { escaped = true })
   type('455')
-  key('keydown', 'Escape')
+  assert.equal(key('keydown', 'Escape'), false, 'Taken, so that a popover around it stays open')
   assert.deepEqual([events, field.value, escaped], [[], '441.5', false], 'The window in front stays open')
+  assert.equal(key('keydown', 'Escape'), true, 'The next one closes what is around it')
   number.shadowRoot.querySelector('label').dispatchEvent(new tab.window.Event('dblclick'))
   assert.deepEqual(events, [['input', 440], ['change', 440]])
   number.value = 440
@@ -277,6 +278,9 @@ test('keys, numbers and faders name themselves and report what they switch', asy
   Object.assign(key, { pressed: false, disabled: true })
   await key.updateComplete
   assert.deepEqual([button.getAttribute('aria-pressed'), button.disabled], ['false', true])
+  Object.assign(key, { disabled: false, busy: true })
+  await key.updateComplete
+  assert.deepEqual([button.getAttribute('aria-busy'), button.disabled], ['true', true])
   const orb = await mount('water-orb', { label: 'Play' }), asked = heard(orb, 'orb-toggle')
   const ball = orb.shadowRoot.querySelector('button')
   ball.click()
@@ -305,6 +309,8 @@ test('every element takes its look from its own variables alone', () => {
 
 async function desk(t) {
   const tab = page(t)
+  // jsdom has no popovers.
+  tab.window.HTMLElement.prototype.hidePopover = () => {}
   const project = new tab.sdk.MusicProject()
   const transport = new tab.sdk.MusicTransport(project)
   t.after(() => { transport.close(); project.close() })
@@ -371,11 +377,22 @@ test('the export key waits for the song and then says what went wrong', async t 
   bar.encode = () => new Promise((_, reject) => { fail = reject })
   key('Export WAV').click()
   await settle()
-  assert.equal(key('Rendering…').disabled, true)
+  assert.equal(key('Rendering…').shadowRoot.querySelector('button').disabled, true)
   fail(Error('Nothing to export'))
   await settle()
-  assert.equal(key('Export WAV').disabled, false)
+  assert.equal(key('Export WAV').shadowRoot.querySelector('button').disabled, false)
   assert.equal(root.querySelector('[role=alert]').textContent, 'Nothing to export')
+})
+
+test('a host with an export window opens it, and the panel gets out of its way', async t => {
+  const { bar, key, root, bounced, window, resize } = await desk(t)
+  const done = []
+  window.HTMLElement.prototype.hidePopover = function () { done.push('close ' + this.className) }
+  await resize(root.querySelector('orb-bar'), 360)
+  bar.openExport = () => done.push('open')
+  key('Export WAV').click()
+  assert.deepEqual([done, bounced()], [['close panel', 'open'], 0])
+  assert.equal(root.querySelector('[role=alert]'), null)
 })
 
 test('dragging the tempo changes the clock once, when the hand lets go', async t => {
@@ -734,9 +751,9 @@ test('what does not fit in the bar is behind its one key', async t => {
   const bar = root.querySelector('orb-bar')
   const slots = where => [...bar.shadowRoot.querySelectorAll(where + ' slot')].map(slot => slot.name)
   for (const [width, ...panel] of [
-    [1440, 'settings'], [1300, 'settings'], [1299, 'settings', 'tuning'], [1100, 'settings', 'tuning'],
-    [1099, 'beat', 'settings', 'tuning', 'output'], [860, 'beat', 'settings', 'tuning', 'output'],
-    [859, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
+    [1440, 'settings', 'tuning'], [1200, 'settings', 'tuning'],
+    [1199, 'beat', 'settings', 'tuning', 'output'], [940, 'beat', 'settings', 'tuning', 'output'],
+    [939, 'beat', 'settings', 'feel', 'tuning', 'output'], [320, 'beat', 'settings', 'feel', 'tuning', 'output'],
   ]) {
     await resize(bar, width)
     assert.deepEqual(slots('.panel'), panel, 'Behind the key at ' + width)
@@ -746,7 +763,7 @@ test('what does not fit in the bar is behind its one key', async t => {
     const all = [...row, ...panel]
     assert.deepEqual([...new Set(all)], all)
     for (const el of bar.children)
-      assert.ok(['orb', 'slider', ...all].includes(el.slot) || (width < 860 && /^level-/.test(el.slot)), el.slot + ' at ' + width)
+      assert.ok(['orb', 'slider', ...all].includes(el.slot) || (width < 940 && /^level-/.test(el.slot)), el.slot + ' at ' + width)
   }
 })
 
@@ -803,7 +820,7 @@ test('the light ends at the handle of the volume, and dies away after the song',
   const round = levels => Array.from(levels, n => Math.round(n * 100) / 100)
   // The output is taken after the volume, which is 1 at 55 and 0.4 at 22.
   bar.shine(1000)
-  assert.deepEqual(round(fader.levels), [0.55, 0.32])
+  assert.deepEqual(round(fader.levels), [0.55, 0.37])
   assert.equal(orb.level, fader.levels)
   project.tune({ audioLevel: 22 })
   peaks = [0.4, 0]

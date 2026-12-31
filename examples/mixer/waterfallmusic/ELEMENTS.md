@@ -245,7 +245,7 @@ const panel = (cutoff: number, set: (value: number) => void) => html`
 | `place-field`  | The same digits as bars, beats and sixteenths to drag or type. Sends `place-input` on the way and `place-change` once for each edit                                                                   |
 | `drag-number`  | A number to drag, type, step or reset. Sends `number-input` for each new number and `number-change` once for each edit                                                                                |
 | `stream-fader` | A fader with a `twin-meter` in its groove. Sends `fader-input` and `fader-change`                                                                                                                     |
-| `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `opens` for one that opens a popover                                                                                        |
+| `soft-key`     | An icon key. Sends a plain `click`. `pressed` is for a key that stays on, `busy` for one that waits, `opens` for one with a popover                                                                   |
 | `still-glass`  | Frosted glass over the picture behind the page                                                                                                                                                        |
 | `orb-bar`      | The layout of the bar, with a slot for each part. What does not fit moves into a panel                                                                                                                |
 

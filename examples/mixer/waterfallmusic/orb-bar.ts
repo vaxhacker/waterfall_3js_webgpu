@@ -1,16 +1,17 @@
 import { css, html, LitElement, nothing } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
 import type { SoftKey } from '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/soft-key'
 import '@waterfallmusic/sdk/still-glass'
 
 /** The least width of the bar for each arrangement, in pixels. Each one leaves
- * the fader of the level at least 60 of them beside the widest numbers. */
+ * the fader of the level at least 80 of them beside the widest numbers,
+ * and 64 on a phone of 320. */
 const rooms = [
-  ['wide', 1300],
-  ['medium', 1100],
-  ['narrow', 860],
-  ['small', 680],
+  ['wide', 1200],
+  ['narrow', 940],
+  ['small', 720],
   ['phone', 0],
 ] as const
 type Room = (typeof rooms)[number][0]
@@ -21,10 +22,9 @@ type Room = (typeof rooms)[number][0]
  * @slot orb The round button. The bar gives it its size in --orb-size.
  * @slot slider The long slider.
  * @slot keys, clock, pace, level The row. They stay in it at any width.
- * @slot feel, level-icon, level-number They leave the row below 860 px. `feel` goes to the panel.
- * @slot beat, output They move into the panel below 1100 px.
- * @slot tuning Rarely touched. It moves into the panel below 1300 px.
- * @slot settings Always in the panel.
+ * @slot feel, level-icon, level-number They leave the row below 940 px. `feel` goes to the panel.
+ * @slot beat, output They move into the panel below 1200 px.
+ * @slot settings, tuning What is chosen once. Always in the panel, so that the row stays calm.
  * @slot more-icon The icon of the key that opens the panel.
  * @cssprop --bar-tint, --bar-edge The colour of the water and of the line along its top.
  * @cssprop --bar-font The typeface.
@@ -45,6 +45,17 @@ export class OrbBar extends LitElement {
     this.room = rooms.find(([, least]) => width >= least)![0]
     this.place()
   })
+  /** Close the panel, so that what is behind it can be read. */
+  close() {
+    this.panel.value?.hidePopover()
+  }
+  /** The page gives Escape to the window in front. An open panel is nearer. */
+  private readonly escape = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !this.panel.value?.matches(':popover-open')) return
+    event.preventDefault()
+    event.stopPropagation()
+    this.close()
+  }
   /** The panel lies on top of the page, so it has to be told where the bar is. */
   private readonly place = () => {
     const panel = this.panel.value
@@ -76,25 +87,22 @@ export class OrbBar extends LitElement {
     const feel = html`<slot name="feel"></slot>`
     const beat = html`<div class="beat"><slot name="beat"></slot></div>`
     const output = html`<slot name="output"></slot>`
-    const tuning = html`<div class="group"><slot name="tuning"></slot></div>`
-    return html`<section role="toolbar" class=${this.room} aria-label=${this.label}>
+    return html`<section role="toolbar" class=${this.room} aria-label=${this.label} @keydown=${inputDispatcher.focused(this.escape)}>
       <still-glass .picture=${this.picture}></still-glass>
       <slot name="orb"></slot>
       <slot name="slider"></slot>
       <div class="row">
         <div class="keys"><slot name="keys"></slot></div>
-        ${left > 2 ? beat : nothing}
         <slot name="clock"></slot>
         <div class="group pace"><slot name="pace"></slot>${left > 1 ? feel : nothing}</div>
+        ${left > 2 ? beat : nothing}
         <div class="level">${left > 1 ? html`<slot name="level-icon"></slot>` : nothing}<slot name="level"></slot>${left > 1 ? html`<slot name="level-number"></slot>` : nothing}</div>
-        ${left > 3 ? tuning : nothing}
         <div class="keys">${left > 2 ? output : nothing}<soft-key ${ref(this.key)} .label=${this.more}><slot name="more-icon"></slot></soft-key></div>
       </div>
       <div class="panel" popover ${ref(this.panel)} @beforetoggle=${this.place}>
         ${left > 2 ? nothing : beat}
         <slot name="settings"></slot>
-        ${left > 1 ? nothing : feel}
-        ${left > 3 ? nothing : tuning}
+        <div class="group">${left > 1 ? nothing : feel}<slot name="tuning"></slot></div>
         ${left > 2 ? nothing : output}
       </div>
     </section>`
@@ -139,8 +147,7 @@ export class OrbBar extends LitElement {
       height: 44px;
       display: flex;
       align-items: center;
-      /* 18 px at 1300 and all of the 28 from 1460 on. */
-      gap: clamp(18px, 6.25vw - 63px, 28px);
+      gap: 24px;
     }
     .keys {
       display: flex;
@@ -171,6 +178,15 @@ export class OrbBar extends LitElement {
       flex: none;
       color: #a5cbc6;
     }
+    @media (forced-colors: active) {
+      ::slotted([slot='level-icon']) {
+        color: CanvasText;
+      }
+      .panel {
+        outline: 1px solid;
+        outline-offset: -1px;
+      }
+    }
     ::slotted([slot='tuning']) {
       --number-size: 15px;
       --number-weight: 500;
@@ -186,10 +202,14 @@ export class OrbBar extends LitElement {
       border: 0;
       border-radius: 18px;
       color: inherit;
-      background: #06292ef2;
+      background: #06292e;
       box-shadow:
         0 0 0 1px #cffcee4d,
-        0 14px 40px #000a;
+        0 4px 20px #0007;
+    }
+    /* The keys of the beat stand before the settings and need no second icon. */
+    .beat ~ slot[name='settings'] {
+      --settings-icon: none;
     }
     .panel:popover-open {
       display: flex;
@@ -197,7 +217,10 @@ export class OrbBar extends LitElement {
       align-items: center;
       gap: 14px 26px;
     }
-    :is(.medium, .narrow) .level {
+    .narrow .row {
+      gap: 18px;
+    }
+    .narrow .level {
       width: 210px;
     }
     .small {

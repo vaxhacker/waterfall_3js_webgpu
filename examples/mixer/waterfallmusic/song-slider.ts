@@ -318,9 +318,13 @@ export class SongSlider extends LitElement {
         --live: var(--slider-live, #7df3cf);
         display: block;
       }
+      /* The carrier reaches far past the end. Only the cap, a mark and their shadows may show there,
+         in the 8 px that a phone has beside it. */
       .fader {
         position: relative;
         height: 52px;
+        overflow: clip;
+        overflow-clip-margin: 8px;
       }
       .view,
       .view * {
@@ -381,6 +385,11 @@ export class SongSlider extends LitElement {
         opacity: 0;
         cursor: ew-resize;
         touch-action: none;
+      }
+      /* The thumb of the browser stays behind while the focus is here. A press on
+         it would count as the start of a drag and leave the song where it is. */
+      input::-webkit-slider-thumb {
+        pointer-events: none;
       }
       /* It carries the cap across the whole travel. A percentage of its own
          width is a place on the slot, so nothing has to be measured. */
@@ -472,7 +481,9 @@ export class SongSlider extends LitElement {
         .slot {
           outline: 1px solid ButtonText;
         }
-        .tick {
+        .tick,
+        .tick.mid,
+        .tick.bar {
           forced-color-adjust: none;
           background: ButtonText;
         }
