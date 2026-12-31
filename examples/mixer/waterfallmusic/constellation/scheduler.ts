@@ -10,6 +10,7 @@ import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
 import { stripReaches, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { type LoopClock, songTime, soundingLap } from '@waterfallmusic/sdk/loop-clock'
 
 type Source = Slot['source']
 type Reader = { node: GainNode; close(): void }
@@ -54,15 +55,16 @@ function gridFor(score: Score): NoteGrid {
   return { length: score.length * score.bars, channels, pan }
 }
 
-function readScore(score: Score, seconds: number) {
+/** `heard` names the run of the score that sounds now. A queued recall starts
+ * with the next one. */
+function readScore(score: Score, seconds: number, heard: number) {
   const read = () => score.laps(() => gridFor(score))
-  const lap = score.lapNumber(seconds)
   const current = score.currentLap(seconds, read)
   const upcoming = score.nextLap(read)
   return {
     version: score.scheduleVersion,
-    lap(index: number) {
-      const grids = index > lap && upcoming ? upcoming : current
+    lap(index: number, id = index) {
+      const grids = id > heard && upcoming ? upcoming : current
       return grids[Math.min(index, grids.length - 1)]!
     },
   }
@@ -77,8 +79,10 @@ export function startRack(
   start: number,
   origin: number,
   stop: number,
+  loop?: LoopClock,
 ) {
   const score = song.sequence
+  const timing = { origin, loop }
   const readers = new Map<string, Reader>()
   // One host shares modulation and sensing across all its output groups.
   type Output = { port: GainNode; gate: GainNode; audible: boolean; target?: GainNode }
@@ -87,6 +91,7 @@ export function startRack(
   let next = 0
   let sent = 0
   let notes: ReturnType<typeof readScore> | undefined
+  let loopVersion = 0
   let closed = false
   let mute = Infinity
 
@@ -235,7 +240,9 @@ export function startRack(
     const rack: Rack = song.constellation ?? {}
     const slots = Object.entries(rack)
     if (!slots.length && !outputs.size) return
-    edited ||= rack !== previous || (notes !== undefined && notes.version !== score.scheduleVersion)
+    const moved = loopVersion !== (loop?.version ?? 0)
+    loopVersion = loop?.version ?? 0
+    edited ||= moved || rack !== previous || (notes !== undefined && notes.version !== score.scheduleVersion)
     previous = rack
     const active: Rack = {}
     const needed = new Set<string>()
@@ -289,31 +296,52 @@ export function startRack(
       next = sent = 0
       return
     }
-    if (!needsNotes) notes = undefined
-    else if (notes?.version !== score.scheduleVersion) notes = readScore(score, Math.max(0, now - origin))
     const clock = Math.max(now, start)
     const elapsed = Math.max(0, clock - origin)
-    const lap = score.lapNumber(elapsed)
+    const sounding = soundingLap(timing, score, clock)
+    if (!needsNotes) notes = undefined
+    else if (moved || notes?.version !== score.scheduleVersion)
+      notes = readScore(score, Math.max(0, songTime(timing, score, clock)), sounding.id)
     const length = score.length * score.bars
-    const position =
-      lap * length + (score.barNumber(elapsed) - 1) * score.length + score.generatorPosition(elapsed)
+    const read = (count: number) => {
+      if (loop) return loop.read(count, length)
+      const lap = Math.floor(count / length)
+      return { step: count, lap, id: lap }
+    }
+    // The rack counts the steps of the performance. After a jump it reads the
+    // steps of the song from the new place on.
+    const place = Math.max(0, songTime(timing, score, clock))
+    let position =
+      score.lapNumber(place) * length +
+      (score.barNumber(place) - 1) * score.length +
+      score.generatorPosition(place)
+    let beat = Math.floor(position)
+    if (loop && !loop.straight) {
+      const { from, shift } = loop.stretch(loop.passAt((elapsed * score.tempo) / 15))
+      // A swung step has not begun yet on the straight edge of the loop.
+      if (loop.jumps) position = Math.max(position, from)
+      beat = Math.floor(position) + (loop.jumps ? shift : loop.lapsFrom)
+    }
     const root = song.live.audioRoot * (song.receiver.tuning / standardA)
     const tick = 15 / score.tempo
     const swing = song.settings.audioSwing / 100
-    const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
-    const grid = needsNotes ? notes?.lap(lap) : undefined
+    const due = (count: number) => origin + (count + ((read(count).step % score.length) % 2) * swing) * tick
+    const grid = needsNotes ? notes?.lap(sounding.lap, sounding.id) : undefined
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + 0.08)
-    const beat = Math.floor(position)
-    const pulse = (step: number): Pulse => ({
-      step,
-      time: due(step),
-      seconds: due(step + 1) - due(step),
-      root,
-      notes: needsNotes ? notes?.lap(Math.floor(step / length)) : undefined,
-      from: Math.max(due(step), clock),
-      to: end,
-    })
+    const pulse = (count: number): Pulse & { count: number } => {
+      const { step, lap, id } = read(count)
+      return {
+        step,
+        count,
+        time: due(count),
+        seconds: due(count + 1) - due(count),
+        root,
+        notes: needsNotes ? notes?.lap(lap, id) : undefined,
+        from: Math.max(due(count), clock),
+        to: end,
+      }
+    }
     host.update(active, position, root, score.tempo, grid)
     route()
     if (edited && next) {
