@@ -147,7 +147,12 @@ function decode({ file, take, from = 0, seconds = 40 }, rate) {
     if (error.code === 'ENOENT') throw Error('The recordings need ffmpeg. Install it and try again.')
     throw error
   }
-  return new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (bytes.length & ~7)))
+  const pcm = new Float32Array(bytes.buffer.slice(bytes.byteOffset, bytes.byteOffset + (bytes.length & ~7)))
+  // Every run that plays recordings checks this, since the unit tests have no ffmpeg.
+  const kept = pcm.length / 2 / rate,
+    whole = mono && Math.min(seconds, mono.left.length / mono.rate)
+  if (mono && Math.abs(kept - whole) > 0.001) throw Error(`ffmpeg kept ${kept} of ${whole} s`)
+  return pcm
 }
 
 /** The loudest `seconds` of a recording, in the same shape as the generated

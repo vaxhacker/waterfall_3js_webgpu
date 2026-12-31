@@ -1,5 +1,6 @@
 // Prove TheSquirts' exact readings on boxes whose answers are known on paper.
 import assert from 'node:assert/strict'
+import { spawnSync } from 'node:child_process'
 import { test } from 'node:test'
 import { reference } from './limiter-reference.mjs'
 import { bend, bendNames } from './the-squirts/bends.mjs'
@@ -510,20 +511,48 @@ test('every bend is finite, repeatable and as loud as its sound', () => {
   assert.ok(back.l[n / 4] > back.l[n / 2] && back.l[n / 2] > back.l[(3 * n) / 4])
 })
 
-test('a packed WaterfallMusic take is heard from its first sample to its last', () => {
-  // Another rate than its own, a long one, a short one and one that starts loud.
-  for (const name of ['take/koto', 'take/kick', 'break/pss795-beat80s', 'loop/sequence-magicjd']) {
-    const entry = recordings().find(r => r.name === name),
+const packed = ['take/koto', 'take/kick', 'pad/drums-minitick', 'break/pss795-beat80s', 'loop/sequence-magicjd']
+const named = name => recordings().find(r => r.name === name)
+test('the packed WaterfallMusic recordings open to the sound they hold', () => {
+  // The lengths stand in the first 32 bits of each packed recording.
+  for (const [name, frames, rate] of [
+    ['take/koto', 64000, 32000],
+    ['take/kick', 5634, 32000],
+    ['break/pss795-beat80s', 40673, 24000],
+    ['loop/sequence-magicjd', 47995, 24000],
+  ]) {
+    const take = named(name).take()
+    assert.deepEqual([take.left.length, take.rate], [frames, rate], name)
+    // Read wrongly, the packed bytes are noise: neighbours then differ by twice its power.
+    let power = 0,
+      steps = 0
+    for (let i = 1; i < frames; i++) {
+      power += take.left[i] ** 2
+      steps += (take.left[i] - take.left[i - 1]) ** 2
+    }
+    assert.ok(steps < power, `${name}: ${steps / power}`)
+  }
+  for (const entry of recordings().filter(r => r.take)) {
+    const peak = entry.take().left.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
+    assert.ok(peak > 0.05 && peak <= 1, `${entry.name} peaks at ${peak}`)
+  }
+})
+
+// Needs ffmpeg, which the machines for the pull requests do not have. Every run of
+// deep.mjs that plays recordings checks the length too.
+const silent = spawnSync('ffmpeg', ['-version']).error ? 'no ffmpeg here' : false
+test('a packed take is heard from its first sample to its last', { skip: silent }, () => {
+  for (const name of packed) {
+    const entry = named(name),
       { left, rate } = entry.take()
     const x = excerpt(entry, { rate, seconds: 40, tail: 0 }),
       peak = left.reduce((most, v) => Math.max(most, Math.abs(v)), 0)
     assert.equal(x.stop, left.length, name)
-    // The last 4 ms fade out, and the loudest sample comes to 0.8.
+    // The last 4 ms fade out, and the loudest sample before that comes to 0.8.
     let most = 0
     for (let i = 0; i < left.length - 0.004 * rate; i++)
       most = Math.max(most, Math.abs(x.l[i] - (0.8 * left[i]) / peak))
     assert.ok(most < 1e-3, `${name} is off by ${most}`)
-    assert.ok(Math.abs(excerpt(entry, { rate: 48000, seconds: 40, tail: 0 }).stop / 48000 - left.length / rate) < 0.001, name)
   }
 })
 
