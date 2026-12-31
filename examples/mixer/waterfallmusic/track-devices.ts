@@ -23,7 +23,6 @@ import {
   midiDevices,
   midiEffectFields,
   type BasicDevice,
-  type MidiEffectField,
 } from '@waterfallmusic/sdk/midi-effects'
 import { editedPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
@@ -158,10 +157,8 @@ export interface TrackDevice {
    * would have no instrument ahead of it. Notes pass every note device before
    * anything sounds, so some places are the same place. */
   canMoveTo?(index: number): boolean
-  /** Returns the way back: it puts the device where it was, with its settings.
-   * It leaves later edits alone. It throws a RangeError and changes nothing
-   * when the device does not fit the song as it is now. Keep it to try again. */
-  remove(): () => void
+  /** Takes the device off. History brings it back with its settings. */
+  remove(): void
 }
 
 // ── Catalog ─────────────────────────────────────────────────────────────
@@ -480,8 +477,6 @@ function generatorSettings({ sequence }: MusicProject, lane: number, id: string)
 // A step as the engine reads it. The song leaves neutral values out.
 const plainStep = { note: 60, velocity: 0, gate: 85, bar: 1, shift: 0, time: 1, delayMs: 0 }
 const stepFields = Object.keys(plainStep) as (keyof typeof plainStep)[]
-const isPlain = (step: Partial<typeof plainStep>) =>
-  stepFields.every(field => (step[field] ?? plainStep[field]) === plainStep[field])
 const emptySteps = (count: number) => Array.from({ length: count }, () => ({ ...plainStep }))
 /** A pattern as flat numbers: `note1` to `note24` and so on. */
 function flatPattern({
@@ -615,17 +610,6 @@ const alwaysOn = ({ title }: CatalogEntry): Pick<Row, 'bypassed' | 'canBypass' |
     if (off) throw RangeError(title + ' has no bypass. Remove it instead.')
   },
 })
-/** Make an edit and return the way back. A track that is gone stays gone, and
- * a later one with its number never gets its device. Only the first step of
- * `back` can be refused, so a refusal leaves the song as it was. */
-function undoable(project: MusicProject, tracks: readonly number[], edit: () => void, back: () => void) {
-  const here = () => tracks.map(n => project.tracks.midi.includes(n) && project.trackId(n)).join()
-  const before = here()
-  project.batch(edit)
-  return () => {
-    if (here() === before) project.batch(back)
-  }
-}
 
 /** The tracks whose steps play on this channel. The first one is the source
  * that its editors open, so a new PX or generator goes there as well. A script
@@ -701,34 +685,13 @@ function pxRow(project: MusicProject, channel: number, lane: number): TrackDevic
       remove() {
         if (!beside) throw RangeError('PX-24XXL stays until a generator plays in its place.')
         const { written } = pxState(project, lane)
-        const saved = new Map(written.map(slot => [slot, sequence.notePattern(lane, slot)]))
         const automation = sequence.pattern(lane)
-        const layered = !!state.layer
         const blank = { baseNote: 60, durationMs: 0, steps: emptySteps(sequence.steps(lane).length) }
-        return undoable(
-          project,
-          [channel, lane],
-          () => {
-            for (const slot of written) sequence.setNotePattern(lane, slot, blank)
-            if (automation.on) sequence.setPattern(lane, { ...automation, on: false })
-            if (layered) setLayer(project, lane, false)
-          },
-          () => {
-            // Bars that no longer fit are refused in the part that plays, so it goes first.
-            const playing = sequence.playingSlot(lane)
-            for (const slot of written.toSorted((a, b) => Number(b === playing) - Number(a === playing))) {
-              const now = sequence.notePattern(lane, slot)
-              const { baseNote, durationMs, steps } = saved.get(slot)!
-              sequence.setNotePattern(lane, slot, {
-                ...(now.baseNote === blank.baseNote && { baseNote }),
-                ...(now.durationMs === blank.durationMs && { durationMs }),
-                ...(now.steps.every(isPlain) && { steps }),
-              })
-            }
-            if (automation.on) sequence.setPattern(lane, { ...sequence.pattern(lane), on: true })
-            if (layered && sequence.generator(lane).active) setLayer(project, lane, true)
-          },
-        )
+        project.batch(() => {
+          for (const slot of written) sequence.setNotePattern(lane, slot, blank)
+          if (automation.on) sequence.setPattern(lane, { ...automation, on: false })
+          if (state.layer) setLayer(project, lane, false)
+        })
       },
     },
     lane,
@@ -762,19 +725,8 @@ function noteRackRows(project: MusicProject, channel: number, lane: number): Tra
       ),
       setBypassed: bypass => sequence.setEffects(lane, { bypass }),
       remove() {
-        const before = sequence.effects(lane)
         racksInUse.get(project.tracks)?.delete(lane)
-        return undoable(
-          project,
-          [channel, lane],
-          () => sequence.setEffects(lane, defaultMidiEffects()),
-          () => {
-            const now = sequence.effects(lane)
-            if (rackFields.some(key => now[key as MidiEffectField] !== rackDefaults[key])) return
-            racksInUse.get(project.tracks)?.add(lane)
-            sequence.setEffects(lane, before)
-          },
-        )
+        sequence.setEffects(lane, defaultMidiEffects())
       },
     },
     lane,
@@ -791,24 +743,7 @@ function generatorRow(project: MusicProject, channel: number, lane: number, id: 
     {
       ...alwaysOn(entry),
       settings: generatorSettings(project, lane, id),
-      remove() {
-        const { layer, patches } = sequence.generator(lane)
-        return undoable(
-          project,
-          [channel, lane],
-          () => sequence.setGenerator(lane, { active: null, patches }),
-          () => {
-            const now = sequence.generator(lane)
-            if (now.active) return
-            const patch = now.patches[id] ?? patches[id]
-            sequence.setGenerator(lane, {
-              active: id,
-              ...(layer && { layer }),
-              patches: { ...now.patches, ...(patch && { [id]: patch }) },
-            })
-          },
-        )
-      },
+      remove: () => sequence.setGenerator(lane, { active: null, patches: sequence.generator(lane).patches }),
     },
     lane,
   )
@@ -900,26 +835,7 @@ function chainRows(project: MusicProject, channel: number): TrackDevice[] {
         reorder(project, channel, next)
       },
       remove() {
-        const before = sequence.chain(channel)
-        return undoable(
-          project,
-          [channel],
-          () => sequence.editChain(channel, { remove: id }),
-          () => {
-            // Its settings never left the song. They can be newer by now.
-            const now = sequence.chain(channel)
-            if (now.order.includes(id)) return
-            const patch = now.patches?.[id] ?? before.patches?.[id]
-            const off = before.bypassed.includes(id) ? [id] : []
-            const order = now.order.toSpliced(before.order.indexOf(id), 0, id)
-            sequence.setChain(channel, {
-              ...now,
-              order,
-              bypassed: order.filter(other => [...now.bypassed, ...off].includes(other)),
-              ...(patch && { patches: { ...now.patches, [id]: patch } }),
-            })
-          },
-        )
+        sequence.editChain(channel, { remove: id })
       },
     })
   })
@@ -945,12 +861,13 @@ function placeWf33(project: MusicProject, channel: number, sound = wf33Sound(pro
   const program = programOf(project, channel)
   const { followsProgram } = project.receiver
   if (followsProgram) found.set(project, { channel, track: project.trackId(channel), program })
+  else found.delete(project)
   if (wf33Sound(project) !== sound && (!program || !followsProgram)) project.tune({ audioWf33Sound: sound })
 }
 function takeWf33(project: MusicProject) {
   const { channel, authoredSound } = project.receiver
+  // It stays, so WF-33 can go again after an Undo brought it back.
   const before = found.get(project)
-  found.delete(project)
   project.receive('Wf33', 0)
   // Only WF-33 writes the same number here and in its own settings.
   if (
@@ -967,17 +884,7 @@ function wf33Row(project: MusicProject, channel: number): TrackDevice {
   return row(channel, wf33, {
     ...alwaysOn(wf33),
     settings: studioSettings(project, 'wf33'),
-    remove() {
-      const sound = wf33Sound(project)
-      return undoable(
-        project,
-        [channel],
-        () => takeWf33(project),
-        () => {
-          if (!project.receiver.channel) placeWf33(project, channel, sound)
-        },
-      )
-    },
+    remove: () => project.batch(() => takeWf33(project)),
   })
 }
 
@@ -994,28 +901,8 @@ function samplerRow(project: MusicProject, channel: number): TrackDevice {
       () => ({ baseNote: 36, keyPad: 0 }),
       () => [],
     ),
-    remove: () =>
-      undoable(
-        project,
-        [channel],
-        () => bank.place(0),
-        () => {
-          if (!bank.routing.channel) bank.place(channel)
-        },
-      ),
+    remove: () => bank.place(0),
   })
-}
-
-function detached(project: MusicProject, channel: number, detach: () => () => void) {
-  let back = () => {}
-  return undoable(
-    project,
-    [channel],
-    () => {
-      back = detach()
-    },
-    () => back(),
-  )
 }
 
 /** Switching one off keeps its channel, so it is still on the track. */
@@ -1025,7 +912,7 @@ function rackRow(project: MusicProject, channel: number, id: string): TrackDevic
     bypassed: !slot.on,
     settings: rackSettings(project, id),
     setBypassed: off => editSlot(project, id, { on: !off }),
-    remove: () => detached(project, channel, () => detachConstellation(project, id)),
+    remove: () => detachConstellation(project, id),
   })
 }
 
@@ -1048,7 +935,7 @@ function placedRow(
     setBypassed: off => editSlot(project, model, { on: !off }),
     canMoveTo: to => to !== index && peers[to] !== undefined,
     moveTo: to => project.placements.move(placement, to),
-    remove: () => detached(project, track, () => detachPlaced(project, placement)),
+    remove: () => project.batch(() => detachPlaced(project, placement)),
   })
 }
 
@@ -1058,7 +945,7 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
   return row(channel, entry, {
     ...alwaysOn(entry),
     settings: studioSettings(project, id),
-    remove: () => detached(project, channel, () => detachStudio(project, strip.id)),
+    remove: () => detachStudio(project, strip.id),
   })
 }
 

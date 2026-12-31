@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import {
-  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
+  MusicHistory, MusicProject, MusicTransport, MusicDocuments, trackDevices, stripDevices, addDevice, addStripDevice, programSource, programsFor, stepProgram, forgetPrograms, takeOff, undoOf, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {
@@ -105,7 +105,7 @@ test('the next device in the same place is not called an edit of the last one', 
   assert.deepEqual(now(d), ['Late', false])
 })
 
-test('Undo brings a placed device back with its edited preset, and a new one starts anew', () => {
+test('Undo brings a placed device back with its edited preset, and a new one starts anew', t => {
   const key = 'constellation:foreverfalls'
   const d = device(key)
   assert.ok(d.find().programKey)
@@ -114,10 +114,9 @@ test('Undo brings a placed device back with its edited preset, and a new one sta
   const [dial] = Object.entries(d.read()).find(([, value]) => typeof value === 'number' && value > 0)
   d.write({ [dial]: 0 })
   assert.deepEqual(now(d), [preset.name, true])
-  const gone = d.find()
-  const undo = gone.remove()
-  forgetPrograms(gone)
-  undo()
+  const transport = new MusicTransport(d.project)
+  t.after(() => transport.close())
+  undoOf(t, new MusicDocuments(d.project, transport), () => takeOff(d.project, d.find()))()
   assert.deepEqual(now(d), [preset.name, true])
   d.find().remove()
   assert.notDeepEqual(now(device(key, d.project)), [preset.name, true])

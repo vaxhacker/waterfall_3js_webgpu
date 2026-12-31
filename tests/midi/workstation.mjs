@@ -138,6 +138,15 @@ export function signalPaths(from, to) {
 }
 
 /** Synchronous unit edits use look() at the boundaries where the desk releases a key. */
+/** Make an edit, such as taking a device off, and return the Undo of the bottom toolbar for it. */
+export function undoOf(t, source, edit) {
+  const history = songHistory(t, source)
+  edit()
+  return () => {
+    if (!history.undo()) throw Error('There is nothing to undo')
+  }
+}
+
 export function songHistory(t, source) {
   const transport = source instanceof MusicDocuments ? undefined : new MusicTransport(source)
   const docs = transport ? new MusicDocuments(source, transport) : source

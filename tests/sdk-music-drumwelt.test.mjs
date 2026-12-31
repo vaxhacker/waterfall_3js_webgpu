@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {
   MusicDocuments, MusicProject, MusicTransport, catalog, device, deviceBank, names, breaks, constellation, padSound, padVoice, patchFor, prepared, programsFor, renderDevices,
-  test,
+  test, undoOf,
 } from './midi/programs.mjs'
 
 const key = 'chain:legowelt'
@@ -212,7 +212,7 @@ test('the same single stereo part returns after song reopen and remove undo, and
   opened.docs.load(file)
   assert.equal(opened.docs.save(), file)
   assert.deepEqual(render(opened.project), first)
-  const undo = d.find().remove()
+  const undo = undoOf(t, docs, () => d.find().remove())
   assert.deepEqual(render(project), [])
   undo()
   assert.deepEqual(render(project), first)

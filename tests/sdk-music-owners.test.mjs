@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   songHistory, MusicDocuments, MusicProject, MusicTransport, addDevice, addable, channelTitle, constellation,
-  devicesOn, fresh, players, programSource, studioApp, trackDevices,
+  devicesOn, fresh, players, programSource, studioApp, trackDevices, undoOf,
 } from './midi/workstation.mjs'
 import { browserTest } from './midi/shared-process.mjs'
 
@@ -146,12 +146,9 @@ test('order, bypass, identity and undo survive interleaved placements and change
   addDevice(p, 2, second)
   assert.equal(row(second, 2).id, id)
   assert.ok(row(second, 2).bypassed)
-  const undo = row(second, 2).remove()
+  row(second, 2).remove()
   addDevice(p, 1, second)
-  const later = docs.save()
-  undo()
   assert.notEqual(row(second).id, id)
-  assert.equal(docs.save(), later)
   const ids = p.tracks.midi.flatMap(n => devicesOn(p, n).map(d => d.id))
   assert.ok(ids.every(Number.isSafeInteger))
   assert.equal(new Set(ids).size, ids.length)
@@ -167,8 +164,7 @@ browserTest(() => {})('a chosen preset follows the instrument when its address c
   row(first).settings.write({ [field]: dial.value === dial.max ? dial.min : dial.max })
   addDevice(p, 2, first)
   assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
-  const back = row(first, 2).remove()
-  back()
+  undoOf(t, p, () => row(first, 2).remove())()
   assert.deepEqual(programSource(row(first, 2)).current(), { id: selected.id, edited: true })
 })
 
@@ -219,7 +215,7 @@ browserTest(() => {})('17 modulators keep targets, inputs and patches when place
     assert.equal(row(key, 2).bypassed, true)
     row(key, 2).setBypassed(false)
     const before = docs.save()
-    const undo = row(key, 2).remove()
+    const undo = undoOf(t, docs, () => row(key, 2).remove())
     assert.deepEqual(p.constellation[id], { ...patch, on: false })
     undo()
     assert.equal(docs.save(), before)

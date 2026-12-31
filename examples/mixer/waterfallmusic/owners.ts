@@ -172,15 +172,6 @@ export class DeviceOwners {
     const index = placed.findIndex(d => d.id === placement.id && d.track === placement.track)
     const row = placed[index]
     if (!row || row.key !== placement.key) throw RangeError('No such placement')
-    const visit = this.visit
     this.write(placed.toSpliced(index, 1))
-    return () => {
-      const model = models.get(row.key)!
-      if (visit !== this.visit || this.find(row.key) || !this.project.tracks.midi.includes(row.track))
-        return false
-      if (!placeable(this.project.constellation, model.id)) return false
-      this.write(this.placed.toSpliced(index, 0, row))
-      return true
-    }
   }
 }

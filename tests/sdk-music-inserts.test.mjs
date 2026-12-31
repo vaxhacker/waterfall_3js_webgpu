@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addable,
-  constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, signalPaths, songHistory, stripDevices,
+  constellation, createInsert, devicesOn, mixerGraph, mixKey, mixTiming, signalPaths, songHistory, stripDevices, undoOf,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -98,7 +98,7 @@ test('all nineteen travel with their strip, interleave with native effects and k
   rows()[0].setBypassed(true)
   const file = docs.save()
   const before = order()
-  const restore = rows()[2].remove()
+  const restore = undoOf(t, docs, () => rows()[2].remove())
   assert.deepEqual(order(), before.toSpliced(2, 1))
   restore()
   assert.deepEqual(order(), before)

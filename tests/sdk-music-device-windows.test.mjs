@@ -2182,19 +2182,18 @@ test('a setting jump opens the dormant AUDIOWARMER bank without switching models
   assert.equal(song(all), before)
 })
 
-test('a Constellation effect window follows its strip from an instrument to a return and Main', async t => {
+test('a Constellation effect window follows its effect from an audio strip to a return and Main', async t => {
   const { api, project, music: { launcher }, desktop, windows, settle, deep, uids, errors } = await desk(t)
   api.addDevice(project, 1, 'chain:onewave')
-  project.routeAudio(1, 'source')
   const uid = api.addDevice(project, 1, 'constellation:bentreed')
   const chain = () => deep('desktop-window[data-guest] music-track-chain').find(row => row.only === uid)
-  assert.ok(!project.hasStrip('Synth'))
   assert.ok(!desktop.isOpen('midi'))
   await launcher.open('constellation-bentreed')
   await settle()
-  const open = windows.idOf(1, uid)
+  const strip = project.audioTo(1)
+  const open = windows.idOf(strip, uid)
   assert.ok(open)
-  assert.equal(chain().channel, 1)
+  assert.equal(chain().bus, strip)
   for (const bus of ['TapeA', 'Master']) {
     assert.equal(api.addTo(project, bus, uid), uid)
     await settle()
