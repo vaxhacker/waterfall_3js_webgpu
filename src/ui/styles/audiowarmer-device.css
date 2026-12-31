@@ -57,6 +57,18 @@ spring-pool {
 /* The pool paints its own Heat indicator. Removing the unused rotating
    pointer keeps its invisible corners out of the scrollable area. */
 .pool flow-slider::part(wheel)::after { content: none; }
+/* The waterfall spans the panel. A wide panel must not make it tall, and a phone
+   keeps enough height to see the water from its crest to the pool. */
+.falls {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: clamp(130px, 27cqi, 220px);
+  object-fit: cover;
+  border: 2px solid #3e281a;
+  border-radius: 5px;
+  box-shadow: 0 1px #fff5d5;
+}
 .side { grid-area: side; display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--gap); min-width: 0; }
 header { grid-area: head; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 16px; }
 strong {

@@ -24,7 +24,10 @@ const bands: readonly PictureOption[] = [
 const decibels = (db: number) => String(Math.round(db)).replace('-', '−') + ' dB'
 
 export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
+  static override properties = { ...super.properties, picture: {} }
   static override styles = [...super.styles, style, chassis, column]
+  /** The address of a waterfall to show across the top. A host without one leaves it out. */
+  declare picture: string | undefined
   protected readonly design = audiowarmer
   protected get powerKey() { return 'audioWarmBypass' as const }
   protected get unit() { return this.audio?.warmth?.(this.track) }
@@ -70,6 +73,7 @@ export class AudiowarmerDevice extends MeteredInsert<WarmKey> {
     const status = this.status, three = s[k.audioWarmBands] >= .5
     return html`<section class="chassis" aria-label="AUDIOWARMER warmer">
       ${this.strip('AUDIOWARMER', warmPresets)}
+      ${this.picture ? html`<img class="falls" src=${this.picture} alt="A waterfall in a warm autumn gorge" decoding="async">` : nothing}
       <div class="ground">
         <header>
           <strong>AUDIO<b>WARMER</b></strong>
