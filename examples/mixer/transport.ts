@@ -1,5 +1,6 @@
 // The desk owns the clips, transport and device. The SDK owns each EQ.
 import { createEqualizer, eqDelay, eqPlan, outputEQDefaults, type OutputEQSettings } from '@waterfallsim/sdk/audio/eq'
+import { designMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { atAudioTime } from '@waterfallsim/sdk/audio/nodes'
 import { spectralDelay } from '@waterfallsim/sdk/audio/spectral-eq'
 import { wave } from '@waterfallmusic/sdk/wave'
@@ -110,6 +111,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
    * be heard on it. A bounce cuts them off again. */
   function lead(rate: number) {
     return Math.max(0, ...strips.map(strip => strip.buffer && !strip.printed ? lateness(strip, rate) : 0))
+  }
+
+  /** Design the filters of every strip that will be heard. Do this before the
+   * start time is set, or many steep moving bands eat into the first bar. */
+  function prepare(rate: number) {
+    for (const strip of strips) if (strip.buffer && !strip.printed) designMoving(eqPlan('audio', strip.settings), rate)
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
@@ -429,6 +436,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     events,
     playbackContext,
     lead,
+    prepare,
     patchClips,
     setStrip,
     loadClip,

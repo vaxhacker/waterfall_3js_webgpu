@@ -195,7 +195,12 @@ test('a dragged dial glides, and the envelope carries on', () => {
   for (let i = 1000; i < y.length; i++) peak = Math.max(peak, Math.abs(y[i] - 2 * Math.cos(2 * Math.PI * 1000 / rate) * y[i - 1] + y[i - 2]))
   assert.ok(peak < 2e-3, 'step ' + peak)
   assert.throws(() => kernel.update(setup({ audioEqMode: 1 })), RangeError)
-  assert.throws(() => kernel.update(setup({ audioEqCRange: 0 })), RangeError)
+  // Without a Range it lets go of the sound within a blend.
+  kernel.update(setup({ audioEqCRange: 0 }))
+  const [rest] = render(kernel, [x, x])
+  for (let i = rate / 100; i < x.length; i++) assert.equal(rest[i], x[i])
+  assert.deepEqual(kernel.read(), [undefined])
+  assert.throws(() => kernel.update({ mode: 0, lanes: [[{ ...first.lanes[0][0], table: undefined }], []] }), RangeError)
 })
 
 test('Stereo links both ears, Mid/Side and Left/Right keep their lanes apart', () => {
@@ -349,6 +354,34 @@ test('without movement not one sample changes, however the dials turn', () => {
       kernel.process([x], [y])
       assert.deepEqual(y, x, JSON.stringify([fs, list]))
     }
+  }
+})
+
+test('a jump to a far frequency or width is never louder than both places', () => {
+  // Between two far filters the places and the top gain do not belong together.
+  // A cut once came out 18 dB louder than its input when it went up to 20 kHz.
+  const steep = shapeOf('Bell · 96 dB/oct'), wide = shapeOf('Bell · 48 dB/oct')
+  const peak = list => list.reduce((loudest, v) => Math.max(loudest, Math.abs(v)), 0)
+  const cases = [
+    [48000, { shape: steep, hz: 5000, q: 1, range: -30, engine: 9 }, { hz: 20000 }],
+    [44100, { shape: 0, hz: 10000, q: 1, range: -24, engine: 5 }, { hz: 20000 }],
+    [44100, { shape: steep, hz: 2822, q: 3, range: -30, engine: 5 }, { hz: 20000 }],
+    [48000, { shape: steep, hz: 12000, q: 20, range: 30, engine: 5 }, { q: .05 }],
+    [96000, { shape: wide, hz: 30, q: 20, range: 24, engine: 1 }, { q: .2 }],
+  ]
+  const { next, pick } = dice(23)
+  for (let i = 0; i < 60; i++) cases.push([pick([44100, 48000, 96000]), { shape: pick(gains), hz: 40 * 500 ** next(), q: .1 * 200 ** next(), range: pick([-30, -24, -12, 12, 24]),
+    engine: pick([1, 5]), doubled: next() < .4 }, pick([{ hz: 20000 }, { hz: 40 * 500 ** next() }, { q: .05 * 400 ** next() }, { shape: pick(gains) }])])
+  for (const [fs, from, to] of cases) {
+    const first = { gain: 0, threshold: -90, adaptive: false, doubled: false, ...from }, kernel = dynamicKernel(fs, band(fs, first))
+    const length = Math.ceil((.15 + 6 / from.hz) * fs), tones = [from.hz, 45, 1000, 6000]
+    const x = Float32Array.from({ length: 2 * length }, (_, n) => tones.reduce((sum, hz) => sum + .05 * Math.sin(2 * Math.PI * hz * n / fs), 0))
+    const [before] = render(kernel, [x.subarray(0, length), x.subarray(0, length)])
+    kernel.update(band(fs, { ...first, ...to }))
+    const [after] = render(kernel, [x.subarray(length), x.subarray(length)])
+    const most = Math.max(peak(x), peak(before.subarray(length >> 1)), peak(after.subarray(length >> 1)))
+    const over = db(peak(after) / most)
+    assert.ok(over < 3, [fs, JSON.stringify(first), JSON.stringify(to), over].join(' '))
   }
 })
 

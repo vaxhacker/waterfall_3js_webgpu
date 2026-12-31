@@ -1,5 +1,5 @@
 import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
-import { isMovingPlan, movingKey, movingPath, movingReady, prepareMoving } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
@@ -17,7 +17,7 @@ function sameBank(a: Bank, b: Bank, fixed: boolean) {
   })
 }
 
-function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<typeof movingPath>) {
+function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: ReturnType<ReturnType<typeof movingPath>['open']>) {
   const ctx = input.context
   const { gain, set, filter, initialize } = audioNodes(ctx)
   const entry = gain(1)
@@ -146,7 +146,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
     matches(next: Plan) {
       return (
         plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
-        moving?.key === (isMovingPlan(next) ? movingKey(next) : undefined) &&
+        !!moving === isMovingPlan(next) && !!moving?.frames === isSpectralPlan(next) &&
         plan.mode === next.mode &&
         sameBank(plan.common, next.common, !!plan.engine) &&
         paths.every((_, i) => sameBank(plan.lanes[i]!.filters, next.lanes[i]!.filters, !!plan.engine))
@@ -170,7 +170,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         else set(fader.gain, channel.level, 0.006)
       }
     },
-    level: level.gain, moving,
+    level: level.gain, moving, mode: plan.mode,
     disconnect() {
       input.disconnect(entry)
       moving?.output.disconnect(start)
@@ -292,30 +292,26 @@ export function createEqualizer<B extends EQBus>(
   input.channelCount = 2
   input.connect(direct).connect(output)
 
-  // Moving bands outlive the still path behind them. Each one closes with the
-  // last path that listens to it.
-  const movers = new Map<ReturnType<typeof movingPath>, number>()
+  // Moving bands outlive the still path behind them. There is one path of them
+  // for each mode, and it closes with the last still path that listens to it.
+  const movers = new Map<number, ReturnType<typeof movingPath>>()
   function discard(path: ReturnType<typeof wetPath>) {
     path.disconnect()
-    const { moving } = path
-    if (!moving) return
-    const left = movers.get(moving)! - 1
-    if (left) movers.set(moving, left)
-    else {
-      movers.delete(moving)
-      moving.close()
-    }
+    if (path.moving?.close()) movers.delete(path.mode)
   }
   function create(plan: Plan) {
     if (!isMovingPlan(plan)) return wetPath(input, output, plan)
-    const key = movingKey(plan)
-    const moving = [...movers.keys()].find(item => item.key === key) ?? movingPath(input, plan)
-    movers.set(moving, (movers.get(moving) ?? 0) + 1)
-    moving.watch(view.size > 0)
-    return wetPath(input, output, plan, moving)
+    let mover = movers.get(plan.mode)
+    if (mover) mover.update(plan)
+    else {
+      mover = movingPath(input, plan, [...movers.values()].at(-1))
+      mover.watch(view.size > 0)
+      movers.set(plan.mode, mover)
+    }
+    return wetPath(input, output, plan, mover.open(isSpectralPlan(plan)))
   }
   const view = views(input, output, () => {
-    for (const moving of movers.keys()) moving.watch(view.size > 0)
+    for (const mover of movers.values()) mover.watch(view.size > 0)
   })
   const keys = Object.keys(bus === 'audio' ? outputEQDefaults : inputEQDefaults) as (keyof Tuning<B>)[]
   const snapshot = new Float64Array(keys.length)
@@ -374,8 +370,9 @@ export function createEqualizer<B extends EQBus>(
     if (!changed) return
     let plan = eqPlan(bus, s, solo)
     if (plan.engine && !isLinearPhase(plan.engine) && plan.wet) ready ??= prepareMinimum(ctx)
-    if (isMovingPlan(plan) && !movingReady(ctx, plan)) {
-      // Play the same curve at rest and hand over when the processor loads.
+    const able = isMovingPlan(plan) ? readyPlan(ctx, plan) : plan
+    if (able !== plan) {
+      // Play the same curve at rest and hand over when the processor has loaded.
       if (!loading) {
         const load = prepareMoving(ctx, plan)
         loading = load?.then(loaded => {
@@ -384,8 +381,7 @@ export function createEqualizer<B extends EQBus>(
         })
         if (loading) ready = Promise.all([ready, loading]).then(() => {})
       }
-      const rest = (lane: Plan['lanes'][0]) => ({ ...lane, moving: [], spectral: [] })
-      plan = { ...plan, lanes: [rest(plan.lanes[0]), rest(plan.lanes[1])] }
+      plan = able
     }
     const wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate
     // A knob drag can send dozens of kernel edits during one Max delay.

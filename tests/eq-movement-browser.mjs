@@ -140,11 +140,11 @@ export async function checkEqMovement(page) {
   // An engine that does not oversample keeps the choice in view, greyed out.
   const oversample = eq.getByLabel('EQ oversampling', { exact: true })
   assert.equal(await oversample.isDisabled(), false)
-  await eq.getByLabel('EQ engine').selectOption('9')
+  await eq.getByLabel('EQ engine', { exact: true }).selectOption('9')
   assert.equal(await oversample.isDisabled(), true)
-  await eq.getByLabel('EQ engine').selectOption('5')
+  await eq.getByLabel('EQ engine', { exact: true }).selectOption('5')
 
-  const peers = eq.getByLabel('Compare with a channel')
+  const peers = eq.getByLabel('Compare with a channel', { exact: true })
   assert.deepEqual((await peers.locator('option').allTextContents()).map(name => name.trim()), ['Off', 'Bass', 'Silent'])
   const match = eq.getByRole('button', { name: 'Match', exact: true })
   assert.equal(await match.count(), 0)

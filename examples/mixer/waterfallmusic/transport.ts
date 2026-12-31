@@ -474,6 +474,7 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
+      this.project.clips.prepare(ctx.sampleRate)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055 + this.project.clips.lead(ctx.sampleRate)
       const origin = this.start - this.offset

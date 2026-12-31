@@ -11,10 +11,11 @@ const { outputFiles } = await build({
     export { plainScope } from './src/sim/eq-graph'
     export { dynamicProcessor } from './src/audio/dynamic-eq'
     export { spectralProcessor } from './src/audio/spectral-eq'
+    export { designMoving } from './src/sim/moving-path'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { autoThreshold, createEqualizer, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
+const { autoThreshold, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
   spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -54,6 +55,8 @@ const base = {
 }
 // Resting: a threshold nothing in these sounds can reach.
 const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
+/** Band C, by its place in the lists that a processor gets and gives. */
+const C = 2
 async function opened(settings) {
   const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
@@ -125,13 +128,58 @@ test('turning a still dial keeps the envelope, and every processor closes in the
   const out = hear([x, x])
   assert.equal(movers().length, 1)
   assert.ok(out[0].every(Number.isFinite))
-  // A second moving band needs a new processor. The first leaves after its fade.
+  // A second moving band joins the first. Another mode splits the lanes, and
+  // needs a new processor. The old one leaves after its fade.
   eq.update({ ...settings, audioEqEGain: 1, audioEqERange: 6 })
   hear([x, x])
-  assert.equal(movers().length, 2)
+  assert.equal(movers().length, 1)
+  eq.update({ ...settings, audioEqMode: 1 })
+  hear([x, x])
   assert.deepEqual(movers().map(node => node.sent.includes('close')), [true, false])
+  // Nothing moves any more.
+  eq.update({ ...settings, audioEqCRange: 0 })
+  hear([x, x])
+  assert.ok(movers().every(node => node.sent.includes('close')))
+  eq.update(settings)
   eq.disconnect()
+  assert.equal(movers().length, 3)
   assert.ok(created.every(node => node.sent.includes('close')))
+})
+
+test('no other edit restarts a band', async () => {
+  // Quiet for a while, then loud. Auto has learned the quiet level, so the
+  // band is far out. It used to drop to rest and learn the loud one instead.
+  const alone = { ...base, audioEqAGain: 0, audioEqCGain: 0, audioEqFGain: 0, audioEqEngine: 1, audioEqCRange: -18, audioEqCThreshold: autoThreshold }
+  const quiet = sine(1, .02, 1000), loud = sine(.3, .3, 1000)
+  async function play(from, edit) {
+    const { eq, created, hear } = await opened({ ...alone, ...from })
+    hear([quiet, quiet])
+    const [before] = hear([loud, loud])
+    if (edit) eq.update({ ...alone, ...from, ...edit })
+    // A processor that has to load is there at once in this graph.
+    await eq.ready
+    const [after] = hear([loud, loud])
+    const [moved] = created.findLast(node => node.name === dynamicProcessor && !node.sent.includes('close')).processor.kernel.read()[C]
+    eq.disconnect()
+    // The loudest ten milliseconds after the edit, and the end.
+    const start = Math.round(eq.seconds * rate) + 256
+    return { before: level(before, 1000, .25, .05), peak: db(Math.max(...after.slice(start, start + 4800).map(Math.abs))), end: level(after, 1000, .25, .05), moved }
+  }
+  for (const [from, ...edits] of [
+    [{}, { audioEqDRange: -.1 }, { audioEqOversample: 1 }, { audioEqEngine: 5 }, { audioEqEngine: 9 }, { audioEqMode: 2 }, { audioEqMode: 1 },
+      { audioEqCType: 21 }, { audioEqDRange: -6, audioEqDSpectral: 1 }, { audioEqLowCut: 30 }],
+    [{ audioEqEngine: 0 }, { audioEqDRange: -3 }, { audioEqDType: 21, audioEqDGain: .1 }],
+    [{ audioEqDRange: -3 }, { audioEqDRange: 0 }, { audioEqDType: 21 }, { audioEqDSpectral: 1 }],
+  ]) {
+    const still = await play(from)
+    assert.ok(still.moved < -7, 'moves ' + still.moved)
+    for (const edit of edits) {
+      const { before, peak, end, moved } = await play(from, edit), label = JSON.stringify([from, edit]) + ' '
+      assert.ok(Math.abs(moved - still.moved) < 1.2, label + 'moved ' + moved + ', without the edit ' + still.moved)
+      assert.ok(Math.abs(end - still.end) < 1.5, label + 'ends at ' + end + ', without the edit at ' + still.end)
+      assert.ok(peak < before + 1.5, label + 'went from ' + before + ' to ' + peak)
+    }
+  }
 })
 
 test('a smaller Range lets a band finish its way back', async () => {
@@ -145,26 +193,47 @@ test('a smaller Range lets a band finish its way back', async () => {
     eq.update({ ...settings, audioEqCRange: -3 })
     // Thirty milliseconds later it is still far out. The sound has to agree with the reading.
     const soft = sine(.04, .3, 1000), [y] = hear([soft, soft])
-    const [moved] = mover.processor.kernel.read()[0], played = db(Math.max(...y.slice(-200).map(Math.abs)) / .3)
+    const [moved] = mover.processor.kernel.read()[C], played = db(Math.max(...y.slice(-200).map(Math.abs)) / .3)
     assert.ok(moved < -10, 'reads ' + moved)
     assert.ok(Math.abs(played - moved) < 1, moved + ' against ' + played)
     eq.disconnect()
   }
 })
 
+test('a slow Attack holds a band out after its Release', async () => {
+  // The fast release has ended long before the slow attack lets go.
+  const settings = { ...base, audioEqEngine: 5, audioEqAGain: 0, audioEqFGain: 0, audioEqCGain: 0, audioEqCHz: 20, audioEqCRange: -30,
+    audioEqCThreshold: -60, audioEqCAttack: 100, audioEqCRelease: 0 }
+  const { eq, created, hear } = await opened(settings), [mover] = created
+  const x = sine(2, .3, 20), short = sine(.35, .3, 20), silent = new Float32Array(short.length)
+  hear([x, x])
+  eq.update({ ...settings, audioEqCRange: .1 })
+  for (let i = 0; i < 9; i++) {
+    hear([short, silent])
+    eq.update({ ...settings, audioEqCRange: .1, audioEqCThreshold: -60 - i })
+    const [moved] = mover.processor.kernel.read()[C]
+    const { low } = mover.sent.findLast(data => data.lanes?.[0][C].table)?.lanes[0][C].table ?? { low: -30 }
+    assert.ok(low <= moved + .01, moved + ' dB is left, the table ends at ' + low)
+  }
+  eq.disconnect()
+})
+
 test('a dial that turns fast is not designed at every step, but its last place counts and a bounce gets them all', async t => {
-  const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
+  // A width of its own, so that no other test has designed these before.
+  const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50, audioEqCQ: 1.234 }
   // Every design takes five milliseconds here.
   let clock = performance.now()
   t.mock.method(performance, 'now', () => clock += 5)
   for (const [live, now, later] of [[true, [1010], [1010, 1030]], [false, [1010, 1020, 1030], [1010, 1020, 1030]]]) {
+    settings.audioEqCQ += .1
     const { ctx, created } = studio(rate, biquad)
     if (live) delete ctx.startRendering
     const eq = createEqualizer(ctx, 'audio')
     eq.update(settings)
     await eq.ready
     const [mover] = created.filter(node => node.name === dynamicProcessor)
-    const sent = () => mover.sent.flatMap(data => data.lanes ? [data.lanes[0][0].hz] : [])
+    // A band that waits for its table stays where it was.
+    const sent = () => mover.sent.flatMap(data => data.lanes ? [data.lanes[0][C].hz] : []).filter((hz, i, list) => hz !== list[i - 1])
     for (const hz of [1010, 1020, 1030]) eq.update({ ...settings, audioEqCHz: hz })
     assert.deepEqual(sent(), now)
     await new Promise(done => setTimeout(done, 60))
@@ -172,6 +241,36 @@ test('a dial that turns fast is not designed at every step, but its last place c
     eq.disconnect()
     assert.ok(mover.sent.includes('close'))
   }
+})
+
+test('many steep bands are designed one after the other, and each only once', async t => {
+  const names = [...'ABCDEFGH'], bands = patch => Object.fromEntries(names.flatMap((name, i) => Object.entries({ On: 1, Type: 23, Hz: 100 * 2 ** i, Q: 1.17, Range: -12, ...patch })
+    .map(([field, v]) => ['audioEq' + name + field, v])))
+  const { ctx, created } = studio(rate, biquad)
+  delete ctx.startRendering
+  const eq = createEqualizer(ctx, 'audio')
+  eq.update({ ...base, ...bands(), audioEqEngine: 1 })
+  await eq.ready
+  const [mover] = created
+  // Now every design takes twenty milliseconds.
+  let clock = performance.now()
+  t.mock.method(performance, 'now', () => clock += 20)
+  const before = mover.sent.length
+  eq.update({ ...base, ...bands(), audioEqEngine: 5 })
+  const tables = () => mover.sent.slice(before).map(data => data.lanes[0].filter(band => band?.table).length)
+  assert.deepEqual(tables(), [1])
+  for (let i = 0; i < 100 && tables().length < 8; i++) await new Promise(done => setTimeout(done, 5))
+  assert.deepEqual(tables(), Array(8).fill(1))
+  assert.equal(created.filter(node => node.name === dynamicProcessor).length, 1)
+  eq.disconnect()
+  t.mock.restoreAll()
+  // What Play asks for ahead of its start is what the EQ then uses.
+  const wanted = { ...base, ...bands({ Q: 1.31 }), audioEqEngine: 5 }
+  const time = make => { const from = performance.now(); make(); return performance.now() - from }
+  const first = time(() => designMoving(eqPlan('audio', wanted), rate)), again = time(() => designMoving(eqPlan('audio', wanted), rate))
+  const second = createEqualizer(ctx, 'audio'), opening = time(() => second.update(wanted))
+  assert.ok(again < first / 10 && opening < first / 2, [first, again, opening].join(' '))
+  second.disconnect()
 })
 
 test('readings arrive only while a view is open', async () => {

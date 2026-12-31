@@ -1,32 +1,33 @@
-import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicReading, type DynamicSetup } from '@waterfallsim/sdk/audio/dynamic-eq'
+import { dynamicProcessor, dynamicSource, dynamicTable, sectionTerms, type DynamicBand, type DynamicPast, type DynamicReading, type DynamicSetup, type DynamicTable } from '@waterfallsim/sdk/audio/dynamic-eq'
 import { masterCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { movingTerms } from '@waterfallsim/sdk/audio/section-fit'
 import { spectralDelay, spectralProcessor, spectralSource, type SpectralBand } from '@waterfallsim/sdk/audio/spectral-eq'
-import { movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
+import { bands as places, movingSections, spectralShape, type eqPlan, type MovingBand } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
 const installs = { whole: audioModule(dynamicSource), spectral: audioModule(spectralSource) }
 const installed = { whole: new WeakSet<BaseAudioContext>(), spectral: new WeakSet<BaseAudioContext>() }
 type Kind = keyof typeof installs
 
-export const isMovingPlan = (plan: Plan) => plan.lanes.some(lane => lane.moving.length || lane.spectral.length)
+export const isSpectralPlan = (plan: Plan) => plan.lanes.some(lane => lane.spectral.length)
+export const isMovingPlan = (plan: Plan) => isSpectralPlan(plan) || plan.lanes.some(lane => lane.moving.length)
 // The whole-band processor also splits the lanes, so it is always there.
-const kinds = (plan: Plan): Kind[] => plan.lanes.some(lane => lane.spectral.length) ? ['whole', 'spectral'] : ['whole']
-export const movingReady = (ctx: BaseAudioContext, plan: Plan) => kinds(plan).every(kind => installed[kind].has(ctx))
+const kinds = (plan: Plan): Kind[] => isSpectralPlan(plan) ? ['whole', 'spectral'] : ['whole']
+
+/** The bands that can move already. The others rest until their processor has loaded. */
+export function readyPlan(ctx: BaseAudioContext, plan: Plan): Plan {
+  if (kinds(plan).every(kind => installed[kind].has(ctx))) return plan
+  const whole = installed.whole.has(ctx)
+  const lane = (from: Plan['lanes'][0]) => ({ ...from, moving: whole ? from.moving : [], spectral: [] })
+  return { ...plan, lanes: [lane(plan.lanes[0]), lane(plan.lanes[1])] }
+}
 
 /** Load what this plan needs. Until then its bands rest. */
 export function prepareMoving(ctx: BaseAudioContext, plan: Plan) {
   const missing = kinds(plan).filter(kind => !installed[kind].has(ctx))
   if (!missing.length || !ctx.audioWorklet) return
   return Promise.all(missing.map(kind => installs[kind](ctx).then(() => { installed[kind].add(ctx) }))).then(() => true, () => false)
-}
-
-/** What can change without a new processor: everything but the bands that
- * move, their number of sections, and how the lanes are split. */
-export function movingKey(plan: Plan) {
-  const list = (bands: readonly MovingBand[]) => bands.map(band => band.id + ':' + band.shape).join()
-  return [plan.mode, plan.engine, plan.oversample, ...plan.lanes.map(lane => list(lane.moving) + '/' + list(lane.spectral))].join('|')
 }
 
 function trigger({ type, hz, q }: MovingBand, rate: number) {
@@ -54,79 +55,149 @@ export function bandTable(band: MovingBand, { engine, oversample }: Pick<Plan, '
   return miss > 6 ? make(false) : table
 }
 
-/** The bands that move, ahead of every still filter. One path outlives any
- * number of still ones, so turning another dial never restarts an envelope.
- * Its output holds the lanes: both ears in Stereo, otherwise one lane each. */
-export function movingPath(input: AudioNode, plan: Plan) {
-  const ctx = input.context, rate = ctx.sampleRate
-  const tables = new Map<string, string>()
+// Finished tables for every EQ on the page, the last one used at the end. The
+// largest hold 77 kB, for eight sections. Pressing Play builds each clip's EQ
+// again, and two strips have at most 32 bands.
+const finished = new Map<string, DynamicTable>()
+const most = 128
+function recall(curve: string) {
+  const table = finished.get(curve)
+  if (table) {
+    finished.delete(curve)
+    finished.set(curve, table)
+  }
+  return table
+}
+function remember(curve: string, table: DynamicTable) {
+  finished.set(curve, table)
+  if (finished.size > most) finished.delete(finished.keys().next().value!)
+  return table
+}
+
+/** The gains a band can have, in steps of 3 dB so that a turn of Gain or Range rarely needs a new table. */
+function reach({ gain, range, scale }: MovingBand) {
+  const far = Math.max(-30, Math.min(30, gain + range)) * scale, near = gain * scale
+  return {
+    low: Math.max(-30, 3 * Math.floor(Math.min(near, far) / 3)),
+    high: Math.min(30, 3 * Math.ceil(Math.max(near, far) / 3)),
+  }
+}
+const curveOf = ({ shape, hz, q, adaptive, mastering }: MovingBand, { engine, oversample }: Plan, rate: number, low: number, high: number) =>
+  [shape, hz, q, adaptive, mastering, engine, oversample, rate, low, high].join()
+
+/** Design every table of a plan ahead of time. Steep bands can take a tenth of
+ * a second, too long to do once a start time is set. */
+export function designMoving(plan: Plan, rate: number) {
+  for (const { moving } of plan.lanes) for (const band of moving) {
+    const { low, high } = reach(band), curve = curveOf(band, plan, rate, low, high)
+    if (!recall(curve)) remember(curve, bandTable(band, plan, rate, low, high))
+  }
+}
+
+/** One place for each band, so that it keeps its history while others come and go. */
+function placed<T>(bands: readonly MovingBand[], make: (band: MovingBand) => T | undefined) {
+  return places.map(({ id }) => {
+    const band = bands.find(item => item.id.endsWith(id))
+    return band && make(band)
+  })
+}
+
+/** The bands that move, ahead of every still filter. One path serves all the
+ * still ones of a mode, also while they fade over, so no other dial ever
+ * restarts an envelope. Its output holds the lanes: both ears in Stereo,
+ * otherwise one lane each. `before` is the path of the last mode. */
+export function movingPath(input: AudioNode, plan: Plan, before?: { ask(give: (past: DynamicPast[][]) => void): void }) {
+  const ctx = input.context, rate = ctx.sampleRate, live = !('startRendering' in ctx)
   // The gains each table covers. When a dial asks for less, the band can still
-  // be out there on its way back. Keep them until eight releases after the last
-  // such turn, or after a longer Release, when less than a hundredth of a
-  // decibel is left.
-  const covers = new Map<string, { low: number; high: number; asked: readonly [number, number]; until: number; release: number }>()
-  function cover({ id, release }: MovingBand, low: number, high: number) {
-    const now = ctx.currentTime, last = covers.get(id), asked = [low, high] as const
-    let until = 0
+  // be out there on its way back. Keep them until eight times its attack and
+  // release after the last such turn, or after a longer Release, when less than
+  // a hundredth of a decibel is left.
+  const covers = new Map<string, { low: number; high: number; asked: readonly [number, number]; until: number; time: number }>()
+  function cover(band: MovingBand) {
+    let { low, high } = reach(band), until = 0
+    const now = ctx.currentTime, last = covers.get(band.id), asked = [low, high] as const, time = 8 * (band.attack + band.release)
     if (last) {
       const less = low > last.asked[0] || high < last.asked[1], out = now < last.until
-      until = less || (out && release > last.release) ? now + 8 * release : last.until
+      until = less || (out && time > last.time) ? now + time : last.until
       if (now < until) {
         low = Math.min(low, last.low)
         high = Math.max(high, last.high)
       }
     }
-    covers.set(id, { low, high, asked, until, release })
+    covers.set(band.id, { low, high, asked, until, time })
     return { low, high }
   }
-  function whole(next: Plan): DynamicSetup {
-    const lane = (bands: readonly MovingBand[]) => bands.map((band): DynamicBand => {
-      // Cover the way from rest to the far end in steps of 3 dB, so that a turn
-      // of Gain or Range rarely needs a new table.
-      const far = Math.max(-30, Math.min(30, band.gain + band.range)) * band.scale, near = band.gain * band.scale
-      const { low, high } = cover(band, Math.max(-30, 3 * Math.floor(Math.min(near, far) / 3)),
-        Math.min(30, 3 * Math.ceil(Math.max(near, far) / 3)))
-      const curve = [band.hz, band.q, band.adaptive, low, high].join()
-      const known = tables.get(band.id) === curve
-      tables.set(band.id, curve)
-      return {
-        table: known ? undefined : bandTable(band, next, rate, low, high),
-        trigger: trigger(band, rate),
+
+  // What the processor has of each band, and the bands that wait for a table.
+  const sent = new Map<string, { curve: string; band: DynamicBand }>(), waiting = new Set<string>()
+  /** A band that still waits stays as it was. */
+  function whole(next: Plan, may: (id: string) => boolean): DynamicSetup {
+    waiting.clear()
+    const lane = (bands: readonly MovingBand[]) => placed(bands, band => {
+      const { id } = band, { low, high } = cover(band), curve = curveOf(band, next, rate, low, high), old = sent.get(id)
+      let table: DynamicTable | undefined
+      if (old?.curve !== curve) {
+        table = recall(curve) ?? (may(id) ? remember(curve, bandTable(band, next, rate, low, high)) : undefined)
+        if (!table) {
+          waiting.add(id)
+          return old?.band
+        }
+      }
+      const result: DynamicBand = {
+        table: undefined, trigger: trigger(band, rate),
         hz: band.hz, gain: band.gain, range: band.range, scale: band.scale,
         threshold: band.threshold, attack: band.attack, release: band.release,
       }
+      sent.set(id, { curve, band: result })
+      return { ...result, table }
     })
     return { mode: next.mode, lanes: [lane(next.lanes[0].moving), lane(next.lanes[1].moving)] }
   }
-  const single = (bands: readonly MovingBand[]) => bands.map((band): SpectralBand => ({
+  const single = (bands: readonly MovingBand[]) => placed(bands, (band): SpectralBand => ({
     ...spectralShape(band), threshold: band.threshold ?? 'auto', attack: band.attack, release: band.release,
   }))
 
   const processor = new AudioWorkletNode(ctx, dynamicProcessor, {
-    processorOptions: { setup: whole(plan) },
+    processorOptions: { setup: whole(plan, () => true) },
     outputChannelCount: [2], channelCount: 2, channelCountMode: 'explicit',
   })
-  const nodes: AudioNode[] = [processor]
+  input.connect(processor)
+  let latest = plan, watched = false, users = 0
   const readings = new Map<string, DynamicReading>()
-  const spectral: { node: AudioWorkletNode; lane: 0 | 1 }[] = []
-  let output: AudioNode = processor
-  if (plan.lanes.some(lane => lane.spectral.length)) {
+  /** Readings come by lane and place. One can still arrive after its band has gone. */
+  function show(kind: 'moving' | 'spectral', data: readonly (DynamicReading | undefined)[], from: 0 | 1 = 0) {
+    if (!watched) return
+    data.forEach((reading, i) => {
+      const { id } = places[i % places.length]!
+      const band = latest.lanes[from + Math.floor(i / places.length) as 0 | 1][kind].find(item => item.id.endsWith(id))
+      if (band && reading) readings.set(band.id, reading)
+    })
+  }
+  let give: ((past: DynamicPast[][]) => void) | undefined
+  processor.port.onmessage = ({ data }: MessageEvent<DynamicReading[] | { state: DynamicPast[][] }>) => {
+    if ('state' in data) {
+      give?.(data.state)
+      give = undefined
+    } else show('moving', data)
+  }
+  before?.ask(state => { processor.port.postMessage({ state }) })
+
+  function spectralStage() {
+    const parts: { node: AudioWorkletNode; lane: 0 | 1 }[] = [], nodes: AudioNode[] = []
     const create = (lane: 0 | 1, channels: number) => {
       const node = new AudioWorkletNode(ctx, spectralProcessor, {
-        processorOptions: { bands: single(plan.lanes[lane].spectral) },
+        processorOptions: { bands: single(latest.lanes[lane].spectral) },
         outputChannelCount: [channels], channelCount: channels, channelCountMode: 'explicit',
       })
-      const names = plan.lanes[lane].spectral.map(band => band.id)
-      node.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => {
-        names.forEach((id, i) => { if (data[i]) readings.set(id, data[i]) })
-      }
-      spectral.push({ node, lane })
+      node.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => { show('spectral', data, lane) }
+      if (watched) node.port.postMessage(true)
+      parts.push({ node, lane })
       nodes.push(node)
       return node
     }
+    let output: AudioNode, first: AudioNode
     if (plan.mode) {
-      const split = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
-      processor.connect(split)
+      const split = first = ctx.createChannelSplitter(2), merge = ctx.createChannelMerger(2)
       for (const lane of [0, 1] as const) {
         const node = create(lane, 1)
         split.connect(node, lane)
@@ -134,53 +205,105 @@ export function movingPath(input: AudioNode, plan: Plan) {
       }
       nodes.push(split, merge)
       output = merge
-    } else output = processor.connect(create(0, 2))
+    } else output = first = create(0, 2)
+    processor.connect(first)
+    return {
+      parts, output, users: 0,
+      close() {
+        processor.disconnect(first)
+        for (const node of nodes) node.disconnect()
+        for (const { node: { port } } of parts) {
+          port.postMessage('close')
+          port.close()
+        }
+      },
+    }
   }
-  input.connect(processor)
+  let stage: ReturnType<typeof spectralStage> | undefined
 
-  const ids = plan.lanes.flatMap(lane => lane.moving.map(band => band.id))
-  processor.port.onmessage = ({ data }: MessageEvent<DynamicReading[]>) => {
-    data.forEach((reading, i) => { readings.set(ids[i]!, reading) })
-  }
-  // Steep bands take tens of milliseconds to design. While a dial or a route
-  // turns one, design at most a fifth of the time. The still EQ follows at
-  // once, and at rest this path adds nothing, whatever table it has.
-  const live = !('startRendering' in ctx)
-  let latest = plan, due = 0, timer: ReturnType<typeof setTimeout> | undefined
-  function design() {
+  // Steep bands take tens of milliseconds to design. One task designs for about
+  // ten of them and lets others in. Every band that waits gets its turn. After
+  // such a round the next one waits four times as long as this one took, a
+  // quarter of a second at most, so a dial or a route that turns takes a fifth
+  // of the time. The still EQ follows at once, and at rest this path adds
+  // nothing, whatever table it has.
+  const round = new Set<string>()
+  let spent = 0, due = 0, timer: ReturnType<typeof setTimeout> | undefined
+  function send() {
     clearTimeout(timer)
     timer = undefined
     const from = performance.now()
-    processor.port.postMessage(whole(latest))
+    if (due && from >= due) {
+      round.clear()
+      spent = due = 0
+    }
+    let worked = false
+    processor.port.postMessage(whole(latest, id => {
+      if (live && (due || round.has(id) || (worked && performance.now() - from >= 10))) return false
+      round.add(id)
+      return worked = true
+    }))
+    if (!live) return
     const now = performance.now()
-    due = now + 4 * (now - from)
+    if (worked) spent += now - from
+    const more = !due && [...waiting].some(id => !round.has(id))
+    if (round.size && !more) due ||= now + Math.min(250, 4 * spent)
+    if (waiting.size) timer = setTimeout(send, more ? 0 : due - now)
   }
-  let watched = false, sent = JSON.stringify(plan.lanes.map(lane => [lane.moving, lane.spectral]))
+  const describe = (next: Plan) => JSON.stringify([next.engine, next.oversample, next.lanes.map(lane => [lane.moving, lane.spectral])])
+  let known = describe(plan)
+  function update(next: Plan) {
+    const state = describe(next)
+    if (state === known) return
+    known = state
+    latest = next
+    const ids = new Set(next.lanes.flatMap(lane => lane.moving.map(band => band.id as string)))
+    for (const id of sent.keys()) if (!ids.has(id)) {
+      sent.delete(id)
+      covers.delete(id)
+    }
+    for (const lane of next.lanes) for (const band of lane.spectral) ids.add(band.id)
+    for (const id of readings.keys()) if (!ids.has(id)) readings.delete(id)
+    send()
+    for (const { node, lane } of stage?.parts ?? []) node.port.postMessage(single(next.lanes[lane].spectral))
+  }
+  function watch(on: boolean) {
+    if (on === watched) return
+    watched = on
+    for (const { port } of [processor, ...stage?.parts.map(item => item.node) ?? []]) port.postMessage(on)
+    if (!on) readings.clear()
+  }
+  function close() {
+    clearTimeout(timer)
+    input.disconnect(processor)
+    processor.disconnect()
+    processor.port.postMessage('close')
+    processor.port.close()
+  }
   return {
-    key: movingKey(plan), output, readings, frames: spectral.length ? spectralDelay(rate) : 0,
-    update(next: Plan) {
-      const state = JSON.stringify(next.lanes.map(lane => [lane.moving, lane.spectral]))
-      if (state === sent) return
-      sent = state
-      latest = next
-      const wait = due - performance.now()
-      if (!live || wait <= 0) design()
-      else timer ??= setTimeout(design, wait)
-      for (const { node, lane } of spectral) node.port.postMessage(single(next.lanes[lane].spectral))
+    mode: plan.mode, readings, update, watch,
+    /** Hand over what the bands have heard. */
+    ask(answer: (past: DynamicPast[][]) => void) {
+      give = answer
+      processor.port.postMessage('state')
     },
-    watch(on: boolean) {
-      if (on === watched) return
-      watched = on
-      for (const { port } of [processor, ...spectral.map(item => item.node)]) port.postMessage(on)
-      if (!on) readings.clear()
-    },
-    close() {
-      clearTimeout(timer)
-      input.disconnect(processor)
-      for (const node of nodes) node.disconnect()
-      for (const node of [processor, ...spectral.map(item => item.node)]) {
-        node.port.postMessage('close')
-        node.port.close()
+    /** Lead the sound into one still path. Close every one of them. The last
+     * one closes the processors and returns true. */
+    open(spectral: boolean) {
+      users++
+      if (spectral) (stage ??= spectralStage()).users++
+      return {
+        readings, update,
+        output: spectral ? stage!.output : processor, frames: spectral ? spectralDelay(rate) : 0,
+        close() {
+          if (spectral && !--stage!.users) {
+            stage!.close()
+            stage = undefined
+          }
+          if (--users) return false
+          close()
+          return true
+        },
       }
     },
   }
