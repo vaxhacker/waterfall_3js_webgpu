@@ -395,14 +395,14 @@ export class MusicProject extends EventTarget {
   private undoIssue: string | undefined
   // Counts the tracks that have used a slot, so a saved link never reaches
   // a newer track that happens to have the same number.
-  private readonly owners = new Map<number | TrackId, number>()
+  private readonly owners = new Map<Slot | TrackId, number>()
   private opened = 0
   /** Tells the track that has this number now from a later one that takes it,
    * and from the one in another song. A track that comes back keeps its own. */
   trackId(slot: number | TrackId) {
     return this.opened + ':' + (this.owners.get(slot) ?? 0)
   }
-  private claim(slot: Slot) {
+  private claim(slot: Slot | TrackId) {
     this.owners.set(slot, (this.owners.get(slot) ?? 0) + 1)
     this.removed = this.removed.filter(track => track.slot !== slot)
     this.undoIssue = undefined
@@ -690,6 +690,8 @@ export class MusicProject extends EventTarget {
     if (!id) throw RangeError('All returns are in use')
     if (isStudioReturn(id)) {
       this.claim(id)
+      // Its devices go by the channel, like those of C and D go by their strip.
+      this.claim(studioReturns[id])
       this.closed = this.closed.filter(other => other !== id)
       this.returnsChanged()
       return id
