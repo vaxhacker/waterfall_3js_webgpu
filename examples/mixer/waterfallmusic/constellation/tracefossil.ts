@@ -95,19 +95,23 @@ export function resize(p: Patch, zoom: number) {
   return { zoom, start: Math.max(0, Math.min(frames - size, Math.round(start + (length - size) / 2))) }
 }
 
-export function rate(p: Patch) {
+export function rate(p: Patch, barSteps = 16) {
+  if (p.period! >= 6 && p.period! <= 9) return 1 / (barSteps * 2 ** (p.period! - 6))
   const span = ticks[p.period!]
   return span ? 1 / span : p.free! / 4
 }
 
-export function position(p: Patch, tick: number) {
-  return wrap(p.origin! + (p.hold ? 0 : tick * rate(p)))
+export function position(p: Patch, tick: number, barSteps = 16) {
+  return wrap(p.origin! + (p.hold ? 0 : tick * rate(p, barSteps)))
 }
 
 /** Preserve the reader position on transport edits without keeping a clock. */
-export function retime(p: Patch, tick: number, edit: Patch, at = position(p, tick)): Patch {
+export function retime(p: Patch, tick: number, edit: Patch, at?: number, barSteps = 16): Patch {
   const next = { ...p, ...edit }
-  return { ...edit, origin: wrap(at - (next.hold ? 0 : tick * rate(next))) }
+  return {
+    ...edit,
+    origin: wrap((at ?? position(p, tick, barSteps)) - (next.hold ? 0 : tick * rate(next, barSteps))),
+  }
 }
 
 export function address(p: Patch, phase: number, output = 0) {
@@ -156,9 +160,17 @@ export function listen(publish: (p: Patch, samples: Float32Array) => void, signa
   )
 }
 
-export function modulate(p: Patch, tick: number, index: number, samples?: Float32Array, target = 0.5) {
+export function modulate(
+  p: Patch,
+  tick: number,
+  index: number,
+  samples?: Float32Array,
+  target = 0.5,
+  _attack?: unknown,
+  barSteps = 16,
+) {
   if (samples) input.dispatchEvent(new CustomEvent('window', { detail: { p, samples } }))
-  return valueAt(p, position(p, tick), index, target)
+  return valueAt(p, position(p, tick, barSteps), index, target)
 }
 
 const internal = (key: string, label: string, value = 0, max = 1, step = 1): Dial => ({

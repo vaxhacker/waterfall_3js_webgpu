@@ -180,8 +180,8 @@ test('factory programs start from the dial defaults and expose only eligible mod
       const key = id + '/' + dial.key
       assert.ok([dial.min, dial.max, dial.step, dial.value].every(Number.isFinite), key)
       assert.ok(dial.step > 0 && dial.value >= dial.min && dial.value <= dial.max, key)
-      if (spec.kind === 'modulator' || dial.hidden || dial.choices || dial.actionOnly || dial.min === dial.max)
-        continue
+      if (dial.choices || dial.actionOnly || dial.min === dial.max) continue
+      if ((spec.kind === 'modulator' || dial.hidden) && !spec.routable?.includes(dial.key)) continue
       targets.push(key)
       const target = bank.destinations.get(key)
       assert.equal(target?.id, id, key)

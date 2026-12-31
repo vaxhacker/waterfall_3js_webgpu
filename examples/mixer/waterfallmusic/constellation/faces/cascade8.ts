@@ -12,7 +12,6 @@ import {
   readCurve,
   reroll,
   triggerAt,
-  type NoteEvent,
 } from '@waterfallmusic/sdk/constellation/cascade8'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 
@@ -78,7 +77,7 @@ function triggerStrip({ patch: p, change, sockets }: Face) {
   </div>`
 }
 
-export const face: Draw = (state: Face & { noteEvent?: NoteEvent }) => {
+export const face: Draw = state => {
   const { patch: p, tick, change, targets, noteEvent } = state
   const trigger = triggerAt(p, tick, noteEvent)
   const preview = !!p.noteSource && !p.manual && !trigger

@@ -4,11 +4,14 @@ import {
   outputChannel,
   routed,
   rhythmLevel,
+  trackGesture,
   withdrawable,
   type Id,
   type Rack,
   type Slot,
 } from '@waterfallmusic/sdk/constellation/bank'
+import { chaseGesture } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import { copyWindow } from '@waterfallmusic/sdk/constellation/sounding'
 import type { InsertClock } from '@waterfallmusic/sdk/constellation/inserts'
 import type { Attack, Frame, NoteGrid, Patch } from '@waterfallmusic/sdk/constellation/types'
 import { panGuard, type StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
@@ -62,26 +65,45 @@ const epsilon = 1e-9
 /** A key as a device plays it. */
 type Sound = { patch: Patch; frame: Frame }
 
+// A MIDI-triggered route can move twice within one pulse. Keep chords cheap by
+// sharing a routed patch among every note at the same musical instant.
+function pulsePatches(
+  rack: Rack,
+  windows: ReadonlyMap<Id, Float32Array>,
+  grid?: NoteGrid,
+  from?: number,
+  barSteps?: number,
+) {
+  const patches = new Map<number, ReturnType<typeof routed>>()
+  return (tick: number) => {
+    let current = patches.get(tick)
+    if (!current) {
+      current = routed(rack, tick, windows, grid, from, barSteps)
+      patches.set(tick, current)
+    }
+    return current
+  }
+}
+
 /** Make the notes of a coming pulse ready, for the devices that render them.
  * Returns false when the tick has no time left for one of them. */
 export function prepareNotes(
   ctx: BaseAudioContext,
   rack: Rack,
   windows: ReadonlyMap<Id, Float32Array>,
-  { step, time, seconds, root, notes, triggerFrom, attack, to = Infinity }: Pulse,
+  { step, time, seconds, root, notes, triggerFrom, attack, barSteps, swing, to = Infinity }: Pulse,
   allowance: Allowance,
   done?: (id: Id, note: number, sound: Sound) => void,
 ) {
   if (!notes || time >= to) return true
-  let patches: ReturnType<typeof routed> | undefined
+  const atTick = pulsePatches(rack, windows, notes, triggerFrom, barSteps)
   for (const [id, slot] of Object.entries(rack)) {
     const { midi, prepare } = devices[id]!
     if (!prepare || !midi || !slot?.on || !slot.channel) continue
-    for (const { at, note } of notes.channels.get(slot.channel) ?? []) {
+    for (const { at, note, gesture } of notes.channels.get(slot.channel) ?? []) {
       if (attack ? attack(at) === undefined : Math.floor(at) !== step % notes.length) continue
-      patches ??= routed(rack, step, windows, notes, triggerFrom)
-      const patch = patches[id] ?? slot.patch
-      const frame = { step, time, seconds, root }
+      const patch = atTick(step - (step % notes.length) + at)[id] ?? slot.patch
+      const frame = { step, time, seconds, root, barSteps, swing, gesture, loopSteps: notes.length }
       if (prepare(ctx, patch, frame, note, true)) {
         if (!allowance.take()) return false
         prepare(ctx, patch, frame, note)
@@ -133,12 +155,24 @@ export function createRack(
   }
   const live = new Map<Id, Voice>()
   const tails = new Set<Voice>()
-  const taps = new Map<Id, { node: AnalyserNode; source: Source; pre: boolean; input: AudioNode }>()
+  const taps = new Map<
+    Id,
+    { node: AnalyserNode; source: Source; pre: boolean; signal: number | undefined; input: AudioNode }
+  >()
   const windows = new Map<Id, Float32Array<ArrayBuffer>>()
-  function listen(next: Rack | null) {
+  let previousTick = -Infinity
+  function listen(next: Rack | null, tick = 0) {
+    const seek = tick < previousTick - epsilon
+    previousTick = tick
     for (const [id, tap] of taps) {
       const slot = next?.[id]
-      if (!slot?.on || slot.source !== tap.source || !!slot.patch.beforeDry !== tap.pre) {
+      if (
+        !slot?.on ||
+        slot.source !== tap.source ||
+        !!slot.patch.beforeDry !== tap.pre ||
+        slot.patch.source !== tap.signal ||
+        (id === 'sounding' && seek)
+      ) {
         tap.input.disconnect(tap.node)
         windows.delete(id)
         for (const { heard } of ahead) heard.delete(id)
@@ -155,14 +189,14 @@ export function createRack(
       const pre = !!slot.patch.beforeDry
       const input = fromStrip(slot.source, pre)
       input.connect(node)
-      taps.set(id, { node, source: slot.source, pre, input })
+      taps.set(id, { node, source: slot.source, pre, signal: slot.patch.source, input })
       windows.set(id, new Float32Array(node.fftSize))
     }
     for (const [id, tap] of taps) {
       const samples = windows.get(id)!
       tap.node.getFloatTimeDomainData(samples)
       // Freeze the first reading from a new tap for each pending pulse.
-      for (const { heard } of ahead) if (!heard.has(id)) heard.set(id, samples.slice())
+      for (const { heard } of ahead) if (!heard.has(id)) heard.set(id, copyWindow(samples))
     }
   }
   let rack: Rack | null = null
@@ -264,7 +298,8 @@ export function createRack(
     const { step, time, seconds, root, barSteps, notes = grid, from = time, to = Infinity } = pulse
     const late = from > time + epsilon
     // Compare modulators that follow audio on the same few samples.
-    const patches = routed(rack, step, heard, notes, pulse.triggerFrom)
+    const atTick = pulsePatches(rack, heard, notes, pulse.triggerFrom, barSteps)
+    const patches = atTick(step)
     for (const [id, voice] of live) {
       const s = rack[id]
       if (!s?.on) continue
@@ -275,7 +310,16 @@ export function createRack(
         calls.push({
           voice,
           time: at,
-          facts: JSON.stringify([id, step, at, seconds, ...facts]),
+          facts: JSON.stringify([
+            id,
+            step,
+            at,
+            seconds,
+            barSteps,
+            notes?.length ?? pulse.loopSteps,
+            pulse.swing,
+            ...facts,
+          ]),
           level: false,
           sources: [],
           send,
@@ -318,10 +362,26 @@ export function createRack(
         // Other devices do not hear a length, so a new one is no news to them.
         let held = spec.sustains ? duration : undefined
         if (held !== undefined && pulse.gate) held = pulse.gate(hit, at, held)
-        const own = { patch, frame: { step, time: Math.max(at, from), seconds, root } }
+        const tick = notes && age === undefined ? step - (step % notes.length) + hit.at : step
+        const played = atTick(tick)[id] ?? s.patch
+        const elapsed = age !== undefined && duration ? (hit.duration ?? duration) - duration : 0
+        const gesture = chaseGesture(hit.gesture, elapsed)
+        const own = {
+          patch: played,
+          frame: {
+            step,
+            time: Math.max(at, from),
+            seconds,
+            root,
+            barSteps,
+            swing: pulse.swing,
+            gesture,
+            loopSteps: notes?.length ?? pulse.loopSteps,
+          },
+        }
         add(
           at,
-          ['note', root, patch, note, velocity, held],
+          ['note', root, played, note, velocity, held, gesture, notes?.length],
           (sound = own) => {
             // One that had to wait begins at once. Count it as begun, so that an
             // edit in the same instant leaves it alone.
@@ -332,18 +392,31 @@ export function createRack(
             if (age) frame.age = age
             unit.trigger?.(sound.patch, frame, note, velocity, held)
             unit.noteOn?.(sound.patch, note, velocity, frame, held)
-            unit.latch?.(note, velocity)
+            unit.latch?.(note, velocity, time)
           },
           spec.prepare && { note, sound: own },
         )
       }
       if (!hits || !(unit.trigger || unit.noteOn)) {
-        const facts = unit.cancelPulses
+        const gesture = spec.trackGesture ? trackGesture(notes, ownerOf?.(id) ?? 0, step, seconds) : undefined
+        const facts: unknown[] = unit.cancelPulses
           ? ['pulse', root, patch, barSteps]
           : withdrawable(spec)
             ? ['pulse', root, patch, hits?.at(-1)?.hit.note]
             : ['pulse']
-        add(time, facts, () => unit.pulse(patch, { step, time: start, seconds, root, barSteps }))
+        if (gesture) facts.push(gesture)
+        add(time, facts, () =>
+          unit.pulse(patch, {
+            step,
+            gesture,
+            time: start,
+            seconds,
+            root,
+            barSteps,
+            swing: pulse.swing,
+            loopSteps: notes?.length ?? pulse.loopSteps,
+          }),
+        )
       }
     }
     return calls
@@ -356,8 +429,17 @@ export function createRack(
     if (!rack || !inserts || start >= to) return
     const late = start - time
     return {
-      frame: { step, time: start, seconds, root, barSteps, ...(late > epsilon && { late }) },
-      patches: routed(rack, step, heard, notes, pulse.triggerFrom),
+      frame: {
+        step,
+        time: start,
+        seconds,
+        root,
+        barSteps,
+        swing: pulse.swing,
+        loopSteps: notes?.length ?? pulse.loopSteps,
+        ...(late > epsilon && { late }),
+      },
+      patches: routed(rack, step, heard, notes, pulse.triggerFrom, barSteps),
     }
   }
   function changes(now: number, pulses: readonly Pulse[]) {
@@ -389,7 +471,7 @@ export function createRack(
     })
     return { next, added, removed: [...pending.values()].flat() }
   }
-  const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, window.slice()]))
+  const snapshot = (): Windows => new Map([...windows].map(([id, window]) => [id, copyWindow(window)]))
   function unplug(voice: Voice) {
     if (!voice.connected || !voice.unit.input) return
     fromStrip('Falls').disconnect(voice.unit.input)
@@ -432,6 +514,7 @@ export function createRack(
     tick: number,
     tempo: number,
     positionAt?: PositionAt,
+    barSteps?: number,
   ) {
     const owner = song ?? live
     if (!voice.channel || !modulated) return voice.unit.stream?.(owner, slot.patch)
@@ -439,7 +522,10 @@ export function createRack(
     const patchAt = (time: number) => {
       const at = positionAt?.(time)
       const position = at?.position ?? tick + ((time - now) * tempo) / 15
-      return routed(active, position, windows, at?.notes ?? grid, at?.triggerFrom)[voice.id] ?? slot.patch
+      return (
+        routed(active, position, windows, at?.notes ?? grid, at?.triggerFrom, barSteps)[voice.id] ??
+        slot.patch
+      )
     }
     voice.unit.stream?.(owner, slot.patch, patchAt)
   }
@@ -451,6 +537,7 @@ export function createRack(
     notes?: NoteGrid,
     triggerFrom?: number,
     positionAt?: PositionAt,
+    barSteps?: number,
   ) {
     for (const voice of tails) {
       voice.tail?.()
@@ -460,12 +547,12 @@ export function createRack(
     if (!next && !rack) return
     rack = next ?? null
     for (const [id, voice] of live) if (!rack?.[id]?.on) retire(voice)
-    listen(rack)
+    listen(rack, tick)
     if (!rack) {
       inserts?.stop()
       return
     }
-    const patches = routed(rack, tick, windows, grid, triggerFrom)
+    const patches = routed(rack, tick, windows, grid, triggerFrom, barSteps)
     inserts?.update(patches, root, tempo)
     for (const id of ids) {
       const spec = devices[id]!
@@ -484,7 +571,9 @@ export function createRack(
         voice = undefined
       }
       // Note velocity already includes the receiving channel's CC7 and CC11.
-      const scale = !slot.channel && track ? track.gain : 1
+      // Latching a key sets the pitch of an autonomous pattern. Its own
+      // strokes have no incoming velocity, so apply the channel gain here.
+      const scale = track && (!slot.channel || spec.id === 'tinharp') ? track.gain : 1
       const level = (slot.level / 100) * scale
       if (!voice) {
         const output = ctx.createGain()
@@ -544,8 +633,8 @@ export function createRack(
         voice.pan = pan
       }
       voice.output.gain.setTargetAtTime(level, ctx.currentTime, 0.012)
-      if (voice.unit.stream) followStream(voice, slot, rack, !!patches[id], tick, tempo, positionAt)
-      voice.unit.update(patches[id] ?? slot.patch, root, tempo)
+      if (voice.unit.stream) followStream(voice, slot, rack, !!patches[id], tick, tempo, positionAt, barSteps)
+      voice.unit.update(patches[id] ?? slot.patch, root, tempo, slot.patch)
     }
   }
   return {

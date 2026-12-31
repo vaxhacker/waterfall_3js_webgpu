@@ -1,4 +1,4 @@
-import type { Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
+import type { Attack, Dial, Module, Patch } from '@waterfallmusic/sdk/constellation/types'
 import type { StreamPlayer } from '@waterfallmusic/sdk/constellation/voices'
 
 export const models = ['Analog', 'Bell', 'Reed', 'Organ']
@@ -135,8 +135,21 @@ export function signal(p: Patch, i: number, tick: number, onset = 0) {
 }
 
 // The rack consumes unipolar signals. Local routes use bipolar LFOs.
-export function modulate(p: Patch, tick: number, index: number) {
-  return signal(p, p['out' + index]!, tick)
+export function modulate(
+  p: Patch,
+  tick: number,
+  index: number,
+  _samples?: Float32Array,
+  _target?: number,
+  attack?: Attack,
+) {
+  const source = p['out' + index]!
+  if (!attack || source >= 3) return signal(p, source, tick)
+  const phase =
+    attack.elapsed !== undefined && attack.duration
+      ? (attack.elapsed * (p.gate! / 100)) / Math.max(0.002, attack.duration)
+      : (tick - attack.at) / period(p)
+  return envelope({ ...p, held: 0 }, source, phase)
 }
 
 /** A note of a channel has its own envelope phase. The LFOs keep to the clock. */
@@ -486,6 +499,7 @@ export const device: Module = {
   accent: '#77efd7',
   kind: 'instrument',
   midi: true,
+  keyEnvelopes: true,
   sustains: true,
   help: 'Pick a jewel to change the voice. Blend the three taps, then choose Strike or Hold. Open Map to route the envelopes and LFOs.',
   dials,

@@ -104,7 +104,7 @@ function marble(tick: number, reverse: boolean) {
   </g>`
 }
 
-export const face: Draw = ({ patch: p, tick, change }) => {
+export const face: Draw = ({ patch: p, tick, change, sampleRate = 44100 }) => {
   const reverse = !!p.reverse,
     lane = lanes[p.edit!]!,
     tone = gems[p.edit!]!
@@ -192,7 +192,9 @@ export const face: Draw = ({ patch: p, tick, change }) => {
       color = gems[i]!,
       active = name === lane
     const unit = i === 1 ? ' st' : ' ms'
-    const reading = Math.round(live[name]) + unit
+    const ms = sampleRate / 1000
+    const start = Math.ceil(optics.wait(live.delay, live.size, ms)) / ms
+    const reading = Math.round(name === 'delay' ? start : live[name]) + unit
     const values = `Live ${reading} · Base ${p[name]}${unit}`
     const sample = (t: number) => 12 - 9 * optics.motion(p, name, t * p[name + 'Period']!)
     const phase = tick / p[name + 'Period']!

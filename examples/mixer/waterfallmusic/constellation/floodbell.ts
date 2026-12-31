@@ -1,4 +1,5 @@
-import type { Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { bendKey } from '@waterfallmusic/sdk/constellation/pulse-queue'
+import type { Gesture, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 import { chordGuard, voicePool } from '@waterfallmusic/sdk/constellation/voices'
 
 // Ratios between the modulator and carrier of each FM pair.
@@ -91,6 +92,19 @@ export function contour(p: Patch, start: number) {
   return { peak, fade: singlePair(p) ? end : peak + Math.min(0.68, decay * 0.42), end }
 }
 
+// The five remote harmonics select the wheel-enabled pairs. Remote attack
+// and decay keep their squared response without moving the panel dials.
+export function bellControls(p: Patch, cc?: Record<number, number>): Patch {
+  if (!cc) return p
+  const next = { ...p }
+  if (cc[1] !== undefined) next.wheel = (cc[1] * 100) / 127
+  if (cc[14] !== undefined) next.harmonic = Math.floor((cc[14] * 5) / 128)
+  if (cc[15] !== undefined) next.spread = (cc[15] * 100) / 127
+  if (cc[16] !== undefined) next.attack = 2 + 10000 * (cc[16] / 127) ** 2
+  if (cc[17] !== undefined) next.decay = 100 + 10000 * (cc[17] / 127) ** 2
+  return next
+}
+
 const polyphony = 8
 
 function ring(
@@ -100,6 +114,7 @@ function ring(
   root: number,
   start: number,
   level: number,
+  gesture?: Gesture,
 ) {
   const { peak, fade, end } = contour(p, start)
   const single = singlePair(p)
@@ -139,6 +154,7 @@ function ring(
     modulator.connect(depth).connect(brightness).connect(carrier.frequency)
     carrier.connect(mix).connect(stereo, 0, voice.channel)
     for (const osc of [modulator, carrier]) {
+      bendKey(osc.detune, gesture, start, end - start)
       osc.start(start)
       osc.stop(end)
     }
@@ -156,7 +172,7 @@ function ring(
   let released = 0
 
   pairs[0]!.carrier.onended = () => gate.disconnect()
-  return {
+  const voice = {
     at: start,
     get end() {
       return until
@@ -192,6 +208,13 @@ function ring(
       stop(ctx.currentTime)
     },
   }
+  let sound = p
+  for (const { at, cc, value } of gesture?.controls ?? []) {
+    if (start + at >= end) break
+    sound = bellControls(sound, { [cc]: value })
+    voice.tune(sound, start + at)
+  }
+  return voice
 }
 
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
@@ -205,10 +228,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   let closed = false
   const tuning = ['harmonic', 'spread', 'wheel', 'depth', 'bend', 'span', 'transpose']
 
-  function strike(p: Patch, root: number, when: number, level: number, out: AudioNode = bus) {
+  function strike(
+    p: Patch,
+    root: number,
+    when: number,
+    level: number,
+    out: AudioNode = bus,
+    gesture?: Gesture,
+  ) {
     const time = Math.max(ctx.currentTime, when)
     pool.room(time)
-    pool.add(ring(ctx, out, p, root, time, level))
+    pool.add(ring(ctx, out, bellControls(p, gesture?.cc), root, time, level, gesture))
   }
 
   return {
@@ -217,7 +247,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       if (!Number.isInteger(note) || note < 0 || note > 127) return
       if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
-      strike(p, frame.root * 2 ** ((note - 45) / 12), frame.time, velocity / 508, guard.input())
+      strike(
+        p,
+        frame.root * 2 ** ((note - 45) / 12),
+        frame.time,
+        velocity / 508,
+        guard.input(),
+        frame.gesture,
+      )
     },
     recall: pool.recall,
     pulse(p, frame) {

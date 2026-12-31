@@ -238,7 +238,7 @@ function pane(state: Face, pitch: boolean) {
           ${numeric('MIDI note', Number(hzToNote(value).toFixed(3)), 0, 127, 0.001, n => tune(noteToHz(n)))}
         `
             : html`
-          <div style="color:#a9ddd5;font:12px monospace;text-align:center">${count} ${count === 1 ? 'sine' : 'sines'}</div>
+          <div style="color:#a9ddd5;font:12px monospace;text-align:center">${count} ${count === 1 ? 'sine' : 'sines'}<br>Gain ÷ ${count}</div>
           ${numeric('Amplitude', value, 0, 1, 0.001, n => change({ [`amp${selected}`]: amplitude(n), levelSlot: selected }))}
         `
         }

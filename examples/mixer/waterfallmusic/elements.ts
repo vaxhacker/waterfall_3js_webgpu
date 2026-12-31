@@ -16,6 +16,7 @@ import { mixerBuses } from '@waterfallsim/studio/scene/strip-catalog'
 import { rowMenu } from '@waterfallmusic/sdk/choice'
 import {
   destinations,
+  feedbackTargets,
   devices,
   fresh,
   levelDial,
@@ -47,8 +48,12 @@ export interface PanelTransport {
   tick?: number
   /** Beats per minute. */
   tempo?: number
+  swing?: number
   /** Song bar in sixteenths, tuned root and audio context rate in Hz. */
   barSteps?: number
+  /** Complete song loop in sixteenths and the latest matching MIDI attack. */
+  loopSteps?: number
+  noteEvent?: import('@waterfallmusic/sdk/constellation/types').Attack | undefined
   root?: number
   sampleRate?: number
   /** The host may report a muted or unavailable signal path. */
@@ -135,8 +140,10 @@ const panel = directive(
       // the options only when a mode changes which targets are available.
       const inactive = new Set<string>()
       if (spec.modulate) {
+        const blocked = feedbackTargets(rack, id)
         const patches = new Map<Id, Patch>()
         for (const [name, { id, dial }] of destinations) {
+          if (blocked.has(id)) inactive.add(name)
           const receiver = devices[id]
           if (!receiver?.active) continue
           let values = patches.get(id)
@@ -216,7 +223,11 @@ const panel = directive(
           ),
         on: slot.on,
         change: tune,
-        alert: transport.alert ?? '',
+        alert:
+          transport.alert ??
+          (slot.channel && (id === 'rainradarbox' || id === 'junglegymbox')
+            ? 'MIDI pads · Kit, note and velocity shape each hit. Pattern controls are idle.'
+            : ''),
         toggle: () => this.edit({ on: !slot.on }),
         titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },
@@ -225,6 +236,10 @@ const panel = directive(
           targets,
           running: !!running && slot.on,
           barSteps: transport.barSteps,
+          ...(id === 'notemotelbox' && transport.loopSteps && { length: transport.loopSteps }),
+          noteEvent: running && slot.on ? transport.noteEvent : undefined,
+          swing: transport.swing,
+          sampleRate: transport.sampleRate ?? 44100,
           editor: transport.editor ?? true,
           change: tune,
           tick: running && slot.on && Number.isFinite(tick) ? tick : 0,
