@@ -19,17 +19,6 @@ export interface Dial {
   /** Values the panel never offers. A saved one reads as the minimum, Off. */
   reserved?: readonly number[]
 }
-/** New patches opt in. Older songs restore the missing field through legacyValue. */
-export const soundVersion = {
-  key: 'soundVersion',
-  label: 'Sound version',
-  min: 0,
-  max: 1,
-  step: 1,
-  value: 1,
-  legacyValue: 0,
-  hidden: true,
-}
 export function inputLevel(samples?: Float32Array) {
   if (!samples?.length) return 0
   let power = 0
