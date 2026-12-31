@@ -1520,6 +1520,7 @@
     "./ui/face-picker": "./ui/face-picker.ts",
     "./ui/face-pull": "./ui/face-pull.ts",
     "./ui/fact-list": "./ui/fact-list.ts",
+    "./ui/fader-styles": "./ui/fader-styles.ts",
     "./ui/falls-banner": "./ui/falls-banner.ts",
     "./ui/falls-names": "./ui/falls-names.ts",
     "./ui/falls-plate": "./ui/falls-plate.ts",
