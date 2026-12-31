@@ -178,35 +178,39 @@ try {
 
   await check('waits for recordings that load along the way', async () => {
     for (const device of ['studio:scripture', 'studio:apollo']) {
-      const [slow, seconds] = await page.evaluate(async device => {
-        const { left, peak, seeded } = test
-        const p = new kit.MusicProject()
-        p.sequence.clock(120, 16)
-        p.addMidiTrack()
-        kit.addDevice(p, 1, device)
-        // Both play for as long as a note is held. This one never ends. Left alone they wait up
-        // to half a minute between two recordings, longer than this song.
-        p.tune({ audioScriptureGap: 1, audioScriptureJitter: 0, audioApolloGap: 0 })
-        p.sequence.setStep(1, 1, { note: 60, velocity: 110, gate: 100, time: 16 })
+      const began = Date.now()
+      const [quick, slow] = await page.evaluate(async device => {
+        const { left, peak, seeded, rate } = test
         const { decodeAudioData } = BaseAudioContext.prototype
-        // Far slower than the render, which makes half a minute of sound in a few seconds.
-        BaseAudioContext.prototype.decodeAudioData = async function (bytes) {
-          const buffer = await decodeAudioData.call(this, bytes)
-          await new Promise(done => setTimeout(done, 700))
-          return buffer
+        const levels = async wait => {
+          const p = new kit.MusicProject()
+          p.sequence.clock(120, 16)
+          p.addMidiTrack()
+          kit.addDevice(p, 1, device)
+          // Both play for as long as a note is held. This one never ends. Left alone they wait up
+          // to half a minute between two recordings, longer than this song.
+          p.tune({ audioScriptureGap: 1, audioScriptureJitter: 0, audioApolloGap: 0 })
+          p.sequence.setStep(1, 1, { note: 60, velocity: 110, gate: 100, time: 16 })
+          BaseAudioContext.prototype.decodeAudioData = async function (bytes) {
+            const buffer = await decodeAudioData.call(this, bytes)
+            await new Promise(done => setTimeout(done, wait))
+            return buffer
+          }
+          try {
+            const sound = left(await seeded(() => kit.renderSong(p, 16)))
+            // The loudest sample of every second.
+            return Array.from({ length: 16 }, (_, i) => +peak(sound.subarray(i * rate, (i + 1) * rate)).toFixed(4))
+          } finally {
+            BaseAudioContext.prototype.decodeAudioData = decodeAudioData
+            p.close()
+          }
         }
-        const began = performance.now()
-        try {
-          const sound = left(await seeded(() => kit.renderSong(p, 32)))
-          // The loudest sample in every four seconds.
-          const parts = Array.from({ length: 8 }, (_, i) => peak(sound.subarray(i * 4 * test.rate, (i + 1) * 4 * test.rate)))
-          return [parts.map(level => +level.toFixed(4)), (performance.now() - began) / 1000]
-        } finally {
-          BaseAudioContext.prototype.decodeAudioData = decodeAudioData
-        }
+        // Four seconds are far more than the song leaves for loading, however slow this computer is.
+        return [await levels(0), await levels(4000)]
       }, device)
-      console.log('  ', device, seconds.toFixed(1) + ' s', slow.join(' '))
-      assert.ok(slow.filter(level => level > 0.002).length >= 6, device + ' falls silent: ' + slow)
+      console.log('  ', device, ((Date.now() - began) / 1000).toFixed(1) + ' s', quick.join(' '), '|', slow.join(' '))
+      assert.ok(quick.filter(level => level > 0.002).length >= 10, device + ' hardly plays')
+      for (const [i, level] of slow.entries()) assert.ok(Math.abs(level - quick[i]) < 0.002, device + ' differs in second ' + (i + 1))
     }
   })
 

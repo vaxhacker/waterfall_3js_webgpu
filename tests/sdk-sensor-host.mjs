@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { openDevice } from './sdk-music-tracks.mjs'
 
 // Mount the same public controls inside and outside the installed desktop.
 // The absence of a simulation belongs to one host, never to a global flag.
@@ -49,12 +50,15 @@ export async function sensorHostChecks(page) {
   const input = page.locator('#desktop-input side-chain')
   const button = (host,name) => host.getByRole('button',{name,exact:true})
   const model = () => page.evaluate(()=>window.waterfallMusic.project.describe())
+  // Sens0R sits on a track. Without one, every jump below would open the picker.
+  await page.evaluate(()=>{window.waterfallMusic.project.addMidiTrack()})
+  await openDevice(page,'sensor')
   const original = await model()
   await scopedPickers(page)
   const active = await page.evaluate(async()=>{
     const h = window.waterfallMusic
     await h.openInput({picture:null})
-    return h.desktop.active
+    return h.launcher.active
   })
   assert.equal(active,'sensor')
   await matrix.waitFor({state:'attached'})
@@ -113,7 +117,7 @@ export async function sensorHostChecks(page) {
 
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
-    h.desktop.close('sensor')
+    h.launcher.close('sensor')
     await h.openInput(null)
   })
   const choices = input.getByRole('combobox',{name:'Choose source'})

@@ -103,7 +103,8 @@ picture-choice {
   --choice-paper: #fffaf0b8;
   --choice-corner: 6px;
 }
-.way { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px 18px; }
+/* A name, its value and five route keys need 232 px. In less, the name broke into single letters. */
+.way { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 232px), 1fr)); gap: 8px 18px; }
 maker-mark { justify-self: end; --maker-ink: #7b6148; --maker-font: var(--desk-font); --maker-size: 13px; }
 /* Pebbles with a dark mark, and an arc of water for the value. */
 flow-slider::part(knob) {

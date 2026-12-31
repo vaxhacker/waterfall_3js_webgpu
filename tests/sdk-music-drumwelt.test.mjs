@@ -85,7 +85,6 @@ test('all 224 pads play, each from a recording of its own', () => {
   // The recordings ship inside the page, so a much larger set needs a decision.
   const samples = [...takes].reduce((sum, take) => sum + 2 * take.left.length, 0)
   assert.ok(samples < 8_000_000, samples + ' bytes once unpacked')
-  assert.ok(!sounds(play([hit(35), hit(52)])))
 })
 
 test('Chop finds attacks inside trim and picks slices by cycle, velocity or a repeatable seed', () => {
@@ -142,6 +141,10 @@ test('mapped notes layer, thresholds ignore soft hits and the hat group chokes a
   assert.ok(!sounds(play([hit(36)], { note0: 60 })))
   assert.notDeepEqual(play([hit(36)], { note1: 36 }), kick)
   assert.deepEqual(play([hit(36)], { note1: 36, 'p1.sensitivity': 120 }), kick)
+  // Notes beyond the pads repeat them in banks of sixteen. A note with a pad of its own never does.
+  for (const [note, pad] of [[52, 36], [60, 44], [20, 36], [84, 36], [127, 47], [0, 48]])
+    assert.deepEqual(play([hit(note)]), play([hit(pad)]), 'Note ' + note)
+  assert.deepEqual(play([hit(52)], { note3: 52 }), play([hit(39)]))
   const hats = [hit(41), hit(40, 0.5)]
   assert.ok(!sounds(play(hats).subarray(4000)))
   assert.ok(sounds(play(hats, { 'p5.group': 0 }).subarray(4000)))

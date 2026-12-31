@@ -215,7 +215,7 @@ Use **Link** to turn paired knobs together. Switch a stage to **M/S** for separa
 
 ### DRUMWELT
 
-Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. **DX Basement**, **DX Bazaar** and **DX Furnace** are the Yamaha DX200, **FM Parlor** the PSS-795 home keyboard and **FM Toybox** tuned hits from DX synths. The sixteen pads start on notes 36–51, from the bottom left. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
+Choose **Instruments → Drums → DRUMWELT** on a MIDI track. Pick one of fourteen kits in the titlebar. **DX Basement**, **DX Bazaar** and **DX Furnace** are the Yamaha DX200, **FM Parlor** the PSS-795 home keyboard and **FM Toybox** tuned hits from DX synths. The sixteen pads start on notes 36–51, from the bottom left. Lower and higher notes repeat them in banks of sixteen. Press a pad near the top for a harder strike. A press gives a dry preview. Play the track to hear its effects.
 
 Set two pads to the same **Note** to layer them. Set them to the same **Choke** group to cut one off with the other, as the hats do. Drag the waveform edges to trim a hit. **Loop**, **Chop** and **Warp** work on the selected pad. The six Stretch styles use the same reader as One Wave. Save a User preset to keep the kit and all sixteen sets of edits together.
 

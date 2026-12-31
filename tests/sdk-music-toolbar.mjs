@@ -135,6 +135,7 @@ async function handChecks(page,toolbar,drawer) {
   await page.evaluate(()=>{
     const {transport} = window.waterfallMusic, {seek} = transport
     window.barSeeks = 0
+    window.barSeek = seek
     transport.seek = at => { window.barSeeks++; seek(at) }
   })
   const middle = box.y+box.height/2
@@ -147,9 +148,10 @@ async function handChecks(page,toolbar,drawer) {
   const at = await page.evaluate(()=>window.waterfallMusic.transport.position)
   assert.deepEqual([await seeks(),await page.evaluate(()=>window.waterfallMusic.transport.playing||window.waterfallMusic.transport.starting)],[1,true])
   assert.ok(at>=duration*.48 && at<duration*.5+.6,'It lands under the pointer: '+at+' of '+duration)
-  await page.evaluate(()=>{ delete window.waterfallMusic.transport.seek; window.waterfallMusic.transport.stop() })
+  await page.evaluate(()=>{ window.waterfallMusic.transport.seek = window.barSeek; window.waterfallMusic.transport.stop() })
   await page.mouse.click(box.x+box.width/2,middle)
-  assert.ok(Math.abs((await read()).at-duration/2) < duration*.02,'A click lands under the pointer')
+  const clicked = (await read()).at
+  assert.ok(Math.abs(clicked-duration/2) < duration*.02,'A click lands under the pointer: '+clicked+' of '+duration)
   await page.evaluate(()=>window.waterfallMusic.transport.seek(.5))
   await song.focus()
   await page.keyboard.press('ArrowRight')
@@ -397,8 +399,10 @@ export async function toolbarChecks(page) {
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),'Mix')
   await page.evaluate(()=>window.waterfallMusic.transport.seek(0.5))
   // Half a second at 120 beats a minute is one beat.
-  assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).inputValue(),'1')
-  assert.deepEqual(await toolbar.locator('slide-digits').evaluateAll(all=>all.map(el=>el.value)),['1.2.1','0:00.5'])
+  assert.equal(await toolbar.locator('song-slider').evaluate(el=>el.position),1)
+  assert.equal(await toolbar.getByRole('slider',{name:'Song position'}).getAttribute('aria-valuetext'),'Bar 1, beat 2')
+  for (const [part,shown] of [['place-field slide-digits','1.2.1'],['slide-digits.time','0:00.5']])
+    assert.equal(await toolbar.locator(part).evaluate(el=>el.value),shown)
   assert.equal(await disconnect.isVisible(),true)
   await disconnect.click()
   assert.equal(await page.evaluate(()=>window.waterfallMusic.project.chain.mode),undefined)
@@ -478,6 +482,8 @@ export async function toolbarChecks(page) {
       await drawer(true)
       await enter('Concert A',440)
       assert.equal(await page.evaluate(()=>window.waterfallMusic.project.receiver.tuning),440)
+      // On a phone the open panel lies over the notice.
+      await drawer(false)
       await disconnect.click()
       assert.equal(await disconnect.count(),0)
     } finally {
