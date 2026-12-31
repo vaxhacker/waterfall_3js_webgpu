@@ -98,7 +98,10 @@ export async function midiEffectsChecks(page) {
       await page.setViewportSize(viewport)
     }
   }
-  await bar('Remove MIDI Effects').click()
+  // The chain takes it off, and its window goes with it.
+  assert.equal(await bar('Remove MIDI Effects').count(),0)
+  await page.evaluate(()=>window.waterfallMusic.desktop.open('midi'))
+  await page.locator('midi-channel-mixer').getByRole('button',{name:'Remove MIDI Effects',exact:true}).click()
   await rack.waitFor({state:'detached'})
   assert.deepEqual(await read(16),pristine)
   assert.deepEqual(await wire(),dry)
