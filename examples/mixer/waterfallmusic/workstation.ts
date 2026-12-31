@@ -46,10 +46,10 @@ import {
   type InstrumentId,
 } from '@waterfallsim/studio/ui/instrument-catalog'
 import { appIcon } from '@waterfallsim/studio/ui/app-activity'
-import { appDirectory, type AppId } from '@waterfallsim/studio/ui/app-directory'
+import type { AppId } from '@waterfallsim/studio/ui/app-directory'
 import { controllerApp } from '@waterfallsim/studio/ui/controller-studio'
 import { choosePlayback } from '@waterfallsim/studio/scene/audio-output'
-import { channels, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import { RouteView } from '@waterfallsim/studio/ui/used-routes'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
@@ -488,10 +488,8 @@ export function createWorkstation(
   listen<{ key: Parameter; bit: number }>('map-lfo', ({ key, bit }) => {
     // The fifth socket asks for the matrix. Sens0R commits the connection.
     if (bit === 16) return void openInput({ target: key })
-    const on = !((project.settings.routes[key] ?? 0) & bit)
-    project.connect(key, bit, on)
-    const channel = channels.find((_, i) => bit === 1 << i)
-    if (on && channel) void openInstrument({ app: 'lfo', field: `depth${channel}` })
+    // Only connect. A window over the device would hide the dial being set.
+    project.connect(key, bit, !((project.settings.routes[key] ?? 0) & bit))
   })
   listen<MappingEdit>('route-amount', change => project.route(change))
   // A chain in a window asks for what another track plays into it.
