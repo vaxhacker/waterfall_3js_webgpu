@@ -1177,10 +1177,17 @@ export class MusicTransport extends EventTarget {
     this.pass = this.passAt(this.start)
     // The device, not the next paint or timer, silences the complete mix.
     audio.playbackWindow(this.start, end)
-    const frame = this.project.frame(this.offset, false, true)
-    const routing = songRouting(this.project)
+    // Worked out only for an effect that asks for it.
+    const from = this.offset
     this.project.inserts.clock(ctx).wait = (strip, index) =>
-      mixWait(frame, routing, strip, index, ctx.sampleRate, !!ctx.audioWorklet)
+      mixWait(
+        this.project.frame(from, false, true),
+        songRouting(this.project),
+        strip,
+        index,
+        ctx.sampleRate,
+        !!ctx.audioWorklet,
+      )
     this.project.update(this.offset, 0, origin)
     if (ticket !== this.ticket) return
     this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
