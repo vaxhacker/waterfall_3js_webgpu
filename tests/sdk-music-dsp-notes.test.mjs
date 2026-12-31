@@ -51,3 +51,34 @@ for (const { device, modulate } of [sounding, headwater]) {
     assert.ok(read(0.5) > read(0))
   })
 }
+
+test('Rush Cut has no false tones between those of its saw', t => {
+  // A saw at 4978 Hz, one long steady hit. Reading the wave once per sample left a
+  // false tone at -16.5 dB, where the seventh harmonic turns back at half the rate.
+  const rate = 48000, n = 8192, note = 111, hz = 440 * 2 ** ((note - 69) / 12)
+  const d = bank.deviceBank.get('rushcut')
+  const p = { ...defaults(d), hatSource: 2, hatWave: 67, hatPitch: 0, hatPitchEnv: 0, hatDepth: 0, hatMix: 0,
+    hatBody: 1600, hatBodyShape: 0, hatPan: 0, hatOut: 100 }
+  const left = new Float32Array(n + 2400), right = left.slice()
+  d.render(p, { left, right, rate, tempo: 120, root: 440, scheduled: true, length: 16, sources: [], controls: [],
+    notes: [{ at: 0, length: 16, lane: 2, note, velocity: 60 }], channel: 0 })
+  assert.ok(left.every(Number.isFinite))
+  // This window keeps the strong tones out of the places between them.
+  const level = f => {
+    let re = 0, im = 0
+    for (let i = 0; i < n; i++) {
+      const x = left[2400 + i] * Math.sin(Math.PI * i / n) ** 4
+      re += x * Math.cos(2 * Math.PI * f * i / rate)
+      im += x * Math.sin(2 * Math.PI * f * i / rate)
+    }
+    return Math.hypot(re, im)
+  }
+  const main = level(hz)
+  let worst = -Infinity
+  for (let k = 5; k < 60; k++) {
+    const turned = k * hz % rate, at = Math.min(turned, rate - turned)
+    if (at > 100 && at < 16000) worst = Math.max(worst, 20 * Math.log10(level(at) / main))
+  }
+  t.diagnostic(`Rush Cut false tone ${worst.toFixed(1)} dB`)
+  assert.ok(worst < -50, `${worst} dB`)
+})
