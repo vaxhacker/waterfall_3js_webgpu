@@ -113,7 +113,10 @@ function helpers() {
   const seeded = async render => {
     const { random } = Math
     reseed()
-    Math.random = () => (x = (x * 16807) % 2147483647) / 2147483647
+    Math.random = () => {
+      x = (x * 16807) % 2147483647
+      return x / 2147483647
+    }
     try {
       return await render()
     } finally {
@@ -180,7 +183,8 @@ try {
         numbers.buffer = context.createBuffer(1, size + 1, context.sampleRate)
         numbers.buffer.getChannelData(0).forEach((_, i, data) => { data[i] = i })
         for (const bus of ['Wf33', 'Grains', 'Bells']) {
-          const { data, known } = (heard[bus] = { data: new Float32Array(size), known: new Uint8Array(size) })
+          const data = new Float32Array(size), known = new Uint8Array(size)
+          heard[bus] = { data, known }
           const ear = context.createChannelSplitter(2), pair = context.createChannelMerger(2)
           const node = context.createScriptProcessor(16384, 2, 1)
           node.onaudioprocess = ({ inputBuffer }) => {
