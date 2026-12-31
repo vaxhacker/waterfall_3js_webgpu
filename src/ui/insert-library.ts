@@ -1,9 +1,10 @@
 import { html, nothing } from 'lit'
 import { live } from 'lit/directives/live.js'
 import { createRef, ref } from 'lit/directives/ref.js'
-import { deviceKeys, insertPatch, isMoving, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
+import { deviceKeys, insertPatch, type DeviceKey, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { Settings } from '@waterfallsim/studio/scene/settings'
 import type { AppPreset, AppPresetLibrary } from '@waterfallsim/studio/ui/app-presets'
+import { settled } from '@waterfallsim/studio/ui/eq-address'
 import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-files'
 
 // A bank contains named presets. A CSV contains one current device,
@@ -12,22 +13,6 @@ import { readJSON, saveJSON, saveTextFile } from '@waterfallsim/studio/ui/json-f
 interface CurveFile {
   write: (patch: Partial<Settings>) => string
   read: (text: string) => Partial<Settings>
-}
-
-/** A preset from before bands could move says nothing about it. The bands that
- * it sets rest, whatever the ones that they replace do. A preset that holds only
- * a few dials, such as Trim, leaves all others alone. */
-function complete(fields: readonly DeviceKey[], patch: Partial<Settings>) {
-  const keys = deviceKeys('Master'), moving = fields.flatMap(field => {
-    const key = keys[field]
-    return key && isMoving(key) ? [key] : []
-  })
-  if (moving.some(key => patch[key] !== undefined)) return patch
-  const resting = moving.filter(key => {
-    const band = key.replace(/(Range|Threshold|Attack|Release|Spectral)$/, '')
-    return ['Hz', 'Gain', 'Q'].every(dial => band + dial in patch)
-  })
-  return { ...patch, ...Object.fromEntries(resting.map(key => [key, defaults[key]])) }
 }
 
 export class InsertLibrary {
@@ -172,7 +157,7 @@ export class InsertLibrary {
     }
     const load = () => {
       const row = this.rows.find(item => item.name === this.selected)
-      if (row) recall(insertPatch(this.fields, 'Master', track, complete(this.fields, row.patch)))
+      if (row) recall(insertPatch(this.fields, 'Master', track, settled(row.patch)))
       this.message = this.confirm = ''
       this.refresh()
     }

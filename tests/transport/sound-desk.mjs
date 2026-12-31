@@ -35,14 +35,14 @@ export async function bundle(contents) {
             `
           export const outputEQDefaults = {}
           export const eqPresets = []
-          // An EQ holds the sound for this many frames. listen() hears what goes into it.
+          // An EQ holds the sound for this many frames.
           export const eqPlan = (_, { audioEqEngine: engine = 0, frames = 0 } = {}) => ({ engine, frames, wet: 1, lanes: [] })
           export const eqDelay = plan => plan.frames
           export function createEqualizer(ctx) {
             const wire = ctx.createGain()
             return {
               input: wire, output: wire, seconds: 0,
-              update(settings) { this.seconds = eqDelay(eqPlan("audio", settings)) / ctx.sampleRate },
+              update(settings) { wire.lag = this.seconds = eqDelay(eqPlan("audio", settings)) / ctx.sampleRate },
               disconnect() { wire.disconnect() },
             }
           }`,
@@ -222,24 +222,26 @@ export class Device {
     const out = Array.from({ length: sides }, () => new Float32Array(frames))
     const paths = node =>
       node.bus
-        ? [{ bus: node.bus, links: [], gains: [] }]
+        ? [{ bus: node.bus, links: [], gains: [], lag: 0 }]
         : node.links.flatMap(link =>
             paths(link.to).map(path => ({
               bus: path.bus,
-              links: [link, ...path.links],
-              gains: node.gain ? [node.gain, ...path.gains] : path.gains,
+              // What stands before a delay is heard that much later.
+              lag: path.lag + (node.lag ?? 0),
+              links: [{ from: link.from + path.lag, until: link.until + path.lag }, ...path.links],
+              gains: node.gain ? [{ at: time => node.gain.at(time - path.lag) }, ...path.gains] : path.gains,
             })),
           )
     for (const source of this.players)
-      for (const { bus: end, links, gains } of paths(source)) {
+      for (const { bus: end, links, gains, lag } of paths(source)) {
         if (end !== bus) continue
-        const begin = Math.max(source.begin, from, ...links.map(link => link.from))
-        const stop = Math.min(source.end, to, ...links.map(link => link.until))
+        const begin = Math.max(source.begin + lag, from, ...links.map(link => link.from))
+        const stop = Math.min(source.end + lag, to, ...links.map(link => link.until))
         const { loop, loopStart, loopEnd, offset, buffer } = source
         for (let i = Math.max(0, Math.ceil((begin - from) * rate - 1e-3)); i < frames; i++) {
           const time = from + i / rate
           if (time >= stop - 1e-7) break
-          let at = offset + time - source.begin
+          let at = offset + time - (source.begin + lag)
           if (loop && at >= loopEnd - 1e-9) at = loopStart + ((at - loopStart + 1e-9) % (loopEnd - loopStart))
           const frame = Math.round(at * rate)
           if (frame >= buffer.length) {

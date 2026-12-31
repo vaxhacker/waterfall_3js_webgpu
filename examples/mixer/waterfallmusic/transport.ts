@@ -24,7 +24,7 @@ import { effectOrder, hostedOrder } from '@waterfallsim/studio/scene/effect-chai
 import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
 import { deviceKeys, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
-import { peakReader } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, MusicProject } from '@waterfallmusic/sdk/project'
@@ -114,7 +114,10 @@ function clips(
   stop = Infinity,
   // What to play of a recording while only a part of the song repeats.
   cut?: Parameters<MusicProject['clips']['patchClips']>[6],
+  // Clips that these take over from.
+  before?: { retire(): number; close(): void },
 ) {
+  const handover = before?.retire()
   const sends: [GainNode, GainNode] = [ctx.createGain(), ctx.createGain()]
   if (Number.isFinite(stop)) for (const send of sends) fadeOut(send.gain, stop)
   const target = (index: 0 | 1) => {
@@ -127,17 +130,30 @@ function clips(
   const route = () => {
     for (const index of [0, 1] as const) outputs[index]!.move(target(index))
   }
-  const voices = song.clips.patchClips(ctx, sends, start, offset, live, cycle, cut)
+  const voices = song.clips.patchClips(ctx, sends, start, offset, live, cycle, cut, handover)
   if (live) song.addEventListener('clip-route', route)
+  let cancel: (() => void) | undefined
+  function close() {
+    cancel?.()
+    cancel = undefined
+    before?.close()
+    before = undefined
+    song.removeEventListener('clip-route', route)
+    voices.close()
+    for (const output of outputs) output.close()
+  }
   return {
     schedule: voices.schedule,
     ready: voices.ready,
     follow: voices.follow,
-    close() {
-      song.removeEventListener('clip-route', route)
-      voices.close()
-      for (const output of outputs) output.close()
+    /** Make room for other clips. What a late strip still has on its way is heard. */
+    retire() {
+      const { at, until } = voices.retire()
+      if (until > ctx.currentTime) cancel = atAudioTime(ctx, until, close)
+      else close()
+      return at
     },
+    close,
   }
 }
 // Long enough to avoid a click, too short to hear as a fade.
@@ -838,7 +854,6 @@ export class MusicTransport extends EventTarget {
       this.start = Math.max(this.start, ctx.currentTime)
       this.gates?.close()
       this.rack?.close()
-      this.voices?.close()
       this.activePatch = project.receiver.staticPatch(project.performance)
       this.opening = sequence.lapNumber(this.offset)
       const parts = this.renderFrom(this.fitted ? 0 : this.opening)
@@ -1056,6 +1071,7 @@ export class MusicTransport extends EventTarget {
       this.repeat ? this.duration : 0,
       undefined,
       loop?.jumps ? this.cutClip : undefined,
+      this.voices,
     )
     this.midi.schedule(this.clock, ctx.currentTime)
   }

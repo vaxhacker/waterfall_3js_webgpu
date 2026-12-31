@@ -48,6 +48,8 @@ export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
 const joinSeconds = 0.005
 /** Seconds to fade between two chains that play the same clip. */
 const swap = 0.01
+/** Seconds for a player to be ready before it takes over from another one. */
+const turnLead = 0.01
 
 /** Seconds that a strip has to start early to be on the beat. A song that was
  * saved with one of the first linear engines plays its clip late, and still
@@ -171,7 +173,8 @@ export function createClipDeck({
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
    * subscribe to subsequent fader edits. A song that repeats only a part of
-   * itself passes `cut`, which says what to play of each clip from a moment on. */
+   * itself passes `cut`, which says what to play of each clip from a moment on.
+   * Clips that take over from others pass `handover`, the time from `retire`. */
   function patchClips(
     ctx: BaseAudioContext,
     destinations: readonly [AudioNode, AudioNode],
@@ -180,6 +183,7 @@ export function createClipDeck({
     live: boolean,
     cycle = 0,
     cut?: (buffer: AudioBuffer, at: number) => LoopTake[],
+    handover = -Infinity,
   ) {
     let origin = when - offset
     const ports = strips.flatMap((strip, i) => {
@@ -196,12 +200,13 @@ export function createClipDeck({
      * filled. There are never more than these two, however often it changes. */
     function port(strip: Strip, buffer: AudioBuffer, destination: AudioNode) {
       const mix = fade(ctx, strip, destination)
-      function link(level: number) {
+      function link(level: number, joins = -Infinity) {
         const gate = ctx.createGain()
         gate.gain.value = level
         gate.connect(mix.input)
         const path = chain(ctx, strip, buffer, gate),
           late = lateness(strip, ctx.sampleRate)
+        if (!late) joins = -Infinity
         // Every player that is running or booked. Live ones have a gain of their own,
         // so that one can hand over to the next without a click.
         const players = new Map<
@@ -210,8 +215,8 @@ export function createClipDeck({
         >()
         let first: AudioBufferSourceNode | undefined = path.source
         // When players last handed over, and from when on the next ones are heard.
-        let joined = -Infinity,
-          opens = -Infinity
+        let joined = joins,
+          opens = joins + late
         /** Connect a player that starts at this time. */
         function keep(source: AudioBufferSourceNode, at: number) {
           const edge = live ? ctx.createGain() : undefined
@@ -263,14 +268,56 @@ export function createClipDeck({
           },
           /** The part of the song that repeats, from this moment on. */
           repeat(at: number) {
-            for (const take of cut?.(buffer, at) ?? []) start(take)
+            for (const take of cut?.(buffer, Math.max(at, opens)) ?? []) start(take)
           },
-          /** Let everything that plays end at this moment, and say from when on the
-           * next players are heard. A late strip can need until after it. */
-          leave(heard: number) {
-            let at = Math.max(ctx.currentTime, heard - late)
-            // A drag can replace the next player before its fade has even begun.
-            if (at < joined + joinSeconds) at = joined > ctx.currentTime ? joined : joined + joinSeconds
+          /** Go on with the part that repeats now, heard from this moment on. A late
+           * strip can need until after it. */
+          follow(heard: number) {
+            let margin = turnLead
+            for (;;) {
+              const began = ctx.currentTime,
+                at = turn(heard, margin),
+                takes = cut?.(buffer, at + late) ?? []
+              // Copying a long part takes time, and the sound goes on meanwhile. If the
+              // moment has passed, the old player would stop before the new one begins.
+              if (takes.length && ctx.currentTime >= at && margin < 1) {
+                margin = 2 * (margin + ctx.currentTime - began)
+                continue
+              }
+              leave(at)
+              for (const take of takes) start(take)
+              return
+            }
+          },
+          /** Stop at the source, at once. What is in the EQ still comes out. */
+          drain() {
+            const at = turn(ctx.currentTime, turnLead)
+            leave(at)
+            return at
+          },
+          close() {
+            for (const [source, { edge }] of players) {
+              source.onended = null
+              source.stop()
+              source.disconnect()
+              edge?.disconnect()
+            }
+            players.clear()
+            path.release()
+            gate.disconnect()
+          },
+        }
+        /** When the next players can take over from the ones that play, if they are
+         * to be heard at this time. */
+        function turn(heard: number, margin: number) {
+          const soon = ctx.currentTime + margin,
+            at = Math.max(soon, heard - late)
+          if (at >= joined + joinSeconds) return at
+          // A drag can replace the next player before its fade has even begun.
+          return joined >= soon ? joined : Math.max(soon, joined + joinSeconds)
+        }
+        /** Let everything that plays end at this moment. */
+        function leave(at: number) {
             for (const [node, player] of players) {
               if (player.leaving) continue
               player.leaving = true
@@ -285,22 +332,10 @@ export function createClipDeck({
             }
             joined = at
             opens = at + late
-            return opens
-          },
-          close() {
-            for (const [source, { edge }] of players) {
-              source.onended = null
-              source.stop()
-              source.disconnect()
-              edge?.disconnect()
-            }
-            players.clear()
-            path.release()
-            gate.disconnect()
-          },
         }
       }
-      let voice = link(1),
+      let closed = false
+      let voice = link(1, handover),
         coming: ReturnType<typeof link> | undefined
       /** When the coming chain is first heard, and how to call that off. */
       let from = Infinity,
@@ -315,7 +350,8 @@ export function createClipDeck({
         from = Infinity
         const begin = () => {
           if (coming !== next) return
-          if (cut) next.repeat(ctx.currentTime + next.late)
+          // Right after Play the song has yet to begin.
+          if (cut) next.repeat(Math.max(when, ctx.currentTime + next.late))
           else for (const lap of laps) next.cue(lap)
           // Its first sound arrives after its delay. Give the filters a moment too.
           from = ctx.currentTime + next.path.seconds + 0.03
@@ -386,16 +422,16 @@ export function createClipDeck({
         /** Go on with another part of the song, or with whole passes again. */
         follow(at: number) {
           laps = []
-          for (const each of chains()) {
-            const heard = each.leave(at)
-            if (cut) each.repeat(heard)
-          }
+          for (const each of chains()) each.follow(at)
         },
+        drain: () => Math.max(...chains().map(each => each.drain())),
         update() {
           settle()
           mix.update()
         },
         close() {
+          if (closed) return
+          closed = true
           cancel?.()
           coming?.close()
           coming = undefined
@@ -440,6 +476,22 @@ export function createClipDeck({
         lap = Math.max(0, Math.floor((at - origin) / cycle))
         for (const { follow } of ports) follow(at)
         schedule()
+      },
+      /** Make room for other clips from here on. A late strip still plays what is on
+       * its way, so that it does not fall silent until theirs arrives. Returns when
+       * they can start, if there is such a strip, and when to close it. */
+      retire() {
+        let at = -Infinity,
+          until = -Infinity
+        for (const port of ports) {
+          if (!port.late) {
+            port.close()
+            continue
+          }
+          at = Math.max(at, port.drain())
+          until = Math.max(until, at + port.late + 0.05)
+        }
+        return { at, until }
       },
       close() {
         for (const port of ports) port.close()

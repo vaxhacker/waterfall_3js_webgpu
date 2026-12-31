@@ -158,7 +158,7 @@ test('Play waits for a band that only a route opens, and tells when it cannot', 
   }
   const song = new m.MusicProject(), started = []
   const audio = { context: ctx, resume: async () => {}, playbackWindow: at => started.push(at) }
-  Object.defineProperty(song, 'audio', { value: new Proxy(audio, { get: (all, key) => key in all || key === 'lost' ? all[key] : nothing }) })
+  Object.defineProperty(song, 'audio', { value: new Proxy(audio, { get: (all, key) => key in all || key === 'lost' || key === 'keyTap' ? all[key] : nothing }) })
   song.tune({ effectChains: { Master: ['EQ'] }, shapeA: 'Square', phaseA: 0, depthA: 100, envelopeA: false, routes: {}, routeAmounts: {}, routeRanges: {} })
   song.tune(m.editRoute(song.settings, { key: 'audioEqCRange', bit: 1, amount: -.4 }))
   assert.equal(song.settings.audioEqCRange, 0)

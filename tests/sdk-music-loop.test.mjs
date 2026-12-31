@@ -6,6 +6,9 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
+  export { MusicDocuments } from '@waterfallmusic/sdk/documents'
+  export { MusicHistory } from '@waterfallmusic/sdk/history'
+  export { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
   export { MusicTransport, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -414,13 +417,9 @@ test('a recording behind a late EQ is on the beat in every range, also when the 
   assert.equal(transport.error, '')
   assert.ok(transport.start >= .055 + late / rate - 1e-9, 'time to start early')
   const at = step => transport.start + step * tick
-  // What goes into the EQ now is heard this much later.
-  const heard = (step, frames = late) => {
-    const time = at(step) - frames / rate
-    return (ctx.listen('Bells', time, time + 1 / rate)[0][0] / tick) * 2
-  }
-  const all = (places, frames) => {
-    for (const [elapsed, place] of places) near(heard(elapsed, frames), place, 1e-3, 'at ' + elapsed)
+  const heard = step => (ctx.listen('Bells', at(step), at(step) + 1 / rate)[0][0] / tick) * 2
+  const all = places => {
+    for (const [elapsed, place] of places) near(heard(elapsed), place, 1e-3, 'at ' + elapsed)
   }
   run(at(35))
   all([[1, 1], [29.5, 29.5], [30.5, 20.5], [34, 24]])
@@ -433,7 +432,7 @@ test('a recording behind a late EQ is on the beat in every range, also when the 
   const before = running()
   slow(0)
   run(at(60))
-  all([[43, 25], [49.5, 31.5], [50.5, 24.5], [59, 25]], 0)
+  all([[43, 25], [49.5, 31.5], [50.5, 24.5], [59, 25]])
   assert.equal(running(), before, 'the old chain has ended')
   // And it comes back while the whole song plays.
   transport.setLoopRange()
@@ -442,6 +441,85 @@ test('a recording behind a late EQ is on the beat in every range, also when the 
   run(at(120))
   const place = heard(70)
   all([[71, place + 1], [80, place + 10]])
+})
+
+test('a late EQ that is taken away right after Play leaves the recording on the beat', async t => {
+  for (const range of [undefined, { start: 0, length: 4 }, { start: 1, length: 1 }]) await t.test(range ? range.start + ' ' + range.length : 'the whole song', async t => {
+    const { s, song, transport, run, ctx } = desk(t)
+    s.clock(120, 16)
+    const take = new Sound({ length: 4 * rate })
+    for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = i / rate
+    song.clips.loadBuffer(0, take)
+    song.routeClip(0, 'Bells')
+    const slow = frames => song.clips.setStrip(0, { audioEqEngine: frames ? 8 : 0, frames }, 1, 0, false)
+    slow(8192)
+    transport.setLoopRange(range)
+    await transport.play()
+    // The bar starts at 226 ms. It was 126 ms early for good.
+    run(.1)
+    slow(0)
+    run(transport.start + 2)
+    for (const elapsed of [.01, .08, .32, .55, 1.56]) {
+      const at = transport.start + elapsed, due = api.songTime(transport.clock, s, at) % transport.duration
+      near(ctx.listen('Bells', at, at + 1 / rate)[0][0], due, 1e-3, 'at ' + elapsed)
+    }
+  })
+})
+
+test('a loop that moves while its new part is copied makes no click', () => {
+  // The sound goes on during the copy. The old player had faded out before the new one could begin.
+  for (const frames of [0, 2048, 8192]) for (const blocks of [0, 1, 3, 12]) {
+    const sample = new Sound({ length: rate * 6 }), ctx = new Device(), deck = api.createClipDeck({ allowFileImport: false })
+    for (const side of sample.sides) side.fill(.75)
+    deck.loadBuffer(0, sample)
+    deck.setStrip(0, { audioEqEngine: frames ? 6 : 0, frames }, 1, 0, false)
+    const clock = { origin: .25, loop: new api.LoopClock({ start: 4, length: 12 }, 48, 0) }
+    const cut = (buffer, at) => api.loopTakes({ buffer }, clock, .125, at), now = 1.25
+    const host = deck.patchClips(ctx, [ctx.input('Bells'), ctx.createGain()], .25, 0, true, 6, cut)
+    ctx.move(now)
+    clock.loop.change({ start: 6, length: 12 }, 8)
+    let first = true
+    host.follow(now + .02, { cut(buffer, at) {
+      const made = cut(buffer, at)
+      if (first) ctx.move(now + blocks * 128 / rate)
+      first = false
+      return made
+    } })
+    const heard = ctx.listen('Bells', now, now + frames / rate + .1)[0]
+    near(Math.min(...heard), .75, 1e-3, frames + ' / ' + blocks)
+    near(Math.max(...heard), .75, 1e-3, frames + ' / ' + blocks)
+    host.close()
+  }
+})
+
+test('Undo while a song plays leaves no hole in a recording behind a late EQ', async t => {
+  const { song, s, ctx, run, transport } = desk(t)
+  s.clock(120, 16)
+  const take = new Sound({ length: 2 * rate })
+  for (const side of take.sides) side.fill(1)
+  song.clips.loadBuffer(0, take)
+  song.routeClip(0, 'Bells')
+  song.clips.setStrip(0, { audioEqEngine: 8, frames: 8192 }, .5, 0, false)
+  const history = new api.MusicHistory(new api.MusicDocuments(song, transport))
+  t.after(() => history.close())
+  transport.loop = !transport.loop
+  await Promise.resolve()
+  await transport.play()
+  assert.equal(transport.error, '')
+  run(transport.start + .5)
+  const at = ctx.currentTime
+  assert.ok(history.undo())
+  run(at + .5)
+  // The delay is 171 ms long, and it was empty after Undo.
+  const [heard] = ctx.listen('Bells', at - .05, at + .4)
+  near(Math.min(...heard), .5, 1e-3)
+  near(Math.max(...heard), .5, 1e-3)
+  const players = () => ctx.players.filter(({ buffer, end }) => buffer === take && end > ctx.currentTime).length
+  assert.equal(players(), 1)
+  // Stop leaves nothing behind, also when the old clip still has sound on its way.
+  assert.ok(history.redo())
+  transport.stop()
+  assert.equal(players(), 0)
 })
 
 test('moving a loop again before the handover never doubles a recording', async t => {
