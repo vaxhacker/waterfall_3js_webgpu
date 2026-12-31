@@ -102,7 +102,6 @@ export interface MusicSong {
   bypassedApps: readonly StudioModulator[]
   /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
   returns?: ReturnLanes
-  clipOutputs: [AudioDestination, AudioDestination]
   /** The note that counts as a beat, where the length of the bar alone would
    * say another one: 8 for 6/8, which is as long as 3/4. */
   beatUnit?: BeatUnit
@@ -132,7 +131,6 @@ const needed = [
   'inputs',
   'samplerChannel',
   'audioTo',
-  'clipOutputs',
   'sendModes',
   'bypassedApps',
   'settings',
@@ -241,7 +239,6 @@ function checkedSongReturns(song: MusicSong) {
   const used = [
     ...audio,
     ...song.audioTo,
-    ...song.clipOutputs,
     ...Object.entries(submix).flat(),
     ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
   ]
@@ -422,12 +419,6 @@ function readSong(text: string) {
     song.devices = readDevices(song.devices, song.trackLayout.midi, song.constellation ?? {})
   if (!Array.isArray(song.bypassedApps) || !same(known(song.bypassedApps), song.bypassedApps))
     throw TypeError('Invalid list of switched-off apps.')
-  if (
-    !Array.isArray(song.clipOutputs) ||
-    song.clipOutputs.length !== 2 ||
-    !song.clipOutputs.every(id => id === 'off' || mixerBuses.some(bus => bus.id === id))
-  )
-    throw TypeError('Expected two recording outputs.')
   sequence.clock(song.tempo, song.length)
   if (song.beatUnit !== undefined) {
     sequence.setSignature((song.length * song.beatUnit) / 16, song.beatUnit)
@@ -626,7 +617,6 @@ export class MusicDocuments extends EventTarget {
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
       ...(sequence.key ? { key: sequence.key } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
-      clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       ...this.written.score,
       samplerChannel: this.project.sampler.routing.channel,
       audioTo: channelNumbers.map(n => this.project.audioTo(n)),
@@ -677,7 +667,6 @@ export class MusicDocuments extends EventTarget {
           tracks,
           song.mixer?.names,
           song.audioTo,
-          song.clipOutputs,
           song.submix ?? {},
           song.sendModes,
           song.stripFeeds ?? {},
@@ -734,7 +723,6 @@ export class MusicDocuments extends EventTarget {
       // The next song may use the strips that C and D borrow now.
       project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
-      for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
       project.setConstellation(song.constellation ?? {})
       project.placements.restore(song.devices)
       project.bypassedApps = song.bypassedApps

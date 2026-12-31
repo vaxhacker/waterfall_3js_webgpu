@@ -15,35 +15,12 @@ interface Strip {
   buffer?: AudioBuffer
 }
 
-/** One player to start. Times are absolute, offsets are seconds in the buffer. */
-export interface LoopTake {
-  readonly buffer: AudioBuffer
-  readonly at: number
-  readonly offset: number
-  readonly loop?: { readonly from: number; readonly to: number }
-  readonly until?: number
-}
-/** Start one of them. The caller connects it and closes it. */
-export function playTake(source: AudioBufferSourceNode, take: LoopTake) {
-  source.buffer = take.buffer
-  if (take.loop) {
-    source.loop = true
-    source.loopStart = take.loop.from
-    source.loopEnd = take.loop.to
-  }
-  source.start(take.at, take.offset)
-  if (take.until !== undefined) source.stop(take.until)
-}
-
-// How long one clip player takes to hand over to the next, in seconds.
-const joinSeconds = 0.005
+const internalOnly = 'This deck accepts internal recordings only.'
 const newStrip = (): Strip => ({ load: 0, settings: outputEQDefaults, volume: 0.5, pan: 0 })
-/** Independent playback, EQ and buffers for one project. */
-export function createClipDeck({
-  allowFileImport = true,
-  strips = [newStrip(), newStrip()] as readonly [Strip, Strip],
-} = {}) {
-  let filesAllowed = allowFileImport
+/** Independent playback, EQ and buffers for one project. Without `allowFileImport`
+ * the deck only holds what its own project has printed. */
+export function createClipDeck({ allowFileImport = true } = {}) {
+  const strips: readonly [Strip, Strip] = [newStrip(), newStrip()]
   const events = new EventTarget()
   let device: AudioContext | undefined
   function playbackContext() {
@@ -53,14 +30,8 @@ export function createClipDeck({
   let startTime = 0
   let revision = 0
   const voices = new Map<Strip, ReturnType<typeof connect>>()
-  const hosted = new Map<Strip, ReturnType<typeof connect>>()
 
-  function connect(
-    ctx: BaseAudioContext,
-    strip: Strip,
-    buffer: AudioBuffer,
-    destination: AudioNode = ctx.destination,
-  ) {
+  function connect(ctx: BaseAudioContext, strip: Strip, buffer: AudioBuffer) {
     const source = ctx.createBufferSource()
     source.buffer = buffer
     const eq = createEqualizer(ctx, 'audio')
@@ -71,10 +42,9 @@ export function createClipDeck({
     eq.update(strip.settings)
     fader.gain.value = strip.volume
     source.connect(eq.input)
-    eq.output.connect(pan).connect(fader).connect(destination)
+    eq.output.connect(pan).connect(fader).connect(ctx.destination)
     return {
       source,
-      input: eq.input,
       seconds: eq.seconds,
       update() {
         const before = eq.seconds
@@ -92,131 +62,6 @@ export function createClipDeck({
     }
   }
 
-  /** Use the same clip EQ and pan in an external desk. Offline renders never
-   * subscribe to subsequent fader edits. A song that repeats only a part of
-   * itself passes `cut`, which says what to play of each clip from a moment on. */
-  function patchClips(
-    ctx: BaseAudioContext,
-    destinations: readonly [AudioNode, AudioNode],
-    when: number,
-    offset: number,
-    live: boolean,
-    cycle = 0,
-    cut?: (buffer: AudioBuffer, at: number) => LoopTake[],
-  ) {
-    // Every player that is running or booked. Live ones have a gain of their own,
-    // so that one can hand over to the next without a click.
-    const pending = new Map<
-      AudioBufferSourceNode,
-      { edge: GainNode | undefined; at: number; leaving: boolean }
-    >()
-    const ports = strips.flatMap((strip, i) => {
-      const buffer = strip.buffer
-      if (!buffer || strip.printed) return []
-      const voice = connect(ctx, strip, buffer, destinations[i]!)
-      if (live) hosted.set(strip, voice)
-      return [{ voice, strip, buffer }]
-    })
-    // Use one processing chain per strip across repeats. A short clip has
-    // silence until the next downbeat, even when another clip is longer.
-    let lap = 0
-    let origin = when - offset
-    let fresh = true
-    let joined = -Infinity
-    /** Connect a player that starts at this time. */
-    function keep(source: AudioBufferSourceNode, input: AudioNode, at: number) {
-      const edge = live ? ctx.createGain() : undefined
-      if (edge) {
-        source.disconnect()
-        source.connect(edge).connect(input)
-        if (at === joined) {
-          edge.gain.value = 0
-          edge.gain.setValueAtTime(0, at)
-          edge.gain.linearRampToValueAtTime(1, at + joinSeconds)
-        }
-      } else source.connect(input)
-      pending.set(source, { edge, at, leaving: false })
-      source.onended = () => {
-        pending.delete(source)
-        source.disconnect()
-        edge?.disconnect()
-      }
-    }
-    function loopFrom(at: number, takes: NonNullable<typeof cut>) {
-      for (const { voice, buffer } of ports)
-        for (const take of takes(buffer, at)) {
-          const source = ctx.createBufferSource()
-          keep(source, voice.input, take.at)
-          playTake(source, take)
-        }
-    }
-    function schedule() {
-      if (!ports.length || cut) return
-      if (cycle > 0) lap = Math.max(lap, Math.floor((ctx.currentTime - origin) / cycle))
-      while (lap === 0 || (cycle > 0 && origin + lap * cycle <= ctx.currentTime + 0.45)) {
-        const start = origin + lap * cycle
-        const time = Math.max(when, start, ctx.currentTime)
-        for (const { voice, buffer } of ports) {
-          if (time - start >= buffer.duration) continue
-          const source = fresh ? voice.source : ctx.createBufferSource()
-          if (!fresh) source.buffer = buffer
-          keep(source, voice.input, time)
-          source.start(time, Math.max(0, time - start))
-        }
-        fresh = false
-        lap++
-      }
-    }
-    if (cut) loopFrom(when, cut)
-    else schedule()
-    return {
-      schedule,
-      /** Go on from this moment with a part of the song, or with whole laps of
-       * `cycle` seconds that count from `origin`. */
-      follow(at: number, next: { cut: NonNullable<typeof cut> } | { origin: number; cycle: number }) {
-        // A drag can replace the next player before its fade has even begun.
-        if (at < joined + joinSeconds) at = joined > ctx.currentTime ? joined : joined + joinSeconds
-        for (const [node, player] of pending) {
-          if (player.leaving) continue
-          player.leaving = true
-          const { edge } = player
-          if (player.at >= at) {
-            node.stop()
-            continue
-          }
-          edge?.gain.setValueAtTime(1, at)
-          edge?.gain.linearRampToValueAtTime(0, at + joinSeconds)
-          node.stop(at + joinSeconds)
-        }
-        joined = at
-        if ('cut' in next) {
-          cut = next.cut
-          loopFrom(at, cut)
-          return
-        }
-        cut = undefined
-        when = at
-        origin = next.origin
-        cycle = next.cycle
-        lap = Math.max(0, Math.floor((at - origin) / cycle))
-        schedule()
-      },
-      close() {
-        for (const [node, { edge }] of pending) {
-          node.onended = null
-          node.stop()
-          node.disconnect()
-          edge?.disconnect()
-        }
-        pending.clear()
-        for (const { voice, strip } of ports) {
-          if (hosted.get(strip) === voice) hosted.delete(strip)
-          voice.release()
-        }
-      },
-    }
-  }
-
   function setStrip(track: 0 | 1, settings: OutputEQSettings, level: number, pan: number, muted: boolean) {
     const strip = strips[track]
     const volume = muted ? 0 : level
@@ -224,7 +69,6 @@ export function createClipDeck({
     strip.settings = settings
     strip.volume = volume
     strip.pan = pan
-    hosted.get(strip)?.update()
     return voices.get(strip)?.update()
   }
 
@@ -248,7 +92,7 @@ export function createClipDeck({
   }
 
   async function loadClip(track: 0 | 1, file: File) {
-    if (!filesAllowed) throw Error('This deck accepts internal recordings only.')
+    if (!allowFileImport) throw Error(internalOnly)
     const strip = strips[track]
     const request = ++strip.load
     // Decoding a file never opens the output device.
@@ -258,23 +102,18 @@ export function createClipDeck({
     return loadBuffer(track, buffer)
   }
 
-  /** A host can turn file import off for good. Nothing turns it back on. */
-  function refuseFiles() {
-    filesAllowed = false
-  }
-
   function clipBuffer(track: 0 | 1) {
-    // A printed take is available in the clip audition, never doubled in the live mix.
+    // A take that the project printed is there to listen to. It is no clip of the user.
     return strips[track].printed ? undefined : strips[track].buffer
   }
 
-  /** The clips and their channel settings as they are now. Another deck can
-   * play them without following later edits here. */
+  /** The clips and prints with their channel settings, as they are now. */
   function takes(): readonly [Strip, Strip] {
     return [{ ...strips[0] }, { ...strips[1] }]
   }
 
   function loadBuffer(track: 0 | 1, buffer: AudioBuffer, printed = false) {
+    if (!allowFileImport && !printed) throw Error(internalOnly)
     const strip = strips[track]
     strip.load++
     const path = waveform(buffer)
@@ -370,11 +209,10 @@ export function createClipDeck({
 
   return {
     events,
+    allowFileImport,
     playbackContext,
-    patchClips,
     setStrip,
     loadClip,
-    refuseFiles,
     loadBuffer,
     clipBuffer,
     takes,

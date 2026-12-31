@@ -192,39 +192,6 @@ test('a cycle that gets shorter keeps the place in the bar', async t => {
   agree(struck(), due, 'MIDI')
 })
 
-test('a recording goes on with a longer cycle', async t => {
-  const { s, song, transport, run, ctx } = desk(t)
-  s.clock(120, 16)
-  s.setStep(1, 1, { velocity: 40, gate: 20 })
-  const take = new Sound({ length: 3 * rate })
-  // 0.4 above the place, so that silence and the start are different.
-  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = 0.4 + i / rate
-  song.clips.loadBuffer(0, take)
-  song.routeClip(0, 'Bells')
-  await transport.play()
-  const { start, clock } = transport
-  assert.equal(transport.duration, 4)
-  run(start + 5)
-  s.setStep(1, 5, { velocity: 70, gate: 20, bar: 4, shift: 2 })
-  assert.equal(transport.clock, clock)
-  assert.equal(transport.duration, 8)
-  run(start + 18)
-  // A clip strip starts at half its level.
-  const heard = at => ctx.listen('Bells', start + at, start + at + 1 / rate)[0][0] * 2
-  for (const [at, level] of [
-    [1, 1.4],
-    [2.9, 3.3],
-    [3.5, 0],
-    [4.9, 1.3],
-    [5.01, 1.41], // The old recording plays up to the instrument handover.
-    [5.5, 0],
-    [8.5, 0.9],
-    [12, 0],
-    [17, 1.4],
-  ])
-    near(heard(at), level, 1e-3, 'at ' + at)
-})
-
 test('a chosen range comes back when the cycle grows again', async t => {
   const { s, transport, run } = desk(t)
   s.clock(120, 16)

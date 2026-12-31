@@ -400,7 +400,7 @@ test('a queued recall schedules the built-in receiver at the same boundary and c
   }
   const project = Object.assign(new EventTarget(), {
     sequence, audio: { context, input: () => ({}) },
-    clips: { events: new EventTarget(), clipBuffer() {} },
+    clips: { events: new EventTarget() },
     sampler: Object.assign(new EventTarget(), { render() {} }),
     destination: (_, source) => source,
     receiver: {
@@ -486,9 +486,9 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
         sequence, update: quiet, placements: { placed: [] }, inserts: { clock: () => ({ update: quiet, pulse: quiet, stop: quiet }) }, gateRouting: () => new Map(), destination: (_, source) => source,
-        instruments: { source: node => node }, clipTo: () => 'off',
+        instruments: { source: node => node },
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
-        clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, patchClips: () => ({ close: quiet, schedule: quiet }) },
+        clips: { events: new EventTarget(), playbackContext: quiet, stop: quiet },
         sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
         receiver: {
           channel: 1, staticPatch: () => '',

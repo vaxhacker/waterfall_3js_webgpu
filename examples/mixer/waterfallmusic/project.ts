@@ -208,7 +208,7 @@ export class Px24XXL extends StepSequence {
   }
   automate(out: Settings, seconds: number, input: ChainSignal = 0, base: Settings = out) {
     // Only the transport tick wraps. Free-running PX lanes and LFOs
-    // still use the elapsed time of the longer recording.
+    // still use the elapsed time.
     const tick = (this.barTime(seconds) * this.tempo) / 15
     // If two tracks address the same dial the higher track wins.
     this.patterns.forEach((p, i) => {
@@ -222,7 +222,7 @@ export class Px24XXL extends StepSequence {
 
 export const audioStripName = (id: Bus) =>
   'Audio ' + String(mixerBuses.findIndex(bus => bus.id === id) + 1).padStart(2, '0')
-/** Where a MIDI channel or a recording plays. */
+/** Where a MIDI channel plays. */
 export type AudioDestination = Bus | 'off'
 export const audioDestinations: readonly AudioDestination[] = [...mixerBuses.map(b => b.id), 'off']
 export function checkDestination(id: AudioDestination) {
@@ -404,7 +404,6 @@ export class MusicProject extends EventTarget {
     tracks: MusicTracks,
     names: readonly string[] | undefined,
     outputs: readonly AudioDestination[],
-    clips: [AudioDestination, AudioDestination],
     paths: Submix,
     modes: StudioModes,
     feeds: StripFeeds,
@@ -419,7 +418,6 @@ export class MusicProject extends EventTarget {
       !alike(paths, this.paths) ||
       !alike(modes, this.modes) ||
       !alike(feeds, this.feeds) ||
-      !alike(clips, this.clipOutputs) ||
       !alike(lanes, this.lanes)
     ) {
       try {
@@ -435,7 +433,6 @@ export class MusicProject extends EventTarget {
         if (layoutChanged) this.layout = tracks
         this.names = audioSlots.map((_, i) => names?.[i] ?? '')
         this.destinations = outputs.slice()
-        this.clipOutputs = [...clips]
         this.paths = paths
         this.modes = modes
         this.feeds = feeds
@@ -451,7 +448,7 @@ export class MusicProject extends EventTarget {
         for (const n of was.midi)
           if (!tracks.midi.includes(n))
             this.dispatchEvent(new CustomEvent('midi-track-removed', { detail: n }))
-        this.announceRoutes('audio-name', 'audio-route', 'gate-change', 'clip-route')
+        this.announceRoutes('audio-name', 'audio-route', 'gate-change')
       })
     } finally {
       this.retracing = false
@@ -512,7 +509,6 @@ export class MusicProject extends EventTarget {
     /** Returns that play into this strip. */
     const played = this.returns.filter(id => this.returnOutput(id) === bus)
     const senders = channelNumbers.filter(n => this.audioTo(n) === bus)
-    const takes = ([0, 1] as const).filter(slot => this.clipTo(slot) === bus)
     const before = this.settings
     const strip = {
       ...resetChannels(before, bus),
@@ -528,7 +524,6 @@ export class MusicProject extends EventTarget {
         if (id === bus || feeds[id]?.bus === bus) delete feeds[id]
       }
       for (const n of senders) this.routeAudio(n, 'off', false)
-      for (const slot of takes) this.routeClip(slot, 'off')
       this.lanes = withSends(this.lanes, bus, Object.fromEntries(this.returns.map(id => [id, undefined])))
       for (const id of played) this.lanes = this.rerouted(id)
       this.replaceSubmix(paths, this.modes, feeds)
@@ -955,7 +950,6 @@ export class MusicProject extends EventTarget {
     this.feeds = inputs
     this.modes = modes
     this.paths = next
-    this.dispatchEvent(new Event('clip-route'))
     this.routingChanged()
   }
   /** False when `to` already reaches the strip that it would listen to. */
@@ -1015,21 +1009,8 @@ export class MusicProject extends EventTarget {
     const id = this.audioTo(n)
     return id === 'off' ? undefined : id
   }
-  // Audio strip IDs remain stable settings keys. Nothing is plugged into a
-  // numbered strip until an instrument, recording or upstream strip feeds it.
-  private clipOutputs: [AudioDestination, AudioDestination] = [mixerBuses[0].id, mixerBuses[1].id]
-  clipTo(index: 0 | 1) {
-    return this.clipOutputs[index]
-  }
-  routeClip(index: 0 | 1, bus: AudioDestination) {
-    if ((index !== 0 && index !== 1) || (bus !== 'off' && !mixerBuses.some(b => b.id === bus)))
-      throw RangeError('Unknown recording or audio strip')
-    if (bus !== 'off') this.refuseReturn(bus)
-    if (this.clipOutputs[index] === bus) return
-    this.clipOutputs[index] = bus
-    this.dispatchEvent(new Event('clip-route'))
-    this.routingChanged()
-  }
+  /** What plays into each strip. Strip IDs remain stable settings keys, and nothing
+   * is plugged into a numbered strip until an instrument or upstream strip feeds it. */
   audioInputs() {
     const inputs = new Map<Bus, string[]>()
     for (const [bus, sources] of this.audioInputSources())
@@ -1101,9 +1082,6 @@ export class MusicProject extends EventTarget {
         else feed('Synth', device.title)
       }
     }
-    for (const slot of [0, 1] as const) {
-      if (this.clips.clipBuffer(slot)) feed(this.clipTo(slot), 'Clip ' + (slot + 1))
-    }
     return inputs
   }
   routedStrips(): Bus[] {
@@ -1160,10 +1138,11 @@ export class MusicProject extends EventTarget {
     if (missing) this.releaseHolds(missing)
     this.changed()
   }
-  constructor(readonly clips = createClipDeck({ allowFileImport: false })) {
+  /** Two prints to listen to. They never play in the song. The deck belongs to
+   * this project alone and takes no audio from outside. */
+  readonly clips = createClipDeck({ allowFileImport: false })
+  constructor() {
     super()
-    // Music plays its own sounds only, whichever deck the host passes in.
-    this.clips.refuseFiles()
     this.audio.patchSources = this.instruments.patch
     // Play must use the same Post taps as export before the first routing edit.
     this.repatch()
@@ -1383,7 +1362,6 @@ export class MusicProject extends EventTarget {
       sequence: this.sequence.describe(),
       trackLayout: this.tracks,
       audioTo: this.destinations.slice(),
-      clipOutputs: [...this.clipOutputs] as [AudioDestination, AudioDestination],
       audioNames: this.audioNames,
       submix: { ...this.paths },
       stripFeeds: this.feeds,

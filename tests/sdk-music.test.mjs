@@ -1069,20 +1069,34 @@ async function loadStudio() {
   return publicStudio
 }
 
-test('a Music project refuses outside audio even on a deck that allowed it', async () => {
+test('a Music project takes no audio from outside, whatever a host passes in', async () => {
   const {MusicProject,createClipDeck} = await loadStudio()
+  const sound = {duration:1,length:48000,numberOfChannels:1,sampleRate:48000,getChannelData:()=>new Float32Array(48000)}
+  // Duet opens files. Here its deck already has one clip and is still reading another.
   const deck = createClipDeck()
-  const file = {arrayBuffer() { throw Error('The file must never be read') }}
-  // Duet keeps its file import. A stub in place of the decoder shows the deck really tries to read.
+  deck.loadBuffer(0,sound)
+  let decoded
   const before = globalThis.OfflineAudioContext
-  globalThis.OfflineAudioContext = class { decodeAudioData() {} }
+  globalThis.OfflineAudioContext = class { decodeAudioData() { return new Promise(done => { decoded = done }) } }
   try {
-    await assert.rejects(deck.loadClip(0,file),/must never be read/)
+    const reading = deck.loadClip(1,{arrayBuffer: async () => new ArrayBuffer(8)})
+    await new Promise(done => setTimeout(done))
     const project = new MusicProject(deck)
     try {
-      for (const slot of [0,1]) await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+      decoded(sound)
+      await reading
+      assert.ok(deck.clipBuffer(0) && deck.clipBuffer(1),'Duet keeps its clips')
+      const file = {arrayBuffer() { throw Error('The file must never be read') }}
+      for (const slot of [0,1]) {
+        await assert.rejects(project.clips.loadClip(slot,file),/internal recordings only/)
+        assert.throws(()=>project.clips.loadBuffer(slot,sound),/internal recordings only/)
+      }
+      assert.ok(project.clips.takes().every(({buffer})=>!buffer))
+      // A print is there to listen to and never becomes a part of the song.
+      project.clips.loadBuffer(0,sound,true)
+      assert.equal(project.clips.takes()[0].buffer,sound)
+      assert.equal(project.audioInputs().size,0)
     } finally { project.close() }
-    await assert.rejects(deck.loadClip(0,file),/internal recordings only/,'Closing the project must not allow files again')
   } finally { globalThis.OfflineAudioContext = before }
 })
 
@@ -1163,24 +1177,6 @@ test('WaterfallMusic starts empty and MIDI instruments feed only the chosen audi
     assert.deepEqual(project.audioInputs().get('Birds'),['MIDI 03 · Glassfin'])
     project.sequence.editChain(3,{bypass:'glassfin',off:true})
     assert.deepEqual(project.routedStrips(),[])
-    project.routeClip(0,'Drums')
-    project.routeClip(0,'off')
-    assert.equal(project.clipTo(0),'off')
-    project.routeClip(0,'Drums')
-    assert.equal(project.clipTo(0),'Drums')
-    assert.throws(()=>project.routeClip(1,'unknown'))
-    assert.equal(project.audioInputs().size,0,'A recording output alone is not an input')
-    const clipBuffer = project.clips.clipBuffer
-    try {
-      project.clips.clipBuffer = slot => slot === 0 ? {} : undefined
-      assert.deepEqual(project.routedStrips(),['Drums'])
-      project.routeClip(0,'off')
-      assert.deepEqual(project.routedStrips(),[],'No Output must not appear as a receiver')
-      project.routeClip(0,'Drums')
-      assert.deepEqual(project.audioInputs().get('Drums'),['Clip 1'])
-    } finally {
-      project.clips.clipBuffer = clipBuffer
-    }
   } finally {
     project.close()
   }

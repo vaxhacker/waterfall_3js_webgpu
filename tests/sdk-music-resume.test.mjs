@@ -4,7 +4,7 @@
 // it. Every later round has it, also after a pause.
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { bundle, desk as open, rate, Sound } from './transport/sound-desk.mjs'
+import { bundle, desk as open, rate } from './transport/sound-desk.mjs'
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
@@ -83,34 +83,29 @@ function canon(t) {
   return { ...all, song, pings }
 }
 
-for (const recording of [false, true])
-  test('a pause keeps the running sound ' + (recording ? 'inside a recording' : 'after two laps'), async t => {
-    const { s, song, ctx, transport, run } = desk(t)
-    s.clock(120, 16)
-    if (recording) {
-      song.clips.loadBuffer(0, new Sound({ length: rate * 7 }))
-      song.routeClip(0, 'Bells')
-    }
-    s.editChain(2, { add: 'phasewell' })
-    s.editChain(2, { configure: 'phasewell', patch: { repeats: 1 } })
-    s.setStep(2, 1, { note: 60, velocity: 108 })
-    s.setStep(2, 16, { note: 68, velocity: 96, delayMs: 200 })
-    const hear = at => ctx.listen(song.destination(2, 'Synth'), at, at + 0.125)[0]
-    await transport.play()
-    run(transport.start + (recording ? 2.25 : 4.25))
-    const before = hear(ctx.currentTime)
-    assert.ok(before.some(x => Math.abs(x) > 0.01))
-    transport.pause()
-    await transport.play()
-    const after = hear(transport.start)
-    assert.equal(before.findIndex((x, i) => x !== after[i]), -1)
-    // An unrelated note edit has to rebuild from the same place too.
-    const later = hear(transport.start + 0.2)
-    s.setStep(1, 4, { velocity: 80 })
-    run(transport.start + 0.2)
-    const edited = hear(ctx.currentTime)
-    assert.equal(later.findIndex((x, i) => x !== edited[i]), -1)
-  })
+test('a pause keeps the running sound after two laps', async t => {
+  const { s, song, ctx, transport, run } = desk(t)
+  s.clock(120, 16)
+  s.editChain(2, { add: 'phasewell' })
+  s.editChain(2, { configure: 'phasewell', patch: { repeats: 1 } })
+  s.setStep(2, 1, { note: 60, velocity: 108 })
+  s.setStep(2, 16, { note: 68, velocity: 96, delayMs: 200 })
+  const hear = at => ctx.listen(song.destination(2, 'Synth'), at, at + 0.125)[0]
+  await transport.play()
+  run(transport.start + 4.25)
+  const before = hear(ctx.currentTime)
+  assert.ok(before.some(x => Math.abs(x) > 0.01))
+  transport.pause()
+  await transport.play()
+  const after = hear(transport.start)
+  assert.equal(before.findIndex((x, i) => x !== after[i]), -1)
+  // An unrelated note edit has to rebuild from the same place too.
+  const later = hear(transport.start + 0.2)
+  s.setStep(1, 4, { velocity: 80 })
+  run(transport.start + 0.2)
+  const edited = hear(ctx.currentTime)
+  assert.equal(later.findIndex((x, i) => x !== edited[i]), -1)
+})
 
 test('an echo over the loop point is still there after a pause', async t => {
   const { transport, run, pings } = canon(t)

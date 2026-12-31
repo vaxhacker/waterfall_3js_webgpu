@@ -186,7 +186,6 @@ function choose(state, roll) {
   if (audio.length < 2) action.push(() => ['audio'])
   if (state.history.canUndo) action.push(() => ['undo'])
   action.push(() => ['clock', undefined, 30 + roll(271), 1 + roll(24)])
-  action.push(() => ['clip', undefined, roll(2), pick([...audio, 'off'])])
   if (state.docs.canRevert) action.push(() => ['swap'], () => ['swap'], () => ['swap'])
   if (slots(p).length) action.push(
     () => ['rename', pick(slots(p)), pick(names)],
@@ -393,7 +392,6 @@ function edit(state, [op, at, key, value, ...rest]) {
       if (!state.history.undo()) throw Error('Nothing to undo')
       return
     case 'audioTo': return p.routeAudio(at, key)
-    case 'clip': return p.routeClip(key, value)
     case 'clock': return s.clock(key, value)
     case 'delay': return s.setTrackDelay(at, key)
     case 'strip': return p.routeStrip(at, key)
@@ -644,7 +642,7 @@ function probe(docs, saved, [at, uid]) {
 /** An export plays the song as it is, with every track open. */
 function samePlan(p, { song, paths, closed, returns, routing }, only) {
   const now = p.describe()
-  for (const key of ['audioTo', 'clipOutputs', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
+  for (const key of ['audioTo', 'submix', 'sendModes', 'returns', 'constellation', 'devices'])
     if (!equal(song[key], now[key])) throw Error('Export has another ' + key + difference(now[key], song[key]))
   if (!equal(song.stripFeeds, p.stripFeeds)) throw Error('Export has other strip feeds')
   if (!equal(song.settings, p.performance)) throw Error('Export has other settings' + difference(p.performance, song.settings))
@@ -732,7 +730,7 @@ function check(state, action, roll, replay) {
   if (error && !equal(oldSounds, newSounds)) throw Error('Refusal changed device settings')
   const last = state.previousRemoval
   if (last && op === 'undo') identical(last, now, 'Undo changed')
-  state.previousRemoval = !error && saved !== now && ['remove', 'removeTrack', 'removeReturn', 'audioTo', 'clip', 'strip', 'listen', 'returnTo'].includes(op) ? saved : undefined
+  state.previousRemoval = !error && saved !== now && ['remove', 'removeTrack', 'removeReturn', 'audioTo', 'strip', 'listen', 'returnTo'].includes(op) ? saved : undefined
   state.saved = now
   state.rows = next
   if (replay === false) return
@@ -756,7 +754,6 @@ function check(state, action, roll, replay) {
 function possible({ p, docs, history, rows }, [op, at, key, value]) {
   if (op === 'undo') return history.canUndo
   if (op === 'swap') return docs.canRevert
-  if (op === 'clip') return value === 'off' || p.tracks.audio.includes(value)
   if (op === 'open') return true
   if (op === 'returnTo') return p.returns.includes(at) && (p.tracks.audio.includes(key) || ['main', 'sends'].includes(key))
   if (['removeReturn', 'sendMode', 'soloReturn'].includes(op)) return p.returns.includes(at)

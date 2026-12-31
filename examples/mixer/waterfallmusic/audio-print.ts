@@ -106,9 +106,6 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
             )
           : null
       })}
-    ${([0, 1] as const)
-      .filter(slot => project.clips.clipBuffer(slot) && project.clipTo(slot) === bus)
-      .map(slot => disconnect('Clip ' + (slot + 1), () => project.routeClip(slot, 'off')))}
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>
@@ -128,7 +125,7 @@ const details = [
   'Includes pan, level and mute',
 ]
 
-/** A one-pattern offline print. Clip takes remain outside the live signal path. */
+/** A one-pattern offline print. Takes remain outside the live signal path. */
 export class MusicAudioPrint extends LitElement {
   static override properties = {
     transport: { attribute: false },
@@ -227,14 +224,7 @@ export class MusicAudioPrint extends LitElement {
 
   private hasPrint(slot: 0 | 1) {
     const { transport, clips } = this
-    // A printed take occupies the strip but is excluded from live playback.
-    return !!(
-      this.clearPrint &&
-      clips &&
-      clips.deck === transport.project.clips &&
-      clips.tracks[slot].loaded &&
-      !clips.deck.clipBuffer(slot)
-    )
+    return !!(this.clearPrint && clips && clips.deck === transport.project.clips && clips.tracks[slot].loaded)
   }
 
   private clearBlocked(slot: 0 | 1) {
@@ -271,9 +261,8 @@ export class MusicAudioPrint extends LitElement {
         if (slot === undefined) return
         if (!clips || clips.deck !== project.clips) throw Error('The print deck belongs to another project.')
         if (clips.tracks[slot].busy) throw Error('Audio is still loading. Try again when it finishes.')
-        if (clips.tracks[slot].loaded || project.clips.clipBuffer(slot))
+        if (clips.tracks[slot].loaded)
           throw Error('Track ' + (slot + 1) + ' is occupied. Choose an empty track or WAV file.')
-        // Clip changes re-cue a running transport, including armed MIDI outputs.
         if (transport.playing || transport.starting || clips.playing || clips.deck.playbackContext())
           throw Error('Pause playback to print a track, or choose WAV file.')
       }
@@ -319,23 +308,6 @@ export class MusicAudioPrint extends LitElement {
     const titles = stripTitles(project)
     return ['Main', ...project.tracks.audio.map(id => stripHeading(project, id, titles.get(id)))]
   }
-  /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
-  private clipControls() {
-    const sources = this.labels()
-    const { project } = this.transport
-    if (!this.clips) return null
-    return html`<fieldset ?disabled=${!!this.job}>
-        ${([0, 1] as const).map(
-          slot =>
-            html`<label>Clip ${slot + 1} output ${choiceMenu(
-              html,
-              { label: 'Clip ' + (slot + 1) + ' output', choices: [...sources.slice(1), 'No Output'] },
-              [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
-              i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
-            )}</label>`,
-        )}
-      </fieldset>`
-  }
 
   protected override render() {
     if (!this.transport) return html``
@@ -346,7 +318,6 @@ export class MusicAudioPrint extends LitElement {
     const selected = this.source ? ids.indexOf(this.source) + 1 : 0
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
-      ${this.clipControls()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
         <label>Audio From ${choiceMenu(html, { label: 'Audio From', choices: sources }, selected, n => {

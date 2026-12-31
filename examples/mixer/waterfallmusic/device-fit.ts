@@ -126,7 +126,7 @@ function catalogEntry(key: string) {
   return entries.get(key)
 }
 
-const songEvents = ['change', 'tracks', 'audio-route', 'gate-change', 'clip-route'] as const
+const songEvents = ['change', 'tracks', 'audio-route', 'gate-change'] as const
 const fits = new WeakMap<MusicProject, Map<number, DeviceFitting>>()
 /** What the picker needs to grey out devices on this track. It is the same
  * function until the song changes, and it reads the track only when asked, so

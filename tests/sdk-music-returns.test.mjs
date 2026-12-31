@@ -145,7 +145,6 @@ function refusesDamage(p, docs, a, b) {
     'route out of C': { submix: { [strip]: b } },
     'tap on C': { stripFeeds: { [b]: { bus: strip, stage: 'post' } } },
     'instrument on C': { audioTo: good.audioTo.with(0, strip) },
-    'recording on C': { clipOutputs: [strip, b] },
     'unknown version': { version: 99 },
   }
   for (const [name, change] of Object.entries(bad)) {
@@ -178,7 +177,6 @@ test('nothing can be routed into or out of a lent strip', t => {
     () => p.listenTo(b, strip),
     () => p.listenTo(strip, b),
     () => p.routeAudio(1, strip),
-    () => p.routeClip(0, strip),
     () => p.setSend(strip, 'C', 0),
     () => p.setSend(strip, 'A', 0),
   ]) assert.throws(edit, RangeError)

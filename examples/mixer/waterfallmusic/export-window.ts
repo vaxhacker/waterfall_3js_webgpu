@@ -10,7 +10,7 @@ import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import { renderLimit, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
+import { renderLimit, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
 import { zip, zipLimit, type ZipEntry } from '@waterfallmusic/sdk/zip'
 
@@ -64,7 +64,7 @@ export function exportMidi(project: MusicProject, channel: number) {
 export async function exportAudio(
   project: MusicProject,
   { track, bits, normalize, loop, mixed }: ExportChoices,
-  { start = 0, seconds = songLength(project) - start }: { start?: number; seconds?: number } = {},
+  { start = 0, seconds = project.sequence.seconds - start }: { start?: number; seconds?: number } = {},
   { signal, progress }: { signal?: AbortSignal; progress?: (done: number) => void } = {},
 ) {
   const files: ZipEntry[] = []
@@ -199,7 +199,6 @@ export class MusicExport extends LitElement {
     const refresh = () => this.requestUpdate()
     for (const type of ['change', 'tracks', 'audio-name'])
       this.project.addEventListener(type, refresh, { signal: this.scope.signal })
-    this.project.clips.events.addEventListener('clips-change', refresh, { signal: this.scope.signal })
   }
   override connectedCallback() {
     super.connectedCallback()
@@ -243,7 +242,7 @@ export class MusicExport extends LitElement {
   private span() {
     const { sequence } = this.project
     const bar = sequence.seconds / sequence.bars
-    const song = Math.round(songLength(this.project) / bar)
+    const song = sequence.bars
     const start = Math.min(this.start, song - 1)
     return { bar, song, start, bars: this.bars ?? song - start }
   }

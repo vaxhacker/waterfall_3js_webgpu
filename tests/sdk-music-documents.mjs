@@ -11,9 +11,9 @@ async function roundTrip(page) {
       throw Error('A new desk has an instrument assigned')
     documents.revert()
     if (documents.canRevert || documents.save() !== initial) throw Error('Unexpected initial history')
-    const clip = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
-    project.clips.loadBuffer(1, clip)
-    if (documents.save() !== initial) throw Error('Clip changed the portable document')
+    const print = new AudioBuffer({ numberOfChannels: 1, sampleRate: 48000, length: 4800 })
+    project.clips.loadBuffer(1, print, true)
+    if (documents.save() !== initial) throw Error('A print changed the portable document')
 
     sequence.clock(300, 5)
     transport.loop = false
@@ -68,7 +68,7 @@ async function roundTrip(page) {
     documents.revert()
     const restored = documents.save() === authored && JSON.stringify(sequence.messages()) === JSON.stringify(wire) &&
       receiver.authored.audioWf33Sound === 3 && receiver.settings.audioWf33Sound === 2 &&
-      project.clips.clipBuffer(1) === clip && JSON.stringify(controls.devices.describe().routes) === devices
+      project.clips.takes()[1].buffer === print && JSON.stringify(controls.devices.describe().routes) === devices
     sequence.setChannel(16, { program: 127 })
     const fallback = receiver.settings.audioWf33Sound
     documents.load(initial)
@@ -91,7 +91,7 @@ async function roundTrip(page) {
   })
   const data = JSON.parse(result.portable)
   assert.deepEqual(Object.keys(data).sort(), [
-    'audioTo', 'bypassedApps', 'chains', 'channels', 'clipOutputs', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
+    'audioTo', 'bypassedApps', 'chains', 'channels', 'concertA', 'format', 'inputs', 'length', 'loop', 'routing', 'samplerChannel', 'sendModes', 'settings', 'tempo', 'trackLayout', 'tracks', 'version',
   ])
   assert.equal(data.chains.length, 16)
   assert.equal(data.audioTo.length, 16)
@@ -100,7 +100,6 @@ async function roundTrip(page) {
   assert.equal(data.format, 'WaterfallMusic')
   assert.equal(data.version, JSON.parse(result.initial).version)
   assert.equal(data.samplerChannel,0)
-  assert.deepEqual(data.clipOutputs,['Falls','Field'])
   assert.equal(data.inputs.Apollo, 7)
   assert.equal(data.inputs.Drums, 10)
   assert.equal(data.inputs.Wf33, 16)
@@ -166,7 +165,6 @@ async function invalidFiles(page, song) {
       badOutput: s => { s.audioTo[1] = 'BadBus' },
       badChannel: s => { s.inputs.Apollo = 1.5 },
       wf33Invalid: s => { s.inputs.Wf33 = -1 },
-      badClip: s => { s.clipOutputs = ['Field','missing'] },
       tooFew: s => { s.channels.pop() },
       tooMany: s => { s.tracks.push(s.tracks[0]) },
       bank: s => { s.channels[15].program = 128 },

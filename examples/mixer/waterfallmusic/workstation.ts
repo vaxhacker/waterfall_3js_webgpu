@@ -55,7 +55,7 @@ import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
-import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
+import { audioTrackLimit, type MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer, type DeskTransport } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/monitor'
@@ -124,7 +124,7 @@ export function createWorkstation(
   shell: DuetDesktop,
   clips: MusicMixer,
   save: (blob: Blob, name?: string) => void,
-  project = new MusicProject(clips.deck),
+  project: MusicProject,
   pictures: DesktopPictures = {},
   attachControllers = true,
 ) {
@@ -182,7 +182,7 @@ export function createWorkstation(
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
       throw Error('No notes on channel ' + receiver.channel + '. Check steps, mute and solo.')
-    const take = receiver.render(project.clips.clipBuffer(1), project.performance)
+    const take = receiver.render(undefined, project.performance)
     if (![0, 1].some(side => take.getChannelData(side).some(x => x !== 0)))
       throw Error('WF-33 is silent. Check its mute and level.')
     return take

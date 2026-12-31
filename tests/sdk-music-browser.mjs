@@ -71,38 +71,6 @@ export async function musicSessionChecks(page) {
   await stage.waitFor({state:'detached'})
   assert.ok(await page.locator('img.backdrop').evaluate(async img=>{await img.decode();return img.naturalWidth>0}))
 
-  // Inspect exact PCM at the patch bay on two laps. The longer second strip
-  // must not retrigger the shorter one before the song returns to its start.
-  const taps=await page.evaluate(async()=>{
-    const {project,transport:t,sequence:s}=window.waterfallMusic
-    const {clips}=project
-    s.clock(120,2)
-    const rate=48000
-    const ctx=new OfflineAudioContext(2,rate,rate)
-    const source=n=>{
-      const b=ctx.createBuffer(1,n,rate)
-      b.getChannelData(0)[30]=.5
-      return b
-    }
-    clips.loadBuffer(0,source(2400))
-    clips.loadBuffer(1,source(18800))
-    const cycle=t.duration
-    const gain=ctx.createGain()
-    const ports=clips.patchClips(ctx,[ctx.destination,gain],0,0,false,cycle)
-    const resumed=ctx.suspend(.3).then(()=>{ports.schedule();return ctx.resume()})
-    const [pcm]=await Promise.all([ctx.startRendering(),resumed])
-    ports.close()
-    const channel=pcm.getChannelData(0)
-    const peak=from=>Math.max(...channel.slice(from,from+2300).map(Math.abs))
-    const proof=[cycle,peak(0),peak(2400),peak(24000)]
-    clips.clearClip(0)
-    clips.clearClip(1)
-    return proof
-  })
-  assert.equal(taps[0],.5)
-  // A running EQ can leave a very small IIR tail. A second hit would be well above -120 dBFS.
-  assert.ok(taps[1]>.01&&taps[2]<1e-6&&Math.abs(taps[3]-taps[1])<.0001,JSON.stringify(taps))
-
   // A WF-33 print stays private to the deck. Muting the live voice must
   // leave silence in the song, even when the printed track is occupied.
   const print=await page.evaluate(async()=>{
@@ -255,7 +223,6 @@ export async function musicTimingChecks(page) {
       Object.assign(program.lanes[0],{length:3,glide:0,low:10,high:90})
       program.lanes[0].values.splice(0,3,0,50,100)
       s.setPattern(1,program)
-      p.clips.loadBuffer(1,new AudioBuffer({numberOfChannels:1,length:48000,sampleRate:48000}))
       const row=()=>Array.from({length:8},(_,i)=>{
         const seconds=i*s.seconds/2
         return [s.playhead(1,seconds),p.frame(seconds,true).audioRoar]
@@ -263,13 +230,10 @@ export async function musicTimingChecks(page) {
       const synced=row()
       s.setPattern(1,{...program,sync:false,start:.125,offset:0})
       const free=row()
-      t.seek(.85)
-      p.clips.clearClip(1)
-      const cue=t.position
       t.loop=false
       t.seek(.21)
       s.clock(120,1)
-      return {synced,free,cue,clamped:t.position}
+      return {synced,free,clamped:t.position}
     } finally {
       t.stop()
       h.documents.load(initial)
@@ -277,46 +241,48 @@ export async function musicTimingChecks(page) {
   })
   assert.deepEqual(laps.synced,Array(4).fill([[0,10],[1,50]]).flat())
   assert.deepEqual(laps.free,[[0,10],[1,10],[0,50],[1,90],[0,10],[1,50],[0,90],[1,10]])
-  assert.ok(Math.abs(laps.cue-.1)<1e-8 && laps.clamped===.125,JSON.stringify(laps))
+  assert.equal(laps.clamped,.125)
   const proof = await page.evaluate(async()=>{
     const {transport:t,sequence:s,project:p,encode}=window.waterfallMusic
     const curves=[]
-    const make=frames=>new AudioBuffer({sampleRate:48000,numberOfChannels:1,length:frames})
     for(const repeat of [true,false]){
       t.loop=repeat
-      for(const long of [false,true]){
-        s.clock(120,16)
-        if(long)p.clips.loadBuffer(1,make(144000))
-        t.seek(long?2.6:1.5)
-        await t.play()
-        if(!t.playing)throw Error(t.error||'No playback clock')
-        if(p.chain.mode!=='Mix')throw Error('The sidechain does not follow the mix')
-        const old=t.position
-        s.clock(240)
-        curves.push([old,t.position])
-        if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
-        t.stop()
-        if(long)p.clips.clearClip(1)
-      }
+      s.clock(120,16)
+      t.seek(1.5)
+      await t.play()
+      if(!t.playing)throw Error(t.error||'No playback clock')
+      if(p.chain.mode!=='Mix')throw Error('The sidechain does not follow the mix')
+      const old=t.position
+      s.clock(240)
+      curves.push([old,t.position])
+      if (p.chain.mode!=='Mix')throw Error('Tempo edit lost the mixer tap')
+      t.stop()
     }
-    // A clip on the strip of a gated instrument. The gate opens for 24 frames
-    // only, at step 2 of 300 BPM, and the clip still plays from its start.
-    const b=make(9600)
-    b.getChannelData(0)[80]=0.5
-    p.clips.loadBuffer(0,b)
+    // The sampler on the strip of a gated instrument. The gate opens for 24 frames
+    // only, at step 2 of 300 BPM, and the sampler still plays from the downbeat.
+    const click=new AudioBuffer({sampleRate:48000,numberOfChannels:1,length:9600})
+    click.getChannelData(0)[80]=0.5
+    const strip=p.audioTo(3)
+    p.sampler.loadBuffer(1,click)
+    p.sampler.route({channel:3,keyPad:1})
+    p.routeAudio(3,'Field')
+    s.setStep(3,1,{note:60,velocity:127})
     s.clock(300,4)
-    p.routeClip(0,'Field')
     p.receive('Field',2)
     s.setStep(2,2,{velocity:127,gate:1})
     const {blob}=await encode()
     const first=new Int16Array(await blob.arrayBuffer(),44).findIndex(x=>Math.abs(x)>2)
     t.stop()
+    s.setStep(3,1,{velocity:0})
+    p.routeAudio(3,strip)
+    p.sampler.route({channel:0})
+    p.sampler.clear(1)
     return {curves,first}
   })
   for(const [old,cue] of proof.curves)assert.ok(Math.abs(cue-old/2)<.03,JSON.stringify(proof))
   // Left and right samples alternate in the file.
-  assert.equal(Math.floor(proof.first/2),80,'Instrument gate muted an independent clip')
-  console.log('Passed running tempo, loop, Mix input continuity and independent clip tests')
+  assert.equal(Math.floor(proof.first/2),80,'Instrument gate muted the sampler')
+  console.log('Passed running tempo, loop, Mix input continuity and independent sampler tests')
 }
 
 export async function musicMidiOutputChecks(page) {

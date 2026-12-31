@@ -239,6 +239,18 @@ test('saving user presets stays outside history and loading one makes a named st
   assert.ok(source.list().some(item => item.name === 'Mine'))
 })
 
+test('only Duet has buttons to open files, also in a view that nobody sees', t => {
+  const { window, api } = mounted(t)
+  for (const [deck, files] of [[api.createClipDeck(), 4], [new api.MusicProject().clips, 0]]) {
+    const view = window.document.createElement('div')
+    const strips = api.mountClips(view, deck)
+    // Duet opens one audio file and one EQ file for each of its two tracks.
+    assert.equal(view.querySelectorAll('input[type=file]').length, files)
+    assert.equal(view.querySelectorAll('.pick,.load').length, files)
+    strips.close()
+  }
+})
+
 test('internal prints and Clear travel without putting audio in the song', async t => {
   const { desk, h, settle } = mounted(t)
   const strip = desk.mixer.tracks[0]

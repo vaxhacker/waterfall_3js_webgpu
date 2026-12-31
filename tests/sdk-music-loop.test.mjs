@@ -6,7 +6,7 @@ import { bundle, desk as open, Device, rate, Sound } from './transport/sound-des
 
 const api = await bundle(`
   export { MusicProject } from '@waterfallmusic/sdk/project'
-  export { MusicTransport, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
+  export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
   export { StepSequence } from '@waterfallmusic/sdk/sequence'
   export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
   export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -380,65 +380,6 @@ test('a loop reads the first pass, not the wrapped tail, and goes on in the repe
   assert.deepEqual(heard, [0, 999, 1000, 1999, 2000, 1000, 1999])
 })
 
-test('a recording follows the range and comes back with the whole song', async t => {
-  const { s, song, transport, run, ctx } = desk(t)
-  s.clock(120, 16)
-  const tick = 15 / 120
-  // Three bars and a half, so the song is four patterns long. Its level is the
-  // place in the recording, in seconds.
-  const take = new Sound({ length: 7 * rate })
-  for (const side of take.sides) for (let i = 0; i < side.length; i++) side[i] = i / rate
-  song.clips.loadBuffer(0, take)
-  song.routeClip(0, 'Bells')
-  assert.equal(transport.songSteps, 64)
-  transport.setLoopRange({ start: 20, length: 10 })
-  await transport.play()
-  assert.equal(transport.error, '')
-  const at = step => transport.start + step * tick
-  // A clip strip starts at half its level.
-  const heard = step => (ctx.listen('Bells', at(step), at(step) + 1 / rate)[0][0] / tick) * 2
-  run(at(35))
-  for (const [elapsed, place] of [
-    [1, 1],
-    [29.5, 29.5],
-    [30.5, 20.5],
-    [34, 24],
-  ])
-    near(heard(elapsed), place, 1e-3, 'at ' + elapsed)
-  transport.setLoopRange()
-  run(at(100))
-  for (const [elapsed, place] of [
-    [36, 26],
-    [55, 45],
-    [66.2, 0],
-    [76, 2],
-  ])
-    near(heard(elapsed), place, 1e-3, 'at ' + elapsed)
-  // A hand-over between two players of the same place is not to be heard.
-  const [seam] = ctx.listen('Bells', at(35), at(35.5))
-  const slope = seam.reduce((most, level, i) => (i ? Math.max(most, Math.abs(level - seam[i - 1])) : most), 0)
-  assert.ok(slope < 3 / rate, 'a step of ' + slope)
-})
-
-test('moving a loop again before the handover never doubles a recording', async t => {
-  const { song, transport, run, ctx } = desk(t)
-  const take = new Sound({ length: 3 * rate })
-  for (const side of take.sides) side.fill(1)
-  song.clips.loadBuffer(0, take)
-  song.routeClip(0, 'Bells')
-  await transport.play()
-  const now = transport.start + .2
-  run(now)
-  transport.setLoopRange({ start: 1, length: 7 })
-  transport.setLoopRange({ start: 2, length: 6 })
-  run(now + .016)
-  transport.setLoopRange({ start: 3, length: 5 })
-  run(now + .05)
-  const [levels] = ctx.listen('Bells', now, now + .05)
-  near(Math.max(...levels), .5, 1e-6)
-  near(Math.min(...levels), .5, 1e-6)
-})
-
 test('the rack reads the same place, with swing and a loop of two steps', async t => {
   const { s, song, transport, run } = desk(t)
   s.clock(120, 16)
@@ -793,16 +734,18 @@ test('strip gates open and close with the loop', async t => {
   gates.close()
 })
 
-test('exporting one track through a group leaves out the recording on the group itself', async t => {
+test('exporting one track through a group leaves out the instrument on the group itself', async t => {
   const { song } = desk(t)
-  song.receive('Wf33', 0)
   const a = song.addAudioTrack(), group = song.addAudioTrack()
   song.routeStrip(a, group)
-  for (const [i, bus] of [a, group].entries()) {
+  // WF-33 plays into the track and the sampler into the group, each at a level of its own.
+  song.receive('Wf33', 1)
+  song.sampler.route({ channel: 2 })
+  for (const [n, bus, part, level] of [[1, a, song.receiver, .1], [2, group, song.sampler, .4]]) {
+    song.routeAudio(n, bus)
     const take = new Sound({ length: rate })
-    for (const side of take.sides) side.fill(i ? .8 : .2)
-    song.clips.loadBuffer(i, take)
-    song.routeClip(i, bus)
+    for (const side of take.sides) side.fill(level)
+    t.mock.method(Object.getPrototypeOf(part), 'render', () => take)
   }
   const direct = []
   globalThis.OfflineAudioContext = class extends Device {
@@ -1054,7 +997,7 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
   const attacks = ({ sides: [clicks] }) => clicks.reduce((all, level, i) => (level && !clicks[i - 1] ? [...all, [i, level]] : all), [])
   const read = async () => {
     files.length = 0
-    const length = api.songLength(song)
+    const length = song.sequence.seconds
     // The whole song as a loop, and two bars from its middle.
     await api.renderSong(song, length, undefined, { wrap: true })
     await api.renderSong(song, 1.6, undefined, { start: 0.8 })

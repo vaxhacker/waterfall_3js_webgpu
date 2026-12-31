@@ -18,6 +18,8 @@ const { outputFiles } = await build({
       export { render } from 'lit'
       export * from '@waterfallmusic/sdk/programs'
       export { MusicProject } from '@waterfallmusic/sdk/project'
+      export { mountClips } from '@waterfallmusic/sdk/clips'
+      export { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
       export { deviceNames } from '@waterfallmusic/sdk/device-launcher'
       export { insertOwners } from '@waterfallsim/studio/scene/insert-design'
       export { mixerBuses } from '@waterfallsim/studio/scene/mixer'`,
