@@ -12,10 +12,11 @@ const { outputFiles } = await build({
     export { dynamicProcessor } from './src/audio/dynamic-eq'
     export { spectralProcessor } from './src/audio/spectral-eq'
     export { designMoving } from './src/sim/moving-path'
+    export { openRenderStops } from './src/sim/audio-nodes'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, outputEQDefaults, plainScope,
+const { autoThreshold, filterChoices, createEqualizer, designMoving, dynamicProcessor, eqCurve, eqDelay, eqPlan, followEQ, openRenderStops, outputEQDefaults, plainScope,
   spectralProcessor, spectralShape } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
@@ -60,11 +61,11 @@ const moving = { audioEqCRange: -12, audioEqCThreshold: 0 }
 const notch = filterChoices.findIndex(([name]) => name === 'Notch')
 /** Band C, by its place in the lists that a processor gets and gives. */
 const C = 2
-async function opened(settings) {
-  const desk = studio(rate, biquad), eq = createEqualizer(desk.ctx, 'audio')
+async function opened(settings, host) {
+  const desk = studio(rate, biquad), stops = host?.(desk.ctx), eq = createEqualizer(desk.ctx, 'audio')
   eq.update(settings)
   await eq.ready
-  return { ...desk, eq, hear: input => desk.play(eq.input, eq.output, input) }
+  return { ...desk, eq, stops, hear: input => desk.play(eq.input, eq.output, input) }
 }
 
 test('a resting moving band plays the curve on screen, with every engine, mode and mix', async () => {
@@ -1036,4 +1037,34 @@ test('a bounce makes no processor between two of its stops', async () => {
     for (let n = 38 * tone.length; n + cycle < heard.length; n += 96) low = Math.min(low, loud(n) - before)
     assert.ok(low > -most, ['engine', engine, name, 'dips by', low].join(' '))
   }
+})
+
+test('a host that stops a bounce for its devices loses no step of a fast pattern', async () => {
+  // A dial steps up every 75 ms, a sixteenth at 200 BPM, and its last and loudest step
+  // is as short as the others. The new path takes longer than one stop of the export.
+  // If each edit waited for the next of them, the last step would be over by then.
+  const step = 3600, first = 20480, hz = 4000, values = [4, 8, 12, 16, 24, 6]
+  const settings = { ...base, audioEqEngine: 1, audioEqAGain: 0, audioEqFGain: 0, audioEqCHz: hz, audioEqCQ: 3, audioEqCGain: 4,
+    audioEqBHz: 50, audioEqBQ: 4, audioEqBGain: 9, audioEqDHz: 9000, audioEqDRange: -6, audioEqDThreshold: 0 }
+  const { eq, stops, hear } = await opened(settings, openRenderStops), heard = []
+  const tone = (from, count) => Float32Array.from({ length: count }, (_, i) => .01 * Math.sin(2 * Math.PI * hz * (from + i) / rate))
+  for (let at = 0, song = 0; at < first + 9 * step;) {
+    if (at === song) {
+      const i = Math.floor((at - first) / step)
+      eq.update({ ...settings, audioEqCGain: i < 0 ? 4 : values[Math.min(i, values.length - 1)] })
+      song += 1024
+    }
+    stops.run()
+    const next = stops.before(song), x = tone(at, next - at)
+    heard.push(...hear([x, x])[0])
+    at = next
+  }
+  let peak = 0
+  for (let from = first; from + 240 < heard.length; from += 48) {
+    let sum = 0
+    for (let i = 0; i < 240; i++) sum += heard[from + i] ** 2
+    peak = Math.max(peak, 10 * Math.log10(sum / 240 * 2) + 40)
+  }
+  assert.ok(Math.abs(peak - 24) < 1, 'the step to +24 dB came out at ' + peak)
+  eq.disconnect()
 })

@@ -315,3 +315,44 @@ export function atAudioTime(ctx: BaseAudioContext, at: number, action: () => voi
     }
   }
 }
+
+/** Frames in one block of the browser. A render can only stop between two blocks. */
+const renderBlock = 128
+type RenderStop = { frame: number; action: () => void }
+const renderStops = new WeakMap<BaseAudioContext, RenderStop[]>()
+
+/** Rendering a file runs ahead of the page. What the page changes between two stops is
+ * heard late, and an audio worklet made there starts only at the next stop. The host
+ * that stops a render keeps this list of further stops that its devices ask for. */
+export function openRenderStops(ctx: OfflineAudioContext) {
+  const stops: RenderStop[] = []
+  renderStops.set(ctx, stops)
+  const now = () => Math.round(ctx.currentTime * ctx.sampleRate)
+  return {
+    /** The next frame to stop at: the first one that a device asked for, or this one. */
+    before(frame: number) {
+      const soonest = now() + renderBlock
+      return stops.reduce((first, stop) => Math.min(first, Math.max(stop.frame, soonest)), frame)
+    },
+    /** Make the changes that are due. The render has to be stopped here. */
+    run() {
+      const due = stops.filter(stop => stop.frame <= now())
+      for (const { action } of due) action()
+    },
+  }
+}
+
+/** Do this at a stop of the render, at this time or up to a block later. Returns how
+ * to take it back, or nothing when no host stops this context for its devices. */
+export function atRenderStop(ctx: BaseAudioContext, at: number, action: () => void) {
+  const stops = renderStops.get(ctx)
+  if (!stops) return
+  const drop = () => {
+    const i = stops.indexOf(stop)
+    if (i >= 0) stops.splice(i, 1)
+  }
+  // Seconds carry a rounding error. It must not cost another block.
+  const stop = { frame: Math.ceil(at * ctx.sampleRate / renderBlock - 1e-6) * renderBlock, action: () => { drop(); action() } }
+  stops.push(stop)
+  return drop
+}

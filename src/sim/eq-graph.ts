@@ -1,7 +1,7 @@
 import { isLinearPhase, masterCoefficients, masterDelay, sectionCoefficients } from '@waterfallsim/sdk/audio/mastering'
 import { designMoving, isMovingPlan, isSpectralPlan, movingPath, prepareMoving, readyPlan } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
-import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
+import { atAudioTime, atRenderStop, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqDelay, eqPlan, inputEQDefaults, movingSections, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
 type Plan = ReturnType<typeof eqPlan>
@@ -682,8 +682,8 @@ export function createEqualizer<B extends EQBus>(
   let queued = false
   // Rendering a file runs ahead of this thread. Between two of its stops a fade is
   // late before it is made, and a processor starts only at the next stop, so its path
-  // would be silent until then. The settings are sent again at each stop. An edit whose
-  // turn has come waits for that.
+  // would be silent until then. The host stops when the turn of an edit has come. With
+  // one that does not, the edit waits until the settings are sent again.
   let postponed = false
   const targets = new WeakMap<AudioParam, number>()
   function fade(param: AudioParam, value: number, start: number, first: boolean) {
@@ -801,7 +801,7 @@ export function createEqualizer<B extends EQBus>(
     const now = ctx.currentTime
     if (retiring.length) collect()
     // The marker may have told this thread or not. Two bounces have to be the same.
-    if (!live && pending && now >= turn + .024) {
+    if (!live && pending && Math.round((now - turn - .024) * ctx.sampleRate) >= 0) {
       pending()
       pending = undefined
       postponed ||= queued
@@ -899,14 +899,15 @@ export function createEqualizer<B extends EQBus>(
       turn = start
       const previous = active
       const before = targets.get(direct.gain)
-      const cancel = atAudioTime(ctx, start + .024, () => {
+      const next = (stopped: boolean) => {
         pending = undefined
         if (queued && latest) {
           queued = false
-          if (live) update(latest, true)
+          if (live || stopped) update(latest, true)
           else postponed = true
         }
-      })
+      }
+      const cancel = atRenderStop(ctx, start + .024, () => next(true)) ?? atAudioTime(ctx, start + .024, () => next(false))
       // A bypass, solo release or new resolution may supersede the edit
       // before its kernel is ready. Revoke both halves of the future fade.
       // Otherwise a stale mute can silence the dry wire well after bypass.
