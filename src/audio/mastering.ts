@@ -33,6 +33,141 @@ export function masterCoefficients({ type, hz, q, gain }: MasterSection, rate: n
   }
 }
 
+/** Engine 5 keeps the minimum-phase path of engine 1 with matched filters. */
+export const matchedEngine = 5
+export const isLinearPhase = (engine: number) => engine >= 2 && engine < matchedEngine
+
+type Analog = readonly [b: number, c: number, d: number, e: number, f: number, g: number]
+// (b s² + c s + d) / (e s² + f s + g) with the corner at one. These are the
+// prototypes that masterCoefficients warps, so both engines share a target.
+function prototype({ type, q, gain }: MasterSection): Analog {
+  const a = 10 ** (gain / 40), root = Math.sqrt(a)
+  const shelf = type === 'lowshelf' || type === 'highshelf'
+  const w = 1 / (shelf ? Math.min(1.41, Math.max(.35, q)) : q)
+  switch (type) {
+    case 'lowpass': return [0, 0, 1, 1, w, 1]
+    case 'highpass': return [1, 0, 0, 1, w, 1]
+    case 'bandpass': return [0, w, 0, 1, w, 1]
+    case 'notch': return [1, 0, 1, 1, w, 1]
+    case 'allpass': return [1, -w, 1, 1, w, 1]
+    case 'peaking': return [1, w * a, 1, 1, w / a, 1]
+    case 'lowshelf': return [a, a * root * w, a * a, a, root * w, 1]
+    case 'highshelf': return [a * a, a * root * w, a, 1, root * w, a]
+  }
+}
+
+// Gaussian elimination with row pivoting. A singular system leaves
+// non-finite values, which the caller rejects with the unstable designs.
+function solve(rows: number[][]) {
+  const n = rows.length
+  for (let i = 0; i < n; i++) {
+    let pivot = i
+    for (let j = i + 1; j < n; j++) if (Math.abs(rows[j]![i]!) > Math.abs(rows[pivot]![i]!)) pivot = j
+    const row = rows[pivot]!
+    rows[pivot] = rows[i]!
+    rows[i] = row
+    for (let j = 0; j < n; j++) {
+      if (j === i) continue
+      const other = rows[j]!, factor = other[i]! / row[i]!
+      for (let k = i; k <= n; k++) other[k] = other[k]! - factor * row[k]!
+    }
+  }
+  return rows.map((row, i) => row[n]! / row[i]!)
+}
+
+// The minimum-phase polynomial whose power is c + p s + q s².
+function polynomial(c: number, p: number, q: number) {
+  const low = Math.sqrt(c), high = Math.sqrt(c + p + q), w = (low + high) / 2
+  const first = (w + Math.sqrt(w * w - q / 4)) / 2
+  return [first, (low - high) / 2, q / (16 * first)] as const
+}
+
+/** Fit a biquad to the analog curve instead of warping the frequency axis.
+ * With s = sin²(πf / rate) the power of any biquad is a ratio of two
+ * quadratics, so chosen points on the curve give a small linear system.
+ * Fall back when no stable filter passes through them. */
+export function matchedCoefficients(point: MasterSection, rate: number): Biquad {
+  const { type, hz, q } = point
+  if (type === 'allpass') return masterCoefficients(point, rate)
+  const analog = prototype(point), nyquist = rate / 2
+  const inside = hz <= .98 * nyquist
+  const center = inside ? hz : .98 * nyquist
+  const upper = (center + nyquist) / 2
+  const sine = (f: number) => Math.sin(Math.PI * f / rate) ** 2
+  const unit = sine(center)
+  function power(f: number) {
+    const [b, c, d, e, g, h] = analog, x = (f / hz) ** 2
+    return ((d - b * x) ** 2 + c * c * x) / ((h - e * x) ** 2 + g * g * x)
+  }
+  // Keep the exact zeros of cuts and notches. Fit only what remains.
+  const notch = type === 'notch' && inside
+  const zero = type === 'highpass' || notch
+  const terms = (t: number) => zero ? [notch ? (1 - t) ** 2 : t * t] : type === 'bandpass' ? [t, t * t] : [1, t, t * t]
+  const count = terms(0).length
+  function numerator(x: number[]) {
+    if (zero) {
+      const g = Math.sqrt(x[0]!) / (4 * unit)
+      return [g, -2 * (notch ? 1 - 2 * unit : 1) * g, g] as const
+    }
+    const [c, p, r] = count === 2 ? [0, x[0]!, x[1]!] : [x[0]!, x[1]!, x[2]!]
+    return polynomial(c, p / unit, r / unit / unit)
+  }
+  function stable(b: readonly [number, number, number], a1: number, a2: number): Biquad | undefined {
+    if (Math.abs(a2) < 1 && Math.abs(a1) < 1 + a2 && b.every(Number.isFinite)) return [...b, 1, a1, a2]
+    return
+  }
+  // Poles and zeros both follow the curve. A peak also needs a level top.
+  function fit(points: number[], peak = false) {
+    const rows = points.map(f => {
+      const t = sine(f) / unit, m = power(f)
+      return [...terms(t), -m * t, -m * t * t, m]
+    })
+    if (peak) {
+      const m = power(center)
+      rows.push([...(count === 2 ? [1, 2] : [0, 1, 2]), -m, -2 * m, 0])
+    }
+    const x = solve(rows)
+    const [a0, a1, a2] = polynomial(1, x[count]! / unit, x[count + 1]! / unit / unit)
+    const [b0, b1, b2] = numerator(x)
+    return stable([b0 / a0, b1 / a0, b2 / a0], a1 / a0, a2 / a0)
+  }
+  // Sample the analog poles directly and fit only the zeros. This holds a
+  // sharp resonance near the top, where the free fit can wander.
+  function ring(points: number[]) {
+    const [, , , e, f, g] = analog
+    const w = 2 * Math.PI * hz / rate * Math.sqrt(g / e), k = f / Math.sqrt(e * g) / 2
+    const bend = Math.sqrt(Math.abs(1 - k * k)) * w
+    const a1 = k < 1 ? -2 * Math.exp(-k * w) * Math.cos(bend) : -Math.exp(bend - k * w) - Math.exp(-bend - k * w)
+    const a2 = Math.exp(-2 * k * w)
+    const rows = points.map(p => {
+      const s = sine(p)
+      const poles = (1 + a1 + a2) ** 2 - 4 * s * (a1 + 4 * a2 + a1 * a2) + 16 * a2 * s * s
+      return [...terms(s / unit), power(p) * poles]
+    })
+    return stable(numerator(solve(rows)), a1, a2)
+  }
+  const wide = () => fit([0, center, center / 2, upper, center / 4]) ??
+    ring([0, center, center / 2]) ?? ring([0, center, upper])
+  function match() {
+    switch (type) {
+      case 'lowpass': return ring([0, center, upper]) ?? wide()
+      case 'highpass': return (q <= 1.5 ? fit([center, center / 2, center / 4]) : undefined) ?? ring([center])
+      case 'notch': return inside ? fit([0, center / 2, upper]) ?? ring([0]) : wide()
+      case 'bandpass': return (inside ? fit([center, center / 2, upper], true) : undefined) ?? ring([center, center / 2])
+      case 'peaking': return inside ? fit([0, center, center / 2, upper], true) : wide()
+      default: return wide()
+    }
+  }
+  return match() ?? masterCoefficients(point, rate)
+}
+
+/** One section at the rate where it runs. Every engine reads this. */
+export function sectionCoefficients(point: MasterSection, rate: number, engine: number, doubled = false) {
+  if (engine === matchedEngine) return matchedCoefficients(point, doubled ? 2 * rate : rate)
+  // An internal higher rate cannot restore frequencies above host Nyquist.
+  return masterCoefficients(corner(point, rate), doubled ? 2 * rate : rate)
+}
+
 const scale = (rate: number) => rate <= 48000 ? 1 : rate <= 96000 ? 2 : 4
 // Keep the entire 20 kHz dial (or the 0.49 × rate ceiling) inside the
 // passband, even on 16/32 kHz devices with a very narrow transition.
@@ -41,7 +176,7 @@ const radius = (rate: number) => 20000 > rate * .46 ? 512 : 128
 /** One delay per lane regardless of band count. The resampling delay
  * disappears in linear mode when we take the aggregate magnitude. */
 export function masterDelay(rate: number, engine: number, oversample: boolean) {
-  if (engine < 2) return engine === 1 && oversample ? radius(rate) / 2 : 0
+  if (!isLinearPhase(engine)) return engine && oversample ? radius(rate) / 2 : 0
   return (2048 << (engine - 2)) * scale(rate)
 }
 
@@ -90,8 +225,8 @@ function corner(point: MasterSection, rate: number) {
 // Multiply B(z)/A(z) by A(-z)/A(-z). The denominator now has only
 // even powers. Group adjacent odd/even samples into one host frame.
 // The odd branch crosses back to even one frame later.
-export function doubleRateSection(point: MasterSection, rate: number) {
-  const [b0, b1, b2, , a1, a2] = masterCoefficients(corner(point, rate), 2 * rate)
+export function doubleRateSection(point: MasterSection, rate: number, engine = 1) {
+  const [b0, b1, b2, , a1, a2] = sectionCoefficients(point, rate, engine, true)
   return {
     feedback: [1, 2 * a2 - a1 * a1, a2 * a2],
     even: [b0, b2 - b1 * a1 + b0 * a2, b2 * a2],
@@ -157,7 +292,7 @@ function transform(size: number) {
 
 function design(sections: readonly MasterSection[], rate: number, engine: number, doubled: boolean) {
   const delay = masterDelay(rate, engine, doubled)
-  if (engine < 2) throw new RangeError('Only linear phase uses a finite EQ kernel')
+  if (!isLinearPhase(engine)) throw new RangeError('Only linear phase uses a finite EQ kernel')
   const length = 2 * delay
   if (!sections.length) {
     const flat = new Float32Array(length)
@@ -267,7 +402,7 @@ export function masterResponse(
 ): (hz: number) => number {
   const db = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
   if (!wet || !sections.length) return () => db(1, 0)
-  if (engine >= 2) {
+  if (isLinearPhase(engine)) {
     const item = kernel(sections, rate, engine, oversample)
     item.spectrum ??= analyze(item.taps, masterDelay(rate, engine, oversample))
     const bins = item.spectrum
@@ -276,7 +411,7 @@ export function masterResponse(
       return db(interpolate(bins, x), 0)
     }
   }
-  const cascade = sections.map(point => masterCoefficients(corner(point, rate), oversample ? 2 * rate : rate))
+  const cascade = sections.map(point => sectionCoefficients(point, rate, engine, oversample))
   function response(w: number) {
     const c = Math.cos(w), s = Math.sin(w)
     let x = 1, y = 0

@@ -24,7 +24,7 @@ import {
   type EQSolo,
 } from '@waterfallsim/sdk/audio/eq/bands'
 import { readEQCurve, writeEQCurve } from '@waterfallsim/studio/scene/eq-exchange'
-import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { EditLinks } from '@waterfallsim/studio/scene/edit-links'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import type { Sidechain } from '@waterfallsim/studio/scene/sidechain'
@@ -103,7 +103,7 @@ function preview(bus: EQBus, book:ReturnType<typeof equalizerAddress>, settings:
   // Compare the whole path at the selected band, including both dry and
   // wet. A requested +24 dB on one dial need not mean +24 dB at the output.
   // The eight extra minimum-phase samples avoid designing another FIR.
-  const minimum = engine >= 2 && !monitor && !dormant
+  const minimum = isLinearPhase(engine) && !monitor && !dormant
     ? eqCurve(bus, { ...data, audioEqEngine: 1 }, points.map(p => p.hz), rate, lane)
     : undefined
   return {

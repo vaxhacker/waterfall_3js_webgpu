@@ -29,6 +29,7 @@ const gain = [-18, 18] as const
 const width = [.15, 16] as const
 const stripWidth = [.2, 12] as const
 const shape = [0, 8] as const
+const engine = [0, 4] as const
 const trim = [-24, 6] as const
 
 function eqTravel(key: string) {
@@ -38,6 +39,7 @@ function eqTravel(key: string) {
   if (field.endsWith('Gain')) return gain
   if (field.endsWith('Q')) return key.endsWith('MidQ') ? stripWidth : width
   if (field.endsWith('Type')) return shape
+  if (field.endsWith('Engine')) return engine
 }
 
 /** A held control, an oscillator and a detector move the same dial. */

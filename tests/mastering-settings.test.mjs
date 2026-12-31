@@ -80,7 +80,7 @@ test('Tideglass preserves the order of surviving 1.19 settings and controls, inc
   for (const key of mastering) {
     assert.equal(m.defaults[key], 0, key)
     assert.equal(m.laterDefaults[key], 0, key)
-    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 4 : 1, 1], key)
+    assert.deepEqual(m.controls[key].slice(1, 4), [0, key.endsWith('Engine') ? 5 : 1, 1], key)
   }
   for (const id of m.channelIds) {
     const book = m.equalizerAddress('audio', id)
@@ -209,11 +209,14 @@ test('files, patches and share links preserve independent engines, both lanes an
       const live = m.modulate({ ...restored, phaseA }, 0)
       assert.equal(live[side], phaseA ? 24 : -24)
       assert.equal(live[mid], phaseA ? -18 : 18)
+      // The matched engine is newer than relative routes. They keep their stops.
+      const swept = m.modulate({ ...restored, phaseA, audioEqEngine: 2, routes: { audioEqEngine: 1 }, routeAmounts: {}, routeRanges: {} }, 0)
+      assert.equal(swept.audioEqEngine, phaseA ? 0 : 4)
     }
     const book = m.equalizerAddress('audio', 'TapeB')
     assert.deepEqual(book.snapshot(restored).data, recipes['Tideglass · Hollow rock'])
   }
-  for (const [key, bad] of [['audioEqEngine', 5], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
+  for (const [key, bad] of [['audioEqEngine', 6], ['audioFxTapeAEqOversample', 2], ['audioMixFallsBass', 25]]) {
     assert.throws(() => m.validateSettings({ ...current, [key]: bad }), key)
   }
   for (const outside of [{ min: -24.01 }, { max: 24.01 }]) {

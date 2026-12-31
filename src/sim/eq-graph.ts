@@ -1,4 +1,4 @@
-import { masterDelay } from '@waterfallsim/sdk/audio/mastering'
+import { isLinearPhase, masterDelay } from '@waterfallsim/sdk/audio/mastering'
 import { masteringLane, prepareMinimum } from '@waterfallsim/sdk/audio/eq/mastering-path'
 import { atAudioTime, audioNodes, stereoAnalysers, stereoSpectrum } from '@waterfallsim/sdk/audio/nodes'
 import { eqPlan, inputEQDefaults, outputEQDefaults, type EQBus, type EQSolo, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
@@ -277,7 +277,7 @@ export function createEqualizer<B extends EQBus>(
     }
     if (!changed) return
     const plan = eqPlan(bus, s, solo)
-    if (plan.engine === 1 && plan.wet) ready ??= prepareMinimum(ctx)
+    if (plan.engine && !isLinearPhase(plan.engine) && plan.wet) ready ??= prepareMinimum(ctx)
     const wait = plan.wet ? masterDelay(ctx.sampleRate, plan.engine, plan.oversample) / ctx.sampleRate : 0
     // A knob drag can send dozens of kernel edits during one Max delay.
     // Finish the current handoff, then apply just the most recent frame.

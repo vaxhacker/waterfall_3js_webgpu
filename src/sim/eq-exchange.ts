@@ -13,7 +13,7 @@ const toggle = ['0', '1']
 // captions so editing a label or translating an editor cannot break a file.
 const globals = new Map<string, Cell>([
   ['Mode', ['Mode', ['Stereo', 'Mid/Side', 'Left/Right']]],
-  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max']]],
+  ['Engine', ['Engine', ['Classic', 'Minimum', 'Linear STD', 'Linear High', 'Linear Max', 'Matched']]],
   ['Oversample', ['Oversample', toggle]],
   ['Bypass', ['Bypass', toggle]],
   ['Mix %', ['Mix']],

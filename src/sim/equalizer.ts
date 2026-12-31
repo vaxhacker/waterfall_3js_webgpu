@@ -139,8 +139,8 @@ function schema<B extends EQBus>(bus: B) {
     }
   }
   if (bus === 'audio') {
-    add('Engine', 0, ['EQ engine', 0, 4, 1, ''],
-      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution. Longer filters delay live notes.')
+    add('Engine', 0, ['EQ engine', 0, 5, 1, ''],
+      '0 Classic, 1 TIDEGLASS minimum phase, 2–4 linear phase at standard, high or maximum resolution, 5 minimum phase matched to analog curves near the top. Longer filters delay live notes.')
     add('Oversample', 0, ['Oversampling', 0, 1, 1, ''],
       'Design TIDEGLASS filters at twice the mix rate. The output device and recording rate stay the same.')
   }

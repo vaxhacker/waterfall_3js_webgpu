@@ -6,7 +6,10 @@ const { outputFiles } = await build({
   entryPoints: ['src/audio/mastering.ts'],
   bundle: true, minify: true, format: 'esm', target: 'es2022', write: false,
 })
-const { doubleRateImpulse, masterCoefficients, masterCurve, masterDelay, masterKernel, masterResponse } =
+const {
+  doubleRateImpulse, isLinearPhase, masterCoefficients, masterCurve, masterDelay, masterKernel, masterResponse,
+  matchedCoefficients, sectionCoefficients,
+} =
   await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`)
 
 const bell = { type: 'peaking', hz: 1173, gain: 12, q: 2 }
@@ -180,4 +183,88 @@ test('every supported shape stays stable at the rate, Q and gain extremes', () =
       }
     }
   }
+})
+
+// Power of the analog prototype, written out from its transfer function.
+function analogDb({ type, hz, q, gain }, f) {
+  const a = 10 ** (gain / 40), r = Math.sqrt(a), x = f / hz, w = x / (type.endsWith('shelf') ? Math.min(1.41, Math.max(.35, q)) : q)
+  const [n, m, d, e] = {
+    peaking: [1 - x * x, w * a, 1 - x * x, w / a],
+    lowshelf: [a * (a - x * x), a * r * w, 1 - a * x * x, r * w],
+    highshelf: [a * (1 - a * x * x), a * r * w, a - x * x, r * w],
+    lowpass: [1, 0, 1 - x * x, w], highpass: [x * x, 0, 1 - x * x, w],
+    notch: [1 - x * x, 0, 1 - x * x, w], bandpass: [0, w, 1 - x * x, w],
+  }[type]
+  return db(Math.hypot(n, m) / Math.hypot(d, e))
+}
+const matchedCases = (corners, widths) => ['peaking', 'lowshelf', 'highshelf', 'lowpass', 'highpass', 'notch', 'bandpass']
+  .flatMap(type => corners.flatMap(hz => widths.flatMap(q =>
+    (type === 'peaking' || type.endsWith('shelf') ? [-24, -6, 6, 24] : [0]).map(gain => ({ type, hz, q, gain })))))
+
+test('matched filters follow the analog curve where warped ones close up near the top', () => {
+  const frequencies = Array.from({ length: 120 }, (_, i) => 20 * 1000 ** (i / 119))
+  function worst(host, engine) {
+    const result = {}
+    for (const point of matchedCases([40, 1000, 5000, 10000, 16000], [.5, Math.SQRT1_2, 1, 1.4])) {
+      const curve = masterCurve([point], host, engine, false, frequencies, 1, 0)
+      const error = Math.max(...curve.map((v, i) => {
+        const target = analogDb(point, frequencies[i])
+        return target < -50 ? 0 : Math.abs(v - target)
+      }))
+      result[point.type] = Math.max(result[point.type] ?? 0, error)
+    }
+    return result
+  }
+  for (const [host, limit] of [[44100, 1.6], [48000, .9], [96000, .15]]) {
+    const matched = worst(host, 5), warped = worst(host, 1)
+    for (const [type, error] of Object.entries(matched)) {
+      assert.ok(error < limit, [type, host, error].join(' '))
+      assert.ok(error < warped[type] / 4, [type, host, error, warped[type]].join(' '))
+    }
+  }
+  const presence = { type: 'peaking', hz: 15000, q: Math.SQRT1_2, gain: 24 }
+  close(masterCurve([presence], 44100, 5, false, [15000], 1, 0)[0], 24, 1e-6)
+})
+
+test('matched filters stay stable at every rate and dial limit, and flat settings pass through', () => {
+  for (const host of [16000, 32000, 44100, 48000, 96000, 192000]) {
+    for (const point of matchedCases([20, 137, 5000, 7999, 15680, 17413, 19657, 20000], [.05, .18, .7, 1.5, 6.7, 20, 72])) {
+      const terms = matchedCoefficients(point, host), [, , , a0, a1, a2] = terms
+      const label = JSON.stringify([host, point])
+      assert.ok(terms.every(Number.isFinite), label)
+      assert.equal(a0, 1, label)
+      assert.ok(Math.abs(a2) < 1 && 1 + a1 + a2 > 0 && 1 - a1 + a2 > 0, label)
+    }
+    for (const hz of [20, 1000, 20000]) {
+      for (const v of masterCurve([{ type: 'peaking', hz, q: 1, gain: 0 }], host, 5, false, [20, 900, 7000], 1, 0)) close(v, 0, 1e-6)
+    }
+  }
+})
+
+test('turning a matched dial moves the curve without a jump', () => {
+  const frequencies = [500, 2000, 6000, 10000, 14000, 18000]
+  const sweep = (type, change, steps) => {
+    let previous, most = 0
+    for (let i = 0; i <= steps; i++) {
+      const point = { type, hz: 9000, q: .9, gain: 9, ...change(i / steps) }
+      const now = masterCurve([point], 48000, 5, false, frequencies, 1, 0).map((v, k) => v - analogDb(point, frequencies[k]))
+      if (previous) most = Math.max(most, ...now.map((v, k) => Math.abs(v - previous[k])))
+      previous = now
+    }
+    return most
+  }
+  for (const type of ['peaking', 'lowshelf', 'highshelf']) {
+    assert.ok(sweep(type, x => ({ hz: 20 * 1000 ** x }), 1200) < .2, type + ' Hz')
+    assert.ok(sweep(type, x => ({ gain: 48 * x - 24 }), 1200) < .1, type + ' gain')
+  }
+})
+
+test('the matched engine adds no delay of its own and leaves the other engines alone', () => {
+  assert.deepEqual([0, 1, 2, 3, 4, 5].map(isLinearPhase), [false, false, true, true, true, false])
+  assert.equal(masterDelay(48000, 5, false), 0)
+  assert.equal(masterDelay(48000, 5, true), masterDelay(48000, 1, true))
+  assert.throws(() => masterKernel([bell], rate, 5, false), RangeError)
+  for (const point of matchedCases([60, 9000], [.7])) for (const doubled of [false, true])
+    for (const engine of [1, 2, 3, 4])
+      assert.deepEqual(sectionCoefficients(point, rate, engine, doubled), masterCoefficients(point, doubled ? 2 * rate : rate))
 })
