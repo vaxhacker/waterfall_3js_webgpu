@@ -44,6 +44,7 @@ export class MusicKnob extends LitElement {
   private origin: number | undefined
   private keyed = false
   private typing = false
+  private entering = false
   private wheel: number | undefined
 
   constructor() {
@@ -151,7 +152,13 @@ export class MusicKnob extends LitElement {
           if (!this.keyed && this.origin === undefined) this.commit()
         }}>
       <span class="caption" aria-hidden="true">${this.caption ?? label}</span>
-      <span class="value" @focusout=${() => {
+      <span class="value" @pointerdown=${(e: PointerEvent) => {
+        // The first click takes the whole number, as Enter does. Another one places the caret.
+        this.entering = e.target instanceof HTMLInputElement && e.target !== this.shadowRoot?.activeElement
+      }} @click=${(e: Event) => {
+        if (this.entering && e.target instanceof HTMLInputElement) e.target.select()
+        this.entering = false
+      }} @focusout=${() => {
         if (!this.typing) return
         this.typing = false
         // Enter and Escape leave the number. Hand the keyboard back to the knob.
@@ -248,7 +255,7 @@ export class MusicKnob extends LitElement {
       touch-action: none;
     }
     [type="range"]:hover ~ .caption,
-    .value:hover input {
+    .value:hover input:not(:focus) {
       color: #fff;
     }
     .dial:has(+ [type="range"]:focus-visible) {
@@ -259,11 +266,13 @@ export class MusicKnob extends LitElement {
     .value {
       display: flex;
       align-items: baseline;
+      height: 1.15em;
       min-width: calc((var(--digits) + var(--unit)) * 1ch);
       font: 700 var(--knob-text, 16px) / 1.15 ui-monospace, monospace;
       color: var(--knob-ink, #f7fafc);
     }
     small {
+      margin-left: -2px;
       font-size: 11px;
       font-weight: 600;
       color: var(--knob-caption, #cdd3d6);
@@ -271,7 +280,7 @@ export class MusicKnob extends LitElement {
     [type="number"] {
       box-sizing: content-box;
       width: calc(var(--shown) * 1ch);
-      margin: 0 -2px 0 -3px;
+      margin: 0 0 0 -3px;
       padding: 0 2px;
       font: inherit;
       color: inherit;

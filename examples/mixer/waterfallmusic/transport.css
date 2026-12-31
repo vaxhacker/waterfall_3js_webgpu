@@ -14,7 +14,7 @@ section {
   display: grid;
   grid-template: "keys lcd tempo tuning volume export" auto / auto minmax(0, 1fr) auto auto auto auto;
   align-items: center;
-  gap: 8px 16px;
+  gap: 8px 13px;
   padding: 7px 12px;
   border: 1px solid #0b0d0e;
   border-radius: 9px;
@@ -146,7 +146,7 @@ music-knob {
   --knob-size: 48px;
 }
 stereo-meter {
-  width: 112px;
+  width: 92px;
   margin-top: 2px;
   --stereo-compact: 5px;
   --aqua: var(--lit);
@@ -398,6 +398,10 @@ p {
     line-height: 13px;
     letter-spacing: 0.04em;
   }
+  .lcd:not([data-state="stopped"]) .state b {
+    margin-inline-start: 0;
+    padding-inline: 3px;
+  }
   .state span,
   .seconds {
     display: none;
@@ -424,7 +428,7 @@ p {
   }
   .export {
     align-self: center;
-    --key-width: 74px;
+    --key-width: 80px;
     --key-height: 60px;
     --key-stack: column;
     --key-gap: 2px;

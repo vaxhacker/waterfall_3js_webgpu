@@ -134,6 +134,16 @@ test('a knob takes an exact number, resets on a double-click and joins a held ke
   turned.key('keydown', 'Enter')
   assert.equal(knob.shadowRoot.activeElement, field)
   assert.equal(field.tabIndex, -1)
+  // The first click takes the whole number, so typing replaces it. The next one places the caret.
+  field.blur()
+  let taken = 0
+  field.select = () => { taken++ }
+  for (const expected of [1, 1]) {
+    typed.pointer('pointerdown', 0, 0)
+    field.focus()
+    typed.send('click')
+    assert.equal(taken, expected)
+  }
 })
 
 test('the ruler numbers beats, bars or groups of bars, and never too many', async t => {
