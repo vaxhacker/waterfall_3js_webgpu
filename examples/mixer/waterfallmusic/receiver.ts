@@ -1,5 +1,6 @@
 import { MusicWindow as DetectorWindow } from '@waterfallsim/studio/scene/music-follow'
 import { defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
+import { emptyOctopus } from '@waterfallsim/studio/scene/octopus-design'
 import { standardA, lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { wf33, wf33Sounds, type Wf33Key } from '@waterfallsim/studio/scene/wf33-design'
 import { wf33Kernel, wf33Shape, wf33Rows, wf33Frame } from '@waterfallsim/studio/scene/wf33-kernel'
@@ -102,6 +103,38 @@ export function applyExpression(buffer: AudioBuffer, initial: number, changes: r
  * BEAT DEVIL rewrite the notes and levels of the whole mix, behind the tracks. */
 export const withoutSceneEffects = Object.freeze({ audioMood: 0, audioBeatDevil: 0 })
 
+/** Switch both effects off and drop every link to them, so nothing on the
+ * desk can turn one on. An older song may hold such a link. */
+function withoutEffects(settings: Settings): Settings {
+  const kept = (key: string) => !Object.hasOwn(withoutSceneEffects, key)
+  const links = <T extends object>(map: T): T =>
+    Object.keys(map).every(kept)
+      ? map
+      : (Object.fromEntries(Object.entries(map).filter(([key]) => kept(key))) as T)
+  const { octopus, macroMap } = settings
+  const targets = octopus.targets.filter(target => kept(target.key))
+  return {
+    ...settings,
+    ...withoutSceneEffects,
+    routes: links(settings.routes),
+    routeAmounts: links(settings.routeAmounts),
+    routeRanges: links(settings.routeRanges),
+    chainLanes: links(settings.chainLanes),
+    // A missing input must not hand its arms to another control.
+    octopus:
+      kept(octopus.source) && targets.length === octopus.targets.length
+        ? octopus
+        : kept(octopus.source)
+          ? { ...octopus, targets }
+          : octopus.mix
+            ? { ...octopus, source: emptyOctopus.source, targets }
+            : emptyOctopus,
+    macroMap: macroMap.every(macro => macro.targets.every(target => kept(target.key)))
+      ? macroMap
+      : macroMap.map(macro => ({ ...macro, targets: macro.targets.filter(target => kept(target.key)) })),
+  }
+}
+
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
@@ -141,7 +174,7 @@ export class Wf33Receiver extends EventTarget {
   /** Share the full routing matrix with a desk. Individual edit methods
    * still validate incoming patch and channel data for standalone use. */
   setScene(settings: Settings) {
-    this.patch = { ...structuredClone(settings), ...withoutSceneEffects }
+    this.patch = withoutEffects(structuredClone(settings))
     this.changed()
   }
   private changed() {

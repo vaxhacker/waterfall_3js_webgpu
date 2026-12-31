@@ -606,8 +606,10 @@ main > .empty {
 }
 .track-controls {
   display: flex;
+  flex-wrap: wrap;
   gap: 5px;
   align-items: center;
+  min-width: 0;
 }
 .bank[hidden] {
   display: none;
@@ -619,10 +621,21 @@ main > .empty {
   min-height: 30px;
 }
 .track-controls .undo-remove {
+  max-width: min(280px, 100%);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
   font:
     600 12px system-ui,
     sans-serif;
   background: var(--accent);
+}
+.undo-problem {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+  font:
+    600 12px / 1.35 system-ui,
+    sans-serif;
 }
 @container (width < 1220px) {
   .bank {
@@ -638,5 +651,33 @@ main > .empty {
   }
   .legend {
     letter-spacing: 0;
+  }
+}
+/* Forced colours drop gradients and shadows, which carry the faders, meters
+ * and selection here. Say the same with outlines and system colours. */
+@media (forced-colors: active) {
+  article {
+    --falls: none !important;
+  }
+  .strip[data-selected] {
+    outline: 3px solid Highlight;
+    outline-offset: -3px;
+  }
+  button[aria-pressed="true"] {
+    forced-color-adjust: none;
+    color: HighlightText !important;
+    background: Highlight !important;
+  }
+  .fader input {
+    appearance: auto;
+    background: none;
+  }
+  .meter i {
+    forced-color-adjust: none;
+    border: 1px solid CanvasText;
+    background: linear-gradient(to top, Highlight var(--in, 0%), Canvas var(--in, 0%));
+  }
+  .meter i + i {
+    background: linear-gradient(to top, CanvasText var(--out, 0%), Canvas var(--out, 0%));
   }
 }

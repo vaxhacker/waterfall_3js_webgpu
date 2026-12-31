@@ -101,9 +101,18 @@ export class MidiSampler extends EventTarget {
     })
   }
 
+  // Older steps can name a track that was removed. Read it as unassigned until
+  // the track returns, so removing one is not a step in the sampler's history.
+  private absent = new Set<number>()
+  setPresent(channel: number, present: boolean) {
+    const before = this.routing.channel
+    if (present) this.absent.delete(channel)
+    else this.absent.add(channel)
+    if (before !== this.routing.channel) this.changed()
+  }
   get routing(): SamplerRouting {
     const { channel, baseNote, keyPad } = this.history.value
-    return { channel, baseNote, keyPad }
+    return { channel: this.absent.has(channel) ? 0 : channel, baseNote, keyPad }
   }
 
   private slot(pad: number) {
@@ -219,7 +228,10 @@ export class MidiSampler extends EventTarget {
       next.keyPad === current.keyPad
     )
       return
-    this.save({ ...this.history.value, ...next })
+    this.absent.delete(next.channel)
+    // Editing another field must not forget which removed track this bank belongs to.
+    const { channel } = changes.channel === undefined ? this.history.value : next
+    this.save({ ...this.history.value, ...next, channel })
   }
 
   private replace(pad: number, slot: Slot | null, group?: string) {
@@ -258,8 +270,9 @@ export class MidiSampler extends EventTarget {
 
   render(sequence: StepSequence): AudioBuffer | undefined {
     const bank = this.history.value
-    if (!bank.channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(bank.channel, sequence.messages()), sequence.seconds)
+    const { channel } = this.routing
+    if (!channel || !bank.pads.some(Boolean)) return
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */

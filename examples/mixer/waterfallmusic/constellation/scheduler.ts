@@ -1,5 +1,5 @@
 import { devices, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
-import { createRack } from '@waterfallmusic/sdk/constellation/host'
+import { createRack, type Pulse } from '@waterfallmusic/sdk/constellation/host'
 import type { Attack, NoteGrid } from '@waterfallmusic/sdk/constellation/types'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { standardA } from '@waterfallsim/studio/scene/concert-pitch'
@@ -21,6 +21,7 @@ function gridFor(score: Score): NoteGrid {
   const pan = new Map<number, number>()
   const volume = new Map<number, number>()
   const expression = new Map<number, number>()
+  const swell = new Map<number, number>()
   for (const {
     bytes: [status, key, value],
     seconds,
@@ -29,17 +30,18 @@ function gridFor(score: Score): NoteGrid {
     const channel = (status & 15) + 1
     if (value === undefined) continue
     if (status >> 4 === 11) {
-      if (key === 11) expression.set(channel, value)
+      if (key === 11) (automation ? swell : expression).set(channel, value)
       if (key === 7 && !automation) volume.set(channel, value)
       if (key === 10 && !automation) pan.set(channel, (value - 64) / (value < 64 ? 64 : 63))
     } else if (status >> 4 === 9 && value) {
+      const swelling = swell.get(channel)
       const velocity = Math.round(
-        (value * (volume.get(channel) ?? 100) * (expression.get(channel) ?? 127)) / 127 ** 2,
+        (value * (volume.get(channel) ?? 100) * (swelling ?? expression.get(channel) ?? 127)) / 127 ** 2,
       )
       if (!velocity) continue
       const at = (score.barNumber(seconds) - 1) * score.length + score.generatorPosition(seconds)
       const row = channels.get(channel) ?? []
-      row.push({ at, note: key, velocity })
+      row.push({ at, note: key, velocity, struck: value * (swelling ?? 127) })
       channels.set(channel, row)
     }
   }
@@ -60,21 +62,6 @@ function readScore(score: Score, seconds: number) {
   }
 }
 
-/** Keep the remaining fractional notes on a seek and omit attacks beyond
- * the end of a short bounce. A negative origin is valid after seeking. */
-function partialGrid(grid: NoteGrid, step: number, from: number, to: number): NoteGrid {
-  const phase = step % grid.length
-  const channels = new Map<number, Attack[]>()
-  for (const [channel, row] of grid.channels) {
-    const hits = row.filter(hit => hit.at >= phase + from && hit.at < phase + to)
-    channels.set(
-      channel,
-      hits.map(hit => ({ ...hit, at: hit.at - from })),
-    )
-  }
-  return { ...grid, channels }
-}
-
 /** The transport drives this object from its existing audio tick or offline
  * suspension boundaries. It owns neither a timer nor a second transport. */
 export function startRack(
@@ -89,7 +76,6 @@ export function startRack(
   const readers = new Map<string, Reader>()
   const hosts = new Map<number, ReturnType<typeof open>>()
   let notes: ReturnType<typeof readScore> | undefined
-  let next = 0
   let closed = false
   let mute = Infinity
 
@@ -168,6 +154,9 @@ export function startRack(
     let target: GainNode | undefined
     return {
       host,
+      // The first pulse not yet sent, and the time up to which they went out.
+      next: 0,
+      sent: 0,
       route() {
         const bus = channel ? song.destination(channel, 'Synth') : 'Synth'
         const destination = bus && input(bus)
@@ -197,7 +186,9 @@ export function startRack(
     notes = undefined
   }
 
-  function pump(now: number) {
+  /** Send the pulses of the next moments. After an edit, a channel whose
+   * queued notes no longer match starts over and the others play on. */
+  function pump(now: number, edited = false) {
     if (closed) return
     if (now >= stop) return close()
     const rack: Rack = song.constellation ?? {}
@@ -259,36 +250,47 @@ export function startRack(
     const swing = song.settings.audioSwing / 100
     const due = (step: number) => origin + (step + ((step % score.length) % 2) * swing) * tick
     const grid = needsNotes ? notes?.lap(lap) : undefined
-    for (const [channel, group] of groups) {
-      const graph = hosts.get(channel) ?? open(channel)
-      hosts.set(channel, graph)
-      graph.route()
-      Object.assign(group, modulators)
-      graph.host.update(group, position, root, score.tempo, grid)
-    }
-    retireReaders(needed)
-    // Skip missed steps after a suspended tab. Repeated refills never queue
-    // the same pulse twice, even when a very short pattern wraps mid-refill.
-    next = Math.max(next, Math.floor(position))
     const end = Math.min(stop, mute)
     const until = Math.min(end, now + 0.08)
-    while (due(next) < until - 1e-9) {
-      const step = next++
-      const time = due(step)
-      const seconds = due(step + 1) - time
-      const from = time < clock - 1e-9 ? (clock - time) / seconds : 0
-      const to = Math.min(1, (end - time) / seconds)
-      if (from >= to) continue
-      const index = Math.floor(step / length)
-      let attacks = needsNotes ? notes?.lap(index) : undefined
-      if (attacks && (from || to < 1)) attacks = partialGrid(attacks, step, from, to)
-      for (const [channel, group] of groups) {
-        if (from && (!channel || !attacks?.channels.get(channel)?.length)) continue
-        const { host } = hosts.get(channel)!
-        if (attacks !== grid) host.update(group, position, root, score.tempo, attacks)
-        host.pulse(step, Math.max(time, clock), seconds, root)
+    const beat = Math.floor(position)
+    const pulse = (step: number): Pulse => ({
+      step,
+      time: due(step),
+      seconds: due(step + 1) - due(step),
+      root,
+      notes: needsNotes ? notes?.lap(Math.floor(step / length)) : undefined,
+      from: Math.max(due(step), clock),
+      to: end,
+    })
+    for (const [channel, group] of groups) {
+      Object.assign(group, modulators)
+      const ready = (graph: ReturnType<typeof open>) => {
+        hosts.set(channel, graph)
+        graph.route()
+        graph.host.update(group, position, root, score.tempo, grid)
+        return graph
       }
+      let graph = ready(hosts.get(channel) ?? open(channel))
+      if (edited && graph.next) {
+        const pulses: Pulse[] = []
+        let step = beat
+        for (; due(step) < graph.sent - 1e-9; step++) pulses.push(pulse(step))
+        if (graph.host.settled(clock, pulses)) graph.next = step
+        else {
+          graph.close()
+          graph = ready(open(channel))
+        }
+      }
+      // Skip missed steps after a suspended tab. Repeated refills never queue
+      // the same pulse twice, even when a very short pattern wraps mid-refill.
+      graph.next = Math.max(graph.next, beat)
+      for (; due(graph.next) < until - 1e-9; graph.next++) {
+        const { step, time, seconds, ...rest } = pulse(graph.next)
+        graph.host.pulse(step, time, seconds, root, rest)
+      }
+      graph.sent = Math.max(graph.sent, until)
     }
+    retireReaders(needed)
   }
 
   try {

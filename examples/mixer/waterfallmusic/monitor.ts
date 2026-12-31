@@ -1,3 +1,4 @@
+import '@waterfallsim/studio/ui/stereo-meter'
 import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
@@ -318,8 +319,10 @@ class MusicDock extends LitElement {
   // The bar wraps on a phone and an input notice can appear above it.
   // Reserve the measured height so windows never slide underneath.
   private readonly size = new ResizeObserver(() => {
+    // Windows already leave 10 px below the bar. A phone's home bar needs more.
+    const inset = Math.max(0, (parseFloat(getComputedStyle(this).bottom) || 0) - 10)
     this.dispatchEvent(
-      new CustomEvent('dock-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+      new CustomEvent('dock-height', { detail: this.offsetHeight + inset, bubbles: true, composed: true }),
     )
   })
   override connectedCallback() {
@@ -342,6 +345,9 @@ class MusicInputStatus extends ClockPanel {
     ...foundation,
     css`
  :host{display:block;width:max-content;max-width:100%}
+ /* A host without the dock gets the notice where 1.28 put it. */
+ :host([alone]){position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);max-width:calc(100% - 24px);z-index:10}
+ :host([alone]) .source{margin:0 auto 5px}
  button{height:40px;padding-inline:10px;font:600 13px system-ui}
  .source{display:flex;align-items:center;background:#10262bf5;color:#ecfff9;justify-content:space-between;gap:8px;max-width:100%;width:max-content;border:1px solid #80d6c6;border-radius:9px;padding:4px 5px 4px 10px;font:600 12px/1.3 system-ui}
  .source span::before{content:'●';color:#ffbc84;margin-right:6px}
@@ -349,6 +355,20 @@ class MusicInputStatus extends ClockPanel {
  .source button:hover{background:#fff3de}
  `,
   ]
+  private readonly size = new ResizeObserver(() => {
+    this.dispatchEvent(
+      new CustomEvent('input-status-height', { detail: this.offsetHeight, bubbles: true, composed: true }),
+    )
+  })
+  override connectedCallback() {
+    super.connectedCallback()
+    this.toggleAttribute('alone', !this.closest('music-dock'))
+    if (this.hasAttribute('alone')) this.size.observe(this)
+  }
+  override disconnectedCallback() {
+    this.size.disconnect()
+    super.disconnectedCallback()
+  }
   protected paint() {}
   protected override render() {
     const chain = this.transport.project.chain
@@ -384,7 +404,7 @@ export class MusicToolbar extends ClockPanel {
     ...foundation,
     css`
  :host{display:block;min-width:0;container-type:inline-size}
- section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields export";grid-template-columns:auto auto minmax(70px,1fr) auto auto}
+ section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields volume export";grid-template-columns:auto auto minmax(70px,1fr) auto minmax(150px,190px) auto}
  .keys,.fields,label{display:flex;align-items:center;gap:5px}
  .keys{grid-area:keys}
  .fields{grid-area:fields;gap:10px}
@@ -397,21 +417,31 @@ export class MusicToolbar extends ClockPanel {
  label{color:#dbf2ef;font:600 12px system-ui;white-space:nowrap}
  input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
  input[type=number][min="400"]{width:78px}
- input[type=range]{grid-area:seek;accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
+ input[type=range]{accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
+ .seek{grid-area:seek}
+ .volume{grid-area:volume;display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:0 7px;align-items:center;text-align:left}
+ .volume input[type=range]{height:24px}
+ .volume b{font:600 12px monospace;text-align:right}
+ .volume stereo-meter{grid-column:2;min-width:0;pointer-events:none}
  output{grid-area:read;font:600 14px monospace;background:#06252a;color:#aaffdc;border:1px solid #83ebcb44;border-radius:5px;padding:8px;text-align:center;white-space:nowrap}
  .export{grid-area:export}
+ .more{grid-area:more;display:none}
  p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
  @container(max-width:1160px){
-   section{grid-template-areas:"keys seek read" "fields fields export";grid-template-columns:auto minmax(0,1fr) auto;gap:6px}
+   section{grid-template-areas:"keys seek read volume" "fields fields fields export";grid-template-columns:auto minmax(0,1fr) auto minmax(150px,190px);gap:6px}
    .fields{justify-content:space-between}
  }
  @container(max-width:850px){
    .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
-   label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
+   section{grid-template-areas:"keys read volume" "seek seek export" "fields fields fields";grid-template-columns:auto auto minmax(0,1fr)}
+   .fields label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
  }
  @container(max-width:540px){
-   section{grid-template-areas:"keys read" "seek export" "fields fields";grid-template-columns:minmax(0,1fr) auto;gap:4px 6px;padding:5px}
+   /* A phone needs its height for the music. Show transport and volume until asked for more. */
+   section{grid-template-areas:"keys read more" "volume volume volume" "seek seek export" "fields fields fields";grid-template-columns:minmax(0,1fr) auto auto;gap:4px 6px;padding:5px}
+   section:not([data-more]) :is(.seek,.fields,.export){display:none}
+   .more{display:block;padding-inline:8px}
    .keys{gap:3px}
    .keys button{width:38px;min-width:38px;padding-inline:3px}
    .fields{gap:4px}
@@ -426,16 +456,18 @@ export class MusicToolbar extends ClockPanel {
    label{font-size:10px}
    input[type=number]{padding-inline:1px;font-size:12px}
    .export{padding-inline:3px;font-size:12px}
+   .more{min-width:36px;padding-inline:4px;font-size:12px}
  }
  `,
   ]
   private busy = false
   private status = ''
+  private more = false
   declare save: (blob: Blob) => void
   declare encode: () => Promise<{ blob: Blob; clipped: boolean }>
   protected paint() {
     const t = this.transport
-    const cursor = this.renderRoot.querySelector<HTMLInputElement>('[type=range]')
+    const cursor = this.renderRoot.querySelector<HTMLInputElement>('.seek')
     // A focused slider still follows playback after a keyboard seek. Only a
     // live drag owns its position until the native change event arrives.
     if (cursor && !cursor.matches(':active')) cursor.value = String(t.position)
@@ -472,8 +504,10 @@ export class MusicToolbar extends ClockPanel {
     const t = this.transport,
       s = t.project.sequence
     const playing = t.playing || t.starting
+    const { audio } = t.project
+    const level = t.project.settings.audioLevel
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
-   <section role="toolbar" aria-label="Transport">
+   <section role="toolbar" aria-label="Transport" ?data-more=${this.more}>
    <div class="keys">
      <button aria-label="Rewind" title="Return to the first step" @click=${() => t.seek(0)}>│◀</button>
      <button class="play" aria-label=${playing ? 'Pause mix' : 'Play mix'} title="Play / pause · Space" @click=${t.togglePlayback}>${playing ? 'Ⅱ' : '▶'}</button>
@@ -483,7 +517,18 @@ export class MusicToolbar extends ClockPanel {
      }}>↻</button>
    </div>
    <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"></output>
-   <input type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
+   <button class="more" aria-label=${'Position, tempo, tuning and export. ' + s.tempo + ' BPM'} aria-expanded=${this.more}
+     title="Position, tempo, tuning and export" @click=${() => {
+       this.more = !this.more
+       this.requestUpdate()
+     }}>♩${s.tempo} ${this.more ? '▾' : '▴'}</button>
+   <label class="volume" title="Main volume. The same level as Master in Audio Mixer.">Volume
+     <input type="range" aria-label="Main volume" min="0" max="100" step="1" .value=${String(Math.round(level))}
+       @input=${(e: Event) => t.project.tune({ audioLevel: (e.currentTarget as HTMLInputElement).valueAsNumber })}>
+     <b>${Math.round(level)}%</b>
+     <stereo-meter compact label="Main output" .bus=${'Master'} .reader=${audio.enabled ? audio.meterLevels : undefined}></stereo-meter>
+   </label>
+   <input class="seek" type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
      e: Event,
    ) => {
      const v = e.currentTarget as HTMLInputElement

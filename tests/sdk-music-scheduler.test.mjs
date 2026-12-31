@@ -49,6 +49,7 @@ function fixture(t) {
   const nodes = []
   const node = () => {
     const n = {
+      get context() { return ctx },
       gain: param(), links: new Set(),
       connect(to) { this.links.add(to); return to },
       disconnect(to) {
@@ -77,15 +78,28 @@ function fixture(t) {
       return reader
     },
   }
+  // Names the rack that is being driven, when a test compares two.
+  const deck = { name: '' }
   const sends = bus => nodes.filter(n => n.links.has(strips[bus]))
-  for (const id of ['darwin', 'opalfall']) {
-    t.mock.method(devices[id], 'create', () => ({
-      ...(id === 'opalfall' && { input: node() }),
-      update() {},
-      trigger(_patch, frame, note, velocity) { notes.push({ ...frame, note, velocity }) },
-      pulse(_patch, frame) { pulses.push({ ...frame, id }) },
-      close() { closed.push(id) },
-    }))
+  for (const id of ['darwin', 'stackshack', 'opalfall']) {
+    t.mock.method(devices[id], 'create', () => {
+      const own = []
+      return {
+        ...(id === 'opalfall' && { input: node() }),
+        update() {},
+        trigger(patch, frame, note, velocity) {
+          const attack = { ...frame, note, velocity, transpose: patch.transpose, deck: deck.name }
+          own.push(attack)
+          notes.push(attack)
+        },
+        pulse(_patch, frame) { pulses.push({ ...frame, id }) },
+        // Closing a voice takes back what it had queued and cuts what it was playing.
+        close() {
+          closed.push(id)
+          for (const attack of own) attack[attack.time < ctx.currentTime - 1e-9 ? 'cut' : 'recalled'] = ctx.currentTime
+        },
+      }
+    })
   }
   const play = (start, origin, stop) => {
     const rack = startRack(song, mix, ctx, start, origin, stop)
@@ -94,7 +108,8 @@ function fixture(t) {
       at(now) { ctx.currentTime = now; rack.pump(now) },
     })
   }
-  return { song, s: song.sequence, play, sends, strips, pans, taps, closed, pulses, notes }
+  const heard = () => notes.filter(n => n.recalled === undefined)
+  return { song, s: song.sequence, play, sends, strips, pans, taps, closed, pulses, notes, heard, mix, ctx, deck }
 }
 const slot = (id, extra = {}) => ({ ...fresh(id), on: true, ...extra })
 const near = (n, target) => assert.ok(Math.abs(n - target) < 1e-8, n + ' differs from ' + target)
@@ -305,4 +320,239 @@ test('save, load and swap restore both a Constellation listener and its parked M
   check(true)
   song.receiveConstellation('darwin', 0)
   check(false)
+})
+
+/** Run the real transport on a fake clock, one millisecond at a time. */
+function live(t) {
+  const f = fixture(t)
+  const { song, mix, ctx } = f
+  const { window } = globalThis
+  globalThis.window = globalThis
+  t.after(() => { if (window) globalThis.window = window; else delete globalThis.window })
+  t.mock.timers.enable({ apis: ['setTimeout', 'setInterval'] })
+  song.audio = { ...mix, context: ctx, close() {}, playbackWindow() {}, async resume() {} }
+  song.update = () => {}
+  const transport = new MusicTransport(song)
+  t.after(() => transport.close())
+  let ms = 0
+  return {
+    ...f, transport,
+    until(time) {
+      for (; ms < time; ms++) {
+        ctx.currentTime = (ms + 1) / 1000
+        t.mock.timers.tick(1)
+      }
+    },
+    async start() {
+      await transport.play()
+      assert.equal(transport.playing, true, transport.error)
+    },
+  }
+}
+const cuts = notes => notes.filter(n => n.cut !== undefined).map(n => n.note)
+
+test('mixer moves during playback leave held rack notes alone and reach the next attack', async t => {
+  const { song, s, heard, notes, pans, closed, until, start, transport } = live(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { note: 60, velocity: 100, gate: 100 })
+  s.setStep(1, 5, { note: 62, velocity: 100 })
+  for (let n = 1; n <= 16; n++) s.setStep(8, n, { note: 40, velocity: 100 })
+  song.setConstellation({ darwin: slot('darwin', { channel: 1 }), opalfall: slot('opalfall') })
+  await start()
+  for (let i = 0; i < 6; i++) {
+    until(70 + i * 40)
+    // The strip that plays, another strip, and the effect return's own mixer.
+    s.setChannel(1, { volume: 90 - i * 10, pan: 64 + i })
+    s.setChannel(8, { volume: 90 - i, mute: i % 2 === 0 })
+    song.tune({ audioMixSynthPan: i })
+  }
+  until(800)
+  assert.deepEqual(closed, [], 'nothing was cut')
+  assert.deepEqual(heard().map(n => n.note), [60, 62])
+  assert.deepEqual(notes.map(n => n.velocity), [79, 31], 'the later attack has the new level')
+  assert.ok(pans.length, 'pan reaches the voice that is already sounding')
+  transport.stop()
+  assert.deepEqual(closed.sort(), ['darwin', 'opalfall'], 'Stop still ends the rack')
+})
+
+test('an edit to an attack that is already queued takes back that attack and no other channel', async t => {
+  for (const [change, expected] of [
+    [{ delayMs: 40 }, [[72, 55], [60, 220]]],
+    [{ note: 67 }, [[72, 55], [67, 180]]],
+    [{ velocity: 0 }, [[72, 55]]],
+    [{ velocity: 40 }, [[72, 55], [60, 180]]],
+  ]) {
+    await t.test(JSON.stringify(change), async t => {
+      const { song, s, heard, notes, until, start } = live(t)
+      s.clock(120, 16)
+      s.setStep(1, 2, { note: 60, velocity: 100 })
+      s.setStep(2, 1, { note: 72, velocity: 100 })
+      song.setConstellation({ darwin: slot('darwin', { channel: 1 }), stackshack: slot('stackshack', { channel: 2 }) })
+      await start()
+      until(125)
+      assert.ok(notes.some(n => n.note === 60), 'queued before the edit')
+      s.setStep(1, 2, change)
+      until(400)
+      assert.deepEqual(heard().map(n => [n.note, Math.round(n.time * 1000)]).sort((a, b) => a[1] - b[1]), expected)
+      if (change.velocity) assert.equal(heard().at(-1).velocity, Math.round(change.velocity * 100 / 127))
+      assert.deepEqual(cuts(notes), [], 'the held note belongs to another channel')
+    })
+  }
+})
+
+test('a queued attack follows swing, automation, modulators and mute edits exactly once', async t => {
+  const times = notes => notes.map(n => [n.note, n.transpose, Math.round(n.time * 1000)])
+  await t.test('swing', async t => {
+    const { song, s, heard, until, start } = live(t)
+    song.tune({ audioSwing: 35 })
+    s.clock(60, 16)
+    s.setStep(1, 1, { note: 60, velocity: 100, delayMs: 315 })
+    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    await start()
+    until(300)
+    song.tune({ audioSwing: 0 })
+    until(700)
+    assert.deepEqual(times(heard()), [[60, 12, 370]])
+  })
+  await t.test('device patch under automation', async t => {
+    const { song, s, heard, until, start } = live(t)
+    s.clock(120, 16)
+    s.setStep(1, 2, { note: 60, velocity: 100 })
+    s.setPattern(8, { ...s.pattern(8), on: true })
+    const darwin = slot('darwin', { channel: 1 })
+    song.setConstellation({ darwin })
+    await start()
+    until(120)
+    song.setConstellation({ darwin: { ...darwin, patch: { ...darwin.patch, transpose: -12 } } })
+    until(400)
+    assert.deepEqual(times(heard()), [[60, -12, 180]])
+  })
+  await t.test('the note behind a modulator', async t => {
+    const { song, s, heard, until, start } = live(t)
+    s.clock(120, 16)
+    s.setStep(2, 1, { note: 60, velocity: 100 })
+    s.setStep(1, 3, { note: 60, velocity: 100 })
+    const curve = slot('cascade8', { channel: 2, level: 100 })
+    curve.destinations[0] = 'darwin/transpose'
+    curve.patch.noteSource = 1
+    for (const key of Object.keys(curve.patch)) if (key.startsWith('point0_')) curve.patch[key] = 0
+    song.setConstellation({ darwin: slot('darwin', { channel: 1 }), cascade8: curve })
+    await start()
+    until(245)
+    s.setStep(2, 1, { velocity: 0 })
+    until(500)
+    assert.deepEqual(times(heard()), [[60, 12, 305]])
+  })
+  await t.test('mute and unmute', async t => {
+    const { song, s, heard, until, start } = live(t)
+    s.clock(120, 16)
+    s.setStep(1, 2, { note: 60, velocity: 100 })
+    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    await start()
+    until(120)
+    s.setChannel(1, { mute: true })
+    until(136)
+    s.setChannel(1, { mute: false })
+    until(400)
+    assert.deepEqual(times(heard()), [[60, 12, 180]])
+  })
+})
+
+test('a snapshot plays its downbeat once and the refresh behind it cuts nothing', async t => {
+  for (const edited of [false, true]) {
+    const { song, s, heard, notes, transport, until, start } = live(t)
+    s.clock(120, 16)
+    const patch = generatorDefaults(generators.onedrop)
+    const choose = change => s.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...change } } })
+    choose({})
+    song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+    await start()
+    until(2018)
+    if (edited) s.setChannel(8, { volume: 90 })
+    until(2025)
+    choose({ cue: 2, armed: 15.76, boundary: 16 })
+    until(2130)
+    const downbeat = heard().filter(n => Math.abs(n.time - 2.055) < .001 && !(n.cut <= n.time + .001))
+    assert.equal(downbeat.at(-1).note, 47, 'the snapshot starts on the bar')
+    assert.equal(downbeat.at(-1).cut, undefined, 'the edit that follows leaves it sounding')
+    assert.ok(notes.length)
+    transport.stop()
+    t.mock.timers.reset()
+  }
+})
+
+test('a rack that starts inside a step still plays the whole next step', t => {
+  const { song, s, play, heard } = fixture(t)
+  song.setConstellation({ darwin: slot('darwin', { channel: 1 }) })
+  s.clock(240, 16)
+  s.setStep(1, 1, { note: 50, velocity: 100, delayMs: 50 })
+  s.setStep(1, 2, { note: 51, velocity: 100 })
+  const rack = play(.04, 0, 1)
+  rack.at(.04)
+  rack.at(.2)
+  assert.deepEqual(heard().map(n => n.note), [50, 51])
+})
+
+/** A rack that starts over after every edit hears each change, and is the
+ * reference. The one that stays has to play the same attacks. */
+test('a rack kept through random edits plays what a restarted rack would', t => {
+  const { song, s, mix, ctx, deck, notes, heard } = fixture(t)
+  let seed = 7
+  const rand = n => {
+    seed = (Math.imul(seed ^ (seed >>> 15), 0x2c1b3c6d) + 0x9e3779b9) | 0
+    return (seed >>> 1) % n
+  }
+  const curve = slot('cascade8', { channel: 2, level: 100 })
+  curve.destinations[0] = 'darwin/transpose'
+  curve.patch.noteSource = 1
+  const rack = (channel, transpose, on) => {
+    const darwin = slot('darwin', { channel })
+    return { darwin: { ...darwin, patch: { ...darwin.patch, transpose } }, cascade8: { ...curve, on } }
+  }
+  const edits = [
+    () => s.setStep(1 + rand(3), 1 + rand(16), { note: 48 + rand(12), velocity: rand(2) * 100, delayMs: rand(3) * 40 }),
+    () => s.setStep(1 + rand(3), 1 + rand(16), { note: 48 + rand(12), velocity: 100 }),
+    () => s.setChannel(1 + rand(3), { volume: 40 + rand(80), pan: rand(128) }),
+    () => s.setChannel(1 + rand(3), { volume: 40 + rand(80), expression: 40 + rand(80) }),
+    () => s.setChannel(1 + rand(3), { mute: !rand(3) }),
+    () => s.setChannel(3, { solo: !rand(3) }),
+    () => song.tune({ audioSwing: rand(3) * 20 }),
+    () => song.setConstellation(rack(1 + rand(2), rand(2) * 12, !!rand(2))),
+    () => s.setRouting(3, rand(2) ? { to: 1 } : {}),
+    () => s.editChain(1, { add: 'pitch' }),
+    () => s.editChain(1, { set: { semitones: rand(5) } }),
+  ]
+  const cut = { stay: 0, over: 0 }
+  for (let run = 0; run < 40; run++) {
+    notes.length = 0
+    ctx.currentTime = 0
+    s.replaceFrom(new MusicProject().sequence)
+    s.clock([90, 120, 170, 240][rand(4)], 16)
+    song.setConstellation(rack(1, 12, true))
+    for (let i = 0; i < 12; i++) edits[1]()
+    const pump = (name, act) => { deck.name = name; return act() }
+    const open = () => startRack(song, mix, ctx, .05, .05, Infinity)
+    const stay = pump('stay', open)
+    let over = pump('over', open)
+    for (let ms = 1, next = 30 + rand(90); ms < 1500; ms++) {
+      ctx.currentTime = ms / 1000
+      if (ms === next) {
+        next += 20 + rand(120)
+        try { edits[rand(edits.length)]() } catch (e) { if (!(e instanceof RangeError)) throw e }
+        pump('stay', () => stay.pump(ctx.currentTime, true))
+        over.close()
+        over = pump('over', open)
+      } else if (ms % 16 === 0) {
+        pump('stay', () => stay.pump(ctx.currentTime))
+        pump('over', () => over.pump(ctx.currentTime))
+      }
+    }
+    const list = name => heard().filter(n => n.deck === name && n.time < 1.45)
+      .map(n => [Math.round(n.time * 1e5), n.note, n.transpose].join()).sort()
+    assert.deepEqual(list('stay'), list('over'), 'run ' + run)
+    for (const n of notes) if (n.cut - n.time < .3) cut[n.deck]++
+    stay.close()
+    over.close()
+  }
+  assert.ok(cut.over > 100 && cut.stay * 2 < cut.over, 'fewer notes are cut: ' + JSON.stringify(cut))
 })

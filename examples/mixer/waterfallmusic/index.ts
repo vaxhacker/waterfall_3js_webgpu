@@ -159,7 +159,11 @@ export function createMusicControllers<App extends string = MusicWindow>(
   }
   const midi = new Map<HostKey, { channel: number; field: MidiDial }>()
   // A mapped key or stick works the tracks on the desk. It never adds one.
-  const exists = (channel: number) => !project || project.tracks.midi.includes(channel)
+  // A host that calls invoke or set names its channel on purpose, so it can.
+  const onDesk = (id: HostKey) => {
+    const channel = /^@midi(\d+)\./.exec(id)?.[1]
+    return !song || !channel || song.hasTrack(Number(channel))
+  }
   if (song) {
     for (const name of [
       'steps',
@@ -200,9 +204,9 @@ export function createMusicControllers<App extends string = MusicWindow>(
         dials[key] = { title: label + midiDials[field][0], min: 0, max: 127, step: 1, unit: '' }
       }
       for (const field of ['mute', 'solo'] as const)
-        add(`@midi${channel}.${field}`, label + field, () => {
-          if (exists(channel)) song.setChannel(channel, { [field]: !song.channel(channel)[field] })
-        })
+        add(`@midi${channel}.${field}`, label + field, () =>
+          song.setChannel(channel, { [field]: !song.channel(channel)[field] }),
+        )
     }
   }
   const desk = new Map<HostKey, Parameter>()
@@ -232,7 +236,7 @@ export function createMusicControllers<App extends string = MusicWindow>(
     if (song) {
       for (const [id, value] of changes) {
         const part = midi.get(id)
-        if (part && exists(part.channel)) song.setChannel(part.channel, { [part.field]: value })
+        if (part) song.setChannel(part.channel, { [part.field]: value })
       }
       const held = []
       for (const [id, amount] of offsets) {
@@ -295,10 +299,10 @@ export function createMusicControllers<App extends string = MusicWindow>(
     dials,
     invoke(id) {
       if (id.startsWith('@transport.') && !transportActive()) return
-      invoke(id)
+      if (onDesk(id)) invoke(id)
     },
     read,
-    apply,
+    apply: (changes, offsets) => apply(new Map([...changes].filter(([id]) => onDesk(id))), offsets),
     presets: factory,
     // Without a score there is nothing to put in their place. Leave them saved.
     ...(song && { retired }),

@@ -101,7 +101,13 @@ export async function toolbarChecks(page) {
   await page.waitForFunction(()=>window.waterfallMusic.transport.playing)
   await page.keyboard.press('s')
   await page.waitForFunction(()=>window.waterfallMusic.transport.describe().state==='stopped')
-  assert.equal(await value('Vol').count(),0,'Master in Audio Mixer owns the level')
+  // The one volume for everything stays in reach, with every window closed.
+  const volume = toolbar.getByRole('slider',{name:'Main volume',exact:true})
+  assert.equal(await volume.inputValue(),String(await page.evaluate(()=>window.waterfallMusic.project.settings.audioLevel)))
+  await volume.fill('31')
+  assert.equal(await page.evaluate(()=>window.waterfallMusic.project.settings.audioLevel),31)
+  await page.evaluate(()=>window.waterfallMusic.project.tune({audioLevel:62}))
+  await page.waitForFunction(host=>host.shadowRoot.querySelector('.volume input').value==='62',await toolbar.elementHandle())
   assert.equal(await value('Concert A').inputValue(),'440')
   await enter('Concert A',432.5)
   await enter('Root Hz',196)
@@ -177,8 +183,14 @@ export async function toolbarChecks(page) {
     try {
       await page.evaluate(()=>window.waterfallMusic.project.chain.connect('Water'))
       await disconnect.waitFor()
-      for (const width of [740,360,320]) {
+      const more = toolbar.getByRole('button',{name:/^Position, tempo/})
+      for (const [width,open] of [[740],[360,false],[320,false],[320,true]]) {
         await page.setViewportSize({width,height:760})
+        if (open !== undefined) {
+          if (await more.getAttribute('aria-expanded') !== String(open)) await more.click()
+          assert.equal(await value('BPM').isVisible(),open)
+          assert.ok(await toolbar.getByRole('slider',{name:'Main volume'}).isVisible(),'Volume is always in reach')
+        } else assert.equal(await more.isVisible(),false)
         const dimensions = await toolbar.evaluate(async element => {
           await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))
           const box = element.getBoundingClientRect()

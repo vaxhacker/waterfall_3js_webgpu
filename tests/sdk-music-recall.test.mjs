@@ -398,16 +398,25 @@ test('mapped keys and sticks work existing tracks and never add one', t => {
   const mix = { togglePlayback() {}, stop() {}, seek() {}, position: 0 }
   const controls = createMusicControllers(mix, () => {}, s, p)
   const empty = JSON.stringify(s.describe())
-  controls.invoke('@midi1.mute')
-  controls.invoke('@midi2.solo')
-  controls.set('@midi1.volume', 12)
+  const press = key => {
+    controls.devices.press({ key })
+    controls.devices.release({ key })
+  }
+  press('1')
+  press('2')
   assert.deepEqual(p.tracks.midi, [])
   assert.equal(JSON.stringify(s.describe()), empty)
+  // The adapter needs no project to know which tracks exist.
+  const adapter = createMusicControllers(mix, () => {}, s)
+  adapter.devices.press({ key: '1' })
+  assert.deepEqual(p.tracks.midi, [])
   p.addMidiTrack()
-  controls.invoke('@midi1.mute')
-  controls.set('@midi1.volume', 12)
+  press('1')
   assert.equal(s.channel(1).mute, true)
-  assert.equal(s.channel(1).volume, 12)
+  // A host that names a channel means it, as in 1.28.
+  controls.set('@midi3.volume', 12)
+  assert.equal(s.channel(3).volume, 12)
+  assert.deepEqual(p.tracks.midi, [1, 3])
 })
 
 test('PUREMOODS and BEAT DEVIL are gone from the desk, and an old song that used them opens without them', t => {

@@ -30,6 +30,8 @@ async function moveEmbeddedWindow(page, desk) {
   const panel = desk.locator('#desktop-documents')
   const handle = desk.getByRole('group', { name: 'Move Song Files', exact: true })
   const room = await desk.boundingBox()
+  // Windows stop above the transport along the bottom of their own desk.
+  const floor = (await desk.locator('music-dock').boundingBox()).y - 8
   const docked = await panel.boundingBox()
   const near = (value, target, label) =>
     assert.ok(Math.abs(value - target) <= 1.5, label + ' expected ' + target + ', got ' + value)
@@ -55,7 +57,7 @@ async function moveEmbeddedWindow(page, desk) {
     const middle = await panel.boundingBox()
     near(middle.x, moved.x - 18, 'Pointer follows the title horizontally')
     near(middle.y, moved.y + 16, 'Pointer follows the title vertically')
-    const bottom = room.y + room.height - 8 - middle.height
+    const bottom = floor - middle.height
     await page.mouse.move(x - 18, y + bottom - moved.y - 5)
     near((await panel.boundingBox()).y, bottom, 'Magnetic bottom edge')
     // Keep the same drag captured as the pointer crosses the other desk.
@@ -67,7 +69,7 @@ async function moveEmbeddedWindow(page, desk) {
     await page.mouse.move(screen.width - 1, screen.height - 1, { steps: 3 })
     const end = await panel.boundingBox()
     near(end.x + end.width, room.x + room.width - 8, 'Right clamp')
-    near(end.y + end.height, room.y + room.height - 8, 'Bottom clamp')
+    near(end.y + end.height, floor, 'Bottom clamp')
   } finally {
     await page.mouse.up()
   }
@@ -86,7 +88,7 @@ async function moveEmbeddedWindow(page, desk) {
   await panel.evaluate(element => element.restorePosition(.5, .5))
   const restored = await panel.boundingBox()
   near(restored.x, narrow.x + (narrow.width - restored.width) / 2, 'Restore horizontal position')
-  near(restored.y, narrow.y + (narrow.height - restored.height) / 2, 'Restore vertical position')
+  near(restored.y, narrow.y + (floor + 8 - narrow.y - restored.height) / 2, 'Restore vertical position')
   await resize(room.width)
   await handle.press('Home')
   const home = await panel.boundingBox()
