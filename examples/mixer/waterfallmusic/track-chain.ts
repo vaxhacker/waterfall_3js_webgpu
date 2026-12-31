@@ -314,7 +314,7 @@ export class MusicTrackChain extends SequencePanel {
     }
     const picker = this.renderRoot.querySelector<MusicAddDevice>('music-add-device')
     await picker?.show(at)
-    return picker && (() => picker.close())
+    return picker ? () => picker.close() : undefined
   }
   /** Bring the audio end of the chain into view: the strip and its effects. */
   async showOutput() {
