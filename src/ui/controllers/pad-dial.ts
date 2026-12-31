@@ -34,7 +34,8 @@ export class PadDial extends LitElement {
     :host([compact]) output { font:10px/10px Arial,sans-serif; }
     :host([row]) label { grid-template-columns:var(--pad-row-dial, 26px) auto 1fr; gap:4px; font:var(--pad-row-font, bold 11px Arial,sans-serif); color:inherit; }
     :host([row]) div { grid-row:1; grid-column:1; }
-    :host([row]) output { font-size:10px; justify-self:end; }
+    /* Its number stands on the line of its name. */
+    :host([row]) output { font:inherit; justify-self:end; align-self:center; }
     :host([compact]) output, :host([row]) output { color:inherit; }
     :host([off]) :is(canvas, img), :host([disabled]) :is(canvas, img) { opacity:.3; filter:grayscale(1); }
     :host([off]) :is(.caption, output), :host([disabled]) :is(.caption, output) { opacity:.65; }
