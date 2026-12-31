@@ -1427,3 +1427,49 @@ test('Play waits about a second at most', async t => {
   assert.ok(work.length >= 7 && work.length <= 9, work.length + ' notes')
   transport.stop()
 })
+
+test('an end inside a step leaves notes in charge of the dials they modulate', t => {
+  const { song, s, play, ctx, node } = fixture(t)
+  let told = []
+  const dials = { bentreed: ['drive'], highmist: ['mod', 'damp'], chophouse: ['smooth'] }
+  for (const [id, keys] of Object.entries(dials))
+    t.mock.method(devices[id], 'create', () => {
+      const write = (at, patch) => told.push({ at, id, values: keys.map(key => patch[key]) })
+      return {
+        input: node(),
+        update(patch) { write(ctx.currentTime, patch) },
+        pulse(patch, { time }) { write(time, patch) },
+        close() {},
+      }
+    })
+  const { patch } = fresh('cascade8')
+  const saved = Object.fromEntries(Object.keys(dials).map(id => [id, slot(id, { source: 'Drums' })]))
+  song.setConstellation({
+    ...saved,
+    cascade8: slot('cascade8', {
+      channel: 5, level: 90, patch: { ...patch, noteSource: 1 },
+      destinations: ['bentreed/drive', 'chophouse/smooth', 'highmist/mod', 'highmist/damp'],
+    }),
+  })
+  s.setStep(5, 1, { note: 60, velocity: 100 })
+  const run = (stop, mute) => {
+    told = []
+    ctx.currentTime = 0
+    const rack = play(0, 0, stop)
+    rack.muteAt(mute)
+    for (let i = 1; i * 1024 / 48000 < 1.5; i++) rack.at(i * 1024 / 48000)
+    rack.close()
+    return told
+  }
+  // A whole pass of 7 steps at 102 BPM adds up to a hair less than its last step.
+  for (const [tempo, length, end] of [[144, 16, 1.2], [144, 16, 1.4], [102, 7]]) {
+    s.clock(tempo, length)
+    const stop = end ?? s.seconds
+    const before = list => list.filter(({ at }) => at < stop - 1e-6)
+    const free = before(run(Infinity))
+    for (const [id, keys] of Object.entries(dials))
+      assert.ok(free.some(call => call.id === id && call.values.some((v, i) => v !== saved[id].patch[keys[i]])), id + ' is modulated')
+    assert.deepEqual(before(run(stop)), free, `export, ${tempo} BPM, stops at ${stop}`)
+    assert.deepEqual(before(run(Infinity, stop)), free, `program change, ${tempo} BPM, at ${stop}`)
+  }
+})
