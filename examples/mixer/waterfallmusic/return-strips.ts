@@ -176,8 +176,8 @@ export function returnStrips(project: MusicProject): Map<TrackId, PatchedStrip> 
         sends: sendsOf(project, id),
         status: s => returnState(project, id, s),
         // A strip can draw once more after its return has gone.
-        io: () => (project.returns.includes(id) ? routing(id) : nothing),
-        routing: () => (project.returns.includes(id) ? returnActions(project, id) : nothing),
+        io: () => (project.returns.includes(id) ? routing(id) : html``),
+        routing: () => (project.returns.includes(id) ? returnActions(project, id) : html``),
         dryStart: true,
         reset: () =>
           closeSends(
