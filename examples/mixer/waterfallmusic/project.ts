@@ -430,7 +430,7 @@ export class MusicProject extends EventTarget {
   private undoIssue: string | undefined
   // Counts the tracks that have used a slot, so a saved link never reaches
   // a newer track that happens to have the same number.
-  private readonly owners = new Map<number | TrackId, number>()
+  private readonly owners = new Map<Slot, number>()
   private opened = 0
   /** Tells the track that has this number now from a later one that takes it,
    * and from the one in another song. A track that comes back keeps its own. */

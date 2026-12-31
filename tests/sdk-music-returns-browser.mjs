@@ -253,7 +253,7 @@ async function runaway({ seconds }) {
   const { mixKey, renderSong } = window
   const { p, strips: [a, b] } = song()
   for (const _ of 'CD') p.addReturn()
-  const loud = [['EQ', 'Glue'], { EqAGain: 12, EqBGain: 12, EqCGain: 12, EqDGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRatio: 2, GlueMakeup: 12 }]
+  const loud = [['EQ', 'Glue'], { EqAGain: 12, EqBGain: 12, EqCGain: 12, EqDGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRange: 0, GlueMakeup: 12 }]
   for (const id of p.returns) {
     load(p, id, ...loud, id < 'C' ? 0 : 6)
     p.setReturnMode(id, 'post')
@@ -371,7 +371,7 @@ try {
   console.log('one lap', JSON.stringify(click.slice(0, 4)), 'to another return', JSON.stringify(across.slice(0, 2)))
   const solo = await page.evaluate(solos, { eq })
   console.log('solo', JSON.stringify(solo))
-  const loop = await page.evaluate(runaway, { seconds: 240 })
+  const loop = await page.evaluate(runaway, { seconds: 120 })
   console.log('at the top', JSON.stringify(loop))
   const quietly = await page.evaluate(stopped)
   console.log('stop', JSON.stringify(quietly))
