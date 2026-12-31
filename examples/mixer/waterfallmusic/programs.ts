@@ -1,4 +1,5 @@
 import type { ReactiveController, ReactiveControllerHost } from 'lit'
+import { avenue, avenuePreset } from '@waterfallmusic/sdk/avenue'
 import { storedPresets, watchPresets } from '@waterfallsim/sdk/presets'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
@@ -181,6 +182,7 @@ function shapeFor({ entry, settings }: TrackDevice): Shape {
       })
   }
   if (bank === 'strip') {
+    if (entry.key === avenue.key) return music({ check: avenuePreset })
     const shape = stripShape(id as RackEffect, fields)
     if (id !== 'EQ') return music(shape)
     // The file behind "My EQs".
@@ -348,7 +350,7 @@ let spare: MusicProject | undefined
 const sources = new Map<string, ProgramSource | undefined>()
 /** The presets that a device will have once it is added, for the picker. */
 export function programsFor(place: ChainPlace, key: string): readonly Program[] {
-  const on = typeof place === 'number' ? 1 : place
+  const on = key === avenue.key ? 'Master' : typeof place === 'number' ? 1 : place
   const name = (typeof place === 'number' ? '' : 'strip ') + key
   if (!sources.has(name)) {
     if (!spare) {

@@ -16,7 +16,7 @@ test('Apps keeps a device only while it cannot go on a track', () => {
   for (const app of ['steps', 'wf33', 'sampler', 'agate', 'generate-millrace', 'midi-effects'])
     assert.ok(deviceNames.has(app), app + ' belongs on a track')
   const windowed = addableDevices('track').filter(({ key }) => /^(px|wf33|sampler|generator|constellation|studio)\b/.test(key))
-  assert.equal(deviceNames.size, windowed.length + 1, 'Each of them once, and the note tools together')
+  assert.equal(deviceNames.size, windowed.length + 2, 'Each of them once, the note tools together, and Avenue')
 })
 
 function desk(t, tracks = 2) {

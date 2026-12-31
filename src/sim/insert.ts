@@ -9,7 +9,7 @@ import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/stud
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { insertPath, type InsertFrame, type InsertStage } from '@waterfallsim/studio/scene/insert-path'
+import { insertPath, stepped, type InsertFrame, type InsertStage } from '@waterfallsim/studio/scene/insert-path'
 import type { SpaceLibrary } from '@waterfallsim/studio/scene/reverb-insert'
 
 type Order = readonly RackEffect[]
@@ -196,7 +196,7 @@ export function createInsert(
   // Avenue sits behind the rack and spends some of the strip's wait itself.
   let late = 0
   const before = (wait: number) => Math.max(0, wait - late)
-  function updateAvenue(s: InsertFrame, open = true) {
+  function updateAvenue(s: InsertFrame, open = true, loudness?: number) {
     // The shared master sees the sum once. Per-deck master paths stay upstream.
     if (closed || (id === 'Master' && !sharedMaster)) return
     const patch = s.avenue?.[id]?.patch
@@ -211,7 +211,8 @@ export function createInsert(
       active?.redirect(sink, destination)
       for (const { path } of fading) path.redirect(sink, destination)
     }
-    if (patch) avenue?.update(patch, open)
+    // On Master the volume sits in front. The console reacts to the mix, not to the slider.
+    if (patch) avenue?.update(loudness === undefined ? patch : { ...patch, loudness: stepped(loudness) }, open)
     else avenue?.silence()
   }
   const scope = followEQ(ctx, () => expand(true)?.eq?.scope, (next) => {
@@ -379,6 +380,7 @@ export function createInsert(
       if (path.moveEQ(order, s, solo)) scope.refresh()
       else path = change(order, handoff, s, clock, wait)
     }
+    const last = parallel && s.feedAvenue ? avenue : undefined
     if (fading.size) {
       if (wait !== undefined) pending?.retime?.(wait)
       for (const fade of fading) {
@@ -386,11 +388,11 @@ export function createInsert(
         else if (fade.retime) continue
         else if (fade.warming && ctx.currentTime < fade.start) {
           // Keep faders and bypass live during a beat-synced pre-delay.
-          fade.path.update(s, wait, open, parallel, area, loudness)
+          fade.path.update(s, wait, open, parallel, area, loudness, last)
         } else if (wait !== undefined) fade.path.align(wait)
       }
     }
-    path.update(s, wait, open, parallel, area, loudness)
+    path.update(s, wait, open, parallel, area, loudness, last)
     if (pending?.afterUpdate) {
       pending.afterUpdate()
       delete pending.afterUpdate
@@ -431,7 +433,7 @@ export function createInsert(
       render(s, effectOrder(s, id), wait === undefined ? wait : before(wait), open, parallel, false, area)
     },
     updateMaster(s: InsertFrame, order: Order, handoff: Handoff = false, area?: AreaResponse, loudness?: number) {
-      updateAvenue(s)
+      updateAvenue(s, true, loudness)
       render(s, order, undefined, true, false, handoff, area, loudness)
     },
     get hasEQ() { return !!latestFlat || !!active?.eq },

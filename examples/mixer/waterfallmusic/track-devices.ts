@@ -1,4 +1,5 @@
 import type { Slot } from '@waterfallmusic/sdk/constellation/bank'
+import { addAvenue, avenue, avenueRow } from '@waterfallmusic/sdk/avenue'
 import { audioTrackLimit, type MusicProject, type MusicTracks } from '@waterfallmusic/sdk/project'
 import type { Device, Patch } from '@waterfallmusic/sdk/devices/types'
 import { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -231,6 +232,7 @@ const families: Readonly<Record<string, string>> = {
 function stripEntries(): CatalogEntry[] {
   const shelf = byDevice(stripShelves)
   return [
+    avenue,
     ...stripEffects.map(id => {
       const [title, help] = effectInfo[id]
       const { folder, tags } = shelved(shelf.get(id))
@@ -1047,7 +1049,7 @@ function sharing(project: MusicProject, channel: number, bus: Bus) {
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {
   const order = rackOrder(project.settings, bus)
-  return order.map((effect, index): TrackDevice => {
+  const rows = order.map((effect, index): TrackDevice => {
     const entry = entries.get(stripKey(effect))!
     return {
       uid: stripUid(bus, effect),
@@ -1073,13 +1075,16 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       remove() {
         const { patch, back } = removeEffect(project.settings, bus, effect)
         const strip = project.trackId(bus)
-        project.tune(patch)
+        project.tune(patch, { keepClock: true })
         return () => {
-          if (stripThere(project, bus) && project.trackId(bus) === strip) project.tune(back(project.settings))
+          if (stripThere(project, bus) && project.trackId(bus) === strip)
+            project.tune(back(project.settings), { keepClock: true })
         }
       },
     }
   })
+  if (project.settings.avenue?.[bus]) rows.push(avenueRow(project, bus, channel, shared))
+  return rows
 }
 
 /** The effects on an audio strip, a return or the Master, in playing order.
@@ -1136,7 +1141,11 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
  * goes nowhere gets the strip with its own number if nothing else uses it,
  * else a new audio track. When there can be no more of them, sharing one that
  * is not muted still beats silence. Decide this before anything moves. */
-function findOutput(project: MusicProject, channel: number): { to: Bus | 'new'; shared: boolean } {
+function findOutput(
+  project: MusicProject,
+  channel: number,
+  circuit?: string,
+): { to: Bus | 'new'; shared: boolean } {
   const { midi, audio } = project.tracks
   const inputs = project.audioInputSources()
   const users = (bus: Bus) =>
@@ -1144,7 +1153,8 @@ function findOutput(project: MusicProject, channel: number): { to: Bus | 'new'; 
   const muted = (bus: Bus) => !busAudible(project.settings, bus, false)
   const own = mixerBuses[channel - 1]!.id
   if (audio.length < audioTrackLimit) {
-    const free = !audio.includes(own) || (!users(own) && !muted(own))
+    // An unused strip can already hold an EQ+ with another circuit. That one stays as it is.
+    const free = !audio.includes(own) || (!users(own) && !muted(own) && !otherCircuit(project, own, circuit))
     return { to: free ? own : 'new', shared: false }
   }
   const [to = own] = audio.toSorted(
@@ -1201,8 +1211,13 @@ function install(project: MusicProject, channel: number, entry: CatalogEntry) {
   }
 }
 
+/** A strip holds one EQ+. Is there one already, with another circuit than this? */
+const otherCircuit = ({ settings }: MusicProject, bus: TrackId, circuit?: string) =>
+  !!circuit && rackOrder(settings, bus).includes('EQ+') && readEffect(settings, bus, 'EQ+').model !== circuit
+
 /** `EQ+:classic` is the effect EQ+ with the circuit `classic` in it. */
 function installEffect(project: MusicProject, bus: TrackId, entry: CatalogEntry) {
+  if (entry === avenue) return addAvenue(project, bus)
   const [effect, model] = idOf(entry).split(':') as [RackEffect, string?]
   const patch = addEffect(project.settings, bus, effect, model)
   if (!patch) {
@@ -1234,18 +1249,20 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     // Try it first. A refused effect must not leave a new route behind.
     const [strip] = stripsOf(project, channel)
     if (strip) return installEffect(project, strip, entry)
-    const output = findOutput(project, channel)
+    const [effect, circuit] = idOf(entry).split(':') as [RackEffect, string?]
+    const output = findOutput(project, channel, circuit)
     // Nobody asked to change the sound of another track.
     if (output.shared)
       throw RangeError(`${project.tracks.audio.length}/${audioTrackLimit} audio tracks are in use`)
+    if (output.to !== 'new' && otherCircuit(project, output.to, circuit))
+      throw RangeError('EQ+ is already on ' + project.audioLabel(output.to) + '. Switch its circuit there.')
     let uid = ''
     project.batch(() => {
       giveOutput(project, channel, output)
       const bus = stripsOf(project, channel)[0]!
-      const effect = idOf(entry).split(':')[0] as RackEffect
       // An unused strip can still hold this effect from before.
-      const there = rackOrder(project.settings, bus).includes(effect)
-      uid = there ? stripUid(bus, effect) : installEffect(project, bus, entry)
+      const there = stripRows(project, bus).find(row => row.entry.key === stripKey(effect))
+      uid = there?.uid ?? installEffect(project, bus, entry)
     })
     return uid
   }

@@ -1,6 +1,7 @@
 // Editor entry point for hosts with audio and modulation windows only.
 import '@waterfallsim/studio/ui/sensor-studio'
 import '@waterfallsim/studio/ui/break-editor'
+import '@waterfallsim/studio/ui/avenue'
 import '@waterfallsim/studio/ui/infinity'
 import '@waterfallsim/studio/ui/rhythm'
 import '@waterfallsim/studio/ui/metal-studio'

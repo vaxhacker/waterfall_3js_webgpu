@@ -1,6 +1,6 @@
 import { html, svg, nothing } from 'lit'
 import { inputDispatcher } from '@waterfallsim/studio/controls/input-dispatcher'
-import { avenueDials, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
+import { avenueControl, avenueDials, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
 
 export type AvenueChange = (key: string, next: number, group?: string) => void
 /** Accessible drag knob and stepped rotary switch share the same input.
@@ -13,9 +13,11 @@ export function avenueKnob(
   label: string,
   color = 'ink',
 ) {
-  const d = avenueDials[key]!,
-    v = p[key]!,
+  const control = avenueControl(p, key),
+    d = avenueDials[key]!,
+    v = p[control]!,
     discrete = d.step === 1 && d.max - d.min <= 8
+  const edit = (value: number) => change(control, value, group)
   const angle = (x: number) => -132 + (264 * (x - d.min)) / (d.max - d.min)
   const count = discrete ? d.max - d.min : 20
   const text = d.choices?.[v] ?? (v > 1000 && d.unit === 'Hz' ? +(v / 1000).toFixed(2) + 'k' : v + d.unit)
@@ -38,7 +40,7 @@ export function avenueKnob(
     const scale = (d.max - d.min) / (e.shiftKey ? 1000 : 140)
     const move = (ev: PointerEvent) => {
       if (ev.pointerId === e.pointerId)
-        change(key, v + (e.clientY - ev.clientY + ev.clientX - e.clientX) * scale, group)
+        edit(v + (e.clientY - ev.clientY + ev.clientX - e.clientX) * scale)
     }
     el.addEventListener('pointermove', move)
     el.addEventListener('lostpointercapture', () => el.removeEventListener('pointermove', move), {
@@ -60,25 +62,25 @@ export function avenueKnob(
     if (!Object.hasOwn(n, e.key)) return
     e.preventDefault()
     e.stopPropagation()
-    change(key, n[e.key]!, group)
+    edit(n[e.key]!)
   }
   return html`<div class="knob ${color}">
    <div role="slider" tabindex="0" class="rotor" aria-label=${full} aria-valuetext=${text} aria-valuenow=${v} aria-valuemin=${d.min} aria-valuemax=${d.max}
      title=${full}
-     @pointerdown=${down} @keydown=${inputDispatcher.focused(press)} @dblclick=${() => change(key, d.initial, group)}>
+     @pointerdown=${down} @keydown=${inputDispatcher.focused(press)} @dblclick=${() => edit(d.initial)}>
      <svg viewBox="0 0 104 91" aria-hidden="true">${Array.from({ length: count + 1 }, (_, i) => mark(i))}</svg>
      <i class="handle" style=${'transform:translate(-50%,-50%) rotate(' + angle(v) + 'deg)'}><i></i></i>
    </div>
    <label>${label}
     ${
       d.choices
-        ? html`<select aria-label=${full + ' selector'} @change=${(e: Event) => change(key, Number((e.currentTarget as HTMLSelectElement).value), group)}>
+        ? html`<select aria-label=${full + ' selector'} @change=${(e: Event) => edit(Number((e.currentTarget as HTMLSelectElement).value))}>
       ${d.choices.map((name, i) => html`<option value=${i} .selected=${i === v}>${name}</option>`)}
      </select>`
         : html`<span><input type="number" min=${d.min} max=${d.max} step=${d.step} aria-label=${full + ' value'} .value=${String(v)}
       @change=${(e: Event) => {
         const el = e.currentTarget as HTMLInputElement
-        change(key, el.valueAsNumber, group)
+        edit(el.valueAsNumber)
         el.value = String(
           Math.max(d.min, Math.min(d.max, Number.isFinite(el.valueAsNumber) ? el.valueAsNumber : v)),
         )

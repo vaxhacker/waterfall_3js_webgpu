@@ -1,4 +1,5 @@
 import type { Desktop, DesktopReady } from '@waterfallsim/studio/ui/desktop'
+import { avenue } from '@waterfallmusic/sdk/avenue'
 import { devicesOn, parseKey } from '@waterfallmusic/sdk/chain-place'
 import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import { isBasic } from '@waterfallmusic/sdk/midi-effects'
@@ -8,6 +9,7 @@ import { addableDevices, type TrackDevice } from '@waterfallmusic/sdk/track-devi
 /** The window a device had before it could go on a track. Mapped keys, scripts,
  * MCP clients and hosts still ask for it by this name. */
 function windowName(key: string) {
+  if (key === avenue.key) return 'avenue'
   const { bank, id } = parseKey(key)
   if (bank === 'px') return 'steps'
   if (bank === 'generator') return 'generate-' + id
