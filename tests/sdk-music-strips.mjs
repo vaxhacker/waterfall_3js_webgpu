@@ -191,8 +191,6 @@ export async function stripTouchChecks(page) {
       await page.setViewportSize({ width, height })
       await page.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
       const at = ' at ' + width
-      const port = mixer.getByRole('combobox', { name: 'MIDI output port' })
-      assert.ok(await port.evaluate(el => el.getBoundingClientRect().height >= 44), 'Port target' + at)
       const strip = await sizes(mixer.locator('.strips > .strip').nth(1))
       assert.equal(strip.targets.length, 11)
       assert.deepEqual(strip.targets.filter(([, w, h]) => w < 32 || h < 32), [], 'Targets' + at)

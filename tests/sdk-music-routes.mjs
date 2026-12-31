@@ -219,6 +219,8 @@ export async function routeMenuChecks(page) {
 
   // The first Undo brings the reset strip back. The second restores the mix.
   await reset.click()
+  // History closes the step of a click a moment later. A script is faster than any hand.
+  await page.waitForFunction(() => !window.waterfallMusic.history.canRedo)
   await page.evaluate(() => window.waterfallMusic.project.removeAudioTrack('Falls'))
   await undo.click()
   assert.notDeepEqual(await levels(), [-6, -20])

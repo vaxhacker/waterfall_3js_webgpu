@@ -4,6 +4,7 @@ import {
   type TrackRouting,
   type TapStage,
   type TapNote,
+  type MidiTake,
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'

@@ -929,36 +929,39 @@ async function checkMusicMapping(page) {
   const search = page.getByRole('combobox', { name: 'Find an app' })
   await search.fill('Audio Mixer')
   await search.press('Enter')
-  const fader = page.locator('sound-mixer .console input[data-setting="audioMixWf33Dry"]').first()
+  const fader = page.locator('sound-mixer .console input[data-setting="audioMixFallsDry"]').first()
   const read = () => page.evaluate(() => {
     const s = window.waterfallMusic.project.settings
-    return [s.audioMixWf33Dry, s.routes, s.chainLanes, s.routeAmounts]
+    return [s.audioMixFallsDry, s.routes, s.chainLanes, s.routeAmounts]
   })
   const before = await read()
   await fader.click()
   await prompt.waitFor({ state: 'hidden' })
-  assert.equal((await lane(1)).key, 'audioMixWf33Dry')
+  assert.equal((await lane(1)).key, 'audioMixFallsDry')
   assert.equal((await lane(16)).key, original.key)
   assert.deepEqual(await read(), before)
   await page.getByRole('button', { name: 'Close Audio Mixer', exact: true }).click()
-  // Unconnected keys stay away until somebody asks for them.
+  // Unconnected keys come and go with the Modulation key, which is still down from the lanes.
   const unused = face.locator('.patch-row').first().getByRole('button', { name: /^LFO A ·/ })
-  assert.equal(await unused.count(), 0)
-  await page.getByRole('button', { name: /^Modulation · PX-24XXL/ }).click()
+  const modulation = page.getByRole('button', { name: /^Modulation · PX-24XXL/ })
+  await unused.waitFor()
+  await modulation.click()
+  await unused.waitFor({ state: 'detached' })
+  await modulation.click()
   await unused.click()
   const socket = face.locator('.patch-row').first().getByRole('button', { name: /^Sidechain ·/ })
   const { toggleSidechain } = await import('./sidechain-controls.mjs')
-  const mask = () => page.evaluate(() => window.waterfallMusic.project.settings.routes.audioMixWf33Dry ?? 0)
+  const mask = () => page.evaluate(() => window.waterfallMusic.project.settings.routes.audioMixFallsDry ?? 0)
   // A host without a water scene starts in its score bank. Connect a real
   // drum pulse, then remove it without losing the independently mapped LFO.
-  await toggleSidechain(socket, 'audioMixWf33Dry', { bank: 'Drums & grains', name: 'Kick' })
+  await toggleSidechain(socket, 'audioMixFallsDry', { bank: 'Drums & grains', name: 'Kick' })
   assert.equal((await mask()) & 17, 17)
-  await toggleSidechain(socket, 'audioMixWf33Dry')
+  await toggleSidechain(socket, 'audioMixFallsDry')
   assert.equal((await mask()) & 17, 1)
   await layer.check()
   const proof = await page.evaluate(() => {
     const { project, sequence } = window.waterfallMusic
-    const key = 'audioMixWf33Dry'
+    const key = 'audioMixFallsDry'
     const pattern = sequence.pattern(1)
     const lane = pattern.lanes[0]
     const routed = project.settings.routes[key]
