@@ -72,15 +72,11 @@ export async function exportAudio(
   const files: ZipEntry[] = []
   const silent: string[] = []
   const clipped: string[] = []
-  let endless = false
   const options = {
     start,
     wrap: loop,
     ...(signal && { signal }),
     ...(progress && { progress }),
-    faded: () => {
-      endless = true
-    },
   }
   const add = (label: string, name: string, buffer: AudioBuffer) => {
     const peak = peakLevel(buffer)
@@ -114,7 +110,7 @@ export async function exportAudio(
     blob: await zip(files, undefined, signal),
   }
   signal?.throwIfAborted()
-  return { name, blob, silent, clipped, endless }
+  return { name, blob, silent, clipped }
 }
 
 const memory = 'waterfallmusic.export.v1'

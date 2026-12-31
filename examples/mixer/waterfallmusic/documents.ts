@@ -29,6 +29,8 @@ import { patchKeys, sameFields as same, savedPatch, withoutEffects } from '@wate
 import type { MidiChain, MidiEffects } from '@waterfallmusic/sdk/midi-effects'
 import { css, html, LitElement, type PropertyValues } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
+import { keyButton } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/key'
 import { download } from '@waterfallmusic/sdk/wave'
 import {
   channelName,
@@ -769,15 +771,15 @@ export class SongFiles extends LitElement {
       :host { display:grid; gap:10px; padding:10px; color:#21242a; background:#d6d7db;
         font:13px/1.4 Arial,sans-serif }
       .actions { display:flex; gap:6px 10px; flex-wrap:wrap }
-      button { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
+      :is(button, music-key) { min-height:34px; flex:auto; padding:4px 10px; gap:6px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
         border:1px solid #656872; font-weight:bold }
-      button:enabled:hover { background:white; color:#12171d }
-      button:enabled:active { box-shadow:inset 0 2px 4px #0004 }
-      button:disabled { opacity:.55 }
-      button:focus-visible { text-decoration:underline; text-underline-offset:3px }
+      :is(button, music-key):not([disabled]):hover { background:white; color:#12171d }
+      :is(button, music-key):not([disabled]):is(:active, [data-down]) { box-shadow:inset 0 2px 4px #0004 }
+      :is(button, music-key)[disabled] { opacity:.55 }
+      :is(button:focus-visible, music-key[data-ring]) { text-decoration:underline; text-underline-offset:3px }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
-      @media (pointer:coarse) { button { min-height:44px } }
+      @media (pointer:coarse) { :is(button, music-key) { min-height:44px } }
     `,
   ]
   declare documents: MusicDocuments
@@ -840,9 +842,9 @@ export class SongFiles extends LitElement {
     return html`
       <input type="file" hidden accept=".json,application/json" ${ref(this.picker)} @change=${this.open}>
       <div class="actions">
-        <button @click=${this.save}>${icon('share', 16)}Save</button>
-        <button @click=${() => this.picker.value?.click()}>${icon('folder', 16)}Open</button>
-        <button ?disabled=${!this.documents.canRevert} @click=${this.swap}>${icon('swap', 16)}Swap back</button>
+        ${keyButton(html, { label: 'Save' }, html`${icon('share', 16)}Save`, this.save)}
+        ${keyButton(html, { label: 'Open' }, html`${icon('folder', 16)}Open`, () => this.picker.value?.click())}
+        ${keyButton(html, { label: 'Swap back', disabled: !this.documents.canRevert }, html`${icon('swap', 16)}Swap back`, this.swap)}
       </div>
       ${this.problem ? html`<p role="alert">${this.problem}</p>` : null}
     `
