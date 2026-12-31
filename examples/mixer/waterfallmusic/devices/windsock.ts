@@ -1,5 +1,11 @@
-import type { Control, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { stripControllers } from '@waterfallmusic/sdk/devices/types'
+import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import {
+  controlLimit,
+  noteLimit,
+  soundBars,
+  soundRun,
+  stripControllers,
+} from '@waterfallmusic/sdk/devices/types'
 const flags = [1, 2, 3, 4, 5]
 const inputs = [
   'Velocity',
@@ -47,6 +53,9 @@ const dials: Dial[] = [
   field('seed', 'Random seed', 33, 1, 999),
   field('variation', 'Deviation', 80, 0, 100, '%'),
   field('bendRange', 'Bend span', 12, 1, 48, 'st'),
+  // Bend, pressure and slide can move while a key is down.
+  { ...menu('moves', 'Moves', ['Strike', 'Follow']), added: true },
+  { ...soundRun, added: true },
   menu('glide', 'Smoothing', ['Linear', 'Logarithmic']),
   field('rise', 'Rise', 0, 0, 8, 'steps', 0.0625),
   field('fall', 'Fall', 0, 0, 8, 'steps', 0.0625),
@@ -77,6 +86,25 @@ interface Point {
   at: number
   value: number
 }
+const axes = { 2: 'bend', 3: 'pressure', 8: 'timbre' } as const
+/** The moves of a note while it is the newest one sounding, 16 points a step
+ * at most, which is as fine as the ramps below. */
+function gesture(h: Hit, later: readonly Hit[], axis: (typeof axes)[keyof typeof axes]) {
+  const curve = h.curves?.[axis]
+  if (!curve?.length) return undefined
+  const count = Math.min(curve.length, Math.max(1, Math.ceil(h.length * 16)))
+  const end = h.at + h.length
+  // Sorted by time, so the first note past the end is the last to look at.
+  const over: Hit[] = []
+  for (const k of later) {
+    if (k.at >= end) break
+    over.push(k)
+  }
+  return Array.from({ length: count }, (_, i) => ({
+    at: h.at + (h.length * i) / count,
+    value: curve[Math.floor((i * curve.length) / count)]!,
+  })).filter(({ at }) => !over.some(k => k.at <= at && at < k.at + k.length))
+}
 function readings(p: Patch, score: Score, line: number): Point[] {
   const source = p['input' + line]!
   const cc = source === 1 ? 1 : source === 5 ? 11 : source === 9 ? 64 : -1
@@ -86,17 +114,25 @@ function readings(p: Patch, score: Score, line: number): Point[] {
       .map(c => ({ at: c.at, value: cc === 64 ? (c.value >= 64 ? 127 : 0) : c.value }))
       .sort((a, b) => a.at - b.at)
   const n = Math.round(p.steps!)
+  const cents = (bend: number) => 63.5 * (1 + bend / p.bendRange!)
   return score.notes
-    .slice(0, 512)
+    .slice(0, noteLimit(score))
     .sort((a, b) => a.at - b.at)
-    .flatMap((h, i) => {
+    .flatMap((h, i, all) => {
+      if (p.moves && (source === 2 || source === 3 || source === 8)) {
+        const moves = gesture(h, all.slice(i + 1), axes[source])
+        if (moves)
+          return moves
+            .filter(m => Number.isFinite(m.value))
+            .map(m => ({ at: m.at, value: clip(source === 2 ? cents(m.value) : m.value) }))
+      }
       let value: number | undefined
       switch (source) {
         case 0:
           value = h.velocity
           break
         case 2:
-          value = 63.5 * (1 + (h.bend ?? 0) / p.bendRange!)
+          value = cents(h.bend ?? 0)
           break
         case 3:
           value = h.pressure
@@ -123,24 +159,34 @@ function readings(p: Patch, score: Score, line: number): Point[] {
     })
 }
 // Sample interrupted ramps from the current value. A chord consumes all its strikes,
-// then leaves the final strike in control of the destination.
+// then leaves the final strike in control of the destination. A line that runs on
+// starts where the pass ends, because that is what came before it.
 function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number) {
   const events: Control[] = []
   const mode = p['mode' + line]!,
     depth = p['amount' + line]! / 100
   const base = score.controls.filter(c => c.cc === cc).sort((a, b) => a.at - b.at)
-  const first = raw[0]!.at
-  const changes = [
+  const runs = p[soundRun.key]!
+  const first = runs ? -Infinity : raw[0]!.at
+  let changes = [
     ...raw,
     ...(mode ? base.filter(c => c.at >= first).map(c => ({ at: c.at, value: NaN })) : []),
   ].sort((a, b) => a.at - b.at)
+  if (runs) {
+    // Two passes that are not heard. No ramp is longer than 8 steps, so after
+    // them the start of the pass follows from its end.
+    const again = <T extends { at: number }>(events: T[]) =>
+      [-2, -1, 0].flatMap(turn => events.map(e => ({ ...e, at: e.at + turn * score.length })))
+    changes = again(changes)
+    base.splice(0, base.length, ...again(base))
+  }
   let index = 0,
     baseline = p.base!,
     input = 0
   while (index < base.length && base[index]!.at < first) baseline = base[index++]!.value
   let current = mode ? baseline : p.lower!
   const append = (at: number, v: number) => {
-    if (at >= score.length) return
+    if (at >= score.length || at < 0) return
     const value = Math.round(clip(v))
     if (events.at(-1)?.value !== value) events.push({ cc, value, at })
   }
@@ -158,13 +204,16 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
     )
     const span = target >= current ? p.rise! : p.fall!
     const duration = Math.min(next - at, span)
+    // The value the pass opens with, between two events on either side of it.
+    const opens = at < 0 && next > 0
     const ramp = (x: number) =>
       current + (target - current) * (p.glide ? Math.log1p(15 * x) / Math.log(16) : x)
     if (!span) {
       current = target
-      append(at, current)
+      append(opens ? 0 : at, current)
       continue
     }
+    if (opens) append(0, ramp(Math.min(1, -at / span)))
     const steps = Math.max(1, Math.ceil(duration * 16))
     for (let s = 0; s < steps; s++) append(at + (s * duration) / steps, ramp((duration * s) / (steps * span)))
     current = ramp(duration / span)
@@ -173,8 +222,9 @@ function mapLine(p: Patch, line: number, score: Score, raw: Point[], cc: number)
   return events
 }
 function process(p: Patch, score: Score) {
+  const most = controlLimit(score)
   const original = score.controls
-    .slice(0, 1024)
+    .slice(0, most)
     .filter(
       c =>
         Number.isInteger(c.cc) &&
@@ -195,20 +245,18 @@ function process(p: Patch, score: Score) {
     if (cc < 0 || cc > 119 || stripControllers.includes(cc) || !p['amount' + i] || lines.has(cc)) continue
     const raw = readings(p, input, i)
     if (!raw.length) continue
-    first.set(cc, raw[0]!.at)
+    first.set(cc, p[soundRun.key] ? 0 : raw[0]!.at)
     lines.set(cc, mapLine(p, i, input, raw, cc))
   }
   const result = original.filter(c => c.at < (first.get(c.cc) ?? Infinity))
-  const limit = Math.floor((1024 - result.length) / lines.size)
-  if (limit < 2) return { notes: score.notes.slice(0, 512).map(n => ({ ...n })), controls: original }
+  const notes = score.notes.slice(0, noteLimit(score)).map(n => ({ ...n }))
+  const limit = Math.floor((most - result.length) / lines.size)
+  if (limit < 2) return { notes, controls: original }
   for (const line of lines.values()) {
     if (line.length <= limit) result.push(...line)
     else for (let j = 0; j < limit; j++) result.push(line[Math.round((j * (line.length - 1)) / (limit - 1))]!)
   }
-  return {
-    notes: score.notes.slice(0, 512).map(n => ({ ...n })),
-    controls: result.sort((a, b) => a.at - b.at),
-  }
+  return { notes, controls: result.sort((a, b) => a.at - b.at) }
 }
 
 function face(f: Face) {
@@ -440,6 +488,8 @@ function face(f: Face) {
     <div class="ws-edit">${control('input', 'Source')}${control('target', 'Destination')}${control('mode', 'Travel')}${control('amount', 'Amount')}</div>
   </section>`
 }
+/** Read every move, and let the end of a bar lead into its start. */
+const alive: Patch = { moves: 1, repeats: 1 }
 export const device: Device = {
   id: 'windsock',
   title: 'Windsock',
@@ -450,12 +500,15 @@ export const device: Device = {
   dials,
   process,
   face,
+  start: { ...alive },
+  cycle: soundBars,
   presets: [
-    { name: 'Rising gust', patch: {} },
-    { name: 'Steady air', patch: { input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },
+    { name: 'Rising gust', patch: { ...alive } },
+    { name: 'Steady air', patch: { ...alive, input1: 7, steps: 4, inCurve: 0, knee: 0, target1: 23 } },
     {
       name: 'Crosswind',
       patch: {
+        ...alive,
         input1: 6,
         seed: 150,
         input2: 0,
@@ -469,7 +522,7 @@ export const device: Device = {
     },
     {
       name: 'Thermal',
-      patch: { input1: 3, input2: 8, target2: 22, target1: 23, mode1: 1, mode2: 2, base: 42 },
+      patch: { ...alive, input1: 3, input2: 8, target2: 22, target1: 23, mode1: 1, mode2: 2, base: 42 },
     },
   ],
 }

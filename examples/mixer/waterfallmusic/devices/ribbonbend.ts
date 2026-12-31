@@ -29,6 +29,8 @@ const dials: Dial[] = [
   mode('slideOut', 'Slide out', 0, ['Per note', 'Wheel CC 1']),
   knob('bendScale', 'Bend scale', 100, 400, -400, '%'),
   mode('bendOut', 'Bend out', 0, ['Per note', 'Chord leader']),
+  // The first 128 points of a gesture, stretched over the note, or all of it.
+  { ...mode('gesture', 'Gesture', 0, ['First 128', 'Whole']), advanced: true, added: true },
   ...axes.flatMap(axis => {
     const k = names[axis] + ' '
     return [
@@ -88,7 +90,7 @@ function touch(p: Patch, h: Touch, tempo: number): Touch {
     if (!p[a + 'On']) continue
     const missing =
       a === 'pressure' ? (p.pressSource ? h.velocity : p.pressDefault!) : a === 'timbre' ? p.slideDefault! : 0
-    const input = h.curves?.[a]?.slice(0, 128)
+    const input = p.gesture ? h.curves?.[a] : h.curves?.[a]?.slice(0, 128)
     const first = input?.[0] ?? h[a] ?? missing
     const rise = p[a + 'Rise']!,
       fall = p[a + 'Fall']!
@@ -378,8 +380,9 @@ export const device: Device = {
   accent: '#ff9cc9',
   help: 'Shape each note separately. Slide center is 64. Chord modes share the strongest touch at each attack. Wheel emits one CC 1 per chord.',
   dials,
+  start: { gesture: 1 },
   presets: [
-    { name: 'Silk', patch: {} },
+    { name: 'Silk', patch: { gesture: 1 } },
     {
       name: 'Elastic',
       patch: {
@@ -390,15 +393,31 @@ export const device: Device = {
         bendScale: 200,
         timbreCurve: 1,
         slideCenter: 1,
+        gesture: 1,
       },
     },
     {
       name: 'Touch glass',
-      patch: { pressOut: 1, slideOut: 1, pressureCurve: 0, pressureMin: 10, pressureMax: 85, bendScale: 50 },
+      patch: {
+        pressOut: 1,
+        slideOut: 1,
+        pressureCurve: 0,
+        pressureMin: 10,
+        pressureMax: 85,
+        bendScale: 50,
+        gesture: 1,
+      },
     },
     {
       name: 'Reverse bow',
-      patch: { slideMode: 1, timbreFall: 62, bendScale: -100, pressureLink: 0, pressureLast: -60 },
+      patch: {
+        slideMode: 1,
+        timbreFall: 62,
+        bendScale: -100,
+        pressureLink: 0,
+        pressureLast: -60,
+        gesture: 1,
+      },
     },
   ],
   process,

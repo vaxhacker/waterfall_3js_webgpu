@@ -226,11 +226,19 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   source.project.setConstellation(rack)
   const saved = source.save()
   const song = JSON.parse(saved)
-  assert.deepEqual(song.constellation, JSON.parse(JSON.stringify(rack)))
+  // The song leaves out a newer control that still has its older value. Nothing else may be missing.
+  for (const [id, slot] of Object.entries(rack)) {
+    const { patch, ...rest } = song.constellation[id]
+    const { patch: full, ...outside } = JSON.parse(JSON.stringify(slot))
+    assert.deepEqual(rest, outside)
+    const older = bank.devices[id].dials.filter(d => d.added && full[d.key] === d.legacyValue).map(d => d.key)
+    for (const key of older) delete full[key]
+    assert.deepEqual(patch, full, id)
+  }
   assert.deepEqual(song.chains[3], original)
   assert.ok(!Object.hasOwn(song.settings, 'constellation'))
   target.load(saved)
-  assert.deepEqual(target.project.constellation, song.constellation)
+  assert.deepEqual(target.project.constellation, rack)
   assert.deepEqual(target.project.sequence.chain(4), original)
   target.project.sequence.editChain(4, { configure: 'millwheel', patch: { steps: 21 } })
   assert.equal(target.project.constellation.millwheel.patch.length, 11)
@@ -239,7 +247,7 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   assert.deepEqual(target.project.constellation, {})
   target.revert()
   assert.equal(target.project.sequence.chain(4).patches.millwheel.steps, 21)
-  assert.deepEqual(target.project.constellation, song.constellation)
+  assert.deepEqual(target.project.constellation, rack)
   const intact = target.save()
   for (const swap of [
     data => { data.chains[3].patches.millwheel = data.constellation.millwheel.patch },

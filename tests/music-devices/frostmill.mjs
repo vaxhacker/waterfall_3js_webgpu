@@ -400,9 +400,9 @@ for (const [index,region] of Array.from('ABCDEFGH').entries()) {
     change:values=>{update=values}
   })
   const sliders = edits(panel,'input')
-  assert.equal(sliders.length,6)
-  for (const [i, key] of ['position','grain','dwell','shift','gain','recycle'].entries()){
-    const value = [51,70,11,-2,63,18][i]
+  assert.equal(sliders.length,7)
+  for (const [i, key] of ['position','grain','dwell','shift','gain','recycle','smear'].entries()){
+    const value = [51,70,11,-2,63,18,20][i]
     sliders[i]({currentTarget:{dataset:{},value:String(value)}})
     assert.deepEqual(update,{hold:index+1,[key+region]:value})
   }

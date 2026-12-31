@@ -273,6 +273,12 @@ test('a shared effect preserves receiver buses and cannot overwrite reusable dry
   assert.ok(dry.Synth > 0)
   assert.deepEqual([dry.Wf33, dry.Grains], [.25, .5])
   sequence.editChain(1, { add: 'frostmill' })
+  // A new one plays on for some bars, which lengthens the song and with it the
+  // instrument. This is about an effect as long as the bar.
+  sequence.editChain(1, {
+    configure: 'frostmill',
+    patch: { [effect.dials.find(d => d.label === 'Repeats').key]: 0 },
+  })
   const wet = run(true)
   assert.deepEqual([wet.Wf33, wet.Grains, wet.Synth], [.125, .25, dry.Synth / 2])
   assert.deepEqual(run(true), wet)

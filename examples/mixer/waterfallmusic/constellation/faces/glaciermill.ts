@@ -105,7 +105,7 @@ function hopper({ patch: p, change, tick }: Face, points: readonly number[], len
 }
 
 function machine(p: Face['patch'], tick: number) {
-  const phase = (tick * p.rate!) / 18
+  const phase = (tick * p.rate!) / (18 * p.size!)
   return html`<svg viewBox="0 0 400 140" width="100%" aria-hidden="true" style="display:block">
     <defs>
       <linearGradient id="gmPaint" x2="0" y2="100%">

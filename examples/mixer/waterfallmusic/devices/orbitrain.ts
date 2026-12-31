@@ -1,4 +1,5 @@
 import type { Device, Dial, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import { patternBars, patternRun } from '@waterfallmusic/sdk/devices/types'
 
 // Use binary fractions of a sixteenth. An exact boundary stays put after pulling,
 // and a shortened release lands exactly on the next attack of the same note.
@@ -23,8 +24,9 @@ function choice(key: string, label: string, choices: string[], value: number): D
   return { ...range(key, label, 0, choices.length - 1, value), choices }
 }
 
-const dials = [
+const dials: Dial[] = [
   range('drops', 'Drops', 1, 8, 5),
+  { ...patternRun, added: true },
   choice('orbit', 'Orbit', ['1/16', '1/8', '3/16', '1/4', '3/8', '1/2', '3/4', '1/1'], 3),
   range('spacing', 'Entry spacing', 0, 7, 3, '/8'),
   range('rateSpan', 'Rate spread', 0, 100, 54, '%'),
@@ -93,9 +95,12 @@ function plan(p: Patch, length: number) {
   const lanes = Array.from({ length: p.drops! }, (_, i) => {
     const lane = orbit(p, i)
     const marks: { raw: number; target: number; velocity: number }[] = []
-    // Absolute crossing times reset on every host loop. The shortest orbit is
-    // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits.
-    for (let t = lane.first; t < end; t += lane.period) {
+    // Absolute crossing times reset with every run. The shortest orbit is
+    // half a sixteenth, so eight lanes over 24 steps produce at most 384 hits a bar.
+    // A crossing right at the end of a longer run is the first of the next,
+    // unless the drop starts on the line and is heard there already.
+    const seam = patternBars(p) > 1 && lane.first > 0
+    for (let t = lane.first; t < end || (seam && t === end); t += lane.period) {
       const next = Math.min(end, Math.ceil(t / grid) * grid)
       const target = t + Math.round(((next - t) * p.pull!) / 100)
       // The loop seam is itself the next grid line on a truncated final beat.
@@ -137,11 +142,14 @@ export const device: Device = {
   surface: '#131f3e',
   accent: '#94dfff',
   dials,
+  start: { repeats: 2 },
+  cycle: patternBars,
   presets: [
-    { name: 'Glass ferry', patch: {} },
+    { name: 'Glass ferry', patch: { repeats: 2 } },
     {
       name: 'Copper hail',
       patch: {
+        repeats: 2,
         drops: 7,
         orbit: 1,
         rateSpan: 73,
@@ -164,6 +172,7 @@ export const device: Device = {
     {
       name: 'High mist',
       patch: {
+        repeats: 2,
         drops: 4,
         orbit: 6,
         rateSpan: 36,
@@ -185,6 +194,7 @@ export const device: Device = {
     {
       name: 'Low lanterns',
       patch: {
+        repeats: 2,
         drops: 3,
         orbit: 2,
         spacing: 4,
@@ -210,12 +220,19 @@ export const device: Device = {
   process(patch, score) {
     return { notes: plan(resolve(patch), score.length).notes }
   },
-  face({ html, svg, patch, length, tempo, tick, change }) {
+  face({ html, svg, patch, length, bars = 1, tempo, tick, change }) {
     const p = resolve(patch)
     const { lanes, notes } = plan(p, length)
     const phase = Number.isFinite(tick) && tick >= 0 ? tick % length : 0
-    const position = (t: number) => (100 * t) / length + '%'
+    // The lines show the bar that plays.
+    const bar = length / bars
+    const from = Math.min(bars - 1, Math.floor(phase / bar + 1e-9)) * bar
+    const position = (t: number) => (100 * (t - from)) / bar + '%'
     const grid = grids[p.grid!]! / ticks
+    const lines = Array.from(
+      { length: Math.ceil(bar / grid) + 1 },
+      (_, i) => (Math.floor(from / grid + 1e-9) + i) * grid,
+    ).filter(t => t >= from && t < from + bar)
     const slots = Array.from({ length: 8 }, (_, i) => i)
     function aim(e: PointerEvent) {
       const target = e.currentTarget as HTMLElement
@@ -380,19 +397,20 @@ export const device: Device = {
                 <span>${name}</span>
                 <svg height="26" aria-label=${`${name}, period ${(lane.period / ticks).toFixed(2)} sixteenths, ${lane.marks.length} crossings`} role="img">
                   <rect width="100%" height="26" rx="4" fill="#030b1b"/>
-                  ${Array.from(
-                    { length: Math.ceil(length / grid) },
-                    (_, step) => svg`
-                    <line x1=${position(step * grid)} x2=${position(step * grid)} y1="1" y2="25" stroke="#405875"/>
+                  ${lines.map(
+                    t => svg`
+                    <line x1=${position(t)} x2=${position(t)} y1="1" y2="25" stroke="#405875"/>
                   `,
                   )}
-                  ${lane.marks.map(
-                    m => svg`
+                  ${lane.marks
+                    .filter(m => m.target >= from && m.raw < from + bar)
+                    .map(
+                      m => svg`
                     <line x1=${position(m.raw)} x2=${position(m.target)} y1="18" y2="8" stroke=${color} stroke-opacity=".78"/>
                     <circle cx=${position(m.raw)} cy="18" r="2.8" fill="#07101e" stroke=${color}/>
-                    <circle cx=${position(m.target === length ? 0 : m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
+                    <circle cx=${position(m.target === length && bars === 1 ? 0 : m.target)} cy="8" r=${1.95 + m.velocity / 40} fill=${color}/>
                   `,
-                  )}
+                    )}
                   <line x1=${position(phase)} x2=${position(phase)} y2="26" stroke="#ffdb8a" stroke-width="1.6"/>
                 </svg>
               </div>
