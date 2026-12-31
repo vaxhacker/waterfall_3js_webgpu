@@ -168,6 +168,13 @@ export interface WrittenNotes {
 const frozen = (length: number, notes: WrittenNotes['notes']): WrittenNotes =>
   Object.freeze({ length, notes: Object.freeze(notes.map(hit => Object.freeze({ ...hit }))) })
 
+/** A song has at most 16 bars. In shorter ones the end of a long roll would
+ * never play, so the edit is refused as a whole and no note is cut. */
+function checkRolls(routes: readonly TrackRouting[], bar: number) {
+  if (routes.some(({ take }) => take?.active && take.length > 16 * bar))
+    throw RangeError('Choose a bar long enough to play every drawn note in 16 bars.')
+}
+
 // Keep one disjoint ID range per route type. Up to 16 bars can play in
 // a PX cycle. Receivers reserve the same 512 notes per bar as the devices.
 const takeBase = 16 * 1024
@@ -814,6 +821,7 @@ export class StepSequence extends EventTarget {
       this.outputs.map(t => t.channel),
       this.layers,
     )
+    checkRolls(next, this.span)
     // Steps that lose the drawn notes over them count again, and may not fit.
     this.passes = this.cycle(this.span, { routes: next })
     this.routes = next
@@ -1235,10 +1243,7 @@ export class StepSequence extends EventTarget {
   clock(tempo: number, length = this.span) {
     integer(tempo, 30, 300)
     integer(length, 1, voiceCount)
-    // A song has at most 16 bars. In shorter ones the end of a long roll would
-    // never play, so the change is refused as a whole and no note is cut.
-    if (length < this.span && this.routes.some(({ take }) => take?.active && take.length > 16 * length))
-      throw RangeError('Choose a bar long enough to play every drawn note in 16 bars.')
+    checkRolls(this.routes, length)
     this.passes = this.cycle(length)
     this.span = length
     this.bpm = tempo
