@@ -3,7 +3,8 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
-  constellation, deviceBank, fresh, generators, mixerBuses, songDevices, stripDevices, trackDevices, vintageUnits,
+  constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, songDevices, stripDevices,
+  synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
 function desk(t) {
@@ -537,6 +538,13 @@ test('effects have one plain folder per type', () => {
   const find = tag => addableDevices('strip').filter(e => e.tags.includes(tag)).map(e => e.title)
   for (const tag of ['chorus', 'flanger', 'modulation']) assert.ok(find(tag).length, tag)
   assert.equal(find('vintage').length, 16, 'EQ+ and its 15 circuits')
+  // Every other word for a type leads somewhere in the picker.
+  const devices = indexDevices(addableDevices('strip'))
+  for (const query of [...Object.keys(synonyms), 'modulation', 'RE-201', '1176']) {
+    const look = { query, tags: new Set(), place: 'all' }
+    const { rows, near } = findDevices(devices, look, { favorites: new Set(), recent: [] })
+    assert.ok(rows.length && !near, query)
+  }
 })
 
 test('a picker is offered exactly what a track or a strip takes', t => {
