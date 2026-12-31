@@ -98,6 +98,20 @@ const results = {
   ],
 }
 
+// jsdom traverses history in successive tasks. A fixed delay can expire
+// before the second task when another suite is busy.
+async function navigate(window, way) {
+  const moved = new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(Error('No navigation on ' + way)), 5000)
+    window.addEventListener('popstate', () => {
+      clearTimeout(timer)
+      resolve()
+    }, { once: true })
+  })
+  window.history[way]()
+  await moved
+}
+
 test('the results page opens the device in its address and follows a choice', async t => {
   const html = await page('results-page', 'squirts-results', 'Results', results),
     { window, view, settle, find } = await open(t, html, { hash: '#warm/2' })
@@ -139,7 +153,7 @@ test('the results page opens the device in its address and follows a choice', as
     ['back', '#warm/2'],
   ]) {
     const { length } = window.history
-    window.history[way]()
+    await navigate(window, way)
     await settle()
     assert.deepEqual([window.location.hash, find('row-table')[0].selected, find('.heard').length], [hash, '', 0])
     assert.equal(window.history.length, length)
@@ -162,7 +176,7 @@ test('the results page opens the device in its address and follows a choice', as
     ['device', 'finding'],
   )
   // Back is the way to the device before.
-  window.history.back()
+  await navigate(window, 'back')
   await settle()
   assert.equal(find('h2').at(-1).textContent, '</script><b>Second')
   assert.equal(view.isConnected, true)
@@ -176,7 +190,7 @@ test('going back to the bare address keeps it, so Forward still works', async t 
     ['back', 'http://localhost/'],
     ['forward', 'http://localhost/#warm/2'],
   ]) {
-    window.history[way]()
+    await navigate(window, way)
     await settle()
     assert.equal(window.location.href, address)
   }
