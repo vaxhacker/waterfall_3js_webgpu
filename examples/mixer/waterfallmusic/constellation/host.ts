@@ -532,11 +532,10 @@ export function createRack(
         voice.pan = pan
         voice.envelope.disconnect(voice.output)
         voice.envelope.connect(voice.balance).connect(voice.output)
-        if (input && voice.unit.stream) {
-          voice.guard = panGuard(ctx)
-          voice.output.disconnect(target)
-          voice.output.connect(voice.guard).connect(target)
-        }
+        // Both sides of a device can meet in one speaker, each at its own ceiling.
+        voice.guard = panGuard(ctx)
+        voice.output.disconnect(target)
+        voice.output.connect(voice.guard).connect(target)
       }
       if (voice.balance && voice.pan !== pan) {
         voice.balance.pan.setTargetAtTime(pan, ctx.currentTime, 0.012)

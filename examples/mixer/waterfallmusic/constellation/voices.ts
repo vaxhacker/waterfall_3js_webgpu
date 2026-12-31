@@ -12,8 +12,9 @@ export interface StreamPlayer extends Processor {
   lastSound?(): number
 }
 
-/** Hard pan adds the two sides after the chord limiter. Leave everything up
- * to its 0.94 ceiling alone and round off the last 6% before full scale.
+/** Hard pan adds the two sides of an instrument after its own limiter. Leave
+ * everything up to 0.94, the usual ceiling of one, alone and round off the last
+ * 6% before full scale.
  * Web Audio holds the curve's endpoints for peaks outside [-1, 1]. */
 export function panGuard(ctx: BaseAudioContext) {
   const guard = ctx.createWaveShaper()

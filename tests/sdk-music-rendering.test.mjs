@@ -1634,30 +1634,76 @@ test('Glacier Mill guards the sum after hard pan without turning down the quiete
     }
     sides.forEach((x, ear) => { sum[ear] += low(low(x))[frame] * amp.gain.at(time) * trim.gain.at(time) })
   }
-  const shape = (curve, x) => {
-    const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
-    const i = Math.floor(at)
-    return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
-  }
   function output(level) {
     update(level)
-    let [l, r] = sum
-    for (let n = guard; n !== target; n = connected(n)) {
-      if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
-      else if (n.pan) {
-        const { left, right } = music.panGains(n.pan.value)
-        r = l * left[1] + r * right[1]
-      } else {
-        l *= n.gain.at(time)
-        r *= n.gain.at(time)
-      }
-    }
-    return Math.abs(r)
+    return Math.abs(through(guard, target, sum, time)[1])
   }
   const quiet = output(45), loud = output(100)
   host.stop()
   assert.ok(quiet > .75 && quiet < .79, quiet)
   assert.ok(loud > .93 && loud <= 1, loud)
+})
+
+/** What a left and a right sample become on their way through gains, panners and
+ * wave shapers, from a node up to the target. */
+function through(from, target, [l, r], time = 0) {
+  const shape = (curve, x) => {
+    const at = (1 + Math.max(-1, Math.min(1, x))) * (curve.length - 1) / 2
+    const i = Math.floor(at)
+    return curve[i] + (at - i) * (curve[Math.ceil(at)] - curve[i])
+  }
+  for (let n = from; n !== target; n = connected(n)) {
+    if (n.curve) [l, r] = [shape(n.curve, l), shape(n.curve, r)]
+    else if (n.pan) {
+      const { left, right } = music.panGains(n.pan.value);
+      [l, r] = [l * left[0] + r * right[0], l * left[1] + r * right[1]]
+    } else {
+      l *= n.gain.at(time)
+      r *= n.gain.at(time)
+    }
+  }
+  return [l, r]
+}
+
+test('an instrument that is panned hard to one side stays below full scale', t => {
+  const near = (a, b, text) => assert.ok(Math.abs(a - b) < 1e-6, text + ': ' + a + ', not ' + b)
+  for (const id of ids.filter(id => devices[id].create && devices[id].kind !== 'effect')) {
+    const { create } = devices[id]
+    // On the notes of channel 1, or with its own pattern on a track of its own.
+    for (const channel of devices[id].midi ? [1, 0] : [0]) {
+      const { ctx } = graph(true)
+      const target = ctx.createGain()
+      let output
+      const made = t.mock.method(devices[id], 'create', (context, node) => {
+        output = node
+        return create(context, node)
+      })
+      const place = { node: target, gain: 1, pan: 0 }
+      const rack = createRack(ctx, Object.fromEntries(sources.map(name => [name, ctx.createGain()])), undefined,
+        () => place, () => 1)
+      const notes = { length: 16, channels: new Map([[1, []]]) }
+      const pan = to => {
+        place.pan = to
+        rack.update({ [id]: { ...fresh(id), on: true, channel, level: 100 } }, 0, 110, 120, notes)
+      }
+      const text = id + (channel ? ' on a channel' : '')
+      pan(0)
+      assert.deepEqual(through(output, target, [.94, -.5]), [.94, -.5], text)
+      for (const side of [1, -1]) {
+        pan(side)
+        const at = (1 + side) / 2
+        // Every device has its own ceiling at .94 on each side, and hard pan adds the two.
+        for (const peak of [.94, -.94]) {
+          const heard = through(output, target, [peak, peak])
+          assert.ok(Math.abs(heard[at]) > .94 && Math.abs(heard[at]) <= 1, text + ' reaches ' + heard[at])
+          assert.equal(Math.abs(heard[1 - at]), 0)
+        }
+        near(through(output, target, [.5, .4])[at], .9, text + ' unchanged below the guard')
+      }
+      rack.stop()
+      made.mock.restore()
+    }
+  }
 })
 
 // Exercise the actual processor strings, including the messages queued
