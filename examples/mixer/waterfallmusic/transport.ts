@@ -473,6 +473,10 @@ export class MusicTransport extends EventTarget {
   // Only the output is being replaced, with another buffer or rate. The bars that
   // have played still ring, and the generators go on.
   private reopening = false
+  // The loop of the closed output and the seconds it had run, jumps included. The
+  // next output goes on with it, so a range that is dropped later still knows how
+  // often the song had played.
+  private kept: { loop: LoopClock; run: number } | undefined
   private start = 0
   private ticket = 0
   private closed = false
@@ -605,9 +609,18 @@ export class MusicTransport extends EventTarget {
   }
   /** Close the output and open the next one at the same place in the song. */
   private reopen() {
-    const { place, rounds } = this.cursor
-    if (this.playing && !this.repeat && place >= this.activeDuration) return this.stop()
-    this.halt(place, true, rounds, true)
+    const { playing, clock } = this
+    // The song can have jumped, or reached a queued page, since the last tick.
+    if (playing) this.turnPages(Math.max(this.project.audio.context!.currentTime, this.start))
+    const { run } = this
+    const { place, rounds } = this.cursorAt(run)
+    if (playing && !this.repeat && place >= this.activeDuration) return this.stop()
+    // A song that only repeats as a whole is told by its rounds.
+    const loop = playing && !clock!.loop?.straight ? clock!.loop : undefined
+    const kept = loop ? { loop, run: run! } : this.kept
+    // A start that is interrupted has played nothing yet, so it starts anew.
+    this.halt(place, true, rounds, playing || this.reopening)
+    this.kept = kept
     void this.play()
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
@@ -691,10 +704,15 @@ export class MusicTransport extends EventTarget {
     const { length, bars } = this.project.sequence
     return length * bars
   }
-  /** The clock of a song that starts at a place, counted with its earlier rounds. */
-  private loopFrom(place: number) {
-    const from = place / sixteenth(this.project.sequence)
-    return this.repeat ? new LoopClock(this.fitted, this.songSteps, from) : undefined
+  /** The clock of a song that has run for these seconds, with its earlier rounds. A
+   * range joins it here as it would join a running one, so the rounds still count
+   * when it is dropped again. */
+  private loopFrom(run: number) {
+    if (!this.repeat) return
+    const from = run / sixteenth(this.project.sequence)
+    const loop = this.kept?.loop ?? new LoopClock(undefined, this.songSteps, from)
+    loop.change(this.fitted, from)
+    return loop
   }
   /** Bring the running clock to the present range and song length. The clock and
    * the place in the bar stay, so nothing starts again. */
@@ -815,7 +833,10 @@ export class MusicTransport extends EventTarget {
   /** The place in the song and the rounds of all of it before that, from one look at
    * the clock. A loop range has no rounds, because it starts over each time. */
   private get cursor() {
-    const now = this.elapsed
+    return this.cursorAt(this.run)
+  }
+  private cursorAt(run: number | undefined) {
+    const now = this.songAt(run)
     if (now === undefined) return { place: this.offset, rounds: this.rounds }
     if (this.clock?.loop?.jumps) return { place: now, rounds: 0 }
     // An edit changes the duration before its event is delivered.
@@ -828,12 +849,18 @@ export class MusicTransport extends EventTarget {
    * Undefined while nothing plays. A view of the notes needs it, because the first
    * round can lack some of them. */
   get elapsed() {
+    return this.songAt(this.run)
+  }
+  /** The seconds that this performance has run, without the jumps taken off. */
+  private get run() {
     const ctx = this.project.audio.context
     if (!this.playing || !ctx) return undefined
-    const t = this.earlier + this.offset + Math.max(0, ctx.currentTime - this.start)
+    return this.earlier + this.offset + Math.max(0, ctx.currentTime - this.start)
+  }
+  private songAt(run: number | undefined) {
     const { clock } = this
     // The tempo of the sound, not of an edit that is about to arrive.
-    return clock ? songTime(clock, { tempo: this.tempo }, clock.origin + t) : t
+    return clock && run !== undefined ? songTime(clock, { tempo: this.tempo }, clock.origin + run) : run
   }
   private get played() {
     return this.cursor.rounds
@@ -904,16 +931,17 @@ export class MusicTransport extends EventTarget {
     this.barLength = sequence.length
     this.repeat = loop
     this.wish = range
-    // Another clock while the output is being replaced starts a run of its own.
-    if (changed) this.reopening = false
     const ctx = audio.context
+    // Undo of an edit is an edit like any other, so the rounds that have played
+    // still count, also where the song gets shorter than the place it is at.
+    const rest = cue % this.duration
+    const rounds = played + Math.floor(cue / this.duration)
     if (!this.playing || !ctx) {
-      if (changed) this.offset = loop ? cue % this.duration : Math.min(cue, this.duration)
-    } else if (changed) {
-      // Undo of an edit is an edit like any other, so the rounds that have played
-      // still count, also where the song gets shorter than the place it is at.
-      this.retime(ctx, cue % this.duration, played + Math.floor(cue / this.duration), oldTempo)
-    } else {
+      // A song that is about to sound starts over on its new clock.
+      if (changed && this.starting) this.moveTo(rest, rounds)
+      else if (changed) this.offset = loop ? rest : Math.min(cue, this.duration)
+    } else if (changed) this.retime(ctx, rest, rounds, oldTempo)
+    else {
       this.cancelRecall(true)
       this.edited(new Event('change'))
       if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
@@ -1109,36 +1137,40 @@ export class MusicTransport extends EventTarget {
       if (ticket !== this.ticket) return
       const ctx = audio.context!
       const { sequence } = this.project
-      // A range starts over from its own first notes.
-      if (this.repeat && this.fitted) this.rounds = 0
-      this.earlier = this.rounds * sequence.seconds
-      const place = this.earlier + this.offset
-      if (this.reopening) sequence.advanceGenerators(place, true)
-      else {
-        sequence.forgetPlayedBars()
-        startGenerators(sequence, place)
-      }
-      if (ticket !== this.ticket) return
-      const ready = prepareRack(this.project, ctx, place, () => ticket === this.ticket, this.loopFrom(place))
-      if (ready) {
-        // Stay silent meanwhile. The real window opens once the clock is set.
-        audio.playbackWindow(ctx.currentTime + 60)
-        await ready
-      }
-      if (ticket !== this.ticket) return
+      const { reopening, kept } = this
+      this.earlier = kept ? kept.run - this.offset : this.rounds * sequence.seconds
+      const run = this.earlier + this.offset
+      if (!reopening) sequence.forgetPlayedBars()
+      let loop: LoopClock | undefined
+      let place = run
+      let wish: StepRange | undefined
+      // The loop can move while the notes are made ready. Then others are next.
+      do {
+        wish = this.wish
+        loop = this.loopFrom(run)
+        place = songTime({ origin: 0, loop }, sequence, run)
+        sequence.advanceGenerators(place, reopening)
+        if (ticket !== this.ticket) return
+        const ready = prepareRack(this.project, ctx, run, () => ticket === this.ticket, loop)
+        if (ready) {
+          // Stay silent meanwhile. The real window opens once the clock is set.
+          audio.playbackWindow(ctx.currentTime + 60)
+          await ready
+        }
+        if (ticket !== this.ticket) return
+      } while (wish !== this.wish)
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
-      // The loop may have moved while the notes were made ready.
-      const loop = this.loopFrom(place)
       const lap = sequence.lapNumber(place)
       this.openingLap = loop?.jumps ? 0 : Math.min(this.openingLap, lap)
       // Past a page turn only the last cycle before a new output still rings.
-      const paged = this.reopening && !loop?.jumps && sequence.hasPlayedBars()
+      const paged = reopening && !loop?.jumps && sequence.hasPlayedBars()
       const parts = this.renderFrom(paged ? Math.max(this.openingLap, lap - 1) : this.openingLap)
       this.keepRender(parts)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055
       this.scheduleParts(ctx, parts, loop)
       if (ticket !== this.ticket) return
+      this.kept = undefined
       this.state = 'playing'
       this.timer = window.setInterval(this.tick, 16)
       this.notify()
@@ -1186,7 +1218,8 @@ export class MusicTransport extends EventTarget {
     void this.play()
   }
   private markStop() {
-    if (!this.playing) return
+    // A new output on its way belongs to the song that was playing.
+    if (!this.playing && !this.reopening) return
     this.stopPoint = this.position / sixteenth(this.project.sequence)
     this.stopRounds = this.played
     this.stopLap = this.openingLap
@@ -1217,6 +1250,7 @@ export class MusicTransport extends EventTarget {
     if (!paused) this.openingLap = 0
     this.earlier = 0
     this.reopening = reopening
+    this.kept = undefined
     this.project.update(offset, 0)
     this.notify()
   }

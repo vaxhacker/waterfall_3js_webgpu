@@ -331,6 +331,46 @@ test('the preview and rack show a waterfall pad face with just the host program 
   }
 })
 
+test('a pad shows its slice when the sound had to wait for the chosen speaker', async t => {
+  model()
+  const { panel } = await import('./midi/device-panel.mjs')
+  const { window, row, rack, api } = await panel(t, 1, key)
+  let open
+  const ready = new Promise(done => { open = done })
+  window.AudioContext = class extends window.EventTarget {
+    state = 'running'
+    sampleRate = 24000
+    currentTime = 0
+    sinkId = ''
+    setSinkId = async id => { await ready; this.sinkId = id }
+    resume = async () => {}
+    close = async () => {}
+    createBuffer(n, length, rate) {
+      const data = Array.from({ length: n }, () => new Float32Array(length))
+      return { duration: length / rate, getChannelData: i => data[i] }
+    }
+    createBufferSource() { return { connect() {}, disconnect() {}, start() {} } }
+  }
+  const settle = () => new Promise(done => setTimeout(done))
+  const face = rack.querySelector('legowelt-drum'), root = face.shadowRoot
+  // Two slices, picked by how hard the pad is struck.
+  row().settings.write({ 'p5.chop': 2, 'p5.pick': 2 })
+  await settle()
+  ;[...root.querySelectorAll('nav button')].find(b => b.textContent.startsWith('Chop')).click()
+  api.musicOutput.set({ speaker: { id: 'headphones', label: 'Headphones' } })
+  t.after(() => api.musicOutput.set({ speaker: undefined }))
+  await settle()
+  const shown = () => root.querySelector('header output').textContent
+  root.querySelector('[data-pad="5"]').dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Enter' }))
+  await settle()
+  assert.match(shown(), /NOTE 41/)
+  assert.doesNotMatch(shown(), /SLICE/)
+  open()
+  await settle()
+  await face.updateComplete
+  assert.match(shown(), /SLICE 2/)
+})
+
 test('the Constellation instruments play the same kits and twelve held notes, in tune', () => {
   const { held, heldNames, kitNames, padCard, preparedSample, sampleNames, tunedCount } = prepared
   assert.deepEqual(kitNames, kits)

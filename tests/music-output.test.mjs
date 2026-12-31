@@ -32,6 +32,7 @@ const { outputFiles } = await build({
     export { PadInput } from '@waterfallmusic/sdk/devices/pad-input'
     export { pads } from '@waterfallmusic/sdk/devices/legowelt-pads'
     export { padNote } from '@waterfallmusic/sdk/devices/pad-voice'
+    export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
   ` },
   // The sampler brings its panel along. Lit's Node build defines it without a page.
   bundle: true, write: false, platform: 'node', format: 'iife', globalName: 'app', target: 'es2022', logLevel: 'error',
@@ -44,6 +45,20 @@ const { outputFiles } = await build({
 const script = new Script(`${outputFiles[0].text}\napp`)
 const settle = async () => { for (let i = 0; i < 8; i++) await new Promise(done => setImmediate(done)) }
 const headphones = { id: 'headphones', label: 'Headphones' }
+/** Move the clock and run the transport's 16 ms timer once. */
+const tick = (w, seconds) => {
+  w.at(seconds)
+  for (const [run, ms] of [...w.timers]) if (ms === 16) run()
+}
+/** The first channel of whatever plays at this place of the output, in seconds. */
+const heard = (w, seconds) => {
+  const at = w.ctx.start + seconds
+  const source = w.ctx.sources.findLast(({ buffer, when }) => buffer && when <= at + 1e-9)
+  let place = source.offset + at - source.when
+  if (source.loop && place >= source.loopEnd)
+    place = source.loopStart + (place - source.loopStart) % (source.loopEnd - source.loopStart)
+  return source.buffer.getChannelData(0)[Math.round(place * source.buffer.sampleRate)]
+}
 
 /** One browser page. `device` is the rate of the sound card in Hz. `refuse`
  * throws for options the browser rejects. `gate` holds back speaker changes. */
@@ -117,7 +132,7 @@ function world(t, { device = 48000 } = {}) {
     assert.equal(made.filter(ctx => ctx.state !== 'closed').length, 0, 'no output may stay open')
   })
   return {
-    ...app, page, media: mediaDevices, made,
+    ...app, context, page, media: mediaDevices, made,
     buffer: seconds => new AudioBuffer({ length: seconds * 48000 }), timers, store, project, transport,
     get ctx() { return project.audio.context },
     /** The speakers in use when each sound of an output was started. */
@@ -492,6 +507,167 @@ test('the song can get another tempo or loop range right after a new output', as
   assert.ok(Math.abs(w.transport.position - place / 1.25 - 0.1) < 1e-9)
 })
 
+test('a loop range that is gone again before the new output plays loses no delayed note', async t => {
+  // The range can come before the change of buffer, or while the output or the rack gets ready.
+  for (const chosen of ['before the change', 'while it opens']) for (const dropped of ['while it opens', 'while the rack prepares']) {
+    const w = world(t), { transport } = w, { sequence } = w.project, name = `chosen ${chosen}, dropped ${dropped}`
+    w.pad()
+    sequence.clock(120, 16)
+    // Step 16 begins at 1.875 s. A quarter of a second later it falls into the next pass, at 2.125 s.
+    sequence.setStep(1, 16, { note: 36, delayMs: 250, velocity: 100, gate: 100 })
+    // Two notes inside the range, more than the rack prepares in one turn.
+    sequence.setStep(1, 3, { note: 39, velocity: 100, gate: 50 })
+    sequence.setStep(1, 4, { note: 40, velocity: 100, gate: 50 })
+    const struck = []
+    w.devices.stackshack.create = () => ({
+      update() {}, close() {}, pulse() {},
+      trigger: (_, { time }, note) => struck.push([note, +(time - w.ctx.start).toFixed(3)]),
+    })
+    // The first look at a note says there is work, and the second does it.
+    let preparing = false
+    const known = new Set()
+    w.devices.stackshack.prepare = (_ctx, _patch, _pulse, note, ask) => {
+      if (!preparing || known.has(note)) return false
+      if (!ask) known.add(note)
+      return true
+    }
+    w.project.setConstellation({ stackshack: { ...w.fresh('stackshack'), on: true, channel: 1 } })
+    await transport.play()
+    assert.equal(transport.error, '')
+    tick(w, 2.02)
+    const range = { start: 0, length: 6 }
+    if (chosen === 'before the change') transport.setLoopRange(range)
+    let open
+    w.page.starting = new Promise(done => { open = done })
+    w.musicOutput.set({ buffer: 512 })
+    if (chosen === 'while it opens') transport.setLoopRange(range)
+    if (dropped === 'while it opens') transport.setLoopRange()
+    else preparing = true
+    // Hold back the turn in which the rack goes on preparing.
+    const turns = []
+    const { setTimeout: later } = w.context
+    if (preparing) w.context.setTimeout = run => { turns.push(run) }
+    let now = 0
+    if (preparing) t.mock.method(performance, 'now', () => now += 13)
+    struck.length = 0
+    open()
+    await settle()
+    if (dropped !== 'while it opens') {
+      assert.ok(transport.starting && turns.length, name + ': the rack is preparing')
+      transport.setLoopRange()
+      while (turns.length) { turns.shift()(); await settle() }
+      w.context.setTimeout = later
+      t.mock.restoreAll()
+    }
+    assert.deepEqual([transport.playing, transport.error], [true, ''], name)
+    assert.ok(Math.abs(transport.position - 0.02) < 1e-9, name)
+    tick(w, 0.06)
+    // The song goes on at 2.02 s, so the note is 0.105 s away.
+    assert.ok(heard(w, 0.13) > 0.1, name + ': the sampler')
+    assert.ok(struck.some(([note, at]) => note === 36 && at === 0.105), name + ': the rack')
+    transport.stop()
+  }
+})
+
+test('a page that turned with a jump stays turned in a new output', async t => {
+  const w = world(t), { transport, project } = w, { sequence } = project
+  sequence.clock(120, 16)
+  sequence.setStep(2, 1, { velocity: 1, bar: 4 })
+  const patch = w.generatorDefaults(w.generators.onedrop)
+  const use = extra => sequence.setGenerator(1, { active: 'onedrop', patches: { onedrop: { ...patch, ...extra } } })
+  use({})
+  // Each bar of the synth holds its lowest note as a level, so the page can be read.
+  project.receive('Wf33', 1)
+  project.receiver.render = () => {
+    const bar = 2, sound = new w.context.AudioBuffer({ numberOfChannels: 2, length: sequence.seconds * 48000 })
+    for (let i = 0; i < sequence.bars; i++) {
+      const notes = sequence.messages().filter(({ bytes, seconds }) => bytes[0] === 144 && Math.floor(seconds / bar + 1e-9) === i)
+      sound.getChannelData(0).fill(Math.min(...notes.map(({ bytes }) => bytes[1])), i * bar * 48000, (i + 1) * bar * 48000)
+    }
+    return sound
+  }
+  // Step 25 to 40, so the song jumps at 5 s, in the middle of a bar.
+  transport.setLoopRange({ start: 24, length: 16 })
+  await transport.play()
+  tick(w, 3)
+  const old = heard(w, 3)
+  use({ cue: 2, armed: 8, boundary: 16 })
+  for (const seconds of [3.97, 4.01]) tick(w, seconds)
+  await new Promise(done => setTimeout(done, 60))
+  tick(w, 4.96)
+  const next = heard(w, 5.01)
+  assert.notEqual(next, old)
+  // After the jump, and before the timer has noticed it.
+  w.at(5.005)
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.equal(transport.error, '')
+  assert.equal(heard(w, 0.005), next)
+})
+
+test('Shift+Space goes on from a pause while the output is replaced', async t => {
+  const w = world(t), { transport } = w
+  await transport.play()
+  w.at(0.17)
+  transport.pause()
+  await transport.play()
+  w.at(0.6)
+  const place = transport.position
+  let open
+  w.page.starting = new Promise(done => { open = done })
+  w.musicOutput.set({ buffer: 512 })
+  await settle()
+  assert.ok(transport.starting)
+  transport.pause()
+  open()
+  await settle()
+  transport.playOn()
+  await settle()
+  assert.ok(transport.playing)
+  assert.ok(Math.abs(transport.position - place) < 1e-9, `${transport.position} instead of ${place}`)
+})
+
+test('an undo that makes the song shorter plays on while the output starts', async t => {
+  for (const first of [true, false]) {
+    const w = world(t), { transport } = w, { sequence } = w.project
+    sequence.clock(120, 24)
+    transport.loop = false
+    let open
+    if (first) transport.seek(2.35)
+    else {
+      await transport.play()
+      w.at(2.35)
+    }
+    w.page.starting = new Promise(done => { open = done })
+    if (first) void transport.play()
+    else w.musicOutput.set({ buffer: 512 })
+    await settle()
+    assert.ok(transport.starting)
+    // Three seconds become two. A running song goes on at 0.35 s as well.
+    assert.ok(transport.revise(false, undefined, false, () => { sequence.clock(120, 16); return true }))
+    open()
+    await settle()
+    assert.deepEqual([transport.playing, transport.error], [true, ''])
+    assert.ok(Math.abs(transport.position - 0.35) < 1e-9, String(transport.position))
+    assert.ok(Math.abs(w.ctx.end - w.ctx.start - 1.65) < 1e-9, 'it ends with the song')
+    transport.stop()
+  }
+})
+
+test('Play tries the speaker again on an output that is already open', async t => {
+  const w = world(t)
+  await w.project.audio.resume()
+  const { ctx } = w
+  w.page.missing.add('headphones')
+  w.musicOutput.set({ speaker: headphones })
+  await settle()
+  assert.equal(ctx.sinkId, '')
+  // Plugged in again.
+  w.page.missing.clear()
+  await w.transport.play()
+  assert.deepEqual([w.ctx === ctx, ctx.sinkId], [true, 'headphones'])
+})
+
 test('bars played before a page turned keep their notes in a new output', async t => {
   const w = world(t), { sequence } = w.project
   sequence.clock(120, 16)
@@ -542,6 +718,35 @@ test('the pads of a device play through the chosen speaker', async t => {
   assert.deepEqual([...new Set(w.from(ctx))], ['headphones'])
   input.stop()
   assert.equal(ctx.state, 'closed')
+  // What was played while it opened keeps its rhythm: one strike below the pad's
+  // threshold, then three taps, 100 ms apart, that hold their pad for a moment only.
+  w.page.gate = new Promise(done => { open = done })
+  let now = 1000
+  const clock = t.mock.method(performance, 'now', () => now)
+  const gated = { ...face, patch: { ...patch, 'p0.play': 1, 'p0.sensitivity': 80 } }, lit = []
+  input.down(gated, note, 25, 'soft', () => lit.push('soft'))
+  input.up('soft')
+  for (let i = 0; i < 3; i++) {
+    now += 100
+    input.down(gated, note, 100, 'tap', () => lit.push('tap'))
+    input.up('tap')
+  }
+  open()
+  await settle()
+  const replay = w.made.at(-1), peaks = []
+  // Play the blocks one by one, as the browser would.
+  for (let i = 0; i < replay.sources.length; i++) {
+    const { buffer, when, onended } = replay.sources[i]
+    peaks.push(buffer.getChannelData(0).reduce((top, x) => Math.max(top, Math.abs(x)), 0))
+    replay.currentTime = when + buffer.duration
+    onended()
+  }
+  clock.mock.restore()
+  assert.deepEqual(lit, ['tap', 'tap', 'tap'])
+  // Blocks of 16 ms: the taps begin with the first block at or after 100, 200 and 300 ms.
+  const begins = peaks.flatMap((peak, i) => (peak > 0.6 && !(peaks[i - 1] > 0.6) ? [i] : []))
+  assert.deepEqual(begins, [7, 13, 19])
+  assert.equal(replay.state, 'closed')
   // On the system default a strike sounds at once.
   w.page.gate = undefined
   w.musicOutput.set({ speaker: undefined })

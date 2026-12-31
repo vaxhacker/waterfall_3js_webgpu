@@ -139,6 +139,8 @@ class LegoweltDrum extends LitElement {
       if (pad === this.pad) {
         this.playedSlice = slice
         if (this.tab === 'Chop') this.last += '  ·  SLICE ' + (slice + 1)
+        // The sound can start later, once the chosen speaker is ready.
+        this.requestUpdate()
       }
     })
     this.requestUpdate()
