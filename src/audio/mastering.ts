@@ -687,20 +687,10 @@ export function masterCurve(
 
 export function masterResponse(
   sections: readonly MasterSection[], rate: number, engine: number, oversample: boolean,
-  wet: number, dry: number, moving: readonly MasterSection[] = [],
+  wet: number, dry: number,
 ): (hz: number) => number {
   const level = (x: number, y: number) => eqResponseDb(Math.hypot(dry + wet * x, wet * y))
-  if (!wet || !(sections.length || moving.length)) return () => level(1, 0)
-  if (moving.length) {
-    // Moving bands run ahead of the engine in minimum phase. Weigh the two
-    // before the dry sound joins, so phase still counts.
-    const still = complexResponse(sections, rate, engine, oversample)
-    const ahead = digitalResponse(moving.map(point => movingCoefficients(point, rate, engine, oversample)))
-    return hz => {
-      const a = still(hz), b = ahead(2 * Math.PI * Math.min(.5, hz / rate))
-      return level(a.x * b.x - a.y * b.y, a.x * b.y + a.y * b.x)
-    }
-  }
+  if (!wet || !sections.length) return () => level(1, 0)
   const response = complexResponse(sections, rate, engine, oversample)
   return hz => {
     const { x, y } = response(hz)
@@ -708,8 +698,8 @@ export function masterResponse(
   }
 }
 
-/** A moving band solves its filter at the mix rate. It keeps the curve of its
- * engine, except that 2x engines use the matched one, which is what they aim for. */
+/** A moving band solves its change at the mix rate, on the curve of its engine.
+ * The 2x engines use the matched one, which is what they aim for. */
 export function movingCoefficients(point: MasterSection, rate: number, engine: number, doubled: boolean): Biquad {
   return followsAnalog(engine) || (doubled && canOversample(engine))
     ? matchedCoefficients(point, rate) : masterCoefficients(point, rate)

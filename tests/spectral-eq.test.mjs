@@ -316,6 +316,30 @@ test('a bell narrower than the transform still moves at its center', () => {
   }
 })
 
+test('a narrow bell in the bass moves its own note and leaves the octave above', () => {
+  // The bins are 23 Hz apart. Some of these sit on a bin, some between two.
+  const length = 2 * rate
+  for (const hz of [35, 47, 58, 70.3, 100, 117.2]) {
+    const cut = f => {
+      const x = sine(length, f, .3), narrow = { hz, q: 20, shape: 'peaking', range: -24, threshold: -80, attack: .001, release: .05 }
+      return tone(render(spectralEQ(rate, [narrow]), [x])[0], f, rate, length) - tone(x, f, rate, length)
+    }
+    assert.ok(cut(hz) < -16, hz + ' Hz ' + cut(hz))
+    assert.ok(cut(2 * hz) > -2, 2 * hz + ' Hz ' + cut(2 * hz))
+  }
+})
+
+test('a reading is the move that is played, and a band without bins reads silence', () => {
+  const narrow = { hz: 3000, q: 8, shape: 'peaking', range: -24, threshold: -40, attack: .001, release: .05 }
+  const dsp = spectralEQ(rate, [narrow]), x = sine(rate, 3000, .5), [y] = render(dsp, [x])
+  const played = tone(y, 3000, rate / 2, rate) - tone(x, 3000, rate / 2, rate)
+  assert.ok(Math.abs(dsp.read()[0][0] - played) < 1.5, dsp.read()[0][0] + ' against ' + played)
+  // 20 kHz is past the end at a rate of 32 kHz.
+  const past = spectralEQ(32000, [{ ...narrow, hz: 20000, q: 20 }])
+  render(past, [x])
+  assert.deepEqual(past.read(), [[0, -300, -300]])
+})
+
 test('readings give the largest move of every band', () => {
   const x = sine(rate, 3000, .25), dsp = spectralEQ(rate, [bell, { ...bell, hz: 200 }])
   render(dsp, [x, x])

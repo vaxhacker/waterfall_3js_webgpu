@@ -384,7 +384,7 @@ export function createEqualizer<B extends EQBus>(
         })
         if (loading) ready = Promise.all([ready, loading]).then(() => {})
       }
-      const rest = (lane: Plan['lanes'][0]) => ({ ...lane, filters: lane.resting, moving: [], spectral: [] })
+      const rest = (lane: Plan['lanes'][0]) => ({ ...lane, moving: [], spectral: [] })
       plan = { ...plan, lanes: [rest(plan.lanes[0]), rest(plan.lanes[1])] }
     }
     const wait = eqDelay(plan, ctx.sampleRate) / ctx.sampleRate

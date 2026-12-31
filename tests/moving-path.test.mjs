@@ -134,6 +134,28 @@ test('turning a still dial keeps the envelope, and every processor closes in the
   assert.ok(created.every(node => node.sent.includes('close')))
 })
 
+test('a dial that turns fast is not designed at every step, but its last place counts and a bounce gets them all', async t => {
+  const settings = { ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 }
+  // Every design takes five milliseconds here.
+  let clock = performance.now()
+  t.mock.method(performance, 'now', () => clock += 5)
+  for (const [live, now, later] of [[true, [1010], [1010, 1030]], [false, [1010, 1020, 1030], [1010, 1020, 1030]]]) {
+    const { ctx, created } = studio(rate, biquad)
+    if (live) delete ctx.startRendering
+    const eq = createEqualizer(ctx, 'audio')
+    eq.update(settings)
+    await eq.ready
+    const [mover] = created.filter(node => node.name === dynamicProcessor)
+    const sent = () => mover.sent.flatMap(data => data.lanes ? [data.lanes[0][0].hz] : [])
+    for (const hz of [1010, 1020, 1030]) eq.update({ ...settings, audioEqCHz: hz })
+    assert.deepEqual(sent(), now)
+    await new Promise(done => setTimeout(done, 60))
+    assert.deepEqual(sent(), later)
+    eq.disconnect()
+    assert.ok(mover.sent.includes('close'))
+  }
+})
+
 test('readings arrive only while a view is open', async () => {
   const { eq, hear } = await opened({ ...base, audioEqEngine: 5, audioEqCRange: -12, audioEqCThreshold: -50 })
   const x = sine(.3, .2, 1000)

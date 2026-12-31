@@ -1,5 +1,5 @@
 import { collisions, type CollisionRegion, type CollisionView } from '@waterfallsim/sdk/audio/eq-collision'
-import { averageSpectrum, fitBands, matchCurve, type SpectrumLevels } from '@waterfallsim/sdk/audio/eq-match'
+import { averageSpectrum, fitBands, matchCurve, type MatchCurve } from '@waterfallsim/sdk/audio/eq-match'
 import { isLinearPhase, matchedEngine } from '@waterfallsim/sdk/audio/mastering'
 import { bandID, bands, eqKey, outputEQDefaults, type EQField, type EQScope, type Tuning } from '@waterfallsim/sdk/audio/eq/bands'
 
@@ -13,8 +13,8 @@ const types = { peaking: 0, lowshelf: 1, highshelf: 2 } as const
 
 /** The dials that give one channel the balance of another. They replace the
  * first curve. Loudness stays as it is. */
-export function matchTuning(source: SpectrumLevels, reference: SpectrumLevels, rate: number, engine: number) {
-  const list = fitBands(matchCurve(source, reference), { rate, bands: bands.length })
+export function matchTuning(curve: MatchCurve, rate: number, engine: number) {
+  const list = fitBands(curve, { rate, bands: bands.length })
   const patch: Partial<Tuning<'audio'>> = {}
   const set = (field: EQField, value: number) => { patch[eqKey('audio', field)] = value }
   // The bands are fitted on the analog curve. Pick the engine that follows it
@@ -47,6 +47,13 @@ export function compareEQ(mine: EQScope, theirs: EQScope) {
   let view: CollisionView | undefined
   let idle = 0, checked = 0, shared = false
   const heard = () => Math.min(before.read().seconds, reference.read().seconds)
+  /** The balance between the two so far. Sounds that never meet in one range have none. */
+  function balance() {
+    checked = heard()
+    const curve = matchCurve(before.read().levels, reference.read().levels)
+    shared = checked >= enough && curve.weight.some(value => value > 0)
+    return shared ? curve : undefined
+  }
   return {
     /** Call it a few times a second with the time since the last call. */
     read(seconds: number): readonly CollisionRegion[] {
@@ -63,14 +70,15 @@ export function compareEQ(mine: EQScope, theirs: EQScope) {
     },
     get ready() {
       const seconds = heard()
-      // Two sounds that never meet in one range have no balance to compare.
-      if (seconds >= enough && (seconds > checked + 1 || (!shared && !checked))) {
-        checked = seconds
-        shared = matchCurve(before.read().levels, reference.read().levels).weight.some(value => value > 0)
-      }
+      // The panel asks several times a second, and the average moves slowly.
+      if (seconds >= enough && (seconds > checked + 1 || checked < enough)) balance()
       return shared
     },
-    match: (rate: number, engine: number) => matchTuning(before.read().levels, reference.read().levels, rate, engine),
+    /** Undefined when there is nothing to compare, also if there was a moment ago. */
+    match(rate: number, engine: number) {
+      const curve = balance()
+      return curve && matchTuning(curve, rate, engine)
+    },
     close() { for (const reader of readers) reader.close() },
   }
 }

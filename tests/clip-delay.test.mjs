@@ -25,9 +25,22 @@ function desk() {
   ctx.audioWorklet.addModule = async url => { await gate; return install(url) }
   ctx.createBufferSource = () => {
     const node = ctx.createGain()
-    node.start = (time, offset) => { node.started = true; starts.push({ time, offset }) }
+    const start = { time: 0, offset: 0, stopped: undefined }
+    node.start = (time, offset) => { node.started = true; starts.push(Object.assign(start, { time, offset })) }
     // As a browser does.
-    node.stop = () => { if (!node.started) throw new DOMException('Not started', 'InvalidStateError') }
+    node.stop = time => {
+      if (!node.started) throw new DOMException('Not started', 'InvalidStateError')
+      start.stopped = time ?? ctx.currentTime
+    }
+    return node
+  }
+  // Nothing here listens to a fade.
+  const gain = ctx.createGain
+  ctx.createGain = () => {
+    const node = gain()
+    node.gain.linearRampToValueAtTime ??= () => {}
+    node.gain.cancelScheduledValues ??= () => {}
+    node.gain.setValueAtTime ??= () => {}
     return node
   }
   ctx.createStereoPanner = () => Object.assign(ctx.createGain(), { pan: { setTargetAtTime() {} } })
@@ -65,6 +78,53 @@ test('a bounce from zero has no time to start early and keeps the clips together
   near(starts[0].time, late)
   near(starts[1].time, 0)
   assert.deepEqual(starts.map(start => start.offset), [0, 0])
+  hosted.close()
+})
+
+test('a strip that nobody hears holds nothing back, and a host can leave the lead itself', () => {
+  const { ctx, starts } = desk(), clips = deck(), into = () => [ctx.createGain(), ctx.createGain()]
+  near(clips.lead(rate), late)
+  // The host starts its first bar after the lead: the late clip starts at zero.
+  clips.patchClips(ctx, into(), late, 0, false).close()
+  near(starts[0].time, late)
+  near(starts[1].time, 0)
+  clips.setStrip(1, spectral, 0, 0, false)
+  clips.patchClips(ctx, into(), 0, 0, false, .25).close()
+  near(starts[2].time, 0)
+  // Every pass of a bounce without a lead waits as long as the first.
+  clips.setStrip(1, spectral, 1, 0, false)
+  starts.length = 0
+  const hosted = clips.patchClips(ctx, into(), 0, 0, false, .25)
+  assert.deepEqual(starts.map(({ time }) => Math.round(time * rate)), [2048, 0, 12000 + 2048, 12000])
+  hosted.close()
+  clips.setStrip(1, outputEQDefaults, 1, 0, false)
+  assert.equal(clips.lead(rate), 0)
+})
+
+test('turning Spectral on or off moves every pass to its new place', () => {
+  const { ctx, starts } = desk(), clips = deck()
+  clips.setStrip(1, outputEQDefaults, 1, 0, false)
+  const hosted = clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .25, 0, true, .25)
+  // The second pass is already cued. Both wait.
+  const mine = () => starts.filter((_, i) => ![0, 2].includes(i)).filter(start => start.stopped === undefined)
+  assert.deepEqual(starts.map(({ time }) => time), [.25, .25])
+  ctx.currentTime = .1
+  hosted.schedule()
+  assert.deepEqual(mine().map(({ time }) => time), [.25, .5])
+  clips.setStrip(1, spectral, 1, 0, false)
+  mine().forEach(({ time, offset }, i) => { near(time, .25 + i * .25 - late); near(offset, 0) })
+  // In the middle of the first pass: it carries on from where it should be by now.
+  ctx.currentTime = .26
+  clips.setStrip(1, outputEQDefaults, 1, 0, false)
+  const [playing, waiting] = mine()
+  near(playing.time, .26)
+  near(playing.offset, .01)
+  near(waiting.time, .5)
+  // The old one fades out. Other edits leave the clips alone.
+  assert.equal(starts.filter(({ stopped }) => stopped > .26).length, 1)
+  const count = starts.length
+  clips.setStrip(1, { ...outputEQDefaults, audioEqCGain: 3 }, .5, 0, false)
+  assert.equal(starts.length, count)
   hosted.close()
 })
 

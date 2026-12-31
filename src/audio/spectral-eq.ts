@@ -87,6 +87,8 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
       // Each bin's place between no move and the full range, after attack and release.
       share: new Float64Array(half + 1),
       open: false, spread: detector, width: 1 / 12,
+      // The largest move of the last frame in dB, and its bin
+      move: 0, place: 0,
       from: 0, to: -1, range: 0, threshold: 0, tilt: 0, attack: 1, release: 1,
     }
   }
@@ -100,6 +102,7 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     const numbers = [hz, q, pairs, range, attack, release, tilt, width, threshold === 'auto' ? 0 : threshold]
     unit.range = numbers.every(Number.isFinite) ? Math.min(30, Math.max(-30, range)) : 0
     if (!unit.range) {
+      unit.move = 0
       unit.share.fill(0)
       unit.open = false
       return
@@ -122,8 +125,10 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     unit.from = half + 1
     unit.to = -1
     for (let k = 0; k <= half; k++) {
-      // A bell can be narrower than the bins. Its center still has to move.
-      const at = shape === 'peaking' ? Math.min(k + 1.5, Math.max(k - 1.5, hz * size / rate)) : k
+      // A bell can be narrower than the bins. Its center still has to move, so
+      // each bin counts from its nearest point, just short of the next bin. A
+      // bell at 35 or 47 Hz then has its cut, and the octave above moves 1.5 dB.
+      const at = shape === 'peaking' ? Math.min(k + .96, Math.max(k - .96, hz * size / rate)) : k
       const weight = tool.spectralWeight(curve, at * rate / size)
       unit.weight[k] = weight
       if (!weight) unit.share[k] = 0
@@ -170,6 +175,8 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     const { from, to, range, threshold, tilt, attack, release, share, weight, spread } = unit
     const relative = Number.isNaN(threshold)
     unit.open = false
+    unit.move = 0
+    unit.place = from
     for (let k = from; k <= to; k++) {
       const over = relative ? level[k]! - around[k]! : level[k]! + tilt * octaves[k]! - threshold
       const target = over > -3 ? tool.spectralMove(over, range) / range : 0
@@ -196,7 +203,12 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
     for (let k = from; k <= to; k++) sum[k + 1] = sum[k]! + peak[k]!
     for (let k = from; k <= to; k++) {
       const first = Math.max(from, spread.near[k]!), last = Math.min(to, spread.far[k]!) + 1
-      total[k] = total[k]! + range * weight[k]! * (sum[last]! - sum[first]!) / (last - first)
+      const move = range * weight[k]! * (sum[last]! - sum[first]!) / (last - first)
+      total[k] = total[k]! + move
+      if (Math.abs(move) > Math.abs(unit.move)) {
+        unit.move = move
+        unit.place = k
+      }
     }
   }
 
@@ -239,6 +251,7 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
   function rest() {
     for (let i = 0; i < slots.length; i++) {
       const unit = slots[i]!
+      unit.move = 0
       if (!unit.open) continue
       unit.open = false
       for (let k = unit.from; k <= unit.to; k++) {
@@ -323,17 +336,11 @@ function kernel(rate: number, initial: readonly SpectralBand[], tool: typeof too
 
   /** For each band the largest move right now in dB, with the level and the threshold there. */
   function read() {
-    return slots.map(({ from, to, range, share, weight, tilt, threshold, open }) => {
-      let place = from, most = 0
-      if (open) for (let k = from; k <= to; k++) {
-        const move = share[k]! * weight[k]!
-        if (move > most) {
-          most = move
-          place = k
-        }
-      }
+    return slots.map(({ from, to, move, place, tilt, threshold }): [number, number, number] => {
+      // A narrow band past the last bin has nothing to hear.
+      if (from > to) return [0, -300, -300]
       const relative = Number.isNaN(threshold)
-      return [range * most, level[place]! + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold] as [number, number, number]
+      return [move, level[place]! + (relative ? 0 : tilt * octaves[place]!), relative ? around[place]! : threshold]
     })
   }
 

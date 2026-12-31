@@ -356,6 +356,7 @@ export class Equalizer extends SettingsPanel {
     const patch: Patch = {}
     const { at, bounded } = this.book
     const tuning = this.comparison.session.match(this.rate, this.base[at('Engine')])
+    if (!tuning) return
     for (const [key, value] of Object.entries(tuning)) {
       const field = at(key.slice('audioEq'.length) as EQField)
       patch[field] = bounded(field, value)
@@ -936,7 +937,7 @@ export class Equalizer extends SettingsPanel {
     const { at } = this.book, scale = this.settings[at('Scale')] / 100
     return Math.max(0, ...points.map(({ active, gain, type }, i) => {
       const range = this.settings[at(`${bandID(this.lane, bands[i]!.id)}Range`)]
-      return active && range && hasGain(type) ? Math.min(30, Math.abs(gain + range)) * scale : 0
+      return active && range && hasGain(type) ? Math.min(30, Math.abs(gain + range)) * Math.abs(scale) : 0
     }))
   }
   private response(plot: ReturnType<typeof preview>) {

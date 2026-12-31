@@ -99,7 +99,9 @@ export async function checkMastering(page, source) {
           slopeChecks++
         }
         // The corner, from the definition of each shape.
-        near(heard[3], type.endsWith('pass') ? -3.01 : type === 'peaking' ? 12 : 9.58, .1, label + ' corner')
+        // Q lifts the corner of a cut. A 6 dB one has no Q, and a shelf is half way.
+        const lift = label.endsWith('· 6 dB/oct') ? 0 : 20 * Math.log10(1.2)
+        near(heard[3], type.endsWith('pass') ? -3.01 + lift : type === 'peaking' ? 12 : 6, .1, label + ' corner')
       }))
       if (results.length !== filterChoices.length) throw Error('Missing slopes')
     }

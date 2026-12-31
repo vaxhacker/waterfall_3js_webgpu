@@ -61,7 +61,7 @@ Each curve has eight bands. **Stereo** shares a curve. **Mid/Side** and **Left/R
 3. **Attack** and **Release** follow the frequency of the band. The middle of each dial suits most sounds.
 4. Turn on **Spectral** to move only the frequencies that stick out inside the band. This adds 2,048 frames of delay at 48 kHz.
 
-A dot beside the handle shows where the band is right now. Gain and Range together stop at 30 dB. A moving band works in minimum phase ahead of the chosen engine, and at rest it plays exactly the curve of a still one. With Range at zero nothing is added to the signal path.
+A dot beside the handle shows where the band is right now. Gain and Range together stop at 30 dB. The chosen engine plays every band at rest. Only the movement is added in minimum phase, so a band that rests sounds the same with or without Range. With Range at zero nothing is added to the signal path.
 
 ## Compare two channels
 

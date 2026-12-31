@@ -475,7 +475,7 @@ export class MusicTransport extends EventTarget {
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
       this.previous = ctx.currentTime
-      this.start = this.previous + 0.055
+      this.start = this.previous + 0.055 + this.project.clips.lead(ctx.sampleRate)
       const origin = this.start - this.offset
       this.activeDuration = this.duration
       const end = this.repeat ? Infinity : origin + this.activeDuration
@@ -577,7 +577,9 @@ export async function renderSong(
   source?: AudioTap,
 ) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > 600) throw RangeError('Export up to ten minutes')
-  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000), 48000)
+  // A clip strip can need time before the first bar. Render it and cut it off.
+  const lead = project.clips.lead(48000), extra = Math.round(lead * 48000)
+  const ctx = new OfflineAudioContext(2, Math.ceil(seconds * 48000) + extra, 48000)
   const song = new MusicProject()
   song.instruments.legacy = project.instruments.legacy
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
@@ -606,7 +608,7 @@ export async function renderSong(
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
   const update = () => {
-    mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
+    mix.updateScene(song.frame(Math.max(0, ctx.currentTime - lead), true, true), ctx.currentTime, undefined, undefined, false, 0)
     gates?.schedule()
     mix.schedule(ctx.currentTime)
     releaseParts?.pump()
@@ -624,7 +626,7 @@ export async function renderSong(
       mix.output.disconnect(ctx.destination)
       tap.node.connect(ctx.destination)
     }
-    gates = new MidiGates(song, mix, ctx, 0, 0, seconds)
+    gates = new MidiGates(song, mix, ctx, lead, lead, lead + seconds)
     releaseParts = startParts(
       mix,
       ctx,
@@ -635,11 +637,11 @@ export async function renderSong(
         0,
         Math.ceil(seconds / sequence.seconds - 1e-9) - 1,
       ),
-      0,
-      0,
-      seconds,
+      lead,
+      lead,
+      lead + seconds,
     )
-    release = clips(mix, ctx, song, project.clips, 0, 0, false)
+    release = clips(mix, ctx, song, project.clips, lead, 0, false)
     await Promise.all([mix.ready, release.ready])
     // Install the next boundary while still suspended. Offline rendering can
     // outrun an awaited resume and pass the next boundary in a single callback.
@@ -657,7 +659,10 @@ export async function renderSong(
     }
     const pumping = drive()
     const [buffer] = await Promise.all([ctx.startRendering(), pumping])
-    return buffer
+    if (!extra) return buffer
+    const cut = new AudioBuffer({ numberOfChannels: 2, length: buffer.length - extra, sampleRate: 48000 })
+    for (let side = 0; side < 2; side++) cut.copyToChannel(buffer.getChannelData(side).subarray(extra), side)
+    return cut
   } finally {
     tap?.close()
     release?.close()

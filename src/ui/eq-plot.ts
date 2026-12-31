@@ -21,7 +21,9 @@ const classicGain = [minGain, maxGain, .1] as const
 const masteringGain = [minGain, maxGain, .04] as const
 export const gainRange = (mastering?: boolean) => mastering ? masteringGain : classicGain
 const classicSpan = 18
-export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain]
+// A moving band goes past the gain dial, to 30 dB.
+const maxSpan = 30
+export const zoomSteps = [0, 3, 6, 12, classicSpan, maxGain, maxSpan]
 // 20 Hz to 20 kHz spans three decades. 720 equal steps give 240 per decade, with
 // both endpoints included. The centre sits at √(20 × 20000) ≈ 632.46 Hz.
 export { plotFrequencies }
@@ -269,7 +271,7 @@ export class EqPlot extends LitElement {
       if (!response) continue
       for (const db of response) extent = Math.max(extent, Math.abs(db))
     }
-    return zoomSteps.find(step => step && extent <= step) ?? maxGain
+    return zoomSteps.find(step => step && extent <= step) ?? maxSpan
   }
   private canEditQ(point: TonePoint) {
     return slopeQ(point.shape ?? 0, this.mastering) !== 'fixed'

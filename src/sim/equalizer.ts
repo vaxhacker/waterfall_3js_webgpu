@@ -405,17 +405,14 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
     // Region audition and Hunt instead replace them with listening filters.
     const subset = selected ? points.filter((_, index) => selected.includes(index)) : points
     const moving = isolate === undefined ? subset.map(point => movement(point, i)) : []
-    const whole = moving.map(band => band && !band.spectral)
     const filters =
       active && isolate !== undefined
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
-        : stages(subset.filter((_, k) => !whole[k]), scale, adaptive, chosen > 0, sloped)
+        : stages(subset, scale, adaptive, chosen > 0, sloped)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
-    // The same lane without anything moving, until the audio thread is ready.
-    const resting = bus === 'audio' && whole.some(Boolean) ? stages(subset, scale, adaptive, chosen > 0, sloped) : filters
-    return { filters, level, resting, ...pick(moving) }
+    return { filters, level, ...pick(moving) }
   }
   return {
     engine, oversample, common,
@@ -499,11 +496,10 @@ export function eqResponse<B extends EQBus>(
   const channel = plan.lanes[plan.mode ? lane : 0]
   if (plan.engine) {
     const wet = plan.wet * channel.level
-    const moving = channel.moving.flatMap(band => movingSections(band, band.gain * band.scale))
-    return masterResponse([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, wet, plan.dry, moving)
+    return masterResponse([...plan.common, ...channel.filters], rate, plan.engine, plan.oversample, wet, plan.dry)
   }
   const angle = (hz: number) => Math.min(0.49, hz / rate) * 2 * Math.PI
-  const sections = [...plan.common, ...channel.resting].map(({ hz, gain, type, q }) =>
+  const sections = [...plan.common, ...channel.filters].map(({ hz, gain, type, q }) =>
     coefficients(type, angle(hz), gain, q),
   )
   return responseAt(sections, angle, plan.wet * channel.level, plan.dry)

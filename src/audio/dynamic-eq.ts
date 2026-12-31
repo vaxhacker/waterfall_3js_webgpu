@@ -1,6 +1,8 @@
-/** Bands that move with their own level. The audio thread solves one filter
- * per band whose gain can change on every sample. Everything that needs a
- * filter design is prepared here first and sent as a table. */
+/** Bands that move with their own level. The still EQ keeps every band at rest,
+ * whatever its engine. Here each one adds only its change: the filter at the
+ * gain of this sample, after the inverse of the filter at rest. With no
+ * movement the two cancel and the sound passes untouched.
+ * Everything that needs a filter design is prepared first and sent as a table. */
 type Biquad = readonly [number, number, number, number, number, number]
 type Three<T> = readonly [T, T, T]
 type Terms = readonly [number, number, number, number, number]
@@ -12,8 +14,11 @@ const reach = 30
 
 export interface DynamicTable {
   sections: number
-  /** Five terms a section, from -30 to 30 dB. */
+  /** Five terms a section, for gains from -30 to 30 dB. */
   rows: Float64Array
+  /** The gains that are filled in. */
+  low: number
+  high: number
 }
 export interface DynamicBand {
   /** Leave it out of an update to keep the last one. */
@@ -50,13 +55,17 @@ export function sectionTerms([b0, b1, b2, a0, a1, a2]: Biquad): Terms {
   return [Math.sqrt(l / h), m / root, direct, (2 * (b0 - b2) - direct * m) / root, (b0 + b1 + b2) / l - direct]
 }
 
-/** `design` returns one band's sections at a gain in dB, never at 0. */
-export function dynamicTable(design: (db: number) => readonly Biquad[]): DynamicTable {
+/** `design` returns one band's sections at a gain in dB, never at 0. Eight
+ * steep sections cost a tenth of a millisecond for each gain, so ask only for
+ * the gains that the band can reach. */
+export function dynamicTable(design: (db: number) => readonly Biquad[], low = -reach, high = reach): DynamicTable {
   const half = reach * perDb
   const sections = design(-reach).length, stride = sections * 5
   const rows = new Float64Array((2 * half + 1) * stride)
+  // The filter reads four neighbors, all on one side of 0 dB, and 0 itself needs three on both.
+  const wanted = (i: number) => Math.abs(i - half) <= 3 || (i >= half + low * perDb - 3 && i <= half + high * perDb + 3)
   for (let i = 0; i <= 2 * half; i++) {
-    if (i === half) continue
+    if (i === half || !wanted(i)) continue
     const bank = design((i - half) / perDb)
     if (bank.length !== sections) throw RangeError('A band changed its number of sections')
     for (const [k, section] of bank.entries()) rows.set(sectionTerms(section), i * stride + 5 * k)
@@ -73,7 +82,7 @@ export function dynamicTable(design: (db: number) => readonly Biquad[]): Dynamic
       rows[p] = limit > 0 ? limit : pair(1)
     }
   }
-  return { sections, rows }
+  return { sections, rows, low, high }
 }
 
 /** Runs in the worklet from its own source text, so it only uses what is
@@ -90,9 +99,13 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
   function strip(first: DynamicBand, ears: number) {
     let band = first, table = first.table!
     const { sections } = table, stride = 5 * sections
-    const terms = new Float64Array(stride), from = new Float64Array(stride), solve = new Float64Array(sections)
-    const state = new Float64Array(2 * sections * ears), memory = new Float64Array(3 * ears)
-    let blend = 0, tuned = NaN
+    // One set of terms at rest, one for this sample, and where a blend began.
+    const still = new Float64Array(stride), terms = new Float64Array(stride)
+    const stillFrom = new Float64Array(stride), from = new Float64Array(stride)
+    // The inverse of the filter at rest, with the divisor of each section.
+    const undo = new Float64Array(stride), open = new Float64Array(sections), solve = new Float64Array(sections)
+    const state = new Float64Array(4 * sections * ears), memory = new Float64Array(3 * ears)
+    let blend = 0, tuned = NaN, rested = NaN
     let gain = band.gain * band.scale, scale = band.scale
     let power = 0, baseline = -300, seed = 0, threshold = -300, level = -300
     let up = 0, down = 0, rise = 0, fall = 0
@@ -102,18 +115,17 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
       rms = coefficient(Math.max(.002, 1 / band.hz))
       attack = coefficient(band.attack)
       release = coefficient(band.release)
-      fade = Math.exp(-band.hz / (2 * rate))
+      // Down by 4 dB in the half cycle between two peaks, twice as fast as the level.
+      fade = Math.exp(-band.hz / rate)
       seedFrames = Math.ceil(rate * Math.max(.01, 2 / band.hz))
       span = Math.max(-30 - band.gain, Math.min(30 - band.gain, band.range))
     }
     configure()
 
-    function tune(db: number) {
-      if (db === tuned && !blend) return
-      // The last frame of a blend still holds a trace of the old curve.
-      tuned = blend ? NaN : db
-      const { rows } = table
-      const u = (db + 30) * steps
+    /** Read the sections at one gain from the table. */
+    function look(db: number, into: Float64Array, before: Float64Array) {
+      const { rows, low, high } = table
+      const u = (Math.max(low, Math.min(high, db)) + 30) * steps
       const index = Math.min(2 * half - 1, Math.floor(u))
       // Four neighboring gains, never across 0 dB, where the slope can break.
       const origin = index < half ? 0 : half
@@ -131,11 +143,35 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
           const lo = rows[index * stride + i]!, hi = rows[(index + 1) * stride + i]!
           v = Math.max(Math.min(lo, hi), Math.min(Math.max(lo, hi), v))
         }
-        terms[i] = blend ? v + (from[i]! - v) * blend / blendFrames : v
+        into[i] = blend ? v + (before[i]! - v) * blend / blendFrames : v
       }
+    }
+    function tune(db: number) {
+      if (db === tuned && !blend) return
+      // The last frame of a blend still holds a trace of the old curve.
+      tuned = blend ? NaN : db
+      look(db, terms, from)
       for (let i = 0; i < sections; i++) {
         const g = terms[5 * i]!
         solve[i] = 1 / (1 + g * (g + terms[5 * i + 1]!))
+      }
+    }
+    /** Turn the filter at rest over: its zeros become the poles. */
+    function settle(db: number) {
+      if (db === rested && !blend) return
+      rested = blend ? NaN : db
+      look(db, still, stillFrom)
+      for (let i = 0; i < sections; i++) {
+        const j = 5 * i, g = still[j]!, k = still[j + 1]!, top = still[j + 2]!
+        // The numerator is top s² + side s + base.
+        const side = top * k + still[j + 3]!, base = top + still[j + 4]!
+        const turn = Math.sqrt(base / top), poles = side / Math.sqrt(top * base)
+        undo[j] = g * turn
+        undo[j + 1] = poles
+        undo[j + 2] = 1 / top
+        undo[j + 3] = k * turn / base - poles / top
+        undo[j + 4] = 1 / base - 1 / top
+        open[i] = 1 / (1 + undo[j]! * (undo[j]! + poles))
       }
     }
 
@@ -186,7 +222,8 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
     }
 
     // A new curve blends from this one, also before the first sound.
-    tune(Math.max(-30, Math.min(30, gain)))
+    settle(gain)
+    tune(gain)
 
     return {
       fits: (next: DynamicBand) => !next.table || next.table.sections === sections,
@@ -194,6 +231,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         if (next.table) {
           table = next.table
           from.set(terms)
+          stillFrom.set(still)
           blend = blendFrames
         }
         // A wider band hears more of what the narrow one had stored up.
@@ -212,7 +250,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
         state.fill(0)
         memory.fill(0)
         power = up = down = rise = fall = loud = blend = 0
-        tuned = NaN
+        tuned = rested = NaN
         level = -300
         scale = band.scale
         gain = band.gain * scale
@@ -224,16 +262,25 @@ export function dynamicKernel(rate: number, setup: DynamicSetup) {
           const moved = movement(one[n]!, two[n]!)
           gain += glide * (band.gain * band.scale - gain)
           scale += glide * (band.scale - scale)
-          tune(Math.max(-30, Math.min(30, gain + moved * scale)))
+          settle(gain)
+          tune(gain + moved * scale)
           if (blend) blend--
           for (let ear = 0; ear < ears; ear++) {
-            let x = sound[ear]![n]!, j = 2 * sections * ear
-            for (let i = 0; i < sections; i++, j += 2) {
-              const k = 5 * i, g = terms[k]!, a = state[j]!, b = state[j + 1]!
-              const mid = (a + g * (x - b)) * solve[i]!
-              const low = b + g * mid
+            let x = sound[ear]![n]!, j = 4 * sections * ear
+            for (let i = 0; i < sections; i++, j += 4) {
+              const k = 5 * i
+              let g = undo[k]!, a = state[j]!, b = state[j + 1]!
+              let mid = (a + g * (x - b)) * open[i]!, low = b + g * mid
               state[j] = 2 * mid - a
               state[j + 1] = 2 * low - b
+              x = undo[k + 2]! * x + undo[k + 3]! * mid + undo[k + 4]! * low
+              g = terms[k]!
+              a = state[j + 2]!
+              b = state[j + 3]!
+              mid = (a + g * (x - b)) * solve[i]!
+              low = b + g * mid
+              state[j + 2] = 2 * mid - a
+              state[j + 3] = 2 * low - b
               x = terms[k + 2]! * x + terms[k + 3]! * mid + terms[k + 4]! * low
             }
             sound[ear]![n] = x

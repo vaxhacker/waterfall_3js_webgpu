@@ -163,11 +163,14 @@ export function displayValue(key: Field, value: unknown) {
   return literalValue(key, value)
 }
 
+/** The top of a moving band's threshold dial follows the sound. */
+export const automatic = (key: string, value: number) => value > 0 && key.endsWith('Threshold') && isMoving(key)
+
 /** Keep the number and its unit where the reader needs to type it, as in WaterfallScript. */
 export function literalValue(key: Field, value: unknown) {
   if (typeof value === 'boolean') return value ? 'on' : 'off'
   if (key === 'diveShafts' && value === -1) return 'Follow caustics'
-  if (Number(value) > 0 && key.endsWith('Threshold') && isMoving(key)) return 'Auto'
+  if (automatic(key, Number(value))) return 'Auto'
   if (key === 'diveParticles' && value === -1) return 'Follow bubbles'
   if (key === 'routerBank') return readBank(value).filter(Boolean).length + ' / 8 stored'
   if (key === 'lipPlan') return lipName(value)

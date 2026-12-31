@@ -44,7 +44,7 @@ import settingsStyles from './styles/settings.css'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { LitElement, html, nothing, type TemplateResult, type PropertyDeclarations, type PropertyValues } from 'lit'
 import { advice } from '@waterfallsim/studio/ui/advice'
-import { displayValue } from '@waterfallsim/studio/ui/parameter-help'
+import { automatic, displayValue } from '@waterfallsim/studio/ui/parameter-help'
 import { controls, defaults, lfoDials, palette, themes, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { assignable } from '@waterfallsim/studio/scene/modulation'
 import { onlyMovesWithScene } from '@waterfallsim/studio/scene/slides'
@@ -164,7 +164,7 @@ export class FlowSlider extends ParameterRoutes {
     const pct = fraction(value)
     const digits = String(fine).split('.')[1]?.length ?? 0
     const words = (amount: number) => division ? clockRatio(amount) : this.stepLabels?.[Math.round(amount - low)] ?? (amount < 0 && (this.param === 'diveShafts' || this.param === 'diveParticles')
-      ? 'Linked' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
+      ? 'Linked' : automatic(this.param, amount) ? 'Auto' : dialNumber(this.param, amount, digits) + (unit === '%' || unit === '×' ? '' : ' ') + unit)
     const display = this.text ?? words(value)
     const live = this.live === undefined || this.hand.value !== undefined ? undefined : words(this.live)
     const tune = (amount: number) => {

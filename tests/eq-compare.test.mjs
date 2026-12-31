@@ -29,6 +29,7 @@ function scope(before, after = before) {
   const open = new Set()
   return {
     open, moves: new Map(), sampleRate: rate,
+    play(levels) { before = after = levels },
     scope: {
       open(pre) {
         const reader = {
@@ -117,6 +118,21 @@ test('two sounds that never share a range cannot be matched', () => {
   const only = (from, to) => hz.map(f => f > from && f < to ? -30 : -200)
   const session = compareEQ(scope(only(30, 200)).scope, scope(only(2000, 9000)).scope)
   listen(session, 6)
+  assert.equal(session.ready, false)
+  session.close()
+})
+
+test('Match leaves the dials alone when the two no longer share a range', () => {
+  // They start together and soft. Then each keeps to its own side, much louder.
+  const only = (from, to) => hz.map(f => f > from && f < to ? -10 : -200)
+  const soft = hz.map(() => -72), mine = scope(soft), theirs = scope(soft), session = compareEQ(mine.scope, theirs.scope)
+  listen(session, 4)
+  assert.ok(session.match(rate, 0))
+  mine.play(only(30, 200))
+  theirs.play(only(2000, 9000))
+  // Not one look at `ready` in between, as when the page is busy.
+  listen(session, 400)
+  assert.equal(session.match(rate, 0), undefined)
   assert.equal(session.ready, false)
   session.close()
 })
