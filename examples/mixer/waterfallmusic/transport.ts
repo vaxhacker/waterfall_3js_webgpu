@@ -618,6 +618,7 @@ export async function renderSong(
   for (const port of data.inputs) song.receive(port.id, port.channel)
   receiver.tuneA(project.receiver.tuning)
   receiver.setScene(project.performance)
+  sequence.turnAhead(seconds)
   const update = () => {
     mix.updateScene(song.frame(ctx.currentTime, true, true), ctx.currentTime, undefined, undefined, false, 0)
     gates?.schedule()

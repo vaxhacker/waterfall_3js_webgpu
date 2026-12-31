@@ -343,6 +343,26 @@ export class StepSequence extends EventTarget {
     const span = (this.length * 15) / this.tempo
     return (Math.round((seconds - this.barTime(seconds)) / span) + 1) * span
   }
+  // One list of sources per bar of a bounce, counted from its start.
+  private pages: GeneratorState[][] | undefined
+  /** Lay out the pages that Play would turn to, for a score that is about to
+   * be rendered without a running transport. It opens on the page in view. */
+  turnAhead(seconds: number) {
+    const bars = Math.ceil((seconds * this.tempo) / (this.length * 15) - 1e-9)
+    const pages = [this.sources]
+    while (pages.length < bars) {
+      const current = pages.at(-1)!
+      const next = current.map(state => {
+        const p = state.active ? state.patches[state.active] : undefined
+        const page = p && generators[state.active!]!.turn?.(p)
+        return page ? { ...state, patches: { ...state.patches, [state.active!]: { ...p, ...page } } } : state
+      })
+      if (next.every((state, i) => state === current[i])) break
+      pages.push(next)
+    }
+    this.pages = pages.length > 1 ? pages : undefined
+    this.changed()
+  }
   private beforeRecall: { bars: number; sources: GeneratorState[] } | undefined
   /** Read this cycle with any queued change starting in the next bar. Run
    * the whole score through the devices so held notes keep their releases. */
@@ -356,6 +376,7 @@ export class StepSequence extends EventTarget {
   /** Preview the recalled patch, leaving the first preserveBars bars alone.
    * A following cycle gets the recalled patch from its opening downbeat. */
   nextLap<T>(read: () => T, preserveBars = 0): T | undefined {
+    if (this.pages) return
     const current = this.sources
     const next = current.map(state => {
       const p = state.active ? state.patches[state.active] : undefined
@@ -413,19 +434,28 @@ export class StepSequence extends EventTarget {
     integer(from, 0, Number.MAX_SAFE_INTEGER)
     if (to !== Infinity) integer(to, 0, Number.MAX_SAFE_INTEGER)
     const late = this.delayedLaps()
-    const steady = Math.max(0, ...late)
+    const paged = this.lastPage
+    const steady = Math.max(paged, ...late)
     const last = Math.max(from, Math.min(to, steady))
     const previous = this.lap
     const result: T[] = []
     try {
       for (let lap = from; lap <= last; lap++) {
         this.lap = lap >= steady ? Infinity : lap
-        result.push(lap === from || late.has(lap) ? read() : result.at(-1)!)
+        result.push(lap === from || lap <= paged || late.has(lap) ? read() : result.at(-1)!)
       }
     } finally {
       this.lap = previous
     }
     return result
+  }
+  /** The lap with the last page of a bounce. It repeats from then on. */
+  private get lastPage() {
+    return this.pages ? Math.ceil(this.pages.length / this.bars) - 1 : 0
+  }
+  private pageAt(bar: number) {
+    const lap = Math.min(this.lap, this.lastPage)
+    return this.pages?.[Math.min(lap * this.bars + bar, this.pages.length - 1)]
   }
   /** Laps completed before this moment. */
   lapNumber(seconds: number) {
@@ -688,6 +718,7 @@ export class StepSequence extends EventTarget {
     this.bpm = source.bpm
     this.span = source.span
     this.held.clear()
+    this.pages = undefined
     this.changed()
   }
   clock(tempo: number, length = this.span) {
@@ -1049,7 +1080,9 @@ export class StepSequence extends EventTarget {
       const used = new Set<number>()
       for (let bar = 0; bar < this.bars; bar++) {
         const offset = bar * this.length
-        const rows = before && bar < before.bars ? earlier : hits
+        const page = this.pageAt(bar)?.[i] ?? source
+        const rows =
+          page !== source ? this.generatorBars(i + 1, page) : before && bar < before.bars ? earlier : hits
         for (const hit of rows[bar] ?? rows[0]!) {
           add(
             voiceAddress(used, i, offset + hit.at, hit.note),

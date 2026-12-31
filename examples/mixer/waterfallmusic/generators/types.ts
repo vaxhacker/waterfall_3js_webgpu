@@ -46,6 +46,9 @@ export interface Generator {
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
   advance?: (patch: Patch, tick: number) => Patch | undefined
+  /** The next loop of a pattern that moves on by itself. A bounce reads this
+   * ahead of time. A recall that a player has queued does not belong here. */
+  turn?: (patch: Patch) => Patch | undefined
   generate: (patch: Patch, length: number, input?: readonly Hit[]) => Hit[]
   face: (state: Face) => TemplateResult
 }
