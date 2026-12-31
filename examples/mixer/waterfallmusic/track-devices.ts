@@ -773,7 +773,7 @@ function wf33Row(project: MusicProject, channel: number): TrackDevice {
     ...alwaysOn(wf33),
     settings: studioSettings(project, 'wf33'),
     remove() {
-      const { audioWf33Sound } = project.settings
+      // Disconnecting leaves the authored patch and the channel's program intact.
       return undoable(
         project,
         channel,
@@ -781,7 +781,6 @@ function wf33Row(project: MusicProject, channel: number): TrackDevice {
         () => {
           if (project.receiver.channel) return
           project.receive('Wf33', channel)
-          project.tune({ audioWf33Sound })
         },
       )
     },
@@ -861,13 +860,17 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
         channel,
         () => {
           project.receive(strip.id, 0)
-          if (alone) project.tune(sourcePower(before, strip, false, project))
+          if (alone) project.tune(sourcePower(before, strip, false, project), { keepClock: true })
         },
         () => {
           if (project.channel(strip.id)) return
           project.receive(strip.id, channel)
-          if (alone && !sourceOn(project.settings, strip))
-            project.tune({ ...own(before, strip.sources), stoppedVoices: before.stoppedVoices })
+          if (alone && !sourceOn(project.settings, strip)) {
+            // Mapped Falls can be on with all three levels at zero.
+            const power: Partial<Settings> =
+              strip.id === 'Falls' ? { fallsOff: before.fallsOff } : { stoppedVoices: before.stoppedVoices }
+            project.tune({ ...own(before, strip.sources), ...power }, { keepClock: true })
+          }
         },
       )
     },
@@ -927,9 +930,9 @@ function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: rea
       },
       remove() {
         const { patch, back } = removeEffect(project.settings, bus, effect)
-        project.tune(patch)
+        project.tune(patch, { keepClock: true })
         return () => {
-          if (stripThere(project, bus)) project.tune(back(project.settings))
+          if (stripThere(project, bus)) project.tune(back(project.settings), { keepClock: true })
         }
       },
     }
@@ -1001,7 +1004,7 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
 /** Nobody should have to pick an output to hear a new instrument. A track that
  * goes nowhere gets the strip with its own number if nothing else uses it,
  * else a new audio track. The mix itself stays as it is. */
-function giveOutput(project: MusicProject, channel: number) {
+function giveOutput(project: MusicProject, channel: number, circuit?: string) {
   if (stripsOf(project, channel).length) return
   const { midi, audio } = project.tracks
   const own = mixerBuses[channel - 1]!.id
@@ -1010,6 +1013,14 @@ function giveOutput(project: MusicProject, channel: number) {
     (!!project.audioInputSources().get(own)?.length || midi.some(n => project.audioTo(n) === own))
   // With every strip in use, sharing one still beats silence.
   const free = taken && mixerBuses.some(({ id }) => !audio.includes(id))
+  // An unused strip can already have a different EQ+. Refuse before routing.
+  if (
+    !free &&
+    circuit &&
+    rackOrder(project.settings, own).includes('EQ+') &&
+    readEffect(project.settings, own, 'EQ+').model !== circuit
+  )
+    throw RangeError('EQ+ is already on ' + project.audioLabel(own) + '. Switch its circuit there.')
   project.routeAudio(channel, free ? project.addAudioTrack() : own)
   project.clearInputUndo()
 }
@@ -1094,9 +1105,9 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
     if (strip) return installEffect(project, strip, entry)
     let uid = ''
     project.batch(() => {
-      giveOutput(project, channel)
+      const [effect, circuit] = idOf(entry).split(':') as [RackEffect, string?]
+      giveOutput(project, channel, circuit)
       const bus = stripsOf(project, channel)[0]!
-      const effect = idOf(entry).split(':')[0] as RackEffect
       // An unused strip can still hold this effect from before.
       const there = rackOrder(project.settings, bus).includes(effect)
       uid = there ? stripUid(bus, effect) : installEffect(project, bus, entry)

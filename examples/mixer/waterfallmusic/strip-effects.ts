@@ -248,11 +248,16 @@ function rackOn(s: Settings, track: TrackId): Rack {
   }
 }
 /** The bank with this strip as it was. The other strips keep theirs. */
-function withRack(s: Settings, track: TrackId, rack: Rack) {
+function withRack(s: Settings, track: TrackId, before: Settings) {
   const patch: Record<string, unknown> = {}
   for (const bank of banks) {
-    const { [track]: _, ...others } = { ...s[bank] } as Record<string, unknown>
-    const next = rack[bank] === undefined ? others : { ...others, [track]: rack[bank] }
+    // Even a legacy EQ+ that left its bank entirely keeps its saved position.
+    const next: Record<string, unknown> = {}
+    const keys = Object.keys({ ...before[bank], ...s[bank] }) as TrackId[]
+    for (const id of keys) {
+      const row = (id === track ? before : s)[bank]?.[id]
+      if (row !== undefined) next[id] = row
+    }
     patch[bank] = Object.keys(next).length ? next : bank === 'effectChains' ? emptyChains : null
   }
   return patch as Partial<Settings>
@@ -268,7 +273,7 @@ export function removeEffect(s: Settings, track: TrackId, effect: RackEffect) {
   const back = (now: Settings): Partial<Settings> => {
     const order = rackOrder(now, track)
     if (order.includes(effect)) return {}
-    if (JSON.stringify(rackOn(now, track)) === left) return withRack(now, track, rackOn(s, track))
+    if (JSON.stringify(rackOn(now, track)) === left) return withRack(now, track, s)
     const rack = arrangeRack(now, track, order.toSpliced(Math.min(at, order.length), 0, effect))
     return { ...rack, ...(off ? switchEffect({ ...now, ...rack }, track, effect, true) : {}) }
   }
