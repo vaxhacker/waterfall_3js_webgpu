@@ -483,10 +483,40 @@ test('in Classic a narrow notch stays closed while another filter turns', async 
   }
   const { eq, hear } = await opened(settings), x = sine(1.28, .25, 50)
   hear([x, x])
-  eq.update({ ...settings, audioEqFGain: 2 })
-  const [out] = hear([x.subarray(0, 19200), x.subarray(0, 19200)])
-  assert.ok(Math.max(...out.map(Math.abs)) < .0003, String(Math.max(...out.map(Math.abs))))
+  // Then the moving band itself, and both at once.
+  for (const edit of [{ audioEqFGain: 2 }, { audioEqFGain: 2, audioEqDRange: -2.9 }, { audioEqFGain: 1, audioEqDRange: -3 }]) {
+    eq.update({ ...settings, ...edit })
+    const [out] = hear([x.subarray(0, 19200), x.subarray(0, 19200)])
+    assert.ok(Math.max(...out.map(Math.abs)) < .0003, JSON.stringify(edit) + Math.max(...out.map(Math.abs)))
+  }
   eq.disconnect()
+})
+
+test('in Classic the filter at rest never glides away from its moving band', async () => {
+  // A band that takes the place of another in the row of filters, and one that
+  // begins to move on its way back. Either way the glide of Web Audio was still
+  // up while the movement was, and the sound up to 23 dB too loud.
+  const c = { audioEqEngine: 0, audioEqCHz: 1000, audioEqCQ: 4, audioEqCGain: -24, audioEqCThreshold: -90, audioEqCAttack: 0 }
+  /** For each step whether it made new filters for the sound to fade to. The others glide. */
+  const replaced = async (first, ...steps) => {
+    const { ctx, eq, hear } = await opened({ ...outputEQDefaults, ...c, ...first }), x = sine(.1, .1, 1000), make = ctx.createBiquadFilter
+    let made = 0
+    ctx.createBiquadFilter = () => { made++; return make() }
+    hear([x, x])
+    const answers = steps.map(step => {
+      made = 0
+      eq.update({ ...outputEQDefaults, ...c, ...step })
+      hear([x, x])
+      return made > 0
+    })
+    eq.disconnect()
+    return answers
+  }
+  const out = { audioEqCRange: 24 }, d = { audioEqDRange: -3, audioEqDThreshold: 0 }
+  assert.deepEqual(await replaced({ ...out, audioEqBGain: 2 }, { ...out, audioEqDGain: 2 }), [true])
+  assert.deepEqual(await replaced(d, { ...d, audioEqCGain: 24 }, { ...d, ...out }), [false, true])
+  // Turning the others, before and behind it, still needs none.
+  assert.deepEqual(await replaced({ ...out, audioEqBGain: 2, audioEqFGain: 1 }, { ...out, audioEqBGain: 3, audioEqFGain: 4 }), [false])
 })
 
 test('from Mid and Side to Left and Right no ear gets the sound of another lane', async () => {

@@ -638,12 +638,38 @@ test('a Range that a route swings counts its movement once', () => {
   const x = sine(.16, 1000, () => .1), kernel = dynamicKernel(rate, swing(18))
   const peak = sound => Math.max(...sound.map(Math.abs))
   const settled = peak(render(kernel, [x, x])[0].slice(-2400))
-  for (const range of [.1, 18, 6, 18, .1, .1, 18, -6, 18]) {
+  let last = 18
+  for (const range of [.1, 18, 6, 18, .1, .1, 18, -6, 18, 0, 18, 0, 0, 18]) {
     const next = swing(range)
-    // An EQ sends a table once, and Range alone needs no other.
-    next.lanes[0][0].table = undefined
+    // An EQ sends a table once, and Range alone needs no other. At 0 the band is
+    // gone, and what comes back is a new one.
+    if (range && last) next.lanes[0][0].table = undefined
+    last = range
     kernel.update(next)
     const loudest = peak(render(kernel, [x.subarray(0, 768), x.subarray(0, 768)])[0])
     assert.ok(loudest < settled * 1.03, range + ': ' + loudest + ' over ' + settled)
+  }
+})
+
+test('an edit elsewhere leaves the movement of a band alone', () => {
+  // Every message once put the movement back into the release, which then held on
+  // for as long as another dial turned. A cut that became a boost lost its attack.
+  for (const [hz, first, then, quiet] of [[50, 30, 30, .004], [1000, -30, 30, 1]]) {
+    const play = edits => {
+      const swing = audioEqCRange => setup({ audioEqCHz: hz, audioEqCRange, audioEqCThreshold: -48, audioEqCAttack: 100, audioEqCRelease: 0 })
+      const kernel = dynamicKernel(rate, swing(first)), sound = sine(.5, hz, () => .5), after = sine(.48, hz, () => .5 * quiet)
+      render(kernel, [sound, sound])
+      const next = swing(then)
+      next.lanes[0][0].table = undefined
+      kernel.update(next)
+      return Array.from({ length: 30 }, (_, i) => {
+        if (edits && i) kernel.update(next)
+        const part = after.subarray(i * 768, (i + 1) * 768)
+        render(kernel, [part, part])
+        return kernel.read()[0][0]
+      })
+    }
+    const alone = play(false), turned = play(true)
+    alone.forEach((moved, i) => { close(turned[i], moved, 1e-6, hz + ' Hz, ' + i) })
   }
 })

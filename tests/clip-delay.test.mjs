@@ -8,10 +8,11 @@ const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createClipDeck } from './examples/mixer/transport'
     export { outputEQDefaults } from './src/sim/equalizer'
+    export { readyToMove } from './src/sim/moving-path'
   ` },
   bundle: true, write: false, format: 'esm', target: 'es2022', loader: { '.css': 'text' },
 })
-const { createClipDeck, outputEQDefaults } =
+const { createClipDeck, outputEQDefaults, readyToMove } =
   await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 
 const rate = 48000, late = 2048 / rate
@@ -194,7 +195,7 @@ test('a clip behind a newer linear engine is on the beat, and an older song keep
 test('before Play the clips load what they need to move', async () => {
   const { ctx, load, created } = desk(), clips = deck()
   let ready = false
-  const waiting = clips.prepare(ctx).then(() => { ready = true })
+  const waiting = readyToMove(ctx, clips.plans).then(() => { ready = true })
   await new Promise(setImmediate)
   assert.equal(ready, false)
   load()
@@ -211,7 +212,7 @@ test('at a low rate every repeat of a late clip starts in time', async () => {
   load()
   const settings = { ...outputEQDefaults, audioEqEngine: 8, audioEqCRange: -12, audioEqCThreshold: 0, audioEqCSpectral: 1 }
   clips.setStrip(1, settings, 1, 0, false)
-  await clips.prepare(ctx)
+  await readyToMove(ctx, clips.plans)
   const lead = clips.lead(low), song = clips.patchClips(ctx, [ctx.createGain(), ctx.createGain()], .055 + lead, 0, true, 2)
   for (let i = 0; i <= 300; i++) {
     ctx.currentTime = i * .016
@@ -241,8 +242,43 @@ test('a preview waits until every strip can move, a printed take as well', async
 })
 
 test('without its processor a strip does not play as if nothing were wrong', async () => {
-  const { ctx, load } = desk(), clips = deck()
+  const { ctx } = desk(), clips = deck()
   ctx.audioWorklet.addModule = async () => { throw Error('no') }
+  await assert.rejects(readyToMove(ctx, clips.plans), /The EQ could not load/)
+  // A page without a secure address has no worklets at all.
+  await assert.rejects(readyToMove({ ...ctx, audioWorklet: undefined }, clips.plans), /The EQ could not load/)
+  clips.setStrip(1, outputEQDefaults, 1, 0, false)
+  await readyToMove({ ...ctx, audioWorklet: undefined }, clips.plans)
+})
+
+test('a dial that turns while a strip loads is loaded too', async () => {
+  const { ctx, load } = desk(), clips = deck(), install = ctx.audioWorklet.addModule, go = []
   load()
-  await assert.rejects(clips.prepare(ctx), /The EQ could not load/)
+  ctx.audioWorklet.addModule = async url => {
+    await new Promise(done => { go.push(done) })
+    if (go.length > 1) throw Error('no')
+    return install(url)
+  }
+  clips.setStrip(1, { ...spectral, audioEqCSpectral: 0 }, 1, 0, false)
+  const waiting = assert.rejects(readyToMove(ctx, clips.plans), /The EQ could not load/)
+  await new Promise(setImmediate)
+  assert.equal(go.length, 1)
+  clips.setStrip(1, spectral, 1, 0, false)
+  go[0]()
+  for (let i = 0; i < 50 && go.length < 2; i++) await new Promise(setImmediate)
+  assert.equal(go.length, 2, 'the spectral bands load as well')
+  go[1]()
+  await waiting
+})
+
+test('a preview from the middle needs nothing for a take that has ended', async t => {
+  const before = globalThis.AudioContext, opened = desk()
+  globalThis.AudioContext = function () { return opened.ctx }
+  t.after(() => { globalThis.AudioContext = before })
+  opened.ctx.audioWorklet.addModule = async () => { throw Error('no') }
+  const clips = deck(), data = new Float32Array(9600)
+  clips.loadBuffer(0, { length: data.length, duration: .2, numberOfChannels: 1, sampleRate: rate, getChannelData: () => data })
+  await clips.play(.15, () => {})
+  assert.equal(opened.starts.length, 1)
+  clips.stop()
 })

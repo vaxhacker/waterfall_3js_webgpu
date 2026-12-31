@@ -426,10 +426,10 @@ test('strip gates and the audio buffers follow MIDI when a delayed note crosses 
       }
       const quiet = () => {}
       const project = Object.assign(new EventTarget(), {
-        sequence, update: quiet, gateRouting: () => new Map(), destination: (_, source) => source,
+        sequence, update: quiet, frame: () => ({}), gateRouting: () => new Map(), destination: (_, source) => source,
         instruments: { source: node => node }, clipTo: () => 'off',
         audio: { context, resume: async () => {}, close: quiet, playbackWindow: quiet, input: () => ({}) },
-        clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, lead: () => 0, prepare: quiet, patchClips: () => ({ close: quiet, schedule: quiet, ready: undefined }) },
+        clips: { events: new EventTarget(), clipBuffer: quiet, playbackContext: quiet, stop: quiet, lead: () => 0, plans: () => [], patchClips: () => ({ close: quiet, schedule: quiet, ready: undefined }) },
         sampler: Object.assign(new EventTarget(), { render: quiet, stopAudition: quiet }),
         receiver: {
           channel: 1, staticPatch: () => '',

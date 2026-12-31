@@ -13,7 +13,7 @@ import { afterFade, converterSeconds, delayBank, eqSeconds } from '@waterfallsim
 import { glueInsert, type KeyReader } from '@waterfallsim/studio/scene/bus-glue'
 import { masterConverter } from '@waterfallsim/studio/scene/converter'
 import { converter, converterKeys, type ConverterDesign } from '@waterfallsim/studio/scene/converter-design'
-import type { EffectChains, RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import { dubInsert, combInsert } from '@waterfallsim/studio/scene/space-insert'
 import { dubDefaults, comb, spaceFields, type SpaceKey } from '@waterfallsim/studio/scene/space-design'
@@ -28,7 +28,6 @@ import { isColor } from '@waterfallsim/studio/scene/color-design'
 import { gateInsert } from '@waterfallsim/studio/scene/gate'
 import { createEqualizer, eqPlan, outputEQDefaults, type EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { plainScope } from '@waterfallsim/sdk/audio/eq/graph'
-import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
 import { glue } from '@waterfallsim/studio/scene/glue-design'
 import {
   channelIds, deviceKeys, deckFields, eqFields, glueFields, insertReverbDefaults, isReturn, reverbFields,
@@ -60,10 +59,10 @@ function reader<K extends Port, T extends Record<K, number>>(
   }
 }
 
-/** Get the EQs of a scene ready to move. A song waits for this before it sets
- * its start time. */
-export const prepareEQs = (ctx: BaseAudioContext, s: InsertFrame) => readyToMove(ctx,
-  [...channelIds, 'Master' as const].map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s))))
+/** What every EQ in the racks of a scene plays. */
+export const rackEQs = (s: InsertFrame) => [...channelIds, 'Master' as const]
+  .filter(id => effectOrder(s, id).includes('EQ'))
+  .map(id => eqPlan('audio', reader(eqFields, outputEQDefaults, deviceKeys(id))(s)))
 
 /** Loudness in half decibels, or the breathing water would send news with every picture. */
 // One half-dB step multiplies amplitude by 10^(1/40). Half a step either way

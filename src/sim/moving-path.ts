@@ -107,14 +107,21 @@ function placed<T>(bands: readonly MovingBand[], make: (band: MovingBand) => T) 
 const describe = ({ mode, engine, oversample, lanes }: Plan) => JSON.stringify([mode, engine, oversample, lanes.map(lane => [lane.moving, lane.spectral])])
 let paths = 0
 
+export const eqFailure = 'The EQ could not load'
 /** Load the processors and design the filters of these plans. Everything that
  * sets a start time waits for this first, or the first notes play without
- * their movement and many steep bands eat into the time before them. */
-export async function readyToMove(ctx: BaseAudioContext, plans: readonly Plan[]) {
-  for (const plan of plans) {
-    if (!isMovingPlan(plan)) continue
-    if (await prepareMoving(ctx, plan) === false) throw Error('The EQ could not load')
-    designMoving(plan, ctx.sampleRate)
+ * their movement and many steep bands eat into the time before them. A dial can
+ * turn meanwhile, so it reads the plans again until nothing is missing. */
+export async function readyToMove(ctx: BaseAudioContext, read: () => readonly Plan[]) {
+  for (;;) {
+    const plans = read().filter(isMovingPlan)
+    if (plans.length && !ctx.audioWorklet) throw Error(eqFailure)
+    const loads = plans.flatMap(plan => prepareMoving(ctx, plan) ?? [])
+    if (!loads.length) {
+      for (const plan of plans) designMoving(plan, ctx.sampleRate)
+      return
+    }
+    if ((await Promise.all(loads)).includes(false)) throw Error(eqFailure)
   }
 }
 

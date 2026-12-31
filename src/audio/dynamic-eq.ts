@@ -412,13 +412,14 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         if (voice?.near(table)) {
           voice.slide(table)
           voice.aim(gain, next.scale)
-          // What the range has room for is the movement of the band itself again.
-          // Next to a fresh attack it would count twice.
-          rise = Math.max(0, Math.min(moved, span))
-          fall = Math.max(0, Math.min(-moved, -span))
-          up = Math.max(up, rise)
-          down = Math.max(down, fall)
           excess = moved - (rise - fall)
+          // What a wider range has room for again is the movement of the band
+          // itself. Next to a fresh attack it would count twice.
+          if (excess * span > 0) {
+            if (span > 0) rise = Math.min(span, rise + excess)
+            else fall = Math.min(-span, fall - excess)
+            excess = moved - (rise - fall)
+          }
         } else {
           // Too far to slide. New filters take over at the new place, with no more
           // movement than the band can have there.
@@ -463,7 +464,7 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
   // With a past the bands carry on where another kernel is.
   const lanes = setup.lanes.map((bands, lane) => Array.from(bands, (band, i) => band && strip(band, linked ? 2 : 1, past?.[lane]?.[i])))
   // Bands that no longer move, until their last movement has faded.
-  let ending: { lane: number; band: Strip }[] = []
+  let ending: { lane: number; place: number; band: Strip }[] = []
   const heard = [new Float64Array(size), new Float64Array(size)]
   const sound = [new Float64Array(size), new Float64Array(size)]
   const inputs = linked ? [heard] : heard.map(lane => [lane]), outputs = linked ? [sound] : sound.map(lane => [lane])
@@ -478,10 +479,15 @@ export function dynamicKernel(rate: number, setup: DynamicSetup, past?: readonly
         for (let i = 0; i < Math.max(bands.length, wanted.length); i++) {
           const band = wanted[i], old = bands[i]
           if (band && old) old.set(band)
-          else if (band) bands[i] = strip(band, linked ? 2 : 1)
-          else if (old) {
+          else if (band) {
+            // One that is still on its way out turns around with what it has left.
+            const at = ending.findIndex(item => item.lane === lane && item.place === i)
+            const [back] = at < 0 || !band.table ? [] : ending.splice(at, 1)
+            back?.band.set(band)
+            bands[i] = back?.band ?? strip(band, linked ? 2 : 1)
+          } else if (old) {
             old.leave()
-            ending.push({ lane, band: old })
+            ending.push({ lane, place: i, band: old })
             bands[i] = undefined
           }
         }

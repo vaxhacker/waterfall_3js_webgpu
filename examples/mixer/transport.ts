@@ -132,13 +132,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     return Math.max(0, ...strips.map(strip => (strip.buffer && !strip.printed ? lateness(strip, rate) : 0)))
   }
 
-  /** Get the EQ of every strip that will be heard ready, before the start time
-   * is set. A host does not play a printed take, the preview does. */
-  function prepare(ctx: BaseAudioContext, heard = strips.filter(strip => !strip.printed)) {
-    return readyToMove(
-      ctx,
-      heard.filter(strip => strip.buffer).map(strip => eqPlan('audio', strip.settings)),
-    )
+  /** What the EQ of each strip plays that a host will hear. It has the printed
+   * takes in its own tracks. */
+  function plans() {
+    return strips
+      .filter(({ buffer, printed }) => buffer && !printed)
+      .map(({ settings }) => eqPlan('audio', settings))
   }
 
   /** Use the same clip EQ and pan in an external desk. Offline renders never
@@ -428,12 +427,12 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     try {
       await ctx.resume()
       if (revision !== request) return
-      await prepare(ctx, strips)
+      const heard = strips.flatMap(strip =>
+        strip.buffer && strip.buffer.duration > offset ? [{ strip, buffer: strip.buffer }] : [],
+      )
+      await readyToMove(ctx, () => heard.map(({ strip }) => eqPlan('audio', strip.settings)))
       if (revision !== request) return
-      for (const strip of strips) {
-        if (!strip.buffer || strip.buffer.duration <= offset) continue
-        voices.set(strip, connect(ctx, strip, strip.buffer))
-      }
+      for (const { strip, buffer } of heard) voices.set(strip, connect(ctx, strip, buffer))
       // The cursor follows the audible signal. Start slower processors first
       // and keep them connected until the last sample reaches the output.
       const tracks = [...voices.values()]
@@ -484,7 +483,7 @@ export function createClipDeck({ allowFileImport = true } = {}) {
     events,
     playbackContext,
     lead,
-    prepare,
+    plans,
     patchClips,
     setStrip,
     loadClip,

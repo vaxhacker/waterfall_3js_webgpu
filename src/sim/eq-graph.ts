@@ -9,10 +9,13 @@ type Bank = Plan['common']
 
 // Identical shapes keep their history on every knob movement. Topology
 // changes get a separate, short crossfade rather than a live type switch.
+// A moving band and its filter at rest have to turn together. Those of Web
+// Audio glide on their own clock, so a band that moves gets a new path in
+// Classic too. All others glide past it, and a deep notch stays closed.
 function sameBank(a: Bank, b: Bank, fixed: boolean) {
-  return a.length === b.length && a.every(({ type, hz, q, gain, analog, around }, i) => {
+  return a.length === b.length && a.every(({ type, hz, q, gain, analog, around, band }, i) => {
     const next = b[i]!
-    return type === next.type && (!fixed || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
+    return type === next.type && band === next.band && (!(fixed || band) || (hz === next.hz && q === next.q && gain === next.gain && around === next.around &&
       (analog === next.analog || !!analog?.every((v, k) => v === next.analog?.[k]))))
   })
 }
@@ -160,10 +163,7 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
 
   return {
     matches(next: Plan) {
-      // A moving band and its filter at rest have to turn together. Those of Web
-      // Audio glide on their own clock, so for that Classic gets a new path as
-      // well. Its other filters glide, and a deep notch in the bass stays closed.
-      const fixed = !!plan.engine || (!!moving && !moving.plays(next))
+      const fixed = !!plan.engine
       return (
         plan.engine === next.engine && plan.oversample === next.oversample && plan.spectral === next.spectral &&
         !!moving === isMovingPlan(next) && !!moving?.frames === isSpectralPlan(next) &&
@@ -180,6 +180,8 @@ function wetPath(input: AudioNode, output: AudioNode, plan: Plan, moving?: Retur
         set(dry.gain, next.dry, .004)
         set(wet.gain, next.wet, .004)
       }
+      // Compare the next one with where the filters are now or on their way to.
+      plan = next
       moving?.update(next)
       common.update(next.common, initial)
       for (let i = 0; i < paths.length; i++) {

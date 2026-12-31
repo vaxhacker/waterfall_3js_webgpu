@@ -13,7 +13,8 @@ const names = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: { resolveDir: process.cwd(), contents: `
     export { createInsert } from './src/sim/insert'
-    export { prepareEQs } from './src/sim/insert-path'
+    export { rackEQs } from './src/sim/insert-path'
+    export { readyToMove } from './src/sim/moving-path'
     export { deviceKeys, eqFields } from './src/sim/insert-design'
     export { eqSeconds } from './src/sim/audio-timing'
     export { SoundMixer } from './src/sim/sound-morph'
@@ -102,12 +103,16 @@ test('a flat Master has the delay of its engine, whether anyone looks at it or n
 test('the EQs of a song are ready to move before its first note', async () => {
   const { ctx } = studio(rate), loaded = [], install = ctx.audioWorklet.addModule
   ctx.audioWorklet.addModule = async url => { loaded.push(await (await fetch(url)).text()); return install(url) }
-  await m.prepareEQs(ctx, m.defaults)
+  const prepare = s => m.readyToMove(ctx, () => m.rackEQs(s)), racked = { ...m.defaults, effectChains: { Master: ['EQ'] } }
+  await prepare(racked)
   assert.equal(loaded.length, 0, 'a song without moving bands loads nothing')
-  await m.prepareEQs(ctx, { ...m.defaults, audioEqCRange: -6 })
+  // An EQ that was taken out keeps its settings, and nobody hears them.
+  await prepare({ ...racked, effectChains: { Master: [] }, audioEqCRange: -6, audioEqCSpectral: 1 })
+  assert.equal(loaded.length, 0, 'nor does one whose EQ has been taken out')
+  await prepare({ ...racked, audioEqCRange: -6 })
   assert.equal(loaded.length, 1)
   assert.ok(loaded[0].includes(m.dynamicProcessor))
-  await m.prepareEQs(ctx, { ...m.defaults, audioEqCRange: -6, audioEqCSpectral: 1 })
+  await prepare({ ...racked, audioEqCRange: -6, audioEqCSpectral: 1 })
   assert.equal(loaded.length, 2)
   assert.ok(loaded[1].includes(m.spectralProcessor))
 })

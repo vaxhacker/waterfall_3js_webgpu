@@ -203,7 +203,8 @@ export const {
   advice: outputEQAdvice,
 } = schema('audio')
 
-type Section = { type: Filter; hz: number; gain: number; q: number; analog?: Analog; around?: number }
+/** `band` names the moving band that a section is the rest of. */
+type Section = { type: Filter; hz: number; gain: number; q: number; analog?: Analog; around?: number; band?: string }
 export type TonePoint = Section & { label: string; active?: boolean; passes?: number; shape?: number }
 export function eqPoints<B extends EQBus>(bus: B, s: Tuning<B>, lane: EQLane): TonePoint[] {
   const value = (field: EQField) => s[eqKey(bus, field)]
@@ -284,7 +285,7 @@ function slope(type: Filter, passes: number, hz: number, gain: number, q: number
 
 function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, mastering: boolean, sloped: boolean) {
   const result: Section[] = []
-  for (const { active, type, hz, gain, q, passes, shape = 0 } of points) {
+  for (const { active, type, hz, gain, q, passes, shape = 0, band } of points) {
     const db = gain * scale
     if (active === false || (hasGain(type) && !db)) continue
     if (shape >= firstSlope) {
@@ -305,7 +306,7 @@ function stages(points: readonly TonePoint[], scale: number, adaptive: boolean, 
         // Classic shelves have one width. Say so when they share a sloped path.
         : sloped && type.endsWith('shelf') ? Math.SQRT1_2
         : adaptive && type === 'peaking' ? q * 2 ** (Math.abs(db) / 18) : q
-      result.push({ type, hz, gain: hasGain(type) ? db : 0, q: width })
+      result.push({ type, hz, gain: hasGain(type) ? db : 0, q: width, ...band && { band } })
     }
   }
   return result
@@ -410,7 +411,7 @@ export function eqPlan<B extends EQBus>(bus: B, s: Tuning<B>, solo?: EQSolo) {
         ? [monitor?.hunt
           ? { type: 'bandpass' as const, hz: points[isolate]!.hz, q: 14, gain: 0 }
           : audition(points[isolate]!)]
-        : stages(subset, scale, adaptive, chosen > 0, sloped)
+        : stages(subset.map((point, k) => moving[k] ? { ...point, band: moving[k].band.id } : point), scale, adaptive, chosen > 0, sloped)
     const level = !active ? 0 : i && isolate === undefined ? width : 1
     return { filters, level, ...pick(moving) }
   }

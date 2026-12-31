@@ -2,7 +2,8 @@ import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
-import { prepareEQs } from '@waterfallsim/studio/scene/insert-path'
+import { readyToMove } from '@waterfallsim/sdk/audio/eq/moving-path'
+import { rackEQs } from '@waterfallsim/studio/scene/insert-path'
 import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { ClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -474,9 +475,9 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       // On the very first Play the processors still have to load, for the
       // settings that a route or lane has at this place in the song.
-      await Promise.all([
-        this.project.clips.prepare(ctx),
-        prepareEQs(ctx, this.project.frame(this.offset, false, true)),
+      await readyToMove(ctx, () => [
+        ...this.project.clips.plans(),
+        ...rackEQs(this.project.frame(this.offset, false, true)),
       ])
       if (ticket !== this.ticket) return
       this.project.sequence.advanceGenerators(this.offset)
