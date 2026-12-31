@@ -1,5 +1,5 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, LitElement, nothing } from 'lit'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { RotaryDrag } from '@waterfallsim/studio/ui/rotary'
 import { waveControls, waveStyles } from '@waterfallmusic/sdk/devices/one-controls'
 import { faceStyles } from '@waterfallmusic/sdk/devices/one-face'
@@ -52,7 +52,7 @@ export class OneWavePanel extends LitElement {
       <div class="body">
         <header class="head">
           <div class="mark"><i></i>ONE<span>WAVE</span><small>WAVETABLE</small></div>
-          <label>Tone ${indexedSelect({ label: 'Tone' }, titles, tone, choose)}</label>
+          <label>Tone ${choiceMenu(html, { label: 'Tone', choices: titles }, tone, choose)}</label>
         </header>
         ${waveControls(
           patch,

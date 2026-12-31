@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
 const series = (n: number) => Array.from({ length: n }, (_, i) => i)
@@ -709,14 +710,15 @@ function face(f: Face) {
   }
   function select(key: string, label = '') {
     const field = fields.get(key)!
-    return html`<label class="ol-choice">${label ? html`<span>${label}</span>` : null}<select title=${field.label} aria-label=${field.label}
-      @change=${(event: Event) => put(key, Number((event.target as HTMLSelectElement).value))}>
-      ${series(field.max - field.min + 1).map(
-        i => html`<option value=${i + field.min} .selected=${p[key] === i + field.min}>
-       ${field.choices?.[i] ?? i + field.min}
-      </option>`,
-      )}
-    </select></label>`
+    return html`<label class="ol-choice">${label ? html`<span>${label}</span>` : null}${choiceMenu(
+      html,
+      {
+        ...field,
+        choices: field.choices ?? series(field.max - field.min + 1).map(i => String(i + field.min)),
+      },
+      p[key]!,
+      n => put(key, n),
+    )}</label>`
   }
   function dial(key: string, label: string) {
     const field = fields.get(key)!,
@@ -824,9 +826,9 @@ function face(f: Face) {
     .ol-machine .ol-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding-block:3px 5px;color:#f3dcb8;text-transform:uppercase;font-size:10px;letter-spacing:.12em}
     .ol-machine .ol-head strong{font:700 14px/1.1 Georgia,serif;letter-spacing:.09em;color:var(--gold);text-shadow:0 1px 2px #140c08}
     .ol-machine .ol-gem{flex:none;width:12px;height:12px;background:linear-gradient(140deg,transparent 40%,#422810 42% 54%,#f0d494 55% 58%,transparent 59%),radial-gradient(circle at 40% 30%,#efdcad,#aa7542 50%,#594022);border-radius:50%;box-shadow:0 -1px 2px #090501,0 1px 1px #c8ac7c}
-    .ol-machine button,.ol-machine select{font:bold 12px/1.2 monospace;text-align:center;color:var(--gold);background:#151711;border:1px solid #100d09;box-shadow:0 1px #946f45,inset 0 2px 3px #080905;border-radius:3px;min-height:30px;padding:2px 4px;max-width:100%}
-    .ol-machine select{width:100%}
-    .ol-machine button:hover,.ol-machine select:hover{border-color:var(--aqua)}
+    .ol-machine button,.ol-machine :is(select, music-dropdown){font:bold 12px/1.2 monospace;text-align:center;color:var(--gold);background:#151711;border:1px solid #100d09;box-shadow:0 1px #946f45,inset 0 2px 3px #080905;border-radius:3px;min-height:30px;padding:2px 4px;max-width:100%}
+    .ol-machine :is(select, music-dropdown){width:100%}
+    .ol-machine button:hover,.ol-machine :is(select, music-dropdown):hover{border-color:var(--aqua)}
     .ol-machine .ol-choice,.ol-machine .ol-dial,.ol-machine .ol-trim{display:grid;align-items:center;text-align:center;gap:4px}
     .ol-machine .ol-choice span,.ol-machine .ol-dial span{color:#f7e7cf;text-shadow:0 1px #000}
     .ol-machine .ol-dial{position:relative;justify-items:center;padding-block:3px;cursor:ew-resize}
@@ -856,7 +858,7 @@ function face(f: Face) {
     .ol-machine .ol-tracks button{font-size:11px;color:var(--gold);background:linear-gradient(#51432c,#35281b);box-shadow:inset 0 1px #947554,0 1px #1a150d}
     .ol-machine .ol-tracks button[data-spin="1"]{color:var(--aqua)}
     .ol-machine .ol-tracks button[data-spin="2"]{background:#211d16;color:#dbc6ab}
-    .ol-machine .ol-tracks select{padding:1px;font-size:11px}
+    .ol-machine .ol-tracks :is(select, music-dropdown){padding:1px;font-size:11px}
     .ol-machine .ol-tracks .ol-active{border-radius:50%;color:#302012;background:var(--gold);box-shadow:0 0 8px #ffc361b0}
     .ol-machine .ol-tracks code{display:inline-grid;place-items:center;aspect-ratio:1;font:bold 11px monospace}
     .ol-machine .ol-matrix{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;align-items:center}
@@ -889,7 +891,7 @@ function face(f: Face) {
       .ol-machine .ol-matrix .ol-dial{grid-column:span 2}
       .ol-machine .ol-panel{padding:5px}
       .ol-machine .ol-keyboard{grid-template-columns:repeat(6,minmax(0,1fr))}
-      .ol-machine .ol-choice select{font-size:11px;padding-inline:0}
+      .ol-machine .ol-choice :is(select, music-dropdown){font-size:11px;padding-inline:0}
       .ol-machine .ol-tracks{grid-template-columns:17px 34px 1fr 44px 1fr 1fr;gap:2px}
       .ol-machine .ol-axis{grid-template-columns:38px repeat(4,minmax(0,1fr))}
       .ol-machine .ol-dial i{width:26px;height:26px}

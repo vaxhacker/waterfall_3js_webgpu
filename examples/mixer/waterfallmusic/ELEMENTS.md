@@ -282,7 +282,7 @@ list.addEventListener("drop-choose", (event) => {
 `level` returns one or two values from 0 to 1 and is read at most 25 times a
 second. Leave it out, or return undefined, when there is nothing to measure. A
 `blocked` row stays in the list, cannot be chosen and gives its reason as a
-tooltip and to screen readers. Set `on` for a row that is connected besides
+tooltip and to screen readers. Use `true` when no reason is needed. Set `on` for a row that is connected besides
 `value`. It gets a × and choosing it sends its id, so the host can unplug it.
 `more` shows how many of those there are.
 
@@ -290,6 +290,36 @@ The list keeps clear of a `music-dock` and becomes a sheet on a phone. Colours
 follow `--drop-ink`, `--drop-field`, `--drop-field-over`, `--drop-line`,
 `--drop-lit`, `--drop-focus`, `--drop-menu`, `--drop-menu-ink`, `--drop-rule`,
 `--drop-cursor-ink` and `--drop-level`.
+
+### A setting with choices
+
+Every list in a Music panel comes from `@waterfallmusic/sdk/choice`. Do not
+write a `<select>` in a panel. `choiceMenu` takes a dial as it is:
+
+```ts
+import { choiceMenu, rowMenu } from "@waterfallmusic/sdk/choice";
+import "@waterfallmusic/sdk/dropdown";
+
+const wave = { label: "Wave", choices: ["Sine", "Saw"], setting: "wave" };
+choiceMenu(html, wave, patch.wave, (wave) => change({ wave }));
+```
+
+Choices count up from `min` in steps of `step`, and `reserved` values are left
+out. `placeholder` shows while the value is none of them. Use `rowMenu` with
+rows for groups, blocked rows or ids that are not numbers, and `keptMenu` for a
+list that only a button reads.
+
+These lists set `fit`, which lays the field out like a native select: the
+panel's own CSS gives the element its width, border, padding, font and colours,
+and it is as wide as its longest label. The open list keeps the shared look.
+`--drop-focus` colours the focus ring and `--drop-arrow: 0px` removes the
+arrow. The arrow keys on the closed field step through the choices. Enter,
+Space or Alt with Down opens the list. `disabled`, a `fieldset` and a `label` work as they do for a native
+select.
+
+The host passes its own `html`, so a device bank still loads without Lit. A
+host that has not registered `music-dropdown` gets a native select. Style both
+with `:is(select, music-dropdown)`.
 
 `<music-route-menu>` from `@waterfallmusic/sdk/route-menu` puts a caption above
 one of these. With `points` and a current `point`, a second list below it says
@@ -322,10 +352,10 @@ const field = {
 };
 const draw = (value: number, change: (value: number) => void) =>
 	illustratedDial(field, value, change) ??
-	indexedSelect({ label: field.label }, field.choices, value, change);
+	choiceMenu(html, field, value, change);
 ```
 
-The host imports `indexedSelect` from `@waterfallsim/sdk/controls`. The picture
+`choiceMenu` comes from `@waterfallmusic/sdk/choice`. The picture
 menu uses the dial's minimum and step to recover numeric codes, with defaults
 of 0 and 1. Share immutable options across renders. Supply the current value
 and edit callback on every render. For sparse codes use `illustratedMenu`

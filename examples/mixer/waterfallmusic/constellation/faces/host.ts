@@ -2,6 +2,7 @@ import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { LitElement } from 'lit'
+import '@waterfallmusic/sdk/dropdown'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'

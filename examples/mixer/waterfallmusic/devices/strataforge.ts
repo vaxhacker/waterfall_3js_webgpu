@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
@@ -745,10 +746,8 @@ function face(state: Face) {
     (n: number) =>
       change({ layer: r + 1, ...changeLayer(p, s, r, { [name]: n }) })
   const trigger = (e: Event) => Number((e.currentTarget as HTMLInputElement).value)
-  const menu = (label: string, n: number, items: string[], write: (x: number) => void) => html`
-    <select title=${label} aria-label=${label} @change=${(e: Event) => write(trigger(e))}>
-      ${items.map((title, j) => html`<option value=${j} .selected=${n === j}>${title}</option>`)}
-    </select>`
+  const menu = (label: string, n: number, items: string[], write: (x: number) => void) =>
+    choiceMenu(html, { label, choices: items }, n, write)
   const range = (
     label: string,
     n: number,
@@ -886,12 +885,12 @@ function face(state: Face) {
       box-shadow:0 1px #98afbf88,inset 0 1px #caddff55;border-radius:5px}
     .sf-rig strong,.sf-rig .sf-divider{font:800 11px/1.3 system-ui;letter-spacing:.12em;text-transform:uppercase;color:#d7f3ff}
     .sf-rig .sf-divider{padding-top:5px;border-top:1px solid #718a9f77;color:var(--sf-warm)}
-    .sf-rig button,.sf-rig select{cursor:pointer;color:#fff;border-radius:3px;
+    .sf-rig button,.sf-rig :is(select, music-dropdown){cursor:pointer;color:#fff;border-radius:3px;
       border:1px solid #0c1320;box-shadow:0 1px 1px #040a14,inset 0 1px #bcd3e875;
       font:700 12px/1.2 system-ui;min-height:30px;background:linear-gradient(#597488,#354965 43%,#2b3d57 44%,#435670);
       padding:4px 6px}
-    .sf-rig select{background:#12253b;color:#cff2ff;box-shadow:inset 1px 2px 4px #091a2a,0 1px #8cabb655}
-    .sf-rig button:hover,.sf-rig select:hover{border-color:#b3e2ff}
+    .sf-rig :is(select, music-dropdown){--drop-focus:#ffcb70;background:#12253b;color:#cff2ff;box-shadow:inset 1px 2px 4px #091a2a,0 1px #8cabb655}
+    .sf-rig button:hover,.sf-rig :is(select, music-dropdown):hover{border-color:#b3e2ff}
     .sf-rig button[aria-pressed=true]{color:#0b263a;background:linear-gradient(#b8fff4,#76d1cf);
       text-shadow:0 1px #fefffd80;box-shadow:0 0 6px #85f8ff33,inset 1px 2px 2px #16395370}
     .sf-rig :focus-visible{outline:2px solid #ffcb70;outline-offset:1px;z-index:2}

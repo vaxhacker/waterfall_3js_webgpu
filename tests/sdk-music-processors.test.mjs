@@ -36,7 +36,7 @@ test('processors imports independently without a desktop, DOM, controller or sce
       .replace('node_modules/@waterfallsim/studio/', '')
     if (file === '<stdin>' || file.startsWith('src/audio/')) continue
     if (/^src\/sim\/(audio-module|audio-nodes|note)\.ts$/.test(file)) continue
-    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
+    assert.match(file, /^examples\/mixer\/waterfallmusic\/(processors|midi-effects|choice|(devices|generators|constellation|guitar)\/[a-z0-9-]+)\.ts$/)
     assert.doesNotMatch(file, /\/(audio|controls|face|panel|scheduler)\.ts$/)
   }
   assert.equal(api.deviceBank.get('millwheel').kind, 'generator')

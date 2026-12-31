@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import {
@@ -117,10 +118,9 @@ function screen({ patch: p, tick }: Face) {
 }
 
 function selector(state: Face, key: string, label: string, labels: string[], min = 0) {
-  return html`<select style=${select} aria-label=${label}
-    @change=${(event: Event) => state.change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-    ${labels.map((text, i) => html`<option value=${i + min} .selected=${i + min === state.patch[key]}>${text}</option>`)}
-  </select>`
+  return choiceMenu(html, { label, style: select, min, choices: labels }, state.patch[key]!, n =>
+    state.change({ [key]: n }),
+  )
 }
 
 function timeControl(state: Face, slice: boolean) {
@@ -293,8 +293,7 @@ function marquee(state: Face, lane: Lane) {
   const { patch: p, tick, change } = state
   const count = p[lane + 'Count']!
   const current = gatePosition(p, lane, tick)
-  const resize = (event: Event) => {
-    const n = Number((event.currentTarget as HTMLSelectElement).value)
+  const resize = (n: number) => {
     const edit = p.edit! % 16
     const same = gates[Math.floor(p.edit! / 16)] === lane
     change({ [lane + 'Count']: n, edit: same && edit >= n ? indexOf(lane, n - 1) : p.edit! })
@@ -302,9 +301,17 @@ function marquee(state: Face, lane: Lane) {
   return html`<section style="${divider};padding:5px;background:linear-gradient(115deg,#352238,#19192e)">
     <div style="display:grid;grid-template-columns:1fr minmax(0,78px) minmax(0,100px);gap:4px;align-items:center;margin-bottom:5px">
       <strong style="color:${color(lane)};${plate};padding-left:2px;font-size:13px">${lane}</strong>
-      <select style=${select} @change=${resize} aria-label=${lane + ' length'}>
-        ${steps.map(i => html`<option value=${i + 1} .selected=${count === i + 1}>${i + 1} ${i ? 'steps' : 'step'}</option>`)}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label: lane + ' length',
+          style: select,
+          min: 1,
+          choices: steps.map(i => i + 1 + (i ? ' steps' : ' step')),
+        },
+        count,
+        resize,
+      )}
       ${selector(state, lane + 'Time', lane + ' step division', divisionLabels)}
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(198px,100%),1fr));gap:3px;touch-action:none"

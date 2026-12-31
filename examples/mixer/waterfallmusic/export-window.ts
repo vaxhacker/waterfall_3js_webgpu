@@ -5,7 +5,8 @@ import type { Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/dropdown'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { renderLimit, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
 import { peakLevel, wave, type WaveBits } from '@waterfallmusic/sdk/wave'
@@ -114,8 +115,9 @@ export class MusicExport extends LitElement {
       .fields label { display:grid; gap:3px; font-weight:bold }
       .fields label:first-child { flex:1 1 100% }
       .fields output { align-self:center; margin-top:18px; font:600 13px monospace }
-      select, input[type=number] { min-height:34px; min-width:0; width:100%; padding:4px 8px; color:#1c2229; background:white;
+      music-dropdown, input[type=number] { min-height:34px; min-width:0; width:100%; padding:4px 8px; color:#1c2229; background:white;
         border:1px solid #656872; border-radius:4px; font:13px Arial,sans-serif }
+      music-dropdown { cursor:pointer; --drop-focus:#24574e }
       input[type=number] { width:84px }
       .checks { display:grid; justify-items:start }
       .checks label { display:flex; align-items:center; gap:8px; min-height:32px }
@@ -129,13 +131,13 @@ export class MusicExport extends LitElement {
       .export:enabled:hover { background:#143c37; color:white }
       button:disabled { opacity:.55 }
       button:focus-visible, .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
-      :is(select,input[type=number]):focus-visible { background:#dcf5ea }
+      input[type=number]:focus-visible { background:#dcf5ea }
       progress { flex:1 1 90px; min-width:0; height:12px; accent-color:#24574e }
       .row.actions { align-items:center }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
       p:empty { display:none }
       @media (pointer:coarse) {
-        button, select, input[type=number], .checks label { min-height:44px }
+        button, music-dropdown, input[type=number], .checks label { min-height:44px }
       }
     `,
   ]
@@ -269,19 +271,19 @@ export class MusicExport extends LitElement {
   protected override render() {
     const { project, track, job } = this
     const { bar, song, start, bars } = this.span()
-    const tracks = ['main', 'all', ...project.tracks.audio] as const
-    const names = [
-      'Main',
-      'All individual tracks',
-      ...project.tracks.audio.map(bus => project.audioLabel(bus)),
+    const tracks = [
+      { id: 'main', label: 'Main' },
+      { id: 'all', label: 'All individual tracks' },
+      ...project.tracks.audio.map(id => ({ id, label: project.audioLabel(id) })),
     ]
     return html`
       <div class="row fields">
-        <label>Track${indexedSelect(
+        <label>Track${rowMenu(
+          html,
           { label: 'Track', hint: 'Individual tracks are saved after their faders.' },
-          names,
-          tracks.indexOf(track),
-          index => this.choose({ track: tracks[index]! }),
+          tracks,
+          track,
+          id => this.choose({ track: id as ExportChoices['track'] }),
         )}</label>
         ${numberField(
           'Start bar',
@@ -308,9 +310,13 @@ export class MusicExport extends LitElement {
           true,
         )}
         <output aria-label="Length in seconds">${(bars * bar).toFixed(2)} s</output>
-        <label>Bit depth${indexedSelect(
-          { label: 'Bit depth', hint: '32 bit is floating point and never clips.' },
-          depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
+        <label>Bit depth${choiceMenu(
+          html,
+          {
+            label: 'Bit depth',
+            hint: '32 bit is floating point and never clips.',
+            choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
+          },
           depths.indexOf(this.choices.bits),
           index => this.choose({ bits: depths[index]! }),
         )}</label>

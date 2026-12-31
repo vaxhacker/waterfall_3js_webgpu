@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -228,14 +229,16 @@ function readerPanel({ patch: p, tick, change, targets }: Face) {
         i < 4
           ? html`<span style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#fff0d1">
             ${targets[i]?.name ?? 'Unassigned'}</span>`
-          : html`<select aria-label=${name + ' target'} style="${select};flex:1"
-            @change=${(e: Event) => change(assign(p, i, Number((e.currentTarget as HTMLSelectElement).value)))}>
-            ${localTargets.map((target, n) => {
-              const inactive = n > p.steps! && n <= 32
-              return html`<option value=${n} ?disabled=${inactive} .selected=${p['map' + i] === n}>
-                ${target}${inactive ? ' · inactive' : ''}</option>`
-            })}
-          </select>`
+          : rowMenu(
+              html,
+              { label: name + ' target', style: select + ';flex:1' },
+              localTargets.map((target, n) => {
+                const inactive = n > p.steps! && n <= 32
+                return { id: String(n), label: target + (inactive ? ' · inactive' : ''), blocked: inactive }
+              }),
+              String(p['map' + i]),
+              n => change(assign(p, i, Number(n))),
+            )
       }
     </div>
     <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(205px,100%),1fr));gap:3px 10px">
@@ -332,17 +335,18 @@ function sequence(state: Face) {
   const cell = Math.min(p.cell!, count - 1)
   const options = (key: 'steps' | 'grid', label: string) => html`
     <label style="display:flex;align-items:center;gap:3px;min-width:0">${label}
-      <select aria-label=${label} style="${select}" @change=${(e: Event) => {
-        const value = Number((e.currentTarget as HTMLSelectElement).value)
-        change(key === 'steps' ? { steps: value, cell: Math.min(value - 1, cell) } : { grid: value })
-      }}>
-        ${indices(33)
+      ${rowMenu(
+        html,
+        { label, style: select },
+        indices(33)
           .slice(key === 'steps' ? 1 : 0)
-          .map(
-            n => html`
-          <option value=${n} .selected=${p[key] === n}>${n || 'Off'}</option>`,
-          )}
-      </select>
+          .map(n => ({ id: String(n), label: String(n || 'Off') })),
+        String(p[key]),
+        id => {
+          const value = Number(id)
+          change(key === 'steps' ? { steps: value, cell: Math.min(value - 1, cell) } : { grid: value })
+        },
+      )}
     </label>`
   const actions: Edit[] = ['Double', 'Earlier', 'Later', 'Random']
   return html`<section style="${panel};padding:5px 7px 8px;display:grid;gap:8px">

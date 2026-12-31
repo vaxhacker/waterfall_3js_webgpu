@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { html, nothing, svg, type TemplateResult } from 'lit'
 import type { FaceChoice } from '@waterfallsim/studio/ui/face-picker'
 
@@ -32,15 +33,8 @@ export function illustratedMenu(field: Menu, commit: (id: string) => void) {
   // The workstation registers Studio's picker. Embedders without a
   // custom element registry can still use the same controlled component.
   if (!globalThis.customElements?.get('face-picker')) {
-    return html`<select aria-label=${label} title=${hint ?? nothing}
-      data-setting=${setting ?? nothing}
-      @change=${(event: Event) => {
-        const id = (event.currentTarget as HTMLSelectElement).value
-        if (options.some(option => option.id === id)) commit(id)
-      }}>
-      ${value === undefined ? html`<option disabled selected>${placeholder ?? 'Select'}</option>` : nothing}
-      ${options.map(option => html`<option value=${option.id} .selected=${option.id === String(value)}>${option.label}</option>`)}
-    </select>`
+    const empty = value === undefined ? { placeholder: placeholder ?? 'Select' } : {}
+    return rowMenu(html, { label, hint, setting, ...empty }, options, String(value), commit)
   }
   return html`<face-picker ?compact=${field.compact}
    data-setting=${setting ?? nothing} .setting=${setting} .label=${label}

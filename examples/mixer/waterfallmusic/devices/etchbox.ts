@@ -2,6 +2,7 @@ import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const voices = ['kick', 'hat', 'acid', 'rim']
 const rows = [...voices, 'split', 'pitch']
@@ -507,7 +508,7 @@ const css = `
 .etch .ebRead strong {color:var(--ebLime); font:700 clamp(20px,4.2cqi,30px)/1.2 monospace; text-shadow:0 0 7px #b1ff2c77}
 .etch .ebRead b {margin-top:5px; letter-spacing:.04em}
 .etch .ebTabs {display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:3px; margin:10px 0}
-.etch .ebTabs label,.etch button,.etch select {
+.etch .ebTabs label,.etch button,.etch :is(select, music-dropdown) {
   position:relative; display:block; min-width:0; max-width:100%; margin:0; padding:4px; cursor:pointer;
   font:bold 12px/1.15 Arial,sans-serif; text-align:center; color:#f0f3f3;
   border:1px solid #181e1f; border-radius:5px; background:linear-gradient(#515858,#252b2d);
@@ -520,8 +521,8 @@ const css = `
 .etch .ebTabs label:has(:checked) {color:var(--ebLime); background:linear-gradient(#191d1d,#343b3b); box-shadow:inset 0 2px 4px #0008,0 1px #fff}
 .etch .ebTabs label:has(:checked):before {background:var(--ebLime); box-shadow:0 0 4px #bafa18}
 .etch .ebTabs input {position:absolute; inset:0; width:100%; height:100%; cursor:pointer; opacity:0; margin:0}
-.etch button:hover,.etch select:hover {border-color:#c4ff57}
-.etch button:focus-visible,.etch select:focus-visible,.etch input:focus-visible,.etch .ebTabs label:has(:focus-visible) {outline:2px solid #4a21bc; outline-offset:1px}
+.etch button:hover,.etch :is(select, music-dropdown):hover {border-color:#c4ff57}
+.etch button:focus-visible,.etch :is(select, music-dropdown):focus-visible,.etch input:focus-visible,.etch .ebTabs label:has(:focus-visible) {outline:2px solid #4a21bc; outline-offset:1px}
 .etch .ebPage {display:none}
 .etch .ebPlate:has(.ebT0:checked) .ebGates,.etch .ebPlate:has(.ebT1:checked) .ebPitch,
 .etch .ebPlate:has(.ebT2:checked) .ebClocks,.etch .ebPlate:has(.ebT3:checked) .ebSound,
@@ -545,7 +546,7 @@ const css = `
 .etch button.ebPad:disabled {opacity:.49; cursor:default}
 .etch .ebFields {grid-template-columns:repeat(auto-fit,minmax(min(100%,99px),1fr)); gap:8px}
 .etch .ebField {display:grid; grid-template-columns:minmax(0,1fr); min-width:0; gap:3px; text-align:center; font:bold 11px/1.2 Arial}
-.etch .ebField select {width:100%; padding:2px 1px; font:700 12px monospace; min-height:30px; color:#deffa2; background:#202828}
+.etch .ebField :is(select, music-dropdown) {--drop-focus:#4a21bc; width:100%; padding:2px 1px; font:700 12px monospace; min-height:30px; color:#deffa2; background:#202828}
 .etch .ebEdit {background:linear-gradient(#43494b,#242929); border:1px solid #191c1c; padding:7px 5px;
   border-radius:5px; box-shadow:inset 0 1px #ffffff4a,0 1px #fff; color:#f4f6f8}
 .etch .ebEdit output {font:700 12px/1.1 monospace; color:var(--ebLime); white-space:nowrap}
@@ -567,7 +568,7 @@ const css = `
   .etch .ebPads {grid-row:2; grid-column:1/-1}
   .etch .ebSetup {grid-row:1; grid-column:2}
   .etch .ebSetup label {display:flex; align-items:center; justify-content:end; gap:3px}
-  .etch .ebSetup select {max-width:76px}
+  .etch .ebSetup :is(select, music-dropdown) {max-width:76px}
   .etch .ebNotes {grid-template-columns:repeat(4,minmax(0,1fr))}
   .etch .ebMix {grid-template-columns:minmax(52px,1fr) minmax(0,1fr) minmax(0,1fr)}
   .etch .ebMix>b {text-align:center}
@@ -609,10 +610,10 @@ function face(f: Face) {
   function select(key: string, label: string) {
     const d = field(key)
     const options = d.choices ?? Array.from({ length: d.max - d.min + 1 }, (_, i) => String(i + d.min))
-    return html`<label class="ebField">${label}<select aria-label=${d.label}
-      @change=${(e: Event) => alter(key, Number((e.currentTarget as HTMLSelectElement).value))}>
-      ${options.map((option, i) => html`<option value=${i + d.min} .selected=${i + d.min === p[key]}>${key.endsWith('Src') ? option + '÷' + (pulse?.periods[i] ?? p['div' + i]) : option}</option>`)}
-    </select></label>`
+    const choices = key.endsWith('Src')
+      ? options.map((option, i) => option + '÷' + (pulse?.periods[i] ?? p['div' + i]))
+      : options
+    return html`<label class="ebField">${label}${choiceMenu(html, { ...d, choices }, p[key]!, n => alter(key, n))}</label>`
   }
   function slider(key: string, label?: string, vert = false) {
     const d = field(key),

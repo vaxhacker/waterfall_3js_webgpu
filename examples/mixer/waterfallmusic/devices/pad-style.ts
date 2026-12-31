@@ -158,14 +158,14 @@ nav {
   gap: var(--gap);
 }
 button,
-select {
+:is(select, music-dropdown) {
   padding: 7px 9px;
   min-height: 35px;
   cursor: pointer;
   font: 650 13px / 1.25 system-ui;
 }
 button:focus-visible,
-select:focus-visible,
+:is(select, music-dropdown):focus-visible,
 input:focus-visible {
   outline: 2px solid var(--green);
   outline-offset: 2px;
@@ -465,7 +465,7 @@ nav button {
   gap: 5px;
   align-items: center;
 }
-.tools .pick select {
+.tools .pick :is(select, music-dropdown) {
   flex: auto;
 }
 .controls {
@@ -547,7 +547,7 @@ input[type="range"] {
   min-width: 30px;
   text-align: right;
 }
-.matrix [data-active="false"] select {
+.matrix [data-active="false"] :is(select, music-dropdown) {
   color: #a6b6bc;
 }
 .velocity {
@@ -656,7 +656,7 @@ input[type="range"] {
   display: grid;
   gap: 4px;
 }
-.tuning select,
+.tuning :is(select, music-dropdown),
 .tuning input {
   width: 100%;
   border-radius: 5px;
@@ -670,7 +670,7 @@ input[type="range"] {
 .tuning input[type="number"]::-webkit-inner-spin-button {
   opacity: 0.5;
 }
-.tuning select {
+.tuning :is(select, music-dropdown) {
   height: 35px;
   padding: 5px 8px;
 }
@@ -702,7 +702,7 @@ input[type="range"] {
   padding: 10px;
   gap: 10px;
 }
-.ow-controls .ow-time :is(select, button, input[type="number"]) {
+.ow-controls .ow-time :is(select, music-dropdown, button, input[type="number"]) {
   min-height: 32px;
   font-size: 12px;
 }
@@ -719,7 +719,7 @@ input[type="range"] {
     font-size: 11px;
   }
   .tuning input[type="number"],
-  .tuning select {
+  .tuning :is(select, music-dropdown) {
     padding: 3px 5px;
   }
   nav {
@@ -815,7 +815,7 @@ input[type="range"] {
   padding: 0 1px 0 10px;
   text-transform: uppercase;
 }
-.panel .tuning :is(select, input[type="number"]) {
+.panel .tuning :is(select, music-dropdown, input[type="number"]) {
   border-radius: 1px;
   background: #34412a1a;
   color: var(--ink);
@@ -929,7 +929,7 @@ input[type="range"] {
     inset 0 2px 3px #0005,
     0 1px #fff3;
 }
-.panel :is(button, select, input):focus-visible {
+.panel :is(button, select, music-dropdown, input):focus-visible {
   outline-color: #9e2a1e;
 }
 .panel :is(.pick, .slider, .matrix b) {
@@ -987,7 +987,7 @@ input[type="range"] {
 .panel .matrix [data-active="true"] b {
   color: #8a301f;
 }
-.panel select,
+.panel :is(select, music-dropdown),
 .panel .ow-controls input[type="number"] {
   border: 1px solid #222b2a;
   background: #293231;
@@ -996,7 +996,7 @@ input[type="range"] {
   color-scheme: dark;
   box-shadow: var(--well);
 }
-.panel .tuning select {
+.panel .tuning :is(select, music-dropdown) {
   color-scheme: light;
 }
 .panel .ow-controls {

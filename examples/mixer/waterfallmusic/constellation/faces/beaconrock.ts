@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
 import {
@@ -130,10 +131,7 @@ function paddle({ patch: p, change }: Face, voice: Voice, down: boolean) {
 }
 
 function selector(name: string, options: string[], selected: number, edit: (i: number) => void) {
-  return html`<select aria-label=${name} style=${field}
-    @change=${(event: Event) => edit(Number((event.currentTarget as HTMLSelectElement).value))}>
-    ${options.map((s, i) => html`<option value=${i} .selected=${i === selected}>${s}</option>`)}
-  </select>`
+  return choiceMenu(html, { label: name, style: field, choices: options }, selected, edit)
 }
 
 function band({ patch: p, change }: Face, hits: Mark[], tick: number) {

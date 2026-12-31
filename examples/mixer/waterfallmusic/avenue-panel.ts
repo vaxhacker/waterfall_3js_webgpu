@@ -1,5 +1,5 @@
 import { css, html, LitElement, nothing } from 'lit'
-import { indexedSelect, rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
+import { rangeInput, toggleButton } from '@waterfallsim/sdk/controls'
 import {
   avenueDefaults,
   avenueDials,
@@ -14,6 +14,8 @@ import { AvenueStudio } from '@waterfallsim/studio/ui/avenue'
 import { avenueKnob } from '@waterfallsim/studio/ui/avenue-panel'
 import { peakDb } from '@waterfallsim/studio/ui/visible-meter'
 import { waterfallMark } from '@waterfallsim/studio/ui/waterfall-mark'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import '@waterfallmusic/sdk/dropdown'
 import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 
 const orderNames = orders.map(order => order.map(i => stages[i]).join(' · '))
@@ -30,7 +32,13 @@ export class MusicAvenue extends LitElement {
   static override styles = [
     AvenueStudio.styles,
     css`
-    .tools select { flex: 2 }
+    .tools :is(select, music-dropdown) { flex: 2 }
+    music-dropdown {
+      background: #243642; border: 1px solid #607583; border-radius: 3px; padding: 5px 8px;
+      box-shadow: inset 0 1px #fff1, 0 1px 2px #0007; max-width: 100%; min-width: 0; --drop-focus: var(--gold)
+    }
+    music-dropdown:hover { background: #d3eef0; color: #142833 }
+    .tools music-dropdown { min-height: 28px }
     .module header, .keyrow { flex-wrap: wrap; gap: 3px }
     .module header { justify-content: space-around }
     header strong { font-size: 13px }
@@ -149,7 +157,7 @@ export class MusicAvenue extends LitElement {
     }
     return html`<section class="module ${stage}" aria-label=${stage + ' module'}>
       <header><strong>${stage}</strong>${this.button(stage + 'On', '⏻')}</header>
-      <div class="keyrow">${indexedSelect({ label: stage + ' mode' }, ['Stereo', 'Dual', 'M/S'], mode, i => this.change(stage + 'Mode', i))}</div>
+      <div class="keyrow">${choiceMenu(html, { label: stage + ' mode', choices: ['Stereo', 'Dual', 'M/S'] }, mode, i => this.change(stage + 'Mode', i))}</div>
       <div class="keyrow">${(mode === 2 ? ['Mid', 'Side'] : ['L', 'R']).map((text, i) =>
         toggleButton(
           {
@@ -207,7 +215,7 @@ export class MusicAvenue extends LitElement {
             : nothing
         }
         ${this.button('quality', p.quality ? 'Full' : 'Live')}${this.button('mono', p.mono ? 'Mono' : 'Stereo')}
-        ${indexedSelect({ label: 'Module order' }, orderNames, p.order!, i => this.change('order', i))}
+        ${choiceMenu(html, { label: 'Module order', choices: orderNames }, p.order!, i => this.change('order', i))}
       </div>
       <main>${[0, ...orders[p.order!]!].map(i => this.module(stages[i]!))}${this.output()}</main>
     </article>`
