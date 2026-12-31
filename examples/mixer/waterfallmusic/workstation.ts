@@ -172,7 +172,7 @@ export function createWorkstation(
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
-      <music-toolbar .transport=${transport} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
+      <music-toolbar .transport=${transport} .picture=${appearance.picture()} .openExport=${() => shell.launch('export', exporter.focus)}></music-toolbar>
     </music-dock>${mapping.render()}${appearance.tips()}`
   let scopeSettings: SpectraSettings | undefined
   const scopeView = (projection: boolean) => html`<spectra-scope .configuration=${scopeSettings}
