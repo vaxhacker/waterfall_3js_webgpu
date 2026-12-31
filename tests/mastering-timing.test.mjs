@@ -657,8 +657,9 @@ test('a strip hands the choices of its host to every worklet that reads them, an
     const options = {
       'cascade-tape': 'extraOversampling', 'cascade-undertow': 'extraOversampling',
       'cascade-spacedub': 'extraOversampling', 'cascade-strip-Drive': 'extraOversampling', 'cascade-audiowarmer': 'followSteps', 'cascade-gate': 'fromFirstSample',
+      'cascade-fumar0le': 'ladderBendsEveryStage',
     }
-    const all = { extraOversampling: true, warmthFollowsSteps: true, gateFromFirstSample: true }
+    const all = { extraOversampling: true, warmthFollowsSteps: true, gateFromFirstSample: true, ladderBendsEveryStage: true }
     for (const [chosen, wanted] of [[{}, false], [all, true]]) {
       const { ctx, node, param } = graph(48000)
       ctx.audioWorklet = { async addModule() {} }
@@ -675,13 +676,14 @@ test('a strip hands the choices of its host to every worklet that reads them, an
       const s = patch => ({
         ...localPatch('Drone', {
           audioWarmBypass: 0, audioWarmMix: 100, audioDubBypass: 0, audioDubMix: 100, audioDubModel: 2,
-          audioTapeBypass: 0, audioTapeMix: 100, audioGateBypass: 0, audioBurnBypass: 0, audioBurnMix: 100, ...patch,
+          audioTapeBypass: 0, audioTapeMix: 100, audioGateBypass: 0, audioBurnBypass: 0, audioBurnMix: 100,
+          audioVentBypass: 0, audioVentMix: 100, ...patch,
         }),
-        effectChains: { Drone: ['Tape', 'UNDERTOW', 'SPACEDUB', 'AUDIOWARMER', 'Drive', 'Gate'] }, ...chosen,
+        effectChains: { Drone: ['Tape', 'UNDERTOW', 'SPACEDUB', 'AUDIOWARMER', 'FUMAR0LE', 'Drive', 'Gate'] }, ...chosen,
       })
       rack.update(s({}))
       await rack.ready
-      rack.update(s({ audioTapeSaturation: 60, audioTowMix: 40, audioDubMix: 40, audioWarmMix: 40, audioBurnMix: 40, audioGateHold: 40 }))
+      rack.update(s({ audioTapeSaturation: 60, audioTowMix: 40, audioDubMix: 40, audioWarmMix: 40, audioBurnMix: 40, audioVentMix: 40, audioGateHold: 40 }))
       for (const name of Object.keys(options)) {
         // The dials of the tape are audio parameters. The others get the whole frame again.
         assert.deepEqual(seen.get(name), name === 'cascade-tape' ? [wanted] : [wanted, wanted], name)

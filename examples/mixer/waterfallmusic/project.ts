@@ -1324,6 +1324,7 @@ export class MusicProject extends EventTarget {
       extraOversampling: true,
       alignTapeAndUndertow: true,
       warmthFollowsSteps: true,
+      ladderBendsEveryStage: true,
       ...(returns ? { feedAvenue: true } : {}),
     }
   }
