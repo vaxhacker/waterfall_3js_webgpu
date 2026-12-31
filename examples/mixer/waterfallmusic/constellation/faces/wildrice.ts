@@ -114,6 +114,7 @@ const pointY = (value: number) => 112 - (98 * value) / 127
 const bounded = (value: number) => Math.max(0, Math.min(127, Math.round(value)))
 
 function graph({ patch: p, change }: Face) {
+  const target = p.engine ? 'Delay' : 'Pitch'
   const points = ricePoints.map(k => p[k]!)
   const trace = points.map((v, i) => pointX(i) + ' ' + pointY(v)).join('L')
   function draw(event: PointerEvent) {
@@ -163,11 +164,11 @@ function graph({ patch: p, change }: Face) {
     change({ [ricePoints[i]!]: bounded(keys[event.key]!) })
   }
 
-  return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label="Draw the grain pitch envelope"
+  return html`<svg viewBox="0 0 324 146" width="100%" role="group" aria-label=${p.engine ? 'Draw the shared delay wave' : 'Draw the grain pitch envelope'}
     @pointerdown=${draw} @pointermove=${draw}
     style="cursor:crosshair;touch-action:none;display:block;background:linear-gradient(#062b2b,#153b35);
       border-radius:7px;box-shadow:inset 0 3px 9px #0009,0 1px #fff9">
-    <title>Grain pitch</title>
+    <title>${target} curve</title>
     <defs>
       <linearGradient id="riceGlow" x2="0" y2="100%">
         <stop stop-color="#ffbd54" stop-opacity=".52"/>
@@ -190,10 +191,10 @@ function graph({ patch: p, change }: Face) {
       <path d="M${trace}" stroke="#ffbd55" stroke-width="3" stroke-linejoin="round" fill="none"/>
     </g>
     ${points.map(
-      (v, i) => svg`<g role="slider" tabindex="0" aria-label=${'Pitch point ' + (i + 1)}
+      (v, i) => svg`<g role="slider" tabindex="0" aria-label=${`${target} point ${i + 1}`}
       aria-orientation="vertical" aria-valuemin="0" aria-valuemax="127" aria-valuenow=${v}
       @keydown=${focusedKey((event: KeyboardEvent) => keydown(event, i))} style="outline-offset:-2px">
-      <title>Pitch point ${i + 1} · ${v}</title>
+      <title>${target} point ${i + 1} · ${v}</title>
       <rect x=${pointX(i) - 17} y="4" width="34" height="138" fill="transparent"/>
       <ellipse rx="9" ry="5" transform="translate(${pointX(i)} ${pointY(v)}) rotate(-38)"
         fill=${p.mess ? butter : '#b1c8b6'} stroke="#342818" stroke-width="1.6"/>
@@ -221,7 +222,10 @@ function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string, h
 
 export const face: Draw = state => {
   const p = ricePlan(state.patch)
-  return html`<div style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px;
+  const mess = !!state.patch.mess
+  const hz = (value: number) => Number((value * p.cycles).toFixed(2))
+  return html`<div ?data-rice-static=${!mess} ?data-rice-full=${!p.delay && !state.patch.offset}
+    style="display:flex;flex-wrap:wrap;gap:12px;align-items:center;padding:12px;
     background:repeating-linear-gradient(132deg,#ffffff06 0 3px,transparent 3px 9px),
     linear-gradient(145deg,#4e9f94,#135860 77%);border-radius:16px;border:2px solid #86c5aa;
     box-shadow:inset 0 2px #fff6,inset 0 -4px #0d4446;user-select:none">
@@ -229,18 +233,22 @@ export const face: Draw = state => {
     <div style="flex:1.9 1 228px;min-width:0;background:linear-gradient(165deg,#fff1be,#d69863);
       padding:9px 10px 13px;border-radius:13px;box-shadow:inset 0 2px #fff9,0 4px #593a2e,0 6px 6px #0005;
       color:${ink};font:bold 12px/1.3 system-ui">
-      <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">
-        <span>Pitch curve</span>
-        <span>${Number(p.cycles.toFixed(2))}× / grain</span>
+      ${
+        mess
+          ? html`<div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:0 0 6px">
+        <span>${p.delay ? 'Delay wave' : 'Pitch curve'}</span>
+        <span>${p.delay ? `${hz(p.low)}–${hz(p.high)} Hz` : `${Number(p.cycles.toFixed(2))}× / grain`}</span>
       </div>
-      ${graph(state)}
+      ${graph(state)}`
+          : null
+      }
       <div style="display:flex;flex-wrap:wrap;gap:3px;justify-content:space-between;margin:6px 0 8px">
-        <span>Speed ${p.grainsPerSecond} grains/s</span>
-        <span>Scan ${Number(p.scan.toFixed(3))}×</span>
+        <span>Speed ${Number(p.grainsPerSecond.toFixed(3))} grains/s</span>
+        <span>${p.delay ? `Grain ${p.sizeMs} ms` : `Scan ${Number(p.scan.toFixed(3))}×`}</span>
       </div>
       <div style="display:flex;gap:8px">
-        ${rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}
-        ${rocker(state, 'offset', 'Scale depth', 'Use Mod amount in place of full depth')}
+        ${p.delay ? rocker(state, 'mess', 'Mess', 'Delay modulation') : rocker(state, 'mess', 'Pitch envelope', 'Pitch modulation')}
+        ${mess ? (p.delay ? rocker(state, 'offset', 'Offset', 'Add the original delay') : rocker(state, 'offset', 'Scale depth', 'Use Mod amount in place of full depth')) : null}
       </div>
     </div>
   </div>`
