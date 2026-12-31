@@ -46,12 +46,14 @@ In the SDK these are `transport.cue(step)`, `transport.playOn()`, and `transport
 
 ## PX-24XXL
 
+In the chain, choose **Steps** for the selected step’s seven values and **Patterns** to copy, rotate or launch a pattern. **Track** holds length, base note, duration, delay, transpose and velocity scale. **Lanes** opens the automation controls and presets. The arrow in the title bar opens the full table at the selected step. Scroll the grid horizontally on a narrow screen. The row labels stay visible.
+
 Each MIDI channel has 17 note patterns, numbered 00–16. Songs start on 01. Leave 00 blank for a quick rest or write notes into it. The song length sets the number of steps per bar, from 1 to 24. Shortening the bar preserves the hidden steps.
 
 - **Follow** keeps the editor on the active pattern. Select a slot to switch patterns. The mint key marks the active slot. Underlines mark stored edits. Changing slots leaves the transport alone.
 - **Prepare a variation**. Select a destination and press Copy. The editor moves to the copy and turns Follow off. You can now edit the amber pattern while the mint pattern keeps playing. Press Launch to switch this channel at the current transport position. Turn Follow back on to see the running pattern again. Overwrite replaces the destination.
 - **Shape the steps**. Draw velocities or type exact MIDI values into Vel. Bar 3 with Shift 1 plays on bars 2, 5, 8 and so on. Shift 0 starts on the first bar. The combined cycle of all sounding step periods can span 16 bars. Periods of 2 and 3 make a six-bar loop. Incompatible edits are rejected before launch.
-- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset its visible cells. The triangle buttons rotate all note rows together.
+- **Tune and time**. Pitch adds semitones to the pattern’s Base note. Transpose applies afterwards. Time multiplies the base duration in milliseconds. A base duration of zero uses Gate % of the swung step instead. N.Dly adds up to 499 ms per note to the channel’s 0–127 ms Delay. Delayed attacks that cross the end play on the next pass. Click a row heading to reset that value across all steps in the current bar, even when the chain shows only one step. The triangle buttons rotate all note rows together.
 - **Save**. Song Files keeps the running slot, the other edited patterns and channel delay. The two parameter lanes, routing, generator, transpose and velocity scale stay with the channel across slot changes. Lanes toggles automation. Reset and Sync affect those lanes only. An unlayered generator replaces the MIDI notes. A hardware output is chosen on the track.
 
 In the SDK, `sequence.selectChannel(n)` changes editor focus without editing the song. `sequence.selectedChannel` reads that selection. The editor uses a source assigned to the selected channel or shows that none is assigned. The Music SDK exposes `sequence.notePattern(track, slot)`, `setNotePattern`, `copyPattern`, `rotatePattern` and `launch`. Pass an optional fourth slot argument to `setStep` to edit another pattern. Inactive edits emit `pattern-edit` without changing the scheduled performance. Use `barTime(seconds)` for one bar and `patternTime(seconds)` for the entire cycle.
@@ -318,7 +320,7 @@ Try **Blue Descent** with one Drift A switch lit. Add Drift B to the same strand
 
 ## Map a PX-24XXL lane
 
-Choose the strip in MIDI Mixer and open PX-24XXL. **Lanes** turns the lanes on.
+Choose the strip in MIDI Mixer and open PX-24XXL. In the chain, select the **Lanes** page. Use the **Lanes** switch beside Reset and Sync to enable automation.
 To edit them while they are off, open **Modulation** in the titlebar.
 This also shows inactive controls on effects, such as the individual bands
 in AUDIOWARMER. Jumping to a control opens its bank and keeps the current sound.

@@ -173,6 +173,98 @@ async function everyFace() {
   await tab.context().close()
 }
 
+// The compact face is a different view of the same editor. Reach every step,
+// use each page, and verify the same values in the detached instrument.
+async function pxControls() {
+  for (const touch of [false, true]) {
+    const { tab, row, shot } = await open(touch ? 360 : 1440, touch ? 844 : 960, touch)
+    const px = row('px')
+    const editor = px.locator('midi-step-editor')
+    const press = async key => {
+      if (touch) await key.tap()
+      else {
+        await key.focus()
+        await tab.keyboard.press('Enter')
+      }
+    }
+    const page = async name => {
+      const key = button(editor.locator('.pages'), name)
+      await press(key)
+      assert.equal(await key.getAttribute('aria-pressed'), 'true')
+    }
+    const edit = async (field, value) => {
+      await field.fill(String(value))
+      await field.press('Enter')
+      await settle(tab)
+      assert.equal(await field.inputValue(), String(value))
+    }
+    await page('Track')
+    const fields = editor.locator('.row input:visible')
+    assert.equal(await fields.count(), 6)
+    await edit(editor.locator('.row').getByLabel('Length', { exact: true }), 24)
+    await page('Steps')
+    const velocity = editor.getByRole('slider', { name: 'Velocity step 1', exact: true })
+    await velocity.press('ArrowLeft')
+    assert.equal(await button(editor, 'Step 24').getAttribute('aria-pressed'), 'true')
+    await tab.keyboard.press('End')
+    await settle(tab)
+    assert.equal(await editor.getByLabel('Vel step 24', { exact: true }).inputValue(), '127')
+    const controls = ['Bar', 'Shift', 'Pitch', 'Time', 'N.Dly', 'Vel', 'Gate %']
+    const values = [2, 1, 7, 2, 23, 89, 44]
+    const labels = editor.locator('.parameters input:visible')
+    for (let i = 1; i <= 24; i++) {
+      await press(button(editor, 'Step ' + i))
+      assert.deepEqual(await labels.evaluateAll(cells => cells.map(el => el.getAttribute('aria-label'))),
+        controls.map(name => name + ' step ' + i))
+    }
+    for (const [index, name] of controls.entries())
+      await edit(editor.getByLabel(name + ' step 24', { exact: true }), values[index])
+    assert.equal(await editor.locator('.parameters .reset:visible').count(), 7)
+    assert.ok(await button(editor, 'Rest').isVisible())
+    await shot('px-steps-' + (touch ? 'phone' : 'desktop'))
+    await page('Patterns')
+    const patterns = editor.locator('[aria-label="Note patterns"]')
+    assert.equal(await patterns.locator('button:visible').count(), 17)
+    await press(button(editor.locator('article[slot=performance]'), 'Copy'))
+    assert.equal(await button(patterns, 'Pattern 2').getAttribute('aria-pressed'), 'true')
+    await press(button(editor, 'Launch 02'))
+    await press(button(editor, 'Rotate right'))
+    await press(button(editor, 'Rotate left'))
+    await page('Lanes')
+    await press(button(editor, 'Enable automation lanes'))
+    const bank = editor.locator('[aria-label="Pattern presets"]')
+    assert.equal(await bank.locator('preset-strip button[aria-label$=" preset"]').count(), 8)
+    // The last preset sits off the right edge on a phone.
+    const last = bank.locator('preset-strip button[aria-label$=" preset"]').last()
+    await press(last)
+    await press(button(bank, 'Restore pattern'))
+    await press(button(editor, 'Sync'))
+    assert.ok(await button(editor, 'Reset automation lanes').isEnabled())
+    await press(button(editor, 'Reset automation lanes'))
+    await press(button(editor, 'Sync'))
+    await press(editor.getByRole('button', { name: /^Find lane B/ }))
+    assert.ok(await editor.locator('.picker search-field').isVisible())
+    await press(button(editor.locator('.picker'), 'Cancel'))
+    await press(button(editor, 'Edit lane B'))
+    for (const name of ['Invert', 'Random', 'Clear', 'Copy', 'Paste'])
+      assert.ok(await button(editor.locator('.commands'), name).isVisible(), name)
+    await press(button(editor.locator('.commands'), 'Copy'))
+    await press(button(editor, 'Edit lane A'))
+    await press(button(editor.locator('.commands'), 'Paste'))
+    await shot('px-lanes-' + (touch ? 'phone' : 'desktop'))
+    await page('Steps')
+    await press(button(px, 'Open PX-24XXL in its own window'))
+    const full = tab.locator('desktop-window[data-guest] midi-step-editor')
+    await full.waitFor()
+    assert.equal(await full.locator('.parameters input:visible').count(), 24 * 7)
+    assert.equal(await button(full, 'Step 24').getAttribute('aria-pressed'), 'true')
+    for (const [index, name] of controls.entries())
+      assert.equal(await full.getByLabel(name + ' step 24', { exact: true }).inputValue(), String(values[index]))
+    assert.equal(await button(full, 'Enable automation lanes').getAttribute('aria-pressed'), 'true')
+    await tab.context().close()
+  }
+}
+
 async function phoneStepWindow() {
   const { tab, row, shot } = await open(360, 844, true)
   const px = row('px')
@@ -662,7 +754,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()
