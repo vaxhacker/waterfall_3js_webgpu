@@ -125,6 +125,10 @@ main {
   box-shadow: inset 0 0 18px #000c;
   background: #17302f var(--falls) 62% 24% / cover;
 }
+/* It only names the row. The row itself fits the height of main. */
+[role="grid"] {
+  display: contents;
+}
 .strips {
   display: grid;
   --visible: 16;
