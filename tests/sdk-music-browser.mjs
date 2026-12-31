@@ -136,7 +136,7 @@ export async function musicSessionChecks(page) {
     await desktop.open('mixer')
     return [started,!!project.clips.playbackContext()]
   }),[true,false])
-  await printPanelChecks(page)
+  await sendPanelChecks(page)
   await page.evaluate(async()=>{
     const h=window.waterfallMusic
     h.transport.loop=false
@@ -150,11 +150,16 @@ export async function musicSessionChecks(page) {
   console.log('Passed start cancellation, seek, sensor destinations, projection, clip loops, print isolation and global Stop')
 }
 
-// WaterfallMusic has no audio tracks. The panel only exports a file.
-async function printPanelChecks(page) {
-  await page.locator('sound-mixer .print summary').click()
+// The desk exposes send modes without attaching its private print deck.
+async function sendPanelChecks(page) {
+  const summary=page.locator('sound-mixer .print summary')
+  assert.equal(await summary.textContent(),'Send routing')
+  await summary.click()
   const panel=page.locator('music-audio-print')
-  await panel.getByRole('button',{name:'Export pattern WAV',exact:true}).waitFor()
+  await panel.getByLabel('Send A · all strips').waitFor()
+  await panel.getByLabel('Send B · all strips').waitFor()
+  assert.equal(await panel.getByRole('button').count(),0)
+  assert.equal(await panel.getByLabel('Audio From',{exact:true}).count(),0)
   assert.equal(await panel.getByLabel('Print to',{exact:true}).count(),0)
   assert.equal(await panel.getByLabel(/^Clip [12] output$/).count(),0)
   assert.equal(await panel.getByText(/Track [12]|Clip [12]/).count(),0)

@@ -269,7 +269,7 @@ export function createWorkstation(
         }} .channelNames=${project.audioNames}
         @channel-name-change=${(e: CustomEvent<ChannelRename>) => project.renameAudio(e.detail.channel, e.detail.name)} .base=${s} .scene=${scene} .settings=${project.live} .audioState=${audio.state} .paused=${!transport.playing}
         .reader=${audio.enabled ? audio.meterLevels : undefined} .sampleRate=${audio.sampleRate}>
-          <music-audio-print slot="audio-print" .transport=${transport} .save=${save}></music-audio-print>
+          <music-audio-print slot="audio-print" .transport=${transport}></music-audio-print>
         </sound-mixer>`
       },
     },

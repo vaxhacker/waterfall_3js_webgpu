@@ -14,7 +14,7 @@ export interface MusicHostOptions {
   pictures?: DesktopPictures
   /** Ownership transfers to this desk. Closing it releases the project's audio and devices. */
   project?: MusicProject
-  /** Receive song and pattern WAVs in place of the browser download. */
+  /** Receive the song WAV in place of the browser download. */
   save?: (blob: Blob) => void
 }
 
