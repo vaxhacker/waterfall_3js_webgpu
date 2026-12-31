@@ -1558,3 +1558,26 @@ test('the live stage leaves the soft reader after twelve real seconds, also with
     assert.equal(draw(quiet, .2), true, 'and so is one that was switched off')
   }
 })
+
+test('a palette or form choice survives cancellation of a held slider', t => {
+  const store = storage(t)
+  const target = page(t)
+  const picture = new Picture(() => {})
+  const editor = new Editor(picture, {}, {}, () => {}, () => {}, () => {})
+  const { trail } = picture.value
+  for (const [key, group, pointerId] of [['form', 0, 1], ['palette', 1, 2]]) {
+    const original = picture.value[key]
+    const pick = original === 0 ? 1 : 0
+    const slider = hold(editor, 'trail', pointerId)
+    slider.move(75)
+    const item = editor.shape().values[group][pick]
+    item.values[item.strings.findIndex(text => text.endsWith('@click='))]()
+    slider.move(76)
+    editor.end({ type: 'pointercancel', pointerId })
+    target.dispatchEvent(Object.assign(new Event('pointercancel'), { pointerId }))
+    assert.deepEqual([picture.value.trail, picture.value[key]], [trail, pick])
+    assert.deepEqual([store.scene().trail, store.scene()[key]], [trail, pick])
+    picture.travel(false)
+    assert.deepEqual([picture.value.trail, picture.value[key]], [trail, original])
+  }
+})

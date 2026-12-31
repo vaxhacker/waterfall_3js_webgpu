@@ -13,6 +13,7 @@ import {
   pages,
   type Key,
   type Picture,
+  type Scene,
 } from '@phosphor/sdk/model'
 import { bands, triggers } from '@phosphor/sdk/music'
 import { fractals } from '@phosphor/sdk/programs'
@@ -163,14 +164,19 @@ export class Editor {
     e.preventDefault()
   }
 
+  private choose(patch: Partial<Scene>) {
+    // Like a typed number, a choice has its own undo step even when a
+    // second finger is still on the slider or pad.
+    if (this.contact) this.finish()
+    this.picture.edit(patch)
+  }
+
   private exact(key: Key) {
     const [label, min, max, step, unit] = dials.controls[key]
     const commit = (e: Event) => {
       const input = e.currentTarget as HTMLInputElement
       if (input.value && input.validity.valid) {
-        // An exact entry owns its undo step, even with a slider still held.
-        if (this.contact) this.finish()
-        this.picture.edit({ [key]: input.valueAsNumber })
+        this.choose({ [key]: input.valueAsNumber })
       }
       input.value = String(this.picture.value[key])
     }
@@ -283,7 +289,7 @@ export class Editor {
           (
             name,
             i,
-          ) => html`<button aria-pressed=${p.form === i} @click=${() => this.picture.edit({ form: i })}>
+          ) => html`<button aria-pressed=${p.form === i} @click=${() => this.choose({ form: i })}>
           <img alt="" src=${this.samples[i]}>${name}</button>`,
         )}
       </div>
@@ -293,7 +299,7 @@ export class Editor {
             { name, colors },
             i,
           ) => html`<button title=${name} aria-label=${name} aria-pressed=${i === p.palette}
-          @click=${() => this.picture.edit({ palette: i })}><i style=${'background:linear-gradient(110deg,' + colors.join(',') + ')'}></i>
+          @click=${() => this.choose({ palette: i })}><i style=${'background:linear-gradient(110deg,' + colors.join(',') + ')'}></i>
         </button>`,
         )}
       </div>
@@ -308,7 +314,7 @@ export class Editor {
     const group = Math.floor(p.fractal / 6)
     const turn = (by: number) => {
       const first = ((group + families.length + by) % families.length) * 6
-      this.picture.edit({ fractal: first || 1 })
+      this.choose({ fractal: first || 1 })
     }
     return html`<div class="orbit-bank">
         <button aria-label="Previous fractal family" @click=${() => turn(-1)}>‹</button>
@@ -319,7 +325,7 @@ export class Editor {
       ${fractals.slice(group * 6, group * 6 + 6).map(({ name }, index) => {
         const i = group * 6 + index
         this.lenses[i] ??= thumbnail({ ...dials.defaults, fractal: i, mix: 96 })
-        return html`<button aria-pressed=${p.fractal === i} @click=${() => this.picture.edit({ fractal: i })}>
+        return html`<button aria-pressed=${p.fractal === i} @click=${() => this.choose({ fractal: i })}>
         <img alt="" src=${this.lenses[i]}>${name}</button>`
       })}
       </div>
