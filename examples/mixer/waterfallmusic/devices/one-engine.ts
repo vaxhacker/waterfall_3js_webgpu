@@ -300,13 +300,16 @@ function wave(t: Float32Array, band: number, f: number, phase: number) {
 // MIDI slide rests at 64. Preserve the endpoints in both directions.
 const slideValue = (v: number) => limit((v - 64) / (v < 64 ? 64 : 63), -1, 1)
 
-// Expression arrays span the hit in equal time slices, as in the MIDI
-// receiver. Pitches are already in semitones. Pressure uses MIDI 0..127.
+// The first and last points span the gate, including after the score
+// trims a note. Hold the last value through the release.
 function expression(hit: Hit, axis: 'bend' | 'pressure' | 'timbre', age: number, duration: number) {
   const values = hit.curves?.[axis]
-  const value = values?.length
-    ? values[Math.min(values.length - 1, Math.floor((age * values.length) / duration))]!
-    : (hit[axis] ?? 0)
+  let value = hit[axis] ?? 0
+  if (values?.length) {
+    const at = (values.length - 1) * (duration > 0 ? Math.min(age / duration, 1) : 0)
+    const i = Math.floor(at)
+    value = values[i]! + (values[Math.ceil(at)]! - values[i]!) * (at - i)
+  }
   if (!Number.isFinite(value)) return 0
   if (axis === 'timbre') return slideValue(value)
   return axis === 'bend' ? limit(value, -48, 48) : limit(value, 0, 127) / 127
@@ -375,6 +378,7 @@ class Stack {
 interface Voice {
   onset: Attack | undefined
   warp: WarpReader | undefined
+  readonly warpEligible: boolean
   repitch: number
   midi: number
   hit: Hit | undefined
@@ -563,7 +567,7 @@ export class Reader {
   private setWarp(v: Voice) {
     const { s, sr, sourceRate: source, audio } = this
     const p = s.patch
-    if (!audio || s.mode === 'wave') return
+    if (!audio || !v.warpEligible || s.mode === 'wave') return
     if (p.warp === 3) {
       v.warp = undefined
       v.repitch = (v.len / source) * (sr / beatFrames(p, sr, s.tempo))
@@ -635,6 +639,7 @@ export class Reader {
     const voice: Voice = {
       onset: mode === 'wave' ? this.onset : undefined,
       warp: undefined,
+      warpEligible: s.mode !== 'wave',
       repitch: 1,
       key,
       lo,
@@ -1053,8 +1058,7 @@ export function renderWave(
   const advance = (until: number) => {
     while (cursor < until) {
       // A short strike can start and finish between two 50 Hz samples.
-      // These blocks already split at each event, so recording an extra
-      // position here never changes the audio renderer’s block boundaries.
+      // Record note edges as well as regular cursor samples.
       const voice = trace && reader.voices.findLast(v => v.rest > 0 && (v.mode !== 'sample' || v.pos < v.len))
       const age = voice?.time ?? 0
       if (trace && (trace.frames || cursor === next)) {
@@ -1062,7 +1066,11 @@ export function renderWave(
         trace.points.push(position(reader, voice))
       }
       if (trace && cursor === next) next += Math.max(1, Math.round(trace.stride) || 1)
-      const end = Math.min(until, next)
+      // When a short key releases over a held key, resume tracing the
+      // older voice on the first output frame after the release.
+      const release =
+        trace?.frames && voice && reader.voices.length > 1 ? cursor + Math.ceil(voice.rest / factor) : Infinity
+      const end = Math.min(until, next, release)
       if (oversampled) oversampled(end)
       else reader.render(left.subarray(cursor, end), right.subarray(cursor, end))
       if (trace?.frames && voice && voice.time - age < (end - cursor) * factor) {

@@ -151,15 +151,19 @@ export function expression(
     // Bound dense chords and do not emit duplicate controller values.
     const budget = Math.max(1, Math.floor((512 * bars) / touched.length))
     for (const h of touched) {
+      times.add(h.at)
       times.add(h.at + h.length)
-      const count = Math.min(
-        h.curves?.[axis]?.length || 1,
-        budget,
-        // Four or more samples per period even for the fastest 1/128
-        // setting at 180 BPM. The per-bar cap still bounds dense chords.
-        Math.max(1, Math.ceil(h.length * tick * 400)),
-      )
-      for (let i = 0; i < count; i++) times.add(h.at + (h.length * i) / count)
+      // Curves include both ends of the gate. Keep the interior knots on
+      // their own clock, subdividing long ramps within the same wire budget.
+      const seconds = h.length * tick
+      const limit = Math.min(budget, Math.ceil(seconds * 400)) - 1
+      const spans = Math.min(limit, (h.curves?.[axis]?.length ?? 1) - 1)
+      if (spans < 1) continue
+      const steps = spans * Math.max(1, Math.floor(Math.min(limit, seconds * 60) / spans))
+      for (let i = 1; i < steps; i++) times.add(h.at + (h.length * i) / steps)
+      // Key-up belongs to the next voice or to neutral. Sample the tail
+      // one MIDI file tick earlier, still inside the final interval.
+      times.add(h.at + h.length - Math.min(1 / 120, h.length / (2 * steps)))
     }
     let previous: number | undefined
     for (const at of [...times].sort((a, b) => a - b)) {
@@ -1329,6 +1333,7 @@ export class StepSequence extends EventTarget {
           length: (end - start) / tick,
           note,
           velocity,
+          ...hit.gesture,
           ...localVoice(hit),
         })),
         song: score,
@@ -2027,9 +2032,10 @@ export class StepSequence extends EventTarget {
     return aroundBars(this.clockOfSong, notes).flatMap((hit: Hit & LocalVoice): Voiced[] => {
       const { at, length, note, velocity } = hit
       const out = change({ start: at * tick, end: (at + length) * tick, note, velocity })
-      return out
-        ? [{ ...out, voice: voiceAddress(used, lane, out.start / tick, out.note), ...localVoice(hit) }]
-        : []
+      if (!out) return []
+      const voice = voiceAddress(used, lane, out.start / tick, out.note)
+      const gesture = gestureOf(hit)
+      return [{ ...out, voice, ...localVoice(hit), ...(gesture && { gesture }) }]
     })
   }
   /** Stable ownership across parallel paths, even if a preceding note disappears. */
@@ -2221,6 +2227,9 @@ export class StepSequence extends EventTarget {
     if (
       plan.controllers.has(n) ||
       input.some(h => h.gesture) ||
+      // Timing can bring in the only expressive note from an adjacent bar.
+      // Keep the whole song's processing path even if the selection is empty.
+      this.sustained?.[index]?.song ||
       chain.order.some(id => !isBasic(id) && !chain.bypassed.includes(id))
     ) {
       score = processChain(chain, this.scoreInput(n, input, plan))

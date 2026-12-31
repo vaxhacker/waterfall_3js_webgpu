@@ -273,6 +273,25 @@ test('a note that one stage moves over the edge of the file comes back with the 
   near(level(file, 0.01, 0.7), level(live, 0.01, 0.7), 0.01, 'the six attacks')
 })
 
+test('track and channel Timing carry Lift and expression from outside an exported bar', () => {
+  const gesture = { bend: 1, pressure: 87, timbre: 94, releaseVelocity: 61 }
+  const keys = [{ ...key(16, 2), ...gesture }]
+  const track = songOf(keys)
+  track.setEffects(1, { offsetMs: -50 })
+  const channel = songOf(keys, [['timing']], { set: { offsetMs: -50 } })
+  for (const s of [track, channel]) {
+    s.loopBars(0, bar)
+    const events = s.messages().filter(e => (e.bytes[0] & 15) === 0)
+    const on = events.find(e => e.bytes[0] === 0x90)
+    assert.equal(tidy(on.seconds), 1.95)
+    assert.deepEqual(on.gesture, gesture)
+    assert.deepEqual(events.find(e => e.bytes[0] === 0x80).bytes, [0x80, 60, 61])
+    assert.ok(events.some(e => e.automation && e.bytes[0] === 0xd0 && e.bytes[1] === 87))
+    const [note] = api.readScore(s, 0, 0).lap(0).channels.get(1)
+    for (const [axis, value] of Object.entries(gesture)) assert.equal(note.gesture[axis], value)
+  }
+})
+
 test('a note that Timing moves over a bar line is in the file of the bar that plays it', () => {
   // The last one of a bar comes 50 ms late, at the start of the next. The first one of a bar
   // comes 50 ms early, at the end of the one before.

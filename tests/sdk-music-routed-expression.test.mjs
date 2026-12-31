@@ -144,6 +144,21 @@ for (const instrument of ['onewave', 'legowelt']) {
   }
 }
 
+test('MIDI samples the interior peak and final ramp before releasing to neutral', () => {
+  const s = new StepSequence()
+  s.clock(120, 16)
+  const curves = { bend: [0, 2, 0], pressure: [0, 127, 0], timbre: [64, 127] }
+  s.setNotes(1, { length: 16, notes: [{ at: 0, length: 4, note: 60, velocity: 100, curves }] })
+  const moves = automation(s, 1)
+  const at = (time, kind) => moves.find(([t, op]) => t === time && op === kind)?.slice(2)
+  assert.deepEqual(at(0.25, 14), [127, 127])
+  assert.deepEqual(at(0.25, 13), [127])
+  assert.ok(moves.some(([t, op, cc, value]) => t > 0.49 && t < 0.5 && op === 11 && cc === 74 && value === 127))
+  assert.deepEqual(at(0.5, 14), [0, 64])
+  assert.deepEqual(at(0.5, 13), [0])
+  assert.deepEqual(at(0.5, 11), [74, 64])
+})
+
 test('a monitored pitch curve survives a second send, a basic FX rack and each adjacent tap', () => {
   const s = new StepSequence()
   s.clock(120, 4)

@@ -274,6 +274,24 @@ test('Bend range applies to normalized Reader input while scored bends stay in s
   assert.notDeepEqual(live(1, 100), live(48, 100))
 })
 
+test('One Wave interpolates expression and keeps the same ramp when a note is trimmed', () => {
+  const s = settingsFor({ ...sample, mode: 1, route1Source: 9, route1Target: 4, route1Depth: -100 })
+  const bank = { table: new Float32Array(0), usable: false }
+  const ramp = (length, bend, pressure) => {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', s, audio: toneAudio(0), bank })
+    const curves = { bend: [0, bend], pressure: [0, pressure] }
+    reader.receive({ type: 'down', key: 'a', midi: 48, velocity: 127, hit: { ...hit, curves }, length })
+    const left = new Float32Array(1201)
+    reader.render(left, left.slice())
+    const voice = reader.voices[0]
+    assert.ok(Math.abs(voice.speed - 2 ** (3 / 12)) < 1e-10)
+    assert.ok(Math.abs(voice.mod.volume - (1 - 30 / 127)) < 1e-10)
+    return left
+  }
+  assert.deepEqual(ramp(4800, 12, 120), ramp(2400, 6, 60))
+})
+
 test('a held note outlives released notes when the voices run out', () => {
   const patch = { ...initialWave, ...oneWave.presets[0].patch, voices: 8, gate: 1, release: 1500 }
   // Hold one low note while eight very soft short ones pass above it.
@@ -351,6 +369,21 @@ test('a short One Wave strike between cursor samples has its own start and stop'
   assert.equal(head(4), undefined)
   assert.equal(head(10)?.index, 0)
   assert.equal(head(17), undefined)
+})
+
+test('the cursor returns to a held loop as soon as an overlapping strike fades', () => {
+  const player = new EventTarget()
+  const patch = { ...sample, mode: 1, release: 1 }
+  const notes = [{ ...hit, length: 1 }, { ...hit, note: 60, at: 0.04, length: 0.04 }]
+  assert.deepEqual(play(patch, { notes, player }), play(patch, { notes }))
+  const head = ms => oneWave.face({
+    patch, tempo: 120, notes, length: 4, player, channel: 1, now: () => ms / 125,
+    audition: { events: player, root: 440 }, html: (strings, ...values) => values[strings.findIndex(s => s.endsWith('.playhead='))],
+  })
+  assert.equal(head(4)?.index, 0)
+  assert.equal(head(10)?.index, 1)
+  assert.equal(head(11)?.index, 0)
+  assert.equal(head(17)?.index, 0)
 })
 
 test('One Wave display tracks reflected loops and leaves every output frame unchanged', () => {
@@ -559,6 +592,29 @@ test('only a closed repeating pass fades the last two milliseconds', () => {
 })
 
 const heldWave = { ...sample, mode: 2, motion: 0, filter: 0, handoff: 0 }
+
+test('changing to a stretched sample leaves held wavetable voices and their fallback untouched', () => {
+  const audio = toneAudio(0)
+  const s = settingsFor({ ...heldWave, end: 2 })
+  const bank = buildTable(audio, 48000, s)
+  assert.ok(bank.usable)
+  for (const usable of [true, false]) {
+    const reader = new Reader(48000)
+    reader.receive({ type: 'load', audio, s, bank: { ...bank, usable } })
+    reader.receive({ type: 'down', key: 'held', midi: 48, velocity: 127 })
+    reader.render(new Float32Array(1200), new Float32Array(1200))
+    const held = reader.voices[0]
+    assert.equal(held.mode, usable ? 'wave' : 'sample')
+    reader.receive({ type: 'set', s: settingsFor({ ...s.patch, mode: 0, warp: 4, warpRatio: 25 }) })
+    assert.equal(held.warp, undefined)
+    const left = new Float32Array(4096)
+    reader.render(left, left.slice())
+    assert.ok(active(left.subarray(1600, 2000)))
+    assert.equal(active(left.subarray(3000)), usable)
+    reader.receive({ type: 'down', key: 'sample', midi: 52, velocity: 127 })
+    assert.ok(reader.voices.at(-1).warp)
+  }
+})
 
 test('a release ending at note-on cannot start a glide or occupy a voice', () => {
   const patch = { ...heldWave, glide: 100, release: 10 }
