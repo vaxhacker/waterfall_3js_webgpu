@@ -1393,17 +1393,17 @@ async function render(
   project: MusicProject,
   seconds: number,
   plan: (frames: number) => readonly Pass[],
-  options: RenderOptions | undefined,
+  options: RenderOptions,
   each: (buffer: AudioBuffer, pass: Pass, pair: number) => void,
 ) {
   if (!Number.isFinite(seconds) || seconds <= 0 || seconds > renderLimit)
     throw RangeError('Export up to ten minutes')
-  const { start = 0, wrap = false, signal, progress, faded } = options ?? {}
+  const { start = 0, wrap = false, signal, progress, faded } = options
   if (!Number.isFinite(start) || start < 0) throw RangeError('Start inside the song')
   signal?.throwIfAborted()
   // Bars rarely add up to an exact number of seconds. Do not let the rounding
-  // add a frame. Calls without options keep the length they always had.
-  const frames = Math.ceil(seconds * rate - (options ? 1e-6 : 0))
+  // add a frame. A millionth of one is far above it and far below a sample.
+  const frames = Math.ceil(seconds * rate - 1e-6)
   const song = snapshot(project)
   const { sequence } = song
   startGenerators(sequence, start, seconds)
@@ -1626,7 +1626,7 @@ export async function renderSong(
   project: MusicProject,
   seconds = project.sequence.seconds,
   source?: AudioTap,
-  options?: RenderOptions,
+  options: RenderOptions = {},
 ) {
   let result!: AudioBuffer
   await render(

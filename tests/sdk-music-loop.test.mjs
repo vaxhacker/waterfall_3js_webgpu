@@ -991,6 +991,20 @@ test('Dry, Pan and Send A hear the same oscillator after a whole song in Play an
   }
 })
 
+test('a file has the length that was asked for, with and without options', async t => {
+  const { s, song } = desk(t)
+  offlineDesk(t)
+  // 0.1 + 0.2 is a hair over 0.3 s, which is 14,400 frames. The same happens to the bars of many tempos.
+  for (const options of [undefined, {}])
+    assert.equal((await api.renderSong(song, 0.1 + 0.2, undefined, options)).length, 14400)
+  for (const tempo of [123, 207, 299]) {
+    s.clock(tempo, 7)
+    const { length } = await api.renderSong(song)
+    assert.equal(length, Math.ceil((7 * 15 * rate) / tempo - 1e-6))
+    assert.equal(length, (await api.renderSong(song, s.seconds, undefined, {})).length)
+  }
+})
+
 test('an export is the same whatever loops, ticks and plays on the desk', async t => {
   const { s, song, transport, run } = desk(t)
   const files = offlineDesk(t)
