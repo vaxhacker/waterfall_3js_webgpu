@@ -1,7 +1,6 @@
 import assert from 'node:assert/strict'
-import { test } from 'node:test'
 import {
-  MusicProject, trackDevices, addDevice, programSource, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names,
+  MusicProject, trackDevices, addDevice, programSource, stepProgram, forgetPrograms, DevicePrograms, prefix, useStorage, storage, device, now, names, test,
 } from './midi/programs.mjs'
 
 test('an edit keeps the name, stepping goes around and going back clears the edit', () => {

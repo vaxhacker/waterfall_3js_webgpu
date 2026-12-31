@@ -476,7 +476,7 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
   const played = JSON.stringify(project.sequence.messages())
   const read = target => {
     catalog()
-    songDevices(target).forEach(d => d.settings?.read())
+    for (const d of songDevices(target)) d.settings?.read()
     return target.tracks.midi.map(n => trackDevices(target, n).map(d => (d.settings?.read(), d.uid)))
   }
   const listed = read(project)
@@ -558,7 +558,7 @@ test('a picker is offered exactly what a track or a strip takes', t => {
   const effects = addableDevices('strip')
   assert.ok(effects.every(e => e.kind === 'effect' && offered.includes(e)))
   for (const entry of catalog()) {
-    if (effects.includes(entry)) stripDevices(project, 'Master').forEach(d => d.remove())
+    if (effects.includes(entry)) for (const d of stripDevices(project, 'Master')) d.remove()
     const add = () => addStripDevice(project, 'Master', entry.key)
     if (effects.includes(entry)) add()
     else assert.throws(add, RangeError, entry.key)
@@ -576,7 +576,7 @@ test('every effect of a WaterfallSim strip is here under the name from its menu'
     assert.ok(tags.length, id)
   }
   // What people know the circuits by finds the effect that holds them.
-  const holds = (id, ...tags) => tags.forEach(tag => assert.ok(entry('strip:' + id).tags.includes(tag), tag))
+  const holds = (id, ...tags) => { for (const tag of tags) assert.ok(entry('strip:' + id).tags.includes(tag), tag) }
   holds('Glue', 'opto', 'fet', 'vari-mu', '1176')
   holds('SPACEDUB', 're-201', 'dimension-d', 'ce-2')
   holds('Reverb', 'reverb', 'steel-plate', 'three-springs')
