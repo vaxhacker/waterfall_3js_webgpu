@@ -367,6 +367,7 @@ export function createWorkstation(
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
+  // Another song has patterns of its own.
   documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(
     'midi-track-removed',
