@@ -361,6 +361,7 @@ test('Swap back and Undo still select the right recordings when the two files be
   assert.equal(p.scene, second, 'choosing the same file leaves the current song alone')
   docs.revert()
   assert.equal(p.scene, first)
+  assert.equal(h.look(true), false, 'a second Open notification cannot add an empty Undo step')
   assert.ok(h.undo())
   assert.equal(p.scene, second)
   assert.ok(h.redo())
