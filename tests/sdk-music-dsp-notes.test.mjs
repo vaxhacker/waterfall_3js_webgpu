@@ -85,12 +85,14 @@ test('Rush Cut plays the harmonics of its saw and no false tones between them', 
     // over a sample take .4 dB from the third, at 15 kHz, and the last stage a little more.
     if (wanted) for (const k of [2, 3]) assert.ok(Math.abs(dB(k * hz) + 20 * Math.log10(k)) < 1.5, `harmonic ${k}: ${dB(k * hz)} dB`)
     let worst = -Infinity
-    for (let k = 5; k < 60; k++) {
+    // The oscillator runs at 384 kHz. What lies next to that rate folds, too, and is the
+    // loudest that is left.
+    for (let k = 5; k * hz < 420000; k++) {
       const turned = k * hz % rate, at = Math.min(turned, rate - turned)
       if (at > 100 && at < 16000) worst = Math.max(worst, dB(at))
     }
     t.diagnostic(`Rush Cut false tone ${worst.toFixed(1)} dB at velocity ${velocity}, scale ${hatBoost + 1}`)
-    assert.ok(worst < -50, `${worst} dB`)
+    assert.ok(worst < -60, `${worst} dB`)
   }
 })
 
@@ -114,7 +116,7 @@ test('Rush Cut keeps an accent on its highest notes free of false tones', t => {
       return Math.hypot(re, im)
     }
     const main = level(hz)
-    for (let k = 2; k < 40; k++) {
+    for (let k = 2; k * hz < 420000; k++) {
       const turned = k * hz % rate, at = Math.min(turned, rate - turned)
       // Leave out what stays below half the rate, what lands on a real harmonic, and what
       // is too low or too high to count.
