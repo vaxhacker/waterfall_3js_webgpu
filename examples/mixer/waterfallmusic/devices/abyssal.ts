@@ -10,7 +10,7 @@ import type {
   Score,
   Source,
 } from '@waterfallmusic/sdk/devices/types'
-import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { playerNotes, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 const clamp = (x: number, low = 0, high = 1) => Math.max(low, Math.min(x, high))
 const mod = (x: number, n: number) => ((x % n) + n) % n
@@ -1659,18 +1659,12 @@ function abyssalWait(p: Patch, { tempo }: Score) {
 
 /** The pass that each channel last rendered: its bars, the sixteenths in a bar and
  * the bars that its patch asked for. A panel gets the length of the whole song. */
-const played = new Map<number, { bars: number; bar: number; cycle: number; open: boolean }>()
+const played = playerNotes<{ bars: number; bar: number; cycle: number }>()
 
-/** An export of the playing song renders all its bars, to an end. The panel keeps
- * the pass that the speakers repeat. */
 function rememberPass(p: Patch, f: AudioFrame, passes: number) {
   const bars = (f.bars ?? passes) / passes
   const bar = Math.round(f.length / (bars * passes))
-  const next = { bars, bar, cycle: motionBars(p, bar), open: !!f.open }
-  const last = played.get(f.channel)
-  if (last?.open && !next.open && last.bar === next.bar && last.cycle === next.cycle && p[soundRun.key])
-    return
-  played.set(f.channel, next)
+  played(f.player).set(f.channel, { bars, bar, cycle: motionBars(p, bar) })
 }
 
 // The stereo limiter has already set the level. Only round the last 1%
@@ -2793,7 +2787,7 @@ function ownClock(s: Face, at = s.now?.() ?? s.tick) {
   const { bars = 1, length, patch: p } = s
   const bar = length / bars
   const cycle = motionBars(p, bar)
-  const last = played.get(s.channel)
+  const last = played(s.player).get(s.channel)
   let own = cycle
   if (last?.cycle === cycle && last.bar === Math.round(bar) && !(bars % last.bars)) own = last.bars
   else while (own < bars && bars % own) own += cycle

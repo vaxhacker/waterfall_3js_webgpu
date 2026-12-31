@@ -124,7 +124,7 @@ export interface Stereo {
   right: Float32Array
 }
 export interface AudioFrame extends Score {
-  /** The same player as the panel. A bounce has a deck of its own. */
+  /** The same player as the panel. A bounce has a deck of its own, see playerNotes. */
   player?: EventTarget
   /** Use the notes delivered after the channel's MIDI processors. */
   scheduled?: boolean
@@ -148,6 +148,20 @@ export interface AudioFrame extends Score {
   opening?: Stereo
   sources: readonly Source[]
 }
+/** What the renders of a device leave for its panel, for each channel. The song on the
+ * desk has one player. An export or a print renders a copy of the song, and that has
+ * another, so nothing it leaves here ever shows on the desk. A render without a player,
+ * such as a preview, stays apart from every song. */
+export function playerNotes<T>() {
+  const players = new WeakMap<EventTarget, Map<number, T>>()
+  const alone = new Map<number, T>()
+  return (player?: EventTarget) => {
+    if (!player) return alone
+    const channels = players.get(player) ?? new Map<number, T>()
+    players.set(player, channels)
+    return channels
+  }
+}
 /** A restarting instrument has no tail buffer. Ease only the end of a looping
  * pass. The host joins the end of an open one. */
 export function endLoop(frame: AudioFrame) {
@@ -170,6 +184,8 @@ export interface Face extends Score {
   change: (values: Patch, expected?: Patch) => void
   /** A playable face may audition notes at concert pitch until stop-preview. */
   audition?: { root: number; events: EventTarget } | undefined
+  /** The player of the song that the panel belongs to, see AudioFrame.player. */
+  player?: EventTarget | undefined
   /** Sample transport position at gesture time. Stopped is -1. */
   now?: () => number
   tick: number
