@@ -227,6 +227,50 @@ test('a face forgets its program undo when it shows another song', t => {
   assert.equal(button('Undo program'), undefined)
 })
 
+test('Millwheel Meltdown shows the value that a program brings to the selected step', t => {
+  const { api, roots: [a] } = fixture(t)
+  let rack = { millwheel: api.fresh('millwheel') }
+  const draw = () => api.render(api.devicePanel(rack, 'millwheel', next => { rack = next; draw() }), a)
+  draw()
+  const cell = a.querySelector('[aria-label="Cutoff step 1"]')
+  const shown = () => a.querySelector('.scope output:not([hidden])')?.textContent
+  cell.focus()
+  assert.equal(shown(), '01 · ' + cell.getAttribute('aria-valuetext'))
+  const before = shown()
+  // A key or a controller can recall a program while the step keeps its focus.
+  const program = [...a.querySelectorAll('.patches button')].find(b => b.textContent.trim() === 'Brass whistle')
+  program.click()
+  assert.notEqual(shown(), before)
+  assert.equal(shown(), '01 · ' + cell.getAttribute('aria-valuetext'))
+  cell.blur()
+  draw()
+  assert.equal(shown(), undefined)
+})
+
+test('Forever Falls keeps its place in the picture when its speed changes', t => {
+  const { api, roots: [a] } = fixture(t)
+  let rack = { foreverfalls: { ...api.fresh('foreverfalls'), on: true } }
+  let tick = 0, running = true
+  const draw = () => api.render(
+    api.devicePanel(rack, 'foreverfalls', next => { rack = next; draw() }, { running, tick, tempo: 120 }), a)
+  const place = () => Number(a.querySelector('.scope svg g[transform]').getAttribute('transform').match(/[\d.]+/)[0])
+  const press = name => [...a.querySelectorAll('.scope button')].find(b => b.textContent === name).click()
+  const at = next => { tick = next; draw(); return place() }
+  const start = at(0)
+  press('Rise')
+  const moved = at(10)
+  assert.ok(moved > start)
+  press('Hold')
+  assert.equal(place(), moved)
+  assert.equal(at(30), moved)
+  press('Fall')
+  assert.equal(place(), moved)
+  assert.ok(at(31) < moved)
+  // Stop goes back to the beginning, like the sound.
+  running = false
+  assert.equal(at(0), start)
+})
+
 test('routed dials identify their sender and drop the label when disconnected', t => {
   const { api, roots: [a] } = fixture(t)
   const source = api.fresh('cascade8')
