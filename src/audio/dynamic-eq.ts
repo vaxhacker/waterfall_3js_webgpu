@@ -57,19 +57,18 @@ export function sectionTerms([b0, b1, b2, a0, a1, a2]: Biquad): Terms {
 }
 
 /** `design` returns one section of a band, as five terms from section-fit.ts,
- * at each of the gains it is given. They run from the largest boost or cut
- * down to a quarter of a decibel. A steep band takes tens of milliseconds for
- * all of them, so ask only for the gains that it can reach. */
+ * at each of the gains it is given. They run outward from a quarter of a
+ * decibel, first the cuts, then the boosts. A steep band takes tens of
+ * milliseconds for all of them, so ask only for the gains that it can reach. */
 export function dynamicTable(sections: number, design: (section: number, gains: readonly number[]) => readonly Terms[], low = -reach, high = reach): DynamicTable {
   const half = reach * perDb, stride = sections * 5
   const rows = new Float64Array((2 * half + 1) * stride)
-  // The filter reads four neighbors, all on one side of 0 dB, and 0 itself needs three on both.
-  const wanted = (i: number) => Math.abs(i - half) <= 3 || (i >= half + low * perDb - 3 && i <= half + high * perDb + 3)
-  for (const side of [-1, 1]) {
-    const steps = Array.from({ length: half }, (_, i) => half + side * (half - i)).filter(wanted)
-    const gains = steps.map(i => (i - half) / perDb)
+  for (const [side, far] of [[-1, -low], [1, high]] as const) {
+    // The filter reads four neighbors, all on one side of 0 dB, and 0 itself needs three on both.
+    const length = Math.min(half, Math.max(0, Math.ceil(far * perDb)) + 3)
+    const gains = Array.from({ length }, (_, i) => side * (i + 1) / perDb)
     for (let k = 0; k < sections; k++) {
-      for (const [n, terms] of design(k, gains).entries()) rows.set(terms, steps[n]! * stride + 5 * k)
+      for (const [n, terms] of design(k, gains).entries()) rows.set(terms, (half + side * (n + 1)) * stride + 5 * k)
     }
   }
   // At 0 dB the poles and zeros cancel and a fit has nothing to hold on to.

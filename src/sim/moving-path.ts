@@ -42,7 +42,16 @@ export function bandTable(band: MovingBand, { engine, oversample }: Pick<Plan, '
     if (!sections) banks.set(db, sections = movingSections(band, db))
     return sections
   }
-  return dynamicTable(bank(1).length, (k, gains) => movingTerms(gains.map(db => bank(db)[k]!), rate, engine, oversample), low, high)
+  let miss = 0
+  const make = (follow: boolean) => dynamicTable(bank(1).length, (k, gains) => {
+    const result = movingTerms(gains.map(db => bank(db)[k]!), rate, follow ? engine : 0, follow && oversample)
+    miss = Math.max(miss, result.miss)
+    return result.terms
+  }, low, high)
+  const table = make(true)
+  // Among many thousand extreme bands a section missed by 3 dB at most. Should
+  // one ever do worse, the warped filter is always sound, if narrower on top.
+  return miss > 6 ? make(false) : table
 }
 
 /** The bands that move, ahead of every still filter. One path outlives any
@@ -53,19 +62,21 @@ export function movingPath(input: AudioNode, plan: Plan) {
   const tables = new Map<string, string>()
   // The gains each table covers. When a dial asks for less, the band can still
   // be out there on its way back. Keep them until eight releases after the last
-  // such turn, when less than a hundredth of a decibel is left.
-  const covers = new Map<string, { low: number; high: number; asked: readonly [number, number]; until: number }>()
+  // such turn, or after a longer Release, when less than a hundredth of a
+  // decibel is left.
+  const covers = new Map<string, { low: number; high: number; asked: readonly [number, number]; until: number; release: number }>()
   function cover({ id, release }: MovingBand, low: number, high: number) {
     const now = ctx.currentTime, last = covers.get(id), asked = [low, high] as const
     let until = 0
     if (last) {
-      until = low > last.asked[0] || high < last.asked[1] ? now + 8 * release : last.until
+      const less = low > last.asked[0] || high < last.asked[1], out = now < last.until
+      until = less || (out && release > last.release) ? now + 8 * release : last.until
       if (now < until) {
         low = Math.min(low, last.low)
         high = Math.max(high, last.high)
       }
     }
-    covers.set(id, { low, high, asked, until })
+    covers.set(id, { low, high, asked, until, release })
     return { low, high }
   }
   function whole(next: Plan): DynamicSetup {

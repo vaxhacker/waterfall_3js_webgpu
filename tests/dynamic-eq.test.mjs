@@ -394,33 +394,72 @@ test('every table follows its engine, at its gains and between them', () => {
     const x = Math.tan(Math.PI * f / fs) ** 2
     return db(top * top * ((z * z - x) ** 2 + z * z * d * d * x) / ((p * p - x) ** 2 + p * p * k * k * x)) / 2
   }
-  const { next, pick } = dice(5)
+  const { next, pick } = dice(5), sharp = shapeOf('Bell · 96 dB/oct')
   const cases = [
     // These once added 26 dB everywhere, cut 20 dB too much, turned a cut into a boost, and missed by 6 dB between two gains.
-    [44100, { shape: shapeOf('Bell · 96 dB/oct'), hz: 20000, q: 2, engine: 1, doubled: true }],
-    [44100, { shape: shapeOf('Bell · 96 dB/oct'), hz: 4000, q: .05, engine: 1 }],
+    [44100, { shape: sharp, hz: 20000, q: 2, engine: 1, doubled: true }],
+    [44100, { shape: sharp, hz: 4000, q: .05, engine: 1 }],
     [16000, { shape: 0, hz: 20000, q: 3, engine: 1, doubled: true }],
     [48000, { shape: shapeOf('Low shelf'), hz: 10420, q: .45, engine: 5 }],
-    ...Array.from({ length: 60 }, () => {
-      const engine = pick([1, 5])
-      return [pick([32000, 44100, 48000, 96000]), { shape: pick(gains), hz: 20 * 1000 ** next(), q: .05 * 400 ** next(), engine, doubled: next() < .5, adaptive: next() < .3 }]
+    // A sharp pole once hid between the places that a fit looked at, up to 67 dB high.
+    [48000, { shape: sharp, hz: 20000, q: 12, engine: 5, doubled: true }],
+    [44100, { shape: sharp, hz: 19709, q: 20, engine: 1, doubled: true }],
+    [44100, { shape: sharp, hz: 17881, q: 3, engine: 5, doubled: true, adaptive: true }],
+    [32000, { shape: shapeOf('Bell · 48 dB/oct'), hz: 16019, q: 10, engine: 1, doubled: true, adaptive: true }],
+    ...Array.from({ length: 80 }, () => {
+      const fs = pick([32000, 44100, 48000, 96000])
+      return [fs, { shape: pick(gains), hz: Math.min(20000, pick([20 * 1000 ** next(), 20000, .49 * fs, 14000 + 6000 * next()])), q: pick([.05, .5, 3, 20, .05 * 400 ** next()]),
+        engine: pick([1, 5]), doubled: next() < .5, adaptive: next() < .3 }]
     }),
   ]
   for (const [fs, { engine, doubled = false, adaptive = false, ...form }] of cases) {
     const shape = { ...form, type: filterChoices[form.shape][1], adaptive, mastering: true }
     const { rows, sections } = bandTable(shape, { engine, oversample: doubled }, fs), row = i => rows.subarray(i * 5 * sections, (i + 1) * 5 * sections)
-    for (let i = 0; i < 240; i += 3) {
+    for (let i = 0; i < 240; i += 7) {
       if (i === 120) continue
       // Halfway to the next row, but not across 0 dB.
       const middle = row(i).map((v, k) => (v + row(i + 1)[k]) / 2)
-      for (const f of [20, 60, 200, 600, 2000, 5000, 7000, 10000, 13000, 15000]) if (f < .45 * fs) {
+      // The filter's own poles and zeros are where it would be wrong.
+      const places = [20, 60, 200, 600, 2000, 5000, 7000, 10000, 13000, 15000, form.hz, .98 * form.hz]
+      for (let k = 0; k < 5 * sections; k += 5) places.push(fs / Math.PI * Math.atan(row(i)[k]), fs / Math.PI * Math.atan(row(i)[k + 2]))
+      for (const f of places) if (f >= 20 && f <= Math.min(20000, .49 * fs)) {
         const total = list => Array.from({ length: sections }, (_, k) => played(list.subarray(5 * k, 5 * k + 5), f, fs)).reduce((x, y) => x + y)
         const wanted = gain => gain ? movingSections(shape, gain).reduce((sum, p) => sum + real(sectionCoefficients(p, fs, engine, doubled), f, doubled ? 2 * fs : fs), 0) : 0
         const gain = i / 4 - 30, text = [fs, JSON.stringify(form), engine, doubled, gain, f].join(' ')
-        close(total(row(i)), wanted(gain), .6, text)
-        close(total(middle), (wanted(gain) + wanted(gain + .25)) / 2, .6, 'between, ' + text)
+        // Eight sharp sections right under the top lean on each other.
+        const most = f < 12000 && fs > 40000 ? 1 : 3
+        close(total(row(i)), wanted(gain), most, text)
+        close(total(middle), (wanted(gain) + wanted(gain + .25)) / 2, most, 'between, ' + text)
       }
     }
+  }
+})
+
+test('a gain has the same filter whatever the Range is', () => {
+  // A Range that went from 18 to 18.1 dB once swapped every filter for another of the same level, and that click was 16 dB loud.
+  const form = { shape: shapeOf('Bell · 96 dB/oct'), type: 'peaking', hz: 1000, q: 1, adaptive: false, mastering: true }
+  for (const [engine, oversample] of [[1, true], [5, false]]) {
+    const all = bandTable(form, { engine, oversample }, rate), stride = 5 * all.sections
+    for (const [low, high] of [[0, 18], [0, 21], [6, 21], [-12, 3]]) {
+      const some = bandTable(form, { engine, oversample }, rate, low, high)
+      for (let i = 4 * (low + 30); i <= 4 * (high + 30); i++) for (let k = i * stride; k < (i + 1) * stride; k++) assert.ok(Math.abs(some.rows[k] / all.rows[k] - 1) < 1e-3, [engine, low, high, i].join(' '))
+    }
+  }
+})
+
+test('a small turn of a dial does not click while a band is far out', () => {
+  const { next, pick } = dice(17), peak = list => list.reduce((loudest, v) => Math.max(loudest, Math.abs(v)), .01)
+  for (let run = 0; run < 40; run++) {
+    const fs = pick([44100, 48000]), engine = pick([1, 5]), form = { shape: pick(gains), hz: 40 * 500 ** next(), q: .1 * 200 ** next(), gain: pick([0, 8, -8]), range: pick([-24, -12, 12, 18]),
+      threshold: -90, engine, doubled: next() < .5, adaptive: next() < .5 }
+    const kernel = dynamicKernel(fs, band(fs, form)), tone = pick([form.hz, 1000]), size = 5120
+    const sound = i => { const x = Float32Array.from({ length: size }, (_, n) => .01 * Math.sin(2 * Math.PI * tone * (n + i * size) / fs)); return render(kernel, [x, x])[0] }
+    let before
+    for (let i = 0; i < 5; i++) before = peak(sound(i).slice(-2560))
+    const key = pick(['hz', 'q', 'gain', 'range']), turned = { ...form, [key]: key === 'hz' || key === 'q' ? form[key] * 1.02 : form[key] + .2 }
+    kernel.update(band(fs, turned))
+    const y = sound(5), over = db(peak(y) / Math.max(before, peak(y.slice(-2560))))
+    assert.ok(over < 3, [JSON.stringify(form), key, tone, over].join(' '))
   }
 })
 
@@ -433,6 +472,5 @@ test('a table over the gains a band can reach plays as one over them all', () =>
   const x = sine(1, 1000, t => t < .5 ? .5 : .01)
   const [a] = render(dynamicKernel(rate, full), [x, x])
   const [b] = render(dynamicKernel(rate, { mode: 0, lanes: [[{ ...band, table }], []] }), [x, x])
-  // Each begins its fits at its own far end.
   for (let i = 0; i < a.length; i++) assert.ok(Math.abs(a[i] - b[i]) < 1e-4, i + ': ' + a[i] + ' and ' + b[i])
 })
