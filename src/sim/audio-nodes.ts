@@ -197,14 +197,15 @@ export function audioNodes(ctx: BaseAudioContext) {
     param.value = value
     targets.set(param, value)
   }
-  function set(param: AudioParam, value: number, transition = 0.035) {
+  /** later: seconds until this value belongs to the sound, behind a node that holds it back. */
+  function set(param: AudioParam, value: number, transition = 0.035, later = 0) {
     // Cache the requested target because param.value may still be partway through its
     // glide on the next UI frame. transition is an exponential time constant in
     // seconds. One time constant closes about 63% of the gap.
     const last = targets.get(param)
     if (last === value) return
     // A rejected glide must leave the previous target intact for the next frame.
-    param.setTargetAtTime(value, start(last), transition)
+    param.setTargetAtTime(value, start(last) + later, transition)
     targets.set(param, value)
   }
   function gain(value: number) {
