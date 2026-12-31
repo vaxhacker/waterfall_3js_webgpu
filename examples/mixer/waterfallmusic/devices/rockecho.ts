@@ -1,4 +1,5 @@
-import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import type { TimedScore } from '@waterfallmusic/sdk/devices/bank'
+import type { Device, Dial, Face, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
 type Axis = 'pressure' | 'timbre' | 'bend'
@@ -103,38 +104,47 @@ function velocityAt(p: Patch, source: number, tap: number) {
   for (let i = 1; i < tap && value; i++) value = Math.trunc(value * scale)
   return value
 }
-function process(values: Patch, score: Score) {
+function process(values: Patch, score: TimedScore) {
   const p = settings(values)
   const end = timeKey(score.length)
   // `played` is how long the note was that a gesture belongs to.
   const candidates: { hit: Finger; pass: number; played: number }[] = []
   const most = noteLimit(score)
-  const input = inputNotes(score).filter(
-    h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0,
-  )
+  // A stand-alone preview sees either the opening or the settled pattern.
+  const strikes = (
+    score.strikes ?? [{ notes: inputNotes(score), includes: (age: number) => !age || !score.first }]
+  ).map(({ notes, includes }) => ({
+    notes: notes.filter(h => h.at >= 0 && h.at < score.length && h.length > 0 && h.velocity > 0),
+    includes,
+  }))
   // Keep dry events first in the budget. One generation at a time prevents a
   // single long feedback chain from consuming every available voice.
   for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
     if (skipped(p, n)) continue
     if (n && (!p.strength || (n > 1 && !p.feedback))) break
     const offset = interval(p, score.tempo, n)
-    for (const source of input) {
-      // An echo past the end belongs to the start, because the song repeats.
-      const late = n > 0 && timeKey(source.at + offset) >= end
-      if (late && (!p.wrap || score.first)) continue
-      const at = late ? around(source.at + offset, score.length) : source.at + offset
-      const note = source.note + n * p.pitch!
-      const velocity = velocityAt(p, source.velocity, n)
-      if (note < 0 || note > 127 || velocity < 1) continue
-      const length = Math.min(
-        ((p.wrap && score.until) || score.length) - at,
-        source.length * (n ? p.width! * 0.01 : 1),
-      )
-      candidates.push({
-        pass: n,
-        played: source.length,
-        hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
-      })
+    for (const { notes, includes } of strikes) {
+      for (const source of notes) {
+        const note = source.note + n * p.pitch!
+        const velocity = velocityAt(p, source.velocity, n)
+        if (note < 0 || note > 127 || velocity < 1) continue
+        // Keep the due date until we have checked the source lap. Rounding
+        // here is the same as for two coincident taps at the loop point.
+        const due = source.at + offset
+        const age = n ? Math.floor(timeKey(due) / end) : 0
+        if ((age && !p.wrap) || !includes(age)) continue
+        const at = age ? around(due, score.length) : due
+        const length = Math.min(
+          ((p.wrap && score.until) || score.length) - at,
+          source.length * (n ? p.width! * 0.01 : 1),
+        )
+        candidates.push({
+          pass: n,
+          played: source.length,
+          hit: n ? repeat(source, n, p, at, note, length, velocity) : { ...source, length },
+        })
+        if (candidates.length === most) break
+      }
       if (candidates.length === most) break
     }
   }

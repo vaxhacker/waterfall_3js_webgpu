@@ -731,6 +731,30 @@ test('a MIDI modulator leaves the intro behind when the range repeats', async t 
   assert.equal(current, reed.patch.drive, 'the live dial follows the same attacks')
 })
 
+test('a rack attack booked before a late range change stays with MIDI and the player', async t => {
+  const { s, song, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90, gate: 10 })
+  s.setStep(1, 9, { velocity: 55, gate: 10 })
+  const heard = []
+  t.mock.method(api.devices.darwin, 'create', () => ({
+    update() {},
+    close() {},
+    pulse() {},
+    trigger(_patch, { time }, _key, velocity) {
+      heard.push([time - transport.start, velocity])
+    },
+  }))
+  song.setConstellation({ darwin: { ...api.fresh('darwin'), on: true, channel: 1 } })
+  transport.setLoopRange({ start: 0, length: 8 })
+  await transport.play()
+  run(transport.start + .99)
+  transport.setLoopRange()
+  run(transport.start + 3.1)
+  agree(heard, struck(), 'rack')
+  agree(clicks(3.1), struck(), 'sound')
+})
+
 test('strip gates open and close with the loop', async t => {
   const { s, song, ctx } = desk(t)
   s.clock(120, 16)
@@ -797,11 +821,10 @@ test('exporting one track through a group leaves out the recording on the group 
   assert.deepEqual(direct, [[10, 0], [10, 40]])
 })
 
-test('an export is the same whatever loops, ticks and plays on the desk', async t => {
-  const { s, song, transport, run } = desk(t)
+function offlineDesk(t, meter = () => 0, readMixer = false) {
   // The mixer is plain wires here and reads no faders. Working them out for every
   // block of the export would take most of the time.
-  t.mock.method(api.MusicProject.prototype, 'frame', () => ({}))
+  if (!readMixer) t.mock.method(api.MusicProject.prototype, 'frame', () => ({}))
   /** What an offline device was told to play: its length in frames, and for each
    * player its times, its cut and the first frames of its clicks. */
   const files = []
@@ -817,7 +840,7 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
       return this.node()
     }
     createAnalyser() {
-      return this.node({ fftSize: 2048, getFloatTimeDomainData: samples => samples.fill(0) })
+      return this.node({ fftSize: 2048, getFloatTimeDomainData: samples => samples.fill(meter(this.currentTime)) })
     }
     schedule() {}
     async suspend(at) {
@@ -827,10 +850,210 @@ test('an export is the same whatever loops, ticks and plays on the desk', async 
       return new Sound({ length: this.length })
     }
   }
+  globalThis.OfflineAudioContext = Offline
+  return files
+}
+
+const peak = samples => samples.reduce((high, x) => Math.max(high, Math.abs(x)), 0)
+
+// Stand in for a long release with its only hit in the very last sample.
+function lateRelease(t, song) {
+  t.mock.method(Object.getPrototypeOf(song.receiver), 'render', () => {
+    const buffer = new Sound({ length: (song.sequence.seconds + 64) * rate })
+    buffer.sides[0][buffer.length - 1] = 0.5
+    return buffer
+  })
+}
+
+for (const delay of [0, 6])
+  test('a loop export hears the last release through a ' + delay + ' s delay', async t => {
+    const { s, song } = desk(t)
+    s.clock(300, 16)
+    lateRelease(t, song)
+    const length = 2 * s.seconds // exactly 75 offline blocks
+    const hit = length + 64 + delay
+    let heard = false
+    const files = offlineDesk(t, now => {
+      if (now < hit - 1 / rate || now >= hit + 1023 / rate) return 0
+      heard = true
+      return 0.5
+    })
+    await api.renderSong(song, length, undefined, { wrap: true })
+    assert.ok(heard, 'the meter reached the last hit')
+    assert.ok(files[0].currentTime >= hit + 6, 'waited for another echo')
+  })
+
+test('a shorter release on the next track leaves room for the longest one', async t => {
+  const { s, song } = desk(t)
+  lateRelease(t, song)
+  song.sampler.route({ channel: 2 })
+  t.mock.method(Object.getPrototypeOf(song.sampler), 'render', () =>
+    new Sound({ length: (s.seconds + 1.5) * rate }))
+  const files = offlineDesk(t)
+  await api.renderSong(song, s.seconds, undefined, { wrap: true })
+  assert.equal(files[0].length / rate, s.seconds + 64 + 15)
+})
+
+test('individual tracks fit the offline memory budget with a long release', async t => {
+  const { song } = desk(t)
+  lateRelease(t, song)
+  // Inspect the first allocation request without reserving half a gigabyte.
+  const request = {}
+  globalThis.OfflineAudioContext = class {
+    constructor(channels, length) {
+      Object.assign(request, { channels, length })
+      throw Error('allocation measured')
+    }
+  }
+  while (song.tracks.audio.length < 16) song.addAudioTrack()
+  await assert.rejects(api.renderStrips(song, song.tracks.audio, 16, { wrap: true }, () => {}), /allocation measured/)
+  assert.equal(request.length / rate, 16 + 64 + 15)
+  assert.ok(request.channels * request.length * 4 <= 2 ** 29)
+})
+
+function sameSound(a, b) {
+  assert.equal(a.length, b.length)
+  assert.ok(peak(a) > 0.01, 'a sound to compare')
+  assert.equal(a.findIndex((x, i) => x !== b[i]), -1, 'first differing sample')
+}
+
+test('Render as loop keeps the attack delayed beyond the last bar', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200 })
+  s.editChain(2, { add: 'glassfin' })
+  const bus = song.destination(2, 'Synth')
+  for (const tempo of [120, 300]) {
+    s.clock(tempo, 16)
+    const bar = s.seconds
+    await transport.play()
+    const repeat = ctx.listen(bus, transport.start + 2 * bar, transport.start + 3 * bar)[0]
+    transport.stop()
+    for (const wrap of [false, true]) {
+      await api.renderSong(song, bar, undefined, { wrap })
+      const file = files.at(-1).listen(bus, 0, bar)[0]
+      if (wrap) sameSound(repeat, file)
+      else assert.equal(peak(file), 0, 'the attack is outside a finite file')
+    }
+  }
+})
+
+function phaseWell(s) {
+  s.clock(300, 16)
+  s.editChain(2, { add: 'phasewell' })
+  s.editChain(2, { configure: 'phasewell', patch: { repeats: 1 } })
+  s.setStep(2, 1, { note: 60, velocity: 108, gate: 80 })
+}
+
+test('Render as loop plays the running voice at the seam, once', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  phaseWell(s)
+  s.setStep(2, 16, { note: 68, velocity: 96, delayMs: 200 })
+  const bus = song.destination(2, 'Synth')
+  const length = 2 * s.seconds
+  await transport.play()
+  const repeat = ctx.listen(bus, transport.start + length, transport.start + 2 * length)[0]
+  transport.stop()
+  await api.renderSong(song, length, undefined, { wrap: true })
+  const file = files.at(-1)
+  sameSound(repeat, file.listen(bus, 0, length)[0])
+  assert.equal(peak(file.listen(bus, length, length * 2)[0]), 0, 'no extra difference to fold in')
+})
+
+test('Render as loop carries only the chosen bar of a longer score', async t => {
+  const { s, song } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(300, 16)
+  s.editChain(2, { add: 'glassfin' })
+  const bus = song.destination(2, 'Synth')
+  const bar = s.seconds
+  for (const shift of [0, 1]) {
+    s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200, bar: 2, shift })
+    for (const selected of [0, 1]) {
+      await api.renderSong(song, bar, undefined, { start: selected * bar, wrap: true })
+      const file = files.at(-1)
+      assert.equal(peak(file.listen(bus, 0, bar)[0]) > 0.01, selected === shift)
+      assert.equal(peak(file.listen(bus, bar, 3 * bar)[0]), 0)
+    }
+  }
+})
+
+test('a generator fed by PX takes its delayed steps from the selected bar', async t => {
+  const { s, song } = desk(t)
+  const files = offlineDesk(t)
+  s.clock(300, 16)
+  const bar = s.seconds
+  s.editChain(2, { add: 'glassfin' })
+  s.setStep(2, 16, { velocity: 110, note: 60, delayMs: 200, bar: 2, shift: 0 })
+  const patch = { ...api.generatorDefaults(api.generators.notemotel), stepSource: 1, muteLength: 1, mute0: 0 }
+  s.setGenerator(2, { active: 'notemotel', patches: { notemotel: patch } })
+  for (const start of [0, bar]) {
+    await api.renderSong(song, bar, undefined, { start, wrap: true })
+    const samples = files.at(-1).listen(song.destination(2, 'Synth'), 0, bar)[0]
+    assert.equal(peak(samples) > 0.01, start === 0)
+  }
+})
+
+test('a delayed step on another track leaves a one-bar voice alone, live and in a file', async t => {
+  const { s, song, ctx, transport } = desk(t)
+  const files = offlineDesk(t)
+  phaseWell(s)
+  s.editChain(3, { add: 'phasewell' })
+  s.editChain(3, { configure: 'phasewell', patch: { repeats: 3 } })
+  assert.equal(s.bars, 4)
+  const bus = song.destination(2, 'Synth')
+  // A finite file fades out over its last few milliseconds.
+  const end = s.seconds - 0.04
+  const live = async () => {
+    await transport.play()
+    const samples = ctx.listen(bus, transport.start, transport.start + end)[0]
+    transport.stop()
+    return samples
+  }
+  const before = await live()
+  s.setStep(1, 16, { note: 66, velocity: 110, delayMs: 200 })
+  const after = await live()
+  sameSound(before, after)
+  await api.renderSong(song, s.seconds)
+  sameSound(after, files.at(-1).listen(bus, 0, end)[0])
+})
+
+test('Dry, Pan and Send A hear the same oscillator after a whole song in Play and export', async t => {
+  const { s, ctx, transport, song, run } = desk(t)
+  s.clock(120, 16)
+  song.routeAudio(1, 'Falls')
+  const keys = ['audioMixFallsDry', 'audioMixFallsPan', 'audioMixFallsTapeA']
+  for (const key of keys) song.connect(key, 1, true)
+  song.tune({ audioMixFallsDry: -10, audioMixFallsPan: 0, audioMixFallsTapeA: -12 })
+  s.setStep(1, 1, { note: 66, velocity: 90, gate: 100, time: 4 })
+  const values = frame => keys.map(key => frame[key])
+  song.update.mock.restore()
+  let live
+  t.mock.method(ctx, 'updateScene', (_, frame) => { live = values(frame) })
+  await transport.play()
+  // 96 blocks of 1024 frames at 48 kHz, just into the second lap.
+  run(transport.start + 2.048)
+  const heard = live
+  assert.ok(heard[1] > 0)
+  transport.stop()
+  offlineDesk(t, undefined, true)
+  for (const start of [0, 1.6]) {
+    let file
+    globalThis.OfflineAudioContext.prototype.updateScene = function (frame) {
+      if (Math.abs(start + this.currentTime - 2.048) < 1e-9) file = values(frame)
+    }
+    await api.renderSong(song, 2.1 - start, undefined, { start })
+    keys.forEach((key, i) => near(file[i], heard[i], 1e-6, key))
+  }
+})
+
+test('an export is the same whatever loops, ticks and plays on the desk', async t => {
+  const { s, song, transport, run } = desk(t)
+  const files = offlineDesk(t)
   const attacks = ({ sides: [clicks] }) => clicks.reduce((all, level, i) => (level && !clicks[i - 1] ? [...all, [i, level]] : all), [])
   const read = async () => {
     files.length = 0
-    globalThis.OfflineAudioContext = Offline
     const length = api.songLength(song)
     // The whole song as a loop, and two bars from its middle.
     await api.renderSong(song, length, undefined, { wrap: true })

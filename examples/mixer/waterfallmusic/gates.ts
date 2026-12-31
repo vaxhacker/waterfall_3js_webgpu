@@ -119,18 +119,18 @@ export class MidiGates {
     project.addEventListener('gate-change', this.invalidate)
     this.schedule()
   }
-  private release() {
+  private release(at = this.context.currentTime) {
     for (const gain of this.strips.keys()) {
-      gain.cancelScheduledValues(this.context.currentTime)
-      gain.setValueAtTime(1, this.context.currentTime)
+      gain.cancelScheduledValues(at)
+      gain.setValueAtTime(1, at)
     }
     this.strips.clear()
   }
-  schedule() {
-    const now = this.context.currentTime
+  /** An edit leaves all edges before the audio handover in place. */
+  schedule(now = this.context.currentTime) {
     const { sequence } = this.project
     if (this.dirty || this.loopVersion !== (this.loop?.version ?? 0)) {
-      this.release()
+      this.release(now)
       this.dirty = false
       this.loopVersion = this.loop?.version ?? 0
       this.until = 0

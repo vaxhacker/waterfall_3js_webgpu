@@ -22,6 +22,63 @@ function agree(heard, due, label) {
 }
 const inOrder = list => list.toSorted((a, b) => a[0] - b[0])
 
+for (const change of ['clear the range', 'move the range', 'erase a note', 'change velocity']) {
+  test('sound, MIDI and gates agree just before a beat when I ' + change, async t => {
+    const { s, song, ctx, transport, run, struck, clicks } = desk(t)
+    s.clock(120, 16)
+    s.setStep(1, 1, { note: 66, velocity: 90, gate: 20 })
+    s.setStep(1, 9, { note: 68, velocity: 55, gate: 20 })
+    const gate = ctx.createGain().gain
+    song.receive('Drums', 1)
+    t.mock.method(song.instruments, 'connect', () => gate)
+    const range = change.endsWith('range')
+    if (range) transport.setLoopRange({ start: 0, length: 8 })
+    await transport.play()
+    const { start } = transport
+    run(start + (range ? 0.99 : 1.98))
+    if (range) transport.setLoopRange(change.startsWith('move') ? { start: 8, length: 8 } : undefined)
+    else s.setStep(1, 1, { velocity: change.startsWith('erase') ? 0 : 119 })
+    run(start + 4.2)
+    const sound = clicks(4.1)
+    agree(struck().filter(([at]) => at < 4.1), sound, 'MIDI')
+    for (const beat of [0, 1, 2, 3, 4]) {
+      const level = sound.find(([at]) => Math.abs(at - beat) < 1e-5)?.[1] ?? 0
+      near(gate.at(start + beat + 1 / rate) * 127, level, 1e-6, 'gate at ' + beat)
+    }
+    if (!range)
+      assert.equal(sound.find(([at]) => at === 4)?.[1] ?? 0, change.startsWith('erase') ? 0 : 119)
+    else assert.deepEqual(sound.map(([, level]) => level).slice(-2).sort(), change.startsWith('move') ? [55, 55] : [55, 90])
+  })
+}
+
+test('an edit just after moving the loop waits for its own player', async t => {
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90, gate: 20 })
+  s.setStep(1, 9, { velocity: 55, gate: 20 })
+  transport.setLoopRange({ start: 0, length: 8 })
+  await transport.play()
+  const { start } = transport
+  run(start + 0.97)
+  transport.setLoopRange()
+  s.setStep(1, 9, { velocity: 110 })
+  run(start + 3.1)
+  agree(struck(), clicks(3.1), 'MIDI')
+  assert.equal(struck().at(-1)[1], 110)
+})
+
+test('a velocity edit cannot crossfade through the downbeat', async t => {
+  const { s, transport, run, struck, clicks } = desk(t)
+  s.clock(120, 16)
+  s.setStep(1, 1, { velocity: 90, gate: 20 })
+  await transport.play()
+  const { start } = transport
+  run(start + 1.966)
+  s.setStep(1, 1, { velocity: 119 })
+  run(start + 4.12)
+  agree(clicks(4.1), struck(), 'velocity at the handover')
+})
+
 test('a one bar song becomes four bars in the second bar, without a gap', async t => {
   const { s, transport, run, struck, clicks, place, midi } = desk(t)
   s.clock(120, 16)
@@ -80,15 +137,32 @@ test('a note removed just before the first downbeat never starts under the cross
   assert.deepEqual(clicks(.1), [])
 })
 
+test('a long fader move keeps sending MIDI without rendering the instruments again', async t => {
+  const { s, song, transport, run, clicks, struck } = desk(t)
+  s.clock(120, 4)
+  s.setStep(1, 1, { velocity: 80 })
+  await transport.play()
+  const count = song.receiver.render.mock.callCount()
+  const { start } = transport
+  for (let tick = 1; tick <= 80; tick++) {
+    song.tune({ audioMixFallsDry: -tick / 2 })
+    run(start + tick * 0.016)
+  }
+  agree(struck(), clicks(1.2), 'MIDI')
+  assert.equal(song.receiver.render.mock.callCount(), count)
+})
+
 test('moving the loop during a mixer edit moves the rendered notes as well as MIDI', async t => {
   const { s, song, transport, run, clicks, struck } = desk(t)
   s.setStep(1, 1, { velocity: 80 })
   await transport.play()
   const { start } = transport
   run(start + 0.2)
+  const count = song.receiver.render.mock.callCount()
   song.tune({ audioLevel: 10 })
   transport.setLoopRange({ start: 0, length: 4 })
   run(start + 1.2)
+  assert.equal(song.receiver.render.mock.callCount(), count)
   const due = [[0, 80], [0.5, 80], [1, 80]]
   agree(struck(), due, 'MIDI')
   agree(clicks(1.2), due, 'sound')
@@ -142,6 +216,7 @@ test('a recording goes on with a longer cycle', async t => {
     [2.9, 3.3],
     [3.5, 0],
     [4.9, 1.3],
+    [5.01, 1.41], // The old recording plays up to the instrument handover.
     [5.5, 0],
     [8.5, 0.9],
     [12, 0],

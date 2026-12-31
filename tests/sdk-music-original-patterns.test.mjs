@@ -1026,6 +1026,42 @@ test('Tide Glass waits for alignment on the opening and remembers a grid four la
   const grid = { ...full, align: 1, interval: 16 }
   assert.deepEqual(live('tideglass', grid, [hit(1)], { length: 4, first: true }).controls, [])
   assert.equal(held(live('tideglass', grid, [hit(1)], { length: 4 }).controls, 20, 0), 127)
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(1, 2, { velocity: 100 })
+  s.editChain(1, { add: 'tideglass' })
+  s.editChain(1, { configure: 'tideglass', patch: grid })
+  const controls = s.laps(() => s.messages().filter(e => e.automation && e.bytes[1] === 20))
+  assert.deepEqual(controls.slice(0, 4), [[], [], [], []])
+  assert.equal(controls[4][0].seconds, 0)
+  assert.equal(controls[4][0].bytes[2], 127)
+})
+
+test('Tide Glass waits for the actual Rock Echo tap before aligning it', () => {
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(1, 2, { velocity: 100 })
+  s.editChain(1, { add: 'rockecho' })
+  s.editChain(1, { configure: 'rockecho', patch: { dry: 0, steps: 4, repeats: 1, wrap: 1 } })
+  s.editChain(1, { add: 'tideglass' })
+  s.editChain(1, { configure: 'tideglass', patch: { ...full, align: 1, interval: 16 } })
+  const controls = s.laps(() => s.messages().filter(e => e.automation && e.bytes[1] === 20))
+  // One lap for the tap, then four for the grid.
+  assert.equal(controls.findIndex(events => events.length), 5)
+  assert.equal(controls[5][0].seconds, 0)
+  assert.equal(controls[5][0].bytes[2], 127)
+})
+
+test('Rock Echo adds one generation per pass of a four-step pattern', () => {
+  const s = new StepSequence()
+  s.clock(120, 4)
+  s.setStep(1, 1, { note: 60, velocity: 100 })
+  s.editChain(1, { add: 'rockecho' })
+  s.editChain(1, { configure: 'rockecho', patch: { steps: 4, pitch: 1, repeats: 4, feedback: 100 } })
+  const keys = () => s.score(1).notes.map(h => h.note)
+  const all = [60, 61, 62, 63, 64]
+  assert.deepEqual(s.laps(keys), all.map((_, i) => all.slice(0, i + 1)))
+  assert.deepEqual(s.laps(keys, 2, 2), [[60, 61, 62]], 'joining on the third pass')
 })
 
 const ramp = Array.from({ length: 128 }, (_, i) => i)
