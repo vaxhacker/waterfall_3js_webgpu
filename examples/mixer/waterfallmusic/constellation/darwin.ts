@@ -1,9 +1,12 @@
+import { voicePool, type Voice } from '@waterfallmusic/sdk/constellation/voices'
 import { addPitchedSample, held, heldNames } from '@waterfallmusic/sdk/constellation/legowelt'
 import {
   breed as cross,
   gene,
+  libraryDials,
   origin,
   pinned,
+  replaceCandidate,
   seedPool as sow,
   undoBrood as drop,
 } from '@waterfallmusic/sdk/constellation/spawning'
@@ -44,9 +47,10 @@ function fish(id: number, read: (lane: number) => Trait): Patch {
 
 export function editGene(p: Patch, lane: number, value: number): Patch {
   const id = selected(p)
-  return fish(id, i =>
+  const next = fish(id, i =>
     i === lane ? { value, parent: -1 } : { value: gene(p, id, i), parent: origin(p, id, i) },
   )
+  return replaceCandidate(p, next['cell' + id]!, next['from' + id]!)
 }
 
 // Sweep and blend are modulation modes specific to Spawning Pool. The
@@ -203,6 +207,9 @@ const dials: Dial[] = [
     hidden(`from${i}`, `Ancestry ${i + 1}`, 33 ** 4 - 1),
   ]).flat(),
 ]
+
+export const toneKeys = ['sourceA', 'sourceB', 'blend', 'partials', 'spread', 'vowel', 'decay']
+dials.push(...libraryDials(dials.filter(d => toneKeys.includes(d.key))))
 
 function family(settings: Patch, centers: number[]): Patch {
   const p: Patch = { ...Object.fromEntries(dials.map(d => [d.key, d.value])), ...settings }
@@ -377,19 +384,12 @@ function render(ctx: BaseAudioContext, p: Patch, hz: number, color: number, seco
   return buffer
 }
 
-type Voice = {
-  end: number
-  release: (at: number) => void
-  close: () => void
-}
-
 function create(ctx: BaseAudioContext, output: AudioNode): Processor {
-  const live = new Set<Voice>()
+  const pool = voicePool<Voice>(ctx, 16)
   const cache = new Map<string, AudioBuffer>()
   const bus = ctx.createWaveShaper()
   bus.curve = Float32Array.from({ length: 2049 }, (_, i) => Math.tanh((i - 1024) / 1024))
   bus.connect(output)
-  let active: Voice[] = []
   let closed = false
 
   function strike(p: Patch, frame: Frame, pitch: number, velocity: number) {
@@ -402,8 +402,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const seconds = (p.decay! * (0.5 + 0.5 * contour)) / 1000
     const attack = Math.min(seconds * 0.25, 0.002 + 0.145 * contour ** 3)
     const end = start + seconds
-    active = active.filter(voice => voice.end > start)
-    if (active.length === 16) active.shift()!.release(start)
+    pool.room(start)
 
     // Include only synthesis inputs. Vowel filters, velocity, clock and
     // envelope are applied outside the cache, separately for each attack.
@@ -444,29 +443,39 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     envelope.gain.exponentialRampToValueAtTime(level * 0.001, end - 0.004)
     envelope.gain.linearRampToValueAtTime(0, end)
 
+    const naturalEnd = start + buffer.duration
+    let cut = 0
     const voice: Voice = {
+      at: start,
       end,
-      release(at) {
+      yield(at) {
+        cut = at
         const stop = Math.min(end, at + 0.005)
         steal.gain.setValueAtTime(1, at)
         steal.gain.linearRampToValueAtTime(0, stop)
         player.stop(stop)
       },
+      resume() {
+        steal.gain.cancelScheduledValues(cut)
+        player.stop(naturalEnd)
+      },
       close() {
         player.onended = null
-        if (closed) player.stop()
-        for (const node of [player, ...filters, envelope, steal]) node.disconnect()
-        live.delete(voice)
-        if (!closed) active = active.filter(v => v !== voice)
+        player.stop()
+        dispose()
       },
     }
-    live.add(voice)
-    active.push(voice)
-    player.onended = voice.close
+    function dispose() {
+      for (const node of [player, ...filters, envelope, steal]) node.disconnect()
+      pool.remove(voice)
+    }
+    pool.add(voice)
+    player.onended = dispose
     player.start(start)
   }
 
   return {
+    recall: pool.recall,
     update() {
       // Host attacks sample current settings. Voices already ringing retain their snapshot.
     },
@@ -482,8 +491,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       if (closed) return
       closed = true
       bus.disconnect()
-      for (const voice of live) voice.close()
-      active = []
+      pool.close()
       cache.clear()
     },
   }
