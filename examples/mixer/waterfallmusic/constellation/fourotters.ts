@@ -50,6 +50,7 @@ const dials: Dial[] = [
   {
     ...dial('bend', 'Bend by', 0, 2, 1),
     legacyValue: 0,
+    added: true,
     choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'],
   },
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),

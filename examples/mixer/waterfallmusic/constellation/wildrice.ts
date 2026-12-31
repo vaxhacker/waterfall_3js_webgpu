@@ -37,8 +37,8 @@ const delayDials = [
   slider('waveRate', 'Wave rate', 72),
 ]
 const dials: Dial[] = [
-  { ...slider('engine', 'Engine', 1, 1), choices: ['Manual', 'Delay'], legacyValue: 0 },
-  ...delayDials.map(d => ({ ...d, legacyValue: d.value })),
+  { ...slider('engine', 'Engine', 1, 1), choices: ['Manual', 'Delay'], legacyValue: 0, added: true },
+  ...delayDials.map(d => ({ ...d, legacyValue: d.value, added: true })),
   slider('speed', 'Speed', 144),
   slider('scan', 'Scan', 192),
   slider('window', 'Window', 384),

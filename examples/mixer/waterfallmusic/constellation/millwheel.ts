@@ -294,12 +294,14 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
 export const slopeDial: Dial = {
   ...dial('stages', 'Low-pass slope', 1, 2),
   legacyValue: 1,
+  added: true,
   hidden: true,
   choices: ['1 stage', '2 stages'],
 }
 export const rangeDial: Dial = {
   ...dial('bandRange', 'Band-pass Q', 0, 1),
   legacyValue: 0,
+  added: true,
   hidden: true,
   choices: ['Up to 8', 'Up to 100'],
 }

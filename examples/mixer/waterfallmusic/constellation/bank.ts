@@ -288,6 +288,21 @@ function readOutputs(spec: Module, value: unknown, occupied: Set<string>) {
   return result
 }
 
+/** A rack as a song holds it, without newer controls that keep the older sound. readRack restores them. */
+export function storedRack(rack: Rack): Rack {
+  return Object.fromEntries(
+    Object.entries(rack).map(([id, slot]) => {
+      const old = new Set(
+        devices[id]!.dials.filter(d => d.added && slot.patch[d.key] === d.legacyValue).map(d => d.key),
+      )
+      return [
+        id,
+        { ...slot, patch: Object.fromEntries(Object.entries(slot.patch).filter(([key]) => !old.has(key))) },
+      ]
+    }),
+  )
+}
+
 export function readRack(value: unknown): Rack | null {
   if (value === null) return null
   const result: Rack = {}
