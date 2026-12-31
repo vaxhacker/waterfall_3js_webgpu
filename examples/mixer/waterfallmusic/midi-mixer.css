@@ -227,9 +227,11 @@ mixer-channel-name::part(field) {
   min-height: 0;
   overflow: hidden;
 }
-.knob {
+.strip .knob {
   flex: none;
   width: 100%;
+}
+.knob {
   display: flex;
   align-items: center;
   justify-content: space-around;
@@ -747,6 +749,21 @@ column-splitter {
     overscroll-behavior: contain;
     scrollbar-width: thin;
     scrollbar-color: #658592 #0f1a1f;
+  }
+}
+/* On a short screen the rows move together, so Mute and Solo stay in sight. */
+@media (height < 940px) {
+  @container (width >= 600px) {
+    article {
+      padding-block: 6px 8px;
+    }
+    header {
+      padding-bottom: 5px;
+    }
+    .strip {
+      gap: 2px;
+      padding-block: 3px;
+    }
   }
 }
 /* A finger holds more than the line shows. Keep that clear of the keys. */
