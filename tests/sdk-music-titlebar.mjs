@@ -213,6 +213,8 @@ try {
   const grip = timing.getByRole('slider', { name: 'Position of Timing' })
   await grip.press('ArrowDown')
   assert.deepEqual(await titles(tab), ['Orbit Loom', 'Timing', 'Cirrus Bay'])
+  // The moved device takes the focus back in the next frame.
+  await settle(tab)
   assert.equal(await tab.evaluate(() => window.desk.shadowRoot.activeElement?.heading), 'Timing')
   await tab.evaluate(() => { for (const d of window.desk.devices) window.desk.mark(window.desk.folded, d.uid, true) })
   await settle(tab)

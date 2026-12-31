@@ -881,6 +881,7 @@ test('undo keeps an added audio channel that somebody has used since', t => {
     p => addDevice(p, 1, 'strip:Reverb'),
     p => p.setSend(slots[0], 'A', -6),
     p => p.setSend(slots[0], p.addReturn(), -6),
+    p => p.routeReturn('A', slots[0]),
   ]) {
     const p = empty(t)
     addDevice(p, 1, 'chain:glassfin')

@@ -1198,7 +1198,8 @@ export class MusicProject extends EventTarget {
     }
     const blank: Partial<Settings> = { ...strip, ...unlinkStrip(settings, strip) }
     const used =
-      Object.keys(sendsFrom(this.lent, bus)).length ||
+      Object.keys(sendsFrom(this.lanes, bus)).length ||
+      this.returns.some(id => this.returnOutput(id) === bus) ||
       this.audioName(audioSlots.indexOf(bus) + 1) ||
       this.audioInputs().get(bus)?.length ||
       this.paths[bus] ||

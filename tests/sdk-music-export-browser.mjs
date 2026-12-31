@@ -1,7 +1,7 @@
 // Renders real songs in Chrome and compares the exported files with playback.
 // node tests/sdk-music-export-browser.mjs [folder for screenshots]
 import assert from 'node:assert/strict'
-import { pickOption } from './music-dropdown.mjs'
+import { picked, pickOption } from './music-dropdown.mjs'
 import { execFileSync } from 'node:child_process'
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { createServer } from 'node:http'
@@ -140,6 +140,7 @@ try {
   const toolbar = page.getByRole('button', { name: 'Export WAV', exact: true })
   const panel = page.locator('music-export')
   const start = panel.getByRole('button', { name: 'Export', exact: true })
+  const field = name => panel.getByRole('combobox', { name, exact: true })
   const status = panel.locator('p[role=status]')
   const focused = locator => locator.evaluate(node => node.matches(':focus'))
   const saved = async action => {
@@ -372,7 +373,8 @@ try {
       return { peak: peak(before), same: apart(before, after), changed: apart(before, changed), steps, reason, last, waited: performance.now() - began }
     })
     console.log('  edits', JSON.stringify(edits))
-    assert.ok(edits.peak > 0.01 && edits.same === 0 && edits.changed > 0.01 && edits.steps > 5)
+    // Two renders of one song can differ in the last bit of a float, about -138 dB.
+    assert.ok(edits.peak > 0.01 && edits.same < 1e-6 && edits.changed > 0.01 && edits.steps > 5)
     assert.ok(edits.reason === 'AbortError' && edits.last < 0.5)
   })
 
@@ -419,12 +421,12 @@ try {
 
   await check('all tracks in one archive', async () => {
     assert.ok(await mixed.isDisabled())
-    await pickOption(panel.getByLabel('Track'), 'All individual tracks')
+    await pickOption(field('Track'), 'All individual tracks')
     assert.ok(await mixed.isEnabled())
     assert.equal(await mixed.isChecked(), false)
     await panel.getByLabel('Length in bars').fill('2')
     await panel.getByLabel('Length in bars').press('Tab')
-    await pickOption(panel.getByLabel('Bit depth'), '24 bit')
+    await pickOption(field('Bit depth'), '24 bit')
     await panel.getByLabel('Normalize').check()
     assert.match(await panel.getByLabel('Length in seconds').innerText(), /4\.00 s/)
     const zip = await saved(() => start.click())
@@ -472,8 +474,8 @@ try {
     // Choices stay in this browser. The span starts from the song again.
     await toolbar.click()
     await panel.waitFor()
-    assert.equal(await panel.getByLabel('Track').locator('option:checked').innerText(), 'All individual tracks')
-    assert.equal(await panel.getByLabel('Bit depth').locator('option:checked').innerText(), '24 bit')
+    assert.equal(await picked(field('Track')), 'All individual tracks')
+    assert.equal(await picked(field('Bit depth')), '24 bit')
     assert.ok(await panel.getByLabel('Normalize').isChecked())
     assert.equal(await panel.getByLabel('Length in bars').inputValue(), '1')
     assert.equal(await panel.getByLabel('Start bar').inputValue(), '1')
@@ -485,7 +487,7 @@ try {
   await check('clipping advice', async () => {
     // A hot mix is reported, and 32 bit float keeps it whole.
     await panel.getByLabel('Normalize').uncheck()
-    await pickOption(panel.getByLabel('Track'), 2)
+    await pickOption(field('Track'), 2)
     await page.evaluate(() => {
       const { project: p } = window.waterfallMusic
       const [bus] = p.tracks.audio
@@ -496,7 +498,7 @@ try {
     const hot = await saved(() => start.click())
     assert.equal(hot.name, 'Audio 01 - Bass _ low.wav')
     const said = await status.innerText()
-    await pickOption(panel.getByLabel('Bit depth'), '32 bit float')
+    await pickOption(field('Bit depth'), '32 bit float')
     const whole = await saved(() => start.click())
     assert.equal(whole.data.readUInt16LE(20), 3)
     let top = 0
@@ -528,7 +530,7 @@ try {
       if (shots) await phone.screenshot({ path: join(shots, width + (forced ? '-forced' : '') + '-export.png') })
       const layout = await view.evaluate(host => {
         const box = host.getBoundingClientRect()
-        const controls = [...host.shadowRoot.querySelectorAll('button,select,input[type=number],.checks label')]
+        const controls = [...host.shadowRoot.querySelectorAll('button,music-dropdown,input[type=number],.checks label')]
         return {
           overflow: host.scrollWidth - host.clientWidth,
           outside: controls.filter(node => {
