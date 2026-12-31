@@ -84,7 +84,8 @@ svg {
   position: fixed;
   inset: var(--y, 6px) auto auto var(--x, 12px);
   width: min(980px, 100vw - 24px);
-  height: 620px;
+  /* Tall enough for a device's text with its picture under it. */
+  height: 720px;
   max-height: calc(100dvh - var(--floor) - 6px);
   margin: 0;
   padding: 0;
@@ -325,12 +326,25 @@ tree-view {
   gap: 8px;
   min-height: 0;
   padding: 10px 12px;
+}
+.about > * {
+  flex: none;
+}
+/* All the text scrolls as one, and the picture under it stays in view
+ * however long the story is. */
+.words {
+  display: grid;
+  flex: 0 1 auto;
+  align-content: start;
+  gap: 8px;
+  min-height: 0;
   overflow-y: auto;
   overscroll-behavior: contain;
   scrollbar-width: thin;
 }
-.about > * {
-  flex: none;
+.words:focus-visible {
+  outline: 2px solid var(--glow);
+  outline-offset: 1px;
 }
 .about header {
   display: flex;
@@ -365,8 +379,13 @@ h3 {
 .about .moves {
   color: var(--warm);
 }
+/* The catalog's voice, set apart from the help as app-caption sets its lore. */
+.about .lore {
+  color: #b3c5cf;
+  font: italic 14px / 1.4 var(--desk-font, Georgia, serif);
+}
 .face {
-  flex: 1 0 170px;
+  flex: 1 0 120px;
   position: relative;
   border-radius: 4px;
   background: #0b1013;
@@ -453,12 +472,10 @@ select:focus-visible {
   /* The picture stands beside the text. */
   .about:has(.face) {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 40%);
-    grid-auto-rows: max-content;
+    grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) minmax(0, 40%);
   }
   .about > .face {
-    grid-area: 1 / 2 / span 6;
-    min-height: 130px;
+    grid-area: 1 / 2 / span 2;
   }
   footer {
     grid-auto-flow: column;
@@ -564,6 +581,9 @@ select:focus-visible {
   }
   .about {
     padding: 4px 8px;
+  }
+  .face {
+    flex-basis: 64px;
   }
   footer {
     padding: 4px 8px 6px;

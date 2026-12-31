@@ -300,6 +300,23 @@ test('a preset goes with the device, and a song device says that it moves', asyn
   assert.deepEqual(added, [{ key: 'song:cavern', program: 'b' }])
 })
 
+test('the story stands between the text and the picture, and only where there is one', async t => {
+  const story = 'The river asked for its note back. <b>We gave it two.</b>'
+  const entries = fixture().map(row => row.key === 'song:cavern' ? { ...row, story } : row)
+  const { api, view, find, type, settle } = await mount(t, { entries })
+  view.preview = id => api.html`<p>${id}</p>`
+  await type('cavern')
+  await settle(140)
+  assert.equal(find('.lore').textContent, story)
+  assert.equal(find('.words').lastElementChild, find('.lore'), 'after the tags, the help and the note about moving')
+  // The words scroll. The picture and the Add key are outside them, so a long
+  // story cannot push either out of sight.
+  assert.equal(find('.words').nextElementSibling, find('.face'))
+  assert.ok(!find('.words').contains(find('.add')))
+  await type('orbit')
+  assert.equal(find('.lore'), null)
+})
+
 test('tags combine, never lead nowhere, and one press clears them', async t => {
   const { root, find, settle, rows, status, choose, key, added } = await mount(t)
   const tag = name => [...root.querySelectorAll('.tags button')].find(b => b.value === name)
