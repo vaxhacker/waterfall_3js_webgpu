@@ -802,6 +802,20 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
   }
   blocks(notes, tick, left.length, i => (gate[i] = 1), run)
 }
+/** Seconds until the longest echo has come back once. What the feedback adds after that
+ * changes a program by less than half a decibel, and would take as long again to render. */
+function echoTime(p: Patch, { tempo }: Score) {
+  if (!p.mix) return 0
+  const step = 15 / tempo
+  // Delay counts quarters of a sixteenth, and its LFO moves it by half of its range.
+  const swing = p.delayMod ? 0.16 * p.echoDepth! : 0
+  const longest = Math.max(
+    ...lanes.map(i => (p['echoMute' + i] ? 0 : Math.min(32, p['delay' + i]! + swing) / 4)),
+  )
+  // Its heads read up to a grain further back: one sixteenth, or 120 ms in Kit.
+  const grain = p.drums ? step : 0.12
+  return longest * step + grain
+}
 function linked(p: Patch, f: AudioFrame, notes: readonly Hit[]) {
   const pair = (): Sides => [list(f.left.length), list(f.left.length)]
   const dry = pair()
@@ -1423,6 +1437,7 @@ export const device: Device = {
   ],
   cycle: soundBars,
   carries: p => (p[soundRun.key] ? 0.05 : 0),
+  settles: echoTime,
   process,
   render,
   face,

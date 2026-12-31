@@ -998,19 +998,19 @@ for (const d of grains) {
           mix: 100,
           low: 8,
           high: 8,
-          lowReturn: 45,
-          highReturn: 45,
+          lowReturn: 30,
+          highReturn: 30,
         },
         cirrusbay: {
           echo: 100,
           lowTime: 8,
           highTime: 8,
-          lowReturn: 45,
-          highReturn: 45,
+          lowReturn: 30,
+          highReturn: 30,
         },
         stillroom: {
           echo: 0,
-          history: 4,
+          history: 3,
           position1: 100,
           feedback1: 0,
           feedback2: 0,
@@ -1020,13 +1020,14 @@ for (const d of grains) {
           echo: 0,
           memory: 8,
           positionA: 100,
-          recycleA: 45,
+          recycleA: 30,
           recycleB: 0,
           recycleC: 0,
         },
       }[id],
     }
-    assert.equal(d.settles(patch, { tempo: 120 }), 4)
+    // Longer than one pass of two seconds, and over well before the end of the second.
+    assert.equal(d.settles(patch, { tempo: 120 }), 3)
     const read = tick => face(d, patch, tick, { length: 64, bars: 4 }).current
     playOn(d, patch, { scheduled: true })
     assert.equal(read(0), 1)

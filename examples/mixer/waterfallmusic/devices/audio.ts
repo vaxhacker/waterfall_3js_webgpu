@@ -51,20 +51,22 @@ function remember(slots: Map<string, Render>, slot: string, render: Render) {
 }
 
 /** An effect starts every pass from rest, which would cut into a note still
- * ringing through it. Bring both ends of the repeating pass to the level
- * where the first pass stops, over 8 ms. */
-function join(first: Stereo, next: Stereo) {
-  for (const side of ['left', 'right'] as const) {
-    const pass = next[side]
-    const level = first[side].at(-1)!
-    const end = pass.length - 1
-    const head = level - pass[0]!,
-      tail = level - pass[end]!
-    for (let i = 0; i < fade; i++) {
-      pass[i] = pass[i]! + head * ease(i)
-      pass[end - i] = pass[end - i]! + tail * ease(i)
+ * ringing through it. Bring the start of each pass to the level where the one
+ * before it stops, over 8 ms, and the end of the last one too, as that repeats. */
+function join(passes: readonly Stereo[]) {
+  for (const [n, next] of passes.entries())
+    for (const side of ['left', 'right'] as const) {
+      const level = passes[n - 1]?.[side].at(-1)
+      if (level === undefined) continue
+      const pass = next[side]
+      const end = pass.length - 1
+      const head = level - pass[0]!
+      const tail = n < passes.length - 1 ? 0 : level - pass[end]!
+      for (let i = 0; i < fade; i++) {
+        pass[i] = pass[i]! + head * ease(i)
+        pass[end - i] = pass[end - i]! + tail * ease(i)
+      }
     }
-  }
 }
 /** A sound that nothing follows fades over 8 ms, given here in samples. */
 const fade = Math.round(rate * 0.008)
@@ -182,7 +184,9 @@ export function blendSeam(first: Stereo, next: Stereo, count: number) {
  * longer than a pass to settle plays some more between the two. Nobody hears
  * those. The first pass then leads into the settled sound. `earlier` are laps
  * with other notes that play before all of these, and are heard. So are the
- * passes in `again`, which have the same notes and come right before `first`. */
+ * passes in `again`, which have the same notes and come right before `first`.
+ * A device before this one can have delays too. After `since` seconds they have
+ * all returned, and what comes in is the sound that repeats. */
 export function renderOn(
   d: Device,
   patch: Patch,
@@ -191,11 +195,12 @@ export function renderOn(
   seam: number,
   earlier: readonly AudioFrame[] = [],
   again: readonly Stereo[] = [],
+  since = 0,
 ) {
   const { bars = 1, part } = frame
   if (part) {
     const song = songOf(frame)
-    const wait = settling(d, patch, song, (first.left.length * song.length) / frame.length)
+    const wait = settling(d, patch, song, (first.left.length * song.length) / frame.length, seam)
     // Play has as many passes, however short the chosen bars are.
     const rounds = (part.laps ?? 0) + Math.max(again.length + 1, wait)
     return renderBars(d, patch, frame, part, [...earlier, ...again, first], rounds, seam)
@@ -203,7 +208,9 @@ export function renderOn(
   // Playback moves on after the frames of the first pass, a whole number that
   // may lie half a frame beside the beat. The second pass starts right there.
   const size = first.left.length
-  const passes = Math.max(1, settling(d, patch, frame, size) - again.length)
+  // At the latest that sound comes in after `first`.
+  const from = Math.min(again.length + 1, (since * frame.rate) / size)
+  const passes = Math.max(1, settling(d, patch, frame, size, seam, from) - again.length)
   // The unheard passes sound like the ones that repeat, on whole frames.
   const unheard = { left: frame.left.subarray(0, size), right: frame.right.subarray(0, size) }
   const plan = [
@@ -250,17 +257,24 @@ export function renderOn(
   blendSeam(before, frame, count)
   if (before !== first) blendSeam(before, first, count)
 }
-/** The unheard sound has a limit, as it costs as much as the rest: eight passes,
- * or eight seconds if the passes are shorter than one. A bar of one sixteenth at
- * 300 BPM lasts 50 ms, and the longest delay of Phase Well 2.2 s. */
+/** The wait for a delay has a limit, as unheard sound costs as much as the rest:
+ * eight passes, or eight seconds if the passes are shorter than one. A bar of one
+ * sixteenth at 300 BPM lasts 50 ms, and the longest delay of Phase Well 2.2 s. */
 const mostPasses = 8
 const longestWait = 8
-/** The passes of so many frames that a device plays before its sound repeats. */
-function settling(d: Device, patch: Patch, frame: AudioFrame, size: number) {
+/** The passes of so many frames that a device plays before its sound repeats, when
+ * what comes in does so `from` a certain pass on. */
+function settling(d: Device, patch: Patch, frame: AudioFrame, size: number, seam: number, from = 0) {
   const wait = d.settles?.(patch, frame) ?? 0
   const most = Math.max(mostPasses, Math.ceil((longestWait * frame.rate) / size))
-  return Math.min(most, Math.ceil((wait * frame.rate) / size))
+  return passesFor(wait && from + Math.min(most, (wait * frame.rate) / size), (seam * frame.rate) / size)
 }
+/** The passes that are over once a sound has come back, after `wait` of them. The
+ * sound must be there where the last of them begins to lead into the pass that
+ * repeats, or that one would fade into the silence before it. That blend lasts for
+ * `seam` of a pass, and a quarter of one at the most, see blendSeam. */
+const passesFor = (wait: number, seam: number) =>
+  Math.max(1, Math.ceil(wait && wait + Math.min(seam, 0.25) - 1e-6))
 
 /** The song that bars chosen for a file come from, by its length alone. */
 function songOf<T extends Score>(score: T): T {
@@ -607,7 +621,7 @@ function renderChannel(
     return seamOf(id) ? ((d.due ?? d.settles)?.(patchOf(chain, id), cycleFrame) ?? 0) : 0
   }
   /** The passes with the last notes that are heard before one can repeat. */
-  const heardIn = (wait: number) => Math.max(1, Math.ceil(wait / cycleSeconds - 1e-6))
+  const heardIn = (wait: number, seam: number) => passesFor(wait / cycleSeconds, seam / cycleSeconds)
   // Every effect waits for what the devices before it still hold back.
   // Instruments do not hear each other.
   const wait = processors.reduce(
@@ -615,7 +629,7 @@ function renderChannel(
     0,
   )
   // The laps with notes of their own, and then the first passes of the last one.
-  const once = takes.length - 1 + heardIn(wait)
+  const once = takes.length - 1 + heardIn(wait, Math.max(...processors.map(seamOf)))
   // Every lap starts on a whole frame, the same one as in playback.
   const starts = Array.from({ length: once + 1 }, (_, i) => Math.round(i * seconds * rate))
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
@@ -656,15 +670,18 @@ function renderChannel(
     for (const { passes } of signals.values())
       for (const { left, right } of passes) for (const side of [left, right]) settleReceiver(side)
   /** Render one device on, through its passes and into the one that repeats. */
-  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number) => {
+  const runOn = (d: Device, params: Patch, passes: readonly Stereo[], seam: number, since = 0) => {
     const own = takes.length - 1
     const first = passes.length - 2
     const earlier = pressed.slice(0, own).map((lap, i) => ({ ...lap, ...passes[i]! }))
     const again = passes.slice(own, first)
-    renderOn(d, params, { ...frame, ...passes[first + 1]! }, passes[first]!, seam, earlier, again)
+    const repeats = { ...frame, ...passes[first + 1]! }
+    renderOn(d, params, repeats, passes[first]!, seam, earlier, again, since)
   }
   // The buses whose sound now runs on from the first pass into the next.
   const ringing = new Set<Bus>()
+  // Seconds until all delays on the way to a bus have returned, as far as it has come.
+  const settled = new Map<Bus, number>()
   // A sound fades once, after its last effect, so every effect hears all of it.
   // Where instruments ring, each needs to end cleanly before they are summed.
   const last = processors.findLastIndex(id => deviceBank.get(id)!.kind === 'effect')
@@ -677,7 +694,9 @@ function renderChannel(
       for (const [source, { passes }] of signals) {
         if (seam) {
           ringing.add(source)
-          runOn(d, params, passes, seam)
+          const since = settled.get(source) ?? 0
+          runOn(d, params, passes, seam, since)
+          settled.set(source, since + (d.settles?.(params, cycleFrame) ?? 0))
           continue
         }
         if (frame.part)
@@ -685,13 +704,14 @@ function renderChannel(
         else
           for (const [n, pass] of passes.entries()) d.render!(params, { ...(pressed[n] ?? frame), ...pass })
         if (!cyclic) continue
-        if (ringing.has(source) && passes[1]) for (const pass of passes.slice(1)) join(passes[0]!, pass)
+        if (ringing.has(source) && passes[1]) join(passes)
         else if (source === 'Synth' ? ends : flows || index === last)
           for (const { left, right } of passes)
             for (const side of [left, right]) (source === 'Synth' ? settle : settleReceiver)(side)
       }
       continue
     }
+    if (seam) settled.set('Synth', Math.max(settled.get('Synth') ?? 0, d.settles?.(params, cycleFrame) ?? 0))
     const both = seam > 0 || ringsOn(id)
     if (both) ringing.add('Synth')
     // A lap with notes of its own has its own place, so that a mix edit reuses them all.
@@ -706,7 +726,7 @@ function renderChannel(
       let passes: Stereo[]
       if (seam) {
         // Only its own delays count here, or an edit to an effect would render it again.
-        const own = starts.slice(0, takes.length - 1 + heardIn(due(id)))
+        const own = starts.slice(0, takes.length - 1 + heardIn(due(id), seam))
         passes = [...own.map((start, i) => blank(starts[i + 1]! - start)), blank(length)]
         runOn(d, params, passes, seam)
       } else {
