@@ -142,6 +142,8 @@ export function circuit(p: Patch, rate: number) {
     board: sockets.map(key => p[key]!),
     fresh: !!p.fresh,
     knock: p.strength! / 100,
+    /** The level of a knock by hand. */
+    tap: 0.7,
   }
 }
 
@@ -192,7 +194,7 @@ export function cavernKernel(rate: number, makeQueue: typeof pulseQueue = pulseQ
     if (plan?.fresh) clear()
     seed = 291
     manual = direct
-    noise = direct ? 0.7 : (plan?.knock ?? 0)
+    noise = direct ? (plan?.tap ?? 0) : (plan?.knock ?? 0)
   }
 
   function receive(event: Event) {
@@ -347,6 +349,7 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
   let previous: Patch | undefined
   let closed = false
+  let passing = false
   let script: ScriptProcessorNode | undefined
   let live: AudioWorkletNode | undefined
 
@@ -387,8 +390,10 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     ready,
     update(p) {
       if (closed || (previous && dials.every(d => previous![d.key] === p[d.key]))) return
+      const plan = circuit(p, ctx.sampleRate)
       send({
-        plan: circuit(p, ctx.sampleRate),
+        // A silent knock still clears the room if Fresh is on.
+        plan: passing ? { ...plan, knock: 0, tap: 0 } : plan,
         clear: !!previous && p.clear !== previous.clear,
         // A program, an undo or another scene restores its saved counter silently.
         tap:
@@ -406,6 +411,9 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     },
     cancelPulses(from) {
       if (!closed) send({ cancel: from })
+    },
+    passOnly() {
+      passing = true
     },
     close() {
       closed = true
@@ -429,6 +437,7 @@ export const device: Module = {
   id: 'cavern',
   title: 'Cavern Clubhouse',
   kind: 'effect',
+  playsAlone: true,
   bufferFrames: 512,
   patterns: true,
   accent: '#7de3cc',

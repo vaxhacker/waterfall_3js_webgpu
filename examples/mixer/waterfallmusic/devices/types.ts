@@ -255,6 +255,9 @@ export interface Device {
    * sound returns when it is due and not a few passes early. The same as
    * `settles` if omitted. */
   due?: (patch: Patch, score: Score) => number
+  /** Sixteenths from the start of Play that an effect with Freeze records. After them it
+   * records nothing else and plays what it has. Zero or omitted if it always records. */
+  keeps?: (patch: Patch, score: Score) => number
   /** Settings that never change the sound, such as the page that a panel shows. */
   silent?: readonly string[]
   /** Notes can outlast the pass. The render also fills frame.opening. */

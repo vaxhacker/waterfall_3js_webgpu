@@ -84,7 +84,7 @@ export const {
   placeLabel, laneOf, stripOf, stripDevices, addStripDevice, addableDevices, deviceBank,
   generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
   indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
-  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, onlyStrip,
+  channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong, renderStrips, onlyStrip,
   exportPlan, stemPlans, mixWait, returnGraph, HistoryTree,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))
 

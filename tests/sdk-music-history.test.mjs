@@ -118,14 +118,14 @@ async function oneDrop(t, tracks = 1) {
   const { start } = transport
   const until = at => run(start + at)
   until(1)
-  const choose = (n = 1) => set(n, api.chooseSnapshot(patch, 2, 8, s.length))
+  const choose = (n = 1, slot = 2) => set(n, api.chooseSnapshot(patch, slot, 8, s.length))
   const page = (n = 1) => {
     const { loaded, cue } = s.generator(n).patches.onedrop
     return [loaded, cue]
   }
   const notes = bar => midi().filter(({ at, bytes }) =>
     bytes[0] === 0x90 && Math.floor((at - start + 1e-6) / 2) === bar).map(({ bytes }) => bytes[1])
-  return { docs, h, s, transport, until, choose, page, notes }
+  return { docs, h, s, transport, until, choose, page, notes, midi }
 }
 
 test('Undo of a queued One Drop recall stays undone while the song plays on', async t => {
@@ -158,6 +158,86 @@ test('Undo of a queued One Drop recall stays undone while the song plays on', as
   until(10.03)
   assert.deepEqual(notes(4), recalled)
   assert.equal(h.size, 2)
+})
+
+test('Redo of a cancelled One Drop recall restores the cancellation after the page turns', async t => {
+  const { docs, h, until, choose, page } = await oneDrop(t)
+  const original = docs.save()
+  choose()
+  h.look()
+  until(1.25)
+  choose(1, 0)
+  h.look()
+  const cancelled = docs.save()
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 2])
+  until(2.16)
+  assert.deepEqual(page(), [2, 0])
+  const played = docs.save()
+  assert.ok(h.redo())
+  assert.ok(docs.save() === cancelled, 'Redo restores the whole original patch')
+  assert.ok(h.undo())
+  assert.ok(docs.save() === played)
+  assert.ok(h.undo())
+  until(2.55)
+  assert.ok(docs.save() === original, 'the undone cue stays off')
+})
+
+test('Redo of Open brings back the other song as it was saved, whatever the first one played since', async t => {
+  const { docs, h, s, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  // The same queued page in both songs, so that only the tempo tells them apart.
+  docs.load(JSON.stringify({ ...JSON.parse(docs.save()), tempo: 107 }))
+  const other = docs.save()
+  assert.ok(h.undo())
+  s.advanceGenerators(2, true)
+  assert.deepEqual(page(), [2, 0])
+  const played = docs.save()
+  assert.ok(h.redo())
+  assert.deepEqual(page(), [1, 2])
+  assert.ok(docs.save() === other)
+  assert.ok(h.undo())
+  assert.ok(docs.save() === played)
+})
+
+test('Undo of a pan drag across a One Drop recall keeps the page that played', async t => {
+  const { h, s, until, choose, page } = await oneDrop(t)
+  choose()
+  h.look()
+  const choice = h.line.at
+  const pan = s.channel(1).pan
+  until(1.94)
+  h.begin()
+  s.setChannel(1, { pan: 33 })
+  until(2.08)
+  s.setChannel(1, { pan: 27 })
+  h.end()
+  assert.deepEqual(page(), [2, 0])
+  until(3.25)
+  assert.ok(h.undo())
+  assert.equal(h.line.at, choice)
+  assert.equal(s.channel(1).pan, pan)
+  assert.deepEqual(page(), [2, 0])
+  assert.ok(h.undo())
+  assert.deepEqual(page(), [1, 0])
+})
+
+test('Undo just before a One Drop recall keeps both MIDI attacks on the downbeat', async t => {
+  const { h, s, transport, until, choose, midi } = await oneDrop(t)
+  // One eighth of a sixteenth at 120 BPM ends before the new players take over.
+  s.setNotes(2, { length: 16, notes: [{ at: 0, note: 96, velocity: 111, length: 0.125 }] })
+  s.setTrack(2, { channel: 1 })
+  h.look()
+  choose()
+  h.look()
+  until(1.99)
+  assert.ok(h.undo())
+  until(2.24)
+  const attacks = midi().filter(({ at, bytes }) =>
+    bytes[0] === 0x90 && Math.abs(at - transport.start - 2) < 0.1)
+  assert.deepEqual(attacks.map(({ bytes }) => bytes[1]).sort(), [50, 96])
+  for (const { at } of attacks) assert.ok(Math.abs(at - transport.start - 2) < 1e-6)
 })
 
 for (const when of ['before', 'after']) test('Undo of an edit ' + when + ' the boundary keeps the recalled page', async t => {

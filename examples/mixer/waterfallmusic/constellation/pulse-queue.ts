@@ -7,8 +7,9 @@ export interface PulseQueue<T extends { time: number }> {
   push(pulse: T): void
   /** Remove the first one to play it. */
   take(): T | undefined
-  /** Drop every pulse from this time on. What sounds already goes on. */
-  cancel(from: number): void
+  /** Drop every pulse from this time on, and return the first of them. What sounds
+   * already goes on. */
+  cancel(from: number): T | undefined
 }
 
 /** Self-contained, so that a worklet can carry its source. */
@@ -30,7 +31,9 @@ export function pulseQueue<T extends { time: number }>(): PulseQueue<T> {
       return pulse
     },
     cancel(from) {
-      while (waiting.length && waiting.at(-1)!.time >= from) waiting.pop()
+      let first: T | undefined
+      while (waiting.length && waiting.at(-1)!.time >= from) first = waiting.pop()
+      return first
     },
   }
 }
