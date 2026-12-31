@@ -91,7 +91,7 @@ input[type=checkbox], .active label { cursor: pointer; }
 [data-solo] select { color: #261003; background: #ffbc71; }
 select:hover:enabled { border-color: var(--eq-ink); }
 section {
-  grid-template-columns: minmax(0, 1fr) 264px;
+  grid-template-columns: minmax(0, 1fr) 340px;
   align-items: stretch;
   gap: 16px;
   padding: 10px;
@@ -114,13 +114,14 @@ eq-plot { flex: 1; }
 .bar .field { gap: 6px; }
 .bar .active { grid-area: 1 / 2; }
 .active label { min-height: 32px; justify-content: center; }
-/* Keep the three controls that follow the numbered point in the selector bank. */
+/* The three controls that follow the numbered point share a row with Range. */
 .band-dials {
   grid-template-columns: repeat(2,minmax(0,1fr));
   align-items: start;
   gap: 6px 0;
 }
 .band-dials:has(> :nth-child(4)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
+.band-dials:has(> :nth-child(5)) { grid-template-columns: repeat(4,minmax(0,1fr)); }
 .band-dials strong { grid-column: 1 / -1; color: var(--eq-ink); }
 .band-dials :is(flow-slider, dial-switch) { min-width: 0; padding-block: 6px; }
 .band-dials :is(flow-slider, dial-switch)::part(sockets) { padding-inline: 4px; gap: 1px; }
@@ -142,7 +143,7 @@ parameter-routes::part(sockets) { gap: 2px; }
 @container (width <= 950px) {
   header { gap: 8px; grid-template-columns: 19% 119px minmax(112px, 1fr) 124px auto auto; }
   .case { --knob: 41px; padding-inline: 11px; }
-  section { padding: 9px; gap: 10px; grid-template-columns: minmax(0, 1fr) 248px; }
+  section { padding: 9px; gap: 10px; grid-template-columns: minmax(0, 1fr) 322px; }
   .bar { gap: 10px; grid-template-columns: minmax(0, 1fr) 100px; }
   .bar select, .mode select { font-size: 11px; padding-inline: 4px; }
   .bar filter-shape { font-size: 11px; --field-inset: 4px; }
@@ -166,6 +167,7 @@ parameter-routes::part(sockets) { gap: 2px; }
 }
 @container (width <= 745px) {
   header { grid-template-columns: minmax(0, 1fr) 122px 128px auto; }
+  section { grid-template-columns: minmax(0, 1fr) 248px; }
   header preset-picker { grid-column: 1 / -1; grid-row: 2; }
   .identity { max-width: 187px; }
   .readout small + small:not(.info) { display: none; }
@@ -358,6 +360,10 @@ parameter-routes::part(sockets) { gap: 2px; }
     align-items: center;
   }
   .bar .shape parameter-routes { grid-column: 2; }
+}
+/* A dial needs 75 px for its sockets. */
+@container (635px < width <= 745px) or (width < 338px) {
+  .band-dials:has(> :nth-child(5)) { grid-template-columns: repeat(3,minmax(0,1fr)); }
 }
 @container (width < 266px) {
   .band-dials:has(> :nth-child(4)) { grid-template-columns: repeat(2,minmax(0,1fr)); }
