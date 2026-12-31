@@ -18,7 +18,7 @@ The page remembers these preferences in browser storage when available. They sta
 
 ## First session
 
-1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Choose **WF-33** under **Instrument**, then **+ Add audio track** under **Audio To**.
+1. Open **Apps → MIDI Mixer**. Press **+** to create your first MIDI track. Add **WF-33** from **+ Instruments**, then choose **+ Add audio track** under **Audio To**.
 2. Open **PX-24XXL**, select step 1 and press **Add note**. Add a few more notes on other steps. **Rest** clears a step.
 3. In the toolbar at the bottom, make sure **Loop** is on and press Play. Space pauses or resumes. S stops and rewinds. The toolbar stays on screen whichever windows are open. **Volume** there sets the overall level, the same one as **Master** in Audio Mixer. On a phone, the button with the tempo opens the song position, tuning and export.
 4. In **Song Files**, choose **Save song** to keep the arrangement. Use **Choose file** and **Load song** to open a saved song. **Swap back** exchanges the current and previous songs.
@@ -26,7 +26,9 @@ The page remembers these preferences in browser storage when available. They sta
 
 New songs start with zero MIDI and audio tracks. Use **+** in either mixer to add a track and **−** to remove the selected track and disconnect its routes. Master and the two returns stay available. Removing a track leaves the other channel numbers unchanged. **Undo remove** brings back the last track you removed with its notes, devices and connections. Press it again for the one before. A track cannot come back once a new one takes its number or another song is loaded. External MIDI channels stay disarmed.
 
-SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control only works tracks that exist. The limits are 16 MIDI and 31 audio tracks. Songs saved before track membership was recorded reopen with all strips available.
+SDK hosts can read `project.tracks.midi` and `project.tracks.audio` and listen for `tracks` events. `project.addMidiTrack()` and `project.addAudioTrack()` return stable channel and bus IDs. Pass those IDs to `project.routeAudio(channel, bus)`, `project.removeMidiTrack(channel)` or `project.removeAudioTrack(bus)`. `project.undoRemoveTrack()` restores the last one, named in `project.removedTrack`. It returns false and leaves the song alone when the track no longer fits, with the reason in `project.undoProblem`. `controls.invoke` and `controls.set` can add the channel you name. A mapped key, stick or MIDI control only works tracks that exist. The limits are 16 MIDI and 16 audio tracks. Songs saved before track membership was recorded reopen with all 31 audio strips and keep them. Only adding another is refused.
+
+`channelTitle(project, channel)` and `stripTitle(project, bus)` from `@waterfallmusic/sdk/channel-title` give the name each strip shows: the one the user typed, else what plays there, else MIDI 1 or Audio 1. Default names are never saved in a song. Click a name to change it. Clear it to return to the default.
 
 Edit a strip label in either mixer to name a channel. Press Enter or leave the field to save the name. Escape cancels the edit. Clear the field to restore the channel number.
 
@@ -87,13 +89,13 @@ Select a channel in MIDI Mixer and open MIDI Effects. After transpose and veloci
 
 ## Route a channel
 
-Choose **MIDI To** on an empty strip to send its processed notes to a second channel. Several channels can play the same instrument. Adding an instrument changes the destination control to **Audio To**. Removing or bypassing the last instrument restores the previous MIDI destination. MIDI effects and monitors do not convert notes to audio.
+Choose **MIDI To** on an empty strip to send its processed notes to a second channel. Several channels can play the same instrument. Adding an instrument changes the destination control to **Audio To**. Removing the last instrument restores the previous MIDI destination. Bypassing it keeps **Audio To** on the strip. The strip names the instrument. Click that name to show the devices of the track. MIDI effects and monitors do not convert notes to audio.
 
-For example, send MIDI 01 to MIDI 02 and assign WF-33 to MIDI 02. Solo either strip to hear this route. An unrelated source stays silent when only MIDI 01 is soloed. A matching direct send and monitored Post FX feed deliver each note once. For a separate layer, use **MIDI From** on a third strip and choose the original channel or the PX track. A feedback loop is rejected without changing the last valid route.
+For example, send MIDI 01 to MIDI 02 and assign WF-33 to MIDI 02. Solo either strip to hear this route. An unrelated source stays silent when only MIDI 01 is soloed. A matching direct send and monitored Post FX feed deliver each note once. For a separate layer, use **MIDI From** on a third strip and choose the original channel or the PX track. A route that would make a loop stays in the menu with its path and cannot be chosen.
 
 ## Listen to a track or a channel
 
-In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel, then select **Pre FX** or **Post FX**. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
+In MIDI Mixer, use **MIDI From** on the receiving strip. Choose a PX track or MIDI channel, then select **Pre FX** or **Post FX**. Each source has a live level while the menu is open. PX tracks layered onto the channel are listed at the bottom, with × to remove them. A PX tap reads one track before or after its track effects. Both include transpose and velocity scaling. A channel tap reads all contributions to the channel before or after its MIDI devices. Source channel mute closes the channel’s Post FX tap. The source keeps its own output. New MIDI inputs default to Auto. Choose In to hear the incoming notes immediately.
 
 For example, send PX 1 and PX 2 to CH 1, then add Pitch at +7 to CH 1. On MIDI 03 choose PX 02 and Post FX and set **Monitor In**. MIDI 03 now receives only PX 2, before the +7 shift. Choose CH 1 as the input to hear both tracks with the shift. Choose an instrument on MIDI 03. Its track effects and CH 3 effects process the copy. The first two tracks keep playing. A route that would send notes back to their source is refused even with monitoring off. The warning identifies the loop.
 
@@ -172,7 +174,7 @@ Try **Rill Tide** on a channel with a pattern. Press **Enable** to replace the s
 2. Open **Cascade Eight**, turn it on and set **Output 1** to **Falls Forever · Rate**.
 3. Press Play. In Cascade Eight, select **Unassigned** on the same output to remove the modulation.
 
-On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, choose it under **Instrument → Constellation instruments** in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
+On panels with **Notes**, choose **Internal** or a MIDI channel from **CH 1** through **CH 16**. To play a compatible instrument from a strip, add it from **+ Instruments** in MIDI Mixer. The instrument follows the channel’s **Audio To** destination. A modulator listening to that channel can follow the notes without becoming its instrument.
 
 ## MIDI channel chains
 

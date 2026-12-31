@@ -366,15 +366,6 @@ mixer-channel-name::part(field) {
 .switches button:first-child[aria-pressed="true"] {
   background: #ff9989;
 }
-.input-stack {
-  display: grid;
-  gap: 2px;
-  min-width: 0;
-  align-content: start;
-}
-.strips:has(.tap) .input-stack {
-  min-height: 69px;
-}
 .switches button {
   padding: 0;
   min-width: 0;
@@ -397,41 +388,44 @@ article > [role="alert"] {
   padding: 6px;
   color: #ffbdac;
 }
-.strip .routing select {
-  min-height: 26px;
-  font: 600 11px monospace;
-  padding-block: 2px;
-  color: var(--lcd-ink);
-  background-color: var(--lcd);
-  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='5'%3E%3Cpath stroke='%2316211c' fill='none' d='m1 1 3 3 3-3'/%3E%3C/svg%3E");
-  border-color: #15181a;
-  border-radius: 3px;
-}
-.strip .routing {
-  color: #cdd3d6;
-}
+/* Menus open as the same pale LCD, with the cursor in reverse video. */
 .strip {
   gap: 4px;
   container-type: inline-size;
+  --route-font: monospace;
+  --route-field: var(--lcd);
+  --route-ink: var(--lcd-ink);
+  --route-line: #15181a;
+  --route-menu: var(--lcd);
+  --route-menu-ink: var(--lcd-ink);
+  --route-cursor: var(--lcd-ink);
+  --route-cursor-ink: var(--lcd);
 }
-@container (width < 76px) {
-  .strip .routing select {
-    font-size: 10px;
-    padding-inline: 2px 10px;
-    background-position: right 2px center;
-    letter-spacing: -0.02em;
-  }
+/* One strip's tap must not push its knobs out of line with the others. */
+.strips:has([data-tap]) .midi-from {
+  min-height: 68px;
+  align-content: start;
 }
 .fader {
   height: clamp(82px, 12vh, 122px);
 }
 @media (pointer: coarse) {
-  .strip .routing select,
-  .switches button {
+  /* Mute, Solo and Arm stay wide enough for a finger in every strip. */
+  .strips {
+    grid-auto-columns: max(106px, calc((100% + var(--gap)) / var(--visible) - var(--gap)));
+  }
+  .switches {
+    gap: 1px;
+  }
+  .switches button,
+  .number {
     min-height: 32px;
   }
-  .strips:has(.tap) .input-stack {
-    min-height: 81px;
+  mixer-channel-name::part(field) {
+    height: 32px;
+  }
+  .strips:has([data-tap]) .midi-from {
+    min-height: 80px;
   }
 }
 /* Nothing is installed here yet, so the falls fill the space. */
@@ -616,6 +610,14 @@ main > .empty {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;
+}
+@media (pointer: coarse) {
+  header button,
+  .track-controls button,
+  .bank button,
+  .output button {
+    min-height: 32px;
+  }
 }
 .track-controls .undo-remove {
   max-width: min(280px, 100%);

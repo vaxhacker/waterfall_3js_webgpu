@@ -13,6 +13,7 @@ import valley from './millrace.svg' with { type: 'text' }
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { trim, parameters, programs } from '@waterfallmusic/sdk/generators/controls'
+import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -106,6 +107,7 @@ export class GeneratorPanel extends SequencePanel {
     const channel = this.channel ?? sequence.selectedChannel
     const track = this.track ?? sequence.sourceOn(channel)
     if (!track) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
+    const heading = channelHeading(transport.project, channel)
     const state = sequence.generator(track)
     const active = state.active === model
     const patch = state.patches[model] ?? generatorDefaults(spec)
@@ -200,14 +202,14 @@ export class GeneratorPanel extends SequencePanel {
         toggle,
         art,
         alert: active && muted ? 'Muted' : '',
-        inlet: html`<span>MIDI ${sequence.channelLabel(channel)}</span>`,
+        inlet: html`<span>${heading}</span>`,
         programs: patternPrograms(spec, patch, change),
         performance: html`<div class="switches track">${detail}${actions}</div>`,
       })}`
     }
     return html`<article style=${'--accent:' + spec.accent}>
       <div class="generator-strip">
-        <span>MIDI ${sequence.channelLabel(channel)}</span>
+        <span>${heading}</span>
         <button aria-pressed=${active} aria-label="Generator" title=${active ? 'Return to steps' : 'Replace ' + label + ' on channel ' + channel}
           @click=${toggle}>
           ${active ? 'On' : 'Enable'}</button>

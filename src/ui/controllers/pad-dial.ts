@@ -29,7 +29,7 @@ export class PadDial extends LitElement {
     .warm { color:var(--amber); }
     .caption { display:grid; place-items:center; text-align:center; min-height:var(--pad-label-height, 1lh); }
     :host([compact]) label { gap:0; font:bold 10px/10px Arial,sans-serif; color:inherit; }
-    :host([compact]) div { width:26px; }
+    :host([compact]) div { width:var(--strip-touch, 26px); }
     :host([compact]) output { font:10px/10px Arial,sans-serif; }
     :host([row]) label { grid-template-columns:26px auto 1fr; gap:4px; font:bold 11px Arial,sans-serif; color:inherit; }
     :host([row]) div { grid-row:1; grid-column:1; }

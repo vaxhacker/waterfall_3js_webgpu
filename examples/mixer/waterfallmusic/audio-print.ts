@@ -1,70 +1,98 @@
 import { LitElement, css, html, type PropertyValues } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
-import { live } from 'lit/directives/live.js'
 import { guard } from 'lit/directives/guard.js'
-import { mixerBuses, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, stripReaches, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
 import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { download, wave } from '@waterfallmusic/sdk/wave'
 import type { MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { renderTap, type MusicTransport } from '@waterfallmusic/sdk/transport'
-import { listeners } from '@waterfallmusic/sdk/midi-routing'
+import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { audioLevel, audioRows, listeners } from '@waterfallmusic/sdk/midi-routing'
+import type { RouteChoice, RouteRow } from '@waterfallmusic/sdk/route-menu'
+import '@waterfallmusic/sdk/route-menu'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 
+const stages = ['pre', 'post', 'mixer'] as const
+const taps = ['Pre FX', 'Post FX', 'Post Mixer']
+// Where each tap is measured. The last one is the strip's own meter.
+const probes = { pre: 'Source', post: 'Channel', mixer: undefined } as const
+
 // Input is a tap. Redirecting a source is always done at its own output.
-// Share labels across the bank and keep each menu in its own channel.
+// Pass the name of what already plays into the strip, so an input without a tap can show it.
 export function audioStripRouting(project: MusicProject) {
-  const rows = project.tracks.audio.map(id => ({ id, title: project.audioLabel(id) }))
-  // Meter refreshes run during playback. Reuse the menus across those ticks
-  // instead of checking every possible edge on every animation update.
-  const dependencies = [project, project.tracks, project.submix, project.stripFeeds, ...project.audioNames]
-  const controls = (bus: Bus, hasInput: boolean) => {
+  // Meter refreshes run during playback. Reuse the menus across those ticks.
+  // Each menu checks its possible routes only while it is open.
+  const titles = stripTitles(project)
+  const dependencies = [project, project.tracks, project.submix, project.stripFeeds, ...titles.values()]
+  const controls = (bus: Bus, source: boolean | string) => {
     const here = project.audioLabel(bus)
     const feed = project.stripFeeds[bus]
     const current = project.submix[bus] ?? 'main'
-    const input = (event: Event) => {
-      const id = (event.currentTarget as HTMLSelectElement).value
+    const own = source ? (source === true ? 'Track' : source) : 'No Input'
+    const strips = () => audioRows(project).filter(row => row.id !== bus)
+    const from = (): RouteRow[] => [
+      { id: '', label: own, detail: source ? 'plays into this strip' : undefined },
+      ...strips().map(row => ({
+        ...row,
+        blocked:
+          feed?.bus === row.id
+            ? undefined
+            : project.submix[row.id] === bus
+              ? 'Already plays into this strip'
+              : stripReaches(project.submix, project.stripFeeds, bus, row.id)
+                ? 'Makes a loop · this strip feeds it'
+                : undefined,
+        level: audioLevel(project, row.id, probes.post),
+        points: stages.map((id, i) => ({
+          id,
+          label: taps[i]!,
+          level: audioLevel(project, row.id, probes[id]),
+        })),
+      })),
+    ]
+    const to = (): RouteRow[] => [
+      { id: 'main', label: 'Main', level: audioLevel(project, 'Master') },
+      { id: 'sends', label: 'Sends Only' },
+      ...strips().map(row => ({
+        ...row,
+        blocked:
+          current === row.id || project.canRouteStrip(bus, row.id)
+            ? undefined
+            : project.stripFeeds[row.id]?.bus === bus
+              ? 'Already listens to this strip'
+              : 'Makes a loop · it feeds this strip',
+        level: audioLevel(project, row.id),
+      })),
+    ]
+    const listen = ({ detail: { id, point } }: CustomEvent<RouteChoice>) => {
+      const stage = point as StripTapStage | undefined
       if (!id) project.listenTo(bus)
+      else if (id === feed?.bus) project.listenTo(bus, feed.bus, stage)
       else
-        project.listenTo(
-          bus,
-          id as Bus,
-          feed?.stage,
-          feed ? (feed.monitor ?? 'in') : 'off',
-          feed?.armed ?? false,
-        )
+        project.listenTo(bus, id as Bus, stage, feed ? (feed.monitor ?? 'in') : 'off', feed?.armed ?? false)
     }
     return html`<div slot="io" class="audio-routing" role="group" aria-label=${here + ' routing'}>
-      <div class="source">
-        <label>Audio From<select aria-label=${here + ' Audio From'} @change=${input}>
-          <option value="" .selected=${live(!feed)}>${hasInput && !feed ? 'No tap' : 'No Input'}</option>
-          ${rows.map(
-            ({ id, title }) => html`<option value=${id}
-            ?disabled=${feed?.bus !== id && (project.submix[id] === bus || !project.canRouteStrip(id, bus))}
-            .selected=${live(feed?.bus === id)}>${title}</option>`,
-          )}
-        </select></label>
-        ${feed ? indexedSelect({ label: here + ' tap' }, taps, stages.indexOf(feed.stage), i => project.listenTo(bus, feed.bus, stages[i]!)) : null}
-      </div>
+      <music-route-menu class="source" ?data-tap=${!!feed} caption="Audio From" .label=${here + ' Audio From'} .rows=${from}
+        .value=${feed?.bus ?? ''} .text=${feed ? titles.get(feed.bus)! : own}
+        .hint=${feed ? stripHeading(project, feed.bus, titles.get(feed.bus)) : undefined} usual="post"
+        .pointLabel=${here + ' tap'} .point=${feed?.stage} .pointText=${feed && taps[stages.indexOf(feed.stage)]}
+        @route-choose=${listen}></music-route-menu>
       <mixer-channel-monitor .label=${here} .mode=${feed ? (feed.monitor ?? 'in') : 'off'} ?disabled=${!feed}
         .armed=${feed ? !!feed.armed : undefined}
         @monitor-change=${(e: CustomEvent<MonitorMode>) => feed && project.listenTo(bus, feed.bus, feed.stage, e.detail)}
         @arm-change=${(e: CustomEvent<boolean>) => feed && project.listenTo(bus, feed.bus, feed.stage, feed.monitor, e.detail)}>
       </mixer-channel-monitor>
-      <label>Audio To<select aria-label=${here + ' Audio To'}
-        @change=${(event: Event) => project.routeStrip(bus, (event.currentTarget as HTMLSelectElement).value as Bus | 'main' | 'sends')}>
-        <option value="main" .selected=${live(current === 'main')}>Main</option>
-        <option value="sends" .selected=${live(current === 'sends')}>Sends Only</option>
-        ${rows.map(
-          ({ id, title }) => html`<option value=${id} ?disabled=${!project.canRouteStrip(bus, id)}
-          .selected=${live(current === id)}>${title}</option>`,
-        )}
-      </select></label>
+      <music-route-menu caption="Audio To" .label=${here + ' Audio To'} .rows=${to} .value=${current}
+        .text=${current === 'main' ? 'Main' : current === 'sends' ? 'Sends Only' : titles.get(current)!}
+        .hint=${current === 'main' || current === 'sends' ? undefined : stripHeading(project, current, titles.get(current))}
+        @route-choose=${({ detail }: CustomEvent<RouteChoice>) =>
+          project.routeStrip(bus, detail.id as Bus | 'main' | 'sends')}></music-route-menu>
     </div>`
   }
-  return (bus: Bus, hasInput = false) =>
-    html`${guard([...dependencies, bus, hasInput], () => controls(bus, hasInput))}`
+  return (bus: Bus, source: boolean | string = false) =>
+    html`${guard([...dependencies, bus, source], () => controls(bus, source))}`
 }
 
 // Show direct connections in the selected channel's rack. These reach
@@ -92,15 +120,13 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
     ${mixerBuses
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>
-        disconnect(project.audioLabel(id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
+        disconnect(stripHeading(project, id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
       )}
     ${project.canUndoInput ? html`<button type="button" @click=${() => project.undoInput()}>Undo input</button>` : null}
     ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : null}
   </div>`
 }
 
-const stages = ['pre', 'post', 'mixer'] as const
-const taps = ['Pre FX', 'Post FX', 'Post Mixer']
 const details = [
   'Before inserts and pan',
   'After inserts, before pan and level',
@@ -237,7 +263,7 @@ export class MusicAudioPrint extends LitElement {
     const { project } = transport
     const bus = mixerBuses.find(row => row.id === source)
     const from = bus ? { bus: bus.id, stage: stages[stage]! } : undefined
-    const name = bus ? project.audioLabel(bus.id) + ' · ' + taps[stage] : 'Main'
+    const name = bus ? stripHeading(project, bus.id) + ' · ' + taps[stage] : 'Main'
     const slot = clips && this.target < 2 ? (this.target as 0 | 1) : undefined
     const job = new AbortController()
     this.job = job
@@ -294,7 +320,9 @@ export class MusicAudioPrint extends LitElement {
   }
 
   private labels() {
-    return ['Main', ...this.transport.project.tracks.audio.map(id => this.transport.project.audioLabel(id))]
+    const { project } = this.transport
+    const titles = stripTitles(project)
+    return ['Main', ...project.tracks.audio.map(id => stripHeading(project, id, titles.get(id)))]
   }
   /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
   private clipAndSendControls() {

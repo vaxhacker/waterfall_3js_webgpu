@@ -32,14 +32,15 @@
   border-right: 1px solid #151411;
   scroll-snap-align: start;
 }
+/* A patched desk can ask for larger targets with --strip-touch. */
 :host([data-io]) {
   grid-template:
-    "name" 26px
+    "name" var(--strip-touch, 26px)
     "status" 24px
     "io" auto
-    "sends" 46px
+    "sends" calc(20px + var(--strip-touch, 26px))
     "level" auto
-    "switches" 26px
+    "switches" var(--strip-touch, 26px)
     "number" 14px / minmax(0, 1fr);
 }
 slot[name=io] { grid-area: io; display: block; min-width: 0; }
@@ -191,7 +192,7 @@ strong, .gates { grid-area: switches; }
 .gates { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .gates button {
   padding: 0;
-  height: 25px;
+  height: var(--strip-touch, 25px);
   min-width: 0;
   gap: 4px;
   font: bold 11px/1 Arial, sans-serif;
@@ -328,7 +329,7 @@ strong, .gates { grid-area: switches; }
 
 mixer-channel-name { grid-area: name; --accent: #ffe8b4; }
 mixer-channel-name::part(field) {
-  height: 26px;
+  height: var(--strip-touch, 26px);
   font: bold 12px Arial, sans-serif;
   border-radius: 2px;
   border: 1px solid #6a5943;

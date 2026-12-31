@@ -6,6 +6,7 @@ import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { channelNumbers, type TapStage } from '@waterfallmusic/sdk/sequence'
 import { decodePart } from '@waterfallmusic/sdk/receiver'
+import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { download } from '@waterfallmusic/sdk/wave'
@@ -162,7 +163,9 @@ export class MidiMonitor extends ClockPanel {
       else if (take?.active && !s.monitoring(source)) detail += ' · Printed take'
       else {
         if (feed) {
-          const from = feed.stage.startsWith('channel') ? s.channelLabel(feed.source) : 'PX ' + feed.source
+          const from = feed.stage.startsWith('channel')
+            ? channelHeading(this.transport.project, feed.source)
+            : 'PX ' + feed.source
           detail += ` · From ${from} · ${stageNames[stages.indexOf(feed.stage)]} · Monitor ${feed.monitor}`
         }
         if (before > after) detail += ` · ${before - after} filtered`
@@ -251,7 +254,14 @@ export class MidiMonitor extends ClockPanel {
     return html`<header>
     <label>${channelView ? 'Channel' : 'Track'}${indexedSelect(
       { label: channelView ? 'Monitor channel' : 'Monitor track' },
-      channelView ? ['All channels', ...s.channelLabels()] : channelNumbers.map(n => 'PX ' + n),
+      channelView
+        ? [
+            'All channels',
+            ...[...channelTitles(project)]
+              .sort(([a], [b]) => a - b)
+              .map(([n, title]) => channelHeading(project, n, title)),
+          ]
+        : channelNumbers.map(n => 'PX ' + n),
       channelView ? this.channel : this.track,
       n => {
         if (channelView) this.channel = n
@@ -267,10 +277,10 @@ export class MidiMonitor extends ClockPanel {
       <b>${detail}</b>
       ${
         ch
-          ? html`<span>${s.channelLabel(ch)} · ${
+          ? html`<span>${channelHeading(project, ch)} · ${
               attached.length
                 ? attached.join(' · ') + ' · Audio To ' + audioLabel(project, ch)
-                : 'MIDI To ' + (to ? s.channelLabel(to) : 'No Output')
+                : 'MIDI To ' + (to ? channelHeading(project, to) : 'No Output')
             }</span>`
           : null
       }

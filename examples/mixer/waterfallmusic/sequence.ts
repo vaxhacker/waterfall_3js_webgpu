@@ -1,4 +1,10 @@
-import { validateRouting, type TrackRouting, type TapStage, type TapNote } from '@waterfallmusic/sdk/routing'
+import {
+  RoutingCycle,
+  validateRouting,
+  type TrackRouting,
+  type TapStage,
+  type TapNote,
+} from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
@@ -615,6 +621,25 @@ export class StepSequence extends EventTarget {
     this.useTrack(track)
     if (route.to) this.useTrack(route.to)
     if (route.feed) this.useTrack(route.feed.source)
+  }
+  /** The channels a route would run round, or nothing when it makes no loop.
+   * The same check as setRouting, so a menu and the edit never disagree. */
+  routeLoop(track: number, route: TrackRouting): readonly number[] | undefined {
+    const candidate = this.routes.map(({ take: _, ...rest }) => rest)
+    candidate[address(track)] = route
+    try {
+      validateRouting(
+        candidate,
+        this.outputs.map(t => t.channel),
+        this.layers,
+      )
+      return
+    } catch (error) {
+      if (!(error instanceof RoutingCycle)) throw error
+      // A track and its channel share a number. Name each stop once.
+      const stops = error.path.map(node => Number(node.split(' ')[1]))
+      return stops.filter((n, i) => n !== stops[i - 1])
+    }
   }
   private commitRouting(candidate: TrackRouting[]) {
     const next = validateRouting(

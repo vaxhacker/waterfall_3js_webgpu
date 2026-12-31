@@ -1,5 +1,6 @@
 import { availableEffects } from '@waterfallsim/studio/scene/effect-chains'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import * as model from '@waterfallmusic/sdk/track-devices'
 import type { CatalogEntry, TrackDevice } from '@waterfallmusic/sdk/track-devices'
@@ -14,8 +15,8 @@ export function placeExists(project: MusicProject, place: ChainPlace) {
 }
 
 export function placeLabel(project: MusicProject, place: ChainPlace) {
-  if (typeof place === 'number') return project.sequence.channelLabel(place)
-  return place === 'Master' || isReturn(place) ? trackName(place) : project.audioLabel(place)
+  if (typeof place === 'number') return channelHeading(project, place)
+  return place === 'Master' || isReturn(place) ? trackName(place) : stripHeading(project, place)
 }
 
 // The model of every device joins `track-devices` later. Then import the names
@@ -39,7 +40,7 @@ export const canMoveTo = (device: TrackDevice, index: number) =>
  * and have no track to go on. A strip takes effects, and Master a few more. */
 export function addable(place: ChainPlace): readonly CatalogEntry[] {
   const entries = model.catalog()
-  if (typeof place === 'number') return entries.filter(entry => !(entry as { offTrack?: string }).offTrack)
+  if (typeof place === 'number') return model.addableDevices('track')
   const fits: readonly string[] = availableEffects(place)
   return entries.filter(({ key }) => key.startsWith('strip:') && fits.includes(key.split(':')[1]!))
 }

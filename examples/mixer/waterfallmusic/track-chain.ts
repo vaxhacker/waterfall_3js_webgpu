@@ -36,6 +36,7 @@ import {
 } from '@waterfallmusic/sdk/chain-signal'
 import '@waterfallmusic/sdk/channel-strip'
 import '@waterfallmusic/sdk/device-browser'
+import { channelHeading, channelTitle } from '@waterfallmusic/sdk/channel-title'
 import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
@@ -199,7 +200,7 @@ export class MusicTrackChain extends SequencePanel {
         .flatMap(n =>
           devicesOn(project, n)
             .filter(device => device.entry.scope === 'song')
-            .map(device => [device.entry.key, project.sequence.channelLabel(n)] as const),
+            .map(device => [device.entry.key, channelHeading(project, n)] as const),
         ),
     )
     const { connected, armed } = transport.midi.describe()
@@ -508,7 +509,7 @@ export class MusicTrackChain extends SequencePanel {
       ${
         bus
           ? nothing
-          : html`<music-channel-strip .project=${project} .transport=${transport} .channel=${channel}
+          : html`<music-channel-strip .fallback=${channelTitle(project, channel)} .project=${project} .transport=${transport} .channel=${channel}
               .input=${input}></music-channel-strip>`
       }
       ${this.header(!devices.length)}

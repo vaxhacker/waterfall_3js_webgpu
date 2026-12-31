@@ -43,10 +43,11 @@ import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
 import { ClickMapping } from '@waterfallsim/studio/ui/click-mapping'
 import type { MappingEdit } from '@waterfallsim/studio/scene/modulation'
 import type { VoiceId } from '@waterfallsim/studio/scene/voice'
-import { mixerBuses, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
+import { mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import type { DuetDesktop } from '@waterfallmusic/sdk/desktop'
 import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
-import { MusicProject } from '@waterfallmusic/sdk/project'
+import { stripTitles } from '@waterfallmusic/sdk/channel-title'
+import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
 import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/editors'
@@ -243,19 +244,35 @@ export function createWorkstation(
       view: () => {
         const s = project.settings
         const inputs = project.audioInputSources()
+        const titles = stripTitles(project, inputs)
         const io = audioStripRouting(project)
         const strips = new Map(
           project.tracks.audio.map(id => {
-            const sources = inputs.get(id) ?? []
+            const sources = (inputs.get(id) ?? []).map(source => {
+              if (!source.bus) return source
+              const label = titles.get(source.bus)!
+              return {
+                ...source,
+                label,
+                title: label + source.title.slice(project.audioLabel(source.bus).length),
+              }
+            })
             const first = sources[0]
-            let summary = first?.label ?? ''
-            if (sources.length > 1) summary += ' +' + (sources.length - 1)
-            else if (first?.channel) summary += ' · MIDI ' + String(first.channel).padStart(2, '0')
+            // The tap comes first and has its own row in the menu. Name what else plays here.
+            const [own, ...more] = project.stripFeeds[id] ? sources.slice(1) : sources
+            let summary = sources
+              .slice(0, 2)
+              .map(source => source.label)
+              .join(' + ')
+            if (sources.length > 2) summary += ' +' + (sources.length - 2)
+            else if (sources.length === 1 && first?.channel)
+              summary += ' · MIDI ' + String(first.channel).padStart(2, '0')
             return [
               id,
               {
                 name: project.audioLabel(id),
-                io: () => io(id, !!first),
+                title: titles.get(id),
+                io: () => io(id, own ? own.label + (more.length ? ' +' + more.length : '') : false),
                 routing: () => audioStripActions(project, id),
                 dryStart: !project.instruments.legacy,
                 input: sources.map(source => source.title).join(' + '),
@@ -270,7 +287,7 @@ export function createWorkstation(
           return trackControls(
             'audio',
             strips.size,
-            mixerBuses.length,
+            audioTrackLimit,
             bus && project.audioLabel(bus),
             () => {
               const id = project.addAudioTrack()

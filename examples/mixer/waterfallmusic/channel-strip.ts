@@ -48,11 +48,14 @@ export class MusicChannelStrip extends SequencePanel {
     project: { attribute: false },
     transport: { attribute: false },
     channel: { type: Number },
+    fallback: {},
     input: { attribute: false },
   }
   declare project: MusicProject
   declare transport?: MusicTransport | undefined
   declare channel: number
+  /** The name to show until the user types one. */
+  declare fallback?: string | undefined
   /** Adds the notes of a MIDI port to the input meter. It opens no port itself. */
   declare input?: MidiInputs | undefined
   private readonly rotary = new RotaryDrag()
@@ -104,7 +107,7 @@ export class MusicChannelStrip extends SequencePanel {
     return html`<section role="group" aria-label=${label + ' strip'}>
       <div class="who">
         <b class="lcd">${digits(n)}</b>
-        <mixer-channel-name kind="Strip" .channel=${n} .value=${sequence.channelName(n)}
+        <mixer-channel-name kind="Strip" .channel=${n} .value=${sequence.channelName(n)} .fallback=${this.fallback}
           @channel-name-change=${(e: CustomEvent<ChannelRename>) => {
             e.stopPropagation()
             sequence.renameChannel(n, e.detail.name)

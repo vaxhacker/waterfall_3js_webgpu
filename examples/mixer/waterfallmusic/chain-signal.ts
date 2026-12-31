@@ -3,6 +3,7 @@ import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
+import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 
@@ -29,7 +30,7 @@ export function noteSources(project: MusicProject, n: number): readonly NoteSour
   const add = (source: NoteSource) => found.set(source.kind + source.title, source)
   const other = (channel: number): NoteSource => ({
     kind: 'track',
-    title: sequence.channelLabel(channel),
+    title: channelHeading(project, channel),
     channel,
   })
   for (const t of channelNumbers) {
@@ -109,7 +110,7 @@ export function silence(project: MusicProject, n: number, external = false): str
   const bus = project.audioTo(n)
   if (bus === 'off') return 'No audio output'
   if (bus !== 'source' && !busAudible(project.settings, bus))
-    return project.audioLabel(bus) + ' is muted or soloed out'
+    return stripHeading(project, bus) + ' is muted or soloed out'
 }
 
 /** A point to read notes at: what a PX track plays, or what leaves a device,
