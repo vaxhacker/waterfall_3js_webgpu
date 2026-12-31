@@ -351,7 +351,7 @@ type Playing = {
 export class PadPlayer {
   private active: Playing[] = []
   private fading: Playing[] = []
-  private readonly fadeFrames: number
+  readonly fadeFrames: number
   private clockFrame = 0
   private wheel = 0
   private slide = 64
@@ -433,6 +433,10 @@ export class PadPlayer {
       light?.(pad, voice.slice)
     }
   }
+  fadePass(prefix: string) {
+    for (let i = this.active.length - 1; i >= 0; i--)
+      if (this.active[i]!.key.startsWith(prefix)) this.retire(i)
+  }
   up(key: string) {
     for (const v of this.active) if (v.key === key) v.voice.up()
   }
@@ -469,6 +473,7 @@ function renderPads(patch: Patch, frame: AudioFrame) {
   const { rate, tempo, left, opening } = frame
   const steps = (rate * 15) / tempo
   const player = new PadPlayer(rate, frame.root)
+  const firstPass = '0/'
   const releases: { at: number; key: string }[] = []
   function play(out: Stereo, score: Score, repeat = false) {
     const events: { at: number; fire: () => void }[] = []
@@ -477,6 +482,13 @@ function renderPads(patch: Patch, frame: AudioFrame) {
     if (repeat) {
       player.startPass()
       for (const { at, key } of releases) events.push({ at, fire: () => player.up(key) })
+      // The following score has a different opening. Fade only notes that
+      // will fall out of the next render, keeping its own release tails.
+      if (frame.following)
+        events.push({
+          at: Math.max(0, left.length - player.fadeFrames),
+          fire: () => player.fadePass(firstPass),
+        })
     }
     for (const cc of score.controls) {
       if (cc.cc !== 1 && cc.cc !== 74) continue
@@ -489,7 +501,7 @@ function renderPads(patch: Patch, frame: AudioFrame) {
       const at = Math.round(hit.at * steps)
       if (at < 0 || at >= left.length) continue
       const frames = Math.max(1, Math.round((hit.at + hit.length) * steps) - at)
-      const key = (repeat ? '1/' : '0/') + index
+      const key = (repeat ? '1/' : firstPass) + index
       events.push({ at, fire: () => player.down(patch, tempo, key, hit, frames) })
       const end = at + frames
       if (end < left.length) events.push({ at: end, fire: () => player.up(key) })

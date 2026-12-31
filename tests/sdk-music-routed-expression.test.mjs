@@ -79,6 +79,28 @@ test('a delayed closed hat chokes the previous lap on both the first return and 
   }
 })
 
+for (const tempo of [120, 170]) {
+  test(`a long DRUMWELT release joins the third lap smoothly at ${tempo} BPM`, t => {
+    const { s, song } = desk(t, api)
+    s.clock(tempo, 16)
+    s.setStep(1, 5, { note: 36, velocity: 100 })
+    // The last step lands on the next lap. Only the first lap lacks it.
+    s.setStep(1, 16, { note: 37, velocity: 30, delayMs: 125 })
+    add(s, 1, 'legowelt', { 'p0.play': 2, 'p0.release': 10000 })
+    const { voices } = api.renderParts(song, true, 0)
+    const part = voices.find(p => p.channel === 1 && p.source === 'Synth')
+    const seam = Math.round(rate * 480 / tempo)
+    for (const side of [0, 1]) {
+      const data = part.buffer.getChannelData(side)
+      assert.ok(data.length > seam + 2)
+      assert.ok(active(data.subarray(seam - 500, seam - 100)), 'the held pad should still sound')
+      let jump = 0
+      for (let i = seam - 2; i <= seam + 2; i++) jump = Math.max(jump, Math.abs(data[i] - data[i - 1]))
+      assert.ok(jump < 0.01, `discontinuity of ${jump} on side ${side}`)
+    }
+  })
+}
+
 // Pressure and the modulation wheel both pan fully right. Dropping either
 // restores the left channel even though the note itself arrives unchanged.
 for (const instrument of ['onewave', 'legowelt']) {
