@@ -13,13 +13,15 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'
-      export { renderOn } from '@waterfallmusic/sdk/devices/audio'`,
+      export { renderOn } from '@waterfallmusic/sdk/devices/audio'
+      export { devices as rackDevices, fresh, readRack } from '@waterfallmusic/sdk/constellation/bank'
+      export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
   bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text' },
 })
-const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn } = await import(
+const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn, rackDevices, fresh, readRack, grain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -456,4 +458,30 @@ test('Every new setting can be left out of a saved song', () => {
     for (const { patch } of [{ patch: d.start }, ...d.presets])
       assert.ok(added.some(field => patch[field.key] !== undefined && patch[field.key] !== field.value), id)
   }
+})
+
+// Glacier Mill 77
+test('Glacier Mill makes longer grains and leaves a saved song alone', () => {
+  const mill = rackDevices.glaciermill
+  /** A song from before the dial, opened the way every song is. */
+  const open = seed => {
+    const slot = fresh('glaciermill')
+    delete slot.patch.size
+    for (const { key, min, max } of mill.dials)
+      if (key !== 'size') slot.patch[key] = min + Math.floor(draw(key, seed) * (max - min + 1))
+    return readRack(JSON.parse(JSON.stringify({ glaciermill: slot }))).glaciermill.patch
+  }
+  const grains = Array.from({ length: 64 }, (_, seed) => grain(open(seed), seed * 1.7, seed))
+  assert.equal(open(0).size, 1)
+  assert.equal(digest(rounded(grains)), '94c9c93db31a838b')
+  // The first program had grains of 2 / 18 s. The original starts at 250 ms.
+  const steady = { ...fresh('glaciermill').patch, jitter: 0, lfo: 0, stereo: 0 }
+  const length = patch => Math.round(1000 * grain(patch, 0, 1).left)
+  assert.deepEqual([length({ ...steady, size: 1 }), length(steady), length({ ...steady, rate: 4, size: 4 })], [111, 222, 2000])
+  // Two grains overlap at every length, so the level stays.
+  for (const size of [1, 2, 4]) {
+    const g = grain({ ...steady, size }, 0, 1)
+    assert.ok(Math.abs(g.left / g.hop - 2) < 1e-9)
+  }
+  for (const { name, patch } of mill.presets) assert.ok(patch.size >= 1, name)
 })
