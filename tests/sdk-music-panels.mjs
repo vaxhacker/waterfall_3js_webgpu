@@ -53,7 +53,7 @@ export async function musicPanelChecks(page) {
   assert.deepEqual(result, [baseline.rack, false, false])
 }
 
-// The generic rack owns programs and reset. The Lit panel must never add a
+// The titlebar owns the programs. The Lit panel must never add a
 // second parameter bank or route its own MIDI, even after a strip change.
 export async function wavePanelChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
@@ -70,7 +70,8 @@ export async function wavePanelChecks(page) {
   assert.equal(await tone.inputValue(), '6')
   assert.equal(await face.locator('.deviceControls, .panelMode, input[type=file]').count(), 0)
   assert.equal(await face.getByLabel(/MIDI (From|To|channel)|Receive channel/).count(), 0)
-  assert.equal(await face.getByRole('button', {name:'Reset', exact:true}).count(), 1)
+  assert.equal(await face.getByLabel('One Wave program', {exact:true}).count(), 0)
+  assert.equal(await face.getByRole('button', {name:'Reset', exact:true}).count(), 0)
   assert.equal(await face.locator('music-one-wave').evaluate(el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth + 1), true)
   const filter = face.locator('music-one-wave face-picker[data-setting=filterType]')
   const button = filter.getByRole('combobox', {name:'Filter type', exact:true})
@@ -101,7 +102,7 @@ export async function wavePanelChecks(page) {
   const saved = await patch(3)
   assert.equal(saved.tone, 3)
   await choose(4)
-  await face.getByRole('button', {name:'Reset', exact:true}).click()
+  await preset(mixer, 'onewave', 'Default')
   assert.equal((await patch(4)).tone, 0)
   assert.deepEqual(await patch(3), saved)
   await page.evaluate(() => {

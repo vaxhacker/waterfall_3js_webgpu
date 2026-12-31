@@ -156,6 +156,22 @@ test('changing instruments disconnects the old editor and retains host MIDI assi
   api.render(api.nothing, a)
 })
 
+test('under a titlebar every illustrated face keeps its artwork and leaves out the power and the programs', t => {
+  const { api, roots: [a, b] } = fixture(t)
+  const count = (root, selector) => root.querySelectorAll(selector).length
+  for (const id of api.ids) {
+    const draw = (root, transport) => api.render(api.devicePanel({}, id, () => assert.fail('unexpected edit'), transport), root)
+    draw(a)
+    draw(b, { titled: true })
+    assert.equal(count(a, '.power'), 1, id)
+    assert.ok(count(a, '.patches button') > 1, id)
+    assert.equal(count(b, '.power, .patches'), 0, id)
+    assert.equal(count(b, '.in-titlebar[hidden]'), 2, id + ' draws them in the wrong place')
+    for (const kept of ['.instrument-name', '.scope', 'input', 'select'])
+      assert.equal(count(b, kept), count(a, kept), id + ' ' + kept)
+  }
+})
+
 test('program undo stays in its editor and restores the previous patch without changing the host route', t => {
   const { api, roots: [a, b] } = fixture(t)
   const slot = api.fresh('trailglass')
@@ -177,6 +193,38 @@ test('program undo stays in its editor and restores the previous patch without c
   assert.equal(rack.trailglass.channel, 6)
   assert.deepEqual(rack.trailglass.patch, slot.patch)
   assert.equal(undo(a), undefined)
+})
+
+test('a face forgets its program undo when it shows another song', t => {
+  const { api, roots: [a] } = fixture(t)
+  const song = transpose => {
+    const slot = api.fresh('darwin')
+    return { darwin: { ...slot, patch: { ...slot.patch, transpose } } }
+  }
+  let rack = song(5), scene = {}
+  const draw = () => api.render(api.devicePanel(rack, 'darwin', next => { rack = next; draw() }, { scene }), a)
+  const button = name => [...a.querySelectorAll('.patches button')].find(b => b.textContent === name)
+  draw()
+  button('Reset').click()
+  // Playing, or a new input channel, is still the same song.
+  rack = { darwin: { ...rack.darwin, channel: 6 } }
+  draw()
+  button('Undo program').click()
+  assert.equal(rack.darwin.patch.transpose, 5)
+  button('Reset').click()
+  assert.ok(button('Undo program'))
+  // A host that does not say so still shows another patch.
+  rack = song(-9)
+  draw()
+  assert.equal(button('Undo program'), undefined)
+  // The next song can have the same settings.
+  rack = song(5)
+  draw()
+  button('Reset').click()
+  rack = structuredClone(rack)
+  scene = {}
+  draw()
+  assert.equal(button('Undo program'), undefined)
 })
 
 test('routed dials identify their sender and drop the label when disconnected', t => {

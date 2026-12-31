@@ -9,6 +9,7 @@ import {
   deviceKeys,
   eqFields,
   type Binding,
+  type TrackId,
 } from '@waterfallsim/studio/scene/insert-design'
 import { deviceControls } from '@waterfallsim/studio/scene/processor-routing'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -20,6 +21,7 @@ import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
+import { guitarPower } from '@waterfallmusic/sdk/guitar/devices'
 import {
   emptyMidiChain,
   isBasic,
@@ -145,9 +147,9 @@ function basicShape(id: BasicDevice): Omit<Shape, 'user'> {
 
 /** An effect of an audio strip. Its dials have the same names on every channel.
  * Like in WaterfallSim, a program sets the dials it lists and leaves the others. */
-function stripShape(name: RackEffect, fields: readonly string[]): Omit<Shape, 'user'> {
+function stripShape(name: RackEffect, fields: readonly string[], bus: TrackId): Omit<Shape, 'user'> {
   const [skip] = deviceControls(name)
-  const strip = deviceKeys(channelIds[0]!) as Readonly<Record<string, Binding>>
+  const strip = deviceKeys(bus) as Readonly<Record<string, Binding>>
   const isDial = (key: string) => Object.hasOwn(strip, key)
   const dials = fields.filter(key => key !== skip && isDial(key))
   return {
@@ -168,23 +170,29 @@ function stripShape(name: RackEffect, fields: readonly string[]): Omit<Shape, 'u
   }
 }
 
-function shapeFor({ entry, settings }: TrackDevice): Shape {
+function shapeFor({ entry, settings, bus = channelIds[0]! }: TrackDevice): Shape {
   const [bank, id = ''] = entry.key.split(/:(.*)/s)
   const fields = Object.keys(settings!.read())
   const music = (shape: Omit<Shape, 'user'>) => ({ ...shape, user: musicBank(entry.key, shape.check) })
   if (bank === 'chain') {
     if (isBasic(id)) return music(basicShape(id))
     const model = deviceBank.get(id)
-    if (model)
+    if (model) {
+      const power = guitarPower(id)
       return music({
         defaults: defaultsFor(model),
-        skip: model.viewKey,
-        check: patch => patchFor(model, patch as Patch),
+        skip: power ?? model.viewKey,
+        check(values) {
+          const full = patchFor(model, values as Patch)
+          // A guitar program can leave the mix and the stereo routing alone.
+          return power ? pick(full, key => key !== power && Object.hasOwn(values, key)) : full
+        },
       })
+    }
   }
   if (bank === 'strip') {
     if (entry.key === avenue.key) return music({ check: avenuePreset })
-    const shape = stripShape(id as RackEffect, fields)
+    const shape = stripShape(id as RackEffect, fields, bus)
     if (id !== 'EQ') return music(shape)
     // The file behind "My EQs".
     return { ...shape, user: sharedBank(new AppPresetLibrary('mixer', undefined, { id, keys: eqFields })) }
@@ -197,48 +205,64 @@ function shapeFor({ entry, settings }: TrackDevice): Shape {
 }
 const shapes = new Map<string, Shape>()
 function shapeOf(device: TrackDevice) {
-  const { key } = device.entry
+  const key = device.entry.key + '@' + (device.bus ?? '')
   const shape = shapes.get(key) ?? shapeFor(device)
   shapes.set(key, shape)
   return shape
 }
 
+/** What everybody may see of a program. The patch stays here. */
+const card = ({ id, name, bank, tags }: Program): Program =>
+  Object.freeze({ id, name, bank, ...(tags ? { tags } : {}) })
+
+interface Bank {
+  readonly factory: readonly Row[]
+  rows: readonly Row[]
+  /** The same rows, for the public. */
+  list: readonly Program[]
+  text?: string | null
+}
 // Titlebars draw while the song plays. Read a bank again only when its text changed.
-const banks = new Map<
-  string,
-  { readonly factory: readonly Row[]; rows: readonly Row[]; text?: string | null }
->()
-type Bank = NonNullable<ReturnType<(typeof banks)['get']>>
-function bankOf({ entry, settings }: TrackDevice, { defaults, check }: Shape): Bank {
-  const known = banks.get(entry.key)
+// Two devices of one kind can start from other dials, as the Equalizer does on
+// Master. Each kind of start brings a factory list of its own.
+const banks = new WeakMap<DeviceSettings['factory'], Bank>()
+function bankOf(authored: DeviceSettings['factory'], { defaults, check }: Shape, key: string) {
+  const known = banks.get(authored)
   if (known) return known
-  const authored: DeviceSettings['factory'] = settings!.factory
   const named = authored.some(({ name }) => clean(name) === 'default')
-  const tags = presetTags(entry.key)
+  const tags = presetTags(key)
   const factory = [...(defaults && !named ? [{ name: 'Default', patch: defaults }] : []), ...authored].map(
     ({ name, patch }) => ({
       id: 'factory:' + name,
       name,
       bank: 'Factory' as const,
       tags: tags.get(name) ?? [],
-      patch: check(patch),
+      patch: structuredClone(check(patch)),
     }),
   )
-  const bank: Bank = { factory, rows: factory }
-  banks.set(entry.key, bank)
+  const bank: Bank = { factory, rows: factory, list: Object.freeze(factory.map(card)) }
+  banks.set(authored, bank)
   return bank
 }
 
-/** The last program on each device, by entry key and then uid with the pattern
- * it went to. Turning a knob edits that one. */
-const loaded = new Map<string, Map<string, string>>()
-/** For another song, or for one device that leaves its track. What comes next
- * has its own settings, which are no edit of the last program here. */
-export function forgetPrograms(uid?: string) {
-  if (uid === undefined) loaded.clear()
-  else
-    for (const last of loaded.values())
-      for (const at of [...last.keys()]) if (at.startsWith(uid + '#')) last.delete(at)
+/** The last program on each device, by song and then by device and the pattern it
+ * went to. Turning a knob edits that one. Another song has its own settings,
+ * which are no edit of a program here. */
+const loaded = new WeakMap<object, Map<string, string>>()
+type Placed = Pick<TrackDevice, 'uid' | 'programKey' | 'project'>
+const nowhere = {}
+const songOf = ({ project }: Placed) => project?.scene ?? nowhere
+/** A device that can move to another track keeps its program on the way. */
+const keyOf = ({ uid, programKey }: Placed) => (programKey ?? uid) + '#'
+function lastIn(song: object) {
+  const last = loaded.get(song) ?? new Map<string, string>()
+  loaded.set(song, last)
+  return last
+}
+/** For a device that leaves its track. The next one there starts anew. */
+export function forgetPrograms(device: Placed) {
+  const last = lastIn(songOf(device))
+  for (const at of [...last.keys()]) if (at.startsWith(keyOf(device))) last.delete(at)
 }
 
 /** The presets of one device: a locked Factory bank and a User bank that every
@@ -246,15 +270,11 @@ export function forgetPrograms(uid?: string) {
  * with a message to show. */
 export function programSource(device: TrackDevice): ProgramSource | undefined {
   const { entry, settings } = device
-  // A placement can move while its selected program is still being edited.
-  const uid = device.programKey ?? device.uid
   if (!settings) return
   const shape = shapeOf(device)
   const { skip, check, user } = shape
-  const bank = bankOf(device, shape)
-  const last = loaded.get(entry.key) ?? new Map<string, string>()
-  loaded.set(entry.key, last)
-  const at = () => uid + '#' + (settings.part ?? '')
+  const bank = bankOf(settings.factory, shape, entry.key)
+  const at = () => keyOf(device) + (settings.part ?? '')
   const rows = (): readonly Row[] => {
     let text: string | null = null
     try {
@@ -274,6 +294,7 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     }
     bank.text = text
     bank.rows = [...bank.factory, ...saved]
+    bank.list = Object.freeze(bank.rows.map(card))
     return bank.rows
   }
   const twin = (name: string, bank: Program['bank'] = 'User') =>
@@ -307,10 +328,16 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
     if (!row) throw Error('Could not save this preset.')
     return row
   }
+  // The project can go on to another song while somebody keeps this source.
+  const songs = () => lastIn(songOf(device))
   return {
-    list: rows,
+    list() {
+      rows()
+      return bank.list
+    },
     current() {
       const list = rows()
+      const last = songs()
       const now: Values = settings.read()
       const fits = ({ patch }: Row) =>
         Object.keys(patch).every(field => field === skip || same(patch[field], now[field]))
@@ -333,20 +360,21 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       const row = rows().find(row => row.id === id)
       if (!row) throw Error('This preset is gone.')
       settings.write(structuredClone(row.patch) as Patch)
-      last.set(at(), id)
+      songs().set(at(), id)
     },
     /** A name in the User bank is replaced. */
     save(name) {
       const values = check(settings.read())
       const row = named(name, () => user.save(name, values, twin(name)?.name))
-      last.set(at(), row.id)
-      return row
+      songs().set(at(), row.id)
+      return card(row)
     },
     rename(id, name) {
       const { name: from } = userRow(id)
       const row = named(name, () => user.rename(from, name))
+      const last = songs()
       for (const [other, program] of last) if (program === id) last.set(other, row.id)
-      return row
+      return card(row)
     },
     remove(id) {
       const { name } = userRow(id)
@@ -407,7 +435,10 @@ export interface ProgramView {
  * the sequence. Leave it out if the host already follows that. */
 export class DevicePrograms implements ReactiveController {
   private readonly banks = new Map<string, () => void>()
-  private readonly notices = new Map<string, { text: string; timer: ReturnType<typeof setTimeout> }>()
+  private readonly notices = new Map<
+    string,
+    { text: string; song: object; timer: ReturnType<typeof setTimeout> }
+  >()
   private target: EventTarget | undefined
   private connected = false
 
@@ -440,12 +471,13 @@ export class DevicePrograms implements ReactiveController {
   private readonly refresh = () => this.host.requestUpdate()
 
   /** A message in place of the name for a moment. */
-  private notify(uid: string, text?: string) {
+  private notify(device: TrackDevice, text?: string) {
+    const { uid } = device
     clearTimeout(this.notices.get(uid)?.timer)
     this.notices.delete(uid)
     if (text && this.connected) {
-      const timer = setTimeout(() => this.notify(uid), 4000)
-      this.notices.set(uid, { text, timer })
+      const timer = setTimeout(() => this.notify(device), 4000)
+      this.notices.set(uid, { text, song: songOf(device), timer })
     }
     this.refresh()
   }
@@ -463,15 +495,27 @@ export class DevicePrograms implements ReactiveController {
     const attempt = (change: () => void) => {
       try {
         change()
-        this.notify(uid)
+        this.notify(device)
       } catch (error) {
-        this.notify(uid, error instanceof Error ? error.message : 'Could not change this preset.')
+        this.notify(device, error instanceof Error ? error.message : 'Could not change this preset.')
       }
+    }
+    const song = songOf(device)
+    const notice = this.notices.get(uid)
+    // Another song can load while somebody types a name.
+    const ask = async (request: NameRequest, bar: Parameters<ProgramView['act']>[1]) => {
+      const name = await bar.askProgram(request)
+      return songOf(device) === song ? name : undefined
     }
     const twin = (name: string) => source.list().find(program => clean(program.name) === clean(name))
     const quoted = (verb: string) => `${verb} “${now?.name}”`
     return {
-      program: { id, name: now?.name ?? 'Custom', edited, notice: this.notices.get(uid)?.text },
+      program: {
+        id,
+        name: now?.name ?? 'Custom',
+        edited,
+        notice: notice?.song === song ? notice.text : undefined,
+      },
       programs,
       actions: [
         { id: 'save', label: 'Save preset as…' },
@@ -487,36 +531,42 @@ export class DevicePrograms implements ReactiveController {
       load: next => attempt(() => source.load(next)),
       act: async (action, bar) => {
         if (action === 'save') {
-          const name = await bar.askProgram({
-            label: 'Preset name',
-            placeholder: 'Name this preset',
-            limit: nameLimit,
-            check: draft => {
-              const bank = twin(draft)?.bank
-              return {
-                action: bank === 'User' ? 'Replace' : 'Save',
-                problem: bank === 'Factory' ? 'A factory preset has this name.' : undefined,
-              }
+          const name = await ask(
+            {
+              label: 'Preset name',
+              placeholder: 'Name this preset',
+              limit: nameLimit,
+              check: draft => {
+                const bank = twin(draft)?.bank
+                return {
+                  action: bank === 'User' ? 'Replace' : 'Save',
+                  problem: bank === 'Factory' ? 'A factory preset has this name.' : undefined,
+                }
+              },
             },
-          })
+            bar,
+          )
           if (name) attempt(() => source.save(name))
         } else if (now?.bank !== 'User') return
         else if (action === 'replace') attempt(() => source.save(now.name))
         else if (action === 'delete') attempt(() => source.remove(now.id))
         else if (action === 'rename') {
-          const name = await bar.askProgram({
-            label: 'Preset name',
-            placeholder: now.name,
-            value: now.name,
-            limit: nameLimit,
-            check: draft => {
-              const other = twin(draft)
-              return {
-                action: 'Rename',
-                problem: other && other.id !== now.id ? 'Another preset has this name.' : undefined,
-              }
+          const name = await ask(
+            {
+              label: 'Preset name',
+              placeholder: now.name,
+              value: now.name,
+              limit: nameLimit,
+              check: draft => {
+                const other = twin(draft)
+                return {
+                  action: 'Rename',
+                  problem: other && other.id !== now.id ? 'Another preset has this name.' : undefined,
+                }
+              },
             },
-          })
+            bar,
+          )
           if (name) attempt(() => source.rename(now.id, name))
         }
       },

@@ -9,7 +9,6 @@ import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
-import { forgetPrograms } from '@waterfallmusic/sdk/programs'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
@@ -330,6 +329,7 @@ export function createWorkstation(
               editor: true,
               running: transport.playing,
               readTick,
+              scene: project.scene,
             })}</div>`,
         }
       }),
@@ -367,15 +367,8 @@ export function createWorkstation(
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
-  // The devices of another song have their own settings, not edits of these presets.
-  documents.addEventListener(
-    'change',
-    () => {
-      forgetPrograms()
-      releasePatterns(sequence)
-    },
-    { signal: scope.signal },
-  )
+  // Another song has patterns of its own.
+  documents.addEventListener('change', () => releasePatterns(sequence), { signal: scope.signal })
   project.addEventListener(
     'midi-track-removed',
     event => holdPattern(sequence, (event as CustomEvent<number>).detail),

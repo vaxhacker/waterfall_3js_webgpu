@@ -24,10 +24,12 @@ export const avenue: CatalogEntry = {
 
 const sound = ({ power: _, ...patch }: AvenuePatch) => patch
 const initial = sound(avenueDefaults())
-const factory = [
-  { name: 'Default', patch: initial },
-  ...avenuePrograms.map(name => ({ name, patch: sound(avenueProgram(name)) })),
-]
+const factory = Object.freeze(
+  [
+    { name: 'Default', patch: initial },
+    ...avenuePrograms.map(name => ({ name, patch: sound(avenueProgram(name)) })),
+  ].map(({ name, patch }) => Object.freeze({ name, patch: Object.freeze(patch) })),
+)
 
 /** Presets travel between strips. Neither the name nor the switch travels with them. */
 export function avenuePreset(values: DevicePatch) {
