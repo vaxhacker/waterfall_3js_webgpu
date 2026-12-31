@@ -299,6 +299,13 @@ export function midiProcessor(chain: MidiChain, seconds: number) {
   }
 }
 
+/** The bars that each playing device of a chain wants before it repeats. */
+export const chainCycles = (chain: MidiChain) =>
+  chain.order.flatMap(id => {
+    const d = chain.bypassed.includes(id) ? undefined : deviceBank.get(id)
+    return d?.cycle ? [d.cycle(chain.patches?.[id] ?? defaultsFor(d))] : []
+  })
+
 /** Channel stages see all tracks together. Never let events spill into
  * another channel, cycle, or an unbounded fan-out of subsequent stages. */
 export function processChain(chain: MidiChain, source: Score, before?: string): Score {

@@ -62,7 +62,7 @@ function drawPanel(
   // The guitar face owns its program selector, including dry/wet recall.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
-    const before = deviceView(d, score, tick, now)
+    const before = deviceView(d, score, tick, now, patch)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
       ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
     </div>`
@@ -126,7 +126,7 @@ function drawPanel(
     )
   // A device keeps the same view when moved, reordered or recalled.
   const view = Array.from(d.id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  const before = deviceView(d, score, tick, now)
+  const before = deviceView(d, score, tick, now, patch)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
     ${

@@ -7,7 +7,7 @@ import {
 } from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
-import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
+import { chainCycles, isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
 import {
   checkedGenerator,
   generators,
@@ -880,7 +880,8 @@ export class StepSequence extends EventTarget {
   prepareChannel(taken: TakenChannel, same: (channel: number) => boolean = () => true): () => void {
     const n = taken.channel
     const i = address(n)
-    const passes = this.cycle(this.span, n, taken.bank.slots.get(taken.bank.playing) ?? silent)
+    // Refuse a pattern that no longer fits before anything changes.
+    this.cycle(this.span, n, taken.bank.slots.get(taken.bank.playing) ?? silent)
     const next = relink(this.wiring(), taken, same)
     // The last routing edit can still be undone, now with this track in place.
     const previous = this.previousRoutes && relink(this.previousRoutes, taken, same)
@@ -902,7 +903,7 @@ export class StepSequence extends EventTarget {
       if (taken.instrument) this.instrumentChannels.add(n)
       this.beforeRecall = undefined
       this.delayed = undefined
-      this.passes = passes
+      this.passes = this.cycle(this.span)
       this.changed()
     }
   }
@@ -958,12 +959,14 @@ export class StepSequence extends EventTarget {
   }
   setChain(n: number, chain: MidiChain) {
     this.chains[address(n)] = readMidiChain(chain)
+    this.passes = this.cycle(this.span)
     this.useTrack(n)
     this.changed()
   }
   editChain(n: number, edit: MidiChainEdit) {
     const i = address(n)
     this.chains[i] = editMidiChain(this.chains[i]!, edit)
+    this.passes = this.cycle(this.span)
     this.useTrack(n)
     this.changed()
   }
@@ -1058,6 +1061,12 @@ export class StepSequence extends EventTarget {
         bars = (bars / gcd(bars, step.bar)) * step.bar
         if (bars > 16) throw RangeError('Choose Bar values whose combined cycle fits in 16 bars.')
       }
+    }
+    // A device that asks for more than fits starts over at the end of the
+    // cycle. It must never refuse a pattern edit on another track.
+    for (const want of this.chains.flatMap(chainCycles)) {
+      const both = (bars / gcd(bars, want)) * want
+      bars = both <= 16 ? both : bars * Math.floor(16 / bars)
     }
     return bars
   }

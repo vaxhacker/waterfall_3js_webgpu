@@ -181,29 +181,46 @@ export function patchFor(d: Device, values: Patch): Patch {
   }
   return full
 }
-function barScore(score: Score, index: number): Score {
-  const length = score.length / (score.bars ?? 1)
-  const start = index * length
+/** Cut `count` bars out of a longer score, from bar `index` on. */
+function barScore(score: Score, index: number, count = 1): Score {
+  const bar = score.length / (score.bars ?? 1)
+  const length = bar * count
+  const start = index * bar
   const within = <T extends { at: number }>(events: readonly T[]) =>
     events.filter(e => e.at >= start && e.at < start + length).map(e => ({ ...e, at: e.at - start }))
-  return { ...score, length, bars: 1, notes: within(score.notes), controls: within(score.controls) }
+  return { ...score, length, bars: count, notes: within(score.notes), controls: within(score.controls) }
 }
 
 /** Show the same pattern the processor is reading, including the active bar's inputs. */
-export function deviceView(d: Device, score: Score, tick: number, now: () => number) {
+export function deviceView(
+  d: Device,
+  score: Score,
+  tick: number,
+  now: () => number,
+  patch: Patch = defaultsFor(d),
+) {
   const bars = score.bars ?? 1
-  if (bars === 1 || !byBar.has(d)) return { ...score, tick, now }
+  const span = barsAtOnce(d, patch, bars)
+  if (span === bars) return { ...score, tick, now }
   const length = score.length / bars
-  const index = Math.floor(Math.max(0, tick) / length) % bars
+  const bar = Math.floor(Math.max(0, tick) / length) % bars
+  const first = bar - (bar % span)
+  // The song's cycle can end before the last run of the device does.
+  const count = Math.min(span, bars - first)
+  const from = first * length
+  const local = (position: number) => (position < 0 ? position : (position % score.length) - from)
   return {
-    ...barScore(score, index),
-    tick: tick % length,
+    ...barScore(score, first, count),
+    tick: local(tick),
     now: () => {
       const position = now()
-      return position < 0 ? position : position % length
+      return position < 0 ? position : (position % score.length) % (span * length)
     },
   }
 }
+/** A pattern reads as many bars at once as it plays before repeating. */
+const barsAtOnce = (d: Device, patch: Patch, bars: number) =>
+  byBar.has(d) ? Math.min(bars, d.cycle?.(patch) ?? 1) : bars
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   return processSpan(d, patch, score, score.length)
@@ -214,12 +231,13 @@ export function processDevice(d: Device, patch: Patch, score: Score): Score {
 function processSpan(d: Device, patch: Patch, score: Score, end: number): Score {
   if (!d.process) return score
   const bars = score.bars ?? 1
-  if (bars > 1 && byBar.has(d)) {
+  const span = barsAtOnce(d, patch, bars)
+  if (span < bars) {
     const notes: Hit[] = []
     const controls: Control[] = []
-    for (let i = 0; i < bars; i++) {
-      const slice = barScore(score, i)
-      const start = i * slice.length
+    for (let i = 0; i < bars; i += span) {
+      const slice = barScore(score, i, Math.min(span, bars - i))
+      const start = (i * score.length) / bars
       const bar = processSpan(d, patch, slice, d.kind === 'transform' ? end - start : slice.length)
       for (const hit of bar.notes) notes.push({ ...hit, at: start + hit.at })
       for (const c of bar.controls) controls.push({ ...c, at: start + c.at })

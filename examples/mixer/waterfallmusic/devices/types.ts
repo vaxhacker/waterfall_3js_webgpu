@@ -23,6 +23,27 @@ export function openValue({ reserved = [] }: Dial, value: number, from: number) 
   while (reserved.includes(value)) value += step
   return value
 }
+/** How many bars a pattern plays before it repeats. The same dial on every
+ * device that can run past a bar. Older songs have none and repeat each bar. */
+export const patternRun: Dial = {
+  key: 'run',
+  label: 'Repeats',
+  min: 0,
+  max: 4,
+  step: 1,
+  value: 0,
+  choices: ['Every bar', '2 bars', '4 bars', '8 bars', '16 bars'],
+}
+/** The same for a device that makes or treats sound. Older songs start it from
+ * silence on every pass. The other choices carry its sound across the loop. */
+export const soundRun: Dial = {
+  ...patternRun,
+  max: 5,
+  choices: ['Restart', '1 bar', '2 bars', '4 bars', '8 bars', '16 bars'],
+}
+export const patternBars = (p: Patch) => 2 ** (p.run ?? 0)
+export const soundBars = (p: Patch) => (p.run ? 2 ** (p.run - 1) : 1)
+
 /** Notes are paired and expressed in sixteenths from the start of the loop. */
 export interface Hit {
   at: number
@@ -81,6 +102,8 @@ export interface AudioFrame extends Score {
   scheduled?: boolean
   /** The transport will repeat this score. */
   loop?: boolean
+  /** The host joins the ends of this buffer. Leave them uncut, without a fade. */
+  open?: boolean
   rate: number
   root: number
   left: Float32Array
@@ -122,6 +145,15 @@ export interface Device {
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void
+  /** Bars until the device repeats itself. The song's cycle grows to hold them,
+   * up to 16 bars. Its process or render then sees all of them in one score,
+   * where one bar lasts score.length / score.bars. One bar if omitted. */
+  cycle?: (patch: Patch) => number
+  /** Seconds of crossfade at the loop point, for a device that runs on from one
+   * pass into the next. The host renders two passes in one go, as a score twice
+   * as long, so every voice, filter and echo carries over. Zero starts each
+   * pass from silence. */
+  carries?: (patch: Patch) => number
   /** Notes can outlast the pass. The render also fills frame.opening. */
   rings?: boolean
   face: (state: Face) => TemplateResult
