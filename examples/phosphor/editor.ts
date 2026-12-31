@@ -38,17 +38,35 @@ export class Editor {
 
   private begin = (event: PointerEvent) => {
     this.release(event.pointerId)
-    if (this.contact || event.button !== 0 || !event.isPrimary) return
+    // A second finger can take over after cancellation while the first is still down.
+    if (event.button !== 0) return
     const target = event.target as HTMLElement
     const pad = target.id === 'lens'
     if (!pad && !target.matches('input[type=range]')) return
-    this.contact = { id: event.pointerId, target, pad }
-    this.picture.start()
-    target.setPointerCapture(event.pointerId)
-    if (pad) {
-      target.focus({ preventScroll: true })
-      this.move(event)
+    if (this.contact) {
+      // A native slider can keep sending input even after the first finger lifts.
+      event.preventDefault()
+      if (!pad && target !== this.contact.target) this.drop(event.pointerId, target as HTMLInputElement)
+      return
     }
+    // A pointer can disappear before capture. No release would finish its preview.
+    try {
+      target.setPointerCapture(event.pointerId)
+    } catch (error) {
+      if (!(error instanceof DOMException)) throw error
+      event.preventDefault()
+      return
+    }
+    // Hand over any number still being typed before starting the next edit.
+    if (pad || event.isPrimary) target.focus({ preventScroll: true })
+    if (!target.hasPointerCapture(event.pointerId)) {
+      event.preventDefault()
+      return
+    }
+    this.contact = { id: event.pointerId, target, pad }
+    if (!pad && !this.keyOf(target)) this.input.endMix = () => this.finish(false)
+    this.picture.start()
+    if (pad) this.move(event)
   }
   private move = (event: PointerEvent) => {
     if (this.contact?.id !== event.pointerId || !this.contact.pad) return
@@ -67,6 +85,7 @@ export class Editor {
   finish = (cancel = true) => {
     const grab = this.contact
     this.contact = undefined
+    this.input.endMix = undefined
     this.picture.finish(cancel)
     if (cancel && grab?.blend !== undefined) this.input.setMix(grab.blend)
     if (cancel && grab && !grab.pad) this.drop(grab.id, grab.target as HTMLInputElement)
@@ -149,7 +168,11 @@ export class Editor {
     const [label, min, max, step, unit] = dials.controls[key]
     const commit = (e: Event) => {
       const input = e.currentTarget as HTMLInputElement
-      if (input.value && input.validity.valid) this.picture.edit({ [key]: input.valueAsNumber })
+      if (input.value && input.validity.valid) {
+        // An exact entry owns its undo step, even with a slider still held.
+        if (this.contact) this.finish()
+        this.picture.edit({ [key]: input.valueAsNumber })
+      }
       input.value = String(this.picture.value[key])
     }
     return html`<span class="exact">

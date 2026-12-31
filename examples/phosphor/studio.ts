@@ -10,7 +10,7 @@ import { Desktop } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { requiredElements } from '@waterfallsim/sdk/dom'
-import { editsText } from '@waterfallsim/sdk/input/focus'
+import { claimed, editsText } from '@waterfallsim/sdk/input/focus'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { Editor } from '@phosphor/sdk/editor'
 import { Light } from '@phosphor/sdk/light'
@@ -98,7 +98,7 @@ export class Phosphor extends LitElement {
     this.addEventListener('keydown', this.shortcut)
   }
   private shortcut = (e: KeyboardEvent) => {
-    if (e.defaultPrevented || this.performancePanel.active) return
+    if (claimed(e) || this.performancePanel.active) return
     if (e.key === 'Escape') {
       if (this.picture.dragging) this.editor.finish()
       else if (this.showVolume) {
@@ -109,7 +109,7 @@ export class Phosphor extends LitElement {
       else if (this.desk.active) this.desk.close(this.desk.active)
       return
     }
-    if (editsText(e)) return
+    if (e.altKey || editsText(e)) return
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') {
       e.preventDefault()
       this.travel(e.shiftKey)

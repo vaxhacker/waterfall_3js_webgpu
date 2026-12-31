@@ -70,6 +70,28 @@ test('the command recorder validates only the written range and snapshots it bef
   buffer.destroy()
 })
 
+test('the command recorder refuses a short source even if the destination fits', () => {
+  const device = deviceForAudit()
+  const buffer = device.createBuffer({ size: 8, usage: GPUBufferUsage.UNIFORM })
+  const values = new Float32Array([7, 9])
+  for (const [off, count] of [[1, 2], [-1, 1], [2, -1], [3, undefined]])
+    assert.throws(() => device.queue.writeBuffer(buffer, 0, values, off, count), /source/)
+  assert.throws(() => device.queue.writeBuffer(buffer, -4, values), /buffer/)
+  assert.deepEqual(device.log.uniforms, [])
+  buffer.destroy()
+})
+
+test('the command recorder takes its own copy of a Node buffer', () => {
+  const device = deviceForAudit()
+  const buffer = device.createBuffer({ size: 20, usage: GPUBufferUsage.UNIFORM })
+  const bytes = Buffer.from([0, 1, 2, 3, 4, 5])
+  device.queue.writeBuffer(buffer, 0, bytes, 1, 4)
+  bytes.fill(0)
+  assert.deepEqual(device.log.samples[0], [1, 2, 3, 4])
+  assert.deepEqual([...device.log.uniforms[0]], [1, 2, 3, 4])
+  buffer.destroy()
+})
+
 test('the live camera reaches the named Globals fields in the submitted frame', () => {
   const { device, maps, output, renderer, rig, sim, s } = setup()
   try {

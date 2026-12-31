@@ -150,10 +150,16 @@ export function deviceForAudit(onDraw) {
       submit: noop,
       onSubmittedWorkDone: async () => {},
       writeBuffer(buf, start, source, off = 0, count) {
-        const data = ArrayBuffer.isView(source) ? source : new Uint8Array(source)
+        // Buffer.slice aliases its input. Use ordinary byte views for byte sources.
+        const data = Buffer.isBuffer(source) || source instanceof DataView
+          ? new Uint8Array(source.buffer, source.byteOffset, source.byteLength)
+          : ArrayBuffer.isView(source) ? source : new Uint8Array(source)
         count ??= data.length - off
         buf.use()
-        assert.ok(start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
+        // Source offsets count elements, destination offsets count bytes.
+        assert.ok(Number.isInteger(off) && off >= 0 && Number.isInteger(count) && count >= 0 &&
+          off + count <= data.length, 'invalid source range')
+        assert.ok(Number.isInteger(start) && start >= 0 && start + count * data.BYTES_PER_ELEMENT <= buf.size, 'buffer overflow')
         if (buf.usage & GPUBufferUsage.UNIFORM) {
           const u = data.slice(off, off + count)
           for (let i = 0; i < u.length; i++)
@@ -161,7 +167,7 @@ export function deviceForAudit(onDraw) {
           if (buf.size === 4 * m.frameRoom) assert.equal(count, globalsLength)
           log.uniforms.push(u)
         }
-        if (buf.size === 20) log.samples.push(Array.from(data))
+        if (buf.size === 20) log.samples.push(Array.from(data.subarray(off, off + count)))
       },
     },
   }

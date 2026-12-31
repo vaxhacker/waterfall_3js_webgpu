@@ -112,6 +112,8 @@ export class Picture {
   private unread: unknown[] = []
   /** What this tab pinned or unpinned since storage last took a save. */
   private changes: { look: Partial<Scene>; pinned: boolean }[] = []
+  /** Picture in storage when a save failed. Only retry over that same picture. */
+  private retryOver: string | undefined
   private classic = [80, 65, 75]
   private readonly bank = [...models]
   warning = ''
@@ -172,16 +174,17 @@ export class Picture {
   /** Another tab may have pinned or unpinned a look since this one last saved.
    * Start from its list and repeat only the changes that never got stored.
    * Returns the picture stored with them. */
-  private refresh(): unknown {
+  private refresh(): { scene?: unknown; classic?: unknown } | undefined {
     try {
       const stored = JSON.parse(localStorage.getItem(storageKey) ?? 'null')
       if (Array.isArray(stored?.pins)) {
         this.collect(stored.pins)
         for (const change of this.changes) this.apply(change)
       }
-      return stored?.scene
-    } catch {
-      /* Keep the pins this tab has. */
+      return { scene: stored?.scene, classic: stored?.classic }
+    } catch (error) {
+      // An invalid document can be replaced. A blocked read may hide valid pins.
+      if (error instanceof SyntaxError) return {}
     }
   }
   private apply({ look, pinned }: { look: Partial<Scene>; pinned: boolean }) {
@@ -225,7 +228,7 @@ export class Picture {
     const pinned = this.match < looks.length
     const free = !this.full
     this.refresh()
-    // Another tab may have done the same already. Then its picture stays too.
+    // Another tab may have done the same already.
     if (pinned ? this.match >= 0 || !free : this.match < looks.length) {
       // It may also have left a slot for a pin that waits here.
       if (this.changes.some(change => this.pinned.includes(change.look))) this.save(false)
@@ -237,24 +240,34 @@ export class Picture {
     this.changes = this.changes.filter(old => visual.some(key => old.look[key] !== look[key]))
     this.changes.push(change)
     this.apply(change)
-    this.save()
+    this.save(false)
   }
+  /** Pin-only changes preserve the latest picture, including its Classic settings. */
   private save(picture = true) {
     const stored = this.refresh()
+    const snapshot = () => JSON.stringify([stored?.scene, stored?.classic])
     try {
+      // A failed read cannot tell us which pins another tab has saved.
+      if (!stored) throw Error('Storage unavailable')
+      const retry = this.retryOver !== undefined && this.retryOver === snapshot()
+      const writeScene = picture || !stored.scene || retry
       localStorage.setItem(
         storageKey,
         JSON.stringify({
-          scene: picture ? this.history.value : (stored ?? this.history.value),
+          scene: writeScene ? this.history.value : stored.scene,
           pins: [...this.pinned, ...this.unread],
-          classic: this.classic,
+          classic: writeScene ? this.classic : (stored.classic ?? this.classic),
         }),
       )
+      if (writeScene) this.retryOver = undefined
       this.changes = this.changes.filter(change => this.waiting.includes(change.look))
       this.warning = this.waiting.length
         ? 'Every pin slot is taken. New pins last until this tab closes. Unpin a look to make room.'
-        : ''
+        : this.retryOver
+          ? 'Picture unsaved'
+          : ''
     } catch {
+      if (picture) this.retryOver = snapshot()
       this.warning = 'Storage unavailable. Edits last until this tab closes.'
     }
     this.update()

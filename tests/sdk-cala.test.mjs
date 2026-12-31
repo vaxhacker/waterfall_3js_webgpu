@@ -943,6 +943,21 @@ test('The exact entry beside a slider or dial reaches the design, then a drag go
     control.adjust('grout', 7)
     control.end(pointer)
     assert.deepEqual([book.saved.design.shade, book.saved.design.grout], [45, 7])
+    // Tab from a held Speed thumb to Glow. The exact entry supersedes the
+    // unfinished preview, including moves and releases from its old pointer.
+    const before = book.saved
+    bound(control.render(book, 'speed', rotary), 'pointerdown').handleEvent(pointer)
+    control.adjust('speed', 12)
+    assert.equal(book.design.speed, 12)
+    type(60, 'glow', other)
+    assert.equal(book.previewing, false)
+    control.adjust('speed', 13)
+    control.end(pointer)
+    assert.deepEqual([book.saved.design.speed, book.saved.design.glow], [before.design.speed, 60])
+    book.undo()
+    assert.deepEqual(book.saved, before)
+    book.redo()
+    assert.equal(book.design.glow, 60)
     // A number typed while the thumb is held still ends the drag.
     press.handleEvent(pointer)
     type(4)

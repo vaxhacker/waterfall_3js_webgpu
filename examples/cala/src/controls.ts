@@ -110,7 +110,9 @@ export class ParameterControl {
       }
       this.grip.session.preview({ [key]: n })
     } else {
-      if (book.previewing) return
+      // An exact entry can come from another control. Patching the saved
+      // design retires the preview and its pointer token together.
+      if (book.previewing && !typed) return
       book.patch({ [key]: n }, key)
       const edited = book.saved
       clearTimeout(this.timer)

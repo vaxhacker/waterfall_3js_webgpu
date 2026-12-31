@@ -22,6 +22,8 @@ function release(feed: Feed | undefined) {
 export class VideoInput {
   feed: Feed | undefined
   pending: Feed | undefined
+  /** Release the mix slider before the panel removes it. */
+  endMix: (() => void) | undefined
   private sweep: SweepClock | undefined
   private snapshot = document.createElement('canvas')
   private fresh = false
@@ -30,6 +32,7 @@ export class VideoInput {
   revision = 0
   constructor(private refresh: () => void) {}
   private reset() {
+    if (!this.feed) this.endMix?.()
     this.sweep = undefined
     this.snapshot.width = this.snapshot.height = 0
     this.fresh = false

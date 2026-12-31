@@ -77,6 +77,16 @@ test('Undo and Redo work from a slider, a color and a list, and stay with a text
   assert.equal(moves.length, 4)
 })
 
+test('Measure keeps the endpoint readings but gives no rate or range for an undefined turn', () => {
+  const { tools } = new DonutDesktop()
+  tools.doc.edit({ measure: 'between', terms: [] })
+  const text = part => Array.isArray(part) ? part.map(text).join(' ')
+    : part?.strings ? part.strings.join(' ') + text(part.values) : typeof part === 'string' ? part : ''
+  const view = text(tools.measure())
+  assert.match(view, /Δu/)
+  assert.doesNotMatch(view, /(?:Rate|Range) 0°/)
+})
+
 test('Take out gives a wave its own row on the shelf when the same surface was applied twice', () => {
   const document = new DonutDocument()
   const start = { ...opening(), spread: 'stripes', lineAxis: 'u' }
