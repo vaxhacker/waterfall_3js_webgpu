@@ -913,22 +913,21 @@ test('The document codec preserves old and new device files byte for byte', () =
 })
 
 // Glacier Mill 77
-test('Glacier Mill makes longer grains and leaves a saved song alone', () => {
+test('Glacier Mill makes grains of up to two seconds that always overlap', () => {
   const mill = rackDevices.glaciermill
-  /** A song from before the dial, opened the way every song is. */
+  /** A song with grains at their plain length and any other settings, opened the way every song is. */
   const open = seed => {
     const slot = fresh('glaciermill')
-    delete slot.patch.size
+    slot.patch.size = 1
     for (const { key, min, max } of mill.dials)
       if (key !== 'size') slot.patch[key] = min + Math.floor(draw(key, seed) * (max - min + 1))
     return readRack(JSON.parse(JSON.stringify({ glaciermill: slot }))).glaciermill.patch
   }
-  // Saved again it is the same file. A new device keeps its length.
+  // A saved song holds the length, also of a device nobody has touched.
   const kept = patch => storedRack({ glaciermill: { ...fresh('glaciermill'), patch } }).glaciermill.patch
-  assert.ok(!('size' in kept(open(0))))
+  assert.equal(kept(open(0)).size, 1)
   assert.equal(kept(fresh('glaciermill').patch).size, 2)
   const grains = Array.from({ length: 64 }, (_, seed) => grain(open(seed), seed * 1.7, seed))
-  assert.equal(open(0).size, 1)
   assert.equal(digest(rounded(grains)), '94c9c93db31a838b')
   // The first program had grains of 2 / 18 s. The original starts at 250 ms.
   const steady = { ...fresh('glaciermill').patch, jitter: 0, lfo: 0, stereo: 0 }

@@ -18,6 +18,7 @@ import {
   constellation,
 } from './midi/workstation.mjs'
 
+// Settings that a new device does not start with, and what it starts with.
 const versions = {
   loadeddice: [{ drawing: 0 }, { drawing: 1 }],
   threeweirs: [
@@ -52,7 +53,6 @@ const { outputFiles } = await build({
         "export { startRack } from '@waterfallmusic/sdk/constellation/scheduler'",
         "export { createRack } from '@waterfallmusic/sdk/constellation/host'",
         "export { programSource } from '@waterfallmusic/sdk/programs'",
-        "export { readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'",
       )
       .join('\n'),
   },
@@ -232,11 +232,12 @@ function assertStereo(legacy, unit, ctx, patch) {
   assert.ok(a.tau >= 0.003 && a.tau === b.tau && a.v + b.v === 1)
 }
 
-test('Bent Reed preserves separate channels through a flat curve and restores the mono return exactly', () => {
+test('Bent Reed preserves separate channels through a flat curve and returns mono at its own level', () => {
   const m = modules.bentreed
   const p = old('bentreed')
-  const legacy = graph('bentreed', p)
-  const level = legacy.out.inputs[0].gain.value
+  const mono = graph('bentreed', p)
+  // The last node rounds peaks. The output level is before it.
+  const level = mono.out.inputs[0].inputs[0].gain.value
   assert.equal(
     digest([m.table(p), sample(i => m.transfer(p, (i - 32) / 32) * level)]),
     '0128ec0e8b1399f35b28b75b',
@@ -252,9 +253,9 @@ test('Bent Reed preserves separate channels through a flat curve and restores th
   const signal = wave.map(x => m.transfer(flat, x) * trim)
   assert.ok(signal.every((s, i) => Math.abs(s - wave[i]) < 1e-12))
   near(clean(signal, 440), 0.5)
-  assertStereo(legacy, unit, ctx, flat)
+  assertStereo(mono, unit, ctx, flat)
   unit.close()
-  legacy.unit.close()
+  mono.unit.close()
 })
 
 // Static Web Audio low-pass response with the actual frequency and Q events.
@@ -637,11 +638,16 @@ test('Lucky Spill integrates line segments, including flat tops, zero gaps and f
 
 const reviewed = [...ids, 'fourotters', 'foreverfalls', 'floodbell', 'eddyfield', 'wildrice']
 
-function earlier(id, slot) {
-  for (const d of constellation[id].dials) if (d.added) delete slot.patch[d.key]
-  if (id === 'foreverfalls') slot.patch.gain = 0.8
-  if (id === 'millwheel') slot.patch.division = 12
-  if (id === 'floodbell') slot.patch.harmonic = 2
+/** Turn dials of a slot away from where a new device starts. */
+function edited(id, slot) {
+  Object.assign(slot.patch, versions[id]?.[0], {
+    fourotters: { bend: 0 },
+    foreverfalls: { voices: 0, gain: 0.8 },
+    floodbell: { harmonic: 2 },
+    eddyfield: { engine: 0 },
+    wildrice: { engine: 0 },
+    millwheel: { division: 12 },
+  }[id])
   return slot
 }
 
@@ -1208,10 +1214,9 @@ test('raw slots mount with their own settings and untouched data', async t => {
   }
 })
 
-test('Linear explicitly restores unity on an older Bent Reed', async t => {
+test('Linear brings a turned down Bent Reed back to unity and leaves it mono', async t => {
   const { api, root, key, press } = await panels(t)
-  const old = earlier('bentreed', api.fresh('bentreed'))
-  let rack = api.readRack({ bentreed: old })
+  let rack = api.readRack({ bentreed: edited('bentreed', api.fresh('bentreed')) })
   api.render(
     api.devicePanel(rack, 'bentreed', next => {
       rack = next

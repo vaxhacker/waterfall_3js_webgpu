@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
@@ -47,14 +46,8 @@ function dial(
 }
 
 const dials: Dial[] = [
-  // The clocked reader remains available for songs whose grains looped mid-fade.
-  {
-    ...dial('bend', 'Bend by', 0, 2, 1),
-    legacyValue: 0,
-    added: true,
-    choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'],
-  },
-  soundVersion,
+  // The first choice reads by the input clock. A faster head loops inside the fade.
+  { ...dial('bend', 'Bend by', 0, 2, 1), choices: ['Audio (legacy)', 'Grain audio', 'Grain phase'] },
   dial('grain', 'Grain size', 4, 44100, 1, ' samples'),
   dial('fade', 'Linear fade', 0, 1, 0.01),
   dial('repeat', 'Repeat chance', 0, 1, 0.01),
@@ -93,9 +86,8 @@ export function flight(p: Patch) {
   })
   return {
     lanes,
-    bend: p.bend ?? 0,
+    bend: p.bend!,
     size: p.grain!,
-    smooth: !!p.soundVersion,
     fade: p.fade!,
     repeat: p.repeat!,
     dropout: p.dropout!,
@@ -238,7 +230,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
         r.left += slew * (lane.left - r.left)
         r.right += slew * (lane.right - r.right)
         if (r.age === r.length) {
-          // Only the old clock staggers its first captures by a quarter grain.
+          // Only the clocked reader staggers its first captures by a quarter grain.
           if (position < p.size + (r.length || p.bend ? 0 : Math.floor((p.size * i) / 4))) {
             wave[i] = 0
             continue
@@ -316,7 +308,7 @@ export function otterEngine(sampleRate: number, output = streamOutput) {
           // Average interpolated substeps at higher speeds to tame aliasing.
           const taps = Math.max(1, Math.ceil(Math.abs(rate)))
           const hop = rate / taps
-          const seam = p.smooth ? Math.min(length / 2, sampleRate * 0.0015) : 0
+          const seam = Math.min(length / 2, sampleRate * 0.0015)
           y = 0
           for (let k = 0; k < taps; k++) {
             const index = Math.floor(r.head)

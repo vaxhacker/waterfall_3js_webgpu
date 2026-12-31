@@ -1,5 +1,4 @@
 import { matchedShifter } from '@waterfallmusic/sdk/constellation/opalfall'
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { masterCoefficients, masterResponse, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
 import { audioModule } from '@waterfallsim/sdk/audio/module'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
@@ -22,7 +21,6 @@ const flag = (key: string, label: string, value = 1): Dial => ({
 export const peakDefault = 4
 
 const dials: Dial[] = [
-  soundVersion,
   { key: 'pre', label: 'Pre-delay', min: 0, max: 1000, step: 1, value: 23, unit: ' ms' },
   { key: 'size', label: 'Size', min: 0, max: 100, step: 1, value: 68, unit: '%' },
   { key: 'decay', label: 'Decay', min: 1, max: 60, step: 0.1, value: 13, unit: ' s' },
@@ -73,7 +71,6 @@ export function roomPlan(p: Patch, rate: number) {
     diffuse: (0.73 * p.diffuse!) / 100,
     motion: (rate * 0.0016 * p.mod!) / 100,
     damp: 1 - 0.95 * (p.damp! / 100) ** 1.5,
-    soundVersion: p.soundVersion ?? 0,
     shift: (1 - ratio) / (0.06 * rate),
     send: p.pitch ? (0.87 * p.shimmer!) / 100 : 0,
     // An upward shift reads faster than real time. Roll off the top of its input first.
@@ -116,7 +113,6 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
   let write = 0,
     entry = 0,
     grain = 0,
-    phase = 0,
     lfo = 0,
     pressure = 1
   let gap = 0,
@@ -226,19 +222,11 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
         taps[i] = tail[i]! * (p.freeze ? 1 : p.decay[i]!)
       }
       // Keep disjoint taps and reduce the strongest mono modes on both sides.
-      const outL =
-        0.43 *
-        (p.soundVersion
-          ? tail[1]! + tail[3]! - tail[6]! - tail[7]!
-          : tail[0]! + tail[3]! - tail[5]! + tail[6]!)
-      const outR =
-        0.43 *
-        (p.soundVersion
-          ? tail[0]! - tail[2]! - tail[4]! + tail[5]!
-          : tail[1]! - tail[2]! + tail[4]! + tail[7]!)
+      const outL = 0.43 * (tail[1]! + tail[3]! - tail[6]! - tail[7]!)
+      const outR = 0.43 * (tail[0]! - tail[2]! - tail[4]! + tail[5]!)
 
-      // Orthonormal eight-way scattering. Two outputs return via dual
-      // moving heads, offset by half a grain with complementary Hann fades.
+      // Orthonormal eight-way scattering. Two outputs return through a pitch
+      // shifter each, which joins its grains where the waveforms match.
       for (let stride = 1; stride < 8; stride *= 2) {
         for (let j = 0; j < 8; j += stride * 2) {
           for (let i = j; i < j + stride; i++) {
@@ -249,26 +237,19 @@ export function mistKernel(rate: number, shifter = matchedShifter) {
           }
         }
       }
-      const first = grain - 1 - phase * 0.06 * rate
-      const other = first + (phase < 0.5 ? -0.03 : 0.03) * rate
-      const blend = 0.5 - 0.5 * Math.cos(phase * 2 * Math.PI)
       for (let i = 0; i < 8; i++) {
         let v = taps[i]! * Math.SQRT1_2 * 0.5
         if (i === 3 || i === 4) {
           const ring = heads[i === 3 ? 0 : 1]
           ring[grain] = i === 3 ? guardL(v, p.guard) : guardR(v, p.guard)
           if (send) {
-            const shifted = p.soundVersion
-              ? readers[i - 3]!.tick(ring, grain, p.shift * 0.06 * rate)
-              : blend * read(ring, first) + (1 - blend) * read(ring, other)
+            const shifted = readers[i - 3]!.tick(ring, grain, p.shift * 0.06 * rate)
             v += send * (shifted - v)
           }
         }
         v += 0.23 * (i & 1 ? y : x) * (i === 2 || i === 5 ? -1 : 1)
         room[i]![write] = Math.max(-2, Math.min(2, v))
       }
-      phase += p.shift
-      phase -= Math.floor(phase)
       if (++grain === heads[0].length) grain = 0
       if (++write === room[0]!.length) write = 0
 

@@ -110,8 +110,8 @@ export function grain(p: Patch, tick: number, seed: number) {
   const lfo = Math.sin((circle * tick) / (4 * p.period!))
   const key = 2 ** (((p.key! / 12) * p.track!) / 100)
   const depth = (p.lfo! * lfo + p.jitter! * (random(seed) * 2 - 1)) / 100
-  // Two grains always overlap, so longer ones also start less often. Older songs
-  // stop at 4 a second and 500 ms, and four times that is the longest here, 2 s.
+  // Two grains always overlap, so longer ones also start less often. At the slowest
+  // rate, 4 a second, a grain lasts 500 ms, and four times that is the longest, 2 s.
   const rate = clamp(p.rate! * key * 2 ** depth, 4, 96) / p.size!
   const position = wrap(head(p, tick) + ((2 * random(seed + 1) - 1) * p.spray!) / 100)
   const level = random(seed + 2) < p.mute! / 100 ? p.residual! / 100 : 1 - (p.flux! / 100) * random(seed + 3)
@@ -653,7 +653,7 @@ export const device: Module = {
     panel('kept', 'Local take', 2 ** 52),
     dial('spray', 'Spray', 0, 50, '%'),
     dial('rate', 'Grains', 4, 64, '/s'),
-    { ...dial('size', 'Grain length', 1, 4, '×'), step: 0.25, legacyValue: 1, added: true },
+    { ...dial('size', 'Grain length', 1, 4, '×'), step: 0.25 },
     dial('scan', 'Scan per beat', -50, 50, '%'),
     dial('curve', 'Scan curve', -95, 95, '%'),
     dial('velocity', 'Velocity', 1, 127),

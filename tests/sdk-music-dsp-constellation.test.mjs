@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
-import { db, defaults, modules, rate, rms, settings128, step, tone } from './music-dsp.mjs'
+import { db, defaults, modules, rate, rms, step, tone } from './music-dsp.mjs'
 
 const { mill, reed, tide, otters, chop } = await modules({
   mill: 'constellation/millwheel', reed: 'constellation/bentreed',
@@ -16,7 +16,9 @@ function graph() {
       connect(next) { this.next = next; this.to.push(next); return next },
     }
   }
-  return { createGain: node, createBiquadFilter: node, createWaveShaper: node, currentTime: 0, sampleRate: rate }
+  // A shaper has no gain of its own.
+  const shaper = () => ({ ...node(), gain: undefined })
+  return { createGain: node, createBiquadFilter: node, createWaveShaper: shaper, currentTime: 0, sampleRate: rate }
 }
 
 for (const model of [mill, reed]) {
@@ -27,21 +29,22 @@ for (const model of [mill, reed]) {
       const effect = d.create(graph(), output)
       const p = { ...defaults(d), ...model.nullCurve?.(), ...values }
       effect.update(p, 440, 120)
-      const { input } = effect
-      let n = input
-      while (n.next !== output) n = n.next
       // The input feeds a mono and a stereo way. One of them is open.
-      const [way] = input.to.filter(node => node.gain.value)
-      return { channels: way.channelCount, gain: n.gain.value }
+      const [way] = effect.input.to.filter(node => node.gain.value)
+      // The last gain on the way out is the output level.
+      let gain
+      for (let n = way; n !== output; n = n.next) gain = n.gain?.value ?? gain
+      return { channels: way.channelCount, gain }
     }
-    const before = inspect(settings128(d))
-    const after = inspect({})
-    t.diagnostic(`${d.id} channels ${before.channels} ${after.channels}, gain dB ${db(before.gain)} ${db(after.gain)}`)
-    assert.equal(before.channels, 1)
-    assert.equal(after.channels, 2)
+    const mono = inspect({ stereo: 0 })
+    const stereo = inspect({})
+    t.diagnostic(`${d.id} channels ${mono.channels} ${stereo.channels}, gain dB ${db(mono.gain)} ${db(stereo.gain)}`)
+    assert.equal(mono.channels, 1)
+    assert.equal(stereo.channels, 2)
     if (model === reed) {
-      assert.equal(before.gain, 0.48)
-      assert.equal(after.gain, 1)
+      assert.equal(mono.gain, 1)
+      assert.equal(stereo.gain, 1)
+      assert.equal(inspect({ output: 0.48 }).gain, 0.48)
     }
   })
 }
@@ -78,10 +81,10 @@ test('Four Otters smooths the internal wrap even at double speed', t => {
     engine.process(tone(217, rate, 0.65), l, new Float32Array(rate))
     return step(l)
   }
-  const before = jump(settings128(otters.device))
-  const after = jump({})
-  t.diagnostic(`Four Otters max step ${before} ${after}`)
-  assert.ok(before > 0.25 && after < 0.05)
+  // All three readers. The tone alone moves 0.02 a sample at this speed.
+  const steps = [0, 1, 2].map(bend => jump({ bend }))
+  t.diagnostic(`Four Otters max step ${steps}`)
+  for (const max of steps) assert.ok(max < 0.05)
 })
 
 test('Millwheel Meltdown puts its steps inside a swung sixteenth once', () => {
@@ -135,7 +138,4 @@ test('Chop Suey Marina fills a swung sixteenth and keeps longer steps straight',
   assert.deepEqual(cuts({ rate: 1 }), [250, 250])
   // A host outside the desk may give every step the straight length.
   assert.deepEqual(cuts({ rate: 0 }, [0.125, 0.125]), [125, 94, 125, 94])
-  // Songs from 1.28 keep the time they were made with.
-  assert.deepEqual(cuts({ rate: 0, soundVersion: 0 }), [156, 31, 156, 31])
-  assert.deepEqual(cuts({ rate: 1, soundVersion: 0 }), [313, 313])
 })

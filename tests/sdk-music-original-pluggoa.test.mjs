@@ -42,7 +42,7 @@ const frames = 2 * rate
 const tone = (size = frames, hz = 440, sr = rate) =>
   Float32Array.from({ length: size }, (_, i) => 0.5 * Math.sin((2 * Math.PI * hz * i) / sr))
 
-// Stereo samples and modulation captured on 9988cde201 before the new readers.
+// Tells whether samples or modulation are exactly the recorded ones.
 function hash(...buffers) {
   const digest = createHash('sha256')
   for (const buffer of buffers) digest.update(buffer)
@@ -110,16 +110,16 @@ function otters(patch, input, sr = rate) {
   return [left, right]
 }
 
-test('Otter Space keeps the old clock and closes both one-pass fades at the read boundary', t => {
-  const old = recall(t, fourotters.device, { bend: 0, soundVersion: 0 }, { bend: 2 })
+test('Otter Space reads by the clock or in one pass, and closes every fade at the read boundary', t => {
+  const clocked = recall(t, fourotters.device, { bend: 0 }, { bend: 2 })
   assert.equal(
-    hash(...otters(old, tone())),
-    '194d9c2c2dadb875292c39b0636b1bf6aa156afda054b257c987c3b0e62fab9a',
+    hash(...otters(clocked, tone())),
+    '7c23e97bb8f35a231f77aad515d2e331c77985827a98fc33cf5f8112fffb9c37',
   )
   const sr = 44100
   const input = tone(85536, 440, sr)
   const solo = {
-    ...old,
+    ...clocked,
     grain: 3056,
     fade: 0.27,
     dropout: 0,
@@ -135,12 +135,12 @@ test('Otter Space keeps the old clock and closes both one-pass fades at the read
   }
   for (const speed0 of [0.5, 1, 2, 3.3]) {
     const clean = ((2 * Math.PI * 440 * speed0) / sr) * 0.5 * 0.25 * Math.SQRT1_2
-    if (speed0 === 2) assert.ok(checkSignal(otters({ ...solo, speed0 }, input, sr)[0]) > 15 * clean)
-    for (const bend of [1, 2]) {
+    for (const bend of [0, 1, 2]) {
       const [left] = otters({ ...solo, bend, speed0 }, input, sr)
       const ratio = checkSignal(left) / clean
       assert.ok(ratio > 0.98 && ratio < 1.02, 'step ratio ' + ratio)
-      if (speed0 === 2) {
+      // The one-pass readers begin each grain in silence, 1528 output samples apart.
+      if (bend && speed0 === 2) {
         for (let i = solo.grain; i < left.length; i += 1528) assert.ok(left[i] === 0)
       }
     }
@@ -175,14 +175,14 @@ function partial(buffer, hz, start = 0, length = buffer.length - start) {
 test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones per second', t => {
   const { device, liftKernel } = foreverfalls
   const fine = { toneInterval: 12, toneDropoff: 32 }
-  const old = recall(t, device, { voices: 0, ...fine }, { voices: 1, ...fine }, { gain: 0.8 })
+  const pair = recall(t, device, { voices: 0, ...fine }, { voices: 1, ...fine }, { gain: 0.8 })
   for (const key of Object.keys(fine)) assert.equal(device.dials.find(d => d.key === key).step, 0.1)
   const sender = fresh('eddyfield')
   sender.on = true
   sender.level = 100
   sender.destinations = ['interval', 'dropoff', ...Object.keys(fine)].map(key => 'foreverfalls/' + key)
   for (let i = 0; i < 4; i++) sender.patch['low' + i] = sender.patch['high' + i] = 7.46 / 127
-  const receiver = { ...fresh(device.id), patch: old, on: true }
+  const receiver = { ...fresh(device.id), patch: pair, on: true }
   const routedPatch = routed({ eddyfield: sender, foreverfalls: receiver }, 0).foreverfalls
   assert.deepEqual(foreverfalls.liftShape(routedPatch), { interval: 7, dropoff: 7 })
   assert.deepEqual(foreverfalls.liftShape({ ...routedPatch, voices: 1 }), { interval: 7.5, dropoff: 7.5 })
@@ -193,7 +193,7 @@ test('Falls Forever holds ten Gaussian-weighted tones and sweeps in semitones pe
     lift.process(out)
     return lift
   }
-  play(old)
+  play(pair)
   assert.equal(hash(out), 'bdccbeaf3fed70d0c3d41d40216939071dd0752338ebdc045a7c1791ea70edf4')
   const patch = { ...fresh(device.id).patch, pitch: 72, rate: 0, toneInterval: 7.2 }
   for (const dropoff of [0, 9.1]) {
@@ -279,22 +279,22 @@ function strike(patch) {
   return { oscillators, ramps: ramps.filter(events => events.length), unit, destination }
 }
 
-test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair on each side', t => {
+test('Ding Dong Dam rings two FM pairs a side in five bells, and one full-decay pair in the others', t => {
   const { device, bellVoices } = floodbell
-  const old = recall(t, device, {}, { harmonic: 5 }, { spread: 18, harmonic: 2 })
+  const double = recall(t, device, {}, { harmonic: 5 }, { spread: 18, harmonic: 2 })
   assert.equal(
-    hash(JSON.stringify(bellVoices(old, 110, rate))),
+    hash(JSON.stringify(bellVoices(double, 110, rate))),
     'd7976f6854b3bf71c74e2ac31f2f8c0778c7ab04cbfb85fe3a11b09080960dbf',
   )
-  const legacy = strike(old)
-  assert.equal(legacy.oscillators.length, 8)
-  assert.deepEqual(legacy.ramps[0], [
+  const pairs = strike(double)
+  assert.equal(pairs.oscillators.length, 8)
+  assert.deepEqual(pairs.ramps[0], [
     ['set', 0, 0],
     ['linear', 0.106, 0.005],
     ['exp', 0.106 * 0.001, 3.155 - 0.004],
     ['linear', 0, 3.155],
   ])
-  assert.deepEqual(legacy.ramps[1], [
+  assert.deepEqual(pairs.ramps[1], [
     ['set', 1, 0.005],
     ['exp', 0.23, 0.685],
   ])
@@ -371,16 +371,16 @@ test('Ding Dong Dam retains the first five bells and adds a full-decay FM pair o
     assert.ok(checkSignal(out) <= ((2 * Math.PI * (fc + fm) + 1 / peak) * gain) / rate)
     assert.ok(out.at(-1) === 0)
   }
-  legacy.unit.update(freshBell, 110, 120)
-  modern.unit.update(old, 110, 120)
-  legacy.unit.close()
+  pairs.unit.update(freshBell, 110, 120)
+  modern.unit.update(double, 110, 120)
+  pairs.unit.close()
   modern.unit.close()
 })
 
 test('Eddy Spaghetti separates nearby starts under identical forcing, and seeks without a step', t => {
   const { device, chaosStep, currentAt, modulate } = eddyfield
-  const old = recall(t, device, { engine: 0, force: 31 }, { engine: 1, force: 31 })
-  const values = Float32Array.from({ length: 4096 }, (_, i) => modulate(old, i / 16, i % 4))
+  const stirred = recall(t, device, { engine: 0, force: 31 }, { engine: 1, force: 31 })
+  const values = Float32Array.from({ length: 4096 }, (_, i) => modulate(stirred, i / 16, i % 4))
   assert.equal(hash(values), 'e5f4d1a49c63545c46310d877d38d8957d240bc544065a64d91d0810f7d3539c')
 
   const p = fresh(device.id).patch

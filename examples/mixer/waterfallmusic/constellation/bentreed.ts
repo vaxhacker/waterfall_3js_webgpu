@@ -1,4 +1,3 @@
-import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 export const center = 32
@@ -99,8 +98,6 @@ export const stereoDial: Dial = {
   step: 1,
   choices: ['Mono', 'Stereo'],
   value: 1,
-  legacyValue: 0,
-  added: true,
 }
 
 /** Start on the selected path. Subsequent changes fade with complementary gains. */
@@ -130,8 +127,7 @@ export function effectInput(context: BaseAudioContext, destination: AudioNode) {
   const width = fadePair(context, mono, stereo)
   return {
     input,
-    // A patch without the choice goes by its version.
-    update: (p: Patch) => width(p.stereo ?? p.soundVersion ?? 0),
+    update: (p: Patch) => width(p.stereo!),
     close() {
       input.disconnect()
       mono.disconnect()
@@ -141,19 +137,8 @@ export function effectInput(context: BaseAudioContext, destination: AudioNode) {
 }
 
 const dials: Dial[] = [
-  soundVersion,
   { ...stereoDial },
-  {
-    key: 'output',
-    label: 'Output',
-    min: 0,
-    max: 1,
-    step: 0.01,
-    value: 1,
-    legacyValue: 0.48,
-    added: true,
-    unit: '×',
-  },
+  { key: 'output', label: 'Output', min: 0, max: 1, step: 0.01, value: 1, unit: '×' },
   { key: 'drive', label: 'Drive', min: 0, max: 24, step: 0.5, value: brass.drive!, unit: ' dB' },
   { key: 'cursor', label: 'Input point', min: 0, max: last, step: 1, value: brass.cursor!, hidden: true },
   { key: 'seed', label: 'Random seed', min: 0, max: 65535, step: 1, value: 0, hidden: true },
@@ -177,7 +162,6 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
   blockDC.Q.value = -3
   const headroom = context.createGain()
   let level: number | undefined
-  blockDC.connect(headroom)
   // The high-pass can overshoot even a bounded transfer. Keep the
   // straight portion at unity and round only the last 5% of full scale.
   const guard = context.createWaveShaper()
@@ -185,7 +169,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     const x = (i - 2000) / 2000
     return Math.abs(x) <= 0.95 ? x : Math.sign(x) * (0.95 + 0.05 * Math.tanh((Math.abs(x) - 0.95) / 0.05))
   })
-  let guarded: boolean | undefined
+  blockDC.connect(headroom).connect(guard).connect(output)
 
   function branch() {
     const shaper = context.createWaveShaper()
@@ -206,16 +190,7 @@ function create(context: BaseAudioContext, output: AudioNode): Processor {
     update(patch) {
       channels.update(patch)
       const now = context.currentTime
-      const nextLevel = patch.output ?? (patch.soundVersion ? 1 : 0.48)
-      // Untouched mono songs retain their original signal path.
-      const protect = !!patch.stereo || nextLevel !== 0.48
-      if (guarded !== protect) {
-        if (guarded) guard.disconnect()
-        if (guarded !== undefined) headroom.disconnect()
-        if (protect) headroom.connect(guard).connect(output)
-        else headroom.connect(output)
-        guarded = protect
-      }
+      const nextLevel = patch.output!
       if (nextLevel !== level) {
         if (level === undefined) headroom.gain.value = nextLevel
         else headroom.gain.setTargetAtTime(nextLevel, now, 0.008)
