@@ -591,7 +591,7 @@ try {
       for (let i = 44; i < file.length; i += 3) top = Math.max(top, Math.abs(file.readIntLE(i, 3)))
       assert.ok(top >= 8388607, name + ' is normalized')
     }
-    await status.getByText('Left out because they are silent: Audio 03 · Empty.').waitFor()
+    await status.getByText('Silent: Audio 03 · Empty.').waitFor()
     if (shots) await page.screenshot({ path: join(shots, '1440-tracks.png') })
   })
 
@@ -655,7 +655,7 @@ try {
     for (let i = 58; i < whole.data.length; i += 4) top = Math.max(top, Math.abs(whole.data.readFloatLE(i)))
     console.log('  hot', top.toFixed(3), said)
     assert.ok(top > 1, 'the track is hot enough to clip')
-    assert.match(said, /Clipping in Audio 01.*Lower the fader or turn on Normalize/)
+    assert.match(said, /Clipping: Audio 01/)
     assert.doesNotMatch(await status.innerText(), /Clipping/)
     await writeFile(join(folder, 'hot.txt'), said)
   })

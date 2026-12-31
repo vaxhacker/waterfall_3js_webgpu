@@ -18,6 +18,7 @@ import { auxKey } from '@waterfallsim/studio/scene/tape-design'
 import { trackControls } from '@waterfallsim/studio/ui/channel-controls'
 import type { PatchedStrip } from '@waterfallsim/studio/ui/mixer'
 import type { StripSend } from '@waterfallsim/studio/ui/mix-strip'
+import { unplugKey } from '@waterfallmusic/sdk/audio-print'
 import { stripHeading, stripTitles } from '@waterfallmusic/sdk/channel-title'
 import type { DropRow } from '@waterfallmusic/sdk/dropdown'
 import { audioLevel, audioPaths, audioRows } from '@waterfallmusic/sdk/midi-routing'
@@ -173,11 +174,7 @@ function returnRouting(project: MusicProject) {
 function returnActions(project: MusicProject, id: ReturnId) {
   const enabled = project.returns.filter(to => project.sendEnabled(id, to))
   return html`<div class="audio-actions">
-    ${enabled.map(to => {
-      const label = 'Disable Send ' + to
-      return html`<button type="button" title=${label} aria-label=${label}
-        @click=${() => project.enableSend(id, to, false)}>Send ${to} ×</button>`
-    })}
+    ${enabled.map(to => unplugKey('Send ' + to, 'Disable Send ' + to, () => project.enableSend(id, to, false)))}
   </div>`
 }
 

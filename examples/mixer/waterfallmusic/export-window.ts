@@ -8,6 +8,8 @@ import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { channelTitle, channelTitles } from '@waterfallmusic/sdk/channel-title'
 import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import '@waterfallmusic/sdk/dropdown'
+import type { MusicKey } from '@waterfallmusic/sdk/key'
+import '@waterfallmusic/sdk/key'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { renderLimit, renderSong, renderStrips, songLength } from '@waterfallmusic/sdk/transport'
@@ -151,21 +153,21 @@ export class MusicExport extends LitElement {
       .checks label { display:flex; align-items:center; gap:8px; min-height:32px }
       .checks label:has(:disabled) { color:#4c515a }
       input[type=checkbox] { width:18px; height:18px; margin:0; accent-color:#24574e }
-      button { min-height:36px; padding:4px 16px; border-radius:4px; color:#1c2229;
+      music-key { display:inline-grid; place-items:center; box-sizing:border-box; min-height:36px; font:bold 13px Arial,sans-serif; cursor:pointer; padding:4px 16px; border-radius:4px; color:#1c2229;
         background:linear-gradient(#fff,#bcbfc7); box-shadow:inset 0 1px white,0 1px 1px #2224;
-        border:1px solid #656872; font-weight:bold }
-      button:enabled:hover { background:white; color:#12171d }
+        border:1px solid #656872 }
+      music-key:hover { background:white; color:#12171d }
       .export { background:#24574e; color:white; box-shadow:inset 0 1px #458879; border-color:#0c302a }
-      .export:enabled:hover { background:#143c37; color:white }
-      button:disabled { opacity:.55 }
-      button:focus-visible, .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
+      .export:hover { background:#143c37; color:white }
+      music-key:disabled { opacity:.55; pointer-events:none }
+      music-key[data-ring], .checks label:has(:focus-visible) { text-decoration:underline; text-underline-offset:3px }
       :is(music-dropdown,input[type=number]):focus { background:#dcf5ea }
       progress { flex:1 1 90px; min-width:0; height:12px; accent-color:#24574e }
       .row.actions { align-items:center }
       p { margin:0; font-weight:bold; overflow-wrap:anywhere }
       p:empty { display:none }
       @media (pointer:coarse) {
-        button, music-dropdown, input[type=number], .checks label { min-height:44px }
+        music-key, music-dropdown, input[type=number], .checks label { min-height:44px }
       }
     `,
   ]
@@ -185,8 +187,8 @@ export class MusicExport extends LitElement {
   private notice = ''
   private failed = false
   private scope: AbortController | undefined
-  private readonly action = createRef<HTMLButtonElement>()
-  private readonly stopper = createRef<HTMLButtonElement>()
+  private readonly action = createRef<MusicKey>()
+  private readonly stopper = createRef<MusicKey>()
 
   /** Put the keyboard on Export, so that Enter saves the whole song. */
   focusExport() {
@@ -312,26 +314,22 @@ export class MusicExport extends LitElement {
     this.requestUpdate()
     void this.updateComplete.then(() => waiting && this.focusExport())
   }
-  private describe({ track, mixed }: ExportChoices, result: Awaited<ReturnType<typeof exportAudio>>) {
-    const { name, silent, clipped, endless } = result
+  private describe({ track }: ExportChoices, result: Awaited<ReturnType<typeof exportAudio>>) {
+    const { name, silent, clipped } = result
     const notes = ['Exported ' + name + '.']
     if (track === 'main') {
       if (silent.length) notes.push('It is silent.')
-      if (clipped.length) notes.push('It clips. Lower Volume or turn on Normalize.')
+      if (clipped.length) notes.push('It clips.')
     } else {
-      if (silent.length) notes.push('Left out because they are silent: ' + silent.join(', ') + '.')
-      if (clipped.length)
-        notes.push(
-          `Clipping in ${clipped.join(', ')}. Lower ${mixed ? 'Volume' : 'the fader'} or turn on Normalize.`,
-        )
+      if (silent.length) notes.push('Silent: ' + silent.join(', ') + '.')
+      if (clipped.length) notes.push('Clipping: ' + clipped.join(', ') + '.')
     }
-    if (endless) notes.push('A sound that never ends was faded out where the loop starts again.')
     return notes.join(' ')
   }
 
-  private check(label: string, key: 'loop' | 'normalize' | 'mixed', tip: string) {
-    return html`<label title=${tip}><input type="checkbox" .checked=${live(this.choices[key])}
-      aria-description=${tip} @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
+  private check(label: string, key: 'loop' | 'normalize' | 'mixed') {
+    return html`<label><input type="checkbox" .checked=${live(this.choices[key])}
+      @change=${(e: Event) => this.choose({ [key]: (e.currentTarget as HTMLInputElement).checked })}>${label}</label>`
   }
 
   protected override render() {
@@ -347,12 +345,8 @@ export class MusicExport extends LitElement {
     ]
     return html`
       <div class="row fields">
-        <label>Track${rowMenu(
-          html,
-          { label: 'Track', hint: 'Individual tracks are saved after their faders.' },
-          tracks,
-          midi ? 'midi' + midi : track,
-          id => this.chooseTrack(id),
+        <label>Track${rowMenu(html, { label: 'Track' }, tracks, midi ? 'midi' + midi : track, id =>
+          this.chooseTrack(id),
         )}</label>
         ${
           midi
@@ -362,7 +356,7 @@ export class MusicExport extends LitElement {
                 start + 1,
                 1,
                 song,
-                'The first bar to export',
+                'Start bar',
                 n => {
                   this.start = n - 1
                   this.requestUpdate()
@@ -374,7 +368,7 @@ export class MusicExport extends LitElement {
           bars,
           1,
           Math.floor(renderLimit / bar + 1e-9),
-          'After its last bar the song plays again from the first.',
+          'Length in bars',
           n => {
             this.bars = n
             this.requestUpdate()
@@ -386,7 +380,6 @@ export class MusicExport extends LitElement {
           html,
           {
             label: 'Bit depth',
-            hint: '32 bit is floating point and never clips.',
             choices: depths.map(n => n + ' bit' + (n === 32 ? ' float' : '')),
           },
           depths.indexOf(this.choices.bits),
@@ -398,25 +391,21 @@ export class MusicExport extends LitElement {
         midi
           ? nothing
           : html`<div class="checks">
-        ${this.check('Render as loop', 'loop', 'Adds the sound after the end to the start, so the file repeats without a gap.')}
-        ${this.check('Normalize', 'normalize', 'Raises the highest peak of each file to full scale.')}
-        ${
-          track === 'main'
-            ? nothing
-            : this.check('Include returns and main effects', 'mixed', 'Plays each track alone through them.')
-        }
+        ${this.check('Render as loop', 'loop')}
+        ${this.check('Normalize', 'normalize')}
+        ${track === 'main' ? nothing : this.check('Include returns and main effects', 'mixed')}
       </div>`
       }
       <div class="row actions">
-        <button class="export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
+        <music-key class="export" label="Export" ${ref(this.action)} ?disabled=${!!job} @click=${this.export}
           @keydown=${(e: KeyboardEvent) => {
             // The Enter that opened this window may still be held down.
             if (e.repeat && e.key === 'Enter') e.preventDefault()
-          }}>Export</button>
+          }}>Export</music-key>
         ${
           job
             ? html`<progress max="1" .value=${this.done} aria-label="Export progress"></progress>
-          <button ${ref(this.stopper)} @click=${this.cancel}>Cancel</button>`
+          <music-key label="Cancel" ${ref(this.stopper)} @click=${this.cancel}>Cancel</music-key>`
             : null
         }
       </div>

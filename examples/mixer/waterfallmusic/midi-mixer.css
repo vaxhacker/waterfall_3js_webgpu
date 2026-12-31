@@ -246,7 +246,7 @@ mixer-channel-name::part(field) {
 }
 /* Shared rules remove focus outlines, and focus alone selects no strip. The
  * number lights up, and other keys get an underscore cursor. */
-.number:focus-visible {
+.number[data-ring] {
   color: var(--lcd-ink);
   background: #ffe195;
 }
@@ -551,7 +551,7 @@ main > .empty {
 }
 .receivers b,
 .receivers span,
-.receivers button {
+.receivers :is(button, music-key) {
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -561,14 +561,14 @@ main > .empty {
   color: var(--accent);
   font-style: normal;
 }
-.receivers button {
+.receivers :is(button, music-key) {
   flex-shrink: 0;
   max-width: 47%;
 }
 .receivers .idle {
   visibility: hidden;
 }
-.receivers button:disabled {
+.receivers :is(button, music-key):disabled {
   opacity: 0.75;
   cursor: default;
 }
@@ -579,7 +579,7 @@ main > .empty {
     justify-content: start;
     gap: 5px;
   }
-  .receivers button {
+  .receivers :is(button, music-key) {
     margin-left: auto;
   }
 }
@@ -601,7 +601,7 @@ main > .empty {
   .receivers {
     font-size: 11px;
   }
-  .receivers button {
+  .receivers :is(button, music-key) {
     min-height: 36px;
     padding: 5px;
     font-size: 11px;
@@ -624,19 +624,19 @@ main > .empty {
   display: none;
 }
 .track-controls button,
-.bank button {
+.bank :is(button, music-key) {
   font: 700 16px / 1 monospace;
   padding: 4px 11px;
   min-height: 30px;
 }
 @media (pointer: coarse) {
-  header button,
+  header :is(button, music-key),
   .track-controls button,
-  .bank button {
+  .bank :is(button, music-key) {
     min-height: 32px;
   }
   .track-controls button,
-  .bank button {
+  .bank :is(button, music-key) {
     min-width: 44px;
     padding-inline: 6px;
   }
@@ -644,7 +644,7 @@ main > .empty {
   @container (width < 600px) {
     .number,
     .track-controls button,
-    .bank button {
+    .bank :is(button, music-key) {
       min-height: 44px;
     }
   }

@@ -1,7 +1,8 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { css, html, type PropertyValues } from 'lit'
 import { toggleButton } from '@waterfallsim/sdk/controls'
 import '@waterfallmusic/sdk/dropdown'
+import '@waterfallmusic/sdk/key'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -476,13 +477,18 @@ export class SamplerPanel extends SequencePanel {
     ${padNumbers.map(n => {
       const loaded = !!bank.pad(n)
       const label = keyPad ? (n === keyPad ? 'All keys' : 'Off') : 'N ' + (baseNote + n - 1)
-      return html`<button class="pad" aria-pressed=${this.selected === n}
-        title=${label}
-        aria-label=${`Pad ${digits(n)}, ${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`}
-        ?data-loaded=${loaded} @click=${() => this.select(n)}>
-        <b>${digits(n)}</b><small>${hits[n - 1] ? `×${hits[n - 1]}` : loaded ? '●' : '○'}</small>
-        <span>${label}</span>
-      </button>`
+      return keyButton(
+        html,
+        {
+          label: `Pad ${digits(n)}, ${label}, ${loaded ? 'loaded' : 'empty'}, ${hits[n - 1]} hits`,
+          class: 'pad',
+          pressed: this.selected === n,
+          data: { loaded },
+        },
+        html`<b>${digits(n)}</b><small>${hits[n - 1] ? `×${hits[n - 1]}` : loaded ? '●' : '○'}</small>
+        <span>${label}</span>`,
+        () => this.select(n),
+      )
     })}
     </div>`
   }
@@ -521,7 +527,7 @@ export class SamplerPanel extends SequencePanel {
       <div class="readout">
         ${numberField('Start', start, 0, end - 1, 'First source frame', v => edit({ start: v }), true)}
         ${numberField('End', end, start + 1, frames, 'First excluded source frame', v => edit({ end: v }), true)}
-        <button ?disabled=${start === 0 && end === frames} @click=${() => edit({ start: 0, end: frames })}>Full trim</button>
+        ${keyButton(html, { label: 'Full trim', disabled: start === 0 && end === frames }, 'Full trim', () => edit({ start: 0, end: frames }))}
       </div>
     </div>
     <div class="controls">
@@ -548,6 +554,7 @@ export class SamplerPanel extends SequencePanel {
     const { channel, baseNote, keyPad } = bank.routing
     const pad = this.selected
     const loaded = !!bank.pad(pad)
+    const preview = bank.auditioning ? 'Stop preview' : 'Preview'
     const route = keyPad
       ? keyPad === pad
         ? 'All keys'
@@ -575,12 +582,11 @@ export class SamplerPanel extends SequencePanel {
             <b>Pad ${digits(pad)} · ${route}</b>
             ${
               this.capture
-                ? html`<button class="load" @click=${this.capturePad}
-              title="Copy the current WF-33 pattern to this pad">Sample WF-33</button>`
+                ? keyButton(html, { label: 'Sample WF-33', class: 'load' }, 'Sample WF-33', this.capturePad)
                 : null
             }
-            <button ?disabled=${!loaded} aria-pressed=${this.sampler.auditioning} @click=${this.auditionPad}>${this.sampler.auditioning ? 'Stop preview' : 'Preview'}</button>
-            <button ?disabled=${!loaded} @click=${() => bank.clear(pad)}>Clear</button>
+            ${keyButton(html, { label: preview, disabled: !loaded, pressed: bank.auditioning }, preview, this.auditionPad)}
+            ${keyButton(html, { label: 'Clear', disabled: !loaded }, 'Clear', () => bank.clear(pad))}
           </div>
           ${this.editor()}
         </section>
@@ -598,14 +604,14 @@ export class SamplerPanel extends SequencePanel {
       header strong { color:#ffa278; font:italic 900 20px Arial,sans-serif; margin-right:4px }
       header span:last-child,.load { margin-left:auto }
       .ports { padding:7px 0; gap:8px 12px }
-      button,music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
+      :is(button,music-key),music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
       music-dropdown { --drop-focus:#085cca }
-      button,music-dropdown { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
-      button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
-      button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
-      button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
-      button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
-      button:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
+      :is(button,music-key),music-dropdown { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
+      :is(button,music-key):disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
+      :is(button,music-key):enabled:hover { border-color:#101020; filter:brightness(1.08) }
+      :is(button,music-key):enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
+      :is(button,music-key):enabled:is(:active,[data-down]),:is(button,music-key)[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
+      :is(button:focus-visible,music-key[data-ring]),input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }
@@ -613,13 +619,13 @@ export class SamplerPanel extends SequencePanel {
       .deck { display:grid; grid-template-columns:minmax(260px,2fr) minmax(350px,3fr); gap:12px }
       section { min-width:0 }
       .bank { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); padding:6px; gap:5px; background:#494652; border:1px solid #211d27; border-radius:6px; box-shadow:inset 0 2px 5px #000b }
-      button.pad { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; gap:2px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
+      music-key.pad { display:grid; grid-template-columns:minmax(0,1fr) auto; text-align:left; gap:2px 0; align-content:space-between; padding:7px 5px; min-height:66px; font:11px var(--mono); color:#ede8dd; background:linear-gradient(#54505c,#3b3944); border:1px solid #211d27; border-radius:5px; box-shadow:inset 0 1px #ffffff58,0 2px 1px #14131b }
       .pad b { font-size:16px }
       .pad small { font-size:11px; text-align:right }
       .pad span { grid-column:1/-1; min-width:0; overflow-wrap:anywhere; font:600 11px/1.13 Arial,sans-serif }
       .pad[data-loaded] { background:linear-gradient(#bde2d0,#88bcaf); color:#102e2d }
       .pad[aria-pressed=true] { background:#ffb589; color:#331c13; outline:2px solid #ffcfac; outline-offset:-4px }
-      .pad:focus-visible { outline-color:white; outline-offset:1px }
+      .pad[data-ring] { outline-color:white; outline-offset:1px }
       footer { padding-block:8px; text-align:center; font-size:11px }
       .tools b { font: bold 12px var(--mono) }
       .load { color:#172822; background:linear-gradient(#b0f1da,#79baa5) }
