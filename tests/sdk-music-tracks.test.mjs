@@ -202,7 +202,7 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
   const fits = catalog().filter(row => row.key !== 'px')
-  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + 19 + effects.length + 15)
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + 20 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
