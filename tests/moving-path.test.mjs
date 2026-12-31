@@ -449,7 +449,8 @@ test('the mixer view shows movement and follows an EQ that comes and goes', asyn
 test('a deep narrow cut in the bass has built up before it takes over', async () => {
   // It moves back to 0 dB, so an empty resting filter leaves the note 24 dB too
   // loud. Another gain at 8 kHz once let 17 dB of that through.
-  const x = sine(2.048, .1, 50), loudest = y => db(Math.max(...y.map(Math.abs)) / .1)
+  // Whole blocks and whole cycles, or playing it twice would make a jump of its own.
+  const x = sine(2.08, .1, 50), loudest = y => db(Math.max(...y.map(Math.abs)) / .1)
   for (const [gain, range, edit] of [
     [-24, 24, { audioEqFGain: 1 }],
     // The other band moves as well, so its processor is a new one too.
