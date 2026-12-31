@@ -65,11 +65,11 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
     'eddyfield compassrose wavebuoys loadeddice fourshores manymouths longrapids cairn bendbank gyre spawning knobcreek spincycle wetheaven',
   ],
   ['movesControls hearsSound', 'constellation:', 'headwater sounding tracefossil'],
-  ['processesAudio', 'chain:', 'stillroom bufferbend slipgate turnstile pedal amp cabinet frostmill'],
+  ['processesAudio', 'chain:', 'stillroom bufferbend slipgate turnstile pedal amp cabinet frostmill riffle'],
   [
     'processesAudio',
     'constellation:',
-    'mangrove cavern threeweirs opalfall spillway shoal ferry fourotters wildrice millwheel bentreed icesieve chophouse highmist sprayglass prismist bloomtap frosthold sluice',
+    'mangrove cavern threeweirs opalfall spillway shoal ferry fourotters wildrice millwheel bentreed icesieve chophouse highmist sprayglass prismist bloomtap frosthold rifflelive sluice',
   ],
   ['makesNotes', '', 'px'],
   ['makesNotes replacesNotes', 'chain:', 'orbitloom orbitrain pillarchord millwheel'],

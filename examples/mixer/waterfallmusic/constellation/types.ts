@@ -50,6 +50,10 @@ export interface Processor {
    * host stops the sources of a queued note itself, which is not enough where
    * notes share voices. */
   recall?(now: number): void
+  /** A real transport stop, independent of gaps in scheduled pulses. */
+  transportStopped?(): void
+  /** A previously disconnected input has resumed after bypass. */
+  inputResumed?(): void
   update(patch: Patch, root: number, tempo: number): void
   pulse(patch: Patch, frame: Frame): void
   /** When the song first reaches this effect while it is on, in seconds of the audio
@@ -84,6 +88,8 @@ export interface Module {
   prepare?: (context: BaseAudioContext, patch: Patch, frame: Frame, note: number, ask?: boolean) => boolean
   /** Fixed processing delay in frames. Musical delays stay in the sound. */
   latency?: (patch: Patch) => number
+  /** Wet signal percentage for a newly inserted effect. */
+  initialMix?: number
   /** Additional callback buffer in contexts without AudioWorklet. */
   bufferFrames?: number
   /** Connect the processor's final signal to output. Effects supply wet signal only. */

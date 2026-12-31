@@ -173,6 +173,7 @@ const views: Record<string, View> = {
       settings: panelSettings(project),
       ...deviceStrips(project, id as Id),
       editor: true,
+      readContext: () => project.audio.context,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
       titled: true,
@@ -223,6 +224,7 @@ const widths: Record<string, number> = {
 }
 /** How wide a window for this device opens. */
 export function deviceWidth(key: string) {
+  if (key === 'constellation:rifflelive') return 1050
   if (key === avenue.key) return 1100
   if (key === 'studio:panford' || key === 'strip:Glue') return 960
   if (key === 'strip:EQ' || key === 'strip:EQ+' || key === 'chain:onewave') return 1080

@@ -2,6 +2,7 @@ import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
+import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
@@ -81,6 +82,7 @@ function drawPanel(
   const ownControls = d.panelOnly
   if (d.id === 'onewave') registerOneWave()
   if (d.id === 'legowelt') registerPads()
+  if (d.id === 'riffle') registerStepLane()
   let programs = banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))

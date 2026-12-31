@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { test } from 'node:test'
+import './music-devices/riffle-track.mjs'
 import {
   songHistory, undoOf, MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, deviceBank, devicesOn, laneOf, mixerBuses, noteSources, players,

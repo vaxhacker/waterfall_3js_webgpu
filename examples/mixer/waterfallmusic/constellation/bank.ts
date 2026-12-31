@@ -53,6 +53,7 @@ import { device as frosthold } from '@waterfallmusic/sdk/constellation/frosthold
 import { device as spawning } from '@waterfallmusic/sdk/constellation/spawning'
 import { device as confluence } from '@waterfallmusic/sdk/constellation/confluence'
 import { device as ripplewell } from '@waterfallmusic/sdk/constellation/ripplewell'
+import { device as rifflelive } from '@waterfallmusic/sdk/constellation/rifflelive'
 import { device as sluice } from '@waterfallmusic/sdk/constellation/sluice'
 import { device as undertide } from '@waterfallmusic/sdk/constellation/undertide'
 import { device as watershed } from '@waterfallmusic/sdk/constellation/watershed'
@@ -125,6 +126,7 @@ export const devices: Record<string, RackDevice> = {
   spawning,
   confluence: strikes(confluence),
   ripplewell: strikes(ripplewell),
+  rifflelive,
   sluice,
   undertide: strikes(undertide),
   watershed: strikes(watershed),
@@ -157,7 +159,7 @@ export function levelDial(spec: Module): Dial {
     min: 0,
     max: 100,
     step: 1,
-    value: spec.kind === 'modulator' ? 100 : 55,
+    value: spec.initialMix ?? (spec.kind === 'modulator' ? 100 : 55),
     unit: '%',
   }
 }
