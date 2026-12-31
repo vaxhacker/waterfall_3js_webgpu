@@ -5,7 +5,7 @@ import { analogKeys } from '@waterfallsim/studio/scene/analog-design'
 import { glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { alignmentFade, alignmentFill, atAudioTime, eqSeconds, rackSeconds, workletSeconds } from '@waterfallsim/studio/scene/audio-timing'
 import type { KeyReader } from '@waterfallsim/studio/scene/bus-glue'
-import { channelEffects, effectOrder, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { channelEffects, effectOrder, hostedOrder, insertOrder, type HostedInsert, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { AreaResponse } from '@waterfallsim/studio/scene/environmental-acoustics'
 import type { EQScope, EQSolo } from '@waterfallsim/sdk/audio/eq/bands'
 import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -154,6 +154,33 @@ export function createInsert(
   let destination = sink
   const ctx = source.context
   const lead = glideLead(ctx)
+  // Only the shared Master sees the host's processors. A per-deck Master
+  // may use the same frame on the way to the crossfader.
+  const hosts = (s: InsertFrame) => hostedOrder(id === 'Master' && !sharedMaster ? {} : s, id)
+  const frames = (entry: HostedInsert) => entry.frames(ctx.sampleRate, !!ctx.audioWorklet)
+  function sameHosts(path: Path, s: InsertFrame) {
+    const next = hosts(s)
+    return next === path.hosted || (next.length === path.hosted.length && next.every((entry, i) => {
+      const was = path.hosted[i]!
+      return was.index === entry.index && was.key === entry.key && frames(was) === frames(entry)
+    }))
+  }
+  // Preserve tails across edits unless two retained processors would form
+  // a feedback loop during the handoff. The native tanks take precedence.
+  function retainHosts(path: Path, order: Order, next: readonly HostedInsert[], kept: RackEffect[]) {
+    const before = insertOrder(path.order, path.hosted).map(item => typeof item === 'string' ? item : item.key)
+    const after = insertOrder(order, next).map(item => typeof item === 'string' ? item : item.key)
+    const shared: string[] = kept.filter(name => before.includes(name) && after.includes(name))
+    return path.extensions.filter(({ entry }) => {
+      const { key } = entry
+      const match = next.find(item => item.key === key)
+      if (!match || frames(entry) !== frames(match)) return false
+      if (shared.some(other => (before.indexOf(key) < before.indexOf(other)) !==
+        (after.indexOf(key) < after.indexOf(other)))) return false
+      shared.push(key)
+      return true
+    })
+  }
   const keys = deviceKeys(id)
   const fading = new Set<Fade>()
   let active: Path | undefined
@@ -230,6 +257,7 @@ export function createInsert(
   // A separate path keeps the old pair playing while the new pair fills.
   function changesDelay(path: Path, order: Order, s: InsertFrame, clock: number) {
     return path.requestedClock !== clock ||
+      path.extra !== hosts(s).reduce((n, effect) => n + frames(effect), 0) / ctx.sampleRate ||
       (path.eq?.seconds ?? 0) !== (order.includes('EQ') ? eqSeconds(s, keys, ctx.sampleRate) : 0)
   }
   function change(order: Order, handoff: Handoff, s: InsertFrame, clock: number, wait?: number) {
@@ -240,7 +268,7 @@ export function createInsert(
       active = pending.path
       finish(pending, true)
       replacement?.close()
-      if (sameOrder(active.order, order) && !active.missingBoard(s) && !changesDelay(active, order, s, clock)) {
+      if (sameOrder(active.order, order) && sameHosts(active, s) && !active.missingBoard(s) && !changesDelay(active, order, s, clock)) {
         active.eq?.scope.monitor(solo)
         scope.refresh()
         return active
@@ -259,8 +287,11 @@ export function createInsert(
     // repeats. Warm an independent pair while the old route still plays.
     const fill = moveEcho && active ? active.echoWarmup(s) : 0
     const keep = active && ctx.currentTime > 0 ? retainedDelays(active, order, restartRoom, fill > 0) : undefined
+    const hosted = hosts(s)
+    const retained = active && hosted.length && keep ? retainHosts(active, order, hosted,
+      ['BLKH0LE', ...(restartRoom ? [] : ['Reverb'] as const), ...keep.map(stage => stage.name)]) : undefined
     const next = insertPath(id, order, source, destination, key, parallelInput, library,
-      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id])
+      restartRoom ? undefined : active?.reverb, active?.hole, keep, s.vintageFX?.[id], hosted, retained)
     next.eq?.scope.monitor(solo)
     const now = ctx.currentTime
     if (!active || now === 0) {
@@ -274,13 +305,13 @@ export function createInsert(
       // handoff. The audible path must track its siblings in the meantime.
       // Synchronous EQ swaps own the handoff themselves, so revoke any
       // obsolete tap on their outgoing path instead.
-      const loadingClock = retiming && clock > 0
+      const loadingClock = retiming && (clock > 0 || next.extra > 0)
       function prepareOutgoing(path: Path, seconds: number) {
         if (loadingClock) path.align(seconds)
         else if (path.stageWait !== seconds) path.holdAlignment()
       }
       if (retiming && wait !== undefined) prepareOutgoing(active, wait)
-      const latency = rackSeconds(s, keys, order, ctx.sampleRate, !!ctx.audioWorklet)
+      const latency = next.extra + rackSeconds(s, keys, order, ctx.sampleRate, !!ctx.audioWorklet)
       const gains: [AudioParam, AudioParam][] = [[active.level, next.level]]
       if (active.reverb && next.reverb && !restartRoom) gains.push([active.reverb.feed, next.reverb.feed])
       if (active.hole && next.hole) gains.push([active.hole.feed, next.hole.feed])
@@ -288,6 +319,10 @@ export function createInsert(
         if (!delay) continue
         const prior = active.colors.find(stage => stage.unit === unit)?.delay
         if (prior) gains.push([prior.input.gain, delay.input.gain])
+      }
+      for (const { unit, delay } of next.extensions) {
+        const prior = retained?.find(stage => stage.unit === unit)
+        if (prior) gains.push([prior.delay.input.gain, delay.input.gain])
       }
       let cancelMarker: (() => void) | undefined
       const fade: Fade = {
@@ -328,7 +363,7 @@ export function createInsert(
       }
       pending = fade
       fading.add(fade)
-      if (loadingClock) {
+      if (loadingClock || next.extensions.length) {
         // update() below starts the worklet. Start the history clock only
         // after it connects, even on the first asynchronous module load.
         fade.afterUpdate = () => {
@@ -349,7 +384,7 @@ export function createInsert(
     area?: AreaResponse, loudness?: number,
   ) {
     if (closed) return
-    if (!active && isFlat && !wait && !solo && !parallel && sameOrder(order, channelEffects) && isFlat(s, open)) {
+    if (!active && isFlat && !hosts(s).length && !wait && !solo && !parallel && sameOrder(order, channelEffects) && isFlat(s, open)) {
       latestFlat = s
       if (!wire) {
         wire = ctx.createGain()
@@ -374,7 +409,7 @@ export function createInsert(
       pending.afterFade = seconds => render(s, order, seconds, open, parallel, handoff, area, loudness)
       return
     }
-    if (!path || path.missingBoard(s) || retiming) {
+    if (!path || !sameHosts(path, s) || path.missingBoard(s) || retiming) {
       path = change(order, handoff, s, clock, wait)
     } else if (!sameOrder(path.order, order)) {
       if (path.moveEQ(order, s, solo)) scope.refresh()
@@ -458,7 +493,7 @@ export function createInsert(
     get roomValves() { return active?.reverb?.valves },
     get seconds() { return (active?.seconds ?? 0) + late },
     get ready() {
-      return Promise.all([avenue?.ready, ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
+      return Promise.all([avenue?.ready, ...(active?.extensions.map(e => e.unit.ready) ?? []), ...(active?.boards.map(b => b.unit.ready) ?? []), active?.tone?.ready, active?.eq?.ready, active?.compressor?.ready, active?.deck?.ready, active?.sampler?.ready, active?.reverb?.ready, active?.hole?.ready, active?.resonator?.ready, active?.dub?.ready, active?.vent?.ready, active?.warmth?.ready, active?.gate?.ready, ...(active?.colors.map(stage => stage.unit.ready) ?? [])])
     },
     pause() {
       active?.sampler?.unwatch()
@@ -470,6 +505,7 @@ export function createInsert(
       active?.warmth?.silence()
       active?.gate?.silence()
       avenue?.silence()
+      for (const stage of active?.extensions ?? []) stage.unit.silence()
       for (const b of active?.boards ?? []) b.pause()
       for (const stage of active?.colors ?? []) stage.unit.silence()
       for (const fade of fading) {
@@ -480,6 +516,7 @@ export function createInsert(
         fade.path.vent?.silence()
         fade.path.warmth?.silence()
         fade.path.gate?.silence()
+        for (const stage of fade.path.extensions) stage.unit.silence()
         for (const b of fade.path.boards) b.pause()
         for (const stage of fade.path.colors) stage.unit.silence()
       }

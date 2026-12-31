@@ -52,7 +52,7 @@ test('undo brings back an effect on the dedicated instrument strip', t => {
   const docs = oneTrack(t), p = docs.project
   addDevice(p, 1, 'chain:onewave')
   p.routeAudio(1, 'source')
-  for (const key of ['strip:EQ', 'strip:Avenue']) {
+  for (const key of ['strip:EQ', 'strip:Avenue', 'constellation:bentreed']) {
     const uid = addDevice(p, 1, key)
     assert.equal(p.hasStrip('Synth'), false)
     sameSong(docs, () => {

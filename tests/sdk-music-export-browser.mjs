@@ -25,10 +25,10 @@ const { outputFiles } = await build({
       import { exportAudio } from '@waterfallmusic/sdk/export-window'
       import { MusicProject } from '@waterfallmusic/sdk/project'
       import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
-      import { fresh } from '@waterfallmusic/sdk/constellation/bank'
-      import { addDevice } from '@waterfallmusic/sdk/track-devices'
+      import { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
+      import { addDevice, addStripDevice, stripDevices } from '@waterfallmusic/sdk/track-devices'
       import './waterfallmusic/main'
-      window.kit = { ...transport, addDevice, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
+      window.kit = { ...transport, devices, addDevice, addStripDevice, stripDevices, exportAudio, MusicProject, fresh, page: generatorDefaults(generators.roadbook) }
     `,
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
@@ -298,6 +298,108 @@ try {
     assert.ok(Math.abs(middle.Wf33.file[1] - middle.Bells.file[1]) < 2, 'strips start together')
   })
 
+  await check('the nineteen real bypass paths null against a shifted stereo impulse', async () => {
+    const measured = await page.evaluate(async () => {
+      const { rate } = test
+      const effects = Object.values(kit.devices).filter(d => d.kind === 'effect')
+      const rows = []
+      // Two batches fit Web Audio's 32-channel context limit. Give each
+      // physical processor a separate pair of ears in the offline render.
+      for (let first = 0; first < effects.length; first += 10) {
+        const batch = effects.slice(first, first + 10)
+        const p = new kit.MusicProject()
+        const stages = []
+        const ctx = new OfflineAudioContext(2 * batch.length, 4096, rate)
+        const merge = ctx.createChannelMerger(2 * batch.length)
+        merge.connect(ctx.destination)
+        const src = ctx.createBufferSource()
+        src.buffer = ctx.createBuffer(2, 4096, rate)
+        src.buffer.getChannelData(0)[80] = .25
+        src.buffer.getChannelData(1)[127] = -.5
+        try {
+          p.setConstellation(Object.fromEntries(batch.map(({ id }, i) => [id, kit.fresh(id, 'Master', i)])))
+          for (const [i, slot] of p.inserts.order.Master.entries()) {
+            const split = ctx.createChannelSplitter(2)
+            for (const ear of [0, 1]) split.connect(merge, ear, 2 * i + ear)
+            const effect = slot.create(split)
+            stages.push(effect)
+            src.connect(effect.input)
+            effect.update(true)
+          }
+          await Promise.all(stages.map(effect => effect.ready))
+          src.start()
+          const audio = await ctx.startRendering()
+          for (const [i, slot] of p.inserts.order.Master.entries()) {
+            let peak = 0
+            const frames = slot.frames(rate, true)
+            for (const ear of [0, 1]) {
+              const ref = src.buffer.getChannelData(ear)
+              audio.getChannelData(2 * i + ear).forEach((x, j) => {
+                peak = Math.max(peak, Math.abs(x - (ref[j - frames] ?? 0)))
+              })
+            }
+            rows.push({ key: slot.key, frames, peak })
+          }
+        } finally {
+          for (const effect of stages) effect.close()
+          p.close()
+        }
+      }
+      return rows
+    })
+    assert.equal(measured.length, 19)
+    for (const row of measured) assert.ok(row.peak < 1e-5, JSON.stringify(row))
+  })
+
+  await check('insert latency at Main and every stem', async () => {
+    const measured = await page.evaluate(async () => {
+      const { rate } = test
+      const p = new kit.MusicProject()
+      const source = p.addAudioTrack(), other = p.addAudioTrack()
+      const frames = 12000
+      const samples = new AudioBuffer({ length: frames, numberOfChannels: 1, sampleRate: rate })
+      for (const i of [80, 2047, frames - 80]) samples.getChannelData(0)[i] = .25
+      for (const [i, bus] of [source, other].entries()) {
+        p.clips.loadBuffer(i, samples)
+        p.routeClip(i, bus)
+      }
+      const insert = (bus, id) => {
+        const uid = kit.addStripDevice(p, bus, 'constellation:' + id)
+        return kit.stripDevices(p, bus).find(row => row.uid === uid)
+      }
+      const files = async mixed => {
+        const stems = []
+        await kit.renderStrips(p, [source, other], frames / rate, { mixed }, (_, buffer) => stems.push(buffer))
+        return stems
+      }
+      const render = async () => [
+        await kit.renderSong(p, frames / rate),
+        await kit.renderSong(p, frames / rate, { bus: source, stage: 'post' }),
+        ...await files(false), ...await files(true),
+      ]
+      try {
+        const baseline = await render()
+        insert(source, 'icesieve').settings.write({ amount: 0, trim: 0, drive: 0, size: 4 })
+        insert('TapeB', 'bentreed').setBypassed(true)
+        insert('Master', 'prismist').settings.write({ pre: 0, depth: 0, feedback: 0 })
+        return (await render()).map((buffer, i) => {
+          let residual = 0
+          for (const ear of [0, 1]) {
+            const ref = baseline[i].getChannelData(ear)
+            buffer.getChannelData(ear).forEach((x, j) => { residual = Math.max(residual, Math.abs(x - ref[j])) })
+          }
+          return [buffer.length, buffer.getChannelData(0).findIndex(x => Math.abs(x) > .0001), residual]
+        })
+      } finally { p.close() }
+    })
+    assert.equal(measured.length, 6)
+    for (const [frames, first, residual] of measured) {
+      assert.equal(frames, 12000)
+      assert.equal(first, 80)
+      assert.ok(residual < 1e-5, JSON.stringify(measured))
+    }
+  })
+
   await check('render as loop', async () => {
     // A loop must equal the same bar played once, with all that rings after it added to its start.
     const loop = await page.evaluate(async () => {
@@ -308,6 +410,8 @@ try {
         s.sequence.setStep(1, 5, { velocity: 0 })
         s.sequence.setStep(1, 2, { note: 52, velocity: 90, gate: 60 })
         s.tune({ audioMixWf33TapeB: 0 })
+        const uid = kit.addStripDevice(s, 'Master', 'constellation:icesieve')
+        kit.stripDevices(s, 'Master').find(d => d.uid === uid).settings.write({ amount: 0, trim: 0, drive: 0 })
       }
       const span = p.sequence.seconds, frames = span * rate
       const plain = left(await seeded(() => kit.renderSong(p, span)))

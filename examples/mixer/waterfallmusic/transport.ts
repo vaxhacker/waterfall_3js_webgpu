@@ -6,6 +6,7 @@ import { SoundMixer } from '@waterfallsim/studio/scene/sound-morph'
 import {
   directOutputs,
   mixerBuses,
+  groupTiming,
   mixKey,
   reachesChannel,
   stripReaches,
@@ -13,7 +14,11 @@ import {
   type StripFeeds,
   type Submix,
 } from '@waterfallsim/studio/scene/mixer'
-import type { ChannelId } from '@waterfallsim/studio/scene/insert-design'
+import { mixTiming, rackSeconds } from '@waterfallsim/studio/scene/audio-timing'
+import { avenueSeconds } from '@waterfallsim/studio/scene/avenue'
+import { effectOrder, hostedOrder } from '@waterfallsim/studio/scene/effect-chains'
+import { limiterAhead } from '@waterfallsim/studio/scene/limiter-processor'
+import { deviceKeys, type ChannelId } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
@@ -1272,12 +1277,12 @@ export function followTail() {
 type Tail = NonNullable<ReturnType<ReturnType<typeof followTail>['read']>>
 
 /** Take one stereo pair, with the sound after its end added to its start. */
-function takePair(raw: AudioBuffer, pair: number, frames: number, tail: Tail | undefined) {
+function takePair(raw: AudioBuffer, pair: number, frames: number, skip: number, tail: Tail | undefined) {
   const buffer = new AudioBuffer({ numberOfChannels: 2, length: frames, sampleRate: rate })
-  const end = tail ? Math.min(raw.length, frames + Math.round(tail.seconds * rate)) : frames
+  const end = tail ? Math.min(raw.length - skip, frames + Math.round(tail.seconds * rate)) : frames
   const fade = Math.max(1, (tail?.fade ?? 0) * rate)
   for (const side of [0, 1]) {
-    const from = raw.getChannelData(pair * 2 + side)
+    const from = raw.getChannelData(pair * 2 + side).subarray(skip)
     const to = buffer.getChannelData(side)
     to.set(from.subarray(0, frames))
     for (let i = frames; i < end; i++)
@@ -1291,6 +1296,22 @@ interface Pass {
   taps: readonly AudioTap[]
   /** Let only this strip reach the returns and Main. */
   only?: Bus
+}
+
+/** OfflineAudioContext needs its size before we can build the graph. Reserve
+ * the serial stage delays, then read the actual taps once the worklets open. */
+function renderDelay(
+  frame: ReturnType<MusicProject['frame']>,
+  [paths, , feeds, returns]: ReturnType<typeof exportRouting>['routing'],
+) {
+  const worklets = typeof AudioWorkletNode !== 'undefined'
+  const base = mixTiming(frame, undefined, rate, worklets, returns)
+  const stage = groupTiming(frame, base, rate, worklets, paths, feeds, returns)?.timing ?? base
+  const master = rackSeconds(frame, deviceKeys('Master'), effectOrder(frame, 'Master'), rate, worklets)
+  const limiter = worklets && frame.audioLimiterBypass < 0.5 ? limiterAhead : 0
+  const last = worklets ? avenueSeconds(frame.avenue?.Master?.patch, rate) : 0
+  const extra = hostedOrder(frame, 'Master').reduce((n, effect) => n + effect.frames(rate, worklets), 0)
+  return extra + Math.round((stage.sources + stage.returns + master + limiter + last) * rate)
 }
 
 /** Let the page draw and take input between two stretches of work. */
@@ -1341,8 +1362,10 @@ async function render(
   }
 
   async function mixPass(parts: ReturnType<typeof renderParts>, { taps, only }: Pass, pass: number) {
-    const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length, rate)
     const { alone, routing } = exportRouting(song, only)
+    const first = song.frame(start, true, true)
+    const reserve = renderDelay(alone ? { ...first, ...alone.closed } : first, routing)
+    const ctx = new OfflineAudioContext(2 * Math.max(1, taps.length), length + reserve, rate)
     // The group must process the track, without adding its own instruments or clips.
     const isolated: Partial<Record<Bus, GainNode>> = {}
     for (const id of alone?.downstream ?? []) isolated[id] = ctx.createGain()
@@ -1424,8 +1447,16 @@ async function render(
       recordings = clips(sources, ctx, song, 0, start, false, cycle, wrap ? seconds : Infinity)
       releases.push(recordings.close)
       await ready(rack.ready)
-      const following = followTail()
-      let tail: Tail | undefined
+      // The taps leave before Main. Read each pair independently since a
+      // group downstream of a return has already paid the return latency.
+      const timing = mix.timing
+      const skips = taps.length
+        ? taps.map(({ bus, stage }) => Math.round(mix.tapSeconds(bus, stage) * rate))
+        : [timing ? Math.round((timing.sources + timing.returns + timing.master) * rate) : 0]
+      // A short echo on an early outlet can already be over by the time
+      // the last outlet reaches its downbeat. Follow each stereo pair.
+      const following = meters.map(() => followTail())
+      const tails: (Tail | undefined)[] = meters.map(() => undefined)
       // Install the next boundary while still suspended. Offline rendering can
       // outrun an awaited resume and pass the next boundary in a single callback.
       const drive = async () => {
@@ -1437,9 +1468,11 @@ async function render(
           try {
             signal?.throwIfAborted()
             if (wrap && frame >= frames) {
-              const level = Math.max(...meters.flatMap(meter => [...meter.peaks()]))
-              tail = following.read(level, frame + block >= ctx.length)
-              if (tail) return close()
+              for (const [pair, meter] of meters.entries()) {
+                if (tails[pair] || frame < frames + skips[pair]!) continue
+                tails[pair] = following[pair]!.read(Math.max(...meter.peaks()), frame + block >= ctx.length)
+              }
+              if (tails.every(Boolean)) return close()
             }
             update()
             // SCRIPTURE and APOLLO request their next recording as the song runs.
@@ -1459,11 +1492,16 @@ async function render(
       const pumping = drive()
       const [raw] = await Promise.all([ctx.startRendering(), pumping])
       signal?.throwIfAborted()
-      endless ||= !!tail?.audible
+      endless ||= tails.some(tail => tail?.audible)
       done += seconds
       report()
       for (let pair = 0; pair < Math.max(1, taps.length); pair++) {
-        each(wrap || taps.length > 1 ? takePair(raw, pair, frames, tail) : raw, pass, pair)
+        const skip = skips[pair]!
+        each(
+          wrap || reserve || skip || taps.length > 1 ? takePair(raw, pair, frames, skip, tails[pair]) : raw,
+          pass,
+          pair,
+        )
         signal?.throwIfAborted()
       }
     } finally {

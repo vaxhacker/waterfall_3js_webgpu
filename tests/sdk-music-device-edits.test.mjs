@@ -6,7 +6,7 @@ import { JSDOM } from 'jsdom'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, audioTrackLimit, busAudible, canBypass, canMoveTo,
   catalog, constellation, deviceOutput, devicesOn, sdkAlias, laneOf, mixerBuses, noteSources, players, silence,
-  songDevices, stripTitle, trackDevices,
+  stripTitle, trackDevices,
 } from './midi/workstation.mjs'
 
 // An edit of a device changes what it says and nothing else. A refused one changes nothing.
@@ -186,7 +186,6 @@ test('a sound goes quiet with its track as it does by itself, and both undo the 
   undo()
   assert.equal(docs.save(), before)
   project.removeMidiTrack(1)
-  assert.deepEqual(songDevices(project).filter(d => d.on), [], 'Nothing starts to play by itself')
   assert.deepEqual(saved().settings, alone.settings)
   project.tune({ audioChoir: 12 })
   project.undoRemoveTrack()

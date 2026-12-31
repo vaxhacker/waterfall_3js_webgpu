@@ -13,9 +13,9 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
-      export { addDevice, studioApp, trackDevices } from '@waterfallmusic/sdk/track-devices'
+      export { addDevice, studioApp } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
-      export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
+      export { MusicTransport, renderSong, renderStrips } from '@waterfallmusic/sdk/transport'
       export { exportAudio } from '@waterfallmusic/sdk/export-window'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
       export { devices, fresh } from '@waterfallmusic/sdk/constellation/bank'
@@ -37,9 +37,21 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { addDevice, studioApp, trackDevices, MusicProject, MusicTransport, renderSong, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, studioApp, MusicProject, MusicTransport, renderSong, renderStrips, exportAudio, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
+
+function audioBuffer(t) {
+  const old = globalThis.AudioBuffer
+  globalThis.AudioBuffer = class {
+    constructor({ length, sampleRate, numberOfChannels }) {
+      Object.assign(this, { length, sampleRate, numberOfChannels })
+      this.data = Array.from({ length: numberOfChannels }, () => new Float32Array(length))
+    }
+    getChannelData(side) { return this.data[side] }
+  }
+  t.after(() => { if (old) globalThis.AudioBuffer = old; else delete globalThis.AudioBuffer })
+}
 
 class Clock {
   currentTime = 0
@@ -48,7 +60,7 @@ class Clock {
     return {
       context: this,
       gain: {
-        value: 1, cancelScheduledValues() {}, setValueAtTime() {},
+        value: 1, cancelScheduledValues() {}, setValueAtTime() {}, linearRampToValueAtTime() {},
         setTargetAtTime(value) { this.value = value },
       },
       connect(node) { this.to = node; return node },
@@ -182,12 +194,21 @@ function recordingStore(t, result) {
 
 test('an export hears the saved Three Weirs tape set from the first block', async t => {
   const { song } = desk(t)
+  audioBuffer(t)
   const rack = fresh('threeweirs')
   song.setConstellation({ threeweirs: { ...rack, on: true, patch: { ...rack.patch, slot: 1 } } })
   const samples = new Float32Array(1024).fill(.25)
   recordingStore(t, Array(3).fill({ rate: 48000, left: samples, right: samples }))
   globalThis.OfflineAudioContext = class extends Clock {
     tap() { return { node: this.createGain(), close() {} } }
+    updateScene(frame) {
+      this.stage ??= frame.hostedChains.Master[0].create(this.createGain())
+      this.stage.update(true)
+    }
+    get ready() { return this.stage?.ready }
+    get timing() { return { sources: 0, returns: 0, master: 512 / this.sampleRate } }
+    close() { this.stage?.close() }
+    createDelay() { return { ...this.createGain(), delayTime: {} } }
     createScriptProcessor() {
       this.processor = this.createGain()
       return this.processor
@@ -198,10 +219,12 @@ test('an export hears the saved Three Weirs tape set from the first block', asyn
         inputBuffer: { length: 512, getChannelData: () => new Float32Array(512) },
         outputBuffer: { getChannelData: side => side ? new Float32Array(512) : left },
       })
-      return left
+      const raw = new AudioBuffer({ length: this.length, sampleRate: this.sampleRate, numberOfChannels: 2 })
+      raw.getChannelData(0).set(left, 512)
+      return raw
     }
   }
-  const left = await renderSong(song, .02)
+  const left = (await renderSong(song, .02)).getChannelData(0)
   assert.ok(left.some(x => Math.abs(x) > .001))
 })
 
@@ -354,4 +377,98 @@ test('Studio bypass reaches the live and offline graph without deleting saved li
   }
   assert.equal(song.settings.routes.audioBells, 17)
   assert.equal(song.settings.octopus.targets.length, 1)
+})
+
+test('a print keeps both edges of the bar and trims only stages before its tap', async t => {
+  const { song } = desk(t)
+  const bus = song.addAudioTrack()
+  const rate = 48000, frames = 4800
+  const worklet = globalThis.AudioWorkletNode
+  globalThis.AudioWorkletNode = class {}
+  t.after(() => { if (worklet) globalThis.AudioWorkletNode = worklet; else delete globalThis.AudioWorkletNode })
+  song.tune({
+    audioFxFallsGlueMix: 100, audioFxFallsGlueBypass: 0, audioFxFallsGlueLookahead: 2,
+    audioTapeBypass: 0, audioTapeQuality: 1, audioTapeMix: 100,
+  })
+  audioBuffer(t)
+  for (const [stage, delay] of [[undefined, 12 + 480 + 33], ['post', 480], ['mixer', 480], ['pre', 0]]) {
+    globalThis.OfflineAudioContext = class extends Clock {
+      tapSeconds(_, point) { return point === 'pre' ? 0 : this.timing.sources }
+      timing = { sources: 480 / rate, returns: 12 / rate, master: 33 / rate }
+      output = this.createGain()
+      tap() { return { node: this.createGain(), close() {} } }
+      async startRendering() {
+        const raw = new AudioBuffer({ length: this.length, sampleRate: rate, numberOfChannels: 2 })
+        for (const data of raw.data) {
+          data[delay + 80] = .5
+          data[delay + frames - 1] = -.25
+        }
+        return raw
+      }
+    }
+    const b = await renderSong(song, frames / rate, stage ? { bus, stage } : undefined)
+    assert.equal(b.length, frames)
+    for (const side of [0, 1]) {
+      const data = b.getChannelData(side)
+      assert.equal(data.findIndex(x => x !== 0), 80, stage)
+      assert.equal(data.at(-1), -.25)
+    }
+  }
+})
+
+test('solo prints and paired stems fold the tail after their own compensated bar', async t => {
+  const { song } = desk(t)
+  const buses = [song.addAudioTrack(), song.addAudioTrack()]
+  const rate = 48000, frames = 4800
+  audioBuffer(t)
+  class Stems extends Clock {
+    constructor(channels, length, hz) {
+      super(channels, length, hz)
+      this.destination = { channelCount: channels }
+      this.delays = channels === 2 ? [4141] : [0, 4096]
+    }
+    timing = { sources: 4096 / rate, returns: 12 / rate, master: 33 / rate }
+    output = this.createGain()
+    createChannelSplitter() { return this.createGain() }
+    createChannelMerger() { return this.createGain() }
+    tap() { return { node: this.createGain(), close() {} } }
+    tapSeconds(bus) { return this.delays[buses.indexOf(bus)] / rate }
+    ear = 0
+    createAnalyser() {
+      const pulse = frames + this.delays[Math.floor(this.ear++ / 2)] + 27
+      return { getFloatTimeDomainData: data => {
+        const age = Math.round(this.currentTime * rate) - pulse
+        data.fill(0)
+        if (age > 0 && age <= data.length && (this.delays.length === 1 || pulse === frames + 27)) data[data.length - age] = .25
+      } }
+    }
+    async startRendering() {
+      const raw = new AudioBuffer({ length: frames + 5000, sampleRate: rate, numberOfChannels: this.destination.channelCount })
+      raw.data.forEach((data, side) => {
+        const start = this.delays[Math.floor(side / 2)]
+        if (start) data[start - 1] = 1
+        data[start + 80] = .5
+        data[start + frames - 1] = -.125
+        // Only the early tap rings. Waiting for the slowest one loses its tail.
+        if (!side) data[start + frames + 27] = .25
+      })
+      return raw
+    }
+  }
+  globalThis.OfflineAudioContext = Stems
+  for (const mixed of [false, true]) {
+    const heard = []
+    await renderStrips(song, buses, frames / rate, { mixed, wrap: true }, (bus, buffer) => {
+      assert.equal(buffer.length, frames)
+      for (const side of [0, 1]) {
+        const expected = new Float32Array(frames)
+        expected[80] = .5
+        expected[frames - 1] = -.125
+        if (!side && (mixed || !heard.length)) expected[27] = .25
+        assert.equal(buffer.getChannelData(side).findIndex((v, i) => v !== expected[i]), -1, bus)
+      }
+      heard.push(bus)
+    })
+    assert.deepEqual(heard, buses)
+  }
 })

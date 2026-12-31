@@ -62,10 +62,11 @@ export function mount(id: Id) {
             : ''
       const output: Output =
         this.output === undefined ? { bus: 'Synth', title: stripName('Synth') } : this.output
-      const played = () => (effect ? blocked('Grains') : output ? blocked(output.bus, output.title) : '')
-      const alert = slot.on
-        ? (!mod ? played() : '') || (effect || spec.sense ? blocked(slot.source) : '')
-        : ''
+      const alert =
+        slot.on && !effect
+          ? (!mod && output ? blocked(output.bus, output.title) : '') ||
+            (spec.sense && slot.source ? blocked(slot.source) : '')
+          : ''
       return panel(
         this.settings.constellation ?? {},
         id,

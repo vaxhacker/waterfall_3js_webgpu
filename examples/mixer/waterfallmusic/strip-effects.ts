@@ -4,7 +4,15 @@ import { warmModels } from '@waterfallsim/studio/scene/audiowarmer-color'
 import { holeFields, holeModels, holePresets } from '@waterfallsim/studio/scene/blkhole-design'
 import { colorFields, colorLabels } from '@waterfallsim/studio/scene/color-catalog'
 import { converterKeys, converterPresets } from '@waterfallsim/studio/scene/converter-design'
-import { availableEffects, emptyChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { Rack } from '@waterfallmusic/sdk/constellation/bank'
+import {
+  availableEffects,
+  emptyChains,
+  insertOrder,
+  type HostedInsert,
+  type RackEffect,
+} from '@waterfallsim/studio/scene/effect-chains'
 import { areaPresets } from '@waterfallsim/studio/scene/environmental-design'
 import { flightPresets } from '@waterfallsim/studio/scene/flight-design'
 import { ventFields, ventPresets } from '@waterfallsim/studio/scene/fumarole-design'
@@ -238,8 +246,8 @@ export function addEffect(s: Settings, track: TrackId, effect: RackEffect, model
 // ── Taking one out and putting it back ──────────────────────────────────
 
 const banks = ['effectChains', 'vintageEQ', 'vintageFX'] as const
-type Rack = Readonly<Record<(typeof banks)[number], unknown>>
-function rackOn(s: Settings, track: TrackId): Rack {
+type RackSettings = Readonly<Record<(typeof banks)[number], unknown>>
+function rackOn(s: Settings, track: TrackId): RackSettings {
   return {
     effectChains: s.effectChains?.[track],
     vintageEQ: s.vintageEQ?.[track],
@@ -277,6 +285,83 @@ export function removeEffect(s: Settings, track: TrackId, effect: RackEffect) {
     return { ...rack, ...(off ? switchEffect({ ...now, ...rack }, track, effect, true) : {}) }
   }
   return { patch, back }
+}
+
+/** Music saves strip addresses in the effect slots. Native settings still
+ * describe just the native sub-sequence, in its actual playback order. */
+export function stripOrder(project: MusicProject, bus: TrackId) {
+  return insertOrder(rackOrder(project.settings, bus), project.inserts.order[bus] ?? [])
+}
+
+type Stage = RackEffect | HostedInsert
+export const insertId = (entry: HostedInsert) => entry.key.slice('constellation:'.length)
+
+/** Renumber only the devices on the edited strip. */
+export function positions(rack: Rack, order: readonly Stage[]) {
+  const next = { ...rack }
+  order.forEach((item, index) => {
+    if (typeof item === 'string') return
+    const id = insertId(item)
+    next[id] = { ...rack[id]!, index }
+  })
+  return next
+}
+
+// A saved device handle may outlive a move or an earlier removal.
+const stageKey = (stage: Stage) => (typeof stage === 'string' ? stage : stage.key)
+
+export function moveEffect(project: MusicProject, bus: TrackId, stage: Stage, to: number) {
+  const order = [...stripOrder(project, bus)]
+  const from = order.findIndex(item => stageKey(item) === stageKey(stage))
+  if (!order[from] || !order[to]) throw RangeError('No such place')
+  if (from === to) return
+  order.splice(to, 0, ...order.splice(from, 1))
+  const native = order.filter((effect): effect is RackEffect => typeof effect === 'string')
+  project.batch(() => {
+    project.tune(arrangeRack(project.settings, bus, native), { keepClock: true })
+    if (order.length !== native.length) project.setConstellation(positions(project.constellation, order))
+  })
+}
+
+/** Restore only this effect, at its old index in today's chain. */
+export function takeEffect(project: MusicProject, bus: TrackId, stage: Stage) {
+  const order = stripOrder(project, bus)
+  const index = order.findIndex(item => stageKey(item) === stageKey(stage))
+  if (index < 0) return () => {}
+  const item = order[index]!
+  const before = project.constellation
+  const strip = project.trackId(bus)
+  const there = project.hasStrip(bus)
+  const native = typeof item === 'string' ? removeEffect(project.settings, bus, item) : undefined
+  const left = order.toSpliced(index, 1)
+  const hosted = !!project.inserts.order[bus]?.length
+  project.batch(() => {
+    if (native) project.tune(native.patch, { keepClock: true })
+    if (hosted) {
+      const rack = positions(before, left)
+      if (typeof item !== 'string') delete rack[insertId(item)]
+      project.setConstellation(rack)
+    }
+  })
+  return () => {
+    if (project.hasStrip(bus) !== there || project.trackId(bus) !== strip) return
+    const now = stripOrder(project, bus)
+    if (typeof item === 'string' && now.includes(item)) return
+    if (typeof item !== 'string' && project.constellation[insertId(item)]) return
+    const next = now.toSpliced(Math.min(index, now.length), 0, item)
+    project.batch(() => {
+      if (native) project.tune(native.back(project.settings), { keepClock: true })
+      if (!hosted && !project.inserts.order[bus]?.length) return
+      const rack: Rack = {}
+      // Preserve the order of the saved keys on a plain undo.
+      for (const key of Object.keys({ ...before, ...project.constellation })) {
+        const slot =
+          typeof item !== 'string' && insertId(item) === key ? before[key] : project.constellation[key]
+        if (slot) rack[key] = slot
+      }
+      project.setConstellation(positions(rack, next))
+    })
+  }
 }
 
 // ── Factory programs ────────────────────────────────────────────────────

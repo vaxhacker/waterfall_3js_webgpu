@@ -2,7 +2,7 @@ import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
-import { openMenu, popovers } from './music-dropdown.mjs'
+import { popovers } from './music-dropdown.mjs'
 import { Script } from 'node:vm'
 import { build } from 'esbuild'
 import { JSDOM } from 'jsdom'
@@ -95,7 +95,7 @@ test('two copies of Falls Forever edit independent snapshots and show independen
   assert.equal(initial[id].patch.rate, 3)
   assert.equal(initial[id].on, false)
   assert.deepEqual(calls, [1, 1])
-  assert.equal(api.readRack(snapshots[1]).millwheel.source, 'Wf33')
+  assert.equal(api.readRack(snapshots[1]).millwheel.strip, 'Master')
   const detached = a.querySelector('.power')
   api.render(api.nothing, a)
   detached.click()
@@ -107,16 +107,15 @@ test('two copies of Falls Forever edit independent snapshots and show independen
   assert.deepEqual(listeners, [])
 })
 
-test('empty rack input selection and guitar patch edits stay in their own roots', t => {
+test('insert power and guitar patch edits stay in their own roots', t => {
   const { api, roots: [a, b], window, listeners } = fixture(t)
   let rack = {}
   const patch = {}
   api.render(api.devicePanel(rack, 'millwheel', next => { rack = next }), a)
   api.render(api.guitarFace('Amp', patch, values => Object.assign(patch, values)), b)
-  const source = a.querySelector('select[aria-label="Input strip"]')
-  source.value = 'Drums'
-  source.dispatchEvent(new window.Event('change', { bubbles: true }))
-  assert.equal(api.readRack(rack).millwheel.source, 'Drums')
+  assert.equal(a.querySelector('select[aria-label="Input strip"]'), null)
+  a.querySelector('.power').click()
+  assert.equal(api.readRack(rack).millwheel.on, true)
   assert.deepEqual(patch, {})
   b.querySelector('button[aria-label="Amp"]').click()
   assert.deepEqual(patch, { audioAmpBypass: 1 })
@@ -131,8 +130,8 @@ test('a host can name the strips in the Input menu without changing what a choic
   const { api, roots: [a, b], window } = fixture(t)
   let rack = {}
   const change = next => { rack = next }
-  api.render(api.devicePanel(rack, 'millwheel', change, { stripName: id => 'Audio · ' + id }), a)
-  api.render(api.devicePanel(rack, 'millwheel', change), b)
+  api.render(api.devicePanel(rack, 'headwater', change, { stripName: id => 'Audio · ' + id }), a)
+  api.render(api.devicePanel(rack, 'headwater', change), b)
   const [named, plain] = [a, b].map(root => root.querySelector('select[aria-label="Input strip"]'))
   const names = select => [...select.options].map(option => option.textContent)
   assert.ok(names(plain).includes('Drums'))
@@ -140,7 +139,7 @@ test('a host can name the strips in the Input menu without changing what a choic
   assert.equal(named.selectedOptions[0].textContent, 'Audio · Wf33')
   named.selectedIndex = names(plain).indexOf('Drums')
   named.dispatchEvent(new window.Event('change', { bubbles: true }))
-  assert.equal(api.readRack(rack).millwheel.source, 'Drums')
+  assert.equal(api.readRack(rack).headwater.source, 'Drums')
 })
 
 test('an instrument warns about the strip it plays on, by the name in the Audio Mixer', async t => {
@@ -231,10 +230,8 @@ test('the chain editor and the picker preview use the strip names and the right 
     project.tune({ [api.mixKey('Falls', 'Mute')]: 0 })
   }
   const preview = await draw(api.previewDevice(project, transport, 2, 'constellation:millwheel'))
-  const input = [...preview.querySelectorAll('music-dropdown')].find(menu => menu.label === 'Input strip')
-  const rows = (await openMenu(input)).map(row => row.textContent.trim())
-  assert.deepEqual(rows, ['Falls', 'Synth', 'Wf33', 'Drums', 'Field', 'Drone', 'Bells'].map(bus => api.stripTitle(project, bus)))
-  assert.equal(rows[0], 'Lead')
+  assert.ok(![...preview.querySelectorAll('music-dropdown')].some(menu => /Input strip|Output/.test(menu.label)))
+  assert.equal(preview.querySelector('[role=status]')?.textContent.trim() ?? '', '')
 })
 
 test('changing instruments disconnects the old editor and retains host MIDI assignments', t => {

@@ -173,7 +173,8 @@ test('factory programs start from the dial defaults and expose only eligible mod
     assert.equal(slot.on, false, id)
     assert.ok(spec.dials.length && spec.presets.length, id)
     assert.deepEqual(Object.keys(slot.patch).sort(), spec.dials.map(d => d.key).sort(), id)
-    assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
+    if (spec.kind === 'effect') assert.equal(slot.destinations, undefined, id)
+    else assert.equal(slot.destinations.length, spec.outputs ?? 4, id)
     for (const dial of spec.dials) {
       assert.equal(slot.patch[dial.key], dial.value, id + '/' + dial.key)
       const key = id + '/' + dial.key
@@ -220,8 +221,8 @@ test('all 14 Pluggo ports survive song exchange alongside the original Millwheel
   const rack = {}
   for (const [pr, id] of Object.entries(pluggo)) {
     assert.ok(bank.ids.includes(id), '#' + pr + ' ' + id)
-    if (bank.devices[id].kind !== 'effect') addDevice(source.project, 1, 'constellation:' + id)
-    const slot = source.project.constellation[id] ?? bank.fresh(id)
+    addDevice(source.project, 1, 'constellation:' + id)
+    const slot = structuredClone(source.project.constellation[id])
     rack[id] = { ...slot, on: true, level: Number(pr) % 100 }
   }
   assert.equal(Object.keys(rack).length, 14)

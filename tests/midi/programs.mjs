@@ -55,7 +55,7 @@ export const names = ({ source }, bank) => source().list().filter(p => p.bank ==
 /** Every device in turn takes seconds, so three files share the catalog. */
 export const sweep = (part, parts) => test('every device on a track starts on Default, and each factory program loads exactly and can be found again · part ' + part, () => {
   let programs = 0
-  const rows = catalog().filter(entry => !entry.offTrack)
+  const rows = catalog()
   assert.ok(rows.length > 150)
   for (const { key, title } of rows.filter((_, i) => i % parts === part - 1)) {
     const d = device(key)

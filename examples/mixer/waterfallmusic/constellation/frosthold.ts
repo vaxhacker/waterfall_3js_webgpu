@@ -321,17 +321,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       else dsp.pulse(e.time, e.step)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
-        connect(live, event => live.port.postMessage(event))
-      })
-      .catch(fallback)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(ctx, 'wf-frosthold', { outputChannelCount: [2] })
+      connect(live, event => live.port.postMessage(event))
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || (last && device.dials.every(d => d.key === 'spectrum' || p[d.key] === last?.[d.key])))
         return
@@ -387,6 +387,7 @@ export const device: Module = {
   id: 'frosthold',
   title: 'Frosthold',
   kind: 'effect',
+  bufferFrames: 1024,
   accent: '#ff63b3',
   help: 'Capture freezes eight spectra. Frozen decay sets the time to fall by 60 dB after each capture. At zero, Hold sustains the sound while playback runs. Hide spectrum skips drawing the gain mask.',
   dials: [

@@ -247,23 +247,22 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     input.connect(script)
     script.connect(output)
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) offline()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) offline()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const node = new AudioWorkletNode(ctx, 'wf-wildrice', {
-          outputChannelCount: [2],
-          processorOptions: plan,
-        })
-        input.connect(node)
-        node.connect(output)
-        live = node
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const node = new AudioWorkletNode(ctx, 'wf-wildrice', {
+        outputChannelCount: [2],
+        processorOptions: plan,
       })
-      .catch(offline)
-
+      input.connect(node)
+      node.connect(output)
+      live = node
+    })
   return {
     input,
+    ready,
     update(p) {
       if (closed || dials.every(d => last[d.key] === p[d.key])) return
       last = { ...p }
@@ -295,6 +294,7 @@ export const device: Module = {
   id: 'wildrice',
   title: 'Wild Rice Cooker',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   accent: '#ffbb75',
   help: 'Tap the cooker to freeze the last window. Draw a pitch curve for each grain. Mess enables the curve and Offset scales it by Mod amount. Dry grains replay the capture at normal pitch.',

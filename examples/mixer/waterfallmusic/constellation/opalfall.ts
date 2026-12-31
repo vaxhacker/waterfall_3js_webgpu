@@ -553,17 +553,17 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
       else engine.pulse(m.time, m.step, m.seconds)
     })
   }
-  if ('startRendering' in ctx || !ctx.audioWorklet) fallback()
+  let ready: Promise<void> | undefined
+  if (!ctx.audioWorklet) fallback()
   else
-    void install(ctx)
-      .then(() => {
-        if (closed) return
-        const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
-        start(live, m => live.port.postMessage(m))
-      })
-      .catch(fallback)
+    ready = install(ctx).then(() => {
+      if (closed) return
+      const live = new AudioWorkletNode(ctx, 'wf-opalfall', { outputChannelCount: [2] })
+      start(live, m => live.port.postMessage(m))
+    })
   return {
     input,
+    ready,
     update(p, root, tempo) {
       if (
         closed ||
@@ -658,6 +658,7 @@ export const device: Module = {
   title: 'Opal Falls Arcade',
   accent: '#87f7da',
   kind: 'effect',
+  bufferFrames: 512,
   patterns: true,
   help: 'Pick a bumper to tune a tap. Its ring shows the chance of an echo. Set Shifted taps to zero for plain delay. Alternate taps follow clock swing. Latch records the next interval, then loops it.',
   dials,

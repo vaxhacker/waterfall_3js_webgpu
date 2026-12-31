@@ -1,3 +1,4 @@
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { deviceDefaults, readDevicePatch } from '@waterfallmusic/sdk/constellation/parameters'
 import { pulseInstrument } from '@waterfallmusic/sdk/constellation/pulse'
 import * as rainradar from '@waterfallmusic/sdk/constellation/rainradar'
@@ -149,7 +150,7 @@ export const devices: Record<string, RackDevice> = {
 export type Id = string
 export const ids = Object.keys(devices) as Id[]
 export function levelDial(spec: Module): Dial {
-  const label = spec.kind === 'modulator' ? 'Depth' : spec.kind === 'effect' ? 'Return' : 'Level'
+  const label = spec.kind === 'modulator' ? 'Depth' : spec.kind === 'effect' ? 'Mix' : 'Level'
   return {
     key: 'level',
     label,
@@ -175,8 +176,11 @@ export interface Slot {
   on: boolean
   level: number
   patch: Patch
-  source: (typeof sources)[number]
-  destinations: string[]
+  source?: (typeof sources)[number]
+  destinations?: string[]
+  /** Only strip effects have an address in the audio rack. */
+  strip?: TrackId
+  index?: number
 }
 export type Rack = Partial<Record<Id, Slot>>
 export type OwnerRole = 'autonomous' | 'modulator'
@@ -207,15 +211,16 @@ export function panelDials(spec: Module, editor: boolean) {
   if (editor || !(spec.patterns ?? spec.kind === 'instrument')) return spec.dials
   return spec.dials.filter(d => spec.tone?.includes(d.key)).map(d => ({ ...d, hidden: false }))
 }
-export function fresh(id: Id): Slot {
+export function fresh(id: Id, strip: TrackId = 'Master', index = 0): Slot {
   if (!Object.hasOwn(devices, id)) throw RangeError('Unknown Constellation device')
   const spec = devices[id]!
   return {
     on: false,
     level: levelDial(spec).value,
     patch: defaultsFor(spec),
-    source: 'Wf33',
-    destinations: Array<string>(spec.outputs ?? 4).fill(''),
+    ...(spec.kind === 'effect'
+      ? { strip, index }
+      : { source: 'Wf33', destinations: Array<string>(spec.outputs ?? 4).fill('') }),
   }
 }
 
@@ -280,7 +285,31 @@ export function readRack(value: unknown): Rack | null {
     if (!Object.hasOwn(devices, id)) throw TypeError('Unknown Constellation device ' + id)
     const spec = devices[id]!
     const slot = fields(entry)
-    const { on, level, channel, rhythm } = slot
+    const { on, level, channel, rhythm, strip, index } = slot
+    if (spec.kind === 'effect') {
+      // The song reader checks the address against the actual strips and order.
+      if (
+        Object.keys(slot).length !== 5 + Number('rhythm' in slot) ||
+        typeof strip !== 'string' ||
+        !/^[A-Za-z][A-Za-z0-9]*$/.test(strip) ||
+        !Number.isSafeInteger(index) ||
+        typeof index !== 'number' ||
+        index < 0 ||
+        typeof on !== 'boolean' ||
+        !valid(level, 0, 100) ||
+        ('rhythm' in slot && (!valid(rhythm, 0, rhythms.length - 1) || !Number.isInteger(rhythm)))
+      )
+        throw TypeError('Invalid strip effect ' + id)
+      result[id] = {
+        ...(typeof rhythm === 'number' ? { rhythm } : {}),
+        on,
+        level,
+        strip: strip as TrackId,
+        index,
+        patch: readDevicePatch(spec, slot.patch),
+      }
+      continue
+    }
     const source = sources.find(bus => bus === slot.source)
     if (
       Object.keys(slot).length !== 5 + Number('rhythm' in slot) + Number('channel' in slot) ||
@@ -336,7 +365,7 @@ export function routed(rack: Rack, tick: number, windows?: ReadonlyMap<Id, Float
     const attack = slot.patch.noteSource
       ? latestAttack(grid, slot.channel || 1, tick, slot.patch.noteFilter)
       : undefined
-    slot.destinations.forEach((name, index) => {
+    slot.destinations?.forEach((name, index) => {
       const target = destinations.get(name)
       if (!target) return
       const original = rack[target.id]

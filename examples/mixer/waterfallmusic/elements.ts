@@ -48,7 +48,7 @@ export interface PanelTransport {
   /** The host may report a muted or unavailable signal path. */
   alert?: string
   /** The name of a mixer strip in the Input menu. Defaults to its ID. */
-  stripName?: (id: Slot['source']) => string
+  stripName?: (id: NonNullable<Slot['source']>) => string
   editor?: boolean
   /** A titlebar around the panel shows the power and the presets. */
   titled?: boolean
@@ -109,7 +109,7 @@ const panel = directive(
       const tune = (values: Patch) => this.patch(values)
       const { stripName = String } = transport
       const inlet =
-        spec.kind === 'effect' || spec.sense
+        spec.sense && slot.source
           ? html`<label>Input
           ${rowMenu(
             html,
@@ -124,7 +124,7 @@ const panel = directive(
       const wiring = new Map<string, string>()
       for (const [owner, sender] of Object.entries(rack)) {
         if (owner === id || !sender) continue
-        sender.destinations.forEach((key, i) => {
+        sender.destinations?.forEach((key, i) => {
           if (!key) return
           occupied.add(key)
           const target = destinations.get(key)
@@ -132,7 +132,8 @@ const panel = directive(
             wiring.set(target.dial.key, devices[owner]!.title + ' · ' + (i + 1) + (sender.on ? '' : ' · Off'))
         })
       }
-      const targets = slot.destinations.map(key => {
+      const outputs = slot.destinations ?? []
+      const targets = outputs.map(key => {
         const target = destinations.get(key)
         if (!target) return { name: 'Unassigned', value: 0 }
         const { id, dial } = target
@@ -141,10 +142,10 @@ const panel = directive(
       })
       const outlets = spec.modulate
         ? html`<div class="sockets">
-      ${slot.destinations.map((name, i) => {
+      ${outputs.map((name, i) => {
         const assign = (key: string) => {
           if (key && (!destinations.has(key) || occupied.has(key))) return
-          const next = slot.destinations.map(v => (v === key ? '' : v))
+          const next = outputs.map(v => (v === key ? '' : v))
           next[i] = key
           this.edit({ destinations: next })
         }
@@ -152,7 +153,7 @@ const panel = directive(
         const target = destinations.get(name)
         const state = target ? (rack[target.id]?.on ? 'Mapped' : 'Destination off') : 'Free'
         return html`<label>${label} · ${state}
-          ${guard([...slot.destinations, ...occupied], () =>
+          ${guard([...outputs, ...occupied], () =>
             rowMenu(
               html,
               { label },
@@ -182,7 +183,7 @@ const panel = directive(
         dials: mod ? spec.dials.filter(dial => dial.key !== 'noteSource') : spec.dials,
         on: slot.on,
         change: tune,
-        alert: slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
+        alert: spec.kind !== 'effect' && slot.on && !slot.level ? 'Level zero' : (transport.alert ?? ''),
         toggle: () => this.edit({ on: !slot.on }),
         titled: transport.titled,
         level: { dial: levelDial(spec), value: slot.level, change: level => this.edit({ level }) },

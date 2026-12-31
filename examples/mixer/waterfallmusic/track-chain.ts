@@ -26,6 +26,7 @@ import {
   onStrip,
   parseKey,
   placeExists,
+  effectLocations,
   placeLabel,
   sharedWith,
   stripOf,
@@ -498,7 +499,7 @@ export class MusicTrackChain extends SequencePanel {
     if (!track) return nothing
     if (device.index === undefined) return html`<span class="shared">Fixed last</span>`
     const { title, key } = device.entry
-    const effect = key.slice('strip:'.length) as RackEffect
+    const effect = key.startsWith('strip:') ? (key.slice(6) as RackEffect) : (`host:${key}` as const)
     // An old EQ+ sits before the first insert and shares the tap there.
     const stage = effect === 'EQ+' && this.project.settings.vintageEQ?.[track] ? 'Channel' : effect
     return html`<stereo-meter compact .bus=${track} .stage=${stage} .label=${title + ' output'}
@@ -528,7 +529,7 @@ export class MusicTrackChain extends SequencePanel {
       here.some(one => key === one || (one.startsWith('strip:') && key.startsWith(one + ':')))
     const present = new Set(entries.map(({ key }) => key).filter(taken))
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
-      .present=${present} .elsewhere=${bus ? undefined : this.away}
+      .present=${present} .elsewhere=${effectLocations(project, bus ? undefined : this.away)}
       .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
       .programs=${(key: string) => programsFor(place, key)} .names=${(key: string) => programNames(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {

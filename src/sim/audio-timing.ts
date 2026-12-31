@@ -3,7 +3,7 @@ import { converter } from '@waterfallsim/studio/scene/converter-design'
 import { converterLatency } from '@waterfallsim/studio/scene/converter-kernel'
 import { atAudioTime, glideLead } from '@waterfallsim/sdk/audio/nodes'
 import { bindingDefault, channelIds, deviceKeys, isReturn, type Binding, type ChannelId, type KeyMap } from '@waterfallsim/studio/scene/insert-design'
-import { effectOrder, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { effectOrder, hostedOrder, type HostedChains, type EffectChains, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { aheadSeconds } from '@waterfallsim/studio/scene/glue-design'
 import { towFactor } from '@waterfallsim/studio/scene/undertow-design'
 import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenue'
@@ -12,7 +12,7 @@ import { avenueSeconds, type AvenueRack } from '@waterfallsim/studio/scene/avenu
  * longest insert sets the wait for its stage. Serial stages add. */
 export type MixTiming = Readonly<{ sources: number; returns: number }>
 export const immediate: MixTiming = { sources: 0, returns: 0 }
-export type TimingState = Partial<Record<Binding, number>> & { effectChains?: EffectChains; avenue?: AvenueRack | null; highQualityAudio?: number }
+export type TimingState = Partial<Record<Binding, number>> & { hostedChains?: HostedChains; effectChains?: EffectChains; avenue?: AvenueRack | null; highQualityAudio?: number }
 const stages = channelIds.map(id => ({ id, aux: isReturn(id), key: deviceKeys(id) }))
 
 // This is also the time a replacement rack needs to prime its kernel.
@@ -81,7 +81,8 @@ export const alignmentFill = (stageSeconds: number) => Math.max(.012, stageSecon
 
 /** Seconds spent in this channel's devices, before compensating for its peers. */
 export function channelSeconds(s: TimingState, id: ChannelId, rate: number, worklets: boolean, key = deviceKeys(id)) {
-  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) +
+  const extra = hostedOrder(s, id).reduce((n, effect) => n + effect.frames(rate, worklets), 0)
+  return rackSeconds(s, key, effectOrder(s, id), rate, worklets) + extra / rate +
     (worklets ? avenueSeconds(s.avenue?.[id]?.patch, rate) : 0)
 }
 

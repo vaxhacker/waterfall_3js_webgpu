@@ -3,7 +3,7 @@ import { test } from 'node:test'
 import { readFileSync } from 'node:fs'
 import {
   MusicDocuments, MusicProject, MusicTransport, addDevice, addStripDevice, addableDevices, appDirectory, availableEffects, catalog,
-  constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, songDevices, stripDevices,
+  constellation, deviceBank, findDevices, fresh, generators, indexDevices, mixerBuses, stripDevices,
   studioApp, synonyms, trackDevices, vintageUnits,
 } from './midi/workstation.mjs'
 
@@ -24,7 +24,6 @@ const notes = (sequence, track, slot = sequence.playingSlot(track)) =>
     steps: Array.from({ length: 24 }, (_, i) => ({ note: 60 + (i % 5), velocity: i % 3 ? 0 : 90, gate: 70 })),
   })
 const effects = [...availableEffects('Master'), 'Avenue']
-const listening = ['trailglass', 'gritmill', 'stackshack', 'tinharp', 'darwin']
 const studio = [
   'drums', 'infinity', 'agate', 'tekher', 'synth', 'steel', 'didgeridoo', 'bells', 'rainmaker', 'sankyoku', 'chant',
   'choir', 'drone', 'brin', 'city', 'carrier', 'wf2080', 'panford', 'leakypipe', 'falls', 'noisemachine', 'fire',
@@ -203,15 +202,15 @@ test('a chain lists the order the signal takes, and a move never changes the sou
 })
 
 test('every device that fits a track goes there, is heard, comes off without a trace and comes back', t => {
-  const fits = catalog().filter(row => !row.offTrack && row.key !== 'px')
-  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + effects.length + 15)
+  const fits = catalog().filter(row => row.key !== 'px')
+  assert.equal(fits.length, 16 + deviceBank.size + 32 + 2 + 6 + 13 + 17 + 30 + 19 + effects.length + 15)
   for (const { key, kind, scope } of fits) {
     const { project, docs } = desk(t)
     const n = project.addMidiTrack()
     const other = project.addMidiTrack()
     const uid = addDevice(project, n, key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
-    const effect = key.startsWith('strip:')
+    const effect = key.startsWith('strip:') || (key.startsWith('constellation:') && kind === 'effect')
     // A circuit goes into EQ+, so that is the device on the strip.
     assert.equal(device?.entry.key, effect ? key.split(':', 2).join(':') : key)
     assert.throws(() => addDevice(project, n, key), /already on this/, key)
@@ -227,7 +226,7 @@ test('every device that fits a track goes there, is heard, comes off without a t
     assert.ok(!trackDevices(project, n).some(d => d.uid === uid), key)
     assert.deepEqual(project.tracks.audio, audio, key + ' leaves the audio track')
     assert.equal(project.audioInputs().size, 0, key + ' leaves no route')
-    assert.ok(!songDevices(project).some(d => d.on), key + ' stops')
+    if (effect && scope === 'song') assert.equal(project.constellation[key.split(':')[1]], undefined)
     assert.equal(typeof undo, 'function')
     undo()
     assert.equal(docs.save(), before, key)
@@ -315,37 +314,6 @@ test('a bypassed instrument is still an instrument on its track', t => {
   assert.deepEqual(keys(project, n), ['px'])
 })
 
-test('songDevices names everything that cannot live on a track, and why', t => {
-  const { project } = desk(t)
-  const n = project.addMidiTrack()
-  const off = catalog().filter(row => row.offTrack)
-  const count = kind => off.filter(row => row.key.startsWith('constellation:') && row.kind === kind).length
-  assert.deepEqual([count('instrument'), count('effect'), count('modulator')], [0, 19, 0])
-  assert.equal(off.length, 19)
-  const rows = songDevices(project)
-  assert.deepEqual(rows.map(d => d.entry.key).sort(), off.map(row => row.key).sort())
-  for (const { entry, reason, on, settings, setOn } of rows) {
-    assert.match(reason, /^[A-Z].*\.$/, entry.key)
-    assert.equal(on, false, entry.key)
-    const before = JSON.stringify(project.describe())
-    assert.throws(() => addDevice(project, n, entry.key), new RegExp('cannot go on a track'), entry.key)
-    assert.equal(JSON.stringify(project.describe()), before)
-    if (entry.key.startsWith('constellation:')) {
-      assert.ok(settings && setOn, entry.key)
-      setOn(true)
-      assert.equal(songDevices(project).find(d => d.uid === entry.key).on, true)
-      setOn(false)
-    }
-  }
-
-  for (const id of [...listening, 'cascade8']) {
-    const key = 'constellation:' + id
-    addDevice(project, n, key)
-    assert.ok(!songDevices(project).some(d => d.uid === key), id)
-    assert.ok(keys(project, n).includes(key), id)
-  }
-})
-
 test('every device with numbers takes its factory programs and reads them back', t => {
   const { project } = desk(t)
   const n = project.addMidiTrack()
@@ -369,7 +337,6 @@ test('every device with numbers takes its factory programs and reads them back',
   const { tempo } = project.sequence
   let programs = 0
   for (const row of catalog()) {
-    if (row.offTrack) continue
     const uid = row.key === 'px' ? n + ':px' : addDevice(project, n, row.key)
     const device = trackDevices(project, n).find(d => d.uid === uid)
     check(device.entry, device.settings)
@@ -377,7 +344,6 @@ test('every device with numbers takes its factory programs and reads them back',
     const undo = row.key === 'px' ? undefined : device.remove()
     assert.ok(undo || row.key === 'px')
   }
-  for (const { entry, settings } of songDevices(project)) check(entry, settings)
   assert.ok(programs > 1200, programs + ' programs')
   assert.equal(project.sequence.tempo, tempo)
 })
@@ -446,6 +412,7 @@ function everything(project) {
   })
   const rack = {}
   Object.entries(constellation).forEach(([id, { midi, kind }], i) => {
+    if (kind === 'effect') return
     const slot = fresh(id)
     const watching = midi && kind === 'modulator'
     rack[id] = {
@@ -457,8 +424,8 @@ function everything(project) {
     }
   })
   project.setConstellation(rack)
-  Object.entries(constellation).forEach(([id, { midi, kind }], i) => {
-    if (!midi && kind !== 'effect') addDevice(project, (i % 16) + 1, 'constellation:' + id)
+  Object.entries(constellation).forEach(([id, { midi }], i) => {
+    if (!midi) addDevice(project, (i % 16) + 1, 'constellation:' + id)
   })
   mixerBuses.slice(0, 5).forEach(({ id }, i) => {
     for (const [at, effect] of effects.entries()) if (at % 5 === i) addStripDevice(project, id, 'strip:' + effect)
@@ -474,7 +441,6 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
   const played = JSON.stringify(project.sequence.messages())
   const read = target => {
     catalog()
-    for (const d of songDevices(target)) d.settings?.read()
     return target.tracks.midi.map(n => trackDevices(target, n).map(d => (d.settings?.read(), d.uid)))
   }
   const listed = read(project)
@@ -488,7 +454,7 @@ test('a song that uses every bank opens and saves byte for byte, whatever reads 
   assert.equal(copy.save(), file)
   const shown = new Set(listed.flat().map(uid => uid.replace(/^\d+:|@\d+$/g, '').replace(/^strip:[^:]+/, 'strip')))
   for (const row of catalog())
-    if (!row.offTrack && !/^generator:|^strip:EQ\+:/.test(row.key)) assert.ok(shown.has(row.key), row.key)
+    if (!/^generator:|^strip:EQ\+:/.test(row.key)) assert.ok(shown.has(row.key), row.key)
 })
 
 test('undoRemoveTrack restores every device of every track', t => {
@@ -512,12 +478,10 @@ test('a sound that leaves its track goes quiet without editing its patch', t => 
   const { project } = desk(t)
   project.addMidiTrack()
   project.tune({ audioBells: 33 })
-  const free = () => songDevices(project).find(d => d.entry.key === 'studio:bells')
   addDevice(project, 1, 'studio:bells')
-  assert.equal(free(), undefined)
   assert.equal(project.settings.audioBells, 33)
   const undo = on(project, 1, 'studio:bells').remove()
-  assert.equal(free(), undefined, 'It does not start to play by itself')
+  assert.equal(project.audioInputs().size, 0, 'It does not start to play by itself')
   undo()
   assert.equal(project.settings.audioBells, 33)
   assert.equal(on(project, 1, 'studio:bells').entry.title, 'Belfry')
@@ -543,12 +507,8 @@ test('effects have one plain folder per type', () => {
 
 test('a picker is offered exactly what a track or a strip takes', t => {
   const { project } = desk(t)
-  const n = project.addMidiTrack()
   const offered = addableDevices('track')
-  assert.equal(offered.length + songDevices(project).length, catalog().length)
-  assert.ok(offered.every(e => !e.offTrack))
-  for (const { key, offTrack } of catalog())
-    if (offTrack) assert.throws(() => addDevice(project, n, key), { message: new RegExp(offTrack) }, key)
+  assert.deepEqual(offered, catalog())
   const effects = addableDevices('strip')
   assert.ok(effects.every(e => e.kind === 'effect' && offered.includes(e)))
   for (const entry of catalog()) {
