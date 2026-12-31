@@ -108,7 +108,7 @@ function selectPilot(state: Face, i: (typeof pilots)[number]) {
 function pilotPanel({ patch, change }: Face) {
   const i = patch.pilot!,
     accent = suits[i]!
-  const stereo = Math.round(pan(i, patch.spread!) * 100)
+  const stereo = Math.round(pan(i, patch.spread!, patch.bend) * 100)
   const fader = (key: string, label: string, max: number, step: number, unit = '') => {
     const field = key + i,
       value = patch[field]!
@@ -135,7 +135,7 @@ function pilotPanel({ patch, change }: Face) {
       <span>${stereo ? Math.abs(stereo) + '% ' + (stereo < 0 ? 'L' : 'R') : 'Center'}</span>
     </div>
     ${fader('speed', 'Base speed', 10, 0.01, '×')}
-    ${fader('depth', 'FM depth', 10, 0.01)}
+    ${patch['from' + i] ? fader('depth', 'FM depth', 10, 0.01) : html`<div></div>`}
     ${fader('level', 'Volume', 0.25, 0.001)}
     <button type="button" aria-pressed=${!!patch.tone}
       style="font-size:12px;font-weight:650;display:flex;justify-content:center;align-items:center;gap:6px;border-radius:18px"
@@ -192,7 +192,7 @@ function matrix({ patch, change }: Face) {
 }
 
 export const face: Draw = state => html`
-  <div style="padding:6px;border-radius:14px;background:radial-gradient(ellipse at 70% 10%,#55386c,transparent 60%),
+  <div ?data-otter-strip=${!state.patch.tone} style="padding:6px;border-radius:14px;background:radial-gradient(ellipse at 70% 10%,#55386c,transparent 60%),
     linear-gradient(150deg,#2c2754,#11132a);border:1px solid #766593">
     <div style="display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px">
       ${pilots.map(i => selectPilot(state, i))}
