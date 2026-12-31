@@ -230,6 +230,7 @@ test('a report needs every device, sound and bend, and says what is missing', ()
   assert.throws(() => make([{ ...full, tour: undefined }], ['']), /warm\/1: needs a full run/)
   assert.throws(() => make([full], table, ['warm/1', 'limiter/4x4']), /Missing: limiter\/4x4\./)
   assert.throws(() => make([full, full], table), /Too many: warm\/1$/)
+  assert.throws(() => make([full], [...table, 'warm/9\tkick\t1\t1']), /a device that is not in this version/)
   // Without the raw column the first bend would pass for the raw sound.
   const bent = table.map(row => row.split('\t').toSpliced(2, 1).join('\t'))
   assert.throws(() => make([full], bent), /the bends of this version/)

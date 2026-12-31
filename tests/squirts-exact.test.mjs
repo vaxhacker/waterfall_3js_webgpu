@@ -680,8 +680,8 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     holed.silent.map(s => s.stop),
     ['acid, spin'],
   )
-  const lost = (family, silent, id = device.id) =>
-    findings({ ...device, id, family }, {}, [], undefined, { ...wire, silent }).map(f => f.kind)
+  const lost = (family, silent, id = device.id, at = rate) =>
+    findings({ ...device, id, family }, {}, [], undefined, { ...wire, silent }, at).map(f => f.kind)
   assert.deepEqual([lost('warm', holed.silent), lost('vent', holed.silent)], [['tour-silent'], ['tour-silent']])
   // A gate that stays shut below -50 dB, on a tour with one faint sound. Shut both
   // times, so no fault. The same silence from a clear sound is one, unless a filter did it.
@@ -723,8 +723,8 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
   assert.ok(gate.silent.length > 5 && gate.silent.every(s => s.stop.startsWith('faint') && s.alone < -100))
   assert.deepEqual(lost('undertow', gate.silent), [])
   // What real filters did, and what a mute with some hiss left would do in their place:
-  // device, stop, level in, on the tour and by itself.
-  for (const [id, stop, into, out, alone, kinds] of [
+  // device, stop, level in, on the tour and by itself, findings and rate.
+  for (const [id, stop, into, out, alone, kinds, at] of [
     // The Ladder at 44.1, 96 and 192 kHz. It takes out a tone that high, but not all of it.
     ['vent/3', 'intersample, tremolo', -3, -104.5, -104.5, []],
     ['vent/3', 'intersample, spin', -3, -107.6, -114.7, []],
@@ -734,7 +734,11 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     // It passes the clicks of a surge, and crushed to 4 kHz the tone is nearly a constant.
     ['vent/3', 'intersample, surge', -3, -106, -106, ['tour-silent']],
     ['vent/3', 'intersample, crush', -3, -106, -106, ['tour-silent']],
-    ['vent/1', 'intersample, tremolo', -3, -106, -106, ['tour-silent']],
+    // Two more filters take the tone out where it is four times as high, and only there.
+    ['vent/1', 'intersample, tremolo', -3, -108.7, -109.9, [], 192000],
+    ['vent/1', 'intersample, tremolo', -3, -108.7, -109.9, ['tour-silent'], 48000],
+    ['vent/4', 'intersample, sweep', -8, -105, -101.1, [], 192000],
+    ['vent/4', 'intersample, sweep', -8, -140, -140, ['tour-silent'], 192000],
     // The TB-303 opens further for a whisper after a rest. A mute takes more than that.
     ['vent/4', 'whisper, sweep', -74, -103.2, -81, []],
     ['vent/4', 'whisper, sweep', -74, -110, -81, ['tour-silent']],
@@ -746,7 +750,7 @@ test('the tour names the right sound, leaves a wire alone and catches a device t
     ['undertow/6', 'whisper, sweep', -74, -120.1, -120.2, []],
   ])
     assert.deepEqual(
-      lost(id.split('/')[0], [{ stop, family: 'test', in: into, out, alone }], id),
+      lost(id.split('/')[0], [{ stop, family: 'test', in: into, out, alone }], id, at),
       kinds,
       [id, stop, out, alone].join(' '),
     )

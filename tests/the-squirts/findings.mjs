@@ -7,18 +7,25 @@ const dips = { limiter: 2, glue: 6, warm: 6 }
 // not clear it. So they may be up to 3 dB off when a sound returns after the tour,
 // but like everything else they have to be right again after a few seconds of it.
 const memory = { glue: 3, warm: 3 }
-// Two filters fall silent on the tour and are right to. Both were measured from 44.1
-// to 192 kHz.
-// The Ladder is a low-pass, and "intersample" is a tone at a quarter of the rate. With
-// these three bends -102 to -129 dB of it are left. With the others more, because they
-// click or come down in pitch. -140 dB is a silence without a single sample, which no
-// filter makes out of a tone.
-const rejects = ({ id }, { stop, out, alone }) =>
-  id === 'vent/3' && /^intersample, (backwards|tremolo|spin)$/.test(stop) && Math.min(out, alone) > -139
+// "intersample" is a tone at a quarter of the rate, 12 kHz at 48 and 48 kHz at 192.
+// Three filters take it out so well that less than -100 dB is left, which is their job.
+// For each, the rate where that starts and the bends it happens with. The other bends
+// click or come down in pitch, and more is left of them. All six filters were measured
+// at 44.1, 48, 96, 176.4 and 192 kHz.
+const steady = {
+  'vent/1': [176400, 'raw', 'ring', 'tremolo', 'spin'],
+  'vent/3': [44100, 'backwards', 'tremolo', 'spin'],
+  'vent/4': [176400, 'sweep', 'tremolo'],
+}
+// -140 dB is a silence without a single sample. No filter makes that out of a tone.
+const rejects = ({ id }, { stop, out, alone }, rate) => {
+  const [from, ...bends] = steady[id] ?? [Number.POSITIVE_INFINITY]
+  return rate >= from && bends.some(bend => stop === `intersample, ${bend}`) && Math.min(out, alone) > -139
+}
 // The TB-303 is the only one that follows the loudness. After a rest it opens 22 dB
 // further for this whisper than between other sounds.
 const opens = ({ id }, { stop, out, alone }) => id === 'vent/4' && stop === 'whisper, sweep' && alone - out < 25
-export function findings(device, exact, sounds, flips, tour) {
+export function findings(device, exact, sounds, flips, tour, rate) {
   // `size` is how bad it is in the unit of that finding, for sorting.
   const out = [],
     say = (kind, size, text) => out.push({ id: device.id, name: device.name, kind, size, text })
@@ -125,7 +132,7 @@ export function findings(device, exact, sounds, flips, tour) {
     // - It was 30 dB louder by itself, even if that is still too faint to hear.
     // - A clear sound went in, and nothing came out either time.
     const lost = tour.silent.filter(
-      s => (s.alone > -90 && !opens(device, s)) || s.alone - s.out >= 30 || (s.in >= -60 && !rejects(device, s)),
+      s => (s.alone > -90 && !opens(device, s)) || s.alone - s.out >= 30 || (s.in >= -60 && !rejects(device, s, rate)),
     )
     if (lost.length)
       say('tour-silent', lost.length, `goes silent ${lost.length} times on the tour, first on ${lost[0].stop}`)

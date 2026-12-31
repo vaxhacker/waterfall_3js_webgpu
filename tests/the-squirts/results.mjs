@@ -24,6 +24,8 @@ export function results(devices, table, ids, bends) {
     extra = devices.map(d => d.id).filter((id, i, all) => !ids.includes(id) || all.indexOf(id) !== i)
   if (missing.length || extra.length)
     throw Error(`No page, because a full run has every device once. Missing: ${missing}. Too many: ${extra}`)
+  if (rows.some(([id]) => !ids.includes(id)))
+    throw Error('No page, because tour.tsv has a device that is not in this version')
   if (head.join('\t') !== ['device', 'sound', ...bends].join('\t'))
     throw Error('No page, because tour.tsv does not have the bends of this version')
   for (const { id, sounds } of devices) {

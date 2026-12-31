@@ -92,7 +92,7 @@ export function examine(device, rate, { tones, sounds: heard, patterns, track })
     tour,
     // Every stop of the tour. The runner moves these to their own file.
     stops,
-    findings: findings(device, exact, sounds, flips, tour),
+    findings: findings(device, exact, sounds, flips, tour, rate),
   }
 }
 
