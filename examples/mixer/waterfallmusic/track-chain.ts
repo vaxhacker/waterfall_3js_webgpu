@@ -1,12 +1,11 @@
 import { html, nothing, type PropertyValues } from 'lit'
 import { guard } from 'lit/directives/guard.js'
 import { repeat } from 'lit/directives/repeat.js'
-import { toggleButton } from '@waterfallsim/sdk/controls'
 import type { MidiInputs } from '@waterfallsim/studio/controls/midi-input'
 import { emit } from '@waterfallsim/studio/ui/events'
-import type { Action } from '@waterfallsim/studio/ui/action-menu'
 import { icon } from '@waterfallsim/studio/ui/icons'
-import { RackDevice } from '@waterfallsim/studio/ui/rack-device'
+import type { RackDevice } from '@waterfallsim/studio/ui/rack-device'
+import '@waterfallsim/studio/ui/rack-device'
 import '@waterfallsim/studio/ui/stereo-meter'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
@@ -46,27 +45,14 @@ import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import type { DeviceKind, Program, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+import { DevicePrograms, forgetPrograms } from '@waterfallmusic/sdk/programs'
+import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
 import styles from './track-chain.css'
 import falls from './mixer-falls.webp'
 
-// Until the shared titlebar has a power button and a window button, the chain
-// draws both beside the device. Delete `plainBar` once it does.
-const plainBar = !('power' in RackDevice.prototype)
-
 const effects: readonly DeviceKind[] = ['effect']
-
-/** The presets of a device as its titlebar shows them. */
-export interface PresetView {
-  readonly program: { readonly name: string; readonly edited: boolean; readonly id?: string | undefined }
-  readonly programs: readonly Program[]
-  readonly actions: readonly Action[]
-  step(by: 1 | -1): void
-  load(id: string): void
-  act(id: string, bar: EventTarget | null): Promise<void>
-}
 
 /** What a person did with the devices of a song in this session. */
 interface Views {
@@ -114,7 +100,6 @@ export class MusicTrackChain extends SequencePanel {
     windows: { attribute: false },
     context: { attribute: false },
     input: { attribute: false },
-    programs: { attribute: false },
     windowed: { type: Boolean, reflect: true },
     only: { attribute: false },
     shut: { state: true },
@@ -129,8 +114,6 @@ export class MusicTrackChain extends SequencePanel {
   declare windows?: DeviceWindows | undefined
   declare context?: DeviceContext | undefined
   declare input?: MidiInputs | undefined
-  /** The presets of each device. */
-  declare programs?: { view(device: TrackDevice): PresetView | undefined } | undefined
   /** This view fills a window. */
   declare windowed: boolean
   /** Show one device, by uid, and leave out the rest of the chain. */
@@ -139,6 +122,7 @@ export class MusicTrackChain extends SequencePanel {
   declare private shut?: boolean
   /** Why the last device could not be added. */
   declare private refusal?: string
+  private readonly presets = new DevicePrograms(this)
   private levels?: ChainLevels
   private subscription: AbortController | undefined
   private timer: number | undefined
@@ -267,7 +251,7 @@ export class MusicTrackChain extends SequencePanel {
     const uid = this.install(key)
     if (uid === undefined) return
     const added = this.devices.find(device => device.uid === uid)
-    if (program !== undefined && added) this.programs?.view(added)?.load(program)
+    if (program !== undefined && added) this.presets.view(added)?.load(program)
     // Steps that a generator had replaced were here all along.
     viewsOf(this.project).folded.delete(uid)
     this.renew()
@@ -289,6 +273,7 @@ export class MusicTrackChain extends SequencePanel {
     const { uid, entry } = device
     const out = !!windows?.isOut(place, uid)
     const restore: unknown = device.remove()
+    forgetPrograms(uid)
     if (typeof restore !== 'function') return
     const forget = () => {
       if (removals.get(project) !== removal) return
@@ -354,7 +339,7 @@ export class MusicTrackChain extends SequencePanel {
     const folded = out || (alone ? !!this.shut : viewsOf(this.project).folded.has(uid))
     const tap = this.tap(devices, index)
     const removable = canRemove(device)
-    const presets = this.programs?.view(device)
+    const presets = this.presets.view(device)
     return html`<rack-device role="region" data-uid=${uid} data-device=${key.slice(key.indexOf(':') + 1)}
       aria-label=${`${this.name} · ${title}`} .heading=${title} .number=${index + 1}
       .offset=${alone ? undefined : device.index} .length=${group.filter(d => d.index !== undefined).length}
@@ -372,7 +357,7 @@ export class MusicTrackChain extends SequencePanel {
       @power-device=${(e: CustomEvent<boolean>) => device.setBypassed(!e.detail)}
       @step-program=${(e: CustomEvent<1 | -1>) => presets?.step(e.detail)}
       @choose-program=${(e: CustomEvent<string>) => presets?.load(e.detail)}
-      @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget)}
+      @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget as RackDevice)}
       @break-out=${() => this.breakOut(uid)}>
       <div slot="status" class="state">${
         drawn
@@ -386,7 +371,7 @@ export class MusicTrackChain extends SequencePanel {
         tap === undefined
           ? nothing
           : html`<music-note-meter data-tap .tap=${tap} .label=${title + ' notes out'} .tone=${'out'}></music-note-meter>`
-      }${plainBar ? this.bar(device, out) : nothing}</div>
+      }</div>
       ${
         out
           ? nothing
@@ -418,21 +403,10 @@ export class MusicTrackChain extends SequencePanel {
     const { audio } = this.project
     return this.transport.playing && audio.enabled ? audio.meterLevels : undefined
   }
-  private bar(device: TrackDevice, out: boolean) {
-    const { uid, bypassed } = device
-    const { title } = device.entry
-    return html`${
-      canBypass(device)
-        ? toggleButton({ text: 'Bypass', label: 'Bypass ' + title, pressed: bypassed }, () =>
-            device.setBypassed(!bypassed),
-          )
-        : nothing
-    }${this.windows && this.only === undefined ? this.windowKey(title, out, uid) : nothing}`
-  }
-  private windowKey(title: string, out: boolean, uid?: string) {
-    const label = out ? `Show the ${title} window` : `Open ${title} in its own window`
+  private windowKey() {
+    const label = 'Open the device chain in its own window'
     return html`<button type="button" class="square" aria-label=${label} title=${label}
-      @click=${() => this.breakOut(uid)}>${icon('open', 15)}</button>`
+      @click=${() => this.breakOut()}>${icon('open', 15)}</button>`
   }
 
   /** One button that adds any device. */
@@ -468,7 +442,7 @@ export class MusicTrackChain extends SequencePanel {
       )}</div>
       <p class="reason" role="status">${this.refusal || reason}</p>
       <div class="keys">${undo}${empty ? nothing : this.adder()}${
-        windows && !this.windowed ? this.windowKey('the device chain', false) : nothing
+        windows && !this.windowed ? this.windowKey() : nothing
       }</div>
     </div>`
   }

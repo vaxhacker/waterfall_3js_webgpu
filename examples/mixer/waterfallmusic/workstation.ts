@@ -12,6 +12,7 @@ import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/i
 import { midiEffectsApp } from '@waterfallmusic/sdk/midi-effects-panel'
 import { samplerApp } from '@waterfallmusic/sdk/sampler'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { forgetPrograms } from '@waterfallmusic/sdk/programs'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
 import { html } from 'lit'
 import { createRef, ref } from 'lit/directives/ref.js'
@@ -358,6 +359,8 @@ export function createWorkstation(
   launcherOnly(shell, scope.signal)
   omitSimulationSources(shell, scope.signal)
   omitParameters(shell, Object.keys(withoutSceneEffects), scope.signal)
+  // The devices of another song have their own settings, not edits of these presets.
+  documents.addEventListener('change', () => forgetPrograms(), { signal: scope.signal })
   // Space plays the song from anywhere. On a disclosure it still opens and
   // closes it, because the page would otherwise claim the key first.
   shell.addEventListener(

@@ -101,10 +101,6 @@ rack-device {
 .state music-note-meter {
   width: 84px;
 }
-.state button {
-  min-height: 26px;
-  padding-block: 2px;
-}
 .out,
 .shared {
   white-space: nowrap;
@@ -238,8 +234,7 @@ music-add-device {
   }
 }
 @media (pointer: coarse) {
-  .rackbar button,
-  .state button {
+  .rackbar button {
     min-height: 36px;
   }
   .square {
