@@ -1,4 +1,6 @@
+import { pickOption } from './music-dropdown.mjs'
 import assert from 'node:assert/strict'
+import { closeDevice, openDevice } from './sdk-music-tracks.mjs'
 
 async function checkInstrument(page) {
   await page.evaluate(() => {
@@ -151,8 +153,8 @@ export async function samplerChecks(page) {
   const button = name => host.getByRole('button', { name, exact: true })
   const pad = n => host.locator('.pad').nth(n - 1)
   const state = () => page.evaluate(() => window.waterfallMusic.project.sampler.describe())
-  const open = () => page.evaluate(() => window.waterfallMusic.desktop.open('sampler'))
-  const close = () => page.evaluate(() => window.waterfallMusic.desktop.close('sampler'))
+  const open = () => openDevice(page, 'sampler')
+  const close = () => closeDevice(page, 'sampler')
   const viewport = page.viewportSize()
   // A consumer can audition a pad without mounting its panel. Global Stop
   // must release that output even while a second pad is still opening.
@@ -171,11 +173,14 @@ export async function samplerChecks(page) {
     return events
   })
   assert.deepEqual(auditions,[true,false,true,false])
-  const original = await state()
-  assert.equal(original.channel, 0)
-  assert.equal(original.pads.length, 16)
-  assert.ok(original.pads.every(slot => slot === null))
+  const blank = await state()
+  assert.equal(blank.channel, 0)
+  assert.equal(blank.pads.length, 16)
+  assert.ok(blank.pads.every(slot => slot === null))
+  await page.evaluate(() => window.waterfallMusic.project.addMidiTrack())
   await open()
+  const original = await state()
+  assert.deepEqual(original, { ...blank, channel: 1 }, 'It plays from the track it is on')
   await button('Sample WF-33').waitFor()
   assert.equal(await host.locator('.pad').count(), 16)
   await page.evaluate(() => {
@@ -239,7 +244,7 @@ export async function samplerChecks(page) {
   await page.keyboard.press('Escape')
   await page.mouse.up()
   assert.deepEqual(await state(), loaded)
-  assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.active), 'sampler')
+  assert.equal(await page.evaluate(() => window.waterfallMusic.launcher.active), 'sampler')
   await move(0.05)
   await page.mouse.down()
   await move(0.25)
@@ -262,7 +267,7 @@ export async function samplerChecks(page) {
   await button('Reverse').click()
   assert.equal(await host.getByRole('combobox', { name: 'Sampler MIDI input' }).count(), 0)
   await page.evaluate(() => window.waterfallMusic.project.sampler.route({ channel: 3 }))
-  await host.getByRole('combobox', { name: 'Sampler mapping' }).selectOption('16')
+  await pickOption(host.getByRole('combobox', { name: 'Sampler mapping' }), 'Keys · Pad 16')
   const edited = await state()
   assert.equal(edited.channel, 3)
   assert.equal(edited.keyPad, 16)
@@ -295,12 +300,12 @@ export async function samplerChecks(page) {
     }
   }
   await close()
-  const apps = await page.evaluate(() => window.waterfallMusic.desktop.apps.map(a => a.id))
+  const apps = await page.evaluate(() => window.waterfallMusic.launcher.apps.map(a => a.id))
   const sources = [['input', 'input-source'], ['tracefossil', 'tracefossil-studio'], ['windover', 'windover-studio']]
   // Some source editors only ship with the expanded instrument bank.
   assert.ok(apps.includes('input'))
   for (const [id, tag] of sources.filter(([id]) => apps.includes(id))) {
-    await page.evaluate(id => window.waterfallMusic.desktop.open(id), id)
+    await openDevice(page, id)
     const panel = page.locator(tag).first()
     await panel.waitFor({state:'attached'})
     assert.equal(await panel.locator('input[type=file]').count(), 0, id)
@@ -308,10 +313,10 @@ export async function samplerChecks(page) {
       await panel.locator('#source').waitFor({state:'attached'})
       assert.equal(await panel.locator('option[value=File]').count(), 0)
     }
-    await page.evaluate(id => window.waterfallMusic.desktop.close(id), id)
+    await closeDevice(page, id)
   }
   await page.reload()
-  assert.deepEqual(await state(), original)
+  assert.deepEqual(await state(), blank)
   await checkInstrument(page)
   // One remaining note addresses the top pad. A dry renderer test alone would
   // miss a sampler that was disconnected from export or bypassed the strip.

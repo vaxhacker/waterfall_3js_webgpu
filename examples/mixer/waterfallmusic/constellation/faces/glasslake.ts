@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -217,11 +218,17 @@ function pane(state: Face, pitch: boolean) {
           </svg>
           ${label}
         </span>
-        <select aria-label=${`${label} sine`}
-          style="font:12px monospace;padding:4px;color:#ffdd94;border-color:#908466;background:#17282d"
-          @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${values.map((_, i) => html`<option value=${i + 1} .selected=${i + 1 === selected}>Sine ${pad(i + 1)}</option>`)}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: label + ' sine',
+            style: 'font:12px monospace;padding:4px;color:#ffdd94;border-color:#908466;background:#17282d',
+            min: 1,
+            choices: values.map((_, i) => 'Sine ' + pad(i + 1)),
+          },
+          selected,
+          n => change({ [key]: n }),
+        )}
       </div>
       <div style="display:grid;grid-template-columns:1.2fr 1fr;gap:7px;align-items:center;min-width:0">
         ${

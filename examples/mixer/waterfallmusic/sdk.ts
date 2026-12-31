@@ -2,6 +2,7 @@ export * from '@waterfallmusic/sdk/controllers'
 export * from '@waterfallmusic/sdk/sequence'
 export * from '@waterfallmusic/sdk/project'
 export * from '@waterfallmusic/sdk/receiver'
+export * from '@waterfallmusic/sdk/returns'
 export * from '@waterfallmusic/sdk/transport'
 export * from '@waterfallmusic/sdk/ui'
 export * from '@waterfallmusic/sdk/monitor'
@@ -17,7 +18,7 @@ export type {
   Source,
   Control,
 } from '@waterfallmusic/sdk/devices/types'
-export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+export { deviceBank, defaultsFor, patchFor, processDevice, startFor } from '@waterfallmusic/sdk/devices/bank'
 export * from '@waterfallmusic/sdk/midi-meter'
 export * from '@waterfallmusic/sdk/midi-mixer'
 export * from '@waterfallmusic/sdk/midi-output'

@@ -26,6 +26,7 @@ import type { TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/generators/panel'
+import '@waterfallmusic/sdk/midi-effects-panel'
 import '@waterfallmusic/sdk/sampler'
 import dusk from './cascade-dusk.webp'
 import firelight from './cascade-firelight.webp'
@@ -36,8 +37,9 @@ import amber from './cascade-amber.webp'
 /** What only the desk around a track can supply. A device that needs a part
  * its host leaves out keeps its place in the chain and shows no panel. */
 export interface DeviceContext {
-  /** The panel of a Studio instrument, such as `wf33`. */
-  studio?(id: string): TemplateResult
+  /** The panel of a Studio instrument, such as `wf33`. With a project it is a
+   * picture of the window as that song has it. */
+  studio?(id: string, picture?: MusicProject): TemplateResult
   /** Record the current WF-33 pattern, for the sampler. */
   capture?(): AudioBuffer
 }
@@ -111,6 +113,11 @@ function effectView(project: MusicProject, enabled: EffectFace['enabled'], pause
   }
 }
 
+/** Studio draws these panels. The mark tells them that a titlebar shows the presets. */
+function studioView(id: string, { studio }: DeviceContext) {
+  return studio ? html`<div data-titled>${studio(id)}</div>` : nothing
+}
+
 const views: Record<string, View> = {
   chain(id, { project, transport, device }) {
     if (isBasic(id)) return basicView(id, device)
@@ -141,6 +148,8 @@ const views: Record<string, View> = {
   generator: (id, { project, transport, device }) =>
     html`<music-generator titled .model=${id as GeneratorId} .sequence=${project.sequence} .transport=${transport}
       .channel=${device.channel} .track=${laneOf(device)}></music-generator>`,
+  'midi-effects': (_, { project, device }) =>
+    html`<midi-effects-panel titled .sequence=${project.sequence} .track=${laneOf(device)}></midi-effects-panel>`,
   constellation: (id, { project, transport, device }) =>
     html`<div @tune=${(event: CustomEvent<{ constellation: Rack }>) => {
       // Rack edits belong to the song, outside the Studio settings listener.
@@ -152,6 +161,8 @@ const views: Record<string, View> = {
       editor: true,
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
+      titled: true,
+      scene: project.scene,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)
@@ -165,16 +176,16 @@ const views: Record<string, View> = {
     const view = effectView(project, project.audio.enabled, !transport.playing)
     if (track !== 'Master' && track !== 'TapeA' && track !== 'TapeB')
       view.stripName = project.audioLabel(track)
-    return html`<div @tune=${(event: CustomEvent<Partial<Settings>>) => {
+    return html`<div data-titled @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()
       project.tune(event.detail)
     }}>${effectFace(track, effect, view)}${vintageFace(track, effect, view)}</div>`
   },
-  wf33: (_, { context }) => context.studio?.('wf33') ?? nothing,
+  wf33: (_, { context }) => studioView('wf33', context),
   sampler: (_, { project, context }) =>
     html`<midi-sampler .sampler=${project.sampler} .sequence=${project.sequence}
       .capture=${context.capture}></midi-sampler>`,
-  studio: (id, { context }) => context.studio?.(id) ?? nothing,
+  studio: (id, { context }) => studioView(id, context),
 }
 
 /** The face of any device on a track. The same one goes into a chain and a window. */
@@ -192,6 +203,7 @@ const widths: Record<string, number> = {
   strip: 890,
   chain: 760,
   px: 1034,
+  'midi-effects': 820,
   constellation: 890,
   sampler: 820,
   studio: 890,
@@ -220,7 +232,10 @@ export function previewDevice(
   const { sequence } = project
   const { tempo, length } = sequence
   const channel = typeof place === 'number' ? place : 1
-  if (key === avenue.key) return html`<music-avenue inert></music-avenue>`
+  if (key === avenue.key) {
+    const device = devicesOn(project, place).find(device => device.entry.key === key)
+    return html`<music-avenue inert .device=${device} .owner=${project.tracks}></music-avenue>`
+  }
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
     const track = to === 'source' || to === 'off' ? 'Master' : to
@@ -230,6 +245,7 @@ export function previewDevice(
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
+      titled: true,
       settings: { ...project.settings, constellation: project.constellation },
     })}`
   if (bank === 'generator')
@@ -240,17 +256,18 @@ export function previewDevice(
       .channel=${channel}></midi-step-editor>`
   if (bank === 'sampler')
     return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
-  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank) ?? nothing
+  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank, project) ?? nothing
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
+    const { values } = sequence.chain(channel)
     return html`<section style=${`padding:24px;font:20px/1.5 system-ui;color:white;background:#102832;box-shadow:inset 0 0 0 2px #7dd6bc;${scenes}`}>
       <h3 style="margin:0;color:#9dffe1">${name}</h3>
-      ${fields.map(field => midiControls[field].label).join(' · ')}
+      ${fields.map(field => `${midiControls[field].label} ${values[field]} ${midiControls[field].unit}`).join(' · ')}
     </section>`
   }
   const d = deviceBank.get(id)
   if (!d) return nothing
   const score = { notes: [], controls: [], channel, length, tempo }
-  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still, { titled: d.id === 'legowelt' })}</div>`
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, { ...defaultsFor(d), ...sequence.chain(channel).patches?.[id] }, still, { titled: d.id === 'legowelt' })}</div>`
 }

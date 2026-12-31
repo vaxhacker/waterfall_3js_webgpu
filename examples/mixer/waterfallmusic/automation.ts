@@ -5,7 +5,6 @@ import { lowestA, highestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
 import { divisions, target } from '@waterfallsim/studio/scene/px24'
 import type { Parameter } from '@waterfallsim/studio/scene/settings'
-import type { Desktop } from '@waterfallsim/studio/ui/desktop'
 import { musicParameters, type MusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
 import { midiEffectFields } from '@waterfallmusic/sdk/midi-effects'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
@@ -164,7 +163,13 @@ export function musicCommands(
   transport: MusicTransport,
   controls: MusicControllers,
   _mixer: MusicMixer,
-  desktop: Desktop,
+  /** The windows by name. A `Desktop` lists its apps, a launcher the devices too. */
+  desktop: {
+    readonly apps: readonly { readonly id: string; readonly title: string }[]
+    readonly active: string | undefined
+    isOpen(id: string): boolean
+    close(id: string): void
+  },
   launch: (id: string) => unknown,
 ): AppCommand[] {
   const { sequence, sampler } = project
@@ -511,7 +516,7 @@ export function musicCommands(
     command(
       'set_app',
       'Show or close a window',
-      'Open, raise or close a named music window via the desktop launcher.',
+      'Open, raise or close a named music window. A device opens where it plays, on the selected track first. For a device on no track the picker opens instead, and the song stays as it is.',
       { id: text, open: flag },
       ['id', 'open'],
       async ({ id, open }) => {

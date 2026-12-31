@@ -1,4 +1,4 @@
-import { preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
+import { held, preparedSample, sampleDial } from '@waterfallmusic/sdk/constellation/legowelt'
 import type { Dial, Frame, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
 
 // Intervals above the shared root. A voicing holds scale degrees, so a
@@ -36,7 +36,7 @@ const hidden = (key: string, label: string, value: number, max = 100): Dial => (
   hidden: true,
 })
 const dials: Dial[] = [
-  sampleDial('sourceCard', 'Plectrum', 2),
+  sampleDial('sourceCard', 'Plectrum', held(2)),
   { key: 'blend', label: 'Sample pick', value: 38, min: 0, max: 100, step: 1, unit: '%' },
   { key: 'scale', label: 'Scale', value: 2, min: 0, max: scales.length - 1, step: 1, choices: scales },
   { key: 'transpose', label: 'Transpose', value: 0, min: -12, max: 12, step: 1, unit: ' st' },
@@ -353,11 +353,11 @@ export const device: Module = {
   tone: ['sourceCard', 'blend', 'band', 'spread', 'space', ...axes],
   dials,
   presets: [
-    { name: 'Honey wire', patch: { sourceCard: 2, scale: 2, seed: 77 } },
+    { name: 'Honey wire', patch: { sourceCard: held(2), scale: 2, seed: 77 } },
     {
       name: 'Porcelain',
       patch: {
-        sourceCard: 6,
+        sourceCard: held(6),
         scale: 7,
         seed: 382,
         blend: 83,
@@ -376,7 +376,7 @@ export const device: Module = {
     {
       name: 'Wire brush',
       patch: {
-        sourceCard: 3,
+        sourceCard: held(3),
         scale: 12,
         seed: 891,
         blend: 0,
@@ -395,7 +395,7 @@ export const device: Module = {
     {
       name: 'Night ferry',
       patch: {
-        sourceCard: 5,
+        sourceCard: held(5),
         scale: 6,
         seed: 1405,
         blend: 68,

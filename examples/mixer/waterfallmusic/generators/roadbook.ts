@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // All intervals are subdivisions of the host sixteenth. The transport owns swing and tuning.
@@ -341,10 +342,8 @@ function menu(
   items: readonly string[],
   start = 0,
 ) {
-  return html`<select aria-label=${label} style=${cap + 'width:100%;color:#ffedc8;background:#10232b;border-color:#41636b'}
-    @change=${(e: Event) => change({ [id]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-    ${items.map((text, i) => html`<option value=${i + start} .selected=${p[id] === i + start}>${text}</option>`)}
-  </select>`
+  const style = cap + 'width:100%;color:#ffedc8;background:#10232b;border-color:#41636b'
+  return choiceMenu(html, { label, style, min: start, choices: items }, p[id]!, n => change({ [id]: n }))
 }
 function slider({ html, patch: p, change }: Face, id: string, label: string, min = 0) {
   const value = p[id]!

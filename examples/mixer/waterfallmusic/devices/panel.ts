@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
 import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
@@ -5,8 +6,8 @@ import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
 import { guard } from 'lit/directives/guard.js'
-import { indexedSelect, rangeInput, selectField } from '@waterfallsim/sdk/controls'
-import { defaultsFor, patchFor, deviceView } from '@waterfallmusic/sdk/devices/bank'
+import { rangeInput } from '@waterfallsim/sdk/controls'
+import { patchFor, deviceView, startFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Device, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { openValue } from '@waterfallmusic/sdk/devices/types'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -66,12 +67,12 @@ function drawPanel(
   audition?: Face['audition'],
 ) {
   const n = score.channel
-  // The guitar face owns its program selector, including dry/wet recall.
+  // The guitar face owns its power and program selector where no titlebar has them.
   if (guitarDevices.some(model => model === d)) {
     registerGuitar()
     const before = deviceView(d, score, tick, now)
     return html`<div class="unit" data-model=${d.id} data-kind=${d.kind}>
-      ${d.face({ ...before, html, svg, illustratedDial, patch, change })}
+      ${d.face({ ...before, html, svg, illustratedDial, patch, change, titled })}
     </div>`
   }
   // Custom faces can own all edits while the host supplies program recall.
@@ -87,7 +88,7 @@ function drawPanel(
     d.dials.every(f => f.key === d.viewKey || p[f.key] === patch[f.key]),
   )
   const buildControls = (advanced: boolean) => {
-    const fields = d.dials.filter(field => !!field.advanced === advanced)
+    const fields = d.dials.filter(field => !field.hidden && !!field.advanced === advanced)
     if (!fields.length) return null
     return html`<div class="deviceControls" ?data-advanced=${advanced}>${fields.map(field => {
       const value = patch[field.key]!
@@ -103,15 +104,7 @@ function drawPanel(
             ${field.choices.length === 2 ? html`<i data-position=${index}></i>` : null}
             ${field.choices[index]}
           </span>
-          ${selectField(
-            { label: name },
-            field.choices.map((label, i) =>
-              field.reserved?.includes(field.min + i)
-                ? null
-                : html`<option value=${field.min + i} .selected=${i === index}>${label}</option>`,
-            ),
-            v => set(Number(v)),
-          )}
+          ${choiceMenu(html, { ...field, step: 1, label: name }, value, set)}
         </label>`
       }
       // A linear scale makes adjacent levels and numbered lanes easy to compare.
@@ -150,16 +143,14 @@ function drawPanel(
         <h3>${d.title}</h3>
       </div>
       <label>Program <b aria-hidden="true">${program < 0 ? '––' : String(program + 1).padStart(2, '0')}</b>
-        ${indexedSelect(
-          { label: d.title + ' program' },
-          ['Custom', ...d.presets.map(p => p.name)],
-          program + 1,
-          i => {
-            if (i) change(programs[i - 1]!)
-          },
+        ${choiceMenu(
+          html,
+          { label: d.title + ' program', placeholder: 'Custom', choices: d.presets.map(p => p.name) },
+          program,
+          i => change(programs[i]!),
         )}
       </label>
-      <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
+      <button type="button" @click=${() => change(startFor(d))}>Reset</button>
     </div>`
     }
     ${

@@ -11,17 +11,22 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'device-launcher', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
-        "export { programSource, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { programSource, programsFor, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
+        "export { presetSheet, presetTags, presetWords } from '@waterfallmusic/sdk/preset-tags'",
         "export { instruments } from '@waterfallsim/studio/ui/instrument-catalog'",
         "export { MidiInputs } from '@waterfallsim/studio/controls/midi-input'",
         "export { deviceBank } from '@waterfallmusic/sdk/devices/bank'",
         "export { generators } from '@waterfallmusic/sdk/generators/bank'",
         "export { devices as constellation, fresh } from '@waterfallmusic/sdk/constellation/bank'",
-        "export { busAudible, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
-        "export { findDevices, indexDevices, synonyms } from '@waterfallmusic/sdk/device-finder'",
+        "export { busAudible, checkedReturns, createMixer, mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'",
+        "export { mixTiming } from '@waterfallsim/studio/scene/audio-timing'",
+        "export { audioNodes } from '@waterfallsim/sdk/audio/nodes'",
+        "export { defaults } from '@waterfallsim/studio/scene/settings'",
+        "export { findDevices, indexDevices, presetFinder, synonyms } from '@waterfallmusic/sdk/device-finder'",
+        "export { deviceStories } from '@waterfallmusic/sdk/device-stories'",
         "export { availableEffects } from '@waterfallsim/studio/scene/effect-chains'",
         "export { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'",
         "export { appDirectory } from '@waterfallsim/studio/ui/app-directory'",
@@ -35,12 +40,14 @@ const { outputFiles } = await build({
   footer: { js: '//# sourceURL=midi-workstation.js' },
 })
 export const {
-  addable, addTo, canBypass, canRemove, isSource, programSource, stepProgram, forgetPrograms, instruments, mixKey,
+  addable, addTo, canBypass, canRemove, isSource, programSource, programsFor, stepProgram, forgetPrograms, instruments,
+  presetSheet, presetTags, presetWords,
+  spareStrips, createMixer, checkedReturns, mixerBuses, mixKey, mixTiming, audioNodes, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
-  renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,
+  renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceNames, devicesOn, placeExists,
   placeLabel, laneOf, stripOf, songDevices, stripDevices, addStripDevice, addableDevices, deviceBank,
-  generators, constellation, fresh, mixerBuses, availableEffects, vintageUnits, appDirectory, findDevices,
-  indexDevices, synonyms, busAudible, canMoveTo, deviceOutput,
+  generators, constellation, fresh, availableEffects, vintageUnits, appDirectory, findDevices,
+  indexDevices, presetFinder, synonyms, deviceStories, busAudible, canMoveTo, deviceOutput,
   channelTitle, channelHeading, stripTitle, stripHeading, players, TrackLevels, audioTrackLimit, renderSong,
 } = await import('data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64'))

@@ -1,5 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html, type PropertyValues } from 'lit'
-import { indexedSelect, toggleButton } from '@waterfallsim/sdk/controls'
+import { toggleButton } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { DocumentHistory } from '@waterfallsim/sdk/history'
 import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -299,11 +301,12 @@ export class MidiSampler extends EventTarget {
     this.replace(pad, { ...slot, settings: s }, group && `${pad}/${group}`)
   }
 
-  render(sequence: StepSequence): AudioBuffer | undefined {
+  /** `version` is the sound version of the song, which decides how it pans. */
+  render(sequence: StepSequence, version?: number): AudioBuffer | undefined {
     const bank = this.history.value
     const { channel } = this.routing
     if (!channel || !bank.pads.some(Boolean)) return
-    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds)
+    return this.renderPart(decodePart(channel, sequence.messages()), sequence.seconds, undefined, version)
   }
 
   /** Audition an edited pad at its root without writing notes or changing mixer settings. */
@@ -366,6 +369,7 @@ export class MidiSampler extends EventTarget {
     { notes, volume, expression, expressionChanges, pan }: ReturnType<typeof decodePart>,
     seconds: number,
     preview?: number,
+    version?: number,
   ) {
     const bank = this.history.value
     if (!volume || (!expression && !expressionChanges)) return
@@ -403,10 +407,13 @@ export class MidiSampler extends EventTarget {
     if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
     // Pan afterwards, so moving a loud pad to one side never distorts it.
+    // Older songs were turned down first, so overlapping pads clipped less.
     if (output) {
       const sides = [output.getChannelData(0), output.getChannelData(1)] as const
+      const place = () => pan !== 64 && placeStereo(...sides, midiPan(pan, version))
+      if (version === 0) place()
       for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      if (pan !== 64) placeStereo(...sides, midiPan(pan))
+      if (version !== 0) place()
     }
     return output
   }
@@ -632,9 +639,12 @@ export class SamplerPanel extends SequencePanel {
     return html`<article aria-label="MIDI sampler">
       <header><strong>S / 16</strong><span>SAMPLER</span><span>${channel ? 'MIDI CH ' + digits(channel) : 'No MIDI input'}</span></header>
       <div class="ports">
-        <label>Map ${indexedSelect(
-          { label: 'Sampler mapping' },
-          ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+        <label>Map ${choiceMenu(
+          html,
+          {
+            label: 'Sampler mapping',
+            choices: ['16 pads', ...padNumbers.map(n => 'Keys · Pad ' + digits(n))],
+          },
           keyPad,
           v => bank.route({ keyPad: v }),
         )}</label>
@@ -675,13 +685,14 @@ export class SamplerPanel extends SequencePanel {
       header strong { color:#ffa278; font:italic 900 20px Arial,sans-serif; margin-right:4px }
       header span:last-child,.history,.load { margin-left:auto }
       .ports { padding:7px 0; gap:8px 12px }
-      button,select,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
-      button,select { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
+      button,music-dropdown,input { border-radius:4px; border:1px solid #64616c; color:#20202a; font:bold 12px Arial,sans-serif; padding:5px 8px; min-height:40px; min-width:0 }
+      music-dropdown { --drop-focus:#085cca }
+      button,music-dropdown { background:linear-gradient(#fffff9,#cccad0); box-shadow:inset 0 1px white,0 2px 1px #33303f77; cursor:pointer }
       button:disabled { color:#605c69; box-shadow:none; background:#cccbd0; cursor:default }
       button:enabled:hover { border-color:#101020; filter:brightness(1.08) }
       button:enabled:hover:not(.pad):not([aria-pressed=true]) { color:#242134; background:#fff4dd }
       button:active:enabled,button[aria-pressed=true] { background:#34303c; color:#fff4dd; box-shadow:inset 0 2px 3px #0009 }
-      button:focus-visible,select:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
+      button:focus-visible,input:focus-visible { outline:3px solid #085cca; outline-offset:2px }
       input { width:11ch; font:13px var(--mono); padding-inline:3px; text-align:center; background:#fffdf8 }
       .ports input { width:6ch }
       label { font-weight:bold }

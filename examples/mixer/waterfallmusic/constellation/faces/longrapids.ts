@@ -1,3 +1,4 @@
+import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -205,14 +206,19 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
       return html`<div style="min-width:0;display:grid;gap:3px;position:relative">
         <span aria-hidden="true" style="position:absolute;inset:4px 0 auto;text-align:center;pointer-events:none;
           font:bold 12px/1 monospace;color:${ink}">${i + 1}</span>
-        <select aria-label=${name + ' duration'} title=${name + ' · ' + widths[b.width]! * 25 + '%'}
-          style=${style + ';cursor:pointer;min-height:42px;padding-top:12px;font:800 clamp(13px,2.6cqw,15px) system-ui'}
-          @change=${(e: Event) => change({ [line.bank + 'width' + i]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${fractions.map(
-            (text, j) => html`<option style="background:#ffefba;color:#102729"
-            value=${j} .selected=${j === b.width} aria-label=${widths[j]! * 25 + '%'}>×${text}</option>`,
-          )}
-        </select>
+        ${choiceMenu(
+          html,
+          {
+            label: name + ' duration',
+            hint: name + ' · ' + widths[b.width]! * 25 + '%',
+            style:
+              style +
+              ';--drop-arrow:0px;cursor:pointer;min-height:42px;padding-top:12px;font:800 clamp(13px,2.6cqw,15px) system-ui',
+            choices: fractions.map(text => '×' + text),
+          },
+          b.width,
+          n => change({ [line.bank + 'width' + i]: n }),
+        )}
         ${
           p.digits
             ? html`<input aria-label=${name + ' value in percent'} inputmode="numeric" type="text" maxlength="3"
@@ -248,23 +254,21 @@ function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
         (sounding === b ? '#b92e17' : '#77634466')
       }></span>${b}</button>`,
     )}
-    <select style=${key + ';max-width:78px'} aria-label=${'Copy reel ' + bank + ' to another reel'}
-      @change=${(e: Event) => {
-        const field = e.currentTarget as HTMLSelectElement
-        const i = field.selectedIndex - 1
-        field.selectedIndex = 0
-        const target = banks[i]
-        if (
-          target &&
-          target !== bank &&
-          window.confirm('Replace reel ' + target + ' with reel ' + bank + '?')
-        ) {
-          change({ ...copy(p, bank, target), bank: i })
-        }
-      }}>
-      <option>Copy ${bank}</option>
-      ${banks.map(b => html`<option ?disabled=${b === bank}>To ${b}</option>`)}
-    </select>
+    ${rowMenu(
+      html,
+      {
+        label: 'Copy reel ' + bank + ' to another reel',
+        style: key + ';max-width:78px',
+        placeholder: 'Copy ' + bank,
+      },
+      banks.map(b => ({ id: b, label: 'To ' + b, blocked: b === bank })),
+      '',
+      id => {
+        const target = banks.find(b => b === id)!
+        if (window.confirm('Replace reel ' + target + ' with reel ' + bank + '?'))
+          change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
+      },
+    )}
     <button type="button" style=${cap(!!p.chain)} aria-pressed=${!!p.chain}
       title="Play reels A through D" @click=${() => change({ chain: 1 - p.chain! })}>Chain</button>
   </div>`
@@ -299,13 +303,12 @@ export const face: Draw = state => {
     ${blockKeys(state, line)}
     <div style=${row + 'margin-top:2px'}>
       <label style="font:bold 12px system-ui">Steps
-        <select style=${key} @change=${(e: Event) =>
-          change({ [bank + 'count']: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${steps.map(
-            i => html`<option style="color:#102729;background:#ffefba"
-            .selected=${i + 1 === line.blocks.length}>${i + 1}</option>`,
-          )}
-        </select>
+        ${choiceMenu(
+          html,
+          { label: 'Steps', style: key, min: 1, choices: steps.map(i => String(i + 1)) },
+          line.blocks.length,
+          n => change({ [bank + 'count']: n }),
+        )}
       </label>
       <button type="button" style=${cap(!!lock) + 'flex:1'} aria-pressed=${!!lock}
         title="Lock loop length" @click=${() => change({ [bank + 'lock']: lock ? 0 : total(p, bank) })}>Lock length</button>

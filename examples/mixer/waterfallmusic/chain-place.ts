@@ -3,11 +3,13 @@ import { avenue } from '@waterfallmusic/sdk/avenue'
 import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/insert-design'
 import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { returnOn } from '@waterfallmusic/sdk/returns'
 import {
   addableDevices,
   addDevice,
   addStripDevice,
   stripDevices,
+  stripThere,
   trackDevices,
   type CatalogEntry,
   type TrackDevice,
@@ -18,13 +20,14 @@ import {
 export type ChainPlace = number | TrackId
 
 export function placeExists(project: MusicProject, place: ChainPlace) {
-  if (typeof place === 'number') return project.tracks.midi.includes(place)
-  return place === 'Master' || isReturn(place) || project.tracks.audio.includes(place)
+  return typeof place === 'number' ? project.tracks.midi.includes(place) : stripThere(project, place)
 }
 
 export function placeLabel(project: MusicProject, place: ChainPlace) {
   if (typeof place === 'number') return channelHeading(project, place)
-  return place === 'Master' || isReturn(place) ? trackName(place) : stripHeading(project, place)
+  if (place === 'Master' || isReturn(place)) return trackName(place)
+  // Return C and D play on a strip that they borrow.
+  return returnOn(project.lentReturns, place) ? project.audioLabel(place) : stripHeading(project, place)
 }
 
 export const canBypass = (device: TrackDevice) => device.canBypass !== false
@@ -55,17 +58,6 @@ export function addTo(project: MusicProject, place: ChainPlace, key: string) {
 export function parseKey(key: string) {
   const cut = key.indexOf(':')
   return cut < 0 ? { bank: key, id: '' } : { bank: key.slice(0, cut), id: key.slice(cut + 1) }
-}
-/** The window that a device had before it could go on a track. Songs, scripts and
- * the public commands still know it by this name. */
-export function deviceApp(key: string) {
-  if (key === avenue.key) return 'avenue'
-  const { bank, id } = parseKey(key)
-  if (bank === 'px') return 'steps'
-  if (bank === 'chain') return 'midi-effects'
-  if (bank === 'generator') return 'generate-' + id
-  if (bank === 'constellation') return 'constellation-' + id
-  return bank === 'studio' ? id : bank
 }
 /** Steps or a generator: what writes the notes of a PX track. */
 export function isSource({ entry }: TrackDevice) {

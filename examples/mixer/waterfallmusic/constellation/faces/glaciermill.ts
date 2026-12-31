@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, nothing, svg } from 'lit'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -267,10 +268,13 @@ export const face: Draw = state => {
     <div>${hopper(state, reading?.trace ?? trace, reading?.seconds ?? 4, name)}${controls(state)}</div>
     <div style="display:flex;flex-wrap:wrap;align-items:center;gap:5px;font-size:12px">
       <label style="display:flex;align-items:center;gap:5px">Length
-        <select aria-label="Grab length" style="padding:3px"
-          @change=${(e: Event) => change({ seconds: Number((e.currentTarget as HTMLSelectElement).value) })}>
-          ${[2, 4, 8, 16].map(n => html`<option value=${n} .selected=${p.seconds === n}>${n} s</option>`)}
-        </select>
+        ${rowMenu(
+          html,
+          { label: 'Grab length', style: 'padding:3px' },
+          [2, 4, 8, 16].map(n => ({ id: String(n), label: n + ' s' })),
+          String(p.seconds),
+          n => change({ seconds: Number(n) }),
+        )}
       </label>
       <span role="status" style="color:#a5d4da;margin-right:auto">${status}</span>
       ${

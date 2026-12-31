@@ -1,3 +1,4 @@
+import { pickOption } from './music-dropdown.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -164,11 +165,11 @@ async function printPanelChecks(page) {
 
 async function musicScriptChecks(page) {
   const result = await page.evaluate(async () => {
-    const { script, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const { script, launcher, project, sequence, transport, controls, receiver } = window.waterfallMusic
     const run = code => script.run(code)
     const read = () => JSON.stringify([project.describe(), transport.describe()])
     const catalog=controls.describe()
-    for(const {id} of desktop.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
+    for(const {id} of launcher.apps)if(!Object.hasOwn(catalog.commands,'@open.'+id))
       throw Error('Unreachable app '+id)
     run('receive("Wf33", 1)')
     if(run('channel(1,{program:2}); get("audioWf33Sound")')!=='2')throw Error('Stale program')
@@ -369,7 +370,7 @@ export async function musicMidiOutputChecks(page) {
   for(const id of basic) assert.equal(kinds.get(id),'midi',id)
   for(const id of ['pedal','amp','cabinet']) assert.equal(kinds.get(id),'effect',id)
   assert.equal(kinds.get('onewave'),'instrument')
-  assert.equal(kinds.size-basic.length,71)
+  assert.equal(kinds.size-basic.length,72)
   const opener=adder.getByRole('button',{name:'Add device'})
   const saved=await page.evaluate(()=>window.waterfallMusic.documents.save())
   await opener.click()
@@ -385,7 +386,7 @@ export async function musicMidiOutputChecks(page) {
   assert.equal(await page.evaluate(()=>window.testMidi.requests.length),0)
   await button('Connect MIDI output').click()
   const port=panel.getByLabel('MIDI output port')
-  await port.selectOption('1')
+  await pickOption(port,1)
   const arm=button('Send MIDI channel 16')
   await arm.waitFor()
   assert.deepEqual(await page.evaluate(()=>window.testMidi.requests),[{sysex:false}])

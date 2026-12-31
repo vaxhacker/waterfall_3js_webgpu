@@ -1,6 +1,8 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
 import { captureNames, captures } from '@waterfallmusic/sdk/devices/cycles'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const tau = 2 * Math.PI
 const clamp = (x: number, lo = 0, hi = 1) => Math.max(lo, Math.min(hi, x))
@@ -302,11 +304,35 @@ function gates(hits: Hit[], priorityMode: number, framesPerStep: number) {
 }
 
 function render(p: Patch, f: AudioFrame) {
+  const hits = keys(p, f).sort((a, b) => a.at - b.at)
+  if (!f.opening || !p.soundVersion) return synth(p, f, hits)
+  // Keep the voice, delay and hall running across the first downbeat.
+  const n = f.left.length
+  const left = new Float32Array(2 * n)
+  const right = new Float32Array(2 * n)
+  const next = hits.map(h => ({ ...h, at: h.at + f.length }))
+  synth(p, { ...f, left, right }, hits.concat(next))
+  const fade = Math.min(n, Math.round(f.rate * 0.008))
+  for (const [side, data] of [
+    ['left', left],
+    ['right', right],
+  ] as const) {
+    f.opening[side].set(data.subarray(0, n))
+    const pass = f[side]
+    pass.set(data.subarray(n))
+    // Revisit the first pass's outgoing waveform at the subsequent wrap.
+    for (let i = n - fade; i < n; i++) {
+      const u = (n - i - 1) / fade
+      pass[i] = lin(data[i]!, pass[i]!, u * u * (3 - 2 * u))
+    }
+  }
+}
+
+function synth(p: Patch, f: AudioFrame, hits: Hit[]) {
   const { left, right, root, rate, tempo } = f
   left.fill(0)
   right.fill(0)
   const frameStep = (15 * rate) / tempo
-  const hits = keys(p, f).sort((a, b) => a.at - b.at)
   if (!hits.length) return
   const wavePhase = lfo(p, 'wave', rate)
   const events = gates(hits, p.priority!, frameStep)
@@ -513,6 +539,9 @@ function hall(p: Patch, f: AudioFrame) {
   const periods = [19.9, 23.3, 29.9, 31.3, 37.9, 41.9, 43.7, 47.3].map(n => n * scale)
   const length = Math.ceil(48 * scale + 0.003 * rate) + 4
   const paths = periods.map(() => new Float32Array(length))
+  // Split the returns by bank so each ear hears both input channels.
+  const split = p.soundVersion ? 4 : 1
+  const inputs = periods.map((_, j) => ((p.soundVersion ? (j & 3) === 1 : j & 4) ? -0.39 : 0.39))
   const gain = periods.map(n => 10 ** ((-3 * n) / (rate * p.decay!)))
   const memory = new Float64Array(8)
   const wet = percentage(p.room!),
@@ -543,13 +572,13 @@ function hall(p: Patch, f: AudioFrame) {
       const filtered = lin(memory[j]!, v, tone)
       memory[j] = filtered
       sum += filtered
-      const out = j & 2 ? v : -v
-      if (j & 1) r += out
+      const out = p.soundVersion || j & 2 ? v : -v
+      if (j & split) r += out
       else l += out
     }
     for (let j = 0; j < 8; j++) {
       const dry = j & 1 ? right[i]! : left[i]!
-      paths[j]![position] = dry * (j & 4 ? -0.39 : 0.39) + (memory[j]! - sum / 4) * gain[j]!
+      paths[j]![position] = dry * inputs[j]! + (memory[j]! - sum / 4) * gain[j]!
     }
     left[i] = lin(left[i]!, l * 0.54, wet)
     right[i] = lin(right[i]!, r * 0.54, wet)
@@ -591,9 +620,7 @@ function rotary({ html, patch: p, change, illustratedDial }: Face, key: string) 
     ${
       d.choices
         ? (illustratedDial?.(d, v, n => change({ [key]: n }), name) ??
-          html`<select aria-label=${name} @change=${update}>
-      ${d.choices.map((option, i) => html`<option value=${i} .selected=${v === i}>${option}</option>`)}
-    </select>`)
+          choiceMenu(html, { ...d, label: name }, v, n => change({ [key]: n })))
         : html`<span class="sv-cap"><i></i></span><output>${text}</output>
       <input type="range" aria-label=${name} aria-valuetext=${text} min=${d.min} max=${d.max}
         step=${d.step} .value=${String(v)} @input=${update}>`
@@ -629,9 +656,7 @@ function terrain(state: Face, id: string, modulation: number, slide: number) {
   }
   return html`<div class=${`sv-tank sv-${id}`}>
     <div class="sv-bank"><strong>${lane}</strong>
-      <select aria-label=${lane + ' table'} @change=${(e: Event) => change({ ['bank' + id]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${banks.map((option, k) => html`<option value=${k} .selected=${k === bank}>${option}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: lane + ' table', choices: banks }, bank, n => change({ ['bank' + id]: n }))}
       <output>${(wave * 100).toFixed(1)}%</output>
     </div>
     <div class="sv-screen" @click=${pick}>
@@ -708,7 +733,7 @@ function face(state: Face) {
     }
     .sv-panel * {box-sizing:border-box;min-width:0}
     .sv-panel output {font:600 12px/1.2 ui-monospace,monospace;color:var(--sv-color);font-variant-numeric:tabular-nums}
-    .sv-panel button,.sv-panel select {
+    .sv-panel button,.sv-panel :is(select, music-dropdown) {
       padding:4px 6px;
       border:1px solid #060c1b;
       min-height:33px;
@@ -725,7 +750,7 @@ function face(state: Face) {
       text-shadow:0 1px 2px #00141f;
       box-shadow:0 0 7px #54f1ff66,inset 0 1px 1px #faffff66
     }
-    .sv-panel button:hover,.sv-panel select:hover {border-color:#b3fff0}
+    .sv-panel button:hover,.sv-panel :is(select, music-dropdown):hover {border-color:#b3fff0}
     .sv-glass {display:grid;grid-template-columns:1fr 1fr;gap:8px}
     .sv-tank {
       border-radius:12px;overflow:hidden;border:1px solid #060b19;
@@ -743,7 +768,7 @@ function face(state: Face) {
       text-transform:uppercase;letter-spacing:.03em;text-shadow:0 0 7px color-mix(in srgb,var(--sv-color),transparent 50%)
     }
     .sv-bank output,.sv-rail output {text-align:right}
-    .sv-bank select {background:#041222;border-color:#436272;color:var(--sv-color)}
+    .sv-bank :is(select, music-dropdown) {background:#041222;border-color:#436272;color:var(--sv-color)}
     .sv-screen {
       position:relative;cursor:crosshair;isolation:isolate;
       background:linear-gradient(180deg,#0715238c,#071424ba),var(--cascade) center 43% / cover;
@@ -801,7 +826,7 @@ function face(state: Face) {
       background:linear-gradient(transparent,#677e9926);border-radius:6px
     }
     .sv-dial > span:first-child {min-height:2.4em;display:grid;align-items:center}
-    .sv-dial select {align-self:center;width:100%;grid-row:2/4;padding-inline:2px;font-size:11px}
+    .sv-dial :is(select, music-dropdown) {align-self:center;width:100%;grid-row:2/4;padding-inline:2px;font-size:11px}
     .sv-dial input {cursor:ew-resize;position:absolute;inset:0;opacity:0;width:100%;height:100%;margin:0}
     .sv-dial:focus-within {outline:2px solid #fcdf97}
     .sv-cap {
@@ -876,10 +901,11 @@ export const device: Device = {
   id: 'spectraveil',
   title: 'Spectra Veil',
   kind: 'instrument',
+  rings: p => !!p.soundVersion,
   accent: '#85ffe3',
   surface: '#111c32',
   help: 'Two strings bloom into moving wavetables. Tap either landscape to scan it. Stream fills an empty channel until MIDI notes arrive.',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
     { name: 'Pale current', patch: {} },
     {

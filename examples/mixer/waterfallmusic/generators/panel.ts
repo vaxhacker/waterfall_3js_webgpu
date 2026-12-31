@@ -1,3 +1,4 @@
+import { rowMenu } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { faces } from '@waterfallmusic/sdk/constellation/faces/bank'
 import { instrumentSurface } from '@waterfallmusic/sdk/constellation/faces/surface'
@@ -5,6 +6,7 @@ import {
   trim as patternTrim,
   programs as patternPrograms,
 } from '@waterfallmusic/sdk/constellation/faces/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { css, html, svg, unsafeCSS } from 'lit'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
@@ -145,21 +147,25 @@ export class GeneratorPanel extends SequencePanel {
     }
     if (spec.integrated) {
       const source = active ? (state.layer ? 'both' : 'phrase') : (state.active ?? 'steps')
-      const selectSource = (event: Event) => {
-        const value = (event.currentTarget as HTMLSelectElement).value
+      const selectSource = (value: string) =>
         sequence.setGenerator(track, {
           ...sequence.generator(track),
           active: value === 'steps' ? null : model,
           layer: value === 'both',
         })
-      }
       const actions = html`<div class="switches">
-        <select aria-label="Pattern source" @change=${selectSource}>
-          ${!active && state.active ? html`<option selected disabled>${label}</option>` : null}
-          <option value="steps" .selected=${source === 'steps'}>Steps only</option>
-          <option value="phrase" .selected=${source === 'phrase'}>Phrase only</option>
-          <option value="both" .selected=${source === 'both'}>Phrase + steps</option>
-        </select>
+        ${rowMenu(
+          html,
+          { label: 'Pattern source', ...(!active && state.active ? { placeholder: label } : {}) },
+          [
+            // On a track, Steps only would take this device away.
+            ...(this.titled ? [] : [{ id: 'steps', label: 'Steps only' }]),
+            { id: 'phrase', label: 'Phrase only' },
+            { id: 'both', label: 'Phrase + steps' },
+          ],
+          source,
+          selectSource,
+        )}
         <button @click=${() => downloadClip(model, notes, sequence.length, sequence.tempo, channel)}>Export .mid</button>
       </div>`
       const face = spec.face({
@@ -174,6 +180,7 @@ export class GeneratorPanel extends SequencePanel {
         dialField,
         playing: active && transport.playing,
         actions,
+        titled: this.titled,
       })
       return html`<article style=${'--accent:' + spec.accent}><div class="scope">${face}</div></article>`
     }
@@ -203,6 +210,7 @@ export class GeneratorPanel extends SequencePanel {
         change,
         on: active,
         toggle,
+        titled: this.titled,
         art,
         alert: active && muted ? 'Muted' : '',
         inlet: html`<span>${heading}</span>`,

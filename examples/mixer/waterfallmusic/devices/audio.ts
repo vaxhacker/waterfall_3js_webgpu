@@ -79,12 +79,16 @@ export function renderDevices(
     if (!processors.length) continue
     const score = sequence.score(channel)
     const gain = (part.expression * part.volume) / (127 * 127)
-    const placed = midiPan(part.pan)
+    const placed = midiPan(part.pan, song.soundVersion)
     rackSounds ??= Object.freeze(Array.from({ length: 16 }, (_, i) => recording(i + 1)))
     const length = Math.ceil(rate * sequence.seconds)
     // Only Synth has instruments that can carry tails into the next lap.
     // Other buses keep their own buffers, faders and one-pass effect state.
-    const rings = loop && processors.some(id => deviceBank.get(id)!.rings)
+    const carries = (id: string) => {
+      const d = deviceBank.get(id)!
+      return typeof d.rings === 'function' ? d.rings(chain.patches?.[id] ?? defaultsFor(d)) : !!d.rings
+    }
+    const rings = loop && processors.some(carries)
     const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
     const signal = (source: Bus) => {
       let output = signals.get(source)
@@ -129,7 +133,7 @@ export function renderDevices(
         }
         continue
       }
-      const both = loop && !!d.rings
+      const both = loop && carries(id)
       ringing ||= both
       const slot = channel + '/' + id
       const key = JSON.stringify([params, score, frame.root, loop])

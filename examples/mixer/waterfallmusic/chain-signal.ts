@@ -3,7 +3,7 @@ import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { defaultsFor, deviceBank, processDevice } from '@waterfallmusic/sdk/devices/bank'
 import { isBasic, midiDevices } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
-import { channelHeading, players, stripHeading } from '@waterfallmusic/sdk/channel-title'
+import { channelHeading, patterns, players, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { channelNumbers, type StepSequence } from '@waterfallmusic/sdk/sequence'
 import { sourceDevice } from '@waterfallmusic/sdk/track-devices'
@@ -84,10 +84,13 @@ export function silence(project: MusicProject, n: number, external = false): str
   if (!sequence.channelAudible(n)) return 'Another track is soloed'
   const { order, bypassed, patches } = sequence.chain(n)
   const working = order.filter(id => !bypassed.includes(id))
-  const plays = working.some(id => {
-    const device = deviceBank.get(id)
-    return device?.continuous?.(patches?.[id] ?? defaultsFor(device))
-  })
+  const pattern = patterns(project, n).some(p => !p.bypassed)
+  const plays =
+    pattern ||
+    working.some(id => {
+      const device = deviceBank.get(id)
+      return device?.continuous?.(patches?.[id] ?? defaultsFor(device))
+    })
   if (!plays && !sequence.score(n).notes.length) {
     const stops = working.find((id, i) => {
       const next = working[i + 1]
@@ -96,9 +99,9 @@ export function silence(project: MusicProject, n: number, external = false): str
     })
     return stops === undefined ? 'No notes' : titleOf(stops) + ' stops every note'
   }
-  const heard = listeners(project, n)
-  if (external || (!heard.length && sequence.routing(n).to)) return
-  if (!heard.length) {
+  const heard = pattern || listeners(project, n).length
+  if (external || (!heard && sequence.routing(n).to)) return
+  if (!heard) {
     const off = players(project, n).map(({ title }) => title)
     return off.length ? off.join(' and ') + ' bypassed' : 'No instrument'
   }

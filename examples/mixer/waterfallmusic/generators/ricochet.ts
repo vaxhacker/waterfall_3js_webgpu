@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 // All distances are in field units and all times are in straight sixteenths.
@@ -405,14 +406,17 @@ function face({ html, svg, patch: p, length, tick, change }: Face) {
   }
   const select = (key: 'span' | 'punch', label: string, zero: string, max: number) => html`
     <label>${label}
-      <select aria-label=${label} style="background:#222831;color:#f2f3f4;font:inherit;border:1px solid #52606c;border-radius:5px;padding:5px"
-        @change=${(event: Event) => change({ [key]: Number((event.currentTarget as HTMLSelectElement).value) })}>
-        ${Array.from(
-          { length: max + 1 },
-          (_, i) => html`
-          <option value=${i} .selected=${i === (key === 'punch' && p.punch ? step + 1 : Math.min(max, p[key]!))}>${i || zero}</option>`,
-        )}
-      </select>
+      ${choiceMenu(
+        html,
+        {
+          label,
+          style:
+            'background:#222831;color:#f2f3f4;font:inherit;border:1px solid #52606c;border-radius:5px;padding:5px',
+          choices: Array.from({ length: max + 1 }, (_, i) => String(i || zero)),
+        },
+        key === 'punch' && p.punch ? step + 1 : Math.min(max, p[key]!),
+        n => change({ [key]: n }),
+      )}
     </label>`
   const range = (name: string, key: string, min: number, max: number) => html`
     <label style="display:grid;gap:3px;min-width:0;font:12px monospace">
@@ -439,14 +443,18 @@ function face({ html, svg, patch: p, length, tick, change }: Face) {
     <div style="display:grid;gap:8px;color:#f2f3f4;font:12px system-ui">
       <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap">
         <label>Position
-          <select aria-label="Point to move" style="font:inherit;background:#222831;color:${color};border:1px solid #52606c;border-radius:5px;padding:6px"
-            @change=${(e: Event) => change({ tool: Number((e.currentTarget as HTMLSelectElement).value) })}>
-            ${Array.from(
-              { length: 16 },
-              (_, i) => html`
-              <option value=${i} .selected=${i === tool}>${i < 4 ? `Launcher ${i + 1}` : `Wall ${Math.floor(i / 2) - 1} · ${i % 2 ? 'end' : 'start'}`}</option>`,
-            )}
-          </select>
+          ${choiceMenu(
+            html,
+            {
+              label: 'Point to move',
+              style: `font:inherit;background:#222831;color:${color};border:1px solid #52606c;border-radius:5px;padding:6px`,
+              choices: Array.from({ length: 16 }, (_, i) =>
+                i < 4 ? `Launcher ${i + 1}` : `Wall ${Math.floor(i / 2) - 1} · ${i % 2 ? 'end' : 'start'}`,
+              ),
+            },
+            tool!,
+            n => change({ tool: n }),
+          )}
         </label>
         ${
           source

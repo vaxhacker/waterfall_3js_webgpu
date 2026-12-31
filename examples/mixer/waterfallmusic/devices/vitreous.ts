@@ -1,3 +1,4 @@
+import { choiceMenu, keptMenu, type KeptMenu } from '@waterfallmusic/sdk/choice'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import {
   createDeck,
@@ -288,7 +289,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
   const current = p.snapshot!
   const apply = (e: Event, id: number) => {
     const owner = (e.currentTarget as HTMLElement).closest('.vt-body')
-    const part = Number(owner?.querySelector<HTMLSelectElement>('.vt-load')?.value ?? 0)
+    const part = Number(owner?.querySelector<KeptMenu>('.vt-load')?.value ?? 0)
     change(swap(p, id, part))
   }
   const slice = (i: number) => {
@@ -335,14 +336,14 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
       margin-bottom:5px;
     }
     .vt-body * {box-sizing:border-box;min-width:0}
-    .vt-body select,.vt-body button {
+    .vt-body :is(select, music-dropdown),.vt-body button {
       color:#221f1e;cursor:pointer;min-height:34px;max-width:100%;padding:4px 8px;
       border:1px solid #524d43;border-radius:5px;
       font:700 12px/1.2 system-ui,sans-serif;
       background:linear-gradient(#fffefa,#cbc4b7 49%,#b0aa9d 51%,#e5dcce);
       box-shadow:0 1px 1px #fff8da,inset 0 1px #fff,inset 0 -1px 1px #605d50
     }
-    .vt-body select {
+    .vt-body :is(select, music-dropdown) {--drop-focus:#933d11;
       background:linear-gradient(#151f29,#243643);
       border:1px solid #8b8574;color:#ffedc4;
       box-shadow:inset 0 2px 4px #050d13,0 1px #f5ebd5
@@ -350,7 +351,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
     .vt-body option {color:#fff4d6;background:#14232d}
     .vt-body button:hover {border-color:#9f5429}
     .vt-body button:active {box-shadow:inset 0 1px 3px #14313d99}
-    .vt-body button:focus-visible,.vt-body select:focus-visible {outline:3px solid #933d11;outline-offset:1px}
+    .vt-body button:focus-visible,.vt-body :is(select, music-dropdown):focus-visible {outline:3px solid #933d11;outline-offset:1px}
     .vt-title {display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:8px;padding-bottom:8px}
     .vt-title label,.vt-lower label {display:flex;align-items:center;gap:6px}
     .vt-title strong {
@@ -364,7 +365,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
       background:conic-gradient(from 36deg,#9f5650,#fea680,#5c434e,#497483,#9a5851)
     }
     .vt-browser {display:grid;gap:4px;grid-template-columns:36px minmax(0,1fr) 36px}
-    .vt-browser select {font:700 14px/1.1 monospace}
+    .vt-browser :is(select, music-dropdown) {font:700 14px/1.1 monospace}
     .vt-browser button {font-size:18px}
     .vt-body .vt-wall {
       padding:5px;gap:3px;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));
@@ -403,7 +404,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
     .vt-lower {display:flex;flex-wrap:wrap;align-items:center;gap:6px;margin-top:8px}
     .vt-lower label {margin-left:auto}
     .vt-lower .vt-matrix {flex:1;display:flex;align-items:center;min-width:120px;gap:6px}
-    .vt-lower .vt-matrix select {flex:1}
+    .vt-lower .vt-matrix :is(select, music-dropdown) {flex:1}
     .vt-body .vt-action {background:linear-gradient(#ffdeaa,#ec994f 49%,#db8649 51%,#ffc286)}
     .unit[data-model="vitreous"] .octaslice {
       background:linear-gradient(112deg,#5f625c22,#2e3345cc),linear-gradient(#253843,#141f2a);
@@ -417,7 +418,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
       .vt-body .vt-wall {grid-template-columns:repeat(4,minmax(0,1fr))}
       .vt-caption {font-size:11px}
       .vt-lower label {margin-left:0;flex:1 1 140px}
-      .vt-lower select {flex:1}
+      .vt-lower :is(select, music-dropdown) {flex:1}
       .vt-lower button {flex:1 1 96px}
     }
     @container (width < 395px) {
@@ -433,7 +434,7 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
       .vt-body .vt-wall {grid-template-columns:repeat(2,minmax(0,1fr))}
       .vt-title strong {display:none}
       .vt-title label {grid-column:1/-1}
-      .vt-title select {flex:1}
+      .vt-title :is(select, music-dropdown) {flex:1}
     }
   </style>
   <div class="vt-body">
@@ -441,29 +442,31 @@ function panel({ html, svg, patch: p, change, tick }: Face) {
       <strong>PRISM</strong>
       <div class="vt-browser">
         <button type="button" aria-label="Previous Vitreous snapshot" @click=${(e: Event) => apply(e, current - 1)}>−</button>
-        <select aria-label="Vitreous snapshot" @change=${(e: Event) => apply(e, Number((e.currentTarget as HTMLSelectElement).value))}>
-          ${snapshots.map((name, i) => html`<option value=${i} .selected=${current === i}>${name}</option>`)}
-        </select>
+        ${choiceMenu(html, { label: 'Vitreous snapshot', choices: snapshots }, current, (n, e) => apply(e, n))}
         <button type="button" aria-label="Next Vitreous snapshot" @click=${(e: Event) => apply(e, current + 1)}>+</button>
       </div>
-      <label>Load <select class="vt-load" aria-label="Vitreous snapshot contents">
-        <option value="0">Both</option><option value="1">Sounds</option><option value="2">Pattern</option>
-      </select></label>
+      <label>Load ${keptMenu(html, { class: 'vt-load', label: 'Vitreous snapshot contents' }, [
+        { id: '0', label: 'Both' },
+        { id: '1', label: 'Sounds' },
+        { id: '2', label: 'Pattern' },
+      ])}</label>
     </div>
     <div class="vt-wall">${channels.map(slice)}</div>
     <div class="vt-lower">
       <button type="button" @click=${(e: Event) => apply(e, current)}>Recall</button>
       <button type="button" @click=${() => change(rotatePool(p))}>Rotate sounds</button>
       <label class="vt-matrix">Replies
-        <select aria-label="Reply density">
-          <option value="0.54">Sparse</option><option value="0.84">Busy</option>
-          <option value="1">All gaps</option><option value="0">Silent</option>
-        </select>
+        ${keptMenu(html, { class: 'vt-reply', label: 'Reply density' }, [
+          { id: '0.54', label: 'Sparse' },
+          { id: '0.84', label: 'Busy' },
+          { id: '1', label: 'All gaps' },
+          { id: '0', label: 'Silent' },
+        ])}
       </label>
       <button class="vt-action" type="button" aria-label="Weave Gates 09. Rewrite even lanes in odd lane gaps"
         @click=${(e: Event) => {
           const root = (e.currentTarget as HTMLElement).closest('.vt-lower')
-          const amount = Number(root?.querySelector<HTMLSelectElement>('select')?.value ?? 0.54)
+          const amount = Number(root?.querySelector<KeptMenu>('.vt-reply')?.value ?? 0.54)
           change(reply(p, amount))
         }}>Weave Gates 09</button>
     </div>

@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const inks = ['#ff8957', '#ffbf83', '#c697f0', '#89b6ff']
@@ -221,9 +222,16 @@ function face(state: Face) {
       aria-pressed=${!!value} @click=${() => change({ [field]: 1 - value })}>Hold rests</button>`
     if (options)
       return html`<label style="display:grid;gap:3px">${label}
-      <select style="height:28px;background:#141b20;color:inherit;border:1px solid #4e616b;border-radius:4px"
-        @change=${set}>${options.map((text, i) => html`<option .selected=${i === value} value=${i}>${text}</option>`)}
-      </select></label>`
+      ${choiceMenu(
+        html,
+        {
+          label,
+          style: 'height:28px;background:#141b20;color:inherit;border:1px solid #4e616b;border-radius:4px',
+          choices: options,
+        },
+        value!,
+        n => change({ [field]: n }),
+      )}</label>`
     return html`<label style="min-width:0"><span style="display:flex;justify-content:space-between;gap:2px">
       ${label}<b style="color:${ink}">${read}</b></span>
       <input style="width:100%;height:25px;accent-color:${ink};margin:0" type="range" min=${lo}

@@ -81,6 +81,7 @@ const keyed = Object.fromEntries(
 );
 assert.equal(peak(trial({ ...keyed, sustain: 1 }, [])), 0);
 for (const x of d.dials) {
+	if (x.hidden) continue;
 	const a = trial({ [x.key]: x.min }),
 		b = trial({ [x.key]: x.max });
 	assert.ok(

@@ -1,6 +1,7 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { css, html } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
-import { indexedSelect } from '@waterfallsim/sdk/controls'
+import '@waterfallmusic/sdk/dropdown'
 import { numberInput } from '@waterfallsim/studio/ui/number-field'
 import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit } from '@waterfallsim/studio/ui/step-values'
@@ -8,6 +9,7 @@ import '@waterfallsim/studio/ui/wf33-studio'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
+import { editedPattern, heldPattern, holdPattern } from '@waterfallmusic/sdk/pattern-slot'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { channelNumbers, patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
 import '@waterfallsim/studio/ui/px24-studio'
@@ -23,11 +25,11 @@ const styles = [
   .tools,.row{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
   .row,.tools{background:#0a1b29da;border-block:1px solid #86a7b64a;padding:5px}
   .row label{display:grid;gap:3px;color:#c6d9de;font:bold 11px/1.2 Arial,sans-serif}
-  button,select,input{border:1px solid #06111a;box-shadow:inset 0 1px #ffffff30,inset 0 -2px #0004;
+  button,music-dropdown,input{border:1px solid #06111a;box-shadow:inset 0 1px #ffffff30,inset 0 -2px #0004;
     font:bold 12px Arial,sans-serif;color:#e7f2f5;background:linear-gradient(#36495a,#1c2c38);
     border-radius:4px;min-height:30px;padding:3px 7px;cursor:pointer;color-scheme:dark}
-  select{background:#152733;border-color:#465967}
-  button:enabled:hover,select:hover{border-color:var(--mint)}
+  music-dropdown{background:#152733;border-color:#465967;--drop-focus:var(--mint)}
+  button:enabled:hover,music-dropdown:hover{border-color:var(--mint)}
   button[aria-pressed=true],button.add{color:#0a222b;background:var(--mint)}
   button:disabled{opacity:.53;cursor:default}
   .bank,.steps{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
@@ -66,7 +68,7 @@ const styles = [
     .bank{grid-auto-flow:row;grid-template-columns:repeat(9,minmax(0,1fr))}
     .tools .copy{margin:0}
     .grid{min-width:calc(56px + var(--steps) * 45px)}
-    article :is(input,select,button,.grid .reset,.grid input,.steps button){min-height:38px}
+    article :is(input,music-dropdown,button,.grid .reset,.grid input,.steps button){min-height:38px}
     .row label{flex-basis:64px}
   }
   @container(max-width:550px){
@@ -75,7 +77,7 @@ const styles = [
     .tools .status{flex-basis:100%}
     .tools>*{flex:auto}
     .tools .copy{flex:1 0 auto}
-    .tools .copy select{flex:auto}
+    .tools .copy music-dropdown{flex:auto}
     .bank{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:42px;overflow-x:auto;scrollbar-width:thin;scrollbar-color:#90c8ca #102330}
     .tools .status{justify-content:center}
   }
@@ -112,7 +114,6 @@ export class MidiSteps extends SequencePanel {
   }
   private readonly visits = channelNumbers.map(() => ({}))
   private steps = new Map<number, number>()
-  private pinned = new Map<number, number>()
   private destination = 2
   private warning = ''
   private edit(action: () => void) {
@@ -146,7 +147,7 @@ export class MidiSteps extends SequencePanel {
       bar.playhead =
         this.transport.playing &&
         this.sequence.enabled(t) &&
-        (this.pinned.get(t) ?? this.sequence.playingSlot(t)) === this.sequence.playingSlot(t)
+        editedPattern(this.sequence, t) === this.sequence.playingSlot(t)
           ? this.project.sequence.playhead(t, this.transport.position)
           : -1
   }
@@ -157,8 +158,8 @@ export class MidiSteps extends SequencePanel {
     if (!t) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const route = song.track(t)
     const playing = song.playingSlot(t)
-    const slot = this.pinned.get(t) ?? playing
-    const follow = !this.pinned.has(t)
+    const slot = editedPattern(song, t)
+    const follow = heldPattern(song, t) === undefined
     const pattern = song.notePattern(t, slot)
     const row = pattern.steps.slice(0, song.length)
     const set = (j: number, patch: Partial<Step>) => this.edit(() => song.setStep(t, j, patch, slot))
@@ -199,7 +200,7 @@ export class MidiSteps extends SequencePanel {
     }
     const values = row.map(s => Math.round((s.velocity * 100) / 127))
     const engine = this.project.sequence
-    return html`<px24-studio model="PX-24XXL" .subtitle=${channelHeading(this.project, song.selectedChannel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
+    return html`<px24-studio model="PX-24XXL" .subtitle=${channelHeading(this.project, channel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
    e: CustomEvent<Partial<Settings>>,
@@ -211,26 +212,22 @@ export class MidiSteps extends SequencePanel {
  <article slot="performance">
  <div class="tools">
  <b class="status">ACTIVE ${pad(playing)} · EDIT ${pad(slot)} <output aria-label="Current bar"></output></b>
- <button aria-pressed=${follow} title="Follow the playing pattern" @click=${() => {
-   if (follow) this.pinned.set(t, playing)
-   else this.pinned.delete(t)
-   this.requestUpdate()
- }}>Follow</button>
+ <button aria-pressed=${follow} title="Follow the playing pattern"
+   @click=${() => holdPattern(song, t, follow ? playing : undefined)}>Follow</button>
  <button class="launch" ?disabled=${playing === slot} @click=${() => jump(t, slot)}>Launch ${pad(slot)}</button>
- <label class="copy">Copy to ${indexedSelect(
-   { label: 'Copy destination' },
-   patternSlots.map(pad),
+ <label class="copy">Copy to ${choiceMenu(
+   html,
+   { label: 'Copy destination', choices: patternSlots.map(pad) },
    this.destination,
    n => {
      this.destination = n
      this.requestUpdate()
    },
-   0,
  )}</label>
  <button ?disabled=${this.destination === slot} @click=${() =>
    this.edit(() => {
      song.copyPattern(t, slot, this.destination)
-     this.pinned.set(t, this.destination)
+     holdPattern(song, t, this.destination)
    })}>${song.occupied(t, this.destination) ? 'Overwrite' : 'Copy'}</button>
  <button aria-label="Rotate left" title="Rotate left" @click=${() => this.edit(() => song.rotatePattern(t, slot, -1))}>◀</button>
  <button aria-label="Rotate right" title="Rotate right" @click=${() => this.edit(() => song.rotatePattern(t, slot, 1))}>▶</button>
@@ -240,7 +237,7 @@ export class MidiSteps extends SequencePanel {
  <button aria-label=${'Pattern ' + n} title=${(follow ? 'Activate and edit ' : 'Edit ') + pad(n)} aria-pressed=${slot === n}
  ?data-live=${playing === n} ?data-saved=${song.occupied(t, n)} @click=${() => {
    if (follow) jump(t, n)
-   else this.edit(() => this.pinned.set(t, n))
+   else this.edit(() => holdPattern(song, t, n))
  }}>${pad(n)}</button>`,
  )}
  </section>

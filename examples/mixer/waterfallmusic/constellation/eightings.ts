@@ -1,4 +1,5 @@
 import type { Dial, Module, Patch, Processor } from '@waterfallmusic/sdk/constellation/types'
+import { chordGuard, voicePool, type Voice } from '@waterfallmusic/sdk/constellation/voices'
 
 export const springs = [1, 2, 3, 4, 5, 6, 7, 8] as const
 const intervals = [1, 2, 3, 4, 6, 8, 16, 32, 64, 128]
@@ -91,8 +92,12 @@ type Point = { time: number; value: number }
 
 // Linear envelope knots in audio clock seconds. A short gate can release partway
 // through either ramp. It never forces an attack to finish early.
-export function envelope(p: Patch, time: number, seconds: number): Point[] {
-  const hold = (period(p) * seconds * p.gate!) / 100
+export function envelope(
+  p: Patch,
+  time: number,
+  seconds: number,
+  hold = (period(p) * seconds * p.gate!) / 100,
+): Point[] {
   const attack = p.attack! / 1000
   const decay = p.decay! / 1000
   const sustain = (p.sustain! / 127) * (p.velocity! / 127)
@@ -114,7 +119,9 @@ export function amplitude(points: Point[], time: number) {
   return 0
 }
 
-function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+/** Eight sines behind one contour. The pattern owns a set, and so does each
+ * note of a channel. */
+function pipes(ctx: BaseAudioContext, output: AudioNode, start = 0) {
   const contour = ctx.createGain()
   contour.gain.value = 0
   contour.connect(output)
@@ -124,53 +131,30 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
     const pan = ctx.createStereoPanner()
     level.gain.value = 0
     tone.connect(level).connect(pan).connect(contour)
-    tone.start()
+    tone.start(start)
     return { n, tone, level, pan, last: undefined as ReturnType<typeof tuning> | undefined }
   })
-  let previous: Point[] = []
-  let closed = false
-
-  function update(p: Patch, root: number) {
-    if (closed) return
-    const now = ctx.currentTime
-    for (const voice of bank) {
-      const { last, tone, level, pan } = voice
-      const next = tuning(p, voice.n, root, ctx.sampleRate)
-      if (!last) {
-        tone.frequency.value = next.frequency
-        pan.pan.value = next.pan
-        level.gain.value = next.gain
-      } else {
-        if (next.frequency !== last.frequency) tone.frequency.setTargetAtTime(next.frequency, now, 0.008)
-        if (next.pan !== last.pan) pan.pan.setTargetAtTime(next.pan, now, 0.008)
-        if (next.gain !== last.gain) level.gain.setTargetAtTime(next.gain, now, 0.008)
-      }
-      voice.last = next
-    }
-  }
-
   return {
-    update,
-    pulse(p, { time, seconds, step, root }) {
-      if (closed || step % period(p)) return
-      if (!bank[0]!.last) update(p, root)
-      const amp = contour.gain
-      // Preserve the ramp already in flight, then damp the old note over 3 ms.
-      // This works with offline lookahead too, without reading AudioParam.value.
-      if (previous.length && previous[previous.length - 1]!.time > time - 0.003) {
-        const cut = Math.max(time - 0.003, ctx.currentTime)
-        amp.cancelScheduledValues(cut)
-        amp.linearRampToValueAtTime(amplitude(previous, cut), cut)
-        amp.linearRampToValueAtTime(0, time)
-      } else {
-        amp.setValueAtTime(0, time)
+    bank,
+    amp: contour.gain,
+    tune(p: Patch, root: number) {
+      const now = ctx.currentTime
+      for (const voice of bank) {
+        const { last, tone, level, pan } = voice
+        const next = tuning(p, voice.n, root, ctx.sampleRate)
+        if (!last) {
+          tone.frequency.value = next.frequency
+          pan.pan.value = next.pan
+          level.gain.value = next.gain
+        } else {
+          if (next.frequency !== last.frequency) tone.frequency.setTargetAtTime(next.frequency, now, 0.008)
+          if (next.pan !== last.pan) pan.pan.setTargetAtTime(next.pan, now, 0.008)
+          if (next.gain !== last.gain) level.gain.setTargetAtTime(next.gain, now, 0.008)
+        }
+        voice.last = next
       }
-      previous = envelope(p, time, seconds)
-      for (const point of previous.slice(1)) amp.linearRampToValueAtTime(point.value, point.time)
     },
     close() {
-      if (closed) return
-      closed = true
       contour.disconnect()
       for (const { tone, level, pan } of bank) {
         tone.stop()
@@ -182,11 +166,106 @@ function create(ctx: BaseAudioContext, output: AudioNode): Processor {
   }
 }
 
+/** Preserve the ramp already in flight, then damp it over 3 ms. This works
+ * with offline lookahead too, without reading AudioParam.value. */
+function damp(amp: AudioParam, points: Point[], cut: number, end: number, level = 1) {
+  amp.cancelScheduledValues(cut)
+  amp.linearRampToValueAtTime(amplitude(points, cut) * level, cut)
+  amp.linearRampToValueAtTime(0, end)
+}
+
+const polyphony = 8
+
+function create(ctx: BaseAudioContext, output: AudioNode): Processor {
+  const organ = pipes(ctx, output)
+  type Note = Voice & { tune(p: Patch, root: number): void }
+  const held = voicePool<Note>(ctx, polyphony, 0.003)
+  const guard = chordGuard(ctx, output)
+  let previous: Point[] = []
+  let closed = false
+
+  function update(p: Patch, root: number) {
+    if (closed) return
+    organ.tune(p, root)
+    for (const note of held.voices) note.tune(p, root)
+  }
+
+  return {
+    update,
+    /** Note 45 is the shared root. The key sets how long the note is held. */
+    trigger(p, { time, seconds, root }, note, velocity, duration) {
+      if (closed) return
+      if (!Number.isInteger(note) || note < 0 || note > 127) return
+      if (!Number.isInteger(velocity) || velocity < 1 || velocity > 127) return
+      const start = Math.max(time, ctx.currentTime)
+      held.room(start)
+      const interval = 2 ** ((note - 45) / 12)
+      const level = velocity / 508
+      const points = envelope(p, start, seconds, duration)
+      const end = points.at(-1)!.time
+      const { amp, bank, tune, close } = pipes(ctx, guard.input(), start)
+      const stop = (when: number) => {
+        for (const { tone } of bank) tone.stop(when)
+      }
+      const draw = (from: number) => {
+        for (const { time, value } of points)
+          if (time > from) amp.linearRampToValueAtTime(value * level, time)
+        stop(end)
+      }
+      let changed = 0
+      const voice = held.add({
+        at: start,
+        end,
+        tune: (p, root) => tune(p, root * interval),
+        yield(when) {
+          changed = when
+          damp(amp, points, when, when + 0.003, level)
+          // A note that has not begun stays silent.
+          stop(when > start ? when + 0.003 : start)
+        },
+        resume() {
+          amp.cancelScheduledValues(changed)
+          amp.linearRampToValueAtTime(amplitude(points, changed) * level, changed)
+          draw(changed)
+        },
+        close() {
+          bank[0]!.tone.onended = null
+          close()
+        },
+      })
+      voice.tune(p, root)
+      amp.setValueAtTime(0, start)
+      draw(start)
+      bank[0]!.tone.onended = close
+    },
+    recall: held.recall,
+    pulse(p, { time, seconds, step, root }) {
+      if (closed || step % period(p)) return
+      if (!organ.bank[0]!.last) update(p, root)
+      const { amp } = organ
+      if (previous.length && previous[previous.length - 1]!.time > time - 0.003)
+        damp(amp, previous, Math.max(time - 0.003, ctx.currentTime), time)
+      else amp.setValueAtTime(0, time)
+      previous = envelope(p, time, seconds)
+      for (const point of previous.slice(1)) amp.linearRampToValueAtTime(point.value, point.time)
+    },
+    close() {
+      if (closed) return
+      closed = true
+      organ.close()
+      held.close()
+      guard.close()
+    },
+  }
+}
+
 export const device: Module = {
   tone: ['attack', 'decay', 'sustain', 'release'],
   id: 'eightings',
   title: 'Eight Springs Resort',
   kind: 'instrument',
+  midi: true,
+  sustains: true,
   accent: '#ffb275',
   help: 'Drag a drawbar to mix its sine tone. Tap a number to tune, pan or solo that partial. Velocity sets sustain. The mod wheel moves partial 2.',
   dials,

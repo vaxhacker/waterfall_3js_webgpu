@@ -11,6 +11,7 @@ const studio = createRequire(resolve('src/package.json'))
 const { outputFiles } = await build({
   stdin: {
     contents: `
+      export { addDevice, trackDevices } from '@waterfallmusic/sdk/track-devices'
       export { MusicProject } from '@waterfallmusic/sdk/project'
       export { MusicTransport, renderSong } from '@waterfallmusic/sdk/transport'
       export { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
@@ -33,7 +34,7 @@ const { outputFiles } = await build({
   bundle: true, write: false, platform: 'node', format: 'esm', banner: ownElements,
   footer: { js: '//# sourceURL=music-export.js' },
 })
-const { MusicProject, MusicTransport, renderSong, generators, generatorDefaults, devices, fresh } = await import(
+const { addDevice, trackDevices, MusicProject, MusicTransport, renderSong, generators, generatorDefaults, devices, fresh } = await import(
   `data:text/javascript;base64,${Buffer.from(outputFiles[0].contents).toString('base64')}`
 )
 
@@ -87,7 +88,8 @@ test('export and Play use the same owner mix and never send MIDI to the autonomo
   song.sequence.setChannel(16, { pan: 0, expression: 64 })
   song.sequence.hold([{ channel: 16, field: 'volume', value: 40 }])
   song.routeAudio(16, 'Bells')
-  song.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, owner: 16, level: 100 } })
+  song.setConstellation({ foreverfalls: { ...fresh('foreverfalls'), on: true, level: 100 } })
+  addDevice(song, 16, 'constellation:foreverfalls')
   await renderSong(song, .1)
   assert.deepEqual(heard, [{ bus: 'Bells', level: 40 * 64 / 127 ** 2, pan: -1, step: 0 }])
   const bounce = heard.splice(0)
@@ -161,4 +163,57 @@ test('export opens on the next Play downbeat after Stop, then turns only later p
     s.advanceGenerators(.2)
     s.advanceGenerators(0)
   }
+})
+
+test('a muted modulator track moves a different track by the same amount in Play and export', async t => {
+  const { song, transport } = desk(t)
+  song.addMidiTrack()
+  song.addMidiTrack()
+  song.sequence.setChannel(2, { mute: true, volume: 0 })
+  addDevice(song, 1, 'constellation:foreverfalls')
+  addDevice(song, 2, 'constellation:eddyfield')
+  const mod = song.constellation.eddyfield
+  const destinations = [...mod.destinations]
+  destinations[0] = 'foreverfalls/rate'
+  song.setConstellation({ ...song.constellation, eddyfield: { ...mod, destinations } })
+  const rates = []
+  t.mock.method(devices.eddyfield, 'modulate', () => 1)
+  t.mock.method(devices.foreverfalls, 'create', () => ({
+    update() {}, close() {}, pulse(patch) { rates.push(patch.rate) },
+  }))
+  await renderSong(song, .1)
+  const high = devices.foreverfalls.dials.find(d => d.key === 'rate').max
+  assert.deepEqual(rates.splice(0), [high])
+  await transport.play()
+  assert.equal(transport.error, '')
+  assert.deepEqual(rates, [high])
+})
+
+test('Studio bypass reaches the live and offline graph without deleting saved links', async t => {
+  const { song, transport, ctx } = desk(t)
+  song.addMidiTrack()
+  for (const id of ['lfo', 'sensor', 'octopus']) addDevice(song, 1, 'studio:' + id)
+  const at = key => trackDevices(song, 1).find(d => d.entry.key === 'studio:' + key)
+  const pan = 'audioMixFallsPan'
+  song.tune({ octopus: { source: 'octopusInput', targets: [{ key: pan, low: -50, high: 50, at: 50, home: 0, curve: 1 }] } })
+  for (const bit of [1, 16]) song.connect('audioBells', bit, true)
+  song.connect('octopusInput', 1, true)
+  const masks = []
+  const take = frame => masks.push([frame.routes.audioBells ?? 0, frame.octopus.targets.length, frame[pan]])
+  t.mock.method(Clock.prototype, 'updateScene', take)
+  ctx.updateScene = (_, frame) => take(frame)
+  for (const [id, expected] of [['sensor', 1], ['lfo', 0], ['octopus', 0]]) {
+    at(id).setBypassed(true)
+    await renderSong(song, .01)
+    const [offline] = masks.splice(0)
+    assert.equal(offline[0], expected)
+    assert.equal(offline[1], Number(id !== 'octopus'))
+    await transport.play()
+    assert.equal(transport.error, '')
+    assert.deepEqual(masks[0], offline)
+    transport.stop()
+    masks.length = 0
+  }
+  assert.equal(song.settings.routes.audioBells, 17)
+  assert.equal(song.settings.octopus.targets.length, 1)
 })

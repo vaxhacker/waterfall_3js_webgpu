@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const lanes = ['A', 'B', 'C', 'D']
@@ -735,8 +736,7 @@ function edit(state: Face, d: Dial, prefix: string) {
   const isOffset = d.key === 'offset'
   const maximum = isOffset ? p[prefix + 'steps']! - 1 : d.max
   const value = isOffset ? p[key]! % (maximum + 1) : p[key]!
-  const read = (e: Event) => {
-    const v = Number((e.currentTarget as HTMLInputElement).value)
+  const write = (v: number) => {
     const update: Patch = { [key]: v }
     if (d.key === 'steps') update[prefix + 'offset'] = p[prefix + 'offset']! % v
     change(update)
@@ -749,13 +749,21 @@ function edit(state: Face, d: Dial, prefix: string) {
     ${
       d.choices
         ? (state.illustratedDial?.({ ...d, key }, value, n => change({ [key]: n }), label) ??
-          html`<select aria-label=${label} style="background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade"
-      @change=${read}>
-      ${d.choices.map((name, j) => html`<option value=${j} .selected=${j === value}>${name}</option>`)}
-    </select>`)
+          choiceMenu(
+            html,
+            {
+              label,
+              style:
+                'background:#355650;border-color:#54786d;min-height:32px;width:100%;padding:4px;color:#fffade',
+              choices: d.choices,
+            },
+            value,
+            write,
+          ))
         : html`<input aria-label=${label} type="range" min=${d.min} max=${maximum}
       ?disabled=${maximum === d.min} title=${maximum === d.min ? 'Two steps required' : label}
-      step="1" .value=${String(value)} aria-valuetext=${shown} @input=${read}
+      step="1" .value=${String(value)} aria-valuetext=${shown}
+      @input=${(e: Event) => write((e.currentTarget as HTMLInputElement).valueAsNumber)}
       style="margin:0;height:31px;width:100%;min-width:0;accent-color:#f7c964"/>`
     }
   </label>`

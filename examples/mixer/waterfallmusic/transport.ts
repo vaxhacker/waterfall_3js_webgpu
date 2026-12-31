@@ -1,4 +1,4 @@
-import { startRack } from '@waterfallmusic/sdk/constellation/scheduler'
+import { prepareRack, startRack } from '@waterfallmusic/sdk/constellation/scheduler'
 import { renderDevices, type RenderedPart } from '@waterfallmusic/sdk/devices/audio'
 import { MidiOutput, type MidiClock } from '@waterfallmusic/sdk/midi-output'
 import { MidiGates } from '@waterfallmusic/sdk/gates'
@@ -9,6 +9,7 @@ import { peakReader } from '@waterfallsim/sdk/audio/nodes'
 import { createClipDeck } from '@waterfallmusic/sdk/clip-transport'
 import { wave } from '@waterfallmusic/sdk/wave'
 import { AudioRoutingChange, everyTrack, MusicProject } from '@waterfallmusic/sdk/project'
+import { returnGraph, returnOn, withSends } from '@waterfallmusic/sdk/returns'
 
 type PatchBay = { input(bus: Bus): GainNode | undefined }
 function input(mix: PatchBay, bus: Bus) {
@@ -133,20 +134,19 @@ const longestTail = 60
 function renderSynth(song: MusicProject, ring: boolean) {
   let tail = 1.5
   for (;;) {
-    const buffer = song.receiver.render(song.clips.clipBuffer(1), song.performance, true, tail)
+    const buffer = song.receiver.render(
+      song.clips.clipBuffer(1),
+      song.performance,
+      true,
+      song.soundVersion,
+      tail,
+    )
     if (!ring || tail === longestTail) return buffer
     // Every render fades over its last 10 ms. Listen before that.
     const end = buffer.length - 480
-    const sounds = (x: number) => Math.abs(x) > silence
-    if (
-      ![0, 1].some(side =>
-        buffer
-          .getChannelData(side)
-          .subarray(end - rate / 4, end)
-          .some(sounds),
-      )
-    )
-      return buffer
+    const quiet = (data: Float32Array) =>
+      data.subarray(end - rate / 4, end).every(x => Math.abs(x) <= silence)
+    if (quiet(buffer.getChannelData(0)) && quiet(buffer.getChannelData(1))) return buffer
     tail = Math.min(longestTail, tail * 2)
   }
 }
@@ -161,7 +161,7 @@ function renderLap(song: MusicProject, loop: boolean, ring = false) {
       buffer: renderSynth(song, ring),
     })
   }
-  const sampler = song.sampler.render(song.sequence)
+  const sampler = song.sampler.render(song.sequence, song.soundVersion)
   if (sampler) rendered.push({ source: 'Grains', channel: song.sampler.routing.channel, buffer: sampler })
   return renderDevices(song, song, rendered, loop)
 }
@@ -618,6 +618,13 @@ export class MusicTransport extends EventTarget {
       const ctx = audio.context!
       startGenerators(this.project.sequence, this.offset)
       if (ticket !== this.ticket) return
+      const ready = prepareRack(this.project, ctx, this.offset, () => ticket === this.ticket)
+      if (ready) {
+        // Stay silent meanwhile. The real window opens once the clock is set.
+        audio.playbackWindow(ctx.currentTime + 60)
+        await ready
+      }
+      if (ticket !== this.ticket) return
       this.activePatch = this.project.receiver.staticPatch(this.project.performance)
       const parts = this.renderFrom(this.project.sequence.lapNumber(this.offset))
       this.previous = ctx.currentTime
@@ -752,10 +759,13 @@ function snapshot(project: MusicProject) {
   // Older songs can hold more strips than a new song may open.
   song.restoreTracks(everyTrack)
   song.instruments.legacy = project.instruments.legacy
+  song.soundVersion = project.soundVersion
   for (const slot of [0, 1] as const) song.routeClip(slot, project.clipTo(slot))
   const { sequence, receiver } = song
   const data = project.describe()
-  song.constellation = structuredClone(project.constellation)
+  song.constellation = structuredClone(data.constellation)
+  song.placements.restore(data.devices)
+  song.restoreReturns(project.lentReturns)
   // Freeze the monitor choices once for both the mixer and the rack's feedback checks.
   song.replaceSubmix(data.submix, false, data.sendModes, project.activeStripFeeds())
   sequence.replaceFrom(project.sequence)
@@ -774,13 +784,17 @@ function snapshot(project: MusicProject) {
 function onlyStrip(song: MusicProject, bus: Bus) {
   const paths: { [id in Bus]?: Submix[id] } = { ...song.submix }
   const closed: Partial<Settings> = {}
+  let returns = song.lentReturns
   for (const { id } of mixerBuses) {
+    // C and D stay open for the strip that plays. Only the sends of the others close.
+    if (returnOn(song.lentReturns, id)) continue
     if (stripReaches(song.submix, {}, id, bus) || stripReaches(song.submix, {}, bus, id)) continue
     paths[id] = 'sends'
     closed[mixKey(id, 'TapeA')] = -60
     closed[mixKey(id, 'TapeB')] = -60
+    returns = withSends(returns, id, { C: -60, D: -60 })
   }
-  return { paths, closed }
+  return { paths, closed, returns }
 }
 
 const block = 1024
@@ -889,7 +903,8 @@ async function render(
       song.instruments.patch,
     )
     const alone = only && onlyStrip(song, only)
-    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds())
+    const returns = returnGraph(alone?.returns ?? song.lentReturns)
+    mix.submix(alone?.paths ?? song.submix, song.sendModes, song.activeStripFeeds(), returns)
     const origin = 0 - start
     const releases: (() => void)[] = []
     let open = true

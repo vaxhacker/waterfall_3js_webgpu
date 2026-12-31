@@ -136,11 +136,16 @@ export function withoutEffects(settings: Settings): Settings {
   }
 }
 
+const receiverStart: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+/** What an empty song starts on. The simulator's own defaults swing its
+ * sequencer, follow the water and move less. */
+export const songStart: Settings = { ...receiverStart, audioSwing: 0, audioResponse: 0 }
+
 /** One WF-33 MIDI input. Program 0–3 selects its four sounds. Unknown programs
  * leave it on the local patch. CCs scale the voice before it enters Mixer. */
 export class Wf33Receiver extends EventTarget {
   private concert = standardA
-  private patch: Settings = { ...defaults, audioWf33: 64, depthA: 35, depthB: 35, depthC: 35, depthD: 35 }
+  private patch: Settings = receiverStart
   constructor(
     readonly sequence: StepSequence & {
       readonly hasAutomation?: boolean
@@ -252,8 +257,9 @@ export class Wf33Receiver extends EventTarget {
       return
     return JSON.stringify([this.input, this.concert, scene.audioWf33, scene.audioRoot, wf33Frame(scene)])
   }
-  /** `tail` is how many seconds of release to keep after the pattern. */
-  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, tail = 1.5) {
+  /** `version` is the sound version of the song, which decides how it pans.
+   * `tail` is how many seconds of release to keep after the pattern. */
+  render(sidechain?: AudioBuffer, scene = this.settings, beforeMixer = false, version?: number, tail = 1.5) {
     const score = this.sequence
     const { volume, expression, expressionChanges, pan, notes } = decodePart(this.input, score.messages())
     const s = scene
@@ -291,7 +297,7 @@ export class Wf33Receiver extends EventTarget {
     }
     let next = 0
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const placed = midiPan(pan)
+    const placed = midiPan(pan, version)
     let level = s.audioWf33 / 100
     const routed = this.staticPatch(s) === undefined
     const stride = 800

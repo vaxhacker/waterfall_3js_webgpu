@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const bands = Array.from({ length: 16 }, (_, i) => i)
@@ -216,10 +217,18 @@ function face({ html, svg, patch: p, tick, length, notes, change }: Face) {
               <button type="button" title="Band ${i + 1} · switch to ${modes[next]}" aria-label="Band ${i + 1}, ${modes[mode]}. Change to ${modes[next]}"
                 style="padding:4px 0;min-width:0;font-size:12px;line-height:1.25;background:${mode ? '#113b41' : '#202730'};color:${mode ? cyan : '#adbac7'};border-color:${mode ? '#338c91' : '#33414c'}"
                 @click=${() => change({ [key]: next })}>${i + 1}<br/>${modes[mode]}</button>
-              <select aria-label="Band ${i + 1} interval" style="font:inherit;font-size:12px;min-width:0;width:100%;padding-inline:3px;color:#ebeff3;background:#222d36;border:1px solid #46535f;border-radius:4px"
-                ?disabled=${mode === 3} @change=${(e: Event) => change({ [clock]: Number((e.target as HTMLSelectElement).value) })}>
-                ${clocks.map((name, j) => html`<option value=${j} .selected=${p[clock] === j}>${mode === 3 ? 'Edge' : name}</option>`)}
-              </select>
+              ${choiceMenu(
+                html,
+                {
+                  label: `Band ${i + 1} interval`,
+                  style:
+                    'font:inherit;font-size:12px;min-width:0;width:100%;padding-inline:3px;color:#ebeff3;background:#222d36;border:1px solid #46535f;border-radius:4px',
+                  disabled: mode === 3,
+                  choices: clocks.map(name => (mode === 3 ? 'Edge' : name)),
+                },
+                p[clock]!,
+                n => change({ [clock]: n }),
+              )}
             </div>`
           })}
         </div>`,

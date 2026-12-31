@@ -1,3 +1,4 @@
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Generator, Hit, Patch } from '@waterfallmusic/sdk/generators/types'
 
 const voices = [1, 2, 3, 4, 5]
@@ -385,10 +386,9 @@ function face(state: Face) {
   const select = (key: string, name: string, choices: string[], start = 0) =>
     html`<label style=${field}>
       <span style=${caption}>${name}</span>
-      <select style=${optionStyle} aria-label=${name}
-        @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-        ${choices.map((label, i) => html`<option value=${start + i} .selected=${start + i === p[key]}>${label}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: name, style: optionStyle, min: start, choices }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
   const rail = `background:linear-gradient(115deg,#e2bf7e,#fff0cd 26%,#fff4d8 67%,#d9ad68);color:${ink};
     box-shadow:inset 0 0 0 2px #b88348,inset 0 0 0 3px #fff8c9;padding:8px 9px 11px;

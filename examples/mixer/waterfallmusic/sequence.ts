@@ -13,6 +13,7 @@ import {
   generators,
   generateForTrack,
   generatorInput,
+  phraseLength,
   type GeneratorState,
 } from '@waterfallmusic/sdk/generators/bank'
 import type { Hit as GeneratorHit } from '@waterfallmusic/sdk/generators/types'
@@ -406,7 +407,7 @@ export class StepSequence extends EventTarget {
   // bar on edits and share a single realization for free-running sources.
   private generatorBars(track: number, state: GeneratorState) {
     const fromTrack = state.active && state.patches[state.active]?.stepSource
-    const length = fromTrack ? this.bars : 1
+    const length = fromTrack || phraseLength(state) ? this.bars : 1
     return Array.from({ length }, (_, bar) => generateForTrack(this, track, state, bar, this.lap * this.bars))
   }
   setGenerator(track: number, state: GeneratorState) {
@@ -771,10 +772,15 @@ export class StepSequence extends EventTarget {
     return this.span
   }
   get bars() {
-    return this.passes
+    // Fit the whole generator phrase when it can share the bounded PX cycle.
+    const source = this.sources.find(phraseLength)
+    if (!source) return this.passes
+    const steps = phraseLength(source)
+    const bars = (this.passes * steps) / gcd(this.passes * this.span, steps)
+    return bars <= 16 ? bars : this.passes
   }
   get seconds() {
-    return (this.span * this.passes * 15) / this.bpm
+    return (this.span * this.bars * 15) / this.bpm
   }
   /** The pattern editor and generators repeat each bar. Audio and MIDI
    * repeat after every active step condition has come back into phase. */

@@ -2,6 +2,7 @@ import { devicePanel as panel, deviceStyles } from '@waterfallmusic/sdk/elements
 import { html as fixedTag, unsafeStatic } from 'lit/static-html.js'
 import { busAudible, mixKey, type Bus } from '@waterfallsim/studio/scene/mixer'
 import { LitElement } from 'lit'
+import '@waterfallmusic/sdk/dropdown'
 import { emit } from '@waterfallsim/studio/ui/events'
 import { VisibleMeter } from '@waterfallsim/studio/ui/visible-meter'
 import { devices, fresh, type Id, type Rack, type Slot } from '@waterfallmusic/sdk/constellation/bank'
@@ -27,12 +28,16 @@ export function mount(id: Id) {
       output: { attribute: false },
       running: { type: Boolean },
       readTick: { attribute: false },
+      titled: { type: Boolean },
+      scene: { attribute: false },
     }
     declare editor?: boolean
     declare settings: MusicSettings
     declare output?: Output | undefined
     declare running?: boolean
     declare readTick?: () => number | undefined
+    declare titled?: boolean
+    declare scene?: object
     constructor() {
       super()
       new VisibleMeter(this, 50, () => !!this.running && !!this.deviceSlot.on)
@@ -68,6 +73,8 @@ export function mount(id: Id) {
           tick: slot.on && this.running ? (this.readTick?.() ?? 0) : 0,
           tempo: this.settings.audioTempo,
           editor: this.editor ?? true,
+          titled: !!this.titled,
+          scene: this.scene,
           alert,
         },
       )
@@ -86,9 +93,13 @@ export function devicePanel(
     editor?: boolean
     running?: boolean
     readTick?: () => number | undefined
+    /** The titlebar around it shows the power and the presets. */
+    titled?: boolean
+    /** Another object for another song. The editor then forgets its undo. */
+    scene?: object
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick}></${tag}>`
+    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}></${tag}>`
 }

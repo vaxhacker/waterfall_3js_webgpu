@@ -70,19 +70,23 @@ import type { Attack, Dial, Module, NoteGrid, Patch } from '@waterfallmusic/sdk/
 
 // A pulse on these instruments creates independent, withdrawable sources.
 // Streaming processors keep their clock and receive edits through update().
-type RackDevice = Module & { oneShots?: boolean }
+type RackDevice = Module & { oneShots?: boolean; streams?: boolean }
 const strikes = (device: Module): RackDevice => ({ ...device, oneShots: true })
+// These also play notes, but their own pattern is a stream.
+const streams = (device: Module): RackDevice => ({ ...device, streams: true })
+/** Whether the sources of a single pulse can be withdrawn. */
+export const withdrawable = (spec: RackDevice) => !!spec.oneShots || (!!spec.midi && !spec.streams)
 
 export const devices: Record<string, RackDevice> = {
   foreverfalls,
   glaciermill,
   glasslake,
   floodbell: strikes(floodbell),
-  eightings,
-  foldwater,
+  eightings: streams(eightings),
+  foldwater: streams(foldwater),
   beaconrock: strikes(beaconrock),
   slatequarry: strikes(slatequarry),
-  facets,
+  facets: streams(facets),
   windover,
   mouthriver: strikes(mouthriver),
   mangrove,
@@ -166,8 +170,6 @@ export const rhythms = [
   { name: 'Mist', line: '9632211153211111' },
 ] as const
 export interface Slot {
-  /** Track placement (1–16), independent of the optional MIDI input below. */
-  owner?: number
   channel?: number
   rhythm?: number
   on: boolean
@@ -183,29 +185,16 @@ export type OwnerRole = 'autonomous' | 'modulator'
 export function ownerRole(id: Id): OwnerRole | undefined {
   const spec = devices[id]
   if (!spec || !Object.hasOwn(devices, id)) throw RangeError('Unknown Constellation device')
-  if (spec.kind === 'modulator') return 'modulator'
+  if (spec.kind === 'modulator' && !spec.midi) return 'modulator'
   if (spec.kind === 'instrument' && !spec.midi) return 'autonomous'
-}
-
-function validOwner(id: Id, owner: unknown): owner is number {
-  return !!ownerRole(id) && valid(owner, 1, 16) && Number.isInteger(owner)
-}
-
-/** Place or unplace a slot without changing power, sensing, triggers or targets. */
-export function withOwner(id: Id, slot: Slot, owner?: number): Slot {
-  if (owner !== undefined && !validOwner(id, owner)) throw RangeError('Invalid Constellation owner')
-  const next = { ...slot }
-  if (owner === undefined) delete next.owner
-  else next.owner = owner
-  return next
 }
 
 /** The audio group of an instrument, with zero for the shared song rack.
  * Modulators have no audio output, even when they have a trigger channel. */
-export function outputChannel(id: Id, slot: Slot): number {
+export function outputChannel(id: Id, slot: Slot, owner = 0): number {
   const spec = devices[id]
   if (spec?.kind !== 'instrument') return 0
-  return (spec.midi ? slot.channel : slot.owner) ?? 0
+  return (spec.midi ? slot.channel : owner) ?? 0
 }
 
 export const defaultsFor = deviceDefaults
@@ -296,12 +285,10 @@ export function readRack(value: unknown): Rack | null {
     if (!Object.hasOwn(devices, id)) throw TypeError('Unknown Constellation device ' + id)
     const spec = devices[id]!
     const slot = fields(entry)
-    const { on, level, channel, rhythm, owner } = slot
+    const { on, level, channel, rhythm } = slot
     const source = sources.find(bus => bus === slot.source)
     if (
-      Object.keys(slot).length !==
-        5 + Number('rhythm' in slot) + Number('channel' in slot) + Number('owner' in slot) ||
-      ('owner' in slot && !validOwner(id, owner)) ||
+      Object.keys(slot).length !== 5 + Number('rhythm' in slot) + Number('channel' in slot) ||
       ('channel' in slot && (!spec.midi || !valid(channel, 0, 16) || !Number.isInteger(channel))) ||
       ('rhythm' in slot && (!valid(rhythm, 0, rhythms.length - 1) || !Number.isInteger(rhythm))) ||
       typeof on !== 'boolean' ||
@@ -310,7 +297,6 @@ export function readRack(value: unknown): Rack | null {
     )
       throw TypeError('Invalid Constellation device ' + id)
     result[id] = {
-      ...(typeof owner === 'number' ? { owner } : {}),
       ...(typeof channel === 'number' ? { channel } : {}),
       ...(typeof rhythm === 'number' ? { rhythm } : {}),
       on,

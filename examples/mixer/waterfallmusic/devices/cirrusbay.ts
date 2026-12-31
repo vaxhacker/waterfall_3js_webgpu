@@ -1,6 +1,8 @@
+import { endLoop, soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { noteLimit } from '@waterfallmusic/sdk/devices/types'
-import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
+import { pad16Tune, stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Hit, Patch, Source } from '@waterfallmusic/sdk/devices/types'
+import { choiceMenu } from '@waterfallmusic/sdk/choice'
 
 const letters = [...'ABCDEFGH']
 const whiteKeys = [0, 2, 4, 5, 7, 9, 11, 12]
@@ -54,7 +56,7 @@ const dials: Dial[] = [
   dial('focus', 'Edit region', 1, 8, 1),
   dial('split', 'First key', 0, 115, 48, 'MIDI'),
   mode('keyboard', 'Pitch', ['Follow notes', 'Fixed']),
-  mode('gate', 'Voice', ['Gated', 'Latch to end']),
+  mode('gate', 'Voice', ['Gated', 'Latch to end', 'Drone']),
   dial('transpose', 'Transpose', -24, 24, 0, 'st'),
   dial('glide', 'Transition', 0, 100, 30, '%'),
   dial('density', 'Overlap', 50, 500, 245, '%'),
@@ -173,7 +175,8 @@ function render(p: Patch, frame: AudioFrame) {
   const { rate, left, right, root } = frame
   left.fill(0)
   right.fill(0)
-  if (!frame.notes.length) return
+  const drone = p.gate === 2
+  if (!drone && !frame.notes.length) return
   const source = p.source! > 16 ? sound(p.source! - 17) : frame.sources?.[p.source! - 1]
   if (!source?.id || !(source.rate > 0) || !Number.isFinite(source.rate) || !(rate > 0) || !(root > 0)) return
   const last = Math.min(source.left.length, source.right.length) - 1
@@ -182,7 +185,10 @@ function render(p: Patch, frame: AudioFrame) {
   const ms = rate / 1000
   const step = (15 * rate) / frame.tempo
   const { cursor } = path(p, regions(p))
-  const notes = frame.notes
+  const played: readonly Hit[] = drone
+    ? [{ at: 0, length: frame.length, note: 60, velocity: 108 }]
+    : frame.notes
+  const notes = played
     .slice(0, noteLimit(frame))
     .filter(
       n =>
@@ -207,7 +213,7 @@ function render(p: Patch, frame: AudioFrame) {
     sustain = p.sustain! / 100
   const release = Math.round(ms * p.release!)
   const overlap = p.density! / 100
-  const pitchRatio = (source.rate / rate) * (root / 440)
+  const pitchRatio = (source.rate / rate) * (root / 440) * (p.soundVersion && p.source === 19 ? pad16Tune : 1)
   function amp(t: number) {
     return t < attack ? t / attack : 1 - (1 - sustain) * Math.min(1, (t - attack) / decay)
   }
@@ -223,19 +229,21 @@ function render(p: Patch, frame: AudioFrame) {
     const releaseLevel = amp(off - start)
     const fade = Math.min(2 * ms, (end - start) / 2)
     const level = (0.64 * note.velocity) / 127 / Math.max(1, overlap * 0.65)
-    const bend = Number.isFinite(note.bend) ? Math.max(-24, Math.min(24, note.bend!)) : 0
-    const key = p.keyboard ? 0 : note.note - 60 + bend
+    const offset = ({ note, bend = 0 }: Hit) =>
+      p.keyboard ? 0 : note - 60 + (Number.isFinite(bend) ? Math.max(-24, Math.min(24, bend)) : 0)
     let seed = (p.seed! + Math.imul(start + 1, 48271) + Math.imul(index + 1, 11777)) >>> 0
     function random() {
       seed = (Math.imul(1664525, seed) + 1013904223) >>> 0
       return seed / 2147483648 - 1
     }
     for (let base = start; base < end; ) {
-      const { current, next, blend } = cursor(base / step, note.note)
+      // Keys steer the drone from grain to grain. It never starts over.
+      const steer = (drone && frame.notes.findLast(n => n.at * step <= base && n.velocity > 0)) || note
+      const { current, next, blend } = cursor(base / step, steer.note)
       const mix = (k: 'start' | 'size' | 'gain' | 'dust' | 'pitch') =>
         current[k] + (next[k] - current[k]) * blend
       const span = Math.max(2, Math.round(ms * mix('size')))
-      const delta = mix('pitch') + p.transpose! + key + (random() * mix('dust')) / 100
+      const delta = mix('pitch') + p.transpose! + offset(steer) + (random() * mix('dust')) / 100
       const speed = pitchRatio * 2 ** (delta / 12)
       const anchor = Math.min(
         last,
@@ -270,10 +278,11 @@ function render(p: Patch, frame: AudioFrame) {
     for (let i = 0; i < channel.length; i++)
       channel[i] = Number.isFinite(channel[i]) ? Math.tanh(channel[i]!) : 0
   }
+  endLoop(p, frame)
 }
 
 function settings(input: Patch): Patch {
-  const patch: Patch = {}
+  const patch: Patch = { soundVersion: input.soundVersion ?? 0 }
   for (const d of dials) {
     const x = input[d.key]
     patch[d.key] =
@@ -291,9 +300,9 @@ export const device: Device = {
   help: 'Choose a built-in pad or a sustained voice. Drag across the map to move the selected pin and up to lengthen grains.',
   surface: '#2a2641',
   accent: '#ffbb85',
-  dials,
+  dials: [...dials, soundVersion],
   presets: [
-    { name: 'Sea lace', patch: { route: 0, count: 5 } },
+    { name: 'Sea lace', patch: { route: 0, count: 5, gate: 2 } },
     {
       name: 'Copper hail',
       patch: {
@@ -413,6 +422,8 @@ export const device: Device = {
       },
     },
   ],
+  continuous: p => p.gate === 2,
+  start: { gate: 2 },
   render: (patch, frame) => render(settings(patch), frame),
   face({ html, svg, patch, change, tick, notes }) {
     const p = settings(patch)
@@ -451,9 +462,9 @@ export const device: Device = {
     }
     const pick = (key: string, options: string[], offset = 0) => html`<label>
       ${dials.find(d => d.key === key)!.label}
-      <select aria-label=${'Cirrus Bay ' + key} @change=${(e: Event) => change({ [key]: Number((e.currentTarget as HTMLSelectElement).value) })}>
-      ${options.map((name, i) => html`<option .selected=${p[key] === i + offset} value=${i + offset}>${name}</option>`)}
-      </select>
+      ${choiceMenu(html, { label: 'Cirrus Bay ' + key, choices: options, min: offset }, p[key]!, n =>
+        change({ [key]: n }),
+      )}
     </label>`
     const fine = ['stay', 'pitch', 'dust', 'gain'].map(k => {
       const key = k + selected.key
@@ -474,7 +485,7 @@ export const device: Device = {
         }
         .cirrusbay-face .cb-pick{display:grid;grid-template-columns:1.5fr 1fr 1fr;gap:8px}
         .cirrusbay-face .cb-pick label{min-width:0;text-transform:uppercase;letter-spacing:.12em;font-size:10px}
-        .cirrusbay-face select{display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
+        .cirrusbay-face :is(select, music-dropdown){--drop-focus:#fff;display:block;width:100%;padding:4px;min-height:34px;color:#ffe5cb;
           background:#322647;border-radius:8px 3px;border:1px solid #1e1630;
           box-shadow:inset 0 2px 3px #120c23,0 1px #fff}
         .cirrusbay-face .cb-line{display:flex;justify-content:space-between;gap:4px;flex-wrap:wrap}

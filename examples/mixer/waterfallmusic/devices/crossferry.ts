@@ -1,3 +1,4 @@
+import { soundVersion } from '@waterfallmusic/sdk/devices/types'
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Patch, Source } from '@waterfallmusic/sdk/devices/types'
 
@@ -220,6 +221,18 @@ function render(p: Patch, f: AudioFrame) {
       const slot = n(p, lane ? 'stern' : 'bow')
       const src = padded ? pool.find(source => source.id === 'pad-' + slot) : pool[slot - 1]
       if (slot && !src) continue
+      // A forward shell rings until its next strike, independently of the other lane.
+      let release = max
+      if (!src && p.soundVersion) {
+        // The last strike of a roll can start near the end of this step.
+        const until = Math.min(f.length, step + 1 + (p.ring! * f.rate) / (1000 * frames))
+        for (let next = step + 1; next < until; next++) {
+          if (plan(p, next, f.length).lanes[lane]!.fire) {
+            release = Math.min(max, Math.round(next * frames))
+            break
+          }
+        }
+      }
       const wet = cell.wet ? p.blend! / 100 : 0
       const renderLayer = (gain: number, repeats: number, turn: number) => {
         if (gain <= 0) return
@@ -240,7 +253,8 @@ function render(p: Patch, f: AudioFrame) {
                     : turn === 3
                       ? 0.3 + 0.7 * roll(n(p, 'seed') + step, part)
                       : 1
-            strike(p, f, lane, step, start, end, gain * accent, turn, shape, part)
+            const stop = p.soundVersion && turn !== 1 && part === repeats - 1 ? release : end
+            strike(p, f, lane, step, start, stop, gain * accent, turn, shape, part)
           }
         }
       }
@@ -662,7 +676,7 @@ export const device: Device = {
   accent: '#ffbf56',
   surface: '#192629',
   help: 'Two drum shells or numbered rack pads meet at the end of each crossing. Amber bands mark fill steps. Natural slices keep their pitch. Store captures one route and its fill. Hold previews it. Recall keeps it. Program changes reset both memories.',
-  dials,
+  dials: [...dials, soundVersion],
   render,
   face,
   presets: [
