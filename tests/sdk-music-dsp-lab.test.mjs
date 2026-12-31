@@ -378,7 +378,7 @@ async function checkStripWorklets(window, factory, select) {
 	await assert.rejects(read(), /Avenue did not start/);
 	for (const effect of ["Converter", "Glue", "Tape"]) {
 		const insert = await select(effect);
-		for (failAtStart of [true, false]) {
+		for (failAtStart of [false, true]) {
 			stopped = false;
 			const run = insert.path(new window.AbortController().signal);
 			await assert.rejects(run(signal), new RegExp(effect + " failed"));
