@@ -312,29 +312,37 @@ export class MusicTrackChain extends SequencePanel {
     this.renew()
     await this.show(uid)
   }
-  private async show(uid: string) {
+  private async show(uid: string, whole = true) {
     await this.updateComplete
     const row = this.row(uid)
     await row?.updateComplete
-    if (row?.isConnected) row.reveal()
+    if (!row?.isConnected) return
+    row.reveal()
+    if (!whole) return
+    // The face fills in after its title bar. Without a second look, a tall
+    // instrument would show nothing but that bar at the bottom of the mixer.
+    this.ownerDocument.defaultView?.requestAnimationFrame?.(() => {
+      if (row.isConnected) row.scrollIntoView({ block: 'nearest', inline: 'nearest', behavior: 'instant' })
+    })
   }
   private row(uid: string) {
     return Array.from(this.renderRoot.querySelectorAll<RackDevice>('rack-device')).find(
       row => row.dataset.uid === uid,
     )
   }
-  /** Unfold a device and bring it into view, in the window that has it. */
-  private async find(device: TrackDevice) {
+  /** Unfold a device and bring it into view, in the window that has it. Without
+   * `whole` the caller goes on to one of its settings. */
+  private async find(device: TrackDevice, whole = true) {
     const { uid } = device
     const drawn = this.only === undefined ? this.out.get(uid) : undefined
     if (drawn) {
-      await this.windows?.focus(drawn.id, chain => chain.find(device))
+      await this.windows?.focus(drawn.id, chain => chain.find(device, whole))
       return
     }
     if (this.only !== undefined) this.shut = false
     else viewsOf(this.project).folded.delete(viewKey(device))
     this.requestUpdate()
-    await this.show(uid)
+    await this.show(uid, whole)
   }
   /** Bring the device that plays the notes into view. */
   openSource(source: NoteSource) {
@@ -397,7 +405,7 @@ export class MusicTrackChain extends SequencePanel {
       await this.windows?.focus(drawn.id, chain => chain.revealSetting(key, field))
       return true
     }
-    await this.find(device)
+    await this.find(device, false)
     return revealEffect(this, field)
   }
   private breakOut(uid?: string) {

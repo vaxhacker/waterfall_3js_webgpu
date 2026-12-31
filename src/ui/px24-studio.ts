@@ -45,7 +45,7 @@ class PX24Studio extends LitElement {
   static override styles = [styles, column]
   static override properties = {
     model: { type: String }, subtitle: { type: String }, externalTransport: { type: Boolean },
-    editVisit: { attribute: false }, page: { attribute: 'data-page' },
+    editVisit: { attribute: false }, compact: { type: Boolean, attribute: 'data-compact' },
     settings: { attribute: false }, readTime: { attribute: false }, running: { type: Boolean }, readTick: { attribute: false },
     kind: { state: true }, selected: { state: true }, query: { state: true }, step: { state: true },
   }
@@ -55,7 +55,8 @@ class PX24Studio extends LitElement {
   declare subtitle?: string
   declare externalTransport?: boolean
   declare editVisit?: object
-  declare page?: string
+  /** The Music chain puts the notes first. The lanes and their clock follow them. */
+  declare compact?: boolean
   declare settings: Settings
   declare readTime?: () => number
   declare readTick?: () => number | undefined
@@ -99,10 +100,6 @@ class PX24Studio extends LitElement {
       this.selected = tools?.selected ?? 0
       this.step = tools?.step ?? 0
       this.clipboard = tools?.clipboard
-      this.query = undefined
-    }
-    if (this.page && this.page !== 'Lanes') {
-      this.mapping?.cancel()
       this.query = undefined
     }
   }
@@ -342,8 +339,7 @@ class PX24Studio extends LitElement {
     const status = this.externalTransport
       ? p.on ? this.running ? 'Lanes on' : 'Lanes idle' : 'Lanes off'
       : p.on ? this.running ? 'Running' : 'Paused' : 'Stopped'
-    return html`<article style=${plateStyle}>
-      <header>
+    const header = html`<header>
         <div class="model"><h2>${this.model ?? appTitles.px24}</h2><span>${this.subtitle ?? 'Parameter Sequencer'}</span></div>
         <div class="clock">
           <button class="run" aria-label=${this.externalTransport ? 'Enable automation lanes' : nothing} aria-pressed=${p.on} @click=${() => this.patch({ on: !p.on, start: this.time, offset: 0 })}>
@@ -356,8 +352,11 @@ class PX24Studio extends LitElement {
         <beat-strip class="rate" label="Rate" .scene=${this.editVisit} .scale=${rates} .value=${divisions.findIndex(n => n === p.division)}
           .ms=${60000 / this.settings.audioTempo / p.division} hint="Base step duration before swing."
           @beat-input=${(e: CustomEvent<number>) => this.patch({ division: divisions[e.detail]! })}></beat-strip>
-      </header>
+      </header>`
+    return html`<article style=${plateStyle}>
+      ${this.compact ? nothing : header}
       <slot name="performance"></slot>
+      ${this.compact ? header : nothing}
       ${this.presets()}
       <div class="matrix" ?data-rest=${!p.on && !this.mapping && this.query === undefined}>
         <div class="ruler"><strong ?data-on=${p.on && this.running}>${status}</strong>
