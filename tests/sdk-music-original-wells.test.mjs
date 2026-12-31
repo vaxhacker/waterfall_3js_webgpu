@@ -533,6 +533,14 @@ const templates = new Script(lit.outputFiles[0].text + '\nlit')
 
 function panel(t, initial, channel = 12) {
   const dom = new JSDOM('<main></main>', { runScripts: 'outside-only' })
+  // A page without our elements, so the panel draws native buttons and menus. Another
+  // file in the same process may have registered music-key for all of Node.
+  const elements = Object.getOwnPropertyDescriptor(globalThis, 'customElements')
+  // The first panel of a test hides them, and only that one brings them back.
+  if (elements?.value ?? elements?.get) {
+    Object.defineProperty(globalThis, 'customElements', { value: undefined, configurable: true })
+    t.after(() => Object.defineProperty(globalThis, 'customElements', elements))
+  }
   t.after(() => dom.window.close())
   // These tests press the native buttons of a host without Music's own keys.
   // Another file in this process can leave Lit's server registry behind, with
