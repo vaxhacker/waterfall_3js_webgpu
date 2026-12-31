@@ -10,7 +10,7 @@ import { isReturn, trackName, type TrackId } from '@waterfallsim/studio/scene/in
 import { auxKey, type TapeReturn } from '@waterfallsim/studio/scene/tape-design'
 import { controls, defaults, type Parameter, type Settings } from '@waterfallsim/studio/scene/settings'
 import { tapeLabel } from '@waterfallsim/studio/ui/track-lettering'
-import { returnStatus } from '@waterfallsim/studio/ui/return-status'
+import { fedProperty, returnStatus } from '@waterfallsim/studio/ui/return-status'
 import { emit, SettingsPanel } from '@waterfallsim/studio/ui/fields'
 import type { AudioFader } from '@waterfallsim/studio/ui/audio-fader'
 import '@waterfallsim/studio/ui/audio-fader'
@@ -20,7 +20,11 @@ import '@waterfallsim/studio/ui/stereo-meter'
 import '@waterfallsim/studio/ui/device-power'
 import styles from './styles/mix-strip.css'
 
-export type AudioStripLabel = { name: string; input: string; summary?: string }
+export type AudioStripLabel = {
+  name: string; input: string; summary?: string
+  /** What the strip is called, with a default until it gets its own name. */
+  title?: string | undefined
+}
 type Control = 'Dry' | 'Pan' | TapeReturn
 const strips = new Map<Bus,Strip>(mixerBuses.map(strip=>[strip.id,strip]))
 const feeds = ['Pan','TapeA','TapeB'] as const
@@ -37,7 +41,8 @@ export class MixStrip extends SettingsPanel {
     // The host refreshes its routing map on meter ticks. The slotted menus
     // update in the host. Only a different label needs to repaint this strip.
     audioStrip: { attribute: false, hasChanged: (a?: AudioStripLabel, b?: AudioStripLabel) =>
-      a?.name !== b?.name || a?.input !== b?.input || a?.summary !== b?.summary },
+      a?.name !== b?.name || a?.input !== b?.input || a?.summary !== b?.summary || a?.title !== b?.title },
+    fed: fedProperty,
     haptics: { attribute: false }, localRoutes: { type: Boolean }, mapping: { state: true },
     horizontal: {type:Boolean,reflect:true}, track: { reflect:true }, selected: { type: Boolean, reflect: true },
     otherReader: { attribute: false }, otherScene: {},
@@ -48,6 +53,8 @@ export class MixStrip extends SettingsPanel {
   declare channelNumber?: number
   declare channelName?: string
   declare audioStrip?: AudioStripLabel
+  /** Strips with an input on a patched desk. A return reads its sends from these. */
+  declare fed?: readonly Bus[] | undefined
   declare haptics?: boolean
   declare localRoutes?: boolean
   private declare mapping: Parameter | undefined
@@ -159,7 +166,7 @@ export class MixStrip extends SettingsPanel {
     const id=this.track
     if(id==='Master')return s.audioLevel?'Volume':'Level 0'
     if(isReturn(id)){
-      return returnStatus(s,id) || 'Wet only'
+      return returnStatus(s,id,this.fed) || 'Wet only'
     }
     if(s[mixKey(id,'Mute')]>=.5)return 'Muted'
     if(this.audioStrip) {
@@ -197,7 +204,7 @@ export class MixStrip extends SettingsPanel {
     return html`${!this.horizontal && this.audioStrip ? html`<slot name="io" @focusin=${()=>emit(this,'select-track',id)}></slot>` : nothing}
       ${this.horizontal ? nothing : this.channelNumber ? html`
       <mixer-channel-name kind="Audio" .channel=${this.channelNumber} .value=${this.channelName}
-        placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
+        .fallback=${this.audioStrip?.title} placeholder=${name} @focusin=${()=>emit(this,'select-track',id)}></mixer-channel-name>` : html`<button type="button" class="owner" aria-label=${'Select '+name+' channel'}
         aria-pressed=${!!this.selected} aria-description="Select this channel for editing. Keeps the sound unchanged."
         @click=${()=>emit(this,'select-track',id)}>${tapeLabel(name)}</button>`}
       ${this.horizontal ? html`<div class="head">${this.audioStrip ? html`<span class="return" title=${this.audioStrip.input}>${this.audioStrip.input ? 'Input' : 'Empty'}</span>` : strip?html`<device-power console label="Source" .accessible=${name+' source'}

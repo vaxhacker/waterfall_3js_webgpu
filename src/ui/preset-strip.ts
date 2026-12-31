@@ -62,7 +62,10 @@ export class PresetStrip extends LitElement {
   }
   protected override firstUpdated() {
     if (!this.rail) return
-    this.renderRoot.querySelector('[aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+    // Only the rail moves. scrollIntoView() would take the page around it along.
+    const { row } = this
+    const on = row?.querySelector('[aria-pressed=true]')?.getBoundingClientRect()
+    if (row && on) row.scrollLeft += on.left + on.width / 2 - (row.getBoundingClientRect().left + row.clientWidth / 2)
     this.measure()
   }
   protected override updated(changed: PropertyValues<this>) {

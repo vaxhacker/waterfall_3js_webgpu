@@ -1,3 +1,4 @@
+import { play, routeMenu } from './sdk-music-routes.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -47,8 +48,7 @@ export async function wavePanelChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   const choose = async n => {
     await mixer.getByRole('button', {name: 'Select MIDI channel ' + n, exact:true}).click()
-    const strip = mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true})
-    await strip.selectOption('device:onewave')
+    await play(page, n, 'device:onewave')
   }
   const face = mixer.locator('[data-model="onewave"]')
   const tone = face.locator('music-one-wave').getByLabel('Tone', {exact:true})
@@ -102,7 +102,7 @@ export async function wavePanelChecks(page) {
 // A modulation trigger listens without taking the channel's audio destination.
 async function triggerChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
-  const choose = n => mixer.getByLabel('MIDI channel ' + n + ' Instrument', {exact:true}).selectOption('trigger:cascade8')
+  const choose = (n, on) => play(page, n, 'trigger:cascade8', on)
   const before = await page.evaluate(() => window.waterfallMusic.project.constellation)
   const read = () => page.evaluate(() => {
     const {channel, on, patch} = window.waterfallMusic.project.constellation.cascade8
@@ -110,10 +110,10 @@ async function triggerChecks(page) {
   })
   await choose(3)
   assert.deepEqual(await read(), [3, false, 1])
-  await mixer.getByLabel('MIDI channel 3 MIDI To', {exact:true}).waitFor({state:'attached'})
+  await routeMenu(mixer, 'MIDI channel 3 MIDI To').field.waitFor({state:'attached'})
   await choose(4)
   assert.deepEqual(await read(), [4, false, 1])
-  await choose(4)
+  await choose(4, false)
   assert.deepEqual(await read(), [0, false, 0])
   await page.evaluate(rack => window.waterfallMusic.project.setConstellation(rack), before)
 }
@@ -121,8 +121,7 @@ async function triggerChecks(page) {
 async function abyssalChecks(page) {
   const mixer = page.locator('midi-channel-mixer')
   await mixer.getByRole('button', {name: 'Select MIDI channel 3', exact:true}).click()
-  const strip = mixer.getByLabel('MIDI channel 3 Instrument', {exact:true})
-  await strip.selectOption('device:abyssal')
+  await play(page, 3, 'device:abyssal')
   const face = mixer.locator('[data-model="abyssal"]')
   const select = face.getByLabel('Abyssal Engine program', {exact:true})
   await select.selectOption('1')

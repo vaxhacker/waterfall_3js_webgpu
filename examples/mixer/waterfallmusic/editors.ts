@@ -6,6 +6,7 @@ import '@waterfallsim/studio/ui/step-values'
 import type { StepEdit } from '@waterfallsim/studio/ui/step-values'
 import '@waterfallsim/studio/ui/wf33-studio'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
+import { channelHeading } from '@waterfallmusic/sdk/channel-title'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { bindTransportDisplay } from '@waterfallmusic/sdk/monitor'
 import { channelNumbers, patternSlots, type Step } from '@waterfallmusic/sdk/sequence'
@@ -97,9 +98,18 @@ export class MidiSteps extends SequencePanel {
     ...SequencePanel.properties,
     project: { attribute: false },
     transport: { attribute: false },
+    channel: { attribute: false },
+    track: { attribute: false },
   }
   declare project: MusicProject
   declare transport: MusicTransport
+  /** Stay on this MIDI channel. Without one the editor follows the selected channel. */
+  declare channel?: number | undefined
+  /** The PX track to show, when more than one plays on the channel. */
+  declare track?: number | undefined
+  private get source() {
+    return this.track ?? this.sequence.sourceOn(this.channel ?? this.sequence.selectedChannel)
+  }
   private readonly visits = channelNumbers.map(() => ({}))
   private steps = new Map<number, number>()
   private pinned = new Map<number, number>()
@@ -119,18 +129,10 @@ export class MidiSteps extends SequencePanel {
     super()
     bindTransportDisplay(this, () => this.mark())
   }
-  protected override firstUpdated() {
-    // The automation preset strip scrolls its selected tile into view on
-    // mount. Start this taller Music editor at the pattern controls.
-    requestAnimationFrame(() => {
-      if (this.isConnected && this.getClientRects().length)
-        this.scrollIntoView({ block: 'start', inline: 'nearest', behavior: 'instant' })
-    })
-  }
   private readTime = () => this.transport.position
   private readTick = () => (this.sequence.barTime(this.readTime()) * this.sequence.tempo) / 15
   private mark = () => {
-    const t = this.sequence.editorSource
+    const t = this.source
     if (!t) return
     const bar =
       this.renderRoot.querySelector<import('@waterfallsim/studio/ui/step-values').StepValues>('step-values')
@@ -150,8 +152,9 @@ export class MidiSteps extends SequencePanel {
   }
   protected override render() {
     const song = this.sequence
-    const t = song.editorSource
-    if (!t) return html`<p>No source assigned to MIDI channel ${song.selectedChannel} in this song.</p>`
+    const t = this.source
+    const channel = this.channel ?? song.selectedChannel
+    if (!t) return html`<p>No source assigned to MIDI channel ${channel} in this song.</p>`
     const route = song.track(t)
     const playing = song.playingSlot(t)
     const slot = this.pinned.get(t) ?? playing
@@ -196,7 +199,7 @@ export class MidiSteps extends SequencePanel {
     }
     const values = row.map(s => Math.round((s.velocity * 100) / 127))
     const engine = this.project.sequence
-    return html`<px24-studio model="PX-24XXL" .subtitle=${'MIDI ' + song.channelLabel(song.selectedChannel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
+    return html`<px24-studio model="PX-24XXL" .subtitle=${channelHeading(this.project, song.selectedChannel)} externalTransport .editVisit=${this.visits[t - 1]} .running=${this.transport.playing && song.enabled(t)}
  .readTime=${this.readTime} .readTick=${this.readTick}
  .settings=${{ ...this.project.settings, px24: engine.pattern(t) }} @tune=${(
    e: CustomEvent<Partial<Settings>>,

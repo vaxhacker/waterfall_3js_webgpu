@@ -89,6 +89,13 @@ function readTake(take: MidiTake): MidiTake {
   return { length, notes: copy, active }
 }
 
+/** A route that would play into itself. The path starts and ends at the same place. */
+export class RoutingCycle extends RangeError {
+  constructor(readonly path: readonly string[]) {
+    super('MIDI routing cycle · ' + path.join(' → '))
+  }
+}
+
 /** Check the complete candidate before publishing an edit. Keep even idle connections in the graph
  * so arming a track, changing monitor mode or disabling a take cannot open a feedback path. */
 export function validateRouting(
@@ -139,7 +146,7 @@ export function validateRouting(
   function visit(node: string) {
     if (done.has(node)) return
     const start = path.indexOf(node)
-    if (start !== -1) throw RangeError('MIDI routing cycle · ' + [...path.slice(start), node].join(' → '))
+    if (start !== -1) throw new RoutingCycle([...path.slice(start), node])
     path.push(node)
     for (const next of outputs.get(node) ?? []) visit(next)
     path.pop()

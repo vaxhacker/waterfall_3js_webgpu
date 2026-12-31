@@ -42,9 +42,9 @@ export function rackPanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  { tick = 0, now = () => -1 }: { tick?: number; now?: () => number } = {},
+  { tick = 0, now = () => -1, titled }: { tick?: number; now?: () => number; titled?: boolean } = {},
 ) {
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change)
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled)
 }
 
 function drawPanel(
@@ -55,6 +55,8 @@ function drawPanel(
   tick: number,
   now: () => number,
   owner: object,
+  /** The titlebar around it shows the name and the presets. */
+  titled = false,
 ) {
   const n = score.channel
   // The guitar face owns its program selector, including dry/wet recall.
@@ -127,7 +129,10 @@ function drawPanel(
   const before = deviceView(d, score, tick, now)
   return html`<div class="unit" data-model=${d.id} data-kind=${d.kind} data-view=${view}
     style=${`--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view})`}>
-    <div class="identity">
+    ${
+      titled
+        ? null
+        : html`<div class="identity">
       <div>
         <svg aria-hidden="true" viewBox="0 0 44 46" fill="none" stroke="currentColor" stroke-width="3">
           <path d="M2 5h9q12 0 12 12v12q0 8 8 8h10M2 12h8q6 0 6 7v10q0 15 15 15h10M2 19h4q3 0 3 4v5q0 9 4 15"/>
@@ -147,7 +152,8 @@ function drawPanel(
         )}
       </label>
       <button type="button" @click=${() => change(defaultsFor(d))}>Reset</button>
-    </div>
+    </div>`
+    }
     ${
       !ownControls && d.dials.some(f => f.advanced)
         ? html`<div class="panelMode" role="group" aria-label=${d.title + ' view'}>

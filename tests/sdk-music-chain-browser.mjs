@@ -1,0 +1,541 @@
+// The chain of a track and its windows, in a real browser with a real desk.
+// Give a folder to keep the pictures: node tests/sdk-music-chain-browser.mjs [folder]
+import assert from 'node:assert/strict'
+import { mkdirSync, readFileSync } from 'node:fs'
+import { createServer } from 'node:http'
+import { resolve } from 'node:path'
+import { build } from 'esbuild'
+import { launchChrome } from './launch-chrome.mjs'
+import { mixerPage } from '../build/host.mjs'
+import { policy } from '../build/sdk-check.mjs'
+import { litStyles } from '../build/styles.mjs'
+
+const folder = process.argv[2]
+if (folder) mkdirSync(folder, { recursive: true })
+const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
+const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const music = Object.entries(manifest('examples/mixer').exports)
+  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
+const { outputFiles } = await build({
+  entryPoints: ['examples/mixer/waterfallmusic/main.ts'],
+  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
+  plugins: [litStyles], bundle: true, write: false, format: 'iife', target: 'es2022', logLevel: 'error', outdir: 'out',
+  loader: { '.wgsl': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.svg': 'text' },
+})
+const script = outputFiles.find(file => file.path.endsWith('.js')).contents
+const picture = 'wallpapers/hidden-sanctuary-small.webp'
+const page = (await mixerPage('waterfallmusic', picture)).replace('<script type="module"', '<script defer')
+const server = createServer((request, response) => {
+  const [type, body] = request.url === '/' ? ['text/html', page]
+    : request.url === '/main.js' ? ['text/javascript', script]
+      : request.url.endsWith('.webp') ? ['image/webp', readFileSync('public/' + picture)] : ['text/plain', '']
+  response.writeHead(200, { 'content-type': type })
+  response.end(body)
+})
+await new Promise(done => server.listen(0, '127.0.0.1', done))
+const url = 'http://127.0.0.1:' + server.address().port + '/'
+const browser = await launchChrome({
+  channel: 'chrome', headless: true,
+  args: ['--mute-audio', '--disable-gpu', '--disable-webgl', '--autoplay-policy=no-user-gesture-required'],
+})
+const errors = []
+
+async function open(width, height, touch = false) {
+  const context = await browser.newContext({
+    viewport: { width, height }, hasTouch: touch, isMobile: touch, serviceWorkers: 'block',
+  })
+  const tab = await context.newPage()
+  tab.setDefaultTimeout(15000)
+  tab.on('pageerror', error => errors.push(error.stack))
+  await tab.goto(url)
+  await tab.waitForFunction(() => window.waterfallMusic)
+  await tab.evaluate(() => {
+    const { project, sequence, desktop } = window.waterfallMusic
+    for (let i = 0; i < 3; i++) { project.addMidiTrack(); project.addAudioTrack() }
+    sequence.renameChannel(1, 'Bass')
+    for (const step of [1, 5, 9, 13]) sequence.setStep(1, step, { note: 48, velocity: 100 })
+    sequence.selectChannel(1)
+    // Reach through every shadow root, as a screen reader does.
+    const all = root => [...root.querySelectorAll('*')].flatMap(el => [el, ...(el.shadowRoot ? all(el.shadowRoot) : [])])
+    window.find = selector => all(document).filter(el => el.matches(selector))
+    return desktop.open('midi')
+  })
+  const mixer = tab.locator('midi-channel-mixer')
+  const chain = mixer.locator('music-track-chain')
+  await chain.waitFor()
+  return {
+    tab, mixer, chain,
+    row: id => chain.locator(`rack-device[data-device="${id}"]`),
+    region: name => chain.getByRole('region', { name: 'MIDI channel 1 · ' + name, exact: true }),
+    guests: () => tab.evaluate(() => window.find('desktop-window[data-guest]').map(el => el.heading)),
+    add: (...keys) => tab.evaluate(async keys => {
+      const [chain] = window.find('midi-channel-mixer music-track-chain, music-track-chain:not([windowed])')
+      for (const key of keys) await chain.add({ key })
+    }, keys),
+    folded: () => chain.locator('rack-device').evaluateAll(rows => rows.map(row => [row.dataset.uid, row.folded])),
+    shot: name => folder && tab.screenshot({ path: resolve(folder, name + '.png') }),
+  }
+}
+const settle = tab => tab.evaluate(() => new Promise(done => requestAnimationFrame(() => requestAnimationFrame(done))))
+const button = (host, name) => host.getByRole('button', { name, exact: true })
+
+async function emptyChain() {
+  const { tab, chain, add, shot } = await open(1440, 960)
+  assert.equal(await chain.locator('.empty').count(), 0, 'PX has notes, so the chain is not empty')
+  await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
+  await chain.locator('.empty').waitFor()
+  assert.equal(await chain.locator('music-add-device').count(), 1, 'One way to add a device')
+  await shot('empty')
+  await add('wf33')
+  await chain.locator('.empty').waitFor({ state: 'detached' })
+  assert.equal(await chain.locator('rack-device[data-uid="2:wf33"]').count(), 1)
+  assert.equal(await chain.locator('music-add-device').count(), 1)
+  // Without tracks there is no chain, and Undo brings both back.
+  await tab.evaluate(() => { const { project } = window.waterfallMusic; for (const n of [...project.tracks.midi]) project.removeMidiTrack(n) })
+  await chain.waitFor({ state: 'detached' })
+  await tab.evaluate(() => window.waterfallMusic.project.addMidiTrack())
+  await chain.waitFor()
+  await tab.context().close()
+}
+
+/** A long chain stays short: the new device is open and the rest fold, except
+ * what a person opened. */
+async function foldOnAdd() {
+  const { tab, add, folded } = await open(1440, 960)
+  await add('chain:pitch', 'chain:timing', 'chain:glassfin')
+  assert.deepEqual(await folded(), [
+    ['1:px', true], ['1:chain:pitch', true], ['1:chain:timing', true], ['1:chain:glassfin', false],
+  ])
+  await tab.locator('midi-channel-mixer rack-device[data-uid="1:chain:pitch"]').getByRole('button', { name: 'Expand Transpose' }).click()
+  await add('strip:EQ')
+  assert.deepEqual(await folded(), [
+    ['1:px', true], ['1:chain:pitch', false], ['1:chain:timing', true], ['1:chain:glassfin', true], ['strip:Falls:EQ', false],
+  ])
+  await tab.context().close()
+}
+
+/** Every kind of device draws one face, in the chain or in its window, and
+ * never in both. */
+async function everyFace() {
+  const { tab, chain, add, guests } = await open(1440, 960)
+  const faces = {
+    'px': 'midi-step-editor', 'generator:millrace': 'music-generator', 'chain:glassfin': '[data-model="glassfin"]',
+    'wf33': 'wf33-studio', 'sampler': 'midi-sampler', 'constellation:cascade8': '[data-device="cascade8"] .face > *',
+    'strip:EQ': 'eq-studio', 'strip:Reverb': 'reverb-device', 'strip:EQ+': 'vintage-panel[inline]',
+  }
+  for (const [key, face] of Object.entries(faces)) {
+    if (key !== 'px') await add(key)
+    await settle(tab)
+    const count = () => tab.evaluate(face => window.find(face).filter(el => !el.closest('app-preview')).length, face)
+    const inChain = await count()
+    assert.ok(inChain > 0, key + ' shows its panel in the chain')
+    const uid = await chain.locator('rack-device').evaluateAll((rows, id) => rows.find(row => row.dataset.device === id)?.dataset.uid, key.slice(key.indexOf(':') + 1))
+    await tab.evaluate(uid => window.waterfallMusic.windows.open(1, uid), uid)
+    await settle(tab)
+    assert.equal(await count(), inChain, key + ' shows its panel once while it is in a window')
+    await tab.evaluate(uid => window.waterfallMusic.windows.open(1, uid), uid)
+    assert.equal((await guests()).length, 1, key + ' opens one window')
+    await tab.evaluate(() => window.waterfallMusic.desktop.close(window.find('desktop-window[data-guest]')[0].id.replace('desktop-', '')))
+    await settle(tab)
+    assert.equal(await count(), inChain, key + ' returns to the chain')
+    if (key.startsWith('generator')) await tab.evaluate(() =>
+      window.waterfallMusic.sequence.setGenerator(1, { active: null, patches: {} }))
+  }
+  await tab.context().close()
+}
+
+async function windowsWhilePlaying() {
+  const { tab, mixer, chain, add, guests, region, shot } = await open(1440, 960)
+  await add('chain:orbitloom', 'chain:glassfin', 'strip:EQ')
+  await tab.evaluate(async () => {
+    const { transport, project } = window.waterfallMusic
+    const { audio } = project
+    window.stops = []
+    // One clock reads the song against real time, so a hiccup cannot hide.
+    transport.addEventListener('change', () => { if (!transport.playing) window.stops.push('stopped') })
+    for (const name of ['start', 'close', 'stop', 'suspend']) {
+      const real = audio[name]
+      if (typeof real === 'function') audio[name] = function (...args) { window.stops.push(name); return real.apply(this, args) }
+    }
+    await transport.play()
+    window.stops = []
+    window.began = { wall: performance.now(), position: transport.position }
+  })
+  const song = () => tab.evaluate(() => JSON.stringify(window.waterfallMusic.documents.save()))
+  const before = await song()
+  await chain.locator('rack-device[data-uid="1:chain:glassfin"]').evaluate(row => row.dispatchEvent(new CustomEvent('fold-device', { detail: false })))
+  await button(region('Glassfin'), 'Open Glassfin in its own window').click()
+  assert.deepEqual(await guests(), ['Glassfin · CH 01 · Bass'])
+  assert.match(await region('Glassfin').innerText(), /In its own window/)
+  const place = () => tab.locator('desktop-window[data-guest]').first().boundingBox()
+  const at = await place()
+  const dock = await tab.locator('music-dock').boundingBox()
+  assert.ok(at.y + at.height <= dock.y, 'The window ends above the transport')
+  await shot('window')
+  await tab.mouse.move(at.x + at.width / 2, at.y + 14)
+  await tab.mouse.down()
+  await tab.mouse.move(at.x + at.width / 2 + 60, at.y + 74, { steps: 6 })
+  await tab.mouse.up()
+  const moved = await place()
+  // It stops above the transport.
+  assert.ok(Math.abs(moved.x - at.x - 60) < 3 && moved.y > at.y && moved.y + moved.height <= dock.y, JSON.stringify([at, moved]))
+  // The mixer goes to another track. The window stays on its own.
+  await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(2))
+  await settle(tab)
+  assert.deepEqual(await guests(), ['Glassfin · CH 01 · Bass'])
+  assert.equal(await tab.evaluate(() => window.find('[data-model="glassfin"]').length), 1)
+  await tab.evaluate(() => window.waterfallMusic.sequence.selectChannel(1))
+  await button(mixer, 'Open the device chain in its own window').click()
+  await settle(tab)
+  assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Glassfin · CH 01 · Bass'])
+  assert.equal(await tab.evaluate(() => window.find('eq-studio').length), 1, 'The chain is in its window only')
+  await shot('chain-window')
+  await button(mixer, 'Show window').click()
+  await tab.evaluate(() => { for (const el of window.find('desktop-window[data-guest]')) window.waterfallMusic.desktop.close(el.id.replace('desktop-', '')) })
+  await settle(tab)
+  assert.deepEqual(await guests(), [])
+  assert.equal(await tab.evaluate(() => window.find('[data-model="glassfin"]').length), 1, 'Closing a window keeps the device')
+  assert.equal(await song(), before, 'Windows are not part of the song')
+  const played = await tab.evaluate(() => {
+    const { transport } = window.waterfallMusic
+    return { stops: window.stops, playing: transport.playing, position: transport.position - window.began.position, wall: (performance.now() - window.began.wall) / 1000 }
+  })
+  assert.deepEqual(played.stops, [])
+  // One bar at 120 BPM repeats every two seconds.
+  const late = (played.wall - played.position + 0.25) % 2
+  assert.ok(played.playing && late >= 0 && late < 0.5, JSON.stringify(played))
+  await tab.context().close()
+}
+
+async function removeAndUndo() {
+  const { tab, mixer, chain, add, guests, region } = await open(1440, 960)
+  await add('strip:Reverb')
+  await button(region('Reverb'), 'Open Reverb in its own window').click()
+  // The window covers the chain here, so press the key itself.
+  await region('Reverb').getByRole('button', { name: 'Remove Reverb', exact: true }).evaluate(key => key.click())
+  await settle(tab)
+  assert.deepEqual(await guests(), [], 'The window goes with its device')
+  assert.equal(await chain.locator('[data-device="Reverb"]').count(), 0)
+  await button(mixer, 'Undo remove Reverb').click()
+  await settle(tab)
+  assert.equal(await chain.locator('[data-device="Reverb"]').count(), 1)
+  assert.deepEqual(await guests(), ['Reverb · Audio 01'], 'Undo brings the window back')
+  assert.equal(await button(mixer, 'Undo remove Reverb').count(), 0)
+  await tab.context().close()
+}
+
+/** The picker in the header adds a device to this track. Escape closes the
+ * picker and leaves the mixer window open. */
+async function addByHand() {
+  const { tab, chain, folded, shot } = await open(1440, 960)
+  await tab.evaluate(() => window.waterfallMusic.transport.play())
+  const opener = button(chain, 'Add device')
+  await opener.click()
+  const picker = chain.getByRole('dialog', { name: 'Add a device to CH 01 · Bass' })
+  const search = picker.getByRole('combobox', { name: 'Search devices' })
+  await search.fill('glassfin')
+  await picker.locator('app-preview .unit').waitFor()
+  await tab.waitForTimeout(300)
+  await shot('picker')
+  await search.press('Escape')
+  await picker.waitFor({ state: 'hidden' })
+  assert.equal(await tab.locator('midi-channel-mixer').count(), 1, 'Escape closes the picker only')
+  await opener.click()
+  await search.fill('glassfin')
+  await search.press('Enter')
+  await picker.waitFor({ state: 'hidden' })
+  assert.deepEqual((await folded()).at(-1), ['1:chain:glassfin', false])
+  // The song says no with a sentence, and nothing breaks.
+  await tab.evaluate(() => window.find('music-track-chain')[0].add({ key: 'chain:glassfin' }))
+  assert.notEqual(await chain.locator('p.reason').innerText(), '')
+  assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing))
+  await tab.context().close()
+}
+
+/** Every device that can be added has a picture, and drawing one is silent. */
+async function pictures() {
+  const { tab } = await open(1440, 960)
+  const { blank, song } = await tab.evaluate(async () => {
+    const { documents } = window.waterfallMusic
+    const [adder] = window.find('midi-channel-mixer music-track-chain, music-track-chain').map(el => el.renderRoot.querySelector('music-add-device'))
+    const before = JSON.stringify(documents.save())
+    const host = document.createElement('app-preview')
+    host.style.cssText = 'position:fixed;inset:0;width:400px;height:300px'
+    document.body.append(host)
+    const blank = []
+    for (const { key } of adder.entries) {
+      Object.assign(host, { app: key, preview: () => adder.preview(key) })
+      await host.updateComplete
+      await new Promise(requestAnimationFrame)
+      if (host.shadowRoot.querySelector('.device').offsetHeight < 40) blank.push(key)
+    }
+    host.remove()
+    return { blank, song: before === JSON.stringify(documents.save()) }
+  })
+  assert.deepEqual(blank, [])
+  assert.ok(song, 'A picture changes nothing')
+  await tab.context().close()
+}
+
+/** Effects sit on the audio strip. They say so, and say who else they change. */
+async function audioSide() {
+  const { tab, chain, add, row, guests, shot } = await open(1440, 960)
+  await tab.evaluate(() => {
+    const { project } = window.waterfallMusic
+    project.routeAudio(1, project.tracks.audio[1])
+    project.routeAudio(3, project.tracks.audio[1])
+  })
+  await add('strip:Glue', 'strip:EQ')
+  assert.match(await chain.locator('.divider').innerText(), /Audio 02/)
+  assert.match(await row('EQ').innerText(), /Also changes MIDI 03/)
+  const order = await chain.locator(':is(rack-device, .divider)').evaluateAll(all => all.map(el => el.dataset.device ?? 'audio'))
+  assert.deepEqual(order, ['px', 'audio', 'Glue', 'EQ'])
+  assert.equal(await row('EQ').locator('.state stereo-meter').count(), 1)
+  assert.equal(await row('EQ').locator('music-note-meter').count(), 0, 'Audio has no note meter')
+  const threshold = () => tab.evaluate(() => {
+    const { settings, tracks } = window.waterfallMusic.project
+    return Object.entries(settings).filter(([key]) => key.includes(tracks.audio[1]) && /Glue/.test(key)).map(([, value]) => value).join()
+  })
+  const before = await threshold()
+  await row('EQ').getByRole('button', { name: /^Fold / }).click()
+  await row('Glue').getByRole('button', { name: /^Expand / }).click()
+  const dial = chain.locator('master-compressor').getByRole('slider').first()
+  await dial.focus()
+  await dial.press('ArrowUp')
+  await settle(tab)
+  assert.notEqual(await threshold(), before, 'An edit in the chain reaches the strip')
+  await shot('audio-side')
+  // Another track that plays into the strip shares its devices. While the
+  // window of this chain has them, the mixer on that track only points there.
+  await tab.evaluate(() => { const { windows, sequence } = window.waterfallMusic; sequence.selectChannel(3); return windows.open(1) })
+  await settle(tab)
+  assert.match(await row('Glue').first().innerText(), /Open in CH 01 · Bass/)
+  assert.equal(await tab.evaluate(() => window.find('master-compressor').length), 1)
+  await tab.evaluate(() => window.waterfallMusic.windows.open('Master'))
+  await settle(tab)
+  assert.deepEqual((await guests()).sort(), ['Device chain · CH 01 · Bass', 'Device chain · Master'])
+  await tab.context().close()
+}
+
+async function noteSource() {
+  const { tab, chain, add, region } = await open(1440, 960)
+  assert.match(await chain.locator('.from').innerText(), /Notes from\s*PX 01/)
+  const reason = () => chain.locator('p.reason').innerText()
+  assert.equal(await reason(), '', 'A stopped song needs no reason')
+  await tab.evaluate(() => window.waterfallMusic.transport.play())
+  await tab.waitForFunction(() => window.find('p.reason')[0].textContent === 'No instrument')
+  await add('chain:glassfin')
+  await tab.waitForFunction(() => window.find('p.reason')[0].textContent !== 'No instrument')
+  await button(chain, 'Show PX 01, the note source').click()
+  assert.equal(await region('PX-24XXL').getByRole('button', { name: 'Fold PX-24XXL' }).count(), 1, 'It opens the editor of the source')
+  await tab.evaluate(() => {
+    const { sequence } = window.waterfallMusic
+    sequence.setRouting(1, { ...sequence.routing(1), to: 2 })
+    sequence.editChain(1, { remove: 'glassfin' })
+    sequence.selectChannel(2)
+  })
+  await button(chain, 'Show CH 01 · Bass, the note source').click()
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.selectedChannel), 1)
+  await tab.context().close()
+}
+
+async function smallScreens() {
+  for (const [width, height, embedded] of [[360, 780, false], [320, 568, false], [780, 360, false], [820, 1180, false], [900, 720, true]]) {
+    const name = width + 'x' + height + (embedded ? ' embedded' : '')
+    const { tab, chain, add, shot } = await open(width, height, !embedded)
+    if (embedded) await tab.evaluate(() => {
+      const { shell = window.find('[data-music]')[0] } = window.waterfallMusic
+      const box = document.createElement('div')
+      box.style.cssText = 'width:700px;height:640px;margin:20px'
+      shell.replaceWith(box)
+      box.append(shell)
+      shell.style.height = '100%'
+      shell.toggleAttribute('data-embedded', true)
+    })
+    await add('chain:timing', 'chain:glassfin', 'strip:EQ')
+    await settle(tab)
+    const wide = await chain.evaluate(el => ({ inner: el.scrollWidth, outer: el.clientWidth }))
+    assert.ok(wide.inner <= wide.outer + 1, name + ' ' + JSON.stringify(wide))
+    if (width < 600) assert.equal(await tab.locator('midi-channel-mixer column-splitter:visible').count(), 0, name + ' has no room to divide')
+    await chain.evaluate(el => el.scrollIntoView({ block: 'start' }))
+    await shot('chain-' + name.replace(' ', '-'))
+    if (width === 820) {
+      // A finger reaches each line from 16 px on either side.
+      const reach = await tab.evaluate(() => window.find('column-splitter').map(line => {
+        line.scrollIntoView({ block: 'center' })
+        const { left, top, width, height } = line.getBoundingClientRect()
+        // The chain line can start above the window. Test it where it shows.
+        const [x, y] = [left + width / 2, line.rows ? top + height / 2 : Math.max(top, 0) + innerHeight / 2]
+        const hits = [-16, 16].map(by => {
+          const at = line.rows ? [x, y + by] : [x + by, y]
+          return line.getRootNode().elementFromPoint(...at) === line || { at, found: document.elementsFromPoint(...at).map(el => el.localName + '#' + el.id) }
+        })
+        return { line: line.id, left, top, width, height, hits }
+      }))
+      assert.ok(reach.length === 2 && reach.every(({ hits }) => hits.every(hit => hit === true)), JSON.stringify(reach))
+    }
+    if (embedded) {
+      // The two parts share the height of the window at either end of the line.
+      const line = tab.getByRole('separator', { name: 'Height of the channel strips' })
+      for (const key of ['Home', 'End']) {
+        await line.press(key)
+        await settle(tab)
+        const parts = await tab.evaluate(() => {
+          const rect = selector => { const { top, bottom } = window.find(selector).find(el => el.offsetHeight).getBoundingClientRect(); return { top, bottom } }
+          return { window: rect('desktop-window'), strips: rect('midi-channel-mixer main, main'), chain: rect('.pane'), scroll: window.find('.pane')[0].scrollHeight > window.find('.pane')[0].clientHeight }
+        })
+        assert.ok(parts.strips.bottom <= parts.chain.top && parts.chain.bottom <= parts.window.bottom && parts.scroll, key + ' ' + JSON.stringify(parts))
+        assert.ok(parts.chain.bottom - parts.chain.top >= 199 && parts.strips.bottom - parts.strips.top >= 149, key + ' ' + JSON.stringify(parts))
+      }
+      await shot('split-' + name.replace(' ', '-'))
+      await line.dblclick()
+    }
+    await tab.evaluate(() => { const { windows } = window.waterfallMusic; void windows.open(1, '1:chain:glassfin'); return windows.open(1, 'strip:Falls:EQ') })
+    await settle(tab)
+    await shot('window-' + name.replace(' ', '-'))
+    const box = await tab.evaluate(() => {
+      const box = el => { const { left, top, right, bottom } = el.getBoundingClientRect(); return { left, top, right, bottom } }
+      return { dock: box(window.find('music-dock')[0]), windows: window.find('desktop-window[data-guest]').map(box), desk: box(window.find('[data-music]')[0]) }
+    })
+    for (const { left, top, right, bottom } of box.windows)
+      assert.ok(left >= box.desk.left && right <= box.desk.right + 1 && top >= box.desk.top && bottom <= box.dock.top + 1, name + ' ' + JSON.stringify(box))
+    await tab.context().close()
+  }
+}
+
+/** Both lines around the chain, by pointer and by key, while a song plays. */
+async function resizing() {
+  const { tab, mixer, chain, add, shot } = await open(1440, 960)
+  await add('chain:timing', 'chain:glassfin', 'strip:EQ', 'strip:Reverb')
+  await tab.evaluate(async () => {
+    window.editors = window.find('midi-step-editor, eq-studio, [data-model="glassfin"]')
+    await window.waterfallMusic.transport.play()
+  })
+  const song = () => tab.evaluate(() => JSON.stringify(window.waterfallMusic.documents.save()))
+  const before = await song()
+  const width = mixer.getByRole('separator', { name: 'Width of the device chain' })
+  const height = mixer.getByRole('separator', { name: 'Height of the channel strips' })
+  const main = mixer.locator('main')
+  const box = async host => { const { x, y, width, height } = await host.boundingBox(); return { x, y, width, height } }
+  const drag = async (line, dx, dy) => {
+    await line.scrollIntoViewIfNeeded()
+    const at = await box(line)
+    const x = at.x + at.width / 2, y = Math.max(at.y, 140) + 4
+    await tab.mouse.move(x, y)
+    await tab.mouse.down()
+    await tab.mouse.move(x + dx, y + dy, { steps: 9 })
+    const now = await box(line)
+    await tab.mouse.up()
+    await settle(tab)
+    return { x: now.x - at.x, y: now.y - at.y }
+  }
+  const columns = () => chain.locator('.group').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  const full = await box(chain)
+  assert.equal(await columns(), 2, 'A wide chain has two columns')
+  const down = await drag(height, 0, -120)
+  assert.ok(Math.abs(down.y + 120) <= 2, 'The line follows the pointer ' + JSON.stringify(down))
+  const side = await drag(width, -700, 0)
+  assert.ok(Math.abs(side.x + 700) <= 2, 'The line follows the pointer ' + JSON.stringify(side))
+  assert.equal(await columns(), 1, 'A narrow chain has one column')
+  assert.ok(Math.abs((await box(chain)).width - full.width + 700) <= 16)
+  await shot('resized')
+  // Strips scroll inside their part, and every key can still be reached.
+  await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
+  assert.equal(await tab.evaluate(() => window.waterfallMusic.sequence.channel(1).mute), true)
+  await mixer.getByRole('button', { name: 'MIDI channel 1 mute', exact: true }).click()
+  const wide = (await box(chain)).width
+  await width.press('ArrowRight')
+  assert.equal(Math.round((await box(chain)).width - wide), 16)
+  const strips = (await box(main)).height
+  await height.press('ArrowUp')
+  assert.equal(Math.round((await box(main)).height - strips), -16)
+  const kept = await tab.evaluate(() => localStorage.getItem('waterfallmusic.chain-size.v1'))
+  assert.match(kept, /"width":\d+/)
+  assert.match(kept, /"strips":\d+/)
+  assert.ok(await tab.evaluate(() => window.editors.length > 2 && window.editors.every(el => el.isConnected)), 'No editor was mounted again')
+  // Another mixer opens with the same size.
+  await tab.evaluate(async () => { window.waterfallMusic.desktop.close('midi'); await window.waterfallMusic.desktop.open('midi') })
+  await settle(tab)
+  assert.equal(Math.round((await box(chain)).width - wide), 16)
+  await width.dblclick()
+  await height.dblclick()
+  await settle(tab)
+  assert.equal(Math.round((await box(chain)).width), Math.round(full.width))
+  assert.equal(await tab.evaluate(() => localStorage.getItem('waterfallmusic.chain-size.v1')), '{}')
+  // Its own window has the corner grip and the same columns.
+  await tab.evaluate(() => window.waterfallMusic.windows.open(1))
+  await settle(tab)
+  const guest = tab.locator('desktop-window[data-guest]')
+  const split = () => guest.locator('.group').first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(' ').length)
+  assert.equal(await split(), 1)
+  const small = await box(guest)
+  const grip = await box(guest.locator('size-grip'))
+  await tab.mouse.move(grip.x + grip.width / 2, grip.y + grip.height / 2)
+  await tab.mouse.down()
+  await tab.mouse.move(grip.x + 320, grip.y - 90, { steps: 9 })
+  await tab.mouse.up()
+  await settle(tab)
+  const large = await box(guest)
+  assert.ok(large.width > small.width + 200 && large.height < small.height - 40, JSON.stringify([small, large]))
+  assert.equal(await split(), 2, 'A wide window has two columns')
+  await shot('chain-window-wide')
+  await tab.evaluate(() => window.waterfallMusic.desktop.close('chain-1'))
+  await settle(tab)
+  assert.equal(await song(), before, 'The size is not part of the song')
+  assert.ok(await tab.evaluate(() => window.waterfallMusic.transport.playing))
+  await tab.context().close()
+}
+
+/** With two columns the signal runs right, then down. A device can be dropped
+ * beside another one as well as under it. */
+async function dragAcross() {
+  const { tab, chain, add } = await open(1440, 960)
+  await add('chain:pitch', 'chain:timing', 'chain:velocity', 'chain:length')
+  await chain.evaluate(async el => {
+    for (const row of el.renderRoot.querySelectorAll('rack-device')) row.dispatchEvent(new CustomEvent('fold-device', { detail: true }))
+    await el.updateComplete
+  })
+  const row = id => chain.locator(`rack-device[data-uid="1:chain:${id}"]`)
+  await row('pitch').scrollIntoViewIfNeeded()
+  const boxes = await chain.locator('rack-device').evaluateAll(rows => rows.map(row => { const { x, y } = row.getBoundingClientRect(); return [x, y] }))
+  for (let i = 1; i < boxes.length; i++) {
+    const [x, y] = boxes[i], [px, py] = boxes[i - 1]
+    assert.ok(y > py || (y === py && x > px), 'Reading order is signal order')
+  }
+  assert.equal(boxes[0][1], boxes[1][1], 'Two stand side by side')
+  const order = () => tab.evaluate(() => window.waterfallMusic.sequence.chain(1).order)
+  assert.deepEqual(await order(), ['pitch', 'timing', 'velocity', 'length'])
+  // The first row holds PX and Transpose. Timing and Velocity share the second.
+  const from = await row('timing').boundingBox(), to = await row('velocity').boundingBox()
+  assert.equal(from.y, to.y)
+  await tab.mouse.move(from.x + from.width / 3, from.y + from.height / 2)
+  await tab.mouse.down()
+  await tab.mouse.move(to.x + to.width / 3, to.y + to.height / 2, { steps: 8 })
+  assert.equal(await row('velocity').getAttribute('data-placement'), 'after')
+  await tab.mouse.up()
+  await settle(tab)
+  assert.deepEqual(await order(), ['pitch', 'velocity', 'timing', 'length'])
+  await tab.context().close()
+}
+
+const only = process.env.CHECKS?.split(',')
+let failed = 0
+try {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, resizing, dragAcross, smallScreens]) {
+    if (only && !only.includes(check.name)) continue
+    try {
+      await check()
+      assert.deepEqual(errors, [])
+      console.log('Passed ' + check.name)
+    } catch (error) {
+      failed++
+      console.log('FAILED ' + check.name + '\n' + (error.stack ?? error))
+      errors.length = 0
+      for (const context of browser.contexts()) await context.close()
+    }
+  }
+} finally {
+  await browser.close()
+  server.close()
+}
+if (failed) process.exit(1)

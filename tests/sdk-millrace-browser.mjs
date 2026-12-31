@@ -1,3 +1,4 @@
+import { play, plays, routeMenu } from './sdk-music-routes.mjs'
 import { fillTracks } from './sdk-music-tracks.mjs'
 import assert from 'node:assert/strict'
 
@@ -21,10 +22,8 @@ export async function millraceChecks(page) {
   const select = channel => mixer.getByRole('button', { name: 'Select MIDI channel ' + channel, exact: true }).click()
   await mixer.waitFor()
   await toolbar.waitFor()
-  const apps = page.locator('instrument-menu')
-  await apps.locator('button.trigger').click()
-  await apps.locator('input[type=search]:visible').first().fill('Millrace')
-  await apps.locator('.extensions button').filter({ hasText: 'Millrace' }).first().click()
+  // It belongs on a track, so Apps does not list it. Scripts still open its window.
+  await page.evaluate(() => window.waterfallMusic.desktop.open('generate-millrace'))
   await face.waitFor()
   assert.equal(await page.evaluate(() => window.waterfallMusic.desktop.isOpen('midi')), true)
   assert.equal(await toolbar.count(), 1)
@@ -38,11 +37,10 @@ export async function millraceChecks(page) {
   assert.equal(await source.inputValue(), 'steps')
   await showMixer()
   await select(3)
-  const destination = mixer.getByLabel('MIDI channel 3 Instrument', { exact: true })
-  const audio = mixer.getByLabel('MIDI channel 3 Audio To', { exact: true })
-  await destination.selectOption('Wf33')
-  assert.equal(await mixer.getByLabel('MIDI channel 3 MIDI To',{exact:true}).count(),0)
-  await audio.selectOption('6')
+  await play(page, 3, 'Wf33')
+  assert.equal(await routeMenu(mixer, 'MIDI channel 3 MIDI To').count(), 0)
+  const audio = routeMenu(mixer, 'MIDI channel 3 Audio To')
+  await audio.choose('Drone')
   await open('generate-millrace')
   const stopped = await state()
   assert.equal(stopped.state, 'stopped')
@@ -90,8 +88,8 @@ export async function millraceChecks(page) {
   await page.evaluate(song => window.waterfallMusic.documents.load(song), saved)
   assert.equal(await source.inputValue(), 'phrase')
   await showMixer()
-  assert.equal(await audio.inputValue(), '6')
-  assert.equal(await destination.evaluate(s => s.selectedOptions[0].textContent.trim()), 'WF-33')
+  assert.equal(await audio.value(), 'Drone')
+  assert.equal(await plays(mixer, 3), 'WF-33')
   const wire = await page.evaluate(() => {
     const { sequence, transport } = window.waterfallMusic
     return {
@@ -105,8 +103,7 @@ export async function millraceChecks(page) {
   await page.waitForFunction(() => window.waterfallMusic.transport.playing && window.waterfallMusic.transport.position > 0)
   await open('generate-millrace')
   await face.locator('.mr-slot[data-now="true"]').waitFor()
-  assert.equal(await toolbar.count(), 0)
-  await page.keyboard.press('s')
+  assert.equal(await toolbar.count(), 1)
   await button('Vary').click()
   assert.equal((await state()).state, 'playing')
 
@@ -125,6 +122,6 @@ export async function millraceChecks(page) {
   await page.evaluate(() => window.waterfallMusic.desktop.close('generate-millrace'))
   await toolbar.waitFor()
   assert.equal(await toolbar.count(), 1)
-  assert.equal(await audio.inputValue(), '6')
+  assert.equal(await audio.value(), 'Drone')
   console.log('Passed mixer-only transport, stopped, playing and paused Millrace edits and routing recall')
 }

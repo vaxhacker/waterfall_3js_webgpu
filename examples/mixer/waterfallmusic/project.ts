@@ -46,6 +46,7 @@ import { anchorReset } from '@waterfallsim/studio/scene/octopus'
 import { FallsAudio } from '@waterfallsim/studio/scene/sound'
 import { Sidechain } from '@waterfallsim/studio/scene/sidechain'
 import { Wf33Receiver, decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
+import { channelHeading, stripHeading } from '@waterfallmusic/sdk/channel-title'
 import { StepSequence, channelName, channelNumbers, type TakenChannel } from '@waterfallmusic/sdk/sequence'
 
 const allowed = new Set(Object.keys(defaults))
@@ -218,6 +219,8 @@ export interface MusicTracks {
 }
 
 const audioSlots = mixerBuses.map(b => b.id)
+/** New tracks stop here. Older songs can hold a strip for every address and keep them all. */
+export const audioTrackLimit = 16
 
 /** Track membership is separate from the fixed address space of MIDI and the audio graph. */
 export function readTrackLayout(value: unknown): MusicTracks {
@@ -356,8 +359,10 @@ export class MusicProject extends EventTarget {
     return n
   }
   addAudioTrack() {
-    const bus = audioSlots.find(id => !this.layout.audio.includes(id))
-    if (!bus) throw RangeError('All audio strips are in use')
+    const { audio } = this.layout
+    const bus = audioSlots.find(id => !audio.includes(id))
+    if (!bus || audio.length >= audioTrackLimit)
+      throw RangeError(`${audio.length}/${audioTrackLimit} audio tracks are in use`)
     this.registerAudio(bus)
     return bus
   }
@@ -419,12 +424,19 @@ export class MusicProject extends EventTarget {
   }
   removeMidiTrack(n: number) {
     if (!this.layout.midi.includes(n)) throw RangeError('No such MIDI track')
-    const label = this.sequence.channelLabel(n).replace(/^CH /, 'MIDI ')
+    const label = channelHeading(this, n).replace(/^CH /, 'MIDI ')
     const to = this.audioTo(n)
     const receivers = musicInputs.filter(({ id }) => this.channel(id) === n)
+    // An instrument that is switched off still names its channel. The next
+    // track with this number must not find it there.
+    const idle = constellationInstruments
+      .map(([id]) => ({ id, was: this.rack[id] }))
+      .filter(({ was }) => was && !was.on && was.channel === n)
+      .map(({ id, was }) => ({ id, was: was! }))
     const devices = [...this.constellationReceivers(), ...this.constellationTriggers()]
       .filter(slot => slot.channel === n)
       .map(({ id }) => ({ id, was: this.rack[id]! }))
+      .concat(idle)
     let taken: ReturnType<Px24XXL['takeChannel']>
     let rack: Rack
     this.remove(
@@ -436,6 +448,7 @@ export class MusicProject extends EventTarget {
         for (const slot of this.constellationReceivers())
           if (slot.channel === n) this.receiveConstellation(slot.id, 0)
         for (const slot of this.constellationTriggers()) if (slot.channel === n) this.routeTrigger(slot.id, 0)
+        for (const { id, was } of idle) this.setConstellation({ ...this.rack, [id]: { ...was, channel: 0 } })
         rack = this.rack
         taken = this.sequence.takeChannel(n)
         this.destinations[n - 1] = 'off'
@@ -474,7 +487,7 @@ export class MusicProject extends EventTarget {
     let after: Settings
     this.remove(
       bus,
-      this.audioLabel(bus),
+      stripHeading(this, bus),
       () => {
         const paths = { ...this.paths }
         const feeds = { ...this.feeds }
@@ -753,21 +766,27 @@ export class MusicProject extends EventTarget {
   }
   // Names are user text. Keep source identity separate from punctuation in display labels.
   audioInputSources() {
-    const inputs = new Map<Bus, { title: string; label: string; channel: number | undefined }[]>()
-    const feed = (bus: ClipDestination | undefined, title: string, label = title, channel?: number) => {
+    const inputs = new Map<Bus, { title: string; label: string; channel: number | undefined; bus?: Bus }[]>()
+    const feed = (
+      bus: ClipDestination | undefined,
+      title: string,
+      label = title,
+      channel?: number,
+      from?: Bus,
+    ) => {
       if (!bus || bus === 'off') return
       const sources = inputs.get(bus) ?? []
-      sources.push({ title, label, channel })
+      sources.push({ title, label, channel, ...(from ? { bus: from } : {}) })
       inputs.set(bus, sources)
     }
     for (const { id } of mixerBuses) {
       const input = this.feeds[id]
       if (input) {
         const stage = input.stage === 'pre' ? 'Pre FX' : input.stage === 'post' ? 'Post FX' : 'Post Mixer'
-        feed(id, this.audioLabel(input.bus) + ' · ' + stage, audioStripName(input.bus))
+        feed(id, this.audioLabel(input.bus) + ' · ' + stage, audioStripName(input.bus), undefined, input.bus)
       }
       const to = this.paths[id]
-      if (to && to !== 'sends') feed(to, this.audioLabel(id), audioStripName(id))
+      if (to && to !== 'sends') feed(to, this.audioLabel(id), audioStripName(id), undefined, id)
     }
     const add = (ch: number, bus: Bus, name: string) => {
       if (ch)

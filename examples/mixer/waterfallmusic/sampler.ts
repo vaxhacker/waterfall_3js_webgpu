@@ -5,6 +5,7 @@ import type { DesktopApp } from '@waterfallsim/studio/ui/desktop'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
 import { dialField } from '@waterfallsim/studio/ui/panel-dial'
+import { midiPan, placeStereo } from '@waterfallmusic/sdk/devices/stereo-pan'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import { applyExpression, decodePart } from '@waterfallmusic/sdk/receiver'
 import type { StepSequence } from '@waterfallmusic/sdk/sequence'
@@ -348,7 +349,6 @@ export class MidiSampler extends EventTarget {
     const bank = this.history.value
     if (!volume || (!expression && !expressionChanges)) return
     const gain = (volume * (expressionChanges ? 127 : expression)) / (127 * 127)
-    const balance = (pan - 64) / (pan < 64 ? 64 : 63)
     const length = Math.ceil(seconds * rate)
     let output: AudioBuffer | undefined
     for (const hit of notes) {
@@ -368,8 +368,7 @@ export class MidiSampler extends EventTarget {
       for (let side = 0; side < 2; side++) {
         const input = source.channels[side] ?? source.channels[0]!
         const out = output.getChannelData(side)
-        const level =
-          gain * (hit.velocity / 127) * (s.level / 100) * Math.min(1, side ? 1 + balance : 1 - balance)
+        const level = gain * (hit.velocity / 127) * (s.level / 100)
         for (let i = start; i < end; i++) {
           // Interpolate only within the trim, including for fractional reverse reads.
           const offset = (i - start) * stride
@@ -382,11 +381,12 @@ export class MidiSampler extends EventTarget {
     }
     if (output && expressionChanges) applyExpression(output, expression, expressionChanges)
     // Clip once, after summing overlapping voices, so voice order doesn't change the mix.
-    if (output)
-      for (let side = 0; side < 2; side++) {
-        const data = output.getChannelData(side)
-        for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
-      }
+    // Pan afterwards, so moving a loud pad to one side never distorts it.
+    if (output) {
+      const sides = [output.getChannelData(0), output.getChannelData(1)] as const
+      for (const data of sides) for (let i = 0; i < data.length; i++) data[i] = clamp(data[i]!, -1, 1)
+      if (pan !== 64) placeStereo(...sides, midiPan(pan))
+    }
     return output
   }
 }

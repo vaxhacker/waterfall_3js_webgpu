@@ -1,16 +1,8 @@
 import { html } from 'lit'
 import { color, type ColorKey } from '@waterfallsim/studio/scene/color-design'
-import { foldCurve } from '@waterfallsim/studio/scene/wavefolder'
+import { foldCurve, foldPresets } from '@waterfallsim/studio/scene/wavefolder'
 import { InsertDevice } from '@waterfallsim/studio/ui/insert-device'
 import styles from './styles/wavefolder-device.css'
-
-const programs = {
-  'Round trip': { audioFoldMultiply: 48, audioFoldOvertone: 20, audioFoldContour: 18, audioFoldTrim: -4, audioFoldMix: 55 },
-  'Odd steps': { audioFoldMultiply: 60, audioFoldOvertone: 0, audioFoldContour: 0, audioFoldTrim: -4, audioFoldMix: 86 },
-  'Brass bloom': { audioFoldMultiply: 38, audioFoldOvertone: 68, audioFoldContour: 82, audioFoldTrim: -7, audioFoldMix: 70 },
-  'Soft attack': { audioFoldMultiply: 65, audioFoldOvertone: 22, audioFoldContour: -78, audioFoldTrim: -6, audioFoldMix: 57 },
-  'Bent wire': { audioFoldMultiply: 86, audioFoldOvertone: 44, audioFoldContour: 12, audioFoldTrim: -6, audioFoldMix: 80 },
-}
 
 class WavefolderDevice extends InsertDevice<ColorKey> {
   static override styles = [...super.styles, styles]
@@ -44,7 +36,7 @@ class WavefolderDevice extends InsertDevice<ColorKey> {
 
   protected override render() {
     return html`<section class="chassis" aria-label="Wavefolder">
-      ${this.strip('Wavefolder', programs)}
+      ${this.strip('Wavefolder', foldPresets)}
       <div class="plate">
         <div class="title">
           <svg viewBox="0 0 240 31" aria-label="Wavefolder" role="img">

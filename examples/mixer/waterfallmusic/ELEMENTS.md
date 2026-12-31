@@ -208,6 +208,58 @@ Cascade Eight MIDI trigger by setting its channel and `patch.noteSource`
 to 1. The editor preserves that routing, including on program recall and undo.
 The optional `alert` string lets a mixer describe a muted signal path.
 
+## Route menus
+
+`<music-route-menu>` from `@waterfallmusic/sdk/route-menu` chooses where a
+signal comes from or goes to, in one or two steps. The host owns the routes.
+
+```ts
+import type {
+	MusicRouteMenu,
+	RouteChoice,
+} from "@waterfallmusic/sdk/route-menu";
+import "@waterfallmusic/sdk/route-menu";
+
+const menu = document.createElement("music-route-menu") as MusicRouteMenu;
+Object.assign(menu, {
+	caption: "From",
+	label: "Channel 2 From",
+	text: "Drums",
+	value: "1",
+	point: "post",
+	pointText: "Post FX",
+});
+menu.rows = () => [
+	{ id: "", label: "No Input" },
+	{
+		id: "1",
+		group: "Channels",
+		label: "Drums",
+		level: () => [0.7],
+		points: [
+			{ id: "pre", label: "Pre FX" },
+			{ id: "post", label: "Post FX" },
+		],
+	},
+	{ id: "3", group: "Channels", label: "Bass", blocked: "Makes a loop" },
+];
+menu.addEventListener("route-choose", (event) => {
+	const { id, point } = (event as CustomEvent<RouteChoice>).detail;
+	// Connect it, then set value, point, text and pointText.
+});
+```
+
+`rows` runs only while the menu is open. `level` returns one or two values from
+0 to 1 and is read at most 25 times a second. Leave it out, or return undefined,
+when there is nothing to measure. The row then has no meter. A `blocked` row
+stays in the list with its reason. Set `links` to list other connections that can
+only be removed. The menu sends `route-unplug` with the id of one.
+
+The menu keeps clear of a `music-dock` and becomes a sheet on a phone. Colours
+follow `--route-ink`, `--route-field`, `--route-line`, `--route-lit`,
+`--route-menu`, `--route-menu-ink`, `--route-cursor`, `--route-cursor-ink`,
+`--route-level` and `--route-font`.
+
 ## Illustrated menus
 
 `illustratedChoice` and `illustratedMenu` share the Studio picker. Music

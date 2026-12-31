@@ -1,4 +1,10 @@
-import { validateRouting, type TrackRouting, type TapStage, type TapNote } from '@waterfallmusic/sdk/routing'
+import {
+  RoutingCycle,
+  validateRouting,
+  type TrackRouting,
+  type TapStage,
+  type TapNote,
+} from '@waterfallmusic/sdk/routing'
 export type { MidiFeed, MidiTake, TrackRouting, TapStage, TapNote } from '@waterfallmusic/sdk/routing'
 import type { Score, Hit } from '@waterfallmusic/sdk/devices/types'
 import { isBasic, processChain } from '@waterfallmusic/sdk/midi-effects'
@@ -340,8 +346,11 @@ export class StepSequence extends EventTarget {
   // Older songs and SDK hosts can explicitly reroute a source. Never write
   // to a different channel just because its old array index matches.
   get editorSource() {
-    const n = this.selectedChannel
-    if (this.outputs[n - 1]!.channel === n) return n
+    return this.sourceOn(this.selectedChannel)
+  }
+  /** The pattern source an editor pinned to this channel opens. */
+  sourceOn(n: number) {
+    if (this.outputs[address(n)]!.channel === n) return n
     return channelNumbers.find(i => this.outputs[i - 1]!.channel === n)
   }
   private names = channelNumbers.map(() => '')
@@ -621,6 +630,25 @@ export class StepSequence extends EventTarget {
     this.useTrack(track)
     if (route.to) this.useTrack(route.to)
     if (route.feed) this.useTrack(route.feed.source)
+  }
+  /** The channels a route would run round, or nothing when it makes no loop.
+   * The same check as setRouting, so a menu and the edit never disagree. */
+  routeLoop(track: number, route: TrackRouting): readonly number[] | undefined {
+    const candidate = this.routes.map(({ take: _, ...rest }) => rest)
+    candidate[address(track)] = route
+    try {
+      validateRouting(
+        candidate,
+        this.outputs.map(t => t.channel),
+        this.layers,
+      )
+      return
+    } catch (error) {
+      if (!(error instanceof RoutingCycle)) throw error
+      // A track and its channel share a number. Name each stop once.
+      const stops = error.path.map(node => Number(node.split(' ')[1]))
+      return stops.filter((n, i) => n !== stops[i - 1])
+    }
   }
   private commitRouting(candidate: TrackRouting[]) {
     const next = validateRouting(

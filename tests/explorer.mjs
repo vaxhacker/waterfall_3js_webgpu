@@ -320,6 +320,23 @@ async function navigationAlone(page) {
   assert.equal((await value())[0], 170, 'the column after the line grows to the left')
   await line.dblclick()
   assert.equal((await value())[2], 'resize-reset')
+
+  await line.evaluate((el) => {
+    Object.assign(el, { trailing: false, rows: true, value: 200 })
+    el.style.cssText = 'position:fixed;left:0;top:200px;width:200px'
+  })
+  assert.deepEqual(await value(), [200, '200', undefined])
+  assert.equal(await line.getAttribute('aria-orientation'), 'horizontal')
+  await line.focus()
+  await page.keyboard.press('ArrowRight')
+  assert.equal((await value())[0], 200, 'a line between rows leaves the sideways keys alone')
+  await page.keyboard.press('ArrowDown')
+  assert.deepEqual(await value(), [216, '216', 'resize-end'])
+  await page.mouse.move(60, 204)
+  await page.mouse.down()
+  await page.mouse.move(90, 164, { steps: 3 })
+  await page.mouse.up()
+  assert.deepEqual(await value(), [176, '176', 'resize-end'])
 }
 
 async function smallElementsAlone(page) {
