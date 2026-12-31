@@ -1051,7 +1051,7 @@ export class StepSequence extends EventTarget {
   }
   // All local instruments pre-render a complete cycle. Reject an unbounded
   // product of coprime periods before changing a cell or the running bank.
-  private cycle(length: number, track?: number, replacement?: NotePattern) {
+  private stepCycle(length: number, track?: number, replacement?: NotePattern) {
     let bars = 1
     for (const n of channelNumbers) {
       const p = n === track ? replacement! : this.row(n, this.playingSlot(n))
@@ -1062,9 +1062,18 @@ export class StepSequence extends EventTarget {
         if (bars > 16) throw RangeError('Choose Bar values whose combined cycle fits in 16 bars.')
       }
     }
+    return bars
+  }
+  /** The bars before the steps repeat, without what the devices ask for. */
+  get patternBars() {
+    return this.stepCycle(this.span)
+  }
+  private cycle(length: number, track?: number, replacement?: NotePattern) {
+    let bars = this.stepCycle(length, track, replacement)
     // A device that asks for more than fits starts over at the end of the
-    // cycle. It must never refuse a pattern edit on another track.
-    for (const want of this.chains.flatMap(chainCycles)) {
+    // cycle. It must never refuse a pattern edit on another track. Short
+    // cycles go first, so the order of tracks and devices does not matter.
+    for (const want of this.chains.flatMap(chainCycles).sort((a, b) => a - b)) {
       const both = (bars / gcd(bars, want)) * want
       bars = both <= 16 ? both : bars * Math.floor(16 / bars)
     }
@@ -1253,12 +1262,18 @@ export class StepSequence extends EventTarget {
     const tick = 15 / this.tempo
     if (take?.active && !this.monitoring(i + 1)) {
       const playing: Voiced[] = []
-      take.notes.forEach((hit, j) => {
-        const start = hit.at * tick
-        const end = Math.min(this.seconds, (hit.at + hit.length) * tick)
-        if (end > start)
-          playing.push({ start, end, note: hit.note, velocity: hit.velocity, voice: takeBase + i * 512 + j })
-      })
+      // A device can make the cycle longer than the steps need. The take then
+      // comes round as often as it did without that device.
+      const every = Math.max(this.patternBars, Math.ceil(take.length / this.length))
+      for (let bar = 0; bar < this.bars; bar += every)
+        take.notes.forEach((hit, j) => {
+          const start = (bar * this.length + hit.at) * tick
+          // Add in steps and scale once. Devices react to a last bit that differs.
+          const end = Math.min(this.seconds, (bar * this.length + hit.at + hit.length) * tick)
+          // The first round keeps its old address. Later ones lie above all others.
+          const voice = takeBase + i * 512 + j + bar * 2 ** 40
+          if (end > start) playing.push({ start, end, note: hit.note, velocity: hit.velocity, voice })
+        })
       return playing
     }
     const notes: Voiced[] = []

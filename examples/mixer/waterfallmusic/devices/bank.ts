@@ -218,9 +218,12 @@ export function deviceView(
     },
   }
 }
+/** The bars that a device plays before it repeats, from 1 to 16. */
+export const cycleOf = (d: Device, patch: Patch) =>
+  Math.max(1, Math.min(16, Math.round(d.cycle?.(patch) ?? 1) || 1))
 /** A pattern reads as many bars at once as it plays before repeating. */
 const barsAtOnce = (d: Device, patch: Patch, bars: number) =>
-  byBar.has(d) ? Math.min(bars, d.cycle?.(patch) ?? 1) : bars
+  d.process && (d.cycle || byBar.has(d)) ? Math.min(bars, cycleOf(d, patch)) : bars
 
 export function processDevice(d: Device, patch: Patch, score: Score): Score {
   return processSpan(d, patch, score, score.length)
