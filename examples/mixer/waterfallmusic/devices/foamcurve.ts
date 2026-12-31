@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { stripControllers } from '@waterfallmusic/sdk/devices/types'
 
@@ -326,7 +327,7 @@ function face(state: Face) {
       letter-spacing:-.025em;
       color:#092833;
     }
-    .foamcurve-face button{
+    .foamcurve-face :is(button, music-key){
       display:grid;
       justify-content:center;
       align-content:center;
@@ -341,10 +342,10 @@ function face(state: Face) {
       text-shadow:0 1px #082029;
       box-shadow:inset 0 1px #caeefe70,inset 0 -2px #02222d6e,0 2px 2px #051a1e97;
     }
-    .foamcurve-face button:hover{filter:brightness(1.14)}
-    .foamcurve-face button:focus-visible{outline:2px solid #fff9bb;outline-offset:1px;z-index:1}
-    .foamcurve-face button:active{transform:translateY(1px)}
-    .foamcurve-face .fc-head button{
+    .foamcurve-face :is(button, music-key):hover{filter:brightness(1.14)}
+    .foamcurve-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #fff9bb;outline-offset:1px;z-index:1}
+    .foamcurve-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
+    .foamcurve-face .fc-head :is(button, music-key){
       color:#073441;
       border-color:#224d56;
       font:bold 12px Arial,sans-serif;
@@ -428,7 +429,7 @@ function face(state: Face) {
       gap:clamp(2px,.6cqi,6px);
     }
     .foamcurve-face .fc-actions{grid-template-columns:repeat(7,minmax(0,1fr))}
-    .foamcurve-face .fc-points button{
+    .foamcurve-face .fc-points :is(button, music-key){
       font-size:13px;
       min-height:41px;
       align-items:center;
@@ -442,12 +443,12 @@ function face(state: Face) {
       background:linear-gradient(to right,#b4ffe5 var(--fill),#04212a var(--fill));
       box-shadow:0 1px #e3ffff22;
     }
-    .foamcurve-face .fc-points button[data-empty="1"]{
+    .foamcurve-face .fc-points :is(button, music-key)[data-empty="1"]{
       background:#0b313c;color:#88dcd1;font-size:17px;
       box-shadow:inset 0 1px 5px #021b24,0 1px #93ece855;
     }
-    .foamcurve-face .fc-points button[data-empty="1"] i{display:none}
-    .foamcurve-face .fc-bank button[aria-pressed=true]{
+    .foamcurve-face .fc-points :is(button, music-key)[data-empty="1"] i{display:none}
+    .foamcurve-face .fc-bank :is(button, music-key)[aria-pressed=true]{
       color:#482312;
       background:linear-gradient(#fff4bc,#ffd48a 54%,#f6b65a 55%,#e69741);
       text-shadow:0 1px #fff4be;
@@ -456,8 +457,8 @@ function face(state: Face) {
     @container (width < 380px) {
       .foamcurve-face .fc-head {gap:5px}
       .foamcurve-face .fc-head span{font-size:11px}
-      .foamcurve-face .fc-head button{padding-inline:7px}
-      .foamcurve-face .fc-points button{font-size:11px;padding-inline:0}
+      .foamcurve-face .fc-head :is(button, music-key){padding-inline:7px}
+      .foamcurve-face .fc-points :is(button, music-key){font-size:11px;padding-inline:0}
       .foamcurve-face .fc-bank{padding-inline:2px}
       .foamcurve-face .fc-hint {font-size:10px;letter-spacing:0}
     }
@@ -469,7 +470,7 @@ function face(state: Face) {
     <div class="fc-head">
       <b>${active && play >= 0 ? 'Note ' + active.note : 'Envelope'}</b>
       <span>${sends.size} CC · ${Math.max(0, events.controls.length - state.controls.length)} changes</span>
-      <button type="button" @click=${clear}>Clear</button>
+      ${keyButton(html, { label: 'Clear' }, 'Clear', clear)}
     </div>
     <div class="fc-frame">
       <div class="fc-ports">
@@ -495,12 +496,17 @@ function face(state: Face) {
       <div class="fc-points">${anchors.map(i => {
         const v = p['point' + i]!
         const action = v < 0 ? 'Insert' : i > 0 && i < 8 ? 'Remove' : 'Invert'
-        return html`<button type="button" aria-label=${'Point ' + i + ' ' + (v < 0 ? 'insert' : v + ' percent')}
-          data-empty=${Number(v < 0)} title=${action + ' point ' + i}
-          @keydown=${(e: KeyboardEvent) => nudge(e, i, v)}
-          @click=${() => (v < 0 ? edit(i, 0.5) : i > 0 && i < 8 ? remove(i) : edit(i, 1 - v / 100))}>
-          <i style=${'--fill:' + Math.max(0, v) + '%'}></i>${v < 0 ? '+' : v}
-        </button>`
+        return keyButton(
+          html,
+          {
+            label: 'Point ' + i + ' ' + (v < 0 ? 'insert' : v + ' percent'),
+            hint: action + ' point ' + i,
+            data: { empty: Number(v < 0) },
+            keydown: e => nudge(e, i, v),
+          },
+          html`<i style=${'--fill:' + Math.max(0, v) + '%'}></i>${v < 0 ? '+' : v}`,
+          () => (v < 0 ? edit(i, 0.5) : i > 0 && i < 8 ? remove(i) : edit(i, 1 - v / 100)),
+        )
       })}</div>
       ${
         p.loop
@@ -508,10 +514,11 @@ function face(state: Face) {
           : html`<div class="fc-hint">Hold point
         <b>${p.sustain && !p.loop && nodes.includes(p.sustain) ? p.sustain : 'Off'}</b>
       </div>
-      <div class="fc-actions">${slots.slice(0, 7).map(
-        i => html`<button type="button"
-        aria-label=${'Hold at point ' + i} aria-pressed=${p.sustain === i} @click=${() => hold(i)}>${i}</button>`,
-      )}</div>`
+      <div class="fc-actions">${slots
+        .slice(0, 7)
+        .map(i =>
+          keyButton(html, { label: 'Hold at point ' + i, pressed: p.sustain === i }, i, () => hold(i)),
+        )}</div>`
       }
     </div>
   </div>`

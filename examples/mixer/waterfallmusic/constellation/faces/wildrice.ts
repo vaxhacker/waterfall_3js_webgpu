@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { ricePlan, ricePoints } from '@waterfallmusic/sdk/constellation/wildrice'
@@ -26,12 +27,16 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
   const hold = !!p.freeze
   const hot = hold ? '#55ebfc' : '#ff9f36'
   const action = hold ? 'Resume' : 'Freeze'
-  return html`<button type="button" aria-label=${hold ? 'Resume recording' : 'Freeze recording'}
-    aria-pressed=${hold} title=${hold ? 'Resume recording fresh input' : 'Hold the latest recording'}
-    @click=${() => change({ freeze: hold ? 0 : 1 })}
-    style="flex:1 1 144px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;
-      flex-direction:column;background:transparent;border:none;box-shadow:none;gap:2px">
-    <svg viewBox="0 0 208 168" width="100%" aria-hidden="true" style="display:block;max-width:240px">
+  return keyButton(
+    html,
+    {
+      label: hold ? 'Resume recording' : 'Freeze recording',
+      hint: hold ? 'Resume recording fresh input' : 'Hold the latest recording',
+      pressed: hold,
+      style: `flex:1 1 144px;padding:0 0 3px;display:flex;align-items:center;justify-content:center;
+      flex-direction:column;background:transparent;border:none;box-shadow:none;gap:2px`,
+    },
+    html`<svg viewBox="0 0 208 168" width="100%" aria-hidden="true" style="display:block;max-width:240px">
       <defs>
         <linearGradient id="riceMetal">
           <stop stop-color="#5b5350"/><stop offset=".12" stop-color="#f8f7de"/>
@@ -105,8 +110,9 @@ function cooker({ patch: p, change, tick }: Face, windowMs: number) {
       <rect x="87" y=${hold ? 117 : 112} width="34" height="10" rx="3" fill="url(#riceLid)"/>
     </svg>
     <span style="${cap};display:block;background:linear-gradient(${hold ? '#b7fbff,#65cbd9' : '#fff3c3,#ffc46e'});
-      font:bold 13px/1.25 system-ui;color:#422920;padding:7px 9px;min-width:90%">${action} · ${windowMs} ms</span>
-  </button>`
+      font:bold 13px/1.25 system-ui;color:#422920;padding:7px 9px;min-width:90%">${action} · ${windowMs} ms</span>`,
+    () => change({ freeze: hold ? 0 : 1 }),
+  )
 }
 
 const pointX = (index: number) => 18 + 36 * index
@@ -207,17 +213,23 @@ function graph({ patch: p, change }: Face) {
 
 function rocker({ patch, change }: Face, key: 'mess' | 'offset', name: string, hint: string) {
   const on = !!patch[key]
-  return html`<button type="button" aria-pressed=${on} aria-label=${name} title=${hint}
-    @click=${() => change({ [key]: on ? 0 : 1 })}
-    style="${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
+  return keyButton(
+    html,
+    {
+      label: name,
+      hint,
+      pressed: on,
+      style: `${cap};flex:1;display:flex;align-items:center;justify-content:center;gap:4px;
       padding:5px 2px;font:bold 12px/1.15 system-ui;color:${ink};white-space:normal;
-      background:linear-gradient(${on ? '#ffd291,#f88d49' : '#fff5d2,#d4bba0'})">
-    <svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex:none">
+      background:linear-gradient(${on ? '#ffd291,#f88d49' : '#fff5d2,#d4bba0'})`,
+    },
+    html`<svg aria-hidden="true" width="14" height="14" viewBox="0 0 14 14" style="flex:none">
       <circle cx="7" cy="7" r="6" fill=${on ? '#fff498' : '#614339'} stroke="#4a352c" stroke-width="1.5"/>
       ${on ? svg`<path d="M3.5 7l2.5 2.5 4.5-5" fill="none" stroke=${ink} stroke-width="2"/>` : null}
     </svg>
-    ${name}
-  </button>`
+    ${name}`,
+    () => change({ [key]: on ? 0 : 1 }),
+  )
 }
 
 export const face: Draw = state => {

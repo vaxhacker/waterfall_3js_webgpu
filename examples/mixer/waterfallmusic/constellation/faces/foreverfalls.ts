@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { Directive, directive } from 'lit/directive.js'
 import { liftShape, liftWindow } from '@waterfallmusic/sdk/constellation/foreverfalls'
@@ -63,10 +64,18 @@ function ramps({ patch: p, change }: Parameters<Draw>[0], turns: number) {
       <text x="539" y="148" text-anchor="end" fill="#d0e6df" font-size="16" font-family="monospace">${interval} ST</text>
     </svg>
     <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;padding:8px;border-top:1px solid #475455">
-      ${['Fall', 'Hold', 'Rise'].map(
-        (name, i) => html`<button type="button" ?disabled=${!interval} style="min-height:40px"
-        aria-pressed=${Math.sign(interval ? p.rate! : 0) === i - 1}
-        @click=${() => change({ rate: (i - 1) * (Math.abs(p.rate!) || 3) })}>${name}</button>`,
+      ${['Fall', 'Hold', 'Rise'].map((name, i) =>
+        keyButton(
+          html,
+          {
+            label: name,
+            disabled: !interval,
+            pressed: Math.sign(interval ? p.rate! : 0) === i - 1,
+            style: 'min-height:40px',
+          },
+          name,
+          () => change({ rate: (i - 1) * (Math.abs(p.rate!) || 3) }),
+        ),
       )}
     </div>
   </div>`

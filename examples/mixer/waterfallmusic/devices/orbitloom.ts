@@ -1,4 +1,4 @@
-import { rowMenu } from '@waterfallmusic/sdk/choice'
+import { keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import type { Control, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import {
   controlLimit,
@@ -1089,9 +1089,9 @@ function face(f: Face) {
     .ol-machine .ol-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:6px;padding-block:3px 5px;color:#f3dcb8;text-transform:uppercase;font-size:10px;letter-spacing:.12em}
     .ol-machine .ol-head strong{font:700 14px/1.1 Georgia,serif;letter-spacing:.09em;color:var(--gold);text-shadow:0 1px 2px #140c08}
     .ol-machine .ol-gem{flex:none;width:12px;height:12px;background:linear-gradient(140deg,transparent 40%,#422810 42% 54%,#f0d494 55% 58%,transparent 59%),radial-gradient(circle at 40% 30%,#efdcad,#aa7542 50%,#594022);border-radius:50%;box-shadow:0 -1px 2px #090501,0 1px 1px #c8ac7c}
-    .ol-machine button,.ol-machine :is(select, music-dropdown){font:bold 12px/1.2 monospace;text-align:center;color:var(--gold);background:#151711;border:1px solid #100d09;box-shadow:0 1px #946f45,inset 0 2px 3px #080905;border-radius:3px;min-height:30px;padding:2px 4px;max-width:100%}
+    .ol-machine :is(button, music-key),.ol-machine :is(select, music-dropdown){font:bold 12px/1.2 monospace;text-align:center;color:var(--gold);background:#151711;border:1px solid #100d09;box-shadow:0 1px #946f45,inset 0 2px 3px #080905;border-radius:3px;min-height:30px;padding:2px 4px;max-width:100%}
     .ol-machine :is(select, music-dropdown){width:100%}
-    .ol-machine button:hover,.ol-machine :is(select, music-dropdown):hover{border-color:var(--aqua)}
+    .ol-machine :is(button, music-key):hover,.ol-machine :is(select, music-dropdown):hover{border-color:var(--aqua)}
     .ol-machine label:has(:is(select, music-dropdown):disabled){opacity:.45}
     .ol-machine .ol-choice,.ol-machine .ol-dial,.ol-machine .ol-trim{display:grid;align-items:center;text-align:center;gap:4px}
     .ol-machine .ol-choice span,.ol-machine .ol-dial span{color:#f7e7cf;text-shadow:0 1px #000}
@@ -1119,9 +1119,9 @@ function face(f: Face) {
     .ol-machine .ol-screen b{color:var(--aqua);font-size:14px;text-shadow:0 0 5px #75e2c066}
     .ol-machine .ol-tracks{display:grid;grid-template-columns:22px 42px 1fr .9fr 1fr 1fr;align-items:center;gap:4px;padding:3px 0;border-top:1px solid #15110b;box-shadow:inset 0 1px #ffe4ae22;text-align:center}
     .ol-machine .ol-tracks small{font-size:10px;color:#e3c59a}
-    .ol-machine .ol-tracks button{font-size:11px;color:var(--gold);background:linear-gradient(#51432c,#35281b);box-shadow:inset 0 1px #947554,0 1px #1a150d}
-    .ol-machine .ol-tracks button[data-spin="1"]{color:var(--aqua)}
-    .ol-machine .ol-tracks button[data-spin="2"]{background:#211d16;color:#dbc6ab}
+    .ol-machine .ol-tracks :is(button, music-key){font-size:11px;color:var(--gold);background:linear-gradient(#51432c,#35281b);box-shadow:inset 0 1px #947554,0 1px #1a150d}
+    .ol-machine .ol-tracks :is(button, music-key)[data-spin="1"]{color:var(--aqua)}
+    .ol-machine .ol-tracks :is(button, music-key)[data-spin="2"]{background:#211d16;color:#dbc6ab}
     .ol-machine .ol-tracks :is(select, music-dropdown){padding:1px;font-size:11px}
     .ol-machine .ol-tracks .ol-active{border-radius:50%;color:#302012;background:var(--gold);box-shadow:0 0 8px #ffc361b0}
     .ol-machine .ol-tracks code{display:inline-grid;place-items:center;aspect-ratio:1;font:bold 11px monospace}
@@ -1131,9 +1131,9 @@ function face(f: Face) {
     .ol-machine .ol-harmony{display:grid;grid-template-columns:.75fr 1.4fr 1.35fr 1fr;gap:6px}
     .ol-machine .ol-head .ol-choice{letter-spacing:0;text-transform:none}
     .ol-machine .ol-keyboard{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:2px;padding-block:8px}
-    .ol-machine .ol-keyboard button{font-size:11px;min-height:33px;color:#352b17;background:linear-gradient(#b99d73,#f1dcac);box-shadow:inset 0 -3px #8a6b3b;padding:0}
-    .ol-machine .ol-keyboard button[data-dark="true"]{color:#f7ebd6;background:linear-gradient(#373328,#130f0a);box-shadow:inset 0 -3px #0e0a07}
-    .ol-machine .ol-keyboard button[aria-pressed=true]{color:#0b2a27;background:linear-gradient(#bcf9e9,#6ed9c2);box-shadow:inset 0 -3px #3d917e,0 0 5px #b8fdd969}
+    .ol-machine .ol-keyboard :is(button, music-key){font-size:11px;min-height:33px;color:#352b17;background:linear-gradient(#b99d73,#f1dcac);box-shadow:inset 0 -3px #8a6b3b;padding:0}
+    .ol-machine .ol-keyboard :is(button, music-key)[data-dark="true"]{color:#f7ebd6;background:linear-gradient(#373328,#130f0a);box-shadow:inset 0 -3px #0e0a07}
+    .ol-machine .ol-keyboard :is(button, music-key)[aria-pressed=true]{color:#0b2a27;background:linear-gradient(#bcf9e9,#6ed9c2);box-shadow:inset 0 -3px #3d917e,0 0 5px #b8fdd969}
     .ol-machine .ol-port{display:grid;align-items:center;gap:6px;grid-template-columns:18px minmax(66px,1fr) minmax(80px,1.4fr) minmax(147px,3fr);padding:4px 0}
     .ol-machine .ol-limits{display:grid;align-items:center;gap:6px;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr)}
     .ol-machine .ol-port>b{font:bold 15px Georgia,serif;color:var(--gold)}
@@ -1165,7 +1165,7 @@ function face(f: Face) {
     @media(forced-colors:active){
       .ol-machine .ol-dial input{position:static;opacity:1}
       .ol-machine .ol-dial i{display:none}
-      .ol-machine button[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
+      .ol-machine :is(button, music-key)[aria-pressed=true]{outline:2px solid Highlight;outline-offset:-3px}
     }
   </style>
     <div class="ol-machine">
@@ -1226,9 +1226,17 @@ function face(f: Face) {
           <div class="ol-panel">
             <div class="ol-head"><strong>Harmony</strong><span>${names[p.tonic!]}</span></div>
             <div class="ol-harmony">${select('tonic', 'Root')}${select('scale', 'Scale')}${select('follow', 'Input')}${select('fit', 'Fit')}</div>
-            <div class="ol-keyboard">${names.map(
-              (name, i) => html`<button type="button" aria-label=${'Scale key ' + name}
-              data-dark=${String(name.length > 1)} aria-pressed=${pressed(i)} @click=${() => adjust(i)}>${name}</button>`,
+            <div class="ol-keyboard">${names.map((name, i) =>
+              keyButton(
+                html,
+                {
+                  label: 'Scale key ' + name,
+                  pressed: pressed(i),
+                  data: { dark: String(name.length > 1) },
+                },
+                name,
+                () => adjust(i),
+              ),
             )}</div>
             <div class="ol-matrix">${select('chord', 'Voicing')}${select('order', 'Play')}${dial('invert', 'Invert')}${dial('strum', 'Strum')}</div>
           </div>
@@ -1250,8 +1258,12 @@ function face(f: Face) {
               const name = 'Path ' + (i + 1) + ' · ' + ['Direct', 'Reverse', 'Mute'][spin]
               return html`<div class="ol-tracks">
                 <code class=${hot.has(i) ? 'ol-active' : ''}>${i + 1}</code>
-                <button type="button" data-spin=${spin} title=${name} aria-label=${name}
-                  @click=${() => put('spin' + i, (spin + 1) % 3)}>${['CW', 'CCW', 'Off'][spin]}</button>
+                ${keyButton(
+                  html,
+                  { label: name, hint: name, data: { spin } },
+                  ['CW', 'CCW', 'Off'][spin],
+                  () => put('spin' + i, (spin + 1) % 3),
+                )}
                 ${trim('phase' + i, path.start + '°')}${select('gear' + i)}
                 ${trim('note' + i, shown === undefined ? '—' : noteName(shown))}${trim('force' + i, String(path.velocity))}
               </div>`

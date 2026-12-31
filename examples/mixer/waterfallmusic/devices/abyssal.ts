@@ -1,4 +1,4 @@
-import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import type {
   AudioFrame,
   Device,
@@ -2854,16 +2854,16 @@ function strips(s: Face): ReturnType<Face['html']> {
       ?data-idle=${idle}
       style=${'--ab-strip-position:' + value + '%'}
     >
-      <button
-        type="button"
-        class="ab-strip-key"
-        aria-pressed=${selected === i}
-        aria-label=${'Select ' + name + ' motion'}
-        title=${name + ' · ' + status}
-        ?disabled=${idle}
-        @click=${() => select(i)}
-      >
-        <span>${name}</span>
+      ${keyButton(
+        html,
+        {
+          label: 'Select ' + name + ' motion',
+          hint: name + ' · ' + status,
+          class: 'ab-strip-key',
+          pressed: selected === i,
+          disabled: idle,
+        },
+        html`<span>${name}</span>
         <svg viewBox="0 -8 64 116" preserveAspectRatio="none" aria-hidden="true">
           ${svg`<polyline points=${trace} fill="none" stroke="currentColor" stroke-width="1.5"
             stroke-linejoin="round" vector-effect="non-scaling-stroke"/>`}
@@ -2873,8 +2873,9 @@ function strips(s: Face): ReturnType<Face['html']> {
             vector-effect="non-scaling-stroke"/>`
               : null
           }
-        </svg>
-      </button>
+        </svg>`,
+        () => select(i),
+      )}
       <div class="ab-strip-track">
         <span class="ab-strip-slot" aria-hidden="true"><i></i></span>
         <input
@@ -2919,7 +2920,7 @@ function strips(s: Face): ReturnType<Face['html']> {
           inset 0 1px 4px #000b,
           0 1px #ffffff30;
       }
-      .ab-strip-bank button {
+      .ab-strip-bank :is(button, music-key) {
         min-width: 0;
         min-height: 34px;
         padding: 3px 1px;
@@ -2937,14 +2938,14 @@ function strips(s: Face): ReturnType<Face['html']> {
           0 1px 2px #000a;
         touch-action: manipulation;
       }
-      .ab-strip-bank button[aria-pressed='true'] {
+      .ab-strip-bank :is(button, music-key)[aria-pressed='true'] {
         color: var(--ab-gold);
         background: #151e24;
         box-shadow:
           inset 0 2px 4px #000b,
           inset 0 -2px var(--ab-gold);
       }
-      .ab-strip-bank button:hover {
+      .ab-strip-bank :is(button, music-key):hover {
         border-color: var(--ab-ice);
       }
       .ab-strip-pages,
@@ -2956,7 +2957,7 @@ function strips(s: Face): ReturnType<Face['html']> {
       .ab-strip-pages {
         margin-bottom: 5px;
       }
-      .ab-strip-pages button {
+      .ab-strip-pages :is(button, music-key) {
         display: flex;
         align-items: center;
         justify-content: center;
@@ -3132,7 +3133,7 @@ function strips(s: Face): ReturnType<Face['html']> {
       .ab-strip-track:hover i {
         border-color: var(--ab-strip-mark);
       }
-      .ab-strip-bank button:focus-visible,
+      .ab-strip-bank :is(button:focus-visible, music-key[data-ring]),
       .ab-strip-track:focus-within {
         outline: 2px solid var(--ab-white);
         outline-offset: 1px;
@@ -3163,7 +3164,7 @@ function strips(s: Face): ReturnType<Face['html']> {
         .ab-strip-pages span {
           display: none;
         }
-        .ab-strip-bank button,
+        .ab-strip-bank :is(button, music-key),
         .ab-strip-display {
           font-size: 11px;
         }
@@ -3190,24 +3191,21 @@ function strips(s: Face): ReturnType<Face['html']> {
         .ab-strip-track::after {
           display: none;
         }
-        .ab-strip-bank button[aria-pressed='true'] {
+        .ab-strip-bank :is(button, music-key)[aria-pressed='true'] {
           outline: 2px solid Highlight;
         }
       }
     </style>
     <div class="ab-strip-pages" role="group" aria-label="Fader bank">
-      ${['Voices', 'Texture', 'Tape + EQ', 'Space', 'Mix'].map(
-        (title, bank) => html`
-          <button
-            type="button"
-            aria-pressed=${page === bank}
-            @click=${() => turnTo(bank)}
-          >
-            ${title}<span aria-hidden="true"
+      ${['Voices', 'Texture', 'Tape + EQ', 'Space', 'Mix'].map((title, bank) =>
+        keyButton(
+          html,
+          { label: title, pressed: page === bank },
+          html`${title}<span aria-hidden="true"
               >${String(bank * 8 + 1).padStart(2, '0')}–${String(bank * 8 + 8).padStart(2, '0')}</span
-            >
-          </button>
-        `,
+            >`,
+          () => turnTo(bank),
+        ),
       )}
     </div>
     <div class="ab-strip-row">${Array.from({ length: 8 }, (_, k) => fader(page * 8 + k))}</div>
@@ -3477,7 +3475,7 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
         flex: 1 1 272px;
         max-width: 340px;
       }
-      .ab-motion-unit .ab-motion-tools :is(button, select, music-dropdown),
+      .ab-motion-unit .ab-motion-tools :is(button, music-key, select, music-dropdown),
       .ab-motion-unit .ab-motion-rec {
         margin: 0;
         border: 1px solid #060c11;
@@ -3510,14 +3508,15 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
       .ab-motion-unit .ab-motion-tools [aria-pressed='true'] {
         text-shadow: 0 0 6px #66e8ebac;
       }
-      .ab-motion-unit .ab-motion-tools :is(button, select, music-dropdown):hover,
+      .ab-motion-unit .ab-motion-tools :is(button, music-key, select, music-dropdown):hover,
       .ab-motion-unit .ab-motion-rec:hover {
         border-color: var(--ab-dim);
       }
-      .ab-motion-unit .ab-motion-tools button:active {
+      .ab-motion-unit .ab-motion-tools :is(button, music-key):is(:active, [data-down]) {
         transform: translateY(1px);
       }
-      .ab-motion-unit :is(button, select, music-dropdown):focus-visible {
+      .ab-motion-unit :is(button, select, music-dropdown):focus-visible,
+      .ab-motion-unit music-key[data-ring] {
         outline: 2px solid var(--ab-gold);
         outline-offset: 1px;
       }
@@ -3712,16 +3711,17 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
     <div class="ab-motion-bar">
       <div class="ab-motion-title">Motion <b>${String(i + 1).padStart(2, '0')} · ${name}</b></div>
       <div class="ab-motion-tools">
-        <button
-          type="button"
-          aria-pressed=${String(!!length)}
-          aria-label=${'Loop ' + name}
-          title=${length ? 'Return to manual level' : 'Play saved curve'}
-          ?disabled=${idle}
-          @click=${() => s.change(length ? pauseLoop(p, i) : storeLength(i, loopLength(p, i)), p)}
-        >
-          Loop
-        </button>
+        ${keyButton(
+          html,
+          {
+            label: 'Loop ' + name,
+            hint: length ? 'Return to manual level' : 'Play saved curve',
+            pressed: !!length,
+            disabled: idle,
+          },
+          'Loop',
+          () => s.change(length ? pauseLoop(p, i) : storeLength(i, loopLength(p, i)), p),
+        )}
         ${rowMenu(
           html,
           {
@@ -3734,22 +3734,21 @@ function motionEditor(s: Face): ReturnType<Face['html']> {
           String(length),
           id => s.change(Number(id) ? storeLength(i, Number(id)) : pauseLoop(p, i), p),
         )}
-        <button
-          type="button"
-          aria-pressed=${String(fine)}
-          aria-label=${'64 points in the ' + name + ' curve'}
-          title="Points of the curve"
-          ?disabled=${idle}
-          @click=${refine}
-        >
-          ${count}
-        </button>
-        <button type="button" aria-label=${'Reverse ' + name + ' motion'} ?disabled=${idle} @click=${() => replace(false)}>
-          Reverse
-        </button>
-        <button type="button" aria-label=${'Clear ' + name + ' motion'} ?disabled=${idle} @click=${() => replace(true)}>
-          Clear
-        </button>
+        ${keyButton(
+          html,
+          {
+            label: '64 points in the ' + name + ' curve',
+            hint: 'Points of the curve',
+            pressed: fine,
+            disabled: idle,
+          },
+          count,
+          refine,
+        )}
+        ${keyButton(html, { label: 'Reverse ' + name + ' motion', disabled: idle }, 'Reverse', () =>
+          replace(false),
+        )}
+        ${keyButton(html, { label: 'Clear ' + name + ' motion', disabled: idle }, 'Clear', () => replace(true))}
       </div>
     </div>
     <div
@@ -3905,9 +3904,12 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
   function action(text: string, name: string, run: () => Patch) {
     return html`<div>
       <span>${text}</span
-      ><button type="button" class="ab-shell-latch" data-plain aria-label=${name} title=${name} @click=${() => change(run(), p)}>
-        ${text}
-      </button>
+      >${keyButton(
+        html,
+        { label: name, hint: name, class: 'ab-shell-latch', data: { plain: true } },
+        text,
+        () => change(run(), p),
+      )}
     </div>`
   }
 
@@ -3949,33 +3951,29 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
   }
 
   function latch(key: string, name: string, text = '') {
-    return html`<button
-      type="button"
-      class="ab-shell-latch"
-      aria-label=${name}
-      title=${name}
-      data-key=${key}
-      aria-pressed=${!!p[key]}
-      @click=${() => change({ [key]: p[key] ? 0 : 1 }, p)}
-    >
-      ${text}
-    </button>`
+    return keyButton(
+      html,
+      { label: name, hint: name, class: 'ab-shell-latch', data: { key }, pressed: !!p[key] },
+      text,
+      () => change({ [key]: p[key] ? 0 : 1 }, p),
+    )
   }
 
   // Off, the whole range, or one semitone either way.
   function route(key: string, name: string) {
     const state = p[key]!
-    return html`<button
-      type="button"
-      class="ab-shell-latch"
-      aria-label=${name}
-      title=${name + ' · ' + ['off', 'on', 'one semitone'][state]}
-      data-key=${key}
-      aria-pressed=${state === 2 ? 'mixed' : state ? 'true' : 'false'}
-      @click=${() => change({ [key]: (state + 1) % 3 }, p)}
-    >
-      ${state === 2 ? '±1' : ''}
-    </button>`
+    return keyButton(
+      html,
+      {
+        label: name,
+        hint: name + ' · ' + ['off', 'on', 'one semitone'][state],
+        class: 'ab-shell-latch',
+        data: { key },
+        pressed: state === 2 ? 'mixed' : !!state,
+      },
+      state === 2 ? '±1' : '',
+      () => change({ [key]: (state + 1) % 3 }, p),
+    )
   }
 
   function source(bank: 'A' | 'B' | 'Tape') {
@@ -4194,11 +4192,11 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
       .ab-shell-axis span:last-of-type {
         color: var(--ab-gold);
       }
-      .ab-shell-column button:first-of-type {
+      .ab-shell-column :is(button, music-key):first-of-type {
         --lamp: var(--ab-ice);
       }
-      .ab-shell-column button:last-of-type,
-      .ab-shell-source button {
+      .ab-shell-column :is(button, music-key):last-of-type,
+      .ab-shell-source :is(button, music-key) {
         --lamp: var(--ab-gold);
       }
       .ab-panel .ab-shell-latch {
@@ -4241,7 +4239,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
           inset 0 2px 2px #0008;
       }
       .ab-panel .ab-shell-latch[aria-pressed='true'],
-      .ab-panel .ab-shell-latch:active {
+      .ab-panel .ab-shell-latch:is(:active, [data-down]) {
         color: var(--lamp);
         background: linear-gradient(#101b23, #293940);
         box-shadow:
@@ -4257,7 +4255,7 @@ function abyssalFace(s: Face): ReturnType<Face['html']> {
       .ab-shell-select :is(select, music-dropdown):hover {
         border-color: var(--lamp, var(--ab-ice));
       }
-      .ab-panel .ab-shell-latch:focus-visible,
+      .ab-panel .ab-shell-latch:is(:focus-visible, [data-ring]),
       .ab-shell-select :is(select, music-dropdown):focus-visible {
         outline: 2px solid var(--ab-white);
         outline-offset: 1px;

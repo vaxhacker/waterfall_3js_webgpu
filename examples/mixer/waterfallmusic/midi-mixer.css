@@ -75,6 +75,7 @@ header strong span {
 }
 ::slotted(button),
 button,
+music-key,
 music-dropdown {
   cursor: pointer;
   font:
@@ -89,10 +90,10 @@ music-dropdown {
     0 1px 2px #000a;
   padding: 6px 9px;
 }
-button:active {
+:is(button, music-key):is(:active, [data-down]) {
   box-shadow: inset 0 1px 3px #0009;
 }
-button:disabled {
+:is(button, music-key):disabled {
   opacity: 0.45;
   cursor: default;
 }
@@ -101,15 +102,17 @@ mixer-channel-monitor {
 }
 ::slotted(button:hover),
 button:hover,
+music-key:hover,
 music-dropdown:hover {
   border-color: var(--lit);
 }
-button[aria-pressed="true"] {
+:is(button, music-key)[aria-pressed="true"] {
   background: var(--accent);
   color: var(--ink);
 }
 ::slotted(button:focus-visible),
 button:focus-visible,
+music-key[data-ring],
 input:focus-visible,
 .knob:focus-within i {
   outline: 2px solid #ffd791;
@@ -908,7 +911,7 @@ column-splitter {
     outline: 3px solid Highlight;
     outline-offset: -3px;
   }
-  button[aria-pressed="true"] {
+  :is(button, music-key)[aria-pressed="true"] {
     forced-color-adjust: none;
     color: HighlightText !important;
     background: Highlight !important;

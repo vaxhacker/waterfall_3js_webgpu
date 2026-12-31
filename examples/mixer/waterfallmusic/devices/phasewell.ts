@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import type { AudioFrame, Device, Dial, Face, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 
@@ -1117,10 +1117,13 @@ function editor(f: Face) {
       ${rows.map(([k], i) =>
         off && (i === 4 || i === 5)
           ? null
-          : html`<button type="button" aria-pressed=${String(i === row)} @click=${() => change({ row: i })}>
-          ${title(i)}
-          <span aria-hidden="true">${voices.map(v => html`<i style=${'height:' + (1 + p[k + v]! * 0.085) + 'px'}></i>`)}</span>
-        </button>`,
+          : keyButton(
+              html,
+              { label: title(i), pressed: i === row },
+              html`${title(i)}
+          <span aria-hidden="true">${voices.map(v => html`<i style=${'height:' + (1 + p[k + v]! * 0.085) + 'px'}></i>`)}</span>`,
+              () => change({ row: i }),
+            ),
       )}
     </div>
     <div class="pwBed">
@@ -1140,19 +1143,29 @@ function editor(f: Face) {
       <div class="pwDigits pwNumbers" aria-hidden="true">${voices.map(v => html`<span>0${v}</span>`)}</div>
     </div>
     <div class="pwTools">
-      <button type="button" aria-pressed=${String(!tool)} @click=${() => change({ tool: 0 })}>Draw</button>
-      <button type="button" aria-pressed=${String(tool === 1)} @click=${() => change({ tool: 1 })}>Reflect</button>
-      <button type="button" aria-pressed=${paired ? String(tool === 2) : 'undefined'}
-        @click=${() => (paired ? change({ tool: 2 }) : change(mutate(p, row, false)))}>${paired ? 'Rand' : 'Stir row'}</button>
-      <button type="button" title="Randomize all eight rows" @click=${() => (paired ? stirAll(f) : change(mutate(p, row, true)))}>Stir all</button>
+      ${keyButton(html, { label: 'Draw', pressed: !tool }, 'Draw', () => change({ tool: 0 }))}
+      ${keyButton(html, { label: 'Reflect', pressed: tool === 1 }, 'Reflect', () => change({ tool: 1 }))}
+      ${keyButton(
+        html,
+        { label: paired ? 'Rand' : 'Stir row', pressed: paired ? tool === 2 : undefined },
+        paired ? 'Rand' : 'Stir row',
+        () => (paired ? change({ tool: 2 }) : change(mutate(p, row, false))),
+      )}
+      ${keyButton(html, { label: 'Stir all', hint: 'Randomize all eight rows' }, 'Stir all', () =>
+        paired ? stirAll(f) : change(mutate(p, row, true)),
+      )}
       ${
         paired
-          ? html`<button type="button" class="pwUndo" aria-label="Undo Stir all" ?disabled=${!stirs.has(change)}
-        @click=${() => {
-          if (!undo || stirs.get(change) !== undo) return
-          stirs.delete(change)
-          change(undo.before, undo.after)
-        }}>Undo</button>`
+          ? keyButton(
+              html,
+              { label: 'Undo Stir all', class: 'pwUndo', disabled: !stirs.has(change) },
+              'Undo',
+              () => {
+                if (!undo || stirs.get(change) !== undo) return
+                stirs.delete(change)
+                change(undo.before, undo.after)
+              },
+            )
           : null
       }
     </div>
@@ -1180,25 +1193,25 @@ function face(f: Face) {
       min-width:0; min-height:35px; font:inherit; color:inherit; padding:4px; background:#fff9e8;
       border:1px solid #877959; border-radius:5px;
     }
-    .pwDeck button {
+    .pwDeck :is(button, music-key) {
       min-width:0; padding:4px 2px; border-radius:5px; min-height:35px; cursor:pointer;
       color:#3f3526; border:1px solid #877959; text-shadow:0 1px #fffeec;
       font:750 clamp(11px,1.8cqi,13px)/1.12 system-ui; letter-spacing:-0.02em;
       background:linear-gradient(#fff9e8,#f1e5cd 49%,#e6d9bb 50%,#d6c3a0);
       box-shadow:0 2px 2px #5d492556,inset 0 1px 1px white,inset 0 -2px 1px #9d855ea6;
     }
-    .pwDeck button:is(:active,[aria-pressed="true"]) {
+    .pwDeck :is(button, music-key):is(:active, [data-down], [aria-pressed="true"]) {
       color:#eaffc7; text-shadow:0 0 5px #beff7566; border-color:#283225;
       background:linear-gradient(#25392f,#475442); box-shadow:inset 0 3px 5px #0b160f,0 1px #fffee7;
     }
-    .pwDeck button:disabled { opacity:.55; cursor:default }
-    .pwDeck button:enabled:hover,.pwDeck input:hover { filter:brightness(1.07) }
-    .pwDeck .pwMode button:before {
+    .pwDeck :is(button, music-key):disabled { opacity:.55; cursor:default }
+    .pwDeck :is(button, music-key):enabled:hover,.pwDeck input:hover { filter:brightness(1.07) }
+    .pwDeck .pwMode :is(button, music-key):before {
       content:""; display:inline-block; width:6px; height:6px; margin-right:5px; border-radius:100%;
       background:#877959; box-shadow:inset 0 1px 2px #1a160d,0 1px #ffffec;
       vertical-align:2px;
     }
-    .pwDeck .pwMode button[aria-pressed="true"]:before {
+    .pwDeck .pwMode :is(button, music-key)[aria-pressed="true"]:before {
       background:#cdff9f; box-shadow:0 0 6px 2px #acfc70aa;
     }
     .pwDeck .pwMode .pwMute { grid-area:1 / 4 / 3 / 5; color:#862e12 }
@@ -1260,8 +1273,8 @@ function face(f: Face) {
     .pwDeck .pwRows,.pwDeck .pwTools,.pwDeck .pwTwin { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:5px }
     .pwDeck .pwTools:has(.pwUndo) { grid-template-columns:repeat(5,minmax(0,1fr)) }
     .pwDeck .pwRows[data-short="true"] { grid-template-columns:repeat(3,minmax(0,1fr)) }
-    .pwDeck .pwRows button { display:grid; place-items:center; align-content:center; gap:3px; min-height:41px }
-    .pwDeck .pwRows button span { display:flex; width:76%; max-width:62px; gap:2px; height:10px; align-items:end }
+    .pwDeck .pwRows :is(button, music-key) { display:grid; place-items:center; align-content:center; gap:3px; min-height:41px }
+    .pwDeck .pwRows :is(button, music-key) span { display:flex; width:76%; max-width:62px; gap:2px; height:10px; align-items:end }
     .pwDeck .pwRows i { flex:1; background:#736749; border-radius:1px }
     .pwDeck .pwRows [aria-pressed="true"] i { background:#ccff94; box-shadow:0 0 3px #caff5777 }
     .pwDeck .pwTwin { grid-template-columns:repeat(2,minmax(0,1fr)); gap:clamp(10px,3cqi,30px); padding-inline:2px }
@@ -1292,7 +1305,7 @@ function face(f: Face) {
       content:""; position:absolute; height:5px; top:-2px; left:-5%; right:-5%; border-radius:2px;
       background:linear-gradient(#fff9dd,#f7c580); box-shadow:0 0 5px #ffe187,0 2px #1a3c1c;
     }
-    .pwDeck :is(button,input,select,music-dropdown):focus-visible { outline:3px solid #175e59; outline-offset:1px }
+    .pwDeck :is(button,input,select,music-dropdown):focus-visible,.pwDeck music-key[data-ring] { outline:3px solid #175e59; outline-offset:1px }
     .pwDeck [role="slider"]:focus-visible { outline:2px solid #fff4bc; outline-offset:-2px }
     @container (width < 550px) {
       .pwDeck .pwMain { grid-template-columns:minmax(0,1fr) }
@@ -1303,9 +1316,9 @@ function face(f: Face) {
       .pwDeck .pwRows,.pwDeck .pwTools { gap:3px }
     }
     @container (width < 313px) {
-      .pwDeck .pwMode button:before { margin-right:3px; width:5px; height:5px }
-      .pwDeck .pwRows button,.pwDeck .pwTools button { font-size:10.5px; padding-inline:0 }
-      .pwDeck .pwRows button span { gap:1px }
+      .pwDeck .pwMode :is(button, music-key):before { margin-right:3px; width:5px; height:5px }
+      .pwDeck .pwRows :is(button, music-key),.pwDeck .pwTools :is(button, music-key) { font-size:10.5px; padding-inline:0 }
+      .pwDeck .pwRows :is(button, music-key) span { gap:1px }
       .pwDeck .pwRail,.pwDeck .pwRail output { font-size:11px }
     }
     @media (prefers-reduced-motion:reduce) { .pwDeck .pwBeam { display:none } }
@@ -1313,14 +1326,12 @@ function face(f: Face) {
   <div class="pwDeck">
     <div class="pwHeader">
       <div class="pwMode" role="group" aria-label="Oscillator circuit">
-        ${circuits.map(
-          (
-            name,
-            i,
-          ) => html`<button type="button" aria-pressed=${String(i === p.engine)} aria-label=${name + ' · ' + paths[i]}
-          @click=${() => change({ engine: i })}>${name}</button>`,
+        ${circuits.map((name, i) =>
+          keyButton(html, { label: name + ' · ' + paths[i], pressed: i === p.engine }, name, () =>
+            change({ engine: i }),
+          ),
         )}
-        <button type="button" class="pwMute" aria-pressed=${String(!!p.mute)} @click=${() => change({ mute: 1 - p.mute! })}>Mute</button>
+        ${keyButton(html, { label: 'Mute', class: 'pwMute', pressed: !!p.mute }, 'Mute', () => change({ mute: 1 - p.mute! }))}
       </div>
       <label class="pwRun">${soundRun.label}
         ${choiceMenu(html, { ...soundRun, label: 'Phase Well Repeats' }, p.repeats!, repeats => change({ repeats }))}

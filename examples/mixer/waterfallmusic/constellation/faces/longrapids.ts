@@ -1,4 +1,4 @@
-import { choiceMenu, rowMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton, rowMenu } from '@waterfallmusic/sdk/choice'
 import { focusedKey } from '@waterfallsim/sdk/input/focus'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -244,15 +244,20 @@ function blockKeys({ patch: p, change }: Face, line: Pattern) {
 
 function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
   return html`<div style=${row + 'gap:4px;border-top:1px solid #9ddacb61;padding-top:8px'}>
-    ${banks.map(
-      (b, i) => html`<button type="button" aria-pressed=${b === bank}
-      aria-label=${'Reel ' + b}
-      style=${cap(b === bank) + 'flex:1;min-width:26px;font:bold 14px monospace'}
-      @click=${() => change({ bank: i })}>
-      <span style=${
-        'display:block;margin:0 auto 2px;border-radius:2px;width:15px;height:4px;background:' +
-        (sounding === b ? '#b92e17' : '#77634466')
-      }></span>${b}</button>`,
+    ${banks.map((b, i) =>
+      keyButton(
+        html,
+        {
+          label: 'Reel ' + b,
+          pressed: b === bank,
+          style: cap(b === bank) + 'flex:1;min-width:26px;font:bold 14px monospace',
+        },
+        html`<span style=${
+          'display:block;margin:0 auto 2px;border-radius:2px;width:15px;height:4px;background:' +
+          (sounding === b ? '#b92e17' : '#77634466')
+        }></span>${b}`,
+        () => change({ bank: i }),
+      ),
     )}
     ${rowMenu(
       html,
@@ -269,8 +274,12 @@ function memories({ patch: p, change }: Face, bank: Bank, sounding: Bank) {
           change({ ...copy(p, bank, target), bank: banks.indexOf(target) })
       },
     )}
-    <button type="button" style=${cap(!!p.chain)} aria-pressed=${!!p.chain}
-      title="Play reels A through D" @click=${() => change({ chain: 1 - p.chain! })}>Chain</button>
+    ${keyButton(
+      html,
+      { label: 'Chain', hint: 'Play reels A through D', pressed: !!p.chain, style: cap(!!p.chain) },
+      'Chain',
+      () => change({ chain: 1 - p.chain! }),
+    )}
   </div>`
 }
 
@@ -310,10 +319,23 @@ export const face: Draw = state => {
           n => change({ [bank + 'count']: n }),
         )}
       </label>
-      <button type="button" style=${cap(!!lock) + 'flex:1'} aria-pressed=${!!lock}
-        title="Lock loop length" @click=${() => change({ [bank + 'lock']: lock ? 0 : total(p, bank) })}>Lock length</button>
-      <button type="button" style=${cap(!!p.digits) + 'flex:1'} aria-pressed=${!!p.digits}
-        title="Numeric step values" @click=${() => change({ digits: 1 - p.digits! })}>Digits</button>
+      ${keyButton(
+        html,
+        { label: 'Lock length', hint: 'Lock loop length', pressed: !!lock, style: cap(!!lock) + 'flex:1' },
+        'Lock length',
+        () => change({ [bank + 'lock']: lock ? 0 : total(p, bank) }),
+      )}
+      ${keyButton(
+        html,
+        {
+          label: 'Digits',
+          hint: 'Numeric step values',
+          pressed: !!p.digits,
+          style: cap(!!p.digits) + 'flex:1',
+        },
+        'Digits',
+        () => change({ digits: 1 - p.digits! }),
+      )}
     </div>
     <div style=${row}>
       ${(
@@ -323,13 +345,10 @@ export const face: Draw = state => {
           ['rollLevels', 'Roll levels', 'Randomize step levels'],
           ['flat', 'Flat', 'Match the first level'],
         ] as const
-      ).map(
-        ([
-          action,
-          text,
-          tip,
-        ]) => html`<button type="button" title=${tip} style=${key + 'flex:auto;padding:2px 4px'}
-          @click=${() => change(revise(p, bank, action))}>${text}</button>`,
+      ).map(([action, text, tip]) =>
+        keyButton(html, { label: text, hint: tip, style: key + 'flex:auto;padding:2px 4px' }, text, () =>
+          change(revise(p, bank, action)),
+        ),
       )}
     </div>
     ${memories(state, bank, live.line.bank)}

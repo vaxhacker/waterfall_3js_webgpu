@@ -1,3 +1,4 @@
+import { keyButton } from '@waterfallmusic/sdk/choice'
 import type { Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
 import { inputNotes, noteLimit } from '@waterfallmusic/sdk/devices/types'
 
@@ -353,7 +354,7 @@ function face(state: Face) {
       box-shadow:inset 0 2px 5px #080403c7,0 1px #f7bb8f55;
       border-radius:4px;
     }
-    .rockecho-face button{
+    .rockecho-face :is(button, music-key){
       display:grid;
       justify-items:center;
       align-content:center;
@@ -369,9 +370,9 @@ function face(state: Face) {
       box-shadow:inset 0 1px #ebd9c65c,inset 0 -2px #0f0b0775,0 1px 2px #0008;
       cursor:pointer;
     }
-    .rockecho-face button small{font:bold 11px monospace}
-    .rockecho-face button span{display:flex;gap:5px;align-items:center}
-    .rockecho-face button i{
+    .rockecho-face :is(button, music-key) small{font:bold 11px monospace}
+    .rockecho-face :is(button, music-key) span{display:flex;gap:5px;align-items:center}
+    .rockecho-face :is(button, music-key) i{
       display:inline-block;
       width:8px;
       height:8px;
@@ -379,17 +380,17 @@ function face(state: Face) {
       box-shadow:inset 0 1px 2px #050503,0 1px #fff4;
       background:#2d2522;
     }
-    .rockecho-face button[aria-pressed=true]{
+    .rockecho-face :is(button, music-key)[aria-pressed=true]{
       color:#301c10;
       text-shadow:0 1px #fff3c8;
       background:linear-gradient(#ffdb9b,#e2b47f 58%,#b78655 62%,#d5ac7f);
       box-shadow:inset 0 2px #ffe1ad,inset 0 -2px #996744,0 2px 1px #0d0604;
     }
-    .rockecho-face button[aria-pressed=true] i{background:#ff9027;box-shadow:inset 0 1px #ffdeb0,0 0 0 1px #87501e,0 0 6px #ff991e}
-    .rockecho-face button[data-live="1"] i{background:#99ffbb;box-shadow:0 0 0 1px #2b7554,0 0 5px #99ffbb}
-    .rockecho-face button:hover{filter:brightness(1.14)}
-    .rockecho-face button:focus-visible{outline:2px solid #b7ffd9;outline-offset:1px}
-    .rockecho-face button:active{transform:translateY(1px)}
+    .rockecho-face :is(button, music-key)[aria-pressed=true] i{background:#ff9027;box-shadow:inset 0 1px #ffdeb0,0 0 0 1px #87501e,0 0 6px #ff991e}
+    .rockecho-face :is(button, music-key)[data-live="1"] i{background:#99ffbb;box-shadow:0 0 0 1px #2b7554,0 0 5px #99ffbb}
+    .rockecho-face :is(button, music-key):hover{filter:brightness(1.14)}
+    .rockecho-face :is(button:focus-visible, music-key[data-ring]){outline:2px solid #b7ffd9;outline-offset:1px}
+    .rockecho-face :is(button, music-key):is(:active, [data-down]){transform:translateY(1px)}
     @container (width < 490px) {
       .rockecho-face .re-top span{flex:1 0 100%;text-align:left}
       .rockecho-face .re-label{gap:7px;letter-spacing:0}
@@ -398,7 +399,7 @@ function face(state: Face) {
     @container (width < 286px) {
       .rockecho-face .re-label em{display:none}
       .rockecho-face .re-taps{grid-template-columns:repeat(auto-fit,minmax(min(42px,100%),1fr))}
-      .rockecho-face button small{font-size:10px}
+      .rockecho-face :is(button, music-key) small{font-size:10px}
     }
   </style>
   <div class="rockecho-face">
@@ -419,14 +420,19 @@ function face(state: Face) {
         <em>${p.pitch! > 0 ? '+' : ''}${p.pitch} st / tap</em>
       </div>
     </div>
-    <div class="re-taps">${taps.slice(0, buttons).map(
-      n => html`
-      <button type="button" aria-label=${'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds'}
-        title=${'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status} data-live=${Number(steps[n]!.live)}
-        aria-pressed=${active(n)} @click=${() => change({ skip: p.skip! ^ (1 << (n - 1)) })}>
-        <span><i></i>${String(n).padStart(2, '0')}</span>
-        <small>${steps[n]!.status}</small>
-      </button>`,
+    <div class="re-taps">${taps.slice(0, buttons).map(n =>
+      keyButton(
+        html,
+        {
+          label: 'Echo ' + n + ' at ' + Math.round(n * ms) + ' milliseconds',
+          hint: 'Tap ' + n + ' · ' + Math.round(n * ms) + ' ms · ' + steps[n]!.status,
+          pressed: active(n),
+          data: { live: Number(steps[n]!.live) },
+        },
+        html`<span><i></i>${String(n).padStart(2, '0')}</span>
+        <small>${steps[n]!.status}</small>`,
+        () => change({ skip: p.skip! ^ (1 << (n - 1)) }),
+      ),
     )}
     </div>
   </div>`

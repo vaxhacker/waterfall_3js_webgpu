@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { html, svg } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import type { Draw, Face } from '@waterfallmusic/sdk/constellation/faces/types'
@@ -122,23 +122,40 @@ function plate(state: Face, field: Current, position: number) {
   const toggle = (name: string) => change(retime(p, tick, { [name]: p[name] ? 0 : 1 }))
   return html`<div style="flex:1 1 207px;min-width:0;display:grid;grid-template-columns:minmax(0,1fr);
     align-content:center;justify-items:center;gap:6px">
-    <button type="button" aria-label="Hold" aria-pressed=${!!p.hold}
-      title="Hold all five currents" @click=${() => toggle('hold')}
-      style="display:block;position:relative;width:100%;max-width:340px;padding:0;background:transparent;border:0;box-shadow:none">
-      ${dish(field, position)}
+    ${keyButton(
+      html,
+      {
+        label: 'Hold',
+        pressed: !!p.hold,
+        hint: 'Hold all five currents',
+        style:
+          'display:block;position:relative;width:100%;max-width:340px;padding:0;background:transparent;border:0;box-shadow:none',
+      },
+      html`${dish(field, position)}
       <span style=${
         litKey(p.hold!) +
         'position:absolute;bottom:1%;left:50%;transform:translateX(-50%);' +
         'display:flex;gap:7px;align-items:center;padding-inline:14px;border-radius:22px'
       }>
         <span style="display:block;width:8px;height:11px;border-inline:3px solid currentColor"></span>Hold
-      </span>
-    </button>
+      </span>`,
+      () => toggle('hold'),
+    )}
     <div style="width:100%;max-width:320px;padding:6px 5px 8px;display:grid;align-items:center;
       grid-template-columns:1.1fr 1fr 1fr;gap:5px;border-radius:9px;background:#662719;box-shadow:0 2px 3px #591d18a8">
-      <button type="button" style=${key} @click=${() => change(retime(p, tick, {}, true))}>Restart</button>
-      <button type="button" ?disabled=${!!p.hold} aria-pressed=${!!p.sync} title="Sample at each division" style=${litKey(p.sync!)}
-        @click=${() => toggle('sync')}>Sync</button>
+      ${keyButton(html, { label: 'Restart', style: key }, 'Restart', () => change(retime(p, tick, {}, true)))}
+      ${keyButton(
+        html,
+        {
+          label: 'Sync',
+          disabled: !!p.hold,
+          pressed: !!p.sync,
+          hint: 'Sample at each division',
+          style: litKey(p.sync!),
+        },
+        'Sync',
+        () => toggle('sync'),
+      )}
       ${choiceMenu(
         html,
         {
@@ -239,8 +256,15 @@ export const face: Draw = state => {
       outline:1px solid #d1a670;outline-offset:-4px;--accent:#14649f">
       <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:5px;padding-bottom:6px">
         <strong style="font:bold italic 21px Georgia,serif">Outputs</strong>
-        <button type="button" style=${key + 'background:#a02b18;color:#fff6de;font-size:12px;padding-inline:10px'}
-          @click=${() => state.change(fullRange())}>Reset all ranges</button>
+        ${keyButton(
+          html,
+          {
+            label: 'Reset all ranges',
+            style: key + 'background:#a02b18;color:#fff6de;font-size:12px;padding-inline:10px',
+          },
+          'Reset all ranges',
+          () => state.change(fullRange()),
+        )}
       </div>
       ${outlets.map(i => output(state, field, i))}
     </section>

@@ -7,6 +7,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { deviceBank, sdkAlias } from './midi/workstation.mjs'
+import { drawnKeys } from './music-key.mjs'
 
 // The host's own way of rendering a device that plays on, and the pieces that
 // the four devices share.
@@ -933,8 +934,7 @@ function text(t) {
   return typeof t === 'function' || typeof t === 'symbol' ? '' : (t ?? '')
 }
 function face(d, p, tick, options = {}) {
-  const changes = [],
-    clicks = []
+  const changes = []
   const panel = d.face({
     channel: 1,
     tempo: 120,
@@ -950,31 +950,18 @@ function face(d, p, tick, options = {}) {
     change: edit => changes.push(edit),
     ...options,
   })
-  function collect(t) {
-    if (Array.isArray(t)) return t.forEach(collect)
-    if (!t?.strings) return
-    t.values.forEach((v, i) => {
-      if (typeof v === 'function' && t.strings[i].endsWith('@click='))
-        clicks.push({ v, after: t.strings[i + 1], values: t.values })
-      else collect(v)
-    })
-  }
-  collect(panel)
   const html = text(panel)
-  const lamp = {
-    driftbank: '?data-live',
-    cirrusbay: 'aria-current',
-    stillroom: '?data-playing',
-    frostmill: 'aria-current',
+  const keys = drawnKeys(panel)
+  // The scenes of a device, and the attribute that lights the one that plays.
+  const [scene, lamp] = {
+    driftbank: [/^Edit scene /, 'data-live'],
+    cirrusbay: [/^Region /, 'aria-current'],
+    stillroom: [/^Scene /, 'data-playing'],
+    frostmill: [/^Hold region /, 'aria-current'],
   }[d.id]
-  const lights = html
-    .split('</style>')
-    .at(-1)
-    .split(lamp + '=')
-    .slice(1)
-    .map(s => /^"?true/.test(s))
+  const lights = keys.filter(k => scene.test(k.name)).map(k => [true, ''].includes(k.mark[lamp]))
   assert.equal(lights.filter(Boolean).length, 1, d.id)
-  return { current: lights.indexOf(true) + 1, changes, clicks, html }
+  return { current: lights.indexOf(true) + 1, changes, keys, html }
 }
 const key = { at: 4, length: 5, note: 50, velocity: 100 }
 for (const d of grains) {
@@ -1098,14 +1085,13 @@ test('Still Room captures Hold and Freeze on the transport grid through step 384
   for (const k of ['latch', 'holdAt']) assert.equal(d.dials.find(x => x.key === k).max, 384)
   for (const t of [28, 31.875, 245.75, 383.984375, 384]) {
     let now = 1
-    const { clicks, changes, html } = face(d, defaultsFor(d), 1, {
+    const { keys, changes, html } = face(d, defaultsFor(d), 1, {
       length: 384,
       bars: 16,
       now: () => now,
     })
     now = t
-    clicks.find(x => x.after.includes('Freeze</button>')).v()
-    clicks.find(x => x.values.includes('Hold')).v()
+    for (const name of ['Freeze', 'Hold']) keys.find(k => k.name === name).press()
     assert.deepEqual(changes, [
       { freeze: 1, latch: t },
       { mode: 1, holdAt: t },

@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import {
   between,
@@ -671,17 +671,17 @@ export const device: Device = {
         .cirrusbay-face .cb-pin[data-muted]{opacity:.65}
         .cirrusbay-face .cb-pin[data-edit]{z-index:2;background:#ffd398;outline:2px solid #ffb78e;outline-offset:3px}
         .cirrusbay-face .cb-deck{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:5px;margin:9px 0}
-        .cirrusbay-face .cb-deck button{min-width:0;width:100%;position:relative;
+        .cirrusbay-face .cb-deck :is(button, music-key){min-width:0;width:100%;position:relative;
           font:700 15px/1.2 ui-monospace,monospace;display:grid;justify-items:center;align-content:center;
           min-height:51px;color:#fff6ff;background:linear-gradient(#79698d,#453757 62%,#362c46);
           border:1px solid #2a1c3b;border-radius:9px 3px;cursor:pointer;padding:3px;
           box-shadow:inset 0 1px #e7d9f5b3,inset 0 -3px #1e19304f,0 2px 2px #22133361}
-        .cirrusbay-face .cb-deck button small{font:12px/1.2 ui-monospace,monospace;color:inherit}
-        .cirrusbay-face .cb-deck button[aria-current=true]::after{content:'';position:absolute;top:5px;right:5px;
+        .cirrusbay-face .cb-deck :is(button, music-key) small{font:12px/1.2 ui-monospace,monospace;color:inherit}
+        .cirrusbay-face .cb-deck :is(button, music-key)[aria-current=true]::after{content:'';position:absolute;top:5px;right:5px;
           width:6px;height:6px;border-radius:50%;background:#eaffff;box-shadow:0 0 4px 2px #94ffdf}
-        .cirrusbay-face .cb-deck button[aria-pressed=true]{border-color:#5d3042;color:#33213a;background:linear-gradient(#ffdcb6,#efa479)}
-        .cirrusbay-face .cb-deck button:hover{outline:1px solid #3d2547}
-        .cirrusbay-face :focus-visible{outline:2px solid #fff;outline-offset:1px}
+        .cirrusbay-face .cb-deck :is(button, music-key)[aria-pressed=true]{border-color:#5d3042;color:#33213a;background:linear-gradient(#ffdcb6,#efa479)}
+        .cirrusbay-face .cb-deck :is(button, music-key):hover{outline:1px solid #3d2547}
+        .cirrusbay-face :is(:focus-visible, [data-ring]){outline:2px solid #fff;outline-offset:1px}
         .cirrusbay-face .cb-fine{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:2px 10px;
           padding:8px 10px 3px;border-radius:11px 3px;color:#f7edf6;background:#392b49;box-shadow:inset 0 2px 3px #130c20}
         .cirrusbay-face .cb-fine label{display:flex;align-content:end;flex-wrap:wrap;gap:1px 4px;justify-content:space-between}
@@ -748,13 +748,26 @@ export const device: Device = {
           <span class="cb-cloud">${p.route! < 2 ? traversal.steps + ' × 1/16' : p.route === 4 ? 'MORPH' : p.route === 2 ? 'HELD' : 'KEYS'} · ${letters[live]}</span>
         </div>
         <div class="cb-deck" role="group" aria-label="Edit region">
-          ${bank.map(
-            (
-              r,
-              i,
-            ) => html`<button type="button" aria-label=${'Region ' + letters[i] + ', ' + r.start + ' percent, ' + r.size + ' milliseconds, ' + r.stay + ' sixteenths'} aria-pressed=${r === selected ? 'true' : 'false'} aria-current=${i === live ? 'true' : 'false'} @click=${() => change({ focus: i + 1 })}>
-            ${letters[i]}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route! < 2 && i < p.count! ? '×' + r.stay : '—'}</small>
-          </button>`,
+          ${bank.map((r, i) =>
+            keyButton(
+              html,
+              {
+                label:
+                  'Region ' +
+                  letters[i] +
+                  ', ' +
+                  r.start +
+                  ' percent, ' +
+                  r.size +
+                  ' milliseconds, ' +
+                  r.stay +
+                  ' sixteenths',
+                pressed: r === selected,
+                current: i === live,
+              },
+              html`${letters[i]}<small>${p.route === 3 ? p.split! + whiteKeys[i]! : p.route! < 2 && i < p.count! ? '×' + r.stay : '—'}</small>`,
+              () => change({ focus: i + 1 }),
+            ),
           )}
         </div>
         <div class="cb-fine">${fine}${extra}</div>

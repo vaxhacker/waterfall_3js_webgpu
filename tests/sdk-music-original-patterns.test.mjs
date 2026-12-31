@@ -6,6 +6,7 @@ import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
 import { StepSequence, MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
+import { drawnKeys } from './music-key.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
@@ -494,14 +495,8 @@ test('Light Log freezes and clears anywhere in a long cycle', () => {
   for (const key of ['hold', 'since']) assert.equal(patchFor(log, { [key]: 383.5 })[key], 383.5)
   // Press the two buttons of the panel at step 40 of four bars.
   const marks = {}
-  const buttons = []
-  const html = (strings, ...values) => {
-    values.forEach((v, i) => {
-      if (values[i + 1] === 'Freeze' || strings[i + 1].startsWith('>Clear log')) buttons.push(v)
-    })
-    return ''
-  }
-  log.face({
+  const html = (strings, ...values) => ({ strings, values })
+  const view = log.face({
     ...score(4, [], []),
     html,
     svg: html,
@@ -510,7 +505,7 @@ test('Light Log freezes and clears anywhere in a long cycle', () => {
     now: () => 40,
     change: v => Object.assign(marks, v),
   })
-  for (const press of buttons) press()
+  for (const name of ['Freeze', 'Clear log']) drawnKeys(view).find(k => k.name === name).press()
   assert.deepEqual(marks, { hold: 40, since: 40, page: 1 })
 })
 
@@ -1388,12 +1383,8 @@ test('Next goes one generation on, stopped or running, and makes no sound outsid
   }
   try {
     const next = (p, tick) => {
-      let press
-      const tag = (parts, ...values) => {
-        for (const [i, v] of values.entries()) if (parts[i + 1].startsWith('>Next<')) press = v
-        return ''
-      }
-      cellarium.face({
+      const tag = (strings, ...values) => ({ strings, values })
+      const view = cellarium.face({
         ...score(2, [], []),
         patch: p,
         tick,
@@ -1402,7 +1393,7 @@ test('Next goes one generation on, stopped or running, and makes no sound outsid
         svg: tag,
         change: v => Object.assign(p, v),
       })
-      press()
+      drawnKeys(view).find(k => k.name === 'Next').press()
     }
     for (const [run, tick] of [
       [0, -1],

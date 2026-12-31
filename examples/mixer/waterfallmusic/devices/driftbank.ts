@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 import { stripFromTake } from '@waterfallmusic/sdk/devices/tape'
 import type {
@@ -990,12 +990,12 @@ function face(input: Face) {
       min-width:0;text-transform:uppercase;font:700 10px/1.4 system-ui;letter-spacing:.1em;color:#effbf7;
       text-shadow:0 1px #001;
     }
-    .driftFace .dbTools :is(select, music-dropdown),.driftFace .dbTools button{--drop-focus:#fff6cf;
+    .driftFace .dbTools :is(select, music-dropdown),.driftFace .dbTools :is(button, music-key){--drop-focus:#fff6cf;
       width:100%;min-width:0;border-radius:4px;height:34px;padding:0 4px;font-size:12px;
       border:1px solid #051516;box-shadow:inset 0 1px 3px #000b,0 1px #bdece96b;
       background:#10272b;color:var(--phosphor);
     }
-    .driftFace .dbTools button {
+    .driftFace .dbTools :is(button, music-key) {
       color:#fff5d2;background:linear-gradient(#637477,#364a50 55%,#253b41);
       box-shadow:inset 0 1px 1px #e7f2e4ab,0 2px 2px #080f16;
     }
@@ -1047,14 +1047,14 @@ function face(input: Face) {
     .driftFace .dbRoute span{background:#28615d;min-width:1px}
     .driftFace .dbRoute span[data-hot]{background:var(--gilt);box-shadow:0 0 7px #ffc7668a}
     .driftFace .dbKeys {display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:4px}
-    .driftFace .dbKeys button {
+    .driftFace .dbKeys :is(button, music-key) {
       position:relative;display:grid;gap:4px;padding:6px 5px 7px;min-height:68px;width:100%;min-width:0;
       background:linear-gradient(168deg,#487071 0,#243f43 50%,#172e33 85%);
       border:1px solid #000e14;box-shadow:inset 0 1px #b6dfd4a8,inset 0 -3px #112226,0 2px 2px #031517;
       text-shadow:0 1px #000;color:#eafdf3;font:700 12px/1 ui-monospace,monospace;
     }
-    .driftFace .dbKeys button[data-idle]{color:#91a9aa;background:linear-gradient(#354d50,#172c2f)}
-    .driftFace .dbKeys button[aria-pressed=true]{
+    .driftFace .dbKeys :is(button, music-key)[data-idle]{color:#91a9aa;background:linear-gradient(#354d50,#172c2f)}
+    .driftFace .dbKeys :is(button, music-key)[aria-pressed=true]{
       background:linear-gradient(#846835,#4c3a1d 34%,#362917);
       color:#ffebb4;border-color:#ffdb85;box-shadow:inset 0 0 8px #f1ca624a,0 0 5px #ffcc664f;
     }
@@ -1107,9 +1107,10 @@ function face(input: Face) {
     .driftFace .dbFields input::-moz-range-thumb {
       width:12px;height:18px;background:linear-gradient(90deg,#886533,#f4db91 38%,#322912 39% 57%,#e9b854 58%,#a27333);
     }
-    .driftFace :is(button,select, music-dropdown,input,.dbPlot):focus-visible {outline:2px solid #fff6cf;outline-offset:1px}
+    .driftFace :is(button,select, music-dropdown,input,.dbPlot):focus-visible,
+    .driftFace music-key[data-ring] {outline:2px solid #fff6cf;outline-offset:1px}
     .driftFace .dbPlot:focus-visible {outline-offset:-3px}
-    .driftFace :is(button,select, music-dropdown):hover {border-color:var(--gilt)}
+    .driftFace :is(button, music-key, select, music-dropdown):hover {border-color:var(--gilt)}
     @container (width < 640px) {
       .driftFace .dbTools {grid-template-columns:1.4fr 1fr 1fr}
       .driftFace .dbFields {grid-template-columns:repeat(3,minmax(0,1fr))}
@@ -1121,19 +1122,20 @@ function face(input: Face) {
     }
     @container (width < 340px){
       .driftFace .dbTools {grid-template-columns:repeat(2,minmax(0,1fr))}
-      .driftFace .dbKeys button {padding:5px 2px;min-height:62px}
+      .driftFace .dbKeys :is(button, music-key) {padding:5px 2px;min-height:62px}
       .driftFace .dbHeading {font-size:10px}
     }
   </style>
   <div class="driftFace">
     <div class="dbTools">
       ${['source', 'path', 'division', 'count', 'trigger'].map(select)}
-      <button type="button" aria-pressed=${String(p.hold === 1)} @click=${toggle} title="Latch the current scene">
-        <i class="dbLed"></i>Hold
-      </button>
-      <button type="button" aria-pressed=${String(p.hold === 2)} @click=${morph}>
-        <i class="dbLed"></i>Morph
-      </button>
+      ${keyButton(
+        html,
+        { label: 'Hold', hint: 'Latch the current scene', pressed: p.hold === 1 },
+        html`<i class="dbLed"></i>Hold`,
+        toggle,
+      )}
+      ${keyButton(html, { label: 'Morph', pressed: p.hold === 2 }, html`<i class="dbLed"></i>Morph`, morph)}
     </div>
     ${p.hold === 2 ? html`<div class="dbFields dbMorph">${control('morph', false)}</div>` : null}
     <div class="dbScreen">
@@ -1183,17 +1185,22 @@ function face(input: Face) {
         const a = v.start,
           b = 21 - v.size / 21
         const led = playing.n === n
-        return html`<button type="button" ?data-live=${led} ?data-idle=${n > p.count!}
-          aria-pressed=${String(edit === n)} aria-label=${'Edit scene ' + n + ', ' + v.span + ' pulses' + (led ? ', playing' : '')}
-          @click=${() => change({ scene: n })}>
-          <span><i class="dbLed"></i>${String(n).padStart(2, '0')}</span>
+        return keyButton(
+          html,
+          {
+            label: 'Edit scene ' + n + ', ' + v.span + ' pulses' + (led ? ', playing' : ''),
+            pressed: edit === n,
+            data: { live: led, idle: n > p.count! },
+          },
+          html`<span><i class="dbLed"></i>${String(n).padStart(2, '0')}</span>
           <svg viewBox="0 0 100 22" aria-hidden="true" preserveAspectRatio="none">
             <path d="M0 11H100 M25 0V22 M50 0V22 M75 0V22" stroke="#26504b"/>
             <path d=${'M' + a + ' 0V22 M0 ' + b + 'H100'} stroke=${edit === n ? '#ffdb87' : '#84f0d8'} stroke-width="2"/>
             <rect width=${v.gain * 0.8} y="19" height="3" fill="#8ac8c6"/>
           </svg>
-          <small>×${v.span}</small>
-        </button>`
+          <small>×${v.span}</small>`,
+          () => change({ scene: n }),
+        )
       })}
     </div>
     <div class="dbHeading">
