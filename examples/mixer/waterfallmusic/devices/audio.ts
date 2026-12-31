@@ -454,10 +454,7 @@ function renderChannel(
   // Only Synth has instruments that can carry tails into the next lap.
   // Other buses need a first pass of their own when an effect runs on.
   const flows = processors.some(id => deviceBank.get(id)!.kind === 'effect' && seamOf(id))
-  const ringsOn = (id: string) => {
-    const { rings } = deviceBank.get(id)!
-    return cyclic && (typeof rings === 'function' ? rings(patchOf(chain, id)) : !!rings)
-  }
+  const ringsOn = (id: string) => cyclic && !!deviceBank.get(id)!.rings
   const rings = flows || processors.some(id => ringsOn(id) || seamOf(id))
   const signals = new Map<Bus, { buffer: AudioBuffer; passes: Stereo[]; lead: number }>()
   // One pass for each lap, and then the one that repeats.
