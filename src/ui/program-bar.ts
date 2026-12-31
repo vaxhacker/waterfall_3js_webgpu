@@ -19,8 +19,17 @@ export interface NameRequest {
   check(name: string): { action: string; problem?: string | undefined }
 }
 
+/** A preset in the list. */
+export interface ProgramChoice extends FaceChoice {
+  /** An icon and a word or two for what sets it apart. Shown with `spread`. */
+  mark?: { icon: unknown; label: string } | undefined
+  /** It answers what was searched for. Shown with `spread`. */
+  found?: boolean | undefined
+}
+
 /** The one row a window needs for its presets. The name is a list, with a key
  * at either end to step through it, and one menu holds everything else.
+ * With `spread` every preset is a key of its own, for a place with room.
  * Reports `choose` and `act` with an id. */
 export class ProgramBar extends LitElement {
   static override styles = [...controlStyles, styles]
@@ -34,13 +43,15 @@ export class ProgramBar extends LitElement {
     options: { attribute: false },
     actions: { attribute: false },
     relative: { type: Boolean, reflect: true },
+    spread: { type: Boolean, reflect: true },
+    stop: { state: true },
     request: { state: true },
     draft: { state: true },
   }
   /** Names the list. The keys beside it take their names from it. */
   declare label: string
   declare hint?: string | undefined
-  declare options: readonly FaceChoice[]
+  declare options: readonly ProgramChoice[]
   declare value?: string | undefined
   /** Shown when nothing in the list is loaded. */
   declare placeholder?: string | undefined
@@ -52,6 +63,10 @@ export class ProgramBar extends LitElement {
   /** The owner knows what comes next. The keys stay for a list of one, and
    * report `step-program` with -1 or 1 in place of `choose`. */
   declare relative?: boolean
+  /** Shows the whole list at once, with its groups and their size. */
+  declare spread?: boolean
+  /** The preset that Tab reaches when they are spread out. */
+  declare private stop: string | undefined
   declare private request: NameRequest | undefined
   declare private draft: string
   private answer: ((name?: string) => void) | undefined
@@ -90,6 +105,29 @@ export class ProgramBar extends LitElement {
     return options[at < 0 && by < 0 ? options.length - 1 : (at + by + options.length) % options.length]
   }
 
+  private readonly along = inputDispatcher.focused((event: KeyboardEvent) => {
+    const keys = [...this.renderRoot.querySelectorAll<HTMLButtonElement>('.choice')]
+    const at = keys.indexOf(event.target as HTMLButtonElement)
+    const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: keys.length - 1 }[event.key]
+    if (to === undefined || at < 0) return
+    event.preventDefault()
+    const next = keys[(to + keys.length) % keys.length]
+    this.stop = next?.value
+    next?.focus()
+  })
+  private everyKey() {
+    const { options, value, label } = this
+    const groups = new Map<string, ProgramChoice[]>()
+    for (const option of options) groups.set(option.group ?? '', [...(groups.get(option.group ?? '') ?? []), option])
+    const stop = [this.stop, value].find(id => options.some(option => option.id === id)) ?? options[0]?.id
+    const key = ({ id, label: name, mark, found }: ProgramChoice) => html`<button type="button" class="choice"
+      part=${id === value ? 'choice chosen' : 'choice'} value=${id} aria-pressed=${id === value} tabindex=${id === stop ? 0 : -1} ?data-found=${found}
+      @click=${() => { this.stop = id; emit(this, 'choose', id) }}>${mark?.icon}<span>${name}</span>${mark ? html`<small>${mark.label}</small>` : nothing}</button>`
+    return html`<h4>${label} · ${options.length}</h4>${Array.from(groups, ([group, list]) => html`
+      <div class="choices" role="group" aria-label=${group ? `${group} ${label.toLowerCase()}` : label} @keydown=${this.along}>
+        ${groups.size > 1 ? html`<h5>${group} · ${list.length}</h5>` : nothing}${list.map(key)}</div>`)}`
+  }
+
   private naming(request: NameRequest) {
     const name = this.draft.trim()
     const { action, problem } = request.check(name)
@@ -115,6 +153,7 @@ export class ProgramBar extends LitElement {
   protected override render() {
     const { request, options, label } = this
     if (request) return this.naming(request)
+    if (this.spread) return options.length ? this.everyKey() : nothing
     const subject = label.charAt(0).toLowerCase() + label.slice(1)
     const stepper = (by: 1 | -1) => html`<button type="button" class="key"
       aria-label=${`${by > 0 ? 'Next' : 'Previous'} ${subject}`} aria-description=${this.step(by)?.label ?? nothing}
