@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { test } from 'node:test'
 import { build } from 'esbuild'
+import { StepSequence, MusicDocuments, MusicProject, MusicTransport } from './midi/workstation.mjs'
 import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
@@ -13,15 +14,16 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 const { outputFiles } = await build({
   stdin: {
     contents: `export * from '@waterfallmusic/sdk/devices/bank'
+      export { MidiQueue } from '@waterfallmusic/sdk/midi-output'
       export { renderOn } from '@waterfallmusic/sdk/devices/audio'
       export { devices as rackDevices, fresh, readRack, storedRack } from '@waterfallmusic/sdk/constellation/bank'
       export { grain } from '@waterfallmusic/sdk/constellation/glaciermill'`,
     resolveDir: resolve('examples/mixer'),
   },
   alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
-  bundle: true, write: false, platform: 'node', format: 'esm', loader: { '.css': 'text' },
+  bundle: true, write: false, platform: 'node', format: 'esm', footer: { js: '//# sourceURL=original-patterns.js' }, loader: { '.css': 'text' },
 })
-const { deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn, rackDevices, fresh, readRack, storedRack, grain } = await import(
+const { MidiQueue, deviceBank, defaultsFor, startFor, patchFor, processDevice, renderOn, rackDevices, fresh, readRack, storedRack, grain } = await import(
   'data:text/javascript;base64,' + Buffer.from(outputFiles[0].contents).toString('base64')
 )
 
@@ -42,8 +44,11 @@ function older(d, seed) {
   const patch = {}
   for (const { key, min, max, step, added } of d.dials) {
     if (added) continue
-    const top = was[d.id]?.[key] ?? max
-    if (seed) patch[key] = Number((min + Math.floor(draw(key, seed) * ((top - min) / step + 1)) * step).toFixed(6))
+    const pitch = d.id === 'orbitloom' && key === 'pitch'
+    const tone = d.id === 'cellarium' && /^pitch\d$/.test(key)
+    const floor = pitch ? 24 : tone ? 22 : min
+    const top = pitch ? 96 : tone ? 106 : (was[d.id]?.[key] ?? max)
+    if (seed) patch[key] = Number((floor + Math.floor(draw(key, seed) * ((top - floor) / step + 1)) * step).toFixed(6))
   }
   return patchFor(d, patch)
 }
@@ -133,25 +138,29 @@ const rhythm = (patch, bars = 1) => {
 const count = lanes => lanes.flat().length
 /** Five cells that grow for over a thousand generations, on the largest board. */
 const five = cells(31, [...Array(15).fill(''), ' '.repeat(15) + 'x', ' '.repeat(14) + 'xxx', ' '.repeat(14) + 'x'])
-const born = { strike: 1, edge: 1, sens: 100, offset: 1 }
+const born = { strike: 1, edge: 1, sens: 100, offset: 0 }
 
 test('Cellarium in a saved song keeps its rhythm and its sound', () => {
   assert.equal(before('cellarium', undefined, { run: 1, mute: 0 }), golden.cellarium)
-  const hash = createHash('sha256')
+  const hash = createHash('sha256'), raw = createHash('sha256')
   for (let seed = 0; seed < 4; seed++) {
     const patch = { ...older(cellarium, seed), run: 1, mute: 0, level: 80 }
     assert.equal(cellarium.cycle(patch), 1)
     assert.equal(cellarium.carries(patch), 0)
     const { left, right } = sound(cellarium, patch)
-    for (const side of [left, right]) hash.update(Array.from(side, x => Math.round(x * 1e5)).join())
+    for (const side of [left, right]) {
+      hash.update(Array.from(side, x => Math.round(x * 1e5)).join())
+      raw.update(Buffer.from(side.buffer))
+    }
   }
+  assert.equal(raw.digest('hex'), '30c59f93aed7eecf4c046c610746c848bf7c8d386034c91bc68d225bb329e23a')
   assert.equal(hash.digest('hex').slice(0, 16), 'b3b10a88a8845420')
 })
 test('Cellarium strikes where cells are born, as the original does', () => {
   // Five cells on a joined board of 31, 16 steps, sensitivity 0 on
-  // the original's scale: 20 hits at our wraps and 22 at the original's.
+  // the original's scale: 20 hits at either pair of wraps after rounding to the nearest lane.
   assert.equal(count(rhythm({ ...born, ...five })), 20)
-  assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422 })), 22)
+  assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422 })), 20)
   // -3 on that scale asks for three more births and leaves 2.
   assert.equal(count(rhythm({ ...born, ...five, wrapX: 397, wrapY: 422, sens: 70 })), 2)
   // A square of four never changes, so nothing is born. Chance still plays it.
@@ -201,10 +210,18 @@ test('Cellarium programs sound, stay below full scale and loop without a click',
       assert.ok(side.every(Number.isFinite))
       assert.ok(peak(side) < 1 && peak(side) > 0.05)
     }
-    // Where a pass meets the next one the wave is as smooth as inside it.
-    const inside = side => side.reduce((most, x, i) => Math.max(most, Math.abs(x - (side[i - 1] ?? x))), 0)
-    assert.ok(Math.abs(left[0] - left.at(-1)) <= inside(left))
-    assert.ok(Math.abs(left[0] - first.left.at(-1)) <= inside(left))
+    // Bound both joins by the maximum sample step of a 1.2 kHz sine
+    // at the same rate and peak level, independently on each channel.
+    const blank = () => new Float32Array(rate * 2 * bars)
+    const finite = { ...score(bars, [], []), notes, scheduled: true, rate, root: 440, sources: [], left: blank(), right: blank() }
+    cellarium.render(patch, finite)
+    for (const [key, side] of Object.entries({ left, right })) {
+      const limit = peak(side) * 2 * Math.sin(Math.PI * 1200 / rate)
+      assert.ok(Math.abs(side[0] - side.at(-1)) < limit)
+      assert.ok(Math.abs(side[0] - first[key].at(-1)) < limit)
+      assert.equal(Math.abs(finite[key].at(-1)), 0)
+      assert.ok(Math.abs(finite[key].at(-2)) < limit)
+    }
   }
 })
 test('Cellarium moves every drum with its own LFO', () => {
@@ -217,7 +234,7 @@ test('Cellarium moves every drum with its own LFO', () => {
 })
 /** One bar of the linked kit from given hits. Nothing bends or sends but what
  * the patch adds: all drums at 220 Hz, a middle decay and no kick. */
-const kit = (hits, extra, hz = 24000) => {
+const kit = (hits, extra, hz = 24000, tempo = 120) => {
   const patch = { ...defaultsFor(cellarium), drums: 1, level: 100, mix: 0, drive: 0, fmScale: 0, decayScale: 100, feedback: 0 }
   for (const { key, value } of cellarium.dials) if (/Mod$|Mute\d$/.test(key)) patch[key] = 0 * value
   for (let i = 0; i < 8; i++)
@@ -225,7 +242,7 @@ const kit = (hits, extra, hz = 24000) => {
   Object.assign(patch, extra)
   const [left, right] = [new Float32Array(hz * 2), new Float32Array(hz * 2)]
   const notes = hits.map(([at, lane, note = 36 + lane]) => ({ at, lane, note, length: 0.5, velocity: 127 }))
-  cellarium.render(patch, { ...score(1, [], []), notes, scheduled: true, open: true, rate: hz, root: 440, sources: [], left, right })
+  cellarium.render(patch, { ...score(1, [], []), notes, tempo, scheduled: true, open: true, rate: hz, root: 440, sources: [], left, right })
   const level = (from, to, side = left) => Math.hypot(...side.subarray(from * hz, to * hz)) / Math.sqrt((to - from) * hz)
   return { left, right, level }
 }
@@ -295,8 +312,8 @@ test('Rock Echo, Ribbon Bend and Foam Curve in a saved song do what they did', (
 })
 test('Rock Echo carries echoes over the loop and lets them fade out', () => {
   const key = [{ at: 12, length: 1, note: 60, velocity: 100 }]
-  const patch = { steps: 4, pitch: 0, repeats: 3, strength: 100, feedback: 50 }
-  // A key at 1500 ms in a bar of 2 s, echoes 500 ms apart: none fit before the end.
+  const patch = { steps: 4, pitch: 0, repeats: 3, strength: 100, feedback: 25 }
+  // The first 500 ms echo of a key at 1500 ms falls at the end of a two-second bar.
   assert.equal(one('rockecho', patch, key).notes.length, 1)
   assert.deepEqual(one('rockecho', { ...patch, wrap: 1 }, key).notes.map(h => [h.at, h.velocity]),
     [[0, 100], [4, 50], [8, 25], [12, 100]])
@@ -304,8 +321,9 @@ test('Rock Echo carries echoes over the loop and lets them fade out', () => {
   assert.equal(one('rockecho', { ...patch, wrap: 1, repeats: 4 }, key).notes.length, 4)
   // The original fades 100 100 70 49 34 24 16 11 7 4 2 1 with its dial at 50.
   const long = deviceBank.get('rockecho').presets.find(p => p.name === 'Long valley').patch
+  assert.equal(long.feedback, 50)
   const chain = one('rockecho', long, [{ at: 0, length: 1, note: 60, velocity: 100 }], { bars: 4 })
-  assert.deepEqual(chain.notes.map(h => h.velocity), [100, 100, 71, 50, 36, 25, 18, 13, 9, 6, 5, 3, 2, 2, 1, 1, 1])
+  assert.deepEqual(chain.notes.map(h => h.velocity), [100, 100, 70, 49, 34, 24, 16, 11, 7, 4, 2, 1])
 })
 test('A fast wobble keeps its speed in Ribbon Bend and in the echoes', () => {
   const note = [{ at: 0, length: 16, note: 60, velocity: 100, curves: { bend: wobble } }]
@@ -357,7 +375,7 @@ test('Light Log freezes and clears anywhere in a long cycle', () => {
 const played = (id, patch, extra) =>
   one(id, patch, [], extra).notes.map(h => [h.at, h.note, h.velocity]).sort((a, b) => a[0] - b[0] || a[1] - b[1])
 /** The text and attribute values of a panel, without a browser. */
-function panel(d, patch, tick, bars = d.cycle?.(patch) ?? 1) {
+function panel(d, patch, tick, bars = d.cycle?.(patch) ?? 1, notes = []) {
   const text = []
   const html = (strings, ...values) => ({ strings, values })
   const walk = part => {
@@ -365,7 +383,7 @@ function panel(d, patch, tick, bars = d.cycle?.(patch) ?? 1) {
     else if (Array.isArray(part)) part.forEach(walk)
     else if (part !== null && part !== undefined && typeof part !== 'function') text.push(String(part))
   }
-  walk(d.face({ ...score(bars, [], []), html, svg: html, patch, tick, now: () => tick, change() {} }))
+  walk(d.face({ ...score(bars, [], []), notes, html, svg: html, patch, tick, now: () => tick, change() {} }))
   return text.join('')
 }
 
@@ -378,16 +396,19 @@ test('Orbit Loom plays the notes of the original over four bars', () => {
   // Five objects in E blues, two turns a bar, full Depth on 1/16, Spiral 50%.
   // Worked out with a script of the original's own rule.
   const original = [
-    [0,57,80],[0,67,60],[5,55,61],[5,67,60],[7,57,80],[9,55,61],[10,45,100],[10,67,60],[13,55,61],[13,57,80],[15,67,60],[16,59,99],
-    [17,55,61],[19,45,100],[20,57,80],[20,67,60],[21,55,61],[25,55,61],[25,67,60],[26,57,80],[28,45,100],[29,55,61],[30,67,60],
-    [32,57,80],[32,59,99],[33,55,61],[35,67,60],[37,45,100],[37,55,61],[39,57,80],[40,67,60],[41,55,61],[45,55,61],[45,57,80],[45,67,60],
-    [47,45,100],[47,59,99],[49,55,61],[50,67,60],[52,57,80],[53,55,61],[54,67,60],[56,45,100],[57,55,61],[58,57,80],[59,67,60],[61,55,61],[63,59,99],
+    [0,57,80],[0,67,64],[5,55,65],[5,67,64],[7,57,80],[9,55,65],[10,46,95],[10,67,64],[13,55,65],[13,57,80],[15,67,64],[16,58,94],
+    [17,55,65],[19,46,95],[20,57,80],[20,67,64],[21,55,65],[25,55,65],[25,67,64],[26,57,80],[28,46,95],[29,55,65],[30,67,64],
+    [32,57,80],[32,58,94],[33,55,65],[35,67,64],[37,46,95],[37,55,65],[39,57,80],[40,67,64],[41,55,65],[45,55,65],[45,57,80],[45,67,64],
+    [47,46,95],[47,58,94],[49,55,65],[50,67,64],[52,57,80],[53,55,65],[54,67,64],[56,46,95],[57,55,65],[58,57,80],[59,67,64],[61,55,65],[63,58,94],
   ]
   const patch = {
     ladder: 1, fit: 1, fan: 0, objects: 5, cycle: 2, depth: 100, curve: 3, length: 95, allSpiral: 50, allTilt: 20, allStep: 26, allRise: -22,
     pitch: 56, span: 12, velocity: 80, range: 30, tonic: 4, scale: 15, fade: 0, repeats: 2,
   }
   assert.deepEqual(played('orbitloom', patch, { bars: 4 }), original)
+  const opening = processDevice(deviceBank.get('orbitloom'), { ...defaultsFor(deviceBank.get('orbitloom')), ...patch },
+    { ...score(4, [], []), first: true })
+  assert.deepEqual(opening.notes.map(h => [h.at,h.note,h.velocity]).sort((a,b) => a[0]-b[0] || a[1]-b[1]), original.filter(([at]) => at > 0))
   // Before, every bar was the first one again.
   const [first, second] = [0, 1].map(bar => original.filter(([at]) => at >= bar * 16 && at < bar * 16 + 16).map(([at, note]) => [at % 16, note]))
   assert.notDeepEqual(first, second)
@@ -504,17 +525,53 @@ test('Tide Glass carries a release and its echoes over the loop', () => {
   assert.equal(one('tideglass', late, key).controls.length, 0)
   assert.equal(held(one('tideglass', { ...late, wrap: 1 }, key).controls, 20, 0), 127)
 })
-test('Every new setting can be left out of a saved song', () => {
+// Ordered key sets from the 1.28 descriptors, independent of the added flags.
+const keys128 = {
+  cellarium: 'c6b6b647e808b4fe', orbitloom: 'ef7f5b8299e214df', orbitrain: '14a49869402a42cb',
+  rockecho: 'ba1de24251f2df8a', ribbonbend: '6bd5b3ec4bc68302', foamcurve: '7208bab7933db9da',
+  windsock: 'fe2719581d7ed229', tideglass: '06c5c3c68bce880c',
+}
+test('Every new setting is marked, named by every factory, and absent from an older song', () => {
   const since = {
-    cellarium: 9, orbitloom: 10, orbitrain: 1, rockecho: 1, ribbonbend: 1, foamcurve: 1, windsock: 2, tideglass: 1,
+    cellarium: 'drums edge strike toneSpeed toneSpread echoSpeed echoSpread transpose repeats',
+    orbitloom: 'repeats ladder fit unison allSpiral allTilt allWrap allStep allShift allRise allBias',
+    orbitrain: 'repeats', rockecho: 'wrap', ribbonbend: 'gesture', foamcurve: 'takeover',
+    windsock: 'moves repeats', tideglass: 'wrap',
   }
-  for (const [id, count] of Object.entries(since)) {
+  for (const [id, fields] of Object.entries(since)) {
     const d = deviceBank.get(id)
-    const added = d.dials.filter(field => field.added)
-    assert.equal(added.length, count, id)
-    // A program names every one of them that differs from an older song.
-    for (const { patch } of [{ patch: d.start }, ...d.presets])
-      assert.ok(added.some(field => patch[field.key] !== undefined && patch[field.key] !== field.value), id)
+    assert.equal(digest(JSON.stringify(d.dials.filter(f => !f.added).map(f => f.key))), keys128[id], id)
+    assert.deepEqual(d.dials.filter(f => f.added === true).map(f => f.key).sort(), fields.split(' ').sort(), id)
+    for (const { patch, name } of [{ patch: d.start, name: 'start' }, ...d.presets])
+      for (const key of fields.split(' ')) assert.ok(Number.isFinite(patch[key]), [id, name, key].join(' '))
+  }
+})
+test('The document codec preserves old and new device files byte for byte', () => {
+  const project = new MusicProject()
+  const transport = new MusicTransport(project)
+  const docs = new MusicDocuments(project, transport)
+  try {
+    const ids = Object.keys(keys128)
+    for (const [i, add] of ids.entries()) project.sequence.editChain(i + 1, { add })
+    const fresh = docs.save()
+    const doc = JSON.parse(fresh)
+    for (const [i, id] of ids.entries()) {
+      const d = deviceBank.get(id)
+      const patch = older(d, 0)
+      doc.chains[i].patches[id] = Object.fromEntries(d.dials.filter(f => !f.added).map(f => [f.key, patch[f.key]]))
+    }
+    const old = JSON.stringify(doc)
+    for (const file of [old, fresh, old]) {
+      docs.load(file)
+      assert.equal(docs.save(), file)
+      for (const [i, id] of ids.entries()) {
+        const d = deviceBank.get(id)
+        assert.deepEqual(project.sequence.chain(i + 1).patches[id], file === old ? defaultsFor(d) : startFor(d))
+      }
+    }
+  } finally {
+    transport.close()
+    project.close()
   }
 })
 
@@ -546,4 +603,367 @@ test('Glacier Mill makes longer grains and leaves a saved song alone', () => {
     assert.ok(Math.abs(g.left / g.hop - 2) < 1e-9)
   }
   for (const { name, patch } of mill.presets) assert.ok(patch.size >= 1, name)
+})
+
+const hit = (at, length = 1, velocity = 100, note = 60) => ({ at, length, velocity, note })
+const live = (id, changes, notes = [], extra = {}) => {
+  const d = deviceBank.get(id)
+  const p = patchFor(d, { ...startFor(d), ...changes })
+  return processDevice(d, p, { ...score(extra.bars ?? 1, [], []), notes, ...extra })
+}
+const straight = { inCurve: 0, outCurve: 0, linked: 0, knee: 0 }
+const single = { objects: 1, ladder: 1, allSpiral: 0, fan: 0, span: 0, cycle: 2, depth: 0 }
+const drop = { drops: 1, orbit: 3, rateSpan: 0, pull: 0 }
+const full = { velocity: 0, attack: 0, decay: 0, sustain: 100, base: 0, amount: 100, release: 4 }
+for (const [id, p, key, begins, after] of [
+  ['rockecho', { steps: 4, pitch: 0, repeats: 1 }, hit(12), 12, 0],
+  ['orbitloom', single, null, 8, 0],
+  ['orbitrain', drop, null, 4, 0],
+  ['tideglass', full, hit(14), 14, 0],
+  ['windsock', straight, hit(12), 12, 0],
+]) {
+  test(id + ' distinguishes the opening score from the repeat in the sequencer', () => {
+    const s = new StepSequence()
+    s.clock(120, 16)
+    if (key) s.setStep(1, 1 + key.at, { note: key.note, velocity: key.velocity, gate: 100 })
+    s.editChain(1, { add: id })
+    s.editChain(1, { configure: id, patch: p })
+    const cc = id === 'windsock' || id === 'tideglass'
+    assert.deepEqual(s.laps(() => s.score(1)[cc ? 'controls' : 'notes'][0]?.at), [begins, after])
+    const start = () => s.messages().filter(e => cc ? e.automation : e.bytes[0] === 144)[0].seconds
+    assert.deepEqual(s.laps(start), [begins / 8, after / 8])
+  })
+}
+
+test('No early control takeover or baseline from the end on the opening pass', () => {
+  for (const [id, p, cc] of [['windsock', straight, 21], ['tideglass', full, 20]]) {
+    const controls = [{ at: 2, cc, value: 10 }, { at: 15, cc, value: 82 }]
+    const opening = live(id, p, [hit(12)], { controls, first: true })
+    assert.deepEqual(opening.controls.filter(c => c.at < 12), controls.slice(0, 1))
+  }
+  assert.equal(held(live('tideglass', full, [hit(14)]).controls, 20, 0), 95)
+})
+test('Tide Glass waits for alignment on the opening and remembers a grid four laps away', () => {
+  const grid = { ...full, align: 1, interval: 16 }
+  assert.deepEqual(live('tideglass', grid, [hit(1)], { length: 4, first: true }).controls, [])
+  assert.equal(held(live('tideglass', grid, [hit(1)], { length: 4 }).controls, 20, 0), 127)
+})
+
+const ramp = Array.from({ length: 128 }, (_, i) => i)
+const moving = { ...hit(14, 4), curves: { pressure: ramp, timbre: ramp.toReversed() } }
+for (const id of ['ribbonbend', 'foamcurve', 'windsock']) {
+  test(id + ' carries the original four-step gesture over the bar without a second attack', () => {
+    const controls = [15, 17].map(at => ({ at, cc: 74, value: 5 }))
+    const p = { ...({ ribbonbend: { pressureCurve: 0 }, windsock: { ...straight, input1: 3 } }[id]) }
+    const out = live(id, p, [moving], { bars: 2, controls, first: true })
+    assert.deepEqual(out.notes.map(n => [n.at, n.length]), [[14, 4]])
+    assert.deepEqual(out.notes[0].curves.pressure, ramp)
+    if (id === 'windsock') {
+      assert.equal(held(out.controls, 21, 17), 96)
+      assert.equal(held(out.controls, 21, 18), 127)
+      const slide = live(id, { ...straight, input1: 8 }, [moving], { bars: 2, first: true })
+      assert.deepEqual([14, 16, 17, 18].map(at => held(slide.controls, 21, at)), [127, 63, 31, 0])
+    }
+    if (id === 'foamcurve') {
+      const reference = live(id, p, [{ ...moving, at: 0 }]).controls
+      for (const t of [1.75, 1.99999, 2, 3, 3.99, 4])
+        assert.equal(held(out.controls, 74, t + 14), held(reference, 74, t), 'step ' + t)
+      assert.ok(!out.controls.some(e => e.value === 5))
+    }
+  })
+}
+test('Foam Curve leaves the only writer alone when two sends have just one slot', () => {
+  const controls = Array.from({ length: 1024 }, (_, i) => ({ at: (i + 1) / 128, cc: i === 1023 ? 74 : 3, value: 7 }))
+  assert.deepEqual(live('foamcurve', { cc2: 55 }, [hit(0, 2)], { controls }).controls, controls)
+})
+test('Windsock sees every bend point and preserves extremes when full', () => {
+  for (const count of [512, 4096]) {
+    const bend = Array.from({ length: count }, (_, i) => [0, 8, 12, 8, 0, -8, -12, -8][i % 8])
+    const notes = [{ ...hit(0, 4), curves: { bend } }]
+    const values = live('windsock', { ...straight, input1: 2 }, notes, { first: true }).controls
+    assert.equal(values.length, Math.min(1024, count))
+    assert.equal(Math.min(...values.map(c => c.value)), 0)
+    assert.equal(Math.max(...values.map(c => c.value)), 127)
+    assert.ok(values.at(-1).at > 3.95)
+    if (count === 512) assert.deepEqual(values.map(c => c.value), bend.map(v => Math.round(63.5 * (1 + v / 12))))
+  }
+})
+test('Windsock carries the actual interrupted ramp across bars', () => {
+  const notes = [hit(14, 2, 120), hit(18, 1, 20)]
+  for (const repeats of [1, 2]) {
+    const patch = { ...straight, rise: 4, fall: 4, repeats }
+    const trace = extra => {
+      const { controls } = live('windsock', patch, notes, { bars: 2, ...extra })
+      return [14, 15, 16, 17, 18, 19].map(at => held(controls, 21, at))
+    }
+    assert.deepEqual(trace({}), [20, 45, 70, 95, 120, 95])
+    assert.deepEqual(trace({ first: true }), [0, 30, 60, 90, 120, 95])
+  }
+})
+test('Windsock reaches the periodic solution even in one step', () => {
+  const p = { ...straight, rise: 8 }
+  const loop = extra => live('windsock', p, [hit(0, 1, 127)], { length: 1, ...extra }).controls
+  assert.equal(loop({ first: true })[0].value, 0)
+  assert.deepEqual(loop({}).map(c => c.value), [127])
+})
+test('Windsock reads the newest sounding key, even after an overlap', () => {
+  const d = deviceBank.get('windsock')
+  const notes = [{ ...hit(0, 16), curves: { pressure: ramp } }, { ...hit(4, 4), pressure: 5 }]
+  const read = (tick, more = {}) => [...panel(d, { ...startFor(d), ...straight, input1: 3, ...more }, tick, 1, notes)
+    .matchAll(/(?:INPUT|CURVE|CC OUT)<b>(\d+)<\/b>/g)].map(m => Number(m[1]))
+  assert.deepEqual(read(5), [5, 5, 5])
+  assert.deepEqual(read(10), [80, 80, 80])
+  assert.deepEqual(read(10, { upper: 64 }), [80, 80, 40])
+  notes[0].curves = { pressure: ramp.toReversed() }
+  assert.deepEqual(read(10), [47, 47, 47])
+})
+test('Inactive controls disappear and keep their settings', () => {
+  const cases = {
+    rockecho: [[{}, 'millis'], [{ clock: 1 }, 'steps', 'trim'], [{ expression: 0 }, 'pressure', 'bend', 'timbre']],
+    ribbonbend: [[{}, 'pressDefault'], [{ bendOn: 0 }, 'bendScale', 'bendCurve', 'bendMax', 'bendRise'], [{ pressureLink: 1 }, 'pressureLast']],
+    windsock: [[{}, 'moves', 'outCurve', 'steps', 'seed'], [{ knee: 0 }, 'pivot', 'lift', 'linked']],
+    tideglass: [[{}, 'feedback', 'interval', 'floor', 'ceiling', 'depth2']],
+    foamcurve: [[{ loop: 1 }, 'sustain', 'frequency', 'floor', 'spacing', 'amount2']],
+    cellarium: [[{ copy: 0 }, 'length', 'offset'], [{ toneSpeed: 2 }, 'toneRate']],
+    orbitloom: [[{ ladder: 1, allSpiral: 0 }, 'source0', 'track0', 'low0', 'tilt', 'mask', 'phase11', 'allTilt', 'allWrap']],
+    orbitrain: [[{ rateSpan: 0 }, 'rateStep', 'rateStart']],
+  }
+  for (const [id, rows] of Object.entries(cases)) {
+    const d = deviceBank.get(id)
+    for (const [edits, ...keys] of rows)
+      for (const key of keys) assert.equal(d.dials.find(f => f.key === key).shown?.({ ...startFor(d), ...edits }), false, id + ' ' + key)
+  }
+  const foam = deviceBank.get('foamcurve')
+  assert.doesNotMatch(panel(foam, { ...startFor(foam), loop: 1 }, 0), /Loop overrides|Hold at point/)
+  const loom = deviceBank.get('orbitloom')
+  assert.match(panel(loom, startFor(loom), 0), /disabled=true[^>]+aria-label=A · source/)
+})
+
+test('Orbit Loom keeps held harmony at the start of a shorter run', () => {
+  const p = { ...single, cycle: 0, follow: 2, pitch: 60, fit: 1, scale: 0, tonic: 0 }
+  for (const repeats of [1, 2]) {
+    const out = live('orbitloom', { ...p, repeats }, [hit(31, 2, 100, 65)], { bars: 4, first: true })
+    assert.equal(out.notes.find(h => h.at === 32).note, 65)
+  }
+})
+test('Internal gate limits are independent of the attack clock', () => {
+  for (const [id, patch, at, duration, notes] of [
+    ['orbitloom', { ...single, cycle: 0, length: 195, phase0: 90 }, 31, 1.95, []],
+    ['orbitrain', { repeats: 1 }, 31.875732421875, 2540 / 4096, []],
+    ['rockecho', { steps: 2, dry: 0, repeats: 1, pitch: 0, width: 100 }, 31, 2, [hit(29, 2)]],
+  ]) {
+    const d = deviceBank.get(id)
+    const run = until => d.process({ ...startFor(d), ...patch }, { ...score(2, [], []), notes, until })
+      .notes.find(h => h.at === at).length
+    assert.equal(run(64), duration, id)
+    assert.equal(run(32), 32 - at, id)
+  }
+})
+test('Orbit Loom keeps simultaneous objects independent up to the MIDI port', () => {
+  const p = { ...single, objects: 128, cycle: 0, range: 0, pitch: 60, scale: 0, fit: 1 }
+  const { notes } = live('orbitloom', p, [], { bars: 4 })
+  assert.equal(notes.length, 2048)
+  assert.equal(live('orbitloom', { ...p, unison: 1 }, [], { bars: 4 }).notes.length, 16)
+  assert.equal(new Set(notes.filter(h => h.at === 4).map(h => h.lane)).size, 128)
+  const s = new StepSequence()
+  s.clock(120, 16)
+  s.editChain(1, { add: 'orbitloom' })
+  s.editChain(1, { configure: 'orbitloom', patch: p })
+  const wire = []
+  const port = { clear() {}, send(bytes) { if ([128, 144].includes(bytes[0])) wire.push(bytes) } }
+  const queue = new MidiQueue(port, s, { origin: 0, start: 0, end: 1 }, new Set([1]))
+  for (let j = 0; j < 10; j++) queue.schedule(j / 10, j * 100)
+  assert.deepEqual(wire.map(m => m[0]), [...Array(128).fill(144), ...Array(128).fill(128)])
+  assert.ok(wire.every(m => m[1] === 60))
+})
+test('Orbit Loom has a reachable period and an exact centre for every signed slope', () => {
+  const d = deviceBank.get('orbitloom')
+  const period = d.dials.find(f => f.key === 'cycle')
+  assert.equal(period.choices.at(-1), '16 bars')
+  const long = live('orbitloom', { ...single, speed: 25, repeats: 4, cycle: period.max }, [], { bars: 16 })
+  assert.equal(long.notes.length, 1)
+  for (const key of ['allStep', 'allShift', 'allRise', 'allBias', 'allTilt', 'allWrap']) {
+    const { min, max, step } = d.dials.find(f => f.key === key)
+    assert.equal(min, -max)
+    assert.ok(Number.isInteger(max / step))
+  }
+})
+test('Across all slides both endpoints towards either limit without clipping the interval', () => {
+  // At step 100 the two ends fold to 1 and 0. A midpoint of 64
+  // spans the full range. Moving halfway to a limit halves the width.
+  const p = { ...single, objects: 2, cycle: 0, allStep: 100, allRise: 100, span: 63, range: 63, scale: 0 }
+  for (const [center, lo, hi] of [[1,1,1], [22,1,43], [64,1,127], [106,85,127], [127,127,127]]) {
+    const notes = live('orbitloom', { ...p, pitch: center, velocity: center }).notes.filter(h => h.at === 4)
+    assert.deepEqual(notes.map(h => [h.note, h.velocity]), [[hi,hi], [lo,lo]], String(center))
+  }
+  const path = { ...single, scale: 4, pitch: 68, tonic: 0 }
+  assert.equal(live('orbitloom', path).notes[0].note, 68)
+})
+test('The Orbit Loom start has at least the former density and comparable velocity level', () => {
+  const d = deviceBank.get('orbitloom')
+  assert.equal(startFor(d).ladder, 1)
+  const previous = one('orbitloom', { repeats: 2 }, [], { bars: 4 }).notes
+  const level = notes => Math.sqrt(notes.reduce((sum,h) => sum + h.length * h.velocity ** 2, 0))
+  for (const extra of [{ first: true }, {}]) {
+    const { notes } = live('orbitloom', {}, [], { bars: 4, ...extra })
+    assert.ok(notes.length >= 56)
+    assert.ok(Math.abs(20 * Math.log10(level(notes) / level(previous))) <= 1)
+  }
+})
+test('Orbit Rain puts the wrapped target on the first bar only', () => {
+  const d = deviceBank.get('orbitrain')
+  const p = { ...startFor(d), ...drop, repeats: 1, drops: 2, spacing: 7, pull: 100 }
+  const targets = (tick, extra) => [...panel(d, { ...p, ...extra }, tick, 2).matchAll(/<circle cx=([\d.]+)% cy="8"/g)].map(m => Number(m[1])).sort((a,b) => a-b)
+  assert.deepEqual(targets(0), [0, 0, 25, 25, 50, 50, 75, 75])
+  assert.deepEqual(targets(16), [0, 0, 25, 25, 50, 50, 75, 75])
+  const offset = { drops: 1, orbit: 4 }
+  assert.deepEqual(targets(0, offset), [37.5, 75])
+  assert.deepEqual(targets(16, offset), [12.5, 50, 87.5])
+})
+
+test('Cellarium strikes generation 16 before the copy and rounds 3.97 to lane 4', () => {
+  const glider = cells(8, [' x', '  x', 'xxx'])
+  const p = { ...born, ...glider, wrapX: 397, wrapY: 0, length: 16, repeats: 2 }
+  // A glider translates one cell every four generations. On a board
+  // eight wide these are the new column groups over a whole copy cycle.
+  const lanes = rhythm(p, 2)
+  const strikes = Array.from({ length: 32 }, (_, i) => lanes.flatMap((row,j) => row.includes(i) ? [j] : []).join(''))
+  const expected = '4/04//4/0//4/0/4//0/4/0//4/0'.split('/')
+  assert.deepEqual(strikes, [...expected, ...expected])
+  const late = rhythm({ ...p, offset: 1 }, 2)
+  for (const [i, row] of lanes.entries())
+    assert.deepEqual(late[i], row.map(n => (n + 1) % 32).sort((a,b) => a - b))
+})
+test('Cellarium reserves room for the final bars of an overloaded board', () => {
+  let seed = 25
+  const rows = Object.fromEntries(Array.from({ length: 31 }, (_, i) =>
+    ['seed' + i, (seed = Math.imul(1664525, seed) + 1013904223) & 2147483647]))
+  const { notes } = live('cellarium', { ...rows, seedSize: 31, step: 13, copy: 2, length: 8, repeats: 5 }, [], { bars: 16, length: 384 })
+  const counts = Array.from({ length: 16 }, (_, i) => notes.filter(h => Math.floor(h.at / 24) === i).length)
+  assert.deepEqual(counts, Array(16).fill(512))
+})
+test('Next auditions a single step with Run off and on, leaving the clock alone', () => {
+  const saved = globalThis.AudioContext
+  const buffers = []
+  class Audio {
+    sampleRate = 12000
+    createBuffer(channels, n) {
+      const data = Array.from({ length: channels }, () => new Float32Array(n))
+      return { getChannelData: i => data[i] }
+    }
+    createBufferSource() {
+      return { connect() {}, start() { buffers.push(this.buffer); this.onended?.() } }
+    }
+    async resume() {}
+    async close() {}
+  }
+  globalThis.AudioContext = Audio
+  try {
+    const next = (p, tick) => {
+      let press
+      const tag = (parts, ...values) => {
+        for (const [i, v] of values.entries()) if (parts[i + 1].startsWith('>Next<')) press = v
+        return ''
+      }
+      cellarium.face({ ...score(2, [], []), patch: p, tick, now: () => tick, html: tag, svg: tag, change: v => Object.assign(p, v) })
+      press()
+    }
+    for (const [run, tick] of [[0, -1], [1, 1.25]]) {
+      const p = { ...startFor(cellarium), ...cells(7, ['', '', '', '  xxx']), copy: 0, step: 3, wrapX: 100, wrapY: 0, run }
+      next(p, tick)
+      assert.equal(p.run, run)
+      assert.equal(buffers.length, run + 1)
+      const side = buffers.at(-1).getChannelData(0)
+      assert.ok(peak(side) > 0.01)
+      assert.equal(Math.abs(side.at(-1)), 0)
+    }
+    // Next just after the final generation must hear generation one,
+    // with the same attacking lanes as the next step of the running clock.
+    const p = { ...startFor(cellarium), ...cells(8, [' x', '  x', 'xxx']), copy: 2, length: 16, wrapX: 397, wrapY: 0 }
+    const clock = rhythm(p, 2)
+    next(p, 0)
+    assert.equal(buffers.length, 3)
+    assert.deepEqual(rhythm(p, 2), clock.map(row => row.map(step => (step + 31) % 32).sort((a,b) => a-b)))
+  } finally {
+    if (saved) globalThis.AudioContext = saved
+    else delete globalThis.AudioContext
+  }
+})
+test('Linked pitch reaches 18 and 124 and a full LFO covers half the drawing', () => {
+  const p = startFor(cellarium)
+  assert.equal(p.drums, 1)
+  const field = cellarium.dials.find(d => d.key === 'pitch0')
+  assert.deepEqual([field.min, field.max], [18, 124])
+  const play = extra => kit([[0, 0]], { pitch0: 60, toneSpeed: 0, tonePhase: 90, toneDepth: 100, ...extra }).left
+  assert.deepEqual(play({ pitchMod: 1 }), play({ pitch0: 113 }))
+})
+test('Linked echo shift follows the filter and its grain and delay follow the clock', () => {
+  const p = { ...startFor(cellarium), drums: 1 }
+  for (const [key, page, unit] of [['tonePage', 4, '%'], ['echoPage', 0, '%'], ['echoPage', 1, '/32'], ['echoPage', 2, 'steps']])
+    assert.ok(panel(cellarium, { ...p, [key]: page }, 0).includes(['Decay', 'Shift', 'Grain', 'Delay'][key === 'tonePage' ? 0 : page + 1] + ' · ' + unit))
+  const mutes = Object.fromEntries([1,2,3,4,5,6,7].map(i => ['echoMute' + i, 1]))
+  const patch = { ...mutes, mix: 100, filter0: 50, shift0: 0, return0: 100, tail0: 100, release: 100, delay0: 4, grain0: 120 }
+  const first = (changes, tempo) => kit([[0, 0]], { ...patch, ...changes }, 24000, tempo).left.findIndex(x => x !== 0)
+  // At unity the read head sits halfway through a grain. Four of 32
+  // delay positions select one sixteenth. The tape is read before writing.
+  assert.equal(first({}, 120), 4501)
+  assert.equal(first({}, 60), 9001)
+  assert.ok(Math.abs(first({ grain0: 6 }, 120) - 3048) <= 1)
+  assert.equal(first({ delay0: 5 }, 120), first({}, 120))
+  // The same shift-filter difference gives the same pitch and head
+  // travel even with different centre frequencies.
+  assert.equal(first({ shift0: 24, filter0: 100 }, 120), first({}, 120))
+  // +60 st runs at 32x. After a one-step delay the second head
+  // traverses half a grain in just under 47 samples.
+  assert.equal(first({ shift0: 24, filter0: 0 }, 120), 3047)
+})
+
+test('A short Orbit Rain run finishes one turn before the first unphased strike', () => {
+  const run = first => live('orbitrain', { ...drop, orbit: 7 }, [], { length: 4, first })
+  assert.deepEqual(run(true).notes, [])
+  assert.deepEqual(run(undefined).notes.map(n => n.at), [0])
+})
+test('Orbit Loom draws the actual strikes in each bar, including a folded grid line', () => {
+  const d = deviceBank.get('orbitloom')
+  const p = { ...startFor(d), ...single, cycle: 1, phase0: -90 }
+  const x = (tick, extra) => [...panel(d, { ...p, ...extra }, tick, 2)
+    .matchAll(/<rect x=([-\d.]+) y=[^ ]+ width="3" height="6.8"/g)].map(m => Number(m[1]))
+  assert.deepEqual(x(0), [44, 224, 404])
+  assert.deepEqual(x(17), [104, 284, 464])
+  assert.deepEqual(x(0, { depth: 100 }), [-1, 59, 239, 419])
+  assert.deepEqual(x(17, { depth: 100 }), [119, 299])
+})
+test('Moving the playhead reuses a panel result until the patch or input changes', () => {
+  for (const id of ['rockecho', 'ribbonbend', 'foamcurve', 'windsock', 'tideglass']) {
+    const d = deviceBank.get(id)
+    const patch = startFor(d)
+    let reads = 0
+    const redraw = (tick, velocity, p) => {
+      const notes = [hit(1.25, 1, velocity)]
+      const controls = []
+      const array = id === 'tideglass' ? controls : notes
+      const method = id === 'rockecho' ? 'filter' : 'slice'
+      Object.defineProperty(array, method, { value(...args) {
+        reads++
+        return Array.prototype[method].apply(this, args)
+      } })
+      const html = (strings, ...values) => ({ strings, values })
+      d.face({ ...score(), patch: { ...p }, notes, controls, tick, html, svg: html, change() {} })
+    }
+    redraw(0, 77, patch)
+    const once = reads
+    assert.ok(once, id)
+    redraw(1, 77, patch)
+    assert.equal(reads, once, id)
+    redraw(2, 78, patch)
+    assert.ok(reads > once, id)
+    const twice = reads
+    redraw(3, 78, defaultsFor(d))
+    assert.ok(reads > twice, id)
+  }
+})
+test('A later Windsock slice cannot announce its own future note', () => {
+  const controls = [{ at: 18, cc: 21, value: 10 }]
+  const out = live('windsock', straight, [hit(28)], { bars: 2, controls, first: true })
+  assert.deepEqual(out.controls, [...controls, { at: 28, cc: 21, value: 100 }])
 })

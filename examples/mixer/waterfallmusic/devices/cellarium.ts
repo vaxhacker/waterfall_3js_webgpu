@@ -1,6 +1,6 @@
 import { recording, readTake } from '@waterfallmusic/sdk/devices/tape'
 import type { AudioFrame, Device, Dial, Face, Hit, Patch, Score } from '@waterfallmusic/sdk/devices/types'
-import { noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
+import { inputNotes, noteLimit, soundBars, soundRun } from '@waterfallmusic/sdk/devices/types'
 
 type Grid = { size: number; rows: number[] }
 type Bank = 'tone' | 'echo'
@@ -199,6 +199,30 @@ field('release', 'Tail offset', -100, 100, 0, '%', false)
 field('mix', 'Wet mix', 0, 100, 27, '%', false)
 field('level', 'Output', 0, 100, 71, '%', false)
 
+// A drawing keeps its stored coordinates when switching kits. In Linked
+// the same strokes set a fraction of a range or a clock division. Only the
+// drawing editor shows those translated units, never the old ms/st sliders.
+const linkedUnits: Record<string, [number, number, string]> = {
+  pitch: [18, 124, 'MIDI'],
+  decay: [0, 100, '%'],
+  shift: [0, 100, '%'],
+  grain: [1, 32, '/32 step'],
+  delay: [0, 8, 'steps'],
+}
+for (const d of dials) {
+  if (/^pitch\d$/.test(d.key)) {
+    d.min = 18
+    d.max = 124
+  }
+  if (/^(decay|shift|grain|delay)\d$/.test(d.key)) d.shown = p => !p.drums
+  if (d.key === 'offset') d.shown = p => !p.strike || !!p.copy
+  if (d.key === 'length') d.shown = p => p.copy === 2
+  if (d.key === 'pitchSpan') d.shown = p => !p.drums && !!p.pitchMod
+  for (const key of ['tone', 'echo']) {
+    if (d.key === key + 'Rate') d.shown = p => !p[key + 'Speed']
+    if (d.key === key + 'Spread') d.shown = p => !!p[key + 'Speed']
+  }
+}
 function kit(seed: number) {
   const rng = random(seed)
   const patch: Patch = { soundDice: seed }
@@ -249,17 +273,19 @@ function evolve({ size, rows }: Grid, joined: boolean): Grid {
   return { size, rows: next }
 }
 function voice(p: Patch, x: number, y: number) {
-  return (Math.floor((x * p.wrapX! + y * p.wrapY!) / 100) + p.rotate!) % 8
+  const lane = (x * p.wrapX! + y * p.wrapY!) / 100
+  return ((p.strike ? Math.round(lane) : Math.floor(lane)) + p.rotate!) % 8
 }
 const stepsIn = (p: Patch, length: number) => Math.max(1, Math.ceil(length / pulses[p.step!]! - 1e-9))
-/** How far the drawing has grown at a step, in a pass of `count` steps. New
- * cells make no sound in the drawing itself, so there the first generation is
- * the first one heard. The offset is then the step that copies the drawing, and
- * Next adds its generations by hand. */
+/** Strike before copying. At offset zero the loop plays generation
+ * length, then 1, 2, ... length-1. Manual steps advance that board. */
 function generation(p: Patch, index: number, count: number) {
   if (!p.strike) return (p.copy === 2 ? index % p.length! : index) + p.offset!
+  if (p.copy === 0) return index + 1 + p.heldAge!
   const round = p.copy === 2 ? p.length! : count
-  return ((((index - p.offset!) % round) + round) % round) + 1 + p.heldAge!
+  // A manual strike advances the copy clock too. It must not push
+  // generation 16 to 17 when generation 1 follows the copy.
+  return ((((index + p.heldAge! - p.offset! - 1) % round) + round) % round) + 1
 }
 /** The board after any number of generations. */
 type Growth = (age: number) => Grid
@@ -301,8 +327,11 @@ function census(p: Patch, grid: Grid, before?: Grid) {
  * the pass repeats. Every hit is as strong as the next. */
 function births(p: Patch, board: Growth, index: number, count: number) {
   const at = (step: number) => board(generation(p, (step + 2 * count) % count, count))
-  const now = census(p, at(index), at(index - 1))
-  const last = census(p, at(index - 1), at(index - 2))
+  return increases(p, at(index), at(index - 1), at(index - 2))
+}
+function increases(p: Patch, current: Grid, before: Grid, earlier: Grid) {
+  const now = census(p, current, before)
+  const last = census(p, before, earlier)
   const more = (100 - p.sens!) / 10
   return now.map((born, i) => (born > last[i]! + more ? 100 : 0))
 }
@@ -324,6 +353,16 @@ function strikes(p: Patch, grid: Grid, age: number) {
     )
   })
 }
+// The clock and the manual button use the same lane, velocity and mute rules.
+function strikeStep(p: Patch, hits: number[], at: number, duration: number) {
+  const notes: Hit[] = []
+  for (const i of lanes) {
+    const velocity = hits[i]!
+    if (!velocity || (p['toneMute' + i] && p['echoMute' + i])) continue
+    notes.push({ at, note: 36 + i, lane: i, velocity, length: duration })
+  }
+  return notes
+}
 function process(p: Patch, score: Score) {
   const notes: Hit[] = []
   if (!p.run || p.mute) return { notes }
@@ -334,12 +373,9 @@ function process(p: Patch, score: Score) {
     const at = index * step
     const age = generation(p, index, count)
     const hits = p.strike ? births(p, board, index, count) : strikes(p, board(age), age)
-    for (const i of lanes) {
-      const velocity = hits[i]!
-      if (!velocity || (p['toneMute' + i] && p['echoMute' + i])) continue
-      notes.push({ at, note: 36 + i, lane: i, velocity, length: Math.min(score.length - at, step * 0.62) })
-    }
+    notes.push(...strikeStep(p, hits, at, Math.min(score.length - at, step * 0.62)))
   }
+  if (p.strike) return { notes: [...inputNotes({ ...score, notes })] }
   // Steps of 1/64 T on a full board can pass the room of a bar. Drop the softest.
   const most = noteLimit(score)
   if (notes.length <= most) return { notes }
@@ -362,6 +398,7 @@ function setting(p: Patch, i: number, field: Field, motion: number) {
   const [name, , min, max] = field
   const value = p[name + i]!
   if (!p[name + 'Mod']) return value
+  if (p.drums && name === 'pitch') return clamp(Math.floor(value + 53.5 * motion), 18, 124)
   const range = name === 'pitch' ? (12 * p.pitchSpan!) / 100 : (max - min) * 0.5
   return clamp(value + motion * range, min, max)
 }
@@ -488,7 +525,7 @@ const attack = (rate: number) => 1 - Math.exp(-1 / (0.00033 * rate))
 /** The drawn values of a bank with its LFO, read from the patch once. */
 function drawn(p: Patch, key: Bank) {
   const fields = banks[key]
-  const still = fields.map(field => lanes.map(i => setting({ ...p, [field[0] + 'Mod']: 0 }, i, field, 0)))
+  const still = fields.map(([name]) => lanes.map(i => p[name + i]!))
   const moving = fields.map(([name]) => !!p[name + 'Mod'])
   return {
     moves: !!p[key + 'Depth'] && moving.some(Boolean),
@@ -541,6 +578,24 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
   const [band, first, second] = [list(16), list(16), list(16)]
   const [tune, rise, fall, turn, warp, damp] = [list(), list(), list(), list(), list(), list()]
   const [bend, ring, gain, env, amp, drop, force] = [list(), list(), list(), list(), list(), list(), list()]
+  // Keep the previous sample's stereo sums. Subtract the partner
+  // before advancing either side, so the pair never modulates itself.
+  let sumLeft = 0,
+    sumRight = 0
+  function oscillator(c: number, i: number, other: number) {
+    const push = saturate(other)
+    let t = phase[c]! + Math.min(0.41, turn[i]! * Math.exp(bend[i]! * push))
+    if (t >= 1) t -= 1
+    phase[c] = t
+    const x = parabola(t) * (1 + push * ring[i]!)
+    const g = warp[i]!
+    const own = (first[c]! + g * (x - second[c]!)) * damp[i]!
+    const low = second[c]! + g * own
+    first[c] = 2 * own - first[c]!
+    second[c] = 2 * low - second[c]!
+    band[c] = own
+    return saturate(low * drive)
+  }
   // A drum that has not struck yet already bends the others at its own pitch.
   for (const i of lanes) tune[i] = tones.at(0, i)(0) + p.transpose!
   const strike = (i: number, hit: Hit, start: number) => {
@@ -554,6 +609,7 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
     const kick = part(1)
     const decay = part(4)
     tune[i] = value(0) + hit.note - (36 + i) + (hit.bend ?? 0) + p.transpose!
+    turn[i] = 0 // Refresh the pitch and filter even on a strike without a kick.
     rise[i] = between(high, 124 * kick, 12 * kick)
     fall[i] = constant(between(high, between(kick, 44, 10), between(kick, 12, 1)), rate)
     const short = between(high, between(decay, 20, 40), between(decay, -10, 20))
@@ -578,6 +634,10 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
         ring[i] = value(3) / 100
         gain[i] = p['toneMute' + i] ? 0 : (value(5) / 100) * makeup
       }
+      // Once the kick has fallen below a trillionth of a semitone,
+      // reuse the oscillator step and both filter coefficients.
+      if (turn[i] && !rise[i]) continue
+      if (rise[i]! < 1e-12) rise[i] = 0
       const pitch = f.root * 2 ** ((tune[i]! + rise[i]! - 69) / 12)
       if (fall[i]) rise[i] = rise[i]! * Math.exp((start - end) / fall[i]!)
       turn[i] = Math.min(0.41, pitch / rate)
@@ -588,10 +648,6 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
     for (let n = start; n < end; n++) {
       let a = 0
       let b = 0
-      for (let i = 0; i < 8; i++) {
-        a += band[i]!
-        b += band[i + 8]!
-      }
       let l = 0
       let r = 0
       for (let i = 0; i < 8; i++) {
@@ -599,24 +655,15 @@ function drums(p: Patch, f: AudioFrame, notes: readonly Hit[], [left, right]: Si
         amp[i] = open
         env[i] = env[i]! * drop[i]!
         const level = open * gain[i]! * force[i]!
-        const g = warp[i]!
-        const old = band[i]!
-        for (let c = i; c < 16; c += 8) {
-          // Each side listens to the other side of the other seven.
-          const push = saturate(c < 8 ? b - band[c + 8]! : a - old)
-          let t = phase[c]! + Math.min(0.41, turn[i]! * Math.exp(bend[i]! * push))
-          if (t >= 1) t -= 1
-          phase[c] = t
-          const x = parabola(t) * (1 + push * ring[i]!)
-          const own = (first[c]! + g * (x - second[c]!)) * damp[i]!
-          const low = second[c]! + g * own
-          first[c] = 2 * own - first[c]!
-          second[c] = 2 * low - second[c]!
-          band[c] = own
-          if (c < 8) l += saturate(low * drive) * level
-          else r += saturate(low * drive) * level
-        }
+        const otherLeft = sumLeft - band[i]!
+        const otherRight = sumRight - band[i + 8]!
+        l += oscillator(i, i, otherRight) * level
+        r += oscillator(i + 8, i, otherLeft) * level
+        a += band[i]!
+        b += band[i + 8]!
       }
+      sumLeft = a
+      sumRight = b
       left[n] = l
       right[n] = r
     }
@@ -632,7 +679,7 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
   const edge = attack(rate)
   const sends = drawn(p, 'echo')
   // The longest echo and the longest grain fit on the tape.
-  const size = Math.ceil(tick * 8 + rate * 0.12) + 5
+  const size = Math.ceil(tick * 9) + 5
   const tape = Array.from({ length: 16 }, () => new Float32Array(size))
   const [lag, grain, speed, head] = [list(), list(), list(), list()]
   const [gate, open, tail, gain] = [list(), list(), list(), list()]
@@ -654,9 +701,14 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
       refresh = sends.moves ? start + 64 : left.length
       for (const i of lanes) {
         const value = sends.at(start / step, i)
-        grain[i] = (value(1) * rate) / 1000
-        speed[i] = (1 - 2 ** (value(0) / 12)) / grain[i]!
-        lag[i] = 1 + value(2) * tick * 0.25
+        // Normalized drawing axes. Shift and filter move pitch in
+        // opposite directions, each across five octaves. Grain counts
+        // 32nds of a sixteenth and delay counts whole sixteenths.
+        const shift = (value(0) + 24) / 48
+        const semitones = 60 * (shift - value(3) / 100)
+        grain[i] = (tick * (1 + Math.round(((value(1) - 6) * 31) / 114))) / 32
+        speed[i] = (1 - 2 ** (semitones / 12)) / grain[i]!
+        lag[i] = 1 + Math.round(value(2) / 4) * tick
         // The band is three octaves wide, around a note from 12 to 130.
         const centre = between(clamp(p.cutoff! / 200 + value(3) / 100, 0, 1), 12, 130)
         const [high, low] = [slope(centre - 18), slope(centre + 18)]
@@ -667,7 +719,7 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
         const knob = (p.release! + 100) / 400
         tail[i] = Math.exp(-1 / constant(between(knob * (1 + value(4) / 100), 5, 75), rate))
         // Echoes shifted up are softer, 15 dB at the most.
-        gain[i] = p['echoMute' + i] ? 0 : (value(5) / 100) * 10 ** ((-15 * (value(0) + 24)) / 48 / 20)
+        gain[i] = p['echoMute' + i] ? 0 : (value(5) / 100) * 10 ** ((-15 * shift) / 20)
       }
     }
     for (const i of lanes) {
@@ -739,12 +791,18 @@ function echoes(p: Patch, f: AudioFrame, notes: readonly Hit[], dry: Sides, [lef
 }
 function linked(p: Patch, f: AudioFrame, notes: readonly Hit[]) {
   const pair = (): Sides => [list(f.left.length), list(f.left.length)]
-  const [dry, wet] = [pair(), pair()]
+  const dry = pair()
   const share = p.mix! * 0.01
   drums(p, f, notes, dry)
-  if (share) echoes(p, f, notes, dry, wet)
-  for (const [i, side] of [f.left, f.right].entries())
-    for (let n = 0; n < side.length; n++) side[n] = dry[i]![n]! * (1 - share) + wet[i]![n]! * share
+  if (share) {
+    const wet = pair()
+    echoes(p, f, notes, dry, wet)
+    for (const [i, side] of [f.left, f.right].entries())
+      for (let n = 0; n < side.length; n++) side[n] = dry[i]![n]! * (1 - share) + wet[i]![n]! * share
+  } else {
+    f.left.set(dry[0])
+    f.right.set(dry[1])
+  }
   finish(p, f, x => 0.5 * saturate(x * 1.2))
 }
 /** The output dial, and a short fade at an end that nothing follows. */
@@ -904,6 +962,7 @@ function matrix(state: Face, grid: Grid, isSeed: boolean) {
 function fader(state: Face, key: string, title: string) {
   const { html, patch: p, change } = state
   const d = dials.find(f => f.key === key)!
+  if (d.shown?.(p) === false) return null
   return html`<label class="cm-trim"><span>${title} <output>${p[key]}${d.unit === 'steps' ? '' : d.unit}</output></span>
     <input aria-label=${d.label} type="range" min=${d.min} max=${d.max} .value=${String(p[key])}
     @input=${(e: Event) => change({ [key]: Number((e.target as HTMLInputElement).value) })}></label>`
@@ -915,7 +974,19 @@ function choose(state: Face, key: string, title: string) {
     @change=${(e: Event) => change({ [key]: Number((e.target as HTMLSelectElement).value) })}>
     ${d.choices!.map((v, i) => html`<option value=${i} .selected=${p[key] === i}>${v}</option>`)}</select></label>`
 }
-function keyValue(e: KeyboardEvent, state: Face, name: string, min: number, max: number) {
+/** Pitch uses MIDI directly. Convert the other Linked drawings back to
+ * stored units on both keyboard and pointer edits. */
+function scale(p: Patch, field: Field) {
+  const [name, , lo, hi, , suffix] = field
+  const [min, max, unit]: [number, number, string] = (p.drums && linkedUnits[name]) || [lo, hi, suffix]
+  const same = name === 'pitch' || (lo === min && hi === max)
+  const display = (v: number) =>
+    same ? clamp(v, min, max) : Math.round(min + ((v - lo) * (max - min)) / (hi - lo))
+  const store = (v: number) => (same ? v : Math.round(lo + ((v - min) * (hi - lo)) / (max - min)))
+  return { min, max, unit, display, store }
+}
+function keyValue(e: KeyboardEvent, state: Face, name: string, field: Field) {
+  const { min, max, display, store } = scale(state.patch, field)
   const delta: Record<string, number> = {
     ArrowUp: 1,
     ArrowRight: 1,
@@ -924,17 +995,30 @@ function keyValue(e: KeyboardEvent, state: Face, name: string, min: number, max:
     PageUp: 10,
     PageDown: -10,
   }
+  // Shift has 49 drawing positions. Move by a full position even
+  // when a one-percent edit would round back to the current value.
   const change = delta[e.key]
   if (change === undefined && e.key !== 'Home' && e.key !== 'End') return
   e.preventDefault()
   e.stopPropagation()
   state.change({
-    [name]: e.key === 'Home' ? min : e.key === 'End' ? max : clamp(state.patch[name]! + change!, min, max),
+    [name]: store(
+      e.key === 'Home'
+        ? min
+        : e.key === 'End'
+          ? max
+          : clamp(
+              display(state.patch[name]!) + change! * (state.patch.drums && field[0] === 'shift' ? 2 : 1),
+              min,
+              max,
+            ),
+    ),
   })
 }
 function drawValues(e: PointerEvent, state: Face, field: Field) {
   const bars = (e.currentTarget as Element).querySelectorAll<HTMLElement>('.cm-bar')
-  const [key, , min, max] = field
+  const [key] = field
+  const { min, max, display, store } = scale(state.patch, field)
   const patch: Patch = {}
   const reset: Patch = {}
   const show = (i: number, value: number) => {
@@ -948,19 +1032,19 @@ function drawValues(e: PointerEvent, state: Face, field: Field) {
       const lane = Math.floor(x * 8)
       const value = Math.round(max - y * (max - min))
       const from = last ?? lane,
-        before = patch[key + from] ?? value
+        before = patch[key + from] === undefined ? value : display(patch[key + from]!)
       const distance = Math.max(1, Math.abs(lane - from))
       for (let j = 1; j <= distance; j++) {
         const i = Math.round(from + ((lane - from) * j) / distance)
         const v = Math.round(before + ((value - before) * j) / distance)
         reset[key + i] = state.patch[key + i]!
-        patch[key + i] = v
-        show(i, v)
+        patch[key + i] = store(v)
+        show(i, display(patch[key + i]!))
       }
       last = lane
     },
     commit => {
-      for (const i of lanes) show(i, state.patch[key + i]!)
+      for (const i of lanes) show(i, display(state.patch[key + i]!))
       if (commit) state.change(patch, reset)
     },
   )
@@ -971,7 +1055,8 @@ function bank(state: Face, key: Bank, hits: number[]) {
   const pages = banks[key]
   const page = p[key + 'Page']!
   const selected = pages[page]!
-  const [param, title, min, max, , unit] = selected
+  const [param, title] = selected
+  const { min, max, unit, display } = scale(p, selected)
   const heading = key === 'tone' ? 'TONE' : 'ECHO'
   const toggle = param + 'Mod'
   return html`<div class="cm-bank">
@@ -985,11 +1070,11 @@ function bank(state: Face, key: Bank, hits: number[]) {
     <div class="cm-bars" @pointerdown=${(e: PointerEvent) => drawValues(e, state, selected)}>
     ${lanes.map(i => {
       const name = param + i
-      const value = p[name]!
+      const value = display(p[name]!)
       return html`<div class="cm-bar" role="slider" tabindex="0" aria-label=${heading + ' ' + (i + 1) + ' ' + title}
       aria-valuemin=${min} aria-valuemax=${max} aria-valuenow=${value} aria-valuetext=${value + ' ' + unit}
       aria-orientation="vertical" data-value=${value} style=${'--v:' + (100 * (value - min)) / (max - min) + '%;--hue:' + colors[i]}
-      @keydown=${(e: KeyboardEvent) => keyValue(e, state, name, min, max)}><i></i></div>`
+      @keydown=${(e: KeyboardEvent) => keyValue(e, state, name, selected)}><i></i></div>`
     })}
     </div>
     <div class="cm-mutes">${lanes.map(i => {
@@ -1004,6 +1089,49 @@ function bank(state: Face, key: Bank, hits: number[]) {
   </div>`
 }
 
+// Face.change edits a saved patch. A button strike must happen once, even
+// while stopped, and must never be added to the sequencer or the export.
+// Use a short, self-closing local audition, like the sampler's pad preview.
+function audition(p: Patch, state: Face, hits: number[], pulse: number) {
+  if (p.mute || !p.level || typeof AudioContext === 'undefined') return
+  const notes = strikeStep(p, hits, 0, pulse * 0.62)
+  if (!notes.length) return
+  const context = new AudioContext()
+  const close = () => {
+    if (context.state !== 'closed') void context.close()
+  }
+  try {
+    const rate = context.sampleRate
+    const seconds = clamp((pulse * 15) / state.tempo, 0.12, 1)
+    const buffer = context.createBuffer(2, Math.ceil(seconds * rate), rate)
+    render(
+      { ...p, run: 1 },
+      {
+        notes,
+        controls: [],
+        channel: state.channel,
+        tempo: state.tempo,
+        length: pulse,
+        rate,
+        root: 440,
+        scheduled: true,
+        sources: [],
+        left: buffer.getChannelData(0),
+        right: buffer.getChannelData(1),
+      },
+    )
+    const source = context.createBufferSource()
+    source.buffer = buffer
+    source.connect(context.destination)
+    source.onended = close
+    source.start()
+    if (context.state === 'suspended') void context.resume().catch(close)
+  } catch (error) {
+    close()
+    throw error
+  }
+}
+
 function face(state: Face) {
   const { patch: p, html, change } = state
   const editor = read(p, 'seed')
@@ -1013,7 +1141,7 @@ function face(state: Face) {
   const current = (tick: number) => {
     const playing = tick >= 0 && !!p.run
     if (!playing) {
-      const age = p.run ? 0 : (p.heldAge ?? 0)
+      const age = p.run && !p.strike ? 0 : (p.heldAge ?? 0)
       return { grid: growth(p, 'live')(age), age, index: 0, playing }
     }
     const index = clamp(Math.floor(tick / pulse + 1e-9), 0, count - 1)
@@ -1022,6 +1150,7 @@ function face(state: Face) {
   }
   const snap = () => current(state.now?.() ?? state.tick)
   const { grid, age, index, playing } = snap()
+  const cycle = p.copy === 2 ? p.length! : count
   const silent = !p.run || p.mute || (p.strike && !playing)
   const hits = silent ? lanes.map(() => 0) : p.strike ? births(p, board, index, count) : strikes(p, grid, age)
   const throwSeed = () => {
@@ -1048,11 +1177,21 @@ function face(state: Face) {
       change({ ...store(step ? evolve(grid, !!p.edge) : grid, 'live'), heldAge: 0, run: 0 })
     }
   }
-  // While the song plays, every step from here on is one generation further.
   const next = () => {
-    if (!snap().playing) park(true)
+    const shown = snap()
+    if (p.strike) {
+      const heldAge = Math.min(2431, p.heldAge! + 1)
+      let hits: number[]
+      if (shown.playing) hits = births({ ...p, heldAge }, board, shown.index, count)
+      else {
+        const live = growth(p, 'live')
+        const prior = shown.age ? live(shown.age - 1) : shown.grid
+        hits = increases(p, live(heldAge), shown.grid, prior)
+      }
+      change({ heldAge })
+      audition(p, state, hits, pulse)
+    } else if (!shown.playing) park(true)
     else if (p.copy === 0) change(store(growth(p, 'live')(1), 'live'))
-    else if (p.strike) change({ heldAge: Math.min(2431, p.heldAge! + 1) })
     else change({ offset: Math.min(127, p.offset! + 1) })
   }
   const play = () => {
@@ -1174,9 +1313,9 @@ function face(state: Face) {
         </div>
       </div>
       <div class="cm-sync">
-        <div class="cm-river" role="img" aria-label=${'Step ' + ((index % p.length!) + 1) + ' of ' + p.length}>
+        <div class="cm-river" role="img" aria-label=${'Step ' + ((index % cycle) + 1) + ' of ' + cycle}>
           <span>STEP</span>
-          <output>${String((index % p.length!) + 1).padStart(2, '0')}</output>
+          <output>${String((index % cycle) + 1).padStart(2, '0')}</output>
           <span>${p.run ? 'SYNC' : 'HOLD'}</span>
           <div class="cm-meter">${hits.map((v, i) => html`<i style=${'--hue:' + colors[i] + ';height:' + Math.max(4, (100 * v) / 127) + '%'}></i>`)}</div>
         </div>
@@ -1217,7 +1356,44 @@ const alive: Patch = {
   repeats: 2,
   toneSpeed: 5,
   echoSpeed: 4,
+  toneSpread: 45,
+  echoSpread: 45,
+  transpose: 0,
+  drums: 0,
 }
+// Eight free-running pairs, with short metal hits above the two lower drums.
+// A dry start leaves headroom for the full two-bar board on the audio thread.
+const opening: Patch = {
+  ...alive,
+  drums: 1,
+  mix: 0,
+  level: 100,
+  drive: 24,
+  decayScale: 102,
+  pitch0: 32,
+  pitch1: 54,
+  pitch2: 86,
+  pitch3: 91,
+  pitch4: 40,
+  pitch5: 62,
+  pitch6: 73,
+  pitch7: 79,
+  kick0: 68,
+  kick1: 34,
+  kick4: 50,
+  fm0: 6,
+  fm1: 46,
+  fm4: 14,
+  fm6: 31,
+  ring1: 40,
+  ring6: 22,
+  ring7: 69,
+  decay0: 328,
+  decay1: 222,
+  decay2: 76,
+  decay6: 327,
+}
+
 export const device: Device = {
   id: 'cellarium',
   title: 'Cellarium',
@@ -1227,7 +1403,7 @@ export const device: Device = {
   surface: '#15263d',
   dials,
   presets: [
-    { name: 'Ice current', patch: { ...alive, level: 96 } },
+    { name: 'Ice current', patch: { ...opening } },
     {
       name: 'Tin switches',
       patch: {
@@ -1320,7 +1496,7 @@ export const device: Device = {
       },
     },
   ],
-  start: { ...alive, level: 96 },
+  start: { ...opening },
   cycle: soundBars,
   carries: p => (p[soundRun.key] ? 0.05 : 0),
   process,

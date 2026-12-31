@@ -24,8 +24,6 @@ const dials: Dial[] = [
   dial('strength', 'First echo', 70, 150, 0, '%'),
   dial('feedback', 'Feedback', 68, 100, 0, '%'),
   dial('width', 'Note length', 74, 150, 5, '%'),
-  // At 71% feedback the 14th echo of a full strike is the last above silence,
-  // at 90% the 45th.
   dial('repeats', 'Echo limit', 5, 64, 1),
   { ...dial('wrap', 'Loop end', 0, 1), choices: ['Cut', 'Carry'], added: true },
   { ...dial('skip', 'Skipped taps', 0, 2 ** buttons - 1), advanced: true },
@@ -34,6 +32,12 @@ const dials: Dial[] = [
   dial('timbre', 'Slide kept', 90, 100, 0, '%'),
   dial('bend', 'Bend kept', 75, 100, 0, '%'),
 ]
+for (const d of dials) {
+  if (d.key === 'millis') d.shown = p => !!p.clock
+  if (d.key === 'steps' || d.key === 'trim') d.shown = p => !p.clock
+  if (d.key === 'feedback') d.shown = p => p.repeats! > 1
+  if (['pressure', 'timbre', 'bend'].includes(d.key)) d.shown = p => !!p.expression
+}
 function settings(p: Patch) {
   const out: Patch = {}
   for (const f of dials) out[f.key] = Math.min(f.max, Math.max(f.min, Math.round(p[f.key] ?? f.value)))
@@ -91,6 +95,18 @@ function retime(h: Finger, played: number) {
   h.curves = curves
 }
 
+// Carry feeds the previous whole MIDI velocity back through a power gain.
+// Even a skipped tap feeds the next one. Cut retains the released rounding law.
+function velocityAt(p: Patch, source: number, tap: number) {
+  if (!tap) return source
+  const first = source * (p.strength! * 0.01)
+  const feedback = p.feedback! * 0.01
+  if (!p.wrap) return Math.min(127, Math.round(source * (p.strength! * 0.01 * feedback ** (tap - 1))))
+  let value = Math.min(127, Math.round(first))
+  const scale = Math.sqrt(feedback)
+  for (let i = 1; i < tap && value; i++) value = Math.trunc(value * scale)
+  return value
+}
 function process(values: Patch, score: Score) {
   const p = settings(values)
   const end = timeKey(score.length)
@@ -104,17 +120,20 @@ function process(values: Patch, score: Score) {
   // single long feedback chain from consuming every available voice.
   for (let n = p.dry ? 0 : 1; n <= p.repeats! && candidates.length < most; n++) {
     if (skipped(p, n)) continue
-    const level = n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1
-    if (!level) break
+    if (n && (!p.strength || (n > 1 && !p.feedback))) break
     const offset = interval(p, score.tempo, n)
     for (const source of input) {
       // An echo past the end belongs to the start, because the song repeats.
       const late = n > 0 && timeKey(source.at + offset) >= end
-      const at = late && p.wrap ? around(source.at + offset, score.length) : source.at + offset
+      if (late && (!p.wrap || score.first)) continue
+      const at = late ? around(source.at + offset, score.length) : source.at + offset
       const note = source.note + n * p.pitch!
-      const velocity = Math.min(127, Math.round(source.velocity * level))
-      if ((late && !p.wrap) || note < 0 || note > 127 || velocity < 1) continue
-      const length = Math.min(score.length - at, source.length * (n ? p.width! * 0.01 : 1))
+      const velocity = velocityAt(p, source.velocity, n)
+      if (note < 0 || note > 127 || velocity < 1) continue
+      const length = Math.min(
+        ((p.wrap && score.until) || score.length) - at,
+        source.length * (n ? p.width! * 0.01 : 1),
+      )
       candidates.push({
         pass: n,
         played: source.length,
@@ -143,6 +162,9 @@ function process(values: Patch, score: Score) {
   if (p.expression === 2) for (const { hit, played } of kept) retime(hit, played)
   return { notes: kept.map(({ hit }): Hit => hit).sort((a, b) => a.at - b.at) }
 }
+// The tap display only needs attack times and pitches. The host supplies
+// fresh patch and note objects on each draw, even when only tick changed.
+let preview: { key: string; attacks: Set<string> } | undefined
 function face(state: Face) {
   const { html, svg, change, patch, tempo, length, tick, notes } = state
   const p = settings(patch)
@@ -150,18 +172,30 @@ function face(state: Face) {
   const ms = (span * 15000) / tempo
   const count = p.repeats!
   const taps = Array.from({ length: count }, (_, i) => i + 1)
-  const output = process(p, state).notes
+  const key = JSON.stringify([
+    p,
+    tempo,
+    length,
+    state.bars,
+    state.first,
+    notes.map(h => [h.at, h.note, h.length, h.velocity]),
+  ])
+  if (preview?.key !== key) {
+    const attacks = process({ ...p, expression: 0 }, state).notes
+    preview = { key, attacks: new Set(attacks.map(h => h.note + '/' + timeKey(h.at))) }
+  }
+  const output = preview.attacks
   const first = notes.find(h => h.at >= 0 && h.at < length && h.length > 0 && h.velocity > 0)
-  const volume = (n: number) => (n ? p.strength! * 0.01 * (p.feedback! * 0.01) ** (n - 1) : 1)
+  const volume = (n: number) => velocityAt(p, 100, n) / 100
   const active = (n: number) => (n ? !skipped(p, n) : !!p.dry)
   const dx = 400 / (count + 1)
   const steps = [0, ...taps].map(n => {
     const aim = (first?.at ?? 0) + interval(p, tempo, n)
-    const target = p.wrap && timeKey(aim) >= timeKey(length) ? around(aim, length) : aim
+    const target = p.wrap && !state.first && timeKey(aim) >= timeKey(length) ? around(aim, length) : aim
     const key = (first?.note ?? 60) + n * p.pitch!
-    const velocity = Math.min(127, Math.round((first?.velocity ?? 100) * volume(n)))
+    const velocity = velocityAt(p, first?.velocity ?? 100, n)
     const timely = timeKey(target) < timeKey(length)
-    const scheduled = first ? output.some(h => h.note === key && timeKey(h.at) === timeKey(target)) : false
+    const scheduled = first ? output.has(key + '/' + timeKey(target)) : false
     const ready = active(n)
     const playable = first ? scheduled : velocity > 0
     const live = ready && scheduled && tick >= target && tick < target + Math.min(span, 0.5)
@@ -409,9 +443,10 @@ export const device: Device = {
   accent: '#ffbf81',
   help: 'Each tap repeats a note. Skip a tap without changing the timing or decay of later echoes. Faint peaks mark silent taps or echoes beyond the pattern.',
   dials,
-  start: { wrap: 1, expression: 2 },
+  wraps: p => !!p.wrap,
+  start: { wrap: 1, expression: 2, feedback: 46 },
   presets: [
-    { name: 'Strata', patch: { wrap: 1, expression: 2 } },
+    { name: 'Strata', patch: { wrap: 1, expression: 2, feedback: 46 } },
     {
       name: 'Pumice',
       patch: {
@@ -421,7 +456,7 @@ export const device: Device = {
         pitch: 3,
         repeats: 8,
         strength: 94,
-        feedback: 79,
+        feedback: 62,
         width: 31,
         skip: 18,
         wrap: 1,
@@ -436,7 +471,7 @@ export const device: Device = {
         pitch: -12,
         repeats: 3,
         strength: 55,
-        feedback: 47,
+        feedback: 22,
         width: 116,
         wrap: 1,
         expression: 2,
@@ -449,7 +484,7 @@ export const device: Device = {
         pitch: 0,
         repeats: 12,
         strength: 65,
-        feedback: 87,
+        feedback: 76,
         width: 28,
         skip: 650,
         expression: 0,
@@ -464,7 +499,7 @@ export const device: Device = {
         pitch: 0,
         repeats: 64,
         strength: 100,
-        feedback: 71,
+        feedback: 50,
         width: 100,
         wrap: 1,
         expression: 2,

@@ -47,6 +47,14 @@ const dials: Dial[] = [
     dial('amount' + i, 'Amount ' + i, 100, 100, -100, '%'),
   ]),
 ]
+for (const d of dials) {
+  if (d.key === 'duration') d.shown = p => !p.clock
+  if (d.key === 'frequency') d.shown = p => !!p.clock
+  if (d.key === 'sustain') d.shown = p => !p.loop
+  if (d.key === 'floor' || d.key === 'ceiling') d.shown = p => p.mode === 2
+  if (d.key === 'spacing') d.shown = p => !!p.echo
+  if (d.key.startsWith('amount')) d.shown = p => p['cc' + d.key.slice(6)]! >= 0
+}
 function settings(p: Patch) {
   const out: Patch = {}
   for (const f of dials) out[f.key] = clamp(Math.round((p[f.key] ?? f.value) / f.step) * f.step, f.min, f.max)
@@ -107,6 +115,7 @@ function attacks(notes: Hit[]) {
 }
 function process(values: Patch, s: Score) {
   const p = settings(values)
+  const until = (p.takeover && s.until) || s.length
   const notes = s.notes
     .slice(0, 512)
     .filter(
@@ -119,17 +128,22 @@ function process(values: Patch, s: Score) {
         n.note >= 0 &&
         n.note <= 127,
     )
-    .map(n => ({ ...n, length: Math.min(n.length, s.length - n.at) }))
+    .map(n => ({ ...n, length: Math.min(n.length, until - n.at) }))
     .sort((a, b) => a.at - b.at)
   const sends = targets(p)
-  const onsets = attacks(notes)
+  // A held input resumes its contour at its real age without another note-on.
+  const held = p.takeover && s.held ? attacks([...s.held].sort((a, b) => a.at - b.at)).slice(-1) : []
+  const onsets = [...held, ...attacks(notes)]
   // From the first strike on the curve owns its controllers, or two writers
   // would pull them back and forth.
   const taken = p.takeover && onsets[0] ? onsets[0].at : Infinity
-  const controls = s.controls.slice(0, 1024).filter(c => c.at < taken || !sends.has(c.cc))
+  const original = s.controls.slice(0, 1024)
+  const controls = original.filter(c => c.at < taken || !sends.has(c.cc))
   const nodes = points(p)
   const budget = Math.floor((1024 - controls.length) / Math.max(1, sends.size))
-  if (!onsets.length || !sends.size || !budget) return { notes, controls }
+  // Controller replacement is atomic. With no space for a sample per
+  // destination the track keeps its original writers.
+  if (!onsets.length || !sends.size || !budget) return { notes, controls: original }
   const period = span(p, s.tempo)
   const tail = p.echo! ? 3 : 0
   const half = p.mode === 1 ? 0 : 0.5
@@ -144,14 +158,28 @@ function process(values: Patch, s: Score) {
     const hold =
       p.sustain! && p['point' + p.sustain!]! >= 0 ? Math.max(0, note.length - (p.sustain! * period) / 8) : 0
     const duration = (p.loop ? note.length : period + hold) + tail * p.spacing!
-    const reset = i === onsets.length - 1 ? (limit - note.at) * 0.99999 : Infinity
+    // Only a held key can resume in the next slice. End the other
+    // contours here so a trailing echo cannot leave its CC hanging.
+    const continues = until > s.length && note.at + note.length > s.length
+    const reset = !continues && i === onsets.length - 1 ? (limit - note.at) * 0.99999 : Infinity
     const stop = Math.min(duration, limit - note.at, reset)
+    if (note.at + stop < 0) continue
     const times = new Set([0, stop])
     if (note.length < stop) times.add(note.length)
     if (!p.loop && hold) times.add(Math.min(stop, (p.sustain! * period) / 8))
-    for (let j = 1; j <= budget && j * delta < stop; j++) times.add(j * delta)
+    // Replay the elapsed grid silently to recover the smoothing filter.
+    for (let j = 1; j * delta < stop; j++) times.add(j * delta)
     const strength = 1 - (1 - note.velocity / 127) * p.velocity! * 0.01
-    const random = (Math.imul(Math.round(note.at * 8192) + note.note + 1, 0x9e3779b1) >>> 0) / 2147483648 - 1
+    const random =
+      (Math.imul(
+        Math.round((note.at < 0 ? note.at + Math.ceil(-note.at / s.length) * s.length : note.at) * 8192) +
+          note.note +
+          1,
+        0x9e3779b1,
+      ) >>>
+        0) /
+        2147483648 -
+      1
     const power = p.depth! * 0.01 * strength * (1 + 0.45 * random * p.jitter! * 0.01)
     let z = 0,
       previous = 0
@@ -167,6 +195,7 @@ function process(values: Patch, s: Score) {
       const factor = p.smooth! ? -Math.expm1((-(t - previous) * 15000) / s.tempo / p.smooth!) : 1
       z = t >= duration || t === reset ? 0 : z + (value - z) * factor
       previous = t
+      if (at < 0) continue
       for (const [cc, amount] of sends) {
         const base = half + p.offset! * 0.005
         const normalized = clamp(base + power * amount * z)
@@ -181,13 +210,25 @@ function process(values: Patch, s: Score) {
       remaining--
     }
   }
+  if (p.takeover && !last.size) return { notes, controls: original }
   return { notes, controls: controls.sort((a, b) => a.at - b.at) }
 }
+let preview: { key: string; events: ReturnType<typeof process> } | undefined
 function face(state: Face) {
   const { html, svg, patch, change, tick } = state
   const p = settings(patch)
   const nodes = points(p)
-  const events = process(p, state)
+  const key = JSON.stringify([
+    p,
+    state.length,
+    state.tempo,
+    state.until,
+    state.controls,
+    state.held,
+    state.notes.map(h => [h.at, h.length, h.note, h.velocity]),
+  ])
+  if (preview?.key !== key) preview = { key, events: process(p, state) }
+  const events = preview.events
   const sends = targets(p)
   const period = span(p, state.tempo)
   const path = Array.from(
@@ -199,7 +240,8 @@ function face(state: Face) {
     .filter((_, i) => i % 2 === 0)
     .map(([x, y]) => ((x * 100) / 276).toFixed(3) + '% ' + ((y * 100) / 122).toFixed(3) + '%')
     .join(',')
-  const active = attacks(events.notes).findLast(h => h.at <= tick)
+  const active =
+    attacks(events.notes).findLast(h => h.at <= tick) ?? (p.takeover ? state.held?.at(-1) : undefined)
   const play = active ? phase(p, tick - active.at, active.length, period) : -1
   const steps = [100, 4, 8, 16][p.snap!]!
   const edit = (index: number, value: number) => {
@@ -454,19 +496,23 @@ function face(state: Face) {
         const v = p['point' + i]!
         const action = v < 0 ? 'Insert' : i > 0 && i < 8 ? 'Remove' : 'Invert'
         return html`<button type="button" aria-label=${'Point ' + i + ' ' + (v < 0 ? 'insert' : v + ' percent')}
-          data-empty=${Number(v < 0)} title=${action + ' point ' + i + ' · Up and Down change level'}
+          data-empty=${Number(v < 0)} title=${action + ' point ' + i}
           @keydown=${(e: KeyboardEvent) => nudge(e, i, v)}
           @click=${() => (v < 0 ? edit(i, 0.5) : i > 0 && i < 8 ? remove(i) : edit(i, 1 - v / 100))}>
           <i style=${'--fill:' + Math.max(0, v) + '%'}></i>${v < 0 ? '+' : v}
         </button>`
       })}</div>
-      <div class="fc-hint">${p.loop ? 'Loop overrides hold' : 'Hold point'}
+      ${
+        p.loop
+          ? null
+          : html`<div class="fc-hint">Hold point
         <b>${p.sustain && !p.loop && nodes.includes(p.sustain) ? p.sustain : 'Off'}</b>
       </div>
       <div class="fc-actions">${slots.slice(0, 7).map(
         i => html`<button type="button"
         aria-label=${'Hold at point ' + i} aria-pressed=${p.sustain === i} @click=${() => hold(i)}>${i}</button>`,
-      )}</div>
+      )}</div>`
+      }
     </div>
   </div>`
 }
