@@ -321,6 +321,36 @@ async function oneWaveCursor() {
   await tab.context().close()
 }
 
+async function musicEQWidth() {
+  for (const width of [768, 1440]) {
+    const { tab, row, add } = await open(width, 768)
+    await add('strip:EQ')
+    const check = async host => {
+      const eq = host.locator('eq-studio')
+      await eq.locator('eq-plot').first().waitFor()
+      await settle(tab)
+      const box = selector => eq.locator(selector).first().boundingBox()
+      const plot = await box('eq-plot')
+      const panel = await box('section:has(.analyzer)')
+      const edit = await box('.selected:has(.band-dials)')
+      assert.ok(plot.width >= panel.width - 26 && edit.y >= plot.y + plot.height - 1,
+        'the band controls stay below the full Music EQ graph at ' + width)
+      assert.ok(edit.x >= panel.x && edit.x + edit.width <= panel.x + panel.width + 1)
+      const expand = button(eq, 'Expand EQ graph')
+      if (await expand.isVisible()) {
+        await expand.click()
+        await settle(tab)
+        assert.ok((await box('eq-plot')).height > plot.height, 'Expand makes the Music plot taller')
+        await button(eq, 'Compact EQ graph').click()
+      }
+    }
+    await check(row('EQ'))
+    await button(row('EQ'), 'Open Equalizer in its own window').click()
+    await check(tab.locator('desktop-window[data-guest] rack-device'))
+    await tab.context().close()
+  }
+}
+
 async function phoneStepWindow() {
   const { tab, row, shot } = await open(360, 844, true)
   const px = row('px')
@@ -810,7 +840,7 @@ async function dragAcross() {
 const only = process.env.CHECKS?.split(',')
 let failed = 0
 try {
-  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxResetScope, oneWaveCursor, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
+  for (const check of [emptyChain, addByHand, pictures, foldOnAdd, everyFace, pxControls, pxResetScope, oneWaveCursor, musicEQWidth, phoneStepWindow, windowsWhilePlaying, removeAndUndo, audioSide, noteSource, roomForDevice, resizing, dragAcross, smallScreens]) {
     if (only && !only.includes(check.name)) continue
     try {
       await check()

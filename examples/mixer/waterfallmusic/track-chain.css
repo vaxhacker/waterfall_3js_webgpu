@@ -92,7 +92,7 @@ rack-device {
   display: block;
   border-radius: 3px;
   background: #1b1e21;
-  container: studio-chain rack-titlebar device-column / inline-size;
+  container: studio-chain rack-titlebar device-column music-device / inline-size;
   --rack-peak-width: auto;
 }
 .state {
