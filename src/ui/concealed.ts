@@ -56,3 +56,13 @@ export function keepsFocus(host: Element) {
     return now === before || (!before?.isConnected && now === doc.body)
   }
 }
+
+/** Inspect the bank around a jump or mapping without turning its processor
+ * on. Lit writes the flag again when the bank next changes state. */
+export function revealBank(control: Element) {
+  for (let el: Element | null = control; el;) {
+    if (el.hasAttribute('data-rest')) el.removeAttribute('data-rest')
+    const root = el.getRootNode()
+    el = el.assignedSlot ?? el.parentElement ?? (root instanceof ShadowRoot ? root.host : null)
+  }
+}

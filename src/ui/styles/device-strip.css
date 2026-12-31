@@ -22,3 +22,16 @@
 @container (width < 303px) {
   .header { grid-template-columns:minmax(0,1fr); }
 }
+
+@container device-column (width >= 0px) {
+  .header[data-bare] { padding: 0; align-items: start; gap: 6px; }
+  [data-bare] .power { flex-wrap: wrap; max-width: 100%; justify-content: center; gap: 4px; }
+  [data-bare] .power[data-unused] { display: var(--unused-routes, flex); }
+  [data-bare] ::slotted(:not([slot])) { flex: 1; }
+  [data-bare] ::slotted([slot=modulation]) { max-width: 100%; }
+}
+@container device-column (width >= 0px) {
+  @container (width < 250px) {
+    .header[data-bare] { display: grid; grid-template-columns: minmax(0, 1fr); }
+  }
+}

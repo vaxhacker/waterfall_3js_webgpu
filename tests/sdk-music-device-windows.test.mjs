@@ -813,3 +813,68 @@ test('a queued redraw cannot subscribe a detached mixer or Export window', async
     assert.equal(count(), 0, tag)
   }
 })
+
+test('Modulation exposes both PX lanes without starting or rebuilding the pattern', async t => {
+  const { sequence, windows, guests, deep, settle, window } = await desk(t)
+  sequence.setStep(1, 1, { note: 60, velocity: 100 })
+  await windows.open(1, '1:px')
+  await settle()
+  const [guest] = guests()
+  const [device] = deep('rack-device', guest)
+  const [face] = deep('px24-studio', guest)
+  const [matrix] = deep('.matrix', face)
+  const [velocity] = deep('step-values[label=Velocity]', face)
+  assert.ok(device.hasAttribute('data-used-only') && matrix.hasAttribute('data-rest'))
+  assert.equal(deep('step-values', matrix).length, 2)
+  const buttons = deep('button[aria-label^="Modulation ·"]', guest)
+  assert.equal(buttons.length, 1)
+  buttons[0].click()
+  await settle()
+  assert.ok(!device.hasAttribute('data-used-only'))
+  assert.equal(deep('.matrix', face)[0], matrix)
+  assert.equal(deep('.run', face)[0].getAttribute('aria-pressed'), 'false')
+  assert.equal(deep('.steps button', guest).length, 16)
+
+  // Paint the last step of the lower row, then cross the boundary without
+  // modifying the corresponding step in the first row.
+  const bars = velocity.shadowRoot.querySelector('.bars')
+  bars.getBoundingClientRect = () => ({ left: 0, top: 0, width: 400, height: 128, bottom: 128 })
+  bars.firstElementChild.getBoundingClientRect = () => ({ width: 50, height: 64 })
+  bars.setPointerCapture = () => {}
+  const paint = (type, clientY) => bars.dispatchEvent(Object.assign(
+    new window.MouseEvent(type, { clientX: 375, clientY }), { isPrimary: true, pointerId: 1 },
+  ))
+  paint('pointerdown', 96)
+  assert.equal(sequence.steps(1)[15].velocity, 64)
+  paint('pointermove', 50)
+  assert.equal(sequence.steps(1)[15].velocity, 127)
+  assert.equal(sequence.steps(1)[7].velocity, 0)
+  bars.dispatchEvent(new window.Event('lostpointercapture'))
+  // Blank space after a short second row is not another way to hit its last step.
+  sequence.clock(120, 12)
+  await settle()
+  assert.equal(velocity.values.length, 12)
+  let selected
+  velocity.addEventListener('step-select', e => { selected = e.detail })
+  paint('pointerdown', 96)
+  assert.equal(selected, undefined)
+})
+
+test('a setting jump opens the dormant AUDIOWARMER bank without switching models or bands', async t => {
+  const all = await desk(t)
+  const { api, project, windows, guests, deep, settle } = all
+  const key = 'strip:AUDIOWARMER'
+  await windows.open(1, api.addDevice(project, 1, key))
+  await settle()
+  const [chain] = deep('music-track-chain', guests()[0])
+  const [face] = deep('audiowarmer-device', chain)
+  const before = song(all)
+  for (const selector of ['.bands', '.coating', '.valve-controls', '.times']) {
+    const [bank] = deep(selector, face)
+    const control = [...bank.querySelectorAll('flow-slider')].at(-1)
+    assert.ok(bank.hasAttribute('data-rest'), selector)
+    assert.ok(await chain.revealSetting(key, control.param))
+    assert.ok(control.isConnected && !bank.hasAttribute('data-rest'), selector)
+  }
+  assert.equal(song(all), before)
+})

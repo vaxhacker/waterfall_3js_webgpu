@@ -16,7 +16,7 @@ export class InstrumentSides extends LitElement {
   declare rows: () => TemplateResult[]
 
   protected override render() {
-    return html`<header>
+    return html`<header part="header">
       <strong>${this.open ? this.titleText : this.count ? `${this.count} mapped` : ''}</strong>
       <span>${this.open ? this.hasPins ? 'Modulation & pins' : 'Modulation' : ''}</span>
       <button type="button" aria-expanded=${!!this.open} aria-controls="connections"

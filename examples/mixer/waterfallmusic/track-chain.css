@@ -82,13 +82,13 @@ h2 {
   height: 28px;
   padding: 0;
 }
-/* Each device adapts to its own column: its face by the first name, its bar by
-   the second. Its case is solid, so the falls only show where no device stands. */
+/* Keep the chain, titlebar and compact device faces on the same width.
+   The solid case lets the falls show only between devices. */
 rack-device {
   display: block;
   border-radius: 3px;
   background: #1b1e21;
-  container: studio-chain rack-titlebar / inline-size;
+  container: studio-chain rack-titlebar device-column / inline-size;
   --rack-peak-width: auto;
 }
 .state {

@@ -151,3 +151,55 @@ space-pad { height:clamp(120px,19cqi,168px); }
     grid-column:1/-1; width:min(100%,158px); justify-self:center;
   }
 }
+
+/* Reserve the legend inside the picture. The height of the drag surface
+   is independent of the caption, which can wrap on a phone. */
+@container device-column (width >= 0px) {
+  .chassis { grid-template-columns: minmax(0, 1fr) 148px; --gap: 9px; }
+  .plate {
+    background: linear-gradient(#041016bf, #04101600);
+    border: none;
+    font-size: 12px;
+    line-height: 1.25;
+    color: #bcffe2;
+  }
+  .plate small { margin: 0; }
+  space-pad {
+    --pad-inset: 44px;
+    height: calc(var(--pad-inset) + clamp(126px, 20cqi, 188px));
+  }
+  .chassis > device-strip { grid-area: 2 / 2; align-self: start; }
+  .chassis > .selectors { grid-area: 2 / 1; align-items: start; }
+  .chassis[data-effect=Comb] > .selectors { grid-column: 1 / -1; }
+  .chassis[data-effect=Comb] > device-strip { grid-area: auto / 1 / auto / -1; }
+  .chassis .selectors .device-choice {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+  .selectors:not([data-tape]) .model { grid-template-columns: auto minmax(0,1fr); align-items: center; gap: 10px; }
+  .selectors[data-tape] { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .selectors[data-tape] > :last-child { grid-column: 1 / -1; }
+  .chassis > :is(.bank, .inspect, .reel) { grid-column: 1 / -1; }
+  .reel .coil { grid-template-columns: repeat(2, minmax(0,1fr)); }
+  .latch > button { width: 100%; }
+  .bank[data-layout=tape] { --bank-size: 4; }
+  .bank[data-layout=space] > :nth-child(5) { border: 0; }
+}
+@container device-column (width >= 820px) {
+  .bank[data-layout=space] { --bank-size: 7; }
+  .bank[data-layout=tape] { --bank-size: 6; }
+  .selectors[data-tape] { grid-template-columns: repeat(4, minmax(0,1fr)); }
+}
+@container device-column (width < 520px) {
+  .chassis { grid-template-columns: minmax(0, 1fr) 102px; }
+  .chassis[data-effect=SPACEDUB] device-strip { width: 100%; align-self: center; }
+  .selectors:not([data-tape]) .model, .selectors[data-tape] { grid-template-columns: minmax(0,1fr); }
+  .chassis:has(.selectors[data-tape]) > device-strip { grid-area: auto / 1 / auto / -1; }
+  .chassis > .selectors[data-tape] { grid-column: 1 / -1; }
+  .bank[data-layout=tape] { --bank-size: 2; }
+  .chassis .bank[data-layout=space] { --bank-size: 3; }
+  .bank[data-layout=space] > :nth-child(n+4) { flex-basis: 49%; }
+  .plate.display-title { font-size: 11px; padding: 6px 8px; }
+  .plate strong { font-size: 17px; }
+  space-pad { --pad-inset: 58px; }
+}

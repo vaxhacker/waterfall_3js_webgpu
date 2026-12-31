@@ -43,6 +43,7 @@ import { matchesRecipe } from '@waterfallsim/studio/ui/preset-picker'
 import { bypassLabel, TitledFace } from '@waterfallsim/studio/ui/titled-face'
 import eqStyle from './styles/equalizer.css'
 import faceStyle from './styles/eq-face.css'
+import column from './styles/column-face.css'
 
 const resetFields = ['Hz', 'Gain', 'Q', 'Type'] as const
 const modeHelp = [
@@ -175,7 +176,7 @@ export class Equalizer extends SettingsPanel {
   declare private frequencyLock: boolean
   declare private snapOvertones: boolean
   declare private expanded: boolean
-  static override styles = [...super.styles, faceStyle, eqStyle]
+  static override styles = [...super.styles, faceStyle, eqStyle, column]
   private readonly memory = new InsertLibrary('EQ', eqFields, () => this.requestUpdate(), {
     read: readEQCurve,
     write: patch => writeEQCurve({ ...outputEQDefaults, ...patch }),
@@ -625,7 +626,7 @@ export class Equalizer extends SettingsPanel {
         </svg>
         <div>Equalizer<span>Spectrum</span></div>
       </div>
-      <div class="power">
+      <div class="power" ?data-unused=${!this.base.routes[at('Bypass')]}>
         ${bare ? bypassLabel(!!this.base.routes[at('Bypass')]) : effectPower({
           settings: this.base, field: at('Bypass'), mix: at('Mix'), label: 'EQ', onBypass: () => this.stop(),
           hint: 'Compare the filtered signal with the dry signal. Turning on a zero blend restores a full blend.',
@@ -653,6 +654,7 @@ export class Equalizer extends SettingsPanel {
         <div class="row">
           ${editButtons({
             subject: 'EQ edit',
+            compact: bare,
             undo: this.cursor ? () => this.restore(false) : undefined,
             redo: this.cursor === this.history.length ? undefined : () => this.restore(true),
             undoHint: 'Undo the last EQ edit, drag or preset. Use Ctrl or Command Z.',
@@ -968,7 +970,7 @@ export class Equalizer extends SettingsPanel {
         <small>${this.mastering ? 'Ctrl-drag to hunt · Shift for Q or overtones · Alt locks Hz · Try 6k8' : 'Shift for fine edits · Alt-drag for Q'}</small>
       </div>
       <div class="dials">
-        <div class="global">
+        <div class="global dial-bank">
           ${this.dial(at('LowCut'), 'Low cut')}
           ${this.dial(at('HighCut'), 'High cut')}
           ${this.dial(at('Scale'), 'Gain scale')}

@@ -14,6 +14,7 @@ export interface StepEdit {
  * immutable values and the active length. Moving the playhead is independent
  * of edits, so even a fast clock leaves the focused slider in place.
  * Set the dials attribute for rotary indicators instead of level bars.
+ * Set wrap and --step-columns to arrange the bars in rows.
  * @fires step-select index of the focused slider
  * @fires step-edit StepEdit with a complete row, including the inactive tail
  */
@@ -61,9 +62,19 @@ export class StepValues extends LitElement {
     if (e.type === 'pointermove' && this.drag?.id !== e.pointerId) return
     const bars = e.currentTarget as HTMLElement
     const rect = bars.getBoundingClientRect()
-    let index = Math.max(0, Math.min(this.values.length - 1,
-      Math.floor((e.clientX - rect.left) * this.values.length / rect.width)))
-    let value = Math.max(0, Math.min(100, Math.round(100 * (rect.bottom - e.clientY) / rect.height)))
+    // A wrapped touch strip keeps a stroke in its starting row. The last
+    // cell can then reach zero without painting the row underneath it.
+    const cell = this.hasAttribute('wrap') ? bars.firstElementChild?.getBoundingClientRect() : undefined
+    const columns = cell?.width ? Math.max(1, Math.round(rect.width / cell.width)) : this.values.length
+    const height = cell?.height || rect.height
+    const row = this.drag ? Math.floor(this.drag.last / columns) :
+      Math.max(0, Math.min(Math.ceil(this.values.length / columns) - 1, Math.floor((e.clientY - rect.top) / height)))
+    const column = Math.floor((e.clientX - rect.left) * columns / rect.width)
+    const hit = row * columns + Math.max(0, Math.min(columns - 1, column))
+    // A short final row can end before the right edge of the strip.
+    if (e.type === 'pointerdown' && hit >= this.values.length) return
+    let index = Math.min(this.values.length - 1, hit)
+    let value = Math.max(0, Math.min(100, Math.round(100 * (rect.top + (row + 1) * height - e.clientY) / height)))
     if (e.type === 'pointerdown') {
       if (e.button !== 0) return
       bars.setPointerCapture(e.pointerId)

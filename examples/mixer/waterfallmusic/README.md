@@ -287,7 +287,12 @@ The rack renders one pass of the song and repeats it. A gesture longer than that
 
 ## Map a PX-24XXL lane
 
-Choose the strip in MIDI Mixer and open PX-24XXL. Press Map A, then touch a compatible instrument dial.
+Choose the strip in MIDI Mixer and open PX-24XXL. **Lanes** turns the lanes on.
+To edit them while they are off, open **Modulation** in the titlebar.
+This also shows inactive controls on effects, such as the individual bands
+in AUDIOWARMER. Jumping to a control opens its bank and keeps the current sound.
+
+Press Map A, then touch a compatible instrument dial.
 Click the destination name to search instead. Mapping keeps the dial value and its existing
 routes. Escape or a track change cancels an unfinished assignment.
 

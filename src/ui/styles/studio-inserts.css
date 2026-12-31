@@ -189,3 +189,49 @@ small b {color:var(--drive)}
 @container (width < 235px) {
   .rip .five {grid-template-columns:minmax(0,1fr)}
 }
+
+/* Compare the reflections at the same height. At 590 CSS px each panel
+   has three 85 px dial positions even after the rack and case insets. */
+@container device-column (width >= 0px) {
+  .mist { --gap: 7px; --knob: 44px; grid-template-columns: minmax(0, 1fr) 134px; }
+  .mist > :is(.display, .four, .returns, .valve-bank) { grid-column: 1 / -1; }
+  .mist > .display { padding: 8px; }
+  .mist > device-strip { order: 2; align-self: center; }
+  .mist .lock { width: 100%; }
+  .mist > .four.dial-bank { align-items: center; gap: 6px 4px; }
+  .mist .four > flow-slider { flex-basis: 82px; }
+  .mist .four > beat-strip { order: -1; flex: 2 1 165px; }
+  .mist .four > .mist-feel { flex: 2 1 180px; }
+  .mist .four .device-choice { gap: 4px; }
+  .mist .four > .device-choice:last-child { flex-basis: 106px; }
+  .mist .returns { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .mist .returns .section {
+    grid-row: span 4;
+    grid-template-rows: subgrid;
+    align-items: start;
+    gap: 6px;
+    padding: 7px 4px;
+  }
+  .mist .section .dials { align-items: stretch; gap: 5px 0; }
+  .mist .section .dials:not(.two) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mist .section .dials > flow-slider:last-child { grid-column: auto; }
+  .mist .sub { gap: 5px; padding: 5px 0; }
+  .mist .sub .device-choice :is(label, .sketched) { gap: 4px; }
+  .mist > .five { align-items: start; }
+}
+@container device-column (width < 585px) {
+  .chassis.mist { grid-template-columns: minmax(0, 1fr); }
+  .mist > device-strip { order: 1; }
+  .mist .returns { grid-template-columns: minmax(0, 1fr); }
+  .mist .returns .section { grid-row: auto; grid-template-rows: none; }
+  .mist .four.dial-bank > :is(beat-strip, flow-slider, .device-choice) { flex: 1 1 calc(50% - 3px); }
+}
+@container device-column (width < 425px) {
+  .mist .four.dial-bank > :is(beat-strip, .mist-feel) { flex-basis: 100%; }
+  .mist .section flow-slider::part(label) { letter-spacing: 0; }
+}
+
+@container device-column (585px <= width < 705px) {
+  /* Allow two lines for Attack / release beside the Mix lock. */
+  .mist > .five flow-slider::part(label) { min-height: 38px; align-items: end; }
+}
