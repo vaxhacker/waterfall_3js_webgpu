@@ -173,7 +173,6 @@ const views: Record<string, View> = {
       running: transport.playing,
       readTick: () => project.sequence.generatorPosition(transport.position),
       titled: true,
-      scene: project.scene,
     })}</div>`,
   strip(id, { project, transport, device }) {
     const track = stripOf(device)

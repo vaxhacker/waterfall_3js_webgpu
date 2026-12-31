@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import {
   deviceDefaults,
@@ -377,7 +377,7 @@ export function parameters(dials: Dial[], patch: Patch, change: (p: Patch) => vo
 export function deviceHeading(kind: string, title: string, label: string, on: boolean, toggle: () => void) {
   return html`${makerPlate}<div class="topline">
     <span class="model">${kind}</span><strong>${title}</strong>
-    <button type="button" aria-pressed=${on} @click=${toggle}>${label}</button>
+    ${keyButton(html, { label, pressed: on }, label, toggle)}
   </div>`
 }
 
@@ -395,9 +395,8 @@ export function programs(spec: DeviceDefinition, patch: Patch, load: (p: Patch) 
     ${spec.presets.map((p, i) => {
       const values = bank[i]!
       const pressed = spec.dials.every(d => patch[d.key] === values[d.key])
-      return html`<button type="button" aria-pressed=${pressed}
-        @click=${() => load({ ...values })}>${p.name}</button>`
+      return keyButton(html, { label: p.name, pressed }, p.name, () => load({ ...values }))
     })}
-    <button type="button" @click=${() => load(deviceDefaults(spec))}>Reset</button>
+    ${keyButton(html, { label: 'Reset' }, 'Reset', () => load(deviceDefaults(spec)))}
   </nav>`
 }

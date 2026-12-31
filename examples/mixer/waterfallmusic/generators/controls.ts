@@ -1,4 +1,4 @@
-import { choiceMenu } from '@waterfallmusic/sdk/choice'
+import { choiceMenu, keyButton } from '@waterfallmusic/sdk/choice'
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { css, html } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
@@ -88,11 +88,12 @@ export function programs(
   }
   return html`<nav class="patches" aria-label="Programs">
     <span class="model">Patches</span>
-    ${presets.map(
-      p => html`<button type="button"
-       aria-pressed=${Object.entries(p.patch).every(([key, v]) => (keys && !keys.has(key)) || patch[key] === v)}
-       @click=${() => load(p.patch)}>${p.name}</button>`,
-    )}
-    <button @click=${() => load({})}>Reset</button>
+    ${presets.map(p => {
+      const pressed = Object.entries(p.patch).every(
+        ([key, v]) => (keys && !keys.has(key)) || patch[key] === v,
+      )
+      return keyButton(html, { label: p.name, pressed }, p.name, () => load(p.patch))
+    })}
+    ${keyButton(html, { label: 'Reset' }, 'Reset', () => load({}))}
   </nav>`
 }

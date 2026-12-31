@@ -97,7 +97,7 @@ test('the standalone generator leaves the stored cards when choosing a preset', 
   const card = () => sequence.generator(1).patches.lockstep.card1_0
   const saved = card()
   assert.ok(saved)
-  deep('.patches button', panel)[1].click()
+  deep('.patches music-key', panel)[1].click()
   await settle()
   assert.equal(card(), saved)
   assert.doesNotMatch(panel.shadowRoot.textContent, /Cards clear/)
@@ -1204,7 +1204,7 @@ test('the header of the MIDI Mixer says every name once', async t => {
     return deep('.receivers', mixer)[0].textContent.replace(/\s+/g, ' ').trim()
   }
   assert.equal(await says(), 'CH 01 · WF-33 → Audio FX')
-  assert.equal(deep('.receivers button', mixer)[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
+  assert.equal(deep('button', deep('.receivers music-key', mixer)[0])[0].getAttribute('aria-label'), 'WF-33 · Audio FX')
   sequence.renameChannel(1, 'Bass')
   assert.equal(await says(), 'CH 01 · Bass WF-33 → Audio FX', 'The strip is named after the channel')
   project.renameAudio(api.mixerBuses.findIndex(({ id }) => id === strip) + 1, 'Drums')
@@ -1244,7 +1244,7 @@ test('Audio FX shows the strip in the chain and opens no other app', async t => 
   const shown = []
   mixer.ownerDocument.defaultView.Element.prototype.scrollIntoView = function () { shown.push(this) }
   const press = () => {
-    deep('.receivers button', mixer)[0].click()
+    deep('.receivers music-key', mixer)[0].click()
     return settle()
   }
   await press()

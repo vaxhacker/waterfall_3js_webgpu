@@ -15,8 +15,8 @@ import { popovers } from './music-dropdown.mjs'
 const folder = 'examples/mixer/waterfallmusic'
 // The panels that draw all their push buttons with keyButton.
 const faces = [
-  'bentreed', 'eddyfield', 'floodbell', 'foreverfalls', 'fourotters', 'glaciermill', 'loadeddice', 'longrapids',
-  'millwheel', 'threeweirs', 'wildrice',
+  'bentreed', 'eddyfield', 'eightings', 'floodbell', 'foreverfalls', 'fourotters', 'glaciermill', 'loadeddice', 'longrapids',
+  'millwheel', 'mouthriver', 'threeweirs', 'wildrice',
 ]
 const devices = [
   'abyssal', 'brackish', 'cellarium', 'cirrusbay', 'driftbank', 'foamcurve', 'frostmill', 'lightlog', 'orbitloom',

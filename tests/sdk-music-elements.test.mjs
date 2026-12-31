@@ -287,8 +287,8 @@ test('under a titlebar every illustrated face keeps its artwork and leaves out t
   }
 })
 
-test('program undo stays in its editor and restores the previous patch without changing the host route', t => {
-  const { api, roots: [a, b] } = fixture(t)
+test('a program changes only the settings of its device and leaves undo to the host', t => {
+  const { api, roots: [a] } = fixture(t)
   const slot = api.fresh('trailglass')
   slot.patch.transpose = 2
   let rack = { trailglass: { ...slot, channel: 5 } }
@@ -296,50 +296,15 @@ test('program undo stays in its editor and restores the previous patch without c
     rack = next
     draw()
   }), a)
-  const undo = root => [...root.querySelectorAll('.patches button')].find(b => b.textContent === 'Undo program')
-  api.render(api.devicePanel(rack, 'trailglass', () => assert.fail('unrelated edit')), b)
   draw()
-  assert.equal(undo(a), undefined)
-  a.querySelector('.patches button').click()
-  assert.equal(undo(b), undefined)
-  rack = { trailglass: { ...rack.trailglass, channel: 6 } }
-  draw()
-  undo(a).click()
-  assert.equal(rack.trailglass.channel, 6)
-  assert.deepEqual(rack.trailglass.patch, slot.patch)
-  assert.equal(undo(a), undefined)
-})
-
-test('a face forgets its program undo when it shows another song', t => {
-  const { api, roots: [a] } = fixture(t)
-  const song = transpose => {
-    const slot = api.fresh('darwin')
-    return { darwin: { ...slot, patch: { ...slot.patch, transpose } } }
-  }
-  let rack = song(5), scene = {}
-  const draw = () => api.render(api.devicePanel(rack, 'darwin', next => { rack = next; draw() }, { scene }), a)
-  const button = name => [...a.querySelectorAll('.patches button')].find(b => b.textContent === name)
-  draw()
-  button('Reset').click()
-  // Playing, or a new input channel, is still the same song.
-  rack = { darwin: { ...rack.darwin, channel: 6 } }
-  draw()
-  button('Undo program').click()
-  assert.equal(rack.darwin.patch.transpose, 5)
-  button('Reset').click()
-  assert.ok(button('Undo program'))
-  // A host that does not say so still shows another patch.
-  rack = song(-9)
-  draw()
-  assert.equal(button('Undo program'), undefined)
-  // The next song can have the same settings.
-  rack = song(5)
-  draw()
-  button('Reset').click()
-  rack = structuredClone(rack)
-  scene = {}
-  draw()
-  assert.equal(button('Undo program'), undefined)
+  const keys = () => [...a.querySelectorAll('.patches button')]
+  const names = () => keys().map(key => key.textContent.trim())
+  const before = names()
+  assert.equal(before.at(-1), 'Reset')
+  keys()[0].click()
+  assert.notDeepEqual(rack.trailglass.patch, slot.patch)
+  assert.equal(rack.trailglass.channel, 5)
+  assert.deepEqual(names(), before, 'no key for undo appears')
 })
 
 test('Millwheel Meltdown shows the value that a program brings to the selected step', t => {

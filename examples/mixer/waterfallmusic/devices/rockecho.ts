@@ -417,7 +417,7 @@ function face(state: Face) {
       <div class="re-top">
         <strong>${Number(ms.toFixed(1))} ms</strong>
         <b>${spacing}</b>
-        <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.length} notes</span>
+        <span>${p.dry ? 'With original' : 'Echoes only'} · ${output.size} notes</span>
       </div>
       <svg class="re-scope" viewBox="0 0 416 114" preserveAspectRatio="none" role="img"
         aria-label="First attack and scheduled echoes. Height shows velocity and the upright marks show pitch direction.">

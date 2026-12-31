@@ -45,7 +45,6 @@ export function mount(id: Id) {
       running: { type: Boolean },
       readTick: { attribute: false },
       titled: { type: Boolean },
-      scene: { attribute: false },
     }
     declare editor?: boolean
     declare settings: MusicSettings
@@ -54,7 +53,6 @@ export function mount(id: Id) {
     declare running?: boolean
     declare readTick?: () => number | undefined
     declare titled?: boolean
-    declare scene?: object
     constructor() {
       super()
       new VisibleMeter(this, 50, () => !!this.running && !!this.deviceSlot.on)
@@ -84,7 +82,6 @@ export function mount(id: Id) {
           sampleRate: this.settings.sampleRate || 44100,
           editor: this.editor ?? true,
           titled: !!this.titled,
-          scene: this.scene,
           stripName,
         },
       )
@@ -105,14 +102,12 @@ export function devicePanel(
     readTick?: () => number | undefined
     /** The titlebar around it shows the power and the presets. */
     titled?: boolean
-    /** Another object for another song. The editor then forgets its undo. */
-    scene?: object
     /** Names a mixer strip in menus. Defaults to its ID. */
     stripName?: (id: Bus) => string
   },
 ) {
   const tag = unsafeStatic(mount(id))
   return fixedTag`<${tag} .settings=${options.settings} .output=${options.output} .editor=${options.editor ?? true}
-    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled} .scene=${options.scene}
+    .running=${!!options.running} .readTick=${options.readTick} .titled=${!!options.titled}
     .stripName=${options.stripName}></${tag}>`
 }
