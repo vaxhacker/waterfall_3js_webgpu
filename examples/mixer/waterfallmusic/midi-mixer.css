@@ -706,7 +706,9 @@ main > .empty {
   min-height: 30px;
 }
 @media (pointer: coarse) {
-  header button {
+  header button,
+  .track-controls button,
+  .bank button {
     min-height: 32px;
   }
   .track-controls button,
