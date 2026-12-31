@@ -10,6 +10,7 @@ import { channelNumbers } from '@waterfallmusic/sdk/sequence'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import { colorPower, isColor } from '@waterfallsim/studio/scene/color-design'
 import { deviceKeys, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { mixerBuses } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectNames } from '@waterfallsim/studio/ui/rack-add'
@@ -18,7 +19,10 @@ import type { CatalogEntry, DeviceKind, TrackDevice } from '../../examples/mixer
 
 export type * from '../../examples/mixer/waterfallmusic/track-devices'
 
-const later = real as { stripDevices?: (project: MusicProject, bus: TrackId) => readonly TrackDevice[] }
+const later = real as {
+  stripDevices?: (project: MusicProject, bus: TrackId) => readonly TrackDevice[]
+  addStripDevice?: (project: MusicProject, bus: TrackId, key: string) => string
+}
 const listed = new Set(real.catalog().map(({ key }) => key))
 const effects = availableEffects('Master')
 const entry = (key: string, title: string, kind: DeviceKind, scope: CatalogEntry['scope'] = 'track') => ({
@@ -71,7 +75,7 @@ function onBus(project: MusicProject, bus: TrackId, channel: number): Strip[] {
     const flat = settings as unknown as Record<string, number>
     const tune = (patch?: Partial<Settings>) => patch && project.tune(patch)
     return {
-      uid: (channel || bus) + ':strip:' + id,
+      uid: `strip:${bus}:${id}`,
       entry: extra.get('strip:' + id)!,
       channel,
       bus,
@@ -91,6 +95,15 @@ function onBus(project: MusicProject, bus: TrackId, channel: number): Strip[] {
 }
 export const stripDevices: typeof later.stripDevices =
   later.stripDevices ?? ((project, bus) => onBus(project, bus, 0))
+export const addStripDevice: typeof later.addStripDevice =
+  later.addStripDevice ??
+  ((project, bus, key) => {
+    const id = key.slice('strip:'.length) as RackEffect
+    const patch = editRack(project.settings, bus, { add: id })
+    if (!patch) throw RangeError(extra.get(key)!.title + ' is already on this audio strip.')
+    project.tune(patch)
+    return `strip:${bus}:${id}`
+  })
 
 export function trackDevices(project: MusicProject, channel: number): readonly TrackDevice[] {
   const devices = real.trackDevices(project, channel)
@@ -187,10 +200,11 @@ export function addDevice(project: MusicProject, channel: number, key: string): 
   } else if (key.startsWith('constellation:'))
     project.setConstellation({ ...project.constellation, [id]: { ...fresh(id), on: true, channel } })
   else if (key.startsWith('strip:')) {
+    // A track that goes nowhere gets the strip with its own number.
     const to = project.audioTo(channel)
-    if (to === 'source' || to === 'off') throw RangeError('No audio strip')
-    const patch = editRack(project.settings, to, { add: id as RackEffect })
-    if (patch) project.tune(patch)
+    const own = to === 'source' || to === 'off' ? mixerBuses[channel - 1]!.id : to
+    if (own !== to) project.routeAudio(channel, own)
+    return addStripDevice!(project, own, key)
   } else throw RangeError('Unknown device')
   return channel + ':' + key
 }

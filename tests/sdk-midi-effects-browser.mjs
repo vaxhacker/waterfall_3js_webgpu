@@ -112,8 +112,11 @@ export async function channelChainChecks(page) {
   for (let i=1;i<=16;i++)
     assert.equal(await control('combobox','MIDI channel '+i+' MIDI To').inputValue(),'0')
   for (const title of ['Transpose','Note range']) {
-    await control('combobox','Add MIDI tools to MIDI channel 1').click()
-    await control('option',title).click()
+    await control('button','Add device').click()
+    await control('combobox','Search devices').fill(title)
+    await control('option',title).waitFor()
+    await control('combobox','Search devices').press('Enter')
+    await control('region','MIDI channel 1 · '+title).waitFor()
   }
   await control('slider','MIDI channel 1 Pitch').press('ArrowRight')
   await control('button','Move Note range up').click()

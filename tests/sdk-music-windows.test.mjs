@@ -7,13 +7,19 @@ import { policy } from '../build/sdk-check.mjs'
 
 const manifest = dir => JSON.parse(readFileSync(resolve(dir, 'package.json'), 'utf8'))
 const { targets } = policy(manifest('packages/sdk'), manifest('src'))
+const music = Object.entries(manifest('examples/mixer').exports)
+  .map(([id, file]) => ['@waterfallmusic/sdk' + id.slice(1), resolve('examples/mixer', file)])
 const { outputFiles } = await build({
   stdin: {
     contents: ['device-windows', 'project', 'track-devices', 'transport']
       .map(name => `export * from '@waterfallmusic/sdk/${name}'`).join('\n'),
     resolveDir: resolve('examples/mixer'),
   },
-  alias: Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)])),
+  alias: {
+    ...Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]).concat(music)),
+    // The strip effects as entry keys.
+    '@waterfallmusic/sdk/track-devices': resolve('tests/fixtures/music-chain-devices.ts'),
+  },
   // The windows only need a project. Drawing their elements is a browser check.
   plugins: [{ name: 'no-elements', setup(b) {
     b.onResolve({ filter: /sdk\/(track-chain|track-device-view)$/ }, ({ path }) => ({ path, namespace: 'none' }))
@@ -65,7 +71,7 @@ test('a device opens once, and asking again brings the same window to the front'
   assert.deepEqual(titles(), ['Glassfin · CH 01 · Bass'])
   project.sequence.renameChannel(1, 'Lead')
   assert.deepEqual(titles(), ['Glassfin · CH 01 · Lead'], 'The title follows the name')
-  assert.ok(windows.isOut(1, uid) && !windows.isOut(1) && !windows.isOut(2, uid))
+  assert.ok(windows.isOut(1, uid) && !windows.isOut(1) && !windows.isOut(2, '2:chain:glassfin'))
 })
 
 test('closing a window leaves the device on its track', t => {
@@ -115,4 +121,47 @@ test('an audio strip and Master can have their chain in a window as well', t => 
   assert.deepEqual([...open.keys()], ['chain-master'])
   assert.throws(() => windows.open(bus), /No such track/)
   assert.throws(() => windows.open(1, '1:chain:pitch'), /No such device/)
+})
+
+/** Tracks 1 and 2 play into the same strip, which holds one equalizer. */
+function sharedStrip(t) {
+  const all = desk(t)
+  const { project } = all
+  const strip = project.addAudioTrack()
+  project.routeAudio(1, strip)
+  project.routeAudio(2, strip)
+  const uid = addDevice(project, 1, 'strip:EQ')
+  assert.deepEqual(trackDevices(project, 2).map(device => device.uid), [uid], 'Both tracks list the same device')
+  return { ...all, strip, uid, elsewhere: (...args) => [...all.windows.elsewhere(...args)] }
+}
+
+test('an effect that tracks share has one window, on its audio strip', t => {
+  const { project, windows, open, launched, titles, strip, uid } = sharedStrip(t)
+  windows.open(1, uid)
+  windows.open(2, uid)
+  assert.equal(open.size, 1)
+  assert.equal(new Set(launched).size, 1)
+  assert.match(titles()[0], / · Audio 01$/)
+  // It stays when the track it was opened from goes away.
+  project.removeMidiTrack(1)
+  assert.equal(open.size, 1)
+  project.removeAudioTrack(strip)
+  assert.equal(open.size, 0)
+})
+
+test('no two views draw the same effect', t => {
+  const { windows, elsewhere, uid } = sharedStrip(t)
+  assert.deepEqual(elsewhere(1, false), [])
+  windows.open(2)
+  const id = 'chain-2'
+  // The window of track 2 has it, so the mixer on track 1 points there.
+  assert.deepEqual(elsewhere(1, false), [[uid, { id, chain: 2 }]])
+  assert.deepEqual(elsewhere(2, true), [])
+  windows.open(1)
+  assert.deepEqual(elsewhere(1, true), [[uid, { id, chain: 2 }]], 'The first window keeps it')
+  assert.deepEqual(elsewhere(2, true), [])
+  windows.open(1, uid)
+  const [[, { chain }]] = elsewhere(2, true)
+  assert.equal(chain, undefined, 'A window of its own goes first')
+  assert.deepEqual(elsewhere(1, true), elsewhere(2, true))
 })

@@ -197,31 +197,10 @@ rack-device {
   background: var(--falls) 62% 46% / cover;
   box-shadow: inset 0 0 14px #000c;
 }
-.deviceMenus {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px;
+music-add-device {
   max-width: 100%;
 }
-rack-add {
-  --desk-field-bg: linear-gradient(#223641, #102730);
-  --desk-field-ink: #c7f7ee;
-  --desk-field: inset 0 1px #ffffff25, 0 2px 3px #0007;
-}
-.deviceMenus rack-add:first-child {
-  --desk-field-ink: #ffd195;
-}
 @container studio-chain (width < 590px) {
-  .keys:has(.deviceMenus),
-  .deviceMenus {
-    width: 100%;
-  }
-  .deviceMenus {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    flex: 1;
-    --ui-label: 12px;
-  }
   .state {
     flex-wrap: wrap;
   }
@@ -230,11 +209,6 @@ rack-add {
   .face {
     gap: 7px;
     padding-inline: 0;
-  }
-}
-@container studio-chain (width < 284px) {
-  .deviceMenus {
-    grid-template-columns: minmax(0, 1fr);
   }
 }
 @container (width < 530px) {

@@ -1,4 +1,4 @@
-import { html, nothing, svg, type TemplateResult } from 'lit'
+import { html, nothing, type TemplateResult } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
@@ -7,6 +7,7 @@ import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
 import { devicePanel as constellationPanel } from '@waterfallmusic/sdk/constellation/faces/host'
 import { defaultsFor, deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackPanel } from '@waterfallmusic/sdk/devices/panel'
+import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
 import type { Face } from '@waterfallmusic/sdk/devices/types'
 import { generators, type GeneratorId } from '@waterfallmusic/sdk/generators/bank'
 import {
@@ -140,7 +141,7 @@ const views: Record<string, View> = {
       readTick: () => project.sequence.generatorPosition(transport.position),
     })}</div>`,
   strip(id, { project, transport, device }) {
-    const track = stripOf(project, device)
+    const track = stripOf(device)
     const effect = id as RackEffect
     if (!track || !availableEffects(track).includes(effect)) return nothing
     const view = effectView(project, project.audio.enabled, !transport.playing)
@@ -185,13 +186,16 @@ export function deviceWidth(key: string) {
   return id === 'spectra' ? 1010 : (widths[bank] ?? 760)
 }
 
-/** A picture of a device for a picker that keeps it inert. It makes no sound. */
+const still = () => {}
+/** The face of a device for a picker that keeps it inert. It makes no sound,
+ * and brings the styles that the chain has around it. */
 export function previewDevice(
   project: MusicProject,
   transport: MusicTransport,
   place: ChainPlace,
   key: string,
-) {
+  context: DeviceContext = {},
+): TemplateResult | typeof nothing {
   const { bank, id } = parseKey(key)
   const { sequence } = project
   const { tempo, length } = sequence
@@ -199,7 +203,9 @@ export function previewDevice(
   if (bank === 'strip') {
     const to = typeof place === 'number' ? project.audioTo(place) : place
     const track = to === 'source' || to === 'off' ? 'Master' : to
-    return html`${effectFace(track, id as RackEffect, effectView(project, 'preview', true))}`
+    // A circuit inside an effect shows the effect.
+    const [effect] = id.split(':') as [RackEffect]
+    return html`${effectFace(track, effect, effectView(project, 'preview', true))}`
   }
   if (bank === 'constellation')
     return html`${constellationPanel(id as Id, {
@@ -208,6 +214,12 @@ export function previewDevice(
   if (bank === 'generator')
     return html`<music-generator .model=${id as GeneratorId} .sequence=${sequence} .transport=${transport}
       .channel=${channel}></music-generator>`
+  if (bank === 'px')
+    return html`<midi-step-editor .sequence=${sequence} .project=${project} .transport=${transport}
+      .channel=${channel}></midi-step-editor>`
+  if (bank === 'sampler')
+    return html`<midi-sampler .sampler=${project.sampler} .sequence=${sequence}></midi-sampler>`
+  if (bank === 'wf33' || bank === 'studio') return context.studio?.(id || bank) ?? nothing
   if (bank !== 'chain') return nothing
   if (isBasic(id)) {
     const { name, fields } = midiDevices[id]
@@ -218,9 +230,6 @@ export function previewDevice(
   }
   const d = deviceBank.get(id)
   if (!d) return nothing
-  const patch = defaultsFor(d)
-  const view = Array.from(id).reduce((value, letter) => (value * 31 + letter.charCodeAt(0)) % 5, 0)
-  return html`<section style=${`color:white;font:18px/1.4 system-ui;padding:20px;background:${d.surface};--light:${d.accent};--surface:${d.surface};--cascade:var(--cascade-${view});border:2px solid ${d.accent};border-radius:12px;container-type:inline-size;${scenes}`}>
-    <h3 style="margin:0 0 12px;font-size:28px;color:var(--light)">${d.title}</h3>
-    <div class="art">${d.face({ notes: [], controls: [], channel, length, tempo, patch, tick: 0, html, svg, change: () => {}, now: () => -1 })}</div></section>`
+  const score = { notes: [], controls: [], channel, length, tempo }
+  return html`<style>${rackStyles}</style><div style=${scenes}>${rackPanel(d, score, defaultsFor(d), still)}</div>`
 }

@@ -7,17 +7,16 @@ import { emit } from '@waterfallsim/studio/ui/events'
 import type { Action } from '@waterfallsim/studio/ui/action-menu'
 import { icon } from '@waterfallsim/studio/ui/icons'
 import { RackDevice } from '@waterfallsim/studio/ui/rack-device'
-import '@waterfallsim/studio/ui/rack-add'
 import '@waterfallsim/studio/ui/stereo-meter'
-import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
 import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { editRack } from '@waterfallsim/studio/scene/rack-edit'
 import {
+  addable,
+  addTo,
   canBypass,
   canMoveTo,
   canRemove,
   devicesOn,
-  goesOnTrack,
   isSource,
   laneOf,
   onStrip,
@@ -36,21 +35,17 @@ import {
   type Tap,
 } from '@waterfallmusic/sdk/chain-signal'
 import '@waterfallmusic/sdk/channel-strip'
+import '@waterfallmusic/sdk/device-browser'
+import type { DeviceChoice } from '@waterfallmusic/sdk/device-browser'
 import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
 import { rackStyles } from '@waterfallmusic/sdk/devices/styles'
-import type { DeviceWindows } from '@waterfallmusic/sdk/device-windows'
+import type { DeviceWindow, DeviceWindows } from '@waterfallmusic/sdk/device-windows'
 import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
 import { deviceView, previewDevice, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
-import {
-  addDevice,
-  catalog,
-  type CatalogEntry,
-  type Program,
-  type TrackDevice,
-} from '@waterfallmusic/sdk/track-devices'
+import type { DeviceKind, Program, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import mixerStyles from './midi-mixer.css'
 import styles from './track-chain.css'
@@ -59,6 +54,8 @@ import falls from './mixer-falls.webp'
 // Until the shared titlebar has a power button and a window button, the chain
 // draws both beside the device. Delete `plainBar` once it does.
 const plainBar = !('power' in RackDevice.prototype)
+
+const effects: readonly DeviceKind[] = ['effect']
 
 /** The presets of a device as its titlebar shows them. */
 export interface PresetView {
@@ -119,6 +116,7 @@ export class MusicTrackChain extends SequencePanel {
     windowed: { type: Boolean, reflect: true },
     only: { attribute: false },
     shut: { state: true },
+    refusal: { state: true },
   }
   static override styles = [mixerStyles, rackStyles, styles]
   declare project: MusicProject
@@ -137,6 +135,8 @@ export class MusicTrackChain extends SequencePanel {
   declare only?: string | undefined
   /** The device in this window shows its bar only. The chain has its own state. */
   declare private shut?: boolean
+  /** Why the last device could not be added. */
+  declare private refusal?: string
   private levels?: ChainLevels
   private subscription: AbortController | undefined
   private timer: number | undefined
@@ -144,6 +144,10 @@ export class MusicTrackChain extends SequencePanel {
   private stale = true
   private sources: readonly NoteSource[] = []
   private reason = ''
+  /** Where the devices with one copy for the whole song are now. */
+  private away: ReadonlyMap<string, string> = new Map()
+  /** The devices that another window draws. */
+  private out: ReadonlyMap<string, DeviceWindow> = new Map()
 
   private readonly renew = () => {
     this.stale = true
@@ -152,7 +156,9 @@ export class MusicTrackChain extends SequencePanel {
   private subscribe() {
     this.subscription?.abort()
     if (!this.isConnected || !this.transport) return
-    const { signal } = (this.subscription = new AbortController())
+    this.stale = true
+    this.subscription = new AbortController()
+    const { signal } = this.subscription
     const watch = (target: EventTarget | undefined, ...events: string[]) => {
       for (const event of events) target?.addEventListener(event, this.renew, { signal })
     }
@@ -177,13 +183,24 @@ export class MusicTrackChain extends SequencePanel {
   protected override willUpdate(changed: PropertyValues<this>) {
     if (changed.has('project')) this.sequence = this.project.sequence
     super.willUpdate(changed)
+    if (changed.has('channel') || changed.has('bus')) this.refusal = ''
     if (changed.has('project') || changed.has('transport') || changed.has('windows')) this.subscribe()
     if (!this.stale && !changed.has('channel') && !changed.has('bus')) return
     this.stale = false
     this.notice()
+    this.out = this.windows?.elsewhere(this.place, this.windowed) ?? new Map()
     const { project, channel, transport } = this
     if (this.bus || !placeExists(project, channel)) return
     this.sources = noteSources(project, channel)
+    this.away = new Map(
+      project.tracks.midi
+        .filter(n => n !== channel)
+        .flatMap(n =>
+          devicesOn(project, n)
+            .filter(device => device.entry.scope === 'song')
+            .map(device => [device.entry.key, project.sequence.channelLabel(n)] as const),
+        ),
+    )
     const { connected, armed } = transport.midi.describe()
     this.reason = transport.playing
       ? (silence(project, channel, connected && armed.includes(channel)) ?? '')
@@ -226,9 +243,6 @@ export class MusicTrackChain extends SequencePanel {
   private get devices() {
     return devicesOn(this.project, this.place)
   }
-  private isOut(uid?: string) {
-    return !!this.windows?.isOut(this.place, uid)
-  }
   private fold(uid: string, folded: boolean) {
     const views = viewsOf(this.project)
     views.folded[folded ? 'add' : 'delete'](uid)
@@ -237,14 +251,17 @@ export class MusicTrackChain extends SequencePanel {
   }
 
   private install(key: string) {
-    const { project, bus } = this
-    if (!bus) return addDevice(project, this.channel, key)
-    const patch = editRack(project.settings, bus, { add: key.slice('strip:'.length) as RackEffect })
-    if (patch) project.tune(patch)
-    return this.devices.find(device => device.entry.key === key)?.uid
+    this.refusal = ''
+    try {
+      return addTo(this.project, this.place, key)
+    } catch (error) {
+      if (!(error instanceof RangeError)) throw error
+      this.refusal = error.message
+      return
+    }
   }
-  /** Put a device here and show it. */
-  async add({ key, program }: { key: string; program?: string }) {
+  /** Put a device here and show it. A song can refuse one and says why. */
+  async add({ key, program }: DeviceChoice) {
     const uid = this.install(key)
     if (uid === undefined) return
     const added = this.devices.find(device => device.uid === uid)
@@ -266,7 +283,7 @@ export class MusicTrackChain extends SequencePanel {
   private remove(device: TrackDevice) {
     const { project, windows, place } = this
     const { uid, entry } = device
-    const out = this.isOut(uid)
+    const out = !!windows?.isOut(place, uid)
     const restore: unknown = device.remove()
     if (typeof restore !== 'function') return
     const forget = () => {
@@ -291,13 +308,14 @@ export class MusicTrackChain extends SequencePanel {
     const { key, channel } = source
     const device = channel === this.channel && this.devices.find(d => d.entry.key === key)
     if (!device) return emit(this, 'open-note-source', source)
-    if (this.isOut(device.uid)) return this.breakOut(device.uid)
+    if (this.out.has(device.uid)) return this.breakOut(device.uid)
     viewsOf(this.project).folded.delete(device.uid)
     this.requestUpdate()
     void this.show(device.uid)
   }
   private breakOut(uid?: string) {
-    void this.windows?.open(this.place, uid)
+    const drawn = uid !== undefined && this.out.get(uid)
+    void (drawn ? this.windows?.focus(drawn.id) : this.windows?.open(this.place, uid))
   }
 
   /** Where to read the notes that leave a device. Undefined when nothing can
@@ -327,7 +345,8 @@ export class MusicTrackChain extends SequencePanel {
     const { uid, entry, bypassed } = device
     const { title, key } = entry
     const alone = this.only !== undefined
-    const out = !alone && this.isOut(uid)
+    const drawn = alone ? undefined : this.out.get(uid)
+    const out = !!drawn
     const folded = out || (alone ? !!this.shut : viewsOf(this.project).folded.has(uid))
     const tap = this.tap(devices, index)
     const removable = canRemove(device)
@@ -351,9 +370,15 @@ export class MusicTrackChain extends SequencePanel {
       @choose-program=${(e: CustomEvent<string>) => presets?.load(e.detail)}
       @program-action=${(e: CustomEvent<string>) => presets?.act(e.detail, e.currentTarget)}
       @break-out=${() => this.breakOut(uid)}>
-      <div slot="status" class="state">${out ? html`<span class="out">In its own window</span>` : nothing}${this.sharing(
-        device,
-      )}${this.level(device)}${
+      <div slot="status" class="state">${
+        drawn
+          ? html`<span class="out">${
+              drawn.chain === undefined
+                ? 'In its own window'
+                : 'Open in ' + placeLabel(this.project, drawn.chain)
+            }</span>`
+          : nothing
+      }${this.sharing(device)}${this.level(device)}${
         tap === undefined
           ? nothing
           : html`<music-note-meter data-tap .tap=${tap} .label=${title + ' notes out'} .tone=${'out'}></music-note-meter>`
@@ -376,7 +401,7 @@ export class MusicTrackChain extends SequencePanel {
   }
   /** Every strip effect has a tap behind it. */
   private level(device: TrackDevice) {
-    const track = onStrip(device) && stripOf(this.project, device)
+    const track = stripOf(device)
     if (!track) return nothing
     const { title, key } = device.entry
     const effect = key.slice('strip:'.length) as RackEffect
@@ -406,52 +431,23 @@ export class MusicTrackChain extends SequencePanel {
       @click=${() => this.breakOut(uid)}>${icon('open', 15)}</button>`
   }
 
-  /** One button that adds any device. The five menus stand in until the
-   * package has `music-add-device`. */
-  private adder(empty: boolean) {
-    const { project, transport, place, bus } = this
-    const present = new Set(this.devices.map(device => device.entry.key))
-    const preview = (key: string) => previewDevice(project, transport, place, key)
-    const entries = bus
-      ? catalog().filter(({ key }) => availableEffects(bus).some(effect => key === 'strip:' + effect))
-      : catalog().filter(goesOnTrack)
+  /** One button that adds any device. */
+  private adder() {
+    const { project, transport, place, bus, context } = this
+    const entries = addable(place)
     if (!entries.length) return nothing
-    if (customElements.get('music-add-device'))
-      return html`<music-add-device .entries=${entries} .target=${placeLabel(project, place)} .present=${present}
-        .elsewhere=${this.elsewhere()} .preview=${preview}
-        @add-device=${(e: CustomEvent<{ key: string; program?: string }>) => {
-          e.stopPropagation()
-          void this.add(e.detail)
-        }}></music-add-device>`
-    return guard([place, empty, ...present], () => {
-      const menu = (caption: string, group: string, fits: (entry: CatalogEntry) => boolean) => {
-        const choices = entries
-          .filter(entry => fits(entry) && !present.has(entry.key))
-          .map(({ key, title }) => ({ id: key, label: title }))
-        return choices.length
-          ? html`<rack-add data-group=${group} .channel=${this.name} .caption=${caption} .choices=${choices}
-              .preview=${preview} @add-effect=${(e: CustomEvent<string>) => this.add({ key: e.detail })}></rack-add>`
-          : nothing
-      }
-      if (empty) return menu('Device', 'all', () => true)
-      return html`<div class="deviceMenus" role="group" aria-label="Add a device">${sections.map(
-        ([caption, group]) => menu(caption, group, entry => groupOf(entry) === group),
-      )}</div>`
-    })
-  }
-  /** Where a device with one copy for the whole song is now. */
-  private elsewhere() {
-    const { tracks, sequence } = this.project
-    if (this.bus) return new Map<string, string>()
-    return new Map(
-      tracks.midi
-        .filter(n => n !== this.channel)
-        .flatMap(n =>
-          trackDevices(this.project, n)
-            .filter(device => device.entry.scope === 'song')
-            .map(device => [device.entry.key, sequence.channelLabel(n)] as const),
-        ),
-    )
+    const here = this.devices.map(device => device.entry.key)
+    // A circuit inside an effect, such as `strip:EQ+:classic`, goes with it.
+    const taken = (key: string) =>
+      here.some(one => key === one || (one.startsWith('strip:') && key.startsWith(one + ':')))
+    const present = new Set(entries.map(({ key }) => key).filter(taken))
+    return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
+      .present=${present} .elsewhere=${bus ? undefined : this.away}
+      .preview=${(key: string) => previewDevice(project, transport, place, key, context)}
+      @add-device=${(event: CustomEvent<DeviceChoice>) => {
+        event.stopPropagation()
+        void this.add(event.detail)
+      }}></music-add-device>`
   }
 
   private header(empty: boolean) {
@@ -466,18 +462,22 @@ export class MusicTrackChain extends SequencePanel {
           : html`<button type="button" aria-label=${`Show ${source.title}, the note source`}
               @click=${() => this.open(source)}>${source.title}${source.empty ? html` <small>empty</small>` : nothing}</button>`,
       )}</div>
-      <p class="reason" role="status">${reason}</p>
-      <div class="keys">${undo}${empty && !plainBar ? nothing : this.adder(false)}${
+      <p class="reason" role="status">${this.refusal || reason}</p>
+      <div class="keys">${undo}${empty ? nothing : this.adder()}${
         windows && !this.windowed ? this.windowKey('the device chain', false) : nothing
       }</div>
     </div>`
   }
+  /** The strips behind the notes. Only a song from before Audio To has more
+   * than one. */
+  private get strips() {
+    const to = this.project.audioTo(this.channel)
+    const behind = this.devices.flatMap(device => stripOf(device) ?? [])
+    return [...new Set<TrackId>(to === 'source' || to === 'off' ? behind : [to, ...behind])]
+  }
   /** Where the notes end and the audio begins, with the level that arrives there. */
-  private output() {
-    const { project, bus } = this
-    const strip = bus ?? project.audioTo(this.channel)
-    if (bus || strip === 'source' || strip === 'off') return nothing
-    const label = project.audioLabel(strip)
+  private output(strip: TrackId) {
+    const label = placeLabel(this.project, strip)
     return html`<div class="divider"><span>${label}</span>
       <stereo-meter compact .bus=${strip} .stage=${'Source'} .label=${label + ' input'}
         title=${`All the audio that enters ${label} · L/R peak in dBFS`} .reader=${this.reader}></stereo-meter></div>`
@@ -497,7 +497,7 @@ export class MusicTrackChain extends SequencePanel {
       )
     if (only !== undefined)
       return html`<section class="rack" style=${art}>${list(devices.filter(({ uid }) => uid === only))}</section>`
-    if (!this.windowed && this.isOut())
+    if (!this.windowed && this.windows?.isOut(this.place))
       return html`<section class="rack" aria-label=${label} style=${art}><div class="rackbar">
         <h2>Device chain</h2><p class="out">In its own window</p>
         <div class="keys"><button type="button" @click=${() => this.breakOut()}>Show window</button></div></div></section>`
@@ -512,24 +512,15 @@ export class MusicTrackChain extends SequencePanel {
       ${
         devices.length
           ? html`<div class="group">${list(devices.filter(device => !onStrip(device)))}</div>
-              ${this.output()}
-              <div class="group">${list(devices.filter(onStrip))}</div>`
-          : html`<div class="empty">${this.adder(true)}</div>`
+              ${repeat(
+                bus ? [bus] : this.strips,
+                strip => strip,
+                strip => html`${bus ? nothing : this.output(strip)}
+                  <div class="group">${list(devices.filter(device => stripOf(device) === strip))}</div>`,
+              )}`
+          : html`<div class="empty">${this.adder()}</div>`
       }
     </section>`
   }
 }
-function groupOf(entry: CatalogEntry) {
-  const { bank, id } = parseKey(entry.key)
-  if (bank === 'px' || bank === 'generator') return 'generator'
-  if (bank === 'chain') return deviceBank.get(id)?.kind ?? 'transform'
-  return entry.kind === 'modulator' ? 'monitor' : entry.kind
-}
-const sections = [
-  ['Generators', 'generator'],
-  ['Instruments', 'instrument'],
-  ['Audio FX', 'effect'],
-  ['MIDI tools', 'transform'],
-  ['Monitors', 'monitor'],
-] as const
 if (!customElements.get('music-track-chain')) customElements.define('music-track-chain', MusicTrackChain)
