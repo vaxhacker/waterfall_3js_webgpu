@@ -100,8 +100,9 @@ export class PianoRoll extends SequencePanel {
   private grid(track: number, title: string) {
     const { sequence: s, chord } = this
     const { length, notes } = s.written(track)
-    // Whose notes these are. Its own ones and its pattern can look the same.
-    const source = track + (s.routing(track).take ? ' own' : '')
+    // Whose notes these are. The pattern of a track, or the same track of another song,
+    // can look the same.
+    const source = this.transport.project.trackId(track) + (s.routing(track).take ? ' own' : '')
     return html`<roll-grid .label=${`Piano roll ${track}, ${title}`} .track=${track} .source=${source}
       .notes=${notes} .length=${length} .bar=${s.length} .beat=${beatSteps(s.signature.unit)}
       .most=${Math.min(mostSteps, mostBars * s.length)} .songKey=${s.key} .chord=${chord}

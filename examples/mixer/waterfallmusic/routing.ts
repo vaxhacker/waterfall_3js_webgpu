@@ -63,9 +63,9 @@ function readFeed(feed: MidiFeed, count: number): MidiFeed {
   return { source, stage, monitor, armed, ...(feed.onStrip ? { onStrip: true } : {}) }
 }
 
-/** The most notes one track can hold: as many as an input brings in 16 bars, so the
- * notes of any input fit. */
-export const mostNotes = 16 * 512
+/** The most notes one track can hold, 256 in each of 16 bars. All 16 tracks full make
+ * about 5 MB, and a song file takes 8. */
+export const mostNotes = 16 * 256
 
 function readTake(take: MidiTake): MidiTake {
   if (!fields(take, ['length', 'notes', 'active'])) throw TypeError('Invalid track notes')

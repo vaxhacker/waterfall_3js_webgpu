@@ -690,6 +690,7 @@ export class MusicDocuments extends EventTarget {
       current.beatUnit !== song.beatUnit ||
       !same(current.mixer?.midiNames, song.mixer?.midiNames)
     const settings = !same(current.settings, song.settings)
+    const swing = current.settings.audioSwing !== song.settings.audioSwing
     return () =>
       transport.revise(song.loop, song.loopRange, () =>
         project.revisit(
@@ -719,6 +720,8 @@ export class MusicDocuments extends EventTarget {
             this.legacyGates = gates
             if (scoreChanged) project.sequence.replaceFrom(sequence)
             else project.sequence.hold([])
+            // Swing is a setting of the studio, but it moves every note.
+            if (swing && !scoreChanged) project.sequence.timingChanged()
             // The key only helps to draw, so it alone never plans the notes again.
             if (!same(project.sequence.key, song.key)) project.sequence.setKey(song.key)
             local()

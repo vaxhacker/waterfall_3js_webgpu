@@ -739,6 +739,34 @@ test('a click after × or a cancelled drag deletes nothing, also when the notes 
   await key('Escape')
 })
 
+test('a click or a drag never carries over into another song', async t => {
+  const { music, settle, at, send, drag, roll } = await rolling(t, [four(0, 60)])
+  const { documents, history, sequence } = music
+  // The same notes on the same track, in a song that is opened and undone again.
+  sequence.renameChannel(1, 'Lead')
+  const other = documents.save()
+  sequence.renameChannel(1, 'Bass')
+  history.look()
+  documents.load(other)
+  history.look(true)
+  await settle()
+  await drag(at(1, 60), at(1, 60))
+  assert.ok(history.undo())
+  assert.equal(sequence.channelName(1), 'Bass')
+  await settle()
+  await drag(at(1, 60), at(1, 60))
+  assert.equal(roll().length, 1)
+  assert.ok(history.redo())
+  await settle()
+  send('pointerdown', at(1, 60))
+  send('pointermove', at(1, 64))
+  assert.ok(history.undo())
+  await settle()
+  send('pointerup', at(1, 64))
+  await settle()
+  assert.deepEqual(roll(), [[0, 60, 4, 100]])
+})
+
 test('a new name for the track does not end a drawing', async t => {
   const { sequence, settle, at, send, deep } = await rolling(t)
   sequence.setStep(2, 1, { note: 60, velocity: 100 })
@@ -784,7 +812,7 @@ test('the end marker keeps the notes until it goes over a bar line', async t => 
 
 test('a full track takes a chord over its own notes, and never half of one', async t => {
   // One less than it holds, and two of them are under the chord.
-  const full = Array.from({ length: 8189 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
+  const full = Array.from({ length: 4093 }, (_, i) => ({ at: 16 + (i % 512) * 0.125, length: 0.125, note: 20 + Math.floor(i / 512), velocity: 100 }))
   const { grid, deep, at, drag, roll, sequence, settle } = await rolling(t, [], 80)
   // Ten sixteenths in view. All the notes at once take this page minutes to draw.
   grid.look({ x: 0, y: 0 }, { x: 0, y: 0 }, 8, 1)
@@ -792,10 +820,10 @@ test('a full track takes a chord over its own notes, and never half of one', asy
   deep('piano-roll')[0].chord = 'Triad'
   await settle()
   await drag(at(0.1, 60), at(0.1, 60))
-  assert.equal(roll().length, 8192)
+  assert.equal(roll().length, 4096)
   assert.deepEqual(roll().slice(-3).map(([, note]) => note), [60, 64, 67])
   await drag(at(8.5, 60), at(8.5, 60))
-  assert.equal(sequence.written(1).notes.length, 8192)
+  assert.equal(sequence.written(1).notes.length, 4096)
 })
 
 test('only the latest request reveals its note source', async t => {

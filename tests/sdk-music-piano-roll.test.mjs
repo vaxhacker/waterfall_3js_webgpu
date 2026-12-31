@@ -233,10 +233,10 @@ test('a busy phrase of sixteen bars is not cut', () => {
   busy.setNotes(7, { length: all.length, notes: [...all.notes, n(0, 90)] })
   assert.equal(busy.tap(7, 'pre').filter(hit => hit.note === 77).length, 1, 'The note of the last bar is still there')
   assert.equal(busy.tap(7, 'pre').length, all.notes.length + 1)
-  const many = Array.from({ length: 8192 }, (_, i) => n(i % 384, i % 128, 0.5))
+  const many = Array.from({ length: 4096 }, (_, i) => n(i % 384, i % 128, 0.5))
   s.setNotes(1, { length: 384, notes: many })
-  assert.equal(s.written(1).notes.length, 8192)
-  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /8192/)
+  assert.equal(s.written(1).notes.length, 4096)
+  assert.throws(() => s.setNotes(1, { length: 384, notes: [...many, n(0, 0)] }), /4096/)
 })
 
 test('a delayed step plays in the first lap when its pattern does not fit the song whole', () => {
@@ -385,6 +385,19 @@ test('the key is kept, copied and changes no sound', () => {
   assert.deepEqual(copy.key, { root: 2, scale: 'Dorian' })
   assert.throws(() => s.setKey({ root: 12, scale: 'Major' }), RangeError)
   assert.throws(() => s.setKey({ root: 0, scale: 'toString' }), RangeError)
+})
+
+test('sixteen full tracks still fit in a song file', async t => {
+  const { desk } = (await import('./midi/desk-page.mjs')).musicDesk(t)
+  const { project, documents } = desk
+  const s = project.sequence
+  while (project.tracks.midi.length < 16) project.addMidiTrack()
+  s.clock(120, 24)
+  // Thirds take the most digits a time can have.
+  const notes = Array.from({ length: 4096 }, (_, i) => n(200 + (i % 550) / 3 + 1e-3, 100 + (i % 8), 0.26666666666666666, 100))
+  for (const track of project.tracks.midi) s.setNotes(track, { length: 384, notes })
+  const file = documents.save()
+  assert.ok(file.length > 4e6 && file.length < 6.5e6, file.length + ' bytes, and 8 MB is the limit')
 })
 
 test('swing stays out of the roll, and the first edit keeps it to the millisecond', async t => {

@@ -73,7 +73,7 @@ Open **Piano Roll** from the desktop or with the piano key in a track's device c
 - Drag the marker in the ruler to make the roll longer or shorter, up to 16 bars. A note drawn past the end makes it longer.
 - **Key** keeps new and moved notes in a scale and lets the arrow keys climb by its notes. It leaves the notes that are there alone and is saved with the song. **Chord** draws whole chords, built from the key when one is on.
 
-Swing, transpose, velocity and every device still apply to these notes. A track holds up to 8,192 of them.
+Swing, transpose, velocity and every device still apply to these notes. A track holds up to 4,096 of them.
 
 ## Export the song or its tracks
 
