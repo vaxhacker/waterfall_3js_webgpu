@@ -418,7 +418,7 @@ const help: Record<string, string> = {
   'chain:tideglass': 'A note envelope that moves up to eight controllers.',
   'chain:conduit': 'Sends a set of controller values at one step, with optional repeats.',
   'chain:lightlog': 'Shows and logs the notes that pass through.',
-  'chain:legowelt': 'A drum machine with sixteen pads and three kits.',
+  'chain:legowelt': 'A drum machine with sixteen pads and fourteen kits.',
   'chain:pulseforge': 'Six clock dividers that drive a stereo percussion rack.',
   'chain:etchbox': 'Kick and hat on two rings, with a pitch row for the kick and an acid voice.',
   'chain:rushcut': 'Drum patterns in bursts, with accents, ghost hits and rests.',

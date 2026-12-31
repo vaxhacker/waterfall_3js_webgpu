@@ -169,7 +169,7 @@ async function printPanelChecks(page) {
 
 async function musicScriptChecks(page) {
   const result = await page.evaluate(async () => {
-    const { script, launcher, project, sequence, transport, controls, receiver } = window.waterfallMusic
+    const { script, launcher, desktop, project, sequence, transport, controls, receiver } = window.waterfallMusic
     const run = code => script.run(code)
     const read = () => JSON.stringify([project.describe(), transport.describe()])
     const catalog=controls.describe()

@@ -79,7 +79,9 @@ export class DragNumber extends LitElement {
     this.commit()
   }
   private readonly down = (event: PointerEvent) => {
-    if (event.button || this.shadowRoot?.activeElement === this.field) return
+    // While digits are being typed, a click sets the cursor between them. At any other
+    // time the browser would only drop the highlight, and the next digit would join the number.
+    if (event.button || this.typing) return
     event.preventDefault()
     this.from = { x: event.clientX, y: event.clientY, value: this.value, moved: false }
     ;(event.currentTarget as HTMLElement).setPointerCapture(event.pointerId)

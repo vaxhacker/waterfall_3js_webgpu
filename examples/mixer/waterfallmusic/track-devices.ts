@@ -1192,6 +1192,10 @@ export function trackDevices(project: MusicProject, channel: number): readonly T
   ].map(d => identified(project, d))
 }
 
+/** How many audio effects a track goes through, in its chain and on its audio strip. */
+export const effectCount = (project: MusicProject, channel: number) =>
+  trackDevices(project, channel).filter(({ entry }) => entry.kind === 'effect').length
+
 // ── Adding ──────────────────────────────────────────────────────────────
 
 /** Nobody should have to pick an output to hear a new instrument. A track that

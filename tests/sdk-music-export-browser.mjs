@@ -184,7 +184,9 @@ try {
         p.sequence.clock(120, 16)
         p.addMidiTrack()
         kit.addDevice(p, 1, device)
-        // Both play for as long as a note is held. This one never ends.
+        // Both play for as long as a note is held. This one never ends. Left alone they wait up
+        // to half a minute between two recordings, longer than this song.
+        p.tune({ audioScriptureGap: 1, audioScriptureJitter: 0, audioApolloGap: 0 })
         p.sequence.setStep(1, 1, { note: 60, velocity: 110, gate: 100, time: 16 })
         const { decodeAudioData } = BaseAudioContext.prototype
         // Far slower than the render, which makes half a minute of sound in a few seconds.

@@ -542,6 +542,18 @@ test('the mixer shows a send for every return, and clearing them can be undone',
   assert.equal(p.sendLevel(a, 'C'), -60)
 })
 
+test('the strip of a return that has gone still draws once', t => {
+  const { p } = desk(t)
+  p.addReturn()
+  const before = returnStrips(p)
+  for (const id of ['A', 'C']) {
+    const strip = before.get(p.returnChannel(id))
+    p.removeReturn(id)
+    for (const part of ['io', 'routing']) assert.equal(typeof strip[part](), 'symbol', id + ' ' + part + ' has nothing to show')
+    assert.equal(strip.status(p.settings), '')
+  }
+})
+
 test('a return says why it is silent', t => {
   const { p, strips: [a] } = desk(t)
   p.addReturn()
