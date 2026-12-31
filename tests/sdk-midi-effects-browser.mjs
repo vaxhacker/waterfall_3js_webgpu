@@ -37,7 +37,7 @@ export async function midiEffectsChecks(page) {
   const original = await snapshot()
   const dry = await wire()
   const revision = () => page.evaluate(() => window.waterfallMusic.sequence.version)
-  // Older songs carry this rack. It is on the track while it changes something.
+  // The rack is on the track while it changes something.
   await page.evaluate(() => window.waterfallMusic.sequence.setEffects(16,{offsetMs:5}))
   const beforeOpen = await revision()
   await open()
