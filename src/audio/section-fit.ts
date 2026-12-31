@@ -4,7 +4,7 @@
  * because poles and zeros can trade places without a sound. It may also run at
  * twice the rate. Each fit here starts from its neighbor and stays as close to
  * it as the sound allows, so a filter can glide over the whole list. */
-import { isWarped, masterCoefficients, matchedEngine, sectionCoefficients, type Biquad, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
+import { isWarped, matchedEngine, sectionCoefficients, type Biquad, type MasterSection } from '@waterfallsim/sdk/audio/mastering'
 
 /** The place and damping of the poles, of the zeros, and the gain at the top,
  * in the variable of the trapezoidal rule: x = tan²(half the angle). */
