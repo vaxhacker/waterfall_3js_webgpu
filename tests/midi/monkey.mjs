@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import { isDeepStrictEqual as equal } from 'node:util'
 import { brotliDecompressSync } from 'node:zlib'
 import {
-  MusicDocuments, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
+  MusicDocuments, MusicHistory, MusicProject, MusicTransport, addable, addTo, canBypass, canRemove, constellation, devicesOn, exportPlan,
   forgetPrograms, instruments, isSource, laneOf, mixKey, mixerBuses, programSource, stepProgram,
 } from './workstation.mjs'
 
@@ -730,9 +730,51 @@ function possible({ p, docs, removed, undo, rows }, [op, at, key, value]) {
   return true
 }
 
+// The oracle is the file writer at the time of each edit, including the
+// intermediate song of a reopen. Never derive expectations from a delta.
+function branches(history, docs, saved, roll) {
+  const verify = () => identical(saved.get(history.line.at), docs.save(), 'History at ' + history.line.at)
+  const go = id => {
+    if (history.line.at !== id && !history.go(id)) throw Error('Refused history step ' + id)
+    verify()
+  }
+  const tips = [history.line.at]
+  const trail = [...saved.keys()]
+  const { sequence } = docs.project
+  for (let version = 0; version < 2; version++) {
+    go(trail[roll(Math.max(1, trail.length - 1))])
+    const tracks = docs.project.tracks.midi
+    const n = tracks[roll(tracks.length)] ?? 1
+    sequence.setChannel(n, { pan: (sequence.channel(n).pan + 1 + roll(127)) % 128 })
+    history.look()
+    sequence.clock(sequence.tempo === 300 ? 299 : sequence.tempo + 1)
+    history.look()
+    tips.push(history.line.at)
+  }
+  for (const tip of tips) {
+    go(tip)
+    const path = history.trail(tip)
+    for (const id of path.slice(1)) {
+      if (!history.undo() || history.line.at !== id) throw Error('Undo missed ' + id)
+      verify()
+    }
+    if (history.undo()) throw Error('Undo passed the start')
+    for (const id of path.reverse().slice(1)) {
+      if (!history.redo() || history.line.at !== id) throw Error('Redo missed ' + id)
+      verify()
+    }
+    if (tip && history.redo()) throw Error('Redo left its version')
+  }
+}
+
 function run(seed, count, replay, target) {
   const docs = desk(), mirror = desk()
   const empty = docs.save(), p = docs.project
+  const history = new MusicHistory(docs)
+  const saved = new Map([[0, empty]])
+  history.addEventListener('change', () => {
+    if (!saved.has(history.line.at)) saved.set(history.line.at, docs.save())
+  })
   otherSong(mirror.project)
   const state = { docs, p, mirror, empty, other: mirror.save(), saved: empty, rows: [], removed: [], loose: new Set(), most: 16 }
   p.addEventListener('tracks', () => { state.undo = undefined })
@@ -752,13 +794,17 @@ function run(seed, count, replay, target) {
       if (replay && !possible(state, action)) return { actions }
       actions.push(action)
       check(state, action, roll, replay && (i === count - 1 ? target : false))
+      history.look()
+      identical(state.saved, saved.get(history.line.at), 'Missing edit')
     }
+    branches(history, docs, saved, roll)
     return { actions }
   } catch (error) {
     return { actions, error, target: state.probe }
   } finally {
     if (previous) Object.defineProperty(globalThis, 'localStorage', previous)
     else delete globalThis.localStorage
+    history.close()
     close(mirror)
     close(docs)
   }

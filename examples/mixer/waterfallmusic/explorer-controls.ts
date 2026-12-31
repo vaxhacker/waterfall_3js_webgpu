@@ -1,0 +1,308 @@
+// Bind Explorer to the same editors, ranges, choices and writes as the
+// mixer and device faces. A field is identified inside its own device.
+import { html } from 'lit'
+import { toggleButton } from '@waterfallsim/sdk/controls/toggle'
+import { avenueDials, avenueEdit, type AvenuePatch } from '@waterfallsim/studio/scene/avenue'
+import { deviceKeys, isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { mixerBuses, mixKey } from '@waterfallsim/studio/scene/mixer'
+import type { Parameter, Settings } from '@waterfallsim/studio/scene/settings'
+import { auxKey } from '@waterfallsim/studio/scene/tape-design'
+import { vintageUnits } from '@waterfallsim/studio/scene/vintage-design'
+import { isField, settingEditor, settingLabel } from '@waterfallsim/studio/ui/catalog'
+import type { ChannelRename } from '@waterfallsim/studio/ui/channel-controls'
+import type { Field } from '@waterfallsim/studio/ui/fields'
+import '@waterfallsim/studio/ui/channel-controls'
+import '@waterfallsim/studio/ui/setting-row'
+import { canBypass, laneOf, parseKey, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
+import { devices, levelDial } from '@waterfallmusic/sdk/constellation/bank'
+import type { DeviceDial } from '@waterfallmusic/sdk/constellation/parameters'
+import { deviceBank } from '@waterfallmusic/sdk/devices/bank'
+import { generators, generatorDefaults } from '@waterfallmusic/sdk/generators/bank'
+import { control } from '@waterfallmusic/sdk/generators/controls'
+import { midiControls, type MidiControl } from '@waterfallmusic/sdk/midi-effects'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import { sendsOf } from '@waterfallmusic/sdk/return-strips'
+import { midiDials, midiFields } from '@waterfallmusic/sdk/sequence'
+import type { DevicePatch, TrackDevice } from '@waterfallmusic/sdk/track-devices'
+
+export interface SongControl {
+  key: string
+  label: string
+  view(): unknown
+}
+
+function toggle(key: string, label: string, on: boolean, set: (next: boolean) => void): SongControl {
+  return { key, label, view: () => toggleButton({ label, text: label, pressed: on }, () => set(!on)) }
+}
+
+function dial(d: DeviceDial, value: number, set: (v: number) => void): SongControl {
+  return { key: d.key, label: d.label, view: () => control(d, value, set) }
+}
+
+function studio(project: MusicProject, key: Field, label: string): SongControl {
+  return {
+    key,
+    label,
+    view: () => html`<setting-row located .field=${key} .alias=${label}
+      .settings=${project.settings} .editVisit=${project.scene}></setting-row>`,
+  }
+}
+
+function rename(label: string, value: string, write: (name: string) => void): SongControl {
+  return {
+    key: 'name',
+    label: 'Name',
+    view: () => html`<mixer-channel-name .label=${label} .value=${value} .placeholder=${label}
+      @channel-name-change=${(event: CustomEvent<ChannelRename>) => {
+        event.stopPropagation()
+        write(event.detail.name)
+      }}></mixer-channel-name>`,
+  }
+}
+
+function gate(place: Exclude<TrackId, 'Master'>, field: 'Mute' | 'Solo') {
+  return isReturn(place) ? auxKey(place, field) : mixKey(place, field)
+}
+
+export function muted(project: MusicProject, place: ChainPlace) {
+  return typeof place === 'number'
+    ? project.sequence.channel(place, false).mute
+    : place !== 'Master' && project.settings[gate(place, 'Mute')] >= 0.5
+}
+
+export function trackControls(project: MusicProject, place: ChainPlace): SongControl[] {
+  if (typeof place === 'number') {
+    const s = project.sequence,
+      part = s.channel(place, false)
+    return [
+      rename('MIDI ' + place, s.channelName(place), name => s.renameChannel(place, name)),
+      toggle('mute', 'Mute', part.mute, mute => s.setChannel(place, { mute })),
+      toggle('solo', 'Solo', part.solo, solo => s.setChannel(place, { solo })),
+      ...midiFields.map(key =>
+        dial(
+          {
+            key,
+            label: midiDials[key][0],
+            min: 0,
+            max: 127,
+            step: 1,
+            value: midiDials[key][2],
+          },
+          part[key],
+          v => s.setChannel(place, { [key]: v }),
+        ),
+      ),
+    ]
+  }
+  if (place === 'Master') return [studio(project, 'audioLevel', 'Volume')]
+  const id = project.returns.find(letter => project.returnChannel(letter) === place)
+  const channel = mixerBuses.findIndex(row => row.id === place) + 1
+  const controls = [
+    id
+      ? rename('Return ' + id, project.returnName(id), name => project.renameReturn(id, name))
+      : rename('Audio ' + channel, project.audioName(channel), name => project.renameAudio(channel, name)),
+    ...(['Mute', 'Solo'] as const).map(label => {
+      const key = gate(place, label)
+      return toggle(key, label, project.settings[key] >= 0.5, on => project.tune({ [key]: Number(on) }))
+    }),
+    studio(project, isReturn(place) ? auxKey(place, 'Level') : mixKey(place, 'Dry'), 'Level'),
+    studio(project, isReturn(place) ? auxKey(place, 'Pan') : mixKey(place, 'Pan'), 'Pan'),
+  ]
+  const from = id ?? (isReturn(place) ? undefined : place)
+  if (from)
+    for (const send of sendsOf(project, from)) {
+      if (send.blocked) continue
+      const label = 'Send · ' + send.label
+      const key = 'send-' + send.id
+      if (send.off) controls.push(toggle(key, label, false, () => send.enable?.()))
+      else if (send.param) controls.push(studio(project, send.param, label))
+      else if (send.set && send.value !== undefined)
+        controls.push(
+          dial(
+            { key, label, min: -60, max: send.max, unit: ' dB', step: 0.1, value: -60 },
+            send.value,
+            send.set,
+          ),
+        )
+    }
+  return controls
+}
+
+// File and panel limits for the 24 note cells. Suffixes start at one.
+const cells: Record<string, [string, number, number, string?]> = {
+  baseNote: ['Base note', 0, 127],
+  durationMs: ['Duration', 0, 9999, ' ms'],
+  note: ['Note', 0, 127],
+  velocity: ['Velocity', 0, 127],
+  gate: ['Gate', 1, 100, '%'],
+  bar: ['Bar', 1, 16],
+  shift: ['Shift', 0, 16],
+  time: ['Time', 1, 31],
+  delayMs: ['Delay', 0, 499, ' ms'],
+  keyPad: ['Key pad', 0, 16],
+}
+function noteDial(key: string, value: number, sampler: boolean): DeviceDial | undefined {
+  const field = key.replace(/\d+$/, '')
+  const n = key.slice(field.length)
+  const spec = cells[field]
+  if (!spec) return
+  const [name, min, max, unit = ''] = spec
+  return {
+    key,
+    label: n ? 'Step ' + n + ' · ' + name : name,
+    min,
+    step: 1,
+    value,
+    unit,
+    // Sixteen adjacent sampler pads must fit in the MIDI key range.
+    max: sampler && field === 'baseNote' ? 112 : max,
+  }
+}
+
+// A paired knob follows the Link switch of its own Avenue module.
+function avenueLink(key: string) {
+  if (key === 'fader') return 'outLink'
+  if (['trim', 'tape', 'pole'].includes(key)) return 'InputLink'
+  if (['lowPass', 'highPass', 'presence', 'lift'].includes(key)) return 'FilterLink'
+  return /\d$/.test(key) ? 'ToneLink' : 'LimiterLink'
+}
+
+function effectControls(project: MusicProject, device: TrackDevice, patch: DevicePatch, id: string) {
+  const write = (key: string, v: number) => device.settings!.write({ [key]: v })
+  if (id === 'Avenue')
+    return Object.entries(avenueDials).flatMap(([key, spec]) => {
+      const value = patch[key]
+      if (typeof value !== 'number') return []
+      const { choices, initial, ...range } = spec
+      const side = /^[LR][a-z]/.test(key) && !key.startsWith('Limiter')
+      const label = side ? key[0] + ' · ' + spec.label : spec.label
+      return [
+        dial(
+          { ...range, key, label, value: initial, ...(choices && { choices: [...choices] }) },
+          value,
+          v => {
+            const now = device.settings!.read() as AvenuePatch
+            const linked = side && !!now[avenueLink(key.slice(1))]
+            device.settings!.write(avenueEdit(now, key, v, linked))
+          },
+        ),
+      ]
+    })
+  if (id === 'EQ+') {
+    const unit = vintageUnits.find(u => u.id === patch.model)
+    return (unit?.dials ?? []).flatMap(d => {
+      const value = patch[d.key]
+      if (typeof value !== 'number') return []
+      const { stops } = d
+      if (stops)
+        return [
+          dial(
+            {
+              key: d.key,
+              label: d.label,
+              min: 0,
+              max: stops.length - 1,
+              step: 1,
+              choices: d.titles ?? stops.map(n => n + d.unit),
+              value: stops.indexOf(d.start),
+            },
+            Math.max(0, stops.indexOf(value)),
+            i => write(d.key, stops[i]!),
+          ),
+        ]
+      return [dial({ ...d, value: d.start }, value, v => write(d.key, v))]
+    })
+  }
+  // Effect programs use the names on Main. Resolve them onto this strip,
+  // where the available dials and their ranges can be different.
+  const keys: Partial<Record<string, Parameter>> = deviceKeys(device.bus!)
+  return Object.keys(patch).flatMap(name => {
+    const key = keys[name]
+    if (!key || !isField(key)) return []
+    const label = settingLabel(isField(name) ? name : key)
+      .split(' · ')
+      .at(-1)!
+    return [
+      {
+        key,
+        label,
+        view: () => html`<setting-row located .field=${key} .alias=${label} .settings=${project.settings}
+        .editVisit=${project.scene} @tune=${(e: CustomEvent<Partial<Settings>>) => {
+          e.stopPropagation()
+          const value = e.detail[key]
+          if (value !== undefined) write(name, value)
+        }}></setting-row>`,
+      },
+    ]
+  })
+}
+
+export function deviceControls(project: MusicProject, device: TrackDevice): SongControl[] {
+  const controls = canBypass(device)
+    ? [toggle('power', 'Power', !device.bypassed, on => device.setBypassed(!on))]
+    : []
+  const { settings } = device
+  if (!settings) return controls
+  const { bank, id } = parseKey(device.entry.key)
+  const patch = settings.read()
+  if (bank === 'strip') return [...controls, ...effectControls(project, device, patch, id)]
+  if (bank === 'studio' || bank === 'wf33') {
+    for (const key of Object.keys(patch)) {
+      if (!isField(key) || settingEditor(key).kind === 'structured') continue
+      const full = settingLabel(key)
+      const name = full.startsWith(device.entry.title)
+        ? full.slice(device.entry.title.length).replace(/^\s*·?\s*/, '')
+        : full
+      controls.push(studio(project, key, name || full))
+    }
+    return controls
+  }
+  const generator = bank === 'generator' && generators[id]
+  if (generator) {
+    const lane = laneOf(device)
+    const state = project.sequence.generator(lane)
+    const values = { ...generatorDefaults(generator), ...state.patches[id] }
+    for (const d of generator.dials)
+      if (!d.actionOnly && !d.hidden)
+        controls.push(
+          dial(d, values[d.key]!, v => {
+            // A preset may omit the generator's timing and source controls.
+            const now = project.sequence.generator(lane)
+            now.patches[id] = { ...values, ...now.patches[id], [d.key]: v }
+            project.sequence.setGenerator(lane, now)
+          }),
+        )
+    return controls
+  }
+  const spec = bank === 'constellation' ? devices[id] : bank === 'chain' ? deviceBank.get(id) : undefined
+  if (bank === 'constellation') {
+    const slot = project.constellation[id]
+    if (slot)
+      controls.push(
+        dial({ ...levelDial(devices[id]!), key: 'slot-level' }, slot.level, level => {
+          const rack = project.constellation
+          project.setConstellation({ ...rack, [id]: { ...rack[id]!, level } })
+        }),
+      )
+  }
+  const dials = new Map<string, DeviceDial>(spec?.dials.map(d => [d.key, d] as const))
+  for (const [key, value] of Object.entries(patch)) {
+    if (typeof value !== 'number') continue
+    let d = dials.get(key)
+    if (bank === 'px' || bank === 'sampler') d = noteDial(key, value, bank === 'sampler')
+    else if (!spec && Object.hasOwn(midiControls, key)) {
+      const { label, min, max, unit } = midiControls[key as MidiControl]
+      d = {
+        key,
+        label,
+        unit,
+        value,
+        step: 1,
+        min: key === 'highNote' ? Number(patch.lowNote) : min,
+        max: key === 'lowNote' ? Number(patch.highNote) : max,
+      }
+    }
+    if (d && !d.actionOnly && !d.hidden) controls.push(dial(d, value, v => settings.write({ [key]: v })))
+  }
+  return controls
+}

@@ -118,6 +118,7 @@ export class MidiSampler extends EventTarget {
   private setTrack(channel: number, track: number) {
     const before = this.routing.channel
     this.tracks.set(channel, track)
+    this.checkpoint = undefined
     if (before !== this.routing.channel) this.changed()
   }
   /** The track on this channel is gone. Call the result when it returns. */
@@ -140,6 +141,7 @@ export class MidiSampler extends EventTarget {
   /** Take the input of another song. The pads stay, and earlier steps no
    * longer name a track, because the tracks they named belong to the last song. */
   install(channel: number) {
+    this.checkpoint = undefined
     const kept = this.routing.channel === channel ? channel : 0
     for (const n of padNumbers) if (n !== kept) this.tracks.set(n, ++this.trackCount)
     this.route({ channel })
@@ -147,6 +149,29 @@ export class MidiSampler extends EventTarget {
   get routing(): SamplerRouting {
     const { channel, track, baseNote, keyPad } = this.history.value
     return { channel: track === this.trackOn(channel) ? channel : 0, baseNote, keyPad }
+  }
+
+  /** A branch shares immutable takes with the pad editor. Keep its own
+   * undo position too, so a pad Undo can itself be undone. */
+  private checkpoint: ReturnType<MidiSampler['remember']> | undefined
+  private remember() {
+    const history = this.history.snapshot()
+    const tracks = new Map(this.tracks)
+    const sources = new Set(history.values.flatMap(bank => bank.pads.flatMap(slot => slot?.source ?? [])))
+    return {
+      current: this.history.value,
+      sources,
+      restore: () => {
+        this.history = DocumentHistory.restore(history, bank => bank as Bank)
+        this.tracks.clear()
+        for (const [channel, track] of tracks) this.tracks.set(channel, track)
+        this.changed()
+      },
+    }
+  }
+  rememberPads() {
+    this.checkpoint ??= this.remember()
+    return this.checkpoint
   }
 
   /** Take over another sampler's bank and input. Its sounds are shared, since
@@ -216,6 +241,7 @@ export class MidiSampler extends EventTarget {
   }
 
   private changed() {
+    this.checkpoint = undefined
     this.stopAudition()
     this.dispatchEvent(new Event('change'))
   }

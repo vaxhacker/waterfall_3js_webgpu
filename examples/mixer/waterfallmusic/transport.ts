@@ -560,7 +560,8 @@ export class MusicTransport extends EventTarget {
     this.project.sampler.stopAudition()
   }
   private readonly clipsChanged = () => {
-    this.recue(this.position)
+    if (this.revising) this.takesChanged = true
+    else this.recue(this.position)
   }
   private state: 'stopped' | 'starting' | 'playing' | 'paused' = 'stopped'
   private repeat = true
@@ -768,7 +769,71 @@ export class MusicTransport extends EventTarget {
   private notify() {
     this.dispatchEvent(new Event('change'))
   }
+  private revising = false
+  private takesChanged = false
+  /** A checked edit may replace the clock and score together. Keep the
+   * device, meters and running timer. A normal seek would close all three. */
+  revise(loop: boolean, range: StepRange | undefined, apply: () => boolean) {
+    const { project } = this
+    const legacy = project.instruments.legacy
+    const duration = this.duration
+    const previous = this.wish
+    this.takesChanged = false
+    this.revising = true
+    try {
+      if (!apply()) return false
+    } finally {
+      this.revising = false
+    }
+    this.midi.stop()
+    project.sampler.stopAudition()
+    project.clips.events.dispatchEvent(new Event('stop-preview'))
+    const { sequence, audio } = project
+    // A replacement print can have exactly the duration of its predecessor.
+    const changed = this.takesChanged || this.repeat !== loop || this.tempo !== sequence.tempo ||
+      this.barLength !== sequence.length || duration !== this.duration || legacy !== project.instruments.legacy
+    // Read the running position on the old clock. An edit to tempo preserves
+    // the beat, even when validating the score took more than one frame.
+    const cue = this.position * this.tempo / sequence.tempo
+    this.tempo = sequence.tempo
+    this.span = sequence.seconds
+    this.barLength = sequence.length
+    this.repeat = loop
+    this.wish = range
+    const ctx = audio.context
+    if (!this.playing || !ctx) {
+      if (changed) this.offset = loop ? cue % this.duration : Math.min(cue, this.duration)
+    } else if (changed) {
+      clearTimeout(this.pending)
+      this.pending = undefined
+      this.cancelRecall(true)
+      this.offset = cue % this.duration
+      this.start = Math.max(this.start, ctx.currentTime)
+      this.gates?.close()
+      this.rack?.close()
+      this.voices?.close()
+      this.metronome.stop()
+      this.activePatch = project.receiver.staticPatch(project.performance)
+      const parts = this.renderFrom(this.fitted ? 0 : sequence.lapNumber(this.offset))
+      this.keepRender(parts)
+      const playing = this.stopVoice
+      this.scheduleParts(ctx, parts, this.loopFromHere())
+      playing?.(true)
+      this.tickOn()
+    } else {
+      this.cancelRecall(true)
+      this.edited(new Event('change'))
+      if (loop && (previous?.start !== range?.start || previous?.length !== range?.length)) this.moveLoop()
+      else {
+        this.midi.schedule(this.clock!, ctx.currentTime)
+        this.gates?.schedule()
+      }
+    }
+    this.notify()
+    return true
+  }
   private edited = (event: Event) => {
+    if (this.revising) return
     if (event instanceof AudioRoutingChange) {
       // A mixer edge can make an armed capture feed its own input.
       const ctx = this.project.audio.context
@@ -922,30 +987,8 @@ export class MusicTransport extends EventTarget {
       this.keepRender(parts)
       this.previous = ctx.currentTime
       this.start = this.previous + 0.055 + countIn * sequence.length * sixteenth(sequence)
-      const origin = this.start - this.offset
-      this.activeDuration = this.duration
-      const end = this.repeat ? Infinity : origin + this.activeDuration
-      this.clock = { start: this.start, origin, end, loop }
-      this.pass = this.passAt(this.start)
-      // The device, not the next paint or timer, silences the complete mix.
-      audio.playbackWindow(this.start, end)
-      this.project.update(this.offset, 0, origin)
+      this.scheduleParts(ctx, parts, loop)
       if (ticket !== this.ticket) return
-      this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
-      this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock)
-      this.rack = startRack(this.project, audio, ctx, this.start, origin, end, end, loop)
-      this.voices = clips(
-        audio,
-        ctx,
-        this.project,
-        this.start,
-        this.offset,
-        true,
-        this.repeat ? this.duration : 0,
-        undefined,
-        loop?.jumps ? this.cutClip : undefined,
-      )
-      this.midi.schedule(this.clock, ctx.currentTime)
       this.state = 'playing'
       this.tickOn()
       this.timer = window.setInterval(this.tick, 16)
@@ -956,6 +999,35 @@ export class MusicTransport extends EventTarget {
       this.error = (error as Error).message
       this.notify()
     }
+  }
+  /** Schedule from the current offset on the existing audio clock. */
+  private scheduleParts(ctx: AudioContext, parts: ReturnType<typeof renderParts>, loop: LoopClock | undefined) {
+    const { audio } = this.project
+    const { ticket } = this
+    const origin = this.start - this.offset
+    this.activeDuration = this.duration
+    const end = this.repeat ? Infinity : origin + this.activeDuration
+    this.clock = { start: this.start, origin, end, loop }
+    this.pass = this.passAt(this.start)
+    // The device, not the next paint or timer, silences the complete mix.
+    audio.playbackWindow(this.start, end)
+    this.project.update(this.offset, 0, origin)
+    if (ticket !== this.ticket) return
+    this.gates = new MidiGates(this.project, audio, ctx, origin, this.start, end, loop)
+    this.stopVoice = startParts(audio, ctx, parts, this.start, this.clock)
+    this.rack = startRack(this.project, audio, ctx, this.start, origin, end, end, loop)
+    this.voices = clips(
+      audio,
+      ctx,
+      this.project,
+      this.start,
+      this.offset,
+      true,
+      this.repeat ? this.duration : 0,
+      undefined,
+      loop?.jumps ? this.cutClip : undefined,
+    )
+    this.midi.schedule(this.clock, ctx.currentTime)
   }
   togglePlayback = () => {
     if (this.playing || this.starting) this.pause()

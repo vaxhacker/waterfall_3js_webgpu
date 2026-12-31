@@ -5,7 +5,7 @@ import { icon, type Icon } from '@waterfallsim/studio/ui/icons'
 
 const glyphs = {
   calculator: 'calculator', back: 'left', forward: 'right', play: 'play', pause: 'pause', enlarge: 'expand',
-  stepback: 'left', step: 'right',
+  stepback: 'left', step: 'right', undo: 'undo', redo: 'redo',
   scene: 'open', diagrams: 'sliders', atlas: 'pin', scale: 'layers', page: 'right',
 } as const satisfies Record<string, Icon>
 

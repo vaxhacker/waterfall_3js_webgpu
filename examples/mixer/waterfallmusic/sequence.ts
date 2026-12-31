@@ -760,14 +760,20 @@ export class StepSequence extends EventTarget {
   get canUndoRouting() {
     return !!this.previousRoutes
   }
+  /** Keep the single routing undo with its branch. A route edit replaces
+   * the wiring, so the checkpoint can share the old arrays. */
+  routingUndo() {
+    return this.previousRoutes
+  }
+  restoreRoutingUndo(previous: ReturnType<StepSequence['routingUndo']>) {
+    this.previousRoutes = previous
+  }
   undoRouting() {
     if (!this.previousRoutes) return
     const { routes, channels, layers } = this.previousRoutes
     this.routes = routes
-    this.layers = layers
-    this.outputs.forEach((track, i) => {
-      track.channel = channels[i]!
-    })
+    this.layers = layers.slice()
+    this.outputs = this.outputs.map((track, i) => ({ ...track, channel: channels[i]! }))
     this.previousRoutes = undefined
     this.changed()
   }
@@ -845,6 +851,24 @@ export class StepSequence extends EventTarget {
   }
   get version() {
     return this.revision + this.previewEdits
+  }
+  // A file row depends on these immutable values. The bank itself can
+  // change in place, so compare its active slot, delay and pattern objects.
+  // Keep the data private: the writer only gets an identity for reuse.
+  protected rowParts(i: number): unknown[] {
+    const bank = this.banks[i]!
+    return [this.parts[i], this.outputs[i], this.layers[i], this.racks[i],
+      this.sources[i], this.chains[i], this.routes[i], bank, bank.playing, bank.delayMs, ...bank.slots.values()]
+  }
+  private readonly rowKeys = new Map<number, { parts: unknown[]; key: object }>()
+  rowKey(n: number) {
+    const parts = this.rowParts(address(n))
+    const old = this.rowKeys.get(n)
+    if (old && old.parts.length === parts.length && parts.every((part, i) => old.parts[i] === part))
+      return old.key
+    const key = {}
+    this.rowKeys.set(n, { parts, key })
+    return key
   }
   get tempo() {
     return this.bpm
@@ -1005,7 +1029,8 @@ export class StepSequence extends EventTarget {
     return () => {
       this.names[i] = taken.name
       this.parts[i] = taken.part
-      this.banks[i] = taken.bank
+      // The removal may still be reachable on another branch.
+      this.banks[i] = { ...taken.bank, slots: new Map(taken.bank.slots) }
       this.racks[i] = taken.rack
       this.sources[i] = taken.source
       this.chains[i] = taken.chain

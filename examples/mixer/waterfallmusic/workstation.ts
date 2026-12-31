@@ -9,6 +9,10 @@ import { offerPage, type AppCommand } from '@waterfallsim/sdk/automation'
 import { launcherOnly } from '@waterfallsim/studio/ui/events'
 import { omitParameters, omitSimulationSources } from '@waterfallsim/studio/ui/input-routing'
 import { MusicDocuments, documentsApp } from '@waterfallmusic/sdk/documents'
+import { MusicHistory } from '@waterfallmusic/sdk/history'
+import { historyApp, historyKeys } from '@waterfallmusic/sdk/history-window'
+import { historyInput } from '@waterfallmusic/sdk/history-input'
+import { explorerApp } from '@waterfallmusic/sdk/explorer'
 import { exportApp } from '@waterfallmusic/sdk/export-window'
 import { holdPattern, releasePatterns } from '@waterfallmusic/sdk/pattern-slot'
 import { MusicScript, musicScriptApp } from '@waterfallmusic/sdk/script'
@@ -112,6 +116,7 @@ export function createWorkstation(
   shell.setAttribute('data-internal-sources', '')
   const desktop = shell.desktop
   const documents = new MusicDocuments(project, transport)
+  const history = new MusicHistory(documents, clips)
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
@@ -177,7 +182,7 @@ export function createWorkstation(
     @open-instrument=${(e: CustomEvent<AppId>) => openInstrument(e.detail)}
     @open-input=${(e: CustomEvent<InputJump>) => openInput(e.detail)}
     @open-mixer=${(e: CustomEvent<Field | null>) => openMixer(e.detail)}
-    @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>`
+    @open-extension=${(e: CustomEvent<string>) => launcher.open(e.detail)}></instrument-menu>${historyKeys(history)}`
   shell.toolbar = () =>
     html`<music-dock>
       <music-input-status .transport=${transport}></music-input-status>
@@ -240,6 +245,15 @@ export function createWorkstation(
   }
   desktop.install(
     documentsApp(documents),
+    historyApp(history),
+    explorerApp(project, (place, uid) => {
+      if (uid) void windows.open(place, uid)
+      else if (typeof place === 'number') void shell.launch('midi', () => midi.value?.select(place))
+      else {
+        if (project.returns.some(id => project.returnChannel(id) === place)) showReturns(true)
+        void shell.launch('mixer', async () => { await sound.value?.selectSource(place) })
+      }
+    }),
     exporter.app,
     musicScriptApp(script, () => shell.requestUpdate()),
     {
@@ -397,6 +411,8 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  historyInput(shell, history, attachControllers, scope.signal)
+  history.addEventListener('change', refresh, { signal: scope.signal })
   if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
@@ -513,6 +529,7 @@ export function createWorkstation(
     if (scope.signal.aborted) return
     revoke?.()
     automation.close()
+    history.close()
     windows.close()
     forgetRemoval(project)
     disconnect()
@@ -549,6 +566,7 @@ export function createWorkstation(
     script,
     automation,
     documents,
+    history,
     sequence,
     receiver,
     transport,

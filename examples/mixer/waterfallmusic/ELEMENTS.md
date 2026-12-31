@@ -28,6 +28,11 @@ send has a setting in `param`, or a `value` and `set`. With `off` a press calls
 `enable`. The reason in `blocked` disables the dial. `returnStrips(project)` and
 `sendsOf(project, id)` from `@waterfallmusic/sdk/return-strips` build both.
 
+## Song windows
+
+- `music-history` from `@waterfallmusic/sdk/history-window` takes the desk's `.history` and shows its searchable steps and branches.
+- `music-explorer` from `@waterfallmusic/sdk/explorer` takes `.project` and a `.visit(place, uid?)` callback to open a mixer track or device. Host it inside the desk's Studio `tune` and mapping event handlers.
+
 ## Two independent instruments
 
 Give each panel a shadow root so its SVG references and styles stay local.

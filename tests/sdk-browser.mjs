@@ -1101,7 +1101,8 @@ async function musicControls(page, mobile) {
   assert.ok(snapshot.dials['@studio.audioEqLowCut'])
   assert.equal(snapshot.dials['@midi2.pan'].max, 127)
   const ids = [...Object.keys(snapshot.commands), ...Object.keys(snapshot.dials)]
-  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq|history)$/.test(id)), [])
+  assert.deepEqual(ids.filter(id => /^@track|^@open\.(?:clips|eq)$/.test(id)), [])
+  assert.ok(ids.includes('@open.history') && ids.includes('@open.explorer'))
   assert.equal(await level(), 100)
   const old = await page.evaluate(() => localStorage.getItem('waterfallsim.bindings.v2'))
   await button('+ Learn').click()

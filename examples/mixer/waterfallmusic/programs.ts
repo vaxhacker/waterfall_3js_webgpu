@@ -369,6 +369,11 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
       if (!row) throw Error('This preset is gone.')
       settings.write(structuredClone(row.patch) as Patch)
       lastOf(device).set(at(), id)
+      // The bank stays user-owned. Only name the resulting song edit.
+      if (device.project instanceof MusicProject)
+        device.project.dispatchEvent(new CustomEvent('device-program', {
+          detail: device.entry.title + ' · ' + row.name,
+        }))
     },
     /** A name in the User bank is replaced. */
     save(name) {

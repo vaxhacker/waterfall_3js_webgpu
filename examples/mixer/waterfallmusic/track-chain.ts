@@ -138,7 +138,9 @@ export class MusicTrackChain extends SequencePanel {
   /** The devices that another window draws. */
   private out: ReadonlyMap<string, DeviceWindow> = new Map()
 
+  private revisiting = false
   private readonly renew = () => {
+    this.revisiting ||= !!this.project?.revisiting
     this.stale = true
     this.requestUpdate()
   }
@@ -181,6 +183,7 @@ export class MusicTrackChain extends SequencePanel {
     if (!this.stale && !changed.has('channel') && !changed.has('bus')) return
     this.stale = false
     this.notice()
+    this.revisiting = false
     this.out = this.windows?.elsewhere(this.place, this.windowed) ?? new Map()
     const { project, channel, transport } = this
     if (this.bus || !placeExists(project, channel)) return
@@ -207,7 +210,7 @@ export class MusicTrackChain extends SequencePanel {
     const uids = this.devices.map(device => device.uid)
     const known = seen.get(this.place)
     seen.set(this.place, new Set(uids))
-    if (!known || !uids.some(uid => !known.has(uid))) return
+    if (this.revisiting || !known || !uids.some(uid => !known.has(uid))) return
     for (const uid of uids)
       if (!known.has(uid)) folded.delete(uid)
       else if (!kept.has(uid)) folded.add(uid)

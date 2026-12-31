@@ -14,7 +14,7 @@ const labels: readonly (readonly [SheetColumn, string])[] = [
   ['step', '#'], ['time', 'Time'], ['name', 'Step'], ['before', 'Before'], ['after', 'After'], ['changes', 'Changes'], ['place', 'Window'],
   ['scene', 'Scene'], ['input', 'Input'], ['control', 'Control'], ['from', 'From'], ['state', 'State'],
 ]
-const columns = labels.map(([id, name]) => ({ id, name }))
+const usual = labels.map(([id, name]) => ({ id, name }))
 
 /** Steps as a spreadsheet: one line each, sorted by any column.
  *
@@ -23,10 +23,12 @@ const columns = labels.map(([id, name]) => ({ id, name }))
  */
 export class StepSheet extends LitElement {
   static override properties: PropertyDeclarations = {
+    columns: { attribute: false },
     rows: { attribute: false }, selected: {}, column: { state: true }, down: { state: true },
   }
   static override styles = [...foundation, gridStyles, styles]
   declare rows: readonly SheetRow[]
+  declare columns?: readonly { id: SheetColumn; name: string }[]
   declare selected: string
   declare private column: SheetColumn
   declare private down: boolean
@@ -63,6 +65,7 @@ export class StepSheet extends LitElement {
     return row[column] || (column === 'step' ? '0' : '')
   }
   protected override render() {
+    const columns = this.columns ?? usual
     const active = this.sorted.findIndex(({ id }) => id === this.selected)
     const { rows, from, before, after } = this.window.slice(this.sorted)
     const room = (height: number) => html`<tr role="none" style=${`height:${height}px`}></tr>`

@@ -72,6 +72,9 @@ export class DeviceWindows extends EventTarget {
   private readonly prune = () => {
     const { project } = this.transport
     for (const [id, view] of [...this.views]) {
+      // A history jump can cross a file open or move a device off a track
+      // that disappears. Follow its surviving address before pruning.
+      if (project.revisiting) view.owner = project.trackId(view.place)
       if (view.owner !== project.trackId(view.place)) {
         this.shell.desktop.close(id)
         continue
