@@ -341,29 +341,49 @@ export function programSource(device: TrackDevice): ProgramSource | undefined {
   }
 }
 
-// Presets come from a device that exists. This song never plays and is never saved.
-let spare: MusicProject | undefined
+/** A song that never plays and is never saved, with one device in it. The
+ * picker shows the presets and the face of a device from here, so the song that
+ * is open stays as it is. */
+export class DeviceStage {
+  private made?: MusicProject
+  get project() {
+    if (!this.made) {
+      this.made = new MusicProject()
+      this.made.addMidiTrack()
+    }
+    return this.made
+  }
+  /** Where a device for this place stands here. Master holds what any strip can. */
+  place(place: ChainPlace, key: string): ChainPlace {
+    return typeof place === 'number' && key !== avenue.key ? 1 : 'Master'
+  }
+  /** Put a new one there. Undefined when it does not go in this place. */
+  put(place: ChainPlace, key: string): TrackDevice | undefined {
+    const { project } = this
+    const on = this.place(place, key)
+    const here = () => devicesOn(project, on)
+    for (const device of here()) if (canRemove(device)) device.remove()
+    try {
+      // Steps are on every track already.
+      const uid = here().find(({ entry }) => entry.key === key)?.uid ?? addTo(project, on, key)
+      const device = here().find(device => device.uid === uid)
+      // The last program of each device is known by its uid. This is no device
+      // of the open song, so it needs one of its own.
+      return device && { ...device, uid: 'stage:' + uid }
+    } catch (error) {
+      if (error instanceof RangeError) return undefined
+      throw error
+    }
+  }
+}
+const shelf = new DeviceStage()
 const sources = new Map<string, ProgramSource | undefined>()
 /** The presets that a device will have once it is added, for the picker. */
 export function programsFor(place: ChainPlace, key: string): readonly Program[] {
-  const on = key === avenue.key ? 'Master' : typeof place === 'number' ? 1 : place
-  const name = (typeof place === 'number' ? '' : 'strip ') + key
+  const name = shelf.place(place, key) + ' ' + key
   if (!sources.has(name)) {
-    if (!spare) {
-      spare = new MusicProject()
-      spare.addMidiTrack()
-    }
-    try {
-      const here = () => devicesOn(spare!, on)
-      // Steps are on every track already.
-      const uid = here().find(({ entry }) => entry.key === key)?.uid ?? addTo(spare, on, key)
-      const added = here().find(device => device.uid === uid)
-      sources.set(name, added && programSource(added))
-      if (added && canRemove(added)) added.remove()
-    } catch (error) {
-      if (!(error instanceof RangeError)) throw error
-      sources.set(name, undefined)
-    }
+    const device = shelf.put(place, key)
+    sources.set(name, device && programSource(device))
   }
   return sources.get(name)?.list() ?? []
 }

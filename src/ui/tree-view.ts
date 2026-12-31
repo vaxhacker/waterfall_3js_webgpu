@@ -14,6 +14,11 @@ export interface TreeNode {
   /** Quiet text after the label, such as a state. */
   readonly note?: string | undefined
   readonly count?: number | undefined
+  /** Quieter than the rows around it. An `off` row is also announced as not
+   * available, but stays in reach. Say why in `tip`. */
+  readonly dim?: 'soft' | 'off' | undefined
+  /** A tooltip on the row, read out as its description. */
+  readonly tip?: string | undefined
   /** The node has a body, supplied by the owner in the slot named `id`. */
   readonly filled?: boolean | undefined
   readonly children?: readonly TreeNode[] | undefined
@@ -61,6 +66,8 @@ interface Row {
  *
  * @fires toggle-node {id, open}
  * @fires choose-node id
+ * @fires focus-node id, when the keyboard moves to a row. A focus event from
+ *   one row to the next does not leave this element.
  */
 export class TreeView extends LitElement {
   static override properties: PropertyDeclarations = {
@@ -136,6 +143,7 @@ export class TreeView extends LitElement {
   async focusNode(id: string, block?: ScrollLogicalPosition) {
     const item = await this.showNode(id, block)
     item?.focus({ preventScroll: true })
+    if (item) emit(this, 'focus-node', id)
     return !!item
   }
   override focus(options?: FocusOptions) {
@@ -253,7 +261,7 @@ export class TreeView extends LitElement {
   }
   private branch(nodes: readonly TreeNode[], level: number, path: string, built: ReadonlySet<TreeNode>): unknown {
     return repeat(nodes.filter((node) => built.has(node)), ({ id }) => id, (node, i) => {
-      const { id, label, note, count, filled, children } = node
+      const { id, label, note, count, dim, tip, filled, children } = node
       const folder = this.opens(node)
       const open = folder && this.expanded.has(id)
       // A place in the tree, so it stays unique if a label is there twice.
@@ -261,16 +269,18 @@ export class TreeView extends LitElement {
       const decor = this.decorate?.(node)
       const detail = decor?.editor ? undefined : this.detail?.(node, open)
       const action = this.action?.(node)
-      return html`<li role="treeitem" ?data-fields=${decor?.fields} data-id=${id} aria-labelledby=${key} aria-describedby=${detail ? `${key}-more` : nothing}
+      const described = [tip && `${key}-tip`, detail && `${key}-more`].filter(Boolean).join(' ')
+      return html`<li role="treeitem" ?data-fields=${decor?.fields} data-id=${id} aria-labelledby=${key} aria-describedby=${described || nothing}
           aria-level=${level} aria-setsize=${nodes.length} aria-posinset=${i + 1} aria-expanded=${folder ? open : nothing}
           aria-selected=${this.picks ? id === this.selected : nothing} aria-keyshortcuts=${action && decor?.actionKey ? decor.actionKey : nothing}
-          tabindex=${id === this.active ? 0 : -1}>
-        <div class="row" ?data-marked=${decor?.marked} draggable=${decor?.drag && !decor.editor ? 'true' : nothing} @click=${(e: Event) => this.press(e, node)}
+          aria-disabled=${dim === 'off' ? 'true' : nothing} tabindex=${id === this.active ? 0 : -1}>
+        <div class="row" ?data-marked=${decor?.marked} data-dim=${dim ?? nothing} title=${tip ?? nothing} draggable=${decor?.drag && !decor.editor ? 'true' : nothing} @click=${(e: Event) => this.press(e, node)}
           @dblclick=${(e: Event) => { if (this.picks && !(e.target as Element).closest('.twist, .action')) this.toggle(node) }}>
           <span class="twist">${folder ? icon('right', 14) : nothing}</span>${this.symbol?.(node) ?? nothing}
-          ${decor?.editor ?? html`<span class="label" id=${key} title=${this.picks ? label : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>`}
+          ${decor?.editor ?? html`<span class="label" id=${key} title=${this.picks ? (tip ? `${label} · ${tip}` : label) : nothing}>${label}${note ? html`<span class="gap">, </span><small>${note}</small>` : nothing}</span>`}
           ${action ? html`<span class="action">${action}</span>` : nothing}
           ${detail ? html`<span class="detail" id=${`${key}-more`}>${detail}</span>` : nothing}
+          ${tip ? html`<span hidden id=${`${key}-tip`}>${tip}</span>` : nothing}
           ${count !== undefined ? html`<small class="count" aria-hidden="true">${count}</small>` : nothing}
         </div>
         ${open && filled && !this.picks ? html`<div class="body" @focusin=${() => (this.active = id)}><slot name=${id}></slot></div>` : nothing}

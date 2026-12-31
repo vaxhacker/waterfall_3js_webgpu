@@ -1,5 +1,5 @@
 import { searchEntry, searchQuery } from '@waterfallsim/sdk/search'
-import type { CatalogEntry, DeviceKind } from '@waterfallmusic/sdk/track-devices'
+import type { CatalogEntry, DeviceKind, Program } from '@waterfallmusic/sdk/track-devices'
 
 /** The kinds in the order a signal meets them. */
 export const kindNames: Readonly<Record<DeviceKind, string>> = {
@@ -17,7 +17,7 @@ export interface IndexedDevice {
   readonly title: Terms
   readonly tagWords: readonly string[]
   readonly folderWords: readonly string[]
-  /** Title, tags and folder. */
+  /** Title, tags, folder and the other words for it. */
   readonly labels: Terms
   /** All of that and the help. */
   readonly all: Terms
@@ -28,14 +28,14 @@ export function indexDevices(entries: readonly CatalogEntry[]): readonly Indexed
   const folders = [...new Set(entries.map(folderPlace))]
   return entries
     .map(entry => {
-      const { title, tags, folder, help } = entry
+      const { title, tags, folder, help, words = [] } = entry
       return {
         entry,
         title: searchEntry(title, []),
         tagWords: wordsOf(tags),
         folderWords: wordsOf([folder]),
-        labels: searchEntry(title, [...tags, folder]),
-        all: searchEntry(title, [...tags, folder], help),
+        labels: searchEntry(title, [...tags, folder, ...words]),
+        all: searchEntry(title, [...tags, folder, ...words], help),
       }
     })
     .sort(
@@ -67,30 +67,100 @@ export function nearly(typed: string, word: string) {
   return Math.min(...last) <= slips
 }
 
-/** What people call things. A word here also finds these folders and tags,
- * after everything that carries the word itself. */
+/** What people call things. A word or phrase here also finds these folders and
+ * tags, after everything that carries the words themselves. */
 export const synonyms: Readonly<Record<string, readonly string[]>> = {
-  verb: ['reverb'],
-  room: ['reverb'],
-  hall: ['reverb'],
-  echo: ['delay'],
-  equalizer: ['eq'],
-  equaliser: ['eq'],
-  compressor: ['dynamics'],
-  compression: ['dynamics'],
-  limiter: ['dynamics'],
-  drive: ['distortion'],
-  overdrive: ['distortion'],
-  fuzz: ['distortion'],
-  saturation: ['distortion'],
+  '808': ['drums', 'bass'],
+  accent: ['velocity'],
+  ambient: ['pad', 'drone', 'texture'],
+  arp: ['arpeggio'],
+  arpeggiator: ['arpeggio'],
+  atmosphere: ['pad', 'drone', 'texture'],
+  automation: ['lfo', 'macro'],
+  bassline: ['bass'],
+  beat: ['drums'],
+  'beat repeat': ['slices'],
+  breakbeat: ['drums', 'slices'],
+  cc: ['expression'],
+  chance: ['random'],
+  chime: ['bells'],
+  choir: ['voice'],
+  chop: ['slices'],
   chorus: ['modulation'],
+  compression: ['dynamics'],
+  compressor: ['dynamics'],
+  dice: ['random'],
+  drive: ['distortion'],
+  'drum machine': ['drums'],
+  ducking: ['sidechain'],
+  dynamics: ['velocity'],
+  echo: ['delay'],
+  'envelope follower': ['sidechain'],
+  eq: ['filter'],
+  equaliser: ['eq'],
+  equalizer: ['eq'],
+  euclidean: ['rhythm'],
   flanger: ['modulation'],
+  fuzz: ['distortion'],
+  gate: ['length', 'tremolo'],
+  generative: ['generator'],
+  groove: ['timing', 'rhythm'],
+  guitar: ['distortion'],
+  hall: ['reverb'],
+  harmony: ['chords'],
+  human: ['humanize'],
+  infinite: ['freeze'],
+  legato: ['length'],
+  limiter: ['dynamics'],
+  'lo fi': ['vintage'],
+  lofi: ['vintage'],
+  modulation: ['lfo'],
+  mpe: ['expression'],
+  octave: ['pitch'],
+  organ: ['vintage'],
+  overdrive: ['distortion'],
+  pan: ['tremolo'],
+  percussion: ['drums'],
   phaser: ['modulation'],
+  piano: ['keys'],
+  probability: ['random'],
+  progression: ['chords'],
+  quantize: ['timing'],
+  robotic: ['humanize'],
+  room: ['reverb'],
+  saturation: ['distortion'],
+  scale: ['pitch'],
+  sequencer: ['steps'],
+  shimmer: ['reverb'],
+  soundscape: ['nature', 'texture'],
+  staccato: ['length'],
+  strum: ['chords'],
+  stutter: ['slices'],
+  tape: ['vintage'],
+  transpose: ['pitch'],
+  verb: ['reverb'],
+  vocal: ['voice'],
+  wobble: ['lfo'],
 }
 const singular = (word: string) => (word.length > 2 ? word.replace(/(?<=o)es$|(?<=[^s])s$/, '') : word)
 const meanings = new Map(
-  Object.entries(synonyms).map(([word, means]) => [singular(word), means.map(singular)]),
+  Object.entries(synonyms).map(([words, means]) => [
+    words.split(' ').map(singular).join(' '),
+    means.map(singular),
+  ]),
 )
+const longest = Math.max(...[...meanings.keys()].map(words => words.split(' ').length))
+/** What was typed in parts, with the words of a known phrase together. */
+function partsOf(tokens: readonly string[]) {
+  const parts: string[] = []
+  for (let i = 0; i < tokens.length; ) {
+    let size = Math.min(longest, tokens.length - i)
+    while (size > 1 && !meanings.has(tokens.slice(i, i + size).join(' '))) size--
+    parts.push(tokens.slice(i, i + size).join(' '))
+    i += size
+  }
+  return parts
+}
 const wordsOf = (labels: readonly string[]) =>
   labels.flatMap(label => searchEntry(label, []).title.split(' ')).map(singular)
 
@@ -99,9 +169,9 @@ function ranking(text: string, devices: readonly IndexedDevice[]) {
   const { words, hashes } = searchQuery(text)
   const tokens = words.split(' ').filter(Boolean).map(singular)
   const query = searchQuery([...tokens, ...hashes].join(' '))
-  const parts = tokens.map(token => ({
-    carried: searchQuery(token),
-    meant: meanings.get(token) ?? [],
+  const parts = partsOf(tokens).map(words => ({
+    carried: searchQuery(words),
+    meant: meanings.get(words) ?? [],
   }))
   const means = ({ labels }: IndexedDevice, words: readonly string[]) =>
     !hashes.length &&
@@ -151,20 +221,32 @@ export interface FoundDevices {
   readonly tags: ReadonlyMap<string, number>
   /** Nothing is spelled that way, so these are the closest. */
   readonly near: boolean
+  /** Rows that are here for one of their presets. */
+  readonly presets: ReadonlyMap<string, Program>
 }
+/** After every title, folder and tag, and before a word in the help. */
+const presetRank = 11.5
 
 export function findDevices(
   devices: readonly IndexedDevice[],
   { query, tags, place }: DeviceLook,
   { favorites, recent }: DeviceLists,
+  presets?: PresetFinder,
 ): FoundDevices {
   const text = query.trim()
   let matches = devices
   let near = false
+  const carried = new Map<string, Program>()
   if (text) {
     const rank = ranking(text, devices)
+    const named = presets?.(text)
     const ranked = devices.flatMap(device => {
       const at = rank(device)
+      const program = named?.get(device.entry.key)
+      if (program && (at === undefined || at > presetRank)) {
+        carried.set(device.entry.key, program)
+        return [{ device, at: presetRank }]
+      }
       return at === undefined ? [] : [{ device, at }]
     })
     matches = ranked.sort((a, b) => a.at - b.at).map(({ device }) => device)
@@ -197,21 +279,48 @@ export function findDevices(
     for (const tag of new Set(entry.tags)) add(open, tag)
   }
   if (place === 'recent' && !text) rows.sort((a, b) => recent.indexOf(a.key) - recent.indexOf(b.key))
-  return { rows, counts, tags: open, near }
+  return { rows, counts, tags: open, near, presets: carried }
 }
 
-/** The smallest step back from an empty result that shows something. */
-export function wayOut(devices: readonly IndexedDevice[], look: DeviceLook, lists: DeviceLists) {
-  const tries = [
-    { look: { ...look, place: 'all' }, where: 'in all devices' },
-    { look: { ...look, place: 'all', tags: new Set<string>() }, where: 'without tags' },
-    { look: { query: '', tags: new Set<string>(), place: 'all' }, where: '' },
-  ]
-  for (const { look, where } of tries) {
-    const { length } = findDevices(devices, look, lists).rows
-    if (length) return { look, label: where ? `Show ${length} ${where}` : `Show all ${length}` }
+/** The tags to start with. The others come after them. */
+const firstTags = 'drums bass melody chords keys pad texture rhythm random delay reverb distortion'.split(' ')
+/** The tags in use, and how many of them to show at first. */
+export function tagList(entries: readonly CatalogEntry[]) {
+  const uses = new Map<string, number>()
+  for (const { tags } of entries) for (const tag of tags) uses.set(tag, (uses.get(tag) ?? 0) + 1)
+  const known = firstTags.filter(tag => uses.has(tag))
+  // The effects of an audio strip have other tags. Those start with the most common ones.
+  const first = known.length > 6 ? known : []
+  const place = (tag: string) => first.indexOf(tag) + 1 || first.length + 1
+  const tags = [...uses.keys()].sort(
+    (a, b) => place(a) - place(b) || uses.get(b)! - uses.get(a)! || a.localeCompare(b),
+  )
+  return { tags, few: first.length || 10 }
+}
+export const tagName = (tag: string) => (tag === 'lfo' ? 'LFO' : tag.charAt(0).toUpperCase() + tag.slice(1))
+
+/** The best matching preset of each device, by the key of the device. */
+export type PresetFinder = (text: string) => ReadonlyMap<string, Program>
+export function presetFinder(banks: ReadonlyMap<string, readonly Program[]>): PresetFinder {
+  const names = [...banks].flatMap(([key, programs]) =>
+    programs
+      // Every device has one, so its name says nothing.
+      .filter(({ name }) => name !== 'Default')
+      .map(program => ({ key, program, name: searchEntry(program.name, []) })),
+  )
+  return text => {
+    const query = searchQuery(text)
+    const words = query.words.trim()
+    const best = new Map<string, { program: Program; at: number }>()
+    // Two letters are in too many names.
+    if (words.length > 2)
+      for (const { key, program, name } of names) {
+        if (!query.matches(name)) continue
+        const at = name.title === words ? 0 : name.title.startsWith(words) ? 1 : 2
+        if (at < (best.get(key)?.at ?? 3)) best.set(key, { program, at })
+      }
+    return new Map([...best].map(([key, { program }]) => [key, program]))
   }
-  return undefined
 }
 
 const storageKey = 'waterfallmusic.picker.v1'

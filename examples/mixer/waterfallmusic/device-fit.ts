@@ -1,0 +1,153 @@
+import type { Program } from '@waterfallmusic/sdk/track-devices'
+import type { MusicProject } from '@waterfallmusic/sdk/project'
+import type { Device, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import { factsOf } from '@waterfallmusic/sdk/device-facts'
+import { deviceBank, defaultsFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+import { listeners } from '@waterfallmusic/sdk/midi-routing'
+import { catalog, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
+
+/** Why a device is greyed out on a track, as the track is now.
+ * blocked: it cannot be added. idle: it can, but would do nothing yet. */
+export interface DeviceFit {
+  readonly state: 'blocked' | 'idle'
+  /** A few words for a tooltip and for screen readers. */
+  readonly reason: string
+}
+type Named = Pick<Program, 'name' | 'bank'>
+export type DeviceFitting = (key: string, program?: Named) => DeviceFit | undefined
+
+/** What reaches a device that is added to a track. */
+export interface TrackSignal {
+  /** The devices on the track, by key. */
+  readonly present: ReadonlySet<string>
+  /** Notes come out of the chain, or an input can send some at any time. */
+  readonly notes: boolean
+  /** The last device in the chain that lets only its own notes go on. */
+  readonly blocker?: string | undefined
+  /** Something sounds that the effects in the chain work on. */
+  readonly sound: boolean
+  /** Something sounds on the audio strip behind the track. */
+  readonly stripSound: boolean
+  readonly pads: boolean
+}
+
+/** Notes and sound pass a chain one after the other: all notes go through
+ * every device first, and only then does anything sound. So a new device at
+ * the end of the chain still changes what the instruments before it play. */
+export function deviceFit(
+  entry: Pick<CatalogEntry, 'key' | 'kind'> & { readonly offTrack?: string },
+  track: TrackSignal,
+  program?: Named,
+): DeviceFit | undefined {
+  const { key } = entry
+  if (entry.offTrack) return { state: 'blocked', reason: entry.offTrack }
+  // `strip:EQ+:classic` is a circuit inside the effect `strip:EQ+`.
+  const [bank, id] = key.split(':')
+  if (track.present.has(key) || (bank === 'strip' && track.present.has(bank + ':' + id)))
+    return { state: 'blocked', reason: 'On this track' }
+  if (key === 'sampler' && !track.pads) return { state: 'idle', reason: 'Pads are empty' }
+  const facts = factsOf(key, program)
+  if (facts?.includes('processesAudio') && !(bank === 'strip' ? track.stripSound : track.sound))
+    return { state: 'idle', reason: 'Needs sound first' }
+  if (facts?.includes('needsNotes') && !track.notes) return { state: 'idle', reason: 'Needs notes' }
+  if (bank === 'generator' && track.blocker)
+    return { state: 'idle', reason: 'Notes stop at ' + track.blocker }
+  return undefined
+}
+
+const probe: readonly Hit[] = [48, 55, 60, 67].map((note, i) => ({
+  at: i * 4 + 0.37,
+  length: 1.5,
+  note,
+  velocity: 100,
+}))
+/** Only a run tells if a pattern maker still lets notes through with the
+ * settings it has now. */
+function letsThrough(device: Device, patch: Patch) {
+  if (device.kind !== 'generator') return true
+  const score = { notes: probe, length: 16, tempo: 120, channel: 1, controls: [] }
+  const { notes } = processDevice(device, patch, score)
+  const kept = probe.filter(hit => notes.some(n => n.note === hit.note && Math.abs(n.at - hit.at) < 1e-6))
+  return kept.length > probe.length / 2
+}
+
+/** Read what a track plays right now. */
+export function trackSignal(project: MusicProject, channel: number): TrackSignal {
+  const { sequence, receiver, sampler } = project
+  const { active } = sequence.generator(channel)
+  const steps = sequence.steps(channel).some(step => step.velocity > 0)
+  const take = !!sequence.routing(channel).take?.active
+  const input = sequence.monitoring(channel)
+  const written = steps || !!active || take
+  const chain = sequence.chain(channel)
+  const working = chain.order.flatMap(id => {
+    const device = deviceBank.get(id)
+    if (!device || chain.bypassed.includes(id)) return []
+    return [{ device, patch: chain.patches?.[id] ?? defaultsFor(device) }]
+  })
+  // Mute and solo are for now. The chain is judged as if this track plays.
+  const muted = !sequence.enabled(channel, true)
+  const notes = input || (muted ? written : sequence.score(channel).notes.length > 0)
+
+  const instruments = working.filter(({ device }) => device.render && device.kind !== 'effect')
+  const alone = instruments.some(({ device, patch }) => device.continuous?.(patch))
+  const pads = Array.from({ length: 16 }, (_, i) => sampler.pad(i + 1)).some(Boolean)
+  const sampled = pads && sampler.routing.channel === channel
+  const sound = alone || (notes && (instruments.length > 0 || receiver.channel === channel || sampled))
+  const waiting = listeners(project, channel, chain)
+  const to = project.audioTo(channel)
+  const shared =
+    to !== 'off' &&
+    to !== 'source' &&
+    !!project
+      .audioInputSources()
+      .get(to)
+      ?.some(source => source.channel !== channel)
+  const present = trackDevices(project, channel)
+    // Steps that a generator replaced come back when PX-24XXL is added.
+    .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
+    .map(({ entry }) => entry.key)
+  return {
+    present: new Set(present),
+    notes,
+    blocker: working.findLast(({ device, patch }) => !letsThrough(device, patch))?.device.title,
+    sound,
+    stripSound: sound || (notes && waiting.length > 0) || shared,
+    pads,
+  }
+}
+
+let entries: ReadonlyMap<string, CatalogEntry> | undefined
+function catalogEntry(key: string) {
+  entries ??= new Map(catalog().map(entry => [entry.key, entry]))
+  return entries.get(key)
+}
+
+const songEvents = ['change', 'tracks', 'audio-route', 'gate-change', 'clip-route'] as const
+const fits = new WeakMap<MusicProject, Map<number, DeviceFitting>>()
+/** What the picker needs to grey out devices on this track. It is the same
+ * function until the song changes, and it reads the track only when asked, so
+ * it can be passed on every redraw. */
+export function trackFit(project: MusicProject, channel: number): DeviceFitting {
+  let known = fits.get(project)
+  if (!known) {
+    const tracks = new Map<number, DeviceFitting>()
+    const forget = () => tracks.clear()
+    for (const event of songEvents) project.addEventListener(event, forget)
+    project.sequence.addEventListener('change', forget)
+    fits.set(project, tracks)
+    known = tracks
+  }
+  let fit = known.get(channel)
+  if (!fit) {
+    let signal: TrackSignal | undefined
+    fit = (key, program) => {
+      const entry = catalogEntry(key)
+      if (!entry) return undefined
+      signal ??= trackSignal(project, channel)
+      return deviceFit(entry, signal, program)
+    }
+    known.set(channel, fit)
+  }
+  return fit
+}

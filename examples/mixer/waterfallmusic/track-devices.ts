@@ -8,14 +8,7 @@ import {
   deviceProgram,
   type DeviceDefinition,
 } from '@waterfallmusic/sdk/constellation/parameters'
-import {
-  byDevice,
-  chainShelves,
-  constellationShelves,
-  generatorTags,
-  stripShelves,
-  studioFolders,
-} from '@waterfallmusic/sdk/device-tags'
+import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
 import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
@@ -71,6 +64,8 @@ export interface CatalogEntry {
   /** Second level of the tree, inside its kind. */
   readonly folder: string
   readonly tags: readonly string[]
+  /** More words that find it, such as the circuits inside. */
+  readonly words?: readonly string[]
   /** `song`: one copy for the whole song. Adding it to a track moves it there. */
   readonly scope: 'track' | 'song'
   /** Why this device cannot go on a track. addDevice() refuses it and
@@ -155,14 +150,6 @@ export interface SongDevice {
 
 // ── Catalog ─────────────────────────────────────────────────────────────
 
-const kinds: readonly DeviceKind[] = ['midi', 'instrument', 'effect', 'modulator']
-const basicHelp: Record<BasicDevice, string> = {
-  pitch: 'Move every note up or down by semitones.',
-  range: 'Let only the notes between two keys through.',
-  velocity: 'Play the notes softer or harder.',
-  length: 'Make the notes shorter or longer.',
-  timing: 'Play the notes a little early or late.',
-}
 const offTrack = {
   pattern: 'It plays its own pattern, hears no notes, and always sounds on the same audio strip.',
   effect:
@@ -171,12 +158,9 @@ const offTrack = {
   studio: 'It moves controls of WaterfallSim sounds and effects all over the song, not those of one track.',
 }
 
-type Shelf = { readonly folder: string; readonly tags: readonly string[] }
-/** A device without a row still shows up. The tests ask for the row. */
-const shelved = ({ folder, tags }: Shelf = { folder: 'More', tags: [] }, ownPattern = false) => ({
-  folder,
-  tags: ownPattern ? [...tags, 'generator'] : tags,
-})
+/** tagged() fills this in. A device without a row in device-tags.ts still
+ * shows up. The tests ask for the row. */
+const unsorted = { folder: 'More', tags: [] }
 
 // Some devices named generators also make the sound. On a track they are instruments.
 const kindOf = (d: Device): DeviceKind => (d.kind === 'effect' ? 'effect' : d.render ? 'instrument' : 'midi')
@@ -189,14 +173,13 @@ const studioKey = (id: string) => 'studio:' + id
 const idOf = ({ key }: CatalogEntry) => key.slice(key.indexOf(':') + 1)
 
 function chainEntries(): CatalogEntry[] {
-  const shelf = byDevice(chainShelves)
   return [
     ...(Object.keys(midiDevices) as BasicDevice[]).map(id => ({
       key: chainKey(id),
       title: midiDevices[id].name,
-      help: basicHelp[id],
+      help: '',
       kind: 'midi' as const,
-      ...shelved(shelf.get(id)),
+      ...unsorted,
       scope: 'track' as const,
     })),
     ...[...deviceBank.values()].map(d => ({
@@ -204,7 +187,7 @@ function chainEntries(): CatalogEntry[] {
       title: d.title,
       help: d.help,
       kind: kindOf(d),
-      ...shelved(shelf.get(d.id), d.kind === 'generator'),
+      ...unsorted,
       scope: 'track' as const,
     })),
   ]
@@ -220,20 +203,17 @@ const families: Readonly<Record<string, string>> = {
   'Bus & mastering': 'mastering',
 }
 function stripEntries(): CatalogEntry[] {
-  const shelf = byDevice(stripShelves)
   return [
-    avenue,
     ...stripEffects.map(id => {
       const [title, help] = effectInfo[id]
-      const { folder, tags } = shelved(shelf.get(id))
       const models = (effectModels[id] ?? []).flatMap(name => name.split(' · ')).map(slug)
       return {
         key: stripKey(id),
         title,
         help,
         kind: 'effect' as const,
-        folder,
-        tags: [...new Set([...tags, ...models])],
+        ...unsorted,
+        words: models,
         scope: 'track' as const,
       }
     }),
@@ -242,15 +222,14 @@ function stripEntries(): CatalogEntry[] {
       title: 'EQ+ · ' + name,
       help: guide,
       kind: 'effect' as const,
-      folder: 'EQ',
-      tags: ['eq', 'equalizer', 'vintage', families[family] ?? slug(family)],
+      ...unsorted,
+      words: [families[family] ?? slug(family)],
       scope: 'track' as const,
     })),
   ]
 }
 
 function rackEntries(): CatalogEntry[] {
-  const shelf = byDevice(constellationShelves)
   return Object.entries(constellation).map(([id, { title, help, kind, midi }]) => {
     const own = kind === 'instrument' && !midi
     return {
@@ -258,7 +237,7 @@ function rackEntries(): CatalogEntry[] {
       title,
       help,
       kind,
-      ...shelved(shelf.get(id), own),
+      ...unsorted,
       scope: 'song',
       ...(midi
         ? {}
@@ -275,74 +254,63 @@ const notDevices: readonly InstrumentId[] = ['wf33', 'puremoods', 'beatdevil', '
 const studioIds = instrumentIds.filter(
   id => (instruments[id].group === 'Sound' || studioModulators.includes(id)) && !notDevices.includes(id),
 )
-const studioShelf = new Map(
-  Object.entries(studioFolders).flatMap(([folder, ids]) => ids.map(id => [id, folder] as const)),
-)
 function studioEntry(id: InstrumentId): CatalogEntry {
   const { use, tags } = appInfo(id)
   const moves = studioModulators.includes(id)
-  const words = tags.filter(tag => tag !== 'audio' && tag !== 'modulation')
   return {
     key: studioKey(id),
     title: instruments[id].title,
-    // Studio wrote the sentence for its own app. Here the track opens the sound.
-    help: moves ? use : use + ' Notes open and close it. Their pitch is not used.',
+    help: use,
     kind: moves ? 'modulator' : 'instrument',
-    ...shelved({ folder: studioShelf.get(id) ?? 'More', tags: moves ? words : [...words, 'gated'] }),
+    ...unsorted,
+    words: tags.filter(tag => tag !== 'audio' && tag !== 'modulation'),
     scope: 'song',
     ...(moves ? { offTrack: offTrack.studio } : {}),
   }
 }
 
-const px: CatalogEntry = {
+const px = tagged<CatalogEntry>({
   key: 'px',
   title: 'PX-24XXL',
-  help: 'Write the notes of this track step by step, with automation lanes beside them.',
+  help: '',
   kind: 'midi',
-  folder: 'Pattern makers',
-  tags: ['sequencer', 'steps', 'automation', 'generator'],
+  ...unsorted,
+  words: ['sequencer', 'automation'],
   scope: 'track',
-}
-const wf33: CatalogEntry = {
-  ...studioEntry('wf33'),
-  key: 'wf33',
-  help: appInfo('wf33').use,
-  tags: ['synth', 'keys', 'pad', 'vector'],
-}
-const sampler: CatalogEntry = {
+})
+const wf33 = tagged<CatalogEntry>({ ...studioEntry('wf33'), key: 'wf33', words: ['vector'] })
+const sampler = tagged<CatalogEntry>({
   key: 'sampler',
   title: 'Sampler',
-  help: 'Play 16 pads from the keys, or one pad across the whole keyboard.',
+  help: '',
   kind: 'instrument',
-  folder: 'Loops and grains',
-  tags: ['samples', 'pads', 'drums', 'keys'],
+  ...unsorted,
+  words: ['pads'],
   scope: 'song',
-}
+})
 
 function everyEntry() {
-  const all: CatalogEntry[] = [
+  const each = (list: readonly CatalogEntry[]) => list.map(tagged)
+  return inOrder([
     px,
-    ...Object.values(generators).map(g => ({
-      key: generatorKey(g.id),
-      title: g.title,
-      help: g.help,
-      kind: 'midi' as const,
-      ...shelved({ folder: 'Pattern makers', tags: generatorTags[g.id]?.split(' ') ?? [] }, true),
-      scope: 'track' as const,
-    })),
-    ...stripEntries(),
-    ...chainEntries(),
+    ...each(
+      Object.values(generators).map(g => ({
+        key: generatorKey(g.id),
+        title: g.title,
+        help: g.help,
+        kind: 'midi' as const,
+        ...unsorted,
+        scope: 'track' as const,
+      })),
+    ),
+    avenue,
+    ...each(stripEntries()),
+    ...each(chainEntries()),
     wf33,
     sampler,
-    ...rackEntries(),
-    ...studioIds.map(studioEntry),
-  ]
-  const place = ({ kind, folder }: CatalogEntry) => kind + '/' + folder
-  const folders = [...new Set(all.map(place))]
-  return all.sort(
-    (a, b) =>
-      kinds.indexOf(a.kind) - kinds.indexOf(b.kind) || folders.indexOf(place(a)) - folders.indexOf(place(b)),
-  )
+    ...each(rackEntries()),
+    ...each(studioIds.map(studioEntry)),
+  ])
 }
 const entries = new Map(everyEntry().map(entry => [entry.key, entry]))
 

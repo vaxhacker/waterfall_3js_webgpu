@@ -44,13 +44,9 @@ import type { MusicNoteMeter } from '@waterfallmusic/sdk/note-meter'
 import '@waterfallmusic/sdk/note-meter'
 import { SequencePanel } from '@waterfallmusic/sdk/panel'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import {
-  deviceView,
-  deviceWidth,
-  previewDevice,
-  scenes,
-  type DeviceContext,
-} from '@waterfallmusic/sdk/track-device-view'
+import { deviceView, deviceWidth, scenes, type DeviceContext } from '@waterfallmusic/sdk/track-device-view'
+import { catalogPreview } from '@waterfallmusic/sdk/catalog-stage'
+import { trackFit } from '@waterfallmusic/sdk/device-fit'
 import { DevicePrograms, forgetPrograms, programsFor } from '@waterfallmusic/sdk/programs'
 import type { DeviceKind, TrackDevice } from '@waterfallmusic/sdk/track-devices'
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
@@ -442,8 +438,8 @@ export class MusicTrackChain extends SequencePanel {
     const present = new Set(entries.map(({ key }) => key).filter(taken))
     return html`<music-add-device .entries=${entries} .kinds=${bus ? effects : undefined} .target=${placeLabel(project, place)}
       .present=${present} .elsewhere=${bus ? undefined : this.away}
-      .preview=${(key: string) => previewDevice(project, transport, place, key, context)}
-      .programs=${(key: string) => programsFor(place, key)}
+      .preview=${(key: string, program?: string) => catalogPreview(transport, place, key, context, program)}
+      .programs=${(key: string) => programsFor(place, key)} .fit=${typeof place === 'number' ? trackFit(project, place) : undefined}
       @add-device=${(event: CustomEvent<DeviceChoice>) => {
         event.stopPropagation()
         void this.add(event.detail)
