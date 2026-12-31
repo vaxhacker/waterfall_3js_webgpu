@@ -512,6 +512,22 @@ test('Riffle commits a stroke once, follows the host clock and cancels a stale e
   await lane.updateComplete
   assert.equal(lane.values[0], 1)
   assert.equal(edits, 2)
+
+  // Slice Print folds slice 32 to 8 in the shorter view. Paint only step 2.
+  const resize = async steps => {
+    patch = api.patchFor(effect, { ...patch, steps })
+    draw()
+    await lane.updateComplete
+  }
+  await resize(32)
+  grid.firstElementChild.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'End', bubbles: true }))
+  assert.equal(lane.values[0], 32)
+  await resize(8)
+  assert.equal(lane.values[0], 8)
+  paint('pointerdown', 15, 79)
+  paint('pointerup', 15, 79)
+  await resize(32)
+  assert.deepEqual([...lane.values.slice(0, 2)], [32, 1])
 })
 
 test('two standalone rack editors isolate gesture lanes without opening a MIDI or audio host', t => {
@@ -698,6 +714,48 @@ test('Cascade Eight shows a supplied MIDI attack and drum receivers identify pad
       assert.doesNotMatch(root.textContent, /MIDI pads/)
     }
   }
+})
+
+test('Riffle keeps folded slices, hidden dice rules and the side selected before unlinking', async t => {
+  const { api, roots: [root], window } = fixture(t)
+  const id = 'rifflelive'
+  let rack = { [id]: { ...api.fresh(id), on: true } }
+  // The host stores each edit immediately but redraws only when asked.
+  const draw = async patch => {
+    rack[id].patch = { ...rack[id].patch, ...patch }
+    api.render(api.devicePanel(rack, id, next => { rack = next }, { titled: true, readRack: () => rack }), root)
+    const grid = root.querySelector('music-step-lane, music-step-rules')
+    await grid.updateComplete
+    return grid
+  }
+  const lane = await draw({ steps: 32 })
+  const keys = (...names) => {
+    const grid = lane.shadowRoot.querySelector('.grid')
+    for (const key of names) grid.dispatchEvent(new window.KeyboardEvent('keydown', { key, bubbles: true }))
+  }
+  keys('End')
+  await draw({ steps: 8 })
+  assert.equal(lane.values[0], 7)
+  keys('ArrowRight', 'End')
+  await draw({ steps: 32 })
+  assert.deepEqual([...lane.values.slice(0, 2)], [31, 7])
+
+  await draw({ lane: 1, link: 1 })
+  const left = rack[id].patch.left0
+  root.querySelector('.rf-link').click()
+  root.querySelector('[aria-label="Shift Up"]').click()
+  assert.equal(rack[id].patch.link, 0)
+  assert.equal(rack[id].patch.left0, left)
+  assert.notEqual(rack[id].patch.right0, left)
+
+  const rules = await draw({ lane: 4, rules: 1, rows4: 3, rule4x0: 127 })
+  assert.equal(rules.masks[0], 126)
+  rules.shadowRoot.querySelector('[aria-label="Allow step 2 row 3"]').click()
+  await draw({ rows4: 8 })
+  assert.deepEqual([...rules.masks.slice(0, 2)], [127, 4])
+  await draw({ rows4: 3 })
+  Array.from(root.querySelectorAll('button')).find(el => el.textContent.trim() === 'Allow all').click()
+  assert.equal(rack[id].patch.rule4x0, 0)
 })
 
 test('the Riffle insert edits the host rack through reusable Lit controls, without a file or transport', async t => {

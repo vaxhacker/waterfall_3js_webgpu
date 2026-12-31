@@ -171,6 +171,16 @@ function write(p: Patch, lane: Lane, values: number[]): Patch {
   return result
 }
 
+// Short grids fold the displayed slices. Leave holes for untouched cells
+// so editLane keeps their full source indices when packing the row again.
+export function editedCells(before: readonly number[], after: readonly number[]) {
+  const edits: number[] = []
+  after.forEach((value, i) => {
+    if (value !== before[i]) edits[i] = value
+  })
+  return edits
+}
+
 export function editLane(p: Patch, lane: Lane, values: number[]): Patch {
   const steps = p.steps ?? defaultSteps
   const { min, max, step } = laneRange(lane, steps)

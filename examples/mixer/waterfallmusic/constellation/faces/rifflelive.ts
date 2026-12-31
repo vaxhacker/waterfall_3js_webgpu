@@ -3,7 +3,7 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import { registerSliceScope } from '@waterfallmusic/sdk/slice-scope'
 import { registerStepLane } from '@waterfallmusic/sdk/step-lane'
 import { registerStepRules } from '@waterfallmusic/sdk/step-rules'
-import { diceModes, lanes, laneNames, setLink, resetLane } from '@waterfallmusic/sdk/devices/riffle-state'
+import { diceModes, editedCells, lanes, laneNames, setLink, resetLane } from '@waterfallmusic/sdk/devices/riffle-state'
 import { control } from '@waterfallmusic/sdk/constellation/faces/controls'
 import type { Draw } from '@waterfallmusic/sdk/constellation/faces/types'
 import { readTrace } from '@waterfallmusic/sdk/constellation/rifflelive'
@@ -97,6 +97,8 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
   const n = rowCount(p, i),
     auto = 'auto' + i,
     mode = 'mode' + i
+  // Link can change between a tap on the stereo switch and the next edit.
+  const target = (current: typeof p) => laneIndex(current, chosen)
   const values = (j: number, current = p) => {
     const live = t && t.pattern === current.slot && current['auto' + j] ? t.rows[j] : undefined
     const authored = rowsFor(current, j)
@@ -142,13 +144,19 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
     return value + (i === 4 ? '×' : i === 6 ? ' st' : i === 7 ? ' Hz' : '%')
   }
   const button = (key: string, title: string, hint: string) =>
-    html`<button type="button" aria-pressed=${!!p[key]} title=${hint} @click=${() => change({ [key]: +!readPatch()[key] })}>${title}</button>`
+    html`<button type="button" aria-pressed=${!!p[key]} title=${hint} @click=${() => {
+      const current = readPatch()
+      const field = key === auto ? 'auto' + target(current) : key
+      change({ [field]: +!current[field] })
+    }}>${title}</button>`
   const view = (flag: number, title: string, hint: string) =>
     html`<button type="button" aria-pressed=${!!(p.scope! & flag)} title=${hint} @click=${() => change({ scope: readPatch().scope! ^ flag })}>${title}</button>`
   const menu = (key: string, label: string, choices: string[], min = 0) =>
-    choiceMenu(html, { label, choices, min, setting: key }, p[key]!, v =>
-      change(key === 'rows' + i ? resizeLane(readPatch(), i, key, v) : { [key]: v }),
-    )
+    choiceMenu(html, { label, choices, min, setting: key }, p[key]!, v => {
+      const current = readPatch()
+      const field = key === mode ? 'mode' + target(current) : key
+      change(key === 'rows' + i ? resizeLane(current, i, key, v) : { [field]: v })
+    })
   const count = (key: string, label: string) => {
     const d = fields.get(key)!
     return menu(
@@ -164,28 +172,41 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
     )
   }
   const enable = i < 4 ? {} : { [id + 'On']: 1 }
-  const rules = (next: number[]) => change(Object.fromEntries(next.map((v, j) => [maskKey(i, j), v])))
+  const rules = (next: number[], clear = false) => {
+    const current = readPatch()
+    const lane = target(current)
+    const before = masks(current, lane)
+    // A shorter grid may show an extra allowed row. Never store that
+    // fallback in another column just because its neighbour was edited.
+    const edit: Record<string, number> = {}
+    next.forEach((value, j) => {
+      if (clear || before[j] !== value) edit[maskKey(lane, j)] = value
+    })
+    change(edit)
+  }
   const beginEdit = () => {
     const current = readPatch()
+    const lane = target(current)
+    const before = values(lane, current)
     return {
-      values: values(i, current),
+      values: before,
       commit: (row: number[]) => {
         const latest = readPatch()
         if (latest.slot !== current.slot || latest.link !== current.link || latest.steps !== current.steps)
           return
-        change({ ...enable, ...writeRows(current, i, row) })
+        change({ ...enable, ...writeRows(latest, lane, editedCells(before, row)) })
       },
     }
   }
   const reset = () => {
     const current = readPatch()
-    if (current.rules) return rules(Array(current.steps!).fill(0))
+    if (current.rules) return rules(Array(current.steps!).fill(0), true)
     if (id === 'shift' || id === 'pitch' || id === 'pan') {
       const zero = id === 'pan' ? current.panMin! + current.panMax! : 0
       const row = nearestRow(laneScale(current, i), zero)
       return change(writeRows({ ...current, steps: 32 }, i, Array(32).fill(row)))
     }
-    change(resetLane(current, id))
+    change(resetLane(current, lanes[target(current)]!))
   }
   const toggleDir = (j: number, muted = false) => {
     const current = readPatch()
@@ -197,7 +218,8 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
   }
   const roll = (m?: number) => {
     const current = readPatch()
-    change({ ...enable, ...rollEdit(current, i, m ?? current[mode], values(i, current)) })
+    const lane = target(current)
+    change({ ...enable, ...rollEdit(current, lane, m, values(lane, current)) })
   }
   const link = () => {
     const current = readPatch()
@@ -255,7 +277,7 @@ export const face: Draw = ({ patch: p, readPatch = () => p, change, context, run
     </div>
     ${
       p.rules
-        ? html`<music-step-rules .label=${laneNames[id] + ' rules'} .rows=${n} .masks=${masks(p, i)} .readMasks=${() => masks(readPatch(), i)} .commit=${rules}></music-step-rules>`
+        ? html`<music-step-rules .label=${laneNames[id] + ' rules'} .rows=${n} .masks=${masks(p, i)} .readMasks=${() => masks(readPatch(), chosen)} .commit=${rules}></music-step-rules>`
         : html`<music-step-lane .beginEdit=${beginEdit} .matrix=${true} .label=${laneNames[lanes[chosen]!]} .values=${values(i)} .min=${0} .max=${n - 1} .step=${1}
        .owner=${[slot, chosen, p.link, p[auto], ...rowsFor(p, i)].join('-')} .rolling=${!!p[auto]} .position=${step} .format=${format}
        .waveform=${p.scope! & gridWaveform && t ? sequencePeaks(t, chosen) : undefined}

@@ -2,6 +2,7 @@ import { choiceMenu } from '@waterfallmusic/sdk/choice'
 import type { Dial, Face, Patch } from '@waterfallmusic/sdk/devices/types'
 import {
   diceModes,
+  editedCells,
   editLane,
   type Lane,
   laneNames,
@@ -87,9 +88,10 @@ export function face(state: Face) {
     html`<button type="button" title=${hint} aria-pressed=${active} @click=${() => change(edit())}>${label}</button>`
   const beginEdit = () => {
     const current = readPatch()
+    const values = readLane(current, lane)
     return {
-      values: readLane(current, lane),
-      commit: (values: number[]) => change(editLane(current, lane, values), current),
+      values,
+      commit: (next: number[]) => change(editLane(current, lane, editedCells(values, next)), current),
     }
   }
   const link = () => {
