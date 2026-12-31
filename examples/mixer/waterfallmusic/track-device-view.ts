@@ -1,6 +1,7 @@
 import { html, nothing, type TemplateResult } from 'lit'
 import { rangeInput } from '@waterfallsim/sdk/controls'
 import { availableEffects, type RackEffect } from '@waterfallsim/studio/scene/effect-chains'
+import { isReturn } from '@waterfallsim/studio/scene/insert-design'
 import type { Settings } from '@waterfallsim/studio/scene/settings'
 import { effectFace, vintageFace, type EffectFace } from '@waterfallsim/studio/ui/effect-face'
 import type { Id, Rack } from '@waterfallmusic/sdk/constellation/bank'
@@ -163,8 +164,7 @@ const views: Record<string, View> = {
     const effect = id as RackEffect
     if (!track || !availableEffects(track).includes(effect)) return nothing
     const view = effectView(project, project.audio.enabled, !transport.playing)
-    if (track !== 'Master' && track !== 'TapeA' && track !== 'TapeB')
-      view.stripName = project.audioLabel(track)
+    if (track !== 'Master' && !isReturn(track)) view.stripName = project.audioLabel(track)
     return html`<div @tune=${(event: CustomEvent<Partial<Settings>>) => {
       event.stopPropagation()
       project.tune(event.detail)

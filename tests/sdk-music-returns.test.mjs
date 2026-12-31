@@ -2,7 +2,8 @@ import assert from 'node:assert/strict'
 import { test } from 'node:test'
 import {
   MusicDocuments, MusicProject, MusicTransport, audioNodes, checkedReturns, createMixer, defaults, mixKey, mixTiming,
-  avenueDefaults, loopCeiling, loopKnee, loopLimit, mixerBuses, returnSendTop, spareStrips,
+  avenueDefaults, loopCeiling, loopKnee, loopLimit, mixerBuses, resetSends, returnSendTop, returnState, returnStrips,
+  sendsOf, spareStrips, stripState,
 } from './midi/workstation.mjs'
 
 function desk(t, audio = 3) {
@@ -462,7 +463,7 @@ test('the sends of returns are off until somebody enables one', t => {
   p.undoRemoveTrack()
   p.undoRemoveTrack()
   assert.equal(p.sendLevel('C', 'B'), -12)
-  p.clearSends('B')
+  p.setSend('C', 'B', -60)
   assert.deepEqual([p.sendEnabled('C', 'B'), p.sendLevel('C', 'B')], [true, -60])
   for (const [from, to] of [['A', 'A'], ['C', 'B'], ['B', 'D']]) p.enableSend(from, to, false)
   assert.equal(docs.save(), plain)
@@ -475,14 +476,58 @@ test('the sends of returns are off until somebody enables one', t => {
   })) assert.throws(() => docs.load(JSON.stringify({ ...good, returns })), undefined, name)
 })
 
-test('clearing the sends of a return takes one step for every track', t => {
-  const { p, strips } = desk(t)
+test('the mixer shows a send for every return, and clearing them can be undone', t => {
+  const { p, docs, strips: [a, b, c] } = desk(t)
   p.addReturn()
-  for (const id of ['B', 'C']) {
-    for (const bus of strips) p.setSend(bus, id, -6)
-    p.clearSends(id)
-    assert.deepEqual(strips.map(bus => p.sendLevel(bus, id)), [-60, -60, -60])
-  }
+  p.renameReturn('C', 'Hall')
+  p.setSend(a, 'B', -6)
+  p.setSend(a, 'C', -6)
+  p.setSend(b, 'C', -9)
+  p.setSend('B', 'C', -12)
+  p.routeReturn('C', c)
+  const rows = from => sendsOf(p, from).map(({ id, caption, max, off, blocked }) => [id, caption, max, !!off, !!blocked])
+  assert.deepEqual(rows(a), [['A', 'A Echo', 6, false, false], ['B', 'B Reverb', 6, false, false], ['C', 'C Hall', 6, false, false]])
+  assert.deepEqual(rows(c)[2], ['C', 'C Hall', 6, false, true], 'C plays into this track')
+  assert.deepEqual(rows('B').map(([, , max, off]) => [max, off]), [[0, true], [0, true], [0, false]])
+  const strips = returnStrips(p)
+  assert.deepEqual([...strips.keys()], ['TapeA', 'TapeB', p.returnChannel('C')])
+  assert.deepEqual([...strips.values()].map(strip => strip.letter + strip.ownName), ['A', 'B', 'CHall'])
+  const before = docs.save()
+  const undo = strips.get(p.returnChannel('C')).clearSends()
+  assert.deepEqual([a, b, 'B'].map(from => p.sendLevel(from, 'C')), [-60, -60, -60])
+  undo()
+  assert.equal(docs.save(), before)
+  // Reset strip closes the send that is no setting. One to a new return does not come back.
+  const back = resetSends(p, a)()
+  assert.deepEqual([p.sendLevel(a, 'B'), p.sendLevel(a, 'C')], [-6, -60])
+  p.removeReturn('C')
+  p.addReturn()
+  back()
+  assert.equal(p.sendLevel(a, 'C'), -60)
+})
+
+test('a return says why it is silent', t => {
+  const { p, strips: [a] } = desk(t)
+  p.addReturn()
+  const say = id => returnState(p, id, p.settings)
+  const C = p.returnChannel('C')
+  assert.equal(say('C'), 'No effects')
+  p.tune({ effectChains: { ...p.settings.effectChains, [C]: ['Reverb'] } })
+  assert.equal(say('C'), 'No open sends')
+  p.setSend(a, 'C', -6)
+  assert.equal(say('C'), 'No input')
+  p.receive('Wf33', 1)
+  p.routeAudio(1, a)
+  assert.equal(say('C'), 'Wet only')
+  p.tune({ audioTapeASolo: 1 })
+  assert.equal(say('C'), 'Other solo')
+  assert.equal(stripState(p, a, p.settings), 'Other solo', 'A soloed return closes the tracks')
+  p.tune({ audioTapeASolo: 0, [mixKey(C, 'Solo')]: 1 })
+  assert.equal(say('C'), 'Wet only')
+  assert.equal(p.audible(a), true, 'Its sends stay open')
+  p.tune({ [mixKey(C, 'Solo')]: 0, [mixKey(C, 'Mute')]: 1 })
+  assert.equal(say('C'), 'Muted')
+  assert.equal(stripState(p, a, p.settings), '')
 })
 
 test('what goes back into a return never exceeds the ceiling', () => {

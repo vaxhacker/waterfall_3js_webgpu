@@ -19,12 +19,15 @@ export type ChainPlace = number | TrackId
 
 export function placeExists(project: MusicProject, place: ChainPlace) {
   if (typeof place === 'number') return project.tracks.midi.includes(place)
-  return place === 'Master' || isReturn(place) || project.tracks.audio.includes(place)
+  return project.hasChannel(place)
 }
 
 export function placeLabel(project: MusicProject, place: ChainPlace) {
   if (typeof place === 'number') return channelHeading(project, place)
-  return place === 'Master' || isReturn(place) ? trackName(place) : stripHeading(project, place)
+  if (place === 'Master') return trackName(place)
+  const id = project.returns.find(id => project.returnChannel(id) === place)
+  if (id) return project.returnLabel(id)
+  return isReturn(place) ? trackName(place) : stripHeading(project, place)
 }
 
 export const canBypass = (device: TrackDevice) => device.canBypass !== false

@@ -10,6 +10,7 @@
 		"./controllers": "./waterfallmusic/index.ts",
 		"./receiver": "./waterfallmusic/receiver.ts",
 		"./returns": "./waterfallmusic/returns.ts",
+		"./return-strips": "./waterfallmusic/return-strips.ts",
 		"./appearance": "./waterfallmusic/appearance.ts",
 		"./ui": "./waterfallmusic/workstation.ts",
 		"./desktop": "./desktop.ts",

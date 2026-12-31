@@ -11,7 +11,7 @@ const { targets } = policy(manifest('packages/sdk'), manifest('src'))
 export const sdkAlias = Object.fromEntries([...targets].map(([id, file]) => [id, resolve(file)]))
 const { outputFiles } = await build({
   stdin: {
-    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
+    contents: ['chain-place', 'chain-signal', 'channel-title', 'controllers', 'documents', 'gates', 'midi-meter', 'midi-output', 'project', 'receiver', 'returns', 'return-strips', 'sampler', 'script', 'devices/stereo-pan', 'devices/audio', 'track-devices', 'transport']
       .map(name => "export * from '@waterfallmusic/sdk/" + name + "'")
       .concat(
         "export { programSource, stepProgram, forgetPrograms } from '@waterfallmusic/sdk/programs'",
@@ -41,7 +41,8 @@ const { outputFiles } = await build({
 })
 export const {
   addable, addTo, canBypass, canRemove, isSource, programSource, stepProgram, forgetPrograms, instruments, mixKey,
-  loopCeiling, loopKnee, loopLimit, returnSendTop, spareStrips, createMixer, checkedReturns, mixTiming, audioNodes, avenueDefaults, defaults,
+  loopCeiling, loopKnee, loopLimit, resetSends, returnSendTop, returnState, returnStrips, sendsOf, stripState,
+  spareStrips, createMixer, checkedReturns, mixTiming, audioNodes, avenueDefaults, defaults,
   StepSequence, MusicProject, MusicTransport, MusicDocuments, MidiSampler, Wf33Receiver,
   createMusicControllers, MidiGates, gateEnvelope, MidiInputs, MidiOutput, MusicScript, midiPan, panGains,
   renderDevices, catalog, trackDevices, addDevice, noteSources, silence, ChainLevels, deviceApp, devicesOn, placeExists,

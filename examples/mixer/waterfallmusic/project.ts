@@ -932,16 +932,6 @@ export class MusicProject extends EventTarget {
     this.repatch()
     this.routingChanged()
   }
-  /** Close every send to this return. The sends of other returns stay enabled. */
-  clearSends(to: ReturnId) {
-    this.hasReturn(to)
-    this.batch(() => {
-      if (isStudioReturn(to))
-        this.settle(Object.fromEntries(audioSlots.map(bus => [mixKey(bus, studioReturns[to]), -60])))
-      for (const from of Object.keys(this.lanes[to]?.sends ?? {}) as (Bus | ReturnId)[])
-        this.setSend(from, to, -60)
-    })
-  }
   returnOutput(id: ReturnId): ReturnOutput | 'main' {
     this.hasReturn(id)
     return this.lanes[id]?.to ?? 'main'
