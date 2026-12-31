@@ -50,7 +50,8 @@ import { decodePart, withoutSceneEffects } from '@waterfallmusic/sdk/receiver'
 import { stripTitles } from '@waterfallmusic/sdk/channel-title'
 import { audioTrackLimit, MusicProject } from '@waterfallmusic/sdk/project'
 import { MusicTransport, exportSong } from '@waterfallmusic/sdk/transport'
-import { createMusicControllers, type MusicMixer } from '@waterfallmusic/sdk/controllers'
+import { rememberMetronome } from '@waterfallmusic/sdk/metronome'
+import { createMusicControllers, type MusicMixer, type PlayOn } from '@waterfallmusic/sdk/controllers'
 import '@waterfallmusic/sdk/editors'
 import '@waterfallmusic/sdk/monitor'
 import '@waterfallmusic/sdk/midi-mixer'
@@ -67,8 +68,8 @@ import falls from './mixer-falls.webp'
 // Strips are installed over the falls, as in MIDI Mixer.
 const bay = `--mixer-bay:#17302f url("${falls}") 62% 24% / cover;--mixer-bay-label:#0c1a1acc`
 
-// These rewrite a whole WaterfallSim scene. A desk with tracks has no place for them.
-const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil']
+// Two scene-wide processors and the standalone console. Avenue lives on strips here.
+const sceneOnly: readonly InstrumentId[] = ['puremoods', 'beatdevil', 'avenue']
 export const musicInstruments = instrumentIds.filter(
   id =>
     (instruments[id].group === 'Sound' || ['lfo', 'octopus', 'sensor'].includes(id)) &&
@@ -107,7 +108,7 @@ export function createWorkstation(
   const commands: AppCommand[] = []
   const script = new MusicScript(project, transport, commands)
   const encode = () => exportSong(project, transport.duration)
-  const mixer: MusicMixer = {
+  const mixer = {
     ...clips,
     get selectedTrack() {
       return clips.selectedTrack
@@ -125,12 +126,13 @@ export function createWorkstation(
       return clips.tracks.every(strip => !strip.busy)
     },
     togglePlayback: transport.togglePlayback,
+    playOn: transport.playOn,
     stop: transport.stop,
     seek: transport.seek,
     async exportWave() {
       save((await encode()).blob)
     },
-  }
+  } satisfies MusicMixer & PlayOn
   const sampleWF33 = () => {
     if (!receiver.channel) throw Error('Choose WF-33 on a MIDI Mixer channel before printing.')
     if (!decodePart(receiver.channel, sequence.messages()).notes.length)
@@ -352,6 +354,7 @@ export function createWorkstation(
   const automation = musicAutomation(script)
   const refresh = () => shell.requestUpdate()
   const scope = new AbortController()
+  if (attachControllers) rememberMetronome(transport.metronome, scope.signal)
   // Navigation belongs to the launcher. An open editor may show a status
   // from another app, but it cannot pull focus out of the current window.
   launcherOnly(shell, scope.signal)

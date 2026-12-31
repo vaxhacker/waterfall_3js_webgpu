@@ -1,5 +1,7 @@
 import '@waterfallsim/studio/ui/stereo-meter'
-import { html, svg, css, LitElement, type ReactiveControllerHost } from 'lit'
+import '@waterfallmusic/sdk/transport-fields'
+import '@waterfallmusic/sdk/metronome-menu'
+import { html, svg, css, LitElement } from 'lit'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { numberField } from '@waterfallsim/studio/ui/number-field'
@@ -10,62 +12,10 @@ import { channelHeading, channelTitles } from '@waterfallmusic/sdk/channel-title
 import { audioLabel, listeners } from '@waterfallmusic/sdk/midi-routing'
 import { clipBytes } from '@waterfallmusic/sdk/generators/clip'
 import { download } from '@waterfallmusic/sdk/wave'
-import type { MusicTransport } from '@waterfallmusic/sdk/transport'
+import { beatSteps } from '@waterfallmusic/sdk/time-signature'
+import { ClockPanel } from '@waterfallmusic/sdk/clock-display'
 
-/** Share the host clock across windows. Rebuild templates on transport or
- * project changes. Ticks only repaint a cursor or meter on the mounted view. */
-export function bindTransportDisplay(
-  host: ReactiveControllerHost & HTMLElement & { transport: MusicTransport },
-  paint: () => void,
-  observeOutput = false,
-) {
-  let clock: MusicTransport | undefined
-  const refresh = () => host.requestUpdate()
-  const bind = (next: MusicTransport | undefined) => {
-    if (clock === next) return
-    clock?.removeEventListener('tick', paint)
-    clock?.removeEventListener('change', refresh)
-    if (observeOutput) clock?.midi.removeEventListener('change', refresh)
-    clock?.project.removeEventListener('change', refresh)
-    clock?.project.removeEventListener('audio-name', refresh)
-    clock?.project.sequence.removeEventListener('channel-name', refresh)
-    clock?.project.chain.removeEventListener('request', refresh)
-    clock = next
-    clock?.addEventListener('tick', paint)
-    clock?.addEventListener('change', refresh)
-    if (observeOutput) clock?.midi.addEventListener('change', refresh)
-    clock?.project.addEventListener('change', refresh)
-    clock?.project.addEventListener('audio-name', refresh)
-    clock?.project.sequence.addEventListener('channel-name', refresh)
-    clock?.project.chain.addEventListener('request', refresh)
-  }
-  host.addController({
-    hostConnected() {
-      bind(host.transport)
-      // A detached window may have missed play, pause or a project replacement.
-      refresh()
-    },
-    hostUpdate() {
-      if (host.isConnected) bind(host.transport)
-    },
-    hostUpdated() {
-      if (clock) paint()
-    },
-    hostDisconnected() {
-      bind(undefined)
-    },
-  })
-}
-
-abstract class ClockPanel extends LitElement {
-  static override properties = { transport: { attribute: false } }
-  declare transport: MusicTransport
-  protected abstract paint(): void
-  constructor(observeOutput = false) {
-    super()
-    bindTransportDisplay(this, () => this.paint(), observeOutput)
-  }
-}
+export { bindTransportDisplay } from '@waterfallmusic/sdk/clock-display'
 
 const stages: TapStage[] = ['channel', 'pre', 'post', 'channel-pre']
 const stageNames = ['After Channel FX', 'Pre Track FX', 'After Track FX', 'Pre Channel FX']
@@ -249,6 +199,8 @@ export class MidiMonitor extends ClockPanel {
     const attached = ch ? listeners(project, ch) : []
     const to = ch ? s.routing(ch).to : undefined
     const divisions = s.bars > 1 ? s.bars : s.length
+    // The first sixteenth of each beat stands out, or every fourth bar.
+    const strong = s.bars > 1 ? 4 : beatSteps(s.signature.unit)
     const h = 300 / (hi - lo + 1)
     const rows = Array.from({ length: hi - lo + 1 }, (_, i) => hi - i)
     return html`<header>
@@ -297,7 +249,7 @@ export class MidiMonitor extends ClockPanel {
     ${Array.from(
       { length: divisions },
       (_, i) =>
-        svg`<line x1=${48 + (i * 720) / divisions} x2=${48 + (i * 720) / divisions} y1="0" y2="302" stroke=${i % 4 ? '#ffffff12' : '#ffffff55'}/><text y="318" x=${50 + (i * 720) / divisions}>${s.bars > 1 ? 'Bar ' : ''}${i + 1}</text>`,
+        svg`<line x1=${48 + (i * 720) / divisions} x2=${48 + (i * 720) / divisions} y1="0" y2="302" stroke=${i % strong ? '#ffffff12' : '#ffffff55'}/><text y="318" x=${50 + (i * 720) / divisions}>${s.bars > 1 ? 'Bar ' : ''}${i + 1}</text>`,
     )}
     ${notes.map(
       n => svg`<rect data-note=${'CH ' + n.ch + ' · ' + n.note + ' · vel ' + n.velocity} data-start=${n.start} data-end=${n.start + n.duration}
@@ -414,10 +366,13 @@ export class MusicToolbar extends ClockPanel {
     ...foundation,
     css`
  :host{display:block;min-width:0;container-type:inline-size}
- section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek fields volume export";grid-template-columns:auto auto minmax(70px,1fr) auto minmax(150px,190px) auto}
+ section{box-shadow:0 6px 22px #0009;display:grid;align-items:center;gap:8px;padding:8px;border:1px solid #50636d;border-radius:6px;background:#152329;grid-template-areas:"keys read seek volume volume" "fields fields fields fields export";grid-template-columns:auto auto minmax(0,1fr) minmax(0,90px) auto}
  .keys,.fields,label{display:flex;align-items:center;gap:5px}
+ .pair{display:flex;align-items:center;gap:5px;color:#dbf2ef;font:600 12px system-ui}
  .keys{grid-area:keys}
- .fields{grid-area:fields;gap:10px}
+ .fields{grid-area:fields;gap:6px 10px;flex-wrap:wrap;justify-content:space-between}
+ .now{grid-area:read;display:flex;align-items:center;gap:6px}
+ .now music-position{--field-size:15px;--field-ink:#aaffdc;--field-paper:#06252a;--field-line:#83ebcb44}
  button,input{font:600 13px system-ui;color:#c4dfdd}
  button{background:#06171ad9;border:1px solid #b9eee34c;min-width:40px;height:40px;padding-inline:10px}
  button:hover{background:#183d40;color:white}
@@ -428,21 +383,22 @@ export class MusicToolbar extends ClockPanel {
  input[type=number]{width:62px;min-height:38px;border:1px solid #b9eee333;background:#07171cd9;border-radius:5px;padding:4px;text-align:center}
  input[type=number][min="400"]{width:78px}
  input[type=range]{accent-color:var(--aqua);min-width:0;width:100%;height:36px;margin:0}
- .seek{grid-area:seek}
+ .way{grid-area:seek;position:relative;min-width:0}
+ /* The middle of the slider's knob stops half a knob, 8 px, before either end. */
+ .way i{position:absolute;bottom:3px;left:calc(8px + (100% - 16px)*var(--from));width:calc((100% - 16px)*var(--part));height:3px;border-radius:2px;background:#ffd784;pointer-events:none}
  .volume{grid-area:volume;display:grid;grid-template-columns:auto minmax(0,1fr) 34px;gap:0 7px;align-items:center;text-align:left}
  .volume input[type=range]{height:24px}
  .volume b{font:600 12px monospace;text-align:right}
  .volume stereo-meter{grid-column:2;min-width:0;pointer-events:none}
- output{grid-area:read;font:600 14px monospace;background:#06252a;color:#aaffdc;border:1px solid #83ebcb44;border-radius:5px;padding:8px;text-align:center;white-space:nowrap}
+ output{font:600 13px monospace;color:#aaffdc;min-width:7ch;text-align:right;white-space:nowrap}
  .export{grid-area:export}
  .more{grid-area:more;display:none}
  p{background:#10191f;color:#ffd1a9;margin:0;padding:5px}
- @container(max-width:1160px){
-   section{grid-template-areas:"keys seek read volume" "fields fields fields export";grid-template-columns:auto minmax(0,1fr) auto minmax(150px,190px);gap:6px}
-   .fields{justify-content:space-between}
- }
  @container(max-width:850px){
-   .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr))}
+   .fields{gap:5px;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));align-items:end}
+   .fields :is(music-tap,music-metronome){display:flex}
+   /* Two numbers side by side need two columns to stay readable at 320 px. */
+   .fields :is(music-signature,.pair){grid-column:span 2}
    section{grid-template-areas:"keys read volume" "seek seek export" "fields fields fields";grid-template-columns:auto auto minmax(0,1fr)}
    .fields label{display:grid;gap:2px;text-align:center;grid-template-columns:minmax(0,1fr)}
    input[type=number],input[type=number][min="400"]{width:100%;min-width:0}
@@ -450,21 +406,20 @@ export class MusicToolbar extends ClockPanel {
  @container(max-width:540px){
    /* A phone needs its height for the music. Show transport and volume until asked for more. */
    section{grid-template-areas:"keys read more" "volume volume volume" "seek seek export" "fields fields fields";grid-template-columns:minmax(0,1fr) auto auto;gap:4px 6px;padding:5px}
-   section:not([data-more]) :is(.seek,.fields,.export){display:none}
+   section:not([data-more]) :is(.way,.fields,.export){display:none}
    .more{display:block;padding-inline:8px}
    .keys{gap:3px}
    .keys button{width:38px;min-width:38px;padding-inline:3px}
    .fields{gap:4px}
    label{font-size:11px}
-   output{font-size:12px;padding:8px 3px}
-   /* Bar and beat are enough here. The seconds return with the full bar. */
-   .seconds{display:none}
+   /* Bars and beats are enough here. The seconds return with the full bar. */
+   output{display:none}
    input[type=number]{appearance:textfield}
    input::-webkit-inner-spin-button,input::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
  }
  @container(max-width:330px){
    .keys button{width:32px;min-width:32px}
-   output{font-size:10px}
+   .now music-position{--field-size:12px}
    label{font-size:10px}
    input[type=number]{padding-inline:1px;font-size:12px}
    .export{padding-inline:3px;font-size:12px}
@@ -483,16 +438,8 @@ export class MusicToolbar extends ClockPanel {
     // A focused slider still follows playback after a keyboard seek. Only a
     // live drag owns its position until the native change event arrives.
     if (cursor && !cursor.matches(':active')) cursor.value = String(t.position)
-    const readout = this.renderRoot.querySelector('output')
-    const pad = (n: number) => String(n).padStart(2, '0')
-    const step = t.step - 1
-    const [bar, seconds] = readout?.children ?? []
-    if (bar && seconds) {
-      bar.textContent = [t.project.sequence.barNumber(t.position), 1 + Math.floor(step / 4), (step % 4) + 1]
-        .map(pad)
-        .join('.')
-      seconds.textContent = '  ' + t.position.toFixed(2) + 's'
-    }
+    const seconds = this.renderRoot.querySelector('output')
+    if (seconds) seconds.textContent = t.position.toFixed(2) + 's'
   }
   private async bounce() {
     this.busy = true
@@ -515,6 +462,7 @@ export class MusicToolbar extends ClockPanel {
     const playing = t.playing || t.starting
     const { audio } = t.project
     const level = t.project.settings.audioLevel
+    const range = t.loopRange
     return html`${this.status || t.error ? html`<p role="alert">${t.error || this.status}</p>` : null}
    <section role="toolbar" aria-label="Transport" ?data-more=${this.more}>
    <div class="keys">
@@ -525,7 +473,7 @@ export class MusicToolbar extends ClockPanel {
        t.loop = !t.loop
      }}>↻</button>
    </div>
-   <output aria-label="Bar, beat, sixteenth and elapsed seconds" aria-live="off"><span></span><span class="seconds"></span></output>
+   <div class="now"><music-position .transport=${t}></music-position><output aria-label="Elapsed seconds" aria-live="off"></output></div>
    <button class="more" aria-label=${'Position, tempo, tuning and export. ' + s.tempo + ' BPM'} aria-expanded=${this.more}
      title="Position, tempo, tuning and export" @click=${() => {
        this.more = !this.more
@@ -537,14 +485,21 @@ export class MusicToolbar extends ClockPanel {
      <b>${Math.round(level)}%</b>
      <stereo-meter compact label="Main output" .bus=${'Master'} .reader=${audio.enabled ? audio.meterLevels : undefined}></stereo-meter>
    </label>
-   <input class="seek" type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
+   <div class="way"><input class="seek" type="range" aria-label="Song position" min="0" max=${t.duration} step="0.001" @change=${(
      e: Event,
    ) => {
      const v = e.currentTarget as HTMLInputElement
      t.seek(v.valueAsNumber)
-   }}>
+   }}>${
+     t.chosenRange
+       ? html`<i aria-hidden="true" style=${`--from:${range.start / t.songSteps};--part:${range.length / t.songSteps}`}></i>`
+       : null
+   }</div>
    <div class="fields">
      ${numberField('BPM', s.tempo, 30, 300, 'Song tempo in beats per minute', n => s.clock(n), true)}
+     <music-tap .transport=${t}></music-tap>
+     <music-signature .transport=${t}></music-signature>
+     <music-metronome .transport=${t}></music-metronome>
      ${numberField('Swing', t.project.settings.audioSwing, 0, 50, 'Sixteenth-note swing in percent', n => t.project.tune({ audioSwing: n }), true)}
      ${numberField('Root Hz', t.project.settings.audioRoot, 55, 330, 'Root frequency in hertz', n => t.project.tune({ audioRoot: n }), true)}
      ${numberField(
@@ -555,6 +510,7 @@ export class MusicToolbar extends ClockPanel {
        'Reference pitch for A4 in hertz',
        hz => t.project.receiver.tuneA(hz),
      )}
+     <div class="pair">Loop <music-loop-range .transport=${t}></music-loop-range></div>
    </div>
    <button class="export" ?disabled=${this.busy} @click=${this.bounce}>${this.busy ? 'Rendering…' : 'Export WAV'}</button>
    </section>`

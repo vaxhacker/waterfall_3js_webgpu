@@ -988,7 +988,7 @@ test('a note that is due in the next lap triggers nothing before it plays', () =
   const { sequence } = new MusicProject()
   // Three sixteenths late from the last step: the first lap is empty, and the attack comes at 18.
   sequence.setStep(1, 16, { note: 63, velocity: 100, delayMs: 375 })
-  const notes = readScore(sequence, 0)
+  const notes = readScore(sequence, 0, 0)
   const latest = tick => latestAttack(notes.lap(Math.floor(tick / 16)), 1, tick)?.at
   assert.deepEqual([15, 16, 17.9, 18, 33, 34].map(latest), [undefined, undefined, undefined, 18, 18, 34])
   assert.equal(notes.lap(1), notes.lap(1))

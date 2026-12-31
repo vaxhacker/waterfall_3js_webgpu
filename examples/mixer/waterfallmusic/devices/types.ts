@@ -138,6 +138,8 @@ export interface Face extends Score {
   svg: typeof svg
   patch: Patch
   change: (values: Patch, expected?: Patch) => void
+  /** A playable face may audition notes at concert pitch until stop-preview. */
+  audition?: { root: number; events: EventTarget } | undefined
   /** Sample transport position at gesture time. Stopped is -1. */
   now?: () => number
   tick: number

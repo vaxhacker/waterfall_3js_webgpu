@@ -1,5 +1,6 @@
 import { illustratedDial } from '@waterfallmusic/sdk/illustrated'
 import { registerOneWave } from '@waterfallmusic/sdk/devices/one-panel'
+import { registerPads } from '@waterfallmusic/sdk/devices/pad-view'
 import { registerGuitar } from '@waterfallmusic/sdk/guitar/face'
 import { guitarDevices } from '@waterfallmusic/sdk/guitar/devices'
 import { html, svg } from 'lit'
@@ -42,9 +43,14 @@ export function rackPanel(
   score: Score,
   patch: Patch,
   change: Face['change'],
-  { tick = 0, now = () => -1, titled }: { tick?: number; now?: () => number; titled?: boolean } = {},
+  {
+    tick = 0,
+    now = () => -1,
+    titled,
+    audition,
+  }: { tick?: number; now?: () => number; titled?: boolean; audition?: Face['audition'] } = {},
 ) {
-  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled)
+  return drawPanel(device, score, patchFor(device, patch), change, tick, now, change, titled, audition)
 }
 
 function drawPanel(
@@ -57,6 +63,7 @@ function drawPanel(
   owner: object,
   /** The titlebar around it shows the name and the presets. */
   titled = false,
+  audition?: Face['audition'],
 ) {
   const n = score.channel
   // The guitar face owns its program selector, including dry/wet recall.
@@ -70,6 +77,7 @@ function drawPanel(
   // Custom faces can own all edits while the host supplies program recall.
   const ownControls = d.panelOnly
   if (d.id === 'onewave') registerOneWave()
+  if (d.id === 'legowelt') registerPads()
   let programs = banks.get(d)
   if (!programs) {
     programs = d.presets.map(p => patchFor(d, p.patch))
@@ -164,7 +172,7 @@ function drawPanel(
     </div>`
         : null
     }
-    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change })}</div>
+    <div class="art">${d.face({ ...before, html, svg, illustratedDial, patch, change, audition })}</div>
     ${ownControls ? null : controls(false)}
     ${ownControls ? null : controls(true)}
   </div>`

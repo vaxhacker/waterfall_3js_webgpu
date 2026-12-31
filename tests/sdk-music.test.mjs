@@ -1570,8 +1570,9 @@ test('the first pass opens clean and every later pass carries the tail of the on
     for(const {name,patch} of device.presets){
       const label=id+' '+name
       const play=s=>{
-        s.setStep(1,14,{note:64,velocity:96,gate:100})
-        s.setStep(1,16,{note:57,velocity:112,gate:100})
+        // The pad instrument listens only to its sixteen assigned notes.
+        s.setStep(1,14,{note:id==='legowelt'?41:64,velocity:96,gate:100})
+        s.setStep(1,16,{note:id==='legowelt'?51:57,velocity:112,gate:100})
         s.editChain(1,{add:id})
         s.editChain(1,{configure:id,patch:{...sdk.defaultsFor(device),...patch}})
       }

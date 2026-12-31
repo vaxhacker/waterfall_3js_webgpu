@@ -905,7 +905,7 @@ test('Eight Springs plays the same complete bar through two host lookaheads and 
     song.setConstellation({ eightings: { ...fresh('eightings'), on: true, level: 100, patch } })
     const { ctx, nodes, out } = graph()
     const start = 0.055, end = start + 0.8
-    const rack = modules.startRack(song, { input: () => out }, ctx, start, start, end, lookahead)
+    const rack = modules.startRack(song, { input: () => out }, ctx, start, start, end, undefined, lookahead)
     for (let k = 1; k * interval < end; k++) {
       ctx.currentTime = k * interval
       rack.pump(ctx.currentTime)
