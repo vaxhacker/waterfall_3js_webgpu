@@ -1,8 +1,9 @@
 import type { Program } from '@waterfallmusic/sdk/track-devices'
 import type { MusicProject } from '@waterfallmusic/sdk/project'
-import type { Device, Hit, Patch } from '@waterfallmusic/sdk/devices/types'
+import type { Hit } from '@waterfallmusic/sdk/devices/types'
 import { factsOf } from '@waterfallmusic/sdk/device-facts'
-import { deviceBank, defaultsFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, defaultsFor } from '@waterfallmusic/sdk/devices/bank'
+import { isBasic, midiDevices, processChain, type MidiChain } from '@waterfallmusic/sdk/midi-effects'
 import { listeners } from '@waterfallmusic/sdk/midi-routing'
 import { catalog, trackDevices, type CatalogEntry } from '@waterfallmusic/sdk/track-devices'
 
@@ -22,7 +23,7 @@ export interface TrackSignal {
   readonly present: ReadonlySet<string>
   /** Notes come out of the chain, or an input can send some at any time. */
   readonly notes: boolean
-  /** The last device in the chain that lets only its own notes go on. */
+  /** The last device in the chain that stops the notes from before it. */
   readonly blocker?: string | undefined
   /** Something sounds that the effects in the chain work on. */
   readonly sound: boolean
@@ -55,18 +56,18 @@ export function deviceFit(
   return undefined
 }
 
-const probe: readonly Hit[] = [48, 55, 60, 67].map((note, i) => ({
-  at: i * 4 + 0.37,
-  length: 1.5,
-  note,
-  velocity: 100,
-}))
-/** Only a run tells if a pattern maker still lets notes through with the
- * settings it has now. */
-function letsThrough(device: Device, patch: Patch) {
-  if (device.kind !== 'generator') return true
-  const score = { notes: probe, length: 16, tempo: 120, channel: 1, controls: [] }
-  const { notes } = processDevice(device, patch, score)
+const hits = (notes: readonly number[]): readonly Hit[] =>
+  notes.map((note, i) => ({ at: i * 2 + 0.37, length: 1.5, note, velocity: 100 }))
+const probe = hits([48, 55, 60, 67])
+const everywhere = hits([24, 36, 48, 60, 72, 84, 96])
+/** Only a run tells if a device still lets notes through with the settings it
+ * has now: a pattern maker the ones it gets, a note tool any at all. */
+function letsThrough(id: string, chain: MidiChain) {
+  const score = { length: 16, tempo: 120, channel: 1, controls: [] }
+  const alone = { ...chain, order: [id], bypassed: [] }
+  if (deviceBank.get(id)?.kind !== 'generator')
+    return processChain(alone, { ...score, notes: everywhere }).notes.length > 0
+  const { notes } = processChain(alone, { ...score, notes: probe })
   const kept = probe.filter(hit => notes.some(n => n.note === hit.note && Math.abs(n.at - hit.at) < 1e-6))
   return kept.length > probe.length / 2
 }
@@ -80,10 +81,10 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   const input = sequence.monitoring(channel)
   const written = steps || !!active || take
   const chain = sequence.chain(channel)
-  const working = chain.order.flatMap(id => {
+  const on = chain.order.filter(id => !chain.bypassed.includes(id))
+  const working = on.flatMap(id => {
     const device = deviceBank.get(id)
-    if (!device || chain.bypassed.includes(id)) return []
-    return [{ device, patch: chain.patches?.[id] ?? defaultsFor(device) }]
+    return device ? [{ device, patch: chain.patches?.[id] ?? defaultsFor(device) }] : []
   })
   // Mute and solo are for now. The chain is judged as if this track plays.
   const muted = !sequence.enabled(channel, true)
@@ -103,6 +104,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
       .audioInputSources()
       .get(to)
       ?.some(source => source.channel !== channel)
+  const stop = on.findLast(id => !letsThrough(id, chain))
   const present = trackDevices(project, channel)
     // Steps that a generator replaced come back when PX-24XXL is added.
     .filter(({ entry, bypassed }) => entry.key !== 'px' || !bypassed)
@@ -110,7 +112,7 @@ export function trackSignal(project: MusicProject, channel: number): TrackSignal
   return {
     present: new Set(present),
     notes,
-    blocker: working.findLast(({ device, patch }) => !letsThrough(device, patch))?.device.title,
+    blocker: stop && (isBasic(stop) ? midiDevices[stop].name : deviceBank.get(stop)?.title),
     sound,
     stripSound: sound || (notes && waiting.length > 0) || shared,
     pads,

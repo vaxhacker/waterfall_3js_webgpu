@@ -10,7 +10,7 @@ import {
 } from '@waterfallmusic/sdk/constellation/parameters'
 import { inOrder, tagged } from '@waterfallmusic/sdk/device-tags'
 import { constellationOn, detachConstellation, detachStudio } from '@waterfallmusic/sdk/detach'
-import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import { defaultsFor, deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import { generators } from '@waterfallmusic/sdk/generators/bank'
 import { isBasic, midiDevices, type BasicDevice } from '@waterfallmusic/sdk/midi-effects'
 import { channelNumbers, patternSlots, type NotePattern } from '@waterfallmusic/sdk/sequence'
@@ -415,12 +415,12 @@ function chainSettings({ sequence }: MusicProject, channel: number, id: string):
     )
   }
   const device = deviceBank.get(id)!
-  const initial = defaultsFor(device)
   return settingsOf(
     entry,
-    () => ({ ...initial, ...sequence.chain(channel).patches?.[id] }),
+    // An older song can leave settings out. Those are the ones of the dials.
+    () => ({ ...defaultsFor(device), ...sequence.chain(channel).patches?.[id] }),
     patch => sequence.editChain(channel, { configure: id, patch }),
-    () => initial,
+    () => startFor(device),
     () => device.presets.map(({ name, patch }) => ({ name, patch: patchFor(device, patch) })),
   )
 }

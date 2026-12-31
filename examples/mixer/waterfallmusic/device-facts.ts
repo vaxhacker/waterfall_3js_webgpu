@@ -23,11 +23,7 @@ export type DeviceFacts = readonly DeviceFact[]
 // The test compares this table with a new measurement. Run that file to print it.
 const table: readonly (readonly [facts: string, bank: string, ids: string])[] = [
   ['needsNotes makesSound', '', 'wf33 sampler'],
-  [
-    'needsNotes makesSound',
-    'chain:',
-    'driftbank chalkline cirrusbay brackish talus overtonemill glassfin onewave',
-  ],
+  ['needsNotes makesSound', 'chain:', 'chalkline talus overtonemill glassfin onewave legowelt'],
   ['needsNotes makesSound', 'constellation:', 'trailglass gritmill stackshack tinharp darwin'],
   [
     'needsNotes makesSound',
@@ -50,7 +46,7 @@ const table: readonly (readonly [facts: string, bank: string, ids: string])[] = 
   [
     'playsItself makesSound',
     'chain:',
-    'spectraveil breakdeck phasewell octaslice vitreous cracklebank inkreef crossferry soundings abyssal',
+    'spectraveil breakdeck driftbank phasewell octaslice vitreous cracklebank cirrusbay brackish inkreef crossferry soundings abyssal',
   ],
   [
     'playsItself makesSound',
@@ -89,10 +85,19 @@ export const deviceFacts: Readonly<Record<string, DeviceFacts>> = Object.freeze(
   ),
 )
 const withCC = read('makesNotes replacesNotes sendsCC')
+const played = read('needsNotes makesSound')
 /** The factory presets that differ from their device. */
 export const presetFacts: Readonly<Record<string, Readonly<Record<string, DeviceFacts>>>> = {
-  'chain:driftbank': { 'Suspended rain': read('playsItself makesSound') },
-  'chain:brackish': { 'Tidal flats': read('playsItself makesSound') },
+  'chain:driftbank': { 'Reed current': played, 'Kiln fragments': played, 'Cobalt filament': played },
+  'chain:cirrusbay': {
+    'Copper hail': played,
+    'Night mooring': played,
+    'Eight inlets': played,
+    'Orchid ascent': played,
+    'Glacier dust': played,
+    Overcast: played,
+  },
+  'chain:brackish': { 'Glass skiff': played, Inlet: played },
   'chain:bufferbend': { 'Hands only': read('needsNotes processesAudio') },
   'chain:turnstile': { 'Late entry': read('needsNotes processesAudio') },
   'chain:windsock': { Thermal: read('needsNotes sendsNotes') },

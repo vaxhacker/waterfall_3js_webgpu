@@ -18,7 +18,7 @@ import { AppPresetLibrary, libraries } from '@waterfallsim/studio/ui/app-presets
 import type { NameRequest } from '@waterfallsim/studio/ui/program-bar'
 import type { DeviceProgram } from '@waterfallsim/studio/ui/rack-device'
 import { addTo, canRemove, devicesOn, type ChainPlace } from '@waterfallmusic/sdk/chain-place'
-import { defaultsFor, deviceBank, patchFor } from '@waterfallmusic/sdk/devices/bank'
+import { deviceBank, patchFor, startFor } from '@waterfallmusic/sdk/devices/bank'
 import type { Patch } from '@waterfallmusic/sdk/devices/types'
 import {
   emptyMidiChain,
@@ -176,7 +176,7 @@ function shapeFor({ entry, settings }: TrackDevice): Shape {
     const model = deviceBank.get(id)
     if (model)
       return music({
-        defaults: defaultsFor(model),
+        defaults: startFor(model),
         skip: model.viewKey,
         check: patch => patchFor(model, patch as Patch),
       })

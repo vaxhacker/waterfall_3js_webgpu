@@ -118,6 +118,9 @@ export interface Device {
   viewKey?: string
   dials: Dial[]
   presets: { name: string; patch: Patch }[]
+  /** What a newly added device differs in from the dial defaults. The defaults
+   * stay as they are, because older songs may leave them out. */
+  start?: Patch
   process?: (patch: Patch, score: Score) => { notes: Hit[]; controls?: Control[] }
   /** Write the full stereo result into frame.left and frame.right. */
   render?: (patch: Patch, frame: AudioFrame) => void
