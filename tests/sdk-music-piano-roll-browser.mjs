@@ -96,10 +96,42 @@ export async function pianoRollChecks(page, mobile, picture = async () => {}) {
   // The marker in the ruler makes the roll longer, and drawing past the end does too.
   const length = () => page.evaluate(() => window.waterfallMusic.sequence.written(1).length)
   const marker = { x: (await spot(16, 60)).x, y: (await roll.locator('roll-grid').boundingBox()).y + 12 }
-  await drag(marker, { x: marker.x + (mobile ? 45 : 130), y: marker.y })
+  // On a phone the finger runs out of screen after about 25 pixels.
+  const right = await page.evaluate(() => innerWidth)
+  await drag(marker, { x: Math.min(marker.x + 130, right - 2), y: marker.y })
   assert.equal(await length(), 32)
   await page.keyboard.press('Control+z')
   assert.equal(await length(), 16)
+
+  // Fingers: one draws, a double tap deletes, two zoom and never leave a note behind.
+  if (mobile) {
+    const client = await page.context().newCDPSession(page)
+    const touch = (type, ...points) => client.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(({ x, y }, id) => ({ x, y, id })) })
+    const tap = async p => { await touch('touchStart', p); await touch('touchEnd') }
+    const drawn = await notes()
+    const p = await spot(9.5, 69)
+    await tap(p)
+    await settle()
+    assert.deepEqual((await notes()).at(-1).slice(0, 2), [9, 69])
+    await tap(p)
+    await tap(p)
+    await settle()
+    assert.deepEqual(await notes(), drawn)
+    const steps = () => roll.locator('roll-grid').evaluate(grid => grid.steps)
+    const wide = await steps()
+    const [a, b] = [await spot(7, 65), await spot(9, 65)]
+    await touch('touchStart', a)
+    await touch('touchStart', a, b)
+    for (const by of [20, 40, 60]) await touch('touchMove', { x: a.x - by, y: a.y }, { x: b.x + by, y: b.y })
+    await touch('touchEnd')
+    await settle()
+    assert.ok(await steps() < wide / 2, 'Two fingers zoom')
+    assert.deepEqual(await notes(), drawn)
+    // Show all of it again for the checks below.
+    await roll.locator('roll-grid').evaluate(grid => { grid.fitted = true; grid.measure() })
+    await settle()
+    await client.detach()
+  }
 
   // The wheel scrolls. With Control it zooms, and the grid gets finer.
   const view = () => roll.locator('roll-grid').evaluate(grid => ({ steps: grid.steps, top: grid.top, grid: grid.grid }))

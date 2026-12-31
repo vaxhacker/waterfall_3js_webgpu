@@ -39,6 +39,8 @@ interface Drag {
   readonly top: number
   /** The note under the pointer, by its place in the list. */
   readonly note?: number
+  /** Pixels between the pointer and the right edge of the screen. */
+  readonly room: number
   readonly was: ReadonlySet<number>
   moved: boolean
 }
@@ -316,6 +318,7 @@ export class RollGrid extends LitElement {
       from,
       left: this.left,
       top: this.top,
+      room: innerWidth - e.clientX,
       was,
       moved: false,
       ...(note === undefined ? {} : { note }),
@@ -366,8 +369,10 @@ export class RollGrid extends LitElement {
     } else if (d.hold === 'velocity' && note) {
       show(louder(this.held, ((d.from.y - p.y) * 127) / (this.lane - 16)))
     } else if (d.hold === 'finish') {
-      // Never faster than a bar per 40 pixels, so the edge of a phone is far enough.
-      const bars = Math.round((p.x - d.from.x) / Math.min(120, Math.max(40, this.bar * this.cell)))
+      // A bar takes 40 to 120 pixels. On a phone the marker is about 25 from the
+      // edge of the screen, so there the way to the edge is one bar.
+      const wide = Math.min(clamp(this.bar * this.cell, 40, 120), Math.max(16, d.room))
+      const bars = Math.round((p.x - d.from.x) / wide)
       const last = Math.floor(this.most / this.bar)
       const length = clamp(Math.round(this.length / this.bar) + bars, 1, last) * this.bar
       const inside = this.notes.flatMap((n, i) => {
@@ -592,10 +597,12 @@ export class RollGrid extends LitElement {
   private block(n: RollNote, chosen: boolean) {
     const width = Math.max(3, n.length * this.cell - 1)
     const height = Math.max(2, this.row - 1)
+    // The name stays in view while the start of the note is scrolled away.
+    const name = 5 + Math.max(0, -this.x(n.at))
     return svg`<g data-note=${n.note} data-at=${n.at} transform="translate(${this.x(n.at) + 0.5} ${this.y(n.note)})">
       <rect width=${width} height=${height} rx="2" fill=${chosen ? '#ffc174' : '#59dcca'} stroke="#0d1c20"
         fill-opacity=${0.45 + (0.55 * n.velocity) / 127}/>
-      ${width >= 30 && height >= 13 ? svg`<text x="5" y=${height / 2 + 4} fill="#0b2226">${pitchName(n.note)}</text>` : null}
+      ${width >= name + 25 && height >= 13 ? svg`<text x=${name} y=${height / 2 + 4} fill="#0b2226">${pitchName(n.note)}</text>` : null}
     </g>`
   }
   private stems(n: RollNote, chosen: boolean) {

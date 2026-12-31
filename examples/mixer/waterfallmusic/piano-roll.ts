@@ -36,7 +36,9 @@ export class PianoRoll extends SequencePanel {
     header{display:flex;align-items:center;flex-wrap:wrap;gap:6px 14px;padding:6px 10px}
     b{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
     label{display:flex;align-items:center;gap:6px}
-    :is(select,music-dropdown){min-height:30px;font:inherit}
+    :is(select,music-dropdown){min-height:30px;padding:4px 8px;color:inherit;background:#25343c;border:1px solid #465967;
+      border-radius:5px;font:inherit;cursor:pointer;--drop-focus:#ffd791}
+    :is(select,music-dropdown):hover{border-color:#7ce6cd}
     @media (pointer:coarse){:is(select,music-dropdown){min-height:40px}}
   `
   constructor() {
