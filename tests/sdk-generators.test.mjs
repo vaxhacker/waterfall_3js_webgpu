@@ -37,7 +37,7 @@ const loadPlayback = () => (playback ??= api(
   "export { MusicTransport } from '@waterfallmusic/sdk/transport'; export { MidiGates, gateEnvelope } from '@waterfallmusic/sdk/gates'; export { MidiQueue } from '@waterfallmusic/sdk/midi-output'",
   { '.css': 'text', '.svg': 'text', '.webp': 'dataurl', '.bin': 'dataurl', '.wgsl': 'text' },
 ))
-const { deviceBank, defaultsFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
+const { deviceBank, defaultsFor, startFor } = await api('examples/mixer', "export * from '@waterfallmusic/sdk/devices/bank'")
 const devices = Object.fromEntries(deviceBank)
 
 test('each launcher has one model, title and public control key per parameter', () => {
@@ -100,7 +100,7 @@ test('Music rack programs round trip on their own strips and reject invalid edit
     assert.deepEqual(empty.order, [], id)
     sequence.editChain(4, { add: id })
     const defaults = defaultsFor(spec)
-    assert.deepEqual(sequence.chain(4).patches[id], defaults, id)
+    assert.deepEqual(sequence.chain(4).patches[id], startFor(spec), id)
     for (const { name, patch } of spec.presets) {
       sequence.editChain(4, { configure: id, patch: { ...defaults, ...patch } })
       const before = sequence.chain(4)

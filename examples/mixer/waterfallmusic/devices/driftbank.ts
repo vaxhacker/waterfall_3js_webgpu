@@ -119,7 +119,7 @@ function cloud(views: Partial<View>[]) {
   return patch
 }
 const presets: Device['presets'] = [
-  { name: 'Glass inlet', patch: {} },
+  { name: 'Glass inlet', patch: { trigger: 0 } },
   {
     name: 'Reed current',
     patch: {
@@ -845,6 +845,7 @@ export const device: Device = {
   accent: '#83f2d7',
   surface: '#113137',
   continuous: p => !p.trigger,
+  start: { trigger: 0 },
   dials,
   presets,
   render,

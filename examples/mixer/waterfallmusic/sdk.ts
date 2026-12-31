@@ -17,7 +17,7 @@ export type {
   Source,
   Control,
 } from '@waterfallmusic/sdk/devices/types'
-export { deviceBank, defaultsFor, patchFor, processDevice } from '@waterfallmusic/sdk/devices/bank'
+export { deviceBank, defaultsFor, patchFor, processDevice, startFor } from '@waterfallmusic/sdk/devices/bank'
 export * from '@waterfallmusic/sdk/midi-meter'
 export * from '@waterfallmusic/sdk/midi-mixer'
 export * from '@waterfallmusic/sdk/midi-output'
