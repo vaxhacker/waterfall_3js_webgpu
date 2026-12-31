@@ -32,7 +32,7 @@ export class PadDial extends LitElement {
     :host([compact]) label { gap:0; font:bold 10px/10px Arial,sans-serif; color:inherit; }
     :host([compact]) div { width:var(--strip-touch, 26px); }
     :host([compact]) output { font:10px/10px Arial,sans-serif; }
-    :host([row]) label { grid-template-columns:26px auto 1fr; gap:4px; font:bold 11px Arial,sans-serif; color:inherit; }
+    :host([row]) label { grid-template-columns:var(--pad-row-dial, 26px) auto 1fr; gap:4px; font:var(--pad-row-font, bold 11px Arial,sans-serif); color:inherit; }
     :host([row]) div { grid-row:1; grid-column:1; }
     :host([row]) output { font-size:10px; justify-self:end; }
     :host([compact]) output, :host([row]) output { color:inherit; }

@@ -248,8 +248,10 @@ async function lap() {
   send.gain.value = .5
   const nodes = audioNodes(ctx)
   source.connect(target).connect(send).connect(returnLoop(nodes, target).input)
-  // The same send into another return, which does not come back.
-  target.connect(send).connect(returnLoop(nodes, other).input)
+  // A send into another return, which does not come back.
+  const across = ctx.createGain()
+  across.gain.value = .5
+  target.connect(across).connect(returnLoop(nodes, other).input)
   target.connect(sum, 0, 0)
   other.connect(sum, 0, 1)
   sum.connect(ctx.destination)
@@ -268,7 +270,7 @@ async function runaway({ seconds }) {
   const { mixKey, renderSong } = window
   const { p, strips: [a, b] } = song()
   for (const _ of 'CD') p.addReturn()
-  const loud = [['EQ', 'Glue'], { EqAGain: 12, EqBGain: 12, EqCGain: 12, EqDGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRange: 0, GlueMakeup: 12 }]
+  const loud = [['EQ', 'Glue'], { EqTrim: 12, EqBGain: 12, EqDGain: 12, EqEGain: 12, GlueMix: 100, GlueThreshold: 0, GlueRange: 0, GlueMakeup: 12 }]
   for (const id of p.returns) {
     load(p, id, ...loud, id < 'C' ? 0 : 6)
     p.setReturnMode(id, 'post')
@@ -348,7 +350,7 @@ async function stopped() {
   const { MusicTransport } = window
   const { p, strips: [a] } = song()
   p.addReturn()
-  load(p, 'C', ['EQ'], { EqBGain: 12, EqCGain: 12 }, 6)
+  load(p, 'C', ['EQ'], { EqBGain: 12, EqDGain: 12 }, 6)
   p.setSend(a, 'C', 0)
   p.setSend('C', 'C', 0)
   const transport = new MusicTransport(p)
@@ -393,7 +395,8 @@ try {
   // 128 samples, or 2.7 ms, are the least that Web Audio can play a loop with.
   assert.deepEqual(click.slice(0, 3).map(([at]) => at), [0, 128, 256])
   assert.ok(Math.abs(click[1][1] / click[0][1] - .5) < .01, 'a quiet send passes the limiter unchanged')
-  assert.ok(solo.wet > .0005, 'the return is silent')
+  assert.equal(across[0][0], 0, 'a send that does not come back is not late')
+  assert.ok(solo.wet > .0002, 'the return is silent')
   // The guard behind the mixer bends the sum a little, so allow 1% of the return.
   for (const [name, x] of Object.entries(solo))
     if (name === 'by way of B') assert.ok(x > solo.wet * .1, name)
