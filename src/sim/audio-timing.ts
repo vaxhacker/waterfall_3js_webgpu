@@ -17,10 +17,10 @@ export type TimingState = Partial<Record<Binding, number>> & {
   hostedChains?: HostedChains
   effectChains?: EffectChains
   avenue?: AvenueRack | null
-  /** Count the few frames that Tape and UNDERTOW take, so that the other strips
+  /** Count the few frames that Tape, UNDERTOW and Drive take, so that the other strips
    * wait for them. Otherwise a strip with one of these plays that much later. */
   alignTapeAndUndertow?: boolean
-  /** Tape, SPACEDUB and UNDERTOW run their distortion at a higher internal rate.
+  /** Tape, SPACEDUB, UNDERTOW and Drive run their distortion at a higher internal rate.
    * High notes then fold no false tones into the audible range. */
   extraOversampling?: boolean
 }
@@ -52,6 +52,14 @@ export function undertowSeconds(s: TimingState, key: KeyMap, rate: number) {
   return (towFactor(rate, s.extraOversampling) === 4 ? 4 : 3) / rate
 }
 
+// Drive goes through the same resampler, but only with extraOversampling.
+export function driveSeconds(s: TimingState, key: KeyMap, rate: number) {
+  if (!s.alignTapeAndUndertow || !s.extraOversampling ||
+      (s[key.audioBurnBypass] ?? bindingDefault(key.audioBurnBypass)) >= .5 ||
+      (s[key.audioBurnMix] ?? bindingDefault(key.audioBurnMix)) <= 0) return 0
+  return (towFactor(rate, true) === 4 ? 4 : 3) / rate
+}
+
 // Match the deck's fixed dry offset. The motor, azimuth and flanger
 // intentionally move relative to this point. DAT has its own clock.
 export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
@@ -71,7 +79,8 @@ export function tapeSeconds(s: TimingState, key: KeyMap, rate: number) {
 export function workletSeconds(s: TimingState, key: KeyMap, order: readonly RackEffect[], rate: number) {
   return (order.includes('Converter') ? converterSeconds(s, key, rate) : 0) +
     (order.includes('Tape') ? tapeSeconds(s, key, rate) : 0) +
-    (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0)
+    (order.includes('UNDERTOW') ? undertowSeconds(s, key, rate) : 0) +
+    (order.includes('Drive') ? driveSeconds(s, key, rate) : 0)
 }
 
 /** The common Master is behind the two parallel stages but it must also
