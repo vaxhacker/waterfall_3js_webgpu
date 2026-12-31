@@ -775,8 +775,8 @@ main > .empty {
   }
   button[aria-pressed="true"] {
     forced-color-adjust: none;
-    color: HighlightText;
-    background: Highlight;
+    color: HighlightText !important;
+    background: Highlight !important;
   }
   .fader input {
     appearance: auto;

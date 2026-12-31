@@ -48,7 +48,7 @@ Test the rendered panel at desktop and phone widths. Check for editable duplicat
 
 ## WaterfallMusic has one transport, at the bottom of the desktop
 
-**The bottom toolbar is the only place for transport controls in WaterfallMusic.** Keep Play, Pause, Stop, rewind, seek, loop and the song clock together there. It stays on screen whichever windows are open, and windows leave room for it. Never add a second transport to a mixer, a menu, an instrument, a generator such as Millrace, a sequencer or an effect. Check controls inherited from shared components too.
+**The bottom toolbar is the only place for transport controls in WaterfallMusic.** Keep Play, Pause, Stop, rewind, seek, loop, the song clock and the main volume together there. Volume stays visible on a phone too. It stays on screen whichever windows are open, and windows leave room for it. Never add a second transport to a mixer, a menu, an instrument, a generator such as Millrace, a sequencer or an effect. Check controls inherited from shared components too.
 
 Devices may show the playhead and follow the clock. Opening, enabling, editing or auditioning a device must leave song playback and position alone. Closing any window leaves the song running and the transport in place.
 

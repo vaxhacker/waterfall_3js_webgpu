@@ -116,10 +116,10 @@ export class Px24XXL extends StepSequence {
     this.changed()
   }
   private patterns = channelNumbers.map(() => ({ ...initialPattern(), sync: true }))
-  override replaceFrom(source: StepSequence) {
+  override replaceFrom(source: StepSequence, edited?: Iterable<number>) {
     if (!(source instanceof Px24XXL)) throw TypeError('Expected a PX-24XXL score')
     this.patterns = structuredClone(source.patterns)
-    super.replaceFrom(source)
+    super.replaceFrom(source, edited)
   }
   pattern(track: number) {
     this.track(track)
@@ -301,10 +301,13 @@ function stripReturn(now: Settings, before: Settings, after: Settings, blank: Pa
   const keys = Object.keys(blank) as (keyof Settings)[]
   const patch: Partial<Settings> = Object.fromEntries(keys.map(key => [key, before[key]]))
   for (const key of ['effectChains', 'vintageEQ', 'vintageFX'] as const) {
-    const { [bus]: _, ...others } = { ...now[key] } as Record<string, unknown>
-    const own = (before[key] as Record<string, unknown> | null)?.[bus]
-    const bank = own === undefined ? others : { ...others, [bus]: own }
-    Object.assign(patch, { [key]: Object.keys(bank).length ? bank : defaults[key] })
+    const old = { ...before[key] } as Record<string, unknown>
+    const current = { ...now[key] } as Record<string, unknown>
+    // Keep the order of the saved strips, so an undone removal saves the same file.
+    const ids = [...new Set([...Object.keys(old), ...Object.keys(current)])]
+    const bank = ids.filter(id => (id === bus ? old : current)[id] !== undefined)
+    const kept = Object.fromEntries(bank.map(id => [id, (id === bus ? old : current)[id]]))
+    Object.assign(patch, { [key]: bank.length ? kept : defaults[key] })
   }
   delete patch.octopus
   if (alike(now.octopus, after.octopus)) patch.octopus = before.octopus
