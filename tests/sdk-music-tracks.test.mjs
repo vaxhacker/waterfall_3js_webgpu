@@ -774,6 +774,7 @@ test('every WaterfallSim app that makes, shapes or moves sound is a device, or i
   const apps = Object.entries(appDirectory).filter(([, { group }]) => ['Sound', 'Modulation'].includes(group))
   const missing = apps.map(([id]) => id).filter(id => !entry('studio:' + id) && id !== 'wf33')
   assert.deepEqual(missing.sort(), [
+    'avenue', // An insert of every strip. It becomes an effect, never an instrument.
     'beatdevil', // Shane took both of these out of Music.
     'puremoods',
     'input', // Chooses what the sensor hears.
