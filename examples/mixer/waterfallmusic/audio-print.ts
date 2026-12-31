@@ -1,7 +1,7 @@
 import { LitElement, css, html, type PropertyValues } from 'lit'
 import { indexedSelect } from '@waterfallsim/sdk/controls'
 import { guard } from 'lit/directives/guard.js'
-import { mixerBuses, stripReaches, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
+import { mixerBuses, type Bus, type StripTapStage } from '@waterfallsim/studio/scene/mixer'
 import '@waterfallsim/studio/ui/channel-controls'
 import type { MonitorMode } from '@waterfallsim/studio/ui/channel-controls'
 import { foundation } from '@waterfallsim/studio/ui/foundation'
@@ -41,7 +41,7 @@ export function audioStripRouting(project: MusicProject) {
             ? undefined
             : project.submix[row.id] === bus
               ? 'Already plays into this strip'
-              : stripReaches(project.submix, project.stripFeeds, bus, row.id)
+              : !project.canListen(bus, row.id)
                 ? 'Makes a loop · this strip feeds it'
                 : undefined,
         level: audioLevel(project, row.id, probes.post),
@@ -121,6 +121,11 @@ export function audioStripActions(project: MusicProject, bus: Bus) {
       .filter(({ id }) => project.submix[id] === bus)
       .map(({ id }) =>
         disconnect(stripHeading(project, id), () => project.routeStrip(id, 'main'), 'Return to Main · '),
+      )}
+    ${project.returns
+      .filter(id => project.returnOutput(id) === bus)
+      .map(id =>
+        disconnect(project.returnLabel(id), () => project.routeReturn(id, 'main'), 'Return to Main · '),
       )}
     ${project.canUndoInput ? html`<button type="button" @click=${() => project.undoInput()}>Undo input</button>` : null}
     ${project.canUndoSubmix ? html`<button type="button" @click=${() => project.undoSubmix()}>Undo strip routing</button>` : null}
@@ -325,31 +330,21 @@ export class MusicAudioPrint extends LitElement {
     return ['Main', ...project.tracks.audio.map(id => stripHeading(project, id, titles.get(id)))]
   }
   /** Clip outputs belong to a host that supplies a deck. WaterfallMusic has no audio tracks. */
-  private clipAndSendControls() {
+  private clipControls() {
     const sources = this.labels()
     const { project } = this.transport
-    const modes = ['legacy', 'pre', 'post'] as const
-    const send = (which: 'TapeA' | 'TapeB', label: string) => html`<label>${label}
-      ${indexedSelect({ label }, ['Legacy · after pan', 'Pre · before pan', 'Post · after Dry'], modes.indexOf(project.sendModes[which]), n => project.setSendMode(which, modes[n]!))}
-    </label>`
+    if (!this.clips || project.instruments.legacy) return null
     return html`<fieldset ?disabled=${!!this.job}>
-        ${
-          !this.clips || project.instruments.legacy
-            ? null
-            : ([0, 1] as const).map(
-                slot =>
-                  html`<label>Clip ${slot + 1} output ${indexedSelect(
-                    { label: 'Clip ' + (slot + 1) + ' output' },
-                    [...sources.slice(1), 'No Output'],
-                    [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
-                    i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
-                  )}</label>`,
-              )
-        }
-        ${send('TapeA', 'Send A · all strips')}
-        ${send('TapeB', 'Send B · all strips')}
-      </fieldset>
-      <p>Pre ignores mute and level. Post follows both.</p>`
+        ${([0, 1] as const).map(
+          slot =>
+            html`<label>Clip ${slot + 1} output ${indexedSelect(
+              { label: 'Clip ' + (slot + 1) + ' output' },
+              [...sources.slice(1), 'No Output'],
+              [...project.tracks.audio, 'off'].indexOf(project.clipTo(slot)),
+              i => project.routeClip(slot, project.tracks.audio[i] ?? 'off'),
+            )}</label>`,
+        )}
+      </fieldset>`
   }
 
   protected override render() {
@@ -361,7 +356,7 @@ export class MusicAudioPrint extends LitElement {
     const selected = this.source ? ids.indexOf(this.source) + 1 : 0
     const detail = this.source ? details[this.stage] : 'Main mix including returns'
     return html`<section aria-label="Print audio">
-      ${this.clipAndSendControls()}
+      ${this.clipControls()}
       <header><strong>Print audio</strong><small>1 pattern · ${this.transport.project.sequence.seconds.toFixed(2)} s</small></header>
       <fieldset ?disabled=${busy}>
         <label>Audio From ${indexedSelect({ label: 'Audio From' }, sources, selected, n => {

@@ -36,8 +36,8 @@ import {
 } from '@waterfallmusic/sdk/strip-effects'
 import { silent, sourceOn, sourcePower } from '@waterfallsim/studio/scene/arrival'
 import type { RackEffect } from '@waterfallsim/studio/scene/effect-chains'
-import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
-import { busAudible, stripReaches } from '@waterfallsim/studio/scene/mixer'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
+import { busAudible } from '@waterfallsim/studio/scene/mixer'
 import { editRack, rackOrder } from '@waterfallsim/studio/scene/rack-edit'
 import { defaults, type Settings } from '@waterfallsim/studio/scene/settings'
 import { mixerBuses, type Bus, type Strip } from '@waterfallsim/studio/scene/strip-catalog'
@@ -952,8 +952,7 @@ function studioRow(project: MusicProject, channel: number, id: InstrumentId): Tr
 
 // ── An audio strip ──────────────────────────────────────────────────────
 
-const stripThere = ({ tracks }: MusicProject, bus: TrackId) =>
-  bus === 'Master' || isReturn(bus) || tracks.audio.includes(bus)
+const stripThere = (project: MusicProject, bus: TrackId) => project.hasChannel(bus)
 const stripUid = (bus: TrackId, effect: RackEffect) => stripKey(bus + ':' + effect)
 
 /** The strips a track plays into. Only a song from before Audio To has more
@@ -971,9 +970,8 @@ function stripsOf(project: MusicProject, channel: number): readonly Bus[] {
 /** The other tracks whose sound passes through this strip, straight or by way
  * of another one. */
 function sharing(project: MusicProject, channel: number, bus: Bus) {
-  const { submix, stripFeeds, tracks } = project
-  const reaches = (n: number) => stripsOf(project, n).some(id => stripReaches(submix, stripFeeds, id, bus))
-  return tracks.midi.filter(n => n !== channel && reaches(n))
+  const reaches = (n: number) => stripsOf(project, n).some(id => project.reaches(id, bus))
+  return project.tracks.midi.filter(n => n !== channel && reaches(n))
 }
 
 function stripRows(project: MusicProject, bus: TrackId, channel = 0, shared: readonly number[] = []) {

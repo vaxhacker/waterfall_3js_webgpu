@@ -10,7 +10,7 @@ import {
   type AvenuePatch,
   type AvenueRack,
 } from '@waterfallsim/studio/scene/avenue'
-import { isReturn, type TrackId } from '@waterfallsim/studio/scene/insert-design'
+import type { TrackId } from '@waterfallsim/studio/scene/insert-design'
 
 /** Studio keeps this last processor outside the movable rack, even on Master. */
 export const avenue: CatalogEntry = {
@@ -89,8 +89,7 @@ export function avenueRow(
       const strip = project.trackId(bus)
       if (unit) project.tune({ avenue: withoutAvenue(before, bus) }, { keepClock: true })
       return () => {
-        if (!unit || current() || (bus !== 'Master' && !isReturn(bus) && !project.tracks.audio.includes(bus)))
-          return
+        if (!unit || current() || !project.hasChannel(bus)) return
         // A later strip can have taken this place.
         if (project.trackId(bus) !== strip) return
         const bank = project.settings.avenue

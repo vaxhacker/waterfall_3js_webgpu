@@ -21,6 +21,13 @@ For a routed strip, pass the full `input` description and an optional short
 `summary` alongside its `name`. A name like “Keys + lead” is one name.
 The host counts sources from its routes before formatting the summary.
 
+`audioStrips` and `returnStrips` map a channel to what its strip shows. Without
+`returnStrips` there are Return A and Return B. An empty map hides them. Give a
+strip a `letter` to make it a return and a list of `sends` for its dials. A
+send has a setting in `param`, or a `value` and `set`. With `off` a press calls
+`enable`. The reason in `blocked` disables the dial. `returnStrips(project)` and
+`sendsOf(project, id)` from `@waterfallmusic/sdk/return-strips` build both.
+
 ## Two independent instruments
 
 Give each panel a shadow root so its SVG references and styles stay local.

@@ -1,5 +1,6 @@
 import {
   mixerBuses,
+  checkedReturns,
   checkedSends,
   legacySends,
   type SendModes,
@@ -46,6 +47,7 @@ import {
 import type { MusicTransport } from '@waterfallmusic/sdk/transport'
 import { checkedRange, type StepRange } from '@waterfallmusic/sdk/loop-clock'
 import { signatureText, type BeatUnit } from '@waterfallmusic/sdk/time-signature'
+import { readReturns, returnGraph, returnIds, type ReturnLanes } from '@waterfallmusic/sdk/returns'
 import { highestA, lowestA } from '@waterfallsim/studio/scene/concert-pitch'
 import { readAppPatch } from '@waterfallsim/studio/scene/config'
 import { musicInputs, type InputId } from '@waterfallmusic/sdk/gates'
@@ -94,6 +96,8 @@ type SongVersion =
       sendModes?: SendModes
       stripFeeds?: StripFeeds
       constellation?: Rack
+      /** What returns A to D hold beyond the settings. A song with plain A and B has no such field. */
+      returns?: ReturnLanes
       clipOutputs: [ClipDestination, ClipDestination]
       legacySources: boolean
       /** The note that counts as a beat, where the length of the bar alone would
@@ -229,6 +233,31 @@ function inputChannel(song: MusicSong, id: InputId): number {
   return channel
 }
 
+/** A lent strip takes sends only, so nothing else in the song may use it. */
+function checkedSongReturns(song: Extract<MusicSong, { version: 3 }>) {
+  const returns = readReturns(song.returns)
+  const audio = song.trackLayout?.audio
+  if (!Object.keys(returns).length || !same(returns, song.returns) || !audio)
+    throw TypeError('Expected returns with a track layout.')
+  const lanes = Object.values(returns).filter(lane => lane !== null)
+  const strips = new Set<string>(lanes.flatMap(lane => ('strip' in lane ? [lane.strip] : [])))
+  const { submix = {}, stripFeeds = {} } = song
+  const used = [
+    ...audio,
+    ...song.audioTo!,
+    ...song.clipOutputs,
+    ...Object.entries(submix).flat(),
+    ...Object.entries(stripFeeds).flatMap(([to, feed]) => [to, feed.bus]),
+  ]
+  if (used.some(id => strips.has(id))) throw TypeError('A return shares its strip with a track.')
+  // A return may also send to a return, by its letter.
+  const known = new Set<string>([...audio, ...returnIds, 'sends'])
+  if (lanes.some(({ to = 'sends', sends = {} }) => [to, ...Object.keys(sends)].some(id => !known.has(id))))
+    throw TypeError('A return has a link to a missing track.')
+  checkedReturns(returnGraph(returns), submix, stripFeeds)
+  return returns
+}
+
 function readSong(text: string) {
   checkSize(text)
   const song: MusicSong = JSON.parse(text, (key, value: unknown) => {
@@ -257,6 +286,7 @@ function readSong(text: string) {
       ...(song.version === 3 && Object.hasOwn(song, 'constellation') ? ['constellation'] : []),
       ...(song.version === 3 && Object.hasOwn(song, 'beatUnit') ? ['beatUnit'] : []),
       ...(song.version === 3 && Object.hasOwn(song, 'loopRange') ? ['loopRange'] : []),
+      ...(song.version === 3 && Object.hasOwn(song, 'returns') ? ['returns'] : []),
       ...(song.version !== 1 ? ['routing'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'sendModes') ? ['sendModes'] : []),
       ...(song.version !== 1 && Object.hasOwn(song, 'submix') ? ['submix'] : []),
@@ -423,6 +453,7 @@ function readSong(text: string) {
       song.sendModes = checkedSends(song.sendModes)
       if (same(song.sendModes, legacySends)) throw TypeError('Expected an edited send mode.')
     }
+    if (song.version === 3 && song.returns !== undefined) song.returns = checkedSongReturns(song)
     const normalized = savedRouting(sequence, song.submix, song.sendModes)
     const expected =
       song.version === 3 && !normalized.routing
@@ -555,6 +586,7 @@ export class MusicDocuments extends EventTarget {
         ? { midi: midiNames.length, midiNames, audio: names.length, names: [...names, ''], extra: {} }
         : undefined
     const routes = savedRouting(sequence, this.project.submix, this.project.sendModes)
+    const returns = this.project.returnLanes
     return {
       format: 'WaterfallMusic',
       trackLayout: this.project.tracks,
@@ -566,6 +598,7 @@ export class MusicDocuments extends EventTarget {
       ...(Object.keys(this.project.stripFeeds).length ? { stripFeeds: this.project.stripFeeds } : {}),
       ...(sequence.chosenBeat ? { beatUnit: sequence.chosenBeat } : {}),
       ...(this.transport.chosenRange ? { loopRange: this.transport.chosenRange } : {}),
+      ...(Object.keys(returns).length ? { returns } : {}),
       clipOutputs: [this.project.clipTo(0), this.project.clipTo(1)],
       routing: routes.routing ?? channelNumbers.map(n => sequence.routing(n)),
       ...score(sequence),
@@ -622,6 +655,8 @@ export class MusicDocuments extends EventTarget {
       // The checked song decides its own tracks. Its parts can go in while every address is open.
       project.restoreTracks(everyTrack)
       project.hold({})
+      // The next song may use the strips that C and D borrow now.
+      project.restoreReturns()
       for (const i of project.audioNames.keys()) project.renameAudio(i + 1, song.mixer?.names[i] ?? '')
       project.instruments.legacy = song.legacySources
       for (const slot of [0, 1] as const) project.routeClip(slot, song.clipOutputs[slot])
@@ -640,6 +675,7 @@ export class MusicDocuments extends EventTarget {
       this.legacyGates = gates
       project.sequence.replaceFrom(sequence)
       // Songs written before optional strips exposed the complete desk.
+      project.restoreReturns(song.returns)
       project.restoreTracks(tracks)
     })
     // The transport has heard of the new bars by now, so they do not stretch it.

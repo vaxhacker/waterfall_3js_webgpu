@@ -32,8 +32,11 @@ header {
   font: 600 12px monospace;
 }
 .track-controls button { min-width: 32px; min-height: 32px; font: 700 16px monospace; }
-.track-controls:has(.undo-remove) { flex-wrap: wrap; min-width: 0; }
+.track-controls:has(.undo-remove, .return-controls) { flex-wrap: wrap; min-width: 0; }
 .track-controls .undo-remove { max-width: min(280px, 100%); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font: 600 12px system-ui, sans-serif; }
+.return-controls { display: flex; gap: 5px; align-items: center; margin-inline-start: 6px; }
+.track-controls .return-controls > button:first-child { font: 600 12px system-ui, sans-serif; }
+.track-controls [aria-pressed=true] { border-color: var(--aqua); box-shadow: inset 0 0 0 1px var(--aqua); }
 .undo-problem { flex-basis: 100%; overflow-wrap: anywhere; font: 600 12px/1.35 system-ui, sans-serif; }
 .source-filter {
   display: flex;
@@ -104,6 +107,8 @@ button:enabled:hover { border-color: var(--aqua); }
   --strip: calc((100cqw - 2 * var(--cheek)) / var(--count));
   --echo: #75d4a1;
   --reverb: #76bde9;
+  --return-c: #cfaaf2;
+  --return-d: #e4cf78;
   /* Group the bank separately from the editor below it. With many custom
      sends, checking every live dial for overlap dominates window drags.
      One opacity layer groups the bank without rebasing fixed controls. */
@@ -190,6 +195,14 @@ button:enabled:hover { border-color: var(--aqua); }
   .channels > mix-strip:first-of-type { margin-inline-start: auto; }
   .empty { flex: 1 0 var(--strip); align-self: stretch; }
 }
+/* Four returns stay in place only while four tracks fit beside them. */
+@container (width < 1006px) {
+  .channels[data-many] { display: flex; overflow: auto hidden; }
+  .channels[data-many] .generators { display: contents; }
+  .channels[data-many] mix-strip { flex: 0 0 var(--strip); }
+  .channels[data-many] > mix-strip:first-of-type { margin-inline-start: auto; }
+  .channels[data-many] .empty { flex: 1 0 var(--strip); align-self: stretch; }
+}
 @container (width < 456px) {
   .empty { display: none; }
   .empty-hint { display: block; margin-inline-end: auto; color: var(--ui-muted); font-size: 12px; line-height: 1.15; }
@@ -227,6 +240,12 @@ button:enabled:hover { border-color: var(--aqua); }
   align-self: stretch;
   grid-template-rows: var(--strip-touch, 25px) 26px 1fr auto var(--strip-touch, 26px) 14px;
 }
+/* A return has fewer menus than a track. Its sends and fader still stand level with theirs. */
+.console mix-strip[data-io][data-return] {
+  align-self: stretch;
+  grid-template-rows: var(--strip-touch, 26px) 24px 1fr minmax(calc(20px + var(--strip-touch, 26px)), auto) auto var(--strip-touch, 26px) 14px;
+}
+.console mix-strip[data-return] .audio-routing { align-content: start; }
 .audio-routing {
   display: grid;
   gap: 4px;
