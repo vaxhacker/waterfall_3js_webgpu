@@ -13,9 +13,10 @@ import { undertowReadings, undertowSource } from '@waterfallsim/studio/scene/und
 // processor and meters. Keep unrelated scene changes off the audio thread.
 function wire<K extends LocalKey>(
   processor: string, source: (name: string) => string, readings: number,
-  defaults: Record<K, number>, fields: readonly K[], bypass: K, mix: K, tail = false,
+  defaults: Record<K, number>, fields: readonly K[], bypass: K, mix: K,
+  { tail, versioned }: { tail?: boolean; versioned?: boolean } = {},
 ) {
-  type Frame = Record<K, number> & { audioTempo: number; loudness: number }
+  type Frame = Record<K, number> & { audioTempo: number; loudness: number; soundVersion?: number }
   const create = stripWorklet<Frame>({
     processor, source: () => source(processor), readings,
     heard: s => s[bypass] < .5 && s[mix] > 0,
@@ -23,10 +24,11 @@ function wire<K extends LocalKey>(
   })
   return (id: TrackId, output: AudioNode) => {
     const unit = create(output), ports = deviceKeys(id)
-    const frame = { ...defaults, audioTempo: 96, loudness: 1 }
+    const frame: Frame = { ...defaults, audioTempo: 96, loudness: 1 }
     const dials: Record<K, number> = frame
     function update(s: InsertFrame, open: boolean, loudness: number) {
       for (const field of fields) dials[field] = s[ports[field]] ?? defaults[field]
+      if (versioned) frame.soundVersion = s.soundVersion ?? 0
       if (id === 'Master') frame.loudness = loudness
       if (tail && open) {
         const tempo = s.audioTempo ?? 96
@@ -43,7 +45,7 @@ export const studioInsert = {
   RIPTIDE: wire('cascade-riptide', riptideSource, riptideReadings, riptide.defaults, riptideFields,
     'audioRipBypass', 'audioRipMix'),
   MISTBANK: wire('cascade-mistbank', mistbankSource, mistbankReadings, mistbank.defaults, mistbankFields,
-    'audioMistBypass', 'audioMistMix', true),
+    'audioMistBypass', 'audioMistMix', { tail: true }),
   UNDERTOW: wire('cascade-undertow', undertowSource, undertowReadings, undertow.defaults, undertowFields,
-    'audioTowBypass', 'audioTowMix'),
+    'audioTowBypass', 'audioTowMix', { versioned: true }),
 }

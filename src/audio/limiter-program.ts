@@ -23,6 +23,9 @@ export function createLimiterProgram(rate: number) {
   const time = (ms: number) => -Math.expm1(-1000 / (rate * ms))
   const levelWindow = time(140), levelAttack = time(220), levelRelease = time(1100)
   const memory = time(45), decay = 1 - time(5), evidence = 1 - time(1)
+  // Require a full half-cycle at 40 Hz free of new attacks. Use the
+  // same 4.8 dB crest test as enhancement, separately for each ear.
+  const steady = Math.ceil(.0125 * rate)
   const slew = time(4), open = time(.3), close = time(3)
   let threshold = 0, attack = 0, fast = 0, slow = 0, knee = 0, edge = 1
   let link = 1, order = 0, enhance = 0, masking = 0, safe = 1
@@ -101,11 +104,14 @@ export function createLimiterProgram(rate: number) {
 
   function channel() {
     const probe = auditoryProbe()
+    let sustained = 0
     let power = 0, peak = 0, prior = 0, first = 0, second = 0, lift = 0, allowance = 1
     function detect(x: number) {
       const square = x * x
       power += (square - power) * memory
       peak = Math.max(square, peak * decay)
+      sustained = power >= .25 && peak <= 3 * power ? Math.min(steady, sustained + 1) : 0
+      state.steady = sustained === steady
       // Dense material extends recovery. A sparse event has a high peak
       // relative to its recent RMS and can return sooner.
       const release = fast + (slow - fast) * Math.min(1, 2 * power / (peak + 1e-12))
@@ -143,7 +149,7 @@ export function createLimiterProgram(rate: number) {
       state.exposure = ratio
       return candidate * (1 - masking * (1 - allowance))
     }
-    const state = { detect, shape, exposure: 0 }
+    const state = { detect, shape, exposure: 0, steady: false }
     return state
   }
 
@@ -179,6 +185,8 @@ export function createLimiterProgram(rate: number) {
     const er = analyze ? right.shape(b * gr, width) : 0
     result.mainL = gl
     result.mainR = gr
+    result.steadyL = left.steady
+    result.steadyR = right.steady
     result.left = l * gain * gl * (1 + el)
     result.right = r * gain * gr * (1 + er)
     result.levelDb = levelDb
@@ -188,6 +196,7 @@ export function createLimiterProgram(rate: number) {
     const ratio = Math.max(left.exposure, right.exposure)
     result.exposureDb = ratio > 1e-12 ? .5 * Math.log(ratio) / db : -120
   }
-  const result = { tick, configure, left: 0, right: 0, mainL: 1, mainR: 1, levelDb: 0, mainDb: 0, enhancementDb: 0, exposureDb: -120 }
+  const result = { tick, configure, left: 0, right: 0, mainL: 1, mainR: 1, steadyL: false, steadyR: false,
+    levelDb: 0, mainDb: 0, enhancementDb: 0, exposureDb: -120 }
   return result
 }

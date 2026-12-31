@@ -122,16 +122,24 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
   let first = true
   let pos = 0
 
+  // Keep Economy's 2x valves, EQ and head response. The coating alone
+  // needs a second pass: at 96 kHz a 13 kHz seventh folds to 5 kHz.
+  // Four samples per wing suffice because the input is already at 2x.
+  type Frame = TapeFrame & { soundVersion?: number }
+  const extension = parts && rate < 80000 ? parts.resampler(2, 4) : undefined
   function channel(salt: number, rightEar: boolean, multiple: number, bank?: ReturnType<typeof tapeRate>) {
     const random = seed ^ salt
     const hz = rate * multiple
-    const inputValve = valve(hz), outputValve = valve(hz), stock = coating(hz)
+    const inputValve = valve(hz), outputValve = valve(hz), originalStock = coating(hz)
+    const extra = multiple === 2 ? extension?.channel() : undefined
+    const fastStock = extra && coating(2 * hz)
     const stage = parts?.electronics(hz, parts.compander), head = geometry?.channel(), converter = bank?.channel()
     const dat = digital?.()
     const encode = parts?.compander(hz), decode = parts?.compander(hz)
-    let digitalMix = -1, cassette = -1
+    let digitalMix = -1, cassette = -1, refined = false
     const poleAt = (f: number) => -Math.expm1(-2 * pi * f / hz)
-    const dc = poleAt(14), dirt = poleAt(1600), noiseHigh = poleAt(2100), relax = 1 - poleAt(8)
+    const dc = poleAt(14), dirt = poleAt(1600), noiseHigh = poleAt(2100)
+    const decay = 1 - poleAt(8), fastDecay = Math.sqrt(decay)
     const independent = noise(stripSeed ^ salt), grain = noise(stripSeed ^ salt ^ 0x634851b9)
     const texture = poleAt(4700)
     let roughness = 0, skew = 0
@@ -144,7 +152,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       lowNoise: 0, smoothNoise: 0, oxide: 0, activity: 0, random: random | 1,
     }
 
-    function process(s: TapeFrame, input: Float32Array, output: Float32Array, starting: boolean) {
+    function process(s: Frame, input: Float32Array, output: Float32Array, starting: boolean) {
       // The cassette has a matched Type II pair unless the engineer selects
       // a service codec. A manual encoder or decoder replaces the pair as a
       // unit to prevent unintentionally cascading two noise reducers.
@@ -159,7 +167,12 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       const headDelay = physical ? geometry!.delay : 0
       const azimuth = physical ? Math.max(0, (rightEar ? 1 : -1) * geometry!.skew) : 0
       if (starting) skew = azimuth
-      const offset = (bank?.delay ?? 7) + headDelay + 1
+      const inner = s.soundVersion && !lift && !reference && (!digitalTarget || digitalMix !== 1) ? extra : undefined
+      const stock = inner ? fastStock! : originalStock
+      const relax = inner ? fastDecay : decay
+      // The inner filter's delay is in 2x frames. Match the dry tap in
+      // host frames, leaving the motor's variable delay independent.
+      const offset = (bank?.delay ?? 7) + headDelay + 1 + (inner ? extension!.delay / 2 : 0)
       const separate = s.Noise >= .5, continuous = s.Noise >= 1.5
       const textureDepth = lift ? 0 : .002 * (s.Asperity || 0)
       const softClip = s.Clip >= .5
@@ -167,6 +180,13 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       inputValve.set(s.TubePre > 0 ? s.RecordValve : 0, s.TubePre, resistance, reservoir)
       outputValve.set(s.TubePost > 0 ? s.PlayValve : 0, s.TubePost, resistance, reservoir)
       stock.set(lift || reference ? 0 : s.Stock ?? 0, s.Bias / 100, Math.min(1, profile.flux * s.Saturation / 100))
+      // DAT can park the second filter and coating for an entire song.
+      // Never replay their last few frames on the return to analog.
+      if (refined !== !!inner) {
+        refined = !!inner
+        inner?.clear()
+        stock.clear()
+      }
       // An echo transport starts under its own fade. Start the heads
       // at the new operating point when reusing a previously parked reel.
       if (starting) {
@@ -221,16 +241,23 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
           low += record * (signal - low)
           const emphasized = signal + shelf * (signal - low)
           const field = circuit ? circuit.record(emphasized, physical) : emphasized
-          // A play operator retains part of the last magnetization until the
-          // field moves beyond a narrow band. The two sweep directions differ.
-          // Let residual flux relax into silence. A fixed offset would turn
-          // wear into audible pulses long after the last note finished.
-          mag = Math.max(field - coercion, Math.min(field + coercion, mag * relax))
-          const stored = field + memory * (mag - field)
-          const dense = flux * stored
-          const softTape = stored / Math.sqrt(1 + dense * dense)
-          const saturated = lift ? field : reference ? circuit!.reference(field)
-            : magnetic ? stock.tick(field, softTape) : softTape
+          inner?.push(field)
+          let saturated = 0
+          for (let pass = 0; pass < (inner ? 2 : 1); pass++) {
+            const applied = inner ? inner.sample(pass) : field
+            // A play operator retains part of the last magnetization until the
+            // field moves beyond a narrow band. The two sweep directions differ.
+            // Let residual flux relax into silence. A fixed offset would turn
+            // wear into audible pulses long after the last note finished.
+            mag = Math.max(applied - coercion, Math.min(applied + coercion, mag * relax))
+            const stored = applied + memory * (mag - applied)
+            const dense = flux * stored
+            const softTape = stored / Math.sqrt(1 + dense * dense)
+            saturated = lift ? applied : reference ? circuit!.reference(applied)
+              : magnetic ? stock.tick(applied, softTape) : softTape
+            inner?.store(pass, saturated)
+          }
+          if (inner) saturated = inner.read()
           // Only a private bench asks for the field versus flux loop.
           // The running worklet never sends samples to the interface.
           if (trace && !rightEar && !half) {
@@ -350,6 +377,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       decode?.clear()
       digitalMix = cassette = -1
       converter?.clear()
+      extra?.clear()
       head?.clear()
       stage?.clear()
       roughness = skew = 0
@@ -546,7 +574,7 @@ export function createTapeDeck(rate: number, options: TapeOptions = {},
       return left.outputValve.probe(right.outputValve.meter, panel, 4)
     },
   }
-  function process(s: TapeFrame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
+  function process(s: Frame, l: Float32Array, r: Float32Array, outL: Float32Array, outR: Float32Array) {
     machine = parts ? Math.round(s.Machine ?? 0) : 0
     profile = profiles[machine] ?? profiles[0]!
     const wanted = locked || multiple(s.Quality)

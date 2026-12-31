@@ -4,10 +4,10 @@
  *
  * A Blackman-windowed sinc has an exact zero at each non-central whole
  * frame. Transpose its phases for decimation to avoid computing samples
- * that would be discarded. Both passes take 16 or 32 frames each. In the output
+ * that would be discarded. Each pass takes 'half' input frames. In the output
  * phase p the fractional phase is -p, hence the reversed sample order. */
-export function tapeRate(factor: number) {
-  const half = factor === 8 ? 32 : 16, width = half * 2, mask = width - 1
+export function tapeRate(factor: number, half: 4 | 8 | 16 | 32 = factor === 8 ? 32 : 16) {
+  const width = half * 2, mask = width - 1
   const table = new Float64Array(width * factor)
   for (let p = 0; p < factor; p++) {
     let sum = 0
@@ -22,7 +22,7 @@ export function tapeRate(factor: number) {
     for (let j = 0; j < width; j++) table[p * width + j]! /= sum
   }
 
-  // Process four taps per iteration for both 32- and 64-tap phases.
+  // Process four taps per iteration for all phase widths.
   // Carry the sum across phases in the original order to preserve rounding.
   function accumulate(sum: number, samples: Float64Array, first: number, weight: number) {
     const end = weight + width
@@ -66,5 +66,5 @@ export function tapeRate(factor: number) {
     function clear() { input.fill(0); output.fill(0); pos = 0 }
     return { push, sample, store, read, clear }
   }
-  return { channel, delay: 2 * half }
+  return { channel, factor, delay: 2 * half }
 }
